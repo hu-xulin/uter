@@ -114,7 +114,7 @@ function isNativeButtonRender(render: ButtonPrimitive.Props['render']) {
   return render.type === 'button'
 }
 
-// UDS8-S18：两字按钮横向内边距 30px。只统计可见的汉字文本，图标 / spinner
+// UDS8-S18：两字按钮横向内边距 16px。只统计可见的汉字文本，图标 / spinner
 // 的 aria-hidden 内容、条件分支里的空节点都不算字数；这样「预览」「应用」
 // 命中，而「创建订单」「Apply」「12」和纯图标按钮保持各自尺寸档的内边距。
 const TWO_HANZI_LABEL = /^[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{2}$/u
@@ -181,7 +181,7 @@ function Button({
         hasTwoHanziLabel(children) && [
           'px-(--ds-button-2char-padding-x)',
           // 尺寸档的 has-data-[icon] pl/pr 选择器优先级高于普通 px，
-          // 带图标的两字按钮要一并覆盖，左右才都是 30px。
+          // 带图标的两字按钮要一并覆盖，左右才都是 16px。
           'has-data-[icon=inline-start]:pl-(--ds-button-2char-padding-x)',
           'has-data-[icon=inline-end]:pr-(--ds-button-2char-padding-x)',
         ],

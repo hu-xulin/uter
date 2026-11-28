@@ -25,7 +25,7 @@ import { Button } from '../button'
  * UDS8-S18「两字按钮横向内边距」契约：
  *
  * 渲染后 label 恰好为两个汉字时，按钮宽度保持响应式（随内容自适应），
- * 左右内边距统一取语义变量 --ds-button-2char-padding-x（30px）。
+ * 左右内边距统一取语义变量 --ds-button-2char-padding-x（16px）。
  * 三字以上、英文、数字、纯图标按钮保持各自的尺寸档内边距，避免误伤。
  */
 const TWO_CHAR_PADDING_CLASS = 'px-(--ds-button-2char-padding-x)'
@@ -54,7 +54,7 @@ describe('Button two-character label horizontal padding', () => {
     const className = buttonClass('预览')
     expect(className).toContain(TWO_CHAR_PADDING_CLASS)
     // 尺寸档里 has-data-[icon] 的 pl/pr 优先级更高，必须一并覆盖，
-    // 否则带图标的两字按钮左侧会被压回 10px，不是规范要求的 30px。
+    // 否则带图标的两字按钮左侧会被压回尺寸档内边距，不是规范要求的 16px。
     expect(className).toContain(TWO_CHAR_ICON_START_CLASS)
     expect(className).toContain(TWO_CHAR_ICON_END_CLASS)
   })
