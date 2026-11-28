@@ -508,6 +508,7 @@ export const MODULES = [
       'Focus：2px 焦点环 + 2px offset；Disabled：opacity 0.5 + cursor not-allowed + 不可聚焦业务动作',
       'Loading：文字保留 + 前置 16px Spinner（1000ms linear），按钮宽度不变，aria-busy="true"',
       '内边距：Small 12px、Medium 16px、Large 20px、Touch 24px 横向；图标与文字间距 8px',
+      '两字按钮：渲染 label 恰好为两个汉字时，宽度响应式（随内容自适应，不设固定宽度），左右内边距各 30px，取 `--ds-button-2char-padding-x`；带图标时 `has-data-[icon]` 的 pl/pr 也取同一变量，避免左侧被压回尺寸档内边距；非两字 label 保持所在尺寸档横向内边距',
       '文字：Small 12px/18px、Medium/Large/Touch 14px/20px medium；不得因尺寸改变字重',
     ],
     tokens: ['--ds-control-sm', '--ds-control-md', '--ds-control-lg', '--ds-control-touch', '--ds-radius-lg', '--ds-color-brand-solid', '--ds-color-brand-solid-hover', '--ds-color-brand-solid-active', '--ds-color-text-on-brand', '--ds-color-status-danger-solid', '--ds-focus-ring-width', '--ds-motion-fast', '--ds-text-2xs', '--ds-text-sm', '--ds-leading-button'],

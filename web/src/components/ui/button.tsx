@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { Button as ButtonPrimitive } from '@base-ui/react/button'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { isValidElement } from 'react'
+import { isValidElement, type ReactNode } from 'react'
 
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
@@ -114,6 +114,41 @@ function isNativeButtonRender(render: ButtonPrimitive.Props['render']) {
   return render.type === 'button'
 }
 
+// UDS8-S18：两字按钮横向内边距 30px。只统计可见的汉字文本，图标 / spinner
+// 的 aria-hidden 内容、条件分支里的空节点都不算字数；这样「预览」「应用」
+// 命中，而「创建订单」「Apply」「12」和纯图标按钮保持各自尺寸档的内边距。
+const TWO_HANZI_LABEL = /^[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{2}$/u
+
+function collectVisibleLabelText(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') {
+    return ''
+  }
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node)
+  }
+  if (Array.isArray(node)) {
+    return node.map(collectVisibleLabelText).join('')
+  }
+  if (isValidElement(node)) {
+    // 图标 / spinner 由 aria-hidden 标出，不计入按钮文案。
+    // React 中 aria-hidden='true' 会被 TSX 传成字符串 "true"，两种都要认。
+    const ariaHidden = (node.props as { 'aria-hidden'?: boolean | string })[
+      'aria-hidden'
+    ]
+    if (ariaHidden === true || ariaHidden === 'true') {
+      return ''
+    }
+    return collectVisibleLabelText(
+      (node.props as { children?: ReactNode }).children
+    )
+  }
+  return ''
+}
+
+function hasTwoHanziLabel(children: ReactNode): boolean {
+  return TWO_HANZI_LABEL.test(collectVisibleLabelText(children).trim())
+}
+
 function Button({
   className,
   variant = 'default',
@@ -141,7 +176,17 @@ function Button({
       data-loading={loading || undefined}
       aria-busy={loading || undefined}
       disabled={disabled || loading}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        buttonVariants({ variant, size }),
+        hasTwoHanziLabel(children) && [
+          'px-(--ds-button-2char-padding-x)',
+          // 尺寸档的 has-data-[icon] pl/pr 选择器优先级高于普通 px，
+          // 带图标的两字按钮要一并覆盖，左右才都是 30px。
+          'has-data-[icon=inline-start]:pl-(--ds-button-2char-padding-x)',
+          'has-data-[icon=inline-end]:pr-(--ds-button-2char-padding-x)',
+        ],
+        className
+      )}
       nativeButton={nativeButton ?? isNativeButtonRender(render)}
       render={render}
       {...props}
