@@ -360,6 +360,31 @@ func TestUterRouteTaskProbeRewrite(t *testing.T) {
 	}
 }
 
+// TestUterRouteTaskProbeRewriteResolutionAlias 锁定 MiniMax-H3 的真实别名：
+// 上游用 2k/2048 两种写法指向插件枚举 2K，改写必须落到运行时真正会出现的
+// 事实值，不能把 2048 当成另一个档位而拒绝整条表达式。
+func TestUterRouteTaskProbeRewriteResolutionAlias(t *testing.T) {
+	schema := map[string]jsplugin.UsageFieldSchema{
+		"seconds":    {Type: "number", Unit: "second"},
+		"resolution": {Enum: []string{"768P", "2K"}},
+	}
+	const h3Expr = `has(lower(param("metadata.parameters.resolution")), "2k") || has(lower(param("metadata.parameters.resolution")), "2048") || has(lower(param("metadata.resolution")), "2k") || has(lower(param("metadata.resolution")), "2048") || has(lower(param("size")), "2k") || has(lower(param("size")), "2048") ? tier("2k", duration * 0.1194029851) : tier("768p", duration * 0.0746268657)`
+
+	rewritten, ok := uterRouteTaskProbeRewrite(h3Expr, schema)
+	if !ok {
+		t.Fatal("H3 resolution aliases should rewrite to the declared 2K enum")
+	}
+	if strings.Contains(rewritten, "param(") {
+		t.Errorf("rewritten expression still probes the request: %s", rewritten)
+	}
+	if !strings.Contains(rewritten, `u("resolution") == "2K"`) {
+		t.Errorf("2K tier condition was not rewritten to the runtime enum: %s", rewritten)
+	}
+	if strings.Contains(rewritten, `"2048"`) {
+		t.Errorf("upstream alias must not be written as a runtime usage value: %s", rewritten)
+	}
+}
+
 // TestUterRouteTaskProbeRewriteRejectsAmbiguous 锁定「证据不唯一就不改写」。
 //
 // 这些情况都会让改写结果无法确定档位，或者改写后引用了运行时拿不到的字段。

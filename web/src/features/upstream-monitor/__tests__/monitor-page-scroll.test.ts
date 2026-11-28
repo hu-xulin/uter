@@ -41,7 +41,9 @@ describe('monitor page scroll container', () => {
   })
 
   it('wraps monitor content in a full-height scrollable container', () => {
-    const match = page.match(/<SectionPageLayout\.Content>\s*<div className='([^']*)'>/)
+    const match = page.match(
+      /<SectionPageLayout\.Content>\s*<div className='([^']*)'>/
+    )
     if (!match) throw new Error('monitor content container not found')
     const classes = match[1].split(/\s+/)
     for (const cls of ['h-full', 'min-h-0', 'overflow-y-auto']) {

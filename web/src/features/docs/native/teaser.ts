@@ -58,7 +58,8 @@ function splitSentences(text: string): string[] {
   for (let i = 0; i < text.length; i += 1) {
     const char = text[i]
     buffer += char
-    const latinEnd = char === '.' && (text[i + 1] === ' ' || i === text.length - 1)
+    const latinEnd =
+      char === '.' && (text[i + 1] === ' ' || i === text.length - 1)
     if ('。！？!?'.includes(char) || latinEnd) {
       if (buffer.trim()) sentences.push(buffer.trim())
       buffer = ''

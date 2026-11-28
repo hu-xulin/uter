@@ -130,6 +130,114 @@ test('changing the discount group re-syncs with the newly selected group', async
   })
 })
 
+test('a failed snapshot response is treated as unsynced', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url.includes('/uterroute/endpoint')) {
+      return {
+        data: {
+          success: true,
+          data: {
+            base_url: 'https://route.example.com',
+            host: 'route.example.com',
+          },
+        },
+      }
+    }
+    return { data: { success: false, message: 'snapshot unavailable' } }
+  })
+  renderPanel()
+
+  expect(
+    await screen.findByText('No Uter Route catalog synced yet.')
+  ).toBeInTheDocument()
+})
+
+test('keeps the current discount group selectable when it is not published', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url.includes('/uterroute/endpoint')) {
+      return {
+        data: {
+          success: true,
+          data: {
+            base_url: 'https://route.example.com',
+            host: 'route.example.com',
+          },
+        },
+      }
+    }
+    return {
+      data: {
+        success: true,
+        data: {
+          synced: true,
+          discount_group: 'vip',
+          discount_groups: ['default'],
+          summary: {
+            models: 1,
+            groups: 1,
+            fetched_at: '2026-11-28T00:00:00.000Z',
+            price_basis: 'ratio',
+          },
+        },
+      },
+    }
+  })
+  renderPanel()
+
+  await user.click(screen.getByRole('combobox', { name: 'Discount group' }))
+  expect(await screen.findByRole('option', { name: 'vip' })).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      `Synced at: ${new Date('2026-11-28T00:00:00.000Z').toLocaleString()}`
+    )
+  ).toBeInTheDocument()
+})
+
+test('rolls back the discount group selection when re-sync fails', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(api, 'post').mockRejectedValue(new Error('sync failed'))
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url.includes('/uterroute/endpoint')) {
+      return {
+        data: {
+          success: true,
+          data: {
+            base_url: 'https://route.example.com',
+            host: 'route.example.com',
+          },
+        },
+      }
+    }
+    return {
+      data: {
+        success: true,
+        data: {
+          synced: true,
+          discount_group: 'default',
+          discount_groups: ['default', 'vip'],
+          summary: {
+            models: 1,
+            groups: 2,
+            fetched_at: 'now',
+            price_basis: 'ratio',
+          },
+        },
+      },
+    }
+  })
+  renderPanel()
+
+  await user.click(screen.getByRole('combobox', { name: 'Discount group' }))
+  await user.click(await screen.findByRole('option', { name: 'vip' }))
+
+  await waitFor(() => {
+    expect(
+      screen.getByRole('combobox', { name: 'Discount group' })
+    ).toHaveTextContent('default')
+  })
+})
+
 test('syncing the Uter Route catalog invalidates the pricing query', async () => {
   const user = userEvent.setup()
   const postSpy = vi.spyOn(api, 'post').mockResolvedValue({

@@ -636,6 +636,7 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
           <Button
             type='submit'
             form='upstream-monitor-form'
+            className='rounded-(--ds-radius-lg)'
             disabled={mutation.isPending}
           >
             {mutation.isPending ? t('Saving...') : t('Save')}

@@ -249,6 +249,7 @@ import {
 } from '../../lib/credential-slots'
 import {
   filterModelsWithBillablePrice,
+  modelPriceAnomalies,
   summarizeSelectedPricingReadiness,
 } from '../../lib/pricing-readiness'
 import {
@@ -263,7 +264,10 @@ import {
   assessBaseUrlTrust,
   nextTaskPluginBaseUrl,
 } from '../../lib/task-plugin-base-url'
-import { isUterRouteBaseUrl } from '../../lib/uterroute'
+import {
+  isUterRouteBaseUrl,
+  isUterRouteConfiguredBaseUrl,
+} from '../../lib/uterroute'
 import type { Channel } from '../../types'
 import { BailianChannelPanel } from '../bailian-channel-panel'
 import { ChannelBrandingEditor } from '../channel-branding-editor'
@@ -788,7 +792,6 @@ export function ChannelMutateDrawer({
         .map((line) => line.trim())
         .filter(Boolean)
     : []
-
   // 后端脱敏后只在 settings 里保留 has_password 标记，用它显示"已存密码"星号。
   const consoleHasPassword = (() => {
     const raw = channelData?.data?.settings
@@ -900,7 +903,15 @@ export function ChannelMutateDrawer({
     isUterRouteTarget ||
     currentType === CHANNEL_TYPE_UTER_ROUTE ||
     (isAdvancedCustomLikeChannelType(currentType) &&
-      isUterRouteBaseUrl(currentBaseUrl, uterRouteEndpointQuery.data?.host))
+      (uterRouteEndpointQuery.data?.base_url
+        ? isUterRouteConfiguredBaseUrl(
+            currentBaseUrl,
+            uterRouteEndpointQuery.data.base_url
+          )
+        : isUterRouteBaseUrl(
+            currentBaseUrl,
+            uterRouteEndpointQuery.data?.host
+          )))
   // Providers whose catalog and prices can be read automatically run the whole
   // pipeline during creation; only credentials still need the operator.
   const canAutoProvision =
@@ -1149,11 +1160,18 @@ export function ChannelMutateDrawer({
       pricingReadinessQuery.data,
     ]
   )
-  // Only hide fetched models once the price catalogue has actually answered;
-  // before that an empty row set means "not loaded", not "no prices exist".
-  const pricingDataReady = usesUterApiPreviewReadiness
-    ? uterapiPreviewReadinessQuery.isSuccess
-    : pricingReadinessQuery.isSuccess
+  // The pricing catalogue carries the upstream model family from the official
+  // provider. Pass it to the picker so Qwen-domain, Wan and HappyHorse models
+  // are grouped by their real family instead of a name-only guess.
+  const modelProviderByModel = useMemo(() => {
+    const map: Record<string, string> = {}
+    for (const row of pricingRows) {
+      const name = normalizeModelName(row.model_name)
+      const provider = (row.model_provider || row.provider || '').trim()
+      if (name && provider) map[name] = provider
+    }
+    return map
+  }, [pricingRows])
   const pricingReadiness = useMemo(
     () =>
       summarizeSelectedPricingReadiness(
@@ -2015,29 +2033,20 @@ export function ChannelMutateDrawer({
     enabled: canDiscoverWithCurrentRequest,
     request: previewModels ? previewRequest : savedRequest,
   })
-  // Bailian prices are written by applying the official catalog to the
-  // channel's *selected* models. Both creation and editing legitimately have
-  // zero price rows until that explicit price sync has run; treating an empty
-  // catalogue as a completed price check hides every discovered model and
-  // deadlocks the wizard (no model can be selected, so no price row can ever
-  // be written).
-  const canFilterDiscoveredModelsByPrice =
-    pricingDataReady && (!isBailianProvider || pricingRows.length > 0)
+  // "Fetch from Upstream" must report the complete upstream catalogue. A
+  // missing or non-billable price is a publishing concern, not a discovery
+  // filter: hiding those models made a 191-model upstream appear as 77 and
+  // prevented the operator from even seeing what the channel can call.
+  // Pricing readiness and draftPublishBlockers still warn/block an unpriced
+  // model at submit time, so exposing the full list does not bypass billing.
   const upstreamModelList = useMemo(() => {
     if (discovery.status !== 'success') return NO_UPSTREAM_MODELS
-    if (!canFilterDiscoveredModelsByPrice) return discovery.models
-    return filterModelsWithBillablePrice(
-      pricingRows,
-      discovery.models,
-      currentModelMapping
-    )
-  }, [
-    discovery.status,
-    discovery.models,
-    canFilterDiscoveredModelsByPrice,
-    pricingRows,
-    currentModelMapping,
-  ])
+    return discovery.models
+  }, [discovery.status, discovery.models])
+  const upstreamPriceAnomalies = useMemo(
+    () => modelPriceAnomalies(pricingRows, currentModelMapping),
+    [pricingRows, currentModelMapping]
+  )
   // 与「全部复制」保持同一语义：没有可执行的动作就禁用。
   // 上游模型已全部选中时，「全部选择」不再产生任何变化。
   const allUpstreamModelsSelected =
@@ -2253,9 +2262,10 @@ export function ChannelMutateDrawer({
     t,
   ])
 
-  // A draft channel is only an internal prerequisite for fetching prices. Every
-  // flow creates it automatically when credentials are present, so the operator
-  // never has to understand or trigger this step.
+  // A draft channel is only an internal prerequisite for fetching prices. It
+  // must be created by an explicit operator action ("Create draft channel" or
+  // the retry action); merely entering credentials or moving to the model
+  // step must never write a channel behind the operator's back.
   const requiresDraftForPricing =
     !isEditing &&
     !isUterApiTarget &&
@@ -2278,30 +2288,6 @@ export function ChannelMutateDrawer({
         )
       })
   }, [createDraftChannel, t])
-
-  useEffect(() => {
-    if (!autoProvisionRuntime || !requiresDraftForPricing) return
-    if (effectiveChannelId || autoDraftRef.current) return
-    if (
-      configurationSection !== 'models' &&
-      configurationSection !== 'pricing_fetch' &&
-      configurationSection !== 'pricing_config'
-    ) {
-      return
-    }
-    if (!currentKey.trim()) return
-    if (isBailianProvider && !currentBaseUrl?.trim()) return
-    prepareDraftChannel()
-  }, [
-    autoProvisionRuntime,
-    requiresDraftForPricing,
-    effectiveChannelId,
-    configurationSection,
-    currentKey,
-    currentBaseUrl,
-    isBailianProvider,
-    prepareDraftChannel,
-  ])
 
   const runBailianAutoFetch = useCallback(
     async (id: number) => {
@@ -4621,7 +4607,9 @@ export function ChannelMutateDrawer({
                 <p className='font-medium'>{t('Model information sync')}</p>
                 <p className='text-muted-foreground text-sm'>
                   {t(
-                    'Sync the upstream catalog, model metadata and reference prices before choosing models.'
+                    isUterRouteProvider
+                      ? 'Sync the official model catalog and billing ratios before choosing models.'
+                      : 'Sync the upstream catalog, model metadata and reference prices before choosing models.'
                   )}
                 </p>
               </div>
@@ -4905,16 +4893,7 @@ export function ChannelMutateDrawer({
                   upstreamModelList.length === 0 && (
                     <EmptyState
                       className='min-h-0 p-3'
-                      title={
-                        discovery.models.length === 0
-                          ? t('No models returned by the upstream')
-                          : t('Models without a usable price are hidden.')
-                      }
-                      description={
-                        discovery.models.length === 0
-                          ? t('Models without a usable price are hidden.')
-                          : undefined
-                      }
+                      title={t('No models returned by the upstream')}
                       action={
                         <Button
                           type='button'
@@ -4944,6 +4923,8 @@ export function ChannelMutateDrawer({
                         redirectSourceModels={redirectModelKeyList}
                         onRedirectModel={handleFetchedRedirect}
                         aliases={upstreamAliases}
+                        priceAnomalies={upstreamPriceAnomalies}
+                        providerByModel={modelProviderByModel}
                       />
                       <div className='flex flex-wrap items-center justify-between gap-2'>
                         <p className='text-muted-foreground text-sm'>
@@ -6008,198 +5989,220 @@ export function ChannelMutateDrawer({
                 />
               )}
 
-              {!isEditing && providerTarget?.kind === 'uterapi' && (
-                <div className='space-y-4'>
-                  <p className='text-muted-foreground text-sm'>
-                    {t(
-                      'Add one row per group. Each group can use a different key mode; every key is entered on its own line below.'
+              {!isEditing &&
+                providerTarget?.kind === 'uterapi' &&
+                uterapiGroupsQuery.isError && (
+                  <ErrorState
+                    className='min-h-0 p-4'
+                    title={t('Unable to load Uter.api billing groups')}
+                    description={t(
+                      'Check that the Uter.api upstream URL is configured and reachable, then retry. An administrator may need to set it in system settings.'
                     )}
-                  </p>
-                  {credentialSlots.map((slot, index) => {
-                    const groupLabel =
-                      uterapiGroupSlots.find(
-                        (candidate) => candidate.name === slot.groupName
-                      )?.label ?? t('Choose a group')
-                    return (
-                      <section
-                        key={slot.id}
-                        className='space-y-3 rounded-lg border p-4'
-                        aria-label={t('Group {{index}}', { index: index + 1 })}
-                      >
-                        {credentialSlots.length > 1 && (
-                          <div className='flex justify-end'>
-                            <Button
-                              type='button'
-                              variant='ghost'
-                              size='sm'
-                              onClick={() =>
+                    onRetry={() => {
+                      void uterapiGroupsQuery.refetch()
+                    }}
+                  />
+                )}
+              {!isEditing &&
+                providerTarget?.kind === 'uterapi' &&
+                !uterapiGroupsQuery.isError && (
+                  <div className='space-y-4'>
+                    <p className='text-muted-foreground text-sm'>
+                      {t(
+                        'Add one row per group. Each group can use a different key mode; every key is entered on its own line below.'
+                      )}
+                    </p>
+                    {credentialSlots.map((slot, index) => {
+                      const groupLabel =
+                        uterapiGroupSlots.find(
+                          (candidate) => candidate.name === slot.groupName
+                        )?.label ?? t('Choose a group')
+                      return (
+                        <section
+                          key={slot.id}
+                          className='space-y-3 rounded-lg border p-4'
+                          aria-label={t('Group {{index}}', {
+                            index: index + 1,
+                          })}
+                        >
+                          {credentialSlots.length > 1 && (
+                            <div className='flex justify-end'>
+                              <Button
+                                type='button'
+                                variant='ghost'
+                                size='sm'
+                                onClick={() =>
+                                  setCredentialSlots((current) =>
+                                    current.filter((row) => row.id !== slot.id)
+                                  )
+                                }
+                              >
+                                {t('Remove')}
+                              </Button>
+                            </div>
+                          )}
+                          <div className='space-y-2'>
+                            <Label>
+                              {index === 0
+                                ? t('Group')
+                                : t('Group {{index}}', { index: index + 1 })}
+                            </Label>
+                            <Select
+                              value={slot.groupName}
+                              onValueChange={(value) => {
+                                const groupName = value ?? ''
                                 setCredentialSlots((current) =>
-                                  current.filter((row) => row.id !== slot.id)
+                                  current.map((row) =>
+                                    row.id === slot.id
+                                      ? { ...row, groupName }
+                                      : row
+                                  )
                                 )
-                              }
+                                if (index === 0) setUterapiGroupName(groupName)
+                              }}
+                              items={uterapiGroupSlots.map((candidate) => ({
+                                value: candidate.name,
+                                label: candidate.label,
+                              }))}
                             >
-                              {t('Remove')}
-                            </Button>
+                              <SelectTrigger
+                                aria-label={
+                                  index === 0
+                                    ? t('Group')
+                                    : t('Group {{index}}', { index: index + 1 })
+                                }
+                              >
+                                <SelectValue
+                                  placeholder={t('Choose a group')}
+                                />
+                              </SelectTrigger>
+                              <SelectContent alignItemWithTrigger={false}>
+                                <SelectGroup>
+                                  {uterapiGroupSlots.map((candidate) => (
+                                    <SelectItem
+                                      key={candidate.name}
+                                      value={candidate.name}
+                                    >
+                                      {candidate.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
                           </div>
-                        )}
-                        <div className='space-y-2'>
-                          <Label>
-                            {index === 0
-                              ? t('Group')
-                              : t('Group {{index}}', { index: index + 1 })}
-                          </Label>
-                          <Select
-                            value={slot.groupName}
-                            onValueChange={(value) => {
-                              const groupName = value ?? ''
-                              setCredentialSlots((current) =>
-                                current.map((row) =>
-                                  row.id === slot.id
-                                    ? { ...row, groupName }
-                                    : row
+                          <div className='space-y-2'>
+                            <Label>{t('Add Mode')}</Label>
+                            <Select
+                              value={slot.mode}
+                              onValueChange={(value) =>
+                                setCredentialSlots((current) =>
+                                  current.map((row) =>
+                                    row.id === slot.id
+                                      ? {
+                                          ...row,
+                                          mode: value as CredentialKeyMode,
+                                        }
+                                      : row
+                                  )
                                 )
-                              )
-                              if (index === 0) setUterapiGroupName(groupName)
-                            }}
-                            items={uterapiGroupSlots.map((candidate) => ({
-                              value: candidate.name,
-                              label: candidate.label,
-                            }))}
-                          >
-                            <SelectTrigger
-                              aria-label={
-                                index === 0
-                                  ? t('Group')
-                                  : t('Group {{index}}', { index: index + 1 })
                               }
+                              items={ADD_MODE_OPTIONS.map((option) => ({
+                                value: option.value,
+                                label: t(option.label),
+                              }))}
                             >
-                              <SelectValue placeholder={t('Choose a group')} />
-                            </SelectTrigger>
-                            <SelectContent alignItemWithTrigger={false}>
-                              <SelectGroup>
-                                {uterapiGroupSlots.map((candidate) => (
-                                  <SelectItem
-                                    key={candidate.name}
-                                    value={candidate.name}
-                                  >
-                                    {candidate.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectGroup>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className='space-y-2'>
-                          <Label>{t('Add Mode')}</Label>
-                          <Select
-                            value={slot.mode}
-                            onValueChange={(value) =>
-                              setCredentialSlots((current) =>
-                                current.map((row) =>
-                                  row.id === slot.id
-                                    ? {
-                                        ...row,
-                                        mode: value as CredentialKeyMode,
-                                      }
-                                    : row
-                                )
-                              )
-                            }
-                            items={ADD_MODE_OPTIONS.map((option) => ({
-                              value: option.value,
-                              label: t(option.label),
-                            }))}
-                          >
-                            <SelectTrigger
+                              <SelectTrigger
+                                aria-label={
+                                  index === 0
+                                    ? t('Add Mode')
+                                    : t('Add Mode {{index}}', {
+                                        index: index + 1,
+                                      })
+                                }
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent alignItemWithTrigger={false}>
+                                <SelectGroup>
+                                  {ADD_MODE_OPTIONS.map((option) => (
+                                    <SelectItem
+                                      key={option.value}
+                                      value={option.value}
+                                    >
+                                      {t(option.label)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className='space-y-2'>
+                            <Label>{t('API keys')}</Label>
+                            <p className='text-muted-foreground text-sm'>
+                              {t(credentialModeDescriptionKey(slot.mode))}
+                            </p>
+                            <Textarea
                               aria-label={
                                 index === 0
-                                  ? t('Add Mode')
-                                  : t('Add Mode {{index}}', {
+                                  ? t('API keys')
+                                  : t('API keys {{index}}', {
                                       index: index + 1,
                                     })
                               }
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent alignItemWithTrigger={false}>
-                              <SelectGroup>
-                                {ADD_MODE_OPTIONS.map((option) => (
-                                  <SelectItem
-                                    key={option.value}
-                                    value={option.value}
-                                  >
-                                    {t(option.label)}
-                                  </SelectItem>
-                                ))}
-                              </SelectGroup>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className='space-y-2'>
-                          <Label>{t('API keys')}</Label>
-                          <p className='text-muted-foreground text-sm'>
-                            {t(credentialModeDescriptionKey(slot.mode))}
-                          </p>
-                          <Textarea
-                            aria-label={
-                              index === 0
-                                ? t('API keys')
-                                : t('API keys {{index}}', { index: index + 1 })
-                            }
-                            rows={3}
-                            value={slot.keysText}
-                            onChange={(event) => {
-                              const value = event.target.value
-                              setCredentialSlots((current) =>
-                                current.map((row) =>
-                                  row.id === slot.id
-                                    ? { ...row, keysText: value }
-                                    : row
+                              rows={3}
+                              value={slot.keysText}
+                              onChange={(event) => {
+                                const value = event.target.value
+                                setCredentialSlots((current) =>
+                                  current.map((row) =>
+                                    row.id === slot.id
+                                      ? { ...row, keysText: value }
+                                      : row
+                                  )
                                 )
-                              )
-                              if (index === 0) {
-                                // Model fetch / connection validation read
-                                // form.key, so mirror the first key of row 1.
-                                form.setValue(
-                                  'key',
-                                  splitKeyLines(value)[0] ?? '',
-                                  {
-                                    shouldValidate: true,
-                                    shouldDirty: true,
-                                  }
-                                )
-                              }
-                            }}
-                            placeholder={t('One key per line')}
-                          />
-                          {index === 0 &&
-                            renderManagedKeyHint(
-                              t(
-                                'Selected group: {{group}}. Leave empty to use the saved Uter.api subscription keys below.',
-                                { group: groupLabel }
-                              ),
-                              subscriptionKeyMask,
-                              'uterapi-subscription-key-hint'
-                            )}
-                        </div>
-                      </section>
-                    )
-                  })}
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={() =>
-                      setCredentialSlots((current) => [
-                        ...current,
-                        createCredentialSlot(),
-                      ])
-                    }
-                  >
-                    {t('Add group')}
-                  </Button>
-                </div>
-              )}
+                                if (index === 0) {
+                                  // Model fetch / connection validation read
+                                  // form.key, so mirror the first key of row 1.
+                                  form.setValue(
+                                    'key',
+                                    splitKeyLines(value)[0] ?? '',
+                                    {
+                                      shouldValidate: true,
+                                      shouldDirty: true,
+                                    }
+                                  )
+                                }
+                              }}
+                              placeholder={t('One key per line')}
+                            />
+                            {index === 0 &&
+                              renderManagedKeyHint(
+                                t(
+                                  'Selected group: {{group}}. Leave empty to use the saved Uter.api subscription keys below.',
+                                  { group: groupLabel }
+                                ),
+                                subscriptionKeyMask,
+                                'uterapi-subscription-key-hint'
+                              )}
+                          </div>
+                        </section>
+                      )
+                    })}
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={() =>
+                        setCredentialSlots((current) => [
+                          ...current,
+                          createCredentialSlot(),
+                        ])
+                      }
+                    >
+                      {t('Add group')}
+                    </Button>
+                  </div>
+                )}
               {/* 编辑态走 PUT 更新，凭据按普通渠道字段保存；只有新建托管渠道
                   才用分组 + 密钥槽输入，所以这里必须用 !isEditing 保护。 */}
               {(isEditing || providerTarget?.kind !== 'uterapi') && (
@@ -6771,8 +6774,10 @@ export function ChannelMutateDrawer({
     },
   ]
 
+  // Uter Route still asks for a Base URL in the form, so the review step must
+  // not hide the very value the operator was asked to enter.
   const visibleReviewRows =
-    !isEditing && (isUterApiTarget || isUterRouteTarget)
+    !isEditing && isUterApiTarget
       ? reviewRows.filter((row) => row.label !== t('Base URL'))
       : reviewRows
 

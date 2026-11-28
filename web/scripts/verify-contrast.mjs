@@ -334,7 +334,10 @@ add(
 // with oklch() values this script never parsed. We now parse every preset block
 // and assert the primary-button foreground/background pair resolves to >= 4.5:1.
 const oklchToHex = (text) => {
-  const m = /oklch\(\s*([\d.]+)%?\s+([\d.]+)\s+([\d.]+)(?:deg)?(?:\s*\/\s*[\d.]+%?)?\s*\)/i.exec(text)
+  const m =
+    /oklch\(\s*([\d.]+)%?\s+([\d.]+)\s+([\d.]+)(?:deg)?(?:\s*\/\s*[\d.]+%?)?\s*\)/i.exec(
+      text
+    )
   if (!m) {
     const hex = /^#([0-9a-f]{6})$/i.exec(text.trim())
     return hex ? text.trim() : null
@@ -382,7 +385,14 @@ for (const match of presetsCss.matchAll(presetBlockRe)) {
   const fg = pick('--primary-foreground')
   const bg = pick('--primary')
   if (fg && bg) {
-    presetPairs.push([fg, bg, 4.5, `preset ${name}`, darkPrefix ? 'dark' : 'light', 'button'])
+    presetPairs.push([
+      fg,
+      bg,
+      4.5,
+      `preset ${name}`,
+      darkPrefix ? 'dark' : 'light',
+      'button',
+    ])
   }
 }
 add(

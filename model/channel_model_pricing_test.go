@@ -1431,6 +1431,21 @@ func TestPricingOwnerMapping(t *testing.T) {
 	assert.Empty(t, PricingOwnerForSource(""))
 }
 
+// Uter.api 的自动派生售价带分组倍率后，来源被改写为
+// "uterapi:/api/pricing#group=<name>"。它仍是自动价：失去分组授权时必须能被
+// MarkChannelPricingNeedsReviewForModels 清除，不能因来源前缀不识别而被当作
+// 人工价保护起来继续计费。
+func TestUterAPIGroupRatioSourceIsAutoDerived(t *testing.T) {
+	for _, source := range []string{
+		"uterapi:/api/pricing",
+		"uterapi:/api/pricing#group=Claude-max",
+		"uterapi:/api/pricing#group=Codex Pro",
+	} {
+		assert.True(t, IsAutoDerivedPricingSource(source), "source=%q", source)
+		assert.Equal(t, ChannelPricingOwnerAuto, PricingOwnerForSource(source), "source=%q", source)
+	}
+}
+
 // 人工价格必须靠显式所有权阻止自动同步覆盖，而不是继续猜测 Source 字符串。
 func TestPricingOwnerProtectsOperatorPriceFromSync(t *testing.T) {
 	setupChannelModelPricingDB(t)

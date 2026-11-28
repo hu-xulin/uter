@@ -114,6 +114,15 @@ func uterProviderDescriptor() UpstreamProvider {
 // selected by routing (or an explicit empty value when the channel has none).
 func ChannelPricingIdentityForRequest(channelType int, baseURL, deploymentID, modelName string) model.ChannelPricingIdentity {
 	provider := UpstreamProviderForChannel(channelType, baseURL).ID
+	// UterRoute (type 65) is New-API-compatible, so the capability matrix
+	// above intentionally reports the "uter" descriptor. Its channel pricing
+	// rows, however, are persisted by the isolated UterRoute sync under the
+	// "uterroute" provider key. Bill the request under the same key as the
+	// stored rows so selectChannelPricingRow can resolve an exact identity
+	// even when the channel has more than one pricing row.
+	if channelType == constant.ChannelTypeUterRoute {
+		provider = "uterroute"
+	}
 	region := ""
 	if provider == "alibaba-bailian" {
 		// Only a recognised workspace/intl/generic Beijing host yields a

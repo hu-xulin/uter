@@ -100,6 +100,7 @@ func TestSyncChannelMonitorCreateAndUpdate(t *testing.T) {
 	assert.NotEmpty(t, task.APIKeyEncrypted)
 	assert.NotContains(t, task.APIKeyEncrypted, "sk-test-key")
 	assert.Equal(t, 12, len(task.APIKeyFingerprint))
+	assert.False(t, task.Enabled, "auto-created monitor tasks must default to manual (opt-in)")
 
 	// Operator tunes monitor-specific settings; a channel edit must preserve them.
 	require.NoError(t, model.UpdateUpstreamMonitorTask(task, map[string]any{

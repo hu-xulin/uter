@@ -477,9 +477,13 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 			continue
 		}
 		records = append(records, model.ChannelOfficialPricingRecord{
-			ChannelId:         catalog.ChannelID,
-			Provider:          "alibaba-bailian",
-			ModelProvider:     firstNonEmpty(item.InferenceProvider, item.Provider, "aliyun-bailian"),
+			ChannelId: catalog.ChannelID,
+			Provider:  "alibaba-bailian",
+			// The official catalog provider (qwen, wan, happyhorse, ...) is the
+			// model family the operator sees. InferenceProvider is always
+			// aliyun-bailian and must only be a fallback, otherwise every family
+			// collapses into one indistinguishable value.
+			ModelProvider:     firstNonEmpty(item.Provider, item.InferenceProvider, "aliyun-bailian"),
 			Region:            string(catalog.Region),
 			ModelName:         name,
 			Currency:          normalized.Currency,

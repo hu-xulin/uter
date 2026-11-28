@@ -252,9 +252,13 @@ describe('PluginIcon image rendering', () => {
       const { container, unmount } = render(
         <PluginIcon plugin={{ key: 'sunoapi', name: 'SunoAPI' }} size={size} />
       )
-      const avatar = container.querySelector('[aria-hidden="true"]') as HTMLElement
+      const avatar = container.querySelector(
+        '[aria-hidden="true"]'
+      ) as HTMLElement
       expect(avatar).not.toBeNull()
-      expect(Number.parseFloat(avatar.style.fontSize)).toBeGreaterThanOrEqual(12)
+      expect(Number.parseFloat(avatar.style.fontSize)).toBeGreaterThanOrEqual(
+        12
+      )
       unmount()
     }
   })

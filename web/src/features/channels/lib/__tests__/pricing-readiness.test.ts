@@ -20,7 +20,10 @@ import { expect, test } from 'vitest'
 
 import type { ChannelModelPricingRecord } from '../../types'
 import {
+  PRICE_ANOMALY_CHANNEL_UNAVAILABLE,
+  PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
   filterModelsWithBillablePrice,
+  modelPriceAnomalies,
   summarizeSelectedPricingReadiness,
 } from '../pricing-readiness'
 
@@ -397,4 +400,71 @@ test('a review-only duplicate hides an otherwise configured upstream model', () 
   )
 
   expect(offered).toEqual([])
+})
+
+test('modelPriceAnomalies trusts explicit backend absence labels', () => {
+  const row = record('model-a', 'needs_review')
+  row.price_anomalies = [
+    PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
+    PRICE_ANOMALY_CHANNEL_UNAVAILABLE,
+  ]
+  expect(modelPriceAnomalies([row])).toEqual({
+    'model-a': [
+      PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
+      PRICE_ANOMALY_CHANNEL_UNAVAILABLE,
+    ],
+  })
+})
+
+test('modelPriceAnomalies keys aliases by the mapping representative so renamed models keep their label', () => {
+  const row = record('upstream-alias', 'needs_review')
+  row.price_anomalies = [PRICE_ANOMALY_OFFICIAL_UNAVAILABLE]
+  // The upstream name and the request name share one mapping component. The
+  // label must be keyed by the stable representative, otherwise a dialog that
+  // displays request names cannot look up the anomaly for a renamed model.
+  const mapping = JSON.stringify({ 'request-name': 'upstream-alias' })
+  const withMapping = modelPriceAnomalies([row], mapping)
+  const withoutMapping = modelPriceAnomalies([row])
+
+  expect(withMapping).toEqual({
+    'request-name': [PRICE_ANOMALY_OFFICIAL_UNAVAILABLE],
+  })
+  expect(withoutMapping).toEqual({
+    'upstream-alias': [PRICE_ANOMALY_OFFICIAL_UNAVAILABLE],
+  })
+})
+
+test('modelPriceAnomalies derives labels only from confirmed absence reasons', () => {
+  const confirmed = record('confirmed', 'needs_review', 'alibaba-bailian')
+  confirmed.pricing_source = 'bailian-channel'
+  confirmed.official = {
+    currency: 'CNY',
+    unit: 'per_1m_token',
+    tiers: [],
+    source: 'bailian-channel',
+    fetched_at: 100,
+    needs_review: true,
+    review_reasons: ['catalog lists no price'],
+  }
+  const failedLookup = record(
+    'failed-lookup',
+    'needs_review',
+    'alibaba-bailian'
+  )
+  failedLookup.official = {
+    currency: 'CNY',
+    unit: 'per_1m_token',
+    tiers: [],
+    source: 'bailian-channel',
+    fetched_at: 100,
+    needs_review: true,
+    review_reasons: ['CNY quote has no valid USD exchange rate'],
+  }
+
+  expect(modelPriceAnomalies([confirmed, failedLookup])).toEqual({
+    confirmed: [
+      PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
+      PRICE_ANOMALY_CHANNEL_UNAVAILABLE,
+    ],
+  })
 })

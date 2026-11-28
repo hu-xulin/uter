@@ -760,12 +760,12 @@ func TestFetchBailianModelsNeverFallsBackToBuiltInCatalogue(t *testing.T) {
 	require.Nil(t, models)
 }
 
-func TestFetchBailianModelsUsesWorkspaceModelList(t *testing.T) {
+func TestFetchBailianModelsUsesWorkspaceCatalogOnly(t *testing.T) {
 	requests := make(chan string, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests <- r.URL.Path
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"data":[{"id":"qwen-plus"},{"id":"qwen-max"}]}`))
+		_, _ = w.Write([]byte(`{"success":true,"output":{"total":2,"models":[{"model":"qwen-plus"},{"model":"qwen-max"}]}}`))
 	}))
 	defer server.Close()
 
@@ -777,8 +777,8 @@ func TestFetchBailianModelsUsesWorkspaceModelList(t *testing.T) {
 	}
 	models, err := fetchChannelUpstreamModelIDs(channel)
 	require.NoError(t, err)
-	require.Equal(t, []string{"qwen-plus", "qwen-max"}, models)
-	require.Equal(t, "/compatible-mode/v1/models", <-requests)
+	require.Equal(t, []string{"qwen-max", "qwen-plus"}, models)
+	require.Equal(t, "/api/v1/models", <-requests)
 }
 
 func TestResolveUterRouteModelFallbackUsesBuiltInCatalogue(t *testing.T) {
@@ -804,6 +804,33 @@ func TestResolveUterRouteModelFallbackPreservesErrorWhenEmpty(t *testing.T) {
 	require.Contains(t, err.Error(), "empty")
 }
 
+func TestFetchUterRouteModelsDoesNotUseGenericCatalogFallback(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.Create(&model.Model{
+		ModelName: "generic-only",
+		Status:    common.ChannelStatusEnabled,
+	}).Error)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "route pricing unavailable", http.StatusBadGateway)
+	}))
+	t.Cleanup(server.Close)
+
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+
+	baseURL := server.URL
+	channel := &model.Channel{
+		Type:    constant.ChannelTypeUterRoute,
+		Name:    "uter-route",
+		BaseURL: &baseURL,
+	}
+	models, err := fetchChannelUpstreamModelIDs(channel)
+	require.ErrorContains(t, err, "HTTP 502", "the generic built-in catalog must not mask a UterRoute live error")
+	require.Empty(t, models)
+}
+
 func TestResolveCatalogModelFallbackAppliesToAllChannels(t *testing.T) {
 	// 上游成功且有模型 → 主路径为准。
 	live := []string{"upstream-only"}
@@ -825,4 +852,75 @@ func TestResolveCatalogModelFallbackAppliesToAllChannels(t *testing.T) {
 	// 两者都没有 → 保留原始错误。
 	_, err = resolveCatalogModelFallback(nil, liveErr, nil)
 	require.ErrorIs(t, err, liveErr)
+}
+
+// 档位渠道绑定 default group，没有显式 upstream group。共享上游 key 偶发返回
+// 整账号目录时，模型发现入口必须按渠道名过滤出本族模型，避免 GPT 档位混入
+// claude-*、Claude 档位混入 gpt-*（built-in 全量目录回退同理）。
+func TestFetchChannelUpstreamModelIDsFiltersByChannelName(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[
+			{"id":"claude-sonnet-5"},
+			{"id":"gpt-6.2-sol"},
+			{"id":"claude-opus-5"},
+			{"id":"gpt-image-2"}
+		]}`))
+	}))
+	t.Cleanup(server.Close)
+
+	for _, tc := range []struct {
+		name string
+		want []string
+	}{
+		{name: "Claude-Basic", want: []string{"claude-sonnet-5", "claude-opus-5"}},
+		{name: "GPT-Max", want: []string{"gpt-6.2-sol", "gpt-image-2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			baseURL := server.URL
+			channel := &model.Channel{
+				Id:      9001,
+				Type:    constant.ChannelTypeNewAPI,
+				Name:    tc.name,
+				Key:     "test-key",
+				BaseURL: &baseURL,
+				Group:   "default",
+			}
+			got, err := fetchChannelUpstreamModelIDs(channel)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
+
+// The manual upstream-price-sync endpoint must reject Bailian channels. The
+// generic newapi path has no official-list context and would write supplier
+// quotes as official prices plus a placeholder tiered expression, poisoning
+// the pricing page. Bailian prices come from the dedicated catalog endpoints.
+func TestSyncChannelPricingFromUpstreamRejectsBailian(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	baseURL := "http://127.0.0.1:1"
+	channel := &model.Channel{
+		Type:    constant.ChannelTypeAli,
+		Name:    "bailian-manual-sync",
+		Key:     "sk-test",
+		BaseURL: &baseURL,
+		Status:  1,
+	}
+	require.NoError(t, db.Create(channel).Error)
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Params = gin.Params{{Key: "id", Value: fmt.Sprintf("%d", channel.Id)}}
+	ctx.Request = httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/channel/%d/upstream/prices/sync", channel.Id), nil)
+	SyncGenericChannelPricing(ctx)
+
+	var response struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	assert.False(t, response.Success)
+	assert.Contains(t, response.Message, "Bailian")
 }

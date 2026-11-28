@@ -240,7 +240,7 @@ func TestBailianPricingRecordsStayChannelScoped(t *testing.T) {
 	require.Len(t, records, 1)
 	assert.Equal(t, 5, records[0].ChannelId)
 	assert.Equal(t, "alibaba-bailian", records[0].Provider)
-	assert.Equal(t, "aliyun-bailian", records[0].ModelProvider)
+	assert.Equal(t, "qwen", records[0].ModelProvider)
 	assert.Contains(t, records[0].OfficialPricing, "qwen-plus")
 	assert.Empty(t, records[0].InternalPricing, "official sync must not create a sale price")
 

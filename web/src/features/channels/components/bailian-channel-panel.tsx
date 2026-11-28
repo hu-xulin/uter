@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw, Sparkles } from 'lucide-react'
-import { useMemo } from 'react'
+import { Info, RefreshCw, Sparkles } from 'lucide-react'
+import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -33,6 +33,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
@@ -67,6 +72,40 @@ function parseWorkspaceBase(baseUrl: string): {
     return { workspace: match[1], region: region?.value ?? 'cn-beijing' }
   }
   return { workspace: '', region: 'cn-beijing' }
+}
+
+type StatItemProps = {
+  label: string
+  value: ReactNode
+  help: string
+}
+
+function StatItem(props: StatItemProps) {
+  const { t } = useTranslation()
+  return (
+    <span className='inline-flex min-w-0 items-center gap-1'>
+      <span className='truncate'>{props.label}:</span>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-xs'
+              className='text-muted-foreground -my-1 size-5 shrink-0 p-0'
+              aria-label={t('About {{label}}', { label: props.label })}
+            >
+              <Info className='size-4' aria-hidden='true' />
+            </Button>
+          }
+        />
+        <TooltipContent className='max-w-xs whitespace-normal'>
+          {props.help}
+        </TooltipContent>
+      </Tooltip>
+      <span className='min-w-0'>{props.value}</span>
+    </span>
+  )
 }
 
 type BailianChannelPanelProps = {
@@ -147,6 +186,51 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
   } else if (status?.finished_at || scheduled?.finished_at) {
     bailianSyncLabel = t('Synced')
     bailianSyncVariant = 'default'
+  }
+
+  const help = {
+    actual: t(
+      'Actual models are the models currently configured on this channel after merging workspace discovery and task-plugin models.'
+    ),
+    catalog: t(
+      'Catalog models are the model entries returned by the upstream official model catalog.'
+    ),
+    matched: t(
+      'Matched models are channel models that have an exact or alias match in the official catalog.'
+    ),
+    prices: t(
+      "Channel prices are the official reference price entries found for this channel's models."
+    ),
+    created: t(
+      'Metadata created is the number of new local model metadata records written when the catalog was applied.'
+    ),
+    updated: t(
+      'Metadata updated is the number of existing local model metadata records refreshed when the catalog was applied.'
+    ),
+    records: t(
+      "Pricing records are channel pricing rows written from the catalog for this channel's models."
+    ),
+    scheduled: t(
+      'Scheduled sync shows the result of the latest scheduled upstream catalog sync.'
+    ),
+    scheduledModels: t(
+      'Scheduled models are the upstream catalog models processed by the latest scheduled sync.'
+    ),
+    written: t(
+      'Prices written is the number of channel price rows saved by the latest scheduled sync.'
+    ),
+    changes: t(
+      'Price changes is the number of channel prices whose values changed in the latest scheduled sync.'
+    ),
+    reviews: t(
+      'Reviews is the number of price changes queued for manual review by the latest scheduled sync.'
+    ),
+    due: t(
+      'Due channels is the number of provider channels whose sync interval had elapsed.'
+    ),
+    coverage: t(
+      'Catalog coverage is matched channel models divided by all channel models; unmatched models are absent from the official catalog.'
+    ),
   }
 
   return (
@@ -250,71 +334,103 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
             </p>
           ) : null}
           <div className='text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3'>
-            <span>
-              {t('Actual models')}: {status?.actual_models ?? 0}
-            </span>
-            <span>
-              {t('Catalog models')}: {status?.catalog_models ?? 0}
-            </span>
-            <span>
-              {t('Matched models')}: {status?.matched_models ?? 0}
-            </span>
-            <span>
-              {t('Channel prices')}: {status?.reference_prices ?? 0}
-            </span>
-            <span>
-              {t('Metadata created')}: {status?.metadata_created ?? 0}
-            </span>
-            <span>
-              {t('Metadata updated')}: {status?.metadata_updated ?? 0}
-            </span>
-            <span>
-              {t('Pricing records')}: {status?.pricing_records ?? 0}
-            </span>
+            <StatItem
+              label={t('Actual models')}
+              value={status?.actual_models ?? 0}
+              help={help.actual}
+            />
+            <StatItem
+              label={t('Catalog models')}
+              value={status?.catalog_models ?? 0}
+              help={help.catalog}
+            />
+            <StatItem
+              label={t('Matched models')}
+              value={status?.matched_models ?? 0}
+              help={help.matched}
+            />
+            <StatItem
+              label={t('Channel prices')}
+              value={status?.reference_prices ?? 0}
+              help={help.prices}
+            />
+            <StatItem
+              label={t('Metadata created')}
+              value={status?.metadata_created ?? 0}
+              help={help.created}
+            />
+            <StatItem
+              label={t('Metadata updated')}
+              value={status?.metadata_updated ?? 0}
+              help={help.updated}
+            />
+            <StatItem
+              label={t('Pricing records')}
+              value={status?.pricing_records ?? 0}
+              help={help.records}
+            />
           </div>
           {scheduled ? (
             <div className='text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 border-t pt-2 text-sm sm:grid-cols-3'>
-              <span className='flex items-center gap-1.5'>
-                {t('Scheduled sync')}:
-                <Badge variant={scheduled.success ? 'default' : 'warning'}>
-                  {t(scheduled.success ? 'Success' : 'Failed')}
-                </Badge>
-              </span>
-              <span>
-                {t('Models')}: {scheduled.models}
-              </span>
-              <span>
-                {t('Prices written')}: {scheduled.written}
-              </span>
-              <span>
-                {t('Price changes')}: {scheduled.changes}
-              </span>
-              <span>
-                {t('Reviews')}: {scheduled.reviews}
-              </span>
-              <span>
-                {t('Due channels')}: {scheduled.due_channels}
-              </span>
+              <StatItem
+                label={t('Scheduled sync')}
+                value={
+                  <Badge variant={scheduled.success ? 'default' : 'warning'}>
+                    {t(scheduled.success ? 'Success' : 'Failed')}
+                  </Badge>
+                }
+                help={help.scheduled}
+              />
+              <StatItem
+                label={t('Models')}
+                value={scheduled.models}
+                help={help.scheduledModels}
+              />
+              <StatItem
+                label={t('Prices written')}
+                value={scheduled.written}
+                help={help.written}
+              />
+              <StatItem
+                label={t('Price changes')}
+                value={scheduled.changes}
+                help={help.changes}
+              />
+              <StatItem
+                label={t('Reviews')}
+                value={scheduled.reviews}
+                help={help.reviews}
+              />
+              <StatItem
+                label={t('Due channels')}
+                value={scheduled.due_channels}
+                help={help.due}
+              />
             </div>
           ) : null}
 
           {coverageQuery.data ? (
             <div className='space-y-1.5 border-t pt-2'>
               <div className='flex flex-wrap items-center gap-2 text-sm'>
-                <span className='text-muted-foreground'>
-                  {t('Catalog coverage')}:
-                </span>
-                <Badge variant='outline'>
-                  {coverageQuery.data.matched} /{' '}
-                  {coverageQuery.data.channel_models}
-                </Badge>
-                {coverageQuery.data.unmatched > 0 ? (
-                  <Badge variant='warning'>
-                    {t('{{count}} unmatched', {
-                      count: coverageQuery.data.unmatched,
-                    })}
-                  </Badge>
-                ) : null}
+                <StatItem
+                  label={t('Catalog coverage')}
+                  value={
+                    <>
+                      <Badge variant='outline'>
+                        {coverageQuery.data.matched} /{' '}
+                        {coverageQuery.data.channel_models}
+                      </Badge>
+                      {coverageQuery.data.unmatched > 0 ? (
+                        <Badge variant='warning'>
+                          {t('{{count}} unmatched', {
+                            count: coverageQuery.data.unmatched,
+                          })}
+                        </Badge>
+                      ) : null}
+                    </>
+                  }
+                  help={help.coverage}
+                />
               </div>
               {coverageQuery.data.unmatched > 0 ? (
                 <ul className='text-muted-foreground space-y-0.5 text-sm'>

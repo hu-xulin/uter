@@ -451,6 +451,7 @@ export interface ChannelModelPricingRecord {
   upstream_quote?: ChannelUpstreamQuoteView
   internal?: ChannelInternalPricingView
   purchase?: ChannelPurchaseCostView
+  price_anomalies?: string[]
 }
 
 export interface ChannelModelPricingListResponse {

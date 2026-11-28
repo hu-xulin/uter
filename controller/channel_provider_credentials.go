@@ -47,6 +47,13 @@ type channelProviderCredentialFill struct {
 	UsedSavedKey bool
 	Mode         string
 	MultiKeyMode constant.MultiKeyMode
+	// UpstreamBillingGroup is the upstream billing group declared by the saved
+	// credential slot that supplied the key. It is intentionally distinct from
+	// the channel's downstream user group (Channel.Group): a generic type-64
+	// create must not confuse the two. Empty means the key came from the legacy
+	// top-level API key, which carries no slot group, so callers may fall back
+	// to their previous behaviour for compatibility.
+	UpstreamBillingGroup string
 }
 
 func applyChannelProviderCredentials(channel *model.Channel) error {
@@ -123,6 +130,10 @@ func applyChannelProviderCredentialsDetailed(channel *model.Channel) (channelPro
 				channel.Key = slot.Keys[0]
 			}
 			fill.UsedSavedKey = true
+			// The slot's group is the UPSTREAM billing group. Carry it out so a
+			// generic type-64 create never reuses the form's downstream group
+			// (Channel.Group) as the upstream billing group.
+			fill.UpstreamBillingGroup = strings.TrimSpace(slot.Group)
 		} else if credentials.APIKey != "" {
 			channel.Key = credentials.APIKey
 			fill.UsedSavedKey = true

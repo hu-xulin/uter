@@ -19,14 +19,13 @@ For commercial licensing, please contact support@uter.ai
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { PricingSidebar } from '../components/pricing-sidebar'
 import type { PricingChannel, PricingFacetModels, PricingModel } from '../types'
 
 const mockUseTheme = vi.fn(() => ({ resolvedTheme: 'light' }))
 vi.mock('@/context/theme-provider', () => ({
   useTheme: () => mockUseTheme(),
 }))
-
-import { PricingSidebar } from '../components/pricing-sidebar'
 
 function model(name: string, channels: string[]): PricingModel {
   return {

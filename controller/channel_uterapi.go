@@ -512,7 +512,12 @@ func syncUterAPIPricingAfterEdit(parent context.Context, channelID, restoreStatu
 		model.InitChannelCache()
 	}
 
-	written, _, _, _, syncErr := service.RefreshUterAPIChannelPricing(ctx, channel, group)
+	// A post-edit re-verification must re-derive the AUTO sale price under the
+	// new credentials/endpoint/models: the old price was authorized under the
+	// previous inputs. A periodic Refresh would write an empty sale price and
+	// clear the AUTO row, leaving the channel permanently disabled. Re-derive
+	// keeps operator/batch prices intact via the Upsert owner gate.
+	written, syncErr := service.ReverifyUterAPIChannelPricing(ctx, channel, group)
 	reason := ""
 	switch {
 	case syncErr != nil:

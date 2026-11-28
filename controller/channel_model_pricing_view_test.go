@@ -29,6 +29,14 @@ func TestChannelModelPricingViewExposesUterRouteQuote(t *testing.T) {
 	require.Equal(t, 0.5, view.UpstreamQuote.CachePerMillionUSD.Float64())
 }
 
+func TestChannelModelPricingViewExposesModelProvider(t *testing.T) {
+	view := channelModelPricingToView(model.ChannelModelPricing{
+		ChannelId: 11, ModelName: "happyhorse-1.0-t2v",
+		Provider: "alibaba-bailian", ModelProvider: "happyhorse",
+	})
+	require.Equal(t, "happyhorse", view.ModelProvider)
+}
+
 func TestChannelModelPricingViewFlagsStaleUpstreamPrice(t *testing.T) {
 	fresh := channelModelPricingToView(model.ChannelModelPricing{FetchedAt: time.Now().Unix()})
 	require.False(t, fresh.Stale)
@@ -228,4 +236,72 @@ func TestChannelModelPricingViewKeepsMediaAndThinkingQuoteFields(t *testing.T) {
 	require.InDelta(t, 4.0, textTier.ThinkingOutputPerMillionUSD.Float64(), 1e-9)
 	require.NotNil(t, textTier.ThinkingCachePerMillionUSD)
 	require.InDelta(t, 0.5, textTier.ThinkingCachePerMillionUSD.Float64(), 1e-9)
+}
+
+func TestChannelPricingAnomaliesOnlyForConfirmedAbsence(t *testing.T) {
+	tests := []struct {
+		name       string
+		source     string
+		fetchedAt  int64
+		reasons    []string
+		pricingSrc string
+		want       []string
+	}{
+		{
+			name: "bailian catalog has no price", source: "bailian-channel",
+			fetchedAt: 100, reasons: []string{"catalog lists no price"}, pricingSrc: "bailian-channel",
+			want: []string{priceAnomalyOfficialUnavailable, priceAnomalyChannelUnavailable},
+		},
+		{
+			name: "official help page has no price", source: "https://help.aliyun.com/pricing",
+			fetchedAt: 100, reasons: []string{"catalog lists no price"}, pricingSrc: "https://help.aliyun.com/pricing",
+			want: []string{priceAnomalyOfficialUnavailable},
+		},
+		{
+			name: "uterroute has no discount", source: "uterroute:/api/pricing",
+			fetchedAt: 100, reasons: []string{"NO_UPSTREAM_DISCOUNT"}, pricingSrc: "uterroute:/api/pricing",
+			want: []string{priceAnomalyChannelUnavailable},
+		},
+		{
+			name: "generic upstream has no ratio or price", source: "newapi:/api/pricing",
+			fetchedAt: 100, reasons: []string{"NO_USABLE_RATIO"}, pricingSrc: "newapi:/api/pricing",
+			want: []string{priceAnomalyOfficialUnavailable, priceAnomalyChannelUnavailable},
+		},
+		{
+			name: "our conversion failure is not confirmed absence", source: "bailian-channel",
+			fetchedAt: 100, reasons: []string{"CNY quote has no valid USD exchange rate"}, pricingSrc: "bailian-channel",
+			want: nil,
+		},
+		{
+			name: "failed lookup has no fetched evidence", source: "newapi:/api/pricing",
+			fetchedAt: 0, reasons: []string{"NO_USABLE_RATIO"}, pricingSrc: "newapi:/api/pricing",
+			want: nil,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			official := model.ChannelOfficialPricing{
+				Source: tt.source, FetchedAt: tt.fetchedAt, ReviewReasons: tt.reasons,
+			}
+			got := channelPricingAnomalies(model.ChannelModelPricing{
+				FetchedAt: 100, PricingSource: tt.pricingSrc,
+			}, &official)
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestChannelModelPricingViewExposesConfirmedAbsenceAnomalies(t *testing.T) {
+	normalized, err := common.Marshal(model.ChannelOfficialPricing{
+		Currency: "USD", Source: "bailian-channel", FetchedAt: 100,
+		NeedsReview: true, ReviewReasons: []string{"catalog lists no price"},
+	})
+	require.NoError(t, err)
+	view := channelModelPricingToView(model.ChannelModelPricing{
+		ChannelId: 12, ModelName: "unpriced-model", Provider: "alibaba-bailian",
+		NormalizedPricing: string(normalized), PricingSource: "bailian-channel", FetchedAt: 100,
+	})
+	require.Equal(t, []string{
+		priceAnomalyOfficialUnavailable, priceAnomalyChannelUnavailable,
+	}, view.PriceAnomalies)
 }

@@ -388,3 +388,53 @@
 - 本轮未主动执行 `git commit` / `git push`。期间并发会话推进了 `main` 与 `origin/main` 到 `7e93e9dc0`，其中已吸收本任务的部分后端修改；`git status` 仍显示本任务相关文件 `controller/channel.go`、`controller/channel_uterroute_flow_test.go`、`controller/channel_uterapi_flow_test.go`、`web/src/features/channels/api.ts`、`web/src/features/channels/components/drawers/channel-mutate-drawer.tsx`、`web/src/features/channels/components/bailian-channel-panel.tsx`、`web/src/features/channels/components/__tests__/bailian-channel-panel.test.tsx`、`docs/audits/UTER-SELECT-CHANNEL-PRICING-AUDIT-20261128.md` 处于工作区未提交状态。后续提交前必须逐文件核对并只暂存本任务预期文件。
 - 未 rebuild / 重启本地 3000 服务；需要运维授权，本轮没有 kill/restart 任何本地服务。
 - 未对生产数据库做写入验证；所有测试使用隔离内存数据库与 mock 上游。
+
+---
+
+## 十一、三渠道创建/编辑全流程复测与 Uter.api 售价身份缺陷修复（2026-11-28 20:xx GMT+8）
+
+### 11.1 范围与方法
+
+对阿里百炼（type 17）、Uter.api（type 64）、Uter Route（type 65）的创建与编辑全流程做当前工作树状态下的复测：逐步骤核对入参校验、凭据继承、模型发现、分组授权、价格抓取、落库门禁、别名重定向、异步重定价、状态恢复与缓存失效。先跑全量既有测试建立基线，再用独立审查定位既有测试未覆盖的路径，所有缺陷均以「先写失败用例 → 反向验证 → 修复转绿」的 TDD 方式处理。未改生产数据库、未 rebuild、未重启 3000，工作区并发 WIP 全程保留。
+
+### 11.2 测试基线（全绿）
+
+| 命令 | 退出码 | 结果 |
+|---|---:|---|
+| `GOWORK=off go test ./controller -run 'UterRoute\|UterAPI\|Bailian\|ChannelCreation\|FetchChannelUpstream\|ChannelDraft\|ValidateChannel\|SyncChannelPricing' -count=1 -v` | 0 | 105 PASS / 0 FAIL |
+| `GOWORK=off go test ./service -run 'UterRoute\|UterAPI\|Bailian\|ChannelPricing\|GenericUpstream\|NeedsReview' -count=1` | 0 | ok |
+| `GOWORK=off go test ./model -run 'ChannelPrice\|Pricing\|CrossCheck\|Bailian\|Baseline' -count=1` | 0 | ok |
+| `bunx vitest run src/features/channels --config vitest.config.ts` | 0 | 71 文件 / 644 用例全通过 |
+
+三渠道创建/编辑每一步的核心用例均在基线内：`TestUterRouteCreateFlow_StepByStep`、`TestUterRouteEditFlow_StepByStep`、`TestUterRouteEditFlow_MappingChangeMaterializesAliasPricing`、`TestCreateUterAPIChannels*`、`TestUpdateChannelUterAPI*`、`TestBailianCreateFlowModelListNeverLosesModels`、`TestBailianEditFlowPricesOperatorModelListNotCatalogList`，以及前端三套向导（各 6 步）与编辑态用例。
+
+### 11.3 确认并修复的缺陷
+
+| 编号 | 严重度 | 文件 | 根因与修复 | 回归验证 |
+|---|---|---|---|---|
+| T-11 | P1 | `model/channel_model_pricing.go` | 分组倍率非 1 时，`applyGroupRatioToRecord` 把 Uter.api 自动派生售价的来源改写为 `uterapi:/api/pricing#group=<name>`，但 `IsAutoDerivedPricingSource` 白名单只有 `uterapi-`、缺 `uterapi:`，导致该自动价被误判为 `OPERATOR`。后果：失去分组授权时 `MarkChannelPricingNeedsReviewForModels` 因 owner 非 AUTO 不清价，失权模型继续用旧价计费，违反 fail-closed。白名单补 `uterapi:` 前缀 | `TestUterAPIGroupRatioSourceIsAutoDerived`、`TestUterAPISyncClearsGroupRatioSourcePriceOnAuthRemoval`；去掉前缀后后者失败（售价残留），恢复后通过 |
+| T-12 | P1 | `service/uterapi_catalog.go`、`controller/channel_uterapi.go` | T-11 修复后 owner 由 OPERATOR 归位为 AUTO，暴露第二个缺陷：编辑换 key/endpoint/models/mapping 的后台重定价错误复用定时刷新语义 `RefreshUterAPIChannelPricing`（deriveSalePrice=false），其空 InternalPricing 经 Upsert 第 1251 行清掉 AUTO 售价，`unbillableChannelModels` 判全部不可计费，渠道在有效新 key 下永久停在 pending/disabled。新增 `ReverifyUterAPIChannelPricing`（deriveSalePrice=true、严格全 key 授权，与创建门禁一致），编辑路径改用它：重新派生 AUTO 售价，人工/批量/已审价由 Upsert owner 门保护不被覆盖 | `TestUterAPIEditRepricingKeepsAutoPriceAndRestoresEnabled`（端到端创建→改 key→后台重定价→恢复启用）、`TestUterAPIReverifyReDerivesSalePrice`（service 契约）；与既有 `TestUterAPIRefreshKeepsOfficialOnlyWhenSalePriceWasRemoved` 共同锁定「定时刷新不清价 / 编辑重验证重派生」的分工 |
+
+说明：T-11 与 T-12 是一个连锁缺陷。修复前两个错误相互抵消（错误 owner 恰好保护了售价不被编辑刷新清空），单修任一个都会暴露另一个，因此必须成对修复。
+
+### 11.4 复核后保留的既有契约 / 未修改疑点
+
+1. **审查提出的「编辑重定价无法恢复启用」单独不成立**：在修复前 owner=OPERATOR 的实际状态下，实测编辑换 key 后渠道正常恢复 status=1、售价保留。该疑点只在 T-11 修复使 owner 归位 AUTO 后才成为真实风险，已由 T-12 一并解决。
+2. **未修改疑点（需产品确认）**：泛型 `POST /api/channel` 创建 type=64 时，把表单的 `Channel.Group`（下游 token 用户组）当作上游计费组写入 `SetGenericUpstreamBillingGroup`。UI 专用向导明确区分下游 group 与上游 billing group，泛型路径将二者合一。但泛型路径无独立计费组字段、审计第十节 A-09 的门禁也沿用该 group，是否应改取系统设置中的独立上游组属产品语义权衡，本轮不臆测修改，留待确认。
+3. **定时刷新与编辑重验证分工**：`RefreshUterAPIChannelPricing` 保持「不清 AUTO 价、只更新官方/渠道报价」语义不变；仅编辑重验证走新的 `Reverify` 路径。既有刷新契约测试未改。
+
+### 11.5 验证命令与退出码
+
+| 命令 | 退出码 | 结果 |
+|---|---:|---|
+| `GOWORK=off go test ./model/ ./service/ ./controller/ -count=1` | 0 | 三包全通过（model 15.588s / service 23.291s / controller 121.312s） |
+| `bunx vitest run src/features/channels --config vitest.config.ts` | 0 | 71 文件 / 644 用例全通过（258.65s） |
+| `go vet ./model/ ./service/ ./controller/` | 0 | 无错误 |
+| `gofmt -l <6 个改动文件>` | 0 | 无输出（格式合规） |
+| `git diff --check <6 个改动文件>` | 0 | 无空白错误 |
+
+### 11.6 未完成项
+
+- 未执行 Playwright 真栈 E2E（`web/e2e/business/specs/channels-real-stack.spec.ts` 的 U3b/U4/B1 创建→回读→更新→删除闭环）：前置 Phase 2 隔离栈（:3100 + Redis 6380 + /tmp 隔离库副本）未启动，且红线禁止指向生产 :3000，需运维提供隔离栈后单独执行。
+- 未 rebuild / 未重启本地 3000；未对生产数据库写入验证。所有测试基于隔离内存 DB 与 mock 上游。
+- 未执行 `git commit` / `git push`；工作区仍有大量并发会话 WIP，提交前须逐文件核对并只暂存本任务改动文件。

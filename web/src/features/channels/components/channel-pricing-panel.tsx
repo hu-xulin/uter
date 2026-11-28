@@ -59,7 +59,10 @@ import {
 } from '../api'
 import { invalidatePricingQueries } from '../lib/channel-actions'
 import { PRICING_MODES } from '../lib/pricing-schedule'
-import { isUterRouteBaseUrl } from '../lib/uterroute'
+import {
+  isUterRouteBaseUrl,
+  isUterRouteConfiguredBaseUrl,
+} from '../lib/uterroute'
 import { ChannelModelPricingSection } from './channel-model-pricing-section'
 import { ChannelPricingScheduleSection } from './channel-pricing-schedule-section'
 
@@ -565,10 +568,12 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   })
 
   const normalizedBaseUrl = props.baseUrl.toLowerCase()
-  const isUterRoute = isUterRouteBaseUrl(
-    props.baseUrl,
-    uterRouteEndpointQuery.data?.host
-  )
+  const isUterRoute = uterRouteEndpointQuery.data?.base_url
+    ? isUterRouteConfiguredBaseUrl(
+        props.baseUrl,
+        uterRouteEndpointQuery.data.base_url
+      )
+    : isUterRouteBaseUrl(props.baseUrl, uterRouteEndpointQuery.data?.host)
   const isBailian =
     normalizedBaseUrl.includes('.maas.aliyuncs.com') ||
     normalizedBaseUrl.includes('dashscope')

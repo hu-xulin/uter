@@ -105,12 +105,7 @@ export function Pricing() {
     )
     return {
       ...view,
-      models: sortModels(
-        view.models,
-        sortBy,
-        view.officialPrices,
-        FILTER_ALL
-      ),
+      models: sortModels(view.models, sortBy, view.officialPrices, FILTER_ALL),
     }
   }, [filteredModels, channelFilter, officialPrices, sortBy])
 

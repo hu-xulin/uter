@@ -132,10 +132,11 @@ function BundledLegalDocument({
   // 永远成立并触发 Too many re-renders（React #301，与 NativeDocsView 同源）。
   // 这里只需在切换语言/文档时重置 Doc，用 ref 跟踪过渡，不参与渲染。
   const prevLoaderRef = useRef(loader)
-  if (prevLoaderRef.current !== loader) {
+  useEffect(() => {
+    if (prevLoaderRef.current === loader) return
     prevLoaderRef.current = loader
     setDoc(null)
-  }
+  }, [loader])
 
   useEffect(() => {
     if (!loader) return

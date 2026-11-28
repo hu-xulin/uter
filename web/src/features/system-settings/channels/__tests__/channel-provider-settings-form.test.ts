@@ -181,7 +181,10 @@ describe('applyChannelProviderMaskView', () => {
       },
       ...savedSlots.map((slot) => ({
         key: `channel_provider.subscription.slot_${slot.id}_api_key`,
-        value: `sk-${slot.group.replaceAll(/\W/g, '')}****key`,
+        // Use the exact shape MaskSecretValue emits (head4 + stars + tail4).
+        // The old fixture had letters in the star block and a `*.key` tail,
+        // which the backend can never generate.
+        value: `sk-${slot.id.slice(0, 1)}****${slot.group.replaceAll(/\W/g, '').slice(0, 4)}`,
       })),
     ]
 

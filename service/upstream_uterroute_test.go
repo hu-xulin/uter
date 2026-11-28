@@ -724,12 +724,11 @@ func TestUterRouteHistoricalSnapshotStaysReviewOnly(t *testing.T) {
 	require.Empty(t, internal)
 }
 
-// The 2026-11-25 operator decision authorizes billing from ratio-derived and
-// historical reference prices (ratio * $2/1M is the gateway's own charging
-// basis). Both the default state and an explicit "true" must make those rows
-// billable, while the provenance reason stays for audit.
+// 2026-11-28 起参考价计费默认 fail-closed：只有显式 truthy 配置才授权
+// ratio 推导 / 历史快照参考价计费（ratio * $2/1M 是网关自身计费基准）。
+// 授权后这些行可计费，但来源原因仍保留供审计。
 func TestUterRouteReferencePricesBillWhenAuthorized(t *testing.T) {
-	for _, optionValue := range []string{"", "true", "1", "yes", "on"} {
+	for _, optionValue := range []string{"true", "1", "yes", "on"} {
 		t.Run("option="+optionValue, func(t *testing.T) {
 			withReferenceBillingAuthorization(t, optionValue)
 
@@ -757,10 +756,9 @@ func TestUterRouteReferencePricesBillWhenAuthorized(t *testing.T) {
 	}
 }
 
-// The end-to-end path must produce configured records for reference rows once
-// authorized — this is what turns the 31 pending channel-1249 models billable
-// on the next upstream sync.
-func TestUterRouteSyncAuthorizesReferencePricesByDefault(t *testing.T) {
+// 参考价默认 fail-closed（2026-11-28 业务授权反转）：未显式授权时，ratio 推导
+// 与历史快照参考价必须保持待审，不得自动计费。只有显式 truthy 配置才授权。
+func TestUterRouteSyncRequiresExplicitReferencePriceAuthorization(t *testing.T) {
 	withReferenceBillingAuthorization(t, "")
 
 	ratio := func(v float64) *float64 { return &v }
@@ -785,10 +783,34 @@ func TestUterRouteSyncAuthorizesReferencePricesByDefault(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, records, 2)
 	for _, rec := range records {
-		require.NotEmpty(t, rec.InternalPricing, "%s must carry a billable price", rec.ModelName)
-		require.NotContains(t, rec.NormalizedPricing, `"needs_review":true`)
-		require.NotContains(t, rec.NormalizedPricing, "REFERENCE_PRICE_BILLING_NOT_AUTHORIZED")
+		require.Contains(t, rec.NormalizedPricing, "REFERENCE_PRICE_BILLING_NOT_AUTHORIZED",
+			"%s 未授权参考价必须保持待审", rec.ModelName)
+		require.Empty(t, rec.InternalPricing, "%s 未授权时不得携带可计费售价", rec.ModelName)
 	}
+}
+
+// 显式 truthy 配置仍可授权参考价计费（反转只改缺省，不改显式授权能力）。
+func TestUterRouteSyncHonorsExplicitReferencePriceAuthorization(t *testing.T) {
+	withReferenceBillingAuthorization(t, "true")
+
+	ratio := func(v float64) *float64 { return &v }
+	snapshot := &UpstreamSnapshot{
+		ProviderID: "uterroute", PriceBasis: UpstreamPriceBasisRatioOnly,
+		GroupRatio:      map[string]float64{"default": 1},
+		GroupGroupRatio: map[string]map[string]float64{"default": {"gemini": 0.6}},
+		Models: []UpstreamModelRecord{
+			{
+				ModelName: "gemini-3.5-flash", EnableGroups: []string{"gemini"},
+				PriceStatus: "DERIVED_FROM_RATIOS", ModelRatio: ratio(0.75),
+				OfficialPrice: &UpstreamPriceLine{Input: ratio(1.5), Output: ratio(9), Currency: "USD", Unit: "per_1m_token"},
+			},
+		},
+	}
+	records, err := UterRouteChannelPricingRecords(snapshot, 1249, []string{"gemini-3.5-flash"}, "default")
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	require.NotEmpty(t, records[0].InternalPricing, "显式授权后参考价应可计费")
+	require.NotContains(t, records[0].NormalizedPricing, "REFERENCE_PRICE_BILLING_NOT_AUTHORIZED")
 }
 
 func TestUterRouteExpressionKeepsAllTiersAndParksRatioReference(t *testing.T) {

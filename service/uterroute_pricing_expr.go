@@ -556,13 +556,26 @@ func uterRouteEnumValueFor(literal string, schema map[string]jsplugin.UsageField
 	return field, value, true
 }
 
+// uterRouteResolutionAliases 是上游探测值与插件枚举值之间受控的等价关系。
+//
+// MiniMax-H3 的上游规则同时用 "2k" 与 "2048" 指向插件声明的 "2K" 档。
+// 这里只登记这种已核实、且运行时事实值唯一的别名，避免把 "4K" 这类可能
+// 对应 3840/4096 的叫法一并猜成同一档。
+var uterRouteResolutionAliases = map[string]string{
+	"2k":   "2048",
+	"2048": "2k",
+}
+
 // uterRouteEnumTokenMatches 判断探测值能否代表一个枚举值。
 //
-// 规则刻意保守：只接受「完全相等」或「一方是另一方的整段数字前缀」。
+// 规则刻意保守：只接受「完全相等」「受控别名」或「一方是另一方的整段数字前缀」。
 // "1080" vs "1080p" 命中；"1080" vs "1080p30" 不命中（后者的数字前缀与
 // 前者相同但语义不同），因此还要求短的一方以数字结尾。
 func uterRouteEnumTokenMatches(needle, candidate string) bool {
 	if needle == candidate {
+		return true
+	}
+	if alias, ok := uterRouteResolutionAliases[needle]; ok && alias == candidate {
 		return true
 	}
 	shorter, longer := needle, candidate

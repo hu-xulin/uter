@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
@@ -69,6 +70,23 @@ func assertBillingRule(t *testing.T, channelID int, modelName string, params bil
 }
 
 func testUterRouteSyncMatrix(t *testing.T) {
+	// 参考价计费默认 fail-closed（2026-11-28 起）。本用例验证「operator 显式
+	// 授权后可计费」，因此显式设置 option，并在用例结束后恢复全局状态。
+	common.OptionMapRWMutex.Lock()
+	previous := common.OptionMap
+	clone := make(map[string]string, len(previous)+1)
+	for k, v := range previous {
+		clone[k] = v
+	}
+	clone[service.UterRouteReferencePriceBillingOption] = "true"
+	common.OptionMap = clone
+	common.OptionMapRWMutex.Unlock()
+	t.Cleanup(func() {
+		common.OptionMapRWMutex.Lock()
+		common.OptionMap = previous
+		common.OptionMapRWMutex.Unlock()
+	})
+
 	db := migrateProviderMatrixDB(t)
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		assert.Equal(t, "/api/pricing", request.URL.Path)

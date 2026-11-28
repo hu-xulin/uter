@@ -125,25 +125,27 @@ const UterRouteUpstreamURLOption = "UterRouteUpstreamBaseURL"
 // (`common.QuotaPerUnit = 500000`, i.e. $2/1M at ratio 1), so the reconstructed
 // price equals what the gateway actually charges, not a guess.
 //
-// Authorized by default (2026-11-25 operator decision); an explicit recognized
-// truthy value keeps that authorization and an explicit falsy value restores
-// the fail-closed review gate. Any unrecognized value is treated as a
-// configuration error and fails closed rather than silently authorizing
-// reconstructed prices. The flag only affects reference rows — it never
-// rewrites an operator-entered price, an expression price, or any other option,
-// and `NO_UPSTREAM_DISCOUNT` and other hard gates remain in force.
+// Fail-closed by default (2026-11-28 operator decision, superseding the earlier
+// 2026-11-25 default-authorized policy): ONLY an explicitly recognized truthy
+// value authorizes reconstructed-price billing. Unset, an explicit falsy value,
+// and any unrecognized value all keep the review gate in force, so a typo can
+// never silently re-enable billing. The flag only affects reference rows — it
+// never rewrites an operator-entered price, an expression price, or any other
+// option, and `NO_UPSTREAM_DISCOUNT` and other hard gates remain in force.
 const UterRouteReferencePriceBillingOption = "UterRouteReferencePriceBillingAuthorized"
 
 // uterRouteReferencePriceBillingAuthorized reports whether billing from
-// ratio-derived / historical reference prices is authorized. The documented
-// default is enabled; only an explicitly recognized value may change it.
+// ratio-derived / historical reference prices is authorized. The default is
+// fail-closed (2026-11-28 operator decision): only an explicitly recognized
+// truthy value authorizes reconstructed price billing. Unset, false, and any
+// unrecognized value all keep the review gate in force.
 func uterRouteReferencePriceBillingAuthorized() bool {
 	value := strings.ToLower(strings.TrimSpace(common.GetOption(UterRouteReferencePriceBillingOption)))
 	switch value {
-	case "", "1", "true", "yes", "on":
+	case "1", "true", "yes", "on":
 		return true
 	default:
-		// Includes false/0/no/off and any typo: fail closed on ambiguity.
+		// Includes "" (unset), false/0/no/off and any typo: fail closed.
 		return false
 	}
 }

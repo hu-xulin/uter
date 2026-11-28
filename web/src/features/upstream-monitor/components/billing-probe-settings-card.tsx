@@ -113,7 +113,11 @@ export function BillingProbeSettingsCard() {
             </div>
           </div>
         </div>
-        <Button type='submit' size='sm' disabled={updateOption.isPending}>
+        <Button
+          type='submit'
+          className='rounded-(--ds-radius-lg)'
+          disabled={updateOption.isPending}
+        >
           {t('Save')}
         </Button>
       </form>

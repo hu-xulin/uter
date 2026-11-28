@@ -141,7 +141,7 @@ func TestUterRouteLiveChannelPricesResolveChain(t *testing.T) {
 // Step 4 — end-to-end record generation with the real channel-1249 model list
 // and alias mapping. Every selected alias must map back to a priced row.
 func TestUterRouteLiveChannel1249RecordsComplete(t *testing.T) {
-	withReferenceBillingAuthorization(t, "") // authorized default
+	withReferenceBillingAuthorization(t, "true") // 显式授权（默认已 fail-closed）
 	snapshot := fetchLiveSnapshot(t)
 
 	channelModels := make([]string, 0, len(snapshot.Models))
@@ -181,7 +181,7 @@ func TestUterRouteLiveChannel1249RecordsComplete(t *testing.T) {
 
 // Step 5 — the billing rule produced for every record must actually execute.
 func TestUterRouteLiveBillingRulesExecute(t *testing.T) {
-	withReferenceBillingAuthorization(t, "") // authorized default
+	withReferenceBillingAuthorization(t, "true") // 显式授权（默认已 fail-closed）
 	snapshot := fetchLiveSnapshot(t)
 	channelModels := make([]string, 0, len(snapshot.Models))
 	for _, m := range snapshot.Models {

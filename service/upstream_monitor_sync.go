@@ -157,9 +157,12 @@ func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask,
 		Protocol:            UpstreamProtocolForChannel(channel.Type),
 		CheckIntervalMinute: defaultMonitorCheckInterval,
 		ProbeDepth:          UpstreamDepthStandard,
-		Enabled:             true,
-		Status:              "unknown",
-		LastVerdict:         "unknown",
+		// Monitoring is opt-in: auto-created tasks stay disabled until an
+		// operator explicitly enables them, so channel discovery never burns
+		// tokens on an unattended schedule.
+		Enabled:     false,
+		Status:      "unknown",
+		LastVerdict: "unknown",
 	}, nil
 }
 

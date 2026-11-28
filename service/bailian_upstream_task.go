@@ -99,6 +99,11 @@ func augmentBailianCatalogWithStoredModels(catalog *BailianCatalog, channelID in
 		if known[row.ModelName] || strings.TrimSpace(row.OfficialPricing) == "" {
 			continue
 		}
+		// A row older than the current snapshot may contain a quote that the
+		// latest official page no longer publishes. Never resurrect stale prices.
+		if !catalog.FetchedAt.IsZero() && row.FetchedAt < catalog.FetchedAt.Unix() {
+			continue
+		}
 		var item BailianModel
 		if err := common.UnmarshalJsonStr(row.OfficialPricing, &item); err != nil {
 			continue
@@ -124,13 +129,19 @@ func reapplyBailianCatalogPricingIfStale(channel *model.Channel) {
 	for _, name := range channel.GetModels() {
 		served[strings.TrimSpace(name)] = true
 	}
+	catalog := LoadBailianCatalogSnapshotForChannel(channel.Id)
+	currentSource := bailianCatalogSource
+	if catalog != nil && strings.TrimSpace(catalog.OfficialPricingSource) != "" {
+		currentSource = catalog.OfficialPricingSource
+	}
 	for _, row := range rows {
 		// Orphan rows outside the channel's model list are never rewritten, so
 		// they must not keep triggering a reapply on every tick.
 		if !served[row.ModelName] {
 			continue
 		}
-		if strings.TrimSpace(row.NormalizedPricing) != "" && row.PricingSource != bailianCatalogSource {
+		if strings.TrimSpace(row.NormalizedPricing) != "" &&
+			row.PricingSource != currentSource && row.PricingSource != bailianCatalogSource {
 			reapplyBailianCatalogPricing(channel)
 			return
 		}

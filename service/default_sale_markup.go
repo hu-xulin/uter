@@ -43,24 +43,26 @@ var defaultUterSaleMarkupDecimal = decimal.RequireFromString("1.10")
 // in "1e-5") and leave a partially scaled expression behind.
 var uterRouteScientificNotation = regexp.MustCompile(`[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+`)
 
-// Task-usage billing expressions for Bailian video models put the per-second
-// USD price inside a ternary chain that is the right operand of `u("seconds") *`:
+// Task-usage billing expressions for Bailian video and image models put the
+// per-unit USD price inside a ternary chain that is the right operand of a
+// usage fact:
 //
-//	u("seconds") * (u("resolution") == "1080P" ? 0.165026 : u("resolution") == "720P" ? 0.123769 : 0.0618845)
+//	u("seconds") * (u("resolution") == "1080P" ? 0.165026 : ...)
+//	u("image_count") * (u("output_image_type") == "qima_output_2k" ? 0.5 : 0.2)
 //
 // The literals following ?/:/ are real prices here, unlike the bare discount
 // multipliers deliberately left alone by the unit-coefficient pass. This
-// regex is anchored to the `u("seconds") * (` prefix so no other ternary
+// regex is anchored to the known usage-fact prefixes so no other ternary
 // constant in the expression can be touched.
-var usageSecondsMultiplyPrefix = regexp.MustCompile(`u\(\s*"seconds"\s*\)\s*\*\s*\(`)
+var usagePriceBranchPrefix = regexp.MustCompile(`u\(\s*"(?:seconds|image_count|input_image_count|output_image_count)"\s*\)\s*\*\s*\(`)
 var usageTernaryPriceLiteral = regexp.MustCompile(`([?:]\s*)([0-9]+(?:\.[0-9]+)?)`)
 
-// scaleUsageSecondsPriceBranches scales only the ternary price literals under
-// a `u("seconds") * (...)` operand. It returns false when either the operand
-// is absent or its parentheses are unbalanced, so callers fail closed instead
+// scaleUsagePriceBranches scales only the ternary price literals under a
+// known `u("<usage fact>") * (...)` operand. It returns false when no operand
+// is present or its parentheses are unbalanced, so callers fail closed instead
 // of rewriting a partially parsed expression.
-func scaleUsageSecondsPriceBranches(expr string, factor float64) (string, bool) {
-	locations := usageSecondsMultiplyPrefix.FindAllStringIndex(expr, -1)
+func scaleUsagePriceBranches(expr string, factor float64) (string, bool) {
+	locations := usagePriceBranchPrefix.FindAllStringIndex(expr, -1)
 	if len(locations) == 0 {
 		return expr, false
 	}
@@ -155,10 +157,10 @@ func scaleBillingExprByFactor(expr string, factor float64) (string, bool) {
 		}
 		return "(" + match[1] + ") * " + scaledValue
 	})
-	// Task-usage prices (`u("seconds") * (ternary resolution prices)`) have no
-	// identifier or fixed() coefficient for the passes above. Scale only the
-	// price literals inside that operand; conditions and thresholds stay put.
-	scaled, usageScaled := scaleUsageSecondsPriceBranches(scaled, factor)
+	// Task-usage prices (`u("seconds") * (...)` and image-count variants) have
+	// no identifier or fixed() coefficient for the passes above. Scale only
+	// the price literals inside that operand; conditions and thresholds stay.
+	scaled, usageScaled := scaleUsagePriceBranches(scaled, factor)
 	scaledAny = scaledAny || usageScaled
 	// Scale per-unit token coefficients in place. A bare request quantity such
 	// as `tier(...) * image_count` has no numeric coefficient and is left

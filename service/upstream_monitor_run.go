@@ -32,6 +32,13 @@ func RunAndPersistUpstreamMonitor(ctx context.Context, task *model.UpstreamMonit
 	if len(models) == 0 {
 		return nil, fmt.Errorf("no models configured for monitor task %d", task.Id)
 	}
+	// Cost policy: keep every text model but collapse image/video models to
+	// one probe per vendor/version, so a single run never pays repeatedly for
+	// equivalent generative models.
+	models = selectProbeModels(models)
+	if len(models) == 0 {
+		return nil, fmt.Errorf("no admissible models for monitor task %d after cost filtering", task.Id)
+	}
 
 	// The through-Uter billing leg is optional and fail-closed: without a
 	// configured probe token the report is static-only and says so explicitly.

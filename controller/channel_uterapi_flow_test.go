@@ -79,6 +79,50 @@ func TestAddChannelUterAPIServerFillsManagedCredentials(t *testing.T) {
 	)
 }
 
+// TestAddChannelUterAPIUsesSlotBillingGroupNotDownstreamGroup pins the
+// authorization-3 fix end to end: a generic type-64 create whose key comes from
+// a System Settings credential slot must record the SLOT's upstream billing
+// group, not the form's downstream user group. The dedicated wizard already
+// distinguishes the two; this closes the generic path.
+func TestAddChannelUterAPIUsesSlotBillingGroupNotDownstreamGroup(t *testing.T) {
+	setupUterAPIRecipeDB(t)
+	server := newUterAPISlotServer(t)
+	setChannelProviderOptionsForTest(t, map[string]string{
+		service.ChannelProviderSubscriptionAPIURLOption:                                            server.URL,
+		service.ChannelProviderCredentialSlotsOptionKey(service.ChannelProviderSubscriptionPrefix): `[{"id":"slot-claude","group":"Claude-稳定","mode":"single"}]`,
+		"channel_provider.subscription.slot_slot-claude_api_key":                                   "claude-key-1234",
+	})
+
+	// The form's downstream group is "default"; the slot's upstream billing
+	// group is "Claude-稳定". They must not be conflated.
+	recorder := postAddChannel(t, 1, common.RoleRootUser, `{
+		"mode": "single",
+		"channel": {
+			"name": "Uter.api generic slot group",
+			"type": 64,
+			"models": "claude-a",
+			"group": "default"
+		}
+	}`)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.Contains(t, recorder.Body.String(), `"success":true`)
+
+	var createdID int
+	all, err := model.GetAllChannels(0, 100, true, true)
+	require.NoError(t, err)
+	for _, channel := range all {
+		if channel.Name == "Uter.api generic slot group" {
+			createdID = channel.Id
+			break
+		}
+	}
+	require.Positive(t, createdID, "type-64 channel must be persisted")
+
+	waitForControllerBackgroundTasks(t)
+	assert.Equal(t, "Claude-稳定", service.GetGenericUpstreamBillingGroup(createdID),
+		"recorded upstream billing group must come from the slot, not the downstream form group")
+}
+
 // TestAddChannelUterAPIWithoutConfiguredBaseURLFails covers the failure branch:
 // a type-64 channel cannot be created when neither the form nor system settings
 // provide an upstream API address. No channel may be persisted.
@@ -269,4 +313,54 @@ func TestUterAPIModelMappingCycleIsRejected(t *testing.T) {
 	all, err := model.GetAllChannels(0, 100, true, true)
 	require.NoError(t, err)
 	assert.Empty(t, all, "a cyclic model mapping must not create a channel")
+}
+
+// 编辑换 key 后会触发异步重新定价。分组倍率非 1 时售价来源被改写为
+// "uterapi:/api/pricing#group=<name>"，它必须仍被识别为 AUTO 派生价，并以
+// 重新派生（而非清空）的方式验证。否则 Upsert 会清掉 AUTO 售价，使渠道在
+// 有效新 key 下永久停在 pending/disabled。
+func TestUterAPIEditRepricingKeepsAutoPriceAndRestoresEnabled(t *testing.T) {
+	setupUterAPIRecipeDB(t)
+	newUterAPISlotServer(t)
+
+	recorder := runUterAPICreate(t, `{"slots":[{"name":"reprice-claude","group":"Claude-max","keys":["claude-key"]}],"group":"default"}`)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.Contains(t, recorder.Body.String(), `"created":1`)
+
+	all, err := model.GetAllChannels(0, 100, true, true)
+	require.NoError(t, err)
+	var ch *model.Channel
+	for _, candidate := range all {
+		if candidate.Name == "reprice-claude" {
+			ch = candidate
+			break
+		}
+	}
+	require.NotNil(t, ch)
+
+	created, err := model.GetChannelModelPricingFor(model.ChannelPricingIdentity{ChannelId: ch.Id, ModelName: "claude-a"})
+	require.NoError(t, err)
+	require.NotEmpty(t, created.InternalPricing)
+	assert.Equal(t, model.ChannelPricingOwnerAuto, created.PricingOwner,
+		"分组倍率改写后的 Uter.api 售价仍是自动派生价")
+
+	base := ""
+	if ch.BaseURL != nil {
+		base = *ch.BaseURL
+	}
+	body := `{"id":` + strconv.Itoa(ch.Id) + `,"name":"reprice-claude","type":64,"base_url":"` + base +
+		`","key":"claude-key-new","models":"claude-a","group":"default"}`
+	updated := putUpdateChannel(t, 1, common.RoleRootUser, body)
+	require.Equal(t, http.StatusOK, updated.Code, updated.Body.String())
+	waitForControllerBackgroundTasks(t)
+
+	after, err := model.GetChannelById(ch.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusEnabled, after.Status, "有效 key 改后应恢复启用")
+	assert.Equal(t, dto.ChannelPricingModeScopedActive, after.GetOtherSettings().PricingMode)
+
+	row, err := model.GetChannelModelPricingFor(model.ChannelPricingIdentity{ChannelId: ch.Id, ModelName: "claude-a"})
+	require.NoError(t, err)
+	assert.NotEmpty(t, row.InternalPricing, "编辑重定价不应清除可计费售价")
+	assert.Equal(t, model.ChannelPricingOwnerAuto, row.PricingOwner)
 }

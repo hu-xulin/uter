@@ -36,3 +36,51 @@ export function resolveOfficialDisplayTier(
   if (!official) return undefined
   return official.tiers?.[0]
 }
+
+type PerUnitTier = Pick<ChannelOfficialPricingTier, 'unit'> & {
+  per_unit_usd?: number
+  raw_components?: Array<{ normalized_usd?: number }>
+}
+
+/**
+ * Resolve the per-second / per-image / per-call / per-minute amount a preview
+ * table may display.
+ *
+ * Multi-resolution catalog rows (video 720P/1080P, image 1K/2K) keep their
+ * authoritative amount in `raw_components[].normalized_usd` after the sync
+ * clears `per_unit_usd` when more than one resolution is present. Reading only
+ * `per_unit_usd` therefore renders a valid catalog price as "— · per second".
+ * This is a display-only fallback over already-normalized data: it never
+ * touches the billable internal price or the needs_review gate.
+ */
+export function resolveDisplayPerUnitUSD(
+  tier: PerUnitTier | undefined | null
+): number | undefined {
+  if (!tier) return undefined
+  if (typeof tier.per_unit_usd === 'number' && Number.isFinite(tier.per_unit_usd)) {
+    return tier.per_unit_usd
+  }
+  const components = tier.raw_components ?? []
+  for (const component of components) {
+    if (
+      typeof component.normalized_usd === 'number' &&
+      Number.isFinite(component.normalized_usd) &&
+      component.normalized_usd > 0
+    ) {
+      return component.normalized_usd
+    }
+  }
+  return undefined
+}
+
+/** True when the tier uses one of the flat per-unit billing dimensions. */
+export function isPerUnitTier(tier: PerUnitTier | undefined | null): boolean {
+  if (!tier) return false
+  return (
+    tier.unit === 'per_call' ||
+    tier.unit === 'per_second' ||
+    tier.unit === 'per_minute' ||
+    tier.unit === 'per_image'
+  )
+}
+

@@ -174,3 +174,22 @@ func TestBailianVideoSaleMarkupEndToEnd(t *testing.T) {
 	require.NoError(t, err)
 	assert.InDelta(t, base*DefaultUterSaleMarkup, got, 1e-6, "scaled=%s", pricing.BillingExpr)
 }
+
+// Image task prices also put USD literals inside usage-fact ternary branches.
+// If the scaling pass recognizes only `seconds`, qwen-image/z-image rows fail
+// closed in SeedBailianInternalPricing and stay unbillable at quota zero.
+func TestBailianImageExpressionSaleMarkup(t *testing.T) {
+	const expr = `tier("qwen-image", u("image_count") * (u("output_image_type") == "qima_output_2k" ? 0.5 : 0.2) + u("input_image_count") * (u("output_image_type") == "qima_output_2k" ? 0.3 : 0.1))`
+	scaled, ok := scaleBillingExprByFactor(expr, DefaultUterSaleMarkup)
+	require.True(t, ok, "image task price expression must be scalable")
+	require.NotEqual(t, expr, scaled)
+
+	in := billingexpr.RequestInput{Usage: map[string]any{
+		"image_count": 2.0, "input_image_count": 1.0, "output_image_type": "qima_output_1k",
+	}}
+	base, _, err := billingexpr.RunExprWithRequest(expr, billingexpr.TokenParams{}, in)
+	require.NoError(t, err)
+	got, _, err := billingexpr.RunExprWithRequest(scaled, billingexpr.TokenParams{}, in)
+	require.NoError(t, err)
+	assert.InDelta(t, base*DefaultUterSaleMarkup, got, 1e-6, "scaled=%s", scaled)
+}

@@ -47,7 +47,10 @@ import {
 } from '../api'
 import { canDisplayChannelPrice } from '../lib/channel-price-display'
 import { filterPricingRowsToPublishedAliases } from '../lib/model-mapping-validation'
-import { resolveOfficialDisplayTier } from '../lib/official-price-display'
+import {
+  resolveDisplayPerUnitUSD,
+  resolveOfficialDisplayTier,
+} from '../lib/official-price-display'
 import type {
   ChannelInternalPricingView,
   ChannelModelPricingRecord,
@@ -440,7 +443,7 @@ export function ChannelModelPricingSection(
       tier.unit === 'per_second' ||
       tier.unit === 'per_minute'
     ) {
-      return `${formatUsd(tier.per_unit_usd)} · ${unitLabel(tier.unit)}`
+      return `${formatUsd(resolveDisplayPerUnitUSD(tier))} · ${unitLabel(tier.unit)}`
     }
     const parts = [
       `${t('Input')} ${formatUsd(tier.input_per_million_usd)}`,

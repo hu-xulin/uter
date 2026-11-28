@@ -24,7 +24,7 @@ export function isUterRouteBaseUrl(
   baseUrl: string | null | undefined,
   configuredHost: string | null | undefined
 ): boolean {
-  const host = configuredHost?.trim().toLowerCase()
+  const host = configuredHost?.trim().toLowerCase().replace(/\.$/, '')
   if (!host) return false
   let raw = (baseUrl ?? '').trim().toLowerCase()
   if (!raw) return false
@@ -36,4 +36,30 @@ export function isUterRouteBaseUrl(
   } catch {
     return false
   }
+}
+
+/**
+ * Compares the full origin (scheme + host + port) instead of only the hostname.
+ * The console's endpoint query returns the configured Base URL, so using this
+ * helper keeps provider detection aligned with the backend's SSRF guard and
+ * prevents a different local port from being treated as Uter Route.
+ */
+export function isUterRouteConfiguredBaseUrl(
+  baseUrl: string | null | undefined,
+  configuredBaseUrl: string | null | undefined
+): boolean {
+  const origin = (value: string | null | undefined): string => {
+    let raw = (value ?? '').trim().toLowerCase()
+    if (!raw) return ''
+    if (!raw.includes('://')) raw = `https://${raw}`
+    try {
+      const parsed = new URL(raw)
+      if (!parsed.hostname) return ''
+      return `${parsed.protocol}//${parsed.host.replace(/\.$/, '')}`
+    } catch {
+      return ''
+    }
+  }
+  const want = origin(configuredBaseUrl)
+  return want !== '' && origin(baseUrl) === want
 }

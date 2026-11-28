@@ -136,6 +136,33 @@ test('百炼无 key 时不自动创建草稿', async () => {
   )
 })
 
+test('百炼填写密钥后未点击创建草稿仍不自动建草稿', async () => {
+  const user = userEvent.setup()
+  await pickBailian(user)
+
+  await user.click(screen.getByRole('combobox', { name: 'Add Mode' }))
+  await user.click(
+    await screen.findByRole('option', {
+      name: 'Multi-Key Mode (multiple keys, one channel)',
+    })
+  )
+  await user.click(screen.getByRole('combobox', { name: 'Multi-Key Strategy' }))
+  await user.click(await screen.findByRole('option', { name: 'Polling' }))
+  fireEvent.change(
+    screen.getByPlaceholderText('Enter one key per line for batch creation'),
+    { target: { value: 'sk-ws-a' } }
+  )
+
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await screen.findByRole('button', { name: 'Fetch from Upstream' })
+
+  expect(mocks.postSpy).not.toHaveBeenCalledWith(
+    '/api/channel/draft',
+    expect.anything(),
+    expect.anything()
+  )
+})
+
 test('百炼创建态支持三种密钥添加模式', async () => {
   const user = userEvent.setup()
   await pickBailian(user)
@@ -241,6 +268,53 @@ test('百炼编辑态价格目录为空时，从上游获取仍展示已发现�
 
   expect(
     await screen.findByRole('checkbox', { name: 'upstream-model' })
+  ).toBeVisible()
+  expect(
+    screen.queryByText('Models without a usable price are hidden.')
+  ).toBeNull()
+})
+
+test('百炼已有价格行时，从上游获取仍展示全部已发现模型', async () => {
+  const user = userEvent.setup()
+  const row = makeEditingChannel({
+    type: CHANNEL_TYPE_ALI,
+    name: 'Bailian partial price catalogue',
+    base_url: 'https://myws.cn-beijing.maas.aliyuncs.com/api/v1',
+    key: 'sk-existing',
+    models: 'existing-model',
+  })
+  mocks = setupWizardApiMocks({
+    editingRow: row,
+    pricingRows: [
+      {
+        channel_id: row.id,
+        model_name: 'priced-model',
+        provider: 'alibaba-bailian',
+        region: '',
+        deployment_id: '',
+        pricing_status: 'configured',
+        pricing_version: 'v1',
+      },
+    ],
+    extraGet: (url) =>
+      url === '/api/channel/fetch_models/42'
+        ? ['priced-model', 'unpriced-model']
+        : undefined,
+  })
+  render(<WizardHarness client={mocks.client} currentRow={row} />)
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Back to configuration' })
+  )
+  await screen.findByDisplayValue('Bailian partial price catalogue')
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await user.click(screen.getByRole('button', { name: 'Fetch from Upstream' }))
+
+  expect(
+    await screen.findByRole('checkbox', { name: 'priced-model' })
+  ).toBeVisible()
+  expect(
+    await screen.findByRole('checkbox', { name: 'unpriced-model' })
   ).toBeVisible()
   expect(
     screen.queryByText('Models without a usable price are hidden.')

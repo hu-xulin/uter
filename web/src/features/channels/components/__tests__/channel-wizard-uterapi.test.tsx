@@ -380,6 +380,23 @@ test('Uter.api 分组列表为空：分组下拉无可选项且无法创建', as
   )
 })
 
+test('Uter.api 分组查询失败：显示上游未配置提示与重试，而不是空分组', async () => {
+  const user = userEvent.setup()
+  mocks = setupWizardApiMocks({ groupsError: true })
+  await pickUterApi(user)
+
+  expect(
+    await screen.findByText(/Unable to load Uter\.api billing groups/)
+  ).toBeVisible()
+  expect(
+    screen.getByText(/Check that the Uter\.api upstream URL is configured/)
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('combobox', { name: 'Group' })
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+})
+
 test('Uter.api 价格预览返回空目录：Fetch prices 显示空状态', async () => {
   const user = userEvent.setup()
   mocks = setupWizardApiMocks({ pricePreviewItems: () => [] })

@@ -46,4 +46,11 @@ describe('billing probe settings card', () => {
       'if (pendingEnabled !== null && pendingEnabled !== serverEnabled)'
     )
   })
+
+  it('uses the same save button style contract as the homepage sign-in button', () => {
+    // 首页登录按钮 = 标准 Button（default 档）+ rounded-(--ds-radius-lg)。
+    // 保存按钮必须同档，不能退回 size='sm'（32px / 12px 小按钮）。
+    expect(source).toContain("className='rounded-(--ds-radius-lg)'")
+    expect(source).not.toContain("size='sm'")
+  })
 })

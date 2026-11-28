@@ -25,6 +25,10 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '@/lib/api'
 
 import { fetchModels } from '../../api'
+import {
+  PRICE_ANOMALY_CHANNEL_UNAVAILABLE,
+  PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
+} from '../../lib'
 import { ChannelsProvider } from '../channels-provider'
 import { FetchModelsDialog } from '../dialogs/fetch-models-dialog'
 import { UpstreamModelSelection } from '../upstream-model-selection'
@@ -180,6 +184,29 @@ test('the matching-model action only appears for a nonblank search and disappear
   expect(
     screen.getByRole('button', { name: 'Select all matching models' })
   ).toBeDisabled()
+})
+
+test('official sections group models by the page guide hierarchy', () => {
+  render(
+    <UpstreamModelSelection
+      models={['cosyvoice-v2', 'happyhorse-1.0-t2v']}
+      selected={[]}
+      existingModels={[]}
+      showChanges={false}
+      onChange={() => undefined}
+      providerByModel={{
+        'cosyvoice-v2': 'qwen-domain-model',
+        'happyhorse-1.0-t2v': 'happyhorse',
+      }}
+    />
+  )
+  expect(screen.getByText('语音合成')).toBeVisible()
+  expect(screen.getByRole('button', { name: /^CosyVoice \(1\)/ })).toBeVisible()
+  expect(screen.getByText('视频生成')).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: /^HappyHorse-文生视频 \(1\)/ })
+  ).toBeVisible()
+  expect(screen.queryByRole('button', { name: /^Other \(/ })).toBeNull()
 })
 
 test('selecting search results adds only matching models and retains the manual selection', async () => {
@@ -341,4 +368,29 @@ test('the category select-all checkbox shows the indeterminate state', async () 
   expect(selectAll).toBePartiallyChecked()
   expect(selectAll).toHaveAttribute('data-indeterminate')
   expect(selectAll.querySelector('.lucide-minus')).not.toBeNull()
+})
+
+test('confirmed price absences are labelled next to the model name', () => {
+  render(
+    <UpstreamModelSelection
+      models={['gpt-one', 'gpt-two']}
+      selected={[]}
+      existingModels={[]}
+      showChanges={false}
+      onChange={() => {}}
+      priceAnomalies={{
+        'gpt-one': [
+          PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
+          PRICE_ANOMALY_CHANNEL_UNAVAILABLE,
+        ],
+      }}
+    />
+  )
+
+  expect(
+    screen.getAllByLabelText('No official price (confirmed)')
+  ).toHaveLength(1)
+  expect(screen.getAllByLabelText('No channel price (confirmed)')).toHaveLength(
+    1
+  )
 })

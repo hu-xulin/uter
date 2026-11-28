@@ -487,3 +487,25 @@ func TestMultimodalEmbeddingResponse(t *testing.T) {
 		})
 	}
 }
+
+// Unsupported audio and Gemini formats are configuration/capability mismatches,
+// not upstream outages. A retryable 500 makes the relay probe unrelated
+// channels and hides the real cause; reject once with an actionable message.
+func TestUnsupportedAudioAndGeminiRequestsRejectWithoutRetry(t *testing.T) {
+	adaptor := &Adaptor{}
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "qwen-audio-3.1-tts-plus"}}
+
+	_, audioErr := adaptor.ConvertAudioRequest(nil, info, dto.AudioRequest{})
+	var audioAPI *types.NewAPIError
+	require.ErrorAs(t, audioErr, &audioAPI)
+	assert.Equal(t, http.StatusBadRequest, audioAPI.StatusCode)
+	assert.True(t, types.IsSkipRetryError(audioAPI))
+	assert.Contains(t, audioAPI.Error(), "audio")
+
+	_, geminiErr := adaptor.ConvertGeminiRequest(nil, info, &dto.GeminiChatRequest{})
+	var geminiAPI *types.NewAPIError
+	require.ErrorAs(t, geminiErr, &geminiAPI)
+	assert.Equal(t, http.StatusBadRequest, geminiAPI.StatusCode)
+	assert.True(t, types.IsSkipRetryError(geminiAPI))
+	assert.Contains(t, geminiAPI.Error(), "Gemini")
+}

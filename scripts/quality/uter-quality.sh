@@ -201,6 +201,10 @@ stage_security() {
       mark security "$tool" NOT_RUN "工具未安装（brew install $tool 后可启用）"
     fi
   done
+  # The gitleaks scratch tree contains historical source blobs that are not
+  # gofmt-clean. Park it in the OS temp dir after the scan so the next gate
+  # run's root-wide gofmt check does not report false positives.
+  clear_head_tree || true
   # 敏感文件入库抽查（红线：.env/*.db/logs 不进提交）
   local bad=""
   for pat in $UEQE_FORBIDDEN_PATTERNS; do

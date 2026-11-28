@@ -38,8 +38,11 @@ import {
 } from '@/components/ui/tooltip'
 
 import {
-  categorizeModels,
+  PRICE_ANOMALY_CHANNEL_UNAVAILABLE,
+  PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
+  categorizeModelsBySection,
   categorizeModelsWithRedirect,
+  type ModelSectionGroup,
   normalizeModelName,
 } from '../lib'
 
@@ -47,14 +50,6 @@ import {
 // 模型把抽屉整体撑长、需要多次滚动页面才能看到底部。
 const MODEL_LIST_SCROLL_CLASS =
   'max-h-[17.5rem] space-y-2 overflow-y-auto overscroll-contain'
-
-function sortedModelCategories(models: string[]): [string, string[]][] {
-  return Object.entries(categorizeModels(models)).sort(([a], [b]) => {
-    if (a === 'Other') return 1
-    if (b === 'Other') return -1
-    return a.localeCompare(b, undefined, { sensitivity: 'base' })
-  })
-}
 
 type ModelCategoryProps = {
   name: string
@@ -64,6 +59,7 @@ type ModelCategoryProps = {
   onChange: (models: string[]) => void
   onRedirectModel?: (model: string) => void
   aliases?: Record<string, string>
+  priceAnomalies?: Record<string, string[]>
 }
 
 function ModelCategory(props: ModelCategoryProps) {
@@ -149,6 +145,28 @@ function ModelCategory(props: ModelCategoryProps) {
                   {props.aliases[model]}
                 </Badge>
               )}
+              {(props.priceAnomalies?.[normalizeModelName(model)] ?? []).map(
+                (code) => {
+                  let label = ''
+                  if (code === PRICE_ANOMALY_OFFICIAL_UNAVAILABLE) {
+                    label = t('No official price (confirmed)')
+                  } else if (code === PRICE_ANOMALY_CHANNEL_UNAVAILABLE) {
+                    label = t('No channel price (confirmed)')
+                  }
+                  if (!label) return null
+                  return (
+                    <Badge
+                      key={code}
+                      variant='outline'
+                      aria-label={label}
+                      title={label}
+                      className='max-w-40 shrink-0 truncate font-normal'
+                    >
+                      {label}
+                    </Badge>
+                  )
+                }
+              )}
               {props.redirectOnly.has(normalizeModelName(model)) && (
                 <Tooltip>
                   <TooltipTrigger
@@ -180,6 +198,66 @@ function ModelCategory(props: ModelCategoryProps) {
   )
 }
 
+type ModelGroupsProps = {
+  models: string[]
+  selected: string[]
+  redirectOnly: Set<string>
+  onChange: (models: string[]) => void
+  onRedirectModel?: (model: string) => void
+  aliases?: Record<string, string>
+  priceAnomalies?: Record<string, string[]>
+  providerByModel?: Record<string, string>
+}
+
+function ModelGroups(props: ModelGroupsProps) {
+  const groups = categorizeModelsBySection(props.models, props.providerByModel)
+  const hasSections = groups.some((group) => group.secondary)
+
+  if (!hasSections) {
+    return groups.map((group) => (
+      <ModelCategory
+        key={group.primary}
+        name={group.primary}
+        models={group.models}
+        selected={props.selected}
+        redirectOnly={props.redirectOnly}
+        onChange={props.onChange}
+        onRedirectModel={props.onRedirectModel}
+        aliases={props.aliases}
+        priceAnomalies={props.priceAnomalies}
+      />
+    ))
+  }
+
+  const primaryGroups = new Map<string, ModelSectionGroup[]>()
+  for (const group of groups) {
+    const children = primaryGroups.get(group.primary) ?? []
+    children.push(group)
+    primaryGroups.set(group.primary, children)
+  }
+
+  return [...primaryGroups.entries()].map(([primary, children]) => (
+    <div key={primary} className='space-y-2'>
+      <div className='text-muted-foreground px-1 font-medium'>{primary}</div>
+      <div className='border-border ml-1 space-y-2 border-l pl-3'>
+        {children.map((group) => (
+          <ModelCategory
+            key={`${group.primary}/${group.secondary ?? ''}`}
+            name={group.secondary ?? group.primary}
+            models={group.models}
+            selected={props.selected}
+            redirectOnly={props.redirectOnly}
+            onChange={props.onChange}
+            onRedirectModel={props.onRedirectModel}
+            aliases={props.aliases}
+            priceAnomalies={props.priceAnomalies}
+          />
+        ))}
+      </div>
+    </div>
+  ))
+}
+
 type ChangeTab = 'new' | 'existing' | 'removed'
 
 type UpstreamModelSelectionProps = {
@@ -195,6 +273,10 @@ type UpstreamModelSelectionProps = {
   onRedirectModel?: (model: string) => void
   /** Upstream model name to the request name it is published under. */
   aliases?: Record<string, string>
+  /** Confirmed price absences by normalized model name. */
+  priceAnomalies?: Record<string, string[]>
+  /** Upstream model family from the catalog, keyed by normalized model name. */
+  providerByModel?: Record<string, string>
 }
 
 export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
@@ -365,34 +447,28 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
             )}
           </TabsList>
           <TabsContent value='new' className={MODEL_LIST_SCROLL_CLASS}>
-            {sortedModelCategories(categorized.added).map(([name, models]) => (
-              <ModelCategory
-                key={name}
-                name={name}
-                models={models}
-                selected={props.selected}
-                redirectOnly={categorized.redirectOnly}
-                onChange={props.onChange}
-                onRedirectModel={props.onRedirectModel}
-                aliases={props.aliases}
-              />
-            ))}
+            <ModelGroups
+              models={categorized.added}
+              selected={props.selected}
+              redirectOnly={categorized.redirectOnly}
+              onChange={props.onChange}
+              onRedirectModel={props.onRedirectModel}
+              aliases={props.aliases}
+              priceAnomalies={props.priceAnomalies}
+              providerByModel={props.providerByModel}
+            />
           </TabsContent>
           <TabsContent value='existing' className={MODEL_LIST_SCROLL_CLASS}>
-            {sortedModelCategories(categorized.existing).map(
-              ([name, models]) => (
-                <ModelCategory
-                  key={name}
-                  name={name}
-                  models={models}
-                  selected={props.selected}
-                  redirectOnly={categorized.redirectOnly}
-                  onChange={props.onChange}
-                  onRedirectModel={props.onRedirectModel}
-                  aliases={props.aliases}
-                />
-              )
-            )}
+            <ModelGroups
+              models={categorized.existing}
+              selected={props.selected}
+              redirectOnly={categorized.redirectOnly}
+              onChange={props.onChange}
+              onRedirectModel={props.onRedirectModel}
+              aliases={props.aliases}
+              priceAnomalies={props.priceAnomalies}
+              providerByModel={props.providerByModel}
+            />
           </TabsContent>
           {categorized.removed.length > 0 && (
             <TabsContent value='removed' className={MODEL_LIST_SCROLL_CLASS}>
@@ -409,24 +485,23 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
                 onChange={props.onChange}
                 onRedirectModel={props.onRedirectModel}
                 aliases={props.aliases}
+                priceAnomalies={props.priceAnomalies}
               />
             </TabsContent>
           )}
         </Tabs>
       ) : (
         <div className={MODEL_LIST_SCROLL_CLASS}>
-          {sortedModelCategories(categorized.filtered).map(([name, models]) => (
-            <ModelCategory
-              key={name}
-              name={name}
-              models={models}
-              selected={props.selected}
-              redirectOnly={categorized.redirectOnly}
-              onChange={props.onChange}
-              onRedirectModel={props.onRedirectModel}
-              aliases={props.aliases}
-            />
-          ))}
+          <ModelGroups
+            models={categorized.filtered}
+            selected={props.selected}
+            redirectOnly={categorized.redirectOnly}
+            onChange={props.onChange}
+            onRedirectModel={props.onRedirectModel}
+            aliases={props.aliases}
+            priceAnomalies={props.priceAnomalies}
+            providerByModel={props.providerByModel}
+          />
           {!categorized.filtered.length && (
             <p className='text-muted-foreground py-3 text-sm'>
               {t('No matching items')}

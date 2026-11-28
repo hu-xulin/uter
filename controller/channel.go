@@ -1087,8 +1087,16 @@ func AddChannel(c *gin.Context) {
 		uterAPIIDs = append(uterAPIIDs, ids[i])
 	}
 	if len(uterAPIIDs) > 0 {
+		// The upstream billing group must come from the System Settings
+		// credential slot that supplied the key, not from the form's downstream
+		// user group (Channel.Group). A legacy top-level key carries no slot
+		// group, so fall back to the form group for backwards compatibility.
+		upstreamGroup := credentialFill.UpstreamBillingGroup
+		if upstreamGroup == "" {
+			upstreamGroup = addChannelRequest.Channel.Group
+		}
 		goControllerTask(func() {
-			syncUterAPIPricingAfterGenericCreate(c.Request.Context(), uterAPIIDs, addChannelRequest.Channel.Group)
+			syncUterAPIPricingAfterGenericCreate(c.Request.Context(), uterAPIIDs, upstreamGroup)
 		})
 	}
 	data := gin.H{"ids": ids, "results": results}

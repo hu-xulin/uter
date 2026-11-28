@@ -29,6 +29,33 @@ func TestUterRouteOfficialPriceChangeDetection(t *testing.T) {
 	require.Empty(t, changed)
 }
 
+func TestUterRouteOfficialPriceChangeDetectsNonPrimaryTierChanges(t *testing.T) {
+	// 上游只改 output/cache 系数时，主输入价不变，但结算总价会变，必须触发重算。
+	tier := func(input, output float64) *model.ChannelPricingTier {
+		return &model.ChannelPricingTier{
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(&input),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(&output),
+		}
+	}
+	beforeTier := tier(10, 20)
+	afterTier := tier(10, 30)
+	before := map[string]channelOfficialPricePoint{
+		"model-x": {
+			official:    10,
+			channel:     8,
+			fingerprint: channelOfficialPriceFingerprint(beforeTier, beforeTier),
+		},
+	}
+	after := map[string]channelOfficialPricePoint{
+		"model-x": {
+			official:    10,
+			channel:     8,
+			fingerprint: channelOfficialPriceFingerprint(afterTier, beforeTier),
+		},
+	}
+	require.Equal(t, []string{"model-x"}, channelOfficialPriceChanged(before, after, []string{"model-x"}))
+}
+
 func TestUterRouteRepriceChangedChannelRespectsManualPrice(t *testing.T) {
 	setupBatchPricingDB(t)
 	_, err := model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{

@@ -29,7 +29,10 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ i18n: { language: mocks.language }, t: (k: string) => k }),
+  useTranslation: () => ({
+    i18n: { language: mocks.language },
+    t: (k: string) => k,
+  }),
 }))
 
 vi.mock('@/hooks/use-status', () => ({

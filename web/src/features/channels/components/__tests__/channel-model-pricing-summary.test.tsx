@@ -170,9 +170,7 @@ test('keeps Bailian third-party price as channel price only', async () => {
       'Not available'
     )
   )
-  expect(
-    screen.getByText(/Upstream channel price tiers \(1\)/)
-  ).toBeVisible()
+  expect(screen.getByText(/Upstream channel price tiers \(1\)/)).toBeVisible()
 })
 
 test('applies the same alias-only rule to a different channel mapping', async () => {

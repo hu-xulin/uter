@@ -42,6 +42,87 @@ export interface SelectedPricingReadiness {
 
 const MISSING = 'missing'
 
+export const PRICE_ANOMALY_OFFICIAL_UNAVAILABLE = 'OFFICIAL_PRICE_UNAVAILABLE'
+export const PRICE_ANOMALY_CHANNEL_UNAVAILABLE = 'CHANNEL_PRICE_UNAVAILABLE'
+
+// These reasons are emitted only after a price source was actually queried and
+// positively reported no price. Reasons such as a failed exchange-rate lookup
+// or an unsupported shape mean "we could not derive it", not "the channel has
+// no price", and must never become a label.
+const CONFIRMED_OFFICIAL_ABSENCE_REASONS = new Set([
+  'catalog lists no price',
+  'ABSENT_ABSOLUTE_PRICE',
+  'NO_USABLE_RATIO',
+])
+const CONFIRMED_CHANNEL_ABSENCE_REASONS = new Set([
+  'NO_UPSTREAM_DISCOUNT',
+  'NO_USABLE_RATIO',
+])
+
+/**
+ * Build a per-billing-identity label map for the upstream picker. A label is
+ * added only when the backend already exposed `price_anomalies` or when a
+ * successfully fetched official view carries an explicit "no price" reason.
+ * A missing row, failed request or derivation error stays unlabelled.
+ */
+export function modelPriceAnomalies(
+  records: ChannelModelPricingRecord[],
+  modelMapping?: string
+): Record<string, string[]> {
+  const mapping = parseReadinessMapping(modelMapping)
+  const byModel: Record<string, Set<string>> = {}
+  const add = (identity: string, code: string) => {
+    if (!byModel[identity]) byModel[identity] = new Set()
+    byModel[identity].add(code)
+  }
+  for (const record of records) {
+    const identity = billingIdentity(record.model_name, mapping)
+    if (!identity) continue
+    for (const code of record.price_anomalies ?? []) {
+      if (
+        code === PRICE_ANOMALY_OFFICIAL_UNAVAILABLE ||
+        code === PRICE_ANOMALY_CHANNEL_UNAVAILABLE
+      ) {
+        add(identity, code)
+      }
+    }
+    const official = record.official
+    if (!official || !official.fetched_at || !official.source) continue
+    const reasons = new Set(
+      (official.review_reasons ?? []).map((reason) => reason.trim())
+    )
+    const hasConfirmedOfficialAbsence = [
+      ...CONFIRMED_OFFICIAL_ABSENCE_REASONS,
+    ].some((reason) => reasons.has(reason))
+    const hasConfirmedChannelAbsence =
+      [...CONFIRMED_CHANNEL_ABSENCE_REASONS].some((reason) =>
+        reasons.has(reason)
+      ) ||
+      (reasons.has('catalog lists no price') &&
+        String(record.pricing_source || '')
+          .trim()
+          .toLowerCase() === 'bailian-channel')
+    if (hasConfirmedOfficialAbsence) {
+      add(identity, PRICE_ANOMALY_OFFICIAL_UNAVAILABLE)
+    }
+    if (hasConfirmedChannelAbsence) {
+      add(identity, PRICE_ANOMALY_CHANNEL_UNAVAILABLE)
+    }
+  }
+  const result: Record<string, string[]> = {}
+  for (const [identity, codes] of Object.entries(byModel)) {
+    result[identity] = [
+      ...(codes.has(PRICE_ANOMALY_OFFICIAL_UNAVAILABLE)
+        ? [PRICE_ANOMALY_OFFICIAL_UNAVAILABLE]
+        : []),
+      ...(codes.has(PRICE_ANOMALY_CHANNEL_UNAVAILABLE)
+        ? [PRICE_ANOMALY_CHANNEL_UNAVAILABLE]
+        : []),
+    ]
+  }
+  return result
+}
+
 // A configured row means the model can bill. Any other status (needs_review,
 // official_only, ...) has no sale price yet, so the model is not billable and
 // publishing would either block on the server or silently under-bill.

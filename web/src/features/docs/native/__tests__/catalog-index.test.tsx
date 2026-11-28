@@ -341,9 +341,9 @@ describe('ApiCatalog / AppsCatalog cards', () => {
       .find((a) =>
         (a.getAttribute('href') ?? '').includes('/docs/zh/api/ai-model-audio')
       )
-    const teaser = within(requireRenderedLink(card, 'audio card link')).getByText(
-      /原生OpenAI格式、原生Gemini格式/
-    )
+    const teaser = within(
+      requireRenderedLink(card, 'audio card link')
+    ).getByText(/原生OpenAI格式、原生Gemini格式/)
     // Short variant lists are padded from the child document so the card
     // teaser fills its two-line slot.
     expect(teaser.textContent).toContain('语音合成')

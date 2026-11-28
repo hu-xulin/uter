@@ -983,7 +983,7 @@ func IsAutoDerivedPricingSource(source string) bool {
 	source = strings.ToLower(strings.TrimSpace(source))
 	for _, prefix := range []string{
 		"uterroute-", "bailian-", "newapi-", "newapi:",
-		"generic-", "generic:", "uterapi-", "apiko-",
+		"generic-", "generic:", "uterapi-", "uterapi:", "apiko-",
 	} {
 		if strings.HasPrefix(source, prefix) {
 			return true

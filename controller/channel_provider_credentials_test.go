@@ -311,3 +311,45 @@ func TestApplyChannelProviderCredentialsUsesGroupedSlotMode(t *testing.T) {
 		})
 	}
 }
+
+// TestApplyChannelProviderCredentialsResolvesUpstreamBillingGroupFromSlot pins
+// the split between the form's downstream user group (Channel.Group) and the
+// upstream billing group stored on a System Settings credential slot. A generic
+// type-64 create must take the upstream billing group from the slot that
+// supplied the key, never from the downstream user group in the form.
+func TestApplyChannelProviderCredentialsResolvesUpstreamBillingGroupFromSlot(t *testing.T) {
+	initConsoleTestSecrets(t)
+	setChannelProviderOptionsForTest(t, map[string]string{
+		service.ChannelProviderCredentialSlotsOptionKey(service.ChannelProviderSubscriptionPrefix): `[{"id":"slot-claude","group":"Claude-稳定","mode":"single"}]`,
+		"channel_provider.subscription.slot_slot-claude_api_key":                                   "saved-claude-key",
+	})
+
+	// "default" is the downstream token user group from the create form, not
+	// the upstream billing group.
+	channel := &model.Channel{Type: constant.ChannelTypeUterAPI, Group: "default"}
+	fill, err := applyChannelProviderCredentialsDetailed(channel)
+	require.NoError(t, err)
+	require.True(t, fill.UsedSavedKey)
+	require.Equal(t, "saved-claude-key", channel.Key)
+	require.Equal(t, "Claude-稳定", fill.UpstreamBillingGroup,
+		"upstream billing group must come from the System Settings slot, not the form's downstream group")
+}
+
+// TestApplyChannelProviderCredentialsLeavesUpstreamBillingGroupEmptyForLegacyKey
+// keeps the legacy single-API-key deployment working: without a slot there is
+// no independent upstream billing group, so the generic create path may fall
+// back to the form group as before.
+func TestApplyChannelProviderCredentialsLeavesUpstreamBillingGroupEmptyForLegacyKey(t *testing.T) {
+	initConsoleTestSecrets(t)
+	setChannelProviderOptionsForTest(t, map[string]string{
+		service.ChannelProviderSubscriptionAPIKeyOption: "legacy-key",
+	})
+
+	channel := &model.Channel{Type: constant.ChannelTypeUterAPI, Group: "default"}
+	fill, err := applyChannelProviderCredentialsDetailed(channel)
+	require.NoError(t, err)
+	require.True(t, fill.UsedSavedKey)
+	require.Equal(t, "legacy-key", channel.Key)
+	require.Empty(t, fill.UpstreamBillingGroup,
+		"a legacy top-level key carries no slot group; caller keeps its fallback")
+}

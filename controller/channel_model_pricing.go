@@ -27,6 +27,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/service"
 )
@@ -112,7 +113,14 @@ type channelModelPricingView struct {
 	UpstreamQuote    *channelUpstreamQuoteView     `json:"upstream_quote,omitempty"`
 	Internal         *model.ChannelInternalPricing `json:"internal,omitempty"`
 	Purchase         *model.ChannelPurchaseCost    `json:"purchase,omitempty"`
+	// PriceAnomalies contains only confirmed absences, never a failed lookup.
+	PriceAnomalies []string `json:"price_anomalies,omitempty"`
 }
+
+const (
+	priceAnomalyOfficialUnavailable = "OFFICIAL_PRICE_UNAVAILABLE"
+	priceAnomalyChannelUnavailable  = "CHANNEL_PRICE_UNAVAILABLE"
+)
 
 // channelPricingStaleAfter is twice the default official sync interval: a
 // price that misses one scheduled refresh is flagged, not hidden.
@@ -171,11 +179,46 @@ func classifyOfficialPricingShape(official *model.ChannelOfficialPricing) (strin
 	}
 }
 
+// channelPricingAnomalies labels only absences that the upstream price sync
+// positively confirmed. A missing row, an unparseable payload, a failed fetch,
+// or a conversion/derivation error is deliberately left unlabelled so the UI
+// never tells the operator "the channel has no price" when the real problem is
+// that our own lookup failed.
+func channelPricingAnomalies(row model.ChannelModelPricing, official *model.ChannelOfficialPricing) []string {
+	if official == nil || official.FetchedAt <= 0 || row.FetchedAt <= 0 {
+		return nil
+	}
+	if strings.TrimSpace(official.Source) == "" {
+		return nil
+	}
+	reasons := make(map[string]bool, len(official.ReviewReasons))
+	for _, reason := range official.ReviewReasons {
+		reasons[strings.TrimSpace(reason)] = true
+	}
+	officialAbsent := reasons["catalog lists no price"] ||
+		reasons["ABSENT_ABSOLUTE_PRICE"] || reasons["NO_USABLE_RATIO"]
+	channelSource := strings.ToLower(strings.TrimSpace(row.PricingSource))
+	channelAbsent := reasons["NO_UPSTREAM_DISCOUNT"] || reasons["NO_USABLE_RATIO"] ||
+		(reasons["catalog lists no price"] && channelSource == "bailian-channel")
+	anomalies := make([]string, 0, 2)
+	if officialAbsent {
+		anomalies = append(anomalies, priceAnomalyOfficialUnavailable)
+	}
+	if channelAbsent {
+		anomalies = append(anomalies, priceAnomalyChannelUnavailable)
+	}
+	if len(anomalies) == 0 {
+		return nil
+	}
+	return anomalies
+}
+
 func channelModelPricingToView(row model.ChannelModelPricing) channelModelPricingView {
 	view := channelModelPricingView{
 		ChannelID:        row.ChannelId,
 		ModelName:        row.ModelName,
 		Provider:         row.Provider,
+		ModelProvider:    row.ModelProvider,
 		Region:           row.Region,
 		DeploymentID:     row.DeploymentId,
 		Currency:         row.Currency,
@@ -199,6 +242,7 @@ func channelModelPricingToView(row model.ChannelModelPricing) channelModelPricin
 		if err := common.UnmarshalJsonStr(row.NormalizedPricing, &official); err == nil {
 			view.Official = &official
 			view.PriceShape, view.PriceSupported = classifyOfficialPricingShape(&official)
+			view.PriceAnomalies = channelPricingAnomalies(row, &official)
 		}
 	}
 	view.UpstreamQuote = channelUpstreamQuote(row, view.Official)
@@ -684,6 +728,15 @@ func SyncGenericChannelPricing(c *gin.Context) {
 	channel, err := model.GetChannelById(channelID, true)
 	if err != nil || channel == nil {
 		common.ApiErrorT(c, "Channel not found")
+		return
+	}
+	// Bailian prices come from the operator-authorized help-center page and
+	// the channel catalog. The generic newapi path has no official-list context
+	// and writes supplier quotes plus a placeholder tiered expression, which
+	// poisons the pricing page. Reject it explicitly so a manual sync cannot
+	// recreate the double-identity rows.
+	if channel.Type == constant.ChannelTypeAli {
+		common.ApiErrorMsg(c, "Bailian channels must use the dedicated catalog price sync")
 		return
 	}
 	if strings.TrimSpace(channel.GetBaseURL()) == "" {

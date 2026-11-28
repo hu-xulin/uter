@@ -202,3 +202,40 @@ test('百炼面板 coverage 有未匹配模型时显示未匹配清单', async (
   expect(screen.getByText(/1 unmatched/)).toBeVisible()
   expect(screen.getByText(/qwen-unmatched/)).toBeVisible()
 })
+
+test('统计项提供说明按钮，悬停后显示该数字的来源', async () => {
+  const user = userEvent.setup()
+  status = {
+    synced: true,
+    post_create: {
+      finished_at: 1,
+      actual_models: 3,
+      catalog_models: 5,
+      matched_models: 3,
+      reference_prices: 2,
+      metadata_created: 1,
+      metadata_updated: 1,
+      pricing_records: 2,
+    },
+    scheduled: {
+      success: true,
+      finished_at: 1,
+      models: 5,
+      written: 2,
+      changes: 1,
+      reviews: 0,
+      due_channels: 1,
+    },
+  }
+  coverage = { matched: 3, channel_models: 3, unmatched: 0, models: [] }
+  renderPanel({ channelId: 88 })
+
+  await screen.findByText(/Catalog coverage/)
+  expect(await screen.findByText(/Scheduled sync/)).toBeVisible()
+  const helpButtons = await screen.findAllByRole('button', {
+    name: /^About /,
+  })
+  expect(helpButtons).toHaveLength(14)
+  await user.hover(helpButtons[0])
+  expect(await screen.findByText(/Actual models are the models/)).toBeVisible()
+})

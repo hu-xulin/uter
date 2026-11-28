@@ -1,0 +1,120 @@
+{
+  "schema": "UTER-VISUAL-DIFF-REVIEW-MANIFEST/1.0",
+  "generated_at": "2026-11-27T15:06:19+08:00",
+  "html": "docs/design-system/audit/VISUAL-DIFF-REVIEW-20261127.html",
+  "target": "http://localhost:3000",
+  "browser": "system Chrome (PLAYWRIGHT_CHANNEL=chrome)",
+  "viewports": [
+    "1440x900",
+    "390x844"
+  ],
+  "command": "PLAYWRIGHT_CHANNEL=chrome bunx playwright test --config e2e/visual/playwright.config.ts public.spec.ts --project=chromium",
+  "result": {
+    "total": 26,
+    "diff": 14,
+    "no_diff": 12,
+    "exit_code": 1
+  },
+  "diff_pages": [
+    {
+      "page": "about - desktop",
+      "diff_pixels": 35059,
+      "diff_ratio": 0.03,
+      "viewport": "desktop"
+    },
+    {
+      "page": "about - mobile",
+      "diff_pixels": 20450,
+      "diff_ratio": 0.07,
+      "viewport": "mobile"
+    },
+    {
+      "page": "pricing - desktop",
+      "diff_pixels": 37749,
+      "diff_ratio": 0.03,
+      "viewport": "desktop"
+    },
+    {
+      "page": "pricing - mobile",
+      "diff_pixels": 28460,
+      "diff_ratio": 0.09,
+      "viewport": "mobile"
+    },
+    {
+      "page": "rankings - desktop",
+      "diff_pixels": 37749,
+      "diff_ratio": 0.03,
+      "viewport": "desktop"
+    },
+    {
+      "page": "rankings - mobile",
+      "diff_pixels": 28460,
+      "diff_ratio": 0.09,
+      "viewport": "mobile"
+    },
+    {
+      "page": "sign-in - desktop",
+      "diff_pixels": 37749,
+      "diff_ratio": 0.03,
+      "viewport": "desktop"
+    },
+    {
+      "page": "sign-in - mobile",
+      "diff_pixels": 28460,
+      "diff_ratio": 0.09,
+      "viewport": "mobile"
+    },
+    {
+      "page": "privacy-policy - desktop",
+      "diff_pixels": 30739,
+      "diff_ratio": 0.03,
+      "viewport": "desktop"
+    },
+    {
+      "page": "privacy-policy - mobile",
+      "diff_pixels": 21291,
+      "diff_ratio": 0.07,
+      "viewport": "mobile"
+    },
+    {
+      "page": "user-agreement - desktop",
+      "diff_pixels": 32983,
+      "diff_ratio": 0.03,
+      "viewport": "desktop"
+    },
+    {
+      "page": "user-agreement - mobile",
+      "diff_pixels": 20592,
+      "diff_ratio": 0.07,
+      "viewport": "mobile"
+    },
+    {
+      "page": "recharge-agreement - desktop",
+      "diff_pixels": 35414,
+      "diff_ratio": 0.03,
+      "viewport": "desktop"
+    },
+    {
+      "page": "recharge-agreement - mobile",
+      "diff_pixels": 20858,
+      "diff_ratio": 0.07,
+      "viewport": "mobile"
+    }
+  ],
+  "no_diff_pages": [
+    "home - desktop",
+    "home - mobile",
+    "docs - desktop",
+    "docs - mobile",
+    "error-404 - desktop",
+    "error-404 - mobile",
+    "error-500 - desktop",
+    "error-500 - mobile",
+    "forgot-password - desktop",
+    "forgot-password - mobile",
+    "sign-up - desktop",
+    "sign-up - mobile"
+  ],
+  "note": "历史报告中的 26 张差异为 2026-11-16 旧 HEAD 数字；本次为 2026-11-27 当前 HEAD 实测，公开页 26 项中 14 项有真实像素差。原 11-27 全量 29 项失败系 Playwright 自带 chromium_headless_shell-1255 缺失，未生成任何 diff 图，故此前看不到图。",
+  "baseline_policy": "勾选仅导出决策，不自动更新基线；重冻结需单独授权。"
+}

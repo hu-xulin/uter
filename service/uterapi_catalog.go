@@ -240,6 +240,19 @@ func RefreshUterAPIChannelPricing(ctx context.Context, channel *model.Channel, g
 	return syncUterAPIChannelPricing(ctx, channel, group, false, false)
 }
 
+// ReverifyUterAPIChannelPricing is the post-edit re-verification path. Unlike a
+// periodic refresh it must re-derive the channel sale price after credentials,
+// endpoint, served models or redirect aliases changed: the previous AUTO price
+// was authorized under the old inputs and cannot be trusted. Re-derivation is
+// safe for operator/batch/approved prices because UpsertChannelOfficialPricing
+// keeps those owners untouched. Authorization is checked strictly across every
+// enabled key, matching the creation gate, so a replacement key that lost a
+// group or model cannot re-enable the channel.
+func ReverifyUterAPIChannelPricing(ctx context.Context, channel *model.Channel, group string) (int, error) {
+	written, _, _, _, err := syncUterAPIChannelPricing(ctx, channel, group, true, false)
+	return written, err
+}
+
 func syncUterAPIChannelPricing(
 	ctx context.Context,
 	channel *model.Channel,

@@ -1328,6 +1328,8 @@ func TestAlibabaOpenAIImageCountDerivationAndRender(t *testing.T) {
 			nil, 2, true},
 		{"fractional count retains the reservation", "wan2.6-t2i", map[string]any{"choices": twoImagesOneChoice}, map[string]any{"image_count": 1.5},
 			nil, 2, true},
+		{"count disagreeing with image payloads retains the reservation", "wan2.6-t2i", map[string]any{"choices": twoImagesOneChoice}, map[string]any{"image_count": 1},
+			nil, 2, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body := map[string]any{"request_id": "r", "output": tc.output}

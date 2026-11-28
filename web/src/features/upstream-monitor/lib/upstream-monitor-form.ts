@@ -73,7 +73,8 @@ export const UPSTREAM_MONITOR_FORM_DEFAULTS: UpstreamMonitorFormValues = {
   protocol: 'openai',
   check_interval_minute: 30,
   probe_depth: 'standard',
-  enabled: true,
+  // Monitoring is opt-in; an operator enables the schedule explicitly.
+  enabled: false,
 }
 
 function taskModels(task: UpstreamMonitorTask): string[] {

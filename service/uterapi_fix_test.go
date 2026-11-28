@@ -160,6 +160,39 @@ func TestUterAPIRefreshKeepsOfficialOnlyWhenSalePriceWasRemoved(t *testing.T) {
 	assert.Empty(t, rows[0].InternalPricing)
 }
 
+// 编辑重验证必须重新派生 AUTO 售价，与定时刷新「保持 official_only」的分工
+// 相反。否则分组倍率改写来源后 owner=AUTO，编辑重定价用 Refresh 会清空售价，
+// 使渠道永久停在 pending/disabled。
+func TestUterAPIReverifyReDerivesSalePrice(t *testing.T) {
+	db := setupUterAPIFixDB(t)
+	server := newUterAPIFixServer(t,
+		map[string]string{"sk-fix": uterAPIFixPricing},
+		map[string][]string{"sk-fix": {"model-a", "model-b"}},
+	)
+	common.OptionMap[UterAPIUpstreamURLOption] = server.URL
+	channel := newUterAPIFixChannel(db, server.URL, "model-a", "Group A")
+
+	// 先清掉售价，模拟 owner=AUTO 的行被上次 Refresh 清空后的状态。
+	_, _, _, err := SyncUterAPIChannelPricing(context.Background(), channel, "Group A")
+	require.NoError(t, err)
+	require.NoError(t, db.Model(&model.ChannelModelPricing{}).
+		Where("channel_id = ? AND model_name = ?", channel.Id, "model-a").
+		Updates(map[string]any{
+			"internal_pricing": "",
+			"pricing_owner":    "",
+			"pricing_status":   model.ChannelPricingStatusOfficialOnly,
+		}).Error)
+
+	written, err := ReverifyUterAPIChannelPricing(context.Background(), channel, "Group A")
+	require.NoError(t, err)
+	require.Equal(t, 1, written)
+	rows, err := model.ListChannelModelPricing(channel.Id)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.NotEmpty(t, rows[0].InternalPricing, "编辑重验证应重新派生可计费售价")
+	assert.Equal(t, model.ChannelPricingStatusConfigured, rows[0].PricingStatus)
+}
+
 func TestUterAPISyncParksModelWhoseGroupAuthorizationWasRemoved(t *testing.T) {
 	db := setupUterAPIFixDB(t)
 	payload := strings.Replace(uterAPIFixPricing,
@@ -199,6 +232,43 @@ func TestUterAPISyncParksModelWhoseGroupAuthorizationWasRemoved(t *testing.T) {
 	assert.NotEmpty(t, byName["model-a"].InternalPricing)
 	require.Equal(t, model.ChannelPricingStatusNeedsReview, byName["model-b"].PricingStatus)
 	assert.Empty(t, byName["model-b"].InternalPricing)
+}
+
+// 分组倍率非 1 时 Uter.api 售价来源被改写为 "uterapi:/api/pricing#group=..."。
+// 失去分组授权时该自动价必须被清除，不能因来源前缀不识别而被当作人工价保留。
+func TestUterAPISyncClearsGroupRatioSourcePriceOnAuthRemoval(t *testing.T) {
+	db := setupUterAPIFixDB(t)
+	payload := strings.Replace(uterAPIFixPricing,
+		`{"model_name":"model-b","enable_groups":["Group B"]`,
+		`{"model_name":"model-b","enable_groups":[]`, 1)
+	server := newUterAPIFixServer(t,
+		map[string]string{"sk-fix": payload},
+		map[string][]string{"sk-fix": {"model-a", "model-b"}},
+	)
+	common.OptionMap[UterAPIUpstreamURLOption] = server.URL
+	channel := newUterAPIFixChannel(db, server.URL, "model-b", "Group B")
+	require.NoError(t, db.Create(&model.ChannelModelPricing{
+		ChannelId:         channel.Id,
+		Provider:          "uterapi",
+		ModelName:         "model-b",
+		Currency:          "USD",
+		NormalizedPricing: `{"currency":"USD","unit":"expression","tiers":[{"range_name":"base","input_per_million_usd":3,"output_per_million_usd":15,"unit":"per_1m_token"}]}`,
+		InternalPricing:   `{"mode":"tiered_expr","billing_expr":"p * 3 * 0.7","source":"uterapi:/api/pricing#group=Group B","updated_at":1}`,
+		PricingSource:     "uterapi:/api/pricing",
+		PricingOwner:      model.ChannelPricingOwnerAuto,
+		PricingStatus:     model.ChannelPricingStatusConfigured,
+		FetchedAt:         1,
+		UpdatedAt:         1,
+		LifecycleStatus:   model.ChannelModelLifecycleActive,
+	}).Error)
+
+	// 唯一模型失权时同步返回错误（无法派生可售价），但清价/待审标记发生在
+	// 返回之前，fail-closed 仍必须生效。
+	_, _, _, _ = SyncUterAPIChannelPricing(context.Background(), channel, "Group B")
+	row, err := model.GetChannelModelPricingFor(model.ChannelPricingIdentity{ChannelId: channel.Id, ModelName: "model-b"})
+	require.NoError(t, err)
+	require.Equal(t, model.ChannelPricingStatusNeedsReview, row.PricingStatus)
+	assert.Empty(t, row.InternalPricing, "失权的自动价必须被清除，不得继续计费")
 }
 
 func TestPreviewUterAPIPriceCatalogUsesAuthenticatedCatalogWhenKeysProvided(t *testing.T) {

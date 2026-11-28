@@ -29,7 +29,11 @@ import {
   filterPricingRowsToSelectedModels,
   remapPricingRowsForPreview,
 } from '../lib/model-mapping-validation'
-import { resolveOfficialDisplayTier } from '../lib/official-price-display'
+import {
+  isPerUnitTier,
+  resolveDisplayPerUnitUSD,
+  resolveOfficialDisplayTier,
+} from '../lib/official-price-display'
 import type {
   ChannelModelPricingRecord,
   ChannelOfficialPricingTier,
@@ -75,13 +79,8 @@ function officialLabel(
   t: (key: string) => string
 ): string {
   if (!tier) return t('Not available')
-  if (
-    tier.unit === 'per_call' ||
-    tier.unit === 'per_second' ||
-    tier.unit === 'per_minute' ||
-    tier.unit === 'per_image'
-  ) {
-    return `${formatUsd(tier.per_unit_usd)} · ${unitLabel(tier.unit, t)}`
+  if (isPerUnitTier(tier)) {
+    return `${formatUsd(resolveDisplayPerUnitUSD(tier))} · ${unitLabel(tier.unit, t)}`
   }
   return `${formatUsd(tier.input_per_million_usd)} / ${formatUsd(tier.output_per_million_usd)}`
 }
@@ -91,13 +90,8 @@ function quoteLabel(
   t: (key: string) => string
 ): string {
   if (!quote) return t('Not available')
-  if (
-    quote.unit === 'per_call' ||
-    quote.unit === 'per_second' ||
-    quote.unit === 'per_minute' ||
-    quote.unit === 'per_image'
-  ) {
-    return `${formatUsd(quote.per_call_usd)} · ${unitLabel(quote.unit, t)}`
+  if (isPerUnitTier(quote)) {
+    return `${formatUsd(resolveDisplayPerUnitUSD(quote))} · ${unitLabel(quote.unit, t)}`
   }
   return `${formatUsd(quote.input_per_million_usd)} / ${formatUsd(quote.output_per_million_usd)}`
 }

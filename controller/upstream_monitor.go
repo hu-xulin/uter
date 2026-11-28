@@ -95,7 +95,9 @@ func normalizeUpstreamMonitorRequest(req *upstreamMonitorTaskRequest) error {
 		req.ProbeDepth = service.UpstreamDepthStandard
 	}
 	if req.Enabled == nil {
-		enabled := true
+		// Monitoring is opt-in. A client that omits enabled must get a manual
+		// task; automatic probing requires an explicit true from the caller.
+		enabled := false
 		req.Enabled = &enabled
 	}
 	return nil

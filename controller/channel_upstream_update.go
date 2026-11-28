@@ -450,6 +450,12 @@ func resolveUterRouteModelFallback(liveErr error, snapshot *service.UpstreamSnap
 // with models Uter already knows. The live result always wins when present.
 func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 	names, err := fetchChannelUpstreamModelIDsFromUpstream(channel)
+	// UterRoute owns a dedicated built-in snapshot fallback. The generic
+	// fallback below spans every vendor and would both mask a real routing
+	// error and leak unrelated families into this channel's selection list.
+	if channel != nil && channel.Type == constant.ChannelTypeUterRoute {
+		return names, err
+	}
 	// Bailian is workspace-scoped: the built-in Uter catalogue spans every
 	// vendor/region and produced the misleading 294-model list when a console
 	// URL or a throttled workspace endpoint was used. Surface the real result

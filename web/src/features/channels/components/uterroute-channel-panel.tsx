@@ -86,14 +86,27 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
   })
   const snapshot = snapshotQuery.data
   const summary = snapshot?.synced ? snapshot.summary : null
-  const discountGroups =
+  const currentGroup =
+    (snapshot?.synced ? snapshot.discount_group?.trim() : '') || 'default'
+  const publishedGroups =
     snapshot?.synced && snapshot.discount_groups?.length
       ? snapshot.discount_groups
-      : ['default']
-  const discountGroup =
-    pickedDiscountGroup ||
-    (snapshot?.synced ? snapshot.discount_group : undefined) ||
-    'default'
+      : []
+  // A channel can already be on a group the live snapshot stopped publishing.
+  // Keep that value selectable instead of rendering an empty controlled Select.
+  const discountGroups = [
+    ...new Set([
+      ...(publishedGroups.length ? publishedGroups : [currentGroup]),
+      currentGroup,
+    ]),
+  ]
+  const discountGroup = pickedDiscountGroup || currentGroup
+  const localizedFetchedAt = (() => {
+    const raw = summary?.fetched_at
+    if (!raw) return '—'
+    const parsed = new Date(raw)
+    return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleString()
+  })()
 
   const sync = useMutation({
     mutationFn: (groupOverride?: string) =>
@@ -175,10 +188,15 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
           value={discountGroup}
           onValueChange={(value) => {
             if (!value) return
+            const previousGroup = discountGroup
             setPickedDiscountGroup(value)
-            // A saved channel can re-price immediately; a draft without an id
-            // waits for the create flow's own sync.
-            if (props.channelId != null) sync.mutate(value)
+            // A failed re-price must not leave the dropdown showing a group
+            // that was never persisted.
+            if (props.channelId != null) {
+              sync.mutate(value, {
+                onError: () => setPickedDiscountGroup(previousGroup),
+              })
+            }
           }}
           disabled={sync.isPending || props.channelId == null}
         >
@@ -243,7 +261,7 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
               {t('Version')}: {summary.pricing_version || '—'}
             </span>
             <span>
-              {t('Synced at')}: {summary.fetched_at}
+              {t('Synced at')}: {localizedFetchedAt}
             </span>
             <span>
               {t('Price basis')}: {t(summary.price_basis)}

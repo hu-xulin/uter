@@ -244,9 +244,7 @@ function apiChildren(
   // Top-level API rows follow the same ordering as the API landing cards:
   // ascending Chinese title length (2 characters before 3), source order
   // for ties. Group children keep their own `_nav.json` order.
-  entries.sort(
-    (a, b) => compareApiTitleLength(a.id, b.id) || a.pos - b.pos
-  )
+  entries.sort((a, b) => compareApiTitleLength(a.id, b.id) || a.pos - b.pos)
   return entries.map((entry) => entry.node)
 }
 
@@ -266,7 +264,9 @@ function navigationChildren(
     items.sort((a, b) => appSortKey(a.id).localeCompare(appSortKey(b.id), 'en'))
   }
   return items.map((item) => ({
-    title: source.shortenAt ? shorten(item.title, source.shortenAt) : item.title,
+    title: source.shortenAt
+      ? shorten(item.title, source.shortenAt)
+      : item.title,
     url: `${root}/${item.id}`,
   }))
 }
@@ -695,7 +695,8 @@ export function catalogCards(
       return at < 0 ? Number.MAX_SAFE_INTEGER : at
     }
     return [...groupCards, ...standaloneCards].sort(
-      (a, b) => compareApiTitleLength(a.id, b.id) || orderOf(a.id) - orderOf(b.id)
+      (a, b) =>
+        compareApiTitleLength(a.id, b.id) || orderOf(a.id) - orderOf(b.id)
     )
   }
   return (SECTION_NAV.apps[locale] ?? [])
