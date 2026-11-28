@@ -1,20 +1,20 @@
 {
   "validator_id": "phase2.requirement_independent_validator",
-  "generated_at": "2026-11-27T16:01:34.191Z",
-  "execution_id": "UAP-EXEC-20261127160039-606797da",
-  "git_head": "4dad259bfd68903e70dc5fc5584ecde3e30f0542",
-  "worktree_fingerprint": "311ad1472eb999065684e25bff8dda52b57cd7b754d37f9b812ab436e9c1d90b",
+  "generated_at": "2026-11-28T15:55:33.062Z",
+  "execution_id": "UAP-EXEC-20261128155419-47267191",
+  "git_head": "1e89505588c9e69ca35c8399bcfe6b461af51321",
+  "worktree_fingerprint": "918dc263d58eaea17e1e07c280fa4f5dcb1ccbf7052e0ce7093bf414c784a5a1",
   "ok": true,
   "checks": [
     {
       "name": "execution_identity_present",
       "ok": true,
-      "detail": "UAP-EXEC-20261127160039-606797da @ 4dad259bfd68903e70dc5fc5584ecde3e30f0542"
+      "detail": "UAP-EXEC-20261128155419-47267191 @ 1e89505588c9e69ca35c8399bcfe6b461af51321"
     },
     {
       "name": "states_line_matches_matrix",
       "ok": true,
-      "detail": "derived={\"VERIFIED\":128,\"NOT_VERIFIED\":410,\"BLOCKED\":0,\"NOT_APPLICABLE\":0} emitted={\"VERIFIED\":128,\"NOT_VERIFIED\":410,\"BLOCKED\":0,\"NOT_APPLICABLE\":0}"
+      "detail": "derived={\"VERIFIED\":129,\"NOT_VERIFIED\":409,\"BLOCKED\":0,\"NOT_APPLICABLE\":0} emitted={\"VERIFIED\":129,\"NOT_VERIFIED\":409,\"BLOCKED\":0,\"NOT_APPLICABLE\":0}"
     },
     {
       "name": "registered_requirement_catalog_available",
@@ -58,6 +58,16 @@
     },
     {
       "name": "verified_UAP-00-001-REQ-009_has_real_actual_result",
+      "ok": true,
+      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
+    },
+    {
+      "name": "verified_UAP-00-001-REQ-010_has_evidence_refs",
+      "ok": true,
+      "detail": "1 refs"
+    },
+    {
+      "name": "verified_UAP-00-001-REQ-010_has_real_actual_result",
       "ok": true,
       "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
     },
@@ -1314,12 +1324,12 @@
     {
       "name": "verified_evidence_all_hash_bound",
       "ok": true,
-      "detail": "128 valid evidence refs / 128 VERIFIED rows"
+      "detail": "129 valid evidence refs / 129 VERIFIED rows"
     },
     {
       "name": "no_blanket_pass",
       "ok": true,
-      "detail": "128 VERIFIED rows, 128 distinct assertion keys"
+      "detail": "129 VERIFIED rows, 129 distinct assertion keys"
     },
     {
       "name": "all_non_verified_have_reason",
@@ -1329,12 +1339,12 @@
   ],
   "problems": [],
   "derived_states": {
-    "VERIFIED": 128,
-    "NOT_VERIFIED": 410,
+    "VERIFIED": 129,
+    "NOT_VERIFIED": 409,
     "BLOCKED": 0,
     "NOT_APPLICABLE": 0
   },
-  "checked_evidence_refs": 128,
-  "verified_rows": 128,
+  "checked_evidence_refs": 129,
+  "verified_rows": 129,
   "integrity_rule": "re-derive 4-state counts + recompute every VERIFIED evidence sha256 from disk + re-check execution binding + distinct assertions; fail closed on any disagreement"
 }

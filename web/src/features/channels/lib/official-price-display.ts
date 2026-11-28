@@ -57,7 +57,10 @@ export function resolveDisplayPerUnitUSD(
   tier: PerUnitTier | undefined | null
 ): number | undefined {
   if (!tier) return undefined
-  if (typeof tier.per_unit_usd === 'number' && Number.isFinite(tier.per_unit_usd)) {
+  if (
+    typeof tier.per_unit_usd === 'number' &&
+    Number.isFinite(tier.per_unit_usd)
+  ) {
     return tier.per_unit_usd
   }
   const components = tier.raw_components ?? []
@@ -83,4 +86,3 @@ export function isPerUnitTier(tier: PerUnitTier | undefined | null): boolean {
     tier.unit === 'per_image'
   )
 }
-

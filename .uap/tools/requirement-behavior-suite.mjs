@@ -812,7 +812,7 @@ export const CHECKS = Object.freeze([
   {
     id: 'UAP-00-001-REQ-010', group: 'node',
     behavior: '配置/规范/代码/验证结果可追溯：honesty「注册规范派生的矩阵完整性」真实 ok',
-    verify: (ctx) => commandAssertion(ctx, 'honesty', '矩阵完整性：注册规范派生的全部 ID 唯一、每个 VERIFIED 都有证据与真实结果', 'not ok',
+    verify: (ctx) => commandAssertion(ctx, 'honesty', '矩阵完整性：与当前注册规范派生的全部要求精确一致、ID 唯一', 'not ok',
       'node --test requirement-honesty: 注册规范派生的矩阵完整性 (match by name)'),
   },
 
