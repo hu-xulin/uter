@@ -487,8 +487,14 @@ async function cmdAudit() {
     catch (error) { missing.push(`financial-simulation threw: ${error.message}`); }
   }
 
-  writeJSON(reportPath('AUDIT-REPORT.json'), { generated_at: nowISO(), registry: { ok: registry.ok, findings: registry.findings.length }, audit, financial, missing_tools: missing });
-  if (financial) writeJSON(reportPath('FINANCIAL-INTEGRITY.json'), financial);
+  writeJSON(reportPath('AUDIT-REPORT.json'), bindExecution({
+    generated_at: nowISO(),
+    registry: { ok: registry.ok, findings: registry.findings.length },
+    audit,
+    financial,
+    missing_tools: missing,
+  }));
+  if (financial) writeJSON(reportPath('FINANCIAL-INTEGRITY.json'), bindExecution(financial));
   // Fresh validation results: building the defect registry from a STALE
   // VALIDATION-RESULTS.json would register defects that no longer exist and
   // miss ones that do. The audit therefore runs the validators itself.
@@ -499,7 +505,7 @@ async function cmdAudit() {
     exit_code: validation.fail === 0 && validation.blocked === 0 ? 0 : 1,
   }));
   const defects = buildDefectRegistry({ audit, financial, registry, validation });
-  writeJSON(FILES.defects, defects);
+  writeJSON(FILES.defects, bindExecution(defects));
 
   const data = {
     generated_at: nowISO(),

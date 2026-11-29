@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
+import { verifyAuditEvidenceIdentity } from '../workflows/index.mjs'
+
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')
 
@@ -44,13 +46,14 @@ test('UAP evidence-producing steps run even when an earlier gate fails', () => {
   }
 })
 
-test('visual snapshots run on the platform for which committed baselines exist', () => {
+test('visual snapshots run on the Intel macOS platform for which committed baselines exist', () => {
   const start = workflow.indexOf('  uap-governance:')
   const end = workflow.indexOf('\n  ueqe-review:', start)
   assert.notEqual(start, -1)
   assert.notEqual(end, -1)
   const job = workflow.slice(start, end)
-  assert.ok(job.includes('runs-on: macos-15'))
+  assert.ok(job.includes('runs-on: macos-15-intel'))
+  assert.ok(job.includes('test "$arch" = "x86_64"'))
   assert.ok(job.includes('bunx playwright install chromium'))
   assert.ok(!job.includes('playwright install --with-deps'))
   const snapshots = join(root, 'web/e2e/visual/public.spec.ts-snapshots')
@@ -98,4 +101,47 @@ test('CI publishes the canonical UDS gate evidence and TAP failure identities', 
   assert.ok(workflow.includes("read('docs/design-system/GATE-EVIDENCE.json')"))
   assert.match(workflow, /^\s+docs\/design-system\/GATE-EVIDENCE\.json$/m)
   assert.ok(workflow.includes('report.failed_tests ?? []'))
+})
+
+
+test('full audit rebuilds execution-bound reports instead of reusing the prior defect registry', () => {
+  const workflowSource = readFileSync(join(root, '.uap/workflows/index.mjs'), 'utf8')
+  const cliSource = readFileSync(join(root, '.uap/bin/uap.mjs'), 'utf8')
+  const knip = readFileSync(join(root, 'web/knip.jsonc'), 'utf8')
+  assert.match(workflowSource, /args:\s*\['\.uap\/bin\/uap\.mjs',\s*'audit'\]/)
+  assert.match(workflowSource, /verifyAuditEvidenceIdentity\(reports, expectedExecution, auditStartedAt\)/)
+  assert.match(cliSource, /writeJSON\(reportPath\('AUDIT-REPORT\.json'\), bindExecution\(/)
+  assert.match(cliSource, /writeJSON\(reportPath\('FINANCIAL-INTEGRITY\.json'\), bindExecution\(/)
+  assert.match(cliSource, /writeJSON\(FILES\.defects, bindExecution\(/)
+  assert.ok(knip.includes('"check_legal_pages.mjs"'))
+})
+
+test('audit report set must be fresh and bound to one current execution', () => {
+  const expected = {
+    execution_id: 'UAP-EXEC-CURRENT',
+    git_head: 'a'.repeat(40),
+    worktree_fingerprint: 'b'.repeat(64),
+    environment_fingerprint: 'c'.repeat(64),
+  }
+  const generatedAt = '2026-11-29T01:00:00.000Z'
+  const makeReport = () => ({ ...expected, generated_at: generatedAt })
+  const reports = {
+    audit: makeReport(),
+    financial: { ...makeReport(), simulated_only: true },
+    validation: makeReport(),
+    defects: makeReport(),
+  }
+  assert.equal(verifyAuditEvidenceIdentity(reports, expected, '2026-11-29T00:59:59.000Z').ok, true)
+
+  const stale = structuredClone(reports)
+  stale.audit.execution_id = 'UAP-EXEC-OLD'
+  assert.equal(verifyAuditEvidenceIdentity(stale, expected, '2026-11-29T00:59:59.000Z').ok, false)
+
+  const oldTimestamp = structuredClone(reports)
+  oldTimestamp.defects.generated_at = '2026-11-28T23:59:00.000Z'
+  assert.equal(verifyAuditEvidenceIdentity(oldTimestamp, expected, '2026-11-29T00:59:59.000Z').ok, false)
+
+  const realPayment = structuredClone(reports)
+  realPayment.financial.simulated_only = false
+  assert.equal(verifyAuditEvidenceIdentity(realPayment, expected, '2026-11-29T00:59:59.000Z').ok, false)
 })
