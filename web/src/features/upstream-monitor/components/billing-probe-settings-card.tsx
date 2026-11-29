@@ -21,13 +21,15 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { TitledCard } from '@/components/ui/titled-card'
 import { handleServerError } from '@/lib/handle-server-error'
+import { isMaskedSecret, maskSecret } from '@/lib/secret'
 
+import { VerifiedSecretInput } from '../../system-settings/components/verified-secret-input'
 import { useSystemOptions } from '../../system-settings/hooks/use-system-options'
+import { SystemSecretDisclosureProvider } from '../../system-settings/hooks/use-system-secret-disclosure'
 import { useUpdateOption } from '../../system-settings/hooks/use-update-option'
 
 const TOKEN_OPTION = 'monitor_setting.billing_probe_token'
@@ -35,13 +37,21 @@ const ENABLED_OPTION = 'monitor_setting.billing_probe_enabled'
 
 /**
  * BillingProbeSettingsCard configures the optional "through Uter" leg of
- * billing reconciliation. The token is never displayed after save: the field
- * is a write-only replacement input, and an empty submit keeps the stored
- * credential. This avoids showing a masked value that could be mistaken for a
- * real key while still satisfying the "plaintext never leaves the server"
- * contract.
+ * billing reconciliation. The stored token follows the same verified-secret
+ * contract as every other secret option: GetOptions returns a mask, the field
+ * displays that mask after load/save, the eye button reveals it only after
+ * step-up verification, and resubmitting an unchanged mask is treated as
+ * "not modified" so the real credential is kept.
  */
 export function BillingProbeSettingsCard() {
+  return (
+    <SystemSecretDisclosureProvider>
+      <BillingProbeSettingsCardForm />
+    </SystemSecretDisclosureProvider>
+  )
+}
+
+function BillingProbeSettingsCardForm() {
   const { t } = useTranslation()
   const optionsQuery = useSystemOptions()
   const updateOption = useUpdateOption()
@@ -49,18 +59,32 @@ export function BillingProbeSettingsCard() {
   const [pendingEnabled, setPendingEnabled] = useState<boolean | null>(null)
 
   const options = optionsQuery.data?.data ?? []
+  const storedToken = options.find((o) => o.key === TOKEN_OPTION)?.value ?? ''
   const storedEnabled = options.find((o) => o.key === ENABLED_OPTION)?.value
   const serverEnabled = storedEnabled === 'true' || storedEnabled === '1'
   const effectiveEnabled = pendingEnabled ?? serverEnabled
+
+  // Reflect the already-configured token in display form once options load.
+  // The value from GetOptions is a mask, never the plaintext credential.
+  // Derived during render (like other secret fields) so an async refetch can
+  // never overwrite a token the operator is currently replacing.
+  const [syncedToken, setSyncedToken] = useState<string | null>(null)
+  if (optionsQuery.isSuccess && syncedToken !== storedToken) {
+    setSyncedToken(storedToken)
+    setToken(storedToken)
+  }
 
   const onSubmit = useCallback(
     async (event: FormEvent) => {
       event.preventDefault()
       try {
-        if (token.trim() !== '') {
+        const entered = token.trim()
+        // A mask is the display form of the stored token: submitting it means
+        // "unchanged", so keep the real credential instead of writing the mask.
+        if (entered !== '' && !isMaskedSecret(entered)) {
           await updateOption.mutateAsync({
             key: TOKEN_OPTION,
-            value: token.trim(),
+            value: entered,
           })
         }
         if (pendingEnabled !== null && pendingEnabled !== serverEnabled) {
@@ -69,14 +93,19 @@ export function BillingProbeSettingsCard() {
             value: pendingEnabled ? 'true' : 'false',
           })
         }
-        setToken('')
+        // Return to the display form; plaintext is never kept in form state.
+        setToken(
+          entered !== '' && !isMaskedSecret(entered)
+            ? maskSecret(entered)
+            : storedToken
+        )
         setPendingEnabled(null)
         toast.success(t('Billing probe settings saved'))
       } catch (error) {
         handleServerError(error, t('Failed to save billing probe settings'))
       }
     },
-    [pendingEnabled, serverEnabled, t, token, updateOption]
+    [pendingEnabled, serverEnabled, storedToken, t, token, updateOption]
   )
 
   return (
@@ -90,13 +119,14 @@ export function BillingProbeSettingsCard() {
         <div className='grid gap-4 sm:grid-cols-2'>
           <div className='grid gap-2'>
             <Label htmlFor='billing-probe-token'>{t('Probe token')}</Label>
-            <Input
+            <VerifiedSecretInput
+              optionKey={TOKEN_OPTION}
               id='billing-probe-token'
-              type='password'
-              autoComplete='off'
               value={token}
-              onChange={(event) => setToken(event.target.value)}
+              onChange={setToken}
               placeholder={t('Leave empty to keep stored token')}
+              disabled={updateOption.isPending}
+              mono
             />
           </div>
           <div className='grid gap-2'>

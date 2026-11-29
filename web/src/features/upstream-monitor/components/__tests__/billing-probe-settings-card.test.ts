@@ -41,10 +41,32 @@ describe('billing probe settings card', () => {
   })
 
   it('only submits credentials and option values that actually changed', () => {
-    expect(source).toContain("if (token.trim() !== '')")
+    expect(source).toContain("if (entered !== '' && !isMaskedSecret(entered))")
     expect(source).toContain(
       'if (pendingEnabled !== null && pendingEnabled !== serverEnabled)'
     )
+  })
+
+  it('shows the configured token through the verified secret field and keeps it on an unchanged submit', () => {
+    // The stored token arrives from GetOptions as a mask. It must be displayed
+    // by the shared verified-secret control (mask + step-up reveal), rather
+    // than an empty password box, and resubmitting the mask must be treated as
+    // "not modified" so the real credential is preserved.
+    expect(source).toContain(
+      "options.find((o) => o.key === TOKEN_OPTION)?.value ?? ''"
+    )
+    expect(source).toContain('setToken(storedToken)')
+    expect(source).toContain(
+      "import { VerifiedSecretInput } from '../../system-settings/components/verified-secret-input'"
+    )
+    expect(source).toContain(
+      "import { SystemSecretDisclosureProvider } from '../../system-settings/hooks/use-system-secret-disclosure'"
+    )
+    expect(source).toContain('<SystemSecretDisclosureProvider>')
+    expect(source).toContain('optionKey={TOKEN_OPTION}')
+    expect(source).toContain('!isMaskedSecret(entered)')
+    expect(source).toContain('maskSecret(entered)')
+    expect(source).not.toContain("type='password'")
   })
 
   it('uses the same save button style contract as the homepage sign-in button', () => {
