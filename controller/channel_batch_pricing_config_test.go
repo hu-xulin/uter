@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -131,4 +132,105 @@ func TestGetBatchPricingConfigAbsentReturnsNull(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
 	require.True(t, resp.Success)
 	require.Nil(t, resp.Data.Config)
+}
+
+// The channel edit drawer sends the whole settings JSON from the snapshot it
+// loaded when the drawer opened. Since the batch-pricing rule is saved by a
+// separate endpoint after that snapshot was taken, a later drawer save must
+// not roll the rule back to the stale value (or erase it entirely).
+func TestUpdateChannelPreservesSavedBatchPricingConfig(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	storedRule := map[string]any{
+		"basis":              "channel",
+		"mode":               "discount_plus",
+		"value":              "0.1",
+		"scope":              "all",
+		"selected_models":    []string{},
+		"dimensions":         []string{},
+		"overwrite_manual":   false,
+		"min_margin_percent": "",
+		"protection_mode":    "partial",
+		"approval_note":      "",
+	}
+
+	tests := []struct {
+		name     string
+		settings map[string]any
+	}{
+		{
+			name: "stale rule in settings snapshot",
+			settings: map[string]any{
+				"batch_pricing_config": map[string]any{
+					"basis":              "official",
+					"mode":               "multiply",
+					"value":              "0.6",
+					"scope":              "all",
+					"selected_models":    []string{},
+					"dimensions":         []string{},
+					"overwrite_manual":   false,
+					"min_margin_percent": "",
+					"protection_mode":    "partial",
+					"approval_note":      "",
+				},
+				"pricing_mode": "CHANNEL_SCOPED_ACTIVE",
+				"proxy":        "keep-me",
+			},
+		},
+		{
+			name: "rule missing from settings snapshot",
+			settings: map[string]any{
+				"pricing_mode": "CHANNEL_SCOPED_ACTIVE",
+				"proxy":        "keep-me",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setupUterRouteFlowTestDB(t)
+			baseURL := "https://uter.api.example/v1"
+			channel := model.Channel{
+				Type:    constant.ChannelTypeUterAPI,
+				Name:    "batch-config-edit-target",
+				BaseURL: &baseURL,
+				Key:     "placeholder-key",
+				Models:  "model-a,model-b",
+				Group:   "default",
+				Status:  common.ChannelStatusEnabled,
+				OtherSettings: marshalSettingsMap(map[string]any{
+					batchPricingConfigKey: storedRule,
+					"pricing_mode":        "CHANNEL_SCOPED_ACTIVE",
+					"proxy":               "keep-me",
+				}),
+			}
+			require.NoError(t, model.DB.Create(&channel).Error)
+
+			body, err := json.Marshal(map[string]any{
+				"id":       channel.Id,
+				"name":     "batch-config-renamed",
+				"type":     constant.ChannelTypeUterAPI,
+				"base_url": baseURL,
+				"models":   "model-a,model-b",
+				"group":    "default",
+				"settings": tt.settings,
+			})
+			require.NoError(t, err)
+
+			recorder := putUpdateChannel(t, 1, common.RoleRootUser, string(body))
+			require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+
+			var stored model.Channel
+			require.NoError(t, model.DB.First(&stored, channel.Id).Error)
+			var settings map[string]any
+			require.NoError(t, json.Unmarshal([]byte(stored.OtherSettings), &settings))
+			require.Equal(t, "keep-me", settings["proxy"], "unrelated settings must survive")
+
+			savedConfig, ok := settings[batchPricingConfigKey].(map[string]any)
+			require.True(t, ok, "saved batch rule must survive a generic channel save")
+			require.Equal(t, "channel", savedConfig["basis"])
+			require.Equal(t, "discount_plus", savedConfig["mode"])
+			require.Equal(t, "0.1", savedConfig["value"])
+		})
+	}
 }

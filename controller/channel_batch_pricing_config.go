@@ -81,6 +81,34 @@ func GetChannelBatchPricingConfig(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{"config": raw})
 }
 
+// preserveBatchPricingConfigOnUpdate keeps the dedicated batch-pricing rule
+// authoritative during a generic channel save. The edit drawer builds its
+// channel payload from a snapshot taken before the operator changes the rule,
+// so that payload can carry a stale (or missing) batch_pricing_config block.
+// Re-applying the stored block here prevents a later "Save" in the drawer from
+// erasing or rolling back the rule written by SaveChannelBatchPricingConfig.
+func preserveBatchPricingConfigOnUpdate(
+	channel *model.Channel,
+	origin *model.Channel,
+	settingsProvided bool,
+) {
+	if channel == nil || origin == nil {
+		return
+	}
+	// A partial update that carries no settings at all leaves the settings
+	// column untouched in GORM. Do not turn it into an unnecessary write.
+	if !settingsProvided && channel.OtherSettings == "" {
+		return
+	}
+	originSettings := parseSettingsMap(origin.OtherSettings)
+	settings := parseSettingsMap(channel.OtherSettings)
+	delete(settings, batchPricingConfigKey)
+	if saved, ok := originSettings[batchPricingConfigKey]; ok && saved != nil {
+		settings[batchPricingConfigKey] = saved
+	}
+	channel.OtherSettings = marshalSettingsMap(settings)
+}
+
 // SaveChannelBatchPricingConfig persists the operator's manual batch-pricing
 // rule on an existing channel. Only the batch_pricing_config block of
 // channel.settings is replaced; every other setting is preserved by reading

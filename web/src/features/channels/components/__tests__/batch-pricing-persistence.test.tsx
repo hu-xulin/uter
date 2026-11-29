@@ -25,6 +25,27 @@ import { api } from '@/lib/api'
 
 import { ChannelPricingPanel } from '../channel-pricing-panel'
 
+let storedConfig: {
+  basis: string
+  mode: string
+  value: string
+  scope: string
+  prefixes: string
+  category: string
+  selected_models: string[]
+  filter_providers: string
+  filter_regions: string
+  filter_deployments: string
+  filter_sources: string
+  filter_modes: string
+  dimensions: string[]
+  tier_rules_text: string
+  overwrite_manual: boolean
+  min_margin_percent: string
+  protection_mode: string
+  approval_note: string
+}
+
 const savedConfig = {
   basis: 'official',
   mode: 'multiply',
@@ -48,9 +69,14 @@ const savedConfig = {
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  storedConfig = structuredClone(savedConfig)
+  vi.spyOn(api, 'put').mockImplementation(async (_url, body) => {
+    storedConfig = { ...storedConfig, ...(body as typeof storedConfig) }
+    return { data: { success: true, data: { id: 7, saved: true } } }
+  })
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url.endsWith('/model_pricing/batch_config')) {
-      return { data: { success: true, data: { config: savedConfig } } }
+      return { data: { success: true, data: { config: storedConfig } } }
     }
     if (url.endsWith('/model_pricing/schedule')) {
       return {
@@ -97,10 +123,11 @@ beforeEach(() => {
   })
 })
 
-function renderPanel() {
-  const client = new QueryClient({
+function renderPanel(
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
+) {
   return render(
     <QueryClientProvider client={client}>
       <ChannelPricingPanel
@@ -149,6 +176,32 @@ test('editing a control auto-saves the rule without pressing Apply', async () =>
   )
 })
 
+test('closing the drawer before the debounce still flushes the edited rule', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: true, data: { id: 7, saved: true } },
+  })
+  const user = userEvent.setup()
+  const view = renderPanel()
+
+  const valueInput = await screen.findByLabelText('Value')
+  await waitFor(() => expect(valueInput).toHaveValue('0.42'))
+  put.mockClear()
+
+  await user.clear(valueInput)
+  await user.type(valueInput, '0.77')
+  // The operator closes the drawer immediately; the 600ms timer is cancelled
+  // by unmount, so the unmount cleanup must flush the pending value.
+  view.unmount()
+
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/api/channel/7/model_pricing/batch_config',
+      expect.objectContaining({ value: '0.77' }),
+      expect.anything()
+    )
+  )
+})
+
 test('applying a rule persists it so the next open can restore it', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({
     data: {
@@ -184,4 +237,42 @@ test('applying a rule persists it so the next open can restore it', async () => 
     '/api/channel/7/model_pricing/batch',
     expect.objectContaining({ value: 0.42 })
   )
+})
+
+test('applying 0.3 and reopening the drawer shows 0.3 instead of cached 0.6', async () => {
+  storedConfig = { ...storedConfig, value: '0.6' }
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        dry_run: false,
+        updated: 1,
+        items: [],
+        skipped: [],
+        basis: 'official',
+        mode: 'multiply',
+        value: 0.3,
+      },
+    },
+  })
+  const user = userEvent.setup()
+  const first = renderPanel(client)
+
+  const valueInput = await screen.findByLabelText('Value')
+  await waitFor(() => expect(valueInput).toHaveValue('0.6'))
+  await user.clear(valueInput)
+  await user.type(valueInput, '0.3')
+  const apply = screen.getByRole('button', { name: 'Apply' })
+  await waitFor(() => expect(apply).toBeEnabled())
+  await user.click(apply)
+
+  await waitFor(() => expect(storedConfig.value).toBe('0.3'))
+  first.unmount()
+
+  renderPanel(client)
+  const reopenedValue = await screen.findByLabelText('Value')
+  await waitFor(() => expect(reopenedValue).toHaveValue('0.3'))
 })

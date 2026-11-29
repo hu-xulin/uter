@@ -1612,6 +1612,10 @@ func UpdateChannel(c *gin.Context) {
 		settings.PricingMode = dto.ChannelPricingModeScopedPending
 		channel.SetOtherSettings(settings)
 	}
+	// The batch-pricing rule has its own save endpoint. A generic channel save
+	// carries a settings snapshot taken before that rule was edited, so never
+	// let the snapshot rewrite the stored rule.
+	preserveBatchPricingConfigOnUpdate(&channel.Channel, originChannel, settingsProvided)
 	err = channel.Update()
 	if err != nil {
 		common.ApiError(c, err)

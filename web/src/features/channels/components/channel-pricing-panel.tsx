@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Calculator, RefreshCw } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -343,6 +343,12 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   const [lastSavedSignature, setLastSavedSignature] = useState<string | null>(
     null
   )
+  // The debounce timer is cancelled when the drawer unmounts. Keep the last
+  // edited config and saved signature in refs so unmount can flush a pending
+  // edit immediately before the panel disappears.
+  const pendingConfigRef = useRef<ChannelBatchPricingConfig | null>(null)
+  const savedSignatureRef = useRef<string | null>(null)
+  const inFlightSignatureRef = useRef<string | null>(null)
 
   // Restore the operator's last manual batch-pricing rule when the channel is
   // reopened. Hydrate once per channel id so typing in the form is never
@@ -383,7 +389,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     )
     setPrefixes(saved.prefixes ?? '')
     setCategory(saved.category || 'text')
-    setSelectedModels(Array.isArray(saved.selected_models) ? saved.selected_models : [])
+    setSelectedModels(
+      Array.isArray(saved.selected_models) ? saved.selected_models : []
+    )
     setFilterProviders(saved.filter_providers ?? '')
     setFilterRegions(saved.filter_regions ?? '')
     setFilterDeployments(saved.filter_deployments ?? '')
@@ -402,6 +410,17 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     // Mark the hydrated values as already persisted so the auto-save effect
     // below does not immediately write them back.
     setLastSavedSignature(configSignatureOf(normalizeConfig(saved)))
+  } else if (
+    props.channelId != null &&
+    lastHydratedChannel !== props.channelId &&
+    savedConfigQuery.isSuccess &&
+    saved === null
+  ) {
+    // A channel with no saved rule starts from the same defaults. Mark them
+    // as the baseline too, otherwise the unmount flush would write an edit
+    // the operator never made (and wizard mocks would see a stray PUT).
+    setLastHydratedChannel(props.channelId)
+    setLastSavedSignature(configSignatureOf(DEFAULT_BATCH_CONFIG))
   }
 
   // Persist every manual rule edit, not only an explicit Apply: the operator
@@ -429,13 +448,38 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
       approval_note: approvalNote,
     }),
     [
-      basis, mode, value, scope, prefixes, category, selectedModels,
-      filterProviders, filterRegions, filterDeployments, filterSources,
-      filterModes, dimensions, tierRulesText, overwriteManual,
-      minMarginPercent, protectionMode, approvalNote,
+      basis,
+      mode,
+      value,
+      scope,
+      prefixes,
+      category,
+      selectedModels,
+      filterProviders,
+      filterRegions,
+      filterDeployments,
+      filterSources,
+      filterModes,
+      dimensions,
+      tierRulesText,
+      overwriteManual,
+      minMarginPercent,
+      protectionMode,
+      approvalNote,
     ]
   )
   const configSignature = configSignatureOf(configFromState)
+
+  useEffect(() => {
+    // Only track a config the panel has actually loaded. In creation flows or
+    // mocked wizards there is no saved config query, so unmount must not
+    // invent a save.
+    if (!savedConfigQuery.isSuccess) return
+    pendingConfigRef.current = configFromState
+  }, [configFromState, savedConfigQuery.isSuccess])
+  useEffect(() => {
+    savedSignatureRef.current = lastSavedSignature
+  }, [lastSavedSignature])
 
   const historyQuery = useQuery({
     queryKey: ['channel-pricing-history', props.channelId],
@@ -601,10 +645,29 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   const saveConfig = useMutation({
     mutationFn: (config: ChannelBatchPricingConfig) =>
       saveChannelBatchPricingConfig(props.channelId ?? 0, config),
-    onSuccess: (_data, config) =>
-      setLastSavedSignature(configSignatureOf(config)),
-    onError: (error) =>
-      handleServerError(error, t('Failed to save batch pricing rule')),
+    onSuccess: (_data, config) => {
+      const signature = configSignatureOf(config)
+      setLastSavedSignature(signature)
+      if (inFlightSignatureRef.current === signature) {
+        inFlightSignatureRef.current = null
+      }
+      // The panel hydrates from this query only once per channel. Without
+      // updating the cache here, a successful PUT is followed by a reopen that
+      // hydrates the previous value and ignores the fresh refetch.
+      queryClient.setQueryData(
+        ['channel-batch-pricing-config', props.channelId],
+        config
+      )
+      void queryClient.invalidateQueries({
+        queryKey: ['channel-batch-pricing-config', props.channelId],
+      })
+    },
+    onError: (error, config) => {
+      if (inFlightSignatureRef.current === configSignatureOf(config)) {
+        inFlightSignatureRef.current = null
+      }
+      handleServerError(error, t('Failed to save batch pricing rule'))
+    },
   })
 
   // Persist every manual rule edit, not only an explicit Apply: the operator
@@ -615,6 +678,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     if (!savedConfigQuery.isSuccess) return
     if (configSignature === lastSavedSignature) return
     const timer = window.setTimeout(() => {
+      inFlightSignatureRef.current = configSignature
       saveConfig.mutate(configFromState)
     }, 600)
     return () => window.clearTimeout(timer)
@@ -626,6 +690,25 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     configFromState,
     saveConfig,
   ])
+
+  // Closing or saving the drawer unmounts this panel before the 600ms timer
+  // fires. Flush the pending edit with the same idempotent PUT so an operator
+  // who changes one value and immediately closes never loses it.
+  const saveMutateRef = useRef(saveConfig.mutate)
+  useEffect(() => {
+    saveMutateRef.current = saveConfig.mutate
+  }, [saveConfig.mutate])
+  useEffect(
+    () => () => {
+      const pending = pendingConfigRef.current
+      if (!pending) return
+      const signature = configSignatureOf(pending)
+      if (signature === savedSignatureRef.current) return
+      if (signature === inFlightSignatureRef.current) return
+      saveMutateRef.current(pending)
+    },
+    []
+  )
 
   const batch = useMutation({
     mutationFn: (dryRun: boolean) => {
@@ -698,7 +781,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         })
         // Persist immediately on Apply as well (the debounced auto-save would
         // otherwise wait). A failed save must not undo applied prices.
-        if (props.channelId != null) saveConfig.mutate(configFromState)
+        if (props.channelId != null) {
+          inFlightSignatureRef.current = configSignature
+          saveConfig.mutate(configFromState)
+        }
       }
     },
     onError: (error) =>
