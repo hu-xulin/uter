@@ -481,6 +481,12 @@ func GetChannelModelPricing(c *gin.Context) {
 	for _, row := range rows {
 		views = append(views, channelModelPricingToView(row))
 	}
+	// Display-only enrichment: fill the official-price column from the
+	// cross-validated reference chain and expose Alibaba's own catalog price as
+	// the channel quote for its own models. Neither path touches billing.
+	pricingSource := normalizePricingSource(common.OptionMap["PricingSource"])
+	enrichChannelPricingOfficial(views, resolveOfficialPrices(pricingSource))
+	enrichAlibabaOwnedChannelQuote(views)
 	common.ApiSuccess(c, gin.H{"channel_id": channelID, "items": views})
 }
 
