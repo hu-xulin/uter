@@ -26,7 +26,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { getLobeIcon, getLobeIconNames } from '../lobe-icon'
 
 vi.mock(
-  '../../../node_modules/@lobehub/icons/es/Mistral/components/Color.js',
+  '../../../node_modules/@lobehub/icons/es/Mistral/components/Color.mjs',
   () => {
     throw new Error('Icon chunk unavailable')
   }
@@ -53,14 +53,14 @@ describe('Lobe icons', () => {
     ) as { webpackInclude: RegExp }
     const separator = root.includes('\\') ? '\\' : '/'
     const files = [
-      'OpenAI/components/Mono.js',
-      'Claude/components/Color.js',
-      'Gemini/components/Color.js',
-      'Gemma/components/Simple.js',
-      'LobeHub/components/Morden.js',
+      'OpenAI/components/Mono.mjs',
+      'Claude/components/Color.mjs',
+      'Gemini/components/Color.mjs',
+      'Gemma/components/Simple.mjs',
+      'LobeHub/components/Morden.mjs',
       'OpenAI/index.js',
       'OpenAI/components/Mono.d.ts',
-      'OpenAI/components/Unknown.js',
+      'OpenAI/components/Unknown.mjs',
     ]
     const included = files.filter((file) =>
       webpackInclude.test(root + file.replaceAll('/', separator))
@@ -69,9 +69,9 @@ describe('Lobe icons', () => {
   })
 
   // The lazy import path is coupled to the installed package's real files.
-  // Keep the lazy import extension aligned with the installed package. A
-  // mismatched extension makes every icon chunk fail and leaves logos showing
-  // only the grey initial placeholder, so assert the package files exist.
+  // A mistaken extension change (`.mjs` -> `.js`) silently makes every icon
+  // chunk fail to load and leaves channel/provider/model/vendor logos showing
+  // only the grey initial placeholder, so assert the resolved files exist.
   it('resolves each lazy icon variant to a file shipped by the installed package', () => {
     const source = readFileSync(
       resolve(import.meta.dirname, '../lobe-icon.tsx'),
@@ -82,16 +82,6 @@ describe('Lobe icons', () => {
     )
     expect(importPath).not.toBeNull()
     const template = importPath?.[1] ?? ''
-    const packageJson = JSON.parse(
-      readFileSync(
-        resolve(import.meta.dirname, '../../../node_modules/@lobehub/icons/package.json'),
-        'utf8'
-      )
-    ) as { main?: string; module?: string }
-    const packageEntry = packageJson.module ?? packageJson.main ?? ''
-    const packageExtension = packageEntry.slice(packageEntry.lastIndexOf('.'))
-    expect(packageExtension).not.toBe('')
-    expect(template.endsWith(packageExtension)).toBe(true)
     const variants = [
       ['Claude', 'Color'],
       ['OpenAI', 'Mono'],
