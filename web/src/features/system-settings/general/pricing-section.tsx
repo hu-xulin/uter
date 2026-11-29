@@ -140,6 +140,7 @@ export function PricingSection({
         PricingFormValues
       >,
       defaultValues,
+      autoSave: true,
       onSubmit: async (_data, changedFields) => {
         for (const [key, value] of Object.entries(changedFields)) {
           if (value === undefined || value === null) continue

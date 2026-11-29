@@ -61,6 +61,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import {
   useUpdateOption,
   useUpdatePasskeyDomains,
@@ -335,6 +336,8 @@ export function PasskeySection(props: PasskeySectionProps) {
       // Preview failures are reported by the mutation and never write settings.
     }
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   const removedDomains = pendingDomainChange?.preview.removed_rp_ids ?? []
 

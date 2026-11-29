@@ -47,6 +47,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const thinkingBlacklistExample = JSON.stringify(
@@ -180,6 +181,8 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
       })
     }
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   return (
     <SettingsSection title={t('Global Model Configuration')}>

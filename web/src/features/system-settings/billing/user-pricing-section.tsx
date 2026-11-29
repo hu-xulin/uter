@@ -32,6 +32,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 export const USER_PRICE_OPTION_KEY = 'UserPriceSetting'
@@ -187,6 +188,8 @@ export function UserPricingSection({
       value: serialized,
     })
   }
+
+  useAutoSaveOnChange(onSave, serialized, { enabled: isDirty })
 
   function onReset() {
     setDraft(deserialize(defaultSetting))

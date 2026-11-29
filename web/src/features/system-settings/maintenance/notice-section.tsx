@@ -35,6 +35,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { SettingsForm } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const noticeSchema = z.object({
@@ -71,6 +72,8 @@ export function NoticeSection({ defaultValue }: NoticeSectionProps) {
       value: normalized,
     })
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   return (
     <SettingsSection title={t('System Notice')}>

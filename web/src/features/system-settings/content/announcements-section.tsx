@@ -67,6 +67,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 type Announcement = {
@@ -290,6 +291,10 @@ export function AnnouncementsSection({
       handleServerError(error, t('Failed to save announcements'))
     }
   }
+
+  useAutoSaveOnChange(handleSaveAll, JSON.stringify(announcements), {
+    enabled: hasChanges,
+  })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? announcements.map((item) => item.id) : [])

@@ -40,6 +40,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsPageTitleStatusPortal } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { positiveIntegerSchema } from '../utils/numeric-field'
 import { GroupRatioForm } from './group-ratio-form'
@@ -408,6 +409,8 @@ export function RatioSettingsCard({
     [t, updateOption, pricingBaseline, savePricing, pricingQuery]
   )
 
+  useAutoSaveSettingsForm(modelForm, saveModelRatios)
+
   const saveGroupRatios = useCallback(
     async (values: GroupFormValues) => {
       const normalized = {
@@ -444,6 +447,8 @@ export function RatioSettingsCard({
     },
     [updateOption]
   )
+
+  useAutoSaveSettingsForm(groupForm, saveGroupRatios)
 
   const handleResetRatios = useCallback(() => {
     setConfirmOpen(true)

@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
+import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const OPTION_KEY = 'tool_price_setting.prices'
@@ -254,6 +255,11 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
       value: JSON.stringify(currentPrices),
     })
   }, [currentPrices, editMode, invalidRowIds.size, jsonError, t, updateOption])
+
+  useAutoSaveOnChange(
+    handleSave,
+    `${editMode}:${jsonError}:${JSON.stringify(currentPrices)}`
+  )
 
   const toggleEditMode = useCallback(() => {
     setEditMode((prev) => (prev === 'visual' ? 'json' : 'visual'))

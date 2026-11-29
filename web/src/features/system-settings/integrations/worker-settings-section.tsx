@@ -42,6 +42,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { removeTrailingSlash } from './utils'
@@ -113,6 +114,8 @@ export function WorkerSettingsSection({
     // 保存后密钥字段回到掩码展示态，明文不留在表单里。
     form.setValue('WorkerValidKey', maskSecret(sanitizedKey))
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   return (
     <SettingsSection title={t('Worker Proxy')}>

@@ -47,6 +47,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const schema = z.object({
@@ -118,6 +119,8 @@ export function IoNetDeploymentSettingsSection({
     // 保存后密钥字段回到掩码展示态，明文不留在表单里。
     form.reset({ ...values, apiKey: maskSecret(values.apiKey || '') })
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   const handleTestConnection = async () => {
     setTestState({ loading: true, ok: null, error: null })

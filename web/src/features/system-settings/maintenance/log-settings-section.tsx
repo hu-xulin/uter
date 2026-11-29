@@ -44,6 +44,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import { HistoryLogCleanup } from './history-log-cleanup'
@@ -106,6 +107,8 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
       await updateOption.mutateAsync({ key, value })
     }
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   return (
     <SettingsSection title={t('Log Maintenance')} className='gap-6'>

@@ -36,6 +36,7 @@ import { VerifiedSecretInput } from '@/features/system-settings/components/verif
 import { SettingsForm } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const adminAccountSchema = z.object({
@@ -77,6 +78,8 @@ export function AdminAccountSection(props: AdminAccountSectionProps) {
       await updateOption.mutateAsync({ key, value: value ?? '' })
     }
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   return (
     <SettingsSection title={t('Admin Account')}>

@@ -44,6 +44,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   formatJsonForTextarea,
@@ -179,6 +180,8 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
       await updateOption.mutateAsync({ key, value: normalized[key] })
     }
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   // 在事件处理器中调用 handleSubmit，避免在渲染期把表单 ref 传给函数。
   const submitForm = () => {

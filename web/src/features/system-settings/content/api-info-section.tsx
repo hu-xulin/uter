@@ -64,6 +64,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 type ApiInfo = {
@@ -250,6 +251,10 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
       handleServerError(error, t('Failed to save API info'))
     }
   }
+
+  useAutoSaveOnChange(handleSaveAll, JSON.stringify(apiInfoList), {
+    enabled: draftApiInfoList !== null || isEnabledDraft !== null,
+  })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? apiInfoList.map((item) => item.id) : [])

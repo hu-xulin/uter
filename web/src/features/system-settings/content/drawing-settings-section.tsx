@@ -39,6 +39,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const drawingSchema = z.object({
@@ -79,6 +80,8 @@ export function DrawingSettingsSection({
       await updateOption.mutateAsync({ key, value })
     }
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   const switches: Array<{
     name: keyof DrawingFormValues

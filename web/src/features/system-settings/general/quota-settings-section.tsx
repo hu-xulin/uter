@@ -111,6 +111,7 @@ export function QuotaSettingsSection({
         QuotaFormValues
       >,
       defaultValues,
+      autoSave: true,
       onSubmit: async (_data, changedFields) => {
         for (const [key, value] of Object.entries(changedFields)) {
           await updateOption.mutateAsync({

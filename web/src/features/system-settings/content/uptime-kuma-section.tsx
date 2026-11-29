@@ -53,6 +53,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 type UptimeKumaGroup = {
@@ -234,6 +235,10 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
       handleServerError(error, t('Failed to save Uptime Kuma groups'))
     }
   }
+
+  useAutoSaveOnChange(handleSaveAll, JSON.stringify(groups), {
+    enabled: hasChanges,
+  })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? groups.map((item) => item.id) : [])

@@ -54,6 +54,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 type FAQ = {
@@ -224,6 +225,10 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
       handleServerError(error, t('Failed to save FAQ'))
     }
   }
+
+  useAutoSaveOnChange(handleSaveAll, JSON.stringify(faqList), {
+    enabled: hasChanges,
+  })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? faqList.map((item) => item.id) : [])

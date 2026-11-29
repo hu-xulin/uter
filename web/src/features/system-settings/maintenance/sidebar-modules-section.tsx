@@ -38,6 +38,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   SIDEBAR_MODULES_DEFAULT,
@@ -200,6 +201,8 @@ export function SidebarModulesSection({
       value: serialized,
     })
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   const resetToDefault = () => {
     form.reset(SIDEBAR_MODULES_DEFAULT)

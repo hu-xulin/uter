@@ -55,6 +55,7 @@ import {
 import { SettingsForm } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
@@ -221,6 +222,8 @@ export function ChannelProviderSettingsSection(
       throw error
     }
   }
+
+  useAutoSaveSettingsForm(form, onSubmit)
 
   const renderCredentialField = (
     field: 'password' | 'apiKey' | 'accessKeyId' | 'accessKeySecret',
