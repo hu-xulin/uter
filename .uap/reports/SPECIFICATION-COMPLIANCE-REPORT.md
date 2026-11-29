@@ -1,6 +1,6 @@
 # Specification Compliance Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-27T12:02:58.651Z · UAP 1.0.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-11-28T19:51:30.105Z · UAP 1.0.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 逐份规范（真实文件探测）
@@ -23,7 +23,7 @@
 | UAP-03-004 | agents | 9124 | IMPLEMENTED_NOT_VERIFIED | 无 | agents.recovery | agents.recovery_integrity | PASS | YES |
 | UAP-04-001 | development | 10195 | IMPLEMENTED_NOT_VERIFIED | 无 | development.coding_standard | development.coding_compliance | PASS | YES |
 | UAP-04-002 | development | 9977 | IMPLEMENTED_NOT_VERIFIED | 无 | development.code_review | development.review_integrity | PASS | YES |
-| UAP-04-003 | development | 9869 | IMPLEMENTED_NOT_VERIFIED | 无 | development.dependencies | development.dependency_integrity | FAIL | YES |
+| UAP-04-003 | development | 9869 | IMPLEMENTED_NOT_VERIFIED | 无 | development.dependencies | development.dependency_integrity | PASS | YES |
 | UAP-05-001 | quality | 12186 | ACTIVE | 无 | quality.engineering | quality.engineering_integrity | PASS | YES |
 | UAP-05-002 | quality | 11535 | ACTIVE | 无 | quality.testing | quality.test_integrity | PASS | YES |
 | UAP-05-003 | quality | 11487 | ACTIVE | 无 | quality.auto_repair | quality.repair_integrity | PASS | YES |
@@ -43,6 +43,6 @@
 
 ## 汇总
 
-完整 32/32；验证 PASS 31；FAIL 1；未执行 0。
+完整 32/32；验证 PASS 32；FAIL 0；未执行 0。
 
 统一章节要求：标准编号、规范目标、强制性要求、执行流程、对应执行器、对应验证器、输入和输出、失败处理、验收条件、证据要求、依赖标准。

@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261128194502-0c89605b",
+  "kind": "requirement_behavior_probe",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-28T19:45:02.101Z",
+  "started_at": "2026-11-28T19:45:02.101Z",
+  "finished_at": "2026-11-28T19:45:02.101Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261128194438-f18ffa89",
+    "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+    "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261128194438-f18ffa89",
+  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "behavior-suite",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "B1 batch1 evidence probe",
+  "content_hash": "8a24918fa4014977238acb315f6eb5aff58cfa5c3b5b7e57a2395e7463532b19"
+}

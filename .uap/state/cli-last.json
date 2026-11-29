@@ -1,27 +1,83 @@
 {
-  "status": "PASS",
-  "exit_code": 0,
-  "summary": "test: 1 test files passed, exit_code=0",
+  "status": "FAIL",
+  "exit_code": 1,
+  "summary": "final acceptance: FAILED, consistency FAILED (4)",
   "data": {
-    "generated_at": "2026-11-27T16:06:18.794Z",
-    "mode": "selected",
-    "test_files": [
-      ".uap/tests/runtime.test.mjs"
+    "mode": "full-closure",
+    "prepare_status": "FAILED",
+    "verify_status": "FAILED",
+    "manifest_entries": 15,
+    "manifest_missing": [],
+    "gate_status": "FAILED",
+    "overall_status": "FAILED",
+    "claim_allowed": false,
+    "counts": {
+      "gate_groups": 7,
+      "gate_groups_pass": 4,
+      "gate_groups_fail": 3,
+      "necessary_blocked": 2,
+      "necessary_unverified": 409,
+      "problems": 52
+    },
+    "blocked_items": [
+      {
+        "id": "EXT-PROVIDER-SANDBOX",
+        "reason": "{\"id\":\"EXT-PROVIDER-SANDBOX\",\"reason\":\"no genuine payment-provider sandbox credentials/endpoints recorded in this repository; ValidateConfig fails closed on ModeProviderSandbox\",\"missing_conditions\":[\"provider sandbox AppID / merchant id\",\"provider sandbox private key / API key (never read from production config)\",\"verified sandbox endpoint reachability\",\"explicit user authorisation for sandbox calls\"],\"unblock_condition\":\"user supplies genuine sandbox credentials + authorises sandbox-only calls; then re-run uap verify-payment\"}",
+        "impact": "real payment gateway verification cannot be claimed; FULLY_VERIFIED is not allowed"
+      },
+      {
+        "id": "REQUIREMENTS-NOT-ALL-VERIFIED",
+        "reason": "409 requirement(s) are NOT_VERIFIED / BLOCKED / NOT_APPLICABLE",
+        "impact": "full requirement closure not achieved"
+      }
     ],
-    "command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/runtime.test.mjs",
-    "exit_code": 0,
-    "timed_out": false,
-    "duration_ms": 56483,
-    "failed_tests": [],
-    "stdout_tail": "TAP version 13\n# Subtest: 类别1 Runtime 启动\n    # Subtest: orchestrator.health() 返回 10 个组件健康卡且每个组件带结构化 checks\n    ok 1 - orchestrator.health() 返回 10 个组件健康卡且每个组件带结构化 checks\n      ---\n      duration_ms: 16040.360115\n      type: 'test'\n      ...\n    1..1\nok 1 - 类别1 Runtime 启动\n  ---\n  duration_ms: 16042.160243\n  type: 'suite'\n  ...\n# Subtest: 类别2 配置加载\n    # Subtest: 6 份 YAML 全部可解析且关键键存在\n    ok 1 - 6 份 YAML 全部可解析且关键键存在\n      ---\n      duration_ms: 6.903676\n      type: 'test'\n      ...\n    # Subtest: parseYAML 拒绝非法输入（重复键 / tab 缩进 / 块标量 / 未闭合流序列）\n    ok 2 - parseYAML 拒绝非法输入（重复键 / tab 缩进 / 块标量 / 未闭合流序列）\n      ---\n      duration_ms: 1.808238\n      type: 'test'\n      ...\n    1..2\nok 2 - 类别2 配置加载\n  ---\n  duration_ms: 9.592858\n  type: 'suite'\n  ...\n# Subtest: 类别3 规范注册表\n    # Subtest: registryIntegrity() 检查数组结构化、含指定检查项、ID 唯一判定与真实数据一致\n    ok 1 - registryIntegrity() 检查数组结构化、含指定检查项、ID 唯一判定与真实数据一致\n      ---\n      duration_ms: 11.769594\n      type: 'test'\n      ...\n    # Subtest: 缺依赖会报 FAIL：注入一个不存在的依赖 id\n    ok 2 - 缺依赖会报 FAIL：注入一个不存在的依赖 id\n      ---\n      duration_ms: 14.273772\n      type: 'test'\n      ...\n    1..2\nok 3 - 类别3 规范注册表\n  ---\n  duration_ms: 26.42121\n  type: 'suite'\n  ...\n# Subtest: 类别4 Agent 注册\n    # Subtest: listAgents() 为 11 个；assertTool 拒绝未声明工具；invoke 对未注册 Agent 返回 BLOCKED\n    ok 1 - listAgents() 为 11 个；assertTool 拒绝未声明工具；invoke 对未注册 Agent 返回 BLOCKED\n      ---\n      duration_ms: 2.909834\n      type: 'test'\n      ...\n    1..1\nok 4 - 类别4 Agent 注册\n  ---\n  duration_ms: 3.352338\n  type: 'suite'\n  ...\n# Subtest: 类别5 权限拒绝\n    # Subtest: 高危权限、未注册 Agent、未声明权限、curl 命令全部 DENY；default_effect=deny；DENY 写入 policy-audit.jsonl\n    ok 1 - 高危权限、未注册 Agent、未声明权限、curl 命令全部 DENY；default_effect=deny；DENY 写入 policy-audit.jsonl\n      ---\n      duration_ms: 84.083289\n      type: 'test'\n      ...\n    1..1\nok 5 - 类别5 权限拒绝\n  ---\n  duration_ms: 84.858527\n  type: 'suite'\n  ...\n# Subtest: 类别6 任务创建\n    # Subtest: createTask() 缺必需字段抛 ContractError；成功任务含 task_id/trace_id/state/steps/history\n    ok 1 - createTask() 缺必需字段抛 ContractError；成功任务含 task_id/trace_id/state/steps/history\n      ---\n      duration_ms: 241.802483\n      type: 'test'\n      ...\n    1..1\nok 6 - 类别6 任务创建\n  ---\n  duration_ms: 242.241486\n  type: 'suite'\n  ...\n# Subtest: 类别7 依赖调度\n    # Subtest: topologicalLevels() 对 DAG 返回正确层级\n    ok 1 - topologicalLevels() 对 DAG 返回正确层级\n      ---\n      duration_ms: 0.650199\n      type: 'test'\n      ...\n    # Subtest: 有环时 detectCycle 返回环信息；registryIntegrity 的 dependencies_acyclic 判 FAIL\n    ok 2 - 有环时 detectCycle 返回环信息；registryIntegrity 的 dependencies_acyclic 判 FAIL\n      ---\n      duration_ms: 10.876061\n      type: 'test'\n      ...\n    1..2\nok 7 - 类别7 依赖调度\n  ---\n  duration_ms: 11.777242\n  type: 'suite'\n  ...\n# Subtest: 类别8 并行执行\n    # Subtest: MAX_CONCURRENCY=4；第 5 个并发与重叠写集均抛 ResourceConflictError\n    ok 1 - MAX_CONCURRENCY=4；第 5 个并发与重叠写集均抛 ResourceConflictError\n      ---\n      duration_ms: 8.399818\n      type: 'test'\n      ...\n    # Subtest: runGraph() 按层级并行并检测重叠写集冲突\n    ok 2 - runGraph() 按层级并行并检测重叠写集冲突\n      ---\n      duration_ms: 8.339584\n      type: 'test'\n      ...\n    1..2\nok 8 - 类别8 并行执行\n  ---\n  duration_ms: 16.935507\n  type: 'suite'\n  ...\n# Subtest: 类别9 中断恢复\n    # Subtest: simulateInterruption 起独立进程在 step2 崩溃(exit 7)；recover 后 SUCCEEDED、已完成步骤不重复、写 2 条证据\n    ok 1 - simulateInterruption 起独立进程在 step2 崩溃(exit 7)；recover 后 SUCCEEDED、已完成步骤不重复、写 2 条证据\n      ---\n      duration_ms: 9351.886711\n      type: 'test'\n      ...\n    1..1\nok 9 - 类别9 中断恢复\n  ---\n  duration_ms: 9352.053825\n  type: 'suite'\n  ...\n# Subtest: 类别10 重试上限\n    # Subtest: MAX_RETRIES===2；前两次抛错第三次成功时 attempts===3；永远抛错仍 attempts===3 且任务不 SUCCEEDED\n    ok 1 - MAX_RETRIES===2；前两次抛错第三次成功时 attempts===3；永远抛错仍 attempts===3 且任务不 SUCCEEDED\n      ---\n      duration_ms: 7097.985731\n      type: 'test'\n      ...\n    1..1\nok 10 - 类别10 重试上限\n  ---\n  duration_ms: 7098.19321\n  type: 'suite'\n  ...\n# Subtest: 类别11 执行器/验证器映射\n    # Subtest: executorResult 强制 validation_results=[]；assertExecutorResult 拒绝自报非空 validation_results\n    ok 1 - executorResult 强制 validation_results=[]；assertExecutorResult 拒绝自报非空 validation_results\n      ---\n      duration_ms: 0.658862\n      type: 'test'\n      ...\n    # Subtest: validatorResult 在 executed=false / exit_code!==0 / BLOCKER finding 时把 PASS 降为 FAIL\n    ok 2 - validatorResult 在 executed=false / exit_code!==0 / BLOCKER finding 时把 PASS 降为 FAIL\n      ---\n      duration_ms: 0.131661\n      type: 'test'\n      ...\n    1..2\nok 11 - 类别11 执行器/验证器映射\n  ---\n  duration_ms: 0.917424\n  type: 'suite'\n  ...\n# Subtest: 类别12 证据完整性\n    # Subtest: record 生成 content_hash 且 verify 通过；同 ID 二次写入抛错；redact 脱敏 token\n    ok 1 - record 生成 content_hash 且 verify 通过；同 ID 二次写入抛错；redact 脱敏 token\n      ---\n      duration_ms: 1858.930914\n      type: 'test'\n      ...\n    1..1\nok 12 - 类别12 证据完整性\n  ---\n  duration_ms: 1859.024397\n  type: 'suite'\n  ...\n# Subtest: 类别13 工作流端到端\n    # Subtest: listWorkflows() 为 7 个；stepExecutor 对 validate_environment 返回真实工具链版本与 exit_code\n    ok 1 - listWorkflows() 为 7 个；stepExecutor 对 validate_environment 返回真实工具链版本与 exit_code\n      ---\n      duration_ms: 1010.071157\n      type: 'test'\n      ...\n    # Subtest: runWorkflow(uap-financial-verification) 返回含 evidence 的 run 记录，state 与内部证据一致\n    ok 2 - runWorkflow(uap-financial-verification) 返回含 evidence 的 run 记录，state 与内部证据一致\n      ---\n      duration_ms: 20332.366924\n      type: 'test'\n      ...\n    1..2\nok 13 - 类别13 工作流端到端\n  ---\n  duration_ms: 21342.6872\n  type: 'suite'\n  ...\n# Subtest: 类别14 安全边界\n    # Subtest: 12 个 mustDeny 权限组全为 deny；配置无 AES/UAES 引用；COMMAND_ALLOWLIST 不含 curl\n    ok 1 - 12 个 mustDeny 权限组全为 deny；配置无 AES/UAES 引用；COMMAND_ALLOWLIST 不含 curl\n      ---\n      duration_ms: 11.944711\n      type: 'test'\n      ...\n    1..1\nok 14 - 类别14 安全边界\n  ---\n  duration_ms: 12.13124\n  type: 'suite'\n  ...\n# Subtest: 类别15 质量门禁阻断\n    # Subtest: defaultValidator 对未成功步骤/无证据步骤返回 FAIL；合规任务返回 PASS\n    ok 1 - defaultValidator 对未成功步骤/无证据步骤返回 FAIL；合规任务返回 PASS\n      ---\n      duration_ms: 0.458214\n      type: 'test'\n      ...\n    # Subtest: assertTransition(CREATED,SUCCEEDED) 抛 IllegalTransitionError（fail-closed）\n    ok 2 - assertTransition(CREATED,SUCCEEDED) 抛 IllegalTransitionError（fail-closed）\n      ---\n      duration_ms: 1.064967\n      type: 'test'\n      ...\n    1..2\nok 15 - 类别15 质量门禁阻断\n  ---\n  duration_ms: 1.7483\n  type: 'suite'\n  ...\n# Subtest: 类别16 模拟支付退款\n    # Subtest: financialSimulation()：simulated_only=true、>=13 检查、PASS 检查有 evidence 且可追溯真实源码、无真实外部调用\n    ok 1 - financialSimulation()：simulated_only=true、>=13 检查、PASS 检查有 evidence 且可追溯真实源码、无真实外部调用\n      ---\n      duration_ms: 8.174926\n      type: 'test'\n      ...\n    1..1\nok 16 - 类别16 模拟支付退款\n  ---\n  duration_ms: 8.289531\n  type: 'suite'\n  ...\n# Subtest: 类别17 自动修复闭环\n    # Subtest: normalizeSpecHeaders({dryRun:true}) 返回 scanned/fixed/already_ok/unfixable 且连续两次幂等\n    ok 1 - normalizeSpecHeaders({dryRun:true}) 返回 scanned/fixed/already_ok/unfixable 且连续两次幂等\n      ---\n      duration_ms: 26.817173\n      type: 'test'\n      ...\n    1..1\nok 17 - 类别17 自动修复闭环\n  ---\n  duration_ms: 26.936743\n  type: 'suite'\n  ...\n# Subtest: 类别18 状态机\n    # Subtest: TASK_STATES 9 个；legalNext(SUCCEEDED) 为空；canTransition(RUNNING,WAITING_RECOVERY)=true；transition 原地更新并追加合法 history\n    ok 1 - TASK_STATES 9 个；legalNext(SUCCEEDED) 为空；canTransition(RUNNING,WAITING_RECOVERY)=true；transition 原地更新并追加合法 history\n      ---\n      duration_ms: 0.553742\n      type: 'test'\n      ...\n    1..1\nok 18 - 类别18 状态机\n  ---\n  duration_ms: 0.637416\n  type: 'suite'\n  ...\n1..18\n# tests 25\n# suites 18\n# pass 25\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 56360.898579\n",
-    "stderr_tail": "",
-    "execution_id": "UAP-EXEC-20261127160039-606797da",
-    "git_head": "4dad259bfd68903e70dc5fc5584ecde3e30f0542",
-    "worktree_fingerprint": "311ad1472eb999065684e25bff8dda52b57cd7b754d37f9b812ab436e9c1d90b",
-    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a"
+    "problems": [
+      "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77 manifest=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch with manifest",
+      "evidence: BUILD-RESULTS.json: execution_id=UAP-EXEC-20261128193918-e84da8fc manifest=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: DATABASE-INTEGRATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd manifest=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: DATABASE-INTEGRATION.json: worktree_fingerprint mismatch with manifest",
+      "evidence: DATABASE-MIGRATIONS.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd manifest=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: DATABASE-MIGRATIONS.json: worktree_fingerprint mismatch with manifest",
+      "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77 manifest=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: E2E-RESULTS.json: worktree_fingerprint mismatch with manifest",
+      "evidence: PAYMENT-SANDBOX.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd manifest=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: PAYMENT-SANDBOX.json: worktree_fingerprint mismatch with manifest",
+      "evidence: SECURITY-VERIFICATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd manifest=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: SECURITY-VERIFICATION.json: worktree_fingerprint mismatch with manifest",
+      "evidence: VALIDATION-RESULTS.json: execution_id=UAP-EXEC-20261128193918-e84da8fc manifest=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261128192433-3f315367 manifest=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: VISUAL-REGRESSION.json: worktree_fingerprint mismatch with manifest",
+      "evidence: DATABASE-INTEGRATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd expected=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: DATABASE-INTEGRATION.json: worktree_fingerprint mismatch",
+      "evidence: DATABASE-MIGRATIONS.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd expected=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: DATABASE-MIGRATIONS.json: worktree_fingerprint mismatch",
+      "evidence: PAYMENT-SANDBOX.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd expected=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: PAYMENT-SANDBOX.json: worktree_fingerprint mismatch",
+      "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77 expected=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: E2E-RESULTS.json: worktree_fingerprint mismatch",
+      "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77 expected=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch",
+      "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261128192433-3f315367 expected=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: VISUAL-REGRESSION.json: worktree_fingerprint mismatch",
+      "evidence: SECURITY-VERIFICATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd expected=UAP-EXEC-20261128194438-f18ffa89",
+      "evidence: SECURITY-VERIFICATION.json: worktree_fingerprint mismatch"
+    ],
+    "status_consistency": {
+      "ok": false,
+      "checks_passed": 17,
+      "checks_total": 21,
+      "problems": [
+        "all_final_reports_bound_to_same_batch: DATABASE-INTEGRATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd expected=UAP-EXEC-20261128194438-f18ffa89; DATABASE-INTEGRATION.json: worktree_fingerprint mismatch; DATABASE-MIGRATIONS.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd expected=UAP-EXEC-20261128194438-f18ffa89; DATABASE-MIGRATIONS.json: worktree_fingerprint mismatch; PAYMENT-SANDBOX.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd expected=UAP-EXEC-20261128194438-f18ffa89; PAYMENT-SANDBOX.json: worktree_fingerprint mismatch; E2E-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77 expected=UAP-EXEC-20261128194438-f18ffa89; E2E-RESULTS.json: worktree_fingerprint mismatch; ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77 expected=UAP-EXEC-20261128194438-f18ffa89; ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch; VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261128192433-3f315367 expected=UAP-EXEC-20261128194438-f18ffa89; VISUAL-REGRESSION.json: worktree_fingerprint mismatch; SECURITY-VERIFICATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd expected=UAP-EXEC-20261128194438-f18ffa89; SECURITY-VERIFICATION.json: worktree_fingerprint mismatch; VALIDATION-RESULTS.json: execution_id=UAP-EXEC-20261128193918-e84da8fc expected=UAP-EXEC-20261128194438-f18ffa89; BUILD-RESULTS.json: execution_id=UAP-EXEC-20261128193918-e84da8fc expected=UAP-EXEC-20261128194438-f18ffa89",
+        "single_batch_consistency_proven: single_execution_id=false single_git_head=true single_worktree_fingerprint=false single_environment_fingerprint=true evidence_integrity=false evidence_freshness=true",
+        "capability_cards_have_real_counts_and_bindings: DATABASE-INTEGRATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd; DATABASE-INTEGRATION.json: fingerprint mismatch; PAYMENT-SANDBOX.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd; PAYMENT-SANDBOX.json: fingerprint mismatch; E2E-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77; E2E-RESULTS.json: fingerprint mismatch; ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77; ACCESSIBILITY-RESULTS.json: fingerprint mismatch; VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261128192433-3f315367; VISUAL-REGRESSION.json: fingerprint mismatch; SECURITY-VERIFICATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd; SECURITY-VERIFICATION.json: fingerprint mismatch; VALIDATION-RESULTS.json: execution_id=UAP-EXEC-20261128193918-e84da8fc",
+        "evidence_manifest_hashes_and_bindings: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77 manifest=UAP-EXEC-20261128194438-f18ffa89; ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch with manifest; BUILD-RESULTS.json: execution_id=UAP-EXEC-20261128193918-e84da8fc manifest=UAP-EXEC-20261128194438-f18ffa89; DATABASE-INTEGRATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd manifest=UAP-EXEC-20261128194438-f18ffa89; DATABASE-INTEGRATION.json: worktree_fingerprint mismatch with manifest; DATABASE-MIGRATIONS.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd manifest=UAP-EXEC-20261128194438-f18ffa89; DATABASE-MIGRATIONS.json: worktree_fingerprint mismatch with manifest; E2E-RESULTS.json: execution_id=UAP-EXEC-20261128182744-c8eb6c77 manifest=UAP-EXEC-20261128194438-f18ffa89; E2E-RESULTS.json: worktree_fingerprint mismatch with manifest; PAYMENT-SANDBOX.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd manifest=UAP-EXEC-20261128194438-f18ffa89; PAYMENT-SANDBOX.json: worktree_fingerprint mismatch with manifest; SECURITY-VERIFICATION.json: execution_id=UAP-EXEC-20261128171147-eed1a2fd manifest=UAP-EXEC-20261128194438-f18ffa89; SECURITY-VERIFICATION.json: worktree_fingerprint mismatch with manifest; VALIDATION-RESULTS.json: execution_id=UAP-EXEC-20261128193918-e84da8fc manifest=UAP-EXEC-20261128194438-f18ffa89; VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261128192433-3f315367 manifest=UAP-EXEC-20261128194438-f18ffa89; VISUAL-REGRESSION.json: worktree_fingerprint mismatch with manifest"
+      ]
+    },
+    "evidence_manifest_path": ".uap/reports/EVIDENCE-MANIFEST.json"
   },
-  "command": "test",
-  "duration_ms": 58703,
-  "generated_at": "2026-11-27T16:06:21.009Z",
-  "evidence_ref": "UAP-EV-20261127160621-595081e5"
+  "command": "accept --check",
+  "duration_ms": 80306,
+  "generated_at": "2026-11-28T19:52:55.606Z",
+  "evidence_ref": "UAP-EV-20261128195255-c3379738"
 }

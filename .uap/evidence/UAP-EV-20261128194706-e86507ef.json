@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261128194706-e86507ef",
+  "kind": "workflow_step",
+  "task_id": "UAP-TASK-20261128194700-d458b209",
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-28T19:47:06.771Z",
+  "started_at": "2026-11-28T19:47:06.771Z",
+  "finished_at": "2026-11-28T19:47:06.771Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261128194438-f18ffa89",
+    "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+    "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261128194438-f18ffa89",
+  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "workflow:inspect_refund_state_machine",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"step\":{\"step_id\":\"step-2\",\"name\":\"inspect_refund_state_machine\",\"idempotent\":true,\"handler\":\"inspect_refund_state_machine\",\"status\":\"PENDING\",\"attempts\":1,\"evidence_refs\":[],\"changed_files\":[],\"outputs\":{},\"error\":null}}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "inspect_refund_state_machine: read real artifacts (financial=19 checks, repair=null)",
+  "content_hash": "5c0a074c4b5a0de54ffb92e77d6b9ad398e0212f316e7aa1fb0b2e77d3baee67"
+}

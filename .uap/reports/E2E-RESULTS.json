@@ -1,9 +1,9 @@
 {
   "status_model": "UAP-TEST-STATUS-1.0",
-  "status": "FAIL",
+  "status": "BLOCKED",
   "suite": "e2e",
   "command": "npx playwright test --config e2e/axe/playwright.config.ts + playwright business",
-  "exit_code": 2,
+  "exit_code": 0,
   "items": [
     {
       "id": "axe_0_axe: 鉴权页批量扫描",
@@ -188,46 +188,463 @@
       "suite": "axe"
     },
     {
-      "id": "biz_NO_SCENARIOS_COLLECTED",
-      "title": "business e2e: 0 scenarios collected (runner aborted or reporter empty)",
+      "id": "biz_0_biz_01 注册新用户 [BLOCKED_BY_POLICY]",
+      "title": "biz_01 注册新用户 [BLOCKED_BY_POLICY]",
       "status": "BLOCKED",
-      "reason": "BLOCKED: isolated business E2E target unavailable; stats.expected=0; exit=1",
-      "suite": "business",
-      "source": "runner-diagnostics",
-      "runner_ok": false,
-      "evidence_ref": null
+      "reason": "policy marker in spec title: execution prohibited",
+      "source": "title",
+      "runner_ok": true,
+      "runner_statuses": [
+        "skipped"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_1_biz_02 密码登录成功（真实凭据）",
+      "title": "biz_02 密码登录成功（真实凭据）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_2_biz_03 错误密码登录被拒绝",
+      "title": "biz_03 错误密码登录被拒绝",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_3_biz_04 未登录调用受保护 API 被 401 拒绝",
+      "title": "biz_04 未登录调用受保护 API 被 401 拒绝",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_4_biz_05 未登录访问受保护页面跳转登录页",
+      "title": "biz_05 未登录访问受保护页面跳转登录页",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_5_biz_06 已登录读取个人信息 /api/user/self",
+      "title": "biz_06 已登录读取个人信息 /api/user/self",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_6_biz_07 会话刷新成功且 access token 轮换",
+      "title": "biz_07 会话刷新成功且 access token 轮换",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_7_biz_08 登出后受保护 API 失效",
+      "title": "biz_08 登出后受保护 API 失效",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_8_biz_09 站点状态 /api/status（公开）",
+      "title": "biz_09 站点状态 /api/status（公开）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_9_biz_10 公告接口 /api/notice（公开）",
+      "title": "biz_10 公告接口 /api/notice（公开）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_10_biz_11 定价接口 /api/pricing（登录态）",
+      "title": "biz_11 定价接口 /api/pricing（登录态）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_11_biz_12 排行榜 /api/rankings（登录态）",
+      "title": "biz_12 排行榜 /api/rankings（登录态）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_12_biz_13 密钥列表 /api/token/（登录态）",
+      "title": "biz_13 密钥列表 /api/token/（登录态）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_13_biz_14 创建密钥 POST /api/token/",
+      "title": "biz_14 创建密钥 POST /api/token/",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_14_biz_15 更新密钥改名并回读验证",
+      "title": "biz_15 更新密钥改名并回读验证",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_15_biz_16 删除密钥后列表不再包含",
+      "title": "biz_16 删除密钥后列表不再包含",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_16_biz_17 用户可用模型 /api/user/models",
+      "title": "biz_17 用户可用模型 /api/user/models",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_17_biz_18 用户分组 /api/user/self/groups",
+      "title": "biz_18 用户分组 /api/user/self/groups",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_18_biz_19 用户日志 /api/log/self（登录态）",
+      "title": "biz_19 用户日志 /api/log/self（登录态）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_19_biz_20 充值订单列表 /api/user/topup/self（只读，不创建订单）",
+      "title": "biz_20 充值订单列表 /api/user/topup/self（只读，不创建订单）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_20_biz_21 签到状态 /api/user/checkin（只读 GET，不 POST）",
+      "title": "biz_21 签到状态 /api/user/checkin（只读 GET，不 POST）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_21_biz_24 用户用量统计 /api/log/self/stat",
+      "title": "biz_24 用户用量统计 /api/log/self/stat",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_22_biz_22 普通用户访问管理 API 被 403 拒绝",
+      "title": "biz_22 普通用户访问管理 API 被 403 拒绝",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_23_biz_23 浏览器真实登录（表单）后 dashboard 渲染",
+      "title": "biz_23 浏览器真实登录（表单）后 dashboard 渲染",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_24_R1 隔离栈管理员可读取渠道列表，三类渠道详情字段完整",
+      "title": "R1 隔离栈管理员可读取渠道列表，三类渠道详情字段完整",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_25_R2 未带令牌读取渠道列表被拒绝（权限边界仍然生效）",
+      "title": "R2 未带令牌读取渠道列表被拒绝（权限边界仍然生效）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_26_U1 Uter.api 分组列表与价格预览返回官方价/渠道价",
+      "title": "U1 Uter.api 分组列表与价格预览返回官方价/渠道价",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_27_U2 Uter.api 未发布分组的价格预览返回业务错误",
+      "title": "U2 Uter.api 未发布分组的价格预览返回业务错误",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_28_U3 Uter.api 无效密钥创建返回真实上游 401 且不误报成功",
+      "title": "U3 Uter.api 无效密钥创建返回真实上游 401 且不误报成功",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_29_U3b Uter.api(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环",
+      "title": "U3b Uter.api(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_30_U4 Uter Route 创建（type 65）→ 回读 → 更新 → 删除闭环",
+      "title": "U4 Uter Route 创建（type 65）→ 回读 → 更新 → 删除闭环",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_31_B1 阿里百炼创建（type 17）→ 回读 → 更新 → 删除闭环",
+      "title": "B1 阿里百炼创建（type 17）→ 回读 → 更新 → 删除闭环",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
+    },
+    {
+      "id": "biz_32_UI1 真实浏览器登录并渲染渠道管理页（管理员态）",
+      "title": "UI1 真实浏览器登录并渲染渠道管理页（管理员态）",
+      "status": "PASS",
+      "reason": null,
+      "source": "runner",
+      "runner_ok": true,
+      "runner_statuses": [
+        "passed"
+      ],
+      "evidence_ref": null,
+      "suite": "business"
     }
   ],
   "counts": {
-    "PASS": 14,
+    "PASS": 46,
     "FAIL": 0,
     "SKIPPED": 0,
     "BLOCKED": 1,
     "NOT_RUN": 0,
     "NOT_APPLICABLE": 0
   },
-  "total": 15,
-  "pass": 14,
+  "total": 47,
+  "pass": 46,
   "fail": 0,
   "blocked": 1,
   "skipped": 0,
   "not_run": 0,
   "not_applicable": 0,
-  "problems": [
-    "business e2e BLOCKED: guarded isolated target is unavailable; no scenarios were executed"
-  ],
+  "problems": [],
   "browser_runs": [
     {
       "suite": "axe",
-      "target": "http://localhost:3000",
+      "target": "http://localhost:3101",
       "exit_code": 0,
       "passed": 14,
       "failed": 0,
       "skipped": 0,
       "blocked": 0,
       "stats": {
-        "startTime": "2026-11-27T15:42:26.509Z",
-        "duration": 249262.915,
+        "startTime": "2026-11-28T18:32:39.418Z",
+        "duration": 272664.31,
         "expected": 14,
         "skipped": 0,
         "unexpected": 0,
@@ -322,31 +739,230 @@
     },
     {
       "suite": "business",
-      "target": "http://localhost:3100",
-      "exit_code": 1,
-      "passed": 0,
+      "target": "http://localhost:3101",
+      "exit_code": 0,
+      "passed": 32,
       "failed": 0,
       "skipped": 0,
-      "blocked": 0,
+      "blocked": 1,
       "stats": {
-        "startTime": "2026-11-27T15:46:39.764Z",
-        "duration": 38.888999999999896,
-        "expected": 0,
-        "skipped": 0,
+        "startTime": "2026-11-28T18:37:15.289Z",
+        "duration": 29889.352,
+        "expected": 32,
+        "skipped": 1,
         "unexpected": 0,
         "flaky": 0
       },
-      "scenarios": [],
-      "stderr_tail": "\n  ===================== BLOCKED =====================\n  业务 E2E 无法执行：目标服务不可达。\n  期望地址：http://localhost:3100\n\n  Phase 2 隔离栈启动方式（默认目标，TEST-ONLY）：\n    ./scripts/phase2-test-stack.sh start\n    cd web && source \"${TMPDIR:-/tmp}/uter-phase2/env.sh\"\n    bun run test:business:e2e\n\n  该脚本把 DB 复制到 /tmp 副本、仅在副本上开启密码登录、\n  启用独立 Redis 6380 / 后端 3100 / 前端 3101；生产库与 :3000 零改动。\n\n  本轮判定为 BLOCKED，不当作通过。\n  ==================================================\n\n"
+      "scenarios": [
+        {
+          "title": "biz_01 注册新用户 [BLOCKED_BY_POLICY]",
+          "status": "BLOCKED",
+          "ok": false,
+          "reason": "policy marker in spec title: execution prohibited"
+        },
+        {
+          "title": "biz_02 密码登录成功（真实凭据）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_03 错误密码登录被拒绝",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_04 未登录调用受保护 API 被 401 拒绝",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_05 未登录访问受保护页面跳转登录页",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_06 已登录读取个人信息 /api/user/self",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_07 会话刷新成功且 access token 轮换",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_08 登出后受保护 API 失效",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_09 站点状态 /api/status（公开）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_10 公告接口 /api/notice（公开）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_11 定价接口 /api/pricing（登录态）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_12 排行榜 /api/rankings（登录态）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_13 密钥列表 /api/token/（登录态）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_14 创建密钥 POST /api/token/",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_15 更新密钥改名并回读验证",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_16 删除密钥后列表不再包含",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_17 用户可用模型 /api/user/models",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_18 用户分组 /api/user/self/groups",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_19 用户日志 /api/log/self（登录态）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_20 充值订单列表 /api/user/topup/self（只读，不创建订单）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_21 签到状态 /api/user/checkin（只读 GET，不 POST）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_24 用户用量统计 /api/log/self/stat",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_22 普通用户访问管理 API 被 403 拒绝",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "biz_23 浏览器真实登录（表单）后 dashboard 渲染",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "R1 隔离栈管理员可读取渠道列表，三类渠道详情字段完整",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "R2 未带令牌读取渠道列表被拒绝（权限边界仍然生效）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "U1 Uter.api 分组列表与价格预览返回官方价/渠道价",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "U2 Uter.api 未发布分组的价格预览返回业务错误",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "U3 Uter.api 无效密钥创建返回真实上游 401 且不误报成功",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "U3b Uter.api(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "U4 Uter Route 创建（type 65）→ 回读 → 更新 → 删除闭环",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "B1 阿里百炼创建（type 17）→ 回读 → 更新 → 删除闭环",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "title": "UI1 真实浏览器登录并渲染渠道管理页（管理员态）",
+          "status": "PASS",
+          "ok": true,
+          "reason": null
+        }
+      ],
+      "stderr_tail": ""
     }
   ],
-  "business_scenarios_collected": 0,
-  "business_expected": 0,
-  "zero_scenario_failure": true,
+  "business_scenarios_collected": 33,
+  "business_expected": 32,
+  "zero_scenario_failure": false,
   "axe": {
     "command": "npx playwright test --config e2e/axe/playwright.config.ts",
     "exit_code": 0,
-    "target": "http://localhost:3000",
+    "target": "http://localhost:3101",
     "passed": 14,
     "failed": 0,
     "skipped": 0,
@@ -355,15 +971,15 @@
     "serious_violations": 0
   },
   "test_authentication": {
-    "isolated": false,
-    "mechanism": "NOT_ISOLATED",
+    "isolated": true,
+    "mechanism": "isolated test stack (DB copy + dedicated port/env); no production auth change, no backend bypass",
     "production_auth_policy_modified": false
   },
-  "skipped_note": "0 skipped / 0 blocked — never counted as PASS",
-  "generated_at": "2026-11-27T15:46:39.916Z",
+  "skipped_note": "0 skipped / 1 blocked — never counted as PASS",
+  "generated_at": "2026-11-28T18:37:45.386Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "4dad259bfd68903e70dc5fc5584ecde3e30f0542",
+  "commit_sha": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
   "test_environment": {
     "platform": "darwin",
     "node": "v22.22.2",
@@ -371,9 +987,9 @@
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261127154641-355ab69f",
-  "git_head": "4dad259bfd68903e70dc5fc5584ecde3e30f0542",
-  "worktree_fingerprint": "f1c84b12c41a475ab8ff41de60a60162e4848f8648904af93c0238c235fbf973",
+  "execution_id": "UAP-EXEC-20261128182744-c8eb6c77",
+  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "worktree_fingerprint": "de2fa73e4097f1badb212be483789afc8666cfc89e4120c581c8c3cc9befc9f2",
   "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "evidence_ref": "UAP-EV-20261127154642-14f87d02"
+  "evidence_ref": "UAP-EV-20261128183750-5fd9a12b"
 }

@@ -1,0 +1,131 @@
+{
+  "status_model": "UAP-BASELINE-REFRESH-1.0",
+  "suite": "visual_regression",
+  "generated_at": "2026-11-28T19:25:11Z",
+  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "scope": "web/e2e/visual/authed.spec.ts-snapshots only",
+  "policy": {
+    "bulk_unreviewed_update": false,
+    "reviewed_items": 15,
+    "public_baselines_unchanged": true,
+    "reason": "2026-11-22 baseline captured an authorised account with no API keys, older quota/config and an unfinished setup guide. The isolated-stack authorised account now has keys, updated quota/config, a completed guide and a current date range. Refreshed baseline files are accompanied by per-item category and evidence; no pixel-diff threshold was relaxed."
+  },
+  "verification": {
+    "command": "./uap verify-visual",
+    "exit_code": 0,
+    "status": "PASS",
+    "pass": 29,
+    "fail": 0,
+    "total_specs": 29,
+    "evidence_ref": "UAP-EV-20261128192436-5213d67a"
+  },
+  "comparison_method": "Old baseline loaded from git HEAD; new baseline loaded from working tree; RGB pixels with any channel difference >20/255 counted. Ratios are evidence, not acceptance thresholds.",
+  "items": [
+    {
+      "file": "dashboard-desktop-chromium-darwin.png",
+      "viewport": "desktop",
+      "diff_ratio": 0.0969,
+      "category": "DYNAMIC_ACCOUNT_STATE",
+      "evidence": "Setup guide disappeared because API key/quota/request steps are complete; remaining balance changed from $0.2783 to $0.8597; panel layout follows real dashboard conditional rendering."
+    },
+    {
+      "file": "dashboard-mobile-chromium-darwin.png",
+      "viewport": "mobile",
+      "diff_ratio": 0.1442,
+      "category": "DYNAMIC_ACCOUNT_STATE",
+      "evidence": "Same setup-guide state change at mobile width; summary cards move to the top and API info/FAQ panels follow."
+    },
+    {
+      "file": "keys-desktop-chromium-darwin.png",
+      "viewport": "desktop",
+      "diff_ratio": 0.0372,
+      "category": "DYNAMIC_ACCOUNT_DATA",
+      "evidence": "Baseline showed empty state (total 0); current authorised account has six enabled phase... API keys (total 6)."
+    },
+    {
+      "file": "keys-mobile-chromium-darwin.png",
+      "viewport": "mobile",
+      "diff_ratio": 0.0575,
+      "category": "DYNAMIC_ACCOUNT_DATA",
+      "evidence": "Same empty-state-to-six-key-list change at mobile width."
+    },
+    {
+      "file": "wallet-desktop-chromium-darwin.png",
+      "viewport": "desktop",
+      "diff_ratio": 0.0522,
+      "category": "CONFIG_AND_ACCOUNT_DATA",
+      "evidence": "Balance changed $0.28 -> $0.8597; recharge denominations changed from $10/$20/$50/$100/$200/$500/... to $10/$50/$100/$500/...; account summary card is present."
+    },
+    {
+      "file": "wallet-mobile-chromium-darwin.png",
+      "viewport": "mobile",
+      "diff_ratio": 0.1146,
+      "category": "CONFIG_AND_ACCOUNT_DATA",
+      "evidence": "Same balance, denomination and account-card changes at mobile width."
+    },
+    {
+      "file": "profile-desktop-chromium-darwin.png",
+      "viewport": "desktop",
+      "diff_ratio": 0.0811,
+      "category": "UI_CONTENT_CHANGE_AND_ACCOUNT_DATA",
+      "evidence": "Visible page title changed from 个人资料 to 设置; account summary card added; balance changed $0.2783 -> $0.8597; calendar month is current."
+    },
+    {
+      "file": "profile-mobile-chromium-darwin.png",
+      "viewport": "mobile",
+      "diff_ratio": 0.1694,
+      "category": "UI_CONTENT_CHANGE_AND_ACCOUNT_DATA",
+      "evidence": "Same title/account-card/balance/calendar changes at mobile width."
+    },
+    {
+      "file": "usage-logs-desktop-chromium-darwin.png",
+      "viewport": "desktop",
+      "diff_ratio": 0.0208,
+      "category": "DYNAMIC_DATE_RANGE",
+      "evidence": "Date range advanced from 2026-11-22 to 2026-11-29; table remains empty with the same columns and empty-state copy."
+    },
+    {
+      "file": "usage-logs-mobile-chromium-darwin.png",
+      "viewport": "mobile",
+      "diff_ratio": 0.0247,
+      "category": "DYNAMIC_DATE_RANGE",
+      "evidence": "Same date-range advancement at mobile width; table and empty state unchanged."
+    },
+    {
+      "file": "playground-desktop-chromium-darwin.png",
+      "viewport": "desktop",
+      "diff_ratio": 0.0142,
+      "category": "DYNAMIC_MODEL_SELECTION",
+      "evidence": "Default model changed from claude-fable-5 Apiko to claude-ha... Claude-Basic according to the authorised account's current model list; composer layout unchanged."
+    },
+    {
+      "file": "playground-mobile-chromium-darwin.png",
+      "viewport": "mobile",
+      "diff_ratio": 0.0048,
+      "category": "DYNAMIC_MODEL_SELECTION",
+      "evidence": "Same model-selection text change at mobile width; composer layout unchanged."
+    },
+    {
+      "file": "channels-desktop-chromium-darwin.png",
+      "viewport": "desktop",
+      "diff_ratio": 0.0031,
+      "category": "RENDERING_NOISE",
+      "evidence": "Both old and new screenshots are the same 403 禁止访问 page; difference is confined to small antialiasing/subpixel variation around centered text and buttons."
+    },
+    {
+      "file": "models-desktop-chromium-darwin.png",
+      "viewport": "desktop",
+      "diff_ratio": 0.0031,
+      "category": "RENDERING_NOISE",
+      "evidence": "Both old and new screenshots are the same 403 禁止访问 page; difference is confined to small antialiasing/subpixel variation."
+    },
+    {
+      "file": "subscriptions-desktop-chromium-darwin.png",
+      "viewport": "desktop",
+      "diff_ratio": 0.0031,
+      "category": "RENDERING_NOISE",
+      "evidence": "Both old and new screenshots are the same 403 禁止访问 page; difference is confined to small antialiasing/subpixel variation."
+    }
+  ],
+  "follow_up": "Date range, API-key rows, balance values and default model selection remain account-data dependent. Add explicit masks or a deterministic visual fixture before treating the authenticated baseline as portable across machines or test accounts."
+}

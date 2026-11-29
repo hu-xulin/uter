@@ -1,15 +1,15 @@
 {
   "validator_id": "phase2.requirement_independent_validator",
-  "generated_at": "2026-11-28T15:55:33.062Z",
-  "execution_id": "UAP-EXEC-20261128155419-47267191",
-  "git_head": "1e89505588c9e69ca35c8399bcfe6b461af51321",
-  "worktree_fingerprint": "918dc263d58eaea17e1e07c280fa4f5dcb1ccbf7052e0ce7093bf414c784a5a1",
+  "generated_at": "2026-11-28T19:50:57.039Z",
+  "execution_id": "UAP-EXEC-20261128194438-f18ffa89",
+  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
   "ok": true,
   "checks": [
     {
       "name": "execution_identity_present",
       "ok": true,
-      "detail": "UAP-EXEC-20261128155419-47267191 @ 1e89505588c9e69ca35c8399bcfe6b461af51321"
+      "detail": "UAP-EXEC-20261128194438-f18ffa89 @ fd1f4830c240101b0c1578bd2f3169032a42e1bc"
     },
     {
       "name": "states_line_matches_matrix",

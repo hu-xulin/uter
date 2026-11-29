@@ -13,7 +13,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSignatureVerificationAcceptsValid",
-        "--- PASS: TestSignatureVerificationAcceptsValid (0.20s)"
+        "--- PASS: TestSignatureVerificationAcceptsValid (0.10s)"
       ]
     },
     {
@@ -24,7 +24,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSignatureVerificationRejectsTampered",
-        "--- PASS: TestSignatureVerificationRejectsTampered (0.08s)"
+        "--- PASS: TestSignatureVerificationRejectsTampered (0.03s)"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestNotificationHandling",
-        "--- PASS: TestNotificationHandling (0.04s)"
+        "--- PASS: TestNotificationHandling (0.03s)"
       ]
     },
     {
@@ -90,7 +90,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestDuplicateNotificationIsIdempotent",
-        "--- PASS: TestDuplicateNotificationIsIdempotent (0.03s)"
+        "--- PASS: TestDuplicateNotificationIsIdempotent (0.01s)"
       ]
     },
     {
@@ -101,7 +101,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestOrderQueryFourState",
-        "--- PASS: TestOrderQueryFourState (0.09s)"
+        "--- PASS: TestOrderQueryFourState (0.06s)"
       ]
     },
     {
@@ -112,7 +112,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestRefundStatusIdempotent",
-        "--- PASS: TestRefundStatusIdempotent (0.04s)"
+        "--- PASS: TestRefundStatusIdempotent (0.03s)"
       ]
     },
     {
@@ -123,7 +123,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestAmountSnapshotMismatchRejected",
-        "--- PASS: TestAmountSnapshotMismatchRejected (0.32s)"
+        "--- PASS: TestAmountSnapshotMismatchRejected (0.07s)"
       ]
     },
     {
@@ -156,7 +156,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestReportDeclaresLocalSimulation",
-        "--- PASS: TestReportDeclaresLocalSimulation (0.17s)"
+        "--- PASS: TestReportDeclaresLocalSimulation (0.14s)"
       ]
     },
     {
@@ -167,7 +167,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes",
-        "--- PASS: TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes (0.05s)"
+        "--- PASS: TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes (0.08s)"
       ]
     },
     {
@@ -178,7 +178,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestFaultInjections",
-        "--- PASS: TestFaultInjections (0.49s)"
+        "--- PASS: TestFaultInjections (0.50s)"
       ]
     },
     {
@@ -189,7 +189,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit",
-        "--- PASS: TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit (0.04s)"
+        "--- PASS: TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit (0.12s)"
       ]
     },
     {
@@ -200,7 +200,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit",
-        "--- PASS: TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit (0.17s)"
+        "--- PASS: TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit (0.08s)"
       ]
     },
     {
@@ -211,7 +211,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestFaultInjections/c_concurrent_same_order_exactly_one_credit",
-        "--- PASS: TestFaultInjections/c_concurrent_same_order_exactly_one_credit (0.17s)"
+        "--- PASS: TestFaultInjections/c_concurrent_same_order_exactly_one_credit (0.05s)"
       ]
     },
     {
@@ -222,7 +222,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry",
-        "--- PASS: TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry (0.10s)"
+        "--- PASS: TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry (0.25s)"
       ]
     },
     {
@@ -233,7 +233,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestConfigRejectsRealLookingCredentials",
-        "--- PASS: TestConfigRejectsRealLookingCredentials (0.04s)"
+        "--- PASS: TestConfigRejectsRealLookingCredentials (0.08s)"
       ]
     },
     {
@@ -246,7 +246,7 @@
         "=== RUN   TestProviderSandboxAvailabilityProbe",
         "    adapter_test.go:900: PAYMENT_SANDBOX_PROBE BLOCKED missing_conditions(names_only)=[WECHAT_SANDBOX_APP_ID WECHAT_SANDBOX_MCH_ID WECHAT_SANDBOX_PRIVATE_KEY WECHAT_SANDBOX_API_V3_KEY WECHAT_SANDBOX_SERIAL_NO WECHAT_SANDBOX_ENDPOINT ALIPAY_SANDBOX_APP_ID ALIPAY_SANDBOX_PRIVATE_KEY ALIPAY_SANDBOX_PUBLIC_KEY ALIPAY_SANDBOX_GATEWAY STRIPE_SANDBOX_SECRET_KEY CREEM_SANDBOX_API_KEY WAFFO_SANDBOX_API_KEY PAYMENT_SANDBOX_AUTHORIZED_BY_USER SANDBOX_ENDPOINT_REACHABLE EXPLICIT_USER_AUTHORIZATION]",
         "PAYMENT_SANDBOX_PROBE BLOCKED gateway_verified=false mode=LOCAL_SIMULATION network_calls=0 missing_condition_count=16",
-        "--- PASS: TestProviderSandboxAvailabilityProbe (0.10s)"
+        "--- PASS: TestProviderSandboxAvailabilityProbe (0.03s)"
       ]
     },
     {
@@ -258,7 +258,7 @@
       "output": [
         "=== RUN   TestGatewayVerificationNeverFaked",
         "GATEWAY_VERIFICATION_NEVER_FAKED PASS gateway_verified=false evidence_gate_fail_closed=true",
-        "--- PASS: TestGatewayVerificationNeverFaked (0.17s)"
+        "--- PASS: TestGatewayVerificationNeverFaked (0.19s)"
       ]
     },
     {
@@ -269,7 +269,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestNonSuccessNotificationDoesNotCredit",
-        "--- PASS: TestNonSuccessNotificationDoesNotCredit (0.11s)"
+        "--- PASS: TestNonSuccessNotificationDoesNotCredit (0.05s)"
       ]
     },
     {
@@ -280,7 +280,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestClosedOrderRejectsSuccessNotification",
-        "--- PASS: TestClosedOrderRejectsSuccessNotification (0.25s)"
+        "--- PASS: TestClosedOrderRejectsSuccessNotification (0.04s)"
       ]
     },
     {
@@ -291,7 +291,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestCrossGatewaySignatureRejected",
-        "--- PASS: TestCrossGatewaySignatureRejected (0.34s)"
+        "--- PASS: TestCrossGatewaySignatureRejected (0.18s)"
       ]
     },
     {
@@ -302,7 +302,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestMalformedPayloadRejected",
-        "--- PASS: TestMalformedPayloadRejected (0.03s)"
+        "--- PASS: TestMalformedPayloadRejected (0.08s)"
       ]
     },
     {
@@ -313,7 +313,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestUnknownOrderNotificationRejected",
-        "--- PASS: TestUnknownOrderNotificationRejected (0.08s)"
+        "--- PASS: TestUnknownOrderNotificationRejected (0.04s)"
       ]
     },
     {
@@ -335,7 +335,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestReportGatewayVerifiedFalseOnFileBackedStore",
-        "--- PASS: TestReportGatewayVerifiedFalseOnFileBackedStore (0.04s)"
+        "--- PASS: TestReportGatewayVerifiedFalseOnFileBackedStore (0.03s)"
       ]
     }
   ],
@@ -360,7 +360,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestSignatureVerificationAcceptsValid",
-        "--- PASS: TestSignatureVerificationAcceptsValid (0.20s)"
+        "--- PASS: TestSignatureVerificationAcceptsValid (0.10s)"
       ]
     },
     {
@@ -368,7 +368,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestSignatureVerificationRejectsTampered",
-        "--- PASS: TestSignatureVerificationRejectsTampered (0.08s)"
+        "--- PASS: TestSignatureVerificationRejectsTampered (0.03s)"
       ]
     },
     {
@@ -408,7 +408,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestNotificationHandling",
-        "--- PASS: TestNotificationHandling (0.04s)"
+        "--- PASS: TestNotificationHandling (0.03s)"
       ]
     },
     {
@@ -416,7 +416,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestDuplicateNotificationIsIdempotent",
-        "--- PASS: TestDuplicateNotificationIsIdempotent (0.03s)"
+        "--- PASS: TestDuplicateNotificationIsIdempotent (0.01s)"
       ]
     },
     {
@@ -424,7 +424,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestOrderQueryFourState",
-        "--- PASS: TestOrderQueryFourState (0.09s)"
+        "--- PASS: TestOrderQueryFourState (0.06s)"
       ]
     },
     {
@@ -432,7 +432,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestRefundStatusIdempotent",
-        "--- PASS: TestRefundStatusIdempotent (0.04s)"
+        "--- PASS: TestRefundStatusIdempotent (0.03s)"
       ]
     },
     {
@@ -440,7 +440,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestAmountSnapshotMismatchRejected",
-        "--- PASS: TestAmountSnapshotMismatchRejected (0.32s)"
+        "--- PASS: TestAmountSnapshotMismatchRejected (0.07s)"
       ]
     },
     {
@@ -464,7 +464,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestReportDeclaresLocalSimulation",
-        "--- PASS: TestReportDeclaresLocalSimulation (0.17s)"
+        "--- PASS: TestReportDeclaresLocalSimulation (0.14s)"
       ]
     },
     {
@@ -472,7 +472,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes",
-        "--- PASS: TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes (0.05s)"
+        "--- PASS: TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes (0.08s)"
       ]
     },
     {
@@ -480,7 +480,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestFaultInjections",
-        "--- PASS: TestFaultInjections (0.49s)"
+        "--- PASS: TestFaultInjections (0.50s)"
       ]
     },
     {
@@ -488,7 +488,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit",
-        "--- PASS: TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit (0.04s)"
+        "--- PASS: TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit (0.12s)"
       ]
     },
     {
@@ -496,7 +496,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit",
-        "--- PASS: TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit (0.17s)"
+        "--- PASS: TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit (0.08s)"
       ]
     },
     {
@@ -504,7 +504,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestFaultInjections/c_concurrent_same_order_exactly_one_credit",
-        "--- PASS: TestFaultInjections/c_concurrent_same_order_exactly_one_credit (0.17s)"
+        "--- PASS: TestFaultInjections/c_concurrent_same_order_exactly_one_credit (0.05s)"
       ]
     },
     {
@@ -512,7 +512,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry",
-        "--- PASS: TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry (0.10s)"
+        "--- PASS: TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry (0.25s)"
       ]
     },
     {
@@ -520,7 +520,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestConfigRejectsRealLookingCredentials",
-        "--- PASS: TestConfigRejectsRealLookingCredentials (0.04s)"
+        "--- PASS: TestConfigRejectsRealLookingCredentials (0.08s)"
       ]
     },
     {
@@ -530,7 +530,7 @@
         "=== RUN   TestProviderSandboxAvailabilityProbe",
         "    adapter_test.go:900: PAYMENT_SANDBOX_PROBE BLOCKED missing_conditions(names_only)=[WECHAT_SANDBOX_APP_ID WECHAT_SANDBOX_MCH_ID WECHAT_SANDBOX_PRIVATE_KEY WECHAT_SANDBOX_API_V3_KEY WECHAT_SANDBOX_SERIAL_NO WECHAT_SANDBOX_ENDPOINT ALIPAY_SANDBOX_APP_ID ALIPAY_SANDBOX_PRIVATE_KEY ALIPAY_SANDBOX_PUBLIC_KEY ALIPAY_SANDBOX_GATEWAY STRIPE_SANDBOX_SECRET_KEY CREEM_SANDBOX_API_KEY WAFFO_SANDBOX_API_KEY PAYMENT_SANDBOX_AUTHORIZED_BY_USER SANDBOX_ENDPOINT_REACHABLE EXPLICIT_USER_AUTHORIZATION]",
         "PAYMENT_SANDBOX_PROBE BLOCKED gateway_verified=false mode=LOCAL_SIMULATION network_calls=0 missing_condition_count=16",
-        "--- PASS: TestProviderSandboxAvailabilityProbe (0.10s)"
+        "--- PASS: TestProviderSandboxAvailabilityProbe (0.03s)"
       ]
     },
     {
@@ -539,7 +539,7 @@
       "output": [
         "=== RUN   TestGatewayVerificationNeverFaked",
         "GATEWAY_VERIFICATION_NEVER_FAKED PASS gateway_verified=false evidence_gate_fail_closed=true",
-        "--- PASS: TestGatewayVerificationNeverFaked (0.17s)"
+        "--- PASS: TestGatewayVerificationNeverFaked (0.19s)"
       ]
     },
     {
@@ -547,7 +547,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestNonSuccessNotificationDoesNotCredit",
-        "--- PASS: TestNonSuccessNotificationDoesNotCredit (0.11s)"
+        "--- PASS: TestNonSuccessNotificationDoesNotCredit (0.05s)"
       ]
     },
     {
@@ -555,7 +555,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestClosedOrderRejectsSuccessNotification",
-        "--- PASS: TestClosedOrderRejectsSuccessNotification (0.25s)"
+        "--- PASS: TestClosedOrderRejectsSuccessNotification (0.04s)"
       ]
     },
     {
@@ -563,7 +563,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestCrossGatewaySignatureRejected",
-        "--- PASS: TestCrossGatewaySignatureRejected (0.34s)"
+        "--- PASS: TestCrossGatewaySignatureRejected (0.18s)"
       ]
     },
     {
@@ -571,7 +571,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestMalformedPayloadRejected",
-        "--- PASS: TestMalformedPayloadRejected (0.03s)"
+        "--- PASS: TestMalformedPayloadRejected (0.08s)"
       ]
     },
     {
@@ -579,7 +579,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestUnknownOrderNotificationRejected",
-        "--- PASS: TestUnknownOrderNotificationRejected (0.08s)"
+        "--- PASS: TestUnknownOrderNotificationRejected (0.04s)"
       ]
     },
     {
@@ -595,7 +595,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestReportGatewayVerifiedFalseOnFileBackedStore",
-        "--- PASS: TestReportGatewayVerifiedFalseOnFileBackedStore (0.04s)"
+        "--- PASS: TestReportGatewayVerifiedFalseOnFileBackedStore (0.03s)"
       ]
     }
   ],
@@ -744,10 +744,10 @@
       "result": "pass"
     }
   ],
-  "generated_at": "2026-11-27T11:12:12.876Z",
+  "generated_at": "2026-11-28T17:19:01.738Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "f7574ea66fda78b10a6eedb24a8ad10279fe9a9d",
+  "commit_sha": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
   "test_environment": {
     "platform": "darwin",
     "node": "v22.22.2",
@@ -755,9 +755,9 @@
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261127110847-3c218810",
-  "git_head": "f7574ea66fda78b10a6eedb24a8ad10279fe9a9d",
-  "worktree_fingerprint": "9e9a3218078376aef5634517280a735b559a526b1b036776ed32a55fe9c64874",
+  "execution_id": "UAP-EXEC-20261128171147-eed1a2fd",
+  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "worktree_fingerprint": "ef6fc6550d9e916fe2868a9034fc80828e495884ec75ba11dbb39754ab3b0717",
   "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "evidence_ref": "UAP-EV-20261127111213-7ab4a2cc"
+  "evidence_ref": "UAP-EV-20261128171903-69047d4b"
 }

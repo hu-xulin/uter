@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261128144944-4fbc7965",
+  "kind": "cli_command",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-28T14:49:44.948Z",
+  "started_at": "2026-11-28T14:49:31.528Z",
+  "finished_at": "2026-11-28T14:49:44.948Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261128144934-eef2e43a",
+    "git_head": "cd376e82184ba61abd07aec56f029567fad6f8c0",
+    "worktree_fingerprint": "1d4b9fd8a2ac746a57749a76fc56a1ec50fb7b0ae2117326e1cd7267a1605efb",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261128144934-eef2e43a",
+  "git_head": "cd376e82184ba61abd07aec56f029567fad6f8c0",
+  "worktree_fingerprint": "1d4b9fd8a2ac746a57749a76fc56a1ec50fb7b0ae2117326e1cd7267a1605efb",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap status",
+  "exit_code": 0,
+  "duration_ms": 13420,
+  "inputs": "{\"argv\":[\"status\"],\"cwd\":\"/Users/lincolnhu/uter\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "UAP 1.0.0: IMPLEMENTED_NOT_VERIFIED (0/538 requirements verified), claim_allowed=false, execution=UAP-EXEC-20261128144934-eef2e43a",
+  "content_hash": "c26879bb7a27e3a23cdbdf3d8b7362640efdc2f5df60f86fc4b912e744f18c54"
+}

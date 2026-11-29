@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-27T11:07:23.974Z",
-  "generated_for_head": "f7574ea66fda78b10a6eedb24a8ad10279fe9a9d",
+  "generated_at": "2026-11-28T19:42:58.806Z",
+  "generated_for_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
   "executor_ids": [
     "evolution.knowledge",
     "evolution.continuous"
@@ -64,9 +64,9 @@
         ".uap/agents/UAP-03-003-AGENT-COLLABORATION.md",
         ".uap/agents/UAP-03-004-AGENT-RECOVERY.md"
       ],
-      "updated_at": "2026-11-26T11:12:28.416Z",
-      "hash": "e02e16c9865fcba0f4bd1c1a8cb0c6af364d9140eb834f2f8c5d7dd46e81104c",
-      "size": 15002,
+      "updated_at": "2026-11-27T12:03:01.569Z",
+      "hash": "8bb8c96a2794aac3a0a614f872a501b24c224d334ee44a7957215db090804cf0",
+      "size": 14983,
       "title": "UAP 1.0 — 规范索引",
       "section_hints": [
         "统一最终状态（与 FINAL-STATUS.json、uap status 同源）",
@@ -1417,7 +1417,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-26T14:41:12.531Z",
+      "updated_at": "2026-11-28T15:00:01.051Z",
       "hash": "b874dd8b98d9e1fc2dfc593247ed0b3c29769f4fd576cb6c4c8278414e864679",
       "size": 5251,
       "title": "UTER DESIGN SYSTEM 8.0.0 · 00 Design System Overview",
@@ -1448,7 +1448,7 @@
         "web/src/design-system/tokens/brand-colors.ts",
         "web/src/components/ai-elements/code-block.tsx"
       ],
-      "updated_at": "2026-11-26T14:41:12.249Z",
+      "updated_at": "2026-11-28T15:00:00.888Z",
       "hash": "c491547268715b18ae08aa59706ce38f71d9cc2786e774d718cfcbb1b814176e",
       "size": 317799,
       "title": null,
@@ -1509,14 +1509,14 @@
         "web/src/components/json-editor.tsx",
         "web/src/components/ui/markdown.tsx"
       ],
-      "updated_at": "2026-11-26T14:41:14.366Z",
-      "hash": "a5fadbc256b30a58a264f704e8b8d0d77c03cc99d63dcafcf104c266fb1c883f",
-      "size": 914163,
+      "updated_at": "2026-11-28T15:00:02.569Z",
+      "hash": "381e41b1fe8eaad0215afe21878fc006504d996dd4b59116a1423fe298456c82",
+      "size": 914334,
       "title": null,
       "section_hints": []
     }
   ],
-  "historical_document_count": 64,
+  "historical_document_count": 66,
   "historical_roots_excluded": [
     ".uap/reports/",
     ".uap/evidence/",
@@ -1595,7 +1595,7 @@
     "policy": "spec prose saying \"retired\" is not a dependency; only command/import/path references count"
   },
   "legacy_design_system_path_scan": {
-    "scanned_file_count": 262,
+    "scanned_file_count": 264,
     "active_reference_count": 0,
     "active_references": [],
     "historical_tool_references": [

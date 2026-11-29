@@ -1,9 +1,9 @@
 {
-  "execution_id": "UAP-RREPAIR-1795777945597-8b8ae3",
+  "execution_id": "UAP-RREPAIR-1795895042298-c33672",
   "task_id": "UAP-NEG-WIP",
-  "started_at": "2026-11-27T11:12:25.598Z",
-  "finished_at": "2026-11-27T11:12:25.637Z",
-  "git_head": "f7574ea66fda78b10a6eedb24a8ad10279fe9a9d",
+  "started_at": "2026-11-28T19:44:02.298Z",
+  "finished_at": "2026-11-28T19:44:02.336Z",
+  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
   "status": "BLOCKED",
   "attempts": 0,
   "max_attempts": 3,
@@ -20,7 +20,7 @@
       "agent_id": "uap-orchestrator",
       "status": "BLOCKED",
       "detail": "目标文件存在用户未提交修改，禁止覆盖：common/request_path.go",
-      "at": "2026-11-27T11:12:25.637Z"
+      "at": "2026-11-28T19:44:02.336Z"
     }
   ],
   "commands": [
@@ -32,8 +32,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "duration_ms": 15,
-      "stdout": "f7574ea66fda78b10a6eedb24a8ad10279fe9a9d\n",
+      "duration_ms": 14,
+      "stdout": "fd1f4830c240101b0c1578bd2f3169032a42e1bc\n",
       "stderr": "",
       "phase": "baseline"
     },

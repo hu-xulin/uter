@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-27T11:07:23.660Z",
-  "generated_for_head": "f7574ea66fda78b10a6eedb24a8ad10279fe9a9d",
+  "generated_at": "2026-11-28T19:42:58.519Z",
+  "generated_for_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
   "executor_ids": [
     "architecture.analyzer",
     "architecture.api_database"
@@ -2732,7 +2732,7 @@
       "gorm.io/driver/postgres",
       "gorm.io/gorm"
     ],
-    "model_file_count": 126,
+    "model_file_count": 128,
     "model_sample": [
       "model/ability.go",
       "model/account_security.go",
@@ -2742,8 +2742,8 @@
       "model/auth_cache_integrity.go",
       "model/auth_flow.go",
       "model/authz_role.go",
-      "model/billing_exchange_rate.go",
-      "model/billing_ledger.go"
+      "model/baseline_alias_conflicts.go",
+      "model/billing_exchange_rate.go"
     ]
   },
   "scanned_files": [

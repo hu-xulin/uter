@@ -1,9 +1,9 @@
 {
   "status_model": "UAP-TEST-STATUS-1.0",
-  "status": "FAIL",
+  "status": "PASS",
   "suite": "visual_regression",
   "command": "npx playwright test --config e2e/visual/playwright.config.ts",
-  "exit_code": 1,
+  "exit_code": 0,
   "items": [
     {
       "id": "visual_0_登录链路冒烟：凭据可登录",
@@ -20,24 +20,24 @@
     {
       "id": "visual_1_鉴权页面基线 - desktop",
       "title": "鉴权页面基线 - desktop",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
     {
       "id": "visual_2_鉴权页面基线 - mobile",
       "title": "鉴权页面基线 - mobile",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
@@ -68,72 +68,72 @@
     {
       "id": "visual_5_about - desktop",
       "title": "about - desktop",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
     {
       "id": "visual_6_about - mobile",
       "title": "about - mobile",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
     {
       "id": "visual_7_pricing - desktop",
       "title": "pricing - desktop",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
     {
       "id": "visual_8_pricing - mobile",
       "title": "pricing - mobile",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
     {
       "id": "visual_9_rankings - desktop",
       "title": "rankings - desktop",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
     {
       "id": "visual_10_rankings - mobile",
       "title": "rankings - mobile",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
@@ -164,24 +164,24 @@
     {
       "id": "visual_13_sign-in - desktop",
       "title": "sign-in - desktop",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
     {
       "id": "visual_14_sign-in - mobile",
       "title": "sign-in - mobile",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
@@ -260,24 +260,24 @@
     {
       "id": "visual_21_error-500 - desktop",
       "title": "error-500 - desktop",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
     {
       "id": "visual_22_error-500 - mobile",
       "title": "error-500 - mobile",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
@@ -296,12 +296,12 @@
     {
       "id": "visual_24_privacy-policy - mobile",
       "title": "privacy-policy - mobile",
-      "status": "FAIL",
-      "reason": "用例执行异常：failed",
+      "status": "PASS",
+      "reason": null,
       "source": "annotation",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null
     },
@@ -355,28 +355,28 @@
     }
   ],
   "counts": {
-    "PASS": 16,
-    "FAIL": 13,
+    "PASS": 29,
+    "FAIL": 0,
     "SKIPPED": 0,
     "BLOCKED": 0,
     "NOT_RUN": 0,
     "NOT_APPLICABLE": 0
   },
   "total": 29,
-  "pass": 16,
-  "fail": 13,
+  "pass": 29,
+  "fail": 0,
   "blocked": 0,
   "skipped": 0,
   "not_run": 0,
   "not_applicable": 0,
   "total_specs": 29,
-  "passed": 16,
-  "total_diffs": 13,
-  "classified": 13,
+  "passed": 29,
+  "total_diffs": 0,
+  "classified": 0,
   "unclassified": 0,
   "classification_categories": {
-    "REAL_UI_REGRESSION": 11,
-    "TEST_ENVIRONMENT": 2,
+    "REAL_UI_REGRESSION": 0,
+    "TEST_ENVIRONMENT": 0,
     "FONT_RENDERING": 0,
     "ANIMATION": 0,
     "DYNAMIC_CONTENT": 0,
@@ -403,7 +403,7 @@
   "desktop_evidence": [
     {
       "id": "visual_1_鉴权页面基线 - desktop",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_3_home - desktop",
@@ -411,15 +411,15 @@
     },
     {
       "id": "visual_5_about - desktop",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_7_pricing - desktop",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_9_rankings - desktop",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_11_docs - desktop",
@@ -427,7 +427,7 @@
     },
     {
       "id": "visual_13_sign-in - desktop",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_15_sign-up - desktop",
@@ -443,7 +443,7 @@
     },
     {
       "id": "visual_21_error-500 - desktop",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_23_privacy-policy - desktop",
@@ -461,7 +461,7 @@
   "mobile_evidence": [
     {
       "id": "visual_2_鉴权页面基线 - mobile",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_4_home - mobile",
@@ -469,15 +469,15 @@
     },
     {
       "id": "visual_6_about - mobile",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_8_pricing - mobile",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_10_rankings - mobile",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_12_docs - mobile",
@@ -485,7 +485,7 @@
     },
     {
       "id": "visual_14_sign-in - mobile",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_16_sign-up - mobile",
@@ -501,11 +501,11 @@
     },
     {
       "id": "visual_22_error-500 - mobile",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_24_privacy-policy - mobile",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "visual_26_user-agreement - mobile",
@@ -527,18 +527,18 @@
     },
     {
       "title": "鉴权页面基线 - desktop",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  22558 pixels (ratio 0.02 of all image pixels) are different.\n\n  Snapshot: dashboard-desktop.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(dashboard-desktop.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[2",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
       "title": "鉴权页面基线 - mobile",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  2597 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: keys-mobile.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(keys-mobile.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - 25",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
@@ -559,50 +559,50 @@
     },
     {
       "title": "about - desktop",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  35059 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: about-desktop.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(about-desktop.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m ",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
       "title": "about - mobile",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  20450 pixels (ratio 0.07 of all image pixels) are different.\n\n  Snapshot: about-mobile.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(about-mobile.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  -",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
       "title": "pricing - desktop",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  35492 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: pricing-desktop.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(pricing-desktop.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
       "title": "pricing - mobile",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  27695 pixels (ratio 0.09 of all image pixels) are different.\n\n  Snapshot: pricing-mobile.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(pricing-mobile.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
       "title": "rankings - desktop",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  35492 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: rankings-desktop.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(rankings-desktop.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
       "title": "rankings - mobile",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  27695 pixels (ratio 0.09 of all image pixels) are different.\n\n  Snapshot: rankings-mobile.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(rankings-mobile.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
@@ -623,18 +623,18 @@
     },
     {
       "title": "sign-in - desktop",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  35492 pixels (ratio 0.03 of all image pixels) are different.\n\n  Snapshot: sign-in-desktop.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(sign-in-desktop.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
       "title": "sign-in - mobile",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  27695 pixels (ratio 0.09 of all image pixels) are different.\n\n  Snapshot: sign-in-mobile.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(sign-in-mobile.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
@@ -687,18 +687,18 @@
     },
     {
       "title": "error-500 - desktop",
-      "ok": false,
-      "category": "TEST_ENVIRONMENT",
-      "evidence_basis": "message carries service/browser/environment failure evidence",
-      "message_excerpt": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/500\nCall log:\n\u001b[2m  - navigating to \"http://localhost:3000/500\", waiting until \"domcontentloaded\"\u001b[22m\n\n\n   at lib/harness.ts:74\n\n  72 |   options: OpenOptions = {}\n  73 | ): Promise<void> {\n> 74 |   await page.goto(route, { waitUntil: 'domcontentloaded' })\n     |              ^\n  75 |   await page.evaluate(() => document.fonts.ready)\n  76 |   await page.addStyleTag({ content: STABILIZE_CSS })\n  77 |   await page.evaluate(() ",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
       "title": "error-500 - mobile",
-      "ok": false,
-      "category": "TEST_ENVIRONMENT",
-      "evidence_basis": "message carries service/browser/environment failure evidence",
-      "message_excerpt": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/500\nCall log:\n\u001b[2m  - navigating to \"http://localhost:3000/500\", waiting until \"domcontentloaded\"\u001b[22m\n\n\n   at lib/harness.ts:74\n\n  72 |   options: OpenOptions = {}\n  73 | ): Promise<void> {\n> 74 |   await page.goto(route, { waitUntil: 'domcontentloaded' })\n     |              ^\n  75 |   await page.evaluate(() => document.fonts.ready)\n  76 |   await page.addStyleTag({ content: STABILIZE_CSS })\n  77 |   await page.evaluate(() ",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
@@ -711,10 +711,10 @@
     },
     {
       "title": "privacy-policy - mobile",
-      "ok": false,
-      "category": "REAL_UI_REGRESSION",
-      "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  14495 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: privacy-policy-mobile.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(privacy-policy-mobile.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts l",
+      "ok": true,
+      "category": "PASS",
+      "evidence_basis": "screenshot comparison passed",
+      "message_excerpt": "REPORTER_STATUS test: passed",
       "has_evidence": true
     },
     {
@@ -751,19 +751,19 @@
     }
   ],
   "test_authentication": {
-    "isolated": false,
-    "mechanism": "NOT_ISOLATED",
+    "isolated": true,
+    "mechanism": "isolated test stack (DB copy + dedicated port/env); existing authorised test account only; no production auth change",
     "production_auth_policy_modified": false,
     "accounts_created": 0,
     "production_build_modified": false
   },
-  "stdout_tail": "/public.spec.ts:26:5 › pricing - mobile ─────────────────────────────────\n    [chromium] › e2e/visual/public.spec.ts:26:5 › rankings - desktop ───────────────────────────────\n    [chromium] › e2e/visual/public.spec.ts:26:5 › rankings - mobile ────────────────────────────────\n    [chromium] › e2e/visual/public.spec.ts:26:5 › sign-in - desktop ────────────────────────────────\n    [chromium] › e2e/visual/public.spec.ts:26:5 › sign-in - mobile ─────────────────────────────────\n    [chromium] › e2e/visual/public.spec.ts:26:5 › error-500 - desktop ──────────────────────────────\n    [chromium] › e2e/visual/public.spec.ts:26:5 › error-500 - mobile ───────────────────────────────\n    [chromium] › e2e/visual/public.spec.ts:26:5 › privacy-policy - mobile ──────────────────────────\n  16 passed (4.0m)\n",
+  "stdout_tail": "esktop (23.9s)\n  ✓  21 [chromium] › e2e/visual/public.spec.ts:26:5 › error-404 - mobile (23.9s)\n  ✓  22 [chromium] › e2e/visual/public.spec.ts:26:5 › error-500 - desktop (24.0s)\n  ✓  23 [chromium] › e2e/visual/public.spec.ts:26:5 › error-500 - mobile (24.3s)\n  ✓  24 [chromium] › e2e/visual/public.spec.ts:26:5 › privacy-policy - desktop (4.5s)\n  ✓  25 [chromium] › e2e/visual/public.spec.ts:26:5 › privacy-policy - mobile (4.4s)\n  ✓  26 [chromium] › e2e/visual/public.spec.ts:26:5 › user-agreement - desktop (4.5s)\n  ✓  27 [chromium] › e2e/visual/public.spec.ts:26:5 › user-agreement - mobile (4.4s)\n  ✓  28 [chromium] › e2e/visual/public.spec.ts:26:5 › recharge-agreement - desktop (4.4s)\n  ✓  29 [chromium] › e2e/visual/public.spec.ts:26:5 › recharge-agreement - mobile (4.2s)\n\n  29 passed (7.1m)\n",
   "stderr_tail": "",
   "json_parsed": true,
-  "generated_at": "2026-11-27T15:22:06.169Z",
+  "generated_at": "2026-11-28T19:24:30.990Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "c2501271bdeddd1056a6c63ae6efccba67c7374f",
+  "commit_sha": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
   "test_environment": {
     "platform": "darwin",
     "node": "v22.22.2",
@@ -771,9 +771,9 @@
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261127152206-1feae870",
-  "git_head": "c2501271bdeddd1056a6c63ae6efccba67c7374f",
-  "worktree_fingerprint": "8e4492da8f32810d12e65cb6f23b3d0ff38af28f0752f4a95423b17fae4d709c",
+  "execution_id": "UAP-EXEC-20261128192433-3f315367",
+  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "worktree_fingerprint": "40a215d75a858b8a0757b2ed2a841fbe4b589c6a32d5cf5dd7b75785543d4a29",
   "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "evidence_ref": "UAP-EV-20261127152207-f8174f9d"
+  "evidence_ref": "UAP-EV-20261128192434-9f2b02b8"
 }
