@@ -3,7 +3,7 @@
 - 日期：2026-11-29
 - 范围：最新创建渠道、编辑渠道、草稿发布、批量定价、价格展示、定价页官方价/优特价/折扣显示与正确性、登录上游价格核对
 - 总体状态：**PARTIALLY_VERIFIED**
-- 说明：代码级与定价页展示级断言全部通过；parity 的 provider 映射、表达式单位误报，以及 1270 手工接口误用账户级目录的问题均已修复。1262 / 1273 / 1270 的 `catalog_compared` 均为 true；但 1270 的 12 个授权模型采购价未确认，1273 仍有 `MANUAL_REVIEW` / `MODEL_MISMATCH` / `RULE_MISMATCH` / `PURCHASE_UNVERIFIED`，不能宣称 `FULLY_VERIFIED`。
+- 说明：代码级与定价页展示级断言全部通过；parity 的 provider 映射、表达式单位误报、1270 手工接口误用账户级目录，以及 1273 的 `元`/非 token 单位解析错误均已修复。1262 / 1273 / 1270 的 `catalog_compared` 均为 true；1273 可见的 278 个渠道模型中官方价与优特价逐项差异均为 0，但三渠道仍有采购价未确认，1273 另有人工复核与已不在当前渠道模型列表的旧定价行差异，不能宣称 `FULLY_VERIFIED`。
 
 ---
 
@@ -113,6 +113,11 @@
 | E17 | `scripts/phase2-test-stack.sh stop && scripts/phase2-test-stack.sh start` | 0 | 隔离后端 pid=6136、前端 pid=6137；仅隔离副本 role 1→100，生产 role=1 |
 | E18 | `node /tmp/verify-channel-pricing-live.mjs` | 0 | 15/15 断言 PASS；1270 `catalog_compared=true`、12 个授权模型、`MODEL_MISSING=0`、`PURCHASE_UNVERIFIED=12` |
 | E19 | 隔离副本 `role=1` + `redis-cli -p 6380 FLUSHALL` + `node /tmp/verify-role-boundary.mjs` | 0 | isolated role=1、production role=1；渠道列表 HTTP 403 / `success=false` |
+| E20 | `gofmt -w service/bailian_provider.go service/bailian_provider_test.go model/pricing.go model/pricing_channel_view_test.go && go test ./model ./service -run '...新增百炼回归...' -count=1` | 0 | 新增单位解析、帮助页定价生命周期、历史行展示回退回归全部通过 |
+| E21 | `go test ./model/ ./controller/ ./service/ -count=1` | 0 | model 27.095s / controller 249.270s / service 30.711s，全部 `ok` |
+| E22 | `cd web && bun run vitest run src/features/pricing` | 0 | 27 files / 365 tests passed |
+| E23 | `scripts/phase2-test-stack.sh stop && scripts/phase2-test-stack.sh start` + `node /tmp/force-bailian-sync-verify.mjs` | 0 | 隔离后端 pid=18476、前端 pid=18477；强制百炼同步 `due_channels=1`、`written=278` |
+| E24 | `node /tmp/verify-bailian-parity-pricing.mjs` + `node /tmp/compare-bailian-official-display.mjs` + `node /tmp/verify-channel-pricing-live.mjs` | 0 | 1273 `RULE_MISMATCH=0`；可见 278 行 `official_missing=0`、`official_mismatch=0`、`sale_mismatch=0`；15/15 实盘断言 PASS |
 
 ---
 
@@ -120,14 +125,14 @@
 
 实盘载荷：
 
-- 定价页模型数：350
-- 官方价条目：626
+- 定价页模型数：348
+- 官方价条目：3286
 - 渠道筛选项：11
 
 | 渠道 | 渠道 ID | 定价页渠道模型数 | 可比模型数 | 生成折扣/溢价角标数 | 结果 |
 |---|---:|---:|---:|---:|---|
 | 优特-精选（Uter Route） | 1262 | 85 | 85 | 85 | PASS |
-| 优特-百炼 | 1273 | 280 | 121 | 121 | PASS |
+| 优特-百炼 | 1273 | 278 | 95 | 95 | PASS |
 | Claude-Basic（Uter.api） | 1270 | 12 | 12 | 12 | PASS |
 
 “可比模型数”指同一渠道行同时具备可解析官方价与优特价，包含 token 价、按秒价、请求价与 tiered_expr 表达式价。不可比行保持无角标，不伪造折扣。
@@ -172,14 +177,14 @@ reconciliation 状态：
 | 渠道 | `catalog_compared` | `catalog_error` | 当前 summary | 影响 |
 |---|---|---|---|---|
 | 1262 优特-精选 | true | 无 | `PURCHASE_UNVERIFIED=85`；`RULE_MISMATCH=0` | 85 个上游模型完整参与对比；原 45 条单位误报已消除；采购价仍未确认 |
-| 1273 优特-百炼 | true | 无 | `FULLY_MATCHED=2`、`MANUAL_REVIEW=92`、`MODEL_MISMATCH=42`、`PURCHASE_UNVERIFIED=183`、`RULE_MISMATCH=6`；`purchase_unverified=189` | 本轮隔离副本百炼 API key 已可用，278 个上游模型参与对比；仍有真实规则/复核/采购价差异，不能判定通过 |
+| 1273 优特-百炼 | true | 无 | `FULLY_MATCHED=2`、`MANUAL_REVIEW=87`、`MODEL_MISMATCH=44`、`PURCHASE_UNVERIFIED=192`、`RULE_MISMATCH=0`；`purchase_unverified=192` | 本轮隔离副本百炼 API key 已可用，278 个上游模型参与对比；原 6 条单位规则误报已消除，44 条 `MODEL_MISMATCH` 对应已不在当前渠道模型列表中的旧定价行；仍有真实复核/采购价差异，不能判定通过 |
 | 1270 Claude-Basic | true | 无 | `PURCHASE_UNVERIFIED=12`；`MODEL_MISSING=0`、`RULE_MISMATCH=0` | 12 个授权模型完整参与对比；原 38 条 `MODEL_MISSING` 与 12 条单位误报均已消除；采购价仍未确认 |
 
 处理边界：
 
 - 没有修改渠道凭据、上游数据或 parity 断言来凑通结果；
 - 没有把控制台登录成功误报为完整上游目录 parity；
-- 没有把 `reconciliation=RULES_PASSED` 扩大解释为采购价已验证：三渠道 `purchase_unverified` 分别为 85 / 189 / 12；
+- 没有把 `reconciliation=RULES_PASSED` 扩大解释为采购价已验证：三渠道 `purchase_unverified` 分别为 85 / 192 / 12；
 - `PURCHASE_UNVERIFIED` 是 fail-closed 的真实状态，不得改写为通过。
 
 ### 5.3 parity 根因与修复
@@ -201,9 +206,15 @@ reconciliation 状态：
    - 新增 `TestFetchChannelParityCatalogUsesAuthorizedUterAPISubset`、`TestFetchChannelParityCatalogFailsClosedWithoutBillingGroup`、`TestFetchChannelParityCatalogFailsClosedWithoutKey`、`TestNormalizeParityRowsForChannelResolvesAliasesForUterAPI`。
    - 修复后 1270 `catalog_compared=true`、`upstream_model_count=12`、`MODEL_MISSING=0`，仅保留 12 条 `PURCHASE_UNVERIFIED`。
 
-4. **仍保留的未验证项**：
-   - 采购价未确认：1262 85 条、1270 12 条、1273 189 条；
-   - 1273 本轮目录 key 可用，但 parity 仍有 `MANUAL_REVIEW=92`、`MODEL_MISMATCH=42`、`RULE_MISMATCH=6`；
+4. **1273 百炼单位与展示口径误报（已修复）**：
+   - `元` 是帮助页 token 行只写币种、不写计量单位的形态；原解析把 `元` 当未知单位，使 `qwen-audio-3.1-*` 等 6 行被判 `RULE_MISMATCH`。现在按 `price.type` 判定为每百万 token 价，仍保留真实业务复核项。
+   - `asr_input_token` / `input_token` 这类 token 命名也可能带 `每秒` / `每张` 维度；原解析把金额写进 `input_per_million_usd`，而展示契约只读 `per_unit_usd`，导致创建渠道面板与定价页官方价不一致。现在按维度写入 `PerUnitUSD`，并对历史行在 `model/pricing.go#channelPriceDisplayView()` 做兼容回退。
+   - `BailianSeenChannelModels()` 现在把帮助页仍有价、但推理目录 API 不返回的第三方模型算作已见，避免这类仍被渠道服务的模型被生命周期同步误判为 `DISABLED`。
+   - 新增 `TestBailianOfficialPricingUsesDimensionFromPriceType`、`TestBailianSeenChannelModelsIncludesOfficialPagePricedModels`、`TestChannelPriceDisplayViewUsesStoredPerUnitFallback`。隔离栈复验：`RULE_MISMATCH=0`，原先 11 条非 token 单位官方价差异归零；325 行中 278 行进入定价页，按最终前端口径逐项核对 `official_missing=0`、`official_mismatch=0`、`sale_mismatch=0`。
+
+5. **仍保留的未验证项**：
+   - 采购价未确认：1262 85 条、1270 12 条、1273 192 条；
+   - 1273 仍有 `MANUAL_REVIEW=87`、`MODEL_MISMATCH=44`；44 条 `MODEL_MISMATCH` 全部不在当前 1273 模型列表（278 个）内，属于旧定价行，未通过放宽断言使其通过；
    - 1270 原 38 条 `MODEL_MISSING` 已确认为对比范围误报并消除，不是通过放宽断言实现。
 
 ---
@@ -216,8 +227,8 @@ reconciliation 状态：
    - 官方价：显示且来自同渠道官方基准或定价预设；
    - 优特价：显示且取自渠道内部可计费价；
    - 折扣：显示且按同一倍率口径计算，折扣/溢价/`x1.0` 行为已由组件测试覆盖。
-4. **实盘数值**：三类渠道共 218 个可比模型均有正确角标；抽样数值与渠道价格行一致。
-5. **上游核对**：控制台登录核对已执行；1262 / 1273 / 1270 的 `catalog_compared` 均为 true，1270 已按授权子集完成对比且 `MODEL_MISSING=0`；1273 仍有真实规则/复核/采购价差异，采购价未确认项全部保留为 `PURCHASE_UNVERIFIED`。
+4. **实盘数值**：三类渠道共 192 个可比模型均有正确角标；1273 修复后 278 个当前渠道模型中 `official_missing=0`、`official_mismatch=0`、`sale_mismatch=0`；47 行未出现在定价页均为已不在当前渠道模型列表的旧定价行。
+5. **上游核对**：控制台登录核对已执行；1262 / 1273 / 1270 的 `catalog_compared` 均为 true，1270 已按授权子集完成对比且 `MODEL_MISSING=0`；1273 的 `RULE_MISMATCH` 由 6 降为 0，仍保留 87 条人工复核、44 条旧行 `MODEL_MISMATCH` 与 192 条采购价未确认。
 
 **最终状态：PARTIALLY_VERIFIED。** 未宣称 FULLY_VERIFIED / FULLY_OPERATIONAL。
 
@@ -227,5 +238,5 @@ reconciliation 状态：
 
 - 未在真实生产站点、生产数据库或真实支付环境执行任何验证。
 - 未执行浏览器端完整定价页逐模型 DOM 扫描；显示正确性由组件 DOM 测试覆盖，数值正确性由实盘接口载荷断言覆盖。
-- 已修改业务代码修复 parity 的 provider 映射、表达式单位误报与 1270 授权目录范围误报；未修改渠道凭据或上游数据。1273 的目录 key 在本轮隔离副本中已可用，但其 parity 仍有真实差异，不能判定通过。
-- `/tmp/verify-channel-pricing-live.mjs` 与 `/tmp/verify-role-boundary.mjs` 为临时验证脚本，不纳入仓库交付；最新载荷保存在 `/tmp/channel-pricing-live-verification.json`，本轮输出另存于 `/tmp/channel-pricing-live-verification-after-1270-key-fix.stdout`。
+- 已修改业务代码修复 parity 的 provider 映射、表达式单位误报、1270 授权目录范围误报，以及 1273 的 `元`/非 token 单位解析与历史行展示回退；未修改渠道凭据或上游数据。1273 的目录 key 在本轮隔离副本中已可用，但 parity 仍有人工复核、旧行与采购价未确认，不能判定通过。
+- `/tmp/verify-channel-pricing-live.mjs`、`/tmp/verify-bailian-parity-pricing.mjs`、`/tmp/compare-bailian-official-display.mjs` 与 `/tmp/verify-role-boundary.mjs` 为临时验证脚本，不纳入仓库交付；最新证据保存在 `/tmp/price-live-after-sync.json`、`/tmp/bailian-1273-evidence-after-sync.json` 与 `/tmp/bailian-1273-parity.json`。
