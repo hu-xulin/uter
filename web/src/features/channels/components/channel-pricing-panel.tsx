@@ -40,6 +40,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import {
   batchChannelModelPricing,
   approveChannelPricingReviews,
+  getChannelBatchPricingConfig,
   getChannelModelPricing,
   getChannelPricingAudit,
   getChannelPricingHistory,
@@ -53,7 +54,9 @@ import {
   rejectChannelPricingReviews,
   rollbackChannelPricingHistory,
   runChannelSyncDiagnostics,
+  saveChannelBatchPricingConfig,
   syncUterRouteUpstream,
+  type ChannelBatchPricingConfig,
   type ChannelBatchPricingResult,
   type UpstreamInvoiceImportResult,
 } from '../api'
@@ -271,6 +274,63 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     useState<UpstreamInvoiceImportResult | null>(null)
   const [creatingDraft, setCreatingDraft] = useState(false)
 
+  // Restore the operator's last manual batch-pricing rule when the channel is
+  // reopened. Hydrate once per channel id so typing in the form is never
+  // overwritten by a refetch of the saved config.
+  const savedConfigQuery = useQuery({
+    queryKey: ['channel-batch-pricing-config', props.channelId],
+    queryFn: () => getChannelBatchPricingConfig(props.channelId ?? 0),
+    enabled: props.channelId != null,
+    retry: false,
+    meta: { errorToast: false },
+  })
+  // Hydrate during render (not in an effect) so a refetch can never overwrite
+  // values the operator is currently typing. Matches the rule-signature
+  // pattern already used in this component.
+  const [lastHydratedChannel, setLastHydratedChannel] = useState<number | null>(
+    null
+  )
+  const saved = savedConfigQuery.data
+  if (
+    props.channelId != null &&
+    lastHydratedChannel !== props.channelId &&
+    saved
+  ) {
+    setLastHydratedChannel(props.channelId)
+    setBasis(
+      saved.basis === 'channel' || saved.basis === 'current'
+        ? saved.basis
+        : 'official'
+    )
+    setMode(saved.mode || 'multiply')
+    setValue(saved.value ?? '0.6')
+    setScope(
+      saved.scope === 'prefix' ||
+        saved.scope === 'category' ||
+        saved.scope === 'models'
+        ? saved.scope
+        : 'all'
+    )
+    setPrefixes(saved.prefixes ?? '')
+    setCategory(saved.category || 'text')
+    setSelectedModels(Array.isArray(saved.selected_models) ? saved.selected_models : [])
+    setFilterProviders(saved.filter_providers ?? '')
+    setFilterRegions(saved.filter_regions ?? '')
+    setFilterDeployments(saved.filter_deployments ?? '')
+    setFilterSources(saved.filter_sources ?? '')
+    setFilterModes(saved.filter_modes ?? '')
+    setDimensions(Array.isArray(saved.dimensions) ? saved.dimensions : [])
+    setTierRulesText(saved.tier_rules_text ?? '')
+    setOverwriteManual(saved.overwrite_manual === true)
+    setMinMarginPercent(saved.min_margin_percent ?? '')
+    setProtectionMode(
+      saved.protection_mode === 'strict' || saved.protection_mode === 'approval'
+        ? saved.protection_mode
+        : 'partial'
+    )
+    setApprovalNote(saved.approval_note ?? '')
+  }
+
   const historyQuery = useQuery({
     queryKey: ['channel-pricing-history', props.channelId],
     queryFn: () => getChannelPricingHistory(props.channelId ?? 0),
@@ -432,6 +492,32 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     onError: (error) =>
       handleServerError(error, t('Failed to import upstream invoice')),
   })
+  const saveConfig = useMutation({
+    mutationFn: () =>
+      saveChannelBatchPricingConfig(props.channelId ?? 0, {
+        basis,
+        mode,
+        value,
+        scope,
+        prefixes,
+        category,
+        selected_models: selectedModels,
+        filter_providers: filterProviders,
+        filter_regions: filterRegions,
+        filter_deployments: filterDeployments,
+        filter_sources: filterSources,
+        filter_modes: filterModes,
+        dimensions,
+        tier_rules_text: tierRulesText,
+        overwrite_manual: overwriteManual,
+        min_margin_percent: minMarginPercent,
+        protection_mode: protectionMode,
+        approval_note: approvalNote,
+      } as ChannelBatchPricingConfig),
+    onError: (error) =>
+      handleServerError(error, t('Failed to save batch pricing rule')),
+  })
+
   const batch = useMutation({
     mutationFn: (dryRun: boolean) => {
       let tierRules: ReturnType<typeof parseTierRules>
@@ -501,6 +587,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         void queryClient.invalidateQueries({
           queryKey: ['channel-model-pricing', props.channelId],
         })
+        // Persist the rule the operator just applied so it is restored on the
+        // next open. Save after prices succeed; a failed save must not undo the
+        // applied prices, so its error is surfaced but non-blocking here.
+        if (props.channelId != null) saveConfig.mutate()
       }
     },
     onError: (error) =>
