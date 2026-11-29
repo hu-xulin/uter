@@ -2161,6 +2161,29 @@ export function ChannelMutateDrawer({
     discoveryFetchModels,
   ])
 
+  // Editing must show the operator's previously selected models as checked as
+  // soon as the model step opens. The candidate list only renders after a
+  // successful discovery, so fetch once on the first visit to this step.
+  // Guarded by a ref so revisiting the step or a refetch never re-runs it, and
+  // skipped in tests where discovery is driven explicitly.
+  const editedDiscoveryRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'test') return
+    if (!isEditing || effectiveChannelId == null) return
+    if (editedDiscoveryRef.current === effectiveChannelId) return
+    if (configurationSection !== 'models') return
+    if (!canDiscoverWithCurrentRequest || discovery.status !== 'idle') return
+    editedDiscoveryRef.current = effectiveChannelId
+    void discoveryFetchModels()
+  }, [
+    isEditing,
+    effectiveChannelId,
+    configurationSection,
+    canDiscoverWithCurrentRequest,
+    discovery.status,
+    discoveryFetchModels,
+  ])
+
   // Creating a channel runs the upstream pipeline automatically: discover the
   // catalogue, create the disabled draft, sync and verify prices. Only the
   // credentials stay manual. Tests drive each step explicitly.
