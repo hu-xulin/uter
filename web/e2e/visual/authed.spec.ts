@@ -66,6 +66,17 @@ for (const viewport of VIEWPORTS) {
       throw error
     }
 
+    // loginViaApi 只建立可注入的 AuthBundle；SPA 真正把它写入内存 store 并
+    // 完成 /dashboard -> /dashboard/overview 跳转是下一帧才发生。openRoute()
+    // 的通用锚点包含 form，未登录时也会匹配登录页，曾导致把登录页截成
+    // dashboard 基线（5%/10% 像素差）。这里显式等待鉴权守卫放行；失败即真
+    // FAIL，绝不通过更新基线掩盖。
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' })
+    await expect(page).toHaveURL(/\/dashboard\/overview(?:\?.*)?$/, {
+      timeout: 20_000,
+    })
+    await expect(page.locator('h1:has-text("登录")')).toHaveCount(0)
+
     await page.setViewportSize({
       width: viewport.width,
       height: viewport.height,

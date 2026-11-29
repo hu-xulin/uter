@@ -49,7 +49,15 @@ export const PUBLIC_ROUTES: VisualRoute[] = [
  * 不是 passed —— 门禁产出必须能区分「测过没问题」和「没测」。
  */
 export const AUTHENTICATED_ROUTES: VisualRoute[] = [
-  { name: 'dashboard', path: '/dashboard', ready: 'main, [role="main"]' },
+  {
+    name: 'dashboard',
+    path: '/dashboard',
+    ready: 'main, [role="main"]',
+    // 基线口径（2026-11-28 审核后刷新）：鉴权轨 15 张 PNG 对应隔离栈当前
+    // 授权账号真实状态——已完成设置引导、已有 API Key、余额/充值档位更新、
+    // 当前日期与默认模型。逐项差异比例、分类与证据见
+    // .uap/reports/VISUAL-BASELINE-REFRESH.json；公开页基线未改。
+  },
   { name: 'keys', path: '/keys', ready: 'main, [role="main"]' },
   { name: 'wallet', path: '/wallet', ready: 'main, [role="main"]' },
   { name: 'models', path: '/models', ready: 'main, [role="main"]' },
