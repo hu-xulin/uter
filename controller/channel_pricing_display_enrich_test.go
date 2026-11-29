@@ -95,38 +95,94 @@ func TestEnrichChannelPricingOfficial(t *testing.T) {
 	})
 }
 
-func TestEnrichAlibabaOwnedChannelQuote(t *testing.T) {
-	t.Run("own model exposes catalog price as channel quote", func(t *testing.T) {
+func TestEnrichBailianCatalogChannelQuote(t *testing.T) {
+	const helpSource = "https://help.aliyun.com/zh/model-studio/model-pricing"
+
+	t.Run("Alibaba-owned model exposes catalog price as channel quote", func(t *testing.T) {
 		value := model.MoneyFromFloat(0.1199)
 		views := []channelModelPricingView{{
 			ModelName:     "qwen3.8-flash",
 			Provider:      "alibaba-bailian",
-			PricingSource: "https://help.aliyun.com/zh/model-studio/model-pricing",
+			PricingSource: helpSource,
 			Official: &model.ChannelOfficialPricing{
-				Source: "https://help.aliyun.com/zh/model-studio/model-pricing",
+				Source: helpSource,
 				Tiers:  []model.ChannelPricingTier{{RangeName: "official", Unit: "per_1m_token", InputPerMillionUSD: &value}},
 			},
 		}}
-		enrichAlibabaOwnedChannelQuote(views)
+		enrichBailianCatalogChannelQuote(views)
 
 		require.NotNil(t, views[0].UpstreamQuote)
 		require.Equal(t, "CHANNEL_CATALOG", views[0].UpstreamQuote.PriceBasis)
-		require.Equal(t, alibabaOwnedCatalogSource, views[0].UpstreamQuote.Source)
+		require.Equal(t, bailianCatalogSource, views[0].UpstreamQuote.Source)
 	})
 
-	t.Run("third-party model on the same page is not enriched", func(t *testing.T) {
-		value := model.MoneyFromFloat(0.45)
+	t.Run("happyhorse family is covered (catalog price is channel price)", func(t *testing.T) {
+		// Regression: happyhorse-1.0-i2v was previously missed by the old
+		// qwen/qwan-only prefix list and rendered "Not available".
+		value := model.MoneyFromFloat(0.1349)
 		views := []channelModelPricingView{{
-			ModelName:     "deepseek-v4-flash-0731",
+			ModelName:     "happyhorse-1.0-i2v",
 			Provider:      "alibaba-bailian",
-			PricingSource: "https://help.aliyun.com/zh/model-studio/model-pricing",
+			PricingSource: helpSource,
 			Official: &model.ChannelOfficialPricing{
-				Tiers: []model.ChannelPricingTier{{Unit: "per_1m_token", InputPerMillionUSD: &value}},
+				Source: helpSource,
+				Unit:   "per_second",
+				Tiers:  []model.ChannelPricingTier{{RangeName: "Default|720P", Unit: "per_second", PerUnitUSD: &value}},
 			},
 		}}
-		enrichAlibabaOwnedChannelQuote(views)
+		enrichBailianCatalogChannelQuote(views)
 
-		require.Nil(t, views[0].UpstreamQuote)
+		require.NotNil(t, views[0].UpstreamQuote)
+		require.Equal(t, "CHANNEL_CATALOG", views[0].UpstreamQuote.PriceBasis)
+		require.Equal(t, bailianCatalogSource, views[0].UpstreamQuote.Source)
+		require.NotNil(t, views[0].UpstreamQuote.PerUnitUSD)
+	})
+
+	t.Run("third-party needs_review row uses its own channel quote tier", func(t *testing.T) {
+		// deepseek-v4-pro: CHANNEL_QUOTE with real channel_price_tiers but
+		// needs_review (unsupported time band). The catalog channel tier must
+		// become a displayable CHANNEL_CATALOG quote.
+		in := model.MoneyFromFloat(1.7991)
+		out := model.MoneyFromFloat(3.5982)
+		views := []channelModelPricingView{{
+			ModelName:     "deepseek-v4-pro",
+			Provider:      "alibaba-bailian",
+			PricingSource: helpSource,
+			PricingStatus: "needs_review",
+			Official: &model.ChannelOfficialPricing{
+				Source: helpSource,
+				ChannelPriceTiers: []model.ChannelPricingTier{{
+					Unit: "per_1m_token", InputPerMillionUSD: &in, OutputPerMillionUSD: &out,
+				}},
+			},
+		}}
+		enrichBailianCatalogChannelQuote(views)
+
+		require.NotNil(t, views[0].UpstreamQuote)
+		require.Equal(t, "CHANNEL_CATALOG", views[0].UpstreamQuote.PriceBasis)
+		require.Equal(t, bailianCatalogSource, views[0].UpstreamQuote.Source)
+		require.NotNil(t, views[0].UpstreamQuote.InputPerMillionUSD)
+		require.Equal(t, "needs_review", views[0].PricingStatus, "display enrichment must not clear the gate")
+	})
+
+	t.Run("per-image model falls back to catalog tier", func(t *testing.T) {
+		perImage := model.MoneyFromFloat(0.002999)
+		views := []channelModelPricingView{{
+			ModelName:     "qwen-image-3.0",
+			Provider:      "alibaba-bailian",
+			PricingSource: helpSource,
+			PricingStatus: "needs_review",
+			Official: &model.ChannelOfficialPricing{
+				Source: helpSource,
+				Unit:   "per_image",
+				Tiers:  []model.ChannelPricingTier{{Unit: "per_image", InputPerMillionUSD: &perImage}},
+			},
+		}}
+		enrichBailianCatalogChannelQuote(views)
+
+		require.NotNil(t, views[0].UpstreamQuote)
+		require.Equal(t, "CHANNEL_CATALOG", views[0].UpstreamQuote.PriceBasis)
+		require.Equal(t, "per_image", views[0].UpstreamQuote.Unit)
 	})
 
 	t.Run("replaces OFFICIAL_REFERENCE placeholder but keeps derived quotes", func(t *testing.T) {
@@ -134,7 +190,7 @@ func TestEnrichAlibabaOwnedChannelQuote(t *testing.T) {
 		base := channelModelPricingView{
 			ModelName:     "qwen3.8-flash",
 			Provider:      "alibaba-bailian",
-			PricingSource: "https://help.aliyun.com/zh/model-studio/model-pricing",
+			PricingSource: helpSource,
 			Official: &model.ChannelOfficialPricing{
 				Tiers: []model.ChannelPricingTier{{Unit: "per_1m_token", InputPerMillionUSD: &value}},
 			},
@@ -143,34 +199,31 @@ func TestEnrichAlibabaOwnedChannelQuote(t *testing.T) {
 		placeholder := base
 		placeholder.UpstreamQuote = &channelUpstreamQuoteView{PriceBasis: "OFFICIAL_REFERENCE"}
 		placeholderViews := []channelModelPricingView{placeholder}
-		enrichAlibabaOwnedChannelQuote(placeholderViews)
+		enrichBailianCatalogChannelQuote(placeholderViews)
 		require.Equal(t, "CHANNEL_CATALOG", placeholderViews[0].UpstreamQuote.PriceBasis)
 
 		derived := base
 		derived.UpstreamQuote = &channelUpstreamQuoteView{PriceBasis: "DERIVED_FROM_RATIOS", Source: "uterroute-official"}
 		derivedViews := []channelModelPricingView{derived}
-		enrichAlibabaOwnedChannelQuote(derivedViews)
+		enrichBailianCatalogChannelQuote(derivedViews)
 		require.Equal(t, "DERIVED_FROM_RATIOS", derivedViews[0].UpstreamQuote.PriceBasis)
 		require.Equal(t, "uterroute-official", derivedViews[0].UpstreamQuote.Source)
 	})
 
-	t.Run("needs_review row keeps its gate", func(t *testing.T) {
+	t.Run("non-Bailian row is untouched", func(t *testing.T) {
 		value := model.MoneyFromFloat(0.09)
 		views := []channelModelPricingView{{
-			ModelName:     "wan2.6-r2v",
-			Provider:      "alibaba-bailian",
-			PricingSource: "https://help.aliyun.com/zh/model-studio/model-pricing",
+			ModelName:     "claude-fable-5",
+			Provider:      "uterroute",
+			PricingSource: "uterroute-expression",
 			PricingStatus: "needs_review",
 			Official: &model.ChannelOfficialPricing{
-				Tiers: []model.ChannelPricingTier{{Unit: "per_second", PerUnitUSD: &value}},
+				Source: "uterroute-expression",
+				Tiers:  []model.ChannelPricingTier{{Unit: "per_1m_token", InputPerMillionUSD: &value}},
 			},
+			UpstreamQuote: &channelUpstreamQuoteView{PriceBasis: "OFFICIAL_REFERENCE", Source: "uterroute-expression"},
 		}}
-		enrichAlibabaOwnedChannelQuote(views)
-
-		// The quote may be built for audit, but the UI gate still rejects it.
-		// Verify the raw basis is a displayable one; the needs_review gate is
-		// enforced by canDisplayChannelPrice on the frontend.
-		require.NotNil(t, views[0].UpstreamQuote)
-		require.Equal(t, "needs_review", views[0].PricingStatus)
+		enrichBailianCatalogChannelQuote(views)
+		require.Equal(t, "OFFICIAL_REFERENCE", views[0].UpstreamQuote.PriceBasis, "Uter Route fallback must stay non-displayable")
 	})
 }

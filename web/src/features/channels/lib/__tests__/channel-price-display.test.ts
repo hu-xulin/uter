@@ -21,18 +21,23 @@ import { describe, expect, test } from 'vitest'
 import type { ChannelUpstreamQuoteView } from '../../types'
 import {
   AUTHORITATIVE_CHANNEL_PRICE_BASES,
+  BAILIAN_CATALOG_QUOTE_SOURCE,
   canDisplayChannelPrice,
   isAuthoritativeChannelQuote,
+  isBailianCatalogQuote,
 } from '../channel-price-display'
 
-function quote(price_basis: string): ChannelUpstreamQuoteView {
+function quote(
+  price_basis: string,
+  source = 'uterroute-official'
+): ChannelUpstreamQuoteView {
   return {
     price_basis,
     currency: 'USD',
     unit: 'per_1m_token',
     input_per_million_usd: 10,
     output_per_million_usd: 50,
-    source: 'uterroute-official',
+    source,
   }
 }
 
@@ -62,6 +67,32 @@ describe('isAuthoritativeChannelQuote', () => {
   })
 })
 
+describe('isBailianCatalogQuote', () => {
+  test('仅识别百炼目录来源的 CHANNEL_CATALOG 报价', () => {
+    expect(
+      isBailianCatalogQuote(
+        quote('CHANNEL_CATALOG', BAILIAN_CATALOG_QUOTE_SOURCE)
+      )
+    ).toBe(true)
+    // 第三方模型（deepseek-v4-pro）的 quote 直接带 help 页 URL source。
+    expect(
+      isBailianCatalogQuote(
+        quote('CHANNEL_CATALOG', 'https://help.aliyun.com/zh/model-studio/model-pricing')
+      )
+    ).toBe(true)
+    // 同样是 CHANNEL_CATALOG，但来自 Uter Route 的报价不算百炼目录价。
+    expect(isBailianCatalogQuote(quote('CHANNEL_CATALOG', 'uterroute-official'))).toBe(
+      false
+    )
+    expect(
+      isBailianCatalogQuote(
+        quote('OFFICIAL_REFERENCE', BAILIAN_CATALOG_QUOTE_SOURCE)
+      )
+    ).toBe(false)
+    expect(isBailianCatalogQuote(undefined)).toBe(false)
+  })
+})
+
 describe('canDisplayChannelPrice', () => {
   test('权威渠道价 + configured 行可展示', () => {
     expect(
@@ -79,7 +110,7 @@ describe('canDisplayChannelPrice', () => {
     ).toBe(true)
   })
 
-  test('needs_review 行即使带权威 basis 也不展示', () => {
+  test('needs_review 行即使带权威 basis 也不展示（百炼目录价除外）', () => {
     // 截图里 claude-fable-5 等 6 行属于此类：必须显示"不可用"而非官方价。
     expect(
       canDisplayChannelPrice({
@@ -87,6 +118,31 @@ describe('canDisplayChannelPrice', () => {
         upstream_quote: quote('CHANNEL_DISCOUNT'),
       })
     ).toBe(false)
+    // 非百炼来源的 CHANNEL_CATALOG 仍需人工复核。
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'needs_review',
+        upstream_quote: quote('CHANNEL_CATALOG', 'some-other-provider'),
+      })
+    ).toBe(false)
+  })
+
+  test('百炼帮助页目录价：needs_review 行也展示渠道价', () => {
+    // 阿里百炼既是官方又是渠道，help.aliyun.com 的价格就是真实渠道价。
+    // deepseek-v4-pro / qwen-image-3.0 等 needs_review 行因多价格档被标待审，
+    // 但渠道价本身有效，必须显示而非"不可用"。
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'needs_review',
+        upstream_quote: quote('CHANNEL_CATALOG', BAILIAN_CATALOG_QUOTE_SOURCE),
+      })
+    ).toBe(true)
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'configured',
+        upstream_quote: quote('CHANNEL_CATALOG', BAILIAN_CATALOG_QUOTE_SOURCE),
+      })
+    ).toBe(true)
   })
 
   test('OFFICIAL_REFERENCE 回落行一律不展示（核心回归）', () => {

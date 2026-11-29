@@ -38,6 +38,20 @@ export const AUTHORITATIVE_CHANNEL_PRICE_BASES = new Set([
   'CHANNEL_DISCOUNT',
 ])
 
+/**
+ * Bailian is both the official seller and the channel: the price published on
+ * help.aliyun.com/model-pricing is the real channel quote (for Alibaba-owned
+ * models it is simultaneously the list price, for third-party models hosted
+ * there it is the channel's own quote). The backend rebuilds that catalog price
+ * into a CHANNEL_CATALOG basis tagged with this source.
+ *
+ * The tag is what distinguishes a real Bailian catalog quote from the
+ * OFFICIAL_REFERENCE fallback used for unrelated providers (e.g. Uter Route's
+ * claude-fable-5), which must keep showing "Not available" when needs_review.
+ */
+export const BAILIAN_CATALOG_QUOTE_SOURCE = 'aliyun-help-center-catalog'
+const HELPDOC_CATALOG_HOST = 'help.aliyun.com'
+
 /** 该报价是否来自上游真实渠道报价（而非推算或官方标价回落）。 */
 export function isAuthoritativeChannelQuote(
   quote: ChannelUpstreamQuoteView | undefined | null
@@ -47,10 +61,35 @@ export function isAuthoritativeChannelQuote(
 }
 
 /**
+ * 报价是否为百炼帮助页目录价——真实渠道价。
+ *
+ * 两种等价来源都会出现：
+ * - 后端 `channelUpstreamQuote` 从 channel_price_tiers 生成时，source 直接是
+ *   help 页 URL（第三方模型 deepseek-v4-pro 等）；
+ * - 后端 display-only 富化把 OFFICIAL_REFERENCE 重建时，source 是专用标记
+ *   （阿里系模型 happyhorse / qwen-image 等）。
+ * 两者都是 help.aliyun.com 目录价，needs_review 只表示多价格档待人工复核，
+ * 不代表没有渠道价。
+ */
+export function isBailianCatalogQuote(
+  quote: ChannelUpstreamQuoteView | undefined | null
+): boolean {
+  if (!quote || quote.price_basis !== 'CHANNEL_CATALOG') return false
+  const source = (quote.source ?? '').toLowerCase()
+  return (
+    source === BAILIAN_CATALOG_QUOTE_SOURCE ||
+    source.includes(HELPDOC_CATALOG_HOST)
+  )
+}
+
+/**
  * 该行的"渠道价"是否可展示。
  *
- * needs_review 行没有可信的渠道采购价；即便后端用 OFFICIAL_REFERENCE
+ * needs_review 行通常没有可信的渠道采购价；即便后端用 OFFICIAL_REFERENCE
  * 填了 upstream_quote，也必须在界面上显示待审，绝不把官方标价渲染成渠道价。
+ * 唯一例外是百炼帮助页目录价：阿里百炼既是官方又是渠道，help.aliyun.com 的
+ * 价格就是真实渠道价，needs_review 仅表示多价格档/时段组合需人工复核，
+ * 不代表没有渠道价。后端会以专用 source 重建该报价，据此精确放行。
  *
  * official_only 不在此列：绝对供应商可能只有官方目录价而无 Uter 销售价，
  * 此时 CHANNEL_CATALOG 就是它的真实上游报价，仍然可展示。
@@ -60,6 +99,9 @@ export function canDisplayChannelPrice(
     upstream_quote?: ChannelUpstreamQuoteView
   }
 ): boolean {
-  if (item.pricing_status === 'needs_review') return false
-  return isAuthoritativeChannelQuote(item.upstream_quote)
+  if (!isAuthoritativeChannelQuote(item.upstream_quote)) return false
+  if (item.pricing_status === 'needs_review') {
+    return isBailianCatalogQuote(item.upstream_quote)
+  }
+  return true
 }
