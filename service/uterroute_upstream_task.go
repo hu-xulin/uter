@@ -437,16 +437,12 @@ func repriceChangedChannel(channelID int, changed []string, schedule ChannelPric
 	if len(changed) == 0 {
 		return 0
 	}
-	mode := strings.TrimSpace(schedule.Mode)
+	options := ScheduledBatchPricingOptions(channelID, changed, schedule)
+	mode := strings.TrimSpace(options.Mode)
 	if mode == "" || mode == BatchPricingModeNone {
 		return 0
 	}
-	result, err := ApplyChannelBatchPricingWithOptions(channelID, BatchPricingOptions{
-		Models: changed,
-		Basis:  schedule.Basis,
-		Mode:   mode,
-		Value:  schedule.Value,
-	})
+	result, err := ApplyChannelBatchPricingWithOptions(channelID, options)
 	if err != nil {
 		common.SysError(common.LogText("apply scheduled pricing after upstream sync failed: channel_id=%d error=%v", channelID, err))
 		return 0

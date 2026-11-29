@@ -988,10 +988,9 @@ func runGenericUpstreamSync(ctx context.Context, force bool) {
 			continue
 		}
 		applied := 0
-		if schedule.ApplyOnSync && schedule.Mode != "" && schedule.Mode != BatchPricingModeNone {
-			result, applyErr := ApplyChannelBatchPricingWithOptions(channel.Id, BatchPricingOptions{
-				Basis: schedule.Basis, Mode: schedule.Mode, Value: schedule.Value,
-			})
+		repriceOptions := ScheduledBatchPricingOptions(channel.Id, nil, schedule)
+		if schedule.ApplyOnSync && repriceOptions.Mode != "" && repriceOptions.Mode != BatchPricingModeNone {
+			result, applyErr := ApplyChannelBatchPricingWithOptions(channel.Id, repriceOptions)
 			if applyErr != nil {
 				common.SysError(common.LogText("apply generic pricing schedule failed: channel_id=%d, error=%v", channel.Id, applyErr))
 			} else {

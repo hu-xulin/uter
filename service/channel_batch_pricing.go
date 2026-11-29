@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -1921,17 +1922,277 @@ func DefaultChannelPricingSchedule() ChannelPricingSchedule {
 	}
 }
 
-// ResolveChannelPricingSchedule returns the effective rule for a channel. A
-// manually configured schedule takes precedence over the default; the default
-// is used only when no manual rule exists. The bool mirrors the "explicit"
-// semantics of GetChannelPricingSchedule so callers can still distinguish a
-// manual config from the fallback (for example to honour a manual disable).
+const channelManualBatchPricingConfigKey = "batch_pricing_config"
+
+// channelManualBatchPricingConfig mirrors the settings block saved by the
+// Configure prices panel. It is deliberately kept in the service layer so the
+// automatic sync tasks can apply exactly the rule the operator saved instead
+// of the hidden basis/mode/value carried by ChannelPricingSchedule.
+type channelManualBatchPricingConfig struct {
+	Basis             string   `json:"basis"`
+	Mode              string   `json:"mode"`
+	Value             any      `json:"value"`
+	Scope             string   `json:"scope"`
+	Prefixes          string   `json:"prefixes"`
+	Category          string   `json:"category"`
+	SelectedModels    []string `json:"selected_models"`
+	FilterProviders   string   `json:"filter_providers"`
+	FilterRegions     string   `json:"filter_regions"`
+	FilterDeployments string   `json:"filter_deployments"`
+	FilterSources     string   `json:"filter_sources"`
+	FilterModes       string   `json:"filter_modes"`
+	Dimensions        []string `json:"dimensions"`
+	TierRulesText     string   `json:"tier_rules_text"`
+	OverwriteManual   bool     `json:"overwrite_manual"`
+	MinMarginPercent  any      `json:"min_margin_percent"`
+	ProtectionMode    string   `json:"protection_mode"`
+	ApprovalNote      string   `json:"approval_note"`
+}
+
+type channelManualBatchPricingRule struct {
+	basis string
+	mode  string
+	value float64
+	valid bool
+}
+
+func loadChannelManualBatchPricingConfig(channelID int) (channelManualBatchPricingConfig, bool) {
+	var config channelManualBatchPricingConfig
+	if channelID <= 0 || model.DB == nil {
+		return config, false
+	}
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		return config, false
+	}
+	var settings map[string]any
+	if err := common.UnmarshalJsonStr(channel.OtherSettings, &settings); err != nil || settings == nil {
+		return config, false
+	}
+	raw, ok := settings[channelManualBatchPricingConfigKey]
+	if !ok || raw == nil {
+		return config, false
+	}
+	switch typed := raw.(type) {
+	case map[string]any:
+		data, err := common.Marshal(typed)
+		if err != nil {
+			return channelManualBatchPricingConfig{}, true
+		}
+		if err := common.UnmarshalJsonStr(string(data), &config); err != nil {
+			return channelManualBatchPricingConfig{}, true
+		}
+		return config, true
+	case string:
+		if err := common.UnmarshalJsonStr(typed, &config); err != nil {
+			return channelManualBatchPricingConfig{}, true
+		}
+		return config, true
+	default:
+		return channelManualBatchPricingConfig{}, true
+	}
+}
+
+func manualPricingFloat(value any) (float64, bool) {
+	switch typed := value.(type) {
+	case float64:
+		return typed, true
+	case float32:
+		return float64(typed), true
+	case int:
+		return float64(typed), true
+	case int64:
+		return float64(typed), true
+	case uint64:
+		return float64(typed), true
+	case string:
+		trimmed := strings.TrimSpace(typed)
+		if trimmed == "" {
+			return 0, false
+		}
+		parsed, err := strconv.ParseFloat(trimmed, 64)
+		return parsed, err == nil
+	default:
+		return 0, false
+	}
+}
+
+func normalizeManualBatchPricingRule(config channelManualBatchPricingConfig) channelManualBatchPricingRule {
+	basis := strings.ToLower(strings.TrimSpace(config.Basis))
+	mode := strings.ToLower(strings.TrimSpace(config.Mode))
+	value, ok := manualPricingFloat(config.Value)
+	rule := channelManualBatchPricingRule{basis: basis, mode: mode, value: value, valid: ok}
+	if !ok || basis != BatchPricingBasisOfficial && basis != BatchPricingBasisChannel && basis != BatchPricingBasisCurrent {
+		rule.valid = false
+		return rule
+	}
+	if validateBatchRule(mode, value) != nil {
+		rule.valid = false
+		return rule
+	}
+	if mode == BatchPricingModeDiscountPlus && basis == BatchPricingBasisCurrent {
+		rule.valid = false
+	}
+	return rule
+}
+
+func splitManualBatchPricingList(raw string) []string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	parts := strings.FieldsFunc(trimmed, func(r rune) bool {
+		return r == ',' || r == ';' || r == '\n' || r == '\r'
+	})
+	result := make([]string, 0, len(parts))
+	seen := make(map[string]bool, len(parts))
+	for _, part := range parts {
+		item := strings.TrimSpace(part)
+		if item == "" || seen[item] {
+			continue
+		}
+		seen[item] = true
+		result = append(result, item)
+	}
+	return result
+}
+
+// manualBatchPricingOptions converts the operator's saved rule into the exact
+// batch engine options. Automatic sync always keeps OverwriteManual false and
+// limits Models to what actually changed, while respecting the saved scope,
+// filters, dimensions, margin floor and tier rules.
+func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []string, rule channelManualBatchPricingRule) (BatchPricingOptions, bool) {
+	if !rule.valid {
+		return BatchPricingOptions{}, false
+	}
+	options := BatchPricingOptions{
+		Models:         append([]string(nil), models...),
+		Basis:          rule.basis,
+		Mode:           rule.mode,
+		Value:          rule.value,
+		Providers:      splitManualBatchPricingList(config.FilterProviders),
+		Regions:        splitManualBatchPricingList(config.FilterRegions),
+		Deployments:    splitManualBatchPricingList(config.FilterDeployments),
+		PricingSources: splitManualBatchPricingList(config.FilterSources),
+		Modes:          splitManualBatchPricingList(config.FilterModes),
+		Dimensions:     append([]string(nil), config.Dimensions...),
+		ProtectionMode: strings.TrimSpace(config.ProtectionMode),
+	}
+	switch strings.ToLower(strings.TrimSpace(config.Scope)) {
+	case "", "all":
+	case "models":
+		selected := make(map[string]bool, len(config.SelectedModels))
+		for _, name := range config.SelectedModels {
+			if name = strings.TrimSpace(name); name != "" {
+				selected[name] = true
+			}
+		}
+		if len(selected) == 0 {
+			return BatchPricingOptions{}, false
+		}
+		limited := make([]string, 0, len(models))
+		for _, name := range models {
+			if selected[strings.TrimSpace(name)] {
+				limited = append(limited, name)
+			}
+		}
+		// The batch engine treats an empty Models list as "all models". An
+		// explicit selected-model scope with no overlap must therefore be a
+		// no-op, never an implicit reprice of the whole channel.
+		if len(limited) == 0 {
+			return BatchPricingOptions{Mode: BatchPricingModeNone}, false
+		}
+		options.Models = limited
+	case "prefix":
+		prefixes := splitManualBatchPricingList(config.Prefixes)
+		if len(prefixes) == 0 {
+			return BatchPricingOptions{}, false
+		}
+		options.ModelPrefixes = prefixes
+	case "category":
+		category := strings.TrimSpace(config.Category)
+		if category == "" {
+			return BatchPricingOptions{}, false
+		}
+		options.ModelCategories = []string{category}
+	default:
+		return BatchPricingOptions{}, false
+	}
+	if options.ProtectionMode == "" {
+		options.ProtectionMode = BatchProtectionModePartial
+	}
+	if options.ProtectionMode != BatchProtectionModeStrict &&
+		options.ProtectionMode != BatchProtectionModePartial &&
+		options.ProtectionMode != BatchProtectionModeApproval {
+		return BatchPricingOptions{}, false
+	}
+	if options.ProtectionMode == BatchProtectionModeApproval {
+		options.ApprovalNote = strings.TrimSpace(config.ApprovalNote)
+	}
+	if text := strings.TrimSpace(config.TierRulesText); text != "" {
+		var tierRules []BatchTierRule
+		if err := common.UnmarshalJsonStr(text, &tierRules); err != nil || tierRules == nil {
+			return BatchPricingOptions{}, false
+		}
+		options.TierRules = tierRules
+	}
+	if config.MinMarginPercent != nil {
+		if raw, ok := manualPricingFloat(config.MinMarginPercent); ok && raw != 0 {
+			if raw < 0 || raw > 100 {
+				return BatchPricingOptions{}, false
+			}
+			margin := raw / 100
+			options.MinMarginRate = &margin
+		}
+	}
+	return options, true
+}
+
+// ScheduledBatchPricingOptions returns the rule an automatic sync must use.
+// A channel-level manual batch-pricing config always wins over the hidden
+// schedule rule; without one, the existing schedule/default behavior is kept.
+func ScheduledBatchPricingOptions(channelID int, models []string, schedule ChannelPricingSchedule) BatchPricingOptions {
+	if config, ok := loadChannelManualBatchPricingConfig(channelID); ok {
+		rule := normalizeManualBatchPricingRule(config)
+		if options, ok := manualBatchPricingOptions(config, models, rule); ok {
+			return options
+		}
+		// A malformed manual rule must fail closed instead of silently falling
+		// back to the hidden multiply rule the operator did not choose.
+		return BatchPricingOptions{Models: append([]string(nil), models...), Mode: BatchPricingModeNone}
+	}
+	return BatchPricingOptions{
+		Models: append([]string(nil), models...),
+		Basis:  schedule.Basis,
+		Mode:   strings.TrimSpace(schedule.Mode),
+		Value:  schedule.Value,
+	}
+}
+
+// ResolveChannelPricingSchedule returns the effective rule for a channel. The
+// operator's Configure prices rule always wins over the hidden schedule rule;
+// the schedule still owns cadence, enabled, apply-on-sync and review behavior.
+// The bool mirrors the "explicit" semantics of GetChannelPricingSchedule so
+// callers can still distinguish a manual config from the fallback.
 func ResolveChannelPricingSchedule(channelID int) (ChannelPricingSchedule, bool) {
 	schedule, explicit := GetChannelPricingSchedule(channelID)
-	if explicit {
+	if !explicit {
+		schedule = DefaultChannelPricingSchedule()
+	}
+	config, hasManual := loadChannelManualBatchPricingConfig(channelID)
+	if !hasManual {
+		return schedule, explicit
+	}
+	rule := normalizeManualBatchPricingRule(config)
+	if !rule.valid {
+		schedule.Mode = BatchPricingModeNone
+		schedule.ApplyOnSync = false
 		return schedule, true
 	}
-	return DefaultChannelPricingSchedule(), false
+	schedule.Basis = rule.basis
+	schedule.Mode = rule.mode
+	schedule.Value = rule.value
+	return schedule, true
 }
 
 // SetChannelPricingSchedule validates and persists one channel's schedule.

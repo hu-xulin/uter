@@ -152,13 +152,9 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool) {
 		} else {
 			applied := 0
 			changedModels := changedUterAPIModelNames(changes)
-			if schedule.ApplyOnSync && len(changedModels) > 0 && schedule.Mode != "" && schedule.Mode != BatchPricingModeNone {
-				result, applyErr := ApplyChannelBatchPricingWithOptions(channel.Id, BatchPricingOptions{
-					Models: changedModels,
-					Basis:  schedule.Basis,
-					Mode:   schedule.Mode,
-					Value:  schedule.Value,
-				})
+			repriceOptions := ScheduledBatchPricingOptions(channel.Id, changedModels, schedule)
+			if schedule.ApplyOnSync && len(changedModels) > 0 && repriceOptions.Mode != "" && repriceOptions.Mode != BatchPricingModeNone {
+				result, applyErr := ApplyChannelBatchPricingWithOptions(channel.Id, repriceOptions)
 				if applyErr != nil {
 					common.SysError(common.LogText("apply Uter.api pricing schedule failed: channel_id=%d, error=%v", channel.Id, applyErr))
 				} else {
