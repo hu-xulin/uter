@@ -1021,6 +1021,80 @@ func TestApplyChannelBatchPricingDiscountPlusAddsOfficialPoints(t *testing.T) {
 	}
 }
 
+func TestApplyChannelBatchPricingOfficialListBasis(t *testing.T) {
+	setupBatchPricingDB(t)
+	input, output := 1.5, 4.5
+	normalized := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_1m_token", PriceKind: "OFFICIAL_LIST",
+		Source: "https://help.aliyun.com/zh/model-studio/model-pricing",
+		Tiers: []model.ChannelPricingTier{{
+			RangeName: "base", InputPerMillionUSD: model.MoneyFromFloatPtr(&input),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(&output), Unit: "per_1m_token",
+		}},
+	}
+	encoded, err := common.Marshal(normalized)
+	require.NoError(t, err)
+	_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
+		ChannelId: 14, Provider: "alibaba-bailian", ModelName: "official-list-sale", Currency: "USD",
+		OfficialPricing: `{}`, NormalizedPricing: string(encoded), Source: "bailian-channel", FetchedAt: 100,
+	}})
+	require.NoError(t, err)
+
+	preview, err := ApplyChannelBatchPricingWithOptions(14, BatchPricingOptions{
+		Basis: BatchPricingBasisOfficial, Mode: BatchPricingModeMultiply, Value: 0.8, DryRun: true,
+	})
+	require.NoError(t, err)
+	require.Empty(t, preview.Skipped)
+	require.Len(t, preview.Items, 1)
+	assert.InDelta(t, 1.2, *preview.Items[0].InputUSD, 1e-9)
+	assert.InDelta(t, 3.6, *preview.Items[0].OutputUSD, 1e-9)
+
+	applied, err := ApplyChannelBatchPricingWithOptions(14, BatchPricingOptions{
+		Basis: BatchPricingBasisOfficial, Mode: BatchPricingModeMultiply, Value: 0.8,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, applied.Updated)
+	pricing, ok := model.ResolveChannelBillingPricing(14, "official-list-sale")
+	require.True(t, ok)
+	assert.InDelta(t, 0.6, pricing.ModelRatio, 1e-9) // $1.2 / 2
+}
+
+func TestApplyChannelBatchPricingOfficialListInputOnlyWritesZeroOutput(t *testing.T) {
+	setupBatchPricingDB(t)
+	input := 0.075
+	normalized := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_1m_token", PriceKind: "OFFICIAL_LIST",
+		Source: "https://help.aliyun.com/zh/model-studio/model-pricing",
+		Tiers: []model.ChannelPricingTier{{
+			RangeName: "base", InputPerMillionUSD: model.MoneyFromFloatPtr(&input), Unit: "per_1m_token",
+		}},
+	}
+	encoded, err := common.Marshal(normalized)
+	require.NoError(t, err)
+	_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
+		ChannelId: 14, Provider: "alibaba-bailian", ModelName: "official-list-input-only", Currency: "USD",
+		OfficialPricing: `{}`, NormalizedPricing: string(encoded), Source: "bailian-channel", FetchedAt: 100,
+	}})
+	require.NoError(t, err)
+
+	applied, err := ApplyChannelBatchPricingWithOptions(14, BatchPricingOptions{
+		Basis: BatchPricingBasisOfficial, Mode: BatchPricingModeMultiply, Value: 0.8,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, applied.Updated)
+	assert.Empty(t, applied.Skipped)
+
+	rows, err := model.ListChannelModelPricing(14)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	var internal model.ChannelInternalPricing
+	require.NoError(t, common.UnmarshalJsonStr(rows[0].InternalPricing, &internal))
+	require.NotNil(t, internal.InputUSDPerMillion)
+	assert.InDelta(t, 0.06, internal.InputUSDPerMillion.Float64(), 1e-9)
+	require.NotNil(t, internal.OutputUSDPerMillion)
+	assert.Equal(t, 0.0, internal.OutputUSDPerMillion.Float64())
+}
+
 func TestApplyChannelBatchPricingDiscountPlusScalesBillingExpression(t *testing.T) {
 	setupBatchPricingDB(t)
 	discount := 0.6

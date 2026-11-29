@@ -23,6 +23,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"regexp"
@@ -257,6 +258,9 @@ func (catalog *BailianCatalog) officialPagePriceRanges(name string) ([]BailianPr
 func parseBailianPricingMarkdown(markdown string) (map[BailianRegion]map[string][]BailianPriceRange, error) {
 	out := make(map[BailianRegion]map[string][]BailianPriceRange)
 	region := BailianRegionUnspecified
+	// Convert Markdown pipe tables up front so the block regex below (which
+	// captures <table> elements) sees the recent pipe-format price tables too.
+	markdown = bailianPipeTablesToHTML(markdown)
 	for _, match := range bailianMarkdownBlockPattern.FindAllStringSubmatch(markdown, -1) {
 		if title := strings.TrimSpace(match[2]); title != "" {
 			if detected := regionFromBailianHeading(title); detected != "" {
@@ -810,7 +814,10 @@ func normalizeBailianPageModel(text string) string {
 	for _, line := range strings.Split(text, "\n") {
 		tokens := make([]string, 0, 4)
 		for _, field := range strings.Fields(line) {
-			token := strings.Trim(field, "（）()[],;:。、")
+			// Markdown pipe tables wrap model IDs in backticks (`qwen-max`);
+			// HTML tables use bare text. Strip both so the two page formats
+			// resolve to the same model identity.
+			token := strings.Trim(field, "（）()[],;:。、`")
 			if token == "" || bailianPageModelStopWords[strings.ToLower(token)] {
 				continue
 			}
@@ -990,4 +997,55 @@ func bailianNodeText(node *xhtml.Node) string {
 		lines[index] = strings.Join(strings.Fields(line), " ")
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
+var bailianPipeSeparator = regexp.MustCompile(`^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$`)
+
+// bailianPipeTablesToHTML converts contiguous Markdown pipe-table rows into
+// equivalent <table> markup so the existing HTML table parser can consume
+// them. A pipe table is a header row followed by a separator row of dashes;
+// only such blocks are converted, leaving prose and JSX <table> untouched.
+func bailianPipeTablesToHTML(fragment string) string {
+	lines := strings.Split(fragment, "\n")
+	var out strings.Builder
+	for i := 0; i < len(lines); {
+		if !strings.HasPrefix(strings.TrimSpace(lines[i]), "|") || i+1 >= len(lines) || !bailianPipeSeparator.MatchString(lines[i+1]) {
+			out.WriteString(lines[i])
+			out.WriteString("\n")
+			i++
+			continue
+		}
+		header := bailianSplitPipeRow(lines[i])
+		sep := bailianSplitPipeRow(lines[i+1])
+		_ = sep
+		out.WriteString("<table>")
+		out.WriteString("<thead><tr>")
+		for _, cell := range header {
+			out.WriteString("<th>" + html.EscapeString(cell) + "</th>")
+		}
+		out.WriteString("</tr></thead><tbody>")
+		i += 2
+		for i < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i]), "|") {
+			row := bailianSplitPipeRow(lines[i])
+			out.WriteString("<tr>")
+			for _, cell := range row {
+				out.WriteString("<td>" + html.EscapeString(cell) + "</td>")
+			}
+			out.WriteString("</tr>")
+			i++
+		}
+		out.WriteString("</tbody></table>\n")
+	}
+	return out.String()
+}
+
+func bailianSplitPipeRow(line string) []string {
+	trimmed := strings.TrimSpace(line)
+	trimmed = strings.TrimPrefix(trimmed, "|")
+	trimmed = strings.TrimSuffix(trimmed, "|")
+	parts := strings.Split(trimmed, "|")
+	for i := range parts {
+		parts[i] = strings.TrimSpace(parts[i])
+	}
+	return parts
 }

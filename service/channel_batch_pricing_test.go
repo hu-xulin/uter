@@ -259,6 +259,19 @@ func TestResolveBatchBasePriceRejectsChannelRatioAsOfficial(t *testing.T) {
 	require.Equal(t, 5.0, *base.inputUSD)
 }
 
+func TestResolveBatchBasePriceAcceptsOfficialList(t *testing.T) {
+	row := model.ChannelModelPricing{
+		ModelName: "official-list",
+		NormalizedPricing: `{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST",
+			"source":"https://help.aliyun.com/zh/model-studio/model-pricing",
+			"tiers":[{"range_name":"base","input_per_million_usd":1.5,"output_per_million_usd":4.5,"unit":"per_1m_token"}]}`,
+	}
+	base, reason := resolveBatchBasePrice(row, BatchPricingBasisOfficial)
+	require.Empty(t, reason)
+	require.Equal(t, 1.5, *base.inputUSD)
+	require.Equal(t, 4.5, *base.outputUSD)
+}
+
 func TestResolveCurrentBatchBasePriceCarriesModalityDimensions(t *testing.T) {
 	row := model.ChannelModelPricing{
 		ModelName: "omni-a",

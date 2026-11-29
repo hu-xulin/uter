@@ -525,6 +525,14 @@ func ApplyChannelBatchPricingWithOptions(
 			result.Skipped = append(result.Skipped, BatchPricingSkipped{ModelName: row.ModelName, Reason: reason})
 			continue
 		}
+		// Input-only models (embedding, rerank, TTS, ASR) have no output
+		// dimension on the help-center quote. The stored per-1M price still
+		// requires an explicit output amount; keep the atom written as zero
+		// instead of leaving the row on the default markup.
+		if base.mode == model.ChannelPricingModePerMillionTokens && base.inputUSD != nil && base.outputUSD == nil {
+			zero := 0.0
+			base.outputUSD = &zero
+		}
 		// An executable upstream rule carries dimensions (image, audio, cache,
 		// thinking, tier) that a flat per-1M amount cannot represent. Scale the
 		// whole expression instead of flattening it, so the sale price stays
@@ -1347,7 +1355,12 @@ func resolveBatchBasePrice(row model.ChannelModelPricing, basis string) (batchBa
 		}
 	} else if parsedOfficial && len(official.Tiers) > 0 {
 		switch official.PriceKind {
-		case "", "OFFICIAL_ABSOLUTE", "OFFICIAL_RATIO":
+		case "", "OFFICIAL_ABSOLUTE", "OFFICIAL_RATIO", "OFFICIAL_LIST":
+			// OFFICIAL_LIST is the help-center importer's authoritative absolute
+			// quote (Bailian writes it with an http(s) source). It is the same
+			// class of amount as OFFICIAL_ABSOLUTE and must be usable as an
+			// official basis, otherwise a saved batch rule silently skips every
+			// row and leaves the default sale price in place.
 		default:
 			// A provider ratio, discount or estimate is not the official list
 			// price; pricing against it would silently publish a guessed price.
