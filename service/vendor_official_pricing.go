@@ -109,15 +109,21 @@ type officialPricingSource struct {
 	urls  []string
 	fetch func(context.Context, string) (map[string]map[string]float64, error)
 	post  func(context.Context, map[string]map[string]float64) error
+	// detailVendor, when set, enables per-model detail-page harvesting for the
+	// vendor. Detail pages belong to the SAME official source as the aggregate
+	// table; they replace same-named entries in place because a model's own page
+	// publishes the full dimension matrix the compact table omits. They never
+	// leak into cross-source dimension splicing.
+	detailVendor string
 }
 
 var vendorOfficialSources = []officialPricingSource{
 	{id: "alibaba-cn", urls: []string{alibabaChinaPricingURL + ".md", alibabaChinaModelsURL + ".md", alibabaChinaQwenURL + ".md"}, fetch: fetchAlibabaOfficialReference},
 	{id: "alibaba-intl", urls: []string{alibabaIntlPricingURL + ".md", alibabaIntlQwenURL + ".md"}, fetch: fetchAlibabaOfficialReference},
 	{id: "deepseek", urls: []string{deepseekPricingURL, deepseekModelsURL + ".md", deepseekDocsURL}, fetch: fetchDeepSeekOfficialReference},
-	{id: "anthropic", urls: []string{anthropicPricingURL, anthropicModelsURL + ".md", anthropicDocsURL}, fetch: fetchMarkdownTableOfficialReference},
-	{id: "google-gemini", urls: []string{geminiPricingURL, geminiModelsURL + ".md", geminiDocsURL}, fetch: fetchGeminiOfficialReference},
-	{id: "openai", urls: []string{openAIPricingURL + ".md", openAIPricingURL, openAIModelsURL, openAIDocsURL}, fetch: fetchMarkdownTableOfficialReference},
+	{id: "anthropic", urls: []string{anthropicPricingURL, anthropicModelsURL + ".md", anthropicDocsURL}, fetch: fetchMarkdownTableOfficialReference, detailVendor: vendorDetailAnthropic},
+	{id: "google-gemini", urls: []string{geminiPricingURL, geminiModelsURL + ".md", geminiDocsURL}, fetch: fetchGeminiOfficialReference, detailVendor: vendorDetailGemini},
+	{id: "openai", urls: []string{openAIPricingURL + ".md", openAIPricingURL, openAIModelsURL, openAIDocsURL}, fetch: fetchMarkdownTableOfficialReference, detailVendor: vendorDetailOpenAI},
 	{id: "moonshot-kimi", urls: []string{kimiPricingHTMLURL, kimiDocsURL + ".md", moonshotDocsURL}, fetch: fetchKimiOfficialReference},
 	{id: "minimax", urls: []string{minimaxPricingURL, minimaxDocsURL + ".md", minimaxCnURL}, fetch: fetchMinimaxOfficialReference},
 	{id: "zai", urls: []string{zaiPricingURL, zaiCnPricingURL, zaiDocsRootURL, zaiDocsURL}, fetch: fetchZaiOfficialReference},
@@ -288,6 +294,19 @@ func refreshOfficialSource(
 			_ = postErr
 		}
 	}
+	if source.detailVendor != "" {
+		// Per-model detail pages are the same official source in a richer form.
+		// They REPLACE the compact table's entry for that model (never splice a
+		// dimension from another source) because the model's own page is the
+		// authoritative full price matrix. A fetch failure keeps the table value.
+		if details, detailErr := collectVendorModelDetailReferences(ctx, source.detailVendor); detailErr == nil {
+			for model, entry := range details {
+				merged[model] = entry
+			}
+		}
+		// Best-effort: a failed harvest keeps the aggregate table's prices,
+		// matching the post-enrichment error policy above.
+	}
 	if len(merged) == 0 {
 		err = fmt.Errorf("no official prices parsed from %s", source.id)
 		return nil
@@ -377,6 +396,12 @@ func cloneOfficialReferences(in map[string]map[string]float64) map[string]map[st
 	return out
 }
 
+// mergeOfficialReferences keeps exactly one source per model. A model already
+// present in dst belongs entirely to the higher-priority source: later sources
+// may only add models that source does not carry. In particular a missing
+// dimension is NOT filled from a lower-priority source — mixing dimensions from
+// two price references would produce a price that no single source publishes
+// and would break the single-source-of-truth rule.
 func mergeOfficialReferences(dst, src map[string]map[string]float64) {
 	for model, entry := range src {
 		if existing, ok := dst[model]; ok && len(existing) > 0 {
@@ -387,6 +412,43 @@ func mergeOfficialReferences(dst, src map[string]map[string]float64) {
 }
 
 func fetchOfficialPricingDocument(ctx context.Context, url string) (string, error) {
+	// Prefer the Markdown sibling when this is an HTML page URL. Markdown pages
+	// are structured tables the parsers can read reliably, unlike JS-rendered
+	// HTML. A .md suffix is only accepted when the response is genuinely
+	// Markdown: several sites serve HTML for any path (or 404), so those must
+	// fall back to the original page rather than poison the parser.
+	if !strings.HasSuffix(strings.ToLower(url), ".md") {
+		if doc, mdErr := fetchOfficialPricingDocumentOnce(ctx, url+".md"); mdErr == nil && looksLikeMarkdown(doc) {
+			return doc, nil
+		}
+	}
+	return fetchOfficialPricingDocumentOnce(ctx, url)
+}
+
+// looksLikeMarkdown distinguishes a real Markdown document from an HTML page
+// a site returned for a .md URL. JSON APIs are not Markdown and intentionally
+// return false so they are fetched at their original URL.
+func looksLikeMarkdown(doc string) bool {
+	trimmed := strings.TrimSpace(doc)
+	if trimmed == "" {
+		return false
+	}
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, "<!doctype") || strings.HasPrefix(lower, "<html") {
+		return false
+	}
+	for _, line := range strings.Split(trimmed, "\n") {
+		l := strings.TrimSpace(line)
+		if l == "" {
+			continue
+		}
+		return strings.HasPrefix(l, "#") || strings.HasPrefix(l, ">") ||
+			strings.HasPrefix(l, "|") || l == "---"
+	}
+	return false
+}
+
+func fetchOfficialPricingDocumentOnce(ctx context.Context, url string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", fmt.Errorf("build pricing request: %w", err)

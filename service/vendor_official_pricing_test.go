@@ -151,3 +151,21 @@ func TestAggregatedPricingSourcesPriority(t *testing.T) {
 	require.InDelta(t, 0.66, out["shared"]["model_ratio"], 1e-9,
 		"models.dev must win over LiteLLM for the same model")
 }
+
+func TestParseOfficialTokenTablesSeparates5mAnd1hCacheWrite(t *testing.T) {
+	doc := `| Model | Base input tokens | 5m cache writes | 1h cache writes | Cache hits and refreshes | Output tokens |
+| --- | --- | --- | --- | --- | --- |
+| claude-opus-5 | $5 | $6.25 | $10 | $0.5 | $25 |`
+	spec := officialTokenTableSpec{
+		modelPattern:    officialGenericModelPattern,
+		defaultCurrency: "USD",
+	}
+	prices := parseOfficialTokenTables(doc, spec)
+	entry := prices["claude-opus-5"]
+	require.InDelta(t, 2.5, entry["model_ratio"], 1e-9)
+	require.InDelta(t, 0.1, entry["cache_ratio"], 1e-9)
+	// 5m cache write = 6.25/5 = 1.25, 1h cache write = 10/5 = 2.
+	// 两者必须分列；旧实现把 1h 列覆盖进 create_cache_ratio 得到 2。
+	require.InDelta(t, 1.25, entry["create_cache_ratio"], 1e-9)
+	require.InDelta(t, 2, entry["create_cache_1h_ratio"], 1e-9)
+}
