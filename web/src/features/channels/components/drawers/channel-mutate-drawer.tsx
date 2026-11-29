@@ -6831,18 +6831,20 @@ export function ChannelMutateDrawer({
               )}
             </p>
           </div>
-          {effectiveChannelId ? (
-            <ChannelPricingScheduleSection
-              channelId={effectiveChannelId}
-              baseUrl={form.watch('base_url') ?? ''}
-            />
-          ) : (
+          {/* The cadence controls stay visible during creation so operators can
+              see and prepare the full automatic-update settings. The section
+              disables itself until a channel exists to save against. */}
+          {!effectiveChannelId ? (
             <p className='text-muted-foreground text-sm'>
               {t(
                 'Create the channel (or configure pricing) first; the pricing schedule is saved per channel.'
               )}
             </p>
-          )}
+          ) : null}
+          <ChannelPricingScheduleSection
+            channelId={effectiveChannelId}
+            baseUrl={form.watch('base_url') ?? ''}
+          />
         </>
       )}
     </div>
@@ -7029,14 +7031,32 @@ export function ChannelMutateDrawer({
       </div>
     )
   } else if (canAutoProvision) {
+    // The catalogue and prices are fetched automatically, but the price
+    // configuration controls (batch rule, dimensions, per-tier rules) must stay
+    // visible during creation. The panel supports a null channel id and shows a
+    // "create draft" hint until the automatic draft exists.
     pricingSection = (
-      <div className='space-y-2 rounded-lg border p-4'>
-        <p className='font-medium'>{t('Pricing completes automatically')}</p>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'A disabled draft channel is created automatically after the model catalog is fetched; upstream prices, price reconciliation and billing rules are then applied without extra steps.'
-          )}
-        </p>
+      <div className='space-y-3'>
+        <div className='space-y-2 rounded-lg border p-4'>
+          <p className='font-medium'>{t('Pricing completes automatically')}</p>
+          <p className='text-muted-foreground text-sm'>
+            {t(
+              'A disabled draft channel is created automatically after the model catalog is fetched; upstream prices, price reconciliation and billing rules are then applied without extra steps.'
+            )}
+          </p>
+        </div>
+        <ChannelPricingPanel
+          channelId={effectiveChannelId}
+          baseUrl={form.watch('base_url') ?? ''}
+          onCreateDraft={isEditing ? undefined : createDraftChannel}
+          configureOnly
+          modelMapping={reviewMapping}
+          publishedModels={
+            Array.isArray(reviewModels)
+              ? reviewModels
+              : parseModelsString(reviewModels || '')
+          }
+        />
       </div>
     )
   } else {
