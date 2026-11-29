@@ -51,7 +51,9 @@ function makeEsRoot(files: string[]) {
 }
 
 afterEach(() => {
-  while (tempDirs.length) rmSync(tempDirs.pop()!, { recursive: true, force: true })
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 describe('LobeHub 图标扩展名契约门禁', () => {
