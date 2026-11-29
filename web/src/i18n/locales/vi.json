@@ -8791,6 +8791,7 @@
     "Refresh models from new address": "Làm mới mô hình từ địa chỉ mới",
     "Prepare draft channel": "Chuẩn bị kênh nháp",
     "Billing readiness": "Sẵn sàng thanh toán",
+    "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}": "Đã chọn: {{selected}} mô hình; đã lấy giá chính thức: {{official}}; đã lấy giá kênh: {{channel}}; chờ đặt giá: {{pending}}",
     "{{configured}} of {{selected}} selected models have a billable sale price": "{{configured}} trong {{selected}} mô hình đã chọn có giá bán có thể tính tiền",
     "{{configured}} of {{selected}} selected models are ready to bill": "{{configured}} trong {{selected}} mô hình đã chọn sẵn sàng tính tiền",
     "Needs a sale price before publishing: {{models}}": "Cần đặt giá bán trước khi xuất bản: {{models}}",

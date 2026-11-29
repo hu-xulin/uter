@@ -8791,6 +8791,7 @@
     "Refresh models from new address": "从新地址刷新模型",
     "Prepare draft channel": "准备草稿渠道",
     "Billing readiness": "计费就绪度",
+    "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}": "已选：{{selected}} 个模型；已获取官方价：{{official}} 个模型；已获取渠道价：{{channel}} 个模型；待配置价格：{{pending}} 个模型",
     "{{configured}} of {{selected}} selected models have a billable sale price": "已选 {{selected}} 个模型中有 {{configured}} 个已配置可计费售价",
     "{{configured}} of {{selected}} selected models are ready to bill": "已选 {{selected}} 个模型中有 {{configured}} 个可计费",
     "Needs a sale price before publishing: {{models}}": "发布前需配置售价：{{models}}",

@@ -43,57 +43,33 @@ export function PricingReadinessSummary({
 
   if (readiness.selected === 0) return null
 
-  const countParams = {
-    configured: readiness.configured,
-    selected: readiness.selected,
-  }
   // Only keep the blocker title while a model really would be rejected: after
   // the operator sets the missing price the summary must return to its normal
-  // state without requiring another submit attempt.
+  // state without requiring another submit attempt. The per-model list is
+  // deliberately omitted: the counts below state what is still missing
+  // without turning this inline summary into a long model dump.
   const hasBlockingRows = readiness.blocking.length > 0
   const showBlockedTitle = blocked && hasBlockingRows
-
-  if (!hasBlockingRows && readiness.pending.length === 0) {
-    return (
-      <Alert variant='success' className='border-success-soft'>
-        <AlertTitle>{t('Billing readiness')}</AlertTitle>
-        <AlertDescription className='text-xs'>
-          {t(
-            '{{configured}} of {{selected}} selected models have a billable sale price',
-            countParams
-          )}
-        </AlertDescription>
-      </Alert>
-    )
-  }
-
+  const allReady = readiness.pending.length === 0
   return (
-    <Alert variant='warning' className='border-warning/40'>
+    <Alert
+      variant={allReady ? 'success' : 'warning'}
+      className={allReady ? 'border-success-soft' : 'border-warning/40'}
+    >
       <AlertTitle>
         {showBlockedTitle
           ? t('Publish blocked by pricing')
           : t('Billing readiness')}
       </AlertTitle>
-      <AlertDescription className='flex flex-col gap-1 text-xs'>
-        <span>
-          {t(
-            '{{configured}} of {{selected}} selected models are ready to bill',
-            countParams
-          )}
-        </span>
-        {readiness.blocking.length > 0 && (
-          <span>
-            {t('Needs a sale price before publishing: {{models}}', {
-              models: readiness.blocking.join(', '),
-            })}
-          </span>
-        )}
-        {readiness.missing.length > 0 && (
-          <span>
-            {t('No pricing row yet: {{models}}', {
-              models: readiness.missing.join(', '),
-            })}
-          </span>
+      <AlertDescription className='text-xs'>
+        {t(
+          'Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}',
+          {
+            selected: readiness.selected,
+            official: readiness.officialFetched,
+            channel: readiness.channelQuoteFetched,
+            pending: readiness.pending.length,
+          }
         )}
       </AlertDescription>
     </Alert>

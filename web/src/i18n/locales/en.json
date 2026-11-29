@@ -8791,6 +8791,7 @@
     "Refresh models from new address": "Refresh models from new address",
     "Prepare draft channel": "Prepare draft channel",
     "Billing readiness": "Billing readiness",
+    "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}": "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}",
     "{{configured}} of {{selected}} selected models have a billable sale price": "{{configured}} of {{selected}} selected models have a billable sale price",
     "{{configured}} of {{selected}} selected models are ready to bill": "{{configured}} of {{selected}} selected models are ready to bill",
     "Needs a sale price before publishing: {{models}}": "Needs a sale price before publishing: {{models}}",

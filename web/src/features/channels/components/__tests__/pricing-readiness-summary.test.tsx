@@ -25,6 +25,8 @@ import { PricingReadinessSummary } from '../pricing-readiness-summary'
 const ready: SelectedPricingReadiness = {
   selected: 2,
   configured: 2,
+  officialFetched: 2,
+  channelQuoteFetched: 2,
   blocking: [],
   missing: [],
   pending: [],
@@ -33,10 +35,15 @@ const ready: SelectedPricingReadiness = {
 const pending: SelectedPricingReadiness = {
   selected: 2,
   configured: 1,
+  officialFetched: 2,
+  channelQuoteFetched: 1,
   blocking: ['review-a (needs_review)'],
   missing: ['no-row (missing)'],
   pending: ['review-a (needs_review)', 'no-row (missing)'],
 }
+
+const readinessLine =
+  'Selected: 2 models; official price fetched: 2; channel price fetched: 1; awaiting price: 2'
 
 test('shows a readiness summary only when models are selected', () => {
   const { container } = render(
@@ -51,23 +58,29 @@ test('reports a billable-ready channel without blocking publish', () => {
   render(<PricingReadinessSummary readiness={ready} />)
 
   expect(screen.getByText('Billing readiness')).toBeTruthy()
-  expect(screen.getByText(/billable sale price/)).toBeTruthy()
+  expect(
+    screen.getByText(
+      'Selected: 2 models; official price fetched: 2; channel price fetched: 2; awaiting price: 0'
+    )
+  ).toBeTruthy()
   expect(screen.queryByText('Publish blocked by pricing')).toBeNull()
 })
 
-test('lists blocking and missing models from the selected set', () => {
+test('reports counts without dumping the blocking model names', () => {
   render(<PricingReadinessSummary readiness={pending} />)
 
   expect(screen.getByText('Billing readiness')).toBeTruthy()
-  expect(screen.getByText(/review-a \(needs_review\)/)).toBeTruthy()
-  expect(screen.getByText(/no-row \(missing\)/)).toBeTruthy()
+  expect(screen.getByText(readinessLine)).toBeTruthy()
+  expect(screen.queryByText(/review-a \(needs_review\)/)).toBeNull()
+  expect(screen.queryByText(/no-row \(missing\)/)).toBeNull()
 })
 
-test('an inline pre-submit check makes the blocker explicit', () => {
+test('an inline pre-submit check keeps the blocker title without a model list', () => {
   render(<PricingReadinessSummary readiness={pending} blocked />)
 
   expect(screen.getByText('Publish blocked by pricing')).toBeTruthy()
-  expect(screen.getByText(/review-a \(needs_review\)/)).toBeTruthy()
+  expect(screen.getByText(readinessLine)).toBeTruthy()
+  expect(screen.queryByText(/review-a \(needs_review\)/)).toBeNull()
 })
 
 test('a fixed price clears the stale blocker title', () => {

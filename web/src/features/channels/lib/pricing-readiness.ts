@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { ChannelModelPricingRecord } from '../types'
+import { canDisplayChannelPrice } from './channel-price-display'
 import { resolveBillingIdentity } from './model-mapping-validation'
 
 export interface SelectedPricingReadiness {
@@ -24,6 +25,10 @@ export interface SelectedPricingReadiness {
   selected: number
   /** Selected models that already have a billable sale price. */
   configured: number
+  /** Selected models whose price rows all carry a fetched official price. */
+  officialFetched: number
+  /** Selected models whose price rows all carry a displayable channel quote. */
+  channelQuoteFetched: number
   /**
    * Selected models that have a catalogue row but no billable price yet.
    * These are exactly the models the server refuses to publish
@@ -134,6 +139,21 @@ function formatPending(model: string, status: string): string {
   return `${model} (${status})`
 }
 
+function hasFetchedOfficialPrice(record: ChannelModelPricingRecord): boolean {
+  return Boolean(record.official && record.official.fetched_at > 0)
+}
+
+function countFetched(
+  flags: Map<string, boolean>,
+  wanted: Map<string, string>
+): number {
+  let count = 0
+  for (const identity of wanted.values()) {
+    if (flags.get(identity)) count++
+  }
+  return count
+}
+
 /**
  * Parse a channel's model_mapping into the plain string map the resolver
  * needs. A malformed mapping is ignored rather than guessed — readiness then
@@ -240,6 +260,8 @@ export function summarizeSelectedPricingReadiness(
   // configured row the way it would on the server. A chain that resolves to
   // the same tail counts as a duplicate of that identity.
   const byModel = new Map<string, string>()
+  const officialByModel = new Map<string, boolean>()
+  const channelByModel = new Map<string, boolean>()
   for (const record of records) {
     const identity = billingIdentity(record.model_name, mapping)
     let matched = false
@@ -253,6 +275,15 @@ export function summarizeSelectedPricingReadiness(
     const previous = byModel.get(identity)
     if (previous == null || isConfigured(previous)) {
       byModel.set(identity, record.pricing_status)
+    }
+    // Same worst-wins rule as the status: a selected model counts as quoted
+    // only when every one of its price rows carries that price. Once a row
+    // lacks it, later duplicates cannot restore the count.
+    if (officialByModel.get(identity) !== false) {
+      officialByModel.set(identity, hasFetchedOfficialPrice(record))
+    }
+    if (channelByModel.get(identity) !== false) {
+      channelByModel.set(identity, canDisplayChannelPrice(record))
     }
   }
 
@@ -275,6 +306,8 @@ export function summarizeSelectedPricingReadiness(
   return {
     selected: wanted.size,
     configured,
+    officialFetched: countFetched(officialByModel, wanted),
+    channelQuoteFetched: countFetched(channelByModel, wanted),
     blocking,
     missing,
     pending: [...blocking, ...missing],

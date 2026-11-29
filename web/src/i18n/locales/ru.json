@@ -8791,6 +8791,7 @@
     "Refresh models from new address": "Обновить модели с нового адреса",
     "Prepare draft channel": "Подготовить черновой канал",
     "Billing readiness": "Готовность к биллингу",
+    "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}": "Выбрано: {{selected}} моделей; получена официальная цена: {{official}}; получена цена канала: {{channel}}; ожидают цены: {{pending}}",
     "{{configured}} of {{selected}} selected models have a billable sale price": "{{configured}} из {{selected}} выбранных моделей имеют тарифицируемую цену продажи",
     "{{configured}} of {{selected}} selected models are ready to bill": "{{configured}} из {{selected}} выбранных моделей готовы к биллингу",
     "Needs a sale price before publishing: {{models}}": "Перед публикацией укажите цену продажи: {{models}}",

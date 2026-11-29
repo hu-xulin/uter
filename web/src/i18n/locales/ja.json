@@ -8791,6 +8791,7 @@
     "Refresh models from new address": "新しいアドレスからモデルを更新",
     "Prepare draft channel": "下書きチャンネルを準備",
     "Billing readiness": "課金準備状況",
+    "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}": "選択中：{{selected}} モデル；公式価格取得済み：{{official}}；チャネル価格取得済み：{{channel}}；価格未設定：{{pending}}",
     "{{configured}} of {{selected}} selected models have a billable sale price": "選択した {{selected}} モデルのうち {{configured}} 個に課金可能な販売価格が設定されています",
     "{{configured}} of {{selected}} selected models are ready to bill": "選択した {{selected}} モデルのうち {{configured}} 個が課金可能です",
     "Needs a sale price before publishing: {{models}}": "公開前に販売価格を設定してください：{{models}}",

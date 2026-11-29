@@ -62,6 +62,8 @@ test('only selected models count toward publish readiness', () => {
   expect(summary).toEqual({
     selected: 1,
     configured: 1,
+    officialFetched: 0,
+    channelQuoteFetched: 0,
     blocking: [],
     missing: [],
     pending: [],
@@ -77,6 +79,8 @@ test('selected models with a non-configured row are reported as blocking', () =>
   expect(summary).toEqual({
     selected: 2,
     configured: 1,
+    officialFetched: 0,
+    channelQuoteFetched: 0,
     blocking: ['review-a (needs_review)'],
     missing: [],
     pending: ['review-a (needs_review)'],
@@ -120,6 +124,8 @@ test('no selected models means nothing is pending', () => {
   expect(summary).toEqual({
     selected: 0,
     configured: 0,
+    officialFetched: 0,
+    channelQuoteFetched: 0,
     blocking: [],
     missing: [],
     pending: [],
@@ -467,4 +473,54 @@ test('modelPriceAnomalies derives labels only from confirmed absence reasons', (
       PRICE_ANOMALY_CHANNEL_UNAVAILABLE,
     ],
   })
+})
+
+test('official-only rows count as fetched prices but still await a sale price', () => {
+  const withBoth = record('quoted-a', 'official_only')
+  withBoth.official = {
+    currency: 'USD',
+    unit: 'per_1m_token',
+    tiers: [],
+    source: 'official-catalog',
+    fetched_at: 100,
+  }
+  withBoth.upstream_quote = {
+    price_basis: 'CHANNEL_CATALOG',
+    currency: 'USD',
+    unit: 'per_1m_token',
+    source: 'channel-catalog',
+    input_per_million_usd: 1,
+  }
+  const officialOnly = record('quoted-b', 'official_only')
+  officialOnly.official = { ...withBoth.official }
+
+  const summary = summarizeSelectedPricingReadiness(
+    [withBoth, officialOnly],
+    ['quoted-a', 'quoted-b']
+  )
+
+  expect(summary.selected).toBe(2)
+  expect(summary.officialFetched).toBe(2)
+  expect(summary.channelQuoteFetched).toBe(1)
+  expect(summary.configured).toBe(0)
+  expect(summary.pending).toHaveLength(2)
+})
+
+test('a duplicate row without a channel quote removes that model from the count', () => {
+  const quoted = record('quoted-a', 'official_only')
+  quoted.upstream_quote = {
+    price_basis: 'CHANNEL_CATALOG',
+    currency: 'USD',
+    unit: 'per_1m_token',
+    source: 'channel-catalog',
+    input_per_million_usd: 1,
+  }
+  const unquoted = record('quoted-a', 'official_only', 'other-provider')
+
+  const summary = summarizeSelectedPricingReadiness(
+    [quoted, unquoted],
+    ['quoted-a']
+  )
+
+  expect(summary.channelQuoteFetched).toBe(0)
 })
