@@ -271,10 +271,10 @@ export function officialRequestPriceUSD(
  * Official USD price per 1M tokens for a visual tier pricing variable,
  * following the plaza/billing-engine semantics (base = model_ratio × 2):
  * p=base, c=base×completion, cr=base×cache, cc=base×create_cache,
- * cc1h=base×create_cache_1h, img=base×image, ai=base×audio,
- * ao=base×audio×audio_completion.
- * Returns null when the preset has no usable ratio for the variable
- * (img_cr / img_o have no official preset counterpart).
+ * cc1h=base×create_cache_1h, cc12h=base×create_cache_12h,
+ * img=base×image, img_o=base×image_output, img_cr=base×image_cache,
+ * ai=base×audio, ao=base×audio×audio_completion.
+ * Returns null when the preset has no usable ratio for the variable.
  */
 export function officialTierVariablePriceUSD(
   official: OfficialRatios | undefined,
@@ -315,9 +315,21 @@ export function officialTierVariablePriceUSD(
       const createCache1h = ratioOf('create_cache_1h_ratio')
       return createCache1h == null ? null : base * createCache1h
     }
+    case 'cc12h': {
+      const createCache12h = ratioOf('create_cache_12h_ratio')
+      return createCache12h == null ? null : base * createCache12h
+    }
     case 'img': {
       const image = ratioOf('image_ratio')
       return image == null ? null : base * image
+    }
+    case 'img_o': {
+      const imageOutput = ratioOf('image_output_ratio')
+      return imageOutput == null ? null : base * imageOutput
+    }
+    case 'img_cr': {
+      const imageCache = ratioOf('image_cache_ratio')
+      return imageCache == null ? null : base * imageCache
     }
     case 'ai': {
       const audio = ratioOf('audio_ratio')

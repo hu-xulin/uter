@@ -36,6 +36,32 @@ describe('officialTierVariablePriceUSD', () => {
     expect(officialTierVariablePriceUSD(official, 'cc')).toBe(1.25)
   })
 
+  test('maps image/audio and long-cache dimensions from their preset ratios', () => {
+    const full = {
+      model_ratio: 0.5,
+      completion_ratio: 5,
+      image_ratio: 0.25,
+      image_output_ratio: 60,
+      image_cache_ratio: 0.1,
+      audio_ratio: 2,
+      audio_completion_ratio: 4,
+      create_cache_12h_ratio: 3,
+    }
+    // base = model_ratio * 2 = 1 USD/M
+    expect(officialTierVariablePriceUSD(full, 'img')).toBe(0.25)
+    expect(officialTierVariablePriceUSD(full, 'img_o')).toBe(60)
+    expect(officialTierVariablePriceUSD(full, 'img_cr')).toBe(0.1)
+    expect(officialTierVariablePriceUSD(full, 'ai')).toBe(2)
+    expect(officialTierVariablePriceUSD(full, 'ao')).toBe(8)
+    expect(officialTierVariablePriceUSD(full, 'cc12h')).toBe(3)
+  })
+
+  test('returns null for img_o / img_cr when the preset omits those ratios', () => {
+    expect(officialTierVariablePriceUSD(official, 'img_o')).toBeNull()
+    expect(officialTierVariablePriceUSD(official, 'img_cr')).toBeNull()
+    expect(officialTierVariablePriceUSD(official, 'cc12h')).toBeNull()
+  })
+
   test('returns null for cc1h when the preset has no 1-hour ratio', () => {
     const without1h: Record<string, number> = {
       model_ratio: 0.5,

@@ -1181,6 +1181,22 @@ func anthropicModelIDAliases(doc string) []string {
 	return out
 }
 
+// anthropicDetailBasePriceCell keeps only the first tier of a cell that
+// publishes several prompt-length tiers. Anthropic writes cells such as
+// "$0.10 / MTok for prompts up to 100,000 tokens; $0.50 / MTok for prompts
+// over 100,000 tokens"; parseOfficialMoney intentionally takes the last
+// amount in a cell, which would publish the long-context tier as the list
+// price (claude-haiku-5-5 showed $0.50/$2.50 instead of $0.10/$0.50).
+// The plaza's ratio contract is the base tier advertised as "From $X", so
+// only that tier belongs in one reference entry. Scoped to Anthropic detail
+// pages so other vendors' struck-through/tier conventions stay unchanged.
+func anthropicDetailBasePriceCell(cell string) string {
+	if i := strings.Index(cell, ";"); i > 0 {
+		return cell[:i]
+	}
+	return cell
+}
+
 func parseAnthropicModelDetailPricing(doc string) map[string]float64 {
 	modelID := parseAnthropicModelID(doc)
 	if modelID == "" {
@@ -1194,7 +1210,7 @@ func parseAnthropicModelDetailPricing(doc string) map[string]float64 {
 			continue
 		}
 		feature := strings.ToLower(strings.TrimSpace(offiicalMarkupPattern.ReplaceAllString(row[0], "")))
-		value, currency, ok := parseOfficialMoney(row[1], "USD")
+		value, currency, ok := parseOfficialMoney(anthropicDetailBasePriceCell(row[1]), "USD")
 		if !ok || value <= 0 {
 			continue
 		}

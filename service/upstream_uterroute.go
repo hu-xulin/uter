@@ -256,7 +256,43 @@ func uterRouteExprPriceLine(expr string) (*UpstreamPriceLine, string) {
 		createCache := prices.CreateCache
 		line.CacheWrite = &createCache
 	}
+	uterRouteApplyUnitPriceDimensions(line, prices)
 	return line, "DERIVED_FROM_EXPR"
+}
+
+// uterRouteApplyUnitPriceDimensions copies the media/reasoning and long cache
+// dimensions resolved from a billing expression onto a price line. It is shared
+// by the expression-derived official line and the ratio-derived line so the
+// official price keeps every dimension the upstream actually prices.
+func uterRouteApplyUnitPriceDimensions(line *UpstreamPriceLine, prices uterRouteUnitPrices) {
+	if prices.CacheWrite1hPresent {
+		value := prices.CacheWrite1h
+		line.CacheWrite1h = &value
+	}
+	if prices.CacheWrite12hPresent {
+		value := prices.CacheWrite12h
+		line.CacheWrite12h = &value
+	}
+	if prices.ImagePresent {
+		value := prices.Image
+		line.ImageInput = &value
+	}
+	if prices.ImageOutputPresent {
+		value := prices.ImageOutput
+		line.ImageOutput = &value
+	}
+	if prices.ImageCachePresent {
+		value := prices.ImageCache
+		line.ImageCache = &value
+	}
+	if prices.AudioInputPresent {
+		value := prices.AudioInput
+		line.AudioInput = &value
+	}
+	if prices.AudioOutputPresent {
+		value := prices.AudioOutput
+		line.AudioOutput = &value
+	}
 }
 
 // uterRouteOfficialLine returns the absolute official price line for a model.
@@ -330,15 +366,22 @@ func uterRouteOfficialLine(
 // UpstreamPriceLine is an absolute price line. Providers that only publish
 // ratios leave this nil instead of guessing a currency or unit.
 type UpstreamPriceLine struct {
-	Input      *float64 `json:"input,omitempty"`
-	Output     *float64 `json:"output,omitempty"`
-	CacheRead  *float64 `json:"cache_read,omitempty"`
-	CacheWrite *float64 `json:"cache_write,omitempty"`
-	Currency   string   `json:"currency,omitempty"`
-	Unit       string   `json:"unit,omitempty"`
-	PerSecond  bool     `json:"per_second,omitempty"`
-	PerImage   bool     `json:"per_image,omitempty"`
-	PerCall    bool     `json:"per_call,omitempty"`
+	Input         *float64 `json:"input,omitempty"`
+	Output        *float64 `json:"output,omitempty"`
+	CacheRead     *float64 `json:"cache_read,omitempty"`
+	CacheWrite    *float64 `json:"cache_write,omitempty"`
+	CacheWrite1h  *float64 `json:"cache_write_1h,omitempty"`
+	CacheWrite12h *float64 `json:"cache_write_12h,omitempty"`
+	ImageInput    *float64 `json:"image_input,omitempty"`
+	ImageOutput   *float64 `json:"image_output,omitempty"`
+	ImageCache    *float64 `json:"image_cache,omitempty"`
+	AudioInput    *float64 `json:"audio_input,omitempty"`
+	AudioOutput   *float64 `json:"audio_output,omitempty"`
+	Currency      string   `json:"currency,omitempty"`
+	Unit          string   `json:"unit,omitempty"`
+	PerSecond     bool     `json:"per_second,omitempty"`
+	PerImage      bool     `json:"per_image,omitempty"`
+	PerCall       bool     `json:"per_call,omitempty"`
 }
 
 // LoadUterRouteUpstreamOfficialReference exposes the current isolated
@@ -377,9 +420,43 @@ func LoadUterRouteUpstreamOfficialReference() map[string]map[string]float64 {
 		if line.CacheWrite != nil {
 			entry["create_cache_ratio"] = *line.CacheWrite / *line.Input
 		}
+		// Every dimension priced by the upstream expression must appear in the
+		// official reference map. Otherwise the plaza shows a complete Uter
+		// price but a partial official price for image/long-cache models.
+		uterRouteAddLineRatios(entry, line)
 		reference[name] = entry
 	}
 	return reference
+}
+
+// Official-ratio keys for dimensions beyond the four token dimensions. The
+// plaza consumes these through officialTierVariablePriceUSD; the names match
+// the frontend preset vocabulary (create_cache_1h_ratio, image_ratio, ...).
+// img_o / img_cr / image cache and 12h write are published under dedicated
+// keys so a complete official price can be reconstructed from one source.
+func uterRouteAddLineRatios(entry map[string]float64, line *UpstreamPriceLine) {
+	input := *line.Input
+	if line.CacheWrite1h != nil {
+		entry["create_cache_1h_ratio"] = *line.CacheWrite1h / input
+	}
+	if line.CacheWrite12h != nil {
+		entry["create_cache_12h_ratio"] = *line.CacheWrite12h / input
+	}
+	if line.ImageInput != nil {
+		entry["image_ratio"] = *line.ImageInput / input
+	}
+	if line.ImageOutput != nil {
+		entry["image_output_ratio"] = *line.ImageOutput / input
+	}
+	if line.ImageCache != nil {
+		entry["image_cache_ratio"] = *line.ImageCache / input
+	}
+	if line.AudioInput != nil {
+		entry["audio_ratio"] = *line.AudioInput / input
+	}
+	if line.AudioOutput != nil {
+		entry["audio_completion_ratio"] = *line.AudioOutput / input
+	}
 }
 
 // UterRouteDiscountGroupDefault is the public billing group used when a
@@ -649,15 +726,22 @@ func scaleUpstreamPriceLine(line *UpstreamPriceLine, factor float64) *UpstreamPr
 		return &scaled
 	}
 	return &UpstreamPriceLine{
-		Input:      scale(line.Input),
-		Output:     scale(line.Output),
-		CacheRead:  scale(line.CacheRead),
-		CacheWrite: scale(line.CacheWrite),
-		Currency:   line.Currency,
-		Unit:       line.Unit,
-		PerSecond:  line.PerSecond,
-		PerImage:   line.PerImage,
-		PerCall:    line.PerCall,
+		Input:         scale(line.Input),
+		Output:        scale(line.Output),
+		CacheRead:     scale(line.CacheRead),
+		CacheWrite:    scale(line.CacheWrite),
+		CacheWrite1h:  scale(line.CacheWrite1h),
+		CacheWrite12h: scale(line.CacheWrite12h),
+		ImageInput:    scale(line.ImageInput),
+		ImageOutput:   scale(line.ImageOutput),
+		ImageCache:    scale(line.ImageCache),
+		AudioInput:    scale(line.AudioInput),
+		AudioOutput:   scale(line.AudioOutput),
+		Currency:      line.Currency,
+		Unit:          line.Unit,
+		PerSecond:     line.PerSecond,
+		PerImage:      line.PerImage,
+		PerCall:       line.PerCall,
 	}
 }
 
@@ -1578,6 +1662,13 @@ func uterRoutePricingTier(line *UpstreamPriceLine) model.ChannelPricingTier {
 		tier.OutputPerMillionUSD = floatMoneyPtr(line.Output)
 		tier.CachePerMillionUSD = floatMoneyPtr(line.CacheRead)
 		tier.CreateCachePerMillionUSD = floatMoneyPtr(line.CacheWrite)
+		tier.CreateCache1hPerMillionUSD = floatMoneyPtr(line.CacheWrite1h)
+		tier.CreateCache12hPerMillionUSD = floatMoneyPtr(line.CacheWrite12h)
+		tier.ImageInputPerMillionUSD = floatMoneyPtr(line.ImageInput)
+		tier.ImageOutputPerMillionUSD = floatMoneyPtr(line.ImageOutput)
+		tier.ImageCachePerMillionUSD = floatMoneyPtr(line.ImageCache)
+		tier.AudioInputPerMillionUSD = floatMoneyPtr(line.AudioInput)
+		tier.AudioOutputPerMillionUSD = floatMoneyPtr(line.AudioOutput)
 		tier.Unit = "per_1m_token"
 	}
 	return tier
@@ -1606,7 +1697,36 @@ func uterRouteOfficialTierFromUnits(units uterRouteUnitPrices, perSecond bool) m
 	if units.CreateCachePresent {
 		tier.CreateCachePerMillionUSD = floatMoneyPtr(&units.CreateCache)
 	}
+	uterRouteApplyUnitPriceDimensionsToTier(&tier, units)
 	return tier
+}
+
+// uterRouteApplyUnitPriceDimensionsToTier copies the media/reasoning and long
+// cache dimensions onto a normalized tier. The *_Present flags matter: an
+// explicit `c * 0` or `img_o * 0` is a priced-at-zero dimension that must still
+// appear, so presence is tracked separately from the value.
+func uterRouteApplyUnitPriceDimensionsToTier(tier *model.ChannelPricingTier, units uterRouteUnitPrices) {
+	if units.CacheWrite1hPresent {
+		tier.CreateCache1hPerMillionUSD = floatMoneyPtr(&units.CacheWrite1h)
+	}
+	if units.CacheWrite12hPresent {
+		tier.CreateCache12hPerMillionUSD = floatMoneyPtr(&units.CacheWrite12h)
+	}
+	if units.ImagePresent {
+		tier.ImageInputPerMillionUSD = floatMoneyPtr(&units.Image)
+	}
+	if units.ImageOutputPresent {
+		tier.ImageOutputPerMillionUSD = floatMoneyPtr(&units.ImageOutput)
+	}
+	if units.ImageCachePresent {
+		tier.ImageCachePerMillionUSD = floatMoneyPtr(&units.ImageCache)
+	}
+	if units.AudioInputPresent {
+		tier.AudioInputPerMillionUSD = floatMoneyPtr(&units.AudioInput)
+	}
+	if units.AudioOutputPresent {
+		tier.AudioOutputPerMillionUSD = floatMoneyPtr(&units.AudioOutput)
+	}
 }
 
 // ensureUterRouteOfficialTiers restores the official reference tier on any
@@ -1732,6 +1852,22 @@ func uterRouteChannelOfficialPricing(
 				createCache := units.CreateCache * discount
 				tier.CreateCachePerMillionUSD = floatMoneyPtr(&createCache)
 			}
+			// Keep every media/reasoning and long-cache dimension on the
+			// channel tier too, scaled by the same group discount, so the
+			// Uter price is as complete as the official expression.
+			scaledUnits := units
+			scaledUnits.Input *= discount
+			scaledUnits.Output *= discount
+			scaledUnits.Cache *= discount
+			scaledUnits.CreateCache *= discount
+			scaledUnits.Image *= discount
+			scaledUnits.ImageOutput *= discount
+			scaledUnits.ImageCache *= discount
+			scaledUnits.AudioInput *= discount
+			scaledUnits.AudioOutput *= discount
+			scaledUnits.CacheWrite1h *= discount
+			scaledUnits.CacheWrite12h *= discount
+			uterRouteApplyUnitPriceDimensionsToTier(&tier, scaledUnits)
 			view.ChannelPrice = &tier
 		} else if units, ok := uterRouteDurationUnitPrices(normalized.Raw); ok {
 			view.Tiers = []model.ChannelPricingTier{uterRouteOfficialTierFromUnits(units, true)}

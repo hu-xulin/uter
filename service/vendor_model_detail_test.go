@@ -153,6 +153,31 @@ func TestParseAnthropicModelDetailPricing(t *testing.T) {
 	require.NotContains(t, entry, "batch")
 }
 
+// Anthropic 对分档模型在同一单元格写多个 token 区间价，官网概览的
+// "From $X" 与定价卡片的基础档必须是第一档；取最后一档会把
+// claude-haiku-5-5 的 $0.10/$0.50 错写成 $0.50/$2.50。
+func TestParseAnthropicModelDetailUsesBaseTierForPromptRanges(t *testing.T) {
+	doc := `Model ID: ` + "`claude-haiku-5-5`" + `
+
+### Pricing
+
+| Feature | Value |
+| :---- | :---- |
+| Input | $0.10 / MTok for prompts up to 100,000 tokens; $0.50 / MTok for prompts over 100,000 tokens |
+| Output | $0.50 / MTok for prompts up to 100,000 tokens; $2.50 / MTok for prompts over 100,000 tokens |
+| [5m cache write](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) | $0.125 / MTok for prompts up to 100,000 tokens; $0.625 / MTok for prompts over 100,000 tokens |
+| [1h cache write](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) | $0.20 / MTok for prompts up to 100,000 tokens; $1 / MTok for prompts over 100,000 tokens |
+| [Cache read](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) | $0.01 / MTok for prompts up to 100,000 tokens; $0.05 / MTok for prompts over 100,000 tokens |
+`
+	entry := parseAnthropicModelDetailPricing(doc)
+	require.NotNil(t, entry)
+	require.InDelta(t, 0.05, entry["model_ratio"], 1e-9)
+	require.InDelta(t, 5.0, entry["completion_ratio"], 1e-9)
+	require.InDelta(t, 0.1, entry["cache_ratio"], 1e-9)
+	require.InDelta(t, 1.25, entry["create_cache_ratio"], 1e-9)
+	require.InDelta(t, 2.0, entry["create_cache_1h_ratio"], 1e-9)
+}
+
 // 详情页发现 + 抓取必须整体走同一官网来源，绝不与聚合来源拼接维度。
 // 该测试用本地 httptest 复刻 overview + 详情页，验证抓取结果与来源唯一语义。
 func TestAnthropicModelDetailsStayOneSource(t *testing.T) {

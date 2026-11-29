@@ -460,9 +460,29 @@ export function ChannelModelPricingSection(
         `${t('Cache write')} ${formatUsd(tier.create_cache_per_million_usd)}`
       )
     }
+    if (tier.create_cache_1h_per_million_usd != null) {
+      parts.push(
+        `${t('Cache write (1h)')} ${formatUsd(tier.create_cache_1h_per_million_usd)}`
+      )
+    }
+    if (tier.create_cache_12h_per_million_usd != null) {
+      parts.push(
+        `${t('Cache write (12h)')} ${formatUsd(tier.create_cache_12h_per_million_usd)}`
+      )
+    }
     if (tier.image_input_per_million_usd != null) {
       parts.push(
         `${t('Image input')} ${formatUsd(tier.image_input_per_million_usd)}`
+      )
+    }
+    if (tier.image_output_per_million_usd != null) {
+      parts.push(
+        `${t('Image output')} ${formatUsd(tier.image_output_per_million_usd)}`
+      )
+    }
+    if (tier.image_cache_per_million_usd != null) {
+      parts.push(
+        `${t('Image cache')} ${formatUsd(tier.image_cache_per_million_usd)}`
       )
     }
     if (tier.thinking_input_per_million_usd != null) {

@@ -53,21 +53,41 @@ import (
 // （uter = 官方价 × (r + 加价幅度)），既不需要抓页面，也不需要人工维护表。
 
 // uterRouteUnitPrices 是表达式里解出的官方目录价，单位美元 / 1M tokens。
+// 除四个 token 维度外，还承载分层计费表达式里的媒体/推理计价项：
+// img（图片输入）、img_o（图片输出）、img_cr（图片缓存）、ai/ao（音频输入/输出）、
+// cc1h/cc12h（1h/12h 缓存写入）。这些维度与 p/c/cr/cc 一样都是上游官方单价，
+// 必须在官方价里完整呈现，否则定价卡片上「官方价」比「优特价」少维度。
 type uterRouteUnitPrices struct {
-	Input              float64
-	Output             float64
-	Cache              float64
-	CreateCache        float64
-	OutputPresent      bool
-	CachePresent       bool
-	CreateCachePresent bool
+	Input                float64
+	Output               float64
+	Cache                float64
+	CreateCache          float64
+	Image                float64
+	ImageOutput          float64
+	ImageCache           float64
+	AudioInput           float64
+	AudioOutput          float64
+	CacheWrite1h         float64
+	CacheWrite12h        float64
+	OutputPresent        bool
+	CachePresent         bool
+	CreateCachePresent   bool
+	ImagePresent         bool
+	ImageOutputPresent   bool
+	ImageCachePresent    bool
+	AudioInputPresent    bool
+	AudioOutputPresent   bool
+	CacheWrite1hPresent  bool
+	CacheWrite12hPresent bool
 }
 
 // uterRouteExprTerm 匹配表达式里 `<标识符> * <数字>` 形式的计价项。
 //
-// 标识符只允许小写字母与下划线：这样 `cc1h * 0.2`（1 小时缓存写入）不会被
-// 误认成 `cc`，只会匹配到尾部独立的 `h`（不在取值范围内，直接忽略）。
-var uterRouteExprTerm = regexp.MustCompile(`([a-z_]+)\s*\*\s*([0-9]+(?:\.[0-9]+)?)`)
+// 标识符允许小写字母、数字与下划线：这样 `cc1h * 0.2`（1 小时缓存写入）、
+// `cc12h * 0.3`（12 小时）与 `img_o * 30`（图片输出）会被识别为独立维度，
+// 而不是被截成 `h` / 干脆忽略。正则带词边界，条件片段里的裸系数
+// （`... ? 0.5 : 1`）不含「标识符 * 数字」结构，不会被误当成计价项。
+var uterRouteExprTerm = regexp.MustCompile(`\b([a-z][a-z0-9_]*)\s*\*\s*([0-9]+(?:\.[0-9]+)?)`)
 
 // uterRouteOfficialUnitPrices 从 billing_expr 中解出官方目录价。
 //
@@ -79,7 +99,7 @@ var uterRouteExprTerm = regexp.MustCompile(`([a-z_]+)\s*\*\s*([0-9]+(?:\.[0-9]+)
 // 绝不套用猜测值。
 func uterRouteOfficialUnitPrices(expr string) (uterRouteUnitPrices, bool) {
 	var prices uterRouteUnitPrices
-	seen := make(map[string]struct{}, 4)
+	seen := make(map[string]struct{}, 12)
 	for _, match := range uterRouteExprTerm.FindAllStringSubmatch(expr, -1) {
 		identifier := match[1]
 		if _, duplicate := seen[identifier]; duplicate {
@@ -102,6 +122,27 @@ func uterRouteOfficialUnitPrices(expr string) (uterRouteUnitPrices, bool) {
 		case "cc":
 			prices.CreateCache = value
 			prices.CreateCachePresent = true
+		case "img":
+			prices.Image = value
+			prices.ImagePresent = true
+		case "img_o":
+			prices.ImageOutput = value
+			prices.ImageOutputPresent = true
+		case "img_cr":
+			prices.ImageCache = value
+			prices.ImageCachePresent = true
+		case "ai":
+			prices.AudioInput = value
+			prices.AudioInputPresent = true
+		case "ao":
+			prices.AudioOutput = value
+			prices.AudioOutputPresent = true
+		case "cc1h":
+			prices.CacheWrite1h = value
+			prices.CacheWrite1hPresent = true
+		case "cc12h":
+			prices.CacheWrite12h = value
+			prices.CacheWrite12hPresent = true
 		}
 	}
 	return prices, prices.Input > 0

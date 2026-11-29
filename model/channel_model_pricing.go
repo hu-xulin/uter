@@ -117,15 +117,22 @@ type ChannelPricingRawComponent struct {
 }
 
 type ChannelPricingTier struct {
-	RangeName                             string                       `json:"range_name"`
-	TimeBand                              string                       `json:"time_band,omitempty"`
-	MinInputTokens                        int64                        `json:"min_input_tokens,omitempty"`
-	MaxInputTokens                        int64                        `json:"max_input_tokens,omitempty"`
-	InputPerMillionUSD                    *Money                       `json:"input_per_million_usd,omitempty"`
-	OutputPerMillionUSD                   *Money                       `json:"output_per_million_usd,omitempty"`
-	CachePerMillionUSD                    *Money                       `json:"cache_per_million_usd,omitempty"`
-	CreateCachePerMillionUSD              *Money                       `json:"create_cache_per_million_usd,omitempty"`
+	RangeName                string `json:"range_name"`
+	TimeBand                 string `json:"time_band,omitempty"`
+	MinInputTokens           int64  `json:"min_input_tokens,omitempty"`
+	MaxInputTokens           int64  `json:"max_input_tokens,omitempty"`
+	InputPerMillionUSD       *Money `json:"input_per_million_usd,omitempty"`
+	OutputPerMillionUSD      *Money `json:"output_per_million_usd,omitempty"`
+	CachePerMillionUSD       *Money `json:"cache_per_million_usd,omitempty"`
+	CreateCachePerMillionUSD *Money `json:"create_cache_per_million_usd,omitempty"`
+	// Additional official dimensions published by tiered billing expressions.
+	// Null means the upstream expression does not price this dimension; it is
+	// never defaulted to another dimension's price.
+	CreateCache1hPerMillionUSD            *Money                       `json:"create_cache_1h_per_million_usd,omitempty"`
+	CreateCache12hPerMillionUSD           *Money                       `json:"create_cache_12h_per_million_usd,omitempty"`
 	ImageInputPerMillionUSD               *Money                       `json:"image_input_per_million_usd,omitempty"`
+	ImageOutputPerMillionUSD              *Money                       `json:"image_output_per_million_usd,omitempty"`
+	ImageCachePerMillionUSD               *Money                       `json:"image_cache_per_million_usd,omitempty"`
 	ThinkingInputPerMillionUSD            *Money                       `json:"thinking_input_per_million_usd,omitempty"`
 	ThinkingOutputPerMillionUSD           *Money                       `json:"thinking_output_per_million_usd,omitempty"`
 	ThinkingCachePerMillionUSD            *Money                       `json:"thinking_cache_per_million_usd,omitempty"`
