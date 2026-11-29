@@ -562,7 +562,12 @@ func parityStructureReasons(official model.ChannelOfficialPricing, internal mode
 			units[normalized] = struct{}{}
 		}
 	}
-	addUnit(official.Unit)
+	// Unit="expression" describes the rule shape, not a billing dimension.
+	// Official rows legitimately pair it with per_second / per_1m_token tiers
+	// parsed out of that rule, so it must not be compared as a tier unit.
+	if !parityIsRuleUnit(official.Unit) {
+		addUnit(official.Unit)
+	}
 	for _, tier := range official.Tiers {
 		addUnit(tier.Unit)
 	}
@@ -580,7 +585,10 @@ func parityStructureReasons(official model.ChannelOfficialPricing, internal mode
 		sort.Strings(listed)
 		reasons = append(reasons, "official and channel tiers use inconsistent units: "+strings.Join(listed, ", "))
 	}
-	channelUnit := parityNormalizeUnit(official.Unit)
+	channelUnit := ""
+	if !parityIsRuleUnit(official.Unit) {
+		channelUnit = parityNormalizeUnit(official.Unit)
+	}
 	for _, tier := range official.ChannelPriceTiers {
 		if normalized := parityNormalizeUnit(tier.Unit); normalized != "" {
 			channelUnit = normalized
@@ -688,6 +696,12 @@ func parityMoneyString(value *model.Money) string {
 	return value.Decimal().String()
 }
 
+// parityIsRuleUnit marks the top-level unit that describes an executable
+// billing rule rather than the metric the reference tier is denominated in.
+func parityIsRuleUnit(unit string) bool {
+	return strings.EqualFold(strings.TrimSpace(unit), "expression")
+}
+
 func parityNormalizeUnit(unit string) string {
 	switch strings.ToLower(strings.TrimSpace(unit)) {
 	case "per_1m_tokens", "per_1m_token", "per_million_token", "per_million_tokens":
@@ -777,7 +791,10 @@ func parityReason(item UpstreamParityModel) string {
 	case UpstreamParityManualReview:
 		return "price shape or source needs operator review"
 	case UpstreamParityRuleMismatch:
-		return "internal billing expression is not executable"
+		// The concrete structure/expression reason is already in detailReasons.
+		// A fixed string here used to mislabel unit-shape mismatches as an
+		// unexecutable expression, hiding the real audit finding.
+		return ""
 	case UpstreamParityPurchaseUnverified:
 		return "sale price is configured but the purchase cost is not operator-verified; margin is unavailable"
 	case UpstreamParityDiscountMismatch:

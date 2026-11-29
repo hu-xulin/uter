@@ -111,7 +111,7 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
 	// that need the authorized-subset comparison. Use the same type-or-host
 	// predicate as the sync gates so those channels are never silently skipped.
 	isUterAPI := isUterAPIPricingChannel(channel)
-	provider := UpstreamProviderForChannel(channel.Type, baseURL)
+	catalogProvider := UpstreamCatalogProviderForChannel(channel.Type, baseURL)
 	apiKey := ""
 	if key, _, keyErr := channel.GetNextEnabledKey(); keyErr == nil {
 		apiKey = strings.TrimSpace(key)
@@ -136,7 +136,7 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
 			// every other group's model is falsely reported as MODEL_MISSING.
 			return DiscoverAuthorizedUterAPIModels(fetchCtx, baseURL, uterGroup, enabledUterAPIKeys(channel))
 		}
-		return FetchUpstreamModelNames(fetchCtx, provider.ID, UpstreamFetchConfig{
+		return FetchUpstreamModelNames(fetchCtx, catalogProvider, UpstreamFetchConfig{
 			BaseURL: baseURL, APIKey: apiKey, ChannelID: channelID,
 		})
 	}
@@ -166,7 +166,7 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
 	// Redirected channels store price rows under request aliases while the
 	// upstream catalogue uses raw names. Compare both on the upstream identity
 	// so aliases are not misread as missing models.
-	if isUterAPI || provider.ID == "uterapi" || provider.ID == "uterroute" {
+	if isUterAPI || catalogProvider == "uterapi" || catalogProvider == "uterroute" {
 		rows = normalizeParityRowsForModelMapping(rows, channel.GetModelMapping())
 	}
 	parity := BuildUpstreamParityReportWithCatalog(channelID, channel.Name, rows, models, time.Now().UTC())

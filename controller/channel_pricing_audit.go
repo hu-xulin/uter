@@ -122,14 +122,19 @@ func GetChannelUpstreamParity(c *gin.Context) {
 	if channel.BaseURL != nil {
 		baseURL = strings.TrimSpace(*channel.BaseURL)
 	}
-	provider := service.UpstreamProviderForChannel(channel.Type, baseURL)
+	// Catalog completeness must use the adapter key, not the capability
+	// descriptor: dedicated Uter Route / Uter.api channels advertise the
+	// "uter" matrix but their price catalogs are registered as "uterroute" /
+	// "uterapi". Using provider.ID here made parity fail with
+	// "unknown upstream provider" before any upstream request was made.
+	catalogProvider := service.UpstreamCatalogProviderForChannel(channel.Type, baseURL)
 	apiKey := ""
 	if key, _, keyErr := channel.GetNextEnabledKey(); keyErr == nil {
 		apiKey = strings.TrimSpace(key)
 	}
 	report := service.BuildUpstreamParityReport(id, channel.Name, rows, time.Now().UTC())
 	upstreamModels, catalogErr := service.FetchUpstreamModelNames(
-		c.Request.Context(), provider.ID,
+		c.Request.Context(), catalogProvider,
 		service.UpstreamFetchConfig{BaseURL: baseURL, APIKey: apiKey, ChannelID: id},
 	)
 	if catalogErr != nil {

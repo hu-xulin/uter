@@ -191,6 +191,114 @@ func TestParityAuditDetectsUnitAndTierShapeMismatch(t *testing.T) {
 	joined := strings.Join(report.Models[0].Reasons, " | ")
 	require.Contains(t, joined, "inconsistent units")
 	require.Contains(t, joined, "collapsed into a single channel tier")
+	require.NotContains(t, joined, "internal billing expression is not executable",
+		"a unit/tier-shape finding must not be mislabeled as an unexecutable expression")
+}
+
+// TestParityAuditAcceptsExecutableExpressionTiers locks the Uter Route shape:
+// the top-level unit is the executable rule type, while the flattened official
+// and channel tiers keep the concrete metric parsed from that rule. Treating
+// those two units as inconsistent made every expression-priced model a false
+// RULE_MISMATCH.
+func TestParityAuditAcceptsExecutableExpressionTiers(t *testing.T) {
+	now := time.Unix(2_000_000, 0)
+	const expr = `tier("base", p * 1 + c * 2)`
+	for _, tc := range []struct {
+		name      string
+		tierUnit  string
+		official  float64
+		setTierFn func(*model.ChannelPricingTier, float64)
+	}{
+		{
+			name: "per_second", tierUnit: "per_second", official: 0.072,
+			setTierFn: func(tier *model.ChannelPricingTier, value float64) {
+				tier.PerUnitUSD = model.MoneyFromFloatPtr(&value)
+			},
+		},
+		{
+			name: "per_1m_token", tierUnit: "per_1m_token", official: 2.5,
+			setTierFn: func(tier *model.ChannelPricingTier, value float64) {
+				tier.InputPerMillionUSD = model.MoneyFromFloatPtr(&value)
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			officialTier := model.ChannelPricingTier{RangeName: "base", Unit: tc.tierUnit}
+			channelTier := officialTier
+			tc.setTierFn(&officialTier, tc.official)
+			tc.setTierFn(&channelTier, tc.official)
+			normalized, err := common.Marshal(model.ChannelOfficialPricing{
+				Currency: "USD", NormalizedCurrency: "USD", Unit: "expression",
+				PriceKind: "BILLING_EXPRESSION", Source: "uterroute-official", FetchedAt: now.Unix(),
+				Tiers:            []model.ChannelPricingTier{officialTier},
+				ChannelPrice:     &channelTier,
+				BillingMode:      model.ChannelPricingModeTieredExpr,
+				BillingExpr:      expr,
+				ExpressionStatus: UpstreamExpressionExecutable,
+			})
+			require.NoError(t, err)
+			internal, err := common.Marshal(model.ChannelInternalPricing{
+				Mode: model.ChannelPricingModeTieredExpr, BillingExpr: expr, Source: "uterroute-discount",
+			})
+			require.NoError(t, err)
+			purchase, err := common.Marshal(model.ChannelPurchaseCost{
+				Pricing:  model.ChannelInternalPricing{Mode: model.ChannelPricingModeTieredExpr, BillingExpr: expr},
+				Verified: true, Source: "contract",
+			})
+			require.NoError(t, err)
+			row := model.ChannelModelPricing{
+				ModelName: "expression-priced", LifecycleStatus: model.ChannelModelLifecycleActive,
+				PricingStatus: model.ChannelPricingStatusConfigured, PricingSource: "uterroute-official",
+				NormalizedPricing: string(normalized), InternalPricing: string(internal),
+				PurchasePricing: string(purchase), FetchedAt: now.Unix(),
+			}
+
+			report := BuildUpstreamParityReport(1262, "uter-精选", []model.ChannelModelPricing{row}, now)
+			require.Len(t, report.Models, 1)
+			require.Equal(t, UpstreamParityFullyMatched, report.Models[0].Status)
+			require.Empty(t, report.Models[0].Reasons)
+			require.Equal(t, 1, report.Summary[UpstreamParityFullyMatched])
+			require.Equal(t, 0, report.Summary[UpstreamParityRuleMismatch])
+		})
+	}
+}
+
+// TestParityAuditStillRejectsNonExecutableExpression proves the unit fix did
+// not weaken the real expression gate.
+func TestParityAuditStillRejectsNonExecutableExpression(t *testing.T) {
+	now := time.Unix(2_000_000, 0)
+	const validExpr = `tier("base", p * 1 + c * 2)`
+	const invalidExpr = `tier("base", p *`
+	officialTier := model.ChannelPricingTier{RangeName: "base", Unit: "per_1m_token"}
+	channelTier := officialTier
+	normalized, err := common.Marshal(model.ChannelOfficialPricing{
+		Currency: "USD", NormalizedCurrency: "USD", Unit: "expression",
+		PriceKind: "BILLING_EXPRESSION", Source: "uterroute-official", FetchedAt: now.Unix(),
+		Tiers: []model.ChannelPricingTier{officialTier}, ChannelPrice: &channelTier,
+		BillingMode: model.ChannelPricingModeTieredExpr, BillingExpr: validExpr,
+		ExpressionStatus: UpstreamExpressionExecutable,
+	})
+	require.NoError(t, err)
+	internal, err := common.Marshal(model.ChannelInternalPricing{
+		Mode: model.ChannelPricingModeTieredExpr, BillingExpr: invalidExpr, Source: "uterroute-discount",
+	})
+	require.NoError(t, err)
+	purchase, err := common.Marshal(model.ChannelPurchaseCost{
+		Pricing:  model.ChannelInternalPricing{Mode: model.ChannelPricingModeTieredExpr, BillingExpr: invalidExpr},
+		Verified: true, Source: "contract",
+	})
+	require.NoError(t, err)
+	row := model.ChannelModelPricing{
+		ModelName: "bad-expression", LifecycleStatus: model.ChannelModelLifecycleActive,
+		PricingStatus: model.ChannelPricingStatusConfigured, PricingSource: "uterroute-official",
+		NormalizedPricing: string(normalized), InternalPricing: string(internal),
+		PurchasePricing: string(purchase), FetchedAt: now.Unix(),
+	}
+
+	report := BuildUpstreamParityReport(1262, "uter-精选", []model.ChannelModelPricing{row}, now)
+	require.Len(t, report.Models, 1)
+	require.Equal(t, UpstreamParityRuleMismatch, report.Models[0].Status)
+	require.Contains(t, strings.Join(report.Models[0].Reasons, " | "), "internal billing expression is not executable")
 }
 
 func TestParityAuditDoesNotOverrideExplicitOperatorSalePrice(t *testing.T) {

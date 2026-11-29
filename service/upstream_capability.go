@@ -108,6 +108,29 @@ func uterProviderDescriptor() UpstreamProvider {
 	}
 }
 
+// UpstreamCatalogProviderForChannel resolves the registered catalog adapter ID
+// for a channel. It is deliberately distinct from UpstreamProviderForChannel:
+// dedicated Uter.api / Uter Route channels speak the New API relay protocol and
+// therefore advertise the "uter" capability descriptor, but their price
+// catalogs are fetched and persisted under the adapter-specific "uterapi" /
+// "uterroute" keys. Audit and completeness checks must use the adapter key or
+// FetchUpstreamModelNames fails with "unknown upstream provider" even though
+// the upstream catalog is reachable.
+func UpstreamCatalogProviderForChannel(channelType int, baseURL string) string {
+	switch {
+	case channelType == constant.ChannelTypeUterRoute:
+		return "uterroute"
+	case channelType == constant.ChannelTypeUterAPI:
+		return "uterapi"
+	case IsUterRouteHost(baseURL):
+		// Legacy Uter channels may carry a Uter Route base URL; their price
+		// source is the Uter Route snapshot even when the capability matrix
+		// intentionally stays "uter".
+		return "uterroute"
+	}
+	return UpstreamProviderForChannel(channelType, baseURL).ID
+}
+
 // ChannelPricingIdentityForRequest builds the full identity a request is billed
 // under. The provider comes from the channel capability (host-aware), and the
 // region from the Bailian workspace endpoint; the caller passes the deployment

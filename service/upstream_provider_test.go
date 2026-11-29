@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 )
 
 func TestFetchUpstreamCatalogDispatchesAdapters(t *testing.T) {
@@ -68,6 +69,35 @@ func TestUpstreamProviderForChannelMapsTypesAndFallback(t *testing.T) {
 	require.Equal(t, "newapi-compatible", generic.ID)
 	require.Equal(t, CapabilityPartial, generic.Capabilities.OfficialPricing.Status)
 	require.Equal(t, CapabilityNeedsConfiguration, generic.Capabilities.ScheduledSync.Status)
+}
+
+func TestUpstreamCatalogProviderForChannelUsesAdapterKeys(t *testing.T) {
+	previousOptions := common.OptionMap
+	common.OptionMap = map[string]string{UterRouteUpstreamURLOption: "https://route.example.com"}
+	t.Cleanup(func() { common.OptionMap = previousOptions })
+
+	// Capability descriptors stay "uter" for every New-API-compatible channel;
+	// catalog adapters must use the provider key under which prices are stored.
+	require.Equal(t, "uter", UpstreamProviderForChannel(constant.ChannelTypeUterRoute, "").ID)
+	require.Equal(t, "uterroute", UpstreamCatalogProviderForChannel(constant.ChannelTypeUterRoute, ""))
+	require.Equal(t, "uter", UpstreamProviderForChannel(constant.ChannelTypeUterAPI, "").ID)
+	require.Equal(t, "uterapi", UpstreamCatalogProviderForChannel(constant.ChannelTypeUterAPI, ""))
+	require.Equal(t, "uterroute", UpstreamCatalogProviderForChannel(constant.ChannelTypeUter, "https://sub.route.example.com/v1"))
+	require.Equal(t, "alibaba-bailian", UpstreamCatalogProviderForChannel(constant.ChannelTypeAli, "https://dashscope.aliyuncs.com"))
+}
+
+func TestUpstreamCatalogProviderForChannelFetchesUterRouteNames(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/api/pricing", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"success":true,"data":[{"model_name":"route-model","vendor_id":1,"model_ratio":2.5}]}`))
+	}))
+	defer server.Close()
+
+	provider := UpstreamCatalogProviderForChannel(constant.ChannelTypeUterRoute, server.URL)
+	names, err := FetchUpstreamModelNames(context.Background(), provider, UpstreamFetchConfig{BaseURL: server.URL})
+	require.NoError(t, err, "parity must not fail with unknown upstream provider before the request")
+	require.Equal(t, []string{"route-model"}, names)
 }
 
 func TestUpstreamProvidersMarkUnsupportedPricingAsManual(t *testing.T) {
