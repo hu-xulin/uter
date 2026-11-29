@@ -76,8 +76,9 @@ func TestResolveSchedulePanelRuleBeatsStaleSchedule(t *testing.T) {
 	require.True(t, resolved.ApplyOnSync)
 }
 
-// A channel with no panel rule must keep its exact legacy behaviour.
-func TestResolveScheduleWithoutPanelRuleKeepsLegacy(t *testing.T) {
+// A channel with no panel rule keeps cadence/review behavior but no longer
+// inherits a hidden sale-price rule. The panel rule is the only price authority.
+func TestResolveScheduleWithoutPanelRuleHasNoPriceRule(t *testing.T) {
 	previousDB := model.DB
 	previousOptions := common.OptionMap
 	t.Cleanup(func() {
@@ -102,7 +103,8 @@ func TestResolveScheduleWithoutPanelRuleKeepsLegacy(t *testing.T) {
 
 	resolved, explicit := ResolveChannelPricingSchedule(1270)
 	require.True(t, explicit)
-	require.Equal(t, BatchPricingBasisOfficial, resolved.Basis)
-	require.Equal(t, BatchPricingModeMultiply, resolved.Mode)
-	require.InDelta(t, 0.3, resolved.Value, 1e-9)
+	require.Equal(t, BatchPricingModeNone, resolved.Mode)
+	require.Empty(t, resolved.Basis)
+	require.Zero(t, resolved.Value)
+	require.False(t, resolved.ApplyOnSync)
 }

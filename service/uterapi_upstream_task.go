@@ -21,8 +21,8 @@ package service
 
 import (
 	"context"
-	"sort"
-	"strings"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/uter-ai/uter/common"
@@ -62,40 +62,43 @@ func UterAPIUpstreamSyncTask() {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for range ticker.C {
-		runUterAPIUpstreamSync(context.Background(), false)
+		_ = runUterAPIUpstreamSync(context.Background(), false, 0)
 	}
 }
 
-func changedUterAPIModelNames(changes []UpstreamPriceChange) []string {
-	seen := make(map[string]bool, len(changes))
-	out := make([]string, 0, len(changes))
-	for _, change := range changes {
-		name := strings.TrimSpace(change.ModelID)
-		if name == "" || seen[name] {
-			continue
-		}
-		seen[name] = true
-		out = append(out, name)
-	}
-	sort.Strings(out)
-	return out
+func changedUterAPIModelNames(changes []UpstreamPriceChange, served []string) []string {
+	return changedGenericModelNamesForChannel(changes, served)
 }
 
-func runUterAPIUpstreamSync(ctx context.Context, force bool) {
+func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) error {
 	ctx, _ = WithUterAPIUpstreamCache(ctx)
 	releaseLock, acquired, err := acquireUpstreamSyncLock(ctx, "uterapi-upstream")
-	if err != nil || !acquired {
-		return
+	if err != nil {
+		return err
+	}
+	if !acquired {
+		return errors.New("uterapi upstream sync is already running")
 	}
 	defer releaseLock()
 
 	channels, err := model.GetAllChannels(0, -1, true, true)
 	if err != nil {
-		return
+		return err
 	}
 	now := time.Now().UTC()
+	matched := false
+	failures := make([]error, 0)
 	for _, channel := range channels {
-		if channel == nil || !isUterAPIPricingChannel(channel) {
+		if channel == nil {
+			continue
+		}
+		if channelID > 0 && channel.Id == channelID {
+			matched = true
+		}
+		if channelID > 0 && channel.Id != channelID {
+			continue
+		}
+		if !isUterAPIPricingChannel(channel) {
 			continue
 		}
 		group := GetGenericUpstreamBillingGroup(channel.Id)
@@ -104,21 +107,24 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool) {
 			continue
 		}
 		schedule, explicit := ResolveChannelPricingSchedule(channel.Id)
-		if explicit && !schedule.Enabled {
-			continue
-		}
-		// One authenticated /api/pricing document carries both official and
-		// channel quotes, so honor the stricter of the two configured cadences.
-		_, officialInterval, channelInterval := schedule.EffectiveIntervals()
-		interval := officialInterval
-		if channelInterval > 0 && channelInterval < interval {
-			interval = channelInterval
-		}
-		if !force && uterAPIBackoffActive(channel.Id, now) {
-			continue
-		}
-		if !force && now.Unix()-uterAPISyncStateFor(channel.Id) < int64(interval)*60 {
-			continue
+		manual := force && channelID > 0
+		if !manual {
+			if explicit && !schedule.Enabled {
+				continue
+			}
+			// One authenticated /api/pricing document carries both official and
+			// channel quotes, so honor the stricter of the two configured cadences.
+			_, officialInterval, channelInterval := schedule.EffectiveIntervals()
+			interval := officialInterval
+			if channelInterval > 0 && channelInterval < interval {
+				interval = channelInterval
+			}
+			if !force && uterAPIBackoffActive(channel.Id, now) {
+				continue
+			}
+			if !force && now.Unix()-uterAPISyncStateFor(channel.Id) < int64(interval)*60 {
+				continue
+			}
 		}
 
 		startedAt := now.Unix()
@@ -133,6 +139,7 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool) {
 			)
 			recordUterAPISyncFailure(channel.Id, now)
 			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, 0, 0, "", syncErr, model.ChannelSyncTypePrices)
+			failures = append(failures, syncErr)
 			continue
 		}
 		changes := genericPriceChanges(channel.Id, before, genericChannelPriceSnapshot(channel.Id), now)
@@ -151,16 +158,8 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool) {
 			setUterAPISyncState(channel.Id, now.Unix())
 		} else {
 			applied := 0
-			changedModels := changedUterAPIModelNames(changes)
-			repriceOptions := ScheduledBatchPricingOptions(channel.Id, changedModels, schedule)
-			if schedule.ApplyOnSync && len(changedModels) > 0 && repriceOptions.Mode != "" && repriceOptions.Mode != BatchPricingModeNone {
-				result, applyErr := ApplyChannelBatchPricingWithOptions(channel.Id, repriceOptions)
-				if applyErr != nil {
-					common.SysError(common.LogText("apply Uter.api pricing schedule failed: channel_id=%d, error=%v", channel.Id, applyErr))
-				} else {
-					applied = result.Updated
-				}
-			}
+			changedModels := changedUterAPIModelNames(changes, channel.GetModels())
+			applied = repriceChangedChannel(channel.Id, changedModels, schedule)
 			clearUterAPISyncFailure(channel.Id)
 			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, "", nil, model.ChannelSyncTypePrices)
 			setUterAPISyncState(channel.Id, now.Unix())
@@ -169,10 +168,23 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool) {
 		// repricing, so the persisted report describes the final price state.
 		AutoVerifyChannelPricingWithContext(ctx, channel.Id)
 	}
+	if channelID > 0 && !matched {
+		return fmt.Errorf("channel %d is not an Uter.api channel", channelID)
+	}
+	return errors.Join(failures...)
+}
+
+// RunUterAPIUpstreamSyncForChannel forces one immediate cycle for a single
+// Uter.api channel. It bypasses the cadence/backoff but never the panel rule.
+func RunUterAPIUpstreamSyncForChannel(ctx context.Context, channelID int) error {
+	if channelID <= 0 {
+		return errors.New("channel id is required")
+	}
+	return runUterAPIUpstreamSync(ctx, true, channelID)
 }
 
 // RunUterAPIUpstreamSyncOnce exposes one synchronous cycle for system-task
 // runners and tests. It must never be used to bypass the lock in production.
 func RunUterAPIUpstreamSyncOnce(ctx context.Context) {
-	runUterAPIUpstreamSync(ctx, true)
+	_ = runUterAPIUpstreamSync(ctx, true, 0)
 }

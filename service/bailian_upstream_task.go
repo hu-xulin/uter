@@ -24,6 +24,7 @@ type BailianUpstreamSyncStatus struct {
 	Channels    int       `json:"channels"`
 	Written     int       `json:"written"`
 	Scheduled   int       `json:"scheduled"`
+	Repriced    int       `json:"repriced"`
 	Reviews     int       `json:"reviews"`
 	DueChannels int       `json:"due_channels"`
 	Changes     int       `json:"changes"`
@@ -35,16 +36,17 @@ type BailianUpstreamSyncStatus struct {
 func BailianUpstreamSyncTask() {
 	for range time.NewTicker(time.Minute).C {
 		AutoConfigureBailianPrices()
-		if _, err := RunBailianUpstreamSync(context.Background(), false); err != nil {
+		if _, err := runBailianUpstreamSync(context.Background(), false, 0); err != nil {
 			common.SysError(common.LogText("bailian upstream sync failed: %s", err.Error()))
 		}
 	}
 }
 
-// AutoConfigureBailianPrices adopts already-synced catalog prices as sale
-// prices for every model that has none yet, so a synced channel never waits
-// for an operator click. Operator, batch and scheduled prices are preserved;
-// a model with no unambiguous catalog price keeps its review flag.
+// AutoConfigureBailianPrices refreshes catalog metadata and official data for
+// the operator's selected models. It deliberately does not derive a sale
+// price: the price rule saved in the create/edit pricing panel is the only
+// automatic sale-price writer, applied in RunBailianUpstreamSync after the
+// official/channel quotes change.
 func AutoConfigureBailianPrices() {
 	channels := bailianUpstreamChannels()
 	// Rewrite stored prices from the saved snapshot once per process so a
@@ -58,9 +60,6 @@ func AutoConfigureBailianPrices() {
 	for _, channel := range channels {
 		// Pick up a pricing source change from the saved snapshot.
 		reapplyBailianCatalogPricingIfStale(channel)
-		if _, _, err := SeedBailianInternalPricing(channel.Id, channel.GetModels(), false); err != nil {
-			common.SysError(common.LogText("bailian auto pricing failed for channel %d: %s", channel.Id, err.Error()))
-		}
 		if _, err := model.ClearAutoDerivedInternalExcept(channel.Id, "alibaba-bailian", channel.GetModels(), "bailian-"); err != nil {
 			common.SysError(common.LogText("bailian stale auto price cleanup failed for channel %d: %s", channel.Id, err.Error()))
 		}
@@ -150,6 +149,19 @@ func reapplyBailianCatalogPricingIfStale(channel *model.Channel) {
 
 // RunBailianUpstreamSync forces a full sync when force is true.
 func RunBailianUpstreamSync(ctx context.Context, force bool) (*BailianUpstreamSyncStatus, error) {
+	return runBailianUpstreamSync(ctx, force, 0)
+}
+
+// RunBailianUpstreamSyncForChannel forces one immediate cycle for a single
+// Bailian channel without touching other channels' cadences.
+func RunBailianUpstreamSyncForChannel(ctx context.Context, channelID int) (*BailianUpstreamSyncStatus, error) {
+	if channelID <= 0 {
+		return nil, fmt.Errorf("channel id is required")
+	}
+	return runBailianUpstreamSync(ctx, true, channelID)
+}
+
+func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*BailianUpstreamSyncStatus, error) {
 	releaseLock, acquired, err := acquireUpstreamSyncLock(ctx, "bailian-upstream")
 	if err != nil {
 		return nil, err
@@ -161,6 +173,19 @@ func RunBailianUpstreamSync(ctx context.Context, force bool) (*BailianUpstreamSy
 
 	status := &BailianUpstreamSyncStatus{StartedAt: time.Now().UTC()}
 	channels := bailianUpstreamChannels()
+	if channelID > 0 {
+		filtered := make([]*model.Channel, 0, 1)
+		for _, channel := range channels {
+			if channel.Id == channelID {
+				filtered = append(filtered, channel)
+				break
+			}
+		}
+		if len(filtered) == 0 {
+			return nil, fmt.Errorf("channel %d is not a Bailian channel", channelID)
+		}
+		channels = filtered
+	}
 	status.Channels = len(channels)
 	now := time.Now().UTC()
 	states := loadBailianChannelSyncState()
@@ -232,6 +257,7 @@ func RunBailianUpstreamSync(ctx context.Context, force bool) (*BailianUpstreamSy
 				fail(applyErr)
 				continue
 			}
+			before := channelOfficialPriceSnapshot(channel.Id)
 			written, recordErr := model.UpsertChannelOfficialPricing(BailianPricingRecords(catalog, channel.GetModels()))
 			if recordErr != nil {
 				fail(recordErr)
@@ -246,13 +272,19 @@ func RunBailianUpstreamSync(ctx context.Context, force bool) (*BailianUpstreamSy
 					continue
 				}
 			}
-			// Automatic updates refresh catalog and official price data only.
-			// Sale prices are configured explicitly in the pricing step.
+			// Only the models actually selected by the operator and whose
+			// official/channel quote moved may be repriced. The sale price is
+			// computed by the panel rule through the shared entry point.
+			after := channelOfficialPriceSnapshot(channel.Id)
+			changed := channelOfficialPriceChanged(before, after, channel.GetModels())
+			repriced := repriceChangedChannel(channel.Id, changed, item.schedule)
+			status.Repriced += repriced
 			AutoVerifyChannelPricing(channel.Id)
 			summary, _ := common.Marshal(map[string]any{
-				"models": len(catalog.Models), "written": written, "changes": len(changes),
+				"models": len(catalog.Models), "written": written,
+				"changes": len(changes), "repriced": repriced,
 			})
-			RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, 0, 0,
+			RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
 				string(summary), nil, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
 			state.Failures = 0
 			state.NextAttemptAt = 0

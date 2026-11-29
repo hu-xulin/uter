@@ -70,6 +70,46 @@ func TestSyncGenericChannelPricingHandler(t *testing.T) {
 	assert.Positive(t, states[0].LastSuccessAt)
 }
 
+// 立即更新按钮只刷新指定渠道，并沿用定时任务的定价写入路径。
+func TestRunChannelPricingUpdateNowHandler(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.AutoMigrate(
+		&model.ChannelModelPricing{}, &model.ChannelPricingHistory{},
+		&model.ChannelPricingReview{}, &model.Option{},
+	))
+
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{"success":true,"data":[{"model_name":"m-now","billing_mode":"tiered_expr","billing_expr":"tier(\"base\", p * 2)"}]}`))
+	}))
+	t.Cleanup(server.Close)
+
+	base := server.URL
+	channel := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Name: "generic-now", BaseURL: &base,
+		Key: "sk-test", Models: "m-now", Group: "default", Status: 1,
+	}
+	require.NoError(t, db.Create(channel).Error)
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(
+		http.MethodPost,
+		fmt.Sprintf("/api/channel/%d/model_pricing/schedule/run", channel.Id),
+		nil,
+	)
+	ctx.Params = gin.Params{{Key: "id", Value: fmt.Sprintf("%d", channel.Id)}}
+
+	RunChannelPricingUpdateNow(ctx)
+
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	row, err := model.GetChannelModelPricingFor(model.ChannelPricingIdentity{
+		ChannelId: channel.Id, ModelName: "m-now",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelPricingStatusConfigured, row.PricingStatus)
+}
+
 // 上游分组可设置/清除，用于把供应商分组倍率折算成采购成本。
 func TestGenericUpstreamBillingGroupHandlers(t *testing.T) {
 	db := setupModelListControllerTestDB(t)

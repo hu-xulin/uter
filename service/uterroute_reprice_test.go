@@ -57,7 +57,8 @@ func TestUterRouteOfficialPriceChangeDetectsNonPrimaryTierChanges(t *testing.T) 
 }
 
 func TestUterRouteRepriceChangedChannelRespectsManualPrice(t *testing.T) {
-	setupBatchPricingDB(t)
+	setupManualPricingRuleDB(t)
+	seedManualPricingRuleChannel(t, 1, `{"batch_pricing_config":{"basis":"official","mode":"discount","value":"0.5","scope":"all"}}`)
 	_, err := model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{
 		batchOfficialRecord(1, "model-a"),
 		batchOfficialRecord(1, "model-b"),

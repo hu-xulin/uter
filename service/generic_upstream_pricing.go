@@ -698,15 +698,22 @@ func isUterAPIPricingChannel(channel *model.Channel) bool {
 	return channel.Type == constant.ChannelTypeUterAPI || IsUterAPIHost(channel.GetBaseURL())
 }
 
-// SyncGenericChannelPricing fetches and persists official rows for one channel.
+// SyncGenericChannelPricing is the scheduled refresh path. It writes only
+// official/channel quotes; the sale price is computed afterwards by the
+// operator's saved pricing rule, never by the fetch kernel.
 func SyncGenericChannelPricing(ctx context.Context, channel *model.Channel) (int, error) {
-	written, _, err := SyncGenericChannelPricingWithModels(ctx, channel)
+	written, _, err := syncGenericChannelPricingWithModels(ctx, channel, false)
 	return written, err
 }
 
-// SyncGenericChannelPricingWithModels also returns the catalogue model ids, so
-// a channel with no model list yet can import them from the same document.
+// SyncGenericChannelPricingWithModels is the creation/edit path. It also
+// returns catalogue ids so a channel with no model list yet can import them,
+// and it may derive the initial sale price from the fetched document.
 func SyncGenericChannelPricingWithModels(ctx context.Context, channel *model.Channel) (int, []string, error) {
+	return syncGenericChannelPricingWithModels(ctx, channel, true)
+}
+
+func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Channel, deriveSalePrice bool) (int, []string, error) {
 	if channel == nil {
 		return 0, nil, errors.New("channel is required")
 	}
@@ -810,10 +817,21 @@ func SyncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 			common.SysError(common.LogText("generic auto model add failed: channel_id=%d, error=%v", channel.Id, addErr))
 		}
 	}
-	records := GenericChannelPricingRecordsWithQuota(
-		channel.Id, channel.GetModels(), entries.Data, time.Now().UTC(),
-		genericQuotaPerUnit(GenericPricingEntry{}, entries),
-	)
+	var records []model.ChannelOfficialPricingRecord
+	if deriveSalePrice {
+		records = GenericChannelPricingRecordsWithQuota(
+			channel.Id, channel.GetModels(), entries.Data, time.Now().UTC(),
+			genericQuotaPerUnit(GenericPricingEntry{}, entries),
+		)
+	} else {
+		// Automatic syncs must not compute a sale price from the upstream
+		// document. Only the operator's panel rule may do that after the
+		// official/channel quotes have been persisted.
+		records = GenericOfficialPricingRecords(
+			channel.Id, channel.GetModels(), entries.Data, time.Now().UTC(),
+			genericQuotaPerUnit(GenericPricingEntry{}, entries),
+		)
+	}
 	if len(records) == 0 {
 		return 0, models, errors.New("no pricing entries matched the channel models")
 	}
@@ -852,7 +870,7 @@ func GenericUpstreamSyncTask() {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for range ticker.C {
-		runGenericUpstreamSync(context.Background(), false)
+		_ = runGenericUpstreamSync(context.Background(), false, 0)
 	}
 }
 
@@ -928,18 +946,57 @@ func genericPriceChanges(channelID int, before, after map[string]genericPricePoi
 	return changes
 }
 
-func runGenericUpstreamSync(ctx context.Context, force bool) {
+// changedGenericModelNamesForChannel intersects detected price changes with the
+// model list the operator explicitly selected on the channel. An upstream
+// document may contain many more models; none of them may appear in an
+// automatic price update just because they were fetched.
+func changedGenericModelNamesForChannel(changes []UpstreamPriceChange, served []string) []string {
+	allowed := make(map[string]bool, len(served))
+	for _, name := range served {
+		if name = strings.TrimSpace(name); name != "" {
+			allowed[name] = true
+		}
+	}
+	seen := make(map[string]bool, len(changes))
+	names := make([]string, 0, len(changes))
+	for _, change := range changes {
+		name := strings.TrimSpace(change.ModelID)
+		if name == "" || !allowed[name] || seen[name] {
+			continue
+		}
+		seen[name] = true
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) error {
 	releaseLock, acquired, err := acquireUpstreamSyncLock(ctx, "generic-upstream")
-	if err != nil || !acquired {
-		return
+	if err != nil {
+		return err
+	}
+	if !acquired {
+		return errors.New("generic upstream sync is already running")
 	}
 	defer releaseLock()
 	channels, err := model.GetAllChannels(0, -1, true, true)
 	if err != nil {
-		return
+		return err
 	}
 	now := time.Now().UTC()
+	matched := false
+	failures := make([]error, 0)
 	for _, channel := range channels {
+		if channel == nil {
+			continue
+		}
+		if channelID > 0 && channel.Id == channelID {
+			matched = true
+		}
+		if channelID > 0 && channel.Id != channelID {
+			continue
+		}
 		// Uter.ai / Uter.api / Uter Route are priced by their own catalog
 		// sync tasks. Running the generic New API document sync over them
 		// would write "newapi:/api/pricing" rows and leave two contradictory
@@ -949,16 +1006,19 @@ func runGenericUpstreamSync(ctx context.Context, force bool) {
 			continue
 		}
 		schedule, explicit := ResolveChannelPricingSchedule(channel.Id)
-		if explicit && !schedule.Enabled {
-			continue
-		}
-		_, officialInterval, _ := schedule.EffectiveIntervals()
-		state := genericSyncStateFor(channel.Id)
-		if !force && genericBackoffActive(channel.Id, now) {
-			continue
-		}
-		if !force && now.Unix()-state < int64(officialInterval)*60 {
-			continue
+		manual := force && channelID > 0
+		if !manual {
+			if explicit && !schedule.Enabled {
+				continue
+			}
+			_, officialInterval, _ := schedule.EffectiveIntervals()
+			state := genericSyncStateFor(channel.Id)
+			if !force && genericBackoffActive(channel.Id, now) {
+				continue
+			}
+			if !force && now.Unix()-state < int64(officialInterval)*60 {
+				continue
+			}
 		}
 		startedAt := now.Unix()
 		before := genericChannelPriceSnapshot(channel.Id)
@@ -967,6 +1027,7 @@ func runGenericUpstreamSync(ctx context.Context, force bool) {
 			common.SysError(common.LogText("generic upstream sync failed for channel %d: %s", channel.Id, syncErr.Error()))
 			recordGenericSyncFailure(channel.Id, now)
 			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, 0, 0, 0, "", syncErr, model.ChannelSyncTypePrices)
+			failures = append(failures, syncErr)
 			continue
 		}
 		changes := genericPriceChanges(channel.Id, before, genericChannelPriceSnapshot(channel.Id), now)
@@ -987,21 +1048,27 @@ func runGenericUpstreamSync(ctx context.Context, force bool) {
 			AutoVerifyChannelPricing(channel.Id)
 			continue
 		}
-		applied := 0
-		repriceOptions := ScheduledBatchPricingOptions(channel.Id, nil, schedule)
-		if schedule.ApplyOnSync && repriceOptions.Mode != "" && repriceOptions.Mode != BatchPricingModeNone {
-			result, applyErr := ApplyChannelBatchPricingWithOptions(channel.Id, repriceOptions)
-			if applyErr != nil {
-				common.SysError(common.LogText("apply generic pricing schedule failed: channel_id=%d, error=%v", channel.Id, applyErr))
-			} else {
-				applied = result.Updated
-			}
-		}
+		changedModels := changedGenericModelNamesForChannel(changes, channel.GetModels())
+		applied := repriceChangedChannel(channel.Id, changedModels, schedule)
 		clearGenericSyncFailure(channel.Id)
 		RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, applied, 0, "", nil, model.ChannelSyncTypePrices)
 		setGenericSyncState(channel.Id, now.Unix())
 		AutoVerifyChannelPricing(channel.Id)
 	}
+	if channelID > 0 && !matched {
+		return fmt.Errorf("channel %d is not a generic New API channel", channelID)
+	}
+	return errors.Join(failures...)
+}
+
+// RunGenericUpstreamSyncForChannel forces one immediate cycle for a single
+// generic New API channel. Uter-owned and Bailian channels are rejected by the
+// provider guard above and must use their dedicated sync paths.
+func RunGenericUpstreamSyncForChannel(ctx context.Context, channelID int) error {
+	if channelID <= 0 {
+		return errors.New("channel id is required")
+	}
+	return runGenericUpstreamSync(ctx, true, channelID)
 }
 
 const genericUpstreamSyncStateKey = "GenericUpstreamSyncState"

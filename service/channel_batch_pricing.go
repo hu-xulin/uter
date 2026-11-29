@@ -1906,18 +1906,16 @@ func GetChannelPricingSchedule(channelID int) (ChannelPricingSchedule, bool) {
 	return normalizeChannelPricingSchedule(schedule), ok
 }
 
-// DefaultChannelPricingSchedule is the fallback rule applied only when a
-// channel has no manually configured schedule. A manual schedule always wins.
-// The default sells at the channel quote plus 10% of the official list price
-// (discount_plus / 0.1), keeping the sale price in the same price universe as
-// the upstream channel quote.
+// DefaultChannelPricingSchedule is the cadence/review fallback for a channel
+// with no stored schedule. It deliberately carries no price rule: the rule
+// saved by the operator in the channel create/edit pricing panel
+// (batch_pricing_config) is the only automatic sale-price authority. Hidden
+// schedule entries may only provide cadence, enablement and review behavior.
 func DefaultChannelPricingSchedule() ChannelPricingSchedule {
 	return ChannelPricingSchedule{
 		Enabled:     true,
-		Basis:       BatchPricingBasisChannel,
-		Mode:        BatchPricingModeDiscountPlus,
-		Value:       0.1,
-		ApplyOnSync: true,
+		ApplyOnSync: false,
+		Mode:        BatchPricingModeNone,
 		ReviewMode:  "auto",
 	}
 }
@@ -2065,6 +2063,12 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 	if !rule.valid {
 		return BatchPricingOptions{}, false
 	}
+	// The batch engine treats an empty Models list as "every priced row".
+	// Automatic syncs must never use that interpretation: they may only touch
+	// the models the operator selected and that actually changed.
+	if len(models) == 0 {
+		return BatchPricingOptions{Mode: BatchPricingModeNone}, false
+	}
 	options := BatchPricingOptions{
 		Models:         append([]string(nil), models...),
 		Basis:          rule.basis,
@@ -2148,32 +2152,30 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 	return options, true
 }
 
-// ScheduledBatchPricingOptions returns the rule an automatic sync must use.
-// A channel-level manual batch-pricing config always wins over the hidden
-// schedule rule; without one, the existing schedule/default behavior is kept.
-func ScheduledBatchPricingOptions(channelID int, models []string, schedule ChannelPricingSchedule) BatchPricingOptions {
-	if config, ok := loadChannelManualBatchPricingConfig(channelID); ok {
-		rule := normalizeManualBatchPricingRule(config)
-		if options, ok := manualBatchPricingOptions(config, models, rule); ok {
-			return options
-		}
-		// A malformed manual rule must fail closed instead of silently falling
-		// back to the hidden multiply rule the operator did not choose.
-		return BatchPricingOptions{Models: append([]string(nil), models...), Mode: BatchPricingModeNone}
+// ScheduledBatchPricingOptions returns the only rule an automatic sync may
+// use: the one the operator saved in the channel create/edit pricing panel.
+// The hidden schedule is deliberately ignored for basis/mode/value; without a
+// valid panel rule the sync must not derive a sale price at all.
+func ScheduledBatchPricingOptions(channelID int, models []string, _ ChannelPricingSchedule) BatchPricingOptions {
+	copiedModels := append([]string(nil), models...)
+	config, ok := loadChannelManualBatchPricingConfig(channelID)
+	if !ok {
+		return BatchPricingOptions{Models: copiedModels, Mode: BatchPricingModeNone}
 	}
-	return BatchPricingOptions{
-		Models: append([]string(nil), models...),
-		Basis:  schedule.Basis,
-		Mode:   strings.TrimSpace(schedule.Mode),
-		Value:  schedule.Value,
+	rule := normalizeManualBatchPricingRule(config)
+	if options, ok := manualBatchPricingOptions(config, copiedModels, rule); ok {
+		return options
 	}
+	// A malformed, absent or non-overlapping panel rule fails closed. It must
+	// never fall back to a hidden rule the operator did not configure.
+	return BatchPricingOptions{Models: copiedModels, Mode: BatchPricingModeNone}
 }
 
-// ResolveChannelPricingSchedule returns the effective rule for a channel. The
-// operator's Configure prices rule always wins over the hidden schedule rule;
-// the schedule still owns cadence, enabled, apply-on-sync and review behavior.
+// ResolveChannelPricingSchedule returns the effective schedule for a channel.
+// Cadence, enablement and review behavior still come from the stored schedule;
+// basis/mode/value come exclusively from the operator's panel pricing rule.
 // The bool mirrors the "explicit" semantics of GetChannelPricingSchedule so
-// callers can still distinguish a manual config from the fallback.
+// callers can still distinguish a stored cadence from the fallback.
 func ResolveChannelPricingSchedule(channelID int) (ChannelPricingSchedule, bool) {
 	schedule, explicit := GetChannelPricingSchedule(channelID)
 	if !explicit {
@@ -2181,17 +2183,26 @@ func ResolveChannelPricingSchedule(channelID int) (ChannelPricingSchedule, bool)
 	}
 	config, hasManual := loadChannelManualBatchPricingConfig(channelID)
 	if !hasManual {
+		schedule.Basis = ""
+		schedule.Mode = BatchPricingModeNone
+		schedule.Value = 0
+		schedule.ApplyOnSync = false
 		return schedule, explicit
 	}
 	rule := normalizeManualBatchPricingRule(config)
 	if !rule.valid {
+		schedule.Basis = ""
 		schedule.Mode = BatchPricingModeNone
+		schedule.Value = 0
 		schedule.ApplyOnSync = false
 		return schedule, true
 	}
 	schedule.Basis = rule.basis
 	schedule.Mode = rule.mode
 	schedule.Value = rule.value
+	// A valid panel rule is authoritative for automatic repricing regardless
+	// of whether a legacy schedule row happens to exist.
+	schedule.ApplyOnSync = true
 	return schedule, true
 }
 

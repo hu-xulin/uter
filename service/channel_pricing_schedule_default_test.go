@@ -9,19 +9,16 @@ import (
 	"github.com/uter-ai/uter/model"
 )
 
-// The fallback rule must sell at the channel quote plus 10% of the official
-// price, and must be enabled/apply-on-sync so scheduled syncs actually apply
-// it. Manual rules always take precedence over this default.
+// The fallback carries cadence/review behavior only. No sale-price rule is
+// implied: the operator's panel rule is the sole automatic price authority.
 func TestDefaultChannelPricingSchedule(t *testing.T) {
 	s := DefaultChannelPricingSchedule()
 	require.True(t, s.Enabled)
-	require.True(t, s.ApplyOnSync)
-	require.Equal(t, BatchPricingBasisChannel, s.Basis)
-	require.Equal(t, BatchPricingModeDiscountPlus, s.Mode)
-	require.Equal(t, 0.1, s.Value)
+	require.False(t, s.ApplyOnSync)
+	require.Empty(t, s.Basis)
+	require.Equal(t, BatchPricingModeNone, s.Mode)
+	require.Zero(t, s.Value)
 	require.Equal(t, "auto", s.ReviewMode)
-	// The default must be a valid rule per the same gate the engine uses.
-	require.NoError(t, validateBatchRule(s.Mode, s.Value))
 }
 
 func TestResolveChannelPricingScheduleManualWins(t *testing.T) {
@@ -40,15 +37,15 @@ func TestResolveChannelPricingScheduleManualWins(t *testing.T) {
 	require.NoError(t, err)
 	common.OptionMap = map[string]string{ChannelPricingScheduleKey: string(raw)}
 
-	// A configured channel resolves to its manual rule even though the
-	// fallback is discount_plus/0.1.
+	// A stored schedule with no panel rule carries only cadence/review behavior;
+	// it must not supply a sale-price formula.
 	resolved, explicit := ResolveChannelPricingSchedule(1270)
 	require.True(t, explicit)
-	require.Equal(t, BatchPricingBasisOfficial, resolved.Basis)
-	require.Equal(t, BatchPricingModeMultiply, resolved.Mode)
-	require.Equal(t, 0.3, resolved.Value)
+	require.Equal(t, BatchPricingModeNone, resolved.Mode)
+	require.Empty(t, resolved.Basis)
+	require.Zero(t, resolved.Value)
 
-	// An unconfigured channel falls back to the shared default.
+	// An unconfigured channel falls back to the cadence-only default.
 	fallback, explicit := ResolveChannelPricingSchedule(9999)
 	require.False(t, explicit)
 	require.Equal(t, DefaultChannelPricingSchedule(), fallback)

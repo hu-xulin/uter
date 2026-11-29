@@ -13,22 +13,12 @@ import (
 // configured sale-price rule. Writing the row alone leaves the sale price
 // stale and also hides the change from the next scheduled sync.
 func TestUpsertUterRouteChannelPricingAndRepriceAppliesRule(t *testing.T) {
-	setupBatchPricingDB(t)
-
-	setting := ChannelPricingScheduleSetting{
-		Channels: map[string]ChannelPricingSchedule{
-			"1": {
-				Enabled: true, ApplyOnSync: true,
-				Basis: BatchPricingBasisOfficial,
-				Mode:  BatchPricingModeDiscount, Value: 0.5,
-			},
-		},
-	}
-	raw, err := common.Marshal(setting)
-	require.NoError(t, err)
-	previousOptions := common.OptionMap
-	common.OptionMap = map[string]string{ChannelPricingScheduleKey: string(raw)}
-	t.Cleanup(func() { common.OptionMap = previousOptions })
+	setupManualPricingRuleDB(t)
+	setHiddenPricingSchedule(t, 1, ChannelPricingSchedule{
+		Enabled: true, ApplyOnSync: true,
+		Basis: BatchPricingBasisOfficial, Mode: BatchPricingModeMultiply, Value: 1.1,
+	})
+	seedManualPricingRuleChannel(t, 1, `{"batch_pricing_config":{"basis":"official","mode":"discount","value":"0.5","scope":"all"}}`)
 
 	written, repriced, err := UpsertUterRouteChannelPricingAndReprice(
 		1, []string{"model-a"}, []model.ChannelOfficialPricingRecord{batchOfficialRecord(1, "model-a")},

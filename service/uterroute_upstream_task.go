@@ -51,17 +51,26 @@ func AcquireUterRouteUpstreamSyncProcessLock() (func(), bool) {
 // cadence. It never writes global ModelRatio / ModelPrice / billing_expr.
 func UterRouteUpstreamSyncTask() {
 	for range time.NewTicker(1 * time.Minute).C {
-		if _, err := runUterRouteUpstreamSync(context.Background(), false); err != nil {
+		if _, err := runUterRouteUpstreamSync(context.Background(), false, 0); err != nil {
 			common.SysError(common.LogText("uterroute upstream sync failed: %s", err.Error()))
 		}
 	}
 }
 
 // RunUterRouteUpstreamSync forces a full isolated sync. The scheduled task
-// uses runUterRouteUpstreamSync(ctx, false) and respects the per-channel
+// uses runUterRouteUpstreamSync(ctx, false, 0) and respects the per-channel
 // model/official/channel cadences.
 func RunUterRouteUpstreamSync(ctx context.Context) (*UterRouteUpstreamSyncStatus, error) {
-	return runUterRouteUpstreamSync(ctx, true)
+	return runUterRouteUpstreamSync(ctx, true, 0)
+}
+
+// RunUterRouteUpstreamSyncForChannel forces one immediate cycle for a single
+// channel. A manual trigger must not pull cadences for unrelated channels.
+func RunUterRouteUpstreamSyncForChannel(ctx context.Context, channelID int) (*UterRouteUpstreamSyncStatus, error) {
+	if channelID <= 0 {
+		return nil, fmt.Errorf("channel id is required")
+	}
+	return runUterRouteUpstreamSync(ctx, true, channelID)
 }
 
 type uterRouteChannelSyncState struct {
@@ -132,7 +141,7 @@ func advanceUterRouteChannelSyncState(state *uterRouteChannelSyncState, succeede
 	state.NextAttemptAt = now.Add(time.Duration(backoff) * time.Minute).Unix()
 }
 
-func runUterRouteUpstreamSync(ctx context.Context, force bool) (*UterRouteUpstreamSyncStatus, error) {
+func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*UterRouteUpstreamSyncStatus, error) {
 	if !uterRouteUpstreamSyncMu.TryLock() {
 		return nil, fmt.Errorf("uterroute upstream sync is already running")
 	}
@@ -154,6 +163,19 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool) (*UterRouteUpstre
 		status.Errors = append(status.Errors, err.Error())
 		saveUterRouteUpstreamSyncStatus(status)
 		return status, err
+	}
+	if channelID > 0 {
+		filtered := make([]*model.Channel, 0, 1)
+		for _, channel := range channels {
+			if channel.Id == channelID {
+				filtered = append(filtered, channel)
+				break
+			}
+		}
+		if len(filtered) == 0 {
+			return nil, fmt.Errorf("channel %d is not an Uter Route channel", channelID)
+		}
+		channels = filtered
 	}
 	status.Channels = len(channels)
 	if len(channels) == 0 {
@@ -235,6 +257,12 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool) (*UterRouteUpstre
 				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), 0, 0, 0, 0, "", recordErr, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
 				continue
+			}
+			// Only the operator's saved pricing rule may calculate a sale
+			// price. Strip any quote-derived price from the fetch rows so the
+			// reprice step below is the sole writer.
+			for i := range records {
+				records[i].InternalPricing = ""
 			}
 			before := channelOfficialPriceSnapshot(channel.Id)
 			count, upsertErr := model.UpsertChannelOfficialPricing(records)

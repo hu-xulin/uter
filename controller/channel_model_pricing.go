@@ -662,14 +662,16 @@ func batchTierRulesFromRequest(rules []struct {
 	return out
 }
 
-// GetChannelPricingSchedule returns a channel's post-sync pricing rule.
+// GetChannelPricingSchedule returns the effective post-sync pricing behavior.
+// Cadence/review fields come from the stored schedule; basis/mode/value come
+// only from the operator's panel pricing rule.
 func GetChannelPricingSchedule(c *gin.Context) {
 	channelID, err := strconv.Atoi(c.Param("id"))
 	if err != nil || channelID <= 0 {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	schedule, ok := service.GetChannelPricingSchedule(channelID)
+	schedule, ok := service.ResolveChannelPricingSchedule(channelID)
 	common.ApiSuccess(c, gin.H{"channel_id": channelID, "enabled": ok, "schedule": schedule})
 }
 
@@ -690,6 +692,23 @@ func SetChannelPricingSchedule(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, gin.H{"channel_id": channelID, "schedule": schedule})
+}
+
+// RunChannelPricingUpdateNow performs one automatic update immediately for a
+// single channel. It reuses the scheduled provider sync path so the saved
+// pricing rule and the operator-selected model list stay authoritative.
+func RunChannelPricingUpdateNow(c *gin.Context) {
+	channelID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || channelID <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	result, err := service.RunChannelPricingUpdateNow(c.Request.Context(), channelID)
+	if err != nil {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
+	common.ApiSuccess(c, result)
 }
 
 // GetChannelSyncStates reports the last model and price sync for one channel,
@@ -818,15 +837,20 @@ func SetGenericUpstreamBillingGroup(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{"channel_id": channelID, "group": service.GetGenericUpstreamBillingGroup(channelID)})
 }
 
-// ApproveChannelPricingReviews clears pending entries and applies the saved
-// schedule rule to the channel's models.
+// ApproveChannelPricingReviews clears pending entries and applies the rule the
+// operator saved in the channel pricing panel to the channel's selected models.
 func ApproveChannelPricingReviews(c *gin.Context) {
 	channelID, err := strconv.Atoi(c.Param("id"))
 	if err != nil || channelID <= 0 {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	schedule, ok := service.GetChannelPricingSchedule(channelID)
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		common.ApiErrorMsg(c, "Channel not found")
+		return
+	}
+	schedule, ok := service.ResolveChannelPricingSchedule(channelID)
 	if !ok || !schedule.Enabled {
 		common.ApiErrorMsg(c, "No enabled pricing schedule for this channel")
 		return
@@ -839,7 +863,13 @@ func ApproveChannelPricingReviews(c *gin.Context) {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
-	result, err := service.ApplyChannelBatchPricing(channelID, nil, schedule.Basis, schedule.Mode, schedule.Value, false)
+	options := service.ScheduledBatchPricingOptions(channelID, channel.GetModels(), schedule)
+	mode := strings.TrimSpace(options.Mode)
+	if mode == "" || mode == service.BatchPricingModeNone {
+		common.ApiErrorMsg(c, "No valid pricing rule configured in the channel pricing panel")
+		return
+	}
+	result, err := service.ApplyChannelBatchPricingWithOptions(channelID, options)
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return

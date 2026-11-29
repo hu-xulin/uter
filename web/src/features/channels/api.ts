@@ -1243,7 +1243,8 @@ export async function getChannelBatchPricingConfig(
     `/api/channel/${channelId}/model_pricing/batch_config`,
     channelActionConfig()
   )
-  return (requireServerSuccess(res.data).data?.config ?? null) as ChannelBatchPricingConfig | null
+  return (requireServerSuccess(res.data).data?.config ??
+    null) as ChannelBatchPricingConfig | null
 }
 
 export async function saveChannelBatchPricingConfig(
@@ -1290,6 +1291,20 @@ export async function setChannelPricingSchedule(
     schedule
   )
   return requireServerSuccess(res.data).data
+}
+
+export async function runChannelPricingUpdateNow(channelId: number) {
+  const res = await api.post(
+    `/api/channel/${channelId}/model_pricing/schedule/run`
+  )
+  return requireServerSuccess(res.data).data as {
+    channel_id: number
+    provider: string
+    written?: number
+    repriced?: number
+    reviews?: number
+    changes?: number
+  }
 }
 
 export async function createChannelDraft(payload: {

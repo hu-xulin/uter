@@ -568,12 +568,12 @@ func TestGenericSyncPrunesUterRouteModelsWithoutVendor(t *testing.T) {
 
 	var stored model.Channel
 	require.NoError(t, db.First(&stored, channel.Id).Error)
-	assert.Equal(t, "visible-a", stored.Models)
+	assert.Equal(t, "visible-a,hidden-a", stored.Models, "manual model selection is an absolute boundary")
 
-	var hiddenRows int64
-	require.NoError(t, db.Model(&model.ChannelModelPricing{}).
-		Where("channel_id = ? AND model_name = ?", channel.Id, "hidden-a").Count(&hiddenRows).Error)
-	assert.Zero(t, hiddenRows)
+	var hidden model.ChannelModelPricing
+	require.NoError(t, db.Where("channel_id = ? AND model_name = ?", channel.Id, "hidden-a").First(&hidden).Error)
+	assert.Equal(t, model.ChannelPricingStatusNeedsReview, hidden.PricingStatus)
+	assert.Empty(t, hidden.InternalPricing, "hidden model must not keep a billable sale price")
 
 	var visible model.ChannelModelPricing
 	require.NoError(t, db.Where("channel_id = ? AND model_name = ?", channel.Id, "visible-a").First(&visible).Error)

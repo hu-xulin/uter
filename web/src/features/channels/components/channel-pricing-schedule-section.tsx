@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Save } from 'lucide-react'
+import { RefreshCw, Save } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -30,6 +30,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import {
   getChannelPricingSchedule,
+  runChannelPricingUpdateNow,
   setChannelPricingSchedule,
   type ChannelPricingSchedule,
 } from '../api'
@@ -146,6 +147,21 @@ export function ChannelPricingScheduleSection(
       ),
   })
 
+  const runNow = useMutation({
+    mutationFn: () => runChannelPricingUpdateNow(props.channelId ?? 0),
+    onSuccess: () => {
+      toast.success(t('Automatic update completed'))
+      void queryClient.invalidateQueries({
+        queryKey: ['channel-pricing-schedule', props.channelId],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['channel-model-pricing', props.channelId],
+      })
+    },
+    onError: (error) =>
+      handleServerError(error, t('Failed to run automatic update')),
+  })
+
   if (props.show === false) {
     return null
   }
@@ -160,7 +176,7 @@ export function ChannelPricingScheduleSection(
         <Label>{t('Automatic updates')}</Label>
         <p className='text-muted-foreground text-sm'>
           {t(
-            'Refreshes the upstream catalog and official/channel prices on this cadence. Sale prices configured in Configure prices are never changed.'
+            'Refreshes the upstream catalog and official/channel prices on this cadence. When prices change, sale prices are recalculated using the rule saved in Configure prices; manually entered model prices are preserved.'
           )}
         </p>
       </div>
@@ -209,7 +225,7 @@ export function ChannelPricingScheduleSection(
           />
         </div>
 
-        <div className='flex items-end sm:col-span-2'>
+        <div className='flex flex-wrap items-end gap-2 sm:col-span-2'>
           <Button
             type='button'
             size='sm'
@@ -219,6 +235,18 @@ export function ChannelPricingScheduleSection(
           >
             <Save className='size-4' />
             {t('Save schedule')}
+          </Button>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            disabled={disabled || runNow.isPending}
+            onClick={() => runNow.mutate()}
+          >
+            <RefreshCw
+              className={runNow.isPending ? 'size-4 animate-spin' : 'size-4'}
+            />
+            {runNow.isPending ? t('Updating...') : t('Update now')}
           </Button>
         </div>
       </div>
