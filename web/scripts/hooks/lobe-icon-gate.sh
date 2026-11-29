@@ -26,7 +26,7 @@ if printf '%s\n' "$lobe_staged" | grep -q '^web/'; then
     if ! "$lobe_runner" web/scripts/check-lobe-icon-extension.mjs; then
       echo "" >&2
       echo "✗ LobeHub 图标契约不合规，本次提交已阻断。" >&2
-      echo "  · 动态 import 模板与 webpackInclude 注释必须与已安装包无固定扩展名一致。" >&2
+      echo "  · 动态 import 模板与 webpackInclude 注释必须与已安装包的实际扩展名一致。" >&2
       echo "  · 禁止凭 package.json 入口或测试断言推断扩展名：二者都可能被同次提交改写。" >&2
       exit 1
     fi
