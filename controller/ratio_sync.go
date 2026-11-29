@@ -1663,9 +1663,9 @@ func fetchPresetModelRatios(presetID int) map[string]map[string]float64 {
 
 // exprPriceVars lists billing-expression variables that have an official
 // price counterpart in ratio space. Variables without a ratio field
-// (cc1h, img_cr, img_o) are not collected.
+// (img_cr, img_o) are not collected.
 var exprPriceVars = map[string]bool{
-	"p": true, "c": true, "cr": true, "cc": true,
+	"p": true, "c": true, "cr": true, "cc": true, "cc1h": true,
 	"img": true, "ai": true, "ao": true,
 }
 
@@ -1745,8 +1745,10 @@ func termCoefficient(term string) (string, float64, bool) {
 // presets still expose per-dimension official prices. Following the
 // $2-per-1M baseline: model_ratio = p/2 and each dimension ratio is the
 // dimension coefficient divided by the input coefficient, so that
-// base×dimension_ratio reproduces the coefficient. A fixed(amount) expression
-// maps directly to model_price.
+// base×dimension_ratio reproduces the coefficient. Claude's separate 1-hour
+// cache-write coefficient (cc1h) is kept as create_cache_1h_ratio so it can be
+// shown alongside the 5-minute write (cc). A fixed(amount) expression maps
+// directly to model_price.
 func deriveExprPriceRatios(expr string) map[string]float64 {
 	trimmed := strings.TrimSpace(expr)
 	if trimmed == "" {
@@ -1785,6 +1787,7 @@ func deriveExprPriceRatios(expr string) map[string]float64 {
 		{"c", "completion_ratio"},
 		{"cr", "cache_ratio"},
 		{"cc", "create_cache_ratio"},
+		{"cc1h", "create_cache_1h_ratio"},
 		{"img", "image_ratio"},
 		{"ai", "audio_ratio"},
 	} {

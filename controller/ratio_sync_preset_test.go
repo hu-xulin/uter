@@ -117,10 +117,22 @@ func TestDeriveExprPriceRatios(t *testing.T) {
 			name: "multi-tier takes the first branch",
 			expr: `len <= 200000 ? tier("standard", p * 3 + c * 15 + cr * 0.3 + cc * 3.75 + cc1h * 6) : tier("long_context", p * 6 + c * 22.5)`,
 			want: map[string]float64{
-				"model_ratio":        1.5,
-				"completion_ratio":   5,
-				"cache_ratio":        0.1,
-				"create_cache_ratio": 1.25,
+				"model_ratio":           1.5,
+				"completion_ratio":      5,
+				"cache_ratio":           0.1,
+				"create_cache_ratio":    1.25,
+				"create_cache_1h_ratio": 2,
+			},
+		},
+		{
+			name: "Claude 1h cache write keeps a distinct official ratio",
+			expr: `tier("standard", p * 1 + cr * 0.1 + cc * 1.25 + cc1h * 2 + c * 5)`,
+			want: map[string]float64{
+				"model_ratio":           0.5,
+				"completion_ratio":      5,
+				"cache_ratio":           0.1,
+				"create_cache_ratio":    1.25,
+				"create_cache_1h_ratio": 2,
 			},
 		},
 		{

@@ -271,9 +271,10 @@ export function officialRequestPriceUSD(
  * Official USD price per 1M tokens for a visual tier pricing variable,
  * following the plaza/billing-engine semantics (base = model_ratio × 2):
  * p=base, c=base×completion, cr=base×cache, cc=base×create_cache,
- * img=base×image, ai=base×audio, ao=base×audio×audio_completion.
+ * cc1h=base×create_cache_1h, img=base×image, ai=base×audio,
+ * ao=base×audio×audio_completion.
  * Returns null when the preset has no usable ratio for the variable
- * (cc1h / img_cr / img_o have no official preset counterpart).
+ * (img_cr / img_o have no official preset counterpart).
  */
 export function officialTierVariablePriceUSD(
   official: OfficialRatios | undefined,
@@ -309,6 +310,10 @@ export function officialTierVariablePriceUSD(
     case 'cc': {
       const createCache = ratioOf('create_cache_ratio')
       return createCache == null ? null : base * createCache
+    }
+    case 'cc1h': {
+      const createCache1h = ratioOf('create_cache_1h_ratio')
+      return createCache1h == null ? null : base * createCache1h
     }
     case 'img': {
       const image = ratioOf('image_ratio')
