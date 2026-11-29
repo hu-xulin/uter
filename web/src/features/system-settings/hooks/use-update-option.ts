@@ -36,6 +36,7 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { updatePasskeyDomains, updateSystemOption } from '../api'
 import type { UpdateOptionRequest, UpdatePasskeyDomainsRequest } from '../types'
+import { isAutoSaving } from './auto-save-state'
 
 // Configuration keys that require status refresh
 const STATUS_RELATED_KEYS = new Set([
@@ -124,7 +125,9 @@ export function useUpdateOption() {
           void syncStatusNow(queryClient)
         }
 
-        toast.success(i18next.t('Setting updated successfully'))
+        if (!isAutoSaving()) {
+          toast.success(i18next.t('Setting updated successfully'))
+        }
       } else {
         handleServerError(data, i18next.t('Failed to update setting'))
       }

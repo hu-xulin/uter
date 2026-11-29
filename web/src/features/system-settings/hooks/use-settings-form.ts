@@ -26,9 +26,15 @@ import {
 } from 'react-hook-form'
 import { toast } from 'sonner'
 
+import { isSecretOptionKey } from '@/lib/secret-option-keys'
+
+import { beginAutoSave, endAutoSave, isAutoSaving } from './auto-save-state'
+
 type SettingsFormOptions<T extends FieldValues> = UseFormProps<T> & {
   onSubmit: (data: T, changedFields: Record<string, unknown>) => Promise<void>
   compareValues?: (a: unknown, b: unknown) => boolean
+  /** 停止输入后自动保存非密钥字段，默认关闭。 */
+  autoSave?: boolean
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -66,7 +72,7 @@ function flattenValues<T extends FieldValues>(
   return result
 }
 
-function collectDirtyValues<TFieldValues extends FieldValues>(
+export function collectDirtyValues<TFieldValues extends FieldValues>(
   dirtyFields: Partial<FieldNamesMarkedBoolean<TFieldValues>> | boolean,
   values: unknown,
   parentKey?: string,
@@ -186,6 +192,7 @@ export function useSettingsForm<T extends FieldValues>({
   onSubmit,
   compareValues,
   defaultValues,
+  autoSave = false,
   ...formOptions
 }: SettingsFormOptions<T>) {
   const expandedDefaults = useMemo(
@@ -205,6 +212,18 @@ export function useSettingsForm<T extends FieldValues>({
     JSON.stringify(baselineRef.current)
   )
   /* eslint-enable react-hooks/refs */
+
+  const autoSaveTimerRef = useRef<number | null>(null)
+  const autoSaveSignatureRef = useRef<string | null>(null)
+
+  useEffect(
+    () => () => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current)
+      }
+    },
+    []
+  )
 
   useEffect(() => {
     if (!expandedDefaults) return
@@ -269,6 +288,50 @@ export function useSettingsForm<T extends FieldValues>({
     serializedDefaultsRef.current = JSON.stringify(flattenedValues)
     form.reset(data)
   }
+
+  useEffect(() => {
+    if (!autoSave) return
+
+    const values = form.getValues()
+    const current = flattenValues(values)
+    const changedFields = Object.fromEntries(
+      Object.entries(current).filter(
+        ([key, value]) => !compare(value, baselineRef.current[key])
+      )
+    )
+    const keys = Object.keys(changedFields)
+    if (keys.length === 0 || keys.some(isSecretOptionKey)) return
+
+    const signature = JSON.stringify(changedFields)
+    if (signature === autoSaveSignatureRef.current) return
+    autoSaveSignatureRef.current = signature
+
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current)
+    }
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      autoSaveTimerRef.current = null
+      if (isAutoSaving()) return
+
+      const latest = form.getValues()
+      const latestFlat = flattenValues(latest)
+      const latestChanged = Object.fromEntries(
+        Object.entries(latestFlat).filter(
+          ([key, value]) => !compare(value, baselineRef.current[key])
+        )
+      )
+      const latestKeys = Object.keys(latestChanged)
+      if (latestKeys.length === 0 || latestKeys.some(isSecretOptionKey)) return
+
+      beginAutoSave()
+      void Promise.resolve(onSubmit(latest, latestChanged)).finally(() => {
+        endAutoSave()
+        baselineRef.current = latestFlat
+        defaultValuesRef.current = latest
+        serializedDefaultsRef.current = JSON.stringify(latestFlat)
+      })
+    }, 700)
+  }, [autoSave, compare, form, onSubmit])
 
   const handleReset = () => {
     form.reset(defaultValuesRef.current)
