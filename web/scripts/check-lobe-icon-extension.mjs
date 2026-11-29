@@ -205,7 +205,7 @@ export function extractSourceContract(sourceText) {
   return {
     template,
     importExtension,
-    importLayout: middle.replace(/^\/+|\/+$/g, ''),
+    importLayout: middle.replaceAll(/^\/+|\/+$/g, ''),
     includeSource,
     includeExtension: `.${includeExtensionMatch[1]}`,
     includeLayout: includeSource.includes('components') ? 'components' : 'brand-root',
@@ -274,7 +274,7 @@ export function validateLobeIconContract({
   for (const sample of installed.samples) {
     const parts = sample.split('/')
     const brand = parts[0]
-    const fileName = parts[parts.length - 1]
+    const fileName = parts.at(-1) ?? ''
     const variant = fileName.slice(0, fileName.lastIndexOf('.'))
     const relativePath = declared.template
       .replace('${baseKey}', brand)
