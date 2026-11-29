@@ -825,35 +825,12 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 		return false, 0, fetchErr
 	}
 
-	if allowAutoApply && settings.UpstreamModelUpdateAutoSyncEnabled && len(pendingAddModels) > 0 {
-		originModels := normalizeModelNames(channel.GetModels())
-		mergedModels := mergeModelNames(originModels, pendingAddModels)
-		if len(mergedModels) > len(originModels) {
-			// A newly adopted Uter.api model must be priced and proven billable
-			// before it can become part of the channel. Sync only the newly
-			// adopted models so existing auto-derived prices are not re-derived.
-			if channel.Type == constant.ChannelTypeUterAPI {
-				group := strings.TrimSpace(service.GetGenericUpstreamBillingGroup(channel.Id))
-				if group == "" {
-					return false, 0, errors.New("Uter.api upstream billing group is not configured")
-				}
-				pricingChannel := *channel
-				pricingChannel.Models = strings.Join(pendingAddModels, ",")
-				if _, _, _, priceErr := service.SyncUterAPIChannelPricing(ctx, &pricingChannel, group); priceErr != nil {
-					return false, 0, priceErr
-				}
-				if missing := unbillableChannelModels(channel.Id, mergedModels); len(missing) > 0 {
-					return false, 0, fmt.Errorf("pricing verification failed for models: %s", strings.Join(missing, ","))
-				}
-			}
-			channel.Models = strings.Join(mergedModels, ",")
-			autoAdded = len(mergedModels) - len(originModels)
-			modelsChanged = true
-		}
-		settings.UpstreamModelUpdateLastDetectedModels = []string{}
-	} else {
-		settings.UpstreamModelUpdateLastDetectedModels = pendingAddModels
-	}
+	// The operator's manual model selection is the routing boundary. Scheduled
+	// updates may refresh prices for exactly those models, but must never add
+	// upstream discoveries to the channel (that silently expanded a 31-model
+	// selection to the whole 278-model catalogue) nor remove a chosen model.
+	// New names are staged for explicit approval via applyChannelUpstreamModelUpdates.
+	settings.UpstreamModelUpdateLastDetectedModels = pendingAddModels
 	settings.UpstreamModelUpdateLastRemovedModels = pendingRemoveModels
 
 	if err = updateChannelUpstreamModelSettings(channel, *settings, modelsChanged); err != nil {

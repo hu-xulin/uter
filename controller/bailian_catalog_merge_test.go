@@ -20,23 +20,23 @@ func TestBailianMergedModelNames(t *testing.T) {
 		{Model: "  "}, // blank name must be ignored
 	}}
 
-	t.Run("merges catalog-only models and keeps workspace models", func(t *testing.T) {
+	t.Run("manual selection is never expanded by a catalog refresh", func(t *testing.T) {
 		local := []string{"qwen-plus", "workspace-only-model"}
 		merged, changed := bailianMergedModelNames(local, catalog)
-		assert.True(t, changed)
-		assert.Contains(t, merged, "workspace-only-model", "workspace model preserved")
-		assert.Contains(t, merged, "happyhorse-1.1-t2v")
-		assert.Contains(t, merged, "happyhorse-1.0-video-edit")
-		assert.Contains(t, merged, "wan3.0-video")
-		assert.Contains(t, merged, "qwen-plus")
-		assert.Len(t, merged, 5, "9 catalog/local entries dedup to 5 distinct models")
+		assert.False(t, changed)
+		assert.Equal(t, local, merged)
 	})
 
-	t.Run("idempotent on repeated merge", func(t *testing.T) {
-		first, changed1 := bailianMergedModelNames([]string{"qwen-plus"}, catalog)
-		assert.True(t, changed1)
+	t.Run("empty selection is seeded from catalog", func(t *testing.T) {
+		first, changed := bailianMergedModelNames(nil, catalog)
+		assert.True(t, changed)
+		assert.Contains(t, first, "happyhorse-1.1-t2v")
+		assert.Contains(t, first, "wan3.0-video")
+		assert.NotContains(t, first, "  ", "blank catalog names are ignored")
+		assert.Len(t, first, 4)
+
 		second, changed2 := bailianMergedModelNames(first, catalog)
-		assert.False(t, changed2, "second merge must be a no-op")
+		assert.False(t, changed2, "seeded list is final once present")
 		assert.Equal(t, first, second)
 	})
 
@@ -92,29 +92,24 @@ func TestBailianCatalogModelsEnabledOption(t *testing.T) {
 	}
 }
 
-// The post-create discovery pass must merge freshly discovered workspace models
-// into the operator-specified list, never replace it. Operators add task-plugin
-// models (happyhorse/wan) and third-party aliases that the workspace catalog
-// does not return; overwriting channel.Models silently dropped them.
+// Discovery is read-only once a human chose the models. Operators add
+// task-plugin models (happyhorse/wan) and third-party aliases that the
+// workspace catalog cannot return; auto-appending the workspace list silently
+// turned a 31-model selection into the full catalogue.
 func TestBailianModelsAfterDiscoveryPreservesOperatorModels(t *testing.T) {
-	t.Run("keeps operator task-plugin models and aliases", func(t *testing.T) {
+	t.Run("never expands operator task-plugin models and aliases", func(t *testing.T) {
 		operator := []string{"happyhorse-1.1-t2v", "wan3.0-video", "my-custom-alias"}
 		discovered := []string{"qwen-plus", "qwen3-coder-flash"}
 		merged, changed := bailianModelsAfterDiscovery(operator, discovered)
-		assert.True(t, changed)
-		assert.Contains(t, merged, "happyhorse-1.1-t2v")
-		assert.Contains(t, merged, "wan3.0-video")
-		assert.Contains(t, merged, "my-custom-alias")
-		assert.Contains(t, merged, "qwen-plus")
-		assert.Contains(t, merged, "qwen3-coder-flash")
-		assert.Len(t, merged, 5)
+		assert.False(t, changed)
+		assert.Equal(t, operator, merged)
 	})
 
-	t.Run("idempotent when rediscovering same models", func(t *testing.T) {
+	t.Run("rediscovering same models is a no-op", func(t *testing.T) {
 		operator := []string{"happyhorse-1.1-t2v", "qwen-plus"}
 		discovered := []string{"qwen-plus", "happyhorse-1.1-t2v"}
 		merged, changed := bailianModelsAfterDiscovery(operator, discovered)
-		assert.False(t, changed, "rediscovering known models must not rewrite the channel")
+		assert.False(t, changed)
 		assert.Equal(t, operator, merged)
 	})
 
@@ -131,42 +126,42 @@ func TestBailianModelsAfterDiscoveryPreservesOperatorModels(t *testing.T) {
 	})
 }
 
-// End-to-end model-list contract for channel creation: the operator's initial
-// selection, the workspace discovery pass, and the official catalog merge must
-// all survive. Each stage used to overwrite the previous one; together they
-// are the three steps that run in syncBailianAfterCreate.
+// End-to-end model-list contract for channel creation. An operator selection
+// is final from the very first save; discovery and the official catalog may
+// only seed a channel that has no selection at all.
 func TestBailianCreateFlowModelListNeverLosesModels(t *testing.T) {
-	// Step 1: operator picked a task-plugin model and a custom alias at
-	// create time; workspace discovery returns a different set.
 	operator := []string{"happyhorse-1.1-t2v", "my-alias"}
 	discovered := []string{"qwen-plus", "qwen3-coder-flash"}
-	afterDiscovery, _ := bailianModelsAfterDiscovery(operator, discovered)
-
-	// Step 2: official catalog adds console-only models (wan video, TTS).
 	catalog := &service.BailianCatalog{Models: []service.BailianModel{
 		{Model: "qwen-plus"},
 		{Model: "wan3.0-video"},
 		{Model: "qwen-tts"},
 	}}
-	afterCatalog, _ := bailianMergedModelNames(afterDiscovery, catalog)
 
-	// Every model from every stage must still be routable.
-	for _, model := range []string{
-		"happyhorse-1.1-t2v", "my-alias", // operator
-		"qwen-plus", "qwen3-coder-flash", // discovery
-		"wan3.0-video", "qwen-tts", // catalog
-	} {
-		assert.Contains(t, afterCatalog, model, "model %q dropped during create flow", model)
-	}
-	assert.Len(t, afterCatalog, 6, "create flow must dedup across all three stages")
+	t.Run("operator selection survives every create step unchanged", func(t *testing.T) {
+		afterDiscovery, _ := bailianModelsAfterDiscovery(operator, discovered)
+		afterCatalog, _ := bailianMergedModelNames(afterDiscovery, catalog)
 
-	// Step 3: re-running the flow (e.g. a manual catalog refresh) is idempotent.
-	again, changed := bailianMergedModelNames(afterCatalog, catalog)
-	assert.False(t, changed, "re-running catalog merge must not rewrite models")
-	assert.Equal(t, afterCatalog, again)
-	rediscovered, discoveryChanged := bailianModelsAfterDiscovery(afterCatalog, discovered)
-	assert.False(t, discoveryChanged, "re-running discovery must not rewrite models")
-	assert.Equal(t, afterCatalog, rediscovered)
+		assert.Equal(t, operator, afterDiscovery)
+		assert.Equal(t, operator, afterCatalog)
+	})
+
+	t.Run("empty selection is seeded once then frozen", func(t *testing.T) {
+		seeded := bailianInitialModelNames(nil, discovered, catalog)
+		for _, model := range []string{
+			"qwen-plus", "qwen3-coder-flash", "wan3.0-video", "qwen-tts",
+		} {
+			assert.Contains(t, seeded, model)
+		}
+		assert.Len(t, seeded, 4)
+
+		again, changed := bailianMergedModelNames(seeded, catalog)
+		assert.False(t, changed, "a manual catalog refresh must not re-expand the seeded list")
+		assert.Equal(t, seeded, again)
+		rediscovered, discoveryChanged := bailianModelsAfterDiscovery(seeded, discovered)
+		assert.False(t, discoveryChanged, "rediscovery must not rewrite the seeded list")
+		assert.Equal(t, seeded, rediscovered)
+	})
 }
 
 // The edit flow must price exactly the model list the operator saved. Catalog

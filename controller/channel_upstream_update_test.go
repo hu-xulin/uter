@@ -416,13 +416,16 @@ func TestGroupBoundChannelIgnoresOutOfFamilyUpstreamModels(t *testing.T) {
 
 	modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, true, true)
 	require.NoError(t, err)
-	require.True(t, modelsChanged)
-	require.Equal(t, 1, autoAdded)
+	// Even an in-family discovery is only staged for the operator: auto-sync
+	// never expands the manually selected model list.
+	require.False(t, modelsChanged)
+	require.Zero(t, autoAdded)
+	require.Contains(t, settings.UpstreamModelUpdateLastDetectedModels, "claude-b")
+	require.NotContains(t, settings.UpstreamModelUpdateLastDetectedModels, "gpt-x")
 
 	reloaded, err := model.GetChannelById(channel.Id, true)
 	require.NoError(t, err)
-	require.Equal(t, "claude-a,claude-b", reloaded.Models)
-	require.NotContains(t, reloaded.Models, "gpt-x")
+	require.Equal(t, "claude-a", reloaded.Models)
 }
 
 func TestFetchModelsUsesSharedChannelFetchBehavior(t *testing.T) {

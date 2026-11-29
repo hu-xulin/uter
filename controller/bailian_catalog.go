@@ -36,11 +36,13 @@ func bailianCatalogModelsEnabledFrom(value string) bool {
 	return value == "" || !strings.EqualFold(value, "false")
 }
 
-// bailianMergedModelNames computes the catalog-merged model list without any
-// database access. It preserves every local (workspace) model, appends
-// catalog-only names, dedups, and reports whether anything changed.
+// bailianMergedModelNames applies the manual-selection boundary to the
+// official catalog. A non-empty local list is authoritative: catalog refreshes
+// may update prices for those models but must never append the whole catalogue.
+// That auto-append turned a 31-model manual selection into all 278 models.
+// Only an empty list may be seeded from the catalog.
 func bailianMergedModelNames(localModels []string, catalog *service.BailianCatalog) (merged []string, changed bool) {
-	if catalog == nil {
+	if len(localModels) > 0 || catalog == nil {
 		return localModels, false
 	}
 	catalogNames := make([]string, 0, len(catalog.Models))
@@ -53,19 +55,40 @@ func bailianMergedModelNames(localModels []string, catalog *service.BailianCatal
 	if len(catalogNames) == 0 {
 		return localModels, false
 	}
-	merged = mergeModelNames(localModels, catalogNames)
-	return merged, len(merged) != len(localModels)
+	merged = normalizeModelNames(catalogNames)
+	return merged, len(merged) > 0
 }
 
-// bailianModelsAfterDiscovery merges freshly discovered workspace models into
-// the operator-specified model list. The post-create discovery pass must never
-// replace channel.Models: operators add task-plugin models (happyhorse/wan) and
-// third-party aliases that the workspace catalog does not return, and dropping
-// them would make those models silently unrouteable. Pure helper so the merge
-// contract is testable without a live workspace endpoint.
+// bailianModelsAfterDiscovery keeps the operator's model selection exact.
+// Discovery may seed a channel with no selection, but once models were chosen
+// manually it must never append the upstream catalogue.
 func bailianModelsAfterDiscovery(operatorModels, discovered []string) (merged []string, changed bool) {
-	merged = mergeModelNames(operatorModels, discovered)
-	return merged, len(merged) != len(operatorModels)
+	if len(operatorModels) > 0 {
+		return operatorModels, false
+	}
+	merged = normalizeModelNames(discovered)
+	return merged, len(merged) > 0
+}
+
+// bailianInitialModelNames seeds a brand-new channel with no operator
+// selection from discovered and catalogued names. This is the only automatic
+// write allowed to a Bailian model list and stops being legal as soon as a
+// human has chosen anything.
+func bailianInitialModelNames(operatorModels, discovered []string, catalog *service.BailianCatalog) []string {
+	if len(operatorModels) > 0 {
+		return operatorModels
+	}
+	seeded, _ := bailianModelsAfterDiscovery(nil, discovered)
+	if catalog == nil {
+		return seeded
+	}
+	catalogNames := make([]string, 0, len(catalog.Models))
+	for _, item := range catalog.Models {
+		if name := strings.TrimSpace(item.Model); name != "" {
+			catalogNames = append(catalogNames, name)
+		}
+	}
+	return mergeModelNames(seeded, catalogNames)
 }
 
 // mergeBailianCatalogModels merges the official catalog model names into the
@@ -351,6 +374,9 @@ func syncBailianAfterCreate(channelID int) {
 		mark("channel", "failed", "channel not found")
 		return
 	}
+	// Remember whether the operator picked anything at create time. Catalog
+	// discovery may only seed an empty list; an explicit selection is final.
+	initialModelsEmpty := len(channel.GetModels()) == 0
 
 	if discovered, err := fetchChannelUpstreamModelIDs(channel); err != nil {
 		mark("discover_models", "failed", err.Error())
@@ -396,17 +422,29 @@ func syncBailianAfterCreate(channelID int) {
 		mark("fetch_catalog", "failed", err.Error())
 		return
 	}
-	// Merge official catalog models (happyhorse, wan video, TTS/ASR, etc.) into
-	// the channel so every console-market model is selectable. The workspace
-	// discovery list is preserved; only new names are appended.
-	if merged, mergeErr := mergeBailianCatalogModels(channel, catalog); mergeErr != nil {
+	// The first catalog read may seed a channel that had no manual selection.
+	// Any later read is price-only: it must never re-expand a human's selection.
+	if initialModelsEmpty && bailianCatalogModelsEnabled() {
+		seeded := bailianInitialModelNames(nil, channel.GetModels(), catalog)
+		if len(seeded) != len(channel.GetModels()) {
+			channel.Models = strings.Join(seeded, ",")
+			if err := channel.Update(); err != nil {
+				common.SysError("seed bailian catalog models: " + err.Error())
+				mark("merge_catalog_models", "failed", err.Error())
+			} else {
+				model.InitChannelCache()
+				mark("merge_catalog_models", "ok", "")
+			}
+		} else {
+			mark("merge_catalog_models", "ok", "")
+		}
+		status.ActualModels = len(channel.GetModels())
+	} else if merged, mergeErr := mergeBailianCatalogModels(channel, catalog); mergeErr != nil {
 		common.SysError("merge bailian catalog models: " + mergeErr.Error())
 		mark("merge_catalog_models", "failed", mergeErr.Error())
 	} else {
 		mark("merge_catalog_models", "ok", "")
 		if merged {
-			// ActualModels reflects what the channel now serves, not just the
-			// workspace discovery subset.
 			status.ActualModels = len(channel.GetModels())
 		}
 	}
