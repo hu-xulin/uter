@@ -573,14 +573,17 @@ func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPer
 		view.ExpressionStatus = expr.Status
 		view.ExpressionError = expr.Error
 		if expr.Executable {
-			// The official list price and the undiscounted upstream quote are
-			// the same number here. A later group-ratio application replaces
-			// ChannelPrice while Tiers remain the auditable official basis.
-			if tier, ok := upstreamExpressionTier(expr.Raw, 1, "base"); ok {
-				view.Tiers = []model.ChannelPricingTier{tier}
-				channelTier := tier
-				channelTier.RangeName = "channel"
-				view.ChannelPrice = &channelTier
+			// A New API compatible gateway publishes a CHANNEL quote, not the
+			// model vendor's official list price. The expression is therefore
+			// written only to ChannelPrice; Tiers (the official reference side)
+			// stays empty so the display layer falls back to the cross-validated
+			// official reference chain instead of promoting a discounted
+			// upstream quote to an official price. Billing is unaffected: the
+			// executable price for relay charge lives in InternalPricing, which
+			// genericExpressionInternalPricing derives from the same expression.
+			// A later group-ratio application still updates ChannelPrice only.
+			if tier, ok := upstreamExpressionTier(expr.Raw, 1, "channel"); ok {
+				view.ChannelPrice = &tier
 			}
 		}
 		if !expr.Executable {

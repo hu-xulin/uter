@@ -88,10 +88,12 @@ func TestGenericChannelPricingRecordsPreserveShapes(t *testing.T) {
 
 	parsedTiered := byName["parsed-tiered"]
 	require.False(t, parsedTiered.NeedsReview)
-	require.Len(t, parsedTiered.Tiers, 1)
-	require.Equal(t, "per_1m_token", parsedTiered.Tiers[0].Unit)
-	require.Equal(t, 2.0, parsedTiered.Tiers[0].InputPerMillionUSD.Float64())
+	// An upstream gateway expression is a channel quote; it must not occupy
+	// the official reference tier.
+	require.Empty(t, parsedTiered.Tiers)
 	require.NotNil(t, parsedTiered.ChannelPrice)
+	require.Equal(t, "per_1m_token", parsedTiered.ChannelPrice.Unit)
+	require.Equal(t, 2.0, parsedTiered.ChannelPrice.InputPerMillionUSD.Float64())
 }
 
 func TestGenericChannelPricingRecordsClassifyPriceSources(t *testing.T) {
@@ -162,10 +164,12 @@ func TestGenericChannelPricingRecordsWithMappingUsesRequestName(t *testing.T) {
 		require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &official))
 		byName[record.ModelName] = official
 	}
-	require.Len(t, byName["claude-a-dr"].Tiers, 1)
-	assert.Equal(t, 1.0, byName["claude-a-dr"].Tiers[0].InputPerMillionUSD.Float64())
-	require.Len(t, byName["gpt-b-dr"].Tiers, 1)
-	assert.Equal(t, 3.0, byName["gpt-b-dr"].Tiers[0].InputPerMillionUSD.Float64())
+	require.Empty(t, byName["claude-a-dr"].Tiers)
+	require.NotNil(t, byName["claude-a-dr"].ChannelPrice)
+	assert.Equal(t, 1.0, byName["claude-a-dr"].ChannelPrice.InputPerMillionUSD.Float64())
+	require.Empty(t, byName["gpt-b-dr"].Tiers)
+	require.NotNil(t, byName["gpt-b-dr"].ChannelPrice)
+	assert.Equal(t, 3.0, byName["gpt-b-dr"].ChannelPrice.InputPerMillionUSD.Float64())
 }
 
 func TestGenericChannelPricingRecordsWithMappingBadJSONFallsBackToDirectNames(t *testing.T) {
@@ -229,13 +233,53 @@ func TestGenericPricingPreservesExecutableUpstreamExpression(t *testing.T) {
 	require.Equal(t, UpstreamExpressionExecutable, view.ExpressionStatus)
 	require.NotEmpty(t, view.ExpressionHash)
 	require.Equal(t, entry.BillingExpr, view.BillingExpr)
-	require.Len(t, view.Tiers, 1, "executable tiered expressions must expose an official tier")
-	require.Equal(t, "per_1m_token", view.Tiers[0].Unit)
-	require.Equal(t, 1.0, view.Tiers[0].InputPerMillionUSD.Float64())
-	require.Equal(t, 2.0, view.Tiers[0].OutputPerMillionUSD.Float64())
+	require.Empty(t, view.Tiers, "an upstream gateway expression is a channel quote, not a vendor official list price")
 	require.NotNil(t, view.ChannelPrice)
 	require.Contains(t, records[0].InternalPricing, `"mode":"tiered_expr"`)
 	require.Contains(t, records[0].InternalPricing, `"source":"newapi-expression"`)
+}
+
+// TestGenericBillingExpressionNeverBecomesOfficialPrice is the regression for
+// the audit finding that a generic upstream BillingExpr was written into both
+// Tiers (the official reference column) and ChannelPrice. A New API compatible
+// gateway publishes a channel quote, not the model vendor's list price; with
+// no trusted official absolute price the official side must stay empty so the
+// display layer can fall back to the cross-validated official reference chain
+// instead of promoting a discounted upstream quote to an official price.
+func TestGenericBillingExpressionNeverBecomesOfficialPrice(t *testing.T) {
+	entry := GenericPricingEntry{
+		ModelName: "gateway-quote", BillingMode: "tiered_expr",
+		BillingExpr: `tier("standard", p * 2 + c * 8)`,
+		// No OfficialPrice/OfficialRatio: only the upstream gateway quote exists.
+	}
+	official, needsReview, reasons := genericOfficialPricing(entry, time.Unix(1000, 0).Unix(), 500000)
+	assert.False(t, needsReview, "an executable expression is a usable channel quote")
+	assert.Empty(t, reasons)
+	assert.Empty(t, official.Tiers, "gateway expression must not be promoted to an official list price")
+	assert.Equal(t, "BILLING_EXPRESSION", official.PriceKind,
+		"the expression kind is retained so consumers can identify a channel-quote row")
+	require.NotNil(t, official.ChannelPrice, "the quote belongs on the channel-price side")
+	require.NotNil(t, official.ChannelPrice.InputPerMillionUSD)
+	assert.InDelta(t, 2.0, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	require.NotNil(t, official.ChannelPrice.OutputPerMillionUSD)
+	assert.InDelta(t, 8.0, official.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+}
+
+// TestGenericOfficialAbsoluteStillWritesOfficialTier guards the legitimate
+// path: an upstream that actually publishes an absolute official price must
+// still populate the official reference tier. The fix must not erase real
+// official data while removing the expression mislabelling.
+func TestGenericOfficialAbsoluteStillWritesOfficialTier(t *testing.T) {
+	officialPrice := 0.08
+	entry := GenericPricingEntry{
+		ModelName: "real-official", QuotaType: 1, ModelPrice: 0.11,
+		OfficialPrice: &officialPrice,
+	}
+	view, needsReview, _ := genericOfficialPricing(entry, time.Unix(1000, 0).Unix(), 500000)
+	assert.False(t, needsReview)
+	require.Len(t, view.Tiers, 1)
+	assert.Equal(t, "OFFICIAL_ABSOLUTE", view.PriceKind)
+	assert.InDelta(t, 0.08, view.Tiers[0].PerUnitUSD.Float64(), 1e-9)
 }
 
 // 通用转换器不得固定写死供应商身份；专用适配器必须传入自己的 Provider ID。

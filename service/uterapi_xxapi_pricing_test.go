@@ -68,8 +68,10 @@ func findXXAPIRecord(t *testing.T, records []model.ChannelOfficialPricingRecord,
 	return model.ChannelOfficialPricingRecord{}
 }
 
-// 49 个上游表达式必须全部可编译，且都能解析出官方 tier 与上游报价 tier。
-// 官方 tier 是定价广场读取的契约；报价 tier 是渠道页上游报价的来源。
+// 49 个上游表达式必须全部可编译，且都能解析出上游报价 tier。
+// 网关表达式是渠道报价，不是模型厂商官方标价：官方 tier 必须留空，由展示层
+// 的交叉验证官方价链（官网 > Models.dev > LiteLLM）补齐；报价 tier 才是渠道页
+// 上游报价的来源。这是审计问题②的回归点。
 func TestXXAPISnapshotExpressionsProduceOfficialAndChannelTiers(t *testing.T) {
 	_, payload := loadXXAPIPricingFixture(t)
 	require.Len(t, payload.Data, 49)
@@ -85,27 +87,26 @@ func TestXXAPISnapshotExpressionsProduceOfficialAndChannelTiers(t *testing.T) {
 		official := decodeXXAPIOfficial(t, record)
 		require.Equal(t, UpstreamExpressionExecutable, official.ExpressionStatus, record.ModelName)
 		require.False(t, official.NeedsReview, record.ModelName)
-		require.Len(t, official.Tiers, 1, "%s: official tier must be available", record.ModelName)
+		require.Empty(t, official.Tiers, "%s: gateway expression must not occupy the official tier", record.ModelName)
 		require.NotNil(t, official.ChannelPrice, "%s: upstream quote must be available", record.ModelName)
 
-		switch official.Tiers[0].Unit {
+		switch official.ChannelPrice.Unit {
 		case "per_1m_token":
 			tokenModels++
-			require.NotNil(t, official.Tiers[0].InputPerMillionUSD, record.ModelName)
 			require.NotNil(t, official.ChannelPrice.InputPerMillionUSD, record.ModelName)
 		case "per_image":
 			imageModels++
-			require.NotNil(t, official.Tiers[0].PerUnitUSD, record.ModelName)
 			require.NotNil(t, official.ChannelPrice.PerUnitUSD, record.ModelName)
 		default:
-			t.Fatalf("%s: unexpected price unit %q", record.ModelName, official.Tiers[0].Unit)
+			t.Fatalf("%s: unexpected price unit %q", record.ModelName, official.ChannelPrice.Unit)
 		}
 	}
 	require.Equal(t, 34, tokenModels)
 	require.Equal(t, 15, imageModels)
 }
 
-// 分组倍率只折后上游报价，不能改官方价；图片模型同口径按每张折算。
+// 分组倍率与汇率只折后上游报价（channel_price）；网关表达式不得写入官方价，
+// 图片模型同口径按每张折算。
 func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T) {
 	raw, _ := loadXXAPIPricingFixture(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -136,13 +137,9 @@ func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T
 	require.InDelta(t, 0.4, codex.Ratio, 1e-12)
 
 	token := decodeXXAPIOfficial(t, findXXAPIRecord(t, codex.Records, "gpt-6.2-sol"))
-	require.Len(t, token.Tiers, 1)
-	require.Equal(t, "per_1m_token", token.Tiers[0].Unit)
-	require.InDelta(t, 2, token.Tiers[0].InputPerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 10, token.Tiers[0].OutputPerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 0.1, token.Tiers[0].CachePerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 2.5, token.Tiers[0].CreateCachePerMillionUSD.Float64(), 1e-12)
+	require.Empty(t, token.Tiers, "gateway expression must not be written to the official price side")
 	require.NotNil(t, token.ChannelPrice)
+	require.Equal(t, "per_1m_token", token.ChannelPrice.Unit)
 	require.InDelta(t, 0.8/fxRate, token.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
 	require.InDelta(t, 4/fxRate, token.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-12)
 	require.InDelta(t, 0.04/fxRate, token.ChannelPrice.CachePerMillionUSD.Float64(), 1e-12)
@@ -157,9 +154,7 @@ func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T
 	require.InDelta(t, 7, images.Ratio, 1e-12)
 
 	image := decodeXXAPIOfficial(t, findXXAPIRecord(t, images.Records, "gpt-image-2.5-flare-1k"))
-	require.Len(t, image.Tiers, 1)
-	require.Equal(t, "per_image", image.Tiers[0].Unit)
-	require.InDelta(t, 0.05, image.Tiers[0].PerUnitUSD.Float64(), 1e-12)
+	require.Empty(t, image.Tiers, "gateway expression must not be written to the official price side")
 	require.NotNil(t, image.ChannelPrice)
 	require.Equal(t, "per_image", image.ChannelPrice.Unit)
 	require.InDelta(t, 0.35/fxRate, image.ChannelPrice.PerUnitUSD.Float64(), 1e-12)
@@ -306,8 +301,7 @@ func TestSyncUterAPIChannelPricingHighClaudeGroupResolvesRedirectAliases(t *test
 	first := seen[aliases[0]]
 	var official model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(first.NormalizedPricing, &official))
-	require.Len(t, official.Tiers, 1)
-	assert.InDelta(t, baseTier.InputPerMillionUSD.Float64(), official.Tiers[0].InputPerMillionUSD.Float64(), 1e-12)
+	require.Empty(t, official.Tiers, "gateway expression must not occupy the official tier")
 	require.NotNil(t, official.ChannelPrice)
 	assert.InDelta(t, baseTier.InputPerMillionUSD.Float64()*groupRatio/fxRate,
 		official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
