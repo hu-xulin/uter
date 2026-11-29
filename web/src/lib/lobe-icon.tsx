@@ -356,14 +356,14 @@ export function getLobeIcon(
     // dynamic context in Rspack. Rspack applies webpackInclude before
     // normalizing Windows path separators.
     //
-    // `@lobehub/icons` publishes ES modules as `.mjs` only (no `.js` under
-    // `es/`). Both the webpackInclude filter and this template must keep the
-    // `.mjs` extension: a `.js` mismatch makes Rspack skip every chunk and
-    // every channel/provider/model/vendor logo degrades to the initial circle.
+    // `@lobehub/icons` resolves its package entry through `es/index.js`; the
+    // installed per-brand variants are `.js` files too. Keep the webpackInclude
+    // filter and dynamic template aligned with those published files, or
+    // Rspack skips every chunk and logos degrade to the initial circle.
     IconComponent = lazy(() =>
       import(
-        /* webpackInclude: /[\\/]@lobehub[\\/]icons[\\/]es[\\/][^\\/]+[\\/]components[\\/](Mono|Avatar|Brand|BrandColor|Color|Combine|Text|TextCn|TextColor|Simple|Morden)\.mjs$/ */
-        `../../node_modules/@lobehub/icons/es/${baseKey}/components/${variant}.mjs`
+        /* webpackInclude: /[\\/]@lobehub[\\/]icons[\\/]es[\\/][^\\/]+[\\/]components[\\/](Mono|Avatar|Brand|BrandColor|Color|Combine|Text|TextCn|TextColor|Simple|Morden)\.js$/ */
+        `../../node_modules/@lobehub/icons/es/${baseKey}/components/${variant}.js`
       ).catch(() => ({
         default: (props: Record<string, unknown>) =>
           renderLobeIconFallback(

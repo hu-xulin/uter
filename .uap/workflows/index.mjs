@@ -5,6 +5,7 @@ import { loadAllConfigs, registryIntegrity, executorEntries, CONFIG_NAMES, confi
 import { runCommand } from '../runtime/_lib/proc.mjs';
 import { parseYAML } from '../runtime/_lib/yaml.mjs';
 import { nowISO, writeJSON, readJSON, listFiles, readText, exists } from '../runtime/_lib/util.mjs';
+import { currentExecution } from '../runtime/status-engine/execution.mjs';
 import { createTask, runTask, getTask, registerStepHandler } from '../runtime/task-engine/index.mjs';
 import { topologicalLevels } from '../runtime/scheduler/index.mjs';
 import { record } from '../runtime/evidence-engine/index.mjs';
@@ -14,6 +15,46 @@ import * as codeReviewEngine from '../engines/code-review/index.mjs';
 
 export const component = 'workflows';
 export const version = '1.0.0';
+
+const AUDIT_EVIDENCE_REPORTS = ['audit', 'financial', 'validation', 'defects'];
+const AUDIT_IDENTITY_FIELDS = ['execution_id', 'git_head', 'worktree_fingerprint', 'environment_fingerprint'];
+
+/** Reject stale, mixed-execution, or non-simulated audit report sets. */
+export function verifyAuditEvidenceIdentity(reports, expected, startedAt) {
+  const errors = [];
+  const startedMs = Date.parse(startedAt);
+  const identity = {};
+  for (const name of AUDIT_EVIDENCE_REPORTS) {
+    const report = reports?.[name];
+    if (!report || typeof report !== 'object') {
+      errors.push(`${name}: report missing`);
+      continue;
+    }
+    for (const field of AUDIT_IDENTITY_FIELDS) {
+      const value = report[field];
+      if (typeof value !== 'string' || !value) {
+        errors.push(`${name}.${field}: missing`);
+        continue;
+      }
+      if (expected?.[field] && value !== expected[field]) {
+        errors.push(`${name}.${field}: does not match current execution`);
+      }
+      if (identity[field] && value !== identity[field]) {
+        errors.push(`${name}.${field}: differs across audit reports`);
+      } else {
+        identity[field] = value;
+      }
+    }
+    const generatedMs = Date.parse(report.generated_at);
+    if (!Number.isFinite(generatedMs) || !Number.isFinite(startedMs) || generatedMs < startedMs) {
+      errors.push(`${name}.generated_at: missing or older than this audit run`);
+    }
+  }
+  if (reports?.financial?.simulated_only !== true) {
+    errors.push('financial.simulated_only: must be true');
+  }
+  return { ok: errors.length === 0, errors, identity };
+}
 
 function goFiles() { return listFiles(path.join(ROOT, 'controller'), { filter: (f) => f.endsWith('.go') }); }
 function webFiles() { return listFiles(path.join(ROOT, 'web/src'), { filter: (f) => /\.(ts|tsx)$/.test(f) }); }
@@ -116,11 +157,66 @@ export async function stepExecutor({ task, step }) {
       out.status = 'BLOCKED'; out.summary = error.message;
     }
   } else if (name === 'build_defect_registry') {
-    const defectFile = path.join(REPORTS, 'DEFECT-REGISTRY.json');
-    const data = readJSON(defectFile, null);
-    out.outputs = { exists: Boolean(data), defects: data?.defects?.length ?? 0 };
-    if (!data) { out.status = 'BLOCKED'; out.summary = 'DEFECT-REGISTRY.json has not been generated'; }
-    else out.summary = `defect registry loaded: ${out.outputs.defects} defects`;
+    const auditStartedAt = nowISO();
+    const auditCommand = await runCommand({
+      command: 'node',
+      args: ['.uap/bin/uap.mjs', 'audit'],
+      cwd: ROOT,
+      timeoutMs: 600000,
+    });
+    out.commands.push(auditCommand.command);
+    const reports = {
+      audit: readJSON(path.join(REPORTS, 'AUDIT-REPORT.json'), null),
+      financial: readJSON(path.join(REPORTS, 'FINANCIAL-INTEGRITY.json'), null),
+      validation: readJSON(path.join(REPORTS, 'VALIDATION-RESULTS.json'), null),
+      defects: readJSON(path.join(REPORTS, 'DEFECT-REGISTRY.json'), null),
+    };
+    let expectedExecution = null;
+    let identityError = null;
+    try { expectedExecution = currentExecution(); }
+    catch (error) { identityError = error.message; }
+    const identity = verifyAuditEvidenceIdentity(reports, expectedExecution, auditStartedAt);
+    if (identityError) identity.errors.push(`current execution identity unavailable: ${identityError}`);
+    identity.ok = identity.errors.length === 0;
+    const validation = reports.validation || {};
+    const defects = reports.defects?.defects || [];
+    const openDefects = defects.filter((d) => d.status === 'OPEN');
+    const auditExit = Number.isInteger(auditCommand.exit_code) ? auditCommand.exit_code : null;
+    const auditSummary = String(auditCommand.stdout || '').trim().slice(-3000);
+    const auditEvidence = record({
+      kind: 'audit_run',
+      task_id: task.task_id,
+      command: 'node .uap/bin/uap.mjs audit',
+      exit_code: auditExit ?? 1,
+      inputs: { execution_id: expectedExecution?.execution_id ?? null, git_head: expectedExecution?.git_head ?? null },
+      summary: `uap audit exit=${auditExit ?? 'unknown'}; reports_bound=${identity.ok}; validators=${validation.total ?? 0}; validator_fail=${validation.fail ?? 'n/a'}; validator_blocked=${validation.blocked ?? 'n/a'}`,
+      findings: auditExit === 0 ? [] : [{ severity: auditExit === 2 ? 'BLOCKER' : 'MAJOR', code: 'uap_audit_exit', message: auditSummary || String(auditCommand.stderr || '') || 'uap audit returned a non-zero exit code' }],
+    });
+    out.evidence_refs.push(auditEvidence.evidence_id);
+    out.outputs = {
+      audit_exit_code: auditExit,
+      audit_generated_at: reports.audit?.generated_at ?? null,
+      validation_total: validation.total ?? null,
+      validation_pass: validation.pass ?? null,
+      validation_fail: validation.fail ?? null,
+      validation_blocked: validation.blocked ?? null,
+      defects: defects.length,
+      open_defects: openDefects.length,
+      simulated_only: reports.financial?.simulated_only ?? null,
+      identity,
+    };
+    if (auditCommand.spawn_error || auditCommand.timed_out || ![0, 1, 2].includes(auditExit)) {
+      out.status = 'FAILED';
+      out.summary = `uap audit did not complete cleanly: exit=${auditExit ?? 'unknown'}, timeout=${auditCommand.timed_out}, spawn_error=${auditCommand.spawn_error ?? 'none'}`;
+    } else if (auditExit === 2) {
+      out.status = 'BLOCKED';
+      out.summary = `uap audit blocked by an unavailable capability: ${auditSummary || String(auditCommand.stderr || '')}`;
+    } else if (!identity.ok) {
+      out.status = 'FAILED';
+      out.summary = `audit evidence is stale or mixed across executions: ${identity.errors.join('; ')}`;
+    } else {
+      out.summary = `fresh audit evidence generated: audit_exit=${auditExit}, validators=${validation.total} (fail=${validation.fail}, blocked=${validation.blocked}), defects=${defects.length}, open=${openDefects.length}${auditExit === 1 ? ' (findings retained; audit is not clean)' : ''}`;
+    }
   } else if (name === 'resolve_dependencies' || name === 'create_execution_plan') {
     const specs = configs['specification-registry'].specifications || [];
     const levels = topologicalLevels(specs.map((s) => ({ task_id: s.id, dependencies: s.dependencies || [] })));

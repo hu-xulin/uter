@@ -17,6 +17,9 @@
     // docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md documents
     // `node scripts/generate-design-showcase.mjs`)
     "scripts/**/*.{ts,mts,cts,mjs,cjs}",
+    // Standalone Playwright smoke diagnostic for legal pages; run manually
+    // against a locally started app and keep its executable entry in Knip.
+    "check_legal_pages.mjs",
     // Vendored assistant-ui component library: full API surface is intentionally
     // kept in sync with upstream; pruning exports would break upstream diffs
     "src/components/ai-elements/**/*.{ts,tsx}",
