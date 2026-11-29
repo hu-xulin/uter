@@ -259,6 +259,40 @@ func TestUterAPIReverifyReDerivesSalePrice(t *testing.T) {
 	assert.Equal(t, model.ChannelPricingStatusConfigured, rows[0].PricingStatus)
 }
 
+// 编辑重验证只重建 AUTO 价；配置价格面板由手工规则写入的 BATCH 价属于显式
+// 授权，不能被重新派生覆盖，否则自动更新会绕过用户手工配置的价格规则。
+func TestUterAPIReverifyPreservesBatchPanelPrice(t *testing.T) {
+	db := setupUterAPIFixDB(t)
+	server := newUterAPIFixServer(t,
+		map[string]string{"sk-fix": uterAPIFixPricing},
+		map[string][]string{"sk-fix": {"model-a", "model-b"}},
+	)
+	common.OptionMap[UterAPIUpstreamURLOption] = server.URL
+	channel := newUterAPIFixChannel(db, server.URL, "model-a", "Group A")
+
+	_, _, _, err := SyncUterAPIChannelPricing(context.Background(), channel, "Group A")
+	require.NoError(t, err)
+
+	const batchInternal = `{"mode":"per_1m_token","input_per_million_usd":1.25,"output_per_million_usd":2.5,"source":"batch"}`
+	require.NoError(t, db.Model(&model.ChannelModelPricing{}).
+		Where("channel_id = ? AND model_name = ?", channel.Id, "model-a").
+		Updates(map[string]any{
+			"internal_pricing": batchInternal,
+			"pricing_owner":    model.ChannelPricingOwnerBatch,
+			"pricing_status":   model.ChannelPricingStatusConfigured,
+		}).Error)
+
+	written, err := ReverifyUterAPIChannelPricing(context.Background(), channel, "Group A")
+	require.NoError(t, err)
+	require.Equal(t, 1, written)
+	rows, err := model.ListChannelModelPricing(channel.Id)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.JSONEq(t, batchInternal, rows[0].InternalPricing, "编辑重验证不得覆盖手工面板规则写入的售价")
+	assert.Equal(t, model.ChannelPricingOwnerBatch, rows[0].PricingOwner)
+	assert.Equal(t, model.ChannelPricingStatusConfigured, rows[0].PricingStatus)
+}
+
 func TestUterAPISyncParksModelWhoseGroupAuthorizationWasRemoved(t *testing.T) {
 	db := setupUterAPIFixDB(t)
 	payload := strings.Replace(uterAPIFixPricing,

@@ -27,6 +27,16 @@ import (
 	"github.com/uter-ai/uter/service"
 )
 
+// enrichUterAPIPricePreviewOfficial applies the same global official-price
+// priority chain used by every other channel view. Uter.api is a dedicated
+// channel: its upstream catalogue publishes a channel quote, while the official
+// reference must come from the vendor site / Models.dev / LiteLLM / upstream
+// fallback chain. This is display-only and never changes the billable price.
+func enrichUterAPIPricePreviewOfficial(views []channelModelPricingView) {
+	pricingSource := normalizePricingSource(common.OptionMap["PricingSource"])
+	enrichChannelPricingOfficial(views, resolveOfficialPrices(pricingSource))
+}
+
 // GetUterAPIPricePreview returns the official and channel prices a billing
 // group would receive, derived from the public catalogue before a channel is
 // created. It never writes pricing rows: the create flow performs its own
@@ -55,6 +65,7 @@ func GetUterAPIPricePreview(c *gin.Context) {
 	for _, record := range preview.Records {
 		items = append(items, channelModelPricingToView(service.PreviewRecordToPricingRow(record)))
 	}
+	enrichUterAPIPricePreviewOfficial(items)
 	common.ApiSuccess(c, gin.H{
 		"group":         preview.Group,
 		"group_name":    preview.GroupName,

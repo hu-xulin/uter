@@ -222,3 +222,12 @@ func TestUpstreamProviderForChannelTypeFirstMapping(t *testing.T) {
 	require.Equal(t, "newapi-compatible", unknown.ID)
 	assert.Equal(t, CapabilityUnsupported, unknown.Capabilities.PerMinutePricing.Status)
 }
+
+func TestIsCustomPricingChannelSeparatesDedicatedChannelsFromGenericNewAPI(t *testing.T) {
+	require.True(t, IsCustomPricingChannel(constant.ChannelTypeUterAPI, "https://example.test"))
+	require.True(t, IsCustomPricingChannel(constant.ChannelTypeUterRoute, "https://example.test"))
+	require.True(t, IsCustomPricingChannel(constant.ChannelTypeAli, "https://example.test"))
+	require.True(t, IsCustomPricingChannel(1, "https://dashscope.aliyuncs.com"))
+	require.False(t, IsCustomPricingChannel(constant.ChannelTypeUter, "https://example.test"))
+	require.False(t, IsCustomPricingChannel(1, "https://api.openai.com"))
+}

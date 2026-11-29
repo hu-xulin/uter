@@ -103,10 +103,10 @@ func TestDefaultSaleMarkupExactDecimalPrecision(t *testing.T) {
 // This test verifies that contract on the real builders rather than asserting
 // an idempotence the function never promised.
 func TestDefaultSaleMarkupAppliedOnceInProductionPaths(t *testing.T) {
-	// Generic (New API / Uter.api) builder: source quote 10 USD/1M -> 11.
+	// Dedicated Uter.api builder: source quote 10 USD/1M -> 11.
 	encoded := genericExpressionInternalPricing(GenericPricingEntry{
 		ModelName: "m", BillingMode: "tiered_expr", BillingExpr: `tier("base", p * 10)`,
-	}, 100)
+	}, 100, "uterapi")
 	require.NotEmpty(t, encoded)
 	var internal model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(encoded, &internal))

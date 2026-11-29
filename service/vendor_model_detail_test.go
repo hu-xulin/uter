@@ -311,3 +311,26 @@ func TestModelDetailPricingToleratesMissingCacheDimensions(t *testing.T) {
 	require.InDelta(t, 4.0, gemEntry["completion_ratio"], 1e-9)
 	require.NotContains(t, gemEntry, "cache_ratio")
 }
+
+func TestAnthropicModelDetailUsesOverviewMarkdownFallback(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/markdown")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/models/overview.md"):
+			_, _ = w.Write([]byte(anthropicOverviewFixture))
+		case strings.HasSuffix(r.URL.Path, "/models/fable-5-2/overview.md"):
+			_, _ = w.Write([]byte(anthropicDetailFixture))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	profile := vendorDetailProfiles[vendorDetailAnthropic]
+	profile.indexURL = server.URL + "/docs/en/models/overview.md"
+	profile.detailBase = server.URL + "/docs/en/models/"
+	details, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
+	require.NoError(t, err)
+	require.Contains(t, details, "claude-fable-5-2")
+	require.InDelta(t, 4.0, details["claude-fable-5-2"]["model_ratio"], 1e-9)
+}

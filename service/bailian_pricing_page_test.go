@@ -210,7 +210,8 @@ func TestBailianPricingPagePricesFollowModelFamilySemantics(t *testing.T) {
 	)
 	assert.Equal(t, "OFFICIAL_LIST", alibaba.PriceKind)
 	require.Len(t, alibaba.Tiers, 1)
-	assert.Empty(t, alibaba.ChannelPriceTiers)
+	require.Len(t, alibaba.ChannelPriceTiers, 1, "Bailian is both vendor seller and channel for Alibaba-owned models")
+	assert.NotNil(t, alibaba.ChannelPrice)
 
 	thirdParty := bailianOfficialPricing(
 		BailianModel{Model: "deepseek-v4-flash-0731", Prices: prices}, BailianRegionBeijing, 7, 1,

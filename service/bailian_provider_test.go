@@ -248,7 +248,8 @@ func TestBailianPricingRecordsStayChannelScoped(t *testing.T) {
 	var normalized model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &normalized))
 	require.NotEmpty(t, normalized.Tiers, "Alibaba-owned qwen models publish the vendor list price")
-	require.Empty(t, normalized.ChannelPriceTiers)
+	require.NotEmpty(t, normalized.ChannelPriceTiers, "Bailian is also the channel for Alibaba-owned models")
+	require.NotNil(t, normalized.ChannelPrice)
 	require.Len(t, bailianTestTiers(normalized), 1)
 	require.NotNil(t, bailianTestTiers(normalized)[0].InputPerMillionUSD)
 	require.NotNil(t, bailianTestTiers(normalized)[0].OutputPerMillionUSD)
@@ -285,7 +286,8 @@ func TestBailianPricingRecordsPreserveTiersAndRanges(t *testing.T) {
 	var normalized model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &normalized))
 	require.NotEmpty(t, normalized.Tiers)
-	require.Empty(t, normalized.ChannelPriceTiers)
+	require.Len(t, normalized.ChannelPriceTiers, len(normalized.Tiers))
+	require.NotNil(t, normalized.ChannelPrice)
 	require.Len(t, bailianTestTiers(normalized), 2)
 	// Token tiers are fully representable by one tiered expression.
 	assert.False(t, normalized.NeedsReview, normalized.ReviewReasons)
@@ -1087,7 +1089,8 @@ func TestBailianPricingKeepsRawCurrencyUnitAndFXAudit(t *testing.T) {
 	var view model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
 	require.NotEmpty(t, view.Tiers)
-	require.Empty(t, view.ChannelPriceTiers)
+	require.Len(t, view.ChannelPriceTiers, len(view.Tiers))
+	require.NotNil(t, view.ChannelPrice)
 	require.Len(t, bailianTestTiers(view), 1)
 	require.Len(t, bailianTestTiers(view)[0].RawComponents, 1)
 	raw := bailianTestTiers(view)[0].RawComponents[0]

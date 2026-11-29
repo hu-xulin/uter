@@ -1025,13 +1025,14 @@ func parseModelsDevModelAliases(doc string, out map[string]map[string]float64) {
 // pages. Keeping this as data lets new vendors be added without touching the
 // discovery/collect machinery.
 type vendorDetailProfile struct {
-	id          string
-	indexURL    string
-	detailBase  string
-	linkPattern *regexp.Regexp
-	detailURL   func(base, slug string) string
-	parse       func(doc string) map[string]float64
-	modelID     func(doc string) string
+	id                string
+	indexURL          string
+	detailBase        string
+	linkPattern       *regexp.Regexp
+	detailURL         func(base, slug string) string
+	detailURLFallback func(base, slug string) string
+	parse             func(doc string) map[string]float64
+	modelID           func(doc string) string
 	// modelAliases returns every authoritative model id the detail page
 	// publishes for this model. Vendors such as Anthropic list a short id
 	// (claude-sonnet-5) and a dated snapshot (claude-haiku-4-5-20251001)
@@ -1065,6 +1066,9 @@ var vendorDetailProfiles = map[string]vendorDetailProfile{
 		linkPattern: anthropicDetailLinkPattern,
 		detailURL: func(base, slug string) string {
 			return strings.TrimSuffix(base, "/") + "/" + slug + ".md"
+		},
+		detailURLFallback: func(base, slug string) string {
+			return strings.TrimSuffix(base, "/") + "/" + slug + "/overview.md"
 		},
 		parse:        parseAnthropicModelDetailPricing,
 		modelID:      parseAnthropicModelID,
@@ -1275,7 +1279,18 @@ func collectVendorModelDetailsWithProfile(ctx context.Context, profile vendorDet
 			return out, ctx.Err()
 		default:
 		}
-		detail, fetchErr := fetchOfficialPricingDocument(ctx, profile.detailURL(profile.detailBase, slug))
+		detailURLs := []string{profile.detailURL(profile.detailBase, slug)}
+		if profile.detailURLFallback != nil {
+			detailURLs = append(detailURLs, profile.detailURLFallback(profile.detailBase, slug))
+		}
+		var detail string
+		var fetchErr error
+		for _, candidate := range detailURLs {
+			detail, fetchErr = fetchOfficialPricingDocument(ctx, candidate)
+			if fetchErr == nil {
+				break
+			}
+		}
 		if fetchErr != nil {
 			continue
 		}

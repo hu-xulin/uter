@@ -1220,3 +1220,13 @@ func TestNormalizeUterRouteModelKey(t *testing.T) {
 	require.Equal(t, normalizeUterRouteModelKey("claude-fable-5.1"), normalizeUterRouteModelKey("claude-fable-5-1"))
 	require.Equal(t, normalizeUterRouteModelKey("GPT-4o"), normalizeUterRouteModelKey("gpt_4o"))
 }
+
+func TestScheduledUterRoutePricingModelsFailClosedOnEmptyManualList(t *testing.T) {
+	models, err := scheduledUterRoutePricingModels(&model.Channel{Models: ""})
+	require.ErrorContains(t, err, "no manually selected models")
+	require.Empty(t, models)
+
+	models, err = scheduledUterRoutePricingModels(&model.Channel{Models: "gpt-a,gpt-b"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"gpt-a", "gpt-b"}, models)
+}

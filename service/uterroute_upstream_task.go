@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -11,6 +12,16 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
+
+// scheduledUterRoutePricingModels enforces the manual-selection boundary for
+// scheduled refreshes. Creation/edit may bootstrap an empty channel model list;
+// a recurring sync may not expand it behind the operator's back.
+func scheduledUterRoutePricingModels(channel *model.Channel) ([]string, error) {
+	if channel == nil || len(channel.GetModels()) == 0 {
+		return nil, errors.New("no manually selected models for scheduled Uter Route pricing sync")
+	}
+	return channel.GetModels(), nil
+}
 
 // UterRouteUpstreamSyncStatusKey stores the last isolated-catalog run.
 const UterRouteUpstreamSyncStatusKey = "UterRouteUpstreamSyncStatus"
@@ -245,11 +256,22 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 		pruneHiddenUterRouteModels(channel, snapshot.ExcludedModels)
 		state := states.Channels[fmt.Sprintf("%d", channel.Id)]
 		if due.officialDue || due.channelDue {
+			// A scheduled refresh is not allowed to bootstrap the model list.
+			// Only the creation/edit step may write an initial list when the
+			// operator has not chosen models yet.
+			manualModels, modelsErr := scheduledUterRoutePricingModels(channel)
+			if modelsErr != nil {
+				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, modelsErr))
+				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), 0, 0, 0, 0, "", modelsErr, model.ChannelSyncTypePrices)
+				advanceUterRouteChannelSyncState(&state, false, now)
+				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
+				continue
+			}
 			// Batch redirects replace the channel's model list with request
 			// aliases. Price rows must be keyed by those aliases or the pricing
 			// panel reports every redirected model as unavailable.
 			records, recordErr := UterRouteChannelPricingRecordsWithMapping(
-				snapshot, channel.Id, channel.GetModels(), GetUterRouteDiscountGroup(channel.Id),
+				snapshot, channel.Id, manualModels, GetUterRouteDiscountGroup(channel.Id),
 				channel.GetModelMapping(),
 			)
 			if recordErr != nil {

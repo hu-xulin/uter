@@ -295,8 +295,9 @@ func GenericChannelPricingRecords(
 }
 
 // genericPricingRecordSource keeps audit labels tied to the provider that
-// actually published the quote. Uter.api and other NewAPI-compatible providers
-// share the parser but are not the generic "newapi" source.
+// actually published the quote. Dedicated providers may share this pure
+// expression parser, but their rows must never be labelled as the generic
+// "newapi" catalogue source.
 func genericPricingRecordSource(providerID string) string {
 	providerID = strings.TrimSpace(providerID)
 	if providerID == "" || providerID == "newapi" {
@@ -381,7 +382,7 @@ func GenericChannelPricingRecordsWithMapping(
 			_ = reasons
 			internal := ""
 			if deriveSalePrice {
-				internal = genericExpressionInternalPricing(entry, now.Unix())
+				internal = genericExpressionInternalPricing(entry, now.Unix(), providerID)
 			}
 			records = append(records, model.ChannelOfficialPricingRecord{
 				ChannelId: channelID, Provider: providerID,
@@ -475,7 +476,7 @@ func genericChannelPricingRecords(
 			ChannelId: channelID, Provider: providerID,
 			ModelName: name, Currency: official.Currency,
 			OfficialPricing: string(raw), NormalizedPricing: string(normalized),
-			InternalPricing: genericExpressionInternalPricing(entry, now.Unix()),
+			InternalPricing: genericExpressionInternalPricing(entry, now.Unix(), providerID),
 			Source:          genericPricingRecordSource(providerID), FetchedAt: now.Unix(),
 		})
 	}
@@ -538,7 +539,7 @@ func setChannelPriceFromExpression(official *model.ChannelOfficialPricing, expr 
 // genericExpressionInternalPricing mirrors an executable upstream expression
 // as the channel's default sale price. Unsupported rules never become a flat
 // approximation.
-func genericExpressionInternalPricing(entry GenericPricingEntry, updatedAt int64) string {
+func genericExpressionInternalPricing(entry GenericPricingEntry, updatedAt int64, providerID ...string) string {
 	expr := NormalizeUpstreamExpression(entry.BillingExpr)
 	if !expr.Executable {
 		return ""
@@ -546,7 +547,7 @@ func genericExpressionInternalPricing(entry GenericPricingEntry, updatedAt int64
 	internal := model.ChannelInternalPricing{
 		Mode:        model.ChannelPricingModeTieredExpr,
 		BillingExpr: expr.Raw,
-		Source:      "newapi-expression",
+		Source:      genericPricingRecordSource(resolveGenericProviderID(providerID)) + "#expression",
 		UpdatedAt:   updatedAt,
 	}
 	if !applyDefaultSaleMarkup(&internal) {
@@ -716,6 +717,13 @@ func SyncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Channel, deriveSalePrice bool) (int, []string, error) {
 	if channel == nil {
 		return 0, nil, errors.New("channel is required")
+	}
+	// Bailian is a dedicated pricing catalogue even though it historically
+	// reuses the Ali channel type. Never let the generic New API /api/pricing
+	// path write a second, contradictory row for it.
+	if IsCustomPricingChannel(channel.Type, channel.GetBaseURL()) &&
+		!IsUterOwnedPricingChannel(channel.Type, channel.GetBaseURL()) {
+		return 0, nil, errors.New("custom pricing channel requires its dedicated price sync")
 	}
 	// Uter.api is an Uter-owned contract: its prices come only from the
 	// authenticated per-key document with the key's billing group applied.

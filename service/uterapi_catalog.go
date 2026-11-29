@@ -431,7 +431,7 @@ func applyGroupRatioToRecord(record *model.ChannelOfficialPricingRecord, group s
 				internal.BillingExpr = expr
 				source := strings.TrimSpace(record.Source)
 				if source == "" {
-					source = "newapi:/api/pricing"
+					source = "uterapi:/api/pricing"
 				}
 				internal.Source = fmt.Sprintf("%s#group=%s", source, group)
 				if encoded, err := common.Marshal(internal); err == nil {

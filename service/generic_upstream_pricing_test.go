@@ -236,7 +236,7 @@ func TestGenericPricingPreservesExecutableUpstreamExpression(t *testing.T) {
 	require.Empty(t, view.Tiers, "an upstream gateway expression is a channel quote, not a vendor official list price")
 	require.NotNil(t, view.ChannelPrice)
 	require.Contains(t, records[0].InternalPricing, `"mode":"tiered_expr"`)
-	require.Contains(t, records[0].InternalPricing, `"source":"newapi-expression"`)
+	require.Contains(t, records[0].InternalPricing, `"source":"newapi-compatible:/api/pricing#expression"`)
 }
 
 // TestGenericBillingExpressionNeverBecomesOfficialPrice is the regression for
@@ -707,4 +707,15 @@ func TestUterAITypeNeverWritesGenericPricingRows(t *testing.T) {
 		assert.Equal(t, "uterroute", row.Provider, "Uter-owned channels must never keep newapi-compatible rows")
 		assert.NotEqual(t, "newapi:/api/pricing", row.PricingSource)
 	}
+}
+
+func TestGenericExpressionInternalPricingUsesDedicatedProviderSource(t *testing.T) {
+	encoded := genericExpressionInternalPricing(GenericPricingEntry{
+		ModelName: "claude-haiku-4-5", BillingMode: "tiered_expr",
+		BillingExpr: `tier("base", p * 1 + c * 5)`,
+	}, 100, "uterapi")
+	require.NotEmpty(t, encoded)
+	var internal model.ChannelInternalPricing
+	require.NoError(t, common.UnmarshalJsonStr(encoded, &internal))
+	require.Equal(t, "uterapi:/api/pricing#expression", internal.Source)
 }

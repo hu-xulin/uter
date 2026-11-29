@@ -2053,6 +2053,15 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 	}
 	result.ReviewReasons = uniqueSortedStrings(result.ReviewReasons)
 	result.NeedsReview = len(result.ReviewReasons) > 0
+	// Bailian is both the official seller and the channel for Alibaba-owned
+	// models. Persist the same published tier as the channel quote too, so a
+	// direct reader of normalized_pricing sees that identity without relying
+	// on display-only enrichment.
+	if alibabaFamily && len(result.Tiers) > 0 {
+		result.ChannelPriceTiers = append([]model.ChannelPricingTier(nil), result.Tiers...)
+		first := result.ChannelPriceTiers[0]
+		result.ChannelPrice = &first
+	}
 	return result
 }
 

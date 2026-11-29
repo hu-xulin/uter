@@ -105,3 +105,11 @@ func TestNewAPICompatibleChannelTypes(t *testing.T) {
 	assert.False(t, IsNewAPICompatibleChannelType(ChannelTypeAdvancedCustom))
 	assert.False(t, IsNewAPICompatibleChannelType(ChannelTypeTaskPlugin))
 }
+
+func TestCustomPricingChannelTypesAreIndependentOfRelayProtocol(t *testing.T) {
+	assert.True(t, IsCustomPricingChannelType(ChannelTypeUterAPI))
+	assert.True(t, IsCustomPricingChannelType(ChannelTypeUterRoute))
+	// Protocol compatibility must not imply generic pricing-catalogue ownership.
+	assert.False(t, IsCustomPricingChannelType(ChannelTypeUter))
+	assert.False(t, IsCustomPricingChannelType(ChannelTypeNewAPI))
+}

@@ -103,6 +103,17 @@ func IsUterOwnedPricingChannel(channelType int, baseURL string) bool {
 // IsBailianHost reports whether the channel address is a DashScope or Model
 // Studio endpoint. The bare aliyuncs.com host is deliberately not included: it
 // serves no model API and must be normalised to dashscope.aliyuncs.com first.
+// IsCustomPricingChannel is the pricing-layer source of truth. Uter.api and
+// Uter Route are dedicated channel types; Bailian is a dedicated catalogue even
+// though it historically reuses the Ali channel type. None of these may fall
+// through to the generic New API /api/pricing display or sync semantics.
+func IsCustomPricingChannel(channelType int, baseURL string) bool {
+	if constant.IsCustomPricingChannelType(channelType) {
+		return true
+	}
+	return channelType == constant.ChannelTypeAli || IsBailianHost(baseURL)
+}
+
 func IsBailianHost(raw string) bool {
 	host := upstreamHostname(raw)
 	switch host {

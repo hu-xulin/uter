@@ -141,7 +141,7 @@ func PreviewUterAPIPriceCatalogWithBaseURL(ctx context.Context, baseURL, group s
 func PreviewRecordToPricingRow(record model.ChannelOfficialPricingRecord) model.ChannelModelPricing {
 	pricingSource := record.Source
 	if pricingSource == "" {
-		pricingSource = "newapi:/api/pricing"
+		pricingSource = "uterapi:/api/pricing"
 	}
 	pricingStatus := model.IncomingChannelPricingStatus(record)
 	internalPricing := record.InternalPricing

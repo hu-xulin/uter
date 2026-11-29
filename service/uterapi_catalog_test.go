@@ -181,7 +181,7 @@ func TestUterAPIGroupRatioUpdatesChannelPriceAndUterMarkup(t *testing.T) {
 	normalized, err := common.Marshal(official)
 	require.NoError(t, err)
 	record.NormalizedPricing = string(normalized)
-	record.InternalPricing = genericExpressionInternalPricing(entry, 1000)
+	record.InternalPricing = genericExpressionInternalPricing(entry, 1000, "uterapi")
 	require.NotEmpty(t, record.InternalPricing)
 
 	applyGroupRatioToRecord(&record, "Codex", 0.5)

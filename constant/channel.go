@@ -61,12 +61,12 @@ const (
 	ChannelTypeTaskPlugin     = 61              // 上游同样定义为 61
 	ChannelTypeVLLM           = 62              // 采用上游编号（rc.38+ 起上游为 62）
 	ChannelTypeSGLang         = 63              // 采用上游编号（rc.38+ 起上游为 63）
-	// ChannelTypeUterAPI is the Uter.api gateway channel. It speaks the same
-	// New API relay protocol as ChannelTypeUter but keeps a distinct channel
-	// type number so the two offerings never share an identifier.
+	// ChannelTypeUterAPI is the dedicated Uter.api gateway channel. It keeps a
+	// distinct channel type number so it never shares an identifier with the
+	// generic New API relay channel; its pricing catalogue has its own adapter.
 	ChannelTypeUterAPI = 64
-	// ChannelTypeUterRoute is the white-labelled Uter Route gateway. It speaks
-	// the New API relay protocol and keeps its own number (65).
+	// ChannelTypeUterRoute is the dedicated Uter Route gateway channel. It
+	// keeps its own number (65) and its own pricing catalogue adapter.
 	ChannelTypeUterRoute = 65
 	// ChannelTypeDummy is the upper bound used by the channel-type loops in
 	// controller/model.go. It must cover every supported channel type.
@@ -74,12 +74,20 @@ const (
 )
 
 // IsNewAPICompatibleChannelType reports whether a channel speaks the upstream
-// New API relay protocol. Uter.ai (ChannelTypeUter) and Uter.api
-// (ChannelTypeUterAPI) are distinct channel types with identical semantics.
+// New API relay protocol. This is a transport/protocol fact only: a channel can
+// speak that protocol while using a completely dedicated pricing catalogue.
 func IsNewAPICompatibleChannelType(channelType int) bool {
 	return channelType == ChannelTypeUter ||
 		channelType == ChannelTypeUterAPI ||
 		channelType == ChannelTypeUterRoute
+}
+
+// IsCustomPricingChannelType reports whether a channel has its own pricing
+// adapter instead of the generic New API /api/pricing catalogue. This must stay
+// independent of IsNewAPICompatibleChannelType so relay protocol compatibility
+// is never mistaken for pricing-catalogue ownership.
+func IsCustomPricingChannelType(channelType int) bool {
+	return channelType == ChannelTypeUterAPI || channelType == ChannelTypeUterRoute
 }
 
 // IsAdvancedCustomChannelType reports whether the channel type behaves like an
