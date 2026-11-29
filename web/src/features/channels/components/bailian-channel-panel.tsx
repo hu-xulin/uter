@@ -439,7 +439,8 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
                 <ul className='text-muted-foreground space-y-0.5 text-sm'>
                   {coverageQuery.data.models
                     .filter(
-                      (item) => !item.in_catalog && !item.priced_by_official_page
+                      (item) =>
+                        !item.in_catalog && !item.priced_by_official_page
                     )
                     .slice(0, 8)
                     .map((item) => (

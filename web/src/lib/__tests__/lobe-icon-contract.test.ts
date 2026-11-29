@@ -25,6 +25,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
@@ -72,7 +73,10 @@ describe('LobeHub 图标扩展名契约门禁', () => {
     const tampered = realSource.replace('${variant}.mjs`', '${variant}.js`')
     expect(tampered).not.toBe(realSource)
     expect(() =>
-      validateLobeIconContract({ sourceText: tampered, esRoot: DEFAULT_ES_ROOT })
+      validateLobeIconContract({
+        sourceText: tampered,
+        esRoot: DEFAULT_ES_ROOT,
+      })
     ).toThrow(/动态 import 扩展名错误/)
   })
 
@@ -80,16 +84,25 @@ describe('LobeHub 图标扩展名契约门禁', () => {
     const tampered = realSource.replace('\\.mjs$/', '\\.js$/')
     expect(tampered).not.toBe(realSource)
     expect(() =>
-      validateLobeIconContract({ sourceText: tampered, esRoot: DEFAULT_ES_ROOT })
+      validateLobeIconContract({
+        sourceText: tampered,
+        esRoot: DEFAULT_ES_ROOT,
+      })
     ).toThrow(/webpackInclude 扩展名错误/)
   })
 
   it('拦截把变体路径从 components 层级移到品牌根目录', () => {
     const tampered = realSource
-      .replace('/${baseKey}/components/${variant}.mjs', '/${baseKey}/${variant}.mjs')
+      .replace(
+        '/${baseKey}/components/${variant}.mjs',
+        '/${baseKey}/${variant}.mjs'
+      )
       .replace('components[\\\\/]', '')
     expect(() =>
-      validateLobeIconContract({ sourceText: tampered, esRoot: DEFAULT_ES_ROOT })
+      validateLobeIconContract({
+        sourceText: tampered,
+        esRoot: DEFAULT_ES_ROOT,
+      })
     ).toThrow(/层级错误/)
   })
 

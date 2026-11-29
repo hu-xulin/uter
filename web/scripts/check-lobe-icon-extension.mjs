@@ -39,10 +39,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const WEB_ROOT = resolve(HERE, '..')
 export const DEFAULT_SOURCE_PATH = join(WEB_ROOT, 'src/lib/lobe-icon.tsx')
-export const DEFAULT_ES_ROOT = join(
-  WEB_ROOT,
-  'node_modules/@lobehub/icons/es'
-)
+export const DEFAULT_ES_ROOT = join(WEB_ROOT, 'node_modules/@lobehub/icons/es')
 export const DEFAULT_LOCK_PATH = join(WEB_ROOT, 'bun.lock')
 
 const VARIANTS = [
@@ -123,7 +120,9 @@ export function discoverInstalledIconContract(esRoot = DEFAULT_ES_ROOT) {
     // 因此必须同时检查品牌根目录，并在两种布局并存时 fail-closed。
     for (const file of readdirSync(brandDir, { withFileTypes: true })) {
       if (!file.isFile()) continue
-      if (!VARIANTS.some((variant) => file.name.startsWith(`${variant}.`))) continue
+      if (!VARIANTS.some((variant) => file.name.startsWith(`${variant}.`))) {
+        continue
+      }
       if (!EXTENSION_RE.test(file.name)) continue
       addCount(layoutCounts, 'brand-root', 1)
       if (samples.length < 12) samples.push(`${brand}/${file.name}`)
@@ -131,8 +130,9 @@ export function discoverInstalledIconContract(esRoot = DEFAULT_ES_ROOT) {
 
     const componentsDir = join(brandDir, 'components')
     if (!existsSync(componentsDir)) continue
-    const nestedFiles = readdirSync(componentsDir, { withFileTypes: true })
-      .filter((file) => file.isFile() && EXTENSION_RE.test(file.name))
+    const nestedFiles = readdirSync(componentsDir, {
+      withFileTypes: true,
+    }).filter((file) => file.isFile() && EXTENSION_RE.test(file.name))
     if (nestedFiles.length === 0) continue
 
     brandCount += 1
@@ -145,7 +145,9 @@ export function discoverInstalledIconContract(esRoot = DEFAULT_ES_ROOT) {
   }
 
   if (extensionCounts.size === 0) {
-    throw new Error(`在 ${esRoot} 下没有发现任何品牌变体文件，无法校验图标契约。`)
+    throw new Error(
+      `在 ${esRoot} 下没有发现任何品牌变体文件，无法校验图标契约。`
+    )
   }
   if (extensionCounts.size > 1) {
     const detail = [...extensionCounts.entries()]
@@ -208,7 +210,9 @@ export function extractSourceContract(sourceText) {
     importLayout: middle.replaceAll(/^\/+|\/+$/g, ''),
     includeSource,
     includeExtension: `.${includeExtensionMatch[1]}`,
-    includeLayout: includeSource.includes('components') ? 'components' : 'brand-root',
+    includeLayout: includeSource.includes('components')
+      ? 'components'
+      : 'brand-root',
   }
 }
 
@@ -284,7 +288,9 @@ export function validateLobeIconContract({
     if (!existsSync(absolutePath)) {
       throw new Error(`动态 import 模板解析到不存在的真实文件：${absolutePath}`)
     }
-    if (!includeRegex.test(join('/pkg/node_modules/@lobehub/icons/es', sample))) {
+    if (
+      !includeRegex.test(join('/pkg/node_modules/@lobehub/icons/es', sample))
+    ) {
       throw new Error(`webpackInclude 正则拒绝了真实文件：${sample}`)
     }
   }
@@ -323,7 +329,10 @@ export function formatReport(report) {
   ].join('\n')
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   try {
     console.log(formatReport(validateLobeIconContract()))
   } catch (error) {

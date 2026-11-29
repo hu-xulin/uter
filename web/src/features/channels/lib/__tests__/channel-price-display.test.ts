@@ -77,13 +77,16 @@ describe('isBailianCatalogQuote', () => {
     // 第三方模型（deepseek-v4-pro）的 quote 直接带 help 页 URL source。
     expect(
       isBailianCatalogQuote(
-        quote('CHANNEL_CATALOG', 'https://help.aliyun.com/zh/model-studio/model-pricing')
+        quote(
+          'CHANNEL_CATALOG',
+          'https://help.aliyun.com/zh/model-studio/model-pricing'
+        )
       )
     ).toBe(true)
     // 同样是 CHANNEL_CATALOG，但来自 Uter Route 的报价不算百炼目录价。
-    expect(isBailianCatalogQuote(quote('CHANNEL_CATALOG', 'uterroute-official'))).toBe(
-      false
-    )
+    expect(
+      isBailianCatalogQuote(quote('CHANNEL_CATALOG', 'uterroute-official'))
+    ).toBe(false)
     expect(
       isBailianCatalogQuote(
         quote('OFFICIAL_REFERENCE', BAILIAN_CATALOG_QUOTE_SOURCE)

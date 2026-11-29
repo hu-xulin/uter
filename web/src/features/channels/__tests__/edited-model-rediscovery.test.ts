@@ -45,7 +45,9 @@ describe('editing rediscovers upstream models on first model-step visit', () => 
       /const editedDiscoveryRef[\s\S]{0,700}?void discoveryFetchModels\(\)/
     )
     if (!match) throw new Error('edited discovery effect not found')
-    expect(match[0]).toContain('editedDiscoveryRef.current === effectiveChannelId')
+    expect(match[0]).toContain(
+      'editedDiscoveryRef.current === effectiveChannelId'
+    )
   })
 
   it('renders the saved selection as checked after discovery succeeds', () => {

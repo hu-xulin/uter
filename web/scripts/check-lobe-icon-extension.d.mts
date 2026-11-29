@@ -51,7 +51,9 @@ export declare function discoverInstalledIconContract(
   esRoot?: string
 ): InstalledIconContract
 
-export declare function extractSourceContract(sourceText: string): SourceContract
+export declare function extractSourceContract(
+  sourceText: string
+): SourceContract
 
 export declare function validateLobeIconContract(options?: {
   sourcePath?: string

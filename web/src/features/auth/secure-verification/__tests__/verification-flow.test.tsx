@@ -670,12 +670,9 @@ it('renders security verification methods in Passkey, email code, password, 2FA 
   )
   await user.click(screen.getByText('Protected action'))
 
-  expect((await screen.findAllByRole('tab')).map((tab) => tab.textContent)).toEqual([
-    'Passkey',
-    'Email code',
-    'Password',
-    'Authenticator code',
-  ])
+  expect(
+    (await screen.findAllByRole('tab')).map((tab) => tab.textContent)
+  ).toEqual(['Passkey', 'Email code', 'Password', 'Authenticator code'])
   expect(screen.getByRole('tab', { name: 'Passkey' })).toHaveAttribute(
     'aria-selected',
     'true'
@@ -715,9 +712,10 @@ it('hides password verification when the administrator disabled password login',
   )
   await user.click(screen.getByText('Protected action'))
 
-  expect((await screen.findAllByRole('tab')).map((tab) => tab.textContent)).toEqual([
-    'Passkey',
-    'Email code',
-  ])
-  expect(screen.queryByRole('tab', { name: 'Password' })).not.toBeInTheDocument()
+  expect(
+    (await screen.findAllByRole('tab')).map((tab) => tab.textContent)
+  ).toEqual(['Passkey', 'Email code'])
+  expect(
+    screen.queryByRole('tab', { name: 'Password' })
+  ).not.toBeInTheDocument()
 })
