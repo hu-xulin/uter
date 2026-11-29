@@ -1,0 +1,121 @@
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+package controller
+
+import (
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/model"
+)
+
+// batchPricingConfigKey is the settings sub-block that stores the operator's
+// last manually configured batch-pricing rule for a channel. It is kept
+// separate from every other setting so saving/restoring it never rewrites the
+// draft marker, pricing_mode, console credentials or model-update flags.
+const batchPricingConfigKey = "batch_pricing_config"
+
+// ChannelBatchPricingConfig mirrors the pricing panel's manual controls. It is
+// stored verbatim in channel.settings and read back when the edit drawer opens,
+// so a fully/partially configured rule survives a reload. Values are kept as
+// JSON-compatible primitives; the frontend owns their validation.
+type ChannelBatchPricingConfig struct {
+	Basis             string   `json:"basis"`
+	Mode              string   `json:"mode"`
+	Value             string   `json:"value"`
+	Scope             string   `json:"scope"`
+	Prefixes          string   `json:"prefixes"`
+	Category          string   `json:"category"`
+	SelectedModels    []string `json:"selected_models"`
+	FilterProviders   string   `json:"filter_providers"`
+	FilterRegions     string   `json:"filter_regions"`
+	FilterDeployments string   `json:"filter_deployments"`
+	FilterSources     string   `json:"filter_sources"`
+	FilterModes       string   `json:"filter_modes"`
+	Dimensions        []string `json:"dimensions"`
+	TierRulesText     string   `json:"tier_rules_text"`
+	OverwriteManual   bool     `json:"overwrite_manual"`
+	MinMarginPercent  string   `json:"min_margin_percent"`
+	ProtectionMode    string   `json:"protection_mode"`
+	ApprovalNote      string   `json:"approval_note"`
+}
+
+// GetChannelBatchPricingConfig returns the saved batch-pricing rule for a
+// channel. An absent block is returned as null with success=true so the panel
+// keeps its defaults without treating "never configured" as an error.
+func GetChannelBatchPricingConfig(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	channel, err := model.GetChannelById(id, true)
+	if err != nil || channel == nil {
+		common.ApiErrorMsg(c, "Channel not found")
+		return
+	}
+	settings := parseSettingsMap(channel.OtherSettings)
+	raw, exists := settings[batchPricingConfigKey]
+	if !exists || raw == nil {
+		common.ApiSuccess(c, gin.H{"config": nil})
+		return
+	}
+	common.ApiSuccess(c, gin.H{"config": raw})
+}
+
+// SaveChannelBatchPricingConfig persists the operator's manual batch-pricing
+// rule on an existing channel. Only the batch_pricing_config block of
+// channel.settings is replaced; every other setting is preserved by reading
+// the stored row and merging into it. This is a UI-state write, not a billing
+// change: the actual prices are still written exclusively by the batch
+// pricing endpoint after its own validation.
+func SaveChannelBatchPricingConfig(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	var config ChannelBatchPricingConfig
+	if err := c.ShouldBindJSON(&config); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+
+	channel, err := model.GetChannelById(id, true)
+	if err != nil || channel == nil {
+		common.ApiErrorMsg(c, "Channel not found")
+		return
+	}
+	settings := parseSettingsMap(channel.OtherSettings)
+	settings[batchPricingConfigKey] = config
+	merged := marshalSettingsMap(settings)
+
+	// Update only the settings column so no zero-valued channel field can be
+	// written by a partial update.
+	if err := model.DB.Model(&model.Channel{}).Where("id = ?", id).
+		Update("settings", merged).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	model.InitChannelCache()
+	recordManageAudit(c, "channel.batch_pricing_config.save", map[string]any{"id": id})
+	common.ApiSuccess(c, gin.H{"id": id, "saved": true})
+}

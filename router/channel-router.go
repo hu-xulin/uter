@@ -124,6 +124,8 @@ var channelPermissionRoutes = []permissionRoute{
 	{method: http.MethodPost, path: "/:id/model_pricing/seed", permission: authz.ChannelSensitiveWrite, handler: controller.SeedChannelModelPricing},
 	{method: http.MethodPost, path: "/:id/model_pricing/import", permission: authz.ChannelSensitiveWrite, handler: controller.ImportChannelModelPricing},
 	{method: http.MethodPost, path: "/:id/model_pricing/batch", permission: authz.ChannelSensitiveWrite, handler: controller.BatchChannelModelPricing},
+	{method: http.MethodGet, path: "/:id/model_pricing/batch_config", permission: authz.ChannelRead, handler: controller.GetChannelBatchPricingConfig},
+	{method: http.MethodPut, path: "/:id/model_pricing/batch_config", permission: authz.ChannelSensitiveWrite, handler: controller.SaveChannelBatchPricingConfig},
 	{method: http.MethodGet, path: "/:id/model_pricing/history", permission: authz.ChannelRead, handler: controller.GetChannelPricingHistory},
 	{method: http.MethodGet, path: "/:id/billing_snapshots", permission: authz.ChannelRead, handler: controller.GetChannelBillingSnapshots},
 	{method: http.MethodPost, path: "/:id/model_pricing/history/:history_id/rollback", permission: authz.ChannelSensitiveWrite, handler: controller.RollbackChannelPricingHistory},
