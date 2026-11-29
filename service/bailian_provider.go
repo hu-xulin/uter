@@ -239,6 +239,60 @@ func normalizeBailianPriceUnit(raw string) (string, bool) {
 	}
 }
 
+// bailianTokenPriceType reports price rows whose amount is denominated per
+// token even when the help page writes the dimension as a plain currency unit
+// such as "元". It deliberately does not include task-plugin price types whose
+// unit is the media itself (image, video, audio duration).
+func bailianTokenPriceType(priceType string) bool {
+	switch strings.ToLower(strings.TrimSpace(priceType)) {
+	case "input_token", "input_tokens", "text_input", "text_input_token",
+		"thinking_text_input_token", "mt_character_input_token",
+		"embedding_token", "translate_audio_input_token",
+		"omni_no_audio_input_token", "audio_text_input_token",
+		"tts_input_token", "asr_input_token", "omni_input_token",
+		"output_token", "output_tokens", "text_output",
+		"translate_multi_text_output_token", "omni_no_audio_output_token",
+		"audio_text_output_token", "omni_output_token", "purein_text_output_token",
+		"thinking_purein_text_output_token", "thinking_input_token",
+		"thinking_output_token", "multiin_text_output_token",
+		"thinking_multiin_text_output_token", "vision_input_token",
+		"translate_vision_input_token", "mt_image_input_token",
+		"embedding_image_token", "thinking_vision_input_token",
+		"mt_audio_input_token", "audio_input_token", "omni_audio_input_token",
+		"thinking_audio_input_token", "audio_output_token", "omni_audio_output_token",
+		"multi_output_token", "translate_multi_output_token",
+		"input_token_cache", "omni_input_token_cache",
+		"thinking_input_token_cache", "thinking_input_token_cache_read":
+		return true
+	default:
+		return false
+	}
+}
+
+// bailianCurrencyUnit marks a help-page price cell that names only the
+// currency. A token price row with such a cell is per million tokens; a
+// per-call or per-image row keeps its own dimension.
+func bailianCurrencyUnit(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "元", "人民币", "cny", "yuan", "美元", "usd", "$":
+		return true
+	default:
+		return false
+	}
+}
+
+// bailianPerUnitBillingUnit lists non-token units the relay can bill directly.
+// per_10k_chars is intentionally excluded here: TTS rows convert it to a
+// per-million-token price in their dedicated branch.
+func bailianPerUnitBillingUnit(unit string) bool {
+	switch strings.ToLower(strings.TrimSpace(unit)) {
+	case "per_image", "per_second", "per_minute", "per_call":
+		return true
+	default:
+		return false
+	}
+}
+
 // BailianMetadata maps one official record onto Uter's metadata vocabulary.
 // Only facts the official record actually asserts are filled; the merge layer
 // treats empty values as "unknown" and never overwrites local content.
@@ -760,7 +814,18 @@ func BailianSeenChannelModels(catalog *BailianCatalog, channelModels []string) [
 		if name == "" || dedupe[name] {
 			continue
 		}
+		// The catalog API omits many third-party models that the operator-
+		// authorized help-center price document still publishes (MiniMax,
+		// Kimi, GLM, ...). BailianPricingRecords keeps those rows, so the
+		// lifecycle snapshot must count them as seen too; otherwise a complete
+		// price document still ages them into DISABLED and parity reports a
+		// false "model is no longer active upstream".
 		if _, ok := resolveBailianCatalogItem(name, byName, byAlias); ok {
+			seen = append(seen, name)
+			dedupe[name] = true
+			continue
+		}
+		if _, ok := catalog.officialPagePriceRanges(name); ok {
 			seen = append(seen, name)
 			dedupe[name] = true
 		}
@@ -1615,12 +1680,21 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 	for _, priceRange := range item.Prices {
 		countRanges[priceRange.RangeName] = true
 		for _, price := range priceRange.Prices {
+			priceType := strings.ToLower(strings.TrimSpace(price.Type))
 			band := strings.TrimSpace(price.TimeBand)
 			countBands[bailianTimeBand(band)] = true
 			key := priceRange.RangeName + "\x00" + band
 			tier, ok := tiers[key]
 			if !ok {
 				unit, unitOK := normalizeBailianPriceUnit(price.PriceUnit)
+				// The help page sometimes writes only the currency for token
+				// prices (for example "元" on input_token/output_token rows).
+				// The dimension is already determined by the price type, so
+				// this is a per-million-token price, not an unknown unit.
+				if !unitOK && bailianTokenPriceType(priceType) && bailianCurrencyUnit(price.PriceUnit) {
+					unit = "per_1m_tokens"
+					unitOK = true
+				}
 				if !unitOK {
 					unknownUnits[price.PriceUnit] = true
 					unit = strings.TrimSpace(price.PriceUnit)
@@ -1640,9 +1714,11 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 			if err != nil || value < 0 {
 				continue
 			}
-			normalizedUnit, _ := normalizeBailianPriceUnit(price.PriceUnit)
+			normalizedUnit, normalizedUnitOK := normalizeBailianPriceUnit(price.PriceUnit)
+			if !normalizedUnitOK && bailianTokenPriceType(priceType) && bailianCurrencyUnit(price.PriceUnit) {
+				normalizedUnit = "per_1m_tokens"
+			}
 			usd := toUSD(value, normalizedUnit)
-			priceType := strings.ToLower(strings.TrimSpace(price.Type))
 			tier.RawComponents = append(tier.RawComponents, model.ChannelPricingRawComponent{
 				Type: priceType, Name: price.PriceName,
 				RawAmount: model.MoneyFromFloat(value), RawCurrency: sourceCurrency, RawUnit: price.PriceUnit,
@@ -1716,6 +1792,13 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 				default:
 					unknownTypes[priceType] = true
 				}
+			// A token-shaped price name can still be denominated by a media
+			// dimension (ASR by second, image generation per image). Store the
+			// amount in PerUnitUSD instead of pretending it is a per-million
+			// token price; otherwise the pricing plaza loses the official
+			// per-second/per-image basis and falls back to an unrelated preset.
+			case bailianTokenPriceType(priceType) && bailianPerUnitBillingUnit(normalizedUnit):
+				addPerUnitPrice(tier, normalizedUnit, usd, price, priceType)
 			case priceType == "input_token" || priceType == "input_tokens" || priceType == "text_input" ||
 				priceType == "text_input_token" || priceType == "thinking_text_input_token" ||
 				priceType == "mt_character_input_token" ||

@@ -204,6 +204,52 @@ func float64Ptr(v float64) *float64 {
 // Regression: non-Alibaba Bailian models store their help-center quote in
 // ChannelPriceTiers. That is a channel price, so the plaza must not present it
 // as an official reference price.
+func TestChannelPriceDisplayViewUsesStoredPerUnitFallback(t *testing.T) {
+	cases := []struct {
+		name      string
+		raw       string
+		wantField string
+		wantValue float64
+		quotaType int
+	}{
+		{
+			name: "per_second",
+			raw: `{"currency":"USD","normalized_currency":"USD","unit":"per_second",` +
+				`"tiers":[{"range_name":"Default","unit":"per_second","input_per_million_usd":0.0000330827}]}`,
+			wantField: "official_per_second_usd",
+			wantValue: 0.0000330827,
+			quotaType: 2,
+		},
+		{
+			name: "per_image",
+			raw: `{"currency":"USD","normalized_currency":"USD","unit":"per_image",` +
+				`"tiers":[{"range_name":"Default","unit":"per_image","input_per_million_usd":0.0030075}]}`,
+			wantField: "official_model_price",
+			wantValue: 0.0030075,
+			quotaType: 1,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			view, err := channelPricingOfficialView(tc.raw)
+			require.NoError(t, err)
+			price := channelInternalPrice{
+				quotaType:    tc.quotaType,
+				officialTier: view.tier,
+				officialUnit: view.unit,
+			}
+			entry := channelPriceDisplayView("优特-百炼", price)
+			if tc.wantField == "official_per_second_usd" {
+				assert.InDelta(t, tc.wantValue, entry.OfficialPerSecondUSD, 1e-12)
+				assert.Zero(t, entry.OfficialModelRatio)
+			} else {
+				assert.InDelta(t, tc.wantValue, entry.OfficialModelPrice, 1e-12)
+				assert.Zero(t, entry.OfficialModelRatio)
+			}
+		})
+	}
+}
+
 func TestChannelPricingOfficialViewIgnoresChannelPriceTiers(t *testing.T) {
 	// 10 CNY input / 30 CNY output per million tokens, converted to USD at 7.3,
 	// in the exact shape bailianOfficialPricing persists (Tiers empty).

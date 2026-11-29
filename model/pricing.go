@@ -592,14 +592,24 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 		entry.QuotaType = -1
 	}
 	if tier := price.officialTier; tier != nil {
+		// Older Bailian rows stored a per-image/per-second amount in
+		// InputPerMillionUSD while the tier unit already named the real
+		// dimension. Reading only PerUnitUSD made the channel-filtered plaza
+		// drop that basis and fall back to an unrelated global price. The
+		// stored raw components prove this is a single absolute amount, so it
+		// can be shown as a per-unit price without changing billing data.
+		perUnit := tier.PerUnitUSD
+		if perUnit == nil && moneyPositive(tier.InputPerMillionUSD) {
+			perUnit = tier.InputPerMillionUSD
+		}
 		switch price.officialUnit {
 		case "per_call", "per_image", "per_minute":
-			if tier.PerUnitUSD != nil {
-				entry.OfficialModelPrice = tier.PerUnitUSD.Float64()
+			if perUnit != nil {
+				entry.OfficialModelPrice = perUnit.Float64()
 			}
 		case "per_second":
-			if tier.PerUnitUSD != nil {
-				entry.OfficialPerSecondUSD = tier.PerUnitUSD.Float64()
+			if perUnit != nil {
+				entry.OfficialPerSecondUSD = perUnit.Float64()
 			}
 		default:
 			if moneyPositive(tier.InputPerMillionUSD) {

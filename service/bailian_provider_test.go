@@ -1137,6 +1137,90 @@ func TestBailianPageModelAliasesStripRoutingEnvelopes(t *testing.T) {
 	assert.Equal(t, "MiniMax Speech 2.8 HD", normalizeBailianPageModel("MiniMax Speech 2.8 HD"))
 }
 
+func TestBailianSeenChannelModelsIncludesOfficialPagePricedModels(t *testing.T) {
+	catalog := &BailianCatalog{
+		Region: BailianRegionBeijing,
+		Models: []BailianModel{{Model: "qwen-a"}},
+		officialPagePrices: map[BailianRegion]map[string][]BailianPriceRange{
+			BailianRegionBeijing: {
+				"minimax-m2.1": bailianCoverageTestPriceRanges("1"),
+			},
+		},
+	}
+
+	seen := BailianSeenChannelModels(catalog, []string{
+		"qwen-a", "MiniMax/MiniMax-M2.1", "not-priced-anywhere",
+	})
+	require.Equal(t, []string{"qwen-a", "MiniMax/MiniMax-M2.1"}, seen,
+		"an official-page priced model must stay active for lifecycle parity")
+}
+
+func TestBailianOfficialPricingUsesDimensionFromPriceType(t *testing.T) {
+	catalog := &BailianCatalog{
+		Region:    BailianRegionBeijing,
+		FetchedAt: time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC),
+		Models: []BailianModel{
+			{
+				Model:        "qwen3-asr-flash",
+				Capabilities: []string{"speech_recognition"},
+				Prices: []BailianPriceRange{{RangeName: "Default", Prices: []BailianPrice{
+					{Type: "asr_input_token", Price: "0.00022", PriceUnit: "每秒", Currency: "USD", PriceName: "ASR"},
+				}}},
+			},
+			{
+				Model: "qwen-image-3.0",
+				Prices: []BailianPriceRange{{RangeName: "Default", Prices: []BailianPrice{
+					{Type: "input_token", Price: "0.02", PriceUnit: "每张", Currency: "USD", PriceName: "输入图"},
+					{Type: "image_standard", Price: "0.18", PriceUnit: "每张", Currency: "USD", PriceName: "标准出图"},
+				}}},
+			},
+			{
+				Model: "qwen-audio-3.1-asr-flash",
+				Prices: []BailianPriceRange{{RangeName: "Default", Prices: []BailianPrice{
+					{Type: "input_token", Price: "0.8", PriceUnit: "元", Currency: "USD", PriceName: "输入"},
+					{Type: "output_token", Price: "2.7", PriceUnit: "元", Currency: "USD", PriceName: "输出"},
+				}}},
+			},
+		},
+	}
+
+	records := BailianPricingRecords(catalog, []string{
+		"qwen3-asr-flash", "qwen-image-3.0", "qwen-audio-3.1-asr-flash",
+	})
+	views := map[string]model.ChannelOfficialPricing{}
+	for _, record := range records {
+		var view model.ChannelOfficialPricing
+		require.NoError(t, common.Unmarshal([]byte(record.NormalizedPricing), &view))
+		views[record.ModelName] = view
+	}
+
+	asr := views["qwen3-asr-flash"]
+	require.Equal(t, "per_second", asr.Unit)
+	asrTier := bailianTestTiers(asr)[0]
+	require.Equal(t, "per_second", asrTier.Unit)
+	require.NotNil(t, asrTier.PerUnitUSD)
+	assert.InDelta(t, 0.00022, asrTier.PerUnitUSD.Float64(), 1e-12)
+	assert.Nil(t, asrTier.InputPerMillionUSD, "duration price must not be stored as a token price")
+	assert.Contains(t, asr.ReviewReasons, "duration-based audio requires task billing")
+
+	image := views["qwen-image-3.0"]
+	require.Equal(t, "per_image", image.Unit)
+	imageTier := bailianTestTiers(image)[0]
+	require.Equal(t, "per_image", imageTier.Unit)
+	require.NotNil(t, imageTier.PerUnitUSD)
+	assert.InDelta(t, 0.02, imageTier.PerUnitUSD.Float64(), 1e-12)
+	assert.Nil(t, imageTier.InputPerMillionUSD)
+
+	yuanToken := views["qwen-audio-3.1-asr-flash"]
+	yuanTier := bailianTestTiers(yuanToken)[0]
+	require.Equal(t, "per_1m_tokens", yuanTier.Unit)
+	require.NotNil(t, yuanTier.InputPerMillionUSD)
+	require.NotNil(t, yuanTier.OutputPerMillionUSD)
+	assert.InDelta(t, 0.8, yuanTier.InputPerMillionUSD.Float64(), 1e-12)
+	assert.InDelta(t, 2.7, yuanTier.OutputPerMillionUSD.Float64(), 1e-12)
+	assert.NotContains(t, yuanToken.ReviewReasons, "unsupported price unit: 元")
+}
+
 func TestBailianPricingRecordsIncludeOfficialPageOnlyModel(t *testing.T) {
 	catalog := &BailianCatalog{
 		ChannelID: 99,
