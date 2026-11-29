@@ -25,6 +25,22 @@ const listeners = new Set<() => void>()
 let timestamp = Date.now()
 let timer: ReturnType<typeof setTimeout> | undefined
 
+// 表达式来自模型配置，内容稳定但卡片每次重渲染都会重新编译。编译是纯函数，
+// 按表达式文本缓存结果，避免每次渲染重复解析同一条计费表达式。
+const compiledExpressionCache = new Map<
+  string,
+  ReturnType<typeof compileBillingExpression>
+>()
+
+function getCompiledExpression(expression: string) {
+  let compiled = compiledExpressionCache.get(expression)
+  if (!compiled) {
+    compiled = compileBillingExpression(expression)
+    compiledExpressionCache.set(expression, compiled)
+  }
+  return compiled
+}
+
 function refreshBillingTime(): void {
   timestamp = Date.now()
   listeners.forEach((listener) => listener())
@@ -66,7 +82,7 @@ export function useBillingTime(
   enabled = true
 ): number | undefined {
   const compiled =
-    expression && enabled ? compileBillingExpression(expression) : null
+    expression && enabled ? getCompiledExpression(expression) : null
   const needsTime =
     compiled?.status === 'ready' &&
     TIME_FUNCTIONS.some((name) => compiled.functions.has(name))

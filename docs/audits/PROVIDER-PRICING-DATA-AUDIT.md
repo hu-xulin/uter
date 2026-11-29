@@ -133,3 +133,66 @@
 - 上游失败按 1/2/4…60 分钟退避，避免无效重试刷屏；成功即清除退避。
 - 自动价格处于 review 状态时仍由硬门禁阻止计费，不需要人工点击审核即可保证安全。
 - Uter.api 在提供密钥后自动沿用同一套模型发现、分组价格同步与自动校对流程。
+
+## 8. 官方价来源覆盖复核（2026-11-30，HEAD `d3b29c7ee`）
+
+对官方 provider 页面的取价能力做实测复核，区分两种不同的抓取层次，避免把"已实现"误报成"未实现"。
+
+### 8.1 聚合定价页（每厂商一页列出全部模型）
+
+已全部实现，全部 14 个官方 provider 在 `service/vendor_official_pricing.go` 的 `vendorOfficialSources` 中登记，各自有解析函数（`service/vendor_official_pricing_parsers.go`）。2026-11-30 实测页面可达性：
+
+| 厂商 | 实测 URL | HTTP | 返回形态 | 解析器 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| Alibaba CN | `help.aliyun.com/zh/model-studio/model-pricing.md` | 200 | 真 Markdown | `fetchAlibabaOfficialReference` | 已实现 |
+| DeepSeek | `api-docs.deepseek.com/quick_start/pricing.md` | 200 | 真 Markdown | `fetchDeepSeekOfficialReference` | 已实现 |
+| Moonshot/Kimi | `platform.kimi.com/docs/pricing/chat.md` | 200 | 真 Markdown | `fetchKimiOfficialReference` | 已实现 |
+| MiniMax | `platform.minimax.io/docs/pricing/overview.md` | 200 | 真 Markdown | `fetchMinimaxOfficialReference` | 已实现 |
+| Z.AI | `docs.z.ai/guides/overview/pricing.md` | 200 | 真 Markdown | `fetchZaiOfficialReference` | 已实现 |
+| StepFun | `platform.stepfun.com/docs/zh/guides/pricing/details.md` | 200 | 真 Markdown | `fetchStepFunOfficialReference` | 已实现 |
+| Anthropic / OpenAI / Gemini | 各自 pricing 页 | 200 | Markdown | `fetchMarkdownTableOfficialReference` / `fetchGeminiOfficialReference` | 已实现 |
+| Alibaba Intl / ByteDance / Meta / AntLing / Tencent | 各自定价页 | 200 / 超时 | HTML / JS challenge | `fetchMarkdownTableOfficialReference` | 已实现，页面为非静态渲染 |
+
+`fetchOfficialPricingDocument` 在 HTML URL 上先探测同名 `.md`，只有响应确为 Markdown 才采用，否则回退原页面，避免把 404/HTML 当价格表解析。
+
+### 8.2 逐模型详情页（按具体模型名进入其 overview 页取完整维度）
+
+仅 Anthropic / OpenAI / Gemini 三家文档站提供这种结构，已实现（`vendorDetailProfiles` + `collectVendorModelDetailReferences`）。用户举例的 `platform.claude.com/docs/en/models/fable-5-2/overview` 已有夹具测试 `vendor_model_detail_test.go`。
+
+其余厂商实测**没有逐模型详情页结构**，因此没有可实现的抓取目标：
+
+- MiniMax：`/docs/pricing/models/text.md` 返回 `Page Not Found`；`llms.txt` 只列聚合定价页与模型介绍页，无 per-model 定价页。
+- Kimi：`llms.txt` 的价格项只有 `pricing/chat.md`、`pricing/batch.md` 等聚合页；`models.md` 是模型清单而非定价详情。
+- DeepSeek：`api/list-models.md` 是模型清单（API 元数据，无价格），价格集中在 `quick_start/pricing.md` 单页。
+- Alibaba / Z.AI / StepFun：价格在单个聚合页按小节列出，无独立 per-model 定价 URL。
+- ByteDance / Meta / AntLing / Tencent：`.md` 返回 HTML/JS challenge，属用户明确豁免的非静态页。
+
+结论：第 4 项要求的"按具体模型名进入详情页"在存在该结构的站点上已全部实现；无该结构的站点由 8.1 的聚合页解析覆盖全面价格。不新增无效 profile（否则只会抓到 404/HTML）。
+
+### 8.3 状态更正
+
+第 7 节"UterRoute、New API 兼容、Apiko：同步时自动把上游新模型加入渠道模型列表"已被手动选择红线取代。当前行为见 `docs/audits/UTER-MANUAL-MODEL-SELECTION-BOUNDARY-20261129.md`：已有模型列表即绝对边界，自动同步只更新已选模型的价格/状态，不扩大或缩小列表。
+
+## 9. 官方价打折 / 渠道价加价的处理方案（2026-11-30）
+
+针对"有的模型按官方价打折、有的按渠道价加价，官网/Models.dev/LiteLLM 价是否要写进渠道计费行"的问题，结论与依据如下。
+
+### 9.1 官方价打折与渠道价加价已由同一套规则引擎支持
+
+`service/channel_batch_pricing.go` 的 `BatchPricingOptions` 已提供三种基准与七种模式，可组合出两类销售策略：
+
+- 按官方价打折：`basis=official` + `mode=discount` / `multiply`（如 0.8 表示八折）。
+- 按渠道价加价：`basis=channel` + `mode=markup` / `add`（如 0.1 表示加价 10%）。
+- 混合场景（同一渠道不同模型）：用 `scope=models` 与 `selected_models` 分两组，分别为官方价组与渠道价组保存规则；`manualBatchPricingOptions` 会把规则限制在所选模型上，不越界。
+
+批量规则来自渠道创建/编辑面板保存的 `channels.settings.batch_pricing_config`，自动同步通过 `ScheduledBatchPricingOptions` 读取，价格变化时按同一规则重算销售价；手工填写的单模型价由 `manualModelPrice` 保护，不被覆盖。
+
+### 9.2 官网/Models.dev/LiteLLM 价不需要写入渠道计费价格行
+
+- 官网价（厂商官网、Models.dev、LiteLLM）进入 `resolveOfficialPrices`，是**展示层的划线参考价**，用于折扣角标；它按来源优先级 first-wins 合成，不允许跨源拼接维度。
+- 渠道计费行的官方基准来自**该渠道抓取到的官方价**：百炼帮助中心价写入 `NormalizedPricing.Tiers`（`PriceKind=OFFICIAL_LIST`），UterRoute 上游官方基准按同样形状落库。`resolveBatchBasePrice` 在 `basis=official` 时读取这些 `Tiers`，因此"按官网价打折"在渠道层已成立，无需把展示层参考价写进计费行。
+- 把展示层参考价接入计费会触发 `REFERENCE_PRICE_BILLING_NOT_AUTHORIZED` 门禁：比值推导价、历史快照等不是厂商公布的决定价，直接计费会发布猜测价格。该门禁属于既定红线，本轮不改。
+
+### 9.3 百炼渠道的一个界面约束（需运营知晓，未改代码）
+
+`web/src/features/channels/components/channel-pricing-panel.tsx` 在识别到百炼 base_url 时，强制把基准切到 `channel` 并禁用 `official` 选项。后端并没有禁用百炼的 `official` 基准（`resolveBatchBasePrice` 明确接受 `OFFICIAL_LIST`），因此"百炼按官方价打折"在后端可行、界面被隐藏。是否放开该选项属于产品交互变更，需用户明确授权后再改，本轮保持原状。

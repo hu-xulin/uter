@@ -14,7 +14,7 @@ GNU Affero General Public License for more details.
 You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /**
  * Tracks whether the page (or an inner scroll container) has been scrolled
@@ -27,13 +27,22 @@ import { useEffect, useState } from 'react'
  */
 export function useScrolled(threshold = 8): boolean {
   const [scrolled, setScrolled] = useState(false)
+  // 滚动是高频事件；只有布尔结果真正翻转时才提交 state，避免每次滚动帧
+  // 都触发订阅本 hook 的顶栏重渲染。
+  const scrolledRef = useRef(false)
 
   useEffect(() => {
     let frame = 0
 
+    const commit = (next: boolean) => {
+      if (scrolledRef.current === next) return
+      scrolledRef.current = next
+      setScrolled(next)
+    }
+
     const evaluate = () => {
       const y = window.scrollY || document.documentElement.scrollTop || 0
-      setScrolled(y > threshold)
+      commit(y > threshold)
     }
 
     const schedule = () => {
@@ -49,7 +58,7 @@ export function useScrolled(threshold = 8): boolean {
       if (target && target.scrollTop > threshold) {
         if (frame) window.cancelAnimationFrame(frame)
         frame = 0
-        setScrolled(true)
+        commit(true)
         return
       }
       schedule()

@@ -18,10 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, it } from 'vitest'
 
-import {
-  calculateTokenPrice,
-  getOfficialPresetTokenUSD,
-} from '../lib/price'
+import { calculateTokenPrice, getOfficialPresetTokenUSD } from '../lib/price'
 import type { PricingModel } from '../types'
 
 function tokenModel(overrides: Partial<PricingModel> = {}): PricingModel {
@@ -54,8 +51,16 @@ describe('official preset dimension prices', () => {
   })
 
   it('audio output official price keeps distinct base across presets', () => {
-    const cheap = { model_ratio: 1, audio_ratio: 1, audio_completion_ratio: 0.5 }
-    const pricey = { model_ratio: 4, audio_ratio: 1, audio_completion_ratio: 0.5 }
+    const cheap = {
+      model_ratio: 1,
+      audio_ratio: 1,
+      audio_completion_ratio: 0.5,
+    }
+    const pricey = {
+      model_ratio: 4,
+      audio_ratio: 1,
+      audio_completion_ratio: 0.5,
+    }
     expect(getOfficialPresetTokenUSD(cheap, 'audio_output')).toBeCloseTo(1)
     expect(getOfficialPresetTokenUSD(pricey, 'audio_output')).toBeCloseTo(4)
   })

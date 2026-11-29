@@ -32,6 +32,8 @@ import {
 interface PageTransitionProps {
   children: ReactNode
   className?: string
+  /** 内容密集页可用轻量入场（仅 opacity/transform），默认保持原模糊入场。 */
+  entrance?: 'default' | 'light'
 }
 
 export function PageTransition(props: PageTransitionProps) {
@@ -41,10 +43,15 @@ export function PageTransition(props: PageTransitionProps) {
     return <div className={props.className}>{props.children}</div>
   }
 
+  const variant =
+    props.entrance === 'light'
+      ? MOTION_VARIANTS.pageEnterLight
+      : MOTION_VARIANTS.pageEnter
+
   return (
     <motion.div
-      initial={MOTION_VARIANTS.pageEnter.initial}
-      animate={MOTION_VARIANTS.pageEnter.animate}
+      initial={variant.initial}
+      animate={variant.animate}
       transition={MOTION_TRANSITION.default}
       className={props.className}
     >

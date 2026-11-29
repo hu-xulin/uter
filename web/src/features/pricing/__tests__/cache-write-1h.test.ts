@@ -32,13 +32,21 @@ describe('official cache-write dimensions', () => {
   }
 
   it('maps 5m and 1h cache write to distinct official USD prices', () => {
-    expect(getOfficialPresetTokenUSD(official, 'create_cache')).toBeCloseTo(6.25)
-    expect(getOfficialPresetTokenUSD(official, 'create_cache_1h')).toBeCloseTo(10)
+    expect(getOfficialPresetTokenUSD(official, 'create_cache')).toBeCloseTo(
+      6.25
+    )
+    expect(getOfficialPresetTokenUSD(official, 'create_cache_1h')).toBeCloseTo(
+      10
+    )
   })
 
   it('returns NaN for 1h when the preset has no 1h ratio', () => {
     const without1h = { model_ratio: 2.5, create_cache_ratio: 1.25 }
-    expect(Number.isNaN(getOfficialPresetTokenUSD(without1h, 'create_cache_1h'))).toBe(true)
-    expect(getOfficialPresetTokenUSD(without1h, 'create_cache')).toBeCloseTo(6.25)
+    expect(
+      Number.isNaN(getOfficialPresetTokenUSD(without1h, 'create_cache_1h'))
+    ).toBe(true)
+    expect(getOfficialPresetTokenUSD(without1h, 'create_cache')).toBeCloseTo(
+      6.25
+    )
   })
 })

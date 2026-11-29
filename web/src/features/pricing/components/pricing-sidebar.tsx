@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { ChevronDown, Combine, Layers, RotateCcw } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -201,12 +201,46 @@ function FilterSection(props: FilterSectionProps) {
   )
 }
 
-export function PricingSidebar(props: PricingSidebarProps) {
+/**
+ * 每个渠道出现最多的供应商图标，预计算一次即可。原实现在 channelMarkOf 里
+ * 对每个渠道都全量遍历 models（O(渠道×模型)），在滚动触发的父级重渲染中
+ * 反复执行；这里改为一次 O(模型) 扫描。
+ */
+function buildChannelVendorIcons(models: PricingModel[]): Map<string, string> {
+  const perChannel = new Map<string, Map<string, number>>()
+  for (const model of models) {
+    if (!model.vendor_icon) continue
+    const icon = monoIconName(model.vendor_icon)
+    for (const channel of model.channels ?? []) {
+      let icons = perChannel.get(channel)
+      if (!icons) {
+        icons = new Map<string, number>()
+        perChannel.set(channel, icons)
+      }
+      icons.set(icon, (icons.get(icon) ?? 0) + 1)
+    }
+  }
+  const top = new Map<string, string>()
+  for (const [channel, icons] of perChannel) {
+    const winner = [...icons.entries()].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+    )[0]
+    if (winner) top.set(channel, winner[0])
+  }
+  return top
+}
+
+function PricingSidebarImpl(props: PricingSidebarProps) {
   const { t } = useTranslation()
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
   const quotaTypeLabels = getQuotaTypeLabels(t)
   const endpointTypeLabels = getEndpointTypeLabels(t)
+
+  const channelVendorIcons = useMemo(
+    () => buildChannelVendorIcons(props.models),
+    [props.models]
+  )
 
   // Vendors are ordered by how many models they publish (most models first),
   // so the largest providers surface at the top. Equal counts fall back to
@@ -317,17 +351,9 @@ export function PricingSidebar(props: PricingSidebarProps) {
     }
     const fixed = channelMarks[channel]
     if (fixed) return fixed
-    const vendorCounts = new Map<string, number>()
-    for (const model of props.models) {
-      if (!model.channels?.includes(channel) || !model.vendor_icon) continue
-      const icon = monoIconName(model.vendor_icon)
-      vendorCounts.set(icon, (vendorCounts.get(icon) ?? 0) + 1)
-    }
-    const topVendor = [...vendorCounts.entries()].sort(
-      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
-    )[0]
-    return topVendor ? (
-      getLobeIcon(topVendor[0], 16)
+    const topVendorIcon = channelVendorIcons.get(channel)
+    return topVendorIcon ? (
+      getLobeIcon(topVendorIcon, 16)
     ) : (
       <Layers className='size-4' aria-hidden='true' />
     )
@@ -502,3 +528,5 @@ export function PricingSidebar(props: PricingSidebarProps) {
     </aside>
   )
 }
+
+export const PricingSidebar = memo(PricingSidebarImpl)

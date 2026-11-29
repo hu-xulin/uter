@@ -292,29 +292,6 @@ export function getDiscountRatio(
 }
 
 /**
- * 折扣主维度 + 三级次级的复合比较器。主维度按 ratio 排序（方向由 dir 决定），
- * 同折扣依次按「发布时间新→旧 → 名称字母 → 版本号大→小」——这一整段次级
- * 正是 compareModelsForCard，复用保证卡片默认顺序与折扣排序口径一致。
- */
-function compareModelsByDiscount(
-  a: PricingModel,
-  b: PricingModel,
-  dir: 1 | -1,
-  officialPrices?: Record<string, Record<string, number>>,
-  selectedGroup?: string
-): number {
-  const ratioA = getDiscountRatio(a, officialPrices, selectedGroup)
-  const ratioB = getDiscountRatio(b, officialPrices, selectedGroup)
-  if (ratioA === undefined && ratioB === undefined) {
-    return compareModelsForCard(a, b)
-  }
-  if (ratioA === undefined) return 1
-  if (ratioB === undefined) return -1
-  if (ratioA !== ratioB) return dir * (ratioA - ratioB)
-  return compareModelsForCard(a, b)
-}
-
-/**
  * Sort models by specified option
  */
 export function sortModels(
@@ -325,15 +302,36 @@ export function sortModels(
 ): PricingModel[] {
   const sorted = [...models]
 
+  // 折扣比较器的主维度需要解析计费表达式，原实现放在 sort 的比较器里会被
+  // 调用 O(n log n) 次。预先为每个模型算一次 ratio，比较时只读 Map。
+  if (
+    sortBy === SORT_OPTIONS.DISCOUNT_LOW_TO_HIGH ||
+    sortBy === SORT_OPTIONS.DISCOUNT_HIGH_TO_LOW
+  ) {
+    const dir = sortBy === SORT_OPTIONS.DISCOUNT_LOW_TO_HIGH ? 1 : -1
+    const ratio = new Map<PricingModel, number | undefined>(
+      sorted.map((model) => [
+        model,
+        getDiscountRatio(model, officialPrices, selectedGroup),
+      ])
+    )
+    return sorted.sort((a, b) => {
+      const ratioA = ratio.get(a)
+      const ratioB = ratio.get(b)
+      if (ratioA === undefined && ratioB === undefined) {
+        return compareModelsForCard(a, b)
+      }
+      if (ratioA === undefined) return 1
+      if (ratioB === undefined) return -1
+      if (ratioA !== ratioB) return dir * (ratioA - ratioB)
+      return compareModelsForCard(a, b)
+    })
+  }
+
   switch (sortBy) {
     case SORT_OPTIONS.DISCOUNT_LOW_TO_HIGH:
-      return sorted.sort((a, b) =>
-        compareModelsByDiscount(a, b, 1, officialPrices, selectedGroup)
-      )
     case SORT_OPTIONS.DISCOUNT_HIGH_TO_LOW:
-      return sorted.sort((a, b) =>
-        compareModelsByDiscount(a, b, -1, officialPrices, selectedGroup)
-      )
+      break
     case SORT_OPTIONS.TIME_NEWEST_TO_OLDEST:
       return sorted.sort((a, b) =>
         compareModelsByTime(a, b, 'newest-to-oldest')

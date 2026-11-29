@@ -48,6 +48,13 @@ export const MOTION_VARIANTS = {
     },
     exit: { opacity: 0, y: -4, filter: 'blur(2px)' },
   },
+  // 内容密集页（如模型定价）使用：只动 opacity/transform，避免 filter 合成
+  // 在整棵大子树上造成首屏卡顿。符合设计系统「只动 transform/opacity」约束。
+  pageEnterLight: {
+    initial: { opacity: 0, y: 8 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: 0, y: -4 },
+  },
   fadeIn: {
     initial: { opacity: 0 },
     animate: { opacity: 1 },
