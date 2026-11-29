@@ -254,7 +254,7 @@ func FetchChannelUpstreamCatalog(c *gin.Context) {
 	}
 
 	result, fetchErr := service.FetchUpstreamConsoleCatalog(
-		c.Request.Context(), console.LoginURL, console.Username, password)
+		c.Request.Context(), channel.Type, console.LoginURL, console.Username, password)
 	if fetchErr != nil && result.Status == service.ConsoleStatusNotConfigured {
 		result.Status = service.ConsoleStatusLoginFailed
 	}

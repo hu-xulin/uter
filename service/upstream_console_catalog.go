@@ -19,6 +19,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/uter-ai/uter/constant"
 )
 
 // This file implements the SECONDARY upstream discovery path: logging into an
@@ -54,7 +56,19 @@ const (
 	ConsoleStatusUnsupported = "unsupported"
 )
 
-const bailianConsoleUnsupportedMessage = "Alibaba Bailian console uses Alibaba Cloud account login, which is not compatible with this console-login protocol. Use API Key + workspace endpoint as the source of truth."
+const (
+	bailianConsoleUnsupportedMessage = "Alibaba Bailian console uses Alibaba Cloud account login, which is not compatible with this console-login protocol. Use API Key + workspace endpoint as the source of truth."
+	unsupportedConsoleChannelMessage = "This channel type does not use the New API style console login protocol. Use API Key + base URL as the source of truth."
+)
+
+// upstreamConsoleCatalogProtocolSupported is the single source of truth for
+// the secondary console-login parser. Only Uter relay gateways expose the
+// /api/user/login + /api/models + /api/pricing contract this collector speaks.
+// Dedicated pricing channels such as Bailian must fail closed by channel type
+// even when their saved login URL happens to look like a gateway console.
+func upstreamConsoleCatalogProtocolSupported(channelType int) bool {
+	return constant.IsUterRelayProtocolChannelType(channelType)
+}
 
 // UpstreamConsoleCatalog is the result of a secondary login-based fetch. It is
 // intentionally read-only: it never mutates channel pricing. Operators compare
@@ -96,10 +110,10 @@ const (
 	upstreamPasswordV2IVBytes  = 12
 )
 
-// FetchUpstreamConsoleCatalog logs into loginURL (new-api compatible console)
-// with the supplied credentials and reads the model + price catalogue.
+// FetchUpstreamConsoleCatalog logs into loginURL when channelType uses the
+// New API style gateway console and reads the model + price catalogue.
 // password is plaintext in memory only (decrypted by the caller).
-func FetchUpstreamConsoleCatalog(ctx context.Context, loginURL, username, password string) (UpstreamConsoleCatalog, error) {
+func FetchUpstreamConsoleCatalog(ctx context.Context, channelType int, loginURL, username, password string) (UpstreamConsoleCatalog, error) {
 	result := UpstreamConsoleCatalog{
 		Status: ConsoleStatusNotConfigured,
 		Models: []string{}, Prices: []UpstreamConsolePrice{},
@@ -108,6 +122,20 @@ func FetchUpstreamConsoleCatalog(ctx context.Context, loginURL, username, passwo
 	// No credentials configured: this is not an error. The caller keeps the
 	// primary API Key + base_url result as the single source of truth.
 	if strings.TrimSpace(loginURL) == "" || strings.TrimSpace(username) == "" || password == "" {
+		return result, nil
+	}
+
+	// Reject by channel type before touching the network. URL-based checks are
+	// still kept below as a legacy fallback, but protocol ownership must not be
+	// guessed from a saved login URL.
+	if channelType == constant.ChannelTypeAli {
+		result.Status = ConsoleStatusUnsupported
+		result.Warnings = append(result.Warnings, bailianConsoleUnsupportedMessage)
+		return result, nil
+	}
+	if !upstreamConsoleCatalogProtocolSupported(channelType) {
+		result.Status = ConsoleStatusUnsupported
+		result.Warnings = append(result.Warnings, unsupportedConsoleChannelMessage)
 		return result, nil
 	}
 

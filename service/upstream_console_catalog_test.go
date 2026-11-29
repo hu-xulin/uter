@@ -18,6 +18,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/setting/system_setting"
 )
 
@@ -58,7 +59,7 @@ func TestFetchUpstreamConsoleCatalogNotConfiguredFallsBack(t *testing.T) {
 		{"https://console.example.com", "", "pass"},
 		{"https://console.example.com", "user", ""},
 	} {
-		result, err := FetchUpstreamConsoleCatalog(context.Background(), creds.url, creds.user, creds.pass)
+		result, err := FetchUpstreamConsoleCatalog(context.Background(), constant.ChannelTypeNewAPI, creds.url, creds.user, creds.pass)
 		require.NoError(t, err)
 		require.Equal(t, ConsoleStatusNotConfigured, result.Status)
 		require.False(t, result.LoginSucceeded)
@@ -72,6 +73,7 @@ func TestFetchUpstreamConsoleCatalogRejectsBailianConsoleProtocol(t *testing.T) 
 	// 协议。不能继续发注定失败的请求，更不能把失败笼统报成"密码错误"。
 	result, err := FetchUpstreamConsoleCatalog(
 		context.Background(),
+		constant.ChannelTypeNewAPI,
 		"https://bailian.console.aliyun.com/cn-beijing/model/market",
 		"operator",
 		"password",
@@ -83,10 +85,66 @@ func TestFetchUpstreamConsoleCatalogRejectsBailianConsoleProtocol(t *testing.T) 
 	require.Contains(t, result.Warnings[0], "workspace endpoint")
 }
 
+func TestUpstreamConsoleCatalogProtocolSupportedChannelTypes(t *testing.T) {
+	for _, channelType := range []int{
+		constant.ChannelTypeNewAPI,
+		constant.ChannelTypeUterAPI,
+		constant.ChannelTypeUterRoute,
+	} {
+		require.True(t, upstreamConsoleCatalogProtocolSupported(channelType), "channelType=%d", channelType)
+	}
+	for _, channelType := range []int{
+		constant.ChannelTypeOpenAI,
+		constant.ChannelTypeAli,
+		constant.ChannelTypeTaskPlugin,
+		0,
+	} {
+		require.False(t, upstreamConsoleCatalogProtocolSupported(channelType), "channelType=%d", channelType)
+	}
+}
+
+func TestFetchUpstreamConsoleCatalogRejectsUnsupportedChannelType(t *testing.T) {
+	allowLoopbackConsoleTest(t)
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	result, err := FetchUpstreamConsoleCatalog(
+		context.Background(), constant.ChannelTypeOpenAI, server.URL, "operator", "password")
+	require.NoError(t, err)
+	require.Equal(t, ConsoleStatusUnsupported, result.Status)
+	require.False(t, result.LoginSucceeded)
+	require.NotEmpty(t, result.Warnings)
+	require.Contains(t, result.Warnings[0], "channel type")
+	require.Zero(t, requests, "unsupported channel types must fail closed before any request")
+}
+
+func TestFetchUpstreamConsoleCatalogRejectsBailianChannelTypeWithGenericURL(t *testing.T) {
+	allowLoopbackConsoleTest(t)
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	result, err := FetchUpstreamConsoleCatalog(
+		context.Background(), constant.ChannelTypeAli, server.URL, "operator", "password")
+	require.NoError(t, err)
+	require.Equal(t, ConsoleStatusUnsupported, result.Status)
+	require.False(t, result.LoginSucceeded)
+	require.NotEmpty(t, result.Warnings)
+	require.Contains(t, result.Warnings[0], "workspace endpoint")
+	require.Zero(t, requests, "Bailian channel type must fail closed even with a generic URL")
+}
+
 func TestFetchUpstreamConsoleCatalogBlocksSSRF(t *testing.T) {
 	// A private/loopback target must be rejected before any login request.
 	result, err := FetchUpstreamConsoleCatalog(
-		context.Background(), "http://127.0.0.1:8080", "user", "pass")
+		context.Background(), constant.ChannelTypeNewAPI, "http://127.0.0.1:8080", "user", "pass")
 	require.Error(t, err)
 	require.Equal(t, ConsoleStatusLoginFailed, result.Status)
 }
@@ -193,7 +251,7 @@ func TestFetchUpstreamConsoleCatalogUsesEncryptedPassword(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result, err := FetchUpstreamConsoleCatalog(context.Background(), server.URL, "operator", password)
+	result, err := FetchUpstreamConsoleCatalog(context.Background(), constant.ChannelTypeUterAPI, server.URL, "operator", password)
 	require.NoError(t, err)
 	require.Equal(t, ConsoleStatusSuccess, result.Status)
 	require.True(t, loginSeen)
@@ -222,7 +280,7 @@ func TestFetchUpstreamConsoleCatalogFallsBackToPlaintextPassword(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result, err := FetchUpstreamConsoleCatalog(context.Background(), server.URL, "operator", "plain-password")
+	result, err := FetchUpstreamConsoleCatalog(context.Background(), constant.ChannelTypeNewAPI, server.URL, "operator", "plain-password")
 	require.NoError(t, err)
 	require.Equal(t, ConsoleStatusSuccess, result.Status)
 	require.True(t, loginSeen)
