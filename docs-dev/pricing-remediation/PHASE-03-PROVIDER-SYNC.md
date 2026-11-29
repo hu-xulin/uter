@@ -1,8 +1,9 @@
 # PHASE 03 — 供应商模型与价格同步
 
 状态：**PARTIALLY_BUILT**
-（Uter Route / 百炼 / Uter.api / New API 兼容已实现并通过本地测试；
-其余云厂商无公开价格接口或授权凭据，标记 EXTERNAL_BLOCKED，不伪造自动同步）
+（渠道计费价自动同步仅覆盖 Uter Route / 百炼 / Uter.api / New API 兼容；
+官网官方参考价与 Models.dev / LiteLLM 聚合预设价已实现后台预热和非阻塞回退，
+但只做展示参考，不会写入渠道计费价，也不会清除 `needs_review`）
 
 > 2026-11-23 状态更正：Apiko 已由 Uter.api 替代。运行时代码、路由、后台任务和
 > 渠道类型均已删除；仅保留 `apiko-` 价格来源前缀用于识别并审计历史价格行。
@@ -36,10 +37,26 @@ type UpstreamProviderAdapter interface {
 | 阿里百炼 | `/api/v1/models` 分页 | 解析 CNY 价格项并转 USD | 目录报价作为渠道价 | `BailianUpstreamSyncTask` | `service/bailian_provider.go` |
 | Uter.api | `/api/pricing`（需渠道 API Key） | 上游表达式 | 分组倍率后的渠道价 | 创建时 `SyncUterAPIChannelPricing`；定时走 `UterAPIUpstreamSyncTask` | `service/uterapi_catalog.go` |
 | New API 兼容 | `/api/pricing` | 仅在有绝对价时 | ratio 标记为 `CHANNEL_RATIO` | `GenericUpstreamSyncTask` | `service/generic_upstream_pricing.go` |
-| OpenAI / Anthropic / Gemini | 无授权价格接口 | 人工维护 | 人工 | 无 | EXTERNAL_BLOCKED |
-| Azure OpenAI | 区域/部署价需订阅 | 人工 | 人工 | 无 | EXTERNAL_BLOCKED |
-| AWS Bedrock | 定价页/需凭据 | 人工 | 人工 | 无 | EXTERNAL_BLOCKED |
-| 腾讯云 / 火山引擎 | 需账号或定价页 | 人工 | 人工 | 无 | EXTERNAL_BLOCKED |
+| OpenAI / Anthropic / Gemini | 官网定价页抓取参考价 | 官网价 / 聚合预设价 | 人工或渠道报价 | 官网参考价后台预热 | `service/vendor_official_pricing*.go` |
+| Azure OpenAI | 无公开部署价接口 | 人工或 LiteLLM 参考价 | 人工 | 官方参考价仅聚合回退 | `service/vendor_official_pricing_parsers.go` |
+| AWS Bedrock | 无公开凭据接口 | LiteLLM 参考价 | 人工 | 官方参考价仅聚合回退 | `service/vendor_official_pricing_parsers.go` |
+| 腾讯云 / 火山引擎 | 官网定价页抓取参考价 | 官网价 / LiteLLM 参考价 | 人工或渠道报价 | 官网参考价后台预热 | `service/vendor_official_pricing*.go` |
+
+### 2.1 官网官方价与聚合预设价
+
+`service/vendor_official_pricing.go` 与 `service/vendor_official_pricing_parsers.go`
+按运营商授权链接抓取官网定价页，解析 token、按秒、按张价格，并接入
+`resolveOfficialPrices()` 的显示参考价链：
+
+1. 模型厂商官网 / 厂商授权定价页；
+2. LiteLLM、Models.dev `api.json?type=all` 等聚合预设价，另有
+   `models.json?type=all` 用于别名归一；
+3. 当前选中的 models.dev / 官方倍率预设；
+4. 备用预设与上游渠道快照兜底。
+
+`PricingSource=channel` 的既有语义不变：渠道官方基准仍优先，新收集来源只填充缺口。
+抓取失败时 fail-closed，不使用旧价冒充新价；缓存 15 分钟，冷缓存由后台预热，
+`/api/pricing` 与「编辑渠道 → 获取价格」不会同步等待外部页面。
 
 ## 3. Uter.api 自动同步
 
