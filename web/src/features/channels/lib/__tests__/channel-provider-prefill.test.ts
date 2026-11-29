@@ -26,6 +26,7 @@ import {
 import {
   channelProviderGroupForTarget,
   channelProviderSecretOptionKey,
+  findProviderAPIKeySourceForGroup,
   readChannelProviderConnection,
   shouldUseProviderLoginURLAsBaseURL,
   resolveProviderAPIKeySource,
@@ -213,4 +214,41 @@ test('订阅多分组槽位按 id 合并分组与模式元数据', () => {
       mode: 'multi_to_single',
     },
   ])
+})
+
+describe('findProviderAPIKeySourceForGroup', () => {
+  const sources = [
+    {
+      optionKey: 'channel_provider.subscription.slot_slot-a_api_key',
+      maskLines: ['a****1'],
+      group: 'Claude-kiro',
+      mode: 'single',
+    },
+    {
+      optionKey: 'channel_provider.subscription.slot_slot-b_api_key',
+      maskLines: ['b****1'],
+      group: 'Codex Pro',
+      mode: 'batch',
+    },
+    {
+      optionKey: 'channel_provider.subscription.api_key',
+      maskLines: ['legacy****1'],
+      group: '',
+      mode: '',
+    },
+  ]
+
+  test('按上游分组 key 精确返回对应槽位来源', () => {
+    expect(
+      findProviderAPIKeySourceForGroup(sources, 'Codex Pro')?.optionKey
+    ).toBe('channel_provider.subscription.slot_slot-b_api_key')
+  })
+
+  test('空分组 key 返回 null，不猜测顶层密钥归属', () => {
+    expect(findProviderAPIKeySourceForGroup(sources, '')).toBeNull()
+  })
+
+  test('没有匹配的分组时返回 null，不回退到顶层旧密钥', () => {
+    expect(findProviderAPIKeySourceForGroup(sources, 'unknown')).toBeNull()
+  })
 })

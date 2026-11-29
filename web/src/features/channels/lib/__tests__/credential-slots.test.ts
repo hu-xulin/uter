@@ -53,7 +53,7 @@ describe('buildCredentialSlots', () => {
     const result = buildCredentialSlots(
       [row('eco', 'single', 'sk-a\nsk-b')],
       resolveGroup,
-      false
+      () => false
     )
     expect(result.slots).toEqual([
       { name: 'Uter.api-Claude-ecode', group: 'Claude-ecode', keys: ['sk-a'] },
@@ -65,7 +65,7 @@ describe('buildCredentialSlots', () => {
     const result = buildCredentialSlots(
       [row('eco', 'batch', 'sk-a\nsk-b\nsk-c')],
       resolveGroup,
-      false
+      () => false
     )
     expect(result.slots).toEqual([
       {
@@ -90,7 +90,7 @@ describe('buildCredentialSlots', () => {
     const result = buildCredentialSlots(
       [row('eco', 'multi_to_single', 'sk-a\nsk-b')],
       resolveGroup,
-      false
+      () => false
     )
     expect(result.slots).toEqual([
       {
@@ -108,7 +108,7 @@ describe('buildCredentialSlots', () => {
         row('std', 'single', 'sk-c'),
       ],
       resolveGroup,
-      false
+      () => false
     )
     expect(result.slots).toEqual([
       {
@@ -124,7 +124,7 @@ describe('buildCredentialSlots', () => {
     const withFallback = buildCredentialSlots(
       [row('eco', 'single', '')],
       resolveGroup,
-      true
+      () => true
     )
     expect(withFallback.slots).toEqual([
       { name: 'Uter.api-Claude-ecode', group: 'Claude-ecode', keys: [] },
@@ -135,17 +135,48 @@ describe('buildCredentialSlots', () => {
     const withoutFallback = buildCredentialSlots(
       [row('eco', 'single', '')],
       resolveGroup,
-      false
+      () => false
     )
     expect(withoutFallback.hasMissingKey).toBe(true)
     expect(withoutFallback.empty).toBe(false)
+  })
+
+  test('saved-key fallback is matched per group, not globally', () => {
+    // 系统设置里只有 Claude-ecode 分组存了密钥，Claude-max 没有。
+    // 两行都留空时，只有 ecode 可以回退；max 必须报错，不能被 ecode 的
+    // 密钥兜底放行（后端 SlotForGroup 同样按分组精确匹配）。
+    const savedGroups = new Set(['Claude-ecode'])
+    const hasSavedKeyForGroup = (group: string) => savedGroups.has(group)
+
+    const result = buildCredentialSlots(
+      [row('eco', 'single', ''), row('std', 'single', '')],
+      resolveGroup,
+      hasSavedKeyForGroup
+    )
+    expect(result.slots).toEqual([
+      { name: 'Uter.api-Claude-ecode', group: 'Claude-ecode', keys: [] },
+      { name: 'Uter.api-Claude-max', group: 'Claude-max', keys: [] },
+    ])
+    expect(result.hasMissingKey).toBe(true)
+    expect(result.empty).toBe(false)
+  })
+
+  test('all groups with a saved key can leave the key box empty', () => {
+    const hasSavedKeyForGroup = () => true
+    const result = buildCredentialSlots(
+      [row('eco', 'single', ''), row('std', 'single', '')],
+      resolveGroup,
+      hasSavedKeyForGroup
+    )
+    expect(result.hasMissingKey).toBe(false)
+    expect(result.empty).toBe(false)
   })
 
   test('rows without a chosen group are ignored', () => {
     const result = buildCredentialSlots(
       [row('', 'single', 'sk-a')],
       resolveGroup,
-      false
+      () => false
     )
     expect(result.empty).toBe(true)
     expect(result.slots).toEqual([])

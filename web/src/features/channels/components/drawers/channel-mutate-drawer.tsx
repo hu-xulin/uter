@@ -235,6 +235,7 @@ import {
 import {
   channelProviderGroupForTarget,
   channelProviderSecretOptionKey,
+  findProviderAPIKeySourceForGroup,
   readChannelProviderConnection,
   resolveProviderAPIKeySources,
   shouldUseProviderLoginURLAsBaseURL,
@@ -256,10 +257,7 @@ import {
   collectInvalidStatusCodeEntries,
   collectNewDisallowedStatusCodeRedirects,
 } from '../../lib/status-code-risk-guard'
-import {
-  readChannelProviderKeyMask,
-  readSubscriptionKeyMask,
-} from '../../lib/subscription-credential-mask'
+import { readChannelProviderKeyMask } from '../../lib/subscription-credential-mask'
 import {
   assessBaseUrlTrust,
   nextTaskPluginBaseUrl,
@@ -630,6 +628,9 @@ export function ChannelMutateDrawer({
     createCredentialSlot(),
   ])
   const [uterapiGroupName, setUterapiGroupName] = useState('')
+  // 记录每个槽位里当前密钥是否由「选择分组自动填入」写入，避免切换分组时
+  // 覆盖用户手工输入；由自动填入按钮/分组选择写入时则允许随分组更新。
+  const autoFilledGroupBySlot = useRef<Record<string, string>>({})
   const isBailianTarget =
     providerTarget?.kind === 'builtin' &&
     providerTarget.type === CHANNEL_TYPE_ALI
@@ -646,8 +647,14 @@ export function ChannelMutateDrawer({
   const systemOptionsQuery = useSystemOptions(
     open && isProviderManagedCredentialTarget
   )
-  const subscriptionKeyMask = useMemo(
-    () => readSubscriptionKeyMask(systemOptionsQuery.data?.data),
+  // 系统设置里每个上游分组各存一把密钥；提示区与提交兜底都必须按分组取
+  // 对应来源，不能把所有分组的密钥汇总后来判断或用。
+  const subscriptionKeySources = useMemo(
+    () =>
+      resolveProviderAPIKeySources(
+        systemOptionsQuery.data?.data,
+        'subscription'
+      ),
     [systemOptionsQuery.data]
   )
   const featuredKeyMask = useMemo(
@@ -1874,43 +1881,30 @@ export function ChannelMutateDrawer({
           shouldValidate: true,
         })
       }
+      // Uter.api 的密钥按分组在身份验证区选择后揭示填入；这个按钮只负责
+      // 填入 API 地址，不预先展开所有分组槽位。
+      if (providerTarget?.kind === 'uterapi') {
+        if (!connection.apiUrl) {
+          toast.error(
+            t('No saved API address for this provider in System Settings')
+          )
+          return
+        }
+        toast.success(t('API address filled from System Settings'))
+        return
+      }
       // 没有已存密钥时只填明文，不弹无意义的验证对话框。
       if (apiKeySources.length === 0) {
         toast.success(t('Credentials filled from System Settings'))
         return
       }
-      if (providerTarget?.kind === 'uterapi') {
-        // 订阅的每个上游分组各存一把密钥；proof 绑定单 key，逐个揭示后
-        // 生成一条带分组的凭证槽位，否则服务端 SlotForGroup 匹配不到。
-        const filled: CredentialSlot[] = []
-        for (const source of apiKeySources) {
-          const revealed = await handleRevealProviderCredential(
-            source.optionKey
-          )
-          if (revealed === null) return
-          if (!revealed.trim()) continue
-          const mode: CredentialKeyMode =
-            source.mode === 'batch' || source.mode === 'multi_to_single'
-              ? source.mode
-              : 'single'
-          filled.push({
-            ...createCredentialSlot(
-              source.group ? `Uter.api-${source.group}` : '',
-              mode
-            ),
-            keysText: revealed,
-          })
-        }
-        if (filled.length > 0) setCredentialSlots(filled)
-      } else {
-        // Uter Route / 百炼不区分上游分组：只揭示第一条并填入主 key。
-        const revealed = await handleRevealProviderCredential(
-          apiKeySources[0].optionKey
-        )
-        if (revealed === null) return
-        if (revealed.trim()) {
-          form.setValue('key', revealed, { shouldDirty: true })
-        }
+      // Uter Route / 百炼不区分上游分组：只揭示第一条并填入主 key。
+      const revealed = await handleRevealProviderCredential(
+        apiKeySources[0].optionKey
+      )
+      if (revealed === null) return
+      if (revealed.trim()) {
+        form.setValue('key', revealed, { shouldDirty: true })
       }
       toast.success(t('Credentials filled from System Settings'))
     } finally {
@@ -1984,6 +1978,60 @@ export function ChannelMutateDrawer({
     handleRevealProviderCredential,
     t,
   ])
+
+  // 选择 Uter.api 分组时，把系统设置里该分组已保存的密钥揭示后填入当前槽位。
+  // 明文只能经二次验证取得；没有该分组的密钥时保持为空（后端仍按既有契约
+  // 使用已保存密钥）。用户手工输入的密钥绝不覆盖。
+  const handleCredentialGroupChange = useCallback(
+    async (slotId: string, groupName: string, index: number) => {
+      setCredentialSlots((current) =>
+        current.map((row) => (row.id === slotId ? { ...row, groupName } : row))
+      )
+      if (index === 0) setUterapiGroupName(groupName)
+
+      const group = uterapiGroupSlots.find(
+        (slot) => slot.name === groupName
+      )?.group
+      if (!group || sensitiveLocked) return
+
+      const slot = credentialSlots.find((row) => row.id === slotId)
+      if (slot?.keysText.trim() && !autoFilledGroupBySlot.current[slotId]) {
+        return
+      }
+
+      const options = systemOptionsQuery.data?.data
+      if (!options) return
+      const source = findProviderAPIKeySourceForGroup(
+        resolveProviderAPIKeySources(options, 'subscription'),
+        group
+      )
+      if (!source) return
+
+      const revealed = await handleRevealProviderCredential(source.optionKey)
+      if (revealed === null || !revealed.trim()) return
+
+      setCredentialSlots((current) =>
+        current.map((row) =>
+          row.id === slotId ? { ...row, groupName, keysText: revealed } : row
+        )
+      )
+      autoFilledGroupBySlot.current[slotId] = groupName
+      if (index === 0) {
+        form.setValue('key', splitKeyLines(revealed)[0] ?? '', {
+          shouldDirty: true,
+          shouldValidate: true,
+        })
+      }
+    },
+    [
+      credentialSlots,
+      form,
+      handleRevealProviderCredential,
+      sensitiveLocked,
+      systemOptionsQuery.data,
+      uterapiGroupSlots,
+    ]
+  )
 
   // Ordinary edits use the saved channel. Advanced Custom retains its existing
   // preview path, and a provider reselected on the picker switches to preview
@@ -2788,7 +2836,10 @@ export function ChannelMutateDrawer({
             uterapiGroupSlots.find(
               (candidate) => candidate.name === groupName
             ) ?? null,
-          subscriptionKeyMask.length > 0
+          // 兜底密钥按分组精确匹配：别的分组存了密钥不能给本行放行。
+          (group) =>
+            findProviderAPIKeySourceForGroup(subscriptionKeySources, group) !==
+            null
         )
         // A row with no key may still fall back to the saved server key. Only
         // block when no group was chosen at all, or a row has neither a key nor
@@ -3019,7 +3070,7 @@ export function ChannelMutateDrawer({
       pricingReadinessQuery.data,
       pricingRows,
       credentialSlots,
-      subscriptionKeyMask,
+      subscriptionKeySources,
       uterapiGroupSlots,
       openAdvancedBlock,
       t,
@@ -5170,23 +5221,6 @@ export function ChannelMutateDrawer({
   const connectionSection = (
     <div className='scroll-mt-4'>
       <ChannelApiAccessSection>
-        {providerGroup && (
-          <div className='mb-4 flex justify-end'>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={sensitiveLocked || autoFillingCredentials === true}
-              data-testid='credentials-autofill-button'
-              onClick={() => void handleAutoFillCredentials()}
-            >
-              <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
-              {autoFillingCredentials === true
-                ? t('Fetching...')
-                : t('Auto fill from settings')}
-            </Button>
-          </div>
-        )}
         {CHANNEL_TYPE_WARNINGS[currentType] && (
           <Alert>
             <AlertDescription>
@@ -5987,6 +6021,25 @@ export function ChannelMutateDrawer({
             )}
 
             <ChannelAuthSection>
+              {providerGroup && (
+                <div className='flex justify-end'>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    disabled={
+                      sensitiveLocked || autoFillingCredentials === true
+                    }
+                    data-testid='credentials-autofill-button'
+                    onClick={() => void handleAutoFillCredentials()}
+                  >
+                    <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+                    {autoFillingCredentials === true
+                      ? t('Fetching...')
+                      : t('Auto fill API credentials from settings')}
+                  </Button>
+                </div>
+              )}
               {!isEditing && providerTarget?.kind !== 'uterapi' && (
                 <FormField
                   control={form.control}
@@ -6055,6 +6108,28 @@ export function ChannelMutateDrawer({
                         'Add one row per group. Each group can use a different key mode; every key is entered on its own line below.'
                       )}
                     </p>
+                    <FormField
+                      control={form.control}
+                      name='base_url'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('API address')}</FormLabel>
+                          <FormControl>
+                            <Input
+                              mono
+                              placeholder={t('Enter API address')}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            {t(
+                              'Save the address in System Settings and use Auto fill from settings above, or enter it manually.'
+                            )}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                     {credentialSlots.map((slot, index) => {
                       const groupLabel =
                         uterapiGroupSlots.find(
@@ -6092,17 +6167,13 @@ export function ChannelMutateDrawer({
                             </Label>
                             <Select
                               value={slot.groupName}
-                              onValueChange={(value) => {
-                                const groupName = value ?? ''
-                                setCredentialSlots((current) =>
-                                  current.map((row) =>
-                                    row.id === slot.id
-                                      ? { ...row, groupName }
-                                      : row
-                                  )
+                              onValueChange={(value) =>
+                                void handleCredentialGroupChange(
+                                  slot.id,
+                                  value ?? '',
+                                  index
                                 )
-                                if (index === 0) setUterapiGroupName(groupName)
-                              }}
+                              }
                               items={uterapiGroupSlots.map((candidate) => ({
                                 value: candidate.name,
                                 label: candidate.label,
@@ -6203,6 +6274,8 @@ export function ChannelMutateDrawer({
                                       : row
                                   )
                                 )
+                                // 用户手工改过密钥后，切换分组不再覆盖它。
+                                delete autoFilledGroupBySlot.current[slot.id]
                                 if (index === 0) {
                                   // Model fetch / connection validation read
                                   // form.key, so mirror the first key of row 1.
@@ -6224,7 +6297,16 @@ export function ChannelMutateDrawer({
                                   'Selected group: {{group}}. Leave empty to use the saved Uter.api subscription keys below.',
                                   { group: groupLabel }
                                 ),
-                                subscriptionKeyMask,
+                                // 一个分组只对应系统设置里的一把密钥：按当前
+                                // 槽位选中的分组精确匹配，不展示别的分组密钥。
+                                // 未选分组或该分组没有已存密钥时不提示。
+                                findProviderAPIKeySourceForGroup(
+                                  subscriptionKeySources,
+                                  uterapiGroupSlots.find(
+                                    (candidate) =>
+                                      candidate.name === slot.groupName
+                                  )?.group ?? ''
+                                )?.maskLines ?? [],
                                 'uterapi-subscription-key-hint'
                               )}
                           </div>

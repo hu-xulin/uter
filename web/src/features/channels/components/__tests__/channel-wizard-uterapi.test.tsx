@@ -22,11 +22,13 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { CHANNEL_TYPE_UTER_API } from '../../constants'
@@ -138,6 +140,46 @@ test('Uter.api 未选分组直接创建：报错并跳回连接步骤，不发�
 test('Uter.api 选了分组但密钥为空：报错且不发请求', async () => {
   const user = userEvent.setup()
   mocks = setupWizardApiMocks({ providerCredentialMasks: {} })
+  await pickUterApi(user)
+  await pickGroup(user, 'Claude Standard')
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'Enter an API key for every group, or leave it empty to use the saved key'
+    )
+  )
+  expect(mocks.postSpy).not.toHaveBeenCalled()
+})
+
+test('其他分组有已存密钥不能给当前分组的留空行兜底', async () => {
+  const user = userEvent.setup()
+  // 系统设置里只有 Claude-kiro 分组存了密钥；所选的 Claude-max 没有。
+  mocks = setupWizardApiMocks({
+    extraGet: (url) => {
+      if (url === '/api/option/') {
+        return [
+          {
+            key: 'ChannelProviderCredentialMasks',
+            value: JSON.stringify({
+              subscription: {
+                slots: [{ id: 'slot-kiro', api_key: 'sk-kiro****1' }],
+              },
+            }),
+          },
+          {
+            key: 'channel_provider.subscription.credential_slots',
+            value: JSON.stringify([
+              { id: 'slot-kiro', group: 'Claude-kiro', mode: 'single' },
+            ]),
+          },
+        ]
+      }
+      return undefined
+    },
+  })
   await pickUterApi(user)
   await pickGroup(user, 'Claude Standard')
 
@@ -434,4 +476,200 @@ test('Uter.api 编辑态走 PUT 更新：无分组 UI、保留 Base URL 与 Key 
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(mocks.putSpy).toHaveBeenCalled())
   expect(mocks.postSpy).not.toHaveBeenCalled()
+})
+
+// ── 选择分组后自动填入该分组已保存的密钥 ────────────────────────
+
+/** 在系统设置里给 Claude-kiro / Claude-max 各配一把已存密钥，并打通 step-up 揭示。 */
+function setupGroupKeyAutofillMocks() {
+  mocks = setupWizardApiMocks({
+    extraGet: (url) => {
+      if (url === '/api/verify/methods') {
+        return {
+          scope: 'channel.credential.read',
+          methods: [{ method: 'password', available: true }],
+          oauth_providers: [],
+          password_encryption_enabled: false,
+        }
+      }
+      if (url === '/api/option/') {
+        return [
+          {
+            key: 'ChannelProviderCredentialMasks',
+            value: JSON.stringify({
+              subscription: {
+                slots: [
+                  { id: 'slot-kiro', api_key: 'sk-kiro****1' },
+                  { id: 'slot-max', api_key: 'sk-max****2' },
+                ],
+              },
+            }),
+          },
+          {
+            key: 'channel_provider.subscription.credential_slots',
+            value: JSON.stringify([
+              { id: 'slot-kiro', group: 'Claude-kiro', mode: 'single' },
+              { id: 'slot-max', group: 'Claude-max', mode: 'single' },
+            ]),
+          },
+        ]
+      }
+      return undefined
+    },
+  })
+  mocks.postSpy.mockImplementation(async (url: string) => {
+    if (url === '/api/verify') {
+      return {
+        data: {
+          success: true,
+          data: {
+            proof_token: 'proof-group-key',
+            scope: 'channel.credential.read',
+            method: 'password',
+            expires_at: Math.floor(Date.now() / 1000) + 60,
+          },
+        },
+      } as never
+    }
+    if (String(url).includes('/reveal')) {
+      return {
+        data: {
+          success: true,
+          data: { key: 'slot', value: 'sk-kiro-real-key' },
+        },
+      } as never
+    }
+    return { data: { success: true, data: { created: 1 } } } as never
+  })
+}
+
+async function verifyAndWaitForKey(
+  user: ReturnType<typeof userEvent.setup>,
+  expected: string
+) {
+  const dialogs = await screen.findAllByRole('dialog')
+  const dialog = dialogs.at(-1) as HTMLElement
+  const password = dialog.querySelector('input[type="password"]')
+  await user.type(password as HTMLInputElement, 'login-password')
+  await user.click(within(dialog).getByRole('button', { name: 'Verify' }))
+  await waitFor(() =>
+    expect(screen.getByLabelText('API keys')).toHaveValue(expected)
+  )
+}
+
+test('选择分组后自动填入该分组在系统设置中保存的 API 密钥', async () => {
+  const user = userEvent.setup()
+  setupGroupKeyAutofillMocks()
+  await pickUterApi(user)
+
+  await pickGroup(user, 'Claude Economy')
+
+  await verifyAndWaitForKey(user, 'sk-kiro-real-key')
+  expect(api.post).toHaveBeenCalledWith(
+    '/api/option/channel-provider/channel_provider.subscription.slot_slot-kiro_api_key/reveal',
+    undefined,
+    expect.anything()
+  )
+})
+
+test('用户已手工输入密钥时切换分组不覆盖已有内容', async () => {
+  const user = userEvent.setup()
+  setupGroupKeyAutofillMocks()
+  await pickUterApi(user)
+  typeKeys('sk-my-manual-key')
+
+  await pickGroup(user, 'Claude Economy')
+
+  expect(screen.getByLabelText('API keys')).toHaveValue('sk-my-manual-key')
+  expect(mocks.postSpy).not.toHaveBeenCalledWith(
+    '/api/verify',
+    expect.anything(),
+    expect.anything()
+  )
+})
+
+test('已存密钥提示只显示所选分组对应的那一把，不列出其他分组的密钥', async () => {
+  const user = userEvent.setup()
+  setupGroupKeyAutofillMocks()
+  await pickUterApi(user)
+
+  // 未选分组时不能把系统设置里所有分组的密钥列出来。
+  const hintBefore = screen.queryByTestId('uterapi-subscription-key-hint')
+  expect(hintBefore?.textContent ?? '').not.toContain('sk-kiro****1')
+  expect(hintBefore?.textContent ?? '').not.toContain('sk-max****2')
+
+  await pickGroup(user, 'Claude Economy')
+
+  const hint = await screen.findByTestId('uterapi-subscription-key-hint')
+  expect(hint.textContent).toContain('1. sk-kiro****1')
+  expect(hint.textContent).not.toContain('sk-max****2')
+
+  // 先完成揭示验证，关闭对话框后再切到另一个分组。
+  await verifyAndWaitForKey(user, 'sk-kiro-real-key')
+  await pickGroup(user, 'Claude Standard')
+  const switched = await screen.findByTestId('uterapi-subscription-key-hint')
+  expect(switched.textContent).toContain('1. sk-max****2')
+  expect(switched.textContent).not.toContain('sk-kiro****1')
+})
+
+test('系统设置中没有所选分组的密钥时不填入也不弹验证框', async () => {
+  const user = userEvent.setup()
+  // 默认 mocks 只有顶层 subscription.api_key，没有分组槽位元数据。
+  await pickUterApi(user)
+
+  await pickGroup(user, 'Claude Economy')
+
+  expect(screen.getByLabelText('API keys')).toHaveValue('')
+  expect(mocks.postSpy).not.toHaveBeenCalledWith(
+    '/api/verify',
+    expect.anything(),
+    expect.anything()
+  )
+})
+
+test('Uter.api 自动填入按钮位于身份验证区，点击后只填入 API 地址', async () => {
+  const user = userEvent.setup()
+  mocks = setupWizardApiMocks({
+    extraGet: (url) => {
+      if (url === '/api/option/') {
+        return [
+          {
+            key: 'ChannelProviderCredentialMasks',
+            value: JSON.stringify({
+              subscription: { api_key: 'sub-key****1' },
+            }),
+          },
+          {
+            key: 'channel_provider.subscription.api_url',
+            value: 'https://uter-api.example.com',
+          },
+        ]
+      }
+      return undefined
+    },
+  })
+  await pickUterApi(user)
+
+  // 按钮必须位于身份验证区，而不是连接区最上方。
+  const authSection = screen.getByRole('heading', {
+    name: 'Authentication',
+  }).parentElement?.parentElement
+  const button = screen.getByTestId('credentials-autofill-button')
+  expect(authSection).not.toBeNull()
+  expect(authSection).toContainElement(button)
+  expect(screen.getByLabelText('API address')).toHaveValue('')
+
+  await user.click(button)
+
+  await waitFor(() =>
+    expect(screen.getByLabelText('API address')).toHaveValue(
+      'https://uter-api.example.com'
+    )
+  )
+  // Uter.api 下按钮只填地址：不弹验证框、不预先展开分组密钥槽位。
+  expect(mocks.postSpy).not.toHaveBeenCalledWith(
+    '/api/verify',
+    expect.anything(),
+    expect.anything()
+  )
 })

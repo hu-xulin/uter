@@ -191,3 +191,16 @@ export function resolveProviderAPIKeySource(
 ): ProviderAPIKeySource | null {
   return resolveProviderAPIKeySources(options, group)[0] ?? null
 }
+
+/**
+ * 找到系统设置里保存了指定上游分组密钥的来源，供选择分组时自动填入。
+ * 分组 key 为空或没有槽位元数据时返回 null：顶层旧密钥没有分组归属，
+ * fail-closed 不猜测它属于哪个分组，也不把别的分组密钥填进来。
+ */
+export function findProviderAPIKeySourceForGroup(
+  sources: ProviderAPIKeySource[],
+  group: string
+): ProviderAPIKeySource | null {
+  if (!group) return null
+  return sources.find((source) => source.group === group) ?? null
+}

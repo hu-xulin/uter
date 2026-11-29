@@ -134,7 +134,7 @@ export function ChannelConsoleCredentialsSection(props: Props) {
               <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
               {props.autoFilling === true
                 ? t('Fetching...')
-                : t('Auto fill from settings')}
+                : t('Auto fill console login from settings')}
             </Button>
           ) : null}
         </div>

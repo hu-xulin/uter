@@ -1994,17 +1994,9 @@ test('Uter.api fetch-prices step shows the selected group official and channel p
   await user.click(
     await screen.findByRole('option', { name: 'Claude Standard' })
   )
-  const selectedGroupHint = await screen.findByText(
-    /Selected group: Claude Standard\. Leave empty to use the saved Uter\.api subscription keys below\./
-  )
-  expect(selectedGroupHint).toBeVisible()
-  const savedKeyHint = await screen.findByTestId(
-    'uterapi-subscription-key-hint'
-  )
-  expect(savedKeyHint.textContent).toContain(
-    'Selected group: Claude Standard. Leave empty to use the saved Uter.api subscription keys below.'
-  )
-  expect(savedKeyHint.textContent).toContain('1. sub-key****one')
+  // 顶层旧密钥没有分组归属，fail-closed：不在分组提示区列出，
+  // 也不把无归属密钥当成所选分组的密钥展示。
+  expect(screen.queryByTestId('uterapi-subscription-key-hint')).toBeNull()
   await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
   expect(await screen.findByText('claude-preview')).toBeVisible()
   expect(screen.getByText('$10.0000 / $50.0000')).toBeVisible()

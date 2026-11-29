@@ -235,10 +235,17 @@ test('系统设置无保存凭证时点击自动获取给出明确提示，不�
       expect.anything()
     )
   )
-  // 两个区块的自动获取按钮都停留在初始态（没有进入 Fetching...）。
+  // 两个区块的自动获取按钮都停留在初始态，且文案区分了各自用途。
   expect(
-    screen.getAllByRole('button', { name: 'Auto fill from settings' })
-  ).toHaveLength(2)
+    screen.getByRole('button', {
+      name: 'Auto fill API credentials from settings',
+    })
+  ).toBeVisible()
+  expect(
+    screen.getByRole('button', {
+      name: 'Auto fill console login from settings',
+    })
+  ).toBeVisible()
 })
 
 test('Uter Route 身份验证自动获取：输密码后填入独立 API 地址与 API Key', async () => {

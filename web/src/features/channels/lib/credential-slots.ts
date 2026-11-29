@@ -66,13 +66,16 @@ export type BuildCredentialSlotsResult = {
  *   multi-key channel and rotates between the keys.
  *
  * A row with no keys still produces a slot with an empty key list: the server
- * fills it from the saved Uter.api subscription key (which is never exposed to
- * the browser). This is why `hasMissingKey` is separate from `empty`.
+ * fills it from the saved Uter.api subscription key for that exact group
+ * (never exposed to the browser). The fallback check is group-aware: a key
+ * saved for one group must never make another group's empty row valid, which
+ * mirrors the backend SlotForGroup matching. `hasMissingKey` stays separate
+ * from `empty`.
  */
 export function buildCredentialSlots(
   rows: CredentialSlot[],
   resolveGroup: (groupName: string) => { name: string; group: string } | null,
-  hasSavedKey: boolean
+  hasSavedKeyForGroup: (group: string) => boolean
 ): BuildCredentialSlotsResult {
   const slots: UterAPIKeySlot[] = []
   let hasMissingKey = false
@@ -84,7 +87,8 @@ export function buildCredentialSlots(
     usableRows += 1
     const keys = splitCredentialKeys(row.keysText)
     if (keys.length === 0) {
-      hasMissingKey = true
+      // 只有该分组自己有已存密钥才能真正回退；其他分组的密钥不算兜底。
+      if (!hasSavedKeyForGroup(target.group)) hasMissingKey = true
       slots.push({ name: target.name, group: target.group, keys: [] })
       continue
     }
@@ -107,7 +111,7 @@ export function buildCredentialSlots(
 
   return {
     slots,
-    hasMissingKey: hasMissingKey && !hasSavedKey,
-    empty: usableRows === 0 || (slots.length === 0 && !hasSavedKey),
+    hasMissingKey,
+    empty: usableRows === 0,
   }
 }
