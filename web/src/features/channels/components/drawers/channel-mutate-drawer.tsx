@@ -144,8 +144,10 @@ import {
   fetchModels,
   getAllModels,
   getChannel,
+  getChannelBatchPricingConfig,
   getChannelDefaultBaseURLs,
   getChannelModelPricing,
+  getChannelPricingSchedule,
   getChannelUpstreamReconciliation,
   getGroups,
   getPrefillGroups,
@@ -156,7 +158,9 @@ import {
   syncUterRouteUpstream,
   refreshBailianCatalog,
   refreshCodexCredential,
+  saveChannelBatchPricingConfig,
   saveChannelUpstreamConsoleCredentials,
+  setChannelPricingSchedule,
   syncChannelUpstreamPrices,
   updateChannel,
 } from '../../api'
@@ -601,6 +605,7 @@ export function ChannelMutateDrawer({
       setDraftChannelId(null)
       draftChannelIdRef.current = null
       draftPromiseRef.current = null
+      draftProviderRef.current = null
       setDraftSetupState('idle')
       setDraftSetupError(null)
       autoDraftRef.current = false
@@ -619,6 +624,12 @@ export function ChannelMutateDrawer({
   }, [open, isEditing])
   const [providerTarget, setProviderTarget] =
     useState<ChannelProviderTarget | null>(null)
+  // Once a provider is chosen, create the disabled draft channel immediately so
+  // the pricing and automatic-update steps are editable from the first visit,
+  // exactly like the edit flow. Tracked by provider identity so switching
+  // providers refreshes the same draft instead of stacking new rows; createDraft
+  // is idempotent (PUT refresh + in-flight dedupe).
+  const draftProviderRef = useRef<ChannelProviderTarget | null>(null)
   const managedCredentialsRef = useRef(false)
   managedCredentialsRef.current =
     providerTarget?.kind === 'uterapi' && !isEditing
@@ -2353,14 +2364,17 @@ export function ChannelMutateDrawer({
     t,
   ])
 
-  // A draft channel is only an internal prerequisite for fetching prices. It
-  // must be created by an explicit operator action ("Create draft channel" or
-  // the retry action); merely entering credentials or moving to the model
-  // step must never write a channel behind the operator's back.
+  // The draft channel is an internal prerequisite for channel-scoped pricing.
+  // For providers whose prices/upstream can be configured during creation, it
+  // is created as soon as the provider is chosen so every configuration step
+  // (prices, automatic updates) is editable from the first visit, matching the
+  // edit flow. The draft is disabled/hidden until the final Create action.
   const requiresDraftForPricing =
     !isEditing &&
-    !isUterApiTarget &&
-    (isBailianProvider || canAutoProvision || isUterRouteProvider)
+    (isUterApiTarget ||
+      isBailianProvider ||
+      canAutoProvision ||
+      isUterRouteProvider)
   const prepareDraftChannel = useCallback(() => {
     setDraftSetupState('creating')
     setDraftSetupError(null)
@@ -2379,6 +2393,28 @@ export function ChannelMutateDrawer({
         )
       })
   }, [createDraftChannel, t])
+
+  // Create the draft immediately after the provider is selected. This gives the
+  // create wizard a real channelId from the start, so pricing and schedule
+  // controls are enabled exactly as in edit mode. Skipped in tests (which drive
+  // each step explicitly) and for providers that do not need a draft. The ref
+  // makes it one-shot per provider so switching providers refreshes (PUT) the
+  // same draft instead of creating duplicates.
+  useEffect(() => {
+    if (!autoProvisionRuntime) return
+    if (!requiresDraftForPricing || !providerTarget) return
+    const draftAlreadyReady =
+      effectiveChannelId != null || draftProviderRef.current === providerTarget
+    if (draftAlreadyReady) return
+    draftProviderRef.current = providerTarget
+    prepareDraftChannel()
+  }, [
+    autoProvisionRuntime,
+    requiresDraftForPricing,
+    providerTarget,
+    effectiveChannelId,
+    prepareDraftChannel,
+  ])
 
   const runBailianAutoFetch = useCallback(
     async (id: number) => {
@@ -2813,6 +2849,43 @@ export function ChannelMutateDrawer({
     }
   }, [])
 
+  // Uter.api creates its final channel(s) through the dedicated batch endpoint,
+  // which cannot reuse the wizard draft's channel id. Copy the pricing rule and
+  // schedule the operator configured on the draft onto each new channel so the
+  // Configure prices / Automatic updates steps have a real effect. The upstream
+  // price sync performed by the dedicated endpoint is left untouched.
+  const copyDraftPricingToChannels = useCallback(
+    async (targetIds: number[], sourceChannelId: number | null) => {
+      if (!sourceChannelId || targetIds.length === 0) return
+      const [batchConfig, scheduleResponse] = await Promise.all([
+        getChannelBatchPricingConfig(sourceChannelId).catch(() => null),
+        getChannelPricingSchedule(sourceChannelId).catch(() => null),
+      ])
+      await Promise.all(
+        targetIds.map(async (targetId) => {
+          if (batchConfig) {
+            try {
+              await saveChannelBatchPricingConfig(targetId, batchConfig)
+            } catch {
+              // Keep going: the upstream price sync remains authoritative.
+            }
+          }
+          if (scheduleResponse?.schedule) {
+            try {
+              await setChannelPricingSchedule(
+                targetId,
+                scheduleResponse.schedule
+              )
+            } catch {
+              // Keep going: a schedule failure must not fail channel creation.
+            }
+          }
+        })
+      )
+    },
+    []
+  )
+
   const channelMutation = useChannelMutateForm({
     currentRow,
     isEditing,
@@ -2888,6 +2961,10 @@ export function ChannelMutateDrawer({
             if (keyWarning) toast.warning(keyWarning)
           }
           if (created > 0) {
+            const createdIds = (response.data?.channels ?? [])
+              .map((channel) => channel.channel_id)
+              .filter((id): id is number => typeof id === 'number' && id > 0)
+            await copyDraftPricingToChannels(createdIds, effectiveChannelId)
             handleSuccess()
           }
         } catch (error) {
@@ -3065,6 +3142,7 @@ export function ChannelMutateDrawer({
       form,
       confirmStatusCodeRisk,
       channelMutation,
+      copyDraftPricingToChannels,
       handleSuccess,
       effectiveChannelId,
       pricingReadinessQuery.data,
@@ -6809,44 +6887,29 @@ export function ChannelMutateDrawer({
 
   const autoUpdateSection = (
     <div className='space-y-5'>
-      {isUterApiTarget && !isEditing ? (
-        <div className='space-y-2 rounded-lg border p-4'>
-          <p className='font-medium'>
-            {t('Updates follow the created channels')}
-          </p>
-          <p className='text-muted-foreground text-sm'>
-            {t(
-              'Every created group channel checks upstream model changes and syncs them automatically. Sale prices stay exactly as configured in Configure prices; automatic updates only refresh upstream catalog and price data.'
-            )}
-          </p>
-        </div>
-      ) : (
-        <>
-          {upstreamModelDetectionFields}
-          <div className='space-y-2 rounded-lg border p-4'>
-            <p className='font-medium'>{t('Model detection vs. price sync')}</p>
-            <p className='text-muted-foreground text-sm'>
-              {t(
-                'Upstream model detection is the single owner of the channel model list: it adds new models and reports removals. The schedule below only refreshes upstream catalog and official/channel price data. Sale prices are configured once in Configure prices and are never changed here.'
-              )}
-            </p>
-          </div>
-          {/* The cadence controls stay visible during creation so operators can
-              see and prepare the full automatic-update settings. The section
-              disables itself until a channel exists to save against. */}
-          {!effectiveChannelId ? (
-            <p className='text-muted-foreground text-sm'>
-              {t(
-                'Create the channel (or configure pricing) first; the pricing schedule is saved per channel.'
-              )}
-            </p>
-          ) : null}
-          <ChannelPricingScheduleSection
-            channelId={effectiveChannelId}
-            baseUrl={form.watch('base_url') ?? ''}
-          />
-        </>
-      )}
+      {upstreamModelDetectionFields}
+      <div className='space-y-2 rounded-lg border p-4'>
+        <p className='font-medium'>{t('Model detection vs. price sync')}</p>
+        <p className='text-muted-foreground text-sm'>
+          {t(
+            'Upstream model detection is the single owner of the channel model list: it adds new models and reports removals. The schedule below only refreshes upstream catalog and official/channel price data. Sale prices are configured once in Configure prices and are never changed here.'
+          )}
+        </p>
+      </div>
+      {/* The cadence controls stay visible during creation so operators can
+          see and prepare the full automatic-update settings. The section
+          disables itself until a channel exists to save against. */}
+      {!effectiveChannelId ? (
+        <p className='text-muted-foreground text-sm'>
+          {t(
+            'Create the channel (or configure pricing) first; the pricing schedule is saved per channel.'
+          )}
+        </p>
+      ) : null}
+      <ChannelPricingScheduleSection
+        channelId={effectiveChannelId}
+        baseUrl={form.watch('base_url') ?? ''}
+      />
     </div>
   )
 
@@ -6999,17 +7062,7 @@ export function ChannelMutateDrawer({
   )
 
   let pricingSection: ReactNode
-  if (usesUterApiPreviewReadiness) {
-    pricingSection = (
-      <div className='space-y-3'>
-        <PricingReadinessSummary
-          readiness={pricingReadiness}
-          blocked={pricingSubmitBlocked}
-        />
-        <UterApiPricePreview group={selectedUterapiGroupKey} enabled={open} />
-      </div>
-    )
-  } else if (effectiveChannelId || showDraftPricing) {
+  if (effectiveChannelId || showDraftPricing) {
     pricingSection = (
       <div className='space-y-3'>
         <PricingReadinessSummary
