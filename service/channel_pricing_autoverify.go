@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -44,6 +45,48 @@ func fetchCatalogWithBackoff(ctx context.Context, fetch func(context.Context) ([
 		lastErr = err
 	}
 	return nil, lastErr
+}
+
+// FetchChannelParityCatalog resolves the comparison universe for a channel's
+// catalog parity. Uter.api keys only see the models enabled for their billing
+// group; comparing them against the account-wide pricing document reports every
+// other group's model as MODEL_MISSING. All other channels use their registered
+// catalog adapter. Both the manual parity endpoint and the post-sync verifier
+// must call this function so they can never disagree about completeness.
+func FetchChannelParityCatalog(ctx context.Context, channel *model.Channel) ([]string, error) {
+	if channel == nil {
+		return nil, errors.New("channel is nil")
+	}
+	if isUterAPIPricingChannel(channel) {
+		group := GetGenericUpstreamBillingGroup(channel.Id)
+		if group == "" {
+			return nil, errors.New("Uter.api upstream billing group is not configured")
+		}
+		return DiscoverAuthorizedUterAPIModels(ctx, channel.GetBaseURL(), group, enabledUterAPIKeys(channel))
+	}
+	baseURL := strings.TrimSpace(channel.GetBaseURL())
+	apiKey := ""
+	if key, _, keyErr := channel.GetNextEnabledKey(); keyErr == nil {
+		apiKey = strings.TrimSpace(key)
+	}
+	return FetchUpstreamModelNames(ctx, UpstreamCatalogProviderForChannel(channel.Type, baseURL), UpstreamFetchConfig{
+		BaseURL: baseURL, APIKey: apiKey, ChannelID: channel.Id,
+	})
+}
+
+// NormalizeParityRowsForChannel rewrites stored request aliases to upstream
+// identities for channels whose catalog uses raw names. Manual parity and the
+// post-sync verifier must apply the same rewrite, otherwise aliases are counted
+// as missing in one report but not the other.
+func NormalizeParityRowsForChannel(channel *model.Channel, rows []model.ChannelModelPricing) []model.ChannelModelPricing {
+	if channel == nil {
+		return rows
+	}
+	provider := UpstreamCatalogProviderForChannel(channel.Type, strings.TrimSpace(channel.GetBaseURL()))
+	if isUterAPIPricingChannel(channel) || provider == "uterapi" || provider == "uterroute" {
+		return normalizeParityRowsForModelMapping(rows, channel.GetModelMapping())
+	}
+	return rows
 }
 
 // AutoVerifyChannelPricing runs the deterministic price-contract check after a
@@ -100,45 +143,22 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
 	if err != nil || channel == nil {
 		return
 	}
-	baseURL := ""
-	if channel.BaseURL != nil {
-		baseURL = strings.TrimSpace(*channel.BaseURL)
-	}
 	// The Uter.api catalog gate must key off the channel, not the provider
-	// descriptor: UpstreamProviderForChannel resolves dedicated type-64 (and
-	// legacy UterRoute) channels to the "uter" capability descriptor, so a
-	// provider.ID == "uterapi" check is unreachable for exactly the channels
-	// that need the authorized-subset comparison. Use the same type-or-host
-	// predicate as the sync gates so those channels are never silently skipped.
+	// descriptor: dedicated Uter.api channels advertise the "uter" capability
+	// matrix, so a provider.ID == "uterapi" check is unreachable for exactly
+	// the channels that need the authorized-subset comparison.
 	isUterAPI := isUterAPIPricingChannel(channel)
-	catalogProvider := UpstreamCatalogProviderForChannel(channel.Type, baseURL)
-	apiKey := ""
-	if key, _, keyErr := channel.GetNextEnabledKey(); keyErr == nil {
-		apiKey = strings.TrimSpace(key)
+	// No billing group configured is a configuration gap, not a transient
+	// failure; keep the original behavior of skipping the completeness claim.
+	if isUterAPI && GetGenericUpstreamBillingGroup(channelID) == "" {
+		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, channelPricingCatalogVerifyTimeout)
 	defer cancel()
-	// No billing group configured is a configuration gap, not a transient
-	// failure; keep the original behavior of skipping the completeness claim.
-	uterGroup := ""
-	if isUterAPI {
-		uterGroup = GetGenericUpstreamBillingGroup(channelID)
-		if uterGroup == "" {
-			return
-		}
-	}
 	var models []string
 	var catalogErr error
 	fetchCatalog := func(fetchCtx context.Context) ([]string, error) {
-		if isUterAPI {
-			// Uter.api group keys see a subset of the account-wide pricing document.
-			// Completeness must be measured against that authorized subset, otherwise
-			// every other group's model is falsely reported as MODEL_MISSING.
-			return DiscoverAuthorizedUterAPIModels(fetchCtx, baseURL, uterGroup, enabledUterAPIKeys(channel))
-		}
-		return FetchUpstreamModelNames(fetchCtx, catalogProvider, UpstreamFetchConfig{
-			BaseURL: baseURL, APIKey: apiKey, ChannelID: channelID,
-		})
+		return FetchChannelParityCatalog(fetchCtx, channel)
 	}
 	models, catalogErr = fetchCatalogWithBackoff(ctx, fetchCatalog)
 	if catalogErr != nil {
@@ -166,9 +186,7 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
 	// Redirected channels store price rows under request aliases while the
 	// upstream catalogue uses raw names. Compare both on the upstream identity
 	// so aliases are not misread as missing models.
-	if isUterAPI || catalogProvider == "uterapi" || catalogProvider == "uterroute" {
-		rows = normalizeParityRowsForModelMapping(rows, channel.GetModelMapping())
-	}
+	rows = NormalizeParityRowsForChannel(channel, rows)
 	parity := BuildUpstreamParityReportWithCatalog(channelID, channel.Name, rows, models, time.Now().UTC())
 	encoded, err := common.Marshal(parity)
 	if err != nil {

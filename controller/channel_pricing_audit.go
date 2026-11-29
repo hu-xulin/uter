@@ -108,7 +108,10 @@ func GetChannelUpstreamParity(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	channel, err := model.GetChannelById(id, false)
+	// The parity fetch needs the channel's real key to discover the Uter.api
+	// group-authorized catalog subset. The key is only used for the upstream
+	// request and is never serialized into the parity response.
+	channel, err := model.GetChannelById(id, true)
 	if err != nil || channel == nil {
 		common.ApiErrorT(c, "Channel not found")
 		return
@@ -118,30 +121,19 @@ func GetChannelUpstreamParity(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	baseURL := ""
-	if channel.BaseURL != nil {
-		baseURL = strings.TrimSpace(*channel.BaseURL)
-	}
-	// Catalog completeness must use the adapter key, not the capability
-	// descriptor: dedicated Uter Route / Uter.api channels advertise the
-	// "uter" matrix but their price catalogs are registered as "uterroute" /
-	// "uterapi". Using provider.ID here made parity fail with
-	// "unknown upstream provider" before any upstream request was made.
-	catalogProvider := service.UpstreamCatalogProviderForChannel(channel.Type, baseURL)
-	apiKey := ""
-	if key, _, keyErr := channel.GetNextEnabledKey(); keyErr == nil {
-		apiKey = strings.TrimSpace(key)
-	}
-	report := service.BuildUpstreamParityReport(id, channel.Name, rows, time.Now().UTC())
-	upstreamModels, catalogErr := service.FetchUpstreamModelNames(
-		c.Request.Context(), catalogProvider,
-		service.UpstreamFetchConfig{BaseURL: baseURL, APIKey: apiKey, ChannelID: id},
-	)
+	// Manual parity and post-sync verification must compare the same universe:
+	// Uter.api keys see only their group-authorized subset, not the account-wide
+	// pricing document. FetchChannelParityCatalog owns that contract, and
+	// NormalizeParityRowsForChannel resolves request aliases the same way the
+	// auto verifier does.
+	parityRows := service.NormalizeParityRowsForChannel(channel, rows)
+	upstreamModels, catalogErr := service.FetchChannelParityCatalog(c.Request.Context(), channel)
+	report := service.BuildUpstreamParityReport(id, channel.Name, parityRows, time.Now().UTC())
 	if catalogErr != nil {
 		// Keep the stored-row report usable, but never claim catalog parity.
 		report.CatalogError = catalogErr.Error()
 	} else {
-		report = service.BuildUpstreamParityReportWithCatalog(id, channel.Name, rows, upstreamModels, time.Now().UTC())
+		report = service.BuildUpstreamParityReportWithCatalog(id, channel.Name, parityRows, upstreamModels, time.Now().UTC())
 	}
 	common.ApiSuccess(c, report)
 }

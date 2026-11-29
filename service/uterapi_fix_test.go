@@ -130,6 +130,72 @@ func TestDiscoverAuthorizedUterAPIModelsRequiresAllKeysToAgree(t *testing.T) {
 	assert.Equal(t, []string{"model-a"}, models)
 }
 
+// TestFetchChannelParityCatalogUsesAuthorizedUterAPISubset locks the catalog
+// universe used by both the manual parity endpoint and the post-sync verifier.
+// The account-wide document contains Group B's model, but a Group A channel
+// must not be told that it has no Uter pricing row for it.
+func TestFetchChannelParityCatalogUsesAuthorizedUterAPISubset(t *testing.T) {
+	db := setupUterAPIFixDB(t)
+	server := newUterAPIFixServer(t,
+		map[string]string{"sk-fix": uterAPIFixPricing},
+		map[string][]string{"sk-fix": {"model-a", "model-b"}},
+	)
+	channel := newUterAPIFixChannel(db, server.URL, "model-a,model-b", "Group A")
+
+	models, err := FetchChannelParityCatalog(context.Background(), channel)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"model-a"}, models)
+	assert.NotContains(t, models, "model-b", "another group's model must not be counted as missing")
+}
+
+func TestFetchChannelParityCatalogFailsClosedWithoutBillingGroup(t *testing.T) {
+	db := setupUterAPIFixDB(t)
+	server := newUterAPIFixServer(t,
+		map[string]string{"sk-fix": uterAPIFixPricing},
+		map[string][]string{"sk-fix": {"model-a", "model-b"}},
+	)
+	base := server.URL
+	channel := &model.Channel{
+		Type: constant.ChannelTypeUterAPI, Name: "no group", BaseURL: &base,
+		Key: "sk-fix", Status: common.ChannelStatusEnabled,
+	}
+	require.NoError(t, db.Create(channel).Error)
+
+	models, err := FetchChannelParityCatalog(context.Background(), channel)
+	require.ErrorContains(t, err, "billing group is not configured")
+	assert.Empty(t, models, "no catalog claim may be made without an authorized group")
+}
+
+func TestFetchChannelParityCatalogFailsClosedWithoutKey(t *testing.T) {
+	db := setupUterAPIFixDB(t)
+	base := "https://uter.example.invalid"
+	channel := &model.Channel{
+		Type: constant.ChannelTypeUterAPI, Name: "no key", BaseURL: &base,
+		Status: common.ChannelStatusEnabled,
+	}
+	require.NoError(t, db.Create(channel).Error)
+	require.NoError(t, SetGenericUpstreamBillingGroup(channel.Id, "Group A"))
+
+	models, err := FetchChannelParityCatalog(context.Background(), channel)
+	require.ErrorContains(t, err, "no usable API key")
+	assert.Empty(t, models, "a channel without a usable key cannot claim catalog parity")
+}
+
+func TestNormalizeParityRowsForChannelResolvesAliasesForUterAPI(t *testing.T) {
+	db := setupUterAPIFixDB(t)
+	base := "https://uter.example.invalid"
+	mapping := `{"alias-a":"model-a"}`
+	channel := &model.Channel{
+		Type: constant.ChannelTypeUterAPI, Name: "mapping", BaseURL: &base, ModelMapping: &mapping,
+	}
+	require.NoError(t, db.Create(channel).Error)
+	rows := []model.ChannelModelPricing{{ModelName: "alias-a"}}
+
+	out := NormalizeParityRowsForChannel(channel, rows)
+	require.Equal(t, "model-a", out[0].ModelName)
+	assert.Equal(t, "alias-a", rows[0].ModelName, "an audit must not mutate stored pricing rows")
+}
+
 func TestUterAPIRefreshKeepsOfficialOnlyWhenSalePriceWasRemoved(t *testing.T) {
 	db := setupUterAPIFixDB(t)
 	server := newUterAPIFixServer(t,
