@@ -241,6 +241,23 @@ export function filterModelsWithBillablePrice(
   })
 }
 
+/**
+ * Pick the rows the readiness summary must inspect. Uter.api creation now
+ * auto-provisions a disabled draft channel, so `effectiveChannelId` is already
+ * set while the only prices the operator has seen still come from the public
+ * catalogue preview. Reading the empty draft table in that state reports every
+ * selected model as missing even though the preview shows official and channel
+ * prices for all of them. Prefer the preview whenever it has rows; use saved
+ * rows only when no preview is available (edit flow, other providers).
+ */
+export function selectPricingRowsForReadiness(
+  previewRows: ChannelModelPricingRecord[],
+  savedRows: ChannelModelPricingRecord[],
+  preferPreview: boolean
+): ChannelModelPricingRecord[] {
+  return preferPreview && previewRows.length > 0 ? previewRows : savedRows
+}
+
 export function summarizeSelectedPricingReadiness(
   records: ChannelModelPricingRecord[],
   selectedModels: string[],

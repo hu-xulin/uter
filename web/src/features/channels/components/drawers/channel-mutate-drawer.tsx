@@ -255,6 +255,7 @@ import {
 import {
   filterModelsWithBillablePrice,
   modelPriceAnomalies,
+  selectPricingRowsForReadiness,
   summarizeSelectedPricingReadiness,
 } from '../../lib/pricing-readiness'
 import {
@@ -1143,11 +1144,6 @@ export function ChannelMutateDrawer({
     [currentModels]
   )
 
-  // Uter.api creation has no saved channel yet: its prices are a read-only
-  // catalogue preview. Readiness must use those rows, otherwise every redirect
-  // alias is reported as (missing) before the channel exists.
-  const usesUterApiPreviewReadiness =
-    isUterApiTarget && !isEditing && effectiveChannelId == null
   // Shares the panel's cache key so the readiness summary and the inline
   // preview table see the same rows the operator just fetched.
   const pricingReadinessQuery = useQuery({
@@ -1160,23 +1156,26 @@ export function ChannelMutateDrawer({
   const uterapiPreviewReadinessQuery = useQuery({
     queryKey: ['uterapi-price-preview', selectedUterapiGroupKey],
     queryFn: () => getUterAPIPricePreview(selectedUterapiGroupKey),
+    // The draft channel is auto-provisioned during creation, so readiness must
+    // keep the preview query alive even after effectiveChannelId appears.
     enabled:
       open &&
-      usesUterApiPreviewReadiness &&
+      isUterApiTarget &&
+      !isEditing &&
       selectedUterapiGroupKey.trim() !== '',
     retry: false,
     meta: { errorToast: false },
   })
+  const savedPricingRows = pricingReadinessQuery.data?.data?.items
+  const previewPricingRows = uterapiPreviewReadinessQuery.data?.data?.items
   const pricingRows = useMemo(
     () =>
-      usesUterApiPreviewReadiness
-        ? (uterapiPreviewReadinessQuery.data?.data?.items ?? [])
-        : (pricingReadinessQuery.data?.data?.items ?? []),
-    [
-      usesUterApiPreviewReadiness,
-      uterapiPreviewReadinessQuery.data,
-      pricingReadinessQuery.data,
-    ]
+      selectPricingRowsForReadiness(
+        previewPricingRows ?? [],
+        savedPricingRows ?? [],
+        isUterApiTarget && !isEditing
+      ),
+    [previewPricingRows, savedPricingRows, isUterApiTarget, isEditing]
   )
   // The pricing catalogue carries the upstream model family from the official
   // provider. Pass it to the picker so Qwen-domain, Wan and HappyHorse models

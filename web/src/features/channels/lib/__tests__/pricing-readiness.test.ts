@@ -24,6 +24,7 @@ import {
   PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
   filterModelsWithBillablePrice,
   modelPriceAnomalies,
+  selectPricingRowsForReadiness,
   summarizeSelectedPricingReadiness,
 } from '../pricing-readiness'
 
@@ -504,6 +505,40 @@ test('official-only rows count as fetched prices but still await a sale price', 
   expect(summary.channelQuoteFetched).toBe(1)
   expect(summary.configured).toBe(0)
   expect(summary.pending).toHaveLength(2)
+})
+
+test('creation readiness uses the catalogue preview when the draft table is still empty', () => {
+  const preview = [record('claude-opus-4-7', 'configured')]
+  preview[0].official = {
+    currency: 'USD',
+    unit: 'per_1m_token',
+    tiers: [],
+    source: 'uterapi:/api/pricing',
+    fetched_at: 100,
+  }
+  preview[0].upstream_quote = {
+    price_basis: 'CHANNEL_DISCOUNT',
+    currency: 'USD',
+    unit: 'per_1m_token',
+    source: 'uterapi:/api/pricing',
+    input_per_million_usd: 5,
+  }
+
+  const selected = selectPricingRowsForReadiness(preview, [], true)
+  expect(selected).toBe(preview)
+
+  const readiness = summarizeSelectedPricingReadiness(selected, [
+    'claude-opus-4-7',
+  ])
+  expect(readiness.officialFetched).toBe(1)
+  expect(readiness.channelQuoteFetched).toBe(1)
+  expect(readiness.configured).toBe(1)
+  expect(readiness.pending).toEqual([])
+
+  // An empty preview falls back to saved rows; the edit flow ignores preview
+  // rows even when the query cache still holds them.
+  expect(selectPricingRowsForReadiness([], preview, true)).toBe(preview)
+  expect(selectPricingRowsForReadiness(preview, [], false)).toEqual([])
 })
 
 test('a duplicate row without a channel quote removes that model from the count', () => {
