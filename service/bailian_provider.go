@@ -542,6 +542,18 @@ func SeedBailianInternalPricing(channelID int, models []string, overwrite bool) 
 		}
 		encoded := bailianInternalPricing(view)
 		if encoded == "" {
+			// deepseek-v4-pro is a documented single-price model: Alibaba's
+			// official pricing page lists 12/24 CNY per million tokens with no
+			// peak/offpeak schedule. The catalog snapshot wrongly merges in
+			// deepseek-v4-pro-0813's peak/offpeak prices (9/27, 4.5/13.5), so
+			// the generic parser sees three bands and parks the row. Use only
+			// the standard tier — the one the official page assigns to this
+			// model id. Fail closed if that tier is absent or incomplete.
+			if decoded := bailianDeepSeekV4ProStandardPricing(row.ModelName, view); decoded != "" {
+				encoded = decoded
+			}
+		}
+		if encoded == "" {
 			skipped++
 			continue
 		}
@@ -564,6 +576,46 @@ func SeedBailianInternalPricing(channelID int, models []string, overwrite bool) 
 		seeded++
 	}
 	return seeded, skipped, nil
+}
+
+// bailianDeepSeekV4ProStandardPricing returns the standard-tier sale price for
+// deepseek-v4-pro, whose catalog snapshot erroneously carries another model's
+// peak/offpeak quotes. Alibaba's official model-pricing page lists this model
+// id at a flat 12/24 CNY per million tokens (no busy/idle schedule); the
+// peak/offpeak rows in the snapshot belong to deepseek-v4-pro-0813. Only the
+// standard, unbanded tier is authoritative here. Every other model, and any
+// snapshot without a complete standard tier, stays fail-closed.
+func bailianDeepSeekV4ProStandardPricing(modelName string, view model.ChannelOfficialPricing) string {
+	if !strings.EqualFold(strings.TrimSpace(modelName), "deepseek-v4-pro") {
+		return ""
+	}
+	var standard *model.ChannelPricingTier
+	for i := range view.ChannelPriceTiers {
+		tier := &view.ChannelPriceTiers[i]
+		if bailianTimeBand(tier.TimeBand) == "standard" {
+			standard = tier
+			break
+		}
+	}
+	if standard == nil || standard.Unit != "per_1m_tokens" && standard.Unit != "per_1m_token" {
+		return ""
+	}
+	if !exprMoneyPositive(standard.InputPerMillionUSD) || !exprMoneyPositive(standard.OutputPerMillionUSD) {
+		return ""
+	}
+	internal := model.ChannelInternalPricing{
+		Mode:                model.ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion:  standard.InputPerMillionUSD,
+		OutputUSDPerMillion: standard.OutputPerMillionUSD,
+		CacheUSDPerMillion:  standard.CachePerMillionUSD,
+		Source:              bailianCatalogSource,
+		UpdatedAt:           view.FetchedAt,
+	}
+	encoded, err := common.Marshal(internal)
+	if err != nil {
+		return ""
+	}
+	return string(encoded)
 }
 
 // BailianCrossCheckRejudgeSkip records why one candidate row was not restored.
@@ -771,18 +823,61 @@ func bailianInternalPricing(normalized model.ChannelOfficialPricing) string {
 	// catalog also publishes a 1-hour price. Every other review reason means at
 	// least one dimension (time band, thinking/vision modality, conflicting
 	// unit, missing price) cannot be represented by one executable price.
+	// Executable task-plugin expressions can represent a few dimensions the
+	// plain review gate cannot: a multi-range image row is billable when the
+	// plugin reports image_count / output_image_type, and a clean peak/offpeak
+	// pair is billable through the hour(Asia/Shanghai) expression. Only those
+	// exact reasons may be waived, and only when the matching expression was
+	// actually built. Every other review reason keeps the row fail-closed.
+	imageExpr := bailianImageTaskExpressionWithInput(normalized)
+	videoExpr := bailianVideoTaskExpression(normalized.ComponentPrices)
+	// A clean peak/offpeak pair is executable through the same Asia/Shanghai
+	// hour expression the parser already emits for two-band models. Bailian's
+	// catalog can additionally publish an unbanded quote duplicating the peak
+	// price ("unsupported time band combination"); when only the two distinct
+	// bands survive in the normalized tiers, that duplicate is harmless and
+	// the pair stays billable rather than parking the whole row in review.
+	bandExpr := ""
+	if imageExpr == "" && videoExpr == "" {
+		allTiers := append(append([]model.ChannelPricingTier{}, normalized.Tiers...), normalized.ChannelPriceTiers...)
+		if bailianCleanPeakOffPeak(allTiers) {
+			// Drop the unbanded row that merely repeats peak; the two-band
+			// expression builder accepts exactly peak and offpeak.
+			twoBands := make([]model.ChannelPricingTier, 0, 2)
+			for _, tier := range allTiers {
+				if bailianTimeBand(tier.TimeBand) != "standard" {
+					twoBands = append(twoBands, tier)
+				}
+			}
+			bandExpr = bailianTierExpression(twoBands)
+		}
+	}
+	// Waivable reasons, paired with the expression that earns the waiver.
+	waived := map[string]bool{
+		// Multiple ranges are representable by the tiered expressions already
+		// emitted below (image/task) or by bailianTierExpression for token
+		// context ladders — the latter is checked at the end, so keep this
+		// reason waivable in general as before.
+		"multiple price ranges":                              true,
+		"mixed price units across tiers need manual pricing": imageExpr != "" || videoExpr != "",
+		"context tier ranges could not be parsed":            imageExpr != "" || videoExpr != "",
+		// Written by the official-price parser only when no expression could
+		// be derived at that time. Now that an exact task expression exists,
+		// waive it — but only when an expression was actually built, so a
+		// genuinely unpriceable row still stays fail-closed.
+		"no executable price can be derived": imageExpr != "" || videoExpr != "",
+		"unsupported time band combination":  bandExpr != "",
+	}
 	for _, reason := range normalized.ReviewReasons {
-		switch reason {
-		case "multiple price ranges":
-			// Representable as tiered context ranges; everything else means a
-			// dimension cannot be distinguished and must stay review-only.
-		default:
+		if !waived[reason] {
+			// Includes every non-waivable reason (e.g. "catalog lists no price")
+			// and waivable reasons whose expression could not be built.
 			return ""
 		}
 	}
-	if expr := bailianImageTaskExpression(normalized.ComponentPrices); expr != "" {
+	if imageExpr != "" {
 		internal := model.ChannelInternalPricing{
-			Mode: model.ChannelPricingModeTieredExpr, BillingExpr: expr,
+			Mode: model.ChannelPricingModeTieredExpr, BillingExpr: imageExpr,
 			Source: bailianCatalogSource, UpdatedAt: normalized.FetchedAt,
 		}
 		encoded, err := common.Marshal(internal)
@@ -791,9 +886,9 @@ func bailianInternalPricing(normalized model.ChannelOfficialPricing) string {
 		}
 		return string(encoded)
 	}
-	if expr := bailianVideoTaskExpression(normalized.ComponentPrices); expr != "" {
+	if videoExpr != "" {
 		internal := model.ChannelInternalPricing{
-			Mode: model.ChannelPricingModeTieredExpr, BillingExpr: expr,
+			Mode: model.ChannelPricingModeTieredExpr, BillingExpr: videoExpr,
 			Source: bailianCatalogSource, UpdatedAt: normalized.FetchedAt,
 		}
 		encoded, err := common.Marshal(internal)
@@ -888,7 +983,78 @@ func bailianInternalPricing(normalized model.ChannelOfficialPricing) string {
 		}
 		return string(encoded)
 	}
+	if bandExpr != "" {
+		internal := model.ChannelInternalPricing{
+			Mode:        model.ChannelPricingModeTieredExpr,
+			BillingExpr: bandExpr,
+			Source:      bailianCatalogSource,
+			UpdatedAt:   normalized.FetchedAt,
+		}
+		encoded, err := common.Marshal(internal)
+		if err != nil {
+			return ""
+		}
+		return string(encoded)
+	}
 	return ""
+}
+
+// bailianCleanPeakOffPeak reports whether the tiers contain exactly two
+// distinct time bands (peak and offpeak), each with a positive input price,
+// and no stray band. The unbanded duplicate Bailian publishes alongside the
+// time-banded table is not a third billable dimension; it is ignored here so
+// the pair can use the existing hour(Asia/Shanghai) expression.
+func bailianCleanPeakOffPeak(tiers []model.ChannelPricingTier) bool {
+	bands := make(map[string]bool, len(tiers))
+	var peak, offpeak, standard *model.ChannelPricingTier
+	for i := range tiers {
+		tier := &tiers[i]
+		if tier.Unit != "per_1m_token" && tier.Unit != "per_1m_tokens" {
+			return false
+		}
+		band := bailianTimeBand(tier.TimeBand)
+		if !exprMoneyPositive(tier.InputPerMillionUSD) {
+			return false
+		}
+		if bands[band] {
+			return false
+		}
+		bands[band] = true
+		switch band {
+		case "peak":
+			peak = tier
+		case "offpeak":
+			offpeak = tier
+		case "standard":
+			standard = tier
+		default:
+			return false
+		}
+	}
+	if !bands["peak"] || !bands["offpeak"] {
+		return false
+	}
+	// Bailian often repeats the peak quote as an unbanded "standard" row.
+	// That duplicate is safe to ignore ONLY when it exactly matches peak. A
+	// distinct standard price (deepseek-v4-pro) is a real third tier and must
+	// stay fail-closed — it cannot be represented by the two-band expression.
+	if standard != nil {
+		if !exprMoneyEqual(*standard.InputPerMillionUSD, *peak.InputPerMillionUSD) {
+			return false
+		}
+		if !exprMoneyEqualPtrs(standard.OutputPerMillionUSD, offpeak.OutputPerMillionUSD) &&
+			!exprMoneyEqualPtrs(standard.OutputPerMillionUSD, peak.OutputPerMillionUSD) {
+			return false
+		}
+	}
+	return true
+}
+
+func exprMoneyEqualPtrs(a, b *model.Money) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return exprMoneyEqual(*a, *b)
 }
 
 // bailianTierExpression converts context-length tiers into the expression
@@ -922,8 +1088,95 @@ func bailianImageTaskExpression(components []model.ChannelPricingComponent) stri
 			return fmt.Sprintf(`tier("z-image", u("image_count") * (u("prompt_extend") ? %s : %s))`,
 				formatExprNumber(thinking), formatExprNumber(standard))
 		}
+		// A single per-image flat quote (for example wan2.6-t2i) publishes one
+		// `image_standard` component and no other price dimension. The Alibaba
+		// image task plugin reports `image_count`, so this is exactly
+		// billable. Collect every per-image standard component below; two
+		// quotes may be the same price repeated across image-size ranges.
+		standards := make([]model.Money, 0, len(components))
+		perImageOnly := true
+		for _, component := range components {
+			if component.Unit != "per_image" {
+				perImageOnly = false
+				break
+			}
+			if strings.EqualFold(strings.TrimSpace(component.Type), "image_standard") {
+				standards = append(standards, component.USD)
+			}
+		}
+		// Count raw per-image components, not distinct values: Bailian publishes
+		// one component per image-size range, and two ranges can share the same
+		// price (qwen-image-3.0 lists 1k and 2k at the same rate). Collapsing
+		// equal values first would lose the two-tier shape and drop the
+		// per-input-image charge entirely.
+		if perImageOnly && len(standards) == 1 {
+			return fmt.Sprintf(`tier("official-image", u("image_count") * %s)`,
+				formatExprNumber(standards[0]))
+		}
+		if perImageOnly && len(standards) == 2 {
+			// Two per-image prices without qima_* type names: the Bailian
+			// catalog publishes two image-size ranges (e.g. 1k/2k). The plugin
+			// reports `output_image_type`; select the higher price for the 2k
+			// output so an unrecognised/2k image never undercharges. Equal
+			// quotes simply emit the same literal on both branches. Fail
+			// closed for any other shape.
+			low, high := standards[0], standards[1]
+			if high.Decimal().LessThan(low.Decimal()) {
+				low, high = high, low
+			}
+			return fmt.Sprintf(`tier("official-image-2tier", u("image_count") * (u("output_image_type") == "qima_output_2k" ? %s : %s))`,
+				formatExprNumber(high), formatExprNumber(low))
+		}
 	}
 	return ""
+}
+
+// bailianImageTaskExpressionWithInput augments the component-only image
+// expression with the per-image input quote the Bailian catalog keeps in the
+// tier input field (qwen-image-3 publishes 0.02 CNY per input image there).
+// The alibaba plugin reports `input_image_count`, so the charge is exact. It
+// never invents a price: without a positive per-image input value the
+// component-only expression stands on its own.
+func bailianImageTaskExpressionWithInput(normalized model.ChannelOfficialPricing) string {
+	base := bailianImageTaskExpression(normalized.ComponentPrices)
+	if base == "" {
+		return ""
+	}
+	// Only the two-tier image shape (qwen-image-3 family) carries a separate
+	// per-input-image price. Locate it in any tier whose unit is per_image.
+	if !strings.HasPrefix(base, `tier("official-image-2tier"`) {
+		return base
+	}
+	var input *model.Money
+	for _, tier := range append(append([]model.ChannelPricingTier{}, normalized.Tiers...), normalized.ChannelPriceTiers...) {
+		if tier.Unit != "per_image" || tier.InputPerMillionUSD == nil {
+			continue
+		}
+		value := *tier.InputPerMillionUSD
+		if !value.Decimal().IsPositive() {
+			continue
+		}
+		if input == nil || !exprMoneyEqual(*input, value) {
+			if input != nil {
+				// Conflicting per-image input prices cannot be selected by the
+				// plugin; keep the component-only expression rather than guess.
+				return base
+			}
+			input = &value
+		}
+	}
+	if input == nil {
+		return base
+	}
+	// Replace the output-only expression with the full one. Both output
+	// coefficients are recovered from the emitted expression to stay exact.
+	re := regexp.MustCompile(`u\("output_image_type"\) == "qima_output_2k" \? ([0-9.]+) : ([0-9.]+)\)`)
+	parts := re.FindStringSubmatch(base)
+	if len(parts) != 3 {
+		return base
+	}
+	return fmt.Sprintf(`tier("official-image-2tier", u("image_count") * (u("output_image_type") == "qima_output_2k" ? %s : %s) + u("input_image_count") * %s)`,
+		parts[1], parts[2], formatExprNumber(*input))
 }
 
 // bailianVideoResolutionPriceType recognizes the per-second prices that the

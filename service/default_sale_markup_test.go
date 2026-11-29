@@ -193,3 +193,17 @@ func TestBailianImageExpressionSaleMarkup(t *testing.T) {
 	require.NoError(t, err)
 	assert.InDelta(t, base*DefaultUterSaleMarkup, got, 1e-6, "scaled=%s", scaled)
 }
+
+func TestScaleBillingExprFlatImageUsagePrice(t *testing.T) {
+	expr := `tier("official-image", u("image_count") * 0.029985007496251877)`
+	scaled, ok := scaleBillingExprByFactor(expr, DefaultUterSaleMarkup)
+	require.True(t, ok, "flat per-image usage price must be scalable")
+	assert.Equal(t, `tier("official-image", u("image_count") * 0.0329835082)`, scaled)
+
+	// Ternary image prices must still scale all branches, and must not be
+	// double-scaled by the new flat pass.
+	ternary := `tier("official-image-2tier", u("image_count") * (u("output_image_type") == "qima_output_2k" ? 0.07496251874062969 : 0.037481259370314844))`
+	scaled, ok = scaleBillingExprByFactor(ternary, DefaultUterSaleMarkup)
+	require.True(t, ok)
+	assert.Equal(t, `tier("official-image-2tier", u("image_count") * (u("output_image_type") == "qima_output_2k" ? 0.0824587706 : 0.0412293853))`, scaled)
+}

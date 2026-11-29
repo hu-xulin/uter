@@ -57,23 +57,46 @@ var uterRouteScientificNotation = regexp.MustCompile(`[0-9]+(?:\.[0-9]+)?[eE][+-
 var usagePriceBranchPrefix = regexp.MustCompile(`u\(\s*"(?:seconds|image_count|input_image_count|output_image_count)"\s*\)\s*\*\s*\(`)
 var usageTernaryPriceLiteral = regexp.MustCompile(`([?:]\s*)([0-9]+(?:\.[0-9]+)?)`)
 
+// A flat per-unit task price (e.g. `u("image_count") * 0.029985`) has no
+// ternary branches, so the branch scaler above cannot see it. Match the exact
+// `u("<known fact>") * <decimal literal>` form and scale just that literal.
+// Keeping the fact allowlist identical prevents touching unrelated
+// multiplications in an expression. Scientific notation is rejected by the
+// caller before this runs, and the greedy decimal group consumes the whole
+// literal, so no boundary guard is needed here.
+var usageFlatPriceLiteral = regexp.MustCompile(`(u\(\s*"(?:seconds|image_count|input_image_count|output_image_count)"\s*\)\s*\*\s*)([0-9]+(?:\.[0-9]+)?)`)
+
 // scaleUsagePriceBranches scales only the ternary price literals under a
 // known `u("<usage fact>") * (...)` operand. It returns false when no operand
 // is present or its parentheses are unbalanced, so callers fail closed instead
 // of rewriting a partially parsed expression.
 func scaleUsagePriceBranches(expr string, factor float64) (string, bool) {
-	locations := usagePriceBranchPrefix.FindAllStringIndex(expr, -1)
+	// Flat `u("<fact>") * <decimal>` prices (e.g. a single per-image quote)
+	// have no ternary branches. Scale them first; the pattern requires a
+	// decimal literal directly after `*`, so ternary operands that start with
+	// `(` are left untouched for the branch pass below.
+	flatScaled := false
+	scaled := usageFlatPriceLiteral.ReplaceAllStringFunc(expr, func(term string) string {
+		match := usageFlatPriceLiteral.FindStringSubmatch(term)
+		value, err := strconv.ParseFloat(match[2], 64)
+		if err != nil {
+			return term
+		}
+		flatScaled = true
+		return match[1] + strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64)
+	})
+	locations := usagePriceBranchPrefix.FindAllStringIndex(scaled, -1)
 	if len(locations) == 0 {
-		return expr, false
+		return scaled, flatScaled
 	}
 	var builder strings.Builder
 	last := 0
-	scaledAny := false
+	scaledAny := flatScaled
 	for _, location := range locations {
 		depth := 1
 		end := location[1]
-		for end < len(expr) && depth > 0 {
-			switch expr[end] {
+		for end < len(scaled) && depth > 0 {
+			switch scaled[end] {
 			case '(':
 				depth++
 			case ')':
@@ -82,9 +105,9 @@ func scaleUsagePriceBranches(expr string, factor float64) (string, bool) {
 			end++
 		}
 		if depth != 0 {
-			return expr, false
+			return scaled, false
 		}
-		inner := expr[location[1] : end-1]
+		inner := scaled[location[1] : end-1]
 		newInner := usageTernaryPriceLiteral.ReplaceAllStringFunc(inner, func(term string) string {
 			match := usageTernaryPriceLiteral.FindStringSubmatch(term)
 			value, err := strconv.ParseFloat(match[2], 64)
@@ -94,12 +117,12 @@ func scaleUsagePriceBranches(expr string, factor float64) (string, bool) {
 			scaledAny = true
 			return match[1] + strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64)
 		})
-		builder.WriteString(expr[last:location[1]])
+		builder.WriteString(scaled[last:location[1]])
 		builder.WriteString(newInner)
 		builder.WriteString(")")
 		last = end
 	}
-	builder.WriteString(expr[last:])
+	builder.WriteString(scaled[last:])
 	return builder.String(), scaledAny
 }
 
