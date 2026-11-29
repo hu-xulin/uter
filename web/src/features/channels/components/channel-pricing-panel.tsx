@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Calculator, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -68,6 +68,73 @@ import {
 } from '../lib/uterroute'
 import { ChannelModelPricingSection } from './channel-model-pricing-section'
 import { ChannelPricingScheduleSection } from './channel-pricing-schedule-section'
+
+const DEFAULT_BATCH_CONFIG: ChannelBatchPricingConfig = {
+  basis: 'official',
+  mode: 'multiply',
+  value: '0.6',
+  scope: 'all',
+  prefixes: '',
+  category: 'text',
+  selected_models: [],
+  filter_providers: '',
+  filter_regions: '',
+  filter_deployments: '',
+  filter_sources: '',
+  filter_modes: '',
+  dimensions: [],
+  tier_rules_text: '',
+  overwrite_manual: false,
+  min_margin_percent: '',
+  protection_mode: 'partial',
+  approval_note: '',
+}
+
+/** Normalize a saved (possibly partial/legacy) config into the full shape the
+ * panel renders, so saved-value signatures match state-value signatures. */
+function normalizeConfig(
+  saved: Partial<ChannelBatchPricingConfig> | null | undefined
+): ChannelBatchPricingConfig {
+  if (!saved) return DEFAULT_BATCH_CONFIG
+  return {
+    basis:
+      saved.basis === 'channel' || saved.basis === 'current'
+        ? saved.basis
+        : 'official',
+    mode: saved.mode || 'multiply',
+    value: saved.value ?? '0.6',
+    scope:
+      saved.scope === 'prefix' ||
+      saved.scope === 'category' ||
+      saved.scope === 'models'
+        ? saved.scope
+        : 'all',
+    prefixes: saved.prefixes ?? '',
+    category: saved.category || 'text',
+    selected_models: Array.isArray(saved.selected_models)
+      ? saved.selected_models
+      : [],
+    filter_providers: saved.filter_providers ?? '',
+    filter_regions: saved.filter_regions ?? '',
+    filter_deployments: saved.filter_deployments ?? '',
+    filter_sources: saved.filter_sources ?? '',
+    filter_modes: saved.filter_modes ?? '',
+    dimensions: Array.isArray(saved.dimensions) ? saved.dimensions : [],
+    tier_rules_text: saved.tier_rules_text ?? '',
+    overwrite_manual: saved.overwrite_manual === true,
+    min_margin_percent: saved.min_margin_percent ?? '',
+    protection_mode:
+      saved.protection_mode === 'strict' || saved.protection_mode === 'approval'
+        ? saved.protection_mode
+        : 'partial',
+    approval_note: saved.approval_note ?? '',
+  }
+}
+
+/** Stable signature so a reload/hydration is not mistaken for a user edit. */
+function configSignatureOf(config: ChannelBatchPricingConfig): string {
+  return JSON.stringify(config)
+}
 
 type ChannelPricingPanelProps = {
   channelId: number | null
@@ -273,6 +340,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   const [invoiceResult, setInvoiceResult] =
     useState<UpstreamInvoiceImportResult | null>(null)
   const [creatingDraft, setCreatingDraft] = useState(false)
+  const [lastSavedSignature, setLastSavedSignature] = useState<string | null>(
+    null
+  )
 
   // Restore the operator's last manual batch-pricing rule when the channel is
   // reopened. Hydrate once per channel id so typing in the form is never
@@ -329,7 +399,43 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         : 'partial'
     )
     setApprovalNote(saved.approval_note ?? '')
+    // Mark the hydrated values as already persisted so the auto-save effect
+    // below does not immediately write them back.
+    setLastSavedSignature(configSignatureOf(normalizeConfig(saved)))
   }
+
+  // Persist every manual rule edit, not only an explicit Apply: the operator
+  // expects each configured control to survive a reload. Debounced so typing
+  // in the value field does not issue one request per keystroke.
+  const configFromState = useMemo<ChannelBatchPricingConfig>(
+    () => ({
+      basis,
+      mode,
+      value,
+      scope,
+      prefixes,
+      category,
+      selected_models: selectedModels,
+      filter_providers: filterProviders,
+      filter_regions: filterRegions,
+      filter_deployments: filterDeployments,
+      filter_sources: filterSources,
+      filter_modes: filterModes,
+      dimensions,
+      tier_rules_text: tierRulesText,
+      overwrite_manual: overwriteManual,
+      min_margin_percent: minMarginPercent,
+      protection_mode: protectionMode,
+      approval_note: approvalNote,
+    }),
+    [
+      basis, mode, value, scope, prefixes, category, selectedModels,
+      filterProviders, filterRegions, filterDeployments, filterSources,
+      filterModes, dimensions, tierRulesText, overwriteManual,
+      minMarginPercent, protectionMode, approvalNote,
+    ]
+  )
+  const configSignature = configSignatureOf(configFromState)
 
   const historyQuery = useQuery({
     queryKey: ['channel-pricing-history', props.channelId],
@@ -493,30 +599,33 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
       handleServerError(error, t('Failed to import upstream invoice')),
   })
   const saveConfig = useMutation({
-    mutationFn: () =>
-      saveChannelBatchPricingConfig(props.channelId ?? 0, {
-        basis,
-        mode,
-        value,
-        scope,
-        prefixes,
-        category,
-        selected_models: selectedModels,
-        filter_providers: filterProviders,
-        filter_regions: filterRegions,
-        filter_deployments: filterDeployments,
-        filter_sources: filterSources,
-        filter_modes: filterModes,
-        dimensions,
-        tier_rules_text: tierRulesText,
-        overwrite_manual: overwriteManual,
-        min_margin_percent: minMarginPercent,
-        protection_mode: protectionMode,
-        approval_note: approvalNote,
-      } as ChannelBatchPricingConfig),
+    mutationFn: (config: ChannelBatchPricingConfig) =>
+      saveChannelBatchPricingConfig(props.channelId ?? 0, config),
+    onSuccess: (_data, config) =>
+      setLastSavedSignature(configSignatureOf(config)),
     onError: (error) =>
       handleServerError(error, t('Failed to save batch pricing rule')),
   })
+
+  // Persist every manual rule edit, not only an explicit Apply: the operator
+  // expects each configured control to survive a reload. Debounced so typing
+  // in the value field does not issue one request per keystroke.
+  useEffect(() => {
+    if (props.channelId == null) return
+    if (!savedConfigQuery.isSuccess) return
+    if (configSignature === lastSavedSignature) return
+    const timer = window.setTimeout(() => {
+      saveConfig.mutate(configFromState)
+    }, 600)
+    return () => window.clearTimeout(timer)
+  }, [
+    props.channelId,
+    savedConfigQuery.isSuccess,
+    configSignature,
+    lastSavedSignature,
+    configFromState,
+    saveConfig,
+  ])
 
   const batch = useMutation({
     mutationFn: (dryRun: boolean) => {
@@ -587,10 +696,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         void queryClient.invalidateQueries({
           queryKey: ['channel-model-pricing', props.channelId],
         })
-        // Persist the rule the operator just applied so it is restored on the
-        // next open. Save after prices succeed; a failed save must not undo the
-        // applied prices, so its error is surfaced but non-blocking here.
-        if (props.channelId != null) saveConfig.mutate()
+        // Persist immediately on Apply as well (the debounced auto-save would
+        // otherwise wait). A failed save must not undo applied prices.
+        if (props.channelId != null) saveConfig.mutate(configFromState)
       }
     },
     onError: (error) =>

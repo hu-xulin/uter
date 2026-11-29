@@ -18,6 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -119,6 +120,33 @@ test('reopening a channel restores the saved batch-pricing value and scope', asy
   const scopeSelect = screen.getByLabelText('3. Scope')
   expect(scopeSelect).toHaveTextContent('Specific models')
   expect(screen.getByLabelText('Minimum margin')).toHaveValue('15')
+})
+
+test('editing a control auto-saves the rule without pressing Apply', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: true, data: { id: 7, saved: true } },
+  })
+  const user = userEvent.setup()
+  renderPanel()
+
+  // Wait for hydration so the auto-save effect knows the current signature.
+  const valueInput = await screen.findByLabelText('Value')
+  await waitFor(() => expect(valueInput).toHaveValue('0.42'))
+  put.mockClear()
+
+  await user.clear(valueInput)
+  await user.type(valueInput, '0.9')
+
+  // No Apply click: the debounced auto-save must still persist the edit.
+  await waitFor(
+    () =>
+      expect(put).toHaveBeenCalledWith(
+        '/api/channel/7/model_pricing/batch_config',
+        expect.objectContaining({ value: '0.9' }),
+        expect.anything()
+      ),
+    { timeout: 3000 }
+  )
 })
 
 test('applying a rule persists it so the next open can restore it', async () => {
