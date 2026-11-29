@@ -760,6 +760,12 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      # LobeHub 图标扩展名契约：事实源是 node_modules 下真实存在的文件。
+      # 必须独立于 bun run test —— 历史上 .mjs -> .js 的误改同步改写了测试
+      # 期望路径，测试全绿但所有图标在运行时降级为首字母圆点。
+      - name: Lobe icon extension contract
+        run: bun run check:lobe-icons
+
       - name: Test
         run: bun run test
 
