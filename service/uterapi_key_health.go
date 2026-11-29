@@ -118,6 +118,44 @@ func markUterAPIKeyHealth(channelID int, key string, healthy bool, reason string
 	}
 	state[id] = entry
 	saveUterAPIKeyHealth(channelID, state)
+	syncUterAPIKeyRoutingStatus(channelID, key, healthy, entry.Reason)
+}
+
+// syncUterAPIKeyRoutingStatus makes health and routing agree. A key that is
+// recorded unhealthy must be removed from the relay's enabled key set; keeping
+// it only in a health report would let polling still route to a key whose
+// authorization/price was excluded from the refreshed snapshot.
+func syncUterAPIKeyRoutingStatus(channelID int, key string, healthy bool, reason string) {
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil || !channel.ChannelInfo.IsMultiKey {
+		return
+	}
+	keys := channel.GetKeys()
+	index := -1
+	for i, candidate := range keys {
+		if candidate == key {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return
+	}
+	current := common.ChannelStatusEnabled
+	if value, ok := channel.ChannelInfo.MultiKeyStatusList[index]; ok {
+		current = value
+	}
+	if healthy {
+		// Only heal an auto-disable produced by this health check. A manual
+		// disable by the operator must stay disabled.
+		if current == common.ChannelStatusAutoDisabled {
+			model.UpdateChannelStatus(channelID, key, common.ChannelStatusEnabled, "Uter.api key health recovered")
+		}
+		return
+	}
+	if current != common.ChannelStatusAutoDisabled {
+		model.UpdateChannelStatus(channelID, key, common.ChannelStatusAutoDisabled, truncateUterAPIKeyHealthReason(reason))
+	}
 }
 
 func pruneUterAPIKeyHealth(channelID int, keys []string) {

@@ -167,6 +167,44 @@ func upstreamHostname(raw string) string {
 // validateUpstreamEndpoint guards every outbound pricing request. Channel base
 // URLs are operator input, so a saved value must not be able to reach cloud
 // metadata services or use a non-HTTP scheme.
+func validateUpstreamRedirect(origin, target *url.URL) error {
+	if origin == nil || target == nil {
+		return errors.New("upstream redirect has no URL")
+	}
+	if !strings.EqualFold(
+		strings.TrimSuffix(origin.Hostname(), "."),
+		strings.TrimSuffix(target.Hostname(), "."),
+	) {
+		return errors.New("upstream redirect changed host")
+	}
+	// Go replays Authorization on same-host redirects. An HTTPS-to-HTTP
+	// downgrade would put the upstream API key on the wire in clear text.
+	if strings.EqualFold(origin.Scheme, "https") && !strings.EqualFold(target.Scheme, "https") {
+		return errors.New("upstream redirect downgraded https to http")
+	}
+	if effectiveUpstreamPort(origin) != effectiveUpstreamPort(target) {
+		return errors.New("upstream redirect changed port")
+	}
+	_, err := validateUpstreamEndpoint(target.String())
+	return err
+}
+
+func effectiveUpstreamPort(parsed *url.URL) string {
+	if parsed == nil {
+		return ""
+	}
+	if port := parsed.Port(); port != "" {
+		return port
+	}
+	if strings.EqualFold(parsed.Scheme, "https") {
+		return "443"
+	}
+	if strings.EqualFold(parsed.Scheme, "http") {
+		return "80"
+	}
+	return ""
+}
+
 func validateUpstreamEndpoint(raw string) (*url.URL, error) {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
@@ -229,15 +267,7 @@ func newUpstreamHTTPClient(timeout time.Duration) *http.Client {
 			if len(via) >= 3 {
 				return errors.New("too many upstream redirects")
 			}
-			origin := via[0].URL
-			if !strings.EqualFold(
-				strings.TrimSuffix(req.URL.Hostname(), "."),
-				strings.TrimSuffix(origin.Hostname(), "."),
-			) {
-				return errors.New("upstream redirect changed host")
-			}
-			_, err := validateUpstreamEndpoint(req.URL.String())
-			return err
+			return validateUpstreamRedirect(via[0].URL, req.URL)
 		},
 	}
 }

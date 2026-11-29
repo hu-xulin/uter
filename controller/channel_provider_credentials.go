@@ -108,7 +108,13 @@ func applyChannelProviderCredentialsDetailed(channel *model.Channel) (channelPro
 			apiURL = service.UterAPIUpstreamBaseURL()
 		}
 	}
-	if apiURL != "" &&
+	if apiURL != "" && channel.Type == constant.ChannelTypeUterAPI {
+		// Uter.api is a managed gateway. Its key belongs to the endpoint stored
+		// in System Settings; a generic create form must never redirect that
+		// key to an operator-typed or stale base URL.
+		baseURL := apiURL
+		channel.BaseURL = &baseURL
+	} else if apiURL != "" &&
 		(channel.BaseURL == nil || strings.TrimSpace(*channel.BaseURL) == "") {
 		baseURL := apiURL
 		channel.BaseURL = &baseURL

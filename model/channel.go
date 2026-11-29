@@ -469,6 +469,103 @@ func GetChannelById(id int, selectAll bool) (*Channel, error) {
 	return channel, nil
 }
 
+// BatchInsertChannelsAsDisabled creates channels that are never observable as
+// enabled, even for one transaction. GORM applies the schema default status=1
+// on INSERT, so the status is rewritten inside the same transaction before
+// abilities are created; the channel cache only sees the committed disabled
+// row. This is mandatory for Uter.api price-gated creation paths.
+func BatchInsertChannelsAsDisabled(channels []Channel) error {
+	defer BumpSyncTopic(SyncTopicChannels)
+	if len(channels) == 0 {
+		return nil
+	}
+	tx := DB.Begin()
+	if tx.Error != nil {
+		return tx.Error
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+			panic(r)
+		}
+	}()
+
+	for chunk := range slices.Chunk(channels, 50) {
+		if err := tx.Create(&chunk).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
+		for i := range chunk {
+			if chunk[i].Id <= 0 {
+				tx.Rollback()
+				return fmt.Errorf("inserted channel has no id")
+			}
+			if err := tx.Model(&Channel{}).Where("id = ?", chunk[i].Id).
+				Update("status", common.ChannelStatusUnknown).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
+			chunk[i].Status = common.ChannelStatusUnknown
+			if err := chunk[i].AddAbilities(tx); err != nil {
+				tx.Rollback()
+				return err
+			}
+		}
+	}
+	return tx.Commit().Error
+}
+
+// ActivateVerifiedUterAPIChannel is the single atomic activation boundary for
+// a Uter.api channel whose prices have already been verified. Status, pricing
+// mode and abilities are committed together; a partial activation never reaches
+// the cache or the request router.
+func ActivateVerifiedUterAPIChannel(channelID int, settings string) error {
+	if channelID <= 0 {
+		return fmt.Errorf("channel id is required")
+	}
+	defer BumpSyncTopic(SyncTopicChannels)
+	tx := DB.Begin()
+	if tx.Error != nil {
+		return tx.Error
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+			panic(r)
+		}
+	}()
+
+	var channel Channel
+	if err := tx.First(&channel, "id = ?", channelID).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+	updates := map[string]any{"status": common.ChannelStatusEnabled}
+	if strings.TrimSpace(settings) != "" {
+		updates["settings"] = settings
+	}
+	if err := tx.Model(&Channel{}).Where("id = ?", channelID).Updates(updates).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+	if err := tx.Model(&Ability{}).Where("channel_id = ?", channelID).
+		Update("enabled", true).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+	if err := tx.Commit().Error; err != nil {
+		return err
+	}
+	channel.Status = common.ChannelStatusEnabled
+	if strings.TrimSpace(settings) != "" {
+		channel.OtherSettings = settings
+	}
+	if common.MemoryCacheEnabled {
+		CacheUpdateChannel(&channel)
+	}
+	return nil
+}
+
 func BatchInsertChannels(channels []Channel) error {
 	// A write to the channels bumps its sync topic, so every node reloads
 	// the channel cache within seconds.

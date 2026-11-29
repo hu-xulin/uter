@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -156,6 +157,23 @@ func TestUpstreamGuardTransportRejectsMetadataBeforeDial(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "blocked address")
 	assert.False(t, called, "the guarded transport must not reach the proxy/dialer")
+}
+
+func TestValidateUpstreamRedirectRejectsSchemeDowngradeAndPortChange(t *testing.T) {
+	origin, err := url.Parse("https://upstream.example.com/api/pricing")
+	require.NoError(t, err)
+
+	downgrade, err := url.Parse("http://upstream.example.com/api/pricing")
+	require.NoError(t, err)
+	require.Error(t, validateUpstreamRedirect(origin, downgrade), "HTTPS redirects must not downgrade before credentials are replayed")
+
+	portChange, err := url.Parse("https://upstream.example.com:8443/api/pricing")
+	require.NoError(t, err)
+	require.Error(t, validateUpstreamRedirect(origin, portChange), "same-host redirects must not move to another port")
+
+	same, err := url.Parse("https://upstream.example.com/api/pricing?v=2")
+	require.NoError(t, err)
+	require.NoError(t, validateUpstreamRedirect(origin, same))
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

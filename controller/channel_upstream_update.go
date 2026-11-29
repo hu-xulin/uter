@@ -737,7 +737,7 @@ func fetchAuthorizedUterAPIUpdateModelIDsWithContext(ctx context.Context, channe
 	if group == "" {
 		return nil, errors.New("Uter.api upstream billing group is not configured")
 	}
-	models, err := service.DiscoverAuthorizedUterAPIModels(ctx, base, group, channel.GetKeys())
+	models, err := service.DiscoverAuthorizedUterAPIModels(ctx, base, group, service.EnabledUterAPIKeys(channel))
 	if err != nil {
 		return nil, err
 	}

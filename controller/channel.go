@@ -1046,10 +1046,23 @@ func AddChannel(c *gin.Context) {
 			channelInputIndices = append(channelInputIndices, []int{inputIndices[i]})
 		}
 	}
-	err = model.BatchInsertChannels(channels)
-	if err != nil {
-		common.ApiError(c, err)
-		return
+	ids := make([]int, len(channels))
+	for i := range channels {
+		batch := []model.Channel{channels[i]}
+		var err error
+		if channels[i].Type == constant.ChannelTypeUterAPI {
+			// A type-64 channel must never be visible as enabled before its
+			// channel-scoped price has been verified.
+			err = model.BatchInsertChannelsAsDisabled(batch)
+		} else {
+			err = model.BatchInsertChannels(batch)
+		}
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		channels[i] = batch[0]
+		ids[i] = channels[i].Id
 	}
 	createAudit := map[string]any{
 		"name":  addChannelRequest.Channel.Name,
@@ -1060,44 +1073,32 @@ func AddChannel(c *gin.Context) {
 		createAudit["base_url_source"] = "plugin_default"
 	}
 	recordManageAudit(c, "channel.create", createAudit)
-	ids := make([]int, len(channels))
 	results := make([]gin.H, 0, len(inputIndices))
 	for i, channel := range channels {
-		ids[i] = channel.Id
 		for _, inputIndex := range channelInputIndices[i] {
 			results = append(results, gin.H{"input_index": inputIndex, "channel_id": channel.Id})
 		}
 	}
-	// A generic type-64 create has no price gate of its own. Force the freshly
-	// inserted rows into the disabled pending state, then let the same pricing
-	// gate the wizard uses verify and enable them. An upstream failure leaves
-	// the channel disabled instead of exposing a free route.
 	uterAPIIDs := make([]int, 0, len(ids))
 	for i, created := range channels {
-		if created.Type != constant.ChannelTypeUterAPI || ids[i] <= 0 {
-			continue
+		if created.Type == constant.ChannelTypeUterAPI && ids[i] > 0 {
+			uterAPIIDs = append(uterAPIIDs, ids[i])
 		}
-		if err := model.DB.Model(&model.Channel{}).Where("id = ?", ids[i]).
-			Update("status", 0).Error; err != nil {
-			common.SysError(common.LogText("disable new Uter.api channel failed: channel_id=%d, error=%v", ids[i], err))
-		}
-		if err := model.UpdateAbilityStatus(ids[i], false); err != nil {
-			common.SysError(common.LogText("disable new Uter.api abilities failed: channel_id=%d, error=%v", ids[i], err))
-		}
-		uterAPIIDs = append(uterAPIIDs, ids[i])
 	}
 	if len(uterAPIIDs) > 0 {
 		// The upstream billing group must come from the System Settings
-		// credential slot that supplied the key, not from the form's downstream
-		// user group (Channel.Group). A legacy top-level key carries no slot
-		// group, so fall back to the form group for backwards compatibility.
-		upstreamGroup := credentialFill.UpstreamBillingGroup
-		if upstreamGroup == "" {
-			upstreamGroup = addChannelRequest.Channel.Group
+		// credential slot that supplied the key, never from Channel.Group.
+		upstreamGroup, groupErr := resolveGenericUterAPIUpstreamGroup(credentialFill, addChannelRequest.Channel.Group)
+		if groupErr != nil {
+			common.SysError(common.LogText("Uter.api generic create skipped pricing verification: %v", groupErr))
+			for _, id := range uterAPIIDs {
+				common.SysError(common.LogText("Uter.api channel stays disabled: channel_id=%d, reason=%s", id, groupErr.Error()))
+			}
+		} else {
+			goControllerTask(func() {
+				syncUterAPIPricingAfterGenericCreate(c.Request.Context(), uterAPIIDs, upstreamGroup)
+			})
 		}
-		goControllerTask(func() {
-			syncUterAPIPricingAfterGenericCreate(c.Request.Context(), uterAPIIDs, upstreamGroup)
-		})
 	}
 	data := gin.H{"ids": ids, "results": results}
 	if len(ids) == 1 {
@@ -1592,6 +1593,13 @@ func UpdateChannel(c *gin.Context) {
 		if err := normalizeUpstreamConsoleOnSave(&channel.Channel, originChannel); err != nil {
 			common.ApiError(c, err)
 			return
+		}
+	}
+	// Uter.api keys belong to the managed upstream endpoint. An edit payload
+	// cannot point a saved subscription key at an arbitrary host.
+	if keptType == constant.ChannelTypeUterAPI {
+		if base := service.UterAPIEffectiveBaseURL(); base != "" {
+			channel.BaseURL = &base
 		}
 	}
 	// A verified Uter.api channel is bound to the key, endpoint and alias set

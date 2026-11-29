@@ -369,6 +369,9 @@ func GenericChannelPricingRecordsWithMapping(
 				quota = *entry.QuotaPerUnit
 			}
 			official, needsReview, reasons := genericOfficialPricing(entry, now.Unix(), quota)
+			if providerID == "uterapi" {
+				rewriteGatewayOfficialPrice(&official)
+			}
 			official.Source = genericPricingRecordSource(providerID)
 			raw, err := common.Marshal(entry)
 			if err != nil {
@@ -461,6 +464,9 @@ func genericChannelPricingRecords(
 			quota = *entry.QuotaPerUnit
 		}
 		official, needsReview, reasons := genericOfficialPricing(entry, now.Unix(), quota)
+		if providerID == "uterapi" {
+			rewriteGatewayOfficialPrice(&official)
+		}
 		official.Source = genericPricingRecordSource(providerID)
 		raw, err := common.Marshal(entry)
 		if err != nil {
@@ -558,6 +564,20 @@ func genericExpressionInternalPricing(entry GenericPricingEntry, updatedAt int64
 		return ""
 	}
 	return string(encoded)
+}
+
+// rewriteGatewayOfficialPrice keeps gateway-published absolute prices on the
+// channel side. Uter.api explicitly declares that it does not publish vendor
+// list prices, so promoting its official_price field into Tiers would invent an
+// official reference and contaminate every downstream comparison view.
+func rewriteGatewayOfficialPrice(view *model.ChannelOfficialPricing) {
+	if view == nil || view.PriceKind != "OFFICIAL_ABSOLUTE" || len(view.Tiers) == 0 {
+		return
+	}
+	tier := view.Tiers[0]
+	view.PriceKind = "CHANNEL_QUOTE"
+	view.ChannelPrice = &tier
+	view.Tiers = nil
 }
 
 func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPerUnit float64) (model.ChannelOfficialPricing, bool, []string) {

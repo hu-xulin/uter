@@ -74,6 +74,13 @@ func enabledUterAPIKeys(channel *model.Channel) []string {
 	return normalizeUterAPIKeys(enabled)
 }
 
+// EnabledUterAPIKeys exposes the routing-equivalent key set to controllers.
+// Automatic model discovery must not authorize from keys the relay can no
+// longer select.
+func EnabledUterAPIKeys(channel *model.Channel) []string {
+	return enabledUterAPIKeys(channel)
+}
+
 func fetchUterAPIPricingPayloads(ctx context.Context, baseURL string, keys []string) ([]*GenericPricingPayload, error) {
 	keys = normalizeUterAPIKeys(keys)
 	if len(keys) == 0 {

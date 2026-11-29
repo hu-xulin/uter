@@ -273,36 +273,16 @@ func CreateUterAPIChannels(c *gin.Context) {
 			continue
 		}
 		batch := []model.Channel{channel}
-		if err := model.BatchInsertChannels(batch); err != nil {
+		// Insert the channel, its disabled status and disabled abilities in one
+		// transaction. There is no committed state in which this Uter.api channel
+		// is enabled before price verification.
+		if err := model.BatchInsertChannelsAsDisabled(batch); err != nil {
 			results = append(results, gin.H{"name": name, "group": upstreamGroup, "error": err.Error()})
 			lastErr = err.Error()
 			continue
 		}
 		channel = batch[0]
-		// Channel.Status 的 gorm 默认值是 1：零值插入会被数据库改回启用。
-		// 必须显式写回 0，否则价格同步失败时渠道仍然处于可计费状态。
-		if err := model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).
-			Update("status", 0).Error; err != nil {
-			// The insert already committed with GORM's enabled default. Remove the
-			// draft instead of leaving an enabled, unbilled channel the caller
-			// cannot see (the response carries no channel_id on this path).
-			rollbackErr := rollbackUterAPIChannel(channel.Id)
-			reason := common.LogText("disable newly created channel failed: %v; rollback=%v", err, rollbackErr)
-			results = append(results, gin.H{"name": name, "group": upstreamGroup, "error": reason})
-			lastErr = reason
-			continue
-		}
-		// AddAbilities ran with GORM's status=1 default. The channel is forced
-		// disabled until prices are verified, so its abilities must be disabled
-		// too or the draft leaks into the pricing page.
-		if err := model.UpdateAbilityStatus(channel.Id, false); err != nil {
-			rollbackErr := rollbackUterAPIChannel(channel.Id)
-			reason := common.LogText("disable newly created channel abilities failed: %v; rollback=%v", err, rollbackErr)
-			results = append(results, gin.H{"name": name, "group": upstreamGroup, "error": reason})
-			lastErr = reason
-			continue
-		}
-		channel.Status = 0
+		channel.Status = common.ChannelStatusUnknown
 		created++
 		createdChannel, _ := model.GetChannelById(channel.Id, false)
 		if createdChannel == nil || createdChannel.Key == "" {
@@ -347,29 +327,28 @@ func CreateUterAPIChannels(c *gin.Context) {
 				pricingErr = common.LogText("pricing verification failed for models: %s", strings.Join(missing, ","))
 			}
 		}
+		if pricingErr == "" {
+			// 基于落库时的 settings 升级定价模式，而不是用最初的 channelSettings
+			// 重新序列化，否则会抹掉上一步继承的 upstream_console 凭据块。
+			updatedSettings := channel.GetOtherSettings()
+			updatedSettings.PricingMode = dto.ChannelPricingModeScopedActive
+			raw, marshalErr := common.Marshal(updatedSettings)
+			if marshalErr != nil {
+				pricingErr = common.LogText("encode active pricing settings failed: %v", marshalErr)
+			} else if err := model.ActivateVerifiedUterAPIChannel(channel.Id, string(raw)); err != nil {
+				pricingErr = common.LogText("activate verified channel failed: %v", err)
+			}
+			if pricingErr == "" {
+				entry["status"] = common.ChannelStatusEnabled
+				entry["pricing_verified"] = true
+			}
+		}
 		if pricingErr != "" {
 			entry["pricing_error"] = pricingErr
 			lastErr = pricingErr
 			common.SysError(common.LogText(
 				"Uter.api channel stays disabled: channel_id=%d, reason=%s", channel.Id, pricingErr,
 			))
-		} else {
-			model.UpdateChannelStatus(channel.Id, "", common.ChannelStatusEnabled, "pricing_verified")
-			// 基于落库时的 settings 升级定价模式，而不是用最初的 channelSettings
-			// 重新序列化，否则会抹掉上一步继承的 upstream_console 凭据块。
-			updatedSettings := channel.GetOtherSettings()
-			updatedSettings.PricingMode = dto.ChannelPricingModeScopedActive
-			if raw, marshalErr := common.Marshal(updatedSettings); marshalErr == nil {
-				if err := model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).
-					Update("settings", string(raw)).Error; err != nil {
-					common.SysError(common.LogText(
-						"persist active pricing mode failed: channel_id=%d, error=%v", channel.Id, err,
-					))
-				}
-			}
-			model.InitChannelCache()
-			entry["status"] = common.ChannelStatusEnabled
-			entry["pricing_verified"] = true
 		}
 		results = append(results, entry)
 	}
@@ -384,6 +363,16 @@ func CreateUterAPIChannels(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, gin.H{"channels": results, "created": created})
+}
+
+// resolveGenericUterAPIUpstreamGroup refuses to reinterpret the downstream
+// user group as an upstream billing group. A key that did not come from a
+// configured slot has no authoritative upstream group and must fail closed.
+func resolveGenericUterAPIUpstreamGroup(fill channelProviderCredentialFill, downstreamGroup string) (string, error) {
+	if group := strings.TrimSpace(fill.UpstreamBillingGroup); group != "" {
+		return group, nil
+	}
+	return "", errors.New("Uter.api upstream billing group is unavailable for the supplied key")
 }
 
 // syncUterAPIPricingAfterGenericCreate applies the dedicated wizard's price
@@ -425,16 +414,16 @@ func syncUterAPIPricingAfterGenericCreate(parent context.Context, channelIDs []i
 			common.SysError(common.LogText("Uter.api channel stays disabled after generic create: channel_id=%d, reason=%s", channelID, reason))
 			continue
 		}
-		model.UpdateChannelStatus(channelID, "", common.ChannelStatusEnabled, "pricing_verified")
 		settings := channel.GetOtherSettings()
 		settings.PricingMode = dto.ChannelPricingModeScopedActive
-		if raw, marshalErr := common.Marshal(settings); marshalErr == nil {
-			if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
-				Update("settings", string(raw)).Error; err != nil {
-				common.SysError(common.LogText("persist active pricing mode failed: channel_id=%d, error=%v", channelID, err))
-			}
+		raw, marshalErr := common.Marshal(settings)
+		if marshalErr != nil {
+			common.SysError(common.LogText("encode active pricing mode failed: channel_id=%d, error=%v", channelID, marshalErr))
+			continue
 		}
-		model.InitChannelCache()
+		if err := model.ActivateVerifiedUterAPIChannel(channelID, string(raw)); err != nil {
+			common.SysError(common.LogText("activate verified Uter.api channel failed: channel_id=%d, error=%v", channelID, err))
+		}
 	}
 }
 
