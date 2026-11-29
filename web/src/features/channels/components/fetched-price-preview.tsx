@@ -91,7 +91,12 @@ function quoteLabel(
 ): string {
   if (!quote) return t('Not available')
   if (isPerUnitTier(quote)) {
-    return `${formatUsd(resolveDisplayPerUnitUSD(quote))} · ${unitLabel(quote.unit, t)}`
+    // The quote's own per_unit_usd is often empty for multi-resolution rows;
+    // its first tier carries the normalized component amounts.
+    const amount =
+      resolveDisplayPerUnitUSD(quote) ??
+      resolveDisplayPerUnitUSD(quote.tiers?.[0])
+    return `${formatUsd(amount)} · ${unitLabel(quote.unit, t)}`
   }
   return `${formatUsd(quote.input_per_million_usd)} / ${formatUsd(quote.output_per_million_usd)}`
 }

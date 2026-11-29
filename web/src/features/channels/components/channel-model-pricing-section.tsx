@@ -413,7 +413,10 @@ export function ChannelModelPricingSection(
       quote.unit === 'per_image' ||
       quote.unit === 'per_minute'
     ) {
-      return formatUsd(quote.per_unit_usd ?? quote.per_call_usd)
+      const amount =
+        resolveDisplayPerUnitUSD(quote) ??
+        resolveDisplayPerUnitUSD(quote.tiers?.[0])
+      return formatUsd(amount)
     }
     return `${formatUsd(quote.input_per_million_usd)} / ${formatUsd(quote.output_per_million_usd)}`
   }
