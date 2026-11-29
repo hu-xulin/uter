@@ -123,3 +123,31 @@ func TestParseModelsDevAllAndAliases(t *testing.T) {
 	require.InDelta(t, 0.66, out["deepseek-v4-pro"]["model_ratio"], 1e-9)
 	require.InDelta(t, 3, out["deepseek-v4-pro-official"]["completion_ratio"], 1e-9)
 }
+
+// TestAggregatedPricingSourcesPriority locks the acquisition/accuracy order:
+// models.dev must be merged before LiteLLM so a model covered by both keeps
+// the models.dev price. Both rules 1 and 2 of the official-price priority
+// contract depend on this slice order (mergeOfficialReferences is first-wins).
+func TestAggregatedPricingSourcesPriority(t *testing.T) {
+	require.NotEmpty(t, aggregatedPricingSources)
+	require.Equal(t, "models.dev-all", aggregatedPricingSources[0].id,
+		"models.dev must be the primary aggregated reference")
+	require.Equal(t, "litellm", aggregatedPricingSources[1].id,
+		"LiteLLM may only fill gaps models.dev does not cover")
+
+	// Simulate both sources returning a price for the same model. The merge
+	// used by collectOfficialReferences is first-wins over the slice order.
+	modelsDev := map[string]map[string]float64{"shared": {"model_ratio": 0.66}}
+	litellm := map[string]map[string]float64{"shared": {"model_ratio": 1.32}}
+	out := map[string]map[string]float64{}
+	for _, src := range aggregatedPricingSources {
+		switch src.id {
+		case "models.dev-all":
+			mergeOfficialReferences(out, modelsDev)
+		case "litellm":
+			mergeOfficialReferences(out, litellm)
+		}
+	}
+	require.InDelta(t, 0.66, out["shared"]["model_ratio"], 1e-9,
+		"models.dev must win over LiteLLM for the same model")
+}

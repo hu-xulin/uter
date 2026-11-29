@@ -128,14 +128,21 @@ var vendorOfficialSources = []officialPricingSource{
 	{id: "tencent", urls: []string{tencentPricingURL, tencentModelsURL, tencentIntroURL}, fetch: fetchMarkdownTableOfficialReference},
 }
 
+// aggregatedPricingSources is ordered by acquisition priority: models.dev is
+// the primary reference, LiteLLM fills the names it does not carry. Both the
+// acquisition order (mergeOfficialReferences is first-wins over this slice)
+// and the accuracy order must put models.dev ahead of LiteLLM; a model covered
+// by both must resolve to models.dev's price. The vendor-site sources are a
+// separate, higher-priority layer (see vendorOfficialSources) and are merged
+// before this aggregate in controller.resolveOfficialPrices.
 var aggregatedPricingSources = []officialPricingSource{
-	{id: "litellm", urls: []string{litellmPriceMapURL, litellmCostMapDocsURL}, fetch: fetchLiteLLMOfficialReference},
 	{
 		id:    "models.dev-all",
 		urls:  []string{modelsDevAPIPricingURL, modelsDevModelsURL, modelsDevGitHubURL},
 		fetch: fetchModelsDevAllOfficialReference,
 		post:  applyModelsDevAliases,
 	},
+	{id: "litellm", urls: []string{litellmPriceMapURL, litellmCostMapDocsURL}, fetch: fetchLiteLLMOfficialReference},
 }
 
 type officialReferenceCacheEntry struct {
@@ -221,6 +228,22 @@ func cachedOfficialReferences(
 			continue
 		}
 		go refreshOfficialSource(context.Background(), source, cache)
+	}
+	return out
+}
+
+// snapshotOfficialReferences reads only already-warmed cache entries and never
+// schedules a refresh. Request-path callers such as the monitor budget clamp
+// use this so a cold cache cannot surprise them with a network fetch.
+func snapshotOfficialReferences(
+	sources []officialPricingSource,
+	cache *officialReferenceCache,
+) map[string]map[string]float64 {
+	out := map[string]map[string]float64{}
+	for _, source := range sources {
+		if prices, ok := cache.snapshot(officialSourceKey(source)); ok {
+			mergeOfficialReferences(out, prices)
+		}
 	}
 	return out
 }

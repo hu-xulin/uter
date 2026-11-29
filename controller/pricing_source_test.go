@@ -233,7 +233,7 @@ func TestResolveOfficialPricesConcurrentCalls(t *testing.T) {
 	assert.NotContains(t, official, "extra")
 }
 
-func TestOverlayChannelOfficialPricesUsesChannelBasis(t *testing.T) {
+func TestOverlayChannelOfficialPricesKeepsOfficialPriority(t *testing.T) {
 	pricing := []model.Pricing{
 		{
 			ModelName:                      "claude-fable-5",
@@ -251,6 +251,19 @@ func TestOverlayChannelOfficialPricesUsesChannelBasis(t *testing.T) {
 			ChannelOfficialCacheRatio:       0.1,
 			ChannelOfficialCreateCacheRatio: 1.25,
 		},
+		{
+			ModelName:                       "tiered-only",
+			ChannelPriceName:                "优特精选",
+			ChannelPricingTiered:            true,
+			ChannelOfficialModelRatio:       7,
+			ChannelOfficialCompletionRatio:  7,
+			ChannelOfficialCreateCacheRatio: 1.25,
+		},
+		{
+			ModelName:                 "channel-only",
+			ChannelPriceName:          "优特渠道",
+			ChannelOfficialModelRatio: 9,
+		},
 		{ModelName: "global-only"},
 	}
 	official := map[string]map[string]float64{
@@ -259,10 +272,25 @@ func TestOverlayChannelOfficialPricesUsesChannelBasis(t *testing.T) {
 		"global-only":    {"model_ratio": 2},
 	}
 	merged := overlayChannelOfficialPrices(pricing, official)
-	require.Equal(t, 5.0, merged["claude-fable-5"]["model_ratio"])
-	require.Equal(t, 5.0, merged["claude-fable-5"]["completion_ratio"])
-	require.Equal(t, 0.1, merged["claude-fable-5"]["cache_ratio"])
-	require.Equal(t, 5.0, merged["gpt-6-astra"]["model_ratio"], "tiered channel price must use the channel official basis")
-	require.Equal(t, 1.25, merged["gpt-6-astra"]["create_cache_ratio"])
+
+	require.Equal(t, 1.5, merged["claude-fable-5"]["model_ratio"], "vendor/aggregate price must win over channel basis")
+	require.Equal(t, 6.0, merged["claude-fable-5"]["completion_ratio"])
+	require.NotContains(t, merged["claude-fable-5"], "cache_ratio")
+	require.Equal(t, 1.5, merged["gpt-6-astra"]["model_ratio"], "tiered rows must not override a resolved official price")
+	require.Equal(t, 6.0, merged["gpt-6-astra"]["completion_ratio"])
+	require.NotContains(t, merged["gpt-6-astra"], "create_cache_ratio")
+
+	require.Equal(t, 7.0, merged["tiered-only"]["model_ratio"], "tiered rows must still fill a missing reference")
+	require.Equal(t, 1.25, merged["tiered-only"]["create_cache_ratio"])
+	require.Equal(t, 9.0, merged["channel-only"]["model_ratio"], "channel basis fills the remaining gap")
 	require.Equal(t, 2.0, merged["global-only"]["model_ratio"])
+}
+
+func TestOverlayChannelOfficialPricesInitializesMissingMap(t *testing.T) {
+	merged := overlayChannelOfficialPrices([]model.Pricing{{
+		ModelName:                 "channel-only",
+		ChannelPriceName:          "优特渠道",
+		ChannelOfficialModelRatio: 9,
+	}}, nil)
+	require.Equal(t, 9.0, merged["channel-only"]["model_ratio"])
 }

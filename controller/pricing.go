@@ -238,16 +238,23 @@ func mergeOfficialPriceSources(catalogue, channel, fallback map[string]map[strin
 	return merged
 }
 
-// overlayChannelOfficialPrices keeps the strike-through price and discount
-// badge in the same price universe as the Uter price. When a model is shown
-// with a channel's configured sale price, its official basis must come from
-// that channel, not from an unrelated public catalogue.
+// overlayChannelOfficialPrices fills the reference-price gap left by the
+// higher-priority official/aggregate sources. A channel's own official basis
+// is a last-resort fallback; it must never replace a price already resolved
+// from the model vendor, Models.dev, LiteLLM, or the preset catalogue. Tiered
+// channel rows still take part in the gap fill, so they are not skipped here.
 func overlayChannelOfficialPrices(
 	pricing []model.Pricing,
 	official map[string]map[string]float64,
 ) map[string]map[string]float64 {
+	if official == nil {
+		official = map[string]map[string]float64{}
+	}
 	for _, item := range pricing {
 		if item.ChannelPriceName == "" {
+			continue
+		}
+		if existing, ok := official[item.ModelName]; ok && len(existing) > 0 {
 			continue
 		}
 		entry := map[string]float64{}
@@ -269,9 +276,6 @@ func overlayChannelOfficialPrices(
 			}
 		default:
 			continue
-		}
-		if official == nil {
-			official = map[string]map[string]float64{}
 		}
 		official[item.ModelName] = entry
 	}
