@@ -22,6 +22,7 @@ import {
   sanitizeSecretValue,
 } from '@/lib/secret'
 
+import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 import type {
   ChannelProviderSettings,
   SystemOption,
@@ -288,8 +289,13 @@ export function buildChannelProviderUpdates(
   ]
 
   for (const field of fields) {
+    // L1 私密凭证：AccessKey ID 与 Secret 成对，同属敏感凭证。
+    // 空值/掩码一律跳过，避免清空输入框时把空串写入并覆盖已存凭证。
     const secret =
-      field === 'password' || field === 'apiKey' || field === 'accessKeySecret'
+      field === 'password' ||
+      field === 'apiKey' ||
+      field === 'accessKeyId' ||
+      field === 'accessKeySecret'
     // 密钥粘贴时可能混入界面翻译标签（如 zh 的 t('Key') = 「密钥」）；
     // 保存前剥离，避免脏前缀落库。非密钥字段（URL/用户名）原样保留。
     const raw = (values[field] ?? '').trim()
@@ -297,7 +303,7 @@ export function buildChannelProviderUpdates(
     const previous = (defaults[field] ?? '').trim()
     if (next === previous) continue
 
-    if (secret && (next === '' || isMaskedSecret(next))) continue
+    if (secret && shouldSkipSecretWrite(next)) continue
 
     updates.push({
       key: channelProviderOptionKey(prefix, field),

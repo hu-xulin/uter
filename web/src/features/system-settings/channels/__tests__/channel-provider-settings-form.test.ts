@@ -249,6 +249,38 @@ describe('buildChannelProviderUpdates', () => {
     ])
   })
 
+  it('treats AccessKey ID as a level-1 secret: blank or masked never writes an empty string', () => {
+    const defaults: ChannelProviderFormValues = {
+      ...masked,
+      accessKeyId: 'UTER****0001',
+    }
+    // 用户清空 AccessKey ID 输入框：按 L1 契约应保留已存值，不写空串覆盖。
+    expect(
+      buildChannelProviderUpdates(
+        'bailian',
+        { ...defaults, accessKeyId: '' },
+        defaults
+      )
+    ).toEqual([])
+    // 掩码是「未修改」标记，不得回写为明文或空值。
+    expect(buildChannelProviderUpdates('bailian', defaults, defaults)).toEqual(
+      []
+    )
+    // 输入新明文时仍正常保存。
+    expect(
+      buildChannelProviderUpdates(
+        'bailian',
+        { ...defaults, accessKeyId: 'UTERFAKEID0000002' },
+        defaults
+      )
+    ).toEqual([
+      {
+        key: 'channel_provider.bailian.access_key_id',
+        value: 'UTERFAKEID0000002',
+      },
+    ])
+  })
+
   it('writes the Bailian AccessKey pair and never writes back masks', () => {
     const defaults: ChannelProviderFormValues = {
       ...masked,

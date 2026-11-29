@@ -106,42 +106,42 @@ export function ChannelConsoleCredentialsSection(props: Props) {
         disabled={props.sensitiveLocked}
         className='space-y-4 disabled:opacity-60'
       >
-          <div className='flex items-start gap-3'>
-            <Globe2
-              className='text-muted-foreground mt-0.5 h-4 w-4 shrink-0'
-              aria-hidden='true'
-            />
-            <div className='min-w-0 flex-1'>
-              <p className='text-sm font-medium'>
-                {t('Upstream console login (optional)')}
-              </p>
-              <p className='text-muted-foreground text-sm'>
-                {t(
-                  'Secondary source to cross-check models and prices. API Key + Base URL remain the primary source; when login is unavailable the primary result is used.'
-                )}
-              </p>
-            </div>
+        <div className='flex items-start gap-3'>
+          <Globe2
+            className='text-muted-foreground mt-0.5 h-4 w-4 shrink-0'
+            aria-hidden='true'
+          />
+          <div className='min-w-0 flex-1'>
+            <p className='text-sm font-medium'>
+              {t('Upstream console login (optional)')}
+            </p>
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'Secondary source to cross-check models and prices. API Key + Base URL remain the primary source; when login is unavailable the primary result is used.'
+              )}
+            </p>
           </div>
-          {props.showAutoFill && props.onAutoFill ? (
-            <div className='space-y-1'>
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                disabled={props.sensitiveLocked || props.autoFilling === true}
-                data-testid='console-autofill-button'
-                onClick={() => void props.onAutoFill?.()}
-              >
-                <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
-                {props.autoFilling === true
-                  ? t('Fetching...')
-                  : t('Auto fill information')}
-              </Button>
-              <p className='text-muted-foreground text-sm'>
-                {t('Auto fill console login from settings')}
-              </p>
-            </div>
-          ) : null}
+        </div>
+        {props.showAutoFill && props.onAutoFill ? (
+          <div className='space-y-1'>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              disabled={props.sensitiveLocked || props.autoFilling === true}
+              data-testid='console-autofill-button'
+              onClick={() => void props.onAutoFill?.()}
+            >
+              <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+              {props.autoFilling === true
+                ? t('Fetching...')
+                : t('Auto fill information')}
+            </Button>
+            <p className='text-muted-foreground text-sm'>
+              {t('Auto fill console login from settings')}
+            </p>
+          </div>
+        ) : null}
 
         <FormField
           control={props.form.control}

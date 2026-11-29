@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "registry_id": "UDS8-R-PAGES",
   "version": "8.0.0",
-  "generated_at": "2026-11-28T15:00:01.041Z",
+  "generated_at": "2026-11-29T22:50:26.454Z",
   "scanned_route_files": 80,
   "route_files": [
     "web/src/routes/(auth)/forgot-password.tsx",

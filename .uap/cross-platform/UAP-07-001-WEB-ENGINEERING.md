@@ -19,6 +19,7 @@
 2. 页面必须覆盖加载、成功、空状态、失败和权限不足状态。
 3. 表单必须有字段校验和错误提示。
 4. 交互必须具有明确反馈。
+4a. 表单字段必须按敏感级别（L0 公开文本 / L1 私密凭证 / L2 证书文件 / L3 多值凭证）声明行为，且已保存字段在刷新或重新打开后必须按本级规则回显，禁止清空；L1/L2/L3 的空串与掩码串均视为「保留已存值」，明文查看必须经绑定字段 key 的二次验证。该契约与 UDS8-S19 第 10–14 条一致，并有可执行守卫测试。
 5. 页面必须满足可访问性基本要求。
 6. 必须检查路由、状态管理和接口错误处理。
 7. 必须检查性能和资源加载。
@@ -38,6 +39,7 @@
 - **BLOCKED 不算通过**：`AGENTS.md` 明确两条 track 因本地字体渲染与 GPU 合成差异刻意不接入 CI；浏览器或 Go 后端 + `bun run dev` 服务栈缺失时，track 1 以 `exit 2` 报 `BLOCKED`、track 2 经 `web/e2e/visual/lib/service-gate.ts` 报整轮 `BLOCKED`（该文件中 `BLOCKED_BANNER` 写明「本轮判定为 BLOCKED，不当作通过」）。`BLOCKED` 意为 not executed，严禁改写为 PASS 或静默 SKIP。
 - 页面状态与路由落在 `web/src/routes/`（`__root.tsx`、`_authenticated/`、`_public/`、`(auth)/`、`(errors)/`、`oauth/`、`setup/`）；错误处理按 `web/AGENTS.md` §3.9 走 `web/src/lib/handle-server-error.ts` 的 `handleServerError()` 与 `web/src/lib/server-error-message.ts` 的 `createServerError()` / `requireServerSuccess()`，Query 失败由 `createAppQueryClient` 统一提示，路由级错误由 `errorComponent` 承接。
 - 表单校验按 `web/AGENTS.md` §3.7 用 React Hook Form + Zod（schema 置于 feature 的 `lib/`，`z.infer` 导出类型），服务端错误经 `form.setError` 映射到字段；可访问性按 §3.12 要求语义化 HTML、`label` 关联、键盘焦点与 WCAG 2.1 AA 正文对比度 ≥ 4.5:1，并有 `bun run test:axe`（`web/e2e/axe/playwright.config.ts`）与 `visual-regression.mjs` 内 `@axe-core/playwright` 检查。
+- 字段保存回显契约（`UDS8-S19` 第 10–14 条的运行时落地）：L1 空串/掩码跳过写入的单一守卫是 `web/src/features/system-settings/lib/secret-field-guard.ts` 的 `shouldSkipSecretWrite()`，系统设置各密钥字段保存前必须经它，禁止各自重写判断；其守卫测试 `web/src/features/system-settings/__tests__/secret-field-guard.test.ts` 与渠道分组 `channel-provider-settings-form.test.ts` 覆盖「清空不覆盖已存值、掩码不回写」。渠道表单「自动填入信息」在已存在记录上填入成功后立即落库（`channel-mutate-drawer.tsx` 的 `handleAutoFillConsole`），回归测试为 `web/src/features/channels/components/__tests__/channel-wizard-autofill.test.tsx` 中的「统一契约：自动填入控制台信息后自动落库」。
 - 关键业务自动化测试真实存在：`web/src/features/wallet/__tests__/copy.test.tsx`、`web/src/features/wallet/lib/__tests__/payment.test.ts`、`web/src/features/wallet/components/__tests__/recharge-form-card.test.tsx`、`web/src/design-system/__tests__/` 守卫测试、`web/e2e/visual/` 端到端快照；测试须放模块专属 `__tests__/`，禁止与正式代码平铺（`web/AGENTS.md` §3.14）。
 - 组件复用（`web/AGENTS.md` §3.3）：新增 UI 前必须先检索 `web/src/components/ui/`、`web/src/components/data-table/` 与对应 `web/src/features/<feature>/` 已有实现；`AGENTS.md` §Design System Enforcement 要求复用已有组件、不得引入任意颜色/字号/间距/圆角/投影/动效、不得改变无关业务逻辑、桌面与移动共享同一 type scale 且输入文字全平台 14px。
 - 全仓门禁入口 `./scripts/verify-all.sh [--quick]`：全量模式依次跑 Go 格式、`GOWORK=off go vet ./...`（含 relaykit / tokenkit / tokenkit/tokenkit）、`make test`、前端 typecheck / lint / lint:design:strict / copyright:check / format:check / test / build:check、`scripts/verify-docs-artifacts.sh` 与 `scripts/quality/uter-quality.sh security`；**全量模式下只要存在任一 SKIP 即 `exit 2`**（`scripts/verify-all.sh` 第 208–211 行），`--quick` 仅作非权威的开发便利，不得作为验收依据。

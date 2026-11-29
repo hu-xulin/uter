@@ -33,6 +33,11 @@ Text / Password / Number / Search / Textarea 及 Label / Helper / Error / Prefix
 7. Textarea 最小高 80px、可纵向缩放；Number 输入右对齐 + tabular-nums
 8. Password Visibility 切换必须有 aria-label 与 aria-pressed 状态
 9. 表单错误在提交时聚焦第一个错误控件；不得只靠红色边框表达错误
+10. 字段敏感分级（与存储位置无关）：L0 公开文本 / L1 私密凭证（密码·密钥·token）/ L2 证书文件 / L3 多值凭证槽；新增字段必须先声明级别
+11. 保存即回显（统一契约核心）：已保存字段重新打开表单时必须按本级展示规则回填——L0 原样明文、L1 掩码串或「已配置」占位、L2 掩码态、L3 逐行掩码；禁止刷新后清空
+12. 掩码即未修改：L1/L2/L3 的掩码串与空串都代表「保留已存值」，保存前必须跳过，不得当明文或空值写入覆盖
+13. 揭示需绑定：L1/L2/L3 明文查看必须经二次验证，proof 绑定具体字段 key、单次消费、每次重新验证；审计只记录 key 不记录值
+14. 单一实现入口：同一级别的字段只能共用同一套组件与揭示 hook，禁止为新字段另起一套输入/回显判断
 
 ## 3. Tokens
 
@@ -83,11 +88,15 @@ Showcase 中 `#mod-19` 分区提供本模块的真实渲染：色块、字号、
 
 - H5 输入 ≥16px
 - 错误同时给图标 + 文字 + aria 关联
+- 已保存密钥回填掩码串并提示留空保留
+- 自动填入凭证后对已存在记录立即落库
 
 ## 8. Don't
 
 - 只用红边框表示错误
 - Placeholder 代替 Label
+- 保存后用空串覆盖已存密钥
+- 掩码串回写数据库
 
 ## 9. Accessibility
 
@@ -107,10 +116,12 @@ Showcase 中 `#mod-19` 分区提供本模块的真实渲染：色块、字号、
 ## 11. Acceptance
 
 1. 8 状态 × 控件类型矩阵齐全
-2. 本模块引用的每个 Token 必须能在 TOKEN-MANIFEST.json 中解析，且 CSS / TS / Showcase 三处数值一致
-3. check-design-system-8.0.0.mjs 对应检查项 EXIT=0
-4. Light / Dark 两套映射完整，无缺失键、无主题特例裸色值
-5. Do / Don’t 中的反例在全库静态扫描中命中数为 0（或已登记进 EXCEPTION-REGISTRY.json）
+2. L1 字段空串/掩码跳过写入有可执行守卫测试
+3. 已保存字段刷新后回显有可执行守卫测试
+4. 本模块引用的每个 Token 必须能在 TOKEN-MANIFEST.json 中解析，且 CSS / TS / Showcase 三处数值一致
+5. check-design-system-8.0.0.mjs 对应检查项 EXIT=0
+6. Light / Dark 两套映射完整，无缺失键、无主题特例裸色值
+7. Do / Don’t 中的反例在全库静态扫描中命中数为 0（或已登记进 EXCEPTION-REGISTRY.json）
 
 | 检查项 | 执行方式 | 当前结果 |
 |---|---|---|

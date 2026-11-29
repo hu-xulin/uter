@@ -244,9 +244,7 @@ test('系统设置无保存凭证时点击自动获取给出明确提示，不�
   const credentialsHint = screen.getByText(
     'Auto fill API credentials from settings'
   )
-  const consoleHint = screen.getByText(
-    'Auto fill console login from settings'
-  )
+  const consoleHint = screen.getByText('Auto fill console login from settings')
   expect(credentialsHint).toBeVisible()
   expect(consoleHint).toBeVisible()
   // 说明文案紧跟按钮下方，且控制台按钮已移出标题行、位于描述下方。
@@ -335,6 +333,55 @@ test('编辑态托管渠道自动获取：系统设置在编辑态也会加载�
   )
   await waitFor(() =>
     expect(screen.getByDisplayValue('featured-user')).toBeVisible()
+  )
+})
+
+test('统一契约：自动填入控制台信息后自动落库，刷新前已持久化', async () => {
+  const user = userEvent.setup()
+  const row = makeEditingChannel({
+    type: CHANNEL_TYPE_UTER_ROUTE,
+    name: 'Uter Route existing',
+    base_url: 'https://route.example.com',
+    key: 'sk-existing',
+  })
+  mocks = setupWizardApiMocks({
+    editingRow: row,
+    extraGet: (url) => {
+      if (url === '/api/option/') {
+        return [
+          {
+            key: 'ChannelProviderCredentialMasks',
+            value: JSON.stringify({
+              featured: { api_key: 'route-key****one' },
+            }),
+          },
+          {
+            key: 'channel_provider.featured.login_url',
+            value: 'https://featured.example.com',
+          },
+          { key: 'channel_provider.featured.username', value: 'featured-user' },
+        ]
+      }
+      return undefined
+    },
+  })
+  render(<WizardHarness client={mocks.client} currentRow={row} />)
+  await user.click(
+    await screen.findByRole('button', { name: 'Back to configuration' })
+  )
+  await screen.findByDisplayValue('Uter Route existing')
+
+  await user.click(await screen.findByTestId('console-autofill-button'))
+
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(
+      `/api/channel/${row.id}/upstream_console/credentials`,
+      expect.objectContaining({
+        login_url: 'https://featured.example.com',
+        username: 'featured-user',
+      }),
+      expect.anything()
+    )
   )
 })
 

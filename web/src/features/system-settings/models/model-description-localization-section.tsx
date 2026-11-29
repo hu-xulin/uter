@@ -52,7 +52,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { VerifiedSecretInput as SecretInput } from '@/features/system-settings/components/verified-secret-input'
-import { isMaskedSecret } from '@/lib/secret'
 
 import {
   SettingsForm,
@@ -63,6 +62,7 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 
 /**
  * 模型描述多语化（Model Description Localization）
@@ -164,9 +164,9 @@ export function ModelDescriptionLocalizationSection({ defaultValues }: Props) {
         values.ModelDescriptionTranslateLocales.trim(),
       ],
     ]
-    // 掩码串（展示态）整条跳过：既不能用掩码覆盖真密钥，也不能把空串
-    // 当成「清空密钥」提交，否则每次保存都会把已配置的翻译密钥抹掉。
-    if (!isMaskedSecret(translateApiKey)) {
+    // 统一契约 L1：空串/纯空白=保留已存值，掩码串=未修改，二者都不写入。
+    // 旧逻辑仅跳过掩码，用户清空输入框时会把空串提交并抹掉已存密钥。
+    if (!shouldSkipSecretWrite(translateApiKey)) {
       entries.push(['ModelDescriptionTranslateApiKey', translateApiKey])
     }
     for (const [key, value] of entries) {
@@ -275,9 +275,7 @@ export function ModelDescriptionLocalizationSection({ defaultValues }: Props) {
                           />
                         </FormControl>
                         <FormDescription>
-                          {t(
-                            'Stored masked; leaving it empty clears the saved key.'
-                          )}
+                          {t('Leave blank to keep the existing password.')}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

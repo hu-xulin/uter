@@ -1962,19 +1962,34 @@ export function ChannelMutateDrawer({
         })
       }
       // 没有已存密码时只填明文，不弹无意义的验证对话框。
-      if (providerPasswordMask.length === 0) {
+      if (providerPasswordMask.length > 0) {
+        // 控制台密码单独走一次 step-up（proof 绑定 password option key）。
+        const revealed = await handleRevealProviderCredential(
+          channelProviderSecretOptionKey(providerGroup, 'password')
+        )
+        if (revealed === null) return
+        if (revealed.trim()) {
+          form.setValue('console_password', revealed, { shouldDirty: true })
+        }
+      }
+
+      // 统一契约：填入即落库。已有渠道（编辑态）在填入成功后立即持久化，
+      // 避免"填了但没保存 → 刷新后清空"；草稿渠道尚无真实 id，随渠道
+      // 最终保存时由 buildSettingsJSON 一并落库（见 channel-form.ts）。
+      if (channelId) {
+        const values = form.getValues()
+        await saveChannelUpstreamConsoleCredentials(channelId, {
+          login_url: values.console_login_url?.trim() || '',
+          username: values.console_username?.trim() || '',
+          password: values.console_password || '',
+        })
+        await queryClient.invalidateQueries({
+          queryKey: channelsQueryKeys.detail(channelId),
+        })
+        toast.success(t('Console credentials saved'))
+      } else {
         toast.success(t('Console credentials filled from System Settings'))
-        return
       }
-      // 控制台密码单独走一次 step-up（proof 绑定 password option key）。
-      const revealed = await handleRevealProviderCredential(
-        channelProviderSecretOptionKey(providerGroup, 'password')
-      )
-      if (revealed === null) return
-      if (revealed.trim()) {
-        form.setValue('console_password', revealed, { shouldDirty: true })
-      }
-      toast.success(t('Console credentials filled from System Settings'))
     } finally {
       setAutoFillingConsole(false)
     }
@@ -1986,6 +2001,8 @@ export function ChannelMutateDrawer({
     systemOptionsQuery.data,
     form,
     handleRevealProviderCredential,
+    channelId,
+    queryClient,
     t,
   ])
 
@@ -6223,28 +6240,8 @@ export function ChannelMutateDrawer({
                             index: index + 1,
                           })}
                         >
-                          {credentialSlots.length > 1 && (
-                            <div className='flex justify-end'>
-                              <Button
-                                type='button'
-                                variant='ghost'
-                                size='sm'
-                                onClick={() =>
-                                  setCredentialSlots((current) =>
-                                    current.filter((row) => row.id !== slot.id)
-                                  )
-                                }
-                              >
-                                {t('Remove')}
-                              </Button>
-                            </div>
-                          )}
                           <div className='space-y-2'>
-                            <Label>
-                              {index === 0
-                                ? t('Group')
-                                : t('Group {{index}}', { index: index + 1 })}
-                            </Label>
+                            <Label>{t('Group')}</Label>
                             <Select
                               value={slot.groupName}
                               onValueChange={(value) =>
@@ -6259,13 +6256,7 @@ export function ChannelMutateDrawer({
                                 label: candidate.label,
                               }))}
                             >
-                              <SelectTrigger
-                                aria-label={
-                                  index === 0
-                                    ? t('Group')
-                                    : t('Group {{index}}', { index: index + 1 })
-                                }
-                              >
+                              <SelectTrigger aria-label={t('Group')}>
                                 <SelectValue
                                   placeholder={t('Choose a group')}
                                 />
@@ -6393,19 +6384,6 @@ export function ChannelMutateDrawer({
                         </section>
                       )
                     })}
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      onClick={() =>
-                        setCredentialSlots((current) => [
-                          ...current,
-                          createCredentialSlot(),
-                        ])
-                      }
-                    >
-                      {t('Add group')}
-                    </Button>
                   </div>
                 )}
               {/* 编辑态走 PUT 更新，凭据按普通渠道字段保存；只有新建托管渠道
@@ -6891,7 +6869,7 @@ export function ChannelMutateDrawer({
         <p className='font-medium'>{t('Model detection vs. price sync')}</p>
         <p className='text-muted-foreground text-sm'>
           {t(
-            'Upstream model detection is the single owner of the channel model list: it adds new models and reports removals. The schedule below only refreshes upstream catalog and official/channel price data. Sale prices are configured once in Configure prices and are never changed here.'
+            'By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose "Keep in sync with upstream" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.'
           )}
         </p>
       </div>
