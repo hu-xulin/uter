@@ -74,3 +74,30 @@
 - 3000 服务未重启，修复尚未在运行实例生效；需运维窗口重启后再复测。
 - R-4 `pruneHiddenUterRouteModels` 的自动删除行为与红线冲突，是否改为“只 gate 计费/展示、不改渠道模型列表”需用户授权。
 - 本次修复改变了既有契约：创建百炼渠道时若用户在创建表单里填了模型，系统不再追加目录/workspace 发现模型；如果运营依赖该自动补齐行为，需要在界面显式确认。
+
+## 8. 状态更正（2026-11-30，HEAD `d3b29c7ee`）
+
+按审计纪律只追加更正、不改写上文历史记录。本节状态以当前 HEAD 的实际代码与本次实跑命令为准。
+
+| 编号 | 更正后状态 | 依据 |
+| --- | --- | --- |
+| F-1 / F-2 | CODE_FIXED / TESTS_PASSED | 修复已随 `3be487261` 进入 HEAD；本轮实跑 `go test ./controller/ -run 'TestBailianDiscoveryRespectsManualModelSelection\|TestBailianCatalogMergeRespectsManualModelSelection\|TestBailianEmptySelectionCanBeInitialized\|TestUpstreamAutoSyncRespectsManualModelSelection\|TestUserInitiatedApplyStillExpandsSelection' -count=1` → `ok`，退出码 0。 |
+| F-3 | CODE_FIXED / TESTS_PASSED | 同上提交已落地 `channel_upstream_update.go`；`TestUpstreamAutoSyncRespectsManualModelSelection` 通过。 |
+| F-4 | TESTS_PASSED | `controller/manual_model_selection_boundary_test.go` 在 HEAD 中存在，本轮 5 个用例全通过。 |
+| F-5 | DONE | 红线已写入项目级 `.workbuddy-ai/memory/MEMORY.md`。 |
+| R-4 | **仍为 OPEN（未修复）** | 当前 HEAD 的 `pruneHiddenUterRouteModels()` 仍执行 `channel.Models = strings.Join(kept, ",")` + `channel.Update()`，会缩小手动选择范围，与红线冲突。工作区里存在改为 `MarkChannelPricingNeedsReviewForModels`（`UPSTREAM_HIDDEN_MODEL`）的未提交改动，但该文件处于并发会话 WIP 状态，未进入 HEAD，不作为已修复证据。需在获得授权并确认工作区归属后单独提交，再复跑边界测试并更新本行。 |
+
+运行实例（3000）是否重启未在本次核验，第 7 节关于"运行实例未复测"的保留意见继续有效；本文不把测试通过等同于生产运行验证。
+
+## 9. R-4 与价格基准授权收口（2026-11-30）
+
+按审计纪律只追加更正，不改写上文历史记录。本节记录用户授权后的落地结果。
+
+| 编号 | 状态 | 依据 |
+| --- | --- | --- |
+| R-4 | **CODE_FIXED / TESTS_PASSED（工作区改动已提交）** | 提交 `dde91e032` 将 `pruneHiddenUterRouteModels` 改为只调用 `MarkChannelPricingNeedsReviewForModels(..., "UPSTREAM_HIDDEN_MODEL")` 并写入 review-only 价格记录；不再执行 `channel.Models = ...`、`channel.Update()`、`UpdateAbilities` 或 `DeleteChannelModelPricingForModels`。新增 `service/uterroute_hidden_model_boundary_test.go` 断言模型列表与价格行不变、自动售价清空、手工价保留且状态为 `needs_review`；`controller/channel_uterroute_flow_test.go` 同步覆盖手动同步路径。针对性实跑 `GOWORK=off go test -count=1 -run TestPruneHiddenUterRouteModelsMarksReviewWithoutChangingSelection ./service/` → `ok`，退出码 0。 |
+| 百炼 official 基准 | CODE_FIXED / TESTS_PASSED | 提交 `0c8d1cadf` 删除强制切 `channel` 基准和 `disabled={isBailian}`，保留用户自由选择；`channel-pricing-panel.test.tsx` 覆盖默认 official 可选、可切 channel 再切回。实跑该文件 10/10 通过。 |
+| 面板规则权威化 / 立即更新 | CODE_COMMITTED | 提交 `903eb3209` 使定时与立即更新只按 `batch_pricing_config` 重算变化模型，手工价保留；新增单渠道立即更新 API 与前端入口。 |
+| 前端测试夹具 | CODE_FIXED | 提交 `bd3364ece` 补齐 `getPricingDescriptions` 模拟与缺失版权头。 |
+
+验证边界：本轮全量 `./scripts/verify-all.sh` 在用户中断前未跑完，最终全量门禁状态记为 **NOT_VERIFIED**；上表仅代表已实跑的针对性测试通过，不等同于生产运行验证。
