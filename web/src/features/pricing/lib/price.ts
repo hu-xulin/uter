@@ -81,6 +81,12 @@ export function calculateTokenPrice(
       return hasRatio(model.create_cache_ratio)
         ? base * Number(model.create_cache_ratio)
         : Number.NaN
+    case 'create_cache_1h':
+      // The 1h cache-write basis lives in the billing expression (cc1h), not
+      // in a scalar ratio field on the model; token-grid callers do not render
+      // this dimension (the dynamic tier grid does). Stay NaN to avoid showing
+      // the 5m ratio under a 1h label.
+      return Number.NaN
     case 'image':
       return hasRatio(model.image_ratio)
         ? base * Number(model.image_ratio)
@@ -440,6 +446,8 @@ export function getOfficialPresetTokenUSD(
       return base * ratioOf('cache_ratio')
     case 'create_cache':
       return base * ratioOf('create_cache_ratio')
+    case 'create_cache_1h':
+      return base * ratioOf('create_cache_1h_ratio')
     case 'image':
       return base * ratioOf('image_ratio')
     case 'audio_input':
@@ -447,7 +455,10 @@ export function getOfficialPresetTokenUSD(
     case 'audio_output': {
       const audio = ratioOf('audio_ratio')
       const audioCompletion = ratioOf('audio_completion_ratio')
-      return audio * audioCompletion
+      // 与 calculateTokenPrice 的 audio_output 同口径：官方价同样要乘
+      // base(model_ratio×2)。过去这里只返回两个倍率之积，把 $3/M 的官方
+      // 价算成 $0.6/M，凭空放大折扣、压掉溢价角标。
+      return base * audio * audioCompletion
     }
   }
 }

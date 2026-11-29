@@ -96,6 +96,12 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
       ? getOfficialPresetRequestUSD(props.officialPreset)
       : getOfficialPresetTokenUSD(props.officialPreset, props.type)
   const hasPresetUSD = Number.isFinite(presetUSD)
+  // 官方价来源唯一：preset 有该模型条目却缺这个维度时，官方价无从比较。
+  // 过去这里回落成「平台自己 ratio=1 的价」，把已打折的平台价冒充官方价，
+  // 渲染出 $2.1/$2.1「与官方同价」和虚假折扣。缺维度必须显示 "-"。
+  // 仅当**整个模型都没有 preset 条目**时才沿用 ratio=1 的平台价回退。
+  const hasPresetEntry = props.officialPreset !== undefined
+  const officialComparable = hasPresetUSD || !hasPresetEntry
 
   const uterVal =
     props.type === 'request'
@@ -107,6 +113,7 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
       : getTokenPriceUSD(props.model, props.type, 1)
   const officialVal = hasPresetUSD ? presetUSD : fallbackOfficialVal
   const isDiscount =
+    officialComparable &&
     Number.isFinite(uterVal) &&
     Number.isFinite(officialVal) &&
     officialVal > 0 &&
@@ -115,7 +122,10 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
     ? Math.round((1 - uterVal / officialVal) * 100)
     : 0
   // 溢价：Uter 价高于官方价时给 `x1.05`，与模型名后的角标同口径。
-  const markup = getMarkupMultiplier(uterVal, officialVal)
+  // 缺维度时不可比价，不得拿平台价当官方价算出虚假溢价。
+  const markup = officialComparable
+    ? getMarkupMultiplier(uterVal, officialVal)
+    : null
 
   const presetOfficialText =
     props.type === 'request'
@@ -148,7 +158,12 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
           props.priceRate,
           props.usdExchangeRate
         )
-  const official = hasPresetUSD ? presetOfficialText : fallbackOfficialText
+  let official = fallbackOfficialText
+  if (hasPresetUSD) {
+    official = presetOfficialText
+  } else if (hasPresetEntry) {
+    official = '-'
+  }
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', props.className)}>

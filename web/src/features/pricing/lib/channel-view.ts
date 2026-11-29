@@ -20,6 +20,19 @@ import type { PricingChannelPrice, PricingModel } from '../types'
 
 export type OfficialPrices = Record<string, Record<string, number>>
 
+// Numeric type guard: `Number.isFinite` alone does not narrow
+// `number | undefined`, which would fail assignment to a `number` field.
+function finiteRatio(value: number | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+// Official reference prices are only meaningful when strictly positive: the
+// plaza's getOfficialPresetTokenUSD treats model_ratio <= 0 as "no official
+// basis" and would drop the whole official column. Preserve that contract.
+function positiveRatio(value: number | undefined): value is number {
+  return finiteRatio(value) && value > 0
+}
+
 /**
  * Select the price shown for one channel filter. The model list keeps the
  * cheapest channel price for the all-channels view; a specific channel must
@@ -47,7 +60,13 @@ export function applyChannelView(
     // The official basis belongs to the same channel row as the sale price.
     // Skipping this for tiered expressions made the card compare a discounted
     // channel expression against an unrelated public catalogue price.
-    const entry = officialEntry(channelPrice)
+    // Merge onto the model's global official basis instead of replacing it:
+    // billing falls back to the global ratio for any dimension the channel row
+    // does not carry, so the reference row must keep those dimensions too or
+    // the card silently drops them (e.g. a channel with no create_cache quote
+    // made the Cache Write dimension disappear).
+    const globalOfficial = officialPrices?.[model.model_name]
+    const entry = officialEntry(channelPrice, globalOfficial)
     if (Object.keys(entry).length > 0) {
       official[model.model_name] = entry
     }
@@ -118,28 +137,53 @@ function applyChannelPrice(
   merged.billing_expr = ''
   merged.billing_mode = ''
   merged.channel_internal_per_second_usd = undefined
-  merged.cache_ratio = price.cache_ratio || undefined
-  merged.create_cache_ratio = price.create_cache_ratio || undefined
-  merged.audio_ratio = price.audio_ratio || undefined
-  merged.audio_completion_ratio = price.audio_completion_ratio || undefined
+  // A channel row overrides a dimension only when it actually carries one.
+  // Billing (relay/helper/price.go) falls back to the global ratio for
+  // cache/create_cache/audio whenever the channel price is nil, so replacing
+  // those fields with `undefined` here made the card drop dimensions that are
+  // still billable at the global rate (e.g. gemini-4-neon lost Audio Input,
+  // gemini-3.6-flash lost Cache Write). Keep the model's global value when the
+  // channel row omits the dimension. image_ratio is intentionally untouched:
+  // billing never reads it from a channel row, so the global value always wins.
+  if (finiteRatio(price.cache_ratio)) merged.cache_ratio = price.cache_ratio
+  if (finiteRatio(price.create_cache_ratio)) {
+    merged.create_cache_ratio = price.create_cache_ratio
+  }
+  if (finiteRatio(price.audio_ratio)) merged.audio_ratio = price.audio_ratio
+  if (finiteRatio(price.audio_completion_ratio)) {
+    merged.audio_completion_ratio = price.audio_completion_ratio
+  }
   return merged
 }
 
-function officialEntry(price: PricingChannelPrice): Record<string, number> {
-  return {
-    ...(price.official_model_ratio
-      ? {
-          model_ratio: price.official_model_ratio,
-          completion_ratio: price.official_completion_ratio ?? 0,
-          cache_ratio: price.official_cache_ratio ?? 0,
-          create_cache_ratio: price.official_create_cache_ratio ?? 0,
-        }
-      : {}),
-    ...(price.official_model_price
-      ? { model_price: price.official_model_price }
-      : {}),
-    ...(price.official_per_second_usd
-      ? { official_price_per_second: price.official_per_second_usd }
-      : {}),
+function officialEntry(
+  price: PricingChannelPrice,
+  global?: Record<string, number>
+): Record<string, number> {
+  // Start from the model's global official basis and overlay the channel's own
+  // reference prices dimension by dimension. Replacing the whole basis with a
+  // fresh object that fills omitted dimensions with `0` made the official
+  // column drop those dimensions (0 is filtered out by ratioOf in price.ts).
+  // Billing compares against the global reference whenever a dimension is
+  // absent from the channel quote, so the reference row must keep them.
+  const entry: Record<string, number> = { ...global }
+  if (positiveRatio(price.official_model_ratio)) {
+    entry.model_ratio = price.official_model_ratio
+    if (finiteRatio(price.official_completion_ratio)) {
+      entry.completion_ratio = price.official_completion_ratio
+    }
+    if (finiteRatio(price.official_cache_ratio)) {
+      entry.cache_ratio = price.official_cache_ratio
+    }
+    if (finiteRatio(price.official_create_cache_ratio)) {
+      entry.create_cache_ratio = price.official_create_cache_ratio
+    }
   }
+  if (positiveRatio(price.official_model_price)) {
+    entry.model_price = price.official_model_price
+  }
+  if (positiveRatio(price.official_per_second_usd)) {
+    entry.official_price_per_second = price.official_per_second_usd
+  }
+  return entry
 }

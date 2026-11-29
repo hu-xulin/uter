@@ -684,6 +684,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         // the platform's own ratios may carry the admin discount.
         const presetUSD = getOfficialPresetTokenUSD(officialRatios, type)
         const hasPresetUSD = Number.isFinite(presetUSD)
+        // preset 有该模型但缺此维度 → 官方价无从比较，必须显示 "-"；
+        // 不能回退用平台自己的 ratio=1 价冒充官方价（会造出 $2.1/$2.1
+        // 「与官方同价」和虚假折扣）。仅整个模型都没有 preset 条目时，
+        // 才沿用 ratio=1 的平台价作参照。
+        const hasPresetEntry = officialRatios !== undefined
+        const officialComparable = hasPresetUSD || !hasPresetEntry
         const officialVal = hasPresetUSD
           ? presetUSD
           : getTokenPriceUSD(props.model, type, 1)
@@ -691,6 +697,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           return null
         }
         const isDiscount =
+          officialComparable &&
           Number.isFinite(uterVal) &&
           Number.isFinite(officialVal) &&
           officialVal > 0 &&
@@ -698,6 +705,25 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         const percent = isDiscount
           ? Math.round((1 - uterVal / officialVal) * 100)
           : 0
+        let official = formatOfficialPrice(
+          props.model,
+          type,
+          tokenUnit,
+          showRechargePrice,
+          priceRate,
+          usdExchangeRate
+        )
+        if (hasPresetUSD) {
+          official = formatUSDTokenPrice(
+            presetUSD,
+            tokenUnit,
+            showRechargePrice,
+            priceRate,
+            usdExchangeRate
+          )
+        } else if (hasPresetEntry) {
+          official = '-'
+        }
         return {
           type,
           label,
@@ -710,25 +736,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             usdExchangeRate,
             props.selectedGroup
           ),
-          official: hasPresetUSD
-            ? formatUSDTokenPrice(
-                presetUSD,
-                tokenUnit,
-                showRechargePrice,
-                priceRate,
-                usdExchangeRate
-              )
-            : formatOfficialPrice(
-                props.model,
-                type,
-                tokenUnit,
-                showRechargePrice,
-                priceRate,
-                usdExchangeRate
-              ),
+          official,
           isDiscount,
           percent,
-          markup: getMarkupMultiplier(uterVal, officialVal),
+          markup: officialComparable
+            ? getMarkupMultiplier(uterVal, officialVal)
+            : null,
         }
       })
       .filter((d) => d != null)
