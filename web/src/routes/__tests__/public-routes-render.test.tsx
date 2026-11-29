@@ -77,6 +77,7 @@ vi.mock('@/features/pricing/api', () => ({
     supported_endpoint: {},
     channel_ratio: {},
   })),
+  getPricingDescriptions: vi.fn(async () => ({})),
 }))
 vi.mock('@/features/rankings/api', () => ({
   getRankings: vi.fn(async () => ({
