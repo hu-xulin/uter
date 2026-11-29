@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"maps"
 	"strconv"
 	"strings"
@@ -435,6 +436,33 @@ func UpdateOption(key string, value string) error {
 		return err
 	}
 	// Update OptionMap only after the DB write succeeded.
+	return updateOptionMap(key, value)
+}
+
+// UpdateOptionInTx persists an option inside the caller's transaction without
+// touching the in-memory OptionMap. The map must only be updated after the
+// transaction commits (ApplyOptionMapValue), otherwise a rolled-back write can
+// leave configuration active in memory while the database still holds the old
+// value.
+func UpdateOptionInTx(tx *gorm.DB, key string, value string) error {
+	if tx == nil {
+		return fmt.Errorf("option transaction is required")
+	}
+	if err := validateOptionValue(key, value); err != nil {
+		return err
+	}
+	option := Option{Key: key}
+	if err := tx.FirstOrCreate(&option, Option{Key: key}).Error; err != nil {
+		return err
+	}
+	option.Value = value
+	return tx.Save(&option).Error
+}
+
+// ApplyOptionMapValue publishes an already-committed option to the in-memory
+// map. It is intentionally separate from UpdateOptionInTx so callers can keep
+// a multi-write transaction atomic.
+func ApplyOptionMapValue(key string, value string) error {
 	return updateOptionMap(key, value)
 }
 

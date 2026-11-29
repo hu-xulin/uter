@@ -34,19 +34,46 @@ type channelDraftRequest struct {
 // of being sent as a single newline-joined Authorization header. "single" keeps
 // only the first key, which also repairs a draft that was previously in a
 // multi-key mode.
+const (
+	maxDraftKeyCount  = 1000
+	maxDraftKeyBytes  = 4096
+	maxDraftKeysTotal = 1 << 20
+)
+
 func normalizeDraftCredentialMode(
 	info *model.ChannelInfo,
 	key *string,
 	mode string,
 	strategy constant.MultiKeyMode,
 ) error {
+	// The direct-create endpoint rejects unknown modes; the draft path must not
+	// silently downgrade them to a single newline-joined Authorization header.
+	if mode != "" && mode != "single" && mode != "batch" && mode != "multi_to_single" {
+		return fmt.Errorf("Unsupported add mode")
+	}
 	cleanKeys := make([]string, 0)
+	seen := make(map[string]struct{})
+	totalBytes := 0
 	for _, rawKey := range strings.Split(*key, "\n") {
 		trimmed := strings.TrimSpace(rawKey)
 		if trimmed == "" {
 			continue
 		}
+		if len(trimmed) > maxDraftKeyBytes {
+			return fmt.Errorf("Channel key exceeds %d bytes", maxDraftKeyBytes)
+		}
+		if _, duplicate := seen[trimmed]; duplicate {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		totalBytes += len(trimmed)
 		cleanKeys = append(cleanKeys, trimmed)
+	}
+	if len(cleanKeys) > maxDraftKeyCount {
+		return fmt.Errorf("Channel key count exceeds %d", maxDraftKeyCount)
+	}
+	if totalBytes > maxDraftKeysTotal {
+		return fmt.Errorf("Channel keys exceed %d bytes in total", maxDraftKeysTotal)
 	}
 
 	if mode == "single" || mode == "" {
@@ -62,9 +89,6 @@ func normalizeDraftCredentialMode(
 		return nil
 	}
 
-	if mode != "batch" && mode != "multi_to_single" {
-		return nil
-	}
 	if len(cleanKeys) == 0 {
 		return fmt.Errorf("Channel key cannot be empty")
 	}
@@ -183,30 +207,15 @@ func CreateChannelDraft(c *gin.Context) {
 		ChannelInfo:   channelInfo,
 		CreatedTime:   common.GetTimestamp(),
 	}
-	channels := []model.Channel{channel}
-	if err := model.BatchInsertChannels(channels); err != nil {
+	// Insert, forced-disabled status and disabled abilities share one
+	// transaction: a partial draft can never survive a failed step.
+	if err := model.InsertDraftChannel(&channel); err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	// BatchInsertChannels assigns IDs to the slice elements; the local struct
-	// copy above keeps Id=0, which previously made the draft API return 0 and
-	// left the pricing step without a real channel ID.
-	channelID := channels[0].Id
+	channelID := channel.Id
 	if channelID <= 0 {
 		common.ApiErrorMsg(c, "Failed to create draft channel")
-		return
-	}
-	// Channel.Status carries gorm:"default:1", so a zero value can be replaced
-	// by the database default during insert. Force the draft back to disabled.
-	if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).Update("status", 0).Error; err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	// GORM applies the status=1 default before AddAbilities runs, so the
-	// generated abilities can be enabled even though the draft is disabled.
-	// Keep pricing/routing views consistent with the forced status=0.
-	if err := model.UpdateAbilityStatus(channelID, false); err != nil {
-		common.ApiError(c, err)
 		return
 	}
 	model.InitChannelCache()
@@ -248,6 +257,26 @@ func PublishChannelDraft(c *gin.Context) {
 	if !other.Draft {
 		common.ApiErrorMsg(c, "Only draft channels can be published")
 		return
+	}
+	// Uter Route is a catalogue-backed channel: an empty selection serves no
+	// model and has no billable identity. The generic gate intentionally allows
+	// empty lists for other channel types, so keep this rule scoped to type 65.
+	if channel.Type == constant.ChannelTypeUterRoute {
+		selected := 0
+		for _, name := range channel.GetModels() {
+			if strings.TrimSpace(name) != "" {
+				selected++
+			}
+		}
+		if selected == 0 {
+			common.ApiErrorStatus(
+				c,
+				http.StatusOK,
+				common.NewMessage("Select at least one model before publishing an Uter Route channel"),
+				gin.H{"code": "CHANNEL_DRAFT_NO_MODELS_SELECTED"},
+			)
+			return
+		}
 	}
 	// A batch redirect publishes request aliases into the model list while the
 	// configured sale price still lives under the upstream name. Relay bills

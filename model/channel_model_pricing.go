@@ -1133,12 +1133,38 @@ func UpsertChannelOfficialPricing(records []ChannelOfficialPricingRecord) (int, 
 	if len(records) == 0 {
 		return 0, nil
 	}
-	// Cross-check every channel's official price against Uter's built-in
-	// synchronized catalogue. Disagreements are marked for review and stripped
-	// of their auto-billing price before anything is persisted.
+	// Cross-check before opening the write transaction: the baseline lookup
+	// queries the global DB on another connection and would deadlock a SQLite
+	// writer that already holds the write lock.
 	applyOfficialCrossCheck(records)
 	written := 0
 	err := DB.Transaction(func(tx *gorm.DB) error {
+		n, err := UpsertChannelOfficialPricingInTx(tx, records)
+		written = n
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	InvalidateChannelPricingWriteCaches(records, 0)
+	return written, nil
+}
+
+// UpsertChannelOfficialPricingInTx performs the same write as
+// UpsertChannelOfficialPricing inside the caller's transaction. It lets a
+// caller commit a discount-group option and its derived price rows together:
+// either both become visible or neither does.
+//
+// The caller MUST run ApplyOfficialCrossCheckForChannelPricing before starting
+// that transaction. The cross-check reads the global pricing snapshot on a
+// separate connection, which cannot complete while this transaction holds the
+// SQLite write lock.
+func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPricingRecord) (int, error) {
+	if len(records) == 0 {
+		return 0, nil
+	}
+	written := 0
+	err := tx.Transaction(func(tx *gorm.DB) error {
 		for _, record := range records {
 			record.ModelName = strings.TrimSpace(record.ModelName)
 			if record.ChannelId <= 0 || record.ModelName == "" {
@@ -1285,12 +1311,28 @@ func UpsertChannelOfficialPricing(records []ChannelOfficialPricingRecord) (int, 
 	if err != nil {
 		return 0, err
 	}
+	return written, nil
+}
+
+// ApplyOfficialCrossCheckForChannelPricing is the cross-check entry point for
+// callers that own their write transaction. It must be invoked before the
+// transaction begins so its baseline lookup uses an independent connection.
+func ApplyOfficialCrossCheckForChannelPricing(records []ChannelOfficialPricingRecord) {
+	applyOfficialCrossCheck(records)
+}
+
+// InvalidateChannelPricingWriteCaches clears price presence and pricing caches
+// after a committed channel-price write. It is shared by the standalone and
+// transactional commit paths so neither can serve stale price rows.
+func InvalidateChannelPricingWriteCaches(records []ChannelOfficialPricingRecord, channelID int) {
 	for _, record := range records {
 		InvalidateChannelPricingPresence(record.ChannelId)
 	}
+	if channelID > 0 {
+		InvalidateChannelPricingPresence(channelID)
+	}
 	InvalidateChannelPricingCache()
 	InvalidatePricingCache()
-	return written, nil
 }
 
 // ClearAutoDerivedChannelPricing removes internal prices that a previous

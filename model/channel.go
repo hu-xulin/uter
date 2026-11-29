@@ -469,6 +469,40 @@ func GetChannelById(id int, selectAll bool) (*Channel, error) {
 	return channel, nil
 }
 
+// InsertDraftChannel creates a disabled channel draft with its abilities in a
+// single transaction. The previous three-step sequence (insert, force
+// status=0, disable abilities) could leave an unmanageable channel row when a
+// later step failed; here any failure rolls the whole draft back.
+func InsertDraftChannel(channel *Channel) error {
+	if channel == nil {
+		return errors.New("draft channel is required")
+	}
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(channel).Error; err != nil {
+			return err
+		}
+		if channel.Id <= 0 {
+			return errors.New("draft channel id was not assigned")
+		}
+		if err := tx.Model(&Channel{}).Where("id = ?", channel.Id).
+			Update("status", 0).Error; err != nil {
+			return err
+		}
+		if err := channel.AddAbilities(tx); err != nil {
+			return err
+		}
+		// GORM applies channels.status=1 on insert; abilities created from that
+		// value must be explicitly disabled inside the same transaction.
+		return tx.Model(&Ability{}).Where("channel_id = ?", channel.Id).
+			Update("enabled", false).Error
+	})
+	if err != nil {
+		return err
+	}
+	BumpSyncTopic(SyncTopicChannels)
+	return nil
+}
+
 // BatchInsertChannelsAsDisabled creates channels that are never observable as
 // enabled, even for one transaction. GORM applies the schema default status=1
 // on INSERT, so the status is rewritten inside the same transaction before

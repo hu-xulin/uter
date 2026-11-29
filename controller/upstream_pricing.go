@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/service"
 )
@@ -25,7 +27,14 @@ func SyncUterRouteUpstream(c *gin.Context) {
 		ChannelID     int    `json:"channel_id"`
 		DiscountGroup string `json:"discount_group"`
 	}
-	_ = c.ShouldBindJSON(&req)
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiErrorStatus(c, http.StatusBadRequest, err)
+		return
+	}
+	if req.ChannelID < 0 {
+		common.ApiErrorStatus(c, http.StatusBadRequest, fmt.Errorf("invalid channel_id"))
+		return
+	}
 
 	// Even a one-off sync without a channel must target the deployment's
 	// configured Uter Route endpoint. Otherwise a caller can point the parser
@@ -65,24 +74,30 @@ func SyncUterRouteUpstream(c *gin.Context) {
 			common.ApiErrorMsg(c, "Channel not found")
 			return
 		}
-		if strings.TrimSpace(req.BaseURL) == "" {
-			req.BaseURL = channel.GetBaseURL()
-		}
-		baseURLs := []string{channel.GetBaseURL()}
-		if strings.TrimSpace(req.BaseURL) != "" {
-			baseURLs = append(baseURLs, req.BaseURL)
-		}
-		matched := false
-		for _, candidate := range baseURLs {
-			if service.IsUterRouteEndpoint(candidate) {
-				matched = true
-				break
-			}
-		}
-		if !matched {
-			common.ApiErrorMsg(c, "The selected channel Base URL is not the configured Uter Route endpoint")
+		// Channel identity is authoritative: only a real Uter Route channel can
+		// own Uter Route price rows. A caller-supplied URL can never turn a
+		// different provider's channel into one.
+		if channel.Type != constant.ChannelTypeUterRoute {
+			common.ApiErrorMsg(c, "Only an Uter Route channel can sync Uter Route prices")
 			return
 		}
+		channelBaseURL := strings.TrimSpace(channel.GetBaseURL())
+		if !service.IsUterRouteEndpoint(channelBaseURL) {
+			common.ApiErrorMsg(c, "The channel Base URL is not the configured Uter Route endpoint")
+			return
+		}
+		// The request URL is a consistency assertion, not an override. Exact
+		// origin matching rejects same-host/different-port and path tricks that
+		// hostname-only checks accept.
+		if supplied := strings.TrimSpace(req.BaseURL); supplied != "" {
+			if !service.IsUterRouteEndpoint(supplied) ||
+				!sameUterRouteSyncOrigin(supplied, channelBaseURL) {
+				common.ApiErrorMsg(c, "The requested Base URL does not match the channel Base URL")
+				return
+			}
+		}
+		// Fetch from the channel's stored endpoint, never from the request.
+		req.BaseURL = channelBaseURL
 		release, acquired, lockErr := service.AcquireChannelPricingSyncLock(req.ChannelID)
 		if lockErr != nil {
 			common.ApiError(c, lockErr)
@@ -108,19 +123,17 @@ func SyncUterRouteUpstream(c *gin.Context) {
 	// Validate the requested discount group against the live snapshot before it
 	// is persisted or used. A typo must not disable billing on every model and
 	// then stick in the channel configuration.
-	if requested := strings.TrimSpace(req.DiscountGroup); requested != "" {
-		if !service.IsUterRouteDiscountGroup(snapshot, requested) {
-			common.ApiErrorMsg(c, fmt.Sprintf("unknown Uter Route discount group %q", requested))
+	requestedGroup := strings.TrimSpace(req.DiscountGroup)
+	if requestedGroup != "" {
+		if !service.IsUterRouteDiscountGroup(snapshot, requestedGroup) {
+			common.ApiErrorMsg(c, fmt.Sprintf("unknown Uter Route discount group %q", requestedGroup))
 			return
 		}
-		discountGroup = requested
-		if req.ChannelID > 0 {
-			if err := service.SetUterRouteDiscountGroup(req.ChannelID, discountGroup); err != nil {
-				common.ApiErrorMsg(c, err.Error())
-				return
-			}
-		}
+		discountGroup = requestedGroup
 	}
+	// A requested group is not persisted here. It is committed together with
+	// the price rows derived from it below, so a write failure can never leave
+	// the new group active against old prices.
 	var changes []service.UpstreamPriceChange
 	// The first pull establishes the baseline; reporting 86 "model_added"
 	// entries for it would only be noise.
@@ -153,8 +166,14 @@ func SyncUterRouteUpstream(c *gin.Context) {
 		if driftErr != nil {
 			common.SysError(common.LogText("uterroute drift review failed: channel_id=%d error=%v", targetChannel.Id, driftErr))
 		}
-		written, repriced, upsertErr := service.UpsertUterRouteChannelPricingAndReprice(
-			targetChannel.Id, channelModels, records,
+		commit := model.UpsertChannelOfficialPricing
+		if requestedGroup != "" {
+			commit = func(records []model.ChannelOfficialPricingRecord) (int, error) {
+				return service.CommitUterRouteDiscountGroupAndPricing(targetChannel.Id, requestedGroup, records)
+			}
+		}
+		written, repriced, upsertErr := service.UpsertUterRouteChannelPricingAndRepriceWithCommit(
+			targetChannel.Id, channelModels, records, commit,
 		)
 		if upsertErr != nil {
 			common.ApiErrorMsg(c, upsertErr.Error())
@@ -219,6 +238,29 @@ func uterRouteUpstreamSummary(snapshot *service.UpstreamSnapshot) gin.H {
 		"official_prices":   "AVAILABLE_OR_DERIVED",
 		"discounted_prices": "RATIO_DERIVED",
 	}
+}
+
+// sameUterRouteSyncOrigin compares the full origin and refuses paths, query
+// strings and fragments. It prevents a request-side URL from steering the
+// catalogue fetch even when it resolves to the configured hostname.
+func sameUterRouteSyncOrigin(left, right string) bool {
+	parse := func(raw string) (string, bool) {
+		parsed, err := url.Parse(strings.TrimSpace(raw))
+		if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+			return "", false
+		}
+		if parsed.Path != "" && parsed.Path != "/" {
+			return "", false
+		}
+		if parsed.RawQuery != "" || parsed.Fragment != "" {
+			return "", false
+		}
+		return strings.ToLower(parsed.Scheme) + "://" +
+			strings.ToLower(strings.TrimSuffix(parsed.Host, ".")), true
+	}
+	a, okA := parse(left)
+	b, okB := parse(right)
+	return okA && okB && a == b
 }
 
 func previewChanges(changes []service.UpstreamPriceChange) []service.UpstreamPriceChange {

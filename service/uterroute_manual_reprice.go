@@ -1,9 +1,21 @@
 package service
 
 import (
+	"errors"
+	"strconv"
+	"strings"
+
+	"gorm.io/gorm"
+
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
+
+// channelOfficialPricingCommit is the persistence strategy used by the
+// reprice pipeline. The default writes only price rows; a discount-group
+// switch supplies a commit that also writes the group option in the same
+// transaction.
+type channelOfficialPricingCommit func(records []model.ChannelOfficialPricingRecord) (int, error)
 
 // UpsertUterRouteChannelPricingAndReprice persists one channel's isolated
 // UterRoute pricing rows and immediately flows any official/channel price
@@ -20,8 +32,22 @@ func UpsertUterRouteChannelPricingAndReprice(
 	servedModels []string,
 	records []model.ChannelOfficialPricingRecord,
 ) (written int, repriced int, err error) {
+	return UpsertUterRouteChannelPricingAndRepriceWithCommit(
+		channelID, servedModels, records, model.UpsertChannelOfficialPricing,
+	)
+}
+
+// UpsertUterRouteChannelPricingAndRepriceWithCommit is the injectable form used
+// by discount-group switches. Every price write — including a group switch —
+// flows through the same detect/reprice/verify path.
+func UpsertUterRouteChannelPricingAndRepriceWithCommit(
+	channelID int,
+	servedModels []string,
+	records []model.ChannelOfficialPricingRecord,
+	commit channelOfficialPricingCommit,
+) (written int, repriced int, err error) {
 	before := channelOfficialPriceSnapshot(channelID)
-	written, err = model.UpsertChannelOfficialPricing(records)
+	written, err = commit(records)
 	if err != nil {
 		return written, 0, err
 	}
@@ -32,4 +58,59 @@ func UpsertUterRouteChannelPricingAndReprice(
 	AutoVerifyChannelPricing(channelID)
 	RecordChannelSyncOutcome(channelID, "uterroute", common.GetTimestamp(), len(records), written, repriced, 0, "", nil, model.ChannelSyncTypePrices)
 	return written, repriced, nil
+}
+
+// CommitUterRouteDiscountGroupAndPricing stores the selected upstream billing
+// group and the price rows derived from it in ONE database transaction. A
+// failed price write rolls the group back to its previous value; a failed
+// option write rolls the price rows back. The in-memory option map is updated
+// only after the transaction commits.
+func CommitUterRouteDiscountGroupAndPricing(
+	channelID int,
+	group string,
+	records []model.ChannelOfficialPricingRecord,
+) (int, error) {
+	if channelID <= 0 {
+		return 0, errors.New("channel id is required")
+	}
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return 0, errors.New("discount group is required")
+	}
+
+	uterRouteDiscountGroupMu.Lock()
+	defer uterRouteDiscountGroupMu.Unlock()
+
+	// Perform the global-baseline read before the write transaction; the
+	// cross-check cannot use the transaction's connection.
+	model.ApplyOfficialCrossCheckForChannelPricing(records)
+	written := 0
+	encoded := ""
+	err := model.DB.Transaction(func(tx *gorm.DB) error {
+		groups := map[string]string{}
+		raw := strings.TrimSpace(common.GetOption(UterRouteDiscountGroupOptionKey))
+		if raw != "" {
+			_ = common.UnmarshalJsonStr(raw, &groups)
+		}
+		groups[strconv.Itoa(channelID)] = group
+		payload, err := common.Marshal(groups)
+		if err != nil {
+			return err
+		}
+		encoded = string(payload)
+		if err := model.UpdateOptionInTx(tx, UterRouteDiscountGroupOptionKey, encoded); err != nil {
+			return err
+		}
+		n, err := model.UpsertChannelOfficialPricingInTx(tx, records)
+		written = n
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	if err := model.ApplyOptionMapValue(UterRouteDiscountGroupOptionKey, encoded); err != nil {
+		return 0, err
+	}
+	model.InvalidateChannelPricingWriteCaches(records, channelID)
+	return written, nil
 }
