@@ -159,21 +159,45 @@ func normalizePricingSource(raw string) string {
 //     coverage is complementary (e.g. the official preset lacks many
 //     Alibaba/Qwen entries that models.dev has).
 //
+// Vendor pages are now collected first (official site > aggregated database >
+// selected preset) because a third-party model resold by a channel must still
+// show its vendor's own list price. The explicit `channel` source keeps its
+// documented channel-base semantics: it still wins for models it covers, and
+// the collected official references only fill its gaps.
+//
 // getPresetModelRatiosNonBlocking hands out a private copy of the cached preset,
 // so the gap fill below mutates only that copy. Mutating the shared cache would
 // permanently graft the fallback preset's entries into the cached primary
 // preset, corrupt the admin preset editor (which serves the same cache) and make
 // the two presets converge, silently rendering the pricing-source choice inert.
 func resolveOfficialPrices(pricingSource string) map[string]map[string]float64 {
+	return resolveOfficialPricesWithReferences(
+		pricingSource,
+		service.CachedVendorOfficialReference(),
+		service.CachedAggregatedOfficialReference(),
+	)
+}
+
+// resolveOfficialPricesWithReferences is the pure part of resolveOfficialPrices,
+// kept separate so the priority contract can be tested without live fetches.
+func resolveOfficialPricesWithReferences(
+	pricingSource string,
+	vendorOfficial, aggregatedOfficial map[string]map[string]float64,
+) map[string]map[string]float64 {
 	pricingSource = normalizePricingSource(pricingSource)
 	referencePresetID := modelsDevPresetID
 	fallbackPresetID := officialRatioPresetID
 	if pricingSource == "official" {
 		referencePresetID, fallbackPresetID = officialRatioPresetID, modelsDevPresetID
 	}
+	catalogue := mergeOfficialPriceSources(
+		vendorOfficial,
+		aggregatedOfficial,
+		getPresetModelRatiosNonBlocking(referencePresetID),
+	)
 	return mergeOfficialPriceSourcesForSource(
 		pricingSource,
-		getPresetModelRatiosNonBlocking(referencePresetID),
+		catalogue,
 		service.LoadUterRouteOfficialReference(),
 		getPresetModelRatiosNonBlocking(fallbackPresetID),
 	)

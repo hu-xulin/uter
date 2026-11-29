@@ -195,6 +195,10 @@ func main() {
 	// WarmPresetRatios 内部异步执行，不阻塞启动。
 	controller.WarmPresetRatios()
 
+	// 厂商官网价与聚合价在后台预热：/api/pricing 与「编辑渠道 → 获取价格」
+	// 走非阻塞缓存，冷缓存不会让首个访客等待数 MB 的价格文档。
+	service.WarmOfficialPricingReferences()
+
 	// Every node reloads a topic within seconds of a write to it on any node.
 	// The periodic reloads below stay for writes that do not bump a topic.
 	service.RegisterSyncTopic(model.SyncTopicOptions, func(context.Context) error { model.InitOptionMap(); return nil })

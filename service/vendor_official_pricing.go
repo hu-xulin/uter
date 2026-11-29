@@ -1,0 +1,412 @@
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+
+// Official-price reference collectors.
+//
+// Every model has a first-hand price on its vendor or vendor-authorized
+// pricing page. These collectors read the operator-supplied URLs and convert
+// them into the same model -> field -> amount shape used by the plaza's
+// official-price reference map. They are display/reference only: they never
+// change a channel's billable price and never clear a needs_review gate.
+//
+// Two collections are kept apart:
+//   - vendor pages, which outrank presets;
+//   - aggregated databases (Models.dev / LiteLLM), which sit with the preset
+//     layer and fill gaps the vendor pages do not publish.
+package service
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/uter-ai/uter/setting/operation_setting"
+)
+
+const (
+	// OFFICIAL PROVIDERS — operator-authorized pricing/model pages.
+	alibabaChinaPricingURL = "https://help.aliyun.com/zh/model-studio/model-pricing"
+	alibabaChinaModelsURL  = "https://help.aliyun.com/zh/model-studio/getting-started/models"
+	alibabaChinaQwenURL    = "https://help.aliyun.com/zh/model-studio/developer-reference/use-qwen-by-calling-api"
+	alibabaIntlPricingURL  = "https://www.alibabacloud.com/help/en/model-studio/model-pricing"
+	alibabaIntlQwenURL     = "https://www.alibabacloud.com/help/en/model-studio/use-qwen-by-calling-api"
+
+	deepseekDocsURL      = "https://api-docs.deepseek.com/"
+	deepseekModelsURL    = "https://api-docs.deepseek.com/api/list-models"
+	deepseekPricingURL   = "https://api-docs.deepseek.com/quick_start/pricing.md"
+	anthropicDocsURL     = "https://docs.anthropic.com/en/docs/get-started"
+	anthropicModelsURL   = "https://docs.anthropic.com/en/docs/about-claude/models/overview"
+	anthropicPricingURL  = "https://docs.anthropic.com/en/docs/about-claude/pricing.md"
+	geminiDocsURL        = "https://ai.google.dev/gemini-api/docs/quickstart"
+	geminiModelsURL      = "https://ai.google.dev/gemini-api/docs/models"
+	geminiPricingURL     = "https://ai.google.dev/gemini-api/docs/pricing.md"
+	openAIDocsURL        = "https://developers.openai.com/api/docs/quickstart"
+	openAIModelsURL      = "https://developers.openai.com/api/docs/models"
+	openAIPricingURL     = "https://developers.openai.com/api/docs/pricing"
+	moonshotDocsURL      = "https://platform.moonshot.cn/docs"
+	kimiDocsURL          = "https://platform.kimi.com/docs"
+	kimiPricingURL       = "https://platform.kimi.com/docs/pricing/chat"
+	kimiPricingHTMLURL   = kimiPricingURL
+	minimaxCnURL         = "https://platform.minimaxi.com/"
+	minimaxDocsURL       = "https://platform.minimax.io/docs"
+	minimaxPricingURL    = "https://platform.minimax.io/docs/pricing/overview.md"
+	zaiDocsURL           = "https://docs.bigmodel.cn/"
+	zaiCnPricingURL      = "https://bigmodel.cn/pricing"
+	zaiDocsRootURL       = "https://docs.z.ai/"
+	zaiPricingURL        = "https://docs.z.ai/guides/overview/pricing.md"
+	volcenginePricingURL = "https://www.volcengine.com/docs/82379/1263482"
+	volcengineModelsURL  = "https://www.volcengine.com/docs/82379/1330310"
+	volcengineIntroURL   = "https://www.volcengine.com/docs/82379/1099320"
+	byteplusDocsURL      = "https://docs.byteplus.com/en/docs/ModelArk/Introduction"
+	byteplusPricingURL   = "https://www.byteplus.com/en/product/modelark/pricing"
+	metaDocsURL          = "https://dev.meta.ai/docs/overview"
+	metaPricingURL       = "https://dev.meta.ai/docs/pricing-rate-limits"
+	metaLlamaURL         = "https://llama.developer.meta.com/"
+	stepfunWelcomeURL    = "https://platform.stepfun.com/docs/zh/welcome.md"
+	stepfunPricingURL    = "https://platform.stepfun.com/docs/zh/guides/pricing/details.md"
+	stepfunIntlDocsURL   = "https://platform.stepfun.ai/docs"
+	antLingDocsURL       = "https://developer.ant-ling.com/"
+	antLingPricingURL    = "https://developer.ant-ling.com/en/docs/models/price/"
+	tencentPricingURL    = "https://cloud.tencent.com/document/product/1729/101832"
+	tencentModelsURL     = "https://cloud.tencent.com/document/product/1729/101848"
+	tencentIntroURL      = "https://cloud.tencent.com/document/product/1729/97731"
+
+	// AGGREGATED PRICE DATABASES.
+	modelsDevAPIPricingURL = "https://models.dev/api.json?type=all"
+	modelsDevModelsURL     = "https://models.dev/models.json?type=all"
+	modelsDevGitHubURL     = "https://github.com/anomalyco/models.dev"
+	litellmPriceMapURL     = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
+	litellmCostMapDocsURL  = "https://docs.litellm.ai/docs/proxy/model_cost_map"
+)
+
+const vendorOfficialPricingCacheTTL = 15 * time.Minute
+
+// officialPricingSource is one independently cached source. `urls` is ordered:
+// the first page that yields prices wins, later pages only fill gaps. Docs pages
+// without price tables are kept in the list for traceability and as fallbacks.
+type officialPricingSource struct {
+	id    string
+	urls  []string
+	fetch func(context.Context, string) (map[string]map[string]float64, error)
+	post  func(context.Context, map[string]map[string]float64) error
+}
+
+var vendorOfficialSources = []officialPricingSource{
+	{id: "alibaba-cn", urls: []string{alibabaChinaPricingURL + ".md", alibabaChinaModelsURL + ".md", alibabaChinaQwenURL + ".md"}, fetch: fetchAlibabaOfficialReference},
+	{id: "alibaba-intl", urls: []string{alibabaIntlPricingURL + ".md", alibabaIntlQwenURL + ".md"}, fetch: fetchAlibabaOfficialReference},
+	{id: "deepseek", urls: []string{deepseekPricingURL, deepseekModelsURL + ".md", deepseekDocsURL}, fetch: fetchDeepSeekOfficialReference},
+	{id: "anthropic", urls: []string{anthropicPricingURL, anthropicModelsURL + ".md", anthropicDocsURL}, fetch: fetchMarkdownTableOfficialReference},
+	{id: "google-gemini", urls: []string{geminiPricingURL, geminiModelsURL + ".md", geminiDocsURL}, fetch: fetchGeminiOfficialReference},
+	{id: "openai", urls: []string{openAIPricingURL + ".md", openAIPricingURL, openAIModelsURL, openAIDocsURL}, fetch: fetchMarkdownTableOfficialReference},
+	{id: "moonshot-kimi", urls: []string{kimiPricingHTMLURL, kimiDocsURL + ".md", moonshotDocsURL}, fetch: fetchKimiOfficialReference},
+	{id: "minimax", urls: []string{minimaxPricingURL, minimaxDocsURL + ".md", minimaxCnURL}, fetch: fetchMinimaxOfficialReference},
+	{id: "zai", urls: []string{zaiPricingURL, zaiCnPricingURL, zaiDocsRootURL, zaiDocsURL}, fetch: fetchZaiOfficialReference},
+	{id: "bytedance", urls: []string{byteplusPricingURL, volcenginePricingURL, volcengineModelsURL, volcengineIntroURL, byteplusDocsURL}, fetch: fetchMarkdownTableOfficialReference},
+	{id: "meta", urls: []string{metaPricingURL, metaDocsURL, metaLlamaURL}, fetch: fetchMarkdownTableOfficialReference},
+	{id: "stepfun", urls: []string{stepfunPricingURL, stepfunWelcomeURL, stepfunIntlDocsURL}, fetch: fetchStepFunOfficialReference},
+	{id: "ant-ling", urls: []string{antLingPricingURL, antLingPricingURL + ".md", antLingDocsURL}, fetch: fetchMarkdownTableOfficialReference},
+	{id: "tencent", urls: []string{tencentPricingURL, tencentModelsURL, tencentIntroURL}, fetch: fetchMarkdownTableOfficialReference},
+}
+
+var aggregatedPricingSources = []officialPricingSource{
+	{id: "litellm", urls: []string{litellmPriceMapURL, litellmCostMapDocsURL}, fetch: fetchLiteLLMOfficialReference},
+	{
+		id:    "models.dev-all",
+		urls:  []string{modelsDevAPIPricingURL, modelsDevModelsURL, modelsDevGitHubURL},
+		fetch: fetchModelsDevAllOfficialReference,
+		post:  applyModelsDevAliases,
+	},
+}
+
+type officialReferenceCacheEntry struct {
+	fetchedAt time.Time
+	prices    map[string]map[string]float64
+}
+
+type officialReferenceCache struct {
+	mu         sync.Mutex
+	entries    map[string]officialReferenceCacheEntry
+	refreshing map[string]bool
+}
+
+var (
+	vendorOfficialCache        = &officialReferenceCache{entries: map[string]officialReferenceCacheEntry{}, refreshing: map[string]bool{}}
+	aggregatedOfficialCache    = &officialReferenceCache{entries: map[string]officialReferenceCacheEntry{}, refreshing: map[string]bool{}}
+	vendorOfficialURLMu        sync.RWMutex
+	vendorOfficialURLOverrides = map[string][]string{}
+)
+
+// VendorOfficialReference refreshes and merges every vendor page. Exported for
+// startup warming and for callers that can afford a synchronous fetch.
+func VendorOfficialReference(ctx context.Context) map[string]map[string]float64 {
+	return collectOfficialReferences(ctx, vendorOfficialSources, vendorOfficialCache)
+}
+
+// AggregatedOfficialReference refreshes and merges Models.dev / LiteLLM.
+func AggregatedOfficialReference(ctx context.Context) map[string]map[string]float64 {
+	return collectOfficialReferences(ctx, aggregatedPricingSources, aggregatedOfficialCache)
+}
+
+// CachedVendorOfficialReference is the non-blocking request-path entry point.
+// A cold cache returns an empty map and schedules a background refresh so the
+// pricing page never waits on a multi-megabyte vendor document.
+func CachedVendorOfficialReference() map[string]map[string]float64 {
+	return cachedOfficialReferences(vendorOfficialSources, vendorOfficialCache)
+}
+
+// CachedAggregatedOfficialReference mirrors CachedVendorOfficialReference for
+// the aggregated preset layer.
+func CachedAggregatedOfficialReference() map[string]map[string]float64 {
+	return cachedOfficialReferences(aggregatedPricingSources, aggregatedOfficialCache)
+}
+
+// WarmOfficialPricingReferences starts both collectors at boot. It is
+// fire-and-forget; failures are cached as misses and retried on the next TTL.
+func WarmOfficialPricingReferences() {
+	go VendorOfficialReference(context.Background())
+	go AggregatedOfficialReference(context.Background())
+}
+
+func collectOfficialReferences(
+	ctx context.Context,
+	sources []officialPricingSource,
+	cache *officialReferenceCache,
+) map[string]map[string]float64 {
+	var wg sync.WaitGroup
+	results := make([]map[string]map[string]float64, len(sources))
+	for i := range sources {
+		wg.Add(1)
+		go func(index int) {
+			defer wg.Done()
+			results[index] = refreshOfficialSource(ctx, sources[index], cache)
+		}(i)
+	}
+	wg.Wait()
+	out := map[string]map[string]float64{}
+	for _, prices := range results {
+		mergeOfficialReferences(out, prices)
+	}
+	return out
+}
+
+func cachedOfficialReferences(
+	sources []officialPricingSource,
+	cache *officialReferenceCache,
+) map[string]map[string]float64 {
+	out := map[string]map[string]float64{}
+	for _, source := range sources {
+		key := officialSourceKey(source)
+		if prices, ok := cache.snapshot(key); ok {
+			mergeOfficialReferences(out, prices)
+			continue
+		}
+		go refreshOfficialSource(context.Background(), source, cache)
+	}
+	return out
+}
+
+func refreshOfficialSource(
+	ctx context.Context,
+	source officialPricingSource,
+	cache *officialReferenceCache,
+) map[string]map[string]float64 {
+	key := officialSourceKey(source)
+	if !cache.beginRefresh(key) {
+		if prices, ok := cache.snapshot(key); ok {
+			return prices
+		}
+		return nil
+	}
+	var prices map[string]map[string]float64
+	var err error
+	defer func() { cache.finishRefresh(key, prices, err) }()
+
+	urls := officialSourceURLs(source)
+	merged := map[string]map[string]float64{}
+	for _, u := range urls {
+		select {
+		case <-ctx.Done():
+			err = ctx.Err()
+			return nil
+		default:
+		}
+		found, fetchErr := source.fetch(ctx, u)
+		if fetchErr != nil || len(found) == 0 {
+			continue
+		}
+		// Earlier URLs are the operator's preferred representation. Later URLs
+		// may only add models the preferred page does not publish.
+		mergeOfficialReferences(merged, found)
+	}
+	if source.post != nil {
+		if postErr := source.post(ctx, merged); postErr != nil {
+			// Alias enrichment is best-effort; the prices already parsed from
+			// the authoritative price document remain usable.
+			_ = postErr
+		}
+	}
+	if len(merged) == 0 {
+		err = fmt.Errorf("no official prices parsed from %s", source.id)
+		return nil
+	}
+	prices = merged
+	return cloneOfficialReferences(prices)
+}
+
+func (c *officialReferenceCache) snapshot(key string) (map[string]map[string]float64, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, ok := c.entries[key]
+	if !ok || time.Since(entry.fetchedAt) >= vendorOfficialPricingCacheTTL {
+		return nil, false
+	}
+	return cloneOfficialReferences(entry.prices), true
+}
+
+func (c *officialReferenceCache) beginRefresh(key string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.refreshing[key] {
+		return false
+	}
+	if c.refreshing == nil {
+		c.refreshing = map[string]bool{}
+	}
+	c.refreshing[key] = true
+	return true
+}
+
+func (c *officialReferenceCache) finishRefresh(key string, prices map[string]map[string]float64, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.refreshing, key)
+	// A stale, timestamped price is preferable to dropping a known official
+	// price during a transient fetch failure. A first failure stays a miss.
+	if err != nil || len(prices) == 0 {
+		return
+	}
+	if c.entries == nil {
+		c.entries = map[string]officialReferenceCacheEntry{}
+	}
+	c.entries[key] = officialReferenceCacheEntry{fetchedAt: time.Now(), prices: cloneOfficialReferences(prices)}
+}
+
+func officialSourceKey(source officialPricingSource) string {
+	return source.id + "|" + strings.Join(officialSourceURLs(source), ",")
+}
+
+func officialSourceURLs(source officialPricingSource) []string {
+	vendorOfficialURLMu.RLock()
+	defer vendorOfficialURLMu.RUnlock()
+	if urls, ok := vendorOfficialURLOverrides[source.id]; ok && len(urls) > 0 {
+		return append([]string(nil), urls...)
+	}
+	return append([]string(nil), source.urls...)
+}
+
+func setOfficialPricingURLForTest(id string, urls ...string) {
+	vendorOfficialURLMu.Lock()
+	defer vendorOfficialURLMu.Unlock()
+	vendorOfficialURLOverrides[id] = append([]string(nil), urls...)
+}
+
+func resetOfficialPricingCachesForTest() {
+	vendorOfficialURLMu.Lock()
+	vendorOfficialURLOverrides = map[string][]string{}
+	vendorOfficialURLMu.Unlock()
+	for _, cache := range []*officialReferenceCache{vendorOfficialCache, aggregatedOfficialCache} {
+		cache.mu.Lock()
+		cache.entries = map[string]officialReferenceCacheEntry{}
+		cache.refreshing = map[string]bool{}
+		cache.mu.Unlock()
+	}
+}
+
+func cloneOfficialReferences(in map[string]map[string]float64) map[string]map[string]float64 {
+	out := make(map[string]map[string]float64, len(in))
+	for model, entry := range in {
+		fields := make(map[string]float64, len(entry))
+		for key, value := range entry {
+			fields[key] = value
+		}
+		out[model] = fields
+	}
+	return out
+}
+
+func mergeOfficialReferences(dst, src map[string]map[string]float64) {
+	for model, entry := range src {
+		if existing, ok := dst[model]; ok && len(existing) > 0 {
+			continue
+		}
+		dst[model] = entry
+	}
+}
+
+func fetchOfficialPricingDocument(ctx context.Context, url string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", fmt.Errorf("build pricing request: %w", err)
+	}
+	req.Header.Set("Accept", "text/html, text/markdown, application/json, text/plain;q=0.9, */*;q=0.8")
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("fetch pricing page: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return "", fmt.Errorf("pricing page returned HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return "", fmt.Errorf("read pricing page: %w", err)
+	}
+	return string(body), nil
+}
+
+// toUSDAmount converts a page amount into USD with the system exchange rate.
+// USD values pass through unchanged; an absent/zero rate fails closed as zero.
+func toUSDAmount(value float64, currency string) float64 {
+	if value <= 0 || strings.EqualFold(strings.TrimSpace(currency), "USD") {
+		return value
+	}
+	rate := operation_setting.USDExchangeRate
+	if rate <= 0 {
+		return 0
+	}
+	return value / rate
+}
+
+// tokenReference converts USD per 1M tokens into the plaza's ratio shape.
+// completion_ratio is output/input, as used by every official-price source.
+func tokenReference(inputUSD, outputUSD float64) map[string]float64 {
+	if inputUSD <= 0 {
+		return nil
+	}
+	entry := map[string]float64{"model_ratio": inputUSD / 2}
+	if outputUSD > 0 {
+		entry["completion_ratio"] = outputUSD / inputUSD
+	}
+	return entry
+}

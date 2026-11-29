@@ -1,0 +1,125 @@
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+
+package service
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/uter-ai/uter/setting/operation_setting"
+)
+
+func TestParseDeepSeekOfficialPricing(t *testing.T) {
+	doc := `| MODEL | MODEL | MODEL | deepseek-flash(1) | deepseek-v4-pro |
+| --- | --- | --- | --- | --- |
+| PRICING(2) | 1M INPUT TOKENS / (CACHE MISS) | OFF-PEAK | $0.15 | $0.66 |
+| PRICING(2) | 1M INPUT TOKENS / (CACHE MISS) | PEAK | $0.3 | $1.32 |
+| PRICING(2) | 1M OUTPUT TOKENS | PEAK | $1.2 | $3.96 |`
+
+	prices := parseDeepSeekOfficialPricing(doc)
+	require.InDelta(t, 0.15, prices["deepseek-flash"]["model_ratio"], 1e-9)
+	require.InDelta(t, 4.0, prices["deepseek-flash"]["completion_ratio"], 1e-9)
+	require.InDelta(t, 0.66, prices["deepseek-v4-pro"]["model_ratio"], 1e-9)
+	require.InDelta(t, 3.0, prices["deepseek-v4-pro"]["completion_ratio"], 1e-9)
+	// The official page documents the dated aliases as billed at these prices.
+	require.Equal(t, prices["deepseek-flash"], prices["deepseek-v4-flash-0731"])
+	require.Equal(t, prices["deepseek-flash"], prices["deepseek-v4.1-flash"])
+	require.Equal(t, prices["deepseek-v4-pro"], prices["deepseek-v4-pro-0813"])
+}
+
+func TestParseZaiOfficialPricing(t *testing.T) {
+	doc := `Prices per 1M tokens.
+| Model | Input | Cached Input | Cached Input Storage | Output |
+| --- | --- | --- | --- | --- |
+| GLM-5.3 | \$1.4 | \$0.26 | Limited-time Free | \$4.4 |
+| GLM-5.3-Flash | \$0.15 | \$0.03 | Limited-time Free | \$0.50 |`
+
+	prices := parseOfficialTokenTables(doc, officialTokenTableSpec{
+		modelPattern:    zaiModelPattern,
+		defaultCurrency: "USD",
+	})
+	require.InDelta(t, 0.7, prices["glm-5.3"]["model_ratio"], 1e-9)
+	require.InDelta(t, 4.4/1.4, prices["glm-5.3"]["completion_ratio"], 1e-9)
+	require.InDelta(t, 0.26/1.4, prices["glm-5.3"]["cache_ratio"], 1e-9)
+	require.Contains(t, prices, "glm-5.3-flash")
+}
+
+func TestKimiOfficialPricingUsesCurrentCNYRate(t *testing.T) {
+	previous := operation_setting.USDExchangeRate
+	operation_setting.USDExchangeRate = 10
+	t.Cleanup(func() { operation_setting.USDExchangeRate = previous })
+
+	doc := "children:`kimi-k3`}),`¥20.00 / MTok`,`¥100.00 / MTok`,`¥2.00 / MTok`"
+	out := map[string]map[string]float64{}
+	for _, match := range kimiPriceRowPattern.FindAllStringSubmatch(doc, -1) {
+		out["kimi-"+match[1]] = tokenReference(toUSDAmount(20, "CNY"), toUSDAmount(100, "CNY"))
+	}
+	require.InDelta(t, 1, out["kimi-k3"]["model_ratio"], 1e-9)
+	require.InDelta(t, 5, out["kimi-k3"]["completion_ratio"], 1e-9)
+}
+
+func TestMinimaxOfficialPricingTakesDiscountedPrice(t *testing.T) {
+	cell := "~~\\$0.60~~ \\$0.30"
+	require.InDelta(t, 0.30, lastMinimaxMoney(cell), 1e-9)
+
+	doc := `| **MiniMax-M3.1-Flash** | \$0.15 | \$0.60 | \$0.015 |`
+	matches := minimaxTableRowPattern.FindAllStringSubmatch(doc, -1)
+	require.Len(t, matches, 1)
+	entry := tokenReference(lastMinimaxMoney(matches[0][2]), lastMinimaxMoney(matches[0][3]))
+	require.InDelta(t, 0.075, entry["model_ratio"], 1e-9)
+	require.InDelta(t, 4, entry["completion_ratio"], 1e-9)
+}
+
+func TestParseLiteLLMPrefersDirectVendorOverReseller(t *testing.T) {
+	doc := `{
+  "azure_ai/FW-DeepSeek-V4-Pro": {"input_cost_per_token": 4e-7, "output_cost_per_token": 1.32e-6, "litellm_provider": "azure_ai"},
+  "deepseek/deepseek-v4-pro": {"input_cost_per_token": 1.32e-6, "output_cost_per_token": 3.96e-6, "litellm_provider": "deepseek", "source": "https://api-docs.deepseek.com"},
+  "dashscope/wan3.0-video": {"output_cost_per_second": 0.165025, "litellm_provider": "dashscope", "source": "https://help.aliyun.com/zh/model-studio/model-pricing"}
+}`
+	prices, err := parseLiteLLMOfficialReference(doc)
+	require.NoError(t, err)
+	require.InDelta(t, 0.66, prices["deepseek-v4-pro"]["model_ratio"], 1e-9)
+	require.InDelta(t, 3, prices["deepseek-v4-pro"]["completion_ratio"], 1e-9)
+	require.InDelta(t, 0.165025, prices["wan3.0-video"]["official_price_per_second"], 1e-9)
+}
+
+func TestParseModelsDevAllAndAliases(t *testing.T) {
+	pricingDoc := `{"deepseek":{"models":{"deepseek-v4-pro":{"cost":{"input":1.32,"output":3.96,"cache_read":0.044}}}}}`
+	var raw map[string]struct {
+		Models map[string]modelsDevAllModel `json:"models"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(pricingDoc), &raw))
+	out := map[string]map[string]float64{}
+	for _, provider := range raw {
+		for name, model := range provider.Models {
+			require.NotNil(t, model.Cost.Input)
+			entry := tokenReference(*model.Cost.Input, *model.Cost.Output)
+			if model.Cost.CacheRead != nil {
+				entry["cache_ratio"] = *model.Cost.CacheRead / *model.Cost.Input
+			}
+			out[normalizeOfficialModelName(name)] = entry
+		}
+	}
+	aliasDoc := `{"deepseek/deepseek-v4-pro":{"id":"deepseek/deepseek-v4-pro","name":"DeepSeek V4 Pro Official"}}`
+	parseModelsDevModelAliases(aliasDoc, out)
+	require.InDelta(t, 0.66, out["deepseek-v4-pro"]["model_ratio"], 1e-9)
+	require.InDelta(t, 3, out["deepseek-v4-pro-official"]["completion_ratio"], 1e-9)
+}

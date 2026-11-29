@@ -68,6 +68,38 @@ func TestResolveOfficialPricesDoesNotMutatePresetCache(t *testing.T) {
 	assert.Len(t, official, 2, "official preset cache must keep exactly its own entries")
 }
 
+// TestResolveOfficialPricesPrefersVendorPagesOverAggregatesAndPresets locks the
+// global rule: a vendor's own page is the first-hand official price; an
+// aggregated database fills gaps; the selected preset comes next; the sibling
+// preset remains the last fallback.
+func TestResolveOfficialPricesPrefersVendorPagesOverAggregatesAndPresets(t *testing.T) {
+	official := map[string]map[string]float64{
+		"shared-model": {"p": 1},
+		"preset-only":  {"p": 2},
+	}
+	modelsDev := map[string]map[string]float64{
+		"fallback-only": {"p": 3},
+	}
+	seedPresetRatioCache(t, officialRatioPresetID, official)
+	seedPresetRatioCache(t, modelsDevPresetID, modelsDev)
+
+	vendor := map[string]map[string]float64{
+		"shared-model": {"p": 10},
+		"vendor-only":  {"p": 11},
+	}
+	aggregated := map[string]map[string]float64{
+		"shared-model":    {"p": 99},
+		"aggregated-only": {"p": 12},
+	}
+
+	merged := resolveOfficialPricesWithReferences("official", vendor, aggregated)
+	assert.Equal(t, float64(10), merged["shared-model"]["p"])
+	assert.Equal(t, float64(11), merged["vendor-only"]["p"])
+	assert.Equal(t, float64(12), merged["aggregated-only"]["p"])
+	assert.Equal(t, float64(2), merged["preset-only"]["p"])
+	assert.Equal(t, float64(3), merged["fallback-only"]["p"])
+}
+
 // TestResolveOfficialPricesIsRepeatable guards the follow-on symptom of a cache
 // mutation: once polluted, two different pricing sources would return the very
 // same reference prices, so the source choice would have no observable effect.
