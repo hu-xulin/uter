@@ -1213,6 +1213,51 @@ export async function batchChannelModelPricing(
   return requireServerSuccess(res.data).data as ChannelBatchPricingResult
 }
 
+/** Operator's manual batch-pricing rule, persisted on the channel so the
+ * pricing step can restore every control when the edit drawer is reopened. */
+export type ChannelBatchPricingConfig = {
+  basis: 'official' | 'channel' | 'current'
+  mode: string
+  value: string
+  scope: 'all' | 'prefix' | 'category' | 'models'
+  prefixes: string
+  category: string
+  selected_models: string[]
+  filter_providers: string
+  filter_regions: string
+  filter_deployments: string
+  filter_sources: string
+  filter_modes: string
+  dimensions: string[]
+  tier_rules_text: string
+  overwrite_manual: boolean
+  min_margin_percent: string
+  protection_mode: 'strict' | 'partial' | 'approval'
+  approval_note: string
+}
+
+export async function getChannelBatchPricingConfig(
+  channelId: number
+): Promise<ChannelBatchPricingConfig | null> {
+  const res = await api.get(
+    `/api/channel/${channelId}/model_pricing/batch_config`,
+    channelActionConfig()
+  )
+  return (requireServerSuccess(res.data).data?.config ?? null) as ChannelBatchPricingConfig | null
+}
+
+export async function saveChannelBatchPricingConfig(
+  channelId: number,
+  config: ChannelBatchPricingConfig
+): Promise<void> {
+  const res = await api.put(
+    `/api/channel/${channelId}/model_pricing/batch_config`,
+    config,
+    channelActionConfig()
+  )
+  requireServerSuccess(res.data)
+}
+
 export type ChannelPricingSchedule = {
   enabled: boolean
   basis: 'official' | 'channel' | 'current'

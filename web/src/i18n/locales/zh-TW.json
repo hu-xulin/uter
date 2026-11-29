@@ -8974,5 +8974,6 @@
     "High to Low": "由高到低",
     "Newest to Oldest": "由最新到最舊",
     "Oldest to Newest": "由最舊到最新"
-  }
+  },
+  "Failed to save batch pricing rule": "儲存批量定價規則失敗"
 }

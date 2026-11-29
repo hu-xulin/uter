@@ -8974,5 +8974,6 @@
     "High to Low": "High to Low",
     "Newest to Oldest": "Newest to Oldest",
     "Oldest to Newest": "Oldest to Newest"
-  }
+  },
+  "Failed to save batch pricing rule": "Не удалось сохранить правило массового ценообразования"
 }
