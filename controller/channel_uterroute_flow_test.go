@@ -207,10 +207,10 @@ func TestSyncUterRouteUpstreamRejectsUnknownDiscountGroup(t *testing.T) {
 	require.Contains(t, rec.Body.String(), "discount group")
 }
 
-// Manual sync must apply the same hidden-model pruning as the scheduled task.
-// Otherwise a model explicitly hidden by upstream vendor_id:0 stays enabled and
-// gets a channel price row from the raw API payload.
-func TestSyncUterRouteUpstreamPrunesHiddenModels(t *testing.T) {
+// Manual sync must park hidden models for review without changing the
+// operator's manually selected model list. A model explicitly hidden by
+// upstream vendor_id:0 must not keep a billable sale price.
+func TestSyncUterRouteUpstreamParksHiddenModels(t *testing.T) {
 	setupUterRouteFlowTestDB(t)
 	const fixture = `{
 	  "success": true,
@@ -248,10 +248,12 @@ func TestSyncUterRouteUpstreamPrunesHiddenModels(t *testing.T) {
 	channel, err := model.GetChannelById(draft.Data.ID, true)
 	require.NoError(t, err)
 	require.NotNil(t, channel)
-	assert.NotContains(t, channel.GetModels(), "hidden-a")
+	assert.Contains(t, channel.GetModels(), "hidden-a", "manual model selection is an absolute boundary")
 	assert.Contains(t, channel.GetModels(), "billable-a")
-	_, err = model.GetChannelModelPricing(channel.Id, "hidden-a")
-	assert.Error(t, err, "hidden model must not keep a channel price row")
+	row, err := model.GetChannelModelPricing(channel.Id, "hidden-a")
+	require.NoError(t, err, "hidden model should stay as a non-billable review row")
+	assert.Equal(t, model.ChannelPricingStatusNeedsReview, row.PricingStatus)
+	assert.Empty(t, row.InternalPricing, "hidden model must not keep an auto-derived sale price")
 }
 
 // A failed channel-price write must not advance the snapshot baseline. The next

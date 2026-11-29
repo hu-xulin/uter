@@ -941,9 +941,10 @@ type uterRoutePublicPricing struct {
 	UsableGroup     map[string]string             `json:"usable_group"`
 }
 
-// pruneHiddenUterRouteModels drops models the upstream hides from its pricing
-// page (no vendor) from one channel and removes their pricing rows, so Uter's
-// count matches the upstream page instead of the raw API payload.
+// PruneHiddenUterRouteModels marks models the upstream hides from its pricing
+// page as needing review. The operator's manually selected model list is an
+// absolute boundary: a sync may change a selected model's price/status but may
+// never remove it from the channel.
 func PruneHiddenUterRouteModels(channel *model.Channel, hidden []string) {
 	pruneHiddenUterRouteModels(channel, hidden)
 }
@@ -952,23 +953,12 @@ func pruneHiddenUterRouteModels(channel *model.Channel, hidden []string) {
 	if channel == nil || len(hidden) == 0 {
 		return
 	}
-	current := channel.GetModels()
-	kept, dropped := pruneHiddenUterRouteModelNames(current, hidden, channel.GetModelMapping())
-	if len(kept) != len(current) {
-		channel.Models = strings.Join(kept, ",")
-		if err := channel.Update(); err != nil {
-			common.SysError(common.LogText("prune hidden uterroute models failed: channel_id=%d, error=%v", channel.Id, err))
-		} else if err := channel.UpdateAbilities(nil); err != nil {
-			common.SysError(common.LogText("update abilities after pruning hidden models failed: channel_id=%d, error=%v", channel.Id, err))
-		} else {
-			model.BumpSyncTopic(model.SyncTopicChannels)
-		}
-	}
-	// Delete rows under both the upstream hidden names and the request aliases
-	// that resolved to them: a redirected channel stores rows under aliases.
-	deleteNames := make([]string, 0, len(dropped)+len(hidden))
-	seen := make(map[string]struct{}, len(dropped)+len(hidden))
-	for _, name := range append(append([]string{}, dropped...), hidden...) {
+	// Only names the operator actually selected may be touched. dropped already
+	// contains both raw hidden names and request aliases that resolve to them.
+	_, dropped := pruneHiddenUterRouteModelNames(channel.GetModels(), hidden, channel.GetModelMapping())
+	reviewNames := make([]string, 0, len(dropped))
+	seen := make(map[string]struct{}, len(dropped))
+	for _, name := range dropped {
 		name = strings.TrimSpace(name)
 		if name == "" {
 			continue
@@ -977,10 +967,68 @@ func pruneHiddenUterRouteModels(channel *model.Channel, hidden []string) {
 			continue
 		}
 		seen[name] = struct{}{}
-		deleteNames = append(deleteNames, name)
+		reviewNames = append(reviewNames, name)
 	}
-	if err := model.DeleteChannelModelPricingForModels(channel.Id, deleteNames); err != nil {
-		common.SysError(common.LogText("delete hidden uterroute pricing failed: channel_id=%d, error=%v", channel.Id, err))
+	if len(reviewNames) == 0 {
+		return
+	}
+	const reason = "UPSTREAM_HIDDEN_MODEL"
+	if _, err := model.MarkChannelPricingNeedsReviewForModels(channel.Id, reviewNames, reason); err != nil {
+		common.SysError(common.LogText("mark hidden uterroute pricing for review failed: channel_id=%d, error=%v", channel.Id, err))
+	}
+	// A hidden model may never appear in the generated fetch rows, so its
+	// review-only row has to be created here. Preserve any official payload the
+	// channel already has; only the review gate and billable price are changed.
+	existing := make(map[string]model.ChannelModelPricing)
+	if rows, err := model.ListChannelModelPricing(channel.Id); err == nil {
+		for _, row := range rows {
+			existing[row.ModelName] = row
+		}
+	}
+	now := time.Now().Unix()
+	records := make([]model.ChannelOfficialPricingRecord, 0, len(reviewNames))
+	for _, name := range reviewNames {
+		view := model.ChannelOfficialPricing{
+			Currency: "USD", Source: "uterroute-official",
+			NeedsReview: true, ReviewReasons: []string{reason}, FetchedAt: now,
+		}
+		officialRaw := ""
+		if row, ok := existing[name]; ok {
+			officialRaw = row.OfficialPricing
+			if row.Currency != "" {
+				view.Currency = row.Currency
+			}
+			if row.NormalizedPricing != "" &&
+				common.UnmarshalJsonStr(row.NormalizedPricing, &view) == nil {
+				view.NeedsReview = true
+				found := false
+				for _, item := range view.ReviewReasons {
+					if item == reason {
+						found = true
+						break
+					}
+				}
+				if !found {
+					view.ReviewReasons = append(view.ReviewReasons, reason)
+				}
+			}
+		}
+		encoded, err := common.Marshal(view)
+		if err != nil {
+			continue
+		}
+		records = append(records, model.ChannelOfficialPricingRecord{
+			ChannelId: channel.Id, Provider: "uterroute", ModelName: name,
+			Currency: view.Currency, OfficialPricing: officialRaw,
+			NormalizedPricing: string(encoded), Source: "uterroute-official",
+			FetchedAt: now,
+		})
+	}
+	if len(records) == 0 {
+		return
+	}
+	if _, err := model.UpsertChannelOfficialPricing(records); err != nil {
+		common.SysError(common.LogText("persist hidden uterroute review rows failed: channel_id=%d, error=%v", channel.Id, err))
 	}
 }
 
