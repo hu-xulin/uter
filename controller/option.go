@@ -53,6 +53,31 @@ func prepareOptionValueForStorage(key, value string) (string, error) {
 	return common.EncryptSecret(value)
 }
 
+// maskSecretOptionForDisplay 生成密钥 option 的前端展示掩码。
+//
+// billing_probe_token 与 bailian access_key_secret 在写入时经
+// prepareOptionValueForStorage 加密落库（信封以 "v2:" 开头）。若仍按普通
+// 规则直接对密文掩码，管理员看到的前 4 位会是信封前缀 "v2:c"、后 4 位会是
+// base64 尾部，与本人输入的明文毫无关系、无法核对——这正是「保存后展示值
+// 与输入不一致」的根因。因此这两个键必须先解密再掩码。
+//
+// fail-closed：信封损坏或密钥轮换导致解密失败时返回空串，绝不把密文当成
+// 明文掩码下发；历史明文（非信封）仍按普通规则掩码，不泄露原文。
+func maskSecretOptionForDisplay(key, value string) string {
+	if value == "" {
+		return ""
+	}
+	switch key {
+	case service.UterBillingProbeTokenOption,
+		service.ChannelProviderBailianAccessKeySecretOption:
+		// 复用与派生视图、揭示接口同源的 fail-closed 解密器：信封损坏或
+		// 密钥轮换时返回空串，绝不把密文当明文掩码下发。
+		return common.MaskSecretValue(service.DecryptStoredChannelProviderSecret(value))
+	default:
+		return common.MaskSecretValue(value)
+	}
+}
+
 func isPaymentComplianceOptionKey(key string) bool {
 	return strings.HasPrefix(key, "payment_setting.compliance_")
 }
@@ -264,7 +289,7 @@ func GetOptions(c *gin.Context) {
 			// 写入侧由 UpdateOption 识别掩码串并保留库中原密钥。
 			options = append(options, &model.Option{
 				Key:   k,
-				Value: common.MaskSecretValue(value),
+				Value: maskSecretOptionForDisplay(k, value),
 			})
 			continue
 		}
