@@ -235,17 +235,26 @@ test('系统设置无保存凭证时点击自动获取给出明确提示，不�
       expect.anything()
     )
   )
-  // 两个区块的自动获取按钮都停留在初始态，且文案区分了各自用途。
+  // 两个区块的按钮统一叫「自动填入信息」，各自下方有说明文案。
   expect(
-    screen.getByRole('button', {
-      name: 'Auto fill API credentials from settings',
-    })
-  ).toBeVisible()
-  expect(
-    screen.getByRole('button', {
-      name: 'Auto fill console login from settings',
-    })
-  ).toBeVisible()
+    screen.getAllByRole('button', { name: 'Auto fill information' })
+  ).toHaveLength(2)
+  const credentialsButton = screen.getByTestId('credentials-autofill-button')
+  const consoleButton = screen.getByTestId('console-autofill-button')
+  const credentialsHint = screen.getByText(
+    'Auto fill API credentials from settings'
+  )
+  const consoleHint = screen.getByText(
+    'Auto fill console login from settings'
+  )
+  expect(credentialsHint).toBeVisible()
+  expect(consoleHint).toBeVisible()
+  // 说明文案紧跟按钮下方，且控制台按钮已移出标题行、位于描述下方。
+  expect(credentialsButton.nextElementSibling).toBe(credentialsHint)
+  expect(consoleButton.nextElementSibling).toBe(consoleHint)
+  expect(consoleButton.parentElement?.textContent).not.toContain(
+    'Upstream console login'
+  )
 })
 
 test('Uter Route 身份验证自动获取：输密码后填入独立 API 地址与 API Key', async () => {

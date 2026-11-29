@@ -17,6 +17,7 @@
     "Manual endpoint": "手动填写的端点",
     "No saved credentials for this provider in System Settings": "系统设置中未保存该提供商的凭证",
     "Auto fill from settings": "从系统设置自动填入",
+    "Auto fill information": "自动填入信息",
     "Auto fill API credentials from settings": "从系统设置自动填入 API 凭据",
     "Auto fill console login from settings": "从系统设置自动填入控制台登录信息",
     "Save the address in System Settings and use Auto fill from settings above, or enter it manually.": "在系统设置中保存地址后可使用上方的「从系统设置自动填入」按钮，也可手工输入。",

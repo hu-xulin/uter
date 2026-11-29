@@ -17,6 +17,7 @@
     "Manual endpoint": "Manual endpoint",
     "No saved credentials for this provider in System Settings": "Aucun identifiant enregistré pour ce fournisseur dans les paramètres système",
     "Auto fill from settings": "Remplir automatiquement depuis les paramètres",
+    "Auto fill information": "Remplir automatiquement les informations",
     "Auto fill API credentials from settings": "Remplir les identifiants API depuis les paramètres",
     "Auto fill console login from settings": "Remplir la connexion à la console depuis les paramètres",
     "Save the address in System Settings and use Auto fill from settings above, or enter it manually.": "Enregistrez l'adresse dans les paramètres système et utilisez le remplissage automatique ci-dessus, ou saisissez-la manuellement.",

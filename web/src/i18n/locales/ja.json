@@ -17,6 +17,7 @@
     "Manual endpoint": "Manual endpoint",
     "No saved credentials for this provider in System Settings": "システム設定にこのプロバイダーの保存済み認証情報がありません",
     "Auto fill from settings": "設定から自動入力",
+    "Auto fill information": "情報を自動入力",
     "Auto fill API credentials from settings": "設定から API 認証情報を自動入力",
     "Auto fill console login from settings": "設定からコンソールログインを自動入力",
     "Save the address in System Settings and use Auto fill from settings above, or enter it manually.": "システム設定でアドレスを保存し、上の「設定から自動入力」を使用するか、手動で入力してください。",

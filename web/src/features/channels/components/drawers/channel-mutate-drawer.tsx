@@ -6022,7 +6022,7 @@ export function ChannelMutateDrawer({
 
             <ChannelAuthSection>
               {providerGroup && (
-                <div className='flex justify-end'>
+                <div className='space-y-1'>
                   <Button
                     type='button'
                     variant='outline'
@@ -6036,8 +6036,11 @@ export function ChannelMutateDrawer({
                     <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
                     {autoFillingCredentials === true
                       ? t('Fetching...')
-                      : t('Auto fill API credentials from settings')}
+                      : t('Auto fill information')}
                   </Button>
+                  <p className='text-muted-foreground text-sm'>
+                    {t('Auto fill API credentials from settings')}
+                  </p>
                 </div>
               )}
               {!isEditing && providerTarget?.kind !== 'uterapi' && (

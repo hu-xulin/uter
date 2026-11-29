@@ -17,6 +17,7 @@
     "Manual endpoint": "Manual endpoint",
     "No saved credentials for this provider in System Settings": "Không có thông tin xác thực đã lưu cho nhà cung cấp này trong cài đặt hệ thống",
     "Auto fill from settings": "Tự động điền từ cài đặt",
+    "Auto fill information": "Tự động điền thông tin",
     "Auto fill API credentials from settings": "Tự động điền thông tin xác thực API từ cài đặt",
     "Auto fill console login from settings": "Tự động điền thông tin đăng nhập bảng điều khiển từ cài đặt",
     "Save the address in System Settings and use Auto fill from settings above, or enter it manually.": "Lưu địa chỉ trong Cài đặt hệ thống và dùng tự động điền ở trên, hoặc nhập thủ công.",

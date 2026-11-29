@@ -17,6 +17,7 @@
     "Manual endpoint": "Manual endpoint",
     "No saved credentials for this provider in System Settings": "No saved credentials for this provider in System Settings",
     "Auto fill from settings": "Auto fill from settings",
+    "Auto fill information": "Auto fill information",
     "Auto fill API credentials from settings": "Auto fill API credentials from settings",
     "Auto fill console login from settings": "Auto fill console login from settings",
     "Save the address in System Settings and use Auto fill from settings above, or enter it manually.": "Save the address in System Settings and use Auto fill from settings above, or enter it manually.",

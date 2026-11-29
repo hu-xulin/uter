@@ -17,6 +17,7 @@
     "Manual endpoint": "Manual endpoint",
     "No saved credentials for this provider in System Settings": "В настройках системы нет сохранённых учётных данных для этого провайдера",
     "Auto fill from settings": "Автозаполнение из настроек",
+    "Auto fill information": "Автозаполнить информацию",
     "Auto fill API credentials from settings": "Автозаполнение API-учётных данных из настроек",
     "Auto fill console login from settings": "Автозаполнение входа в консоль из настроек",
     "Save the address in System Settings and use Auto fill from settings above, or enter it manually.": "Сохраните адрес в системных настройках и используйте автозаполнение выше или введите адрес вручную.",
