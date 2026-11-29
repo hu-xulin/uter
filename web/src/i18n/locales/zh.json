@@ -8974,7 +8974,7 @@
     "Low to High": "Low to High",
     "High to Low": "High to Low",
     "Newest to Oldest": "Newest to Oldest",
-    "Oldest to Newest": "Oldest to Newest"
-  },
-  "Failed to save batch pricing rule": "保存批量定价规则失败"
+    "Oldest to Newest": "Oldest to Newest",
+    "Failed to save batch pricing rule": "保存批量定价规则失败"
+  }
 }
