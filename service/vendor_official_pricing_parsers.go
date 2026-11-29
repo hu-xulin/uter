@@ -156,11 +156,11 @@ type officialTokenTableSpec struct {
 // column is a model name and later columns are input/output/cache prices.
 func parseOfficialTokenTables(doc string, spec officialTokenTableSpec) map[string]map[string]float64 {
 	out := map[string]map[string]float64{}
-	modelIdx, inputIdx, outputIdx, cacheIdx, createIdx := -1, -1, -1, -1, -1
+	modelIdx, inputIdx, outputIdx, cacheIdx, createIdx, create1hIdx := -1, -1, -1, -1, -1, -1
 	for _, row := range splitOfficialTableRows(doc) {
 		joined := strings.ToLower(strings.Join(row, " "))
 		if strings.Contains(joined, "model") || strings.Contains(joined, "模型") {
-			modelIdx, inputIdx, outputIdx, cacheIdx, createIdx = -1, -1, -1, -1, -1
+			modelIdx, inputIdx, outputIdx, cacheIdx, createIdx, create1hIdx = -1, -1, -1, -1, -1, -1
 			if spec.skipHeader != nil && spec.skipHeader(joined) {
 				modelIdx = -2
 				continue
@@ -175,7 +175,28 @@ func parseOfficialTokenTables(doc string, spec officialTokenTableSpec) map[strin
 					cacheIdx = i
 					continue
 				}
-				if strings.Contains(lower, "cache write") || strings.Contains(cell, "缓存写入") {
+				// Anthropic publishes two cache-write columns (5m and 1h). They
+				// both contain "cache write", so a single createIdx would let the
+				// later 1h column overwrite the 5m one and silently publish the
+				// 1h multiplier as create_cache_ratio (2x instead of 1.25x).
+				// Classify the TTL explicitly and keep each column separate.
+				if strings.Contains(lower, "1h cache write") ||
+					strings.Contains(lower, "1 hour cache write") ||
+					strings.Contains(lower, "cache write 1h") ||
+					strings.Contains(lower, "1小时缓存写入") {
+					create1hIdx = i
+					continue
+				}
+				if strings.Contains(lower, "5m cache write") ||
+					strings.Contains(lower, "5 minute cache write") ||
+					strings.Contains(lower, "cache write 5m") ||
+					strings.Contains(lower, "5分钟缓存写入") ||
+					strings.Contains(cell, "缓存写入") {
+					createIdx = i
+					continue
+				}
+				if strings.Contains(lower, "cache write") || strings.Contains(cell, "写入缓存") {
+					// Untyped cache-write column: treat as the standard 5m write.
 					createIdx = i
 					continue
 				}
@@ -225,6 +246,11 @@ func parseOfficialTokenTables(doc string, spec officialTokenTableSpec) map[strin
 		if createIdx >= 0 && createIdx < len(row) {
 			if create, currency, ok := parseOfficialMoney(row[createIdx], spec.defaultCurrency); ok && create > 0 {
 				entry["create_cache_ratio"] = toUSDAmount(create, currency) / inputUSD
+			}
+		}
+		if create1hIdx >= 0 && create1hIdx < len(row) {
+			if create, currency, ok := parseOfficialMoney(row[create1hIdx], spec.defaultCurrency); ok && create > 0 {
+				entry["create_cache_1h_ratio"] = toUSDAmount(create, currency) / inputUSD
 			}
 		}
 		if _, exists := out[model]; !exists {
@@ -859,6 +885,20 @@ func fetchModelsDevAllOfficialReference(ctx context.Context, url string) (map[st
 	if strings.Contains(url, "models.json") {
 		return nil, nil
 	}
+	return parseModelsDevAllOfficialReference(doc)
+}
+
+// parseModelsDevAllOfficialReference resolves one official reference per model
+// from models.dev's provider-indexed catalogue.
+//
+// models.dev publishes the same model under every reseller that lists it, with
+// wildly different prices ($1 at anthropic vs $0.0778 at a discount reseller for
+// claude-haiku-4-5-20251001). Picking the cheapest entry made the plaza show a
+// reseller's discount as the "official" list price. Rank the model's own vendor
+// first (the same first-party provider rule the LiteLLM adapter uses); only
+// when no first-party provider publishes the model fall back to the lowest
+// quote so obscure models still get a reference.
+func parseModelsDevAllOfficialReference(doc string) (map[string]map[string]float64, error) {
 	var raw map[string]struct {
 		Models map[string]modelsDevAllModel `json:"models"`
 	}
@@ -902,9 +942,20 @@ func fetchModelsDevAllOfficialReference(ctx context.Context, url string) (map[st
 			if canonical == "" {
 				continue
 			}
+			// A first-party provider quote outranks any reseller, regardless
+			// of price. Among equal-rank providers keep the lowest quote.
+			score := 0
+			lowerProvider := strings.ToLower(provider)
+			for _, direct := range litellmDirectProviders(canonical) {
+				if lowerProvider == direct || strings.HasPrefix(lowerProvider, direct+"-") ||
+					strings.HasSuffix(lowerProvider, "-"+direct) || strings.Contains(lowerProvider, direct+"/") {
+					score = 100
+					break
+				}
+			}
 			current, exists := selected[canonical]
-			if !exists || input < current.price {
-				selected[canonical] = litellmCandidate{entry: entry, price: input}
+			if !exists || score > current.score || (score == current.score && input < current.price) {
+				selected[canonical] = litellmCandidate{entry: entry, score: score, price: input}
 			}
 		}
 	}
@@ -951,4 +1002,442 @@ func parseModelsDevModelAliases(doc string, out map[string]map[string]float64) {
 			}
 		}
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Per-model detail pages.
+//
+// A vendor's aggregate pricing table deliberately keeps the page compact and
+// frequently omits dimensions (cache writes, cache reads, audio). The same
+// vendor publishes a dedicated page per model that carries the full price
+// matrix. Discovery follows the structure actually used by the vendor docs:
+// the models overview lists every model as a Markdown link to
+// `<base>/<slug>/overview`, and each model page exposes a `### Pricing` table
+// plus a canonical `Model ID`.
+//
+// Detail pages stay inside the SAME vendor source as the aggregate table — they
+// are a richer representation of one first-hand source, not a second source.
+// They are therefore merged inside the vendor layer and never used to splice a
+// dimension onto a price resolved from Models.dev / LiteLLM / a channel.
+// ---------------------------------------------------------------------------
+
+// vendorDetailProfile describes how one vendor publishes per-model detail
+// pages. Keeping this as data lets new vendors be added without touching the
+// discovery/collect machinery.
+type vendorDetailProfile struct {
+	id          string
+	indexURL    string
+	detailBase  string
+	linkPattern *regexp.Regexp
+	detailURL   func(base, slug string) string
+	parse       func(doc string) map[string]float64
+	modelID     func(doc string) string
+	// modelAliases returns every authoritative model id the detail page
+	// publishes for this model. Vendors such as Anthropic list a short id
+	// (claude-sonnet-5) and a dated snapshot (claude-haiku-4-5-20251001)
+	// side by side in a "Model IDs" table; the channel catalogue uses either
+	// form, so both must resolve to the same official price. When nil, only
+	// the slug and the single modelID are registered.
+	modelAliases func(doc string) []string
+}
+
+// The three link shapes actually published by the vendors we support:
+//   - Anthropic: [Name](https://platform.claude.com/docs/en/models/<slug>/overview)
+//   - OpenAI:    href="/api/docs/models/<slug>"
+//   - Google:    href="/docs/models/<slug>"
+var (
+	anthropicDetailLinkPattern = regexp.MustCompile(`/docs/[^)\s"']*?/models/([a-z0-9][a-z0-9.\-]*)/overview`)
+	openAIDetailLinkPattern    = regexp.MustCompile(`/api/docs/models/([a-z0-9][a-z0-9.\-]*)`)
+	geminiDetailLinkPattern    = regexp.MustCompile(`/docs/models/([a-z0-9][a-z0-9.\-]*)`)
+)
+
+const (
+	vendorDetailAnthropic = "anthropic"
+	vendorDetailOpenAI    = "openai"
+	vendorDetailGemini    = "gemini"
+)
+
+var vendorDetailProfiles = map[string]vendorDetailProfile{
+	vendorDetailAnthropic: {
+		id:          vendorDetailAnthropic,
+		indexURL:    "https://platform.claude.com/docs/en/models/overview.md",
+		detailBase:  "https://platform.claude.com/docs/en/models/",
+		linkPattern: anthropicDetailLinkPattern,
+		detailURL: func(base, slug string) string {
+			return strings.TrimSuffix(base, "/") + "/" + slug + ".md"
+		},
+		parse:        parseAnthropicModelDetailPricing,
+		modelID:      parseAnthropicModelID,
+		modelAliases: anthropicModelIDAliases,
+	},
+	vendorDetailOpenAI: {
+		id:          vendorDetailOpenAI,
+		indexURL:    "https://developers.openai.com/api/docs/models",
+		detailBase:  "https://developers.openai.com/api/docs/models/",
+		linkPattern: openAIDetailLinkPattern,
+		detailURL: func(base, slug string) string {
+			return strings.TrimSuffix(base, "/") + "/" + slug + ".md"
+		},
+		parse:   parseOpenAIModelDetailPricing,
+		modelID: parseOpenAIModelID,
+	},
+	vendorDetailGemini: {
+		id:          vendorDetailGemini,
+		indexURL:    "https://ai.google.dev/gemini-api/docs/models",
+		detailBase:  "https://ai.google.dev/gemini-api/docs/models/",
+		linkPattern: geminiDetailLinkPattern,
+		detailURL: func(base, slug string) string {
+			return strings.TrimSuffix(base, "/") + "/" + slug + ".md"
+		},
+		parse:   parseGeminiModelDetailPricing,
+		modelID: parseGeminiModelID,
+	},
+}
+
+// discoverVendorModelDetailPages extracts unique model slugs from a vendor's
+// models index. `vendorID` selects the vendor's link shape; when it is unknown
+// the generic Anthropic-style Markdown link is used as a conservative default.
+func discoverVendorModelDetailPages(doc, vendorID string) map[string]bool {
+	profile, ok := vendorDetailProfiles[vendorID]
+	if !ok {
+		profile = vendorDetailProfiles[vendorDetailAnthropic]
+	}
+	out := map[string]bool{}
+	for _, match := range profile.linkPattern.FindAllStringSubmatch(doc, -1) {
+		slug := strings.ToLower(strings.TrimSpace(match[1]))
+		if slug == "" || slug == "overview" {
+			continue
+		}
+		out[slug] = true
+	}
+	return out
+}
+
+// anthropicDetailPricingPattern splits the `### Pricing` section into its
+// key/value rows. Only that section is considered, so the "How it compares"
+// summary table and batch/availability notes cannot leak into the price.
+func anthropicDetailPricingSection(doc string) string {
+	lines := strings.Split(doc, "\n")
+	capture := false
+	var section []string
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "### ") {
+			if capture {
+				break
+			}
+			capture = strings.EqualFold(strings.TrimSpace(strings.TrimPrefix(trimmed, "### ")), "pricing")
+			continue
+		}
+		if capture && strings.HasPrefix(trimmed, "## ") {
+			break
+		}
+		if capture {
+			section = append(section, line)
+		}
+	}
+	return strings.Join(section, "\n")
+}
+
+var anthropicDetailModelIDPattern = regexp.MustCompile("(?i)Model ID:\\s*`([^`]+)`")
+
+// parseAnthropicModelDetailPricing converts a per-model detail page into the
+// unified ratio shape. It reads the canonical Model ID and the full Pricing
+// table, so every published dimension (input, output, cache read, 5m/1h cache
+// write) is captured from the one authoritative page.
+func parseAnthropicModelID(doc string) string {
+	if m := anthropicDetailModelIDPattern.FindStringSubmatch(doc); len(m) > 1 {
+		return normalizeOfficialModelName(m[1])
+	}
+	return ""
+}
+
+// anthropicModelIDAliases 从详情页的 `### Model IDs` 表格提取 Anthropic 自己
+// 发布的权威模型 ID。表格同时给出不带日期的短名（claude-sonnet-5）和带日期的
+// 快照（claude-haiku-4-5-20251001）；渠道定价页两种名字都在用，必须都登记到
+// 同一份官网详情价上，否则短名在官网源为空、回退到 models.dev 的陈旧错误价。
+//
+// 只认 "Claude API" / "Claude API alias" 行：Bedrock、Vertex、Foundry 等平台
+// 的 ID 是第三方转售标识，价格口径不同，不得当作 Anthropic 官网权威名。
+func anthropicModelIDAliases(doc string) []string {
+	section := pricingSectionByHeading(doc, "###", "Model IDs")
+	out := make([]string, 0, 2)
+	seen := map[string]bool{}
+	for _, row := range splitOfficialTableRows(section) {
+		if len(row) < 2 {
+			continue
+		}
+		platform := strings.ToLower(strings.TrimSpace(offiicalMarkupPattern.ReplaceAllString(row[0], "")))
+		if platform != "claude api" && platform != "claude api alias" {
+			continue
+		}
+		id := normalizeOfficialModelName(row[1])
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out
+}
+
+func parseAnthropicModelDetailPricing(doc string) map[string]float64 {
+	modelID := parseAnthropicModelID(doc)
+	if modelID == "" {
+		return nil
+	}
+
+	inputUSD, outputUSD := 0.0, 0.0
+	cacheUSD, write5mUSD, write1hUSD := 0.0, 0.0, 0.0
+	for _, row := range splitOfficialTableRows(anthropicDetailPricingSection(doc)) {
+		if len(row) < 2 {
+			continue
+		}
+		feature := strings.ToLower(strings.TrimSpace(offiicalMarkupPattern.ReplaceAllString(row[0], "")))
+		value, currency, ok := parseOfficialMoney(row[1], "USD")
+		if !ok || value <= 0 {
+			continue
+		}
+		usd := toUSDAmount(value, currency)
+		switch {
+		case feature == "input":
+			inputUSD = usd
+		case feature == "output":
+			outputUSD = usd
+		case strings.Contains(feature, "cache read"):
+			cacheUSD = usd
+		case strings.Contains(feature, "1h cache write") || strings.Contains(feature, "cache write 1h"):
+			write1hUSD = usd
+		case strings.Contains(feature, "cache write"):
+			write5mUSD = usd
+		}
+	}
+	entry := tokenReference(inputUSD, outputUSD)
+	if entry == nil {
+		return nil
+	}
+	if cacheUSD > 0 {
+		entry["cache_ratio"] = cacheUSD / inputUSD
+	}
+	if write5mUSD > 0 {
+		entry["create_cache_ratio"] = write5mUSD / inputUSD
+	}
+	if write1hUSD > 0 {
+		entry["create_cache_1h_ratio"] = write1hUSD / inputUSD
+	}
+	return entry
+}
+
+// collectVendorModelDetailReferences discovers every model detail page from a
+// vendor's overview and fetches each one, returning model-id -> full price.
+// `modelsBase` must be a trusted, vendor-owned URL; callers derive it from the
+// configured official source so an operator-controlled docs URL cannot be used
+// to reach arbitrary hosts.
+func collectVendorModelDetailReferences(ctx context.Context, vendorID string) (map[string]map[string]float64, error) {
+	profile, ok := vendorDetailProfiles[vendorID]
+	if !ok {
+		return nil, fmt.Errorf("no model-detail profile for vendor %q", vendorID)
+	}
+	return collectVendorModelDetailsWithProfile(ctx, profile)
+}
+
+// collectVendorModelDetailsWithProfile is the profile-driven core, kept
+// separate so tests can point a real vendor profile at a local fixture server.
+func collectVendorModelDetailsWithProfile(ctx context.Context, profile vendorDetailProfile) (map[string]map[string]float64, error) {
+	doc, err := fetchOfficialPricingDocument(ctx, profile.indexURL)
+	if err != nil {
+		return nil, err
+	}
+	slugs := discoverVendorModelDetailPages(doc, profile.id)
+	if len(slugs) == 0 {
+		return nil, fmt.Errorf("no model detail links on %s", profile.indexURL)
+	}
+	out := map[string]map[string]float64{}
+	for slug := range slugs {
+		select {
+		case <-ctx.Done():
+			return out, ctx.Err()
+		default:
+		}
+		detail, fetchErr := fetchOfficialPricingDocument(ctx, profile.detailURL(profile.detailBase, slug))
+		if fetchErr != nil {
+			continue
+		}
+		entry := profile.parse(detail)
+		if entry == nil {
+			continue
+		}
+		// The detail page's own Model ID is authoritative; slug and billed model
+		// id often differ (fable-5-2 vs claude-fable-5-2). Keep both keys so the
+		// pricing catalogue matches whichever form it carries.
+		normalizedSlug := normalizeOfficialModelName(slug)
+		out[normalizedSlug] = entry
+		if profile.modelID != nil {
+			if canonical := profile.modelID(detail); canonical != "" && canonical != normalizedSlug {
+				out[canonical] = entry
+			}
+		}
+		// Register every authoritative id the page publishes (short name and
+		// dated snapshot) against this SAME detail-page price. They are one
+		// first-hand source, not spliced dimensions. A channel serving the
+		// short name must not fall back to an unrelated public catalogue.
+		if profile.modelAliases != nil {
+			for _, alias := range profile.modelAliases(detail) {
+				if alias != "" && alias != normalizedSlug {
+					out[alias] = entry
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no model detail prices parsed from %s", profile.indexURL)
+	}
+	return out, nil
+}
+
+// parseOpenAIModelID reads the canonical `Model ID: \`...\“ line used by the
+// OpenAI model detail pages.
+func parseOpenAIModelID(doc string) string {
+	if m := anthropicDetailModelIDPattern.FindStringSubmatch(doc); len(m) > 1 {
+		return normalizeOfficialModelName(m[1])
+	}
+	return ""
+}
+
+// parseOpenAIModelDetailPricing reads the `## Pricing` section of an OpenAI
+// model page. Rows are three-column `| Feature | $amount | 1M tokens |` tables;
+// the cache-write row is a 30-minute retention price (create_cache_ratio).
+func parseOpenAIModelDetailPricing(doc string) map[string]float64 {
+	pricing := pricingSectionByHeading(doc, "##", "Pricing")
+	inputUSD, outputUSD, cacheUSD, writeUSD := 0.0, 0.0, 0.0, 0.0
+	for _, row := range splitOfficialTableRows(pricing) {
+		if len(row) < 2 {
+			continue
+		}
+		feature := strings.ToLower(strings.TrimSpace(offiicalMarkupPattern.ReplaceAllString(row[0], "")))
+		value, currency, ok := parseOfficialMoney(row[1], "USD")
+		if !ok || value <= 0 {
+			continue
+		}
+		usd := toUSDAmount(value, currency)
+		switch {
+		case feature == "input":
+			inputUSD = usd
+		case feature == "output":
+			outputUSD = usd
+		case strings.Contains(feature, "cached input") || strings.Contains(feature, "cache read"):
+			cacheUSD = usd
+		case strings.Contains(feature, "cache write"):
+			writeUSD = usd
+		}
+	}
+	entry := tokenReference(inputUSD, outputUSD)
+	if entry == nil {
+		return nil
+	}
+	if cacheUSD > 0 {
+		entry["cache_ratio"] = cacheUSD / inputUSD
+	}
+	if writeUSD > 0 {
+		entry["create_cache_ratio"] = writeUSD / inputUSD
+	}
+	return entry
+}
+
+// parseGeminiModelID derives the canonical id from the page heading when the
+// Gemini docs omit an explicit Model ID line.
+func parseGeminiModelID(doc string) string {
+	for _, line := range strings.Split(doc, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "# ") {
+			return normalizeOfficialModelName(strings.TrimPrefix(strings.TrimSpace(line), "# "))
+		}
+	}
+	return ""
+}
+
+var geminiPricePattern = regexp.MustCompile(`\$\s*([0-9]+(?:\.[0-9]+)?)`)
+
+// parseGeminiModelDetailPricing reads the `## Pricing` section of a Gemini
+// model page, where prices appear as bullet labels followed by the first
+// (current) dollar amount. Time-sliced future prices are intentionally ignored
+// in favour of the first published figure.
+func parseGeminiModelDetailPricing(doc string) map[string]float64 {
+	pricing := pricingSectionByHeading(doc, "##", "Pricing")
+	inputUSD, outputUSD, cacheUSD := 0.0, 0.0, 0.0
+	// Gemini publishes the dimension label and the amount on separate lines,
+	// so track the pending dimension and take the first dollar amount that
+	// follows it (later amounts are future-dated price changes).
+	current := ""
+	for _, line := range strings.Split(pricing, "\n") {
+		lower := strings.ToLower(strings.TrimSpace(line))
+		switch {
+		case strings.Contains(lower, "input price"):
+			current = "input"
+			continue
+		case strings.Contains(lower, "output price"):
+			current = "output"
+			continue
+		case strings.Contains(lower, "caching price"):
+			current = "cache"
+			continue
+		case strings.Contains(lower, "paid tier") || strings.Contains(lower, "free tier") || strings.Contains(lower, "feature"):
+			current = ""
+			continue
+		}
+		if current == "" {
+			continue
+		}
+		match := geminiPricePattern.FindStringSubmatch(line)
+		if len(match) < 2 {
+			continue
+		}
+		value, err := strconv.ParseFloat(match[1], 64)
+		if err != nil || value <= 0 {
+			continue
+		}
+		switch current {
+		case "input":
+			inputUSD = value
+		case "output":
+			outputUSD = value
+		case "cache":
+			cacheUSD = value
+		}
+		current = "" // first amount wins; ignore the future-dated figure
+	}
+	entry := tokenReference(inputUSD, outputUSD)
+	if entry == nil {
+		return nil
+	}
+	if cacheUSD > 0 {
+		entry["cache_ratio"] = cacheUSD / inputUSD
+	}
+	return entry
+}
+
+// pricingSectionByHeading extracts the text between a heading that starts with
+// `marker` and the next heading of the same or higher level.
+func pricingSectionByHeading(doc, marker, title string) string {
+	lines := strings.Split(doc, "\n")
+	capture := false
+	var section []string
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, marker+" ") {
+			if capture {
+				break
+			}
+			heading := strings.TrimSpace(strings.TrimPrefix(trimmed, marker+" "))
+			heading = strings.ToLower(strings.TrimSpace(strings.Split(heading, "{%")[0]))
+			capture = strings.HasPrefix(heading, strings.ToLower(title))
+			continue
+		}
+		if capture && strings.HasPrefix(trimmed, "# ") {
+			break
+		}
+		if capture {
+			section = append(section, line)
+		}
+	}
+	return strings.Join(section, "\n")
 }
