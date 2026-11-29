@@ -1892,6 +1892,35 @@ func GetChannelPricingSchedule(channelID int) (ChannelPricingSchedule, bool) {
 	return normalizeChannelPricingSchedule(schedule), ok
 }
 
+// DefaultChannelPricingSchedule is the fallback rule applied only when a
+// channel has no manually configured schedule. A manual schedule always wins.
+// The default sells at the channel quote plus 10% of the official list price
+// (discount_plus / 0.1), keeping the sale price in the same price universe as
+// the upstream channel quote.
+func DefaultChannelPricingSchedule() ChannelPricingSchedule {
+	return ChannelPricingSchedule{
+		Enabled:     true,
+		Basis:       BatchPricingBasisChannel,
+		Mode:        BatchPricingModeDiscountPlus,
+		Value:       0.1,
+		ApplyOnSync: true,
+		ReviewMode:  "auto",
+	}
+}
+
+// ResolveChannelPricingSchedule returns the effective rule for a channel. A
+// manually configured schedule takes precedence over the default; the default
+// is used only when no manual rule exists. The bool mirrors the "explicit"
+// semantics of GetChannelPricingSchedule so callers can still distinguish a
+// manual config from the fallback (for example to honour a manual disable).
+func ResolveChannelPricingSchedule(channelID int) (ChannelPricingSchedule, bool) {
+	schedule, explicit := GetChannelPricingSchedule(channelID)
+	if explicit {
+		return schedule, true
+	}
+	return DefaultChannelPricingSchedule(), false
+}
+
 // SetChannelPricingSchedule validates and persists one channel's schedule.
 func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) error {
 	if channelID <= 0 {
@@ -1909,13 +1938,18 @@ func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) e
 			if math.IsNaN(schedule.Value) || math.IsInf(schedule.Value, 0) || schedule.Value < 0 {
 				return errors.New("value must be a finite non-negative number")
 			}
-		case BatchPricingModeMarkup, BatchPricingModeAdd:
+		case BatchPricingModeMarkup, BatchPricingModeAdd, BatchPricingModeDiscountPlus:
 			if math.IsNaN(schedule.Value) || math.IsInf(schedule.Value, 0) {
 				return errors.New("value must be a finite number")
 			}
 		case BatchPricingModeNone:
 		default:
 			return errors.New("unsupported pricing mode")
+		}
+		// discount_plus rebases the channel quote on the official price, so a
+		// current-price basis is meaningless — mirror the batch engine gate.
+		if schedule.Mode == BatchPricingModeDiscountPlus && schedule.Basis == BatchPricingBasisCurrent {
+			return errors.New("discount plus rebases the channel price on the official price; choose the official or channel basis")
 		}
 		if schedule.IntervalMinutes < 0 {
 			return errors.New("interval must not be negative")

@@ -166,10 +166,7 @@ func RunBailianUpstreamSync(ctx context.Context, force bool) (*BailianUpstreamSy
 	states := loadBailianChannelSyncState()
 	due := make([]uterRouteDueChannel, 0, len(channels))
 	for _, channel := range channels {
-		schedule, explicit := GetChannelPricingSchedule(channel.Id)
-		if !explicit {
-			schedule.Enabled = true
-		}
+		schedule, _ := ResolveChannelPricingSchedule(channel.Id)
 		_, officialInterval, channelInterval := schedule.EffectiveIntervals()
 		state := states.Channels[fmt.Sprintf("%d", channel.Id)]
 		if !force && state.NextAttemptAt > now.Unix() {

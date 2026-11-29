@@ -948,13 +948,9 @@ func runGenericUpstreamSync(ctx context.Context, force bool) {
 		if channel.Type == 17 || IsUterOwnedPricingChannel(channel.Type, channel.GetBaseURL()) {
 			continue
 		}
-		schedule, explicit := GetChannelPricingSchedule(channel.Id)
+		schedule, explicit := ResolveChannelPricingSchedule(channel.Id)
 		if explicit && !schedule.Enabled {
 			continue
-		}
-		if !explicit {
-			schedule.Enabled = true
-			schedule.ApplyOnSync = true
 		}
 		_, officialInterval, _ := schedule.EffectiveIntervals()
 		state := genericSyncStateFor(channel.Id)

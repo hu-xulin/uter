@@ -27,7 +27,7 @@ func UpsertUterRouteChannelPricingAndReprice(
 	}
 	after := channelOfficialPriceSnapshot(channelID)
 	changed := channelOfficialPriceChanged(before, after, servedModels)
-	schedule, _ := GetChannelPricingSchedule(channelID)
+	schedule, _ := ResolveChannelPricingSchedule(channelID)
 	repriced = repriceChangedChannel(channelID, changed, schedule)
 	AutoVerifyChannelPricing(channelID)
 	RecordChannelSyncOutcome(channelID, "uterroute", common.GetTimestamp(), len(records), written, repriced, 0, "", nil, model.ChannelSyncTypePrices)

@@ -103,13 +103,9 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool) {
 			common.SysError(common.LogText("Uter.api scheduled sync skipped: channel_id=%d has no upstream billing group", channel.Id))
 			continue
 		}
-		schedule, explicit := GetChannelPricingSchedule(channel.Id)
+		schedule, explicit := ResolveChannelPricingSchedule(channel.Id)
 		if explicit && !schedule.Enabled {
 			continue
-		}
-		if !explicit {
-			schedule.Enabled = true
-			schedule.ApplyOnSync = true
 		}
 		// One authenticated /api/pricing document carries both official and
 		// channel quotes, so honor the stricter of the two configured cadences.
