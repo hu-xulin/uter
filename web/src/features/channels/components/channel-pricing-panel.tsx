@@ -861,11 +861,6 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   const isBailian =
     normalizedBaseUrl.includes('.maas.aliyuncs.com') ||
     normalizedBaseUrl.includes('dashscope')
-  const [bailianHandled, setBailianHandled] = useState(isBailian)
-  if (isBailian !== bailianHandled) {
-    setBailianHandled(isBailian)
-    if (isBailian) setBasis('channel')
-  }
   let capabilityLabel = 'Manual pricing required'
   if (isUterRoute) capabilityLabel = 'Ratio-only upstream prices'
   else if (isBailian) capabilityLabel = 'Automatic official prices'
@@ -1070,9 +1065,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value='official' disabled={isBailian}>
-                  {t('Official price')}
-                </SelectItem>
+                <SelectItem value='official'>{t('Official price')}</SelectItem>
                 <SelectItem value='channel'>{t('Channel price')}</SelectItem>
                 <SelectItem value='current'>
                   {t('Current channel price')}

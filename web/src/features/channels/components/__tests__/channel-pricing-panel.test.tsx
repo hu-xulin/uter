@@ -18,6 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -119,7 +120,11 @@ beforeEach(() => {
 })
 
 function renderPanel(
-  options: { showSchedule?: boolean; configureOnly?: boolean } = {}
+  options: {
+    showSchedule?: boolean
+    configureOnly?: boolean
+    baseUrl?: string
+  } = {}
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -128,7 +133,7 @@ function renderPanel(
     <QueryClientProvider client={client}>
       <ChannelPricingPanel
         channelId={7}
-        baseUrl='https://example.com'
+        baseUrl={options.baseUrl ?? 'https://example.com'}
         showSchedule={options.showSchedule}
         configureOnly={options.configureOnly}
       />
@@ -146,6 +151,33 @@ test('pricing selects render translated labels instead of raw enum values', asyn
   expect(screen.getAllByText('All models').length).toBeGreaterThan(0)
   expect(screen.queryByText('multiply')).not.toBeInTheDocument()
   expect(screen.queryByText('official')).not.toBeInTheDocument()
+})
+
+test('Bailian pricing keeps official basis selectable and does not force channel', async () => {
+  const user = userEvent.setup()
+  renderPanel({ baseUrl: 'https://dashscope.aliyuncs.com/api/v1' })
+
+  const trigger = screen.getByRole('combobox', { name: 'Price basis' })
+  await waitFor(() => expect(trigger).toHaveTextContent('Official price'))
+
+  await user.click(trigger)
+  const officialOption = await screen.findByRole('option', {
+    name: 'Official price',
+  })
+  expect(officialOption).not.toHaveAttribute('aria-disabled', 'true')
+  expect(officialOption).not.toHaveAttribute('data-disabled')
+  await user.click(officialOption)
+  await waitFor(() => expect(trigger).toHaveTextContent('Official price'))
+
+  await user.click(trigger)
+  await user.click(await screen.findByRole('option', { name: 'Channel price' }))
+  await waitFor(() => expect(trigger).toHaveTextContent('Channel price'))
+
+  await user.click(trigger)
+  await user.click(
+    await screen.findByRole('option', { name: 'Official price' })
+  )
+  await waitFor(() => expect(trigger).toHaveTextContent('Official price'))
 })
 
 test('channel model row lists additional service prices next to the token tier', async () => {
