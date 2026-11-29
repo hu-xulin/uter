@@ -31,10 +31,11 @@ import (
 func UpstreamProviderForChannel(channelType int, baseURL string) UpstreamProvider {
 	id := ""
 	switch {
-	// A Uter channel is Uter's own upstream contract even when its Base URL
-	// points at a UterRoute-compatible relay. Its price dimensions are fully
-	// supported by Uter's own pricing engine.
-	case constant.IsNewAPICompatibleChannelType(channelType):
+	// Uter-owned relay channels are Uter's own upstream contract even when a
+	// dedicated channel points at a UterRoute-compatible relay. Their price
+	// dimensions are fully supported by Uter's own pricing engine; this is
+	// transport/capability classification only, not catalogue ownership.
+	case constant.IsUterRelayProtocolChannelType(channelType):
 		return uterProviderDescriptor()
 	case IsUterRouteHost(baseURL):
 		id = "uterroute"
@@ -78,8 +79,8 @@ func UpstreamProviderForChannel(channelType int, baseURL string) UpstreamProvide
 
 // uterProviderDescriptor describes Uter's own upstream. Unlike third-party
 // gateways, every supported billing dimension has a native Uter price column,
-// so the capability matrix must not fall back to the conservative New API
-// "partial" wording.
+// so the capability matrix must not fall back to the conservative generic
+// relay "partial" wording.
 func uterProviderDescriptor() UpstreamProvider {
 	return UpstreamProvider{
 		ID: "uter", Name: "Uter.ai", AuthType: "api_key",
@@ -110,7 +111,7 @@ func uterProviderDescriptor() UpstreamProvider {
 
 // UpstreamCatalogProviderForChannel resolves the registered catalog adapter ID
 // for a channel. It is deliberately distinct from UpstreamProviderForChannel:
-// dedicated Uter.api / Uter Route channels speak the New API relay protocol and
+// dedicated Uter.api / Uter Route channels share the Uter relay transport and
 // therefore advertise the "uter" capability descriptor, but their price
 // catalogs are fetched and persisted under the adapter-specific "uterapi" /
 // "uterroute" keys. Audit and completeness checks must use the adapter key or
@@ -137,8 +138,8 @@ func UpstreamCatalogProviderForChannel(channelType int, baseURL string) string {
 // selected by routing (or an explicit empty value when the channel has none).
 func ChannelPricingIdentityForRequest(channelType int, baseURL, deploymentID, modelName string) model.ChannelPricingIdentity {
 	provider := UpstreamProviderForChannel(channelType, baseURL).ID
-	// UterRoute (type 65) is New-API-compatible, so the capability matrix
-	// above intentionally reports the "uter" descriptor. Its channel pricing
+	// UterRoute (type 65) uses the Uter relay transport, so the capability
+	// matrix above intentionally reports the "uter" descriptor. Its channel pricing
 	// rows, however, are persisted by the isolated UterRoute sync under the
 	// "uterroute" provider key. Bill the request under the same key as the
 	// stored rows so selectChannelPricingRow can resolve an exact identity

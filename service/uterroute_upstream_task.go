@@ -200,7 +200,10 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 	states := loadUterRouteChannelSyncState()
 	dueChannels := make([]uterRouteDueChannel, 0, len(channels))
 	for _, channel := range channels {
-		schedule, _ := ResolveChannelPricingSchedule(channel.Id)
+		schedule, explicit := ResolveChannelPricingSchedule(channel.Id)
+		if !automaticChannelSyncAllowed(schedule, explicit, force, channelID) {
+			continue
+		}
 		_, officialInterval, channelInterval := schedule.EffectiveIntervals()
 		state := states.Channels[fmt.Sprintf("%d", channel.Id)]
 		if !force && state.NextAttemptAt > now.Unix() {

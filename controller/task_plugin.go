@@ -600,8 +600,8 @@ func SetTaskPluginStatus(c *gin.Context) {
 		}
 		if cascade {
 			for _, channel := range channels {
-				if constant.IsNewAPICompatibleChannelType(channel.Type) {
-					// A gateway channel also carries ordinary traffic, so the
+				if constant.IsUterRelayProtocolChannelType(channel.Type) {
+					// An Uter relay gateway also carries ordinary traffic, so the
 					// cascade only drops this plugin from its bindings.
 					unbound, unbindErr := model.UnbindTaskPlugin(channel.Id, key)
 					if unbindErr != nil {

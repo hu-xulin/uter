@@ -2171,6 +2171,17 @@ func ScheduledBatchPricingOptions(channelID int, models []string, _ ChannelPrici
 	return BatchPricingOptions{Models: copiedModels, Mode: BatchPricingModeNone}
 }
 
+// automaticChannelSyncAllowed is the shared enablement gate for every timed
+// upstream sync. A single-channel forced refresh is an explicit operator
+// action and may bypass the cadence, but it still uses the panel pricing rule.
+// All unforced syncs must honor a stored disabled schedule.
+func automaticChannelSyncAllowed(schedule ChannelPricingSchedule, explicit, force bool, channelID int) bool {
+	if force && channelID > 0 {
+		return true
+	}
+	return !explicit || schedule.Enabled
+}
+
 // ResolveChannelPricingSchedule returns the effective schedule for a channel.
 // Cadence, enablement and review behavior still come from the stored schedule;
 // basis/mode/value come exclusively from the operator's panel pricing rule.

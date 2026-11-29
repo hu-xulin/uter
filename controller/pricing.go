@@ -277,25 +277,17 @@ func normalizePricingSource(raw string) string {
 // resolveOfficialPrices builds the per-model reference price map the plaza uses
 // for the strike-through official price and the discount badge.
 //
-// Priority depends on the selected source:
-//  1. `channel`: the upstream reference captured by the last channel sync
-//     (创梦 / UterRoute) wins for every model it covers. Uter's selling price
-//     is derived from that same official base, so the strike-through price and
-//     discount badge must use it too; a public catalogue can disagree (for
-//     example models.dev lists sonnet-4-5 at $3.3 while the upstream base is
-//     $3), which made the plaza show the wrong discount.
-//  2. `official` / `models.dev`: the selected preset wins; the channel
-//     reference only fills genuine gaps (private or newly released names no
-//     public catalogue knows).
-//  3. The sibling preset fills any remaining gaps, because their model
-//     coverage is complementary (e.g. the official preset lacks many
-//     Alibaba/Qwen entries that models.dev has).
+// The source-independent priority is:
+//  1. vendor pricing pages (the model's own official site);
+//  2. aggregated official databases (Models.dev before LiteLLM);
+//  3. the selected preset (`official` or `models.dev`);
+//  4. the upstream channel reference captured by the last channel sync;
+//  5. the sibling preset, whose coverage is complementary.
 //
-// Vendor pages are now collected first (official site > aggregated database >
-// selected preset) because a third-party model resold by a channel must still
-// show its vendor's own list price. The explicit `channel` source keeps its
-// documented channel-base semantics: it still wins for models it covers, and
-// the collected official references only fill its gaps.
+// An explicit `PricingSource=channel` is retained for compatibility with the
+// plaza display setting, but it must never promote an upstream quote above a
+// first-hand vendor or aggregated official price. Channel data only fills names
+// the higher-priority sources do not carry.
 //
 // getPresetModelRatiosNonBlocking hands out a private copy of the cached preset,
 // so the gap fill below mutates only that copy. Mutating the shared cache would
@@ -335,17 +327,14 @@ func resolveOfficialPricesWithReferences(
 	)
 }
 
-// mergeOfficialPriceSourcesForSource picks the winner order for the selected
-// source. `channel` compares against the upstream channel's official base
-// (the same base Uter's price is derived from); the other sources compare
-// against the selected catalogue preset. Kept pure for testing.
+// mergeOfficialPriceSourcesForSource applies the source-independent official
+// reference order. The source argument is retained for call-site compatibility;
+// `channel` is a display option and must not outrank vendor, aggregated or
+// preset official prices. Kept pure for testing.
 func mergeOfficialPriceSourcesForSource(
-	source string,
+	_source string,
 	catalogue, channel, fallback map[string]map[string]float64,
 ) map[string]map[string]float64 {
-	if source == "channel" {
-		return mergeOfficialPriceSources(channel, catalogue, fallback)
-	}
 	return mergeOfficialPriceSources(catalogue, channel, fallback)
 }
 

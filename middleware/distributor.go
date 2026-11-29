@@ -262,19 +262,19 @@ func channelMatchesExpectedTaskPlugin(c *gin.Context, channel *model.Channel, ex
 			return true
 		}
 	}
-	// 类型 60（uter 的 Uter 品牌渠道，上游称 New API）除单绑定外还能挂扩展插件列表，
+	// Uter 网关渠道（New API、Uter.api、Uter Route）除单绑定外还能挂扩展插件列表，
 	// 类型 61 只有单绑定。两者都要在此判定，否则扩展列表里的插件会被判成
 	//「无可用渠道」而根本进不了分发。
 	//
 	// 空串 = 没有钉住插件。类型 61（任务插件渠道）**必须**绑上某个插件才有意义，
-	// 空串不算命中；类型 60 与普通渠道没有这个约束，照常走网关。
+	// 空串不算命中；Uter 网关渠道与普通渠道没有这个约束，照常走网关。
 	if channel.Type == constant.ChannelTypeTaskPlugin {
 		return channel.GetSetting().BindsTaskPlugin(expected)
 	}
 	if expected == "" {
 		return true
 	}
-	if constant.IsNewAPICompatibleChannelType(channel.Type) {
+	if constant.IsUterRelayProtocolChannelType(channel.Type) {
 		return channel.GetSetting().BindsTaskPlugin(expected)
 	}
 
@@ -312,9 +312,10 @@ func pinnedEndpointCandidateForChannel(c *gin.Context, channel *model.Channel, e
 		if candidate.Plugin.Meta.Key == expected {
 			expectedOwned = true
 		}
-		// 类型 60/61 都按「渠道绑定了哪些插件」来判定：60 额外认扩展插件列表。
-		// 共享端点上多个候选插件服务同一模型时，实际执行的是该渠道绑定的那一个。
-		if channel.Type == constant.ChannelTypeTaskPlugin || constant.IsNewAPICompatibleChannelType(channel.Type) {
+		// 任务插件渠道与 Uter 网关渠道都按「渠道绑定了哪些插件」来判定：
+		// Uter 网关渠道额外认扩展插件列表。共享端点上多个候选插件服务同一
+		// 模型时，实际执行的是该渠道绑定的那一个。
+		if channel.Type == constant.ChannelTypeTaskPlugin || constant.IsUterRelayProtocolChannelType(channel.Type) {
 			// 渠道同时绑住多个候选插件时，取**候选顺序里的第一个**：
 			// 候选表按注册/排序优先级生成，先到者优先，这样同一组绑定下的
 			// 选择是确定的，不受钉住插件的先后影响。

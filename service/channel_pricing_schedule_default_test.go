@@ -74,3 +74,22 @@ func TestSetChannelPricingScheduleAcceptsDiscountPlus(t *testing.T) {
 		Mode:  BatchPricingModeDiscountPlus, Value: 0.1,
 	}))
 }
+
+func TestAutomaticChannelSyncAllowedHonorsDisabledSchedule(t *testing.T) {
+	disabled := ChannelPricingSchedule{Enabled: false, ApplyOnSync: true}
+	enabled := ChannelPricingSchedule{Enabled: true, ApplyOnSync: true}
+
+	// Every timed sync (generic, Uter.api, Uter Route, Bailian) must stop when
+	// an explicitly stored schedule is disabled, even if a valid panel rule is
+	// present and ResolveChannelPricingSchedule therefore sets ApplyOnSync.
+	require.False(t, automaticChannelSyncAllowed(disabled, true, false, 0))
+	require.True(t, automaticChannelSyncAllowed(enabled, true, false, 0))
+
+	// An unconfigured channel uses the cadence-only default and stays eligible.
+	require.True(t, automaticChannelSyncAllowed(DefaultChannelPricingSchedule(), false, false, 0))
+
+	// A single-channel forced refresh is an operator action, not a timed sync.
+	require.True(t, automaticChannelSyncAllowed(disabled, true, true, 42))
+	// A global force without a channel id must not bypass the disable switch.
+	require.False(t, automaticChannelSyncAllowed(disabled, true, true, 0))
+}

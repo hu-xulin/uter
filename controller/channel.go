@@ -727,14 +727,14 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 	}
 
 	setting := channel.GetSetting()
-	if !constant.IsNewAPICompatibleChannelType(channel.Type) && len(setting.TaskExtendPluginKeys) > 0 {
-		return fmt.Errorf("task_extend_plugin_keys is only supported on New API channels")
+	if !constant.IsUterRelayProtocolChannelType(channel.Type) && len(setting.TaskExtendPluginKeys) > 0 {
+		return fmt.Errorf("task_extend_plugin_keys is only supported on Uter relay channels")
 	}
-	if constant.IsNewAPICompatibleChannelType(channel.Type) {
+	if constant.IsUterRelayProtocolChannelType(channel.Type) {
 		if len(setting.TaskExtendPluginKeys) > maxTaskExtendPluginKeys {
 			return fmt.Errorf("task_extend_plugin_keys must not exceed %d plugins", maxTaskExtendPluginKeys)
 		}
-		// The single key stays valid on a New API channel, so both bindings are
+		// The single key stays valid on a Uter relay channel, so both bindings are
 		// checked as one set.
 		keys := setting.TaskExtendPluginKeys
 		if setting.TaskPluginKey != "" {
@@ -756,14 +756,14 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 				return fmt.Errorf("task plugin %q is not registered", key)
 			}
 			if !plugin.Meta.SupportsUpstream(jsplugin.UpstreamKindNewAPI) {
-				return fmt.Errorf("task plugin %q does not support a New API upstream and cannot be bound to a New API channel", key)
+				return fmt.Errorf("task plugin %q does not support a Uter relay upstream and cannot be bound to a Uter relay channel", key)
 			}
 			bound[key] = struct{}{}
 		}
 	}
 
-	if constant.IsNewAPICompatibleChannelType(channel.Type) && strings.TrimSpace(channel.GetBaseURL()) == "" {
-		return fmt.Errorf("New API channel base URL cannot be empty")
+	if constant.IsUterRelayProtocolChannelType(channel.Type) && strings.TrimSpace(channel.GetBaseURL()) == "" {
+		return fmt.Errorf("Uter relay channel base URL cannot be empty")
 	}
 	if channel.Type == constant.ChannelTypeVLLM && strings.TrimSpace(channel.GetBaseURL()) == "" {
 		return fmt.Errorf("vLLM channel base URL cannot be empty")

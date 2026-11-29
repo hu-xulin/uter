@@ -108,10 +108,10 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		}
 		schedule, explicit := ResolveChannelPricingSchedule(channel.Id)
 		manual := force && channelID > 0
+		if !automaticChannelSyncAllowed(schedule, explicit, force, channelID) {
+			continue
+		}
 		if !manual {
-			if explicit && !schedule.Enabled {
-				continue
-			}
 			// One authenticated /api/pricing document carries both official and
 			// channel quotes, so honor the stricter of the two configured cadences.
 			_, officialInterval, channelInterval := schedule.EffectiveIntervals()

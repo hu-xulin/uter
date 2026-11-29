@@ -169,3 +169,22 @@ func TestParseOfficialTokenTablesSeparates5mAnd1hCacheWrite(t *testing.T) {
 	require.InDelta(t, 1.25, entry["create_cache_ratio"], 1e-9)
 	require.InDelta(t, 2, entry["create_cache_1h_ratio"], 1e-9)
 }
+
+func TestStepFunOfficialSourcesUseCnPricingDomain(t *testing.T) {
+	var urls []string
+	for _, source := range vendorOfficialSources {
+		if source.id == "stepfun" {
+			urls = source.urls
+			break
+		}
+	}
+	require.NotEmpty(t, urls)
+	require.Contains(t, urls, stepfunPricingURL)
+	require.Contains(t, urls, stepfunWelcomeURL)
+	require.Contains(t, urls, stepfunIntlDocsURL)
+	require.Contains(t, stepfunPricingURL, "platform.stepfun.cn")
+	require.Contains(t, stepfunWelcomeURL, "platform.stepfun.cn")
+	for _, url := range urls {
+		require.NotContains(t, url, "platform.stepfun.com")
+	}
+}

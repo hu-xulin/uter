@@ -107,9 +107,9 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		if filter.TaskPluginKey == "" {
 			return ch.Type != constant.ChannelTypeTaskPlugin
 		}
-		if ch.Type == constant.ChannelTypeTaskPlugin || constant.IsNewAPICompatibleChannelType(ch.Type) {
-			// A New API channel serves every plugin it is extended with; the
-			// pinned plugin or any shared-model candidate may execute there.
+		if ch.Type == constant.ChannelTypeTaskPlugin || constant.IsUterRelayProtocolChannelType(ch.Type) {
+			// An Uter relay gateway serves every plugin it is extended with;
+			// the pinned plugin or any shared-model candidate may execute there.
 			setting := ch.GetSetting()
 			return setting.BindsTaskPlugin(filter.TaskPluginKey) || slices.ContainsFunc(filter.TaskPluginKeys, setting.BindsTaskPlugin)
 		}

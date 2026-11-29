@@ -94,7 +94,7 @@ func IsUterAPIHost(raw string) bool {
 // existed. Every sync gate MUST call this function instead of maintaining its
 // own type/host list.
 func IsUterOwnedPricingChannel(channelType int, baseURL string) bool {
-	if constant.IsNewAPICompatibleChannelType(channelType) {
+	if constant.IsUterRelayProtocolChannelType(channelType) {
 		return true
 	}
 	return IsUterRouteHost(baseURL) || IsUterAPIHost(baseURL)

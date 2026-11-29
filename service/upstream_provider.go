@@ -176,9 +176,10 @@ func (bailianAdapter) Fetch(ctx context.Context, cfg UpstreamFetchConfig) (any, 
 	return FetchBailianCatalog(ctx, cfg.BaseURL, cfg.APIKey)
 }
 
-// uterapiAdapter reads UterAPI's New API compatible pricing document. The document
-// is public, but the channel's key identifies the billing group and must be
-// forwarded so an authenticated deployment can resolve the same quote.
+// uterapiAdapter reads Uter.api's dedicated pricing document. Although the
+// transport shape is shared with Uter's gateway relay, the document is not a
+// generic New API catalogue: the channel key identifies the billing group and
+// must be forwarded so an authenticated deployment resolves the same quote.
 type uterapiAdapter struct{}
 
 func (uterapiAdapter) Descriptor() UpstreamProvider {

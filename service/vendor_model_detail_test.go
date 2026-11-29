@@ -334,3 +334,51 @@ func TestAnthropicModelDetailUsesOverviewMarkdownFallback(t *testing.T) {
 	require.Contains(t, details, "claude-fable-5-2")
 	require.InDelta(t, 4.0, details["claude-fable-5-2"]["model_ratio"], 1e-9)
 }
+
+func TestOpenAIModelDetailUsesOverviewMarkdownFallback(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/markdown")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/api/docs/models"):
+			_, _ = w.Write([]byte(`<a href="/api/docs/models/gpt-mini">GPT mini</a>`))
+		case strings.HasSuffix(r.URL.Path, "/api/docs/models/gpt-mini/overview.md"):
+			_, _ = w.Write([]byte("# GPT mini\n\nModel ID: `gpt-mini`\n\n## Pricing\n\n### Text tokens\n\n| Input | $1 | 1M tokens |\n| Output | $4 | 1M tokens |\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	profile := vendorDetailProfiles[vendorDetailOpenAI]
+	profile.indexURL = server.URL + "/api/docs/models"
+	profile.detailBase = server.URL + "/api/docs/models/"
+	details, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
+	require.NoError(t, err)
+	require.Contains(t, details, "gpt-mini")
+	require.InDelta(t, 0.5, details["gpt-mini"]["model_ratio"], 1e-9)
+	require.InDelta(t, 4.0, details["gpt-mini"]["completion_ratio"], 1e-9)
+}
+
+func TestGeminiModelDetailUsesOverviewMarkdownFallback(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/markdown")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/docs/models"):
+			_, _ = w.Write([]byte(`<a href="/docs/models/gemini-flash-lite">Gemini Flash Lite</a>`))
+		case strings.HasSuffix(r.URL.Path, "/docs/models/gemini-flash-lite/overview.md"):
+			_, _ = w.Write([]byte("# Gemini Flash Lite\n\n## Pricing\n\n  * Input price\n  * $0.10\n  * Output price\n  * $0.40\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	profile := vendorDetailProfiles[vendorDetailGemini]
+	profile.indexURL = server.URL + "/docs/models"
+	profile.detailBase = server.URL + "/docs/models/"
+	details, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
+	require.NoError(t, err)
+	require.Contains(t, details, "gemini-flash-lite")
+	require.InDelta(t, 0.05, details["gemini-flash-lite"]["model_ratio"], 1e-9)
+	require.InDelta(t, 4.0, details["gemini-flash-lite"]["completion_ratio"], 1e-9)
+}

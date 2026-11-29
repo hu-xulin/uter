@@ -1082,6 +1082,9 @@ var vendorDetailProfiles = map[string]vendorDetailProfile{
 		detailURL: func(base, slug string) string {
 			return strings.TrimSuffix(base, "/") + "/" + slug + ".md"
 		},
+		detailURLFallback: func(base, slug string) string {
+			return strings.TrimSuffix(base, "/") + "/" + slug + "/overview.md"
+		},
 		parse:   parseOpenAIModelDetailPricing,
 		modelID: parseOpenAIModelID,
 	},
@@ -1092,6 +1095,9 @@ var vendorDetailProfiles = map[string]vendorDetailProfile{
 		linkPattern: geminiDetailLinkPattern,
 		detailURL: func(base, slug string) string {
 			return strings.TrimSuffix(base, "/") + "/" + slug + ".md"
+		},
+		detailURLFallback: func(base, slug string) string {
+			return strings.TrimSuffix(base, "/") + "/" + slug + "/overview.md"
 		},
 		parse:   parseGeminiModelDetailPricing,
 		modelID: parseGeminiModelID,

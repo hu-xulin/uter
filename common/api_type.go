@@ -79,8 +79,15 @@ func ChannelType2APIType(channelType int) (int, bool) {
 		apiType = constant.APITypeAdvancedCustom
 	case constant.ChannelTypeSub2API:
 		apiType = constant.APITypeSub2API
-	case constant.ChannelTypeNewAPI, constant.ChannelTypeUterAPI, constant.ChannelTypeUterRoute:
+	case constant.ChannelTypeNewAPI:
+		// Generic Uter relay channel (upstream name: New API).
 		apiType = constant.APITypeNewAPI
+	case constant.ChannelTypeUterAPI:
+		// Dedicated custom channel: Uter relay transport, own pricing adapter.
+		apiType = constant.APITypeUterAPI
+	case constant.ChannelTypeUterRoute:
+		// Dedicated custom channel: Uter relay transport, own pricing adapter.
+		apiType = constant.APITypeUterRoute
 	}
 	if apiType == -1 {
 		// Task plugin channels are served by the task relay and must never

@@ -100,10 +100,22 @@ func TestChannelTypeNumbersAreUnique(t *testing.T) {
 
 func TestNewAPICompatibleChannelTypes(t *testing.T) {
 	assert.True(t, IsNewAPICompatibleChannelType(ChannelTypeUter))
-	assert.True(t, IsNewAPICompatibleChannelType(ChannelTypeUterAPI))
-	assert.True(t, IsNewAPICompatibleChannelType(ChannelTypeUterRoute))
+	assert.True(t, IsNewAPICompatibleChannelType(ChannelTypeNewAPI))
+	// Dedicated Uter custom channels share the relay transport, not the New API
+	// channel classification.
+	assert.False(t, IsNewAPICompatibleChannelType(ChannelTypeUterAPI))
+	assert.False(t, IsNewAPICompatibleChannelType(ChannelTypeUterRoute))
 	assert.False(t, IsNewAPICompatibleChannelType(ChannelTypeAdvancedCustom))
 	assert.False(t, IsNewAPICompatibleChannelType(ChannelTypeTaskPlugin))
+}
+
+func TestUterRelayProtocolChannelTypes(t *testing.T) {
+	assert.True(t, IsUterRelayProtocolChannelType(ChannelTypeNewAPI))
+	assert.True(t, IsUterRelayProtocolChannelType(ChannelTypeUterAPI))
+	assert.True(t, IsUterRelayProtocolChannelType(ChannelTypeUterRoute))
+	assert.False(t, IsUterRelayProtocolChannelType(ChannelTypeAdvancedCustom))
+	assert.False(t, IsUterRelayProtocolChannelType(ChannelTypeTaskPlugin))
+	assert.False(t, IsUterRelayProtocolChannelType(ChannelTypeAli))
 }
 
 func TestCustomPricingChannelTypesAreIndependentOfRelayProtocol(t *testing.T) {

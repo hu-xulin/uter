@@ -56,14 +56,14 @@ const (
 	ChannelTypeCodex          = 57
 	ChannelTypeAdvancedCustom = 58
 	ChannelTypeSub2API        = 59
-	ChannelTypeUter           = 60              // 中继到 Uter.ai 实例；协议与上游 New API 相同
-	ChannelTypeNewAPI         = ChannelTypeUter // 上游 rc.38+ 对同类中继渠道的命名
+	ChannelTypeUter           = 60              // 中继到 Uter.ai 实例；Uter 自有网关协议
+	ChannelTypeNewAPI         = ChannelTypeUter // 兼容上游 rc.38+ 的同类中继渠道命名
 	ChannelTypeTaskPlugin     = 61              // 上游同样定义为 61
 	ChannelTypeVLLM           = 62              // 采用上游编号（rc.38+ 起上游为 62）
 	ChannelTypeSGLang         = 63              // 采用上游编号（rc.38+ 起上游为 63）
 	// ChannelTypeUterAPI is the dedicated Uter.api gateway channel. It keeps a
 	// distinct channel type number so it never shares an identifier with the
-	// generic New API relay channel; its pricing catalogue has its own adapter.
+	// generic Uter relay channel; its pricing catalogue has its own adapter.
 	ChannelTypeUterAPI = 64
 	// ChannelTypeUterRoute is the dedicated Uter Route gateway channel. It
 	// keeps its own number (65) and its own pricing catalogue adapter.
@@ -73,18 +73,27 @@ const (
 	ChannelTypeDummy = ChannelTypeUterRoute
 )
 
-// IsNewAPICompatibleChannelType reports whether a channel speaks the upstream
-// New API relay protocol. This is a transport/protocol fact only: a channel can
-// speak that protocol while using a completely dedicated pricing catalogue.
+// IsNewAPICompatibleChannelType reports only the generic New API relay
+// channel (type 60). Uter.api and Uter Route are dedicated custom channels:
+// they share the Uter relay transport but must never be classified as New API
+// channels for pricing, catalogue or plugin default semantics.
 func IsNewAPICompatibleChannelType(channelType int) bool {
-	return channelType == ChannelTypeUter ||
+	return channelType == ChannelTypeNewAPI
+}
+
+// IsUterRelayProtocolChannelType reports whether a channel uses the Uter relay
+// transport. The transport shape is shared with New API for compatibility, but
+// Uter.api and Uter Route keep independent pricing catalogues and must not
+// inherit generic New API defaults.
+func IsUterRelayProtocolChannelType(channelType int) bool {
+	return channelType == ChannelTypeNewAPI ||
 		channelType == ChannelTypeUterAPI ||
 		channelType == ChannelTypeUterRoute
 }
 
 // IsCustomPricingChannelType reports whether a channel has its own pricing
 // adapter instead of the generic New API /api/pricing catalogue. This must stay
-// independent of IsNewAPICompatibleChannelType so relay protocol compatibility
+// independent of IsUterRelayProtocolChannelType so relay transport compatibility
 // is never mistaken for pricing-catalogue ownership.
 func IsCustomPricingChannelType(channelType int) bool {
 	return channelType == ChannelTypeUterAPI || channelType == ChannelTypeUterRoute

@@ -1015,10 +1015,10 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		}
 		schedule, explicit := ResolveChannelPricingSchedule(channel.Id)
 		manual := force && channelID > 0
+		if !automaticChannelSyncAllowed(schedule, explicit, force, channelID) {
+			continue
+		}
 		if !manual {
-			if explicit && !schedule.Enabled {
-				continue
-			}
 			_, officialInterval, _ := schedule.EffectiveIntervals()
 			state := genericSyncStateFor(channel.Id)
 			if !force && genericBackoffActive(channel.Id, now) {

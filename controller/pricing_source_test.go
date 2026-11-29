@@ -136,10 +136,9 @@ func TestResolveOfficialPricesChannelFallsBackToCatalogue(t *testing.T) {
 	assert.Equal(t, float64(99), merged["m"]["p"])
 }
 
-// TestMergeOfficialPriceSourcesForSource pins the source-specific winner order:
-// `channel` prefers the upstream official base, while catalogue sources keep
-// their preset first. This is what aligns the plaza's strike-through price and
-// discount badge with the base Uter's selling price is derived from.
+// TestMergeOfficialPriceSourcesForSource pins the source-independent winner
+// order: an upstream channel quote is always last, including when the plaza
+// display source is explicitly set to `channel`.
 func TestMergeOfficialPriceSourcesForSource(t *testing.T) {
 	catalogue := map[string]map[string]float64{
 		"shared":         {"p": 99},
@@ -150,19 +149,20 @@ func TestMergeOfficialPriceSourcesForSource(t *testing.T) {
 		"channel-only": {"p": 7},
 	}
 	fallback := map[string]map[string]float64{
-		"fallback-only": {"p": 2},
+		"shared":        {"p": 2},
+		"channel-only":  {"p": 4},
+		"fallback-only": {"p": 3},
 	}
 
-	fromChannel := mergeOfficialPriceSourcesForSource("channel", catalogue, channel, fallback)
-	assert.Equal(t, float64(5), fromChannel["shared"]["p"],
-		"channel source must compare against the upstream official base")
-	assert.Equal(t, float64(7), fromChannel["channel-only"]["p"])
-	assert.Equal(t, float64(11), fromChannel["catalogue-only"]["p"])
-	assert.Equal(t, float64(2), fromChannel["fallback-only"]["p"])
-
-	fromCatalogue := mergeOfficialPriceSourcesForSource("models.dev", catalogue, channel, fallback)
-	assert.Equal(t, float64(99), fromCatalogue["shared"]["p"],
-		"catalogue sources keep the selected preset first")
+	for _, source := range []string{"channel", "official", "models.dev", "nonsense"} {
+		merged := mergeOfficialPriceSourcesForSource(source, catalogue, channel, fallback)
+		assert.Equal(t, float64(99), merged["shared"]["p"],
+			"source=%s: official/catalogue price must outrank the upstream quote", source)
+		assert.Equal(t, float64(7), merged["channel-only"]["p"],
+			"source=%s: channel may only fill a genuine gap", source)
+		assert.Equal(t, float64(11), merged["catalogue-only"]["p"], source)
+		assert.Equal(t, float64(3), merged["fallback-only"]["p"], source)
+	}
 }
 
 // TestResolveOfficialPricesUnknownSourceFallsBack makes sure a corrupt or
