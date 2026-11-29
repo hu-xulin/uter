@@ -61,16 +61,18 @@ func TestDumpPricingPayload(t *testing.T) {
 	model.InitOptionMap()
 
 	pricingSource := normalizePricingSource(common.OptionMap["PricingSource"])
+	rows := model.GetPricing()
+	official := overlayChannelOfficialPrices(rows, cachedResolveOfficialPrices(pricingSource))
 	payload := map[string]any{
 		"success":            true,
-		"data":               model.GetPricing(),
+		"data":               stripPricingDescriptions(rows),
 		"vendors":            model.GetVendors(),
 		"group_ratio":        ratio_setting.GetGroupRatioCopy(),
 		"usable_group":       service.GetUserUsableGroups(""),
 		"supported_endpoint": model.GetSupportedEndpointMap(),
 		"auto_groups":        service.GetUserAutoGroup(""),
 		"pricing_source":     pricingSource,
-		"official_prices":    resolveOfficialPrices(pricingSource),
+		"official_prices":    trimOfficialPricesToModels(official, rows),
 		"pricing_version":    "dump",
 	}
 	raw, err := common.Marshal(payload)

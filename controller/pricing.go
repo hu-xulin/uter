@@ -3,6 +3,9 @@ package controller
 import (
 	"github.com/uter-ai/uter/i18n"
 	"maps"
+	"strings"
+	"sync"
+	"time"
 
 	"github.com/uter-ai/uter/common"
 
@@ -61,6 +64,9 @@ func GetPricing(c *gin.Context) {
 	pricing = filterPricingByUsableGroups(pricing, usableGroup)
 	// 按访客语言解析多语描述。放在过滤之后，只对真正要返回的条目做解析。
 	pricing = localizePricingDescriptions(pricing, i18n.StatedLang(c))
+	// 首屏只带访客当前语言的单值。全语种副本由 /api/pricing/descriptions
+	// 非阻塞下发，切换语言时再 hydrate；这样卡片逻辑不变，但首包体积大幅下降。
+	pricing = stripPricingDescriptions(pricing)
 	// check groupRatio contains usableGroup
 	for group := range ratio_setting.GetGroupRatioCopy() {
 		if _, ok := usableGroup[group]; !ok {
@@ -72,8 +78,15 @@ func GetPricing(c *gin.Context) {
 	// "official" / "models.dev" -> the preset's reference price (官方价格);
 	// "channel" -> the platform's own price (平台价格 / 价格).
 	pricingSource := normalizePricingSource(common.GetOption("PricingSource"))
-	officialPrices := resolveOfficialPrices(pricingSource)
+	officialPrices := cachedResolveOfficialPrices(pricingSource)
 	officialPrices = overlayChannelOfficialPrices(pricing, officialPrices)
+	// The plaza looks up reference prices only by a rendered model name. The
+	// presets cover thousands of names this installation cannot serve, so
+	// shipping them all is pure request cost. Admin editors may opt into the
+	// full map to prefill a model that is not in the plaza yet.
+	if !fullOfficialPricingRequested(c) {
+		officialPrices = trimOfficialPricesToModels(officialPrices, pricing)
+	}
 
 	c.JSON(200, gin.H{
 		"success":            true,
@@ -88,6 +101,125 @@ func GetPricing(c *gin.Context) {
 		"official_prices":    officialPrices,
 		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
 	})
+}
+
+// GetPricingDescriptions serves the multilingual description copies the plaza
+// hydrates after its first paint. It stays a separate, non-blocking query so
+// switching the UI language never needs another full pricing payload.
+func GetPricingDescriptions(c *gin.Context) {
+	pricing := model.GetPricing()
+	group := ""
+	if raw, exists := c.Get("id"); exists {
+		if user, err := model.GetUserCache(raw.(int)); err == nil {
+			group = user.Group
+		}
+	}
+	pricing = filterPricingByUsableGroups(pricing, service.GetUserUsableGroups(group))
+
+	entries := make(map[string]map[string]string, len(pricing))
+	for _, item := range pricing {
+		if len(item.Descriptions) == 0 {
+			continue
+		}
+		entries[item.ModelName] = item.Descriptions
+	}
+	c.JSON(200, gin.H{"success": true, "data": entries})
+}
+
+// stripPricingDescriptions returns a view of the pricing rows without the
+// multilingual copies. Rows are copied by value; the shared pricing cache is
+// never mutated, so a visitor's language choice cannot leak into another's.
+func stripPricingDescriptions(pricing []model.Pricing) []model.Pricing {
+	hasCopies := false
+	for i := range pricing {
+		if len(pricing[i].Descriptions) > 0 {
+			hasCopies = true
+			break
+		}
+	}
+	if !hasCopies {
+		return pricing
+	}
+	stripped := make([]model.Pricing, len(pricing))
+	copy(stripped, pricing)
+	for i := range stripped {
+		stripped[i].Descriptions = nil
+	}
+	return stripped
+}
+
+// fullOfficialPricingRequested is the admin opt-in for the untrimmed
+// reference-price map. Model editors may prefill a name not yet in the plaza.
+func fullOfficialPricingRequested(c *gin.Context) bool {
+	value := strings.ToLower(strings.TrimSpace(c.Query("full_official")))
+	return value == "1" || value == "true" || value == "yes"
+}
+
+// trimOfficialPricesToModels keeps only reference prices for models the plaza
+// can actually render. Every frontend lookup is keyed by a rendered model
+// name, so the remaining preset entries were pure transfer cost.
+func trimOfficialPricesToModels(
+	official map[string]map[string]float64,
+	pricing []model.Pricing,
+) map[string]map[string]float64 {
+	trimmed := make(map[string]map[string]float64, len(pricing))
+	for _, item := range pricing {
+		if entry, ok := official[item.ModelName]; ok {
+			trimmed[item.ModelName] = entry
+		}
+	}
+	return trimmed
+}
+
+// officialPricesCache collapses the per-request merge of several thousand
+// preset/vendor reference rows. The underlying sources already have their own
+// refresh caches; a short TTL keeps the plaza response cheap without making
+// operator changes invisible for long.
+var officialPricesCache = struct {
+	sync.RWMutex
+	entries map[string]officialPricesCacheEntry
+}{entries: make(map[string]officialPricesCacheEntry)}
+
+type officialPricesCacheEntry struct {
+	prices    map[string]map[string]float64
+	fetchedAt time.Time
+}
+
+const officialPricesCacheTTL = 20 * time.Second
+
+// resetOfficialPricesCache is used by tests that swap preset fixtures.
+func resetOfficialPricesCache() {
+	officialPricesCache.Lock()
+	officialPricesCache.entries = make(map[string]officialPricesCacheEntry)
+	officialPricesCache.Unlock()
+}
+
+func cachedResolveOfficialPrices(source string) map[string]map[string]float64 {
+	key := normalizePricingSource(source)
+	officialPricesCache.RLock()
+	entry, ok := officialPricesCache.entries[key]
+	officialPricesCache.RUnlock()
+	if ok && time.Since(entry.fetchedAt) < officialPricesCacheTTL {
+		return cloneOfficialTopLevel(entry.prices)
+	}
+
+	prices := resolveOfficialPrices(key)
+	officialPricesCache.Lock()
+	officialPricesCache.entries[key] = officialPricesCacheEntry{
+		prices: prices, fetchedAt: time.Now(),
+	}
+	officialPricesCache.Unlock()
+	return cloneOfficialTopLevel(prices)
+}
+
+// cloneOfficialTopLevel copies only the outer map. Callers add channel
+// fallbacks at the top level; the per-model entries stay immutable.
+func cloneOfficialTopLevel(src map[string]map[string]float64) map[string]map[string]float64 {
+	cloned := make(map[string]map[string]float64, len(src))
+	for name, entry := range src {
+		cloned[name] = entry
+	}
+	return cloned
 }
 
 // localizePricingDescriptions 按访客语言把模型描述解析成单值。

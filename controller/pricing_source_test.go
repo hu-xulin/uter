@@ -23,6 +23,8 @@ func seedPresetRatioCache(t *testing.T, presetID int, data map[string]map[string
 	restored[presetID] = &presetRatioCacheEntry{data: data, fetchedAt: time.Now()}
 	presetRatioCache = restored
 	presetRatioCacheMu.Unlock()
+	// The request-path reference-price cache must not outlive a preset swap.
+	resetOfficialPricesCache()
 	t.Cleanup(func() {
 		presetRatioCacheMu.Lock()
 		presetRatioCache = previous

@@ -22,12 +22,33 @@ import { useMemo } from 'react'
 import { useStatus } from '@/hooks/use-status'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import { getPricing } from '../api'
+import { getPricing, getPricingDescriptions } from '../api'
 import { excludeRedirectedUpstreams } from '../lib/model-helpers'
 import {
   canonicalVendorIcon,
   canonicalVendorName,
 } from '../lib/vendor-normalize'
+
+type DescribedModel = {
+  model_name: string
+  descriptions?: Record<string, string>
+}
+
+/**
+ * Attach the lazily loaded locale copies to their pricing rows. The first
+ * response already carries the visitor-localized `description`, so a missing
+ * copy simply leaves the row untouched and never blocks rendering.
+ */
+export function mergePricingDescriptions<T extends DescribedModel>(
+  models: T[],
+  descriptions: Record<string, Record<string, string>> | undefined
+): T[] {
+  if (!descriptions) return models
+  return models.map((model) => ({
+    ...model,
+    descriptions: descriptions[model.model_name] ?? model.descriptions,
+  }))
+}
 
 export function usePricingData(enabled = true) {
   const { status } = useStatus()
@@ -36,6 +57,19 @@ export function usePricingData(enabled = true) {
     queryKey: ['pricing'],
     queryFn: async () => requireServerSuccess(await getPricing()),
     staleTime: 5 * 60 * 1000,
+    enabled,
+  })
+
+  // Hydrate the locale copies after first paint. The initial payload only
+  // carries the visitor's single description, so this query never blocks the
+  // pricing grid; once it lands, switching language is still local.
+  const { data: descriptions } = useQuery({
+    queryKey: ['pricing-descriptions'],
+    queryFn: getPricingDescriptions,
+    staleTime: 30 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: false,
+    meta: { errorToast: false },
     enabled,
   })
 
@@ -73,7 +107,7 @@ export function usePricingData(enabled = true) {
 
     const vendorMap = new Map(data.vendors.map((v) => [v.id, v]))
 
-    return excludeRedirectedUpstreams(data.data).map((model) => {
+    const visible = excludeRedirectedUpstreams(data.data).map((model) => {
       const vendor = model.vendor_id
         ? vendorMap.get(model.vendor_id)
         : undefined
@@ -87,7 +121,8 @@ export function usePricingData(enabled = true) {
         group_ratio: data.group_ratio,
       }
     })
-  }, [data])
+    return mergePricingDescriptions(visible, descriptions)
+  }, [data, descriptions])
 
   const officialPrices = useMemo(() => {
     const raw = data?.official_prices

@@ -29,3 +29,14 @@ export async function getPricing(): Promise<PricingData> {
   const res = await api.get('/api/pricing')
   return res.data
 }
+
+// Full locale copies are deliberately split out of the first response: the
+// plaza only needs the visitor's single localized description to paint, and a
+// language switch can hydrate the rest without refetching every price.
+export async function getPricingDescriptions(): Promise<
+  Record<string, Record<string, string>>
+> {
+  const res = await api.get('/api/pricing/descriptions')
+  if (!res.data?.success) return {}
+  return res.data.data ?? {}
+}

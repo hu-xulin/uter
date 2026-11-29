@@ -187,7 +187,9 @@ export type OfficialPricingReference = {
  * ("Uter") prices are compared against per dimension.
  */
 export async function getOfficialPricingReference(): Promise<OfficialPricingReference> {
-  const res = await api.get('/api/pricing')
+  // Admin editors may prefill a model that is not yet rendered in the plaza,
+  // so they need the untrimmed reference-price map.
+  const res = await api.get('/api/pricing', { params: { full_official: 1 } })
   if (!res.data.success) {
     throw createServerError(res.data, t('Failed to load model pricing'))
   }
