@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -1100,8 +1101,65 @@ func TestBailianPricingKeepsRawCurrencyUnitAndFXAudit(t *testing.T) {
 	assert.Equal(t, int64(1234), raw.FXTimestamp)
 }
 
+func stubBailianPricingPageForCoverage(t *testing.T, prices map[BailianRegion]map[string][]BailianPriceRange) {
+	t.Helper()
+	original := fetchBailianPricingPageForCoverage
+	fetchBailianPricingPageForCoverage = func(context.Context) (*bailianOfficialPricingPage, error) {
+		return &bailianOfficialPricingPage{prices: prices}, nil
+	}
+	t.Cleanup(func() { fetchBailianPricingPageForCoverage = original })
+}
+
+func bailianCoverageTestPriceRanges(price string) []BailianPriceRange {
+	return []BailianPriceRange{{
+		RangeName: "Default",
+		Prices: []BailianPrice{{
+			Type:      "input_token",
+			Price:     price,
+			PriceUnit: "每千tokens",
+			Currency:  "CNY",
+		}},
+	}}
+}
+
+func TestBailianPageModelAliasesStripRoutingEnvelopes(t *testing.T) {
+	aliases := bailianPageModelAliases("MiniMax/MiniMax-M2.1")
+	assert.Contains(t, aliases, "minimax/minimax-m2.1")
+	assert.Contains(t, aliases, "minimax-m2.1")
+
+	aliases = bailianPageModelAliases("cmaas-glm-5.3")
+	assert.Contains(t, aliases, "cmaas-glm-5.3")
+	assert.Contains(t, aliases, "glm-5.3")
+
+	aliases = bailianPageModelAliases("MiniMax Speech 2.8 HD")
+	assert.Contains(t, aliases, "minimax/speech-2.8-hd")
+	assert.Contains(t, aliases, "speech-2.8-hd")
+	assert.Equal(t, "MiniMax Speech 2.8 HD", normalizeBailianPageModel("MiniMax Speech 2.8 HD"))
+}
+
+func TestBailianPricingRecordsIncludeOfficialPageOnlyModel(t *testing.T) {
+	catalog := &BailianCatalog{
+		ChannelID: 99,
+		Region:    BailianRegionBeijing,
+		FetchedAt: time.Now().UTC(),
+		officialPagePrices: map[BailianRegion]map[string][]BailianPriceRange{
+			BailianRegionBeijing: {
+				"minimax-m2.1": bailianCoverageTestPriceRanges("1"),
+			},
+		},
+	}
+	records := BailianPricingRecords(catalog, []string{"MiniMax/MiniMax-M2.1"})
+	require.Len(t, records, 1)
+	var view model.ChannelOfficialPricing
+	require.NoError(t, common.Unmarshal([]byte(records[0].NormalizedPricing), &view))
+	require.Equal(t, "CHANNEL_QUOTE", view.PriceKind)
+	require.NotEmpty(t, view.ChannelPriceTiers)
+	require.Empty(t, view.Tiers)
+}
+
 func TestBuildBailianCatalogCoverageMarksUnmatchedModels(t *testing.T) {
 	setupBatchPricingDB(t)
+	stubBailianPricingPageForCoverage(t, nil)
 	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}))
 	channel := model.Channel{Id: 96, Name: "bailian", Type: 17, Models: "qwen-a,private-x", Status: 1}
 	require.NoError(t, model.DB.Create(&channel).Error)
@@ -1140,6 +1198,105 @@ func TestBuildBailianCatalogCoverageMarksUnmatchedModels(t *testing.T) {
 	}
 	require.Equal(t, "KEEP_MANUAL", byName["private-x"].Action)
 	require.Equal(t, "IN_CATALOG", byName["qwen-a"].Action)
+}
+
+func TestBuildBailianCatalogCoveragePrefersFreshCatalogOverStaleSnapshot(t *testing.T) {
+	setupBatchPricingDB(t)
+	stubBailianPricingPageForCoverage(t, nil)
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}))
+	channel := model.Channel{
+		Id:     97,
+		Name:   "bailian-fresh",
+		Type:   17,
+		Key:    "sk-live",
+		Models: "qwen-a,MiniMax/MiniMax-M2.1",
+		Status: 1,
+	}
+	require.NoError(t, model.DB.Create(&channel).Error)
+
+	stale, err := common.Marshal(&BailianCatalog{
+		ChannelID: 97,
+		Models:    []BailianModel{{Model: "qwen-a"}},
+	})
+	require.NoError(t, err)
+	old, had := common.OptionMap[BailianCatalogSnapshotKey+":97"]
+	common.OptionMap[BailianCatalogSnapshotKey+":97"] = string(stale)
+	t.Cleanup(func() {
+		if had {
+			common.OptionMap[BailianCatalogSnapshotKey+":97"] = old
+		} else {
+			delete(common.OptionMap, BailianCatalogSnapshotKey+":97")
+		}
+	})
+
+	originalFetch := fetchBailianCatalogForCoverage
+	fetchBailianCatalogForCoverage = func(_ context.Context, _ string, apiKey string) (*BailianCatalog, error) {
+		require.Equal(t, "sk-live", apiKey)
+		return &BailianCatalog{
+			ChannelID: 97,
+			Models: []BailianModel{
+				{Model: "qwen-a"},
+				{Model: "MiniMax/MiniMax-M2.1"},
+			},
+		}, nil
+	}
+	t.Cleanup(func() { fetchBailianCatalogForCoverage = originalFetch })
+
+	report, err := BuildBailianCatalogCoverageWithContext(context.Background(), 97)
+	require.NoError(t, err)
+	require.Equal(t, 2, report.Matched)
+	require.Equal(t, 0, report.Unmatched)
+	byName := map[string]BailianCoverageModel{}
+	for _, item := range report.Models {
+		byName[item.ModelName] = item
+	}
+	require.Equal(t, "IN_CATALOG", byName["MiniMax/MiniMax-M2.1"].Action)
+}
+
+func TestBuildBailianCatalogCoverageCountsOfficialPagePricedModels(t *testing.T) {
+	setupBatchPricingDB(t)
+	stubBailianPricingPageForCoverage(t, map[BailianRegion]map[string][]BailianPriceRange{
+		BailianRegionBeijing: {
+			"minimax-m2.1":          bailianCoverageTestPriceRanges("1"),
+			"speech-02-hd":          bailianCoverageTestPriceRanges("2"),
+			"minimax/speech-2.8-hd": bailianCoverageTestPriceRanges("3"),
+		},
+	})
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}))
+	channel := model.Channel{
+		Id:     98,
+		Name:   "bailian-page-price",
+		Type:   17,
+		Key:    "sk-live",
+		Models: "qwen-a,MiniMax/MiniMax-M2.1,speech-02-hd,MiniMax Speech 2.8 HD",
+		Status: 1,
+	}
+	require.NoError(t, model.DB.Create(&channel).Error)
+
+	originalFetch := fetchBailianCatalogForCoverage
+	fetchBailianCatalogForCoverage = func(_ context.Context, _ string, _ string) (*BailianCatalog, error) {
+		return &BailianCatalog{
+			ChannelID: 98,
+			Region:    BailianRegionBeijing,
+			Models:    []BailianModel{{Model: "qwen-a"}},
+		}, nil
+	}
+	t.Cleanup(func() { fetchBailianCatalogForCoverage = originalFetch })
+
+	report, err := BuildBailianCatalogCoverageWithContext(context.Background(), 98)
+	require.NoError(t, err)
+	require.Equal(t, 4, report.Matched)
+	require.Equal(t, 0, report.Unmatched)
+	byName := map[string]BailianCoverageModel{}
+	for _, item := range report.Models {
+		byName[item.ModelName] = item
+	}
+	require.Equal(t, "IN_CATALOG", byName["qwen-a"].Action)
+	require.Equal(t, "OFFICIAL_PRICE_AVAILABLE", byName["MiniMax/MiniMax-M2.1"].Action)
+	require.True(t, byName["MiniMax/MiniMax-M2.1"].PricedByOfficialPage)
+	require.Equal(t, "OFFICIAL_PRICE_AVAILABLE", byName["speech-02-hd"].Action)
+	require.Equal(t, "OFFICIAL_PRICE_AVAILABLE", byName["MiniMax Speech 2.8 HD"].Action)
+	require.True(t, byName["MiniMax Speech 2.8 HD"].PricedByOfficialPage)
 }
 
 func TestBailianUnknownAndUSRegionsAreExplicit(t *testing.T) {

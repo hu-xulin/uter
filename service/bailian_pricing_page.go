@@ -185,16 +185,8 @@ func ApplyBailianOfficialPricingPage(ctx context.Context, catalog *BailianCatalo
 	matched := 0
 	for index := range catalog.Models {
 		modelName := catalog.Models[index].Model
-		modelKey := strings.ToLower(strings.TrimSpace(modelName))
-		ranges, ok := rangesByModel[modelKey]
+		ranges, ok := bailianPricingPageRangesForModel(page, region, modelName)
 		if !ok {
-			for _, alias := range bailianPageModelAliases(modelKey) {
-				if ranges, ok = rangesByModel[alias]; ok {
-					break
-				}
-			}
-		}
-		if !ok || len(ranges) == 0 {
 			// The help-center Markdown is the only price authority, including
 			// for task-plugin models. A catalog quote for a model the page does
 			// not publish is a second source and must never become billable;
@@ -208,10 +200,55 @@ func ApplyBailianOfficialPricingPage(ctx context.Context, catalog *BailianCatalo
 	if matched == 0 {
 		return fmt.Errorf("bailian official pricing page matched none of the catalog models")
 	}
+	// Keep the parsed index in memory. Help-center-only models (for example
+	// third-party MiniMax models resold by Bailian) are absent from the
+	// inference-provider-scoped catalog API, but they still have an official
+	// channel quote here. Coverage and pricing-record generation consult this
+	// index so those models are not reported as needing review.
+	catalog.officialPagePrices = page.prices
 	catalog.OfficialPricingSource = bailianOfficialPricingPageURL
 	catalog.OfficialPricingSourceURL = page.sourceURL
 	catalog.OfficialPricingHash = page.contentHash
 	return nil
+}
+
+// bailianPricingPageRangesForModel resolves a served model name against the
+// operator-authorized help-center price index. The index is keyed by the page's
+// published name, while channel models may carry a vendor scope, a cmaas-
+// prefix, or a dated suffix; all are legitimate envelopes for the same row.
+func bailianPricingPageRangesForModel(page *bailianOfficialPricingPage, region BailianRegion, name string) ([]BailianPriceRange, bool) {
+	if page == nil {
+		return nil, false
+	}
+	rangesByModel := page.prices[region]
+	if len(rangesByModel) == 0 {
+		return nil, false
+	}
+	key := strings.ToLower(strings.TrimSpace(name))
+	if ranges, ok := rangesByModel[key]; ok && len(ranges) > 0 {
+		return ranges, true
+	}
+	for _, alias := range bailianPageModelAliases(key)[1:] {
+		if ranges, ok := rangesByModel[alias]; ok && len(ranges) > 0 {
+			return ranges, true
+		}
+	}
+	return nil, false
+}
+
+// officialPagePriceRanges is the in-memory help-center lookup used by coverage
+// and pricing-record generation. A snapshot loaded from disk intentionally has
+// no in-memory index; call ApplyBailianOfficialPricingPage first or let the
+// coverage path fetch the price document explicitly.
+func (catalog *BailianCatalog) officialPagePriceRanges(name string) ([]BailianPriceRange, bool) {
+	if catalog == nil {
+		return nil, false
+	}
+	return bailianPricingPageRangesForModel(
+		&bailianOfficialPricingPage{prices: catalog.officialPagePrices},
+		catalog.Region,
+		name,
+	)
 }
 
 // parseBailianPricingMarkdown parses the help-center Markdown source. Its
@@ -771,15 +808,27 @@ func bailianHeaderIndex(header []string, needles ...string) int {
 
 func normalizeBailianPageModel(text string) string {
 	for _, line := range strings.Split(text, "\n") {
+		tokens := make([]string, 0, 4)
 		for _, field := range strings.Fields(line) {
 			token := strings.Trim(field, "（）()[],;:。、")
 			if token == "" || bailianPageModelStopWords[strings.ToLower(token)] {
 				continue
 			}
 			if bailianPageModelPattern.MatchString(token) {
-				return token
+				tokens = append(tokens, token)
 			}
 		}
+		if len(tokens) == 0 {
+			continue
+		}
+		// `MiniMax Speech 2.8 HD` is the same model as `MiniMax/speech-2.8-hd`.
+		// When the page publishes a multi-word display name, keep all tokens
+		// instead of collapsing it to the vendor token. Model IDs already
+		// carrying '/', '-' or '.' are returned as-is.
+		if len(tokens) > 1 && !strings.ContainsAny(tokens[0], "/-.") {
+			return strings.Join(tokens, " ")
+		}
+		return tokens[0]
 	}
 	return ""
 }
@@ -793,12 +842,40 @@ func bailianPageModelAliases(name string) []string {
 		return nil
 	}
 	aliases := []string{normalized}
+	// The help page sometimes publishes a display name instead of an ID:
+	// `MiniMax Speech 2.8 HD` is the same model as `MiniMax/speech-2.8-hd`.
+	// Keep the slug, the vendor-scoped ID and the bare model name so either
+	// spelling resolves to the same published price row.
+	if fields := strings.Fields(normalized); len(fields) > 1 {
+		aliases = append(aliases, strings.Join(fields, "-"))
+		vendor := fields[0]
+		bare := strings.Join(fields[1:], "-")
+		aliases = append(aliases, vendor+"/"+bare, bare)
+	}
+	// A channel can publish `MiniMax/MiniMax-M2.1` or `cmaas-glm-5.3` while
+	// the price document publishes `minimax-m2.1` / `glm-5.3`. Those are the
+	// same model with a routing envelope, not a second model.
+	if strings.HasPrefix(normalized, "cmaas-") {
+		aliases = append(aliases, strings.TrimPrefix(normalized, "cmaas-"))
+	}
+	if index := strings.LastIndex(normalized, "/"); index >= 0 && index+1 < len(normalized) {
+		aliases = append(aliases, normalized[index+1:])
+	}
 	if match := bailianVersionSuffixPattern.FindStringSubmatch(normalized); match != nil {
 		if base := strings.TrimSpace(match[1]); base != "" && base != normalized {
 			aliases = append(aliases, base)
 		}
 	}
-	return aliases
+	seen := make(map[string]bool, len(aliases))
+	result := aliases[:0]
+	for _, alias := range aliases {
+		if alias == "" || seen[alias] {
+			continue
+		}
+		seen[alias] = true
+		result = append(result, alias)
+	}
+	return result
 }
 
 func parseBailianPagePriceCell(text string) map[string]string {

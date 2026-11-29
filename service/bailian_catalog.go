@@ -76,6 +76,12 @@ type BailianCatalog struct {
 	OfficialPricingSource    string                  `json:"official_pricing_source,omitempty"`
 	OfficialPricingSourceURL string                  `json:"official_pricing_source_url,omitempty"`
 	OfficialPricingHash      string                  `json:"official_pricing_hash,omitempty"`
+
+	// officialPagePrices is the parsed help-center price index. It is kept in
+	// memory only: the upstream model catalog and the price document have
+	// different scopes, and the price document must not be mistaken for a
+	// model catalog entry when the snapshot is persisted.
+	officialPagePrices map[BailianRegion]map[string][]BailianPriceRange
 }
 
 type bailianModelsResponse struct {
@@ -391,12 +397,13 @@ func bareAliyunHost(raw string) bool {
 }
 
 type BailianCoverageModel struct {
-	ModelName       string `json:"model_name"`
-	InCatalog       bool   `json:"in_catalog"`
-	LifecycleStatus string `json:"lifecycle_status,omitempty"`
-	PricingStatus   string `json:"pricing_status,omitempty"`
-	HasManualPrice  bool   `json:"has_manual_price"`
-	Action          string `json:"action"`
+	ModelName            string `json:"model_name"`
+	InCatalog            bool   `json:"in_catalog"`
+	PricedByOfficialPage bool   `json:"priced_by_official_page,omitempty"`
+	LifecycleStatus      string `json:"lifecycle_status,omitempty"`
+	PricingStatus        string `json:"pricing_status,omitempty"`
+	HasManualPrice       bool   `json:"has_manual_price"`
+	Action               string `json:"action"`
 }
 
 type BailianCatalogCoverage struct {
@@ -408,24 +415,46 @@ type BailianCatalogCoverage struct {
 	Models        []BailianCoverageModel `json:"models"`
 }
 
+// Covered by a test so coverage always reflects the upstream catalogue the
+// operator just discovered instead of a stale saved snapshot.
+var fetchBailianCatalogForCoverage = FetchBailianCatalog
+
+// The help-center price document has a wider scope than the catalog API: it
+// also publishes channel quotes for third-party models resold by Bailian.
+var fetchBailianPricingPageForCoverage = FetchBailianOfficialPricingPage
+
 // BuildBailianCatalogCoverage compares the channel's served models with the
-// latest public catalog snapshot. Unmatched models are never removed here; the
-// operator decides whether to keep a manual/contract price or stop selling.
+// latest public catalog and the operator-authorized official price page. A
+// model with a published page price is covered even when the scoped catalog
+// API omits it. Unmatched models are never removed here; the operator decides
+// whether to keep a manual/contract price or stop selling.
 func BuildBailianCatalogCoverage(channelID int) (*BailianCatalogCoverage, error) {
+	return BuildBailianCatalogCoverageWithContext(context.Background(), channelID)
+}
+
+// BuildBailianCatalogCoverageWithContext prefers a live upstream catalogue so
+// models just returned by "Fetch from Upstream" are not compared against a
+// stale snapshot. The snapshot remains a fail-closed fallback when upstream is
+// temporarily unavailable.
+func BuildBailianCatalogCoverageWithContext(ctx context.Context, channelID int) (*BailianCatalogCoverage, error) {
 	channel, err := model.GetChannelById(channelID, true)
 	if err != nil || channel == nil {
 		return nil, errors.New("channel not found")
 	}
-	catalog := LoadBailianCatalogSnapshotForChannel(channelID)
+	catalog := loadBailianCatalogForCoverage(ctx, channel)
 	if catalog == nil {
 		return nil, errors.New("bailian catalog snapshot is not available")
 	}
-	channelModels := channel.GetModels()
-	matchedNames := BailianSeenChannelModels(catalog, channelModels)
-	matched := make(map[string]bool, len(matchedNames))
-	for _, name := range matchedNames {
-		matched[name] = true
+	// The inference-provider-scoped catalog API is not the only authority.
+	// The operator-authorized help page also publishes channel quotes for
+	// third-party models such as MiniMax, Kimi and GLM. Fetch it best-effort:
+	// a transient page failure must not make those models look billable, but
+	// it also must not hide catalog coverage.
+	if page, pageErr := fetchBailianPricingPageForCoverage(ctx); pageErr == nil && page != nil {
+		catalog.officialPagePrices = page.prices
 	}
+	channelModels := channel.GetModels()
+	byName, byAlias := bailianCatalogIndex(catalog)
 	rows, _ := model.ListChannelModelPricing(channelID)
 	rowByName := make(map[string]model.ChannelModelPricing, len(rows))
 	for _, row := range rows {
@@ -436,7 +465,13 @@ func BuildBailianCatalogCoverage(channelID int) (*BailianCatalogCoverage, error)
 		Models: make([]BailianCoverageModel, 0, len(channelModels)),
 	}
 	for _, name := range channelModels {
-		item := BailianCoverageModel{ModelName: name, InCatalog: matched[name]}
+		item := BailianCoverageModel{ModelName: name}
+		if _, ok := resolveBailianCatalogItem(name, byName, byAlias); ok {
+			item.InCatalog = true
+		}
+		if !item.InCatalog {
+			_, item.PricedByOfficialPage = catalog.officialPagePriceRanges(name)
+		}
 		if row, ok := rowByName[name]; ok {
 			item.LifecycleStatus = row.LifecycleStatus
 			item.PricingStatus = row.PricingStatus
@@ -450,6 +485,9 @@ func BuildBailianCatalogCoverage(channelID int) (*BailianCatalogCoverage, error)
 		if item.InCatalog {
 			item.Action = "IN_CATALOG"
 			report.Matched++
+		} else if item.PricedByOfficialPage {
+			item.Action = "OFFICIAL_PRICE_AVAILABLE"
+			report.Matched++
 		} else if item.HasManualPrice {
 			item.Action = "KEEP_MANUAL"
 		} else {
@@ -460,4 +498,18 @@ func BuildBailianCatalogCoverage(channelID int) (*BailianCatalogCoverage, error)
 	report.Unmatched = report.ChannelModels - report.Matched
 	sort.Slice(report.Models, func(i, j int) bool { return report.Models[i].ModelName < report.Models[j].ModelName })
 	return report, nil
+}
+
+func loadBailianCatalogForCoverage(ctx context.Context, channel *model.Channel) *BailianCatalog {
+	if channel == nil {
+		return nil
+	}
+	if key, _, keyErr := channel.GetNextEnabledKey(); keyErr == nil && strings.TrimSpace(key) != "" {
+		if live, err := fetchBailianCatalogForCoverage(ctx, channel.GetBaseURL(), strings.TrimSpace(key)); err == nil && live != nil && len(live.Models) > 0 {
+			live.ChannelID = channel.Id
+			live.Region = BailianRegionOf(channel.GetBaseURL())
+			return live
+		}
+	}
+	return LoadBailianCatalogSnapshotForChannel(channel.Id)
 }

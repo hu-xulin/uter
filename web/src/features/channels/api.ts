@@ -1765,10 +1765,16 @@ export async function getChannelUpstreamInvoices(
 export type BailianCoverageModel = {
   model_name: string
   in_catalog: boolean
+  priced_by_official_page?: boolean
   lifecycle_status?: string
   pricing_status?: string
   has_manual_price: boolean
-  action: 'IN_CATALOG' | 'KEEP_MANUAL' | 'REVIEW_REQUIRED' | string
+  action:
+    | 'IN_CATALOG'
+    | 'OFFICIAL_PRICE_AVAILABLE'
+    | 'KEEP_MANUAL'
+    | 'REVIEW_REQUIRED'
+    | string
 }
 
 export type BailianCatalogCoverage = {

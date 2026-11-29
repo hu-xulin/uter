@@ -249,6 +249,14 @@ func ApplyBailianCatalog(c *gin.Context) {
 		return
 	}
 	catalog.ChannelID = channel.Id
+	// The persisted snapshot stores model identities, not the in-memory
+	// help-center price index. Re-read the authoritative price page before
+	// writing pricing rows so models outside the scoped catalog API (for
+	// example MiniMax channel quotes) are not dropped as unmatched.
+	if err := service.ApplyBailianOfficialPricingPage(c.Request.Context(), catalog); err != nil {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
 	result, err := service.ApplyBailianCatalog(catalog, channel.GetModels())
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
@@ -561,7 +569,7 @@ func GetBailianCatalogCoverage(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	report, err := service.BuildBailianCatalogCoverage(channelID)
+	report, err := service.BuildBailianCatalogCoverageWithContext(c.Request.Context(), channelID)
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return

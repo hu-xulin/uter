@@ -40,6 +40,7 @@ vi.mock('sonner', () => ({
 let client: QueryClient
 let status: unknown
 let coverage: unknown
+let coverageCalls = 0
 
 function renderPanel(
   opts: { channelId?: number | null; baseUrl?: string } = {}
@@ -62,11 +63,13 @@ function renderPanel(
 beforeEach(() => {
   status = { synced: false }
   coverage = { models: [], unmatched: 0 }
+  coverageCalls = 0
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/ratio_sync/bailian/status') {
       return { data: { success: true, data: status } }
     }
     if (typeof url === 'string' && url.includes('/bailian/coverage')) {
+      coverageCalls += 1
       return { data: { success: true, data: coverage } }
     }
     throw new Error(`Unexpected GET ${url}`)
@@ -153,6 +156,34 @@ test('百炼面板 Sync channel catalog 触发 refresh 并提示成功', async (
   await waitFor(() =>
     expect(toast.success).toHaveBeenCalledWith('Channel catalog synchronized')
   )
+})
+
+test('百炼面板 Sync channel catalog 后重新读取目录覆盖率', async () => {
+  const user = userEvent.setup()
+  coverage = {
+    matched: 1,
+    channel_models: 2,
+    unmatched: 1,
+    models: [
+      {
+        model_name: 'MiniMax/MiniMax-M2.1',
+        in_catalog: false,
+        action: 'REVIEW_REQUIRED',
+      },
+    ],
+  }
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: { actual_models: 2 } },
+  } as never)
+  renderPanel({ channelId: 88 })
+  expect(await screen.findByText(/1 unmatched/)).toBeVisible()
+  const callsBeforeSync = coverageCalls
+  coverage = { matched: 2, channel_models: 2, unmatched: 0, models: [] }
+
+  await user.click(screen.getByRole('button', { name: 'Sync channel catalog' }))
+
+  await waitFor(() => expect(screen.queryByText(/1 unmatched/)).toBeNull())
+  expect(coverageCalls).toBeGreaterThan(callsBeforeSync)
 })
 
 test('百炼面板 Apply catalog metadata 触发 apply', async () => {

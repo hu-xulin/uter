@@ -155,6 +155,9 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
     onSuccess: () => {
       toast.success(t('Channel catalog synchronized'))
       void queryClient.invalidateQueries({ queryKey: ['bailian-sync-status'] })
+      void queryClient.invalidateQueries({
+        queryKey: ['bailian-catalog-coverage', props.channelId],
+      })
     },
     onError: (error) =>
       handleServerError(error, t('Failed to sync channel catalog')),
@@ -196,7 +199,7 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
       'Catalog models are the model entries returned by the upstream official model catalog.'
     ),
     matched: t(
-      'Matched models are channel models that have an exact or alias match in the official catalog.'
+      'Matched models are channel models that have an exact or alias match in the official catalog or official pricing page.'
     ),
     prices: t(
       "Channel prices are the official reference price entries found for this channel's models."
@@ -229,7 +232,7 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
       'Due channels is the number of provider channels whose sync interval had elapsed.'
     ),
     coverage: t(
-      'Catalog coverage is matched channel models divided by all channel models; unmatched models are absent from the official catalog.'
+      'Catalog coverage is matched channel models divided by all channel models; unmatched models are absent from both the official catalog and the official pricing page.'
     ),
   }
 
@@ -435,7 +438,9 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
               {coverageQuery.data.unmatched > 0 ? (
                 <ul className='text-muted-foreground space-y-0.5 text-sm'>
                   {coverageQuery.data.models
-                    .filter((item) => !item.in_catalog)
+                    .filter(
+                      (item) => !item.in_catalog && !item.priced_by_official_page
+                    )
                     .slice(0, 8)
                     .map((item) => (
                       <li key={item.model_name}>

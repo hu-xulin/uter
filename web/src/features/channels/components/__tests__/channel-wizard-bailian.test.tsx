@@ -274,6 +274,55 @@ test('百炼编辑态价格目录为空时，从上游获取仍展示已发现�
   ).toBeNull()
 })
 
+test('百炼编辑态从上游获取后会重新计算目录覆盖率', async () => {
+  const user = userEvent.setup()
+  const row = makeEditingChannel({
+    type: CHANNEL_TYPE_ALI,
+    name: 'Bailian stale coverage',
+    base_url: 'https://myws.cn-beijing.maas.aliyuncs.com/api/v1',
+    key: 'sk-existing',
+    models: 'qwen-a,MiniMax/MiniMax-M2.1',
+  })
+  let coverageCalls = 0
+  const coverage = {
+    matched: 1,
+    channel_models: 2,
+    unmatched: 1,
+    models: [
+      {
+        model_name: 'MiniMax/MiniMax-M2.1',
+        in_catalog: false,
+        action: 'REVIEW_REQUIRED',
+      },
+    ],
+  }
+  mocks = setupWizardApiMocks({
+    editingRow: row,
+    extraGet: (url) => {
+      if (typeof url === 'string' && url.includes('/bailian/coverage')) {
+        coverageCalls += 1
+        return coverage
+      }
+      return undefined
+    },
+  })
+  render(<WizardHarness client={mocks.client} currentRow={row} />)
+  await user.click(
+    await screen.findByRole('button', { name: 'Back to configuration' })
+  )
+  await screen.findByDisplayValue('Bailian stale coverage')
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  expect(await screen.findByText(/1 unmatched/)).toBeVisible()
+  expect(screen.getAllByText(/MiniMax\/MiniMax-M2\.1/).length).toBeGreaterThan(0)
+  const callsBeforeFetch = coverageCalls
+
+  await user.click(screen.getByRole('button', { name: 'Fetch from Upstream' }))
+
+  await waitFor(() =>
+    expect(coverageCalls).toBeGreaterThan(callsBeforeFetch)
+  )
+})
+
 test('百炼已有价格行时，从上游获取仍展示全部已发现模型', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({

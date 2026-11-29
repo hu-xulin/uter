@@ -2088,8 +2088,28 @@ export function ChannelMutateDrawer({
       setPendingErrorFocus('key')
       return
     }
-    await fetchDiscoveredModels()
-  }, [isEditing, canDiscoverModels, form, t, fetchDiscoveredModels])
+    const fetched = await fetchDiscoveredModels()
+    // Editing a Bailian channel used to keep the catalog coverage computed
+    // from the snapshot saved before discovery. The newly discovered models
+    // were then reported as unmatched/REVIEW_REQUIRED until the operator
+    // manually synced the catalog. Refresh the coverage query after a
+    // successful discovery so the counts follow what the operator just saw.
+    if (fetched && isEditing && isBailianProvider && channelId != null) {
+      void queryClient.invalidateQueries({
+        queryKey: ['bailian-catalog-coverage', channelId],
+      })
+      void queryClient.invalidateQueries({ queryKey: ['bailian-sync-status'] })
+    }
+  }, [
+    isEditing,
+    isBailianProvider,
+    channelId,
+    queryClient,
+    canDiscoverModels,
+    form,
+    t,
+    fetchDiscoveredModels,
+  ])
 
   // Editing a Uter Route channel used to keep reading the saved Base URL, so a
   // changed gateway address never refreshed the model list. Offer an explicit

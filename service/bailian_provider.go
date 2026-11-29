@@ -456,12 +456,24 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 		seen[name] = true
 		item, ok := resolveBailianCatalogItem(name, byName, byAlias)
 		if !ok {
+			// The help-center price document is authoritative even for models
+			// the inference-provider-scoped catalog API omits. Third-party
+			// models resold by Bailian (MiniMax, Kimi, GLM, ...) publish a
+			// channel quote there; synthesize the price-bearing row instead of
+			// dropping the model as unmatched.
+			if ranges, pageOk := catalog.officialPagePriceRanges(name); pageOk {
+				item = BailianModel{Model: name, Prices: ranges}
+				ok = true
+			}
+		}
+		if !ok {
 			if !isBailianTaskPluginModel(name) {
 				continue
 			}
-			// A plugin-declared model can be callable even when the catalog
-			// omits it. Keep an explicit review row instead of silently
-			// dropping the model: operators can see why no price was adopted.
+			// A plugin-declared model can be callable even when neither the
+			// catalog nor the help page publishes a price. Keep an explicit
+			// review row instead of silently dropping the model: operators can
+			// see why no price was adopted.
 			item = BailianModel{
 				Model:             name,
 				InferenceProvider: "aliyun-bailian",
