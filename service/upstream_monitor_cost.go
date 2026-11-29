@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package service
 
 import (
+	"math"
 	"regexp"
 	"sort"
 	"strings"
@@ -83,6 +84,213 @@ func probeCostCapUSD(modality probeModality) float64 {
 		return probeCostCapImageUSD
 	default:
 		return probeCostCapTextUSD
+	}
+}
+
+// monitorProbeReference resolves a model's already-warmed official price. The
+// indirection keeps the budget clamp testable without touching the live cache.
+var monitorProbeReference = snapshotMonitorProbeReference
+
+type monitorProbePrice struct {
+	inputUSDPerToken  float64
+	outputUSDPerToken float64
+	perCallUSD        float64
+}
+
+// monitorProbeDateSuffixRE strips dated checkpoints (e.g. -2026-04-25, -0813)
+// so a versioned alias can reuse its base model's official reference.
+var monitorProbeDateSuffixRE = regexp.MustCompile(`-(?:20\d{2}-\d{2}-\d{2}|\d{4,})$`)
+
+func monitorProbeReferenceCandidates(model string) []string {
+	lower := strings.ToLower(strings.TrimSpace(model))
+	if lower == "" {
+		return nil
+	}
+	seen := map[string]struct{}{}
+	candidates := make([]string, 0, 4)
+	add := func(value string) {
+		value = strings.TrimSpace(strings.ToLower(value))
+		if value == "" {
+			return
+		}
+		if _, ok := seen[value]; ok {
+			return
+		}
+		seen[value] = struct{}{}
+		candidates = append(candidates, value)
+	}
+	add(lower)
+	if idx := strings.LastIndex(lower, "/"); idx >= 0 {
+		add(lower[idx+1:])
+	}
+	for _, prefix := range []string{"cmaas-", "aliyun-", "openrouter/"} {
+		if strings.HasPrefix(lower, prefix) {
+			add(strings.TrimPrefix(lower, prefix))
+		}
+	}
+	// Strip dated checkpoints from every candidate, including prefixed ones.
+	for _, candidate := range append([]string(nil), candidates...) {
+		add(monitorProbeDateSuffixRE.ReplaceAllString(candidate, ""))
+	}
+	return candidates
+}
+
+// snapshotMonitorProbeReference reads vendor prices first, then the Models.dev /
+// LiteLLM aggregate, matching the global official-price priority. It is a
+// snapshot-only read: a cold cache means "unknown price", never a network call.
+func snapshotMonitorProbeReference(model string) map[string]float64 {
+	vendor := snapshotOfficialReferences(vendorOfficialSources, vendorOfficialCache)
+	aggregate := snapshotOfficialReferences(aggregatedPricingSources, aggregatedOfficialCache)
+	for _, candidate := range monitorProbeReferenceCandidates(model) {
+		for _, refs := range []map[string]map[string]float64{vendor, aggregate} {
+			if entry, ok := refs[candidate]; ok && len(entry) > 0 {
+				return entry
+			}
+		}
+	}
+	return nil
+}
+
+func monitorProbePriceForModel(model string) (monitorProbePrice, bool) {
+	entry := monitorProbeReference(model)
+	if len(entry) == 0 {
+		return monitorProbePrice{}, false
+	}
+	// model_ratio is USD per 1M input tokens divided by two; completion_ratio
+	// is the output/input multiple from the same official pricing source.
+	inputRatio := entry["model_ratio"]
+	if inputRatio <= 0 {
+		return monitorProbePrice{}, false
+	}
+	completionRatio := entry["completion_ratio"]
+	if completionRatio <= 0 {
+		completionRatio = 1
+	}
+	inputPerMillion := inputRatio * 2
+	outputPerMillion := inputPerMillion * completionRatio
+	return monitorProbePrice{
+		inputUSDPerToken:  inputPerMillion / 1_000_000,
+		outputUSDPerToken: outputPerMillion / 1_000_000,
+		perCallUSD:        entry["model_price"],
+	}, true
+}
+
+func probeExpectedCalls(depth string) int {
+	if depth == UpstreamDepthFull {
+		return 13
+	}
+	return 3
+}
+
+// probePromptBudget caps one probe's completion budget so the whole run stays
+// inside the per-model USD ceiling. It returns false only when the price is
+// known and even the prompt alone cannot fit; an unknown price keeps the
+// existing minimal fixed budgets instead of blocking every monitor.
+func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (int, bool) {
+	if requested < 0 {
+		return 0, false
+	}
+	price, known := monitorProbePriceForModel(cfg.Model)
+	if !known {
+		return requested, true
+	}
+	modalityCap := probeCostCapUSD(classifyProbeModality(cfg.Model))
+	if price.perCallUSD > 0 && price.perCallUSD > modalityCap {
+		return 0, false
+	}
+	perCallCap := modalityCap / float64(probeExpectedCalls(cfg.Depth))
+	inputCost := float64(upstreamEstimateTokens(prompt)) * price.inputUSDPerToken
+	if inputCost >= perCallCap {
+		return 0, false
+	}
+	maxByCost := int(math.Floor((perCallCap - inputCost) / price.outputUSDPerToken))
+	if maxByCost < 1 {
+		return 0, false
+	}
+	if requested == 0 {
+		return 0, true
+	}
+	return min(requested, maxByCost), true
+}
+
+func probePromptText(messages []upstreamMsg) string {
+	for _, message := range messages {
+		if message.Role == "user" {
+			return message.Content
+		}
+	}
+	if len(messages) > 0 {
+		return messages[len(messages)-1].Content
+	}
+	return ""
+}
+
+func probeMaxTokensFromAny(value any) int {
+	switch typed := value.(type) {
+	case int:
+		return typed
+	case float64:
+		return int(typed)
+	case int64:
+		return int(typed)
+	default:
+		return 0
+	}
+}
+
+func probePromptFromAnyMessages(value any) string {
+	switch typed := value.(type) {
+	case []upstreamMsg:
+		return probePromptText(typed)
+	case []any:
+		messages := make([]upstreamMsg, 0, len(typed))
+		for _, raw := range typed {
+			entry, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			role, _ := entry["role"].(string)
+			content, _ := entry["content"].(string)
+			messages = append(messages, upstreamMsg{Role: role, Content: content})
+		}
+		return probePromptText(messages)
+	default:
+		return ""
+	}
+}
+
+// clampProbeRequestCost applies the same USD ceiling to raw chat probes that
+// upstreamChat applies to ordinary probes, without changing their payload
+// shape beyond max_tokens.
+func clampProbeRequestCost(cfg UpstreamProbeConfig, body any) (any, bool) {
+	switch typed := body.(type) {
+	case map[string]any:
+		requested := probeMaxTokensFromAny(typed["max_tokens"])
+		if requested <= 0 {
+			return body, true
+		}
+		effective, allowed := probePromptBudget(cfg, probePromptFromAnyMessages(typed["messages"]), requested)
+		if !allowed {
+			return body, false
+		}
+		typed["max_tokens"] = effective
+		return typed, true
+	case openAIChatRequest:
+		effective, allowed := probePromptBudget(cfg, probePromptText(typed.Messages), typed.MaxTokens)
+		if !allowed {
+			return body, false
+		}
+		typed.MaxTokens = effective
+		return typed, true
+	case anthropicChatRequest:
+		effective, allowed := probePromptBudget(cfg, probePromptText(typed.Messages), typed.MaxTokens)
+		if !allowed {
+			return body, false
+		}
+		typed.MaxTokens = effective
+		return typed, true
+	default:
+		return body, true
 	}
 }
 

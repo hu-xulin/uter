@@ -19,7 +19,14 @@ For commercial licensing, please contact support@uter.ai
 package service
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -81,4 +88,102 @@ func TestSelectProbeModelsDedupesImageVideoByVendorVersion(t *testing.T) {
 func TestSelectProbeModelsPreservesOrderAndSkipsEmpty(t *testing.T) {
 	models := []string{"", "  ", "gpt-5.6-luna", "qwen-image-2.0", "qwen-image-2.0-pro"}
 	require.Equal(t, []string{"gpt-5.6-luna", "qwen-image-2.0"}, selectProbeModels(models))
+}
+
+func setMonitorProbeReferenceForTest(t *testing.T, refs map[string]map[string]float64) {
+	t.Helper()
+	previous := monitorProbeReference
+	monitorProbeReference = func(model string) map[string]float64 {
+		return refs[strings.ToLower(strings.TrimSpace(model))]
+	}
+	t.Cleanup(func() { monitorProbeReference = previous })
+}
+
+func TestProbePromptBudgetScalesWithOfficialUnitPrice(t *testing.T) {
+	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
+		"cheap":     {"model_ratio": 0.5, "completion_ratio": 2},
+		"expensive": {"model_ratio": 15, "completion_ratio": 4},
+	})
+
+	cheap, ok := probePromptBudget(UpstreamProbeConfig{Model: "cheap", Depth: UpstreamDepthStandard}, "hi", 128)
+	require.True(t, ok)
+	assert.Equal(t, 128, cheap, "低价模型不应被无谓压低到失去探测能力")
+
+	expensive, ok := probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthStandard}, "hi", 128)
+	require.True(t, ok)
+	assert.Greater(t, expensive, 0)
+	assert.LessOrEqual(t, expensive, 2, "高价模型的输出预算必须按单价压到美元上限内")
+
+	_, ok = probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthFull}, "hi", 128)
+	assert.False(t, ok, "full 深度调用次数更多，同一模型必须进一步收紧")
+
+	_, ok = probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthStandard}, strings.Repeat("hello ", 100), 128)
+	assert.False(t, ok, "连输入成本都超限时必须拒绝发起请求")
+}
+
+func TestProbePromptBudgetHonorsModalityCapsAndPerCallPrice(t *testing.T) {
+	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
+		"qwen-image-2.0": {"model_ratio": 0.5, "completion_ratio": 2},
+		"wan2.7-t2v":     {"model_ratio": 2, "completion_ratio": 1},
+		"pricey-image":   {"model_ratio": 0.5, "completion_ratio": 2, "model_price": 0.02},
+		"pricey-video":   {"model_ratio": 2, "completion_ratio": 1, "model_price": 0.05},
+	})
+
+	image, ok := probePromptBudget(UpstreamProbeConfig{Model: "qwen-image-2.0", Depth: UpstreamDepthFull}, "hi", 16)
+	require.True(t, ok)
+	assert.Equal(t, 16, image)
+
+	video, ok := probePromptBudget(UpstreamProbeConfig{Model: "wan2.7-t2v", Depth: UpstreamDepthFull}, "hi", 16)
+	require.True(t, ok)
+	assert.Equal(t, 16, video)
+
+	_, ok = probePromptBudget(UpstreamProbeConfig{Model: "pricey-image", Depth: UpstreamDepthStandard}, "hi", 16)
+	assert.False(t, ok, "图片单次调用价超过 0.01 美元上限时必须拒绝")
+
+	_, ok = probePromptBudget(UpstreamProbeConfig{Model: "pricey-video", Depth: UpstreamDepthStandard}, "hi", 16)
+	assert.True(t, ok, "视频单次调用价在 0.1 美元上限内应放行")
+}
+
+func TestUpstreamChatEnforcesDynamicBudgetBeforeSending(t *testing.T) {
+	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
+		"expensive": {"model_ratio": 15, "completion_ratio": 4},
+	})
+
+	var mu sync.Mutex
+	budgets := make([]int, 0, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body probeChatBody
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode probe request: %v", err)
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		budgets = append(budgets, body.MaxTokens)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"391"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3}}`))
+	}))
+	defer server.Close()
+
+	cfg := UpstreamProbeConfig{
+		BaseURL: server.URL + "/v1", APIKey: "sk-test", Model: "expensive",
+		Protocol: UpstreamProtocolOpenAI, Depth: UpstreamDepthStandard, Timeout: 5 * time.Second,
+	}
+	_, err := upstreamChat(context.Background(), cfg, "hi", 128, false)
+	require.NoError(t, err)
+
+	_, err = upstreamChat(context.Background(), cfg, strings.Repeat("hello ", 100), 128, false)
+	require.ErrorContains(t, err, "probe cost cap exceeded")
+
+	mu.Lock()
+	defer mu.Unlock()
+	require.Len(t, budgets, 1, "超限探针不得产生任何上游请求")
+	assert.LessOrEqual(t, budgets[0], 2)
+}
+
+func TestMonitorProbeReferenceCandidatesNormalizeAliases(t *testing.T) {
+	candidates := monitorProbeReferenceCandidates("cmaas-qwen3.8-flash-2026-04-25")
+	assert.Contains(t, candidates, "cmaas-qwen3.8-flash-2026-04-25")
+	assert.Contains(t, candidates, "qwen3.8-flash")
 }

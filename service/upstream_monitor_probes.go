@@ -124,6 +124,10 @@ func probeAsyncTask(ctx context.Context, cfg UpstreamProbeConfig) *AsyncTaskProb
 		return probe
 	}
 	probe.Applicable = true
+	if _, allowed := probePromptBudget(cfg, "a red dot", 0); !allowed {
+		probe.Detail = "probe cost cap exceeded for this task model"
+		return probe
+	}
 	base := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/"), "/v1")
 	submitPath, pollPath, artifactPath := taskEndpointsForModel(cfg.Model, base)
 

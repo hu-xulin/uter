@@ -132,6 +132,11 @@ type upstreamMsg struct {
 // (not the SSRF-protected one): these endpoints are operator-registered testing
 // targets, and private-network/self-hosted upstreams are legitimate here.
 func upstreamChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string, maxTokens int, stream bool) (*upstreamChatResponse, error) {
+	effectiveMax, allowed := probePromptBudget(cfg, prompt, maxTokens)
+	if !allowed {
+		return nil, fmt.Errorf("probe cost cap exceeded for model %s", cfg.Model)
+	}
+	maxTokens = effectiveMax
 	endpoint, err := upstreamEndpoint(cfg)
 	if err != nil {
 		return nil, err
@@ -514,6 +519,10 @@ func dedupeAndSortModels(models []string) []string {
 // (invalid parameters, over-long input) or rate-limit behaviour, where a
 // non-2xx is the expected signal rather than a failure of the probe transport.
 func upstreamRawChat(ctx context.Context, cfg UpstreamProbeConfig, body any) (int, []byte, error) {
+	body, allowed := clampProbeRequestCost(cfg, body)
+	if !allowed {
+		return 0, nil, fmt.Errorf("probe cost cap exceeded for model %s", cfg.Model)
+	}
 	endpoint, err := upstreamEndpoint(cfg)
 	if err != nil {
 		return 0, nil, err
@@ -622,6 +631,11 @@ func throughUterChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string
 		MaxTokens:   probeBudgetMath,
 		Temperature: 0,
 	}
+	clamped, allowed := clampProbeRequestCost(cfg, payload)
+	if !allowed {
+		return 0, nil, "", fmt.Errorf("probe cost cap exceeded for model %s", cfg.Model)
+	}
+	payload = clamped.(openAIChatRequest)
 	encoded, err := common.Marshal(payload)
 	if err != nil {
 		return 0, nil, "", err
