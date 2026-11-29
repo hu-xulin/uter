@@ -28,6 +28,10 @@ import {
   verify,
   verifyLogin,
 } from '../api'
+import {
+  defaultVerificationInput,
+  orderVerificationMethods,
+} from '../lib/verification-methods'
 import type {
   RequestVerificationOptions,
   RequestLoginVerificationOptions,
@@ -58,37 +62,15 @@ function verificationReducer(
       return { phase: 'loading', request: action.request }
     case 'loaded': {
       if (state.phase !== 'loading') return state
-      const methods = action.requirements.methods.filter(
-        (option) => option.available
-      )
-      const preferred =
-        methods.find((option) => option.method === 'passkey') ?? methods[0]
-      let input: VerificationInput | null = null
-      switch (preferred?.method) {
-        case '2fa':
-          input = { method: '2fa', code: '' }
-          break
-        case 'password':
-          input = { method: 'password', password: '' }
-          break
-        case 'email_code':
-          input = { method: 'email_code', code: '' }
-          break
-        case 'passkey':
-          input = { method: 'passkey' }
-          break
-        case 'oauth':
-          input = {
-            method: 'oauth',
-            provider: action.requirements.oauth_providers[0]?.slug ?? '',
-          }
-          break
+      const requirements = {
+        ...action.requirements,
+        methods: orderVerificationMethods(action.requirements.methods),
       }
       return {
         phase: 'ready',
         request: state.request,
-        requirements: action.requirements,
-        input,
+        requirements,
+        input: defaultVerificationInput(requirements),
       }
     }
     case 'input':

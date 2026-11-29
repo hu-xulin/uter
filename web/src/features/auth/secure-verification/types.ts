@@ -124,9 +124,15 @@ export interface SecurityProof {
   scope: SecurityProofScope
 }
 
+export interface VerificationMethodOption {
+  method: VerificationMethod
+  available: boolean
+  reason?: string
+}
+
 export interface VerificationRequirements {
   scope: SecurityProofScope | 'auth.login'
-  methods: { method: VerificationMethod; available: boolean; reason?: string }[]
+  methods: VerificationMethodOption[]
   oauth_providers: { slug: string; name: string }[]
   password_encryption_enabled: boolean
 }

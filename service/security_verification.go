@@ -416,7 +416,7 @@ func securityVerificationPolicy(scope string, state model.UserVerificationState)
 			// 验证码/OAuth 登录）由此保住可用的 step-up 方式。密码或
 			// OAuth 仍按原逻辑追加，由 availability 标记决定可用性。
 			methods = []string{VerificationMethodEmailCode}
-			if state.HasPassword {
+			if state.HasPassword && common.PasswordLoginEnabled {
 				methods = append(methods, VerificationMethodPassword)
 			} else {
 				methods = append(methods, VerificationMethodOAuth)
@@ -436,7 +436,60 @@ func securityVerificationPolicy(scope string, state model.UserVerificationState)
 		}
 		options = append(options, option)
 	}
-	return options, nil
+	return orderVerificationMethodOptions(options, scope, state), nil
+}
+
+// orderVerificationMethodOptions makes the dialog order deterministic:
+// Passkey, email code, password, then the legacy factors. It never widens the
+// policy: an enrolled 2FA/Passkey still blocks weaker fallbacks, and the
+// administrator switches are evaluated before this point.
+func orderVerificationMethodOptions(options []VerificationMethodOption, scope string, state model.UserVerificationState) []VerificationMethodOption {
+	if scope == VerificationScopeLogin || scope == VerificationScopePasskeyRegister ||
+		scope == VerificationScopeTwoFADisable || scope == VerificationScopeTwoFABackupCodes {
+		return options
+	}
+
+	byMethod := make(map[string]VerificationMethodOption, len(options)+1)
+	for _, option := range options {
+		byMethod[option.Method] = option
+	}
+	// Secret reveals and Passkey deletion already allow password alongside
+	// strong factors; email code is the same class of account-level factor and
+	// belongs there too. Every other scope keeps its original factor set.
+	if _, hasPassword := byMethod[VerificationMethodPassword]; hasPassword &&
+		scope != VerificationScopeTwoFADisable && scope != VerificationScopeTwoFABackupCodes {
+		if _, hasEmail := byMethod[VerificationMethodEmailCode]; !hasEmail {
+			byMethod[VerificationMethodEmailCode] = VerificationMethodOption{
+				Method:    VerificationMethodEmailCode,
+				Available: true,
+			}
+		}
+	}
+
+	order := []string{
+		VerificationMethodPasskey,
+		VerificationMethodEmailCode,
+		VerificationMethodPassword,
+		VerificationMethodTwoFA,
+		VerificationMethodOAuth,
+		VerificationMethodSession,
+	}
+	ordered := make([]VerificationMethodOption, 0, len(byMethod))
+	for _, method := range order {
+		if option, exists := byMethod[method]; exists {
+			ordered = append(ordered, option)
+			delete(byMethod, method)
+		}
+	}
+	// Keep any future method without a canonical position in its original
+	// relative order; never let map iteration decide the UI order.
+	for _, option := range options {
+		if remaining, exists := byMethod[option.Method]; exists {
+			ordered = append(ordered, remaining)
+			delete(byMethod, option.Method)
+		}
+	}
+	return ordered
 }
 
 func GetVerificationRequirements(identity AuthIdentity, scope string) (*VerificationRequirements, error) {
@@ -467,13 +520,10 @@ func GetVerificationRequirements(identity AuthIdentity, scope string) (*Verifica
 	var user *model.User
 	for i := range methods {
 		if methods[i].Method == VerificationMethodPassword && !common.PasswordLoginEnabled {
-			switch scope {
-			case VerificationScopeAccountBind, VerificationScopeAccountUnbind, VerificationScopePasswordSet, VerificationScopePasswordChange, VerificationScopeAccountDelete,
-				VerificationScopeAdminUserCreate, VerificationScopeAdminUserUpdate, VerificationScopeAdminUserDelete,
-				VerificationScopeAdminUserManage, VerificationScopeAdminUserPasskeyReset,
-				VerificationScopeAdminUserTwoFADisable, VerificationScopeAdminUserBindingClear:
-				methods[i].Available, methods[i].Reason = false, "Password authentication is disabled."
-			}
+			// The administrator disabled password sign-in, so password is not a
+			// valid second factor for any step-up scope.
+			methods[i].Available, methods[i].Reason = false, "Password authentication is disabled."
+			continue
 		}
 		if methods[i].Method == VerificationMethodEmailCode {
 			if user == nil {

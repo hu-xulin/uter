@@ -636,3 +636,88 @@ it('verifies with the clicked provider when several linked accounts are availabl
     screen.getByRole('button', { name: 'Continue with Linux DO' })
   ).toBeDisabled()
 })
+
+it('renders security verification methods in Passkey, email code, password, 2FA order', async () => {
+  vi.stubGlobal('PublicKeyCredential', class {})
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        scope: 'access_token.generate',
+        methods: [
+          { method: '2fa', available: true },
+          { method: 'password', available: true },
+          { method: 'email_code', available: true },
+          { method: 'passkey', available: true },
+        ],
+        oauth_providers: [],
+        password_encryption_enabled: false,
+      },
+    },
+  })
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: { email: 'u***@example.com' } },
+  })
+  const user = userEvent.setup()
+  render(
+    <Harness
+      operation={{
+        scope: 'access_token.generate',
+        context: { scopes: ['usage:read'], expires_at: 0 },
+      }}
+      onResult={vi.fn()}
+    />
+  )
+  await user.click(screen.getByText('Protected action'))
+
+  expect((await screen.findAllByRole('tab')).map((tab) => tab.textContent)).toEqual([
+    'Passkey',
+    'Email code',
+    'Password',
+    'Authenticator code',
+  ])
+  expect(screen.getByRole('tab', { name: 'Passkey' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+})
+
+it('hides password verification when the administrator disabled password login', async () => {
+  vi.stubGlobal('PublicKeyCredential', class {})
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        scope: 'access_token.generate',
+        methods: [
+          {
+            method: 'password',
+            available: false,
+            reason: 'Password authentication is disabled.',
+          },
+          { method: 'email_code', available: true },
+          { method: 'passkey', available: true },
+        ],
+        oauth_providers: [],
+        password_encryption_enabled: false,
+      },
+    },
+  })
+  const user = userEvent.setup()
+  render(
+    <Harness
+      operation={{
+        scope: 'access_token.generate',
+        context: { scopes: ['usage:read'], expires_at: 0 },
+      }}
+      onResult={vi.fn()}
+    />
+  )
+  await user.click(screen.getByText('Protected action'))
+
+  expect((await screen.findAllByRole('tab')).map((tab) => tab.textContent)).toEqual([
+    'Passkey',
+    'Email code',
+  ])
+  expect(screen.queryByRole('tab', { name: 'Password' })).not.toBeInTheDocument()
+})

@@ -30,6 +30,7 @@ import { AuthOperationError } from '@/lib/secure-verification'
 import type { PasskeyDomains } from '../../passkey/assertion'
 import { PasskeyDomainSelector } from '../../passkey/components/passkey-domain-selector'
 import { sendStepUpEmailCode } from '../api'
+import { visibleVerificationMethods } from '../lib/verification-methods'
 import type {
   SecureVerificationState,
   VerificationInput,
@@ -152,6 +153,9 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
   if (state.phase === 'idle') return null
   const ready =
     state.phase === 'ready' || state.phase === 'verifying' ? state : null
+  const visibleMethods = ready
+    ? visibleVerificationMethods(ready.requirements.methods)
+    : []
   const input = ready?.input
   const verifying = state.phase === 'verifying'
   const login = state.request.scope === 'auth.login'
@@ -262,7 +266,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
           {!input ? (
             <div className='space-y-2 text-sm'>
               <p>{t('No verification method is available for this action.')}</p>
-              {ready.requirements.methods.map(
+              {visibleMethods.map(
                 (option) =>
                   option.reason && (
                     <p className='text-muted-foreground' key={option.method}>
@@ -274,7 +278,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
           ) : (
             <Tabs value={input.method} onValueChange={selectMethod}>
               <TabsList>
-                {ready.requirements.methods.map((option) => (
+                {visibleMethods.map((option) => (
                   <TabsTrigger
                     key={option.method}
                     value={option.method}

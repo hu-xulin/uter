@@ -48,7 +48,7 @@ func TestStepUpPolicyIncludesPasswordMethod(t *testing.T) {
 	}
 }
 
-// 密码与 2FA / Passkey 并列，而不是取代它们。
+// 密码与 Passkey / 邮箱验证码 / 2FA 并列，并严格排在 Passkey 与邮箱之后。
 func TestStepUpPolicyKeepsOtherFactorsAlongsidePassword(t *testing.T) {
 	previous := common.PasswordLoginEnabled
 	common.PasswordLoginEnabled = true
@@ -64,9 +64,10 @@ func TestStepUpPolicyKeepsOtherFactorsAlongsidePassword(t *testing.T) {
 	methods, err := securityVerificationPolicy(VerificationScopeSystemSecretRead, state)
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		VerificationMethodTwoFA,
 		VerificationMethodPasskey,
+		VerificationMethodEmailCode,
 		VerificationMethodPassword,
+		VerificationMethodTwoFA,
 	}, verificationMethodNames(methods))
 }
 
@@ -84,13 +85,23 @@ func TestStepUpPolicyOmitsPasswordWhenUnusable(t *testing.T) {
 	assert.NotContains(t, verificationMethodNames(methods), VerificationMethodPassword)
 
 	common.PasswordLoginEnabled = false
-	methods, err = securityVerificationPolicy(VerificationScopeSystemSecretRead, model.UserVerificationState{
-		HasPassword: true,
-		Status:      common.UserStatusEnabled,
-		Role:        common.RoleRootUser,
-	})
-	require.NoError(t, err)
-	assert.NotContains(t, verificationMethodNames(methods), VerificationMethodPassword)
+	for _, scope := range []string{
+		VerificationScopeChannelKeyRead,
+		VerificationScopeSystemSecretRead,
+		VerificationScopeAccessTokenGenerate,
+		VerificationScopeAccessTokenUpdate,
+		VerificationScopeAccessTokenRevoke,
+		VerificationScopeAccountBind,
+		VerificationScopeAdminUserDelete,
+	} {
+		methods, err = securityVerificationPolicy(scope, model.UserVerificationState{
+			HasPassword: true,
+			Status:      common.UserStatusEnabled,
+			Role:        common.RoleRootUser,
+		})
+		require.NoError(t, err, scope)
+		assert.NotContains(t, verificationMethodNames(methods), VerificationMethodPassword, scope)
+	}
 }
 
 // 登录 scope 必须保持原策略：密码不能作为登录后的额外验证因子。
@@ -114,8 +125,8 @@ func TestLoginPolicyNeverOffersPasswordAsSecondFactor(t *testing.T) {
 	}, verificationMethodNames(methods))
 }
 
-// 账户管理类 scope 维持原策略，邮箱验证码兜底不被密码越位。
-func TestAccountPolicyUnchangedByStepUpPassword(t *testing.T) {
+// 已有强因子时，账户管理类 scope 不追加较弱的邮箱/密码兜底。
+func TestAccountPolicyKeepsStrongFactorsOnly(t *testing.T) {
 	previous := common.PasswordLoginEnabled
 	common.PasswordLoginEnabled = true
 	t.Cleanup(func() { common.PasswordLoginEnabled = previous })
@@ -129,4 +140,25 @@ func TestAccountPolicyUnchangedByStepUpPassword(t *testing.T) {
 	methods, err := securityVerificationPolicy(VerificationScopeAccountBind, state)
 	require.NoError(t, err)
 	assert.Equal(t, []string{VerificationMethodTwoFA}, verificationMethodNames(methods))
+}
+
+// 创建访问令牌时已有强因子按 Passkey、2FA 顺序展示，不被弱因子稀释。
+func TestAccessTokenPolicyKeepsStrongFactorsFirst(t *testing.T) {
+	previous := common.PasswordLoginEnabled
+	common.PasswordLoginEnabled = true
+	t.Cleanup(func() { common.PasswordLoginEnabled = previous })
+
+	state := model.UserVerificationState{
+		HasPassword: true,
+		HasPasskey:  true,
+		HasTwoFA:    true,
+		Status:      common.UserStatusEnabled,
+		Role:        common.RoleRootUser,
+	}
+	methods, err := securityVerificationPolicy(VerificationScopeAccessTokenGenerate, state)
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		VerificationMethodPasskey,
+		VerificationMethodTwoFA,
+	}, verificationMethodNames(methods))
 }

@@ -254,6 +254,14 @@ func TestSecurityEnrollmentAccessTokenMethodPolicy(t *testing.T) {
 					count = 2
 				}
 				require.Len(t, requirements.Methods, count)
+				// Passkey 先于 2FA 展示；无强因子时邮箱验证码仍是回退首项。
+				if count == 2 && !hasEmailFallback {
+					assert.Equal(t, service.VerificationMethodPasskey, requirements.Methods[0].Method)
+					assert.Equal(t, service.VerificationMethodTwoFA, requirements.Methods[1].Method)
+					assert.True(t, requirements.Methods[0].Available)
+					assert.True(t, requirements.Methods[1].Available)
+					continue
+				}
 				index := 0
 				if hasEmailFallback {
 					assert.Equal(t, service.VerificationMethodOption{Method: service.VerificationMethodEmailCode, Available: false, Reason: "No email address is available for verification."}, requirements.Methods[0])
@@ -261,9 +269,6 @@ func TestSecurityEnrollmentAccessTokenMethodPolicy(t *testing.T) {
 				}
 				assert.Equal(t, test.method, requirements.Methods[index].Method)
 				assert.Equal(t, test.available, requirements.Methods[index].Available)
-				if count == 2 && !hasEmailFallback {
-					assert.Equal(t, service.VerificationMethodOption{Method: "passkey", Available: true}, requirements.Methods[1])
-				}
 			}
 		})
 	}
