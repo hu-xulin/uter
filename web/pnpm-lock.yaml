@@ -63,7 +63,7 @@ importers:
         specifier: ^1.2.3
         version: 1.2.5
       '@lobehub/icons':
-        specifier: ^5.10.1
+        specifier: 5.23.1
         version: 5.23.1(@lobehub/ui@5.64.4)(@types/react@19.3.0)(antd@6.7.2(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
         specifier: ^5.101.2
