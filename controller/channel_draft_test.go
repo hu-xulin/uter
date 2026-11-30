@@ -24,6 +24,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -32,7 +33,26 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/relaykit/dto"
+	"github.com/uter-ai/uter/service"
 )
+
+func seedFreshUterRouteCatalogForTest(t *testing.T, modelNames ...string) {
+	t.Helper()
+	records := make([]service.UpstreamModelRecord, 0, len(modelNames))
+	for _, name := range modelNames {
+		records = append(records, service.UpstreamModelRecord{
+			ProviderID: "uterroute", UpstreamModelID: name, ModelName: name,
+		})
+	}
+	raw, err := common.Marshal(service.UpstreamSnapshot{
+		ProviderID: "uterroute", FetchedAt: time.Now(), PricingVersion: "v1",
+		SourceEndpoint: "https://uter.example.com", Models: records,
+	})
+	require.NoError(t, err)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{service.UterRouteUpstreamSnapshotKey: string(raw)}
+	t.Cleanup(func() { common.OptionMap = previous })
+}
 
 func billableDraftPricingRow(t *testing.T, name string) model.ChannelModelPricing {
 	t.Helper()
@@ -228,6 +248,10 @@ func TestPublishChannelDraftReturnsTranslatablePricingBlocker(t *testing.T) {
 func TestPublishChannelDraftEnablesAbilitiesForPricingVisibility(t *testing.T) {
 	setupModelListControllerTestDB(t)
 	require.NoError(t, model.DB.AutoMigrate(&model.ChannelModelPricing{}))
+	// The publish gate now resolves every selected model against the latest
+	// Uter Route catalogue. Seed a fresh snapshot so this test still isolates
+	// the abilities contract it was written for.
+	seedFreshUterRouteCatalogForTest(t, "m-a", "m-b")
 
 	createRecorder := httptest.NewRecorder()
 	createCtx, _ := gin.CreateTestContext(createRecorder)
