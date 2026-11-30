@@ -279,6 +279,15 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
     payload?.post_create ??
     (payload?.channel_id != null ? (payload as BailianSyncStatus) : null)
   const scheduled = payload?.scheduled ?? null
+  const scheduledState = (scheduled?.state ?? '').toUpperCase()
+  let scheduledBadgeVariant: 'warning' | 'default' = 'warning'
+  let scheduledBadgeLabel = t('Failed')
+  if (scheduledState === 'PARTIAL_SUCCESS') {
+    scheduledBadgeLabel = t('Partially synced')
+  } else if (scheduled?.success) {
+    scheduledBadgeVariant = 'default'
+    scheduledBadgeLabel = t('Success')
+  }
 
   // A finished_at timestamp alone used to report "Synced" after a failed
   // pull. The explicit business state (or failing step) is authoritative.
@@ -529,24 +538,8 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
               <StatItem
                 label={t('Scheduled sync')}
                 value={
-                  <Badge
-                    variant={
-                      (scheduled.state ?? '').toUpperCase() ===
-                      'PARTIAL_SUCCESS'
-                        ? 'warning'
-                        : scheduled.success
-                          ? 'default'
-                          : 'warning'
-                    }
-                  >
-                    {t(
-                      (scheduled.state ?? '').toUpperCase() ===
-                        'PARTIAL_SUCCESS'
-                        ? 'Partially synced'
-                        : scheduled.success
-                          ? 'Success'
-                          : 'Failed'
-                    )}
+                  <Badge variant={scheduledBadgeVariant}>
+                    {scheduledBadgeLabel}
                   </Badge>
                 }
                 help={help.scheduled}

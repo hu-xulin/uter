@@ -2291,22 +2291,38 @@ type BailianSyncStep struct {
 	Finished time.Time `json:"finished_at,omitempty"`
 }
 
+// BailianKeyVerification is the safe, persisted result of probing one enabled
+// API key. It carries a fingerprint instead of the secret and deliberately
+// omits the model list itself, keeping only its count and digest.
+type BailianKeyVerification struct {
+	Index          int       `json:"index"`
+	KeyFingerprint string    `json:"key_fingerprint"`
+	Status         string    `json:"status"`
+	Reason         string    `json:"reason,omitempty"`
+	ModelCount     int       `json:"model_count,omitempty"`
+	ModelSetHash   string    `json:"model_set_hash,omitempty"`
+	VerifiedAt     time.Time `json:"verified_at,omitempty"`
+	Generation     int64     `json:"generation,omitempty"`
+	Fingerprint    string    `json:"fingerprint,omitempty"`
+}
+
 type BailianSyncStatus struct {
-	ChannelID       int                        `json:"channel_id"`
-	StartedAt       time.Time                  `json:"started_at"`
-	FinishedAt      time.Time                  `json:"finished_at,omitempty"`
-	State           string                     `json:"state,omitempty"`
-	FailureStep     string                     `json:"failure_step,omitempty"`
-	FailureReason   string                     `json:"failure_reason,omitempty"`
-	ActualModels    int                        `json:"actual_models"`
-	CatalogModels   int                        `json:"catalog_models"`
-	MatchedModels   int                        `json:"matched_models"`
-	ReferencePrices int                        `json:"reference_prices"`
-	PricingRecords  int                        `json:"pricing_records"`
-	MetadataCreated int                        `json:"metadata_created"`
-	MetadataUpdated int                        `json:"metadata_updated"`
-	UnmatchedModels []string                   `json:"unmatched_models,omitempty"`
-	Steps           map[string]BailianSyncStep `json:"steps"`
+	ChannelID        int                        `json:"channel_id"`
+	StartedAt        time.Time                  `json:"started_at"`
+	FinishedAt       time.Time                  `json:"finished_at,omitempty"`
+	State            string                     `json:"state,omitempty"`
+	FailureStep      string                     `json:"failure_step,omitempty"`
+	FailureReason    string                     `json:"failure_reason,omitempty"`
+	ActualModels     int                        `json:"actual_models"`
+	CatalogModels    int                        `json:"catalog_models"`
+	MatchedModels    int                        `json:"matched_models"`
+	ReferencePrices  int                        `json:"reference_prices"`
+	PricingRecords   int                        `json:"pricing_records"`
+	MetadataCreated  int                        `json:"metadata_created"`
+	MetadataUpdated  int                        `json:"metadata_updated"`
+	UnmatchedModels  []string                   `json:"unmatched_models,omitempty"`
+	KeyVerifications []BailianKeyVerification   `json:"key_verifications,omitempty"`
+	Steps            map[string]BailianSyncStep `json:"steps"`
 }
 
 // bailianSyncStepNames are the five reportable steps of one logical sync.

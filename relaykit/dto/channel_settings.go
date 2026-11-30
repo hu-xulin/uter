@@ -238,7 +238,29 @@ type ChannelOtherSettings struct {
 	// An empty value means "legacy channel not yet tagged"; it keeps the
 	// historical row-presence behaviour so existing channels keep working.
 	PricingMode string `json:"pricing_mode,omitempty"`
+	// BailianVerification binds an in-flight verification to the exact channel
+	// configuration and price snapshot it checked. It is never a credential.
+	// A stale task whose generation/fingerprint/snapshot no longer matches the
+	// persisted value is rejected by the atomic activation boundary.
+	BailianVerification *ChannelVerificationState `json:"bailian_verification,omitempty"`
 }
+
+// ChannelVerificationState is the durable guard for Bailian activation.
+// Generation is bumped on every key/workspace/region/endpoint/model change;
+// Fingerprint hashes the full configuration (never stores the plaintext key);
+// SnapshotID hashes the exact price rows that were verified for activation.
+type ChannelVerificationState struct {
+	Generation  int64  `json:"generation"`
+	Fingerprint string `json:"fingerprint"`
+	SnapshotID  string `json:"snapshot_id,omitempty"`
+	Status      string `json:"status,omitempty"` // pending / verified / active
+}
+
+const (
+	ChannelVerificationPending  = "pending"
+	ChannelVerificationVerified = "verified"
+	ChannelVerificationActive   = "active"
+)
 
 const (
 	ChannelPricingModeGlobalLegacy  = "GLOBAL_LEGACY"

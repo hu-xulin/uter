@@ -28,13 +28,14 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
+	"github.com/uter-ai/uter/relaykit/dto"
 )
 
 func setupUterAPIAtomicTestDB(t *testing.T) {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&Channel{}, &Ability{}, &Option{}))
+	require.NoError(t, db.AutoMigrate(&Channel{}, &Ability{}, &Option{}, &ChannelModelPricing{}, &SystemTask{}))
 	previous := DB
 	DB = db
 	t.Cleanup(func() { DB = previous })
@@ -62,7 +63,8 @@ func TestBatchInsertChannelsAsDisabledNeverExposesEnabledRow(t *testing.T) {
 	}
 }
 
-func TestActivateVerifiedBailianChannelRequiresActiveScopedMode(t *testing.T) {
+func setupBailianActivationFixture(t *testing.T) (Channel, ChannelActivationGuard, string) {
+	t.Helper()
 	setupUterAPIAtomicTestDB(t)
 
 	require.NoError(t, BatchInsertChannelsAsDisabled([]Channel{{
@@ -71,17 +73,60 @@ func TestActivateVerifiedBailianChannelRequiresActiveScopedMode(t *testing.T) {
 		Key:    "local-test-key",
 		Models: "qwen-plus",
 	}}))
-
 	var stored Channel
 	require.NoError(t, DB.First(&stored, "name = ?", "bailian-activate-gate").Error)
 
-	// A pending or empty payload must never activate a Bailian channel: the
-	// activation gate is fail-closed and preserves the disabled state.
-	require.Error(t, ActivateVerifiedBailianChannel(stored.Id, `{"pricing_mode":"CHANNEL_SCOPED_PENDING"}`))
+	inputPrice, outputPrice := 1.0, 2.0
+	internal, err := common.Marshal(ChannelInternalPricing{
+		Mode:                ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion:  MoneyFromFloatPtr(&inputPrice),
+		OutputUSDPerMillion: MoneyFromFloatPtr(&outputPrice),
+		Source:              "test",
+	})
+	require.NoError(t, err)
+	require.NoError(t, DB.Create(&ChannelModelPricing{
+		ChannelId:       stored.Id,
+		Provider:        "alibaba-bailian",
+		ModelName:       "qwen-plus",
+		PricingStatus:   ChannelPricingStatusConfigured,
+		InternalPricing: string(internal),
+	}).Error)
+
+	fingerprint := ChannelConfigFingerprint(&stored)
+	settings := stored.GetOtherSettings()
+	settings.PricingMode = dto.ChannelPricingModeScopedPending
+	settings.BailianVerification = &dto.ChannelVerificationState{
+		Generation:  1,
+		Fingerprint: fingerprint,
+		Status:      dto.ChannelVerificationPending,
+	}
+	stored.SetOtherSettings(settings)
+	require.NoError(t, DB.Save(&stored).Error)
+
+	snapshotID, err := ChannelBailianPriceSnapshotID(stored.Id, stored.GetModels())
+	require.NoError(t, err)
+	guard := ChannelActivationGuard{Generation: 1, Fingerprint: fingerprint, SnapshotID: snapshotID}
+
+	active := stored.GetOtherSettings()
+	active.PricingMode = dto.ChannelPricingModeScopedActive
+	active.BailianVerification = &dto.ChannelVerificationState{
+		Generation: guard.Generation, Fingerprint: guard.Fingerprint,
+		SnapshotID: guard.SnapshotID, Status: dto.ChannelVerificationActive,
+	}
+	raw, err := common.Marshal(active)
+	require.NoError(t, err)
+	return stored, guard, string(raw)
+}
+
+func TestActivateVerifiedBailianChannelRequiresActiveScopedMode(t *testing.T) {
+	stored, guard, activeSettings := setupBailianActivationFixture(t)
+
+	// A pending payload must never activate a Bailian channel.
+	require.Error(t, ActivateVerifiedBailianChannel(stored.Id, `{"pricing_mode":"CHANNEL_SCOPED_PENDING"}`, guard))
 	require.NoError(t, DB.First(&stored, "id = ?", stored.Id).Error)
 	assert.Equal(t, common.ChannelStatusUnknown, stored.Status)
 
-	require.NoError(t, ActivateVerifiedBailianChannel(stored.Id, `{"pricing_mode":"CHANNEL_SCOPED_ACTIVE"}`))
+	require.NoError(t, ActivateVerifiedBailianChannel(stored.Id, activeSettings, guard))
 	require.NoError(t, DB.First(&stored, "id = ?", stored.Id).Error)
 	assert.Equal(t, common.ChannelStatusEnabled, stored.Status)
 
@@ -91,6 +136,57 @@ func TestActivateVerifiedBailianChannelRequiresActiveScopedMode(t *testing.T) {
 	for _, ability := range abilities {
 		assert.True(t, ability.Enabled)
 	}
+}
+
+func TestActivateVerifiedBailianChannelRejectsStaleGuard(t *testing.T) {
+	stored, guard, activeSettings := setupBailianActivationFixture(t)
+
+	cases := []struct {
+		name  string
+		guard ChannelActivationGuard
+	}{
+		{"old generation", ChannelActivationGuard{Generation: guard.Generation - 1, Fingerprint: guard.Fingerprint, SnapshotID: guard.SnapshotID}},
+		{"changed fingerprint", ChannelActivationGuard{Generation: guard.Generation, Fingerprint: "stale", SnapshotID: guard.SnapshotID}},
+		{"changed price snapshot", ChannelActivationGuard{Generation: guard.Generation, Fingerprint: guard.Fingerprint, SnapshotID: "stale"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Error(t, ActivateVerifiedBailianChannel(stored.Id, activeSettings, tc.guard))
+			var current Channel
+			require.NoError(t, DB.First(&current, "id = ?", stored.Id).Error)
+			assert.Equal(t, common.ChannelStatusUnknown, current.Status, "stale task must not activate")
+		})
+	}
+}
+
+func TestActivateVerifiedBailianChannelRejectsPriceChangeBeforeActivation(t *testing.T) {
+	stored, guard, activeSettings := setupBailianActivationFixture(t)
+
+	require.NoError(t, DB.Model(&ChannelModelPricing{}).
+		Where("channel_id = ? AND model_name = ?", stored.Id, "qwen-plus").
+		Update("internal_pricing", `{"mode":"changed"}`).Error)
+
+	require.Error(t, ActivateVerifiedBailianChannel(stored.Id, activeSettings, guard))
+	var current Channel
+	require.NoError(t, DB.First(&current, "id = ?", stored.Id).Error)
+	assert.Equal(t, common.ChannelStatusUnknown, current.Status)
+
+	var abilities []Ability
+	require.NoError(t, DB.Where("channel_id = ?", stored.Id).Find(&abilities).Error)
+	for _, ability := range abilities {
+		assert.False(t, ability.Enabled, "a rejected activation must not partially enable abilities")
+	}
+}
+
+func TestActivateVerifiedBailianChannelRejectsNonPendingChannel(t *testing.T) {
+	stored, guard, activeSettings := setupBailianActivationFixture(t)
+	require.NoError(t, DB.Model(&Channel{}).Where("id = ?", stored.Id).
+		Update("status", common.ChannelStatusEnabled).Error)
+
+	require.Error(t, ActivateVerifiedBailianChannel(stored.Id, activeSettings, guard))
+	var current Channel
+	require.NoError(t, DB.First(&current, "id = ?", stored.Id).Error)
+	assert.Equal(t, common.ChannelStatusEnabled, current.Status)
 }
 
 func TestActivateVerifiedUterAPIChannelUpdatesStatusSettingsAndAbilitiesTogether(t *testing.T) {

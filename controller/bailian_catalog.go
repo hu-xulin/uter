@@ -2,6 +2,9 @@ package controller
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -415,13 +418,90 @@ func verificationFailure(status *service.BailianSyncStatus, step, message string
 	}
 }
 
+// bailianGuardFromStatus reads the persisted verification guard before any
+// network work. A channel without a generation/fingerprint is never eligible
+// for automatic activation.
+func bailianGuardFromStatus(channelID int, status *service.BailianSyncStatus, step string) (model.ChannelActivationGuard, bool) {
+	guard := model.ChannelActivationGuard{}
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		message := "channel not found"
+		markBailianStep(status, step, "failed", message)
+		verificationFailure(status, step, message)
+		return guard, false
+	}
+	state := model.ChannelVerificationStateOf(channel)
+	if state.Generation <= 0 || strings.TrimSpace(state.Fingerprint) == "" {
+		message := "channel has no verification generation/fingerprint"
+		markBailianStep(status, step, "failed", message)
+		verificationFailure(status, step, message)
+		return guard, false
+	}
+	return model.ChannelActivationGuard{Generation: state.Generation, Fingerprint: state.Fingerprint}, true
+}
+
+// bailianConfigStillCurrent re-checks the guard after each long-running step.
+// A key rotation, endpoint/workspace switch or model-list edit must invalidate
+// the in-flight task immediately, not only at the moment it started.
+func bailianConfigStillCurrent(channelID int, guard model.ChannelActivationGuard, status *service.BailianSyncStatus, step string) bool {
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		message := "channel not found during configuration re-check"
+		markBailianStep(status, step, "failed", message)
+		verificationFailure(status, step, message)
+		return false
+	}
+	state := model.ChannelVerificationStateOf(channel)
+	if state.Generation != guard.Generation ||
+		(strings.TrimSpace(guard.Fingerprint) != "" && state.Fingerprint != guard.Fingerprint) {
+		message := "channel configuration changed during verification"
+		markBailianStep(status, step, "failed", message)
+		verificationFailure(status, step, message)
+		return false
+	}
+	return true
+}
+
+// rebindBailianVerification refreshes the fingerprint after the verification
+// task itself seeds the model list. Only the task's own, already-checked
+// config version may be rebound; an operator edit bumps the generation and is
+// rejected before this point.
+func rebindBailianVerification(channelID int, generation int64, status *service.BailianSyncStatus, step string) (model.ChannelActivationGuard, bool) {
+	if !bailianConfigStillCurrent(channelID, model.ChannelActivationGuard{Generation: generation}, status, step) {
+		return model.ChannelActivationGuard{}, false
+	}
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		message := "channel not found while rebinding verification"
+		markBailianStep(status, step, "failed", message)
+		verificationFailure(status, step, message)
+		return model.ChannelActivationGuard{}, false
+	}
+	settings := channel.GetOtherSettings()
+	settings.BailianVerification = &dto.ChannelVerificationState{
+		Generation:  generation,
+		Fingerprint: model.ChannelConfigFingerprint(channel),
+		Status:      dto.ChannelVerificationPending,
+	}
+	channel.SetOtherSettings(settings)
+	if err := channel.Update(); err != nil {
+		markBailianStep(status, step, "failed", err.Error())
+		verificationFailure(status, step, err.Error())
+		return model.ChannelActivationGuard{}, false
+	}
+	model.InitChannelCache()
+	return model.ChannelActivationGuard{
+		Generation:  generation,
+		Fingerprint: settings.BailianVerification.Fingerprint,
+	}, true
+}
+
 // activateVerifiedBailianChannel is the single activation gate for a Bailian
-// channel. It re-reads the channel, checks that every served model has an
-// effective, billable channel-scoped price, then commits status=1, the ACTIVE
-// pricing mode and enabled abilities in one transaction. Any failure leaves
-// the channel disabled and CHANNEL_SCOPED_PENDING, so no global price can be
-// used as a fallback.
-func activateVerifiedBailianChannel(channelID int, status *service.BailianSyncStatus) {
+// channel. It re-reads the channel, re-checks the generation/fingerprint and
+// the exact price snapshot, then commits status=1, the ACTIVE pricing mode and
+// enabled abilities in one transaction. Any failure leaves the channel
+// disabled and CHANNEL_SCOPED_PENDING, so no global price can be fallback.
+func activateVerifiedBailianChannel(channelID int, status *service.BailianSyncStatus, guard model.ChannelActivationGuard) {
 	channel, err := model.GetChannelById(channelID, true)
 	if err != nil || channel == nil {
 		markBailianStep(status, "activate", "failed", "channel not found")
@@ -440,8 +520,25 @@ func activateVerifiedBailianChannel(channelID int, status *service.BailianSyncSt
 		verificationFailure(status, "activate", message)
 		return
 	}
+	if !bailianConfigStillCurrent(channelID, guard, status, "activate") {
+		return
+	}
+	snapshotID, snapshotErr := model.ChannelBailianPriceSnapshotID(channelID, models)
+	if snapshotErr != nil || snapshotID != guard.SnapshotID {
+		message := "verified price snapshot changed before activation"
+		markBailianStep(status, "activate", "failed", message)
+		verificationFailure(status, "activate", message)
+		return
+	}
+	guard.SnapshotID = snapshotID
 	settings := channel.GetOtherSettings()
 	settings.PricingMode = dto.ChannelPricingModeScopedActive
+	settings.BailianVerification = &dto.ChannelVerificationState{
+		Generation:  guard.Generation,
+		Fingerprint: guard.Fingerprint,
+		SnapshotID:  guard.SnapshotID,
+		Status:      dto.ChannelVerificationActive,
+	}
 	raw, marshalErr := common.Marshal(settings)
 	if marshalErr != nil {
 		message := common.LogText("encode active pricing settings failed: %v", marshalErr)
@@ -449,7 +546,7 @@ func activateVerifiedBailianChannel(channelID int, status *service.BailianSyncSt
 		verificationFailure(status, "activate", message)
 		return
 	}
-	if err := model.ActivateVerifiedBailianChannel(channelID, string(raw)); err != nil {
+	if err := model.ActivateVerifiedBailianChannel(channelID, string(raw), guard); err != nil {
 		message := common.LogText("activate verified channel failed: %v", err)
 		markBailianStep(status, "activate", "failed", message)
 		verificationFailure(status, "activate", message)
@@ -461,6 +558,7 @@ func activateVerifiedBailianChannel(channelID int, status *service.BailianSyncSt
 	snapshot, _ := common.Marshal(map[string]any{
 		"models": len(models), "pricing_verified": len(models),
 		"region": service.BailianRegionOf(channel.GetBaseURL()), "mode": dto.ChannelPricingModeScopedActive,
+		"generation": guard.Generation, "fingerprint": guard.Fingerprint, "snapshot_id": snapshotID,
 	})
 	service.RecordChannelSyncOutcome(
 		channelID, "bailian", time.Now().Unix(), len(models), status.PricingRecords, 0, 0,
@@ -471,6 +569,130 @@ func activateVerifiedBailianChannel(channelID int, status *service.BailianSyncSt
 
 func markBailianStep(status *service.BailianSyncStatus, name, state, message string) {
 	status.Steps[name] = service.BailianSyncStep{Status: state, Message: message, Finished: time.Now().UTC()}
+}
+
+type bailianKeyRef struct {
+	Index       int
+	Key         string
+	Fingerprint string
+}
+
+// enabledBailianKeys enumerates every enabled credential instead of asking the
+// router for one usable key. A channel is only activatable when all of them
+// have the same catalogue permissions.
+func enabledBailianKeys(channel *model.Channel) []bailianKeyRef {
+	if channel == nil {
+		return nil
+	}
+	keys := channel.GetKeys()
+	statusList := channel.ChannelInfo.MultiKeyStatusList
+	getStatus := func(index int) int {
+		if statusList == nil {
+			return common.ChannelStatusEnabled
+		}
+		if status, ok := statusList[index]; ok {
+			return status
+		}
+		return common.ChannelStatusEnabled
+	}
+	out := make([]bailianKeyRef, 0, len(keys))
+	for index, key := range keys {
+		key = strings.TrimSpace(key)
+		if key == "" || getStatus(index) != common.ChannelStatusEnabled {
+			continue
+		}
+		out = append(out, bailianKeyRef{
+			Index:       index,
+			Key:         key,
+			Fingerprint: service.UpstreamAPIKeyFingerprint(key),
+		})
+	}
+	return out
+}
+
+// bailianCatalogSignature digests the authoritative model catalogue returned
+// to one key. It covers model identity, provider/deployment scope, capabilities
+// and published prices, so two keys with different permissions cannot be
+// silently merged into one "complete" catalogue.
+func bailianCatalogSignature(catalog *service.BailianCatalog) string {
+	if catalog == nil {
+		return ""
+	}
+	raw, err := common.Marshal(struct {
+		Total  int                    `json:"total"`
+		Models []service.BailianModel `json:"models"`
+	}{Total: catalog.Total, Models: catalog.Models})
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+func bailianVerificationReason(err error) string {
+	if err == nil {
+		return ""
+	}
+	reason := strings.NewReplacer("\n", " ", "\r", " ").Replace(strings.TrimSpace(err.Error()))
+	if len(reason) > 300 {
+		reason = reason[:300] + "..."
+	}
+	return reason
+}
+
+// verifyBailianKeys probes each enabled key independently and records a safe
+// per-key result. FetchBailianCatalog performs a real authenticated workspace
+// request, so a 401 (bad key), 403 (no workspace permission) or a different
+// model set is detected before the channel can be activated.
+func verifyBailianKeys(ctx context.Context, channel *model.Channel, status *service.BailianSyncStatus, guard model.ChannelActivationGuard) (*service.BailianCatalog, bool) {
+	refs := enabledBailianKeys(channel)
+	if len(refs) == 0 {
+		message := "no enabled API key"
+		markBailianStep(status, "verify_keys", "failed", message)
+		verificationFailure(status, "verify_keys", message)
+		return nil, false
+	}
+	status.KeyVerifications = make([]service.BailianKeyVerification, 0, len(refs))
+	var primary *service.BailianCatalog
+	var baseline string
+	blocked := false
+	for _, ref := range refs {
+		result := service.BailianKeyVerification{
+			Index:          ref.Index,
+			KeyFingerprint: ref.Fingerprint,
+			Status:         "failed",
+			VerifiedAt:     time.Now().UTC(),
+			Generation:     guard.Generation,
+			Fingerprint:    guard.Fingerprint,
+		}
+		catalog, err := service.FetchBailianCatalog(ctx, channel.GetBaseURL(), ref.Key)
+		if err != nil {
+			result.Reason = bailianVerificationReason(err)
+			status.KeyVerifications = append(status.KeyVerifications, result)
+			blocked = true
+			continue
+		}
+		signature := bailianCatalogSignature(catalog)
+		result.Status = "ok"
+		result.ModelCount = len(catalog.Models)
+		result.ModelSetHash = signature
+		status.KeyVerifications = append(status.KeyVerifications, result)
+		if primary == nil {
+			primary = catalog
+			baseline = signature
+		} else if signature != baseline {
+			blocked = true
+		}
+	}
+	if blocked {
+		message := fmt.Sprintf("one or more enabled keys failed authorization or expose a different catalogue (%d keys checked)", len(refs))
+		markBailianStep(status, "verify_keys", "failed", message)
+		verificationFailure(status, "verify_keys", message)
+		return nil, false
+	}
+	message := fmt.Sprintf("%d enabled keys verified with identical catalogue permissions", len(refs))
+	markBailianStep(status, "verify_keys", "ok", message)
+	return primary, true
 }
 
 // syncBailianAfterCreate runs after an Alibaba channel is created. The channel
@@ -534,19 +756,21 @@ func syncBailianAfterCreate(channelID int) {
 	}
 	mark("verify_endpoint", "ok", "")
 
-	// Every enabled key must be usable; a partial key set must not be merged
-	// into a single authoritative authorisation catalogue. GetNextEnabledKey
-	// fails when the multi-key pool has no enabled member.
-	if _, _, keyErr := channel.GetNextEnabledKey(); keyErr != nil {
-		message := keyErr.Error()
-		if strings.TrimSpace(message) == "" {
-			message = "no enabled API key"
-		}
-		mark("verify_keys", "failed", message)
-		verificationFailure(status, "verify_keys", message)
+	guard, guardOK := bailianGuardFromStatus(channelID, status, "verify_config")
+	if !guardOK {
 		return
 	}
-	mark("verify_keys", "ok", "")
+
+	// Every enabled key is probed independently. A partial key set is never
+	// merged into one authoritative catalogue: any 401, 403 or model-set
+	// difference keeps the channel disabled and pending.
+	catalog, keysOK := verifyBailianKeys(ctx, channel, status, guard)
+	if !keysOK {
+		return
+	}
+	if !bailianConfigStillCurrent(channelID, guard, status, "verify_keys") {
+		return
+	}
 
 	// Remember whether the operator picked anything at create time. Catalog
 	// discovery may only seed an empty list; an explicit selection is final.
@@ -576,18 +800,16 @@ func syncBailianAfterCreate(channelID int) {
 	} else {
 		mark("discover_models", "ok", "no models returned")
 	}
-
-	key, _, apiErr := channel.GetNextEnabledKey()
-	if apiErr != nil {
-		message := "no enabled API key"
-		mark("fetch_catalog", "failed", message)
-		verificationFailure(status, "fetch_catalog", message)
-		return
+	// Discovery may legitimately seed an initially empty model list. Rebind the
+	// guard to that task-owned change so it is not mistaken for an operator edit.
+	if status.FailureStep == "" {
+		var rebindOK bool
+		guard, rebindOK = rebindBailianVerification(channelID, guard.Generation, status, "discover_models")
+		if !rebindOK {
+			return
+		}
 	}
-	catalog, err := service.FetchBailianCatalog(ctx, channel.GetBaseURL(), strings.TrimSpace(key))
-	if err != nil {
-		mark("fetch_catalog", "failed", err.Error())
-		verificationFailure(status, "fetch_catalog", err.Error())
+	if !bailianConfigStillCurrent(channelID, guard, status, "fetch_catalog") {
 		return
 	}
 	catalog.ChannelID = channelID
@@ -634,6 +856,16 @@ func syncBailianAfterCreate(channelID int) {
 	status.CatalogModels = len(catalog.Models)
 	status.ReferencePrices = len(catalog.ReferencePrice)
 	mark("fetch_catalog", "ok", "")
+	if status.FailureStep == "" {
+		var mergeRebindOK bool
+		guard, mergeRebindOK = rebindBailianVerification(channelID, guard.Generation, status, "merge_catalog_models")
+		if !mergeRebindOK {
+			return
+		}
+	}
+	if !bailianConfigStillCurrent(channelID, guard, status, "apply_metadata") {
+		return
+	}
 
 	result, err := service.ApplyBailianCatalog(catalog, channel.GetModels())
 	if err != nil {
@@ -662,7 +894,18 @@ func syncBailianAfterCreate(channelID int) {
 	// Only activate when every earlier step succeeded; a partial price write
 	// or a failed metadata apply must never enable the channel.
 	if status.FailureStep == "" {
-		activateVerifiedBailianChannel(channelID, status)
+		if !bailianConfigStillCurrent(channelID, guard, status, "apply_prices") {
+			return
+		}
+		snapshotID, snapshotErr := model.ChannelBailianPriceSnapshotID(channelID, channel.GetModels())
+		if snapshotErr != nil {
+			message := "price snapshot verification failed: " + snapshotErr.Error()
+			mark("apply_prices", "failed", message)
+			verificationFailure(status, "apply_prices", message)
+			return
+		}
+		guard.SnapshotID = snapshotID
+		activateVerifiedBailianChannel(channelID, status, guard)
 	}
 }
 
@@ -761,7 +1004,17 @@ func syncBailianPricingAfterUpdate(channelID int) {
 			ChannelID: channelID,
 			Steps:     map[string]service.BailianSyncStep{},
 		}
-		activateVerifiedBailianChannel(channelID, activationStatus)
+		state := model.ChannelVerificationStateOf(channel)
+		guard := model.ChannelActivationGuard{Generation: state.Generation, Fingerprint: state.Fingerprint}
+		snapshotID, snapshotErr := model.ChannelBailianPriceSnapshotID(channelID, channel.GetModels())
+		if snapshotErr != nil {
+			message := "price snapshot verification failed: " + snapshotErr.Error()
+			markBailianStep(activationStatus, "activate", "failed", message)
+			verificationFailure(activationStatus, "activate", message)
+		} else {
+			guard.SnapshotID = snapshotID
+			activateVerifiedBailianChannel(channelID, activationStatus, guard)
+		}
 		_ = service.UpdateBailianSyncStatus(channelID, func(status *service.BailianSyncStatus) {
 			for name, step := range activationStatus.Steps {
 				status.Steps[name] = step

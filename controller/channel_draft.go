@@ -245,6 +245,19 @@ func CreateChannelDraft(c *gin.Context) {
 		UpstreamModelUpdateCheckEnabled:    true,
 		UpstreamModelUpdateAutoSyncEnabled: true,
 	}
+	if req.Type == constant.ChannelTypeAli && service.IsBailianBaseURL(baseURL) {
+		probe := model.Channel{
+			Type:    req.Type,
+			Key:     key,
+			BaseURL: &baseURL,
+			Models:  strings.TrimSpace(req.Models),
+		}
+		other.BailianVerification = &dto.ChannelVerificationState{
+			Generation:  1,
+			Fingerprint: model.ChannelConfigFingerprint(&probe),
+			Status:      dto.ChannelVerificationPending,
+		}
+	}
 	raw, err := common.Marshal(other)
 	if err != nil {
 		common.ApiError(c, err)

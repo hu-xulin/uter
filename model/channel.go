@@ -2,8 +2,10 @@ package model
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"database/sql/driver"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -554,7 +556,112 @@ func BatchInsertChannelsAsDisabled(channels []Channel) error {
 // mode and abilities are committed together; a partial activation never reaches
 // the cache or the request router.
 func ActivateVerifiedUterAPIChannel(channelID int, settings string) error {
-	return activateVerifiedChannel(channelID, settings)
+	return activateVerifiedChannel(channelID, settings, nil)
+}
+
+// ChannelActivationGuard binds an activation attempt to the exact
+// configuration and price snapshot that was verified. All three fields are
+// checked again inside the activation transaction, so a delayed task cannot
+// activate a channel whose key, workspace, region, endpoint, models or prices
+// changed after verification started.
+type ChannelActivationGuard struct {
+	Generation  int64
+	Fingerprint string
+	SnapshotID  string
+}
+
+type channelVerificationEnvelope struct {
+	BailianVerification *dto.ChannelVerificationState `json:"bailian_verification,omitempty"`
+}
+
+func channelVerificationState(raw string) dto.ChannelVerificationState {
+	var envelope channelVerificationEnvelope
+	if strings.TrimSpace(raw) == "" || common.UnmarshalJsonStr(raw, &envelope) != nil || envelope.BailianVerification == nil {
+		return dto.ChannelVerificationState{}
+	}
+	return *envelope.BailianVerification
+}
+
+// ChannelVerificationStateOf reads the durable verification guard of a
+// channel. It is a pure parse: unlike GetOtherSettings it never writes back
+// to the database, so it is safe to call from a read-only verification path.
+func ChannelVerificationStateOf(channel *Channel) dto.ChannelVerificationState {
+	if channel == nil {
+		return dto.ChannelVerificationState{}
+	}
+	return channelVerificationState(channel.OtherSettings)
+}
+
+// ChannelConfigFingerprint hashes the configuration that determines a
+// Bailian catalog and its price identity. The API key is hashed, never stored;
+// the returned value is safe to persist in an ordinary option row.
+func ChannelConfigFingerprint(channel *Channel) string {
+	if channel == nil {
+		return ""
+	}
+	payload, err := common.Marshal(struct {
+		Key    string `json:"key"`
+		Base   string `json:"base"`
+		Models string `json:"models"`
+	}{
+		Key:    strings.TrimSpace(channel.Key),
+		Base:   strings.TrimSpace(channel.GetBaseURL()),
+		Models: strings.TrimSpace(channel.Models),
+	})
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:])
+}
+
+// ChannelBailianPriceSnapshotID hashes the exact channel-scoped prices that
+// were verified for activation. A model without a configured internal price
+// makes the snapshot invalid, so "no price" can never be mistaken for a
+// verified zero-cost row.
+func ChannelBailianPriceSnapshotID(channelID int, models []string) (string, error) {
+	return channelBailianPriceSnapshotID(DB, channelID, models)
+}
+
+func channelBailianPriceSnapshotID(tx *gorm.DB, channelID int, models []string) (string, error) {
+	if tx == nil || channelID <= 0 {
+		return "", fmt.Errorf("channel id is required")
+	}
+	type priceRow struct {
+		ModelName       string `gorm:"column:model_name"`
+		PricingStatus   string `gorm:"column:pricing_status"`
+		InternalPricing string `gorm:"column:internal_pricing"`
+		UpdatedAt       int64  `gorm:"column:updated_at"`
+	}
+	var rows []priceRow
+	if err := tx.Model(&ChannelModelPricing{}).
+		Where("channel_id = ?", channelID).
+		Select("model_name, pricing_status, internal_pricing, updated_at").
+		Scan(&rows).Error; err != nil {
+		return "", err
+	}
+	byModel := make(map[string]priceRow, len(rows))
+	for _, row := range rows {
+		byModel[row.ModelName] = row
+	}
+	parts := make([]string, 0, len(models))
+	for _, model := range models {
+		model = strings.TrimSpace(model)
+		if model == "" {
+			continue
+		}
+		row, ok := byModel[model]
+		if !ok || row.PricingStatus != ChannelPricingStatusConfigured || strings.TrimSpace(row.InternalPricing) == "" {
+			return "", fmt.Errorf("model %s has no verified channel-scoped price", model)
+		}
+		parts = append(parts, fmt.Sprintf("%s|%s|%s|%d", model, row.PricingStatus, row.InternalPricing, row.UpdatedAt))
+	}
+	if len(parts) == 0 {
+		return "", fmt.Errorf("no models available for price verification")
+	}
+	slices.Sort(parts)
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\n")))
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // ActivateVerifiedBailianChannel is the single atomic activation boundary for
@@ -562,17 +669,25 @@ func ActivateVerifiedUterAPIChannel(channelID int, settings string) error {
 // key, the regional catalogue, official and channel prices, the derived Uter
 // sale price and per-model billing capability first. Status, pricing mode and
 // abilities are committed in one transaction, so a partially activated channel
-// can never be observed by the request router. The settings payload must carry
-// PricingMode=CHANNEL_SCOPED_ACTIVE; passing an empty or pending payload is
-// rejected to keep the gate fail-closed.
-func ActivateVerifiedBailianChannel(channelID int, settings string) error {
-	if !strings.Contains(strings.ToUpper(settings), "CHANNEL_SCOPED_ACTIVE") {
+// can never be observed by the request router. The guard must match the
+// persisted generation, configuration fingerprint and price snapshot; a stale
+// task is rejected even if it carries an ACTIVE settings payload.
+func ActivateVerifiedBailianChannel(channelID int, settings string, guard ChannelActivationGuard) error {
+	if !strings.Contains(strings.ToUpper(settings), dto.ChannelPricingModeScopedActive) {
 		return fmt.Errorf("bailian activation requires active channel-scoped pricing mode")
 	}
-	return activateVerifiedChannel(channelID, settings)
+	if guard.Generation <= 0 || strings.TrimSpace(guard.Fingerprint) == "" || strings.TrimSpace(guard.SnapshotID) == "" {
+		return fmt.Errorf("bailian activation requires a verification guard")
+	}
+	payload := channelVerificationState(settings)
+	if payload.Generation != guard.Generation || payload.Fingerprint != guard.Fingerprint ||
+		payload.SnapshotID != guard.SnapshotID || payload.Status != dto.ChannelVerificationActive {
+		return fmt.Errorf("bailian activation settings do not match the verification guard")
+	}
+	return activateVerifiedChannel(channelID, settings, &guard)
 }
 
-func activateVerifiedChannel(channelID int, settings string) error {
+func activateVerifiedChannel(channelID int, settings string, guard *ChannelActivationGuard) error {
 	if channelID <= 0 {
 		return fmt.Errorf("channel id is required")
 	}
@@ -589,9 +704,38 @@ func activateVerifiedChannel(channelID int, settings string) error {
 	}()
 
 	var channel Channel
-	if err := tx.First(&channel, "id = ?", channelID).Error; err != nil {
+	query := tx.Where("id = ?", channelID)
+	if common.UsingMainDatabase(common.DatabaseTypeMySQL) || common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		query = query.Clauses(clause.Locking{Strength: "UPDATE"})
+	}
+	if err := query.First(&channel).Error; err != nil {
 		tx.Rollback()
 		return err
+	}
+	if guard != nil {
+		if channel.Type != constant.ChannelTypeAli {
+			tx.Rollback()
+			return fmt.Errorf("bailian activation rejected: channel type is not Bailian")
+		}
+		if channel.Status != common.ChannelStatusUnknown {
+			tx.Rollback()
+			return fmt.Errorf("bailian activation rejected: channel is no longer pending verification")
+		}
+		state := channelVerificationState(channel.OtherSettings)
+		if state.Generation != guard.Generation || state.Fingerprint != guard.Fingerprint ||
+			strings.TrimSpace(state.Fingerprint) == "" {
+			tx.Rollback()
+			return fmt.Errorf("bailian activation rejected: verification generation or fingerprint changed")
+		}
+		if state.Status != dto.ChannelVerificationPending && state.Status != dto.ChannelVerificationVerified {
+			tx.Rollback()
+			return fmt.Errorf("bailian activation rejected: verification snapshot is not valid")
+		}
+		snapshotID, err := channelBailianPriceSnapshotID(tx, channelID, channel.GetModels())
+		if err != nil || snapshotID != guard.SnapshotID {
+			tx.Rollback()
+			return fmt.Errorf("bailian activation rejected: verified price snapshot changed")
+		}
 	}
 	updates := map[string]any{"status": common.ChannelStatusEnabled}
 	if strings.TrimSpace(settings) != "" {

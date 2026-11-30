@@ -1065,6 +1065,19 @@ func AddChannel(c *gin.Context) {
 	}
 	ids := make([]int, len(channels))
 	for i := range channels {
+		if channels[i].Type == constant.ChannelTypeAli && service.IsBailianBaseURL(channels[i].GetBaseURL()) {
+			// Bind the first verification attempt to the exact submitted config.
+			// The async task re-checks this generation/fingerprint before every
+			// write and again inside the atomic activation transaction.
+			settings := channels[i].GetOtherSettings()
+			settings.PricingMode = dto.ChannelPricingModeScopedPending
+			settings.BailianVerification = &dto.ChannelVerificationState{
+				Generation:  1,
+				Fingerprint: model.ChannelConfigFingerprint(&channels[i]),
+				Status:      dto.ChannelVerificationPending,
+			}
+			channels[i].SetOtherSettings(settings)
+		}
 		batch := []model.Channel{channels[i]}
 		var err error
 		if channels[i].Type == constant.ChannelTypeUterAPI ||
@@ -1648,6 +1661,16 @@ func UpdateChannel(c *gin.Context) {
 		bailianEditPending = true
 		settings := channel.GetOtherSettings()
 		settings.PricingMode = dto.ChannelPricingModeScopedPending
+		previous := model.ChannelVerificationStateOf(originChannel)
+		generation := time.Now().UnixMilli()
+		if generation <= previous.Generation {
+			generation = previous.Generation + 1
+		}
+		settings.BailianVerification = &dto.ChannelVerificationState{
+			Generation:  generation,
+			Fingerprint: model.ChannelConfigFingerprint(&channel.Channel),
+			Status:      dto.ChannelVerificationPending,
+		}
 		channel.SetOtherSettings(settings)
 	}
 	// Uter Route treats an upstream address change as a supplier change, but a

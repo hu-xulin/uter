@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"sync"
@@ -362,13 +364,20 @@ func bailianUpstreamChannels() []*model.Channel {
 	return out
 }
 
-// bailianChannelFingerprint binds a saved sync snapshot to the key and region
+// bailianChannelFingerprint binds a saved sync snapshot to the configuration
 // that produced it. An in-flight sync that started before an edit must not
-// overwrite a newer snapshot with stale prices.
+// overwrite a newer snapshot with stale prices. The API key is represented by
+// an irreversible SHA-256 fingerprint only — this option is an ordinary,
+// non-secret row and must never carry plaintext credentials.
 type bailianChannelFingerprint struct {
-	Key    string `json:"key"`
-	Base   string `json:"base"`
-	Models string `json:"models"`
+	KeyFingerprint string `json:"key_fingerprint"`
+	Base           string `json:"base"`
+	Models         string `json:"models"`
+}
+
+func bailianChannelKeyFingerprint(key string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(key)))
+	return hex.EncodeToString(sum[:])
 }
 
 func bailianChannelFingerprintOf(channel *model.Channel) bailianChannelFingerprint {
@@ -376,9 +385,9 @@ func bailianChannelFingerprintOf(channel *model.Channel) bailianChannelFingerpri
 		return bailianChannelFingerprint{}
 	}
 	return bailianChannelFingerprint{
-		Key:    strings.TrimSpace(channel.Key),
-		Base:   strings.TrimSpace(channel.GetBaseURL()),
-		Models: strings.TrimSpace(channel.Models),
+		KeyFingerprint: bailianChannelKeyFingerprint(channel.Key),
+		Base:           strings.TrimSpace(channel.GetBaseURL()),
+		Models:         strings.TrimSpace(channel.Models),
 	}
 }
 
