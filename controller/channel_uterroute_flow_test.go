@@ -58,6 +58,10 @@ func setupUterRouteFlowTestDB(t *testing.T) *gorm.DB {
 		&model.AuditLog{}, &model.SystemTask{},
 	))
 	t.Cleanup(func() {
+		// Join any background re-verification started by an edit before this
+		// isolated database is closed. Without the join, an async task can be
+		// still writing while the next test swaps the global DB handle.
+		controllerBackgroundTasks.wait()
 		if sqlDB, e := db.DB(); e == nil {
 			_ = sqlDB.Close()
 		}
