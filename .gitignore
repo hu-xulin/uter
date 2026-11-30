@@ -94,3 +94,14 @@ _reports/
 
 # Go 覆盖率产物（`go test -coverprofile=coverage.out` 生成，非源码）
 /coverage.out
+
+# 数据库救援快照目录：含真实用户数据（DB + -wal/-shm），本机状态不入库
+.db-rescue/
+
+# Playwright 登录页快照（与 home.yaml / signin.yaml 同类，调试快照非测试基准）
+um-login.yaml
+
+# Playwright 测试运行产物（报告/追踪/blob，运行时生成，非源码）
+test-results/
+playwright-report/
+blob-report/
