@@ -21,7 +21,7 @@
 | ---- | ---------------------------------------------- | ----------------------------------------------------------------------------------- |
 | A    | 鉴权页用**专用只读测试账号**，不复用 Root 超管 | Root 凭据明文只在 gitignore 的 `.workbuddy/` 下，项目红线禁止其流入代码/文档/自动化 |
 | B    | **双轨并存**，第一轨不废弃                     | 第一轨秒级可高频执行，第二轨慢但覆盖真实页面                                        |
-| C    | **不接 CI**，仅开发机手动执行                  | 像素基线依赖本机字体渲染与 GPU 合成，跨 OS 随机红灯；门禁假红比没有门禁更糟         |
+| C    | **不进入通用跨平台前端 Job；由 UAP CI 在 Intel macOS 执行** | UAP governance Job 使用 `macos-15-intel` 并断言 `x86_64`；禁止自动更新快照，差异必须逐项审查 |
 | D    | 安装 `@playwright/test` + 下载 Chromium 二进制 | 固定浏览器版本，避免系统 Chrome 自动更新导致基线漂移                                |
 
 CI 上的设计令牌门禁维持 `--strict`（`bun run lint:design:strict`），与视觉回归无关、不受本轨影响。
@@ -38,6 +38,12 @@ VISUAL_BASE_URL=http://localhost:<端口> bun run test:visual:e2e
 ```
 
 默认目标 `http://localhost:3000`（Go 内嵌产物）。基线反映的是**最近一次构建**的外观。
+
+CI 由 `.github/workflows/ci.yml` 的 UAP governance Job 显式运行同一 Playwright 配置：
+在 `macos-15-intel` 上断言 `x86_64`，构建前端后启动使用临时 SQLite 的隔离 Go 服务，
+并通过 `VISUAL_BASE_URL` 指向该服务。鉴权场景只有在专用测试凭据可用时才能执行；
+缺少凭据或隔离条件时必须保留 BLOCKED / SKIPPED，不得计为 PASS。CI 与本机均禁止
+隐式更新快照；任何基线变更都必须单独生成、审查并提交。
 
 > ⚠ **端口陷阱**：本机 `:3200` 可能是 **uter-cs 智能客服**的 dev server——它也有登录页
 > （标题「智能客服中枢」、端点 `/api/auth/login`、独立的用户库），与 uter 毫无关系。
