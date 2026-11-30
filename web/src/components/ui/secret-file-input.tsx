@@ -254,6 +254,9 @@ export function SecretFileInput({
               variant='ghost'
               size='sm'
               disabled={disabled || isRevealing}
+              // §19 规则 8：揭示态必须可读。掩码凭证由受控 revealedValue 决定，
+              // 本地明文预览由 revealed 决定；两者都映射到 aria-pressed。
+              aria-pressed={isMasked && onReveal ? isUncovered : revealed}
               onClick={() => {
                 if (isMasked && onReveal) {
                   if (isUncovered) onHide?.()

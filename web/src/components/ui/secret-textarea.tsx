@@ -150,6 +150,8 @@ export function SecretTextarea({
                 ? t('Hide secret')
                 : t('Reveal secret')
           }
+          // §19 规则 8：揭示态必须可读，true = 明文当前可见。
+          aria-pressed={isUncovered}
           className='text-muted-foreground hover:text-foreground absolute top-3 right-2 size-5 disabled:opacity-60'
         >
           {isRevealing ? (

@@ -63,6 +63,8 @@ export function PasswordInput({
         className='text-muted-foreground absolute end-1 top-1/2 -translate-y-1/2 rounded-md'
         onClick={() => setShowPassword((prev) => !prev)}
         aria-label={t('Toggle password visibility')}
+        // §19 规则 8：切换按钮必须暴露当前状态，true = 明文已揭示。
+        aria-pressed={showPassword}
       >
         {showPassword ? (
           <Eye className='size-4.5' aria-hidden='true' />
