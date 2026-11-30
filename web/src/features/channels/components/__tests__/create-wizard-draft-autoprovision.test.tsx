@@ -97,6 +97,22 @@ test('选定渠道类型后自动创建草稿渠道，仅创建一次', async ()
   })
 })
 
+test('自动创建的草稿请求携带非空幂等键（跨刷新重试可复用草稿）', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user)
+
+  await waitFor(() => {
+    expectOneDraftCall()
+  })
+  const draftCall = mocks.postSpy.mock.calls.find(
+    (call: unknown[]) => call[0] === '/api/channel/draft'
+  )
+  expect(draftCall).toBeDefined()
+  const body = draftCall?.[1] as Record<string, unknown>
+  expect(typeof body.idempotency_key).toBe('string')
+  expect((body.idempotency_key as string).length).toBeGreaterThan(0)
+})
+
 test('草稿就绪后自动更新步骤的定时控件可编辑', async () => {
   const user = userEvent.setup()
   await openOpenAiWizard(user)

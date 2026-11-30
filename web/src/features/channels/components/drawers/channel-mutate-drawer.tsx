@@ -588,6 +588,12 @@ export function ChannelMutateDrawer({
   const [draftChannelId, setDraftChannelId] = useState<number | null>(null)
   const draftChannelIdRef = useRef<number | null>(null)
   const draftPromiseRef = useRef<Promise<number> | null>(null)
+  // One stable key per draft session. The backend reuses an existing draft
+  // carrying the same key, so a remount/retry cannot produce duplicate drafts.
+  const draftIdempotencyKeyRef = useRef<string | null>(null)
+  if (draftIdempotencyKeyRef.current === null) {
+    draftIdempotencyKeyRef.current = crypto.randomUUID()
+  }
   // Draft creation is part of the normal flow, so its progress and failure are
   // surfaced inline instead of asking the operator to trigger it.
   const [draftSetupState, setDraftSetupState] = useState<
@@ -606,6 +612,7 @@ export function ChannelMutateDrawer({
       setDraftChannelId(null)
       draftChannelIdRef.current = null
       draftPromiseRef.current = null
+      draftIdempotencyKeyRef.current = crypto.randomUUID()
       draftProviderRef.current = null
       setDraftSetupState('idle')
       setDraftSetupError(null)
@@ -1778,6 +1785,7 @@ export function ChannelMutateDrawer({
           values.multi_key_mode === 'multi_to_single'
             ? values.multi_key_type
             : undefined,
+        idempotency_key: draftIdempotencyKeyRef.current ?? undefined,
       }
       const existing = draftChannelIdRef.current
       if (existing) {

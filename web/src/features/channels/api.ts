@@ -1344,6 +1344,7 @@ export async function createChannelDraft(payload: {
   group?: string
   mode?: 'single' | 'batch' | 'multi_to_single'
   multi_key_mode?: 'random' | 'polling'
+  idempotency_key?: string
 }): Promise<{ success: boolean; message?: string; data?: { id: number } }> {
   const res = await api.post(
     '/api/channel/draft',
