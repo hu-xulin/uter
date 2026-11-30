@@ -1,0 +1,34 @@
+[UAP] PASS (exit 0) — test: 20 test files passed, exit_code=0
+{
+  "generated_at": "2026-11-30T08:52:37.043Z",
+  "mode": "all",
+  "test_files": [
+    ".uap/tests/architecture-adr-traceability.test.mjs",
+    ".uap/tests/ci-workflow-evidence.test.mjs",
+    ".uap/tests/deployment-drill-classification.test.mjs",
+    ".uap/tests/execution-identity-race.test.mjs",
+    ".uap/tests/execution-lifecycle.test.mjs",
+    ".uap/tests/final-acceptance-capabilities.test.mjs",
+    ".uap/tests/final-acceptance-negative.test.mjs",
+    ".uap/tests/final-remediation-regression.test.mjs",
+    ".uap/tests/independent-repair-review.test.mjs",
+    ".uap/tests/phase2-requirement-verification.test.mjs",
+    ".uap/tests/phase2-security-negative.test.mjs",
+    ".uap/tests/real-code-repair-boundaries.test.mjs",
+    ".uap/tests/real-repair-e2e.test.mjs",
+    ".uap/tests/requirement-behavior-suite.test.mjs",
+    ".uap/tests/requirement-honesty.test.mjs",
+    ".uap/tests/runtime.test.mjs",
+    ".uap/tests/status-consistency.test.mjs",
+    ".uap/tests/status-snapshot.test.mjs",
+    ".uap/tests/test-collector.test.mjs",
+    ".uap/tests/worktree-fingerprint-exclusions.test.mjs"
+  ],
+  "command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/architecture-adr-traceability.test.mjs .uap/tests/ci-workflow-evidence.test.mjs .uap/tests/deployment-drill-classification.test.mjs .uap/tests/execution-identity-race.test.mjs .uap/tests/execution-lifecycle.test.mjs .uap/tests/final-acceptance-capabilities.test.mjs .uap/tests/final-acceptance-negative.test.mjs .uap/tests/final-remediation-regression.test.mjs .uap/tests/independent-repair-review.test.mjs .uap/tests/phase2-requirement-verification.test.mjs .uap/tests/phase2-security-negative.test.mjs .uap/tests/real-code-repair-boundaries.test.mjs .uap/tests/real-repair-e2e.test.mjs .uap/tests/requirement-behavior-suite.test.mjs .uap/tests/requirement-honesty.test.mjs .uap/tests/runtime.test.mjs .uap/tests/status-consistency.test.mjs .uap/tests/status-snapshot.test.mjs .uap/tests/test-collector.test.mjs .uap/tests/worktree-fingerprint-exclusions.test.mjs",
+  "exit_code": 0,
+  "timed_out": false,
+  "duration_ms": 560733,
+  "failed_tests": [],
+  "stdout_tail": "   duration_ms: 201.135626\n      type: 'test'\n      ...\n    1..1\nok 109 - 类别6 任务创建\n  ---\n  duration_ms: 201.366687\n  type: 'suite'\n  ...\n# Subtest: 类别7 依赖调度\n    # Subtest: topologicalLevels() 对 DAG 返回正确层级\n    ok 1 - topologicalLevels() 对 DAG 返回正确层级\n      ---\n      duration_ms: 0.743149\n      type: 'test'\n      ...\n    # Subtest: 有环时 detectCycle 返回环信息；registryIntegrity 的 dependencies_acyclic 判 FAIL\n    ok 2 - 有环时 detectCycle 返回环信息；registryIntegrity 的 dependencies_acyclic 判 FAIL\n      ---\n      duration_ms: 13.92864\n      type: 'test'\n      ...\n    1..2\nok 110 - 类别7 依赖调度\n  ---\n  duration_ms: 14.918431\n  type: 'suite'\n  ...\n# Subtest: 类别8 并行执行\n    # Subtest: MAX_CONCURRENCY=4；第 5 个并发与重叠写集均抛 ResourceConflictError\n    ok 1 - MAX_CONCURRENCY=4；第 5 个并发与重叠写集均抛 ResourceConflictError\n      ---\n      duration_ms: 5.183159\n      type: 'test'\n      ...\n    # Subtest: runGraph() 按层级并行并检测重叠写集冲突\n    ok 2 - runGraph() 按层级并行并检测重叠写集冲突\n      ---\n      duration_ms: 5.111582\n      type: 'test'\n      ...\n    1..2\nok 111 - 类别8 并行执行\n  ---\n  duration_ms: 10.429348\n  type: 'suite'\n  ...\n# Subtest: 类别9 中断恢复\n    # Subtest: simulateInterruption 起独立进程在 step2 崩溃(exit 7)；recover 后 SUCCEEDED、已完成步骤不重复、写 2 条证据\n    ok 1 - simulateInterruption 起独立进程在 step2 崩溃(exit 7)；recover 后 SUCCEEDED、已完成步骤不重复、写 2 条证据\n      ---\n      duration_ms: 25215.042612\n      type: 'test'\n      ...\n    1..1\nok 112 - 类别9 中断恢复\n  ---\n  duration_ms: 25215.160439\n  type: 'suite'\n  ...\n# Subtest: 类别10 重试上限\n    # Subtest: MAX_RETRIES===2；前两次抛错第三次成功时 attempts===3；永远抛错仍 attempts===3 且任务不 SUCCEEDED\n    ok 1 - MAX_RETRIES===2；前两次抛错第三次成功时 attempts===3；永远抛错仍 attempts===3 且任务不 SUCCEEDED\n      ---\n      duration_ms: 18070.502058\n      type: 'test'\n      ...\n    1..1\nok 113 - 类别10 重试上限\n  ---\n  duration_ms: 18070.709438\n  type: 'suite'\n  ...\n# Subtest: 类别11 执行器/验证器映射\n    # Subtest: executorResult 强制 validation_results=[]；assertExecutorResult 拒绝自报非空 validation_results\n    ok 1 - executorResult 强制 validation_results=[]；assertExecutorResult 拒绝自报非空 validation_results\n      ---\n      duration_ms: 1.366668\n      type: 'test'\n      ...\n    # Subtest: validatorResult 在 executed=false / exit_code!==0 / BLOCKER finding 时把 PASS 降为 FAIL\n    ok 2 - validatorResult 在 executed=false / exit_code!==0 / BLOCKER finding 时把 PASS 降为 FAIL\n      ---\n      duration_ms: 0.450869\n      type: 'test'\n      ...\n    1..2\nok 114 - 类别11 执行器/验证器映射\n  ---\n  duration_ms: 2.049621\n  type: 'suite'\n  ...\n# Subtest: 类别12 证据完整性\n    # Subtest: record 生成 content_hash 且 verify 通过；同 ID 二次写入抛错；redact 脱敏 token\n    ok 1 - record 生成 content_hash 且 verify 通过；同 ID 二次写入抛错；redact 脱敏 token\n      ---\n      duration_ms: 6605.977206\n      type: 'test'\n      ...\n    1..1\nok 115 - 类别12 证据完整性\n  ---\n  duration_ms: 6606.109605\n  type: 'suite'\n  ...\n# Subtest: 类别13 工作流端到端\n    # Subtest: listWorkflows() 为 7 个；stepExecutor 对 validate_environment 返回真实工具链版本与 exit_code\n    ok 1 - listWorkflows() 为 7 个；stepExecutor 对 validate_environment 返回真实工具链版本与 exit_code\n      ---\n      duration_ms: 3265.608434\n      type: 'test'\n      ...\n    # Subtest: runWorkflow(uap-financial-verification) 返回含 evidence 的 run 记录，state 与内部证据一致\n    ok 2 - runWorkflow(uap-financial-verification) 返回含 evidence 的 run 记录，state 与内部证据一致\n      ---\n      duration_ms: 71330.656106\n      type: 'test'\n      ...\n    1..2\nok 116 - 类别13 工作流端到端\n  ---\n  duration_ms: 74596.471334\n  type: 'suite'\n  ...\n# Subtest: 类别14 安全边界\n    # Subtest: 12 个 mustDeny 权限组全为 deny；配置无 AES/UAES 引用；COMMAND_ALLOWLIST 不含 curl\n    ok 1 - 12 个 mustDeny 权限组全为 deny；配置无 AES/UAES 引用；COMMAND_ALLOWLIST 不含 curl\n      ---\n      duration_ms: 19.432773\n      type: 'test'\n      ...\n    1..1\nok 117 - 类别14 安全边界\n  ---\n  duration_ms: 19.593067\n  type: 'suite'\n  ...\n# Subtest:
+… (truncated; use --json for full output)
+evidence: UAP-EV-20261130085243-763c603f

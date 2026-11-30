@@ -1,0 +1,16 @@
+[UAP] BLOCKED (exit 2) — validate: 1/32 validators BLOCKED/NOT_EXECUTED
+{
+  "mode": "all",
+  "total": 32,
+  "pass": 31,
+  "fail": 0,
+  "blocked": 1,
+  "failures": [
+    {
+      "validator_id": "cross_platform.web_integrity",
+      "status": "BLOCKED",
+      "summary": "cross_platform.web_integrity 实检: web_build_config=PASS(node 子进程统计 web/src .ts/.tsx=1783 个; scripts.build=true scripts.build:check=true; 仅结构核验，不代表构建执行成功); web_tests_config=PASS(scripts.test=true scripts.typecheck=true; web/src 测试文件=431 个; 仅结构核验，不代表测试执行成功); build_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: BUILD-RESULTS.execution_id=UAP-EXEC-20261130065203-c8289d69 current=UAP-EXEC-20261130084034-acae46cb; 不得判 PASS); test_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: TEST-RUNS 无绑定当前批次 UAP-EXEC-20261130084034-acae46cb @ 4e27ea8141d5aa40b27e06ecaaadbbcd92efd802 的记录; 不得判 PASS); route_integrity=PASS(routeTree 生成文件=1; @tanstack/react-router 依赖=true; web/src 存在=true) | registryIntegrity 37/37 checks / 0 findings | evidence_refs 13770 个 | 配置检查仅核对源码/脚本结构；build_execution 与 test_execution 必须读取绑定当前 execution_id/HEAD/指纹的真实执行证据，缺失即 BLOCKED"
+    }
+  ]
+}
+evidence: UAP-EV-20261130084243-ba8b33d4

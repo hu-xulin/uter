@@ -1,0 +1,1154 @@
+{
+  "generated_at": "2026-11-30T08:33:00Z",
+  "git_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+  "summary": {
+    "total_core_files": 160,
+    "specifications": 32,
+    "runtime_components": 11,
+    "validators": 11,
+    "engines": 12,
+    "tools": 30,
+    "tests": 25,
+    "schemas": 7,
+    "config_yaml": 7,
+    "evidence_runtime_artifacts": 13706,
+    "state_artifacts": 32,
+    "report_artifacts": 135
+  },
+  "entry_points_and_ci": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".github/workflows/ci.yml",
+    "uap",
+    "scripts/verify-all.sh"
+  ],
+  "classification": {
+    "A_correct_current": "规范层32份+配置层8份+运行时10组件+执行引擎10个+验证层32个+证据/状态引擎",
+    "B_needs_completion": "证据绑定链（tests/validators/build 结果未绑定当前 execution）",
+    "C_outdated": "历史报告/卡片绑定旧 HEAD（属运行时产物，应重生成而非手工改）",
+    "I_missing": "Requirement evidence records 409/538 缺失",
+    "J_unverified": "3 个 P1 校验器缺陷(adr/web/consistency)需根因修复"
+  },
+  "assets": [
+    {
+      "path": ".uap/README.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "README.md"
+    },
+    {
+      "path": ".uap/SPECIFICATION-INDEX.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "SPECIFICATION-INDEX.md"
+    },
+    {
+      "path": ".uap/VERSION",
+      "type": "version",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "VERSION"
+    },
+    {
+      "path": ".uap/agents/UAP-03-001-AGENT-ARCHITECTURE.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-03-001",
+      "category": "agents"
+    },
+    {
+      "path": ".uap/agents/UAP-03-002-AGENT-EXECUTION.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-03-002",
+      "category": "agents"
+    },
+    {
+      "path": ".uap/agents/UAP-03-003-AGENT-COLLABORATION.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-03-003",
+      "category": "agents"
+    },
+    {
+      "path": ".uap/agents/UAP-03-004-AGENT-RECOVERY.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-03-004",
+      "category": "agents"
+    },
+    {
+      "path": ".uap/architecture/UAP-02-001-SYSTEM-ARCHITECTURE.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-02-001",
+      "category": "architecture"
+    },
+    {
+      "path": ".uap/architecture/UAP-02-002-API-AND-DATABASE.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-02-002",
+      "category": "architecture"
+    },
+    {
+      "path": ".uap/architecture/UAP-02-003-TECHNICAL-DECISIONS.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-02-003",
+      "category": "architecture"
+    },
+    {
+      "path": ".uap/bin/uap-real-repair.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "bin"
+    },
+    {
+      "path": ".uap/bin/uap.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "bin"
+    },
+    {
+      "path": ".uap/config/agent-registry.yaml",
+      "type": "config-yaml",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "config"
+    },
+    {
+      "path": ".uap/config/deployment-authorization.json",
+      "type": "config-json",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "config"
+    },
+    {
+      "path": ".uap/config/execution-mapping.yaml",
+      "type": "config-yaml",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "config"
+    },
+    {
+      "path": ".uap/config/permission-policy.yaml",
+      "type": "config-yaml",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "config"
+    },
+    {
+      "path": ".uap/config/requirement-probes.yaml",
+      "type": "config-yaml",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "config"
+    },
+    {
+      "path": ".uap/config/specification-registry.yaml",
+      "type": "config-yaml",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "config"
+    },
+    {
+      "path": ".uap/config/validator-registry.yaml",
+      "type": "config-yaml",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "config"
+    },
+    {
+      "path": ".uap/config/workflow-registry.yaml",
+      "type": "config-yaml",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "config"
+    },
+    {
+      "path": ".uap/core/UAP-00-001-CORE-ARCHITECTURE.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-00-001",
+      "category": "core"
+    },
+    {
+      "path": ".uap/core/UAP-00-002-AUTONOMOUS-EXECUTION.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-00-002",
+      "category": "core"
+    },
+    {
+      "path": ".uap/core/UAP-00-003-SECURITY-BOUNDARY.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-00-003",
+      "category": "core"
+    },
+    {
+      "path": ".uap/core/UAP-00-004-EVIDENCE-AND-STATE.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-00-004",
+      "category": "core"
+    },
+    {
+      "path": ".uap/cross-platform/UAP-07-001-WEB-ENGINEERING.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-07-001",
+      "category": "cross-platform"
+    },
+    {
+      "path": ".uap/cross-platform/UAP-07-002-H5-ENGINEERING.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-07-002",
+      "category": "cross-platform"
+    },
+    {
+      "path": ".uap/cross-platform/UAP-07-003-CROSS-PLATFORM-CONSISTENCY.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-07-003",
+      "category": "cross-platform"
+    },
+    {
+      "path": ".uap/delivery/UAP-08-001-CI-CD.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-08-001",
+      "category": "delivery"
+    },
+    {
+      "path": ".uap/delivery/UAP-08-002-DEPLOYMENT-AND-ROLLBACK.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-08-002",
+      "category": "delivery"
+    },
+    {
+      "path": ".uap/delivery/UAP-08-003-OBSERVABILITY.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-08-003",
+      "category": "delivery"
+    },
+    {
+      "path": ".uap/development/UAP-04-001-CODING-STANDARD.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-04-001",
+      "category": "development"
+    },
+    {
+      "path": ".uap/development/UAP-04-002-CODE-REVIEW.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-04-002",
+      "category": "development"
+    },
+    {
+      "path": ".uap/development/UAP-04-003-DEPENDENCY-MANAGEMENT.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-04-003",
+      "category": "development"
+    },
+    {
+      "path": ".uap/engines/architecture/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/auto-repair/independent-review.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/auto-repair/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/auto-repair/real-code-repair.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/code-review/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/cross-platform/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/delivery/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/development/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/knowledge/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/product/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/security/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/engines/testing/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "engines"
+    },
+    {
+      "path": ".uap/evolution/UAP-09-001-KNOWLEDGE-MANAGEMENT.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-09-001",
+      "category": "evolution"
+    },
+    {
+      "path": ".uap/evolution/UAP-09-002-CONTINUOUS-EVOLUTION.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-09-002",
+      "category": "evolution"
+    },
+    {
+      "path": ".uap/product/UAP-01-001-PRODUCT-REQUIREMENTS.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-01-001",
+      "category": "product"
+    },
+    {
+      "path": ".uap/product/UAP-01-002-PRD-PROTOTYPE-SYNC.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-01-002",
+      "category": "product"
+    },
+    {
+      "path": ".uap/product/UAP-01-003-BUSINESS-RULES.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-01-003",
+      "category": "product"
+    },
+    {
+      "path": ".uap/quality/UAP-05-001-QUALITY-ENGINEERING.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-05-001",
+      "category": "quality"
+    },
+    {
+      "path": ".uap/quality/UAP-05-002-AUTOMATED-TESTING.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-05-002",
+      "category": "quality"
+    },
+    {
+      "path": ".uap/quality/UAP-05-003-AUTO-REPAIR.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-05-003",
+      "category": "quality"
+    },
+    {
+      "path": ".uap/quality/UAP-05-004-QUALITY-GATES.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-05-004",
+      "category": "quality"
+    },
+    {
+      "path": ".uap/runtime/_lib/config.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/_lib/contract.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/_lib/paths.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/_lib/proc.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/_lib/test-collector.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/_lib/util.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/_lib/yaml.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/agent-runtime/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/event-system/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/evidence-engine/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/evidence-engine/manifest.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/orchestrator/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/policy-engine/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/recovery-engine/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/resource-manager/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/scheduler/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/state-machine/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/status-engine/execution.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/status-engine/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/status-engine/snapshot.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/status-engine/test-status.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/status-engine/visual-classifier.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/runtime/task-engine/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "runtime"
+    },
+    {
+      "path": ".uap/schemas/agent-result.schema.json",
+      "type": "config-json",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "schemas"
+    },
+    {
+      "path": ".uap/schemas/defect.schema.json",
+      "type": "config-json",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "schemas"
+    },
+    {
+      "path": ".uap/schemas/evidence.schema.json",
+      "type": "config-json",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "schemas"
+    },
+    {
+      "path": ".uap/schemas/executor-result.schema.json",
+      "type": "config-json",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "schemas"
+    },
+    {
+      "path": ".uap/schemas/final-status.schema.json",
+      "type": "config-json",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "schemas"
+    },
+    {
+      "path": ".uap/schemas/task.schema.json",
+      "type": "config-json",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "schemas"
+    },
+    {
+      "path": ".uap/schemas/validator-result.schema.json",
+      "type": "config-json",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "schemas"
+    },
+    {
+      "path": ".uap/security/UAP-06-001-APPLICATION-SECURITY.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-06-001",
+      "category": "security"
+    },
+    {
+      "path": ".uap/security/UAP-06-002-FINANCIAL-AND-DATA-INTEGRITY.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-06-002",
+      "category": "security"
+    },
+    {
+      "path": ".uap/security/UAP-06-003-RELIABILITY-AND-RECOVERY.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "UAP-06-003",
+      "category": "security"
+    },
+    {
+      "path": ".uap/tests/architecture-adr-traceability.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/ci-workflow-evidence.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/deployment-drill-classification.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/execution-identity-race.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/execution-lifecycle.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/final-acceptance-capabilities.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/final-acceptance-negative.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/final-remediation-regression.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/fixtures/independent-review-ledger-driven-probe.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/fixtures/repair-canary.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/fixtures/repair-canary.repro.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/fixtures/repair-e2e/calc.buggy.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/fixtures/repair-e2e/full.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/fixtures/repair-e2e/module.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/fixtures/repair-e2e/original.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/fixtures/repair-e2e/regression.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/independent-repair-review.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/independent-verification.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/phase2-requirement-verification.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/phase2-security-negative.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/real-code-repair-boundaries.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/real-repair-e2e.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/requirement-behavior-suite.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/requirement-honesty.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/runtime.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/status-consistency.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/status-snapshot.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/test-collector.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tests/worktree-fingerprint-exclusions.test.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tests"
+    },
+    {
+      "path": ".uap/tools/MODULE-CONTRACT.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/acceptance-report-generator.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/atomic-verification.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/capture-baseline.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/danger-scan.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/deploy-dry-run.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/final-acceptance-gate.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/final-remediation-run.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/financial-simulation.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/generate-baseline-report.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/generate-index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/generate-schemas.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/generate-uap-compliance-reports.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/h5-browser-matrix.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/h5-touch-probe.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/independent-regression-e2e.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/interrupt-probe.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/normalize-spec-headers.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/phase2-capability-cards.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/prepare-review-repair-task.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/real-repair-e2e.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/report-generator.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/requirement-behavior-suite.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/requirement-independent-validator.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/requirement-matrix.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/requirement-probes.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/requirement-verification.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/schema-paths.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/spec-baseline.md",
+      "type": "markdown",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/sync-behavior-probes.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/uter-audit.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/tools/verify-status-consistency.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "tools"
+    },
+    {
+      "path": ".uap/validators/agents/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/architecture/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/core/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/cross-platform/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/delivery/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/development/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/evolution/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/product/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/quality/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/validators/security/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "validators"
+    },
+    {
+      "path": ".uap/workflows/index.mjs",
+      "type": "script",
+      "version": "1.0.0",
+      "spec_id": "",
+      "category": "workflows"
+    }
+  ]
+}
