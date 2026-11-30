@@ -45,11 +45,64 @@ type uterapiKeySlot struct {
 // uterapiCreateRequest carries one entry per upstream billing group. Each group
 // has its own key(s) because uterapi binds a key to exactly one group.
 type uterapiCreateRequest struct {
-	Slots        []uterapiKeySlot `json:"slots"`
-	Group        string           `json:"group"`
-	Status       int              `json:"status"`
-	Models       string           `json:"models"`
-	ModelMapping string           `json:"model_mapping"`
+	Slots          []uterapiKeySlot `json:"slots"`
+	Group          string           `json:"group"`
+	Status         int              `json:"status"`
+	Models         string           `json:"models"`
+	ModelMapping   string           `json:"model_mapping"`
+	IdempotencyKey string           `json:"idempotency_key"`
+}
+
+// findUterAPIIdempotentChannels returns channels previously created by the same
+// idempotency key, in stable id order. Only channels created by this dedicated
+// endpoint carry CreateIdempotencyKey, so a key can never collide with a draft
+// or an ordinary channel. Returns nil when the key is blank or nothing matches.
+func findUterAPIIdempotentChannels(idempotencyKey string) []model.Channel {
+	key := strings.TrimSpace(idempotencyKey)
+	if key == "" {
+		return nil
+	}
+	channels, err := model.GetAllChannels(0, 0, true, true)
+	if err != nil {
+		return nil
+	}
+	matched := make([]model.Channel, 0)
+	for _, channel := range channels {
+		if channel.Type != constant.ChannelTypeUterAPI {
+			continue
+		}
+		settings := channel.GetOtherSettings()
+		if settings.CreateIdempotencyKey == key {
+			matched = append(matched, *channel)
+		}
+	}
+	if len(matched) == 0 {
+		return nil
+	}
+	return matched
+}
+
+// uterapiChannelResult reconstructs the per-channel create response from a
+// reused channel row, so a retried request observes the same result as the
+// first submit (same channel id, models, group and price state).
+func uterapiChannelResult(channel model.Channel) gin.H {
+	settings := channel.GetOtherSettings()
+	pricingVerified := settings.PricingMode == dto.ChannelPricingModeScopedActive
+	entry := gin.H{
+		"channel_id":       channel.Id,
+		"name":             channel.Name,
+		"type":             channel.Type,
+		"base_url":         channel.GetBaseURL(),
+		"models":           channel.GetModels(),
+		"group":            channel.Group,
+		"keys":             len(channel.GetKeys()),
+		"status":           channel.Status,
+		"pricing_verified": pricingVerified,
+	}
+	if !pricingVerified {
+		entry["pricing_error"] = "channel price verification incomplete on original create"
+	}
+	return entry
 }
 
 // resolvedUterapiSlot is a submission slot after system-settings fallback and
@@ -159,6 +212,21 @@ func CreateUterAPIChannels(c *gin.Context) {
 	if group == "" {
 		group = "default"
 	}
+	// Idempotency: a retried wizard submit with the same key must return the
+	// channels created by the first attempt, never insert a second set. This is
+	// checked before any upstream discovery so a retry is cheap and cannot
+	// produce partial duplicates when the upstream is temporarily unavailable.
+	if reused := findUterAPIIdempotentChannels(req.IdempotencyKey); len(reused) > 0 {
+		results := make([]gin.H, 0, len(reused))
+		for _, channel := range reused {
+			results = append(results, uterapiChannelResult(channel))
+		}
+		recordManageAudit(c, "channel.create.uterapi.idempotent", map[string]any{
+			"reused": len(reused),
+		})
+		common.ApiSuccess(c, gin.H{"channels": results, "created": len(reused), "reused": true})
+		return
+	}
 	// req.Status is accepted for backwards compatibility but never allows a
 	// freshly created channel to skip price verification. The channel is always
 	// created disabled and is enabled only after every selected model has a
@@ -244,6 +312,9 @@ func CreateUterAPIChannels(c *gin.Context) {
 			}
 		}
 		channelSettings := dto.ChannelOtherSettings{
+			// Persist the create idempotency key on every channel produced by this
+			// request so a retry can reclaim the whole batch atomically by key.
+			CreateIdempotencyKey: strings.TrimSpace(req.IdempotencyKey),
 			// 新建渠道从落库第一刻起就声明为渠道独立定价待验证状态，
 			// 即使价格表为空也绝不回退到旧版全局价格。
 			PricingMode: dto.ChannelPricingModeScopedPending,

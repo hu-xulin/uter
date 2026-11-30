@@ -225,6 +225,12 @@ type ChannelOtherSettings struct {
 	// this draft. A retried request with the same key reuses the draft instead
 	// of leaving an abandoned duplicate row. It is never a credential.
 	DraftIdempotencyKey string `json:"draft_idempotency_key,omitempty"`
+	// CreateIdempotencyKey identifies a direct channel-create request (currently
+	// the Uter.api dedicated endpoint) that produced this live channel. A retry
+	// carrying the same key reuses the already-created channels instead of
+	// inserting duplicates. It is never a credential. Unlike DraftIdempotencyKey
+	// this applies to enabled, non-draft channels created outside the draft flow.
+	CreateIdempotencyKey string `json:"create_idempotency_key,omitempty"`
 	// DraftLastActiveAt is refreshed whenever the wizard edits the draft. The
 	// cleanup job measures inactivity from this value instead of creation time
 	// so an actively configured draft is never reclaimed as abandoned.
