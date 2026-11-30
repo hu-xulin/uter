@@ -1,0 +1,64 @@
+{
+  "schema": "UDS8-CURRENT-HEAD-EVIDENCE/1.0",
+  "generated_at": "2026-11-30T06:20:00+08:00",
+  "branch": "main",
+  "baseline_head": "073e7d2c6d9e94d5625bdd59ed210f9a0f8f9996",
+  "baseline_note": "Phase 0 执行 git fetch origin main 后记录：本地 main = origin/main，0 ahead / 0 behind。",
+  "final_observed_head": "684e0affa84290517526a4627c54e98a36323fc1",
+  "head_drift_note": "执行期间并发会话持续提交（HEAD 从 073e7d2c6 前进至 684e0affa），证据采用基线 HEAD + 最终观测 HEAD 双记录；所有命令在执行时刻的当前 HEAD 上真实运行。",
+  "worktree": {
+    "concurrent_wip": true,
+    "note": "工作区存在 43+ 并发会话未提交改动（设计系统文档口径统一）+ 30+ 未跟踪 db 备份；本任务全程未覆盖、未暂存、未混入。",
+    "task_owned_changes": [
+      "web/scripts/check-design-system-8.0.0.mjs",
+      "web/scripts/sync-design-showcase.mjs",
+      "web/scripts/verify-contrast.mjs",
+      "web/src/design-system/tokens/brand-colors.ts",
+      "web/src/design-system/tokens/primitives.css",
+      "web/src/styles/theme.css",
+      "web/src/design-system/__tests__/uds8-generator-naming.test.ts (new)"
+    ],
+    "committed_by_concurrent_session": [
+      "docs/design-system/registry/build.mjs (DS7_*→DS8_* root fix)",
+      "docs/design-system/runtime/tokens.ts (regenerated)"
+    ]
+  },
+  "source_of_truth": {
+    "design_system_version": "8.0.0",
+    "token_manifest_status": "ACCEPTANCE_READY",
+    "tokens": 383,
+    "components_web": 65,
+    "components_docs": 65,
+    "route_files": 80,
+    "route_source_files": 79,
+    "route_tree_paths": 153,
+    "visual_baseline_scenarios": 15,
+    "acceptance_modules": 38
+  },
+  "commands": [
+    { "cmd": "bun run design:8:check", "exit_code": 0, "result": "VERDICT PASS · 22/22 checks · 0 errors" },
+    { "cmd": "bun run typecheck", "exit_code": 0, "result": "tsgo -b OK" },
+    { "cmd": "bun run lint:design:strict", "exit_code": 0, "result": "1389 files, zero violations" },
+    { "cmd": "bunx vitest run src/design-system/__tests__/", "exit_code": 0, "result": "15 files / 153 tests PASS" },
+    { "cmd": "bunx vitest run src/design-system/__tests__/uds8-generator-naming.test.ts", "exit_code": 0, "result": "4 tests PASS" },
+    { "cmd": "bunx vitest run src/design-system/__tests__/uds8-retirement-execution.test.ts", "exit_code": 0, "result": "8 tests PASS" },
+    { "cmd": "bunx vitest run src/routes/__tests__/public-routes-render.test.tsx", "exit_code": 0, "result": "3 tests PASS" },
+    { "cmd": "node docs/design-system/registry/build.mjs", "exit_code": 0, "result": "383 tokens / 80 routes / 65 components; DS7 residue 0" },
+    { "cmd": "bunx playwright test --config e2e/visual/playwright.config.ts public.spec.ts", "exit_code": 1, "result": "26 combinations: 20 PASS / 6 FAIL (C/D-class data/config diffs)" },
+    { "cmd": "bunx playwright test --config e2e/axe/playwright.config.ts", "exit_code": 0, "result": "14/14 PASS, 0 violations" },
+    { "cmd": "./scripts/verify-all.sh", "exit_code": 1, "result": "11 PASS / 3 FAIL; all 3 FAIL attributed to concurrent WIP (see remaining-issues report)" }
+  ],
+  "negative_tests": [
+    { "injected": "DS7_TOKENS export into runtime/tokens.ts", "expected": "FAIL", "observed": "FAIL (C06+C20)", "restored": true },
+    { "injected": "UDS-8.0.0-MIGRATION-REPORT reference into brand-colors.ts", "expected": "FAIL", "observed": "FAIL (C20 deleted-doc-ref)", "restored": true },
+    { "injected": "旧版 7.0 生成器 text", "expected": "FAIL", "observed": "FAIL (C20 legacy-version)", "restored": true },
+    { "injected": "unauthorized UDS 3.0 compatibility boundary mention", "expected": "FAIL", "observed": "FAIL (C20)", "restored": true }
+  ],
+  "authorization": {
+    "phase6": "re-authorized by user in this task (supersedes 11-24 USER_AUTHORIZED_DEFERRED timestamp)",
+    "phase8": "re-authorized by user in this task",
+    "uds3_retirement": "re-authorized by user in this task",
+    "gate_protected_fields": "not modified: accepted=false, Phase 6 NOT_STARTED, 38 modules IMPLEMENTED/PARTIAL"
+  },
+  "no_fabrication": "All statuses above derive from real command exit codes in this JSON. No PASS was manufactured by editing JSON status, report text, test assertions or exemption rules."
+}
