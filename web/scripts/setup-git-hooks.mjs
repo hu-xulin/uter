@@ -61,6 +61,13 @@ const GATES = [
       new URL('./hooks/lobe-icon-gate.sh', import.meta.url)
     ),
   },
+  {
+    name: '版权头门禁',
+    marker: '# >>> uter copyright gate >>>',
+    snippet: fileURLToPath(
+      new URL('./hooks/copyright-gate.sh', import.meta.url)
+    ),
+  },
 ]
 
 function endMarkerOf(marker) {

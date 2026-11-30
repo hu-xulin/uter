@@ -73,6 +73,34 @@ const THIRD_PARTY_COPYRIGHT_PATTERN =
   /^\/\*[\s\S]*?Copyright[\s\S]*?\*\/\r?\n?/i
 
 const checkMode = process.argv.includes('--check')
+const filesFlagIndex = process.argv.indexOf('--files')
+
+/**
+ * `--files <path>...` 定向模式：只处理显式传入的文件，不扫描目录。
+ * pre-commit 必须用此模式，避免自动补头时误伤并发会话未暂存的 WIP。
+ */
+function targetedFiles(rootDir) {
+  if (filesFlagIndex === -1) return null
+
+  const rawPaths = process.argv.slice(filesFlagIndex + 1).filter(
+    (arg) => arg !== '--check' && !arg.startsWith('--')
+  )
+  if (rawPaths.length === 0) {
+    throw new Error('--files requires at least one path')
+  }
+
+  return rawPaths.map((rawPath) => {
+    const absolute = path.resolve(rootDir, rawPath)
+    const relative = path.relative(rootDir, absolute).split(path.sep).join('/')
+    const inTargetDir = TARGET_DIRS.some(
+      (dir) => relative === dir || relative.startsWith(`${dir}/`)
+    )
+    if (!inTargetDir || !SOURCE_EXTENSIONS.has(path.extname(absolute))) {
+      throw new Error(`--files path is outside src/scripts or not a source file: ${rawPath}`)
+    }
+    return absolute
+  })
+}
 
 function isGeneratedFile(filePath) {
   return path.basename(filePath).includes('.gen.')
@@ -180,7 +208,8 @@ function formatPath(rootDir, filePath) {
 
 async function main() {
   const rootDir = process.cwd()
-  const sourceFiles = await collectTargetFiles(rootDir)
+  const explicitFiles = targetedFiles(rootDir)
+  const sourceFiles = explicitFiles ?? (await collectTargetFiles(rootDir))
   const stats = {
     added: 0,
     checked: 0,
