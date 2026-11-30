@@ -307,6 +307,187 @@ test('Uter.api 创建时只能选一个分组，一次只创建一个渠道', as
   ])
 })
 
+// ── 名称输入框：输入空间矩阵 ─────────────────────────────────────
+// 不写「一个 bug 一条用例」，而是枚举名称字段的全部输入维度：
+//   来源（逐字符 type / autofill 一次性 change / 粘贴特殊字符）
+//   形态（正常 / 前后空格 / 纯空格 / 清空）
+// 每条都精确断言提交 payload，任何一条退化都会立即定位到具体维度。
+type NameInputCase = {
+  label: string
+  apply: (
+    el: HTMLElement,
+    user: ReturnType<typeof userEvent.setup>
+  ) => Promise<void> | void
+  expected: string | null
+}
+
+const nameInputCases: NameInputCase[] = [
+  {
+    label: '浏览器历史记录 autofill：一次性 change 填入',
+    apply: (el) =>
+      void fireEvent.change(el, { target: { value: 'Claude-Basic' } }),
+    expected: 'Claude-Basic',
+  },
+  {
+    label: '逐字符输入',
+    apply: async (el, user) => {
+      await user.clear(el)
+      await user.type(el, 'Claude-Basic')
+    },
+    expected: 'Claude-Basic',
+  },
+  {
+    label: '前后空格被 trim',
+    apply: (el) =>
+      void fireEvent.change(el, { target: { value: '  Claude-Basic  ' } }),
+    expected: 'Claude-Basic',
+  },
+  {
+    label: '粘贴含分隔符的特殊字符',
+    apply: (el) =>
+      void fireEvent.change(el, { target: { value: 'Claude/Basic · Pro' } }),
+    expected: 'Claude/Basic · Pro',
+  },
+  {
+    // Name is required, so an emptied field must be blocked by validation and
+    // never reach the API with an auto-generated fallback name.
+    label: '清空名称被必填校验拦截，不发请求',
+    apply: async (el, user) => {
+      await user.clear(el)
+    },
+    expected: null,
+  },
+  {
+    label: '仅空格视为未填，回退自动命名',
+    apply: (el) => void fireEvent.change(el, { target: { value: '   ' } }),
+    expected: 'Uter.api-Claude-kiro',
+  },
+]
+
+test.each(nameInputCases)('名称输入矩阵：$label', async ({ apply, expected }) => {
+  const user = userEvent.setup()
+  mocks.postSpy.mockResolvedValue({
+    data: { success: true, data: { created: 1, channels: [] } },
+  } as never)
+  await pickUterApi(user)
+
+  await apply(screen.getByRole('textbox', { name: /^Name/i }), user)
+  await pickGroup(user, 'Claude Economy')
+  typeKeys('sk-a')
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  if (expected === null) {
+    await waitFor(() => expect(mocks.postSpy).not.toHaveBeenCalled())
+    return
+  }
+  await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
+  const [, payload] = mocks.postSpy.mock.calls[0]
+  expect(payload.slots[0].name).toBe(expected)
+})
+
+test('名称输入后切换分组与密钥模式仍保留用户名', async () => {
+  const user = userEvent.setup()
+  mocks.postSpy.mockResolvedValue({
+    data: { success: true, data: { created: 1, channels: [] } },
+  } as never)
+  await pickUterApi(user)
+
+  fireEvent.change(screen.getByRole('textbox', { name: /^Name/i }), {
+    target: { value: 'Claude-Basic' },
+  })
+  await pickGroup(user, 'Claude Economy')
+  await pickMode(user, 'Batch Add (one key per line)')
+  typeKeys('sk-a\nsk-b')
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
+  const [, payload] = mocks.postSpy.mock.calls[0]
+  expect(payload.slots.map((slot: { name: string }) => slot.name)).toEqual([
+    'Claude-Basic 1',
+    'Claude-Basic 2',
+  ])
+})
+
+// ── Uter.api 密钥输入框：输入空间矩阵 ───────────────────────────
+// Keys are split per line by the backend; the payload must carry exactly what
+// the operator entered (autofill, paste, whitespace) without silent rewrites.
+type UterApiKeyCase = {
+  label: string
+  value: string
+  mode?: string
+  expectedKeys: string[]
+  expectedSlots: number
+}
+
+const uterApiKeyCases: UterApiKeyCase[] = [
+  { label: '单密钥', value: 'sk-one', expectedKeys: ['sk-one'], expectedSlots: 1 },
+  {
+    label: 'autofill 一次性填入',
+    value: 'sk-autofilled',
+    expectedKeys: ['sk-autofilled'],
+    expectedSlots: 1,
+  },
+  {
+    // Uter.api trims keys in splitCredentialKeys (mirroring the backend's
+    // normalizeUterAPIKeys); a key must never carry stray whitespace.
+    label: '前后空格被 trim',
+    value: '  sk-padded  ',
+    expectedKeys: ['sk-padded'],
+    expectedSlots: 1,
+  },
+  {
+    label: '单密钥模式只取首行',
+    value: 'sk-first\nsk-second',
+    expectedKeys: ['sk-first'],
+    expectedSlots: 1,
+  },
+  {
+    label: '批量模式去重并按行建渠道',
+    value: 'sk-a\nsk-b\nsk-a',
+    mode: 'Batch Add (one key per line)',
+    expectedKeys: ['sk-a', 'sk-b'],
+    expectedSlots: 2,
+  },
+  {
+    label: '批量模式忽略空白行',
+    value: 'sk-a\n\n  \nsk-b',
+    mode: 'Batch Add (one key per line)',
+    expectedKeys: ['sk-a', 'sk-b'],
+    expectedSlots: 2,
+  },
+]
+
+test.each(uterApiKeyCases)('Uter.api 密钥矩阵：$label', async ({
+  value,
+  mode,
+  expectedKeys,
+  expectedSlots,
+}) => {
+  const user = userEvent.setup()
+  mocks.postSpy.mockResolvedValue({
+    data: { success: true, data: { created: 1, channels: [] } },
+  } as never)
+  await pickUterApi(user)
+
+  await pickGroup(user, 'Claude Economy')
+  if (mode) await pickMode(user, mode)
+  typeKeys(value)
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
+  const [, payload] = mocks.postSpy.mock.calls[0]
+  expect(payload.slots).toHaveLength(expectedSlots)
+  expect(payload.slots.map((slot: { keys: string[] }) => slot.keys)).toEqual(
+    expectedKeys.map((key) => [key])
+  )
+})
+
 // ── 创建态：提交成功 / 部分价格失败 / 服务端异常 / created=0 ─────
 
 test('Uter.api 创建成功：提示成功并关闭抽屉', async () => {

@@ -75,27 +75,33 @@ export type BuildCredentialSlotsResult = {
 export function buildCredentialSlots(
   rows: CredentialSlot[],
   resolveGroup: (groupName: string) => { name: string; group: string } | null,
-  hasSavedKeyForGroup: (group: string) => boolean
+  hasSavedKeyForGroup: (group: string) => boolean,
+  channelName?: string
 ): BuildCredentialSlotsResult {
   const slots: UterAPIKeySlot[] = []
   let hasMissingKey = false
   let usableRows = 0
+  // An operator-entered channel name always wins over the generated
+  // `Uter.api-<group key>` label. The generated name stays the fallback for a
+  // blank/unchanged name field, and batch mode keeps its per-key suffix.
+  const customName = channelName?.trim() ?? ''
 
   for (const row of rows) {
     const target = resolveGroup(row.groupName.trim())
     if (!target) continue
     usableRows += 1
+    const baseName = customName || target.name
     const keys = splitCredentialKeys(row.keysText)
     if (keys.length === 0) {
       // 只有该分组自己有已存密钥才能真正回退；其他分组的密钥不算兜底。
       if (!hasSavedKeyForGroup(target.group)) hasMissingKey = true
-      slots.push({ name: target.name, group: target.group, keys: [] })
+      slots.push({ name: baseName, group: target.group, keys: [] })
       continue
     }
     if (row.mode === 'batch') {
       keys.forEach((key, index) => {
         slots.push({
-          name: keys.length === 1 ? target.name : `${target.name} ${index + 1}`,
+          name: keys.length === 1 ? baseName : `${baseName} ${index + 1}`,
           group: target.group,
           keys: [key],
         })
@@ -103,10 +109,10 @@ export function buildCredentialSlots(
       continue
     }
     if (row.mode === 'multi_to_single') {
-      slots.push({ name: target.name, group: target.group, keys })
+      slots.push({ name: baseName, group: target.group, keys })
       continue
     }
-    slots.push({ name: target.name, group: target.group, keys: [keys[0]] })
+    slots.push({ name: baseName, group: target.group, keys: [keys[0]] })
   }
 
   return {

@@ -2985,6 +2985,13 @@ export function ChannelMutateDrawer({
       if (!isEditing && (!providerTarget || !canEditSensitive)) return
 
       if (!isEditing && providerTarget?.kind === 'uterapi') {
+        // A name the operator typed (or picked from the browser's history)
+        // must survive creation. Selecting the Uter.api provider only seeds a
+        // placeholder name via setValue without marking it dirty, so isDirty
+        // cleanly distinguishes an operator choice from that placeholder.
+        const nameState = form.getFieldState('name')
+        const operatorName =
+          nameState.isDirty && data.name?.trim() ? data.name.trim() : undefined
         const built = buildCredentialSlots(
           credentialSlots,
           (groupName) =>
@@ -2994,7 +3001,8 @@ export function ChannelMutateDrawer({
           // 兜底密钥按分组精确匹配：别的分组存了密钥不能给本行放行。
           (group) =>
             findProviderAPIKeySourceForGroup(subscriptionKeySources, group) !==
-            null
+            null,
+          operatorName
         )
         // A row with no key may still fall back to the saved server key. Only
         // block when no group was chosen at all, or a row has neither a key nor

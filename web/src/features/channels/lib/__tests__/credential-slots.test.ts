@@ -181,4 +181,41 @@ describe('buildCredentialSlots', () => {
     expect(result.empty).toBe(true)
     expect(result.slots).toEqual([])
   })
+
+  test('an operator-entered channel name overrides the generated group name', () => {
+    const result = buildCredentialSlots(
+      [row('eco', 'single', 'sk-a')],
+      resolveGroup,
+      () => false,
+      'Claude-Basic'
+    )
+    expect(result.slots).toEqual([
+      { name: 'Claude-Basic', group: 'Claude-ecode', keys: ['sk-a'] },
+    ])
+  })
+
+  test('batch mode keeps per-key suffixes on the custom channel name', () => {
+    const result = buildCredentialSlots(
+      [row('eco', 'batch', 'sk-a\nsk-b')],
+      resolveGroup,
+      () => false,
+      'Claude-Basic'
+    )
+    expect(result.slots).toEqual([
+      { name: 'Claude-Basic 1', group: 'Claude-ecode', keys: ['sk-a'] },
+      { name: 'Claude-Basic 2', group: 'Claude-ecode', keys: ['sk-b'] },
+    ])
+  })
+
+  test('a blank channel name falls back to the generated group name', () => {
+    for (const blank of ['', '   ', undefined]) {
+      const result = buildCredentialSlots(
+        [row('eco', 'single', 'sk-a')],
+        resolveGroup,
+        () => false,
+        blank
+      )
+      expect(result.slots[0].name).toBe('Uter.api-Claude-ecode')
+    }
+  })
 })
