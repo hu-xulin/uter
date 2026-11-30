@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,6 +52,16 @@ func goControllerTask(fn func()) {
 
 func (t *controllerBackgroundTaskTracker) active() int {
 	return int(t.inFlight.Load())
+}
+
+// wait drains in-flight controller tasks. It exists so tests that trigger
+// background re-verification can join those tasks before tearing down their
+// isolated database; production callers never block on it.
+func (t *controllerBackgroundTaskTracker) wait() {
+	deadline := time.Now().Add(10 * time.Second)
+	for t.inFlight.Load() > 0 && time.Now().Before(deadline) {
+		runtime.Gosched()
+	}
 }
 
 type OpenAIModel struct {
