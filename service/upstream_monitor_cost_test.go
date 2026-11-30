@@ -66,28 +66,25 @@ func TestSelectProbeModelsKeepsAllText(t *testing.T) {
 	require.Equal(t, models, selectProbeModels(models))
 }
 
-func TestSelectProbeModelsDedupesImageVideoByVendorVersion(t *testing.T) {
-	// 同厂商同版本只测一个：wan2.7 家族的多个能力档位只保留一个。
+func TestSelectProbeModelsKeepsImageVideoFamilyVariants(t *testing.T) {
+	// Round-two correction: every model the operator selected must get an
+	// independent probe/report. The old vendor/version collapse silently
+	// dropped wan2.7-image and seedance-1.0-pro, violating M13/M02.
 	models := []string{
-		"qwen-max", // text, always kept
+		"qwen-max", // text
 		"wan2.7-image-pro",
 		"wan2.7-image",
 		"wan2.7-image-pro-2026-03-03",
 		"seedance-1.0",
 		"seedance-1.0-pro",
 	}
-	selected := selectProbeModels(models)
-	assert.Contains(t, selected, "qwen-max")
-	assert.Contains(t, selected, "wan2.7-image-pro") // lexically first in group
-	assert.Contains(t, selected, "seedance-1.0")
-	assert.Len(t, selected, 3, "each vendor/version family collapses to one probe")
-	assert.NotContains(t, selected, "wan2.7-image")
-	assert.NotContains(t, selected, "seedance-1.0-pro")
+	require.Equal(t, models, selectProbeModels(models),
+		"distinct image/video variants of one family must all be probed")
 }
 
 func TestSelectProbeModelsPreservesOrderAndSkipsEmpty(t *testing.T) {
 	models := []string{"", "  ", "gpt-5.6-luna", "qwen-image-2.0", "qwen-image-2.0-pro"}
-	require.Equal(t, []string{"gpt-5.6-luna", "qwen-image-2.0"}, selectProbeModels(models))
+	require.Equal(t, []string{"gpt-5.6-luna", "qwen-image-2.0", "qwen-image-2.0-pro"}, selectProbeModels(models))
 }
 
 func setMonitorProbeReferenceForTest(t *testing.T, refs map[string]map[string]float64) {
@@ -180,6 +177,28 @@ func TestUpstreamChatEnforcesDynamicBudgetBeforeSending(t *testing.T) {
 	defer mu.Unlock()
 	require.Len(t, budgets, 1, "超限探针不得产生任何上游请求")
 	assert.LessOrEqual(t, budgets[0], 2)
+}
+
+// Unknown price must never be treated as cheap. Text models fall back to a
+// strict minimal budget, and per-call modalities are rejected because a token
+// budget cannot bound their cost.
+func TestProbePromptBudgetFailsClosedOnUnknownPrice(t *testing.T) {
+	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{})
+
+	text, ok := probePromptBudget(UpstreamProbeConfig{Model: "never-seen-text", Depth: UpstreamDepthStandard}, "hi", 256)
+	require.True(t, ok, "a text model must stay probeable")
+	assert.Equal(t, probeUnknownPriceOutputBudget, text, "unknown price must collapse to the strict budget")
+	assert.Less(t, text, 256, "the caller's large budget must not survive an unknown price")
+
+	image, ok := probePromptBudget(UpstreamProbeConfig{Model: "mystery-image", Depth: UpstreamDepthStandard}, "hi", 16)
+	require.True(t, ok, "probe must still go through so non-chat models can be recognized")
+	assert.Equal(t, probeUnknownPriceOutputBudget, image, "unknown-price image collapses to the strict budget")
+	video, ok := probePromptBudget(UpstreamProbeConfig{Model: "mystery-video", Depth: UpstreamDepthFull}, "hi", 16)
+	require.True(t, ok)
+	assert.Equal(t, probeUnknownPriceOutputBudget, video, "unknown-price video collapses to the strict budget")
+	tts, ok := probePromptBudget(UpstreamProbeConfig{Model: "mystery-tts", Depth: UpstreamDepthStandard}, "hi", 16)
+	require.True(t, ok)
+	assert.Equal(t, probeUnknownPriceOutputBudget, tts, "unknown-price audio collapses to the strict budget")
 }
 
 func TestMonitorProbeReferenceCandidatesNormalizeAliases(t *testing.T) {

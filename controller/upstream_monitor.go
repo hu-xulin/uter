@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -69,25 +70,43 @@ func normalizeUpstreamMonitorRequest(req *upstreamMonitorTaskRequest) error {
 	req.ChannelGroup = strings.TrimSpace(req.ChannelGroup)
 	req.APIKey = strings.TrimSpace(req.APIKey)
 	if req.ChannelID > 0 {
-		// Channel-backed task: address and key come from channel management.
-		// Store an encrypted snapshot at save time; the live channel is read
-		// again on every probe and discovery.
+		// Channel-backed task: address, key and — critically — the model set come
+		// from channel management, never from the client. A monitor may only cover
+		// models the channel is currently selling.
 		endpoint, err := service.ChannelEndpoint(req.ChannelID, req.ChannelKeyIndex)
 		if err != nil {
 			return err
 		}
 		req.BaseURL = strings.TrimRight(strings.TrimSpace(endpoint.BaseURL), "/")
 		req.APIKey = endpoint.APIKey
+		// Empty request means "all current selling models": take the server-read
+		// channel set verbatim. Non-empty means an explicit selection: validate
+		// every requested model against the channel set and reject anything that
+		// is not sold by this channel (cases M07/M08).
+		req.Models = normalizeUpstreamMonitorModels(req.Models, req.Model)
 		if len(req.Models) == 0 {
-			req.Models = endpoint.Models
+			req.Models = normalizeUpstreamMonitorModels(endpoint.Models, "")
+		} else {
+			allowed := make(map[string]struct{}, len(endpoint.Models))
+			for _, sold := range endpoint.Models {
+				allowed[strings.TrimSpace(sold)] = struct{}{}
+			}
+			for _, requested := range req.Models {
+				if _, ok := allowed[strings.TrimSpace(requested)]; !ok {
+					return fmt.Errorf("model %q is not sold by channel %d", requested, req.ChannelID)
+				}
+			}
+		}
+		if len(req.Models) == 0 {
+			return fmt.Errorf("channel %d has no selling models to monitor", req.ChannelID)
 		}
 		if req.ChannelGroup == "" {
 			req.ChannelGroup = endpoint.ChannelGroup
 		}
 	} else {
 		req.BaseURL = strings.TrimRight(strings.TrimSpace(req.BaseURL), "/")
+		req.Models = normalizeUpstreamMonitorModels(req.Models, req.Model)
 	}
-	req.Models = normalizeUpstreamMonitorModels(req.Models, req.Model)
 	if len(req.Models) > 0 {
 		req.Model = req.Models[0]
 	}

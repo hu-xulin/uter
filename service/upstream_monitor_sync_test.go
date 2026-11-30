@@ -250,7 +250,11 @@ func TestResolveUpstreamEndpoint_ChannelBacked(t *testing.T) {
 	assert.True(t, endpoint.FromChannel)
 	assert.Equal(t, liveURL, endpoint.BaseURL, "live channel base URL wins")
 	assert.Equal(t, "sk-live-key", endpoint.APIKey, "live channel key wins")
-	assert.Equal(t, []string{"old-model"}, endpoint.Models, "operator's saved model selection is kept")
+	// Round-two correction: a saved selection that no longer belongs to the
+	// channel's current selling set must not be probed (M10/M11). old-model is
+	// not in the channel's m1,m2, so the intersection is empty.
+	assert.Empty(t, endpoint.Models,
+		"models removed from the channel must not be monitored as valid sales")
 
 	// After the channel is removed, the monitor falls back to its snapshot.
 	require.NoError(t, db.Delete(&model.Channel{}, 60).Error)

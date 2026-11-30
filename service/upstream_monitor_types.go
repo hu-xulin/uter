@@ -100,13 +100,30 @@ type UpstreamProbeResult struct {
 // supplier reported via usage; "Uter" is what the platform actually deducted
 // (only available when a probe token is configured); "Theoretical" is computed
 // from usage × billing rules without any ledger mutation.
+// Billing reconciliation status values. "verified" is reserved for a
+// same-request, same-snapshot, same-billing-basis comparison; every other
+// outcome stays explicitly unverified so a score can never be mistaken for a
+// passed charge check.
+const (
+	BillingReconUnverified = "unverified"
+	BillingReconMatched    = "matched"
+	BillingReconMismatched = "mismatched"
+)
+
 type BillingReconciliation struct {
-	Mode             string  `json:"mode"` // static | full_chain
-	UpstreamPrompt   int     `json:"upstream_prompt_tokens"`
-	UpstreamComplete int     `json:"upstream_completion_tokens"`
+	Mode             string `json:"mode"` // static | full_chain
+	Status           string `json:"status"`
+	UpstreamPrompt   int    `json:"upstream_prompt_tokens"`
+	UpstreamComplete int    `json:"upstream_completion_tokens"`
+	// UterPrompt/UterComplete are the tokens of the SAME request whose
+	// settlement produced UterActualQuota. TheoreticalQuota must be recomputed
+	// from these tokens and the frozen snapshot, never from the upstream probe.
+	UterPrompt       int     `json:"uter_prompt_tokens"`
+	UterComplete     int     `json:"uter_completion_tokens"`
 	TheoreticalQuota int     `json:"theoretical_quota"`
 	UterActualQuota  int     `json:"uter_actual_quota"`
 	UterRequestID    string  `json:"uter_request_id"`
+	PricingVersion   string  `json:"pricing_version,omitempty"`
 	QuotaDelta       int     `json:"quota_delta"`
 	Match            bool    `json:"match"`
 	Notes            string  `json:"notes"`

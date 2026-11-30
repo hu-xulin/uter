@@ -37,6 +37,14 @@ const (
 	probeCostCapVideoUSD = 0.1
 )
 
+// probeUnknownPriceOutputBudget is the strict completion budget used when a
+// model's price is not in the official-price cache. An unknown price must never
+// be treated as cheap: the old behaviour reused the full fixed budget (128/256),
+// which let a silently expensive model run up to the standard token count. The
+// value is the smallest member of the established controlled budget set so it
+// stays consistent with the monitor's budget contract while bounding worst case.
+const probeUnknownPriceOutputBudget = 4
+
 // probeModality classifies a model into the billing class that decides its
 // cost ceiling. Classification is name-based and deliberately conservative:
 // video/audio markers win over image, and a task-model marker wins over a
@@ -183,16 +191,28 @@ func probeExpectedCalls(depth string) int {
 }
 
 // probePromptBudget caps one probe's completion budget so the whole run stays
-// inside the per-model USD ceiling. It returns false only when the price is
-// known and even the prompt alone cannot fit; an unknown price keeps the
-// existing minimal fixed budgets instead of blocking every monitor.
+// inside the per-model USD ceiling.
+//
+// Unknown price is FAIL-CLOSED, never treated as cheap: the caller's full
+// budget is discarded and replaced by a strict minimal one. The probe itself
+// is still allowed through — rejecting it outright would break non-chat model
+// recognition (an image/video model must answer with a 4xx chat rejection to
+// be classified), so the safety lever here is the budget, not a hard block.
+//
+//   - task modalities (image/video/audio) bill per call, so max_tokens cannot
+//     bound their cost; they get the single smallest completion budget.
+//   - text models get a small fixed output budget so an uncached but expensive
+//     model cannot silently consume the full standard budget.
 func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (int, bool) {
 	if requested < 0 {
 		return 0, false
 	}
 	price, known := monitorProbePriceForModel(cfg.Model)
 	if !known {
-		return requested, true
+		// Per-call modalities and uncached text models alike collapse to the
+		// strictest controlled budget. The probe still goes through so non-chat
+		// model recognition keeps working; the safety lever is the budget.
+		return min(requested, probeUnknownPriceOutputBudget), true
 	}
 	modalityCap := probeCostCapUSD(classifyProbeModality(cfg.Model))
 	if price.perCallUSD > 0 && price.perCallUSD > modalityCap {
@@ -294,60 +314,30 @@ func clampProbeRequestCost(cfg UpstreamProbeConfig, body any) (any, bool) {
 	}
 }
 
-// versionTokenRE extracts a coarse vendor/version key from a model name so
-// "wan2.7-image-pro" and "wan2.7-image" collapse to one probe. It keeps the
-// leading vendor token and the first dotted/numeric version marker.
-var versionTokenRE = regexp.MustCompile(`([a-z]+[0-9]+(?:[._-][0-9]+)*)`)
-
-// probeDedupeKey returns the group key used to avoid paying twice for the same
-// vendor/version of an image or video model. Text models are never collapsed.
-// The key keeps modality + vendor/version prefix, discarding capability
-// suffixes such as "-pro", "-flash", "-2026-03-03".
-func probeDedupeKey(model string) string {
-	modality := classifyProbeModality(model)
-	if modality == probeModalityText {
-		return ""
-	}
-	lower := strings.ToLower(strings.TrimSpace(model))
-	match := versionTokenRE.FindString(lower)
-	prefix := match
-	if prefix == "" {
-		// No numeric version: use the first two hyphen-separated words, which
-		// separates "gpt-image" from "flux-image" without paying for each size.
-		parts := strings.FieldsFunc(lower, func(r rune) bool {
-			return r == '-' || r == '_' || r == '.' || r == ' '
-		})
-		if len(parts) >= 2 {
-			prefix = parts[0] + "-" + parts[1]
-		} else if len(parts) == 1 {
-			prefix = parts[0]
-		}
-	}
-	return string(rune('0'+int(modality))) + ":" + prefix
-}
-
-// selectProbeModels applies the cost policy to a task's model list:
-//   - text models are kept (their per-call budget is capped in the probe code);
-//   - image/video models are de-duplicated by vendor/version, keeping the
-//     lexically first name so the selection is deterministic.
+// selectProbeModels normalises a task's model list without discarding any
+// model the operator selected. Round-two defect #3 (cases M13/M02): the old
+// implementation collapsed image/video models by vendor/version, so selecting
+// "all models" produced no independent probe, score or billing report for the
+// dropped variants. A selected model is a reporting contract — every name must
+// get its own result. Cost control is deliberately NOT applied here: it is
+// enforced per model in probePromptBudget, bounded per run by the budget rules,
+// and rate-limited by the concurrency semaphore in RunAndPersistUpstreamMonitor.
 //
-// The original model order is otherwise preserved so report identity and
-// existing behaviour stay stable.
+// Only exact duplicates (the same name submitted twice) and blank entries are
+// removed; distinct names — even of the same modality or version family — are
+// preserved in original order.
 func selectProbeModels(models []string) []string {
-	seen := make(map[string]struct{})
+	seen := make(map[string]struct{}, len(models))
 	result := make([]string, 0, len(models))
 	for _, model := range models {
 		model = strings.TrimSpace(model)
 		if model == "" {
 			continue
 		}
-		key := probeDedupeKey(model)
-		if key != "" {
-			if _, exists := seen[key]; exists {
-				continue
-			}
-			seen[key] = struct{}{}
+		if _, exists := seen[model]; exists {
+			continue
 		}
+		seen[model] = struct{}{}
 		result = append(result, model)
 	}
 	return result

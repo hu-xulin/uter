@@ -48,6 +48,7 @@ import {
 } from '../api'
 import { upstreamMonitorQueryKeys } from '../lib/upstream-monitor-actions'
 import type {
+  BillingReconciliation,
   UpstreamDimension,
   UpstreamMonitorReport,
   UpstreamProbe,
@@ -112,6 +113,13 @@ export function UpstreamMonitorReportDetail(props: Props) {
   const report = reportQuery.data
   if (!report) {
     return shell(<EmptyState title={t('No reports yet')} />)
+  }
+  const billingStatusLabel = (
+    status: BillingReconciliation['status'] | undefined,
+  ): string => {
+    if (status === 'matched') return `${t('Verified')} · ${t('Matched')}`
+    if (status === 'mismatched') return `${t('Verified')} · ≠`
+    return t('Not verified')
   }
   const models = taskQuery.data?.models ?? []
   const changeModelFilter = (nextModel?: string) => {
@@ -292,6 +300,12 @@ export function UpstreamMonitorReportDetail(props: Props) {
               {report.billing.mode === 'full_chain'
                 ? t('Full chain (through Uter)')
                 : t('Static (upstream usage only)')}
+            </p>
+            <p>
+              <span className='text-muted-foreground'>
+                {t('Status')}:{' '}
+              </span>
+              {billingStatusLabel(report.billing.status)}
             </p>
             <p>
               <span className='text-muted-foreground'>

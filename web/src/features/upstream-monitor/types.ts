@@ -55,11 +55,17 @@ export type UpstreamDimension = {
 
 export type BillingReconciliation = {
   mode: 'static' | 'full_chain'
+  /** unverified | matched | mismatched — only matched is a validated charge check. */
+  status: 'unverified' | 'matched' | 'mismatched'
   upstream_prompt_tokens: number
   upstream_completion_tokens: number
+  /** Tokens of the same Uter request whose settlement produced the deduction. */
+  uter_prompt_tokens?: number
+  uter_completion_tokens?: number
   theoretical_quota: number
   uter_actual_quota: number
   uter_request_id: string
+  pricing_version?: string
   quota_delta: number
   match: boolean
   notes: string

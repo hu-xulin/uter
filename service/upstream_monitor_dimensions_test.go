@@ -62,6 +62,7 @@ func TestReconcileBillingStaticFallback(t *testing.T) {
 		Model: "test-model",
 	}, 8, 2, 2)
 	assert.Equal(t, "static", recon.Mode)
+	assert.Equal(t, BillingReconUnverified, recon.Status)
 	assert.Empty(t, recon.UterRequestID)
 	assert.False(t, recon.Match)
 	assert.Contains(t, recon.Notes, "not verified")
@@ -71,7 +72,12 @@ func TestWithinTolerance(t *testing.T) {
 	assert.True(t, withinTolerance(100, 100))
 	assert.True(t, withinTolerance(102, 100), "5% tolerance allows small variance")
 	assert.False(t, withinTolerance(130, 100), "30% drift must fail")
-	assert.True(t, withinTolerance(0, 0))
+	// No valid theoretical charge can never be a MATCH: zero is "no basis",
+	// not "free". A negative actual charge is likewise invalid.
+	assert.False(t, withinTolerance(0, 0), "no billing basis must not match")
+	assert.False(t, withinTolerance(500, 0), "missing price must not match a real charge")
+	assert.False(t, withinTolerance(0, 100), "zero actual charge must not match")
+	assert.False(t, withinTolerance(-1, 100), "negative actual charge must not match")
 }
 
 // TestStreamingDoneMarked verifies the SSE [DONE] terminator is detected.

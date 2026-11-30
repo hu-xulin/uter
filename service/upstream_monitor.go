@@ -68,6 +68,56 @@ func ChannelEndpoint(channelID, keyIndex int) (*ResolvedUpstreamEndpoint, error)
 	}, nil
 }
 
+// reconcileMonitorModelsWithChannel intersects a task's saved model selection
+// with the channel's current selling models. The result never contains a model
+// the channel no longer sells, and never silently widens an explicit selection
+// with newly added channel models. An empty task selection means "all current
+// selling models". An empty channel set is fail-closed (returns empty): it is
+// not evidence that the old task models are still valid.
+func reconcileMonitorModelsWithChannel(taskModels, channelModels []string) []string {
+	allowed := make(map[string]struct{}, len(channelModels))
+	for _, sold := range channelModels {
+		sold = strings.TrimSpace(sold)
+		if sold != "" {
+			allowed[sold] = struct{}{}
+		}
+	}
+	// No explicit selection: use the full current channel set in its order.
+	if len(taskModels) == 0 {
+		result := make([]string, 0, len(allowed))
+		seen := make(map[string]struct{}, len(allowed))
+		for _, sold := range channelModels {
+			sold = strings.TrimSpace(sold)
+			if sold == "" {
+				continue
+			}
+			if _, ok := seen[sold]; ok {
+				continue
+			}
+			seen[sold] = struct{}{}
+			result = append(result, sold)
+		}
+		return result
+	}
+	result := make([]string, 0, len(taskModels))
+	seen := make(map[string]struct{}, len(taskModels))
+	for _, requested := range taskModels {
+		requested = strings.TrimSpace(requested)
+		if requested == "" {
+			continue
+		}
+		if _, ok := allowed[requested]; !ok {
+			continue
+		}
+		if _, ok := seen[requested]; ok {
+			continue
+		}
+		seen[requested] = struct{}{}
+		result = append(result, requested)
+	}
+	return result
+}
+
 // resolveUpstreamEndpoint reads the target from the referenced channel when a
 // task was created from channel management. It falls back to the task's own
 // snapshot when the channel was deleted or has no usable key, so existing
@@ -90,14 +140,12 @@ func resolveUpstreamEndpoint(task *model.UpstreamMonitorTask) (*ResolvedUpstream
 
 	endpoint, err := ChannelEndpoint(task.ChannelId, task.ChannelKeyIndex)
 	if err == nil {
-		// Use the models the operator selected when the task was saved. The
-		// channel supplies the live address/key; its model list is only a
-		// fallback for older tasks that stored no model selection.
-		models := task.MonitorModels()
-		if len(models) == 0 {
-			models = endpoint.Models
-		}
-		endpoint.Models = models
+		// Re-check the saved selection against the channel's CURRENT selling
+		// models on every run. A model removed or taken offline after the task
+		// was created must not be probed or reported as a valid sale (M10/M11).
+		// An empty channel model set is fail-closed: no stale task model is
+		// silently resurrected.
+		endpoint.Models = reconcileMonitorModelsWithChannel(task.MonitorModels(), endpoint.Models)
 		return endpoint, nil
 	}
 

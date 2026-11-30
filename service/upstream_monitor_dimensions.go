@@ -359,23 +359,29 @@ func scoreBilling(ctx context.Context, cfg UpstreamProbeConfig, result *Upstream
 	} else {
 		signals = append(signals, "usage 上报与实际输出长度基本匹配")
 	}
-	if recon.Mode == "full_chain" {
-		if recon.Match {
-			signals = append(signals, "Uter 实际扣减与理论额度一致")
-		} else {
-			score = min(score, 50)
-			signals = append(signals, recon.Notes)
-		}
+	// Charge verification is a separate gate from upstream usage honesty. A
+	// clean usage signal must not be presented as a passed charge check when no
+	// real settlement was observed. Cap the score and label the dimension
+	// explicitly so "unverified" can never read as "verified/passed".
+	if recon.Status == BillingReconMatched {
+		signals = append(signals, "Uter 实际扣减与同一请求快照重算的理论额度一致（已验证）")
 	} else {
-		signals = append(signals, "Uter 扣减未验证（未配置探针令牌）")
+		// Cap below the pass band: without a same-request reconciliation the
+		// billing dimension cannot claim a passing charge check.
+		score = min(score, 59)
+		if recon.Status == BillingReconMismatched {
+			signals = append(signals, recon.Notes)
+		} else {
+			signals = append(signals, "扣费对账未验证："+recon.Notes)
+		}
 	}
 	addDimension(result, DimensionBilling, "配额与计费校验", score,
 		upstreamDimensionWeights[DimensionBilling], "上游 usage 真实性与 Uter 实际扣减对账", signals)
-	addProbe(result, "billing.token_inflation", "Token 膨胀检测", score >= 60,
+	addProbe(result, "billing.token_inflation", "Token 膨胀检测", inflation <= 1.6 && chat.CompletionTokens > 0,
 		fmt.Sprintf("上报/估算比值 %.2f", inflation))
-	addProbe(result, "billing.reconciliation", "扣费对账", recon.Mode == "full_chain" && recon.Match,
-		recon.Notes)
-	if recon.Mode == "static" {
+	reconVerified := recon.Status == BillingReconMatched
+	addProbe(result, "billing.reconciliation", "扣费对账", reconVerified, recon.Notes)
+	if !reconVerified {
 		result.Probes[len(result.Probes)-1].Skipped = true
 	}
 }
