@@ -12,7 +12,7 @@
 
 Uter 是面向开发者、企业与 API 使用者的 AI Token 中转站。品牌表达服务专业性与可信度，不覆盖状态色、图表色与语法色。渐变文字专项规范登记为 01-S。
 
-本模块属于 UDS 8.0.0 五层架构 `Primitive → Semantic → Component → UI Component → Product Page`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获项目所有者退役授权并完成当前 HEAD 绑定的行为、视觉与兼容回归验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行；该历史边界不构成并行设计系统或第二套 Token。视觉基线见 `VISUAL-BASELINE.json`。
+本模块属于 UDS 8.0.0 五层架构 `Primitive → Semantic → Component → UI Component → Product Page`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；旧版本及其兼容层、决策记录与证据文件已彻底移除且不得重建；全部按 UDS 8.0.0 执行，不存在并行设计系统或第二套 Token。视觉基线见 `VISUAL-BASELINE.json`。
 
 | 属性 | 值 |
 |---|---|

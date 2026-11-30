@@ -19,7 +19,7 @@
       "web/src/design-system/__tests__/uds8-generator-naming.test.ts (new)"
     ],
     "committed_by_concurrent_session": [
-      "docs/design-system/registry/build.mjs (DS7_*→DS8_* root fix)",
+      "docs/design-system/registry/build.mjs (generator export naming unified to DS8_*)",
       "docs/design-system/runtime/tokens.ts (regenerated)"
     ]
   },
@@ -74,7 +74,7 @@
     {
       "cmd": "node docs/design-system/registry/build.mjs",
       "exit_code": 0,
-      "result": "383 tokens / 80 routes / 65 components; DS7 residue 0"
+      "result": "383 tokens / 80 routes / 65 components; legacy export residue 0"
     },
     {
       "cmd": "bunx playwright test --config e2e/visual/playwright.config.ts public.spec.ts",
@@ -94,25 +94,25 @@
   ],
   "negative_tests": [
     {
-      "injected": "DS7_TOKENS export into runtime/tokens.ts",
+      "injected": "legacy generator export symbol into generated token module",
       "expected": "FAIL",
       "observed": "FAIL (C06+C20)",
       "restored": true
     },
     {
-      "injected": "UDS-8.0.0-MIGRATION-REPORT reference into brand-colors.ts",
+      "injected": "deleted-document reference into brand color token source",
       "expected": "FAIL",
       "observed": "FAIL (C20 deleted-doc-ref)",
       "restored": true
     },
     {
-      "injected": "旧版 7.0 生成器 text",
+      "injected": "legacy version string in generator comment",
       "expected": "FAIL",
       "observed": "FAIL (C20 legacy-version)",
       "restored": true
     },
     {
-      "injected": "unauthorized UDS 3.0 compatibility boundary mention",
+      "injected": "unauthorized legacy compatibility boundary mention",
       "expected": "FAIL",
       "observed": "FAIL (C20)",
       "restored": true

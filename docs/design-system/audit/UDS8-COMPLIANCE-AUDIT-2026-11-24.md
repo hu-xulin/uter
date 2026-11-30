@@ -20,9 +20,9 @@ UDS 8.0.0 的自动化门禁层与 Token 派生链**全部通过**：22 项设�
 | B. 已经修复 | 1（验收证据过期） | 真实重跑生成器，可回滚 | ✅ 已修复 |
 | C. 规范强制挂起，禁止 AI 改动 | 4（accepted=false、视觉审核、产品迁移、Git 历史清理） | 需项目所有者显式授权 | ⛔ 未动，附授权清单 |
 | D. 已登记合规例外 | 4（EX-001~004） | 按失效条件复评 | 未动，状态如实 |
-| E. 门禁未覆盖的代码层条款 | 3（Sidebar 宽度 220px、2 处金额缺 tabular-nums、OTP 激活环 1px） | 需先确认是否触碰 ADR-0002 保护的旧版运行时兼容边界 | ⚠️ 逐条列出，未擅改 |
+| E. 门禁未覆盖的代码层条款 | 3（Sidebar 宽度 220px、2 处金额缺 tabular-nums、OTP 激活环 1px） | 需先确认是否触碰冻结视觉基线 | ⚠️ 逐条列出，未擅改 |
 
-**关键纪律声明**：依 `AGENTS.md` 与 `ADR-0002`，UDS 8.0.0 当前为 `ACCEPTANCE_READY` / `accepted=false`，UDS 3.0 runtime compatibility boundary 受保护，未经项目所有者显式授权不得迁移或改动既有运行时值。因此 C 类、E 类中涉及既有运行时视觉值的项**未被自动修改**，仅给出精确定位与修复方案。
+**关键纪律声明**：依 `AGENTS.md`，UDS 8.0.0 当前为 `ACCEPTANCE_READY` / `accepted=false`，为唯一设计系统，运行时视觉值以 `--ds-*` 为唯一权威。本报告为 2026-11-24 历史审计快照（HISTORICAL_ONLY），当时 C 类、E 类涉及既有视觉值的项未被自动修改，仅给出定位与修复方案。
 
 ---
 
@@ -175,7 +175,7 @@ UDS 8.0.0 的自动化门禁层与 Token 派生链**全部通过**：22 项设�
 | 编号 | 条款来源 | 规范要求 | 当前实测 | 判定 | 处置 |
 |---|---|---|---|---|---|
 | A-01 | `00` §11 / `35` §9 / UAP README §6 | 状态四级严格区分；ACCEPTED 只能用户显式给出 | `status=ACCEPTANCE_READY`、`accepted=false`、`visual=PENDING_USER_REVIEW` | ⛔ 未满足"最终接受"，但**符合规范纪律** | 需用户审核 Showcase 与视觉基线后显式授权，AI 不得改 |
-| A-02 | `00` §11 / `UDS-8.0.0-…REPORT` §20 | 产品迁移 Phase 6 需视觉冻结后启动 | `产品迁移=NOT_STARTED` | ⛔ 挂起 | 需项目所有者授权迁移范围/目标 HEAD/验收条件（见 ADR-0002） |
+| A-02 | `00` §11 / `UDS-8.0.0-…REPORT` §20 | 产品迁移 Phase 6 需视觉冻结后启动 | `产品迁移=NOT_STARTED` | ⛔ 挂起 | 需项目所有者授权迁移范围/目标 HEAD/验收条件 |
 | A-03 | `UDS-8.0.0-…REPORT` §20–21 | 视觉 track 2 基线 26 张差异需人工批准，禁止自动覆盖 | `web/e2e/visual/__screenshots__` 保持原基线，26 张待批 | ⛔ 挂起 | 需人工逐张审核，不得脚本覆盖 |
 | A-04 | UAP README §6 | Git 历史对象级旧版清除需单独授权 | 仅清理工作树，未重写历史 | ⛔ 挂起 | 需显式授权重写历史 |
 | B-01 | `35` Rule 9 / UAP README §6 | 验收报告必须绑定当前 HEAD；历史报告不代表当前 HEAD | **发现缺口**：检查前 `GATE-EVIDENCE.json` 生成于 2026-11-16，记 389 tokens/943134 chars/2952 files，与当前 HEAD 的 383/914163/3094 不符 | ✅ **已修复** | 真实重跑 `finalize.mjs`（checker/adapter/contrast 全实算），刷新至 2026-11-24；复验 design:8:check 仍 22/22 EXIT=0 |
@@ -190,7 +190,7 @@ UDS 8.0.0 的自动化门禁层与 Token 派生链**全部通过**：22 项设�
 |---|---|---|---|---|---|
 | EX-001 | WCAG 1.4.3 disabled controls | WCAG 明确豁免禁用控件 | 控件恢复可用时 | ALLOWED | ✅ 合规例外 |
 | EX-002 | PAGE-REGISTRY ROUTE_NOT_FOUND 模板 | 文档列出但仓库无独立路由 | 对应路由被真实创建时 | OPEN | ⚠️ 开放例外，按条件复评 |
-| EX-003 | Android/iOS/HarmonyOS 未实现 | 仓库无原生工程源码 | 原生工程入库时 | OPEN | ⚠️ 开放例外，与 ADR-0002 一致 |
+| EX-003 | Android/iOS/HarmonyOS 未实现 | 仓库无原生工程源码 | 原生工程入库时 | OPEN | ⚠️ 开放例外 |
 | EX-004 | RTL 未支持 | 本版只覆盖 zh-CN/en LTR | 新增 RTL locale 时 | OPEN | ⚠️ 开放例外 |
 | C19-GAP | 语法 Token `invalid` 未被样本覆盖 | 15 语言/29 grammar 中 19/20 Token 被真实样本命中 | — | 已登记 | ✅ 规范 C19 允许"如实登记未覆盖项" |
 
@@ -202,7 +202,7 @@ UDS 8.0.0 的自动化门禁层与 Token 派生链**全部通过**：22 项设�
 
 | 编号 | 规范条款 | 实测证据 | 判定 | 处置建议 |
 |---|---|---|---|---|
-| M-01 | `06` Rule 3 / `17` Rule 2：Sidebar 展开 **240px**、收起 **64px** | `web/src/components/ui/sidebar.tsx:50` `SIDEBAR_WIDTH='13.75rem' // 220px`；`:52` `SIDEBAR_WIDTH_ICON='2.75rem'`（44px）；主导航经 `app-sidebar.tsx` 使用 | ⚠️ **实测违反**（220≠240、44≠64） | 涉及 ADR-0002 保护的旧版运行时兼容边界与冻结视觉基线（VISUAL-BASELINE frozen_at 2026-11-16），改动会触发 26 张待批差异扩大。**需所有者授权后**改常量并补 `sidebar-layout.test.tsx`；本次未擅改 |
+| M-01 | `06` Rule 3 / `17` Rule 2：Sidebar 展开 **240px**、收起 **64px** | `web/src/components/ui/sidebar.tsx:50` `SIDEBAR_WIDTH='13.75rem' // 220px`；`:52` `SIDEBAR_WIDTH_ICON='2.75rem'`（44px）；主导航经 `app-sidebar.tsx` 使用 | ⚠️ **实测违反**（220≠240、44≠64） | 涉及冻结视觉基线（VISUAL-BASELINE frozen_at 2026-11-16），改动会触发 26 张待批差异扩大。**需所有者授权后**改常量并补 `sidebar-layout.test.tsx`；本次未擅改 |
 | M-02 | `27` Rule 1 / `23` Rule 3 / `30` Rule 49：金额强制 `tabular-nums` + `--ds-font-mono` | `web/src/features/wallet/components/dialogs/cn-pay-web-dialog.tsx:258,268` 金额 `<span className='font-semibold'>` 无 tabular-nums/mono（另有 1 处同类） | ⚠️ 实测缺 2–3 处 | 属金额展示条款，低视觉风险但会改渲染；需先写回归测试再补 `tabular-nums font-mono`，本次未擅改 |
 | M-03 | `13` Rule 3 / `18` Rule 7：Focus Visible 焦点环 **2px + 2px offset** | button/input/textarea/select/switch/checkbox 均 `focus-visible:ring-2`（25 处），零 `focus-visible:ring-1`；`input-otp.tsx:74` 的 `ring-1` 是 `data-[active=true]` 激活态非焦点态 | ✅ 满足（OTP 激活环非焦点环，不计违反） | 无需修复 |
 | M-04 | `04` Rule 9：代码/API Key/模型标识/Request ID 强制 `--ds-font-mono` | 实测 `text-mono`/`font-mono` 广泛使用（如 usage-logs/audit 列）；T 规则未覆盖但抽查命中 | ✅ 满足 | 无需修复 |
@@ -239,7 +239,7 @@ UDS 8.0.0 的自动化门禁层与 Token 派生链**全部通过**：22 项设�
 |---|---|---|---|
 | 1 | 视觉审核并批准 UDS 8.0.0 视觉基线（含 26 张 track 2 差异） | `00` §11、`REPORT` §21 | 人工逐张审核；批准后方可更新基线 |
 | 2 | 显式给出 `accepted=true` | `35` Rule 9、C15 | 用户确认后由治理流程写入，AI 不代写 |
-| 3 | 授权 Phase 6 产品迁移（范围/目标 HEAD/验收条件） | ADR-0002、`REPORT` §20 | 真实消费者盘点 + 行为/视觉/兼容回归后迁移 |
+| 3 | 授权 Phase 6 产品迁移（范围/目标 HEAD/验收条件） | `REPORT` §20 | 真实消费者盘点 + 行为/视觉/兼容回归后迁移 |
 | 4 | 确认是否将 Sidebar 220px/44px 收敛到规范 240px/64px（M-01） | `06`/`17` Rule 3 vs 兼容边界 | 授权后改常量 + 补回归测试 + 重跑视觉回归 |
 | 5 | 确认金额 `tabular-nums`/mono 补齐（M-02） | `27`/`23`/`30` | 授权后补测试与 class 并重跑门禁 |
 | 6 | 如需 Git 历史对象级清除旧版引用 | UAP README §6、`REPORT` §21 | 单独授权重写历史 |

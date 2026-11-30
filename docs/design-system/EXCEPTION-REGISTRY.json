@@ -43,7 +43,7 @@
       "action": "MIGRATE_TO_UDS8",
       "resolved_by": "项目所有者裁决（签名凭证另行归档）",
       "resolved_at": "2026-11-25T03:24:23+08:00",
-      "evidence": "docs/design-system/audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md",
+      "evidence": "docs/design-system/audit/comprehensive/decision-execution.json",
       "decision": {
         "scope": "173 组登记例外全部按 UDS8 执行",
         "groups": 173,

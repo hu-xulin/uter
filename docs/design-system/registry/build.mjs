@@ -402,7 +402,7 @@ const acceptanceMatrix = {
 
 const deprecatedRegistry = {
   schema_version: '1.0', registry_id: 'UDS8-R-DEPRECATED', version: M.version, generated_at: stamp,
-  policy: '先登记 → 依赖图确认零引用 → CSS/TS/Showcase 同时移除 → 门禁复验；UDS 8.0.0 是唯一设计系统权威与 Token 真源；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获授权且迁移验证通过后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行',
+  policy: '先登记 → 依赖图确认零引用 → CSS/TS/Showcase 同时移除 → 门禁复验；UDS 8.0.0 是唯一设计系统权威与 Token 真源；旧版本及其兼容层、决策记录与证据文件已彻底移除且不得重建',
   items: [],
 }
 
@@ -485,7 +485,7 @@ const renderModule = (m) => {
 
 ${m.summary}
 
-本模块属于 UDS 8.0.0 五层架构 \`${M.architecture.flow}\`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获项目所有者退役授权并完成当前 HEAD 绑定的行为、视觉与兼容回归验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行；该历史边界不构成并行设计系统或第二套 Token。视觉基线见 \`VISUAL-BASELINE.json\`。
+本模块属于 UDS 8.0.0 五层架构 \`${M.architecture.flow}\`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；旧版本及其兼容层、决策记录与证据文件已彻底移除且不得重建；全部按 UDS 8.0.0 执行，不存在并行设计系统或第二套 Token。视觉基线见 \`VISUAL-BASELINE.json\`。
 
 | 属性 | 值 |
 |---|---|

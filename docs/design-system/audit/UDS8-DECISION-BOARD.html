@@ -156,7 +156,7 @@
       <dt>当前实际</dt><dd><span class="files">web/src/components/ui/sidebar.tsx:50-52</span> — 展开 <code>13.75rem</code>(220px)、收起 <code>2.75rem</code>(44px)</dd>
       <dt>怎么改</dt><dd>把常量改为 <code>15rem</code>(240px) 与 <code>4rem</code>(64px)，即 <code>SIDEBAR_WIDTH='15rem'</code>、<code>SIDEBAR_WIDTH_ICON='4rem'</code>；实体宽度走 <code>--ds-layout-sidebar-width</code> 令牌。同步订正那条引用了不存在章节的错误注释。</dd>
     </dl>
-    <div class="impact">影响：主内容区右移 20px，需重跑视觉基线回归（当前有 26 张待批差异）；且触及旧版运行时兼容边界（ADR-0002），改前要确认不破坏现有布局。风险中等。</div>
+    <div class="impact">影响：主内容区右移 20px，需重跑视觉基线回归（当前有 26 张待批差异）；改前要确认不破坏现有布局。风险中等。</div>
     <div class="decide"><span class="ask">你的决定：</span><div class="opts" data-key="sidebar">
       <span class="opt"><input type="radio" id="sidebar-y" name="sidebar" value="改"><label class="yes" for="sidebar-y">✅ 按规范改</label></span>
       <span class="opt"><input type="radio" id="sidebar-n" name="sidebar" value="不改"><label class="no" for="sidebar-n">⏸ 暂不修改</label></span>
@@ -251,9 +251,9 @@
     </tr>
     <tr>
       <td>07</td>
-      <td><b>页面迁移 Phase 6</b><br><span class="files">ADR-0002 兼容边界</span></td>
+      <td><b>页面迁移 Phase 6</b><br><span class="files">冻结视觉基线</span></td>
       <td><span class="badge b-amber">NOT_STARTED</span></td>
-      <td>你授权执行迁移，并同意触碰旧版运行时兼容边界</td>
+      <td>你授权执行迁移，并同意触碰冻结视觉基线</td>
       <td><div class="opts" data-key="migrate">
         <span class="opt"><input type="radio" id="migrate-y" name="migrate" value="授权迁移"><label class="yes" for="migrate-y">✅ 授权迁移</label></span>
         <span class="opt"><input type="radio" id="migrate-n" name="migrate" value="暂不"><label class="no" for="migrate-n">⏸ 暂不</label></span>
@@ -309,7 +309,7 @@
     var rows = collect();
     var lines = ['UDS 8.0.0 合规整改决定（2026-11-24）'];
     rows.forEach(function(r,i){ lines.push((i+1)+'. '+r.label+'：'+(r.v||'未选择')); });
-    lines.push('', '改动的项请按规范执行并先补回归测试；涉及视觉基线/兼容边界的需单独授权。');
+    lines.push('', '改动的项请按规范执行并先补回归测试；涉及冻结视觉基线的需单独授权。');
     var text = lines.join('\n');
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(function(){flash();},function(){fallback(text);});

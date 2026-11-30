@@ -4,7 +4,7 @@
   "version": "8.0.0",
   "generated_at": "2026-11-30T05:36:31.056Z",
   "source": "web/src/design-system/component-registry.json",
-  "total": 65,
+  "total": 66,
   "policy": {
     "no_unregistered_components": true,
     "no_phantom_components": true,
@@ -1034,6 +1034,27 @@
       "name": "SecretTextarea",
       "category": "input",
       "implementation_path": "src/components/ui/secret-textarea.tsx",
+      "specification_path": "docs/design-system/24-CODE-AND-DEVELOPER-UI-STANDARD.md",
+      "design_system_version": "8.0.0",
+      "implementation_status": "EXISTS_PRE_6",
+      "migration_status": "PENDING_VISUAL_FREEZE",
+      "states": [
+        "default",
+        "hover",
+        "focus",
+        "active",
+        "disabled",
+        "loading",
+        "error",
+        "success"
+      ],
+      "tokens_must_use_semantic": true
+    },
+    {
+      "id": "UTER-CMP-VERIFIED_SECRET_INPUT",
+      "name": "VerifiedSecretInput",
+      "category": "input",
+      "implementation_path": "src/components/ui/verified-secret-input.tsx",
       "specification_path": "docs/design-system/24-CODE-AND-DEVELOPER-UI-STANDARD.md",
       "design_system_version": "8.0.0",
       "implementation_status": "EXISTS_PRE_6",

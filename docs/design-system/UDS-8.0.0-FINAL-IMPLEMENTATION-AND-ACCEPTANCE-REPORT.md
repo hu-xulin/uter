@@ -1,6 +1,6 @@
 # UDS 8.0.0 最终实施与验收报告
 
-> **口径定位（2026-11-30）**：本报告是 UDS 8.0.0 的唯一权威实施与验收报告，由设计门禁 C17 与 `AGENTS.md` 锚定；状态字段（`ACCEPTANCE_READY` / `accepted: false` / 模块 `IMPLEMENTED`·`PARTIAL`）受 C14/C15/C18 保护，不得手工改写。2026-11-25 的旧版兼容边界退役、Phase 6 收口与所有者签名属于本报告之后的独立证据，分别见 `audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md`、`audit/PHASE6-MIGRATION-EVIDENCE.md` 与 `audit/UDS8-FINAL-ACCEPTANCE-SIGNATURE.json`。另有一份 2026-11-24 补充深度审计 `UDS-8.0-FINAL-ACCEPTANCE-REPORT.md`（`PARTIAL_PASS`）作为历史快照保留，与本报告结论不冲突。
+> **口径定位（2026-11-30）**：本报告是 UDS 8.0.0 的唯一权威实施与验收报告，由设计门禁 C17 与 `AGENTS.md` 锚定；状态字段（`ACCEPTANCE_READY` / `accepted: false` / 模块 `IMPLEMENTED`·`PARTIAL`）受 C14/C15/C18 保护，不得手工改写。Phase 6 收口与所有者签名属于本报告之后的独立证据，见 `audit/UDS8-FINAL-ACCEPTANCE-SIGNATURE.json`；旧版本决策记录与退役证据已全部删除。另有一份 2026-11-24 补充深度审计 `UDS-8.0-FINAL-ACCEPTANCE-REPORT.md`（`PARTIAL_PASS`）作为历史快照保留，与本报告结论不冲突。
 > 仓库 https://github.com/hu-xulin/uter · 分支 `main` · 生成时间 2026-11-16 21:32:51
 > 本报告数据全部来自真实扫描、真实命令退出码与磁盘产物。
 
@@ -52,11 +52,10 @@
 - `docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md`
 - `docs/design-system/audit/uds8-final-scan.json`
 - `docs/design-system/audit/uds8-final-acceptance.json`
-- `docs/design-system/audit/uds8-legacy-reference-report.json`
 
 ## 12. 删除文件清单
 
-旧版本迁移报告、兼容映射、历史审计报告、旧版基线快照、旧版生成器/检查器、旧版验收报告，共 20 项（详见 `uds8-legacy-reference-report.json` 的 cleaned 列表）。
+旧版本决策记录、迁移报告、兼容映射、历史审计报告、退役证据与旧版基线快照已全部删除，历史 Git 提交保留未重写。
 
 ## 13. 实际测试命令
 
@@ -121,7 +120,7 @@ bun run test:axe
 
 - 扫描 2,950 文件，命中 **0**。
 - 规则：旧版本号（旧版本号）+ 设计系统上下文；文件名/目录名（含 archive/COMPAT/MIGRATION/SHOWCASE 旧版）。
-- 机器报告：`audit/uds8-final-scan.json`、`audit/uds8-legacy-reference-report.json`。
+- 机器报告：`audit/uds8-final-scan.json`。
 
 ## 19. CI 结果
 

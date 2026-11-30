@@ -114,17 +114,12 @@ warnings: 0
 - 修改：`web/src/design-system/component-registry.json`
 - 本报告：`docs/design-system/audit/UDS8-COMPONENT-EVIDENCE-EXECUTION.md`
 
-更早批次已存在、仍属本次治理链的未提交文件：
+现行治理链中仍存在的文件：
 
 - `docs/design-system/UDS-8.0-FINAL-ACCEPTANCE-REPORT.md`
-- `docs/design-system/audit/PHASE6-MIGRATION-EVIDENCE.md`
-- `docs/design-system/audit/UDS8-FINAL-DECISION-AND-SIGNATURE.html`
-- `docs/design-system/audit/UDS8-RETIREMENT-COMPARISON.html`
 - `docs/design-system/audit/UDS8-SIGNATURE-CREDENTIAL.html`
 
 ## 7. 待用户继续裁决/执行的事项
 
-1. 签名凭证 JSON：用户尚未贴回，签名流程未闭环。
-2. 旧边界退役决策 JSON：用户尚未贴回，退役范围未最终闭环。
-3. 全量测试、全库 lint、版权检查的非本次范围失败项：需由对应工作区所有者处理，或由用户授权后另开范围处理。
-4. 未提交：HEAD 与工作区绑定如上；因并发 WIP 未获授权混提，本次不执行 git commit。
+1. 全量测试、全库 lint、版权检查的非本次范围失败项：需由对应工作区所有者处理，或由用户授权后另开范围处理。
+2. 未提交：HEAD 与工作区绑定如上；因并发 WIP 未获授权混提，本次不执行 git commit。

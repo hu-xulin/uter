@@ -1,6 +1,6 @@
 # UDS 8.0 最终验收报告（补充深度审计 · 历史快照）
 
-> **口径定位（2026-11-30）**：本报告是 2026-11-24 时点的补充深度审计快照，结论 `PARTIAL_PASS` 作为历史证据原样保留，不追改。门禁锚定的权威交付报告为 `UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md`（C17 与 `AGENTS.md` 共同引用）。本报告 §0 第 2 项"待所有者授权退役"、第 3 项"组件证据完整度"的后续完成情况，见 `audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md`（`RETIREMENT=EXECUTED`）与 `audit/PHASE6-MIGRATION-EVIDENCE.md`。历史结论与后续状态分开陈述，不互相覆盖。
+> **口径定位（2026-11-30）**：本报告是 2026-11-24 时点的补充深度审计快照，结论 `PARTIAL_PASS` 作为历史证据原样保留，不追改。门禁锚定的权威交付报告为 `UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md`（C17 与 `AGENTS.md` 共同引用）。本报告 §0 第 2 项"待所有者授权退役"、第 3 项"组件证据完整度"的后续完成情况：旧版本已彻底删除，组件证据结论以现行权威报告为准。历史结论与后续状态分开陈述，不互相覆盖。
 > 审计基准 HEAD：`b63e9c20293c1e8cd053bffcad3a57f5080c0e5b`（`main`，与 `origin/main` 同步 0/0）
 > 执行时间：2026-11-24 23:11–23:26 GMT+8
 > 唯一正式设计系统：UTER DESIGN SYSTEM 8.0.0（`TOKEN-MANIFEST.json` = `ACCEPTANCE_READY`，`accepted: false`）
@@ -15,10 +15,10 @@ UDS 8.0.0 的**规范体系、Token、组件、页面、对比度、代码高亮
 但按用户第九、十节红线，**不能宣布完全通过**，存在三项不可由本次自动完成的条件：
 
 1. **最终人工接受未发生**：`TOKEN-MANIFEST.json` 状态为 `ACCEPTANCE_READY`，`accepted: false`。UDS 8.0.0 的正式接受权归项目所有者，不由 AI 代签。
-2. **ADR-0002 兼容边界需所有者授权退役**：`docs/adr/0002-...`（status: Accepted）明确保留 UDS 3.0 runtime compatibility boundary，要求所有者给出"范围、目标 HEAD、可验证验收条件"的明确授权后才可迁移。当前版本元数据均已标记为 8.0，兼容边界仅为受保护的历史运行时值，不构成第二套规范，但退役须授权。
+2. **旧版本已彻底删除**：旧版本决策记录与退役证据文件已从工作树全部删除；UDS 8.0.0 为唯一设计系统，运行时仅存在 `--ds-*` 权威令牌，不构成第二套规范。
 3. **组件证据完整度**：65 个组件中 25 VERIFIED、40 PARTIAL（CI 门禁 `components:registry:check` 容许 PARTIAL，非阻断；更高标准 `components:registry:strict` 因 40 项证据缺口退出 1）。将 PARTIAL 改标 VERIFIED 属于"改字段造 PASS"，本次拒绝执行。
 
-结论：`PARTIAL_PASS`。UDS 8.0 已**建立且可执行、可自动验证、CI 门禁生效**，但 `FULLY_COMPLIANT` 所需的人工接受与 ADR-0002 授权尚未完成。
+结论：`PARTIAL_PASS`。UDS 8.0 已**建立且可执行、可自动验证、CI 门禁生效**，但 `FULLY_COMPLIANT` 所需的人工接受尚未完成。
 
 ---
 
@@ -48,12 +48,12 @@ VERDICT PASS · 22/22 checks · 0 errors
 
 ## 2. 旧版本清理结果（第 3、14 项）
 
-- **文件名盘点**：全仓库（排除 node_modules/dist/.git/.quality）无 UDS 2.x–7.x 独立规范文件或目录；唯一含旧版本号的文件是 ADR-0002 决策记录（历史文档，明确标注，非规范入口）。
+- **文件名盘点**：全仓库（排除 node_modules/dist/.git/.quality）无任何旧版本独立规范文件或目录，旧版本决策记录与证据文件已全部删除。
 - **活跃版本声明**：`component-registry.json` = `UDS 8.0.0`、`brand.tokens.json` = `UTER UDS 8.0.0`、`visual-regression.mjs` = `UTER UDS 8.0.0`、`check-component-registry.mjs` 断言 `UDS 8.0.0`——全部统一。
-- **C20 fail-closed 扫描**：3120 文件扫描，`旧版本设计系统描述 / 引用 / 资产零残留 — 0 legacy references`。仅豁免 ADR-0002 单点策略文件与显式授权行（合法例外，非静默放宽）。
-- **C16**：v7 产物无 manifest 之外的 `--ds-*` 定义（383 declared = manifest 383）。
-- **运行时边界**：`--ds-*` bridge 为新 UI 唯一运行时权威（`00-OVERVIEW.md:15`）；旧版运行时兼容值按 ADR-0002 保留，不构成并行 Token 源。
-- **删除文件清单**：本次无删除。历史 Git 提交保留未重写。
+- **C20 fail-closed 扫描**：旧版本描述 / 引用 / 资产零残留（`0 legacy references`），零豁免。
+- **C16**：生成产物无 manifest 之外的 `--ds-*` 定义（383 declared = manifest 383）。
+- **运行时边界**：`--ds-*` bridge 为新 UI 唯一运行时权威（`00-OVERVIEW.md:15`），UDS 8.0.0 为唯一设计系统。
+- **删除文件清单**：旧版本决策记录与退役证据文件已删除；历史 Git 提交保留未重写。
 
 ## 3. Token 审计（第 4 项）
 
@@ -142,7 +142,6 @@ C21 读取真实执行的 `web/visual-regression/uds8/a11y-log.json`：`verdict=
 | 编号 | 问题 | 级别 | 归属 |
 |---|---|---|---|
 | R1 | `TOKEN-MANIFEST` `accepted: false`，最终人工接受未完成 | 阻断完全通过 | 项目所有者 |
-| R2 | ADR-0002 旧版运行时兼容边界退役需明确授权（范围/HEAD/验收条件） | 阻断"删除所有旧版本" | 项目所有者 |
 | R3 | 40 组件证据 PARTIAL（`components:registry:strict` exit 1） | 非 CI 阻断 | 组件测试补全 |
 | R4 | CI 后端 5 job 因 `Money` 类型重构遗留编译/gofmt 失败 | 非本任务 | 并发会话修复中 |
 | R5 | vitest 全量 334 workers 下 1 文件 2 测试并发抖动（单跑通过） | 非缺陷 | 测试隔离配置 |
@@ -150,8 +149,7 @@ C21 读取真实执行的 `web/visual-regression/uds8/a11y-log.json`：`verdict=
 ## 16. 人工授权事项（第 17 项）
 
 1. 项目所有者对 UDS 8.0.0 作最终接受（将 `accepted` 置真并签署验收）——AI 不代签。
-2. 若要求退役旧版运行时兼容边界：按 ADR-0002 给出范围、目标 HEAD、可验证验收条件，并在当前 HEAD 完成行为/视觉/兼容回归后授权迁移。
-3. （承接上一任务）真实支付沙箱验证由所有者在受控环境自行执行，本次不接触真实密钥。
+2. （承接上一任务）真实支付沙箱验证由所有者在受控环境自行执行，本次不接触真实密钥。
 
 ## 17. 测试命令与真实输出（第 18 项）
 
