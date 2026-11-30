@@ -173,7 +173,7 @@ right scope every time:
 |---|---|
 | Repository-wide | `AGENTS.md` (this file) |
 | Frontend (`web/`) | `web/AGENTS.md` |
-| Design system / typography / color / components / interaction | `docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md` + `docs/design-system/TOKEN-MANIFEST.json` + `docs/design-system/35-DESIGN-GOVERNANCE-STANDARD.md` (**UDS 8.0.0 is the sole design-system authority**, `ACCEPTANCE_READY`, `accepted: false`; do not claim final acceptance. There is no parallel design-system authority or second Token source. Preserve the existing UDS 3.0 runtime compatibility boundary per ADR-0002 until the project owner explicitly authorizes migration and current-HEAD migration/behavior/visual verification passes; new UI uses the TOKEN-MANIFEST-derived `--ds-*` bridge) |
+| Design system / typography / color / components / interaction | `docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md` + `docs/design-system/TOKEN-MANIFEST.json` + `docs/design-system/35-DESIGN-GOVERNANCE-STANDARD.md` (**UDS 8.0.0 is the sole design-system authority**, `ACCEPTANCE_READY`, `accepted: false`; do not claim final acceptance. There is no parallel design-system authority or second Token source. The UDS 3.0 runtime compatibility boundary per ADR-0002 was retired on 2026-11-25 after the project owner explicitly authorized migration and current-HEAD migration/behavior/visual verification passed (RETIREMENT=EXECUTED); all UI follows UDS 8.0.0 and the TOKEN-MANIFEST-derived `--ds-*` bridge) |
 | Domain standards (product / architecture / API / database / payment / billing / security / cross-platform / delivery / lifecycle) | `.uap/SPECIFICATION-INDEX.md` + the applicable registered specification in `.uap/config/specification-registry.yaml` |
 | Engineering quality standards (code review / testing / auto-fix / quality gate) | `.uap/quality/UAP-05-001-QUALITY-ENGINEERING.md` through `UAP-05-004-QUALITY-GATES.md`, enforced by registered UAP executors and validators |
 
@@ -182,13 +182,25 @@ or **descend into a subdirectory that has its own `AGENTS.md`**. Never rely on
 recollection of rules from a previous session — context is rebuilt fresh each
 time, and remembered rules are exactly how regressions get reintroduced.
 
-**Task-based spec routing (mandatory).** The previous domain-standard corpus
-(`docs/ai-specs/`, `uaes/standards/`) has been retired on 2026-11-12 pending
-replacement by a new standard system. Until the new corpus is published, the
-binding sources are this file, `web/AGENTS.md`, and
-`docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md`, `docs/design-system/35-DESIGN-GOVERNANCE-STANDARD.md`, and ADR-0002. UDS 8.0.0 (UTER DESIGN SYSTEM 8.0.0) is the sole current authority and remains ACCEPTANCE_READY / accepted=false; runtime color authority for new UI is the TOKEN-MANIFEST-derived `--ds-*` bridge. Preserve the existing UDS 3.0 runtime compatibility boundary until explicit project-owner authorization and verified migration. Payment/billing/auth work must
-still follow the "Billing safety invariants", "Authentication Security (OWASP
-Mandatory)" and "Database compatibility" sections of this file.
+**Specification routing (mandatory).** UAP is the current formal engineering
+governance and execution system: `.uap/` owns domain specifications, machine
+registries, execution, validation and evidence; `.uap/SPECIFICATION-INDEX.md`
+and `.uap/config/*.yaml` are the binding indexes. This file retains the
+project-level constraints that UAP does not replace (payment/billing/auth,
+database compatibility, safety invariants), and `web/AGENTS.md` retains the
+frontend-specific constraints. The retired AES/UAES corpus (`docs/ai-specs/`,
+`uaes/standards/`) is not a runtime dependency and must not be reintroduced;
+there is no "pending standard system" transition state. UDS 8.0.0 is the sole
+design-system source of truth (`docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md`,
+`docs/design-system/35-DESIGN-GOVERNANCE-STANDARD.md`), remains
+ACCEPTANCE_READY / accepted=false, and runtime color authority for new UI is the
+TOKEN-MANIFEST-derived `--ds-*` bridge. The UDS 3.0 runtime compatibility
+boundary per ADR-0002 was retired on 2026-11-25 after explicit project-owner
+authorization and verified migration (RETIREMENT=EXECUTED); unverified
+consumers remain PRESERVED / NOT_VERIFIED_FOR_RETIREMENT and are not deleted.
+Payment/billing/auth work must still follow the "Billing safety invariants",
+"Authentication Security (OWASP Mandatory)" and "Database compatibility"
+sections of this file.
 
 ### 2. Automated Quality Gates
 
@@ -224,7 +236,7 @@ so and label the result unverified.
   never fold pre-existing modifications into your own commit.
 - **Stage explicitly**: `git add <path>` only. `git add -A` / `-u` is forbidden.
   Review with `git diff --cached --name-status` before committing.
-- **P09 / P10 separation**: P09 Quality Engineering *proves* whether engineering quality meets requirements (test strategy, execution, defect closure, metrics, quality gates); P10 Security & Reliability *defines* the security and reliability requirements the system must meet. Security testing is required by P10 and executed/recorded by the P09 test system. Neither substitutes for the other. Enforced by `scripts/quality/uter-p09-p10-boundary-check.rb`.
+- **P09 / P10 separation**: P09 Quality Engineering *proves* whether engineering quality meets requirements (test strategy, execution, defect closure, metrics, quality gates); P10 Security & Reliability *defines* the security and reliability requirements the system must meet. Security testing is required by P10 and executed/recorded by the P09 test system. Neither substitutes for the other. The boundary is defined by `.uap/quality/UAP-05-001-QUALITY-ENGINEERING.md` and `.uap/security/UAP-06-001-APPLICATION-SECURITY.md`; it is enforced by UAP's registered validators and the repository quality gates, not by a standalone boundary-check script.
 - **No destructive shell operations**: never `rm -rf`, never `git clean -fd`.
   Remove files via the OS trash/recycle mechanism, in batches of at most 10,
   verifying after each batch.
@@ -376,7 +388,7 @@ Inside `relaykit/`, use `kitutil.*` from `relaykit/relayconvert/kitutil/json.go`
 ### Design System Enforcement
 
 The approved design system is the single source of truth for all UI implementation.
-**Design-system specification set:** `docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md`, `docs/design-system/TOKEN-MANIFEST.json`, `docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md`, and `docs/design-system/SHOWCASE-8.0.0.html`. UDS 8.0.0 (UTER DESIGN SYSTEM 8.0.0) is ACCEPTANCE_READY, not ACCEPTED; do not claim final acceptance. ADR-0002 preserves the UDS 3.0 runtime compatibility boundary until explicitly authorized and verified migration.
+**Design-system specification set:** `docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md`, `docs/design-system/TOKEN-MANIFEST.json`, `docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md`, and `docs/design-system/SHOWCASE-8.0.0.html`. UDS 8.0.0 (UTER DESIGN SYSTEM 8.0.0) is ACCEPTANCE_READY, not ACCEPTED; do not claim final acceptance. ADR-0002's UDS 3.0 runtime compatibility boundary was retired on 2026-11-25 after explicit authorization and verified migration (RETIREMENT=EXECUTED); UDS 8.0.0 is the sole authority.
 **Visual specimen: `docs/design-system/SHOWCASE-8.0.0.html`** — open it to see every
 font size, color, size tier, and component rendered with the real tokens.
 

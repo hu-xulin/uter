@@ -149,17 +149,17 @@ const tsTokens =
   `export type DsTheme = 'light' | 'dark'\n` +
   `export type DsTokenName = ${tokenNames.map((n) => JSON.stringify(n)).join(' | ')}\n\n` +
   `export interface DsToken { layer: string; category: string; type: string; unit: string; light: string | number; dark: string | number; description: string; themeIndependent: boolean }\n\n` +
-  `export const DS7_TOKENS: Record<DsTokenName, DsToken> = ${json(T)}\n\n` +
-  `export const DS7_TOKEN_NAMES = Object.keys(DS7_TOKENS) as DsTokenName[]\n\n` +
+  `export const DS8_TOKENS: Record<DsTokenName, DsToken> = ${json(T)}\n\n` +
+  `export const DS8_TOKEN_NAMES = Object.keys(DS8_TOKENS) as DsTokenName[]\n\n` +
   `export function dsToken(name: DsTokenName, theme: DsTheme = 'light'): string | number {\n` +
-  `  const t = DS7_TOKENS[name]\n` +
+  `  const t = DS8_TOKENS[name]\n` +
   `  const v = t[theme]\n` +
   `  if (typeof v === 'number') return t.unit === 'px' ? \`\${v}px\` : t.unit === 'ms' ? \`\${v}ms\` : v\n` +
   `  return v\n` +
   `}\n\n` +
-  `export const DS7_GRADIENT_UTILITY = ${JSON.stringify(T['--ds-gradient-utility'].light)} as const\n` +
-  `export const DS7_SYNTAX_LANGUAGES = ${JSON.stringify(M.syntaxLanguages)} as const\n` +
-  `export const DS7_HIGHLIGHTER_ENGINES = ${json(M.highlighterEngines)}\n`
+  `export const DS8_GRADIENT_UTILITY = ${JSON.stringify(T['--ds-gradient-utility'].light)} as const\n` +
+  `export const DS8_SYNTAX_LANGUAGES = ${JSON.stringify(M.syntaxLanguages)} as const\n` +
+  `export const DS8_HIGHLIGHTER_ENGINES = ${json(M.highlighterEngines)}\n`
 
 write(join(RUNTIME, 'tokens.css'), tokensCss)
 write(join(RUNTIME, 'themes', 'light.css'), lightCss)
@@ -402,7 +402,7 @@ const acceptanceMatrix = {
 
 const deprecatedRegistry = {
   schema_version: '1.0', registry_id: 'UDS8-R-DEPRECATED', version: M.version, generated_at: stamp,
-  policy: '先登记 → 依赖图确认零引用 → CSS/TS/Showcase 同时移除 → 门禁复验；UDS 8.0.0 是唯一设计系统权威与 Token 真源；既有 UDS 3.0 runtime compatibility boundary 按 ADR-0002 保留，直至项目所有者明确授权且迁移验证通过',
+  policy: '先登记 → 依赖图确认零引用 → CSS/TS/Showcase 同时移除 → 门禁复验；UDS 8.0.0 是唯一设计系统权威与 Token 真源；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获授权且迁移验证通过后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行',
   items: [],
 }
 
@@ -485,7 +485,7 @@ const renderModule = (m) => {
 
 ${m.summary}
 
-本模块属于 UDS 8.0.0 五层架构 \`${M.architecture.flow}\`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；现有 UDS 3.0 runtime compatibility boundary 按 ADR-0002 保留，直到项目所有者明确授权迁移并完成当前 HEAD 绑定的行为、视觉与兼容回归验证；该边界不构成并行设计系统或第二套 Token。视觉基线见 \`VISUAL-BASELINE.json\`。
+本模块属于 UDS 8.0.0 五层架构 \`${M.architecture.flow}\`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获项目所有者退役授权并完成当前 HEAD 绑定的行为、视觉与兼容回归验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行；该历史边界不构成并行设计系统或第二套 Token。视觉基线见 \`VISUAL-BASELINE.json\`。
 
 | 属性 | 值 |
 |---|---|

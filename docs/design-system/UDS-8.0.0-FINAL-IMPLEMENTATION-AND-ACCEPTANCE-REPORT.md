@@ -1,5 +1,6 @@
 # UDS 8.0.0 最终实施与验收报告
 
+> **口径定位（2026-11-30）**：本报告是 UDS 8.0.0 的唯一权威实施与验收报告，由设计门禁 C17 与 `AGENTS.md` 锚定；状态字段（`ACCEPTANCE_READY` / `accepted: false` / 模块 `IMPLEMENTED`·`PARTIAL`）受 C14/C15/C18 保护，不得手工改写。2026-11-25 的旧版兼容边界退役、Phase 6 收口与所有者签名属于本报告之后的独立证据，分别见 `audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md`、`audit/PHASE6-MIGRATION-EVIDENCE.md` 与 `audit/UDS8-FINAL-ACCEPTANCE-SIGNATURE.json`。另有一份 2026-11-24 补充深度审计 `UDS-8.0-FINAL-ACCEPTANCE-REPORT.md`（`PARTIAL_PASS`）作为历史快照保留，与本报告结论不冲突。
 > 仓库 https://github.com/hu-xulin/uter · 分支 `main` · 生成时间 2026-11-16 21:32:51
 > 本报告数据全部来自真实扫描、真实命令退出码与磁盘产物。
 

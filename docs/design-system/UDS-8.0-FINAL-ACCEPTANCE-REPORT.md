@@ -1,5 +1,6 @@
-# UDS 8.0 最终验收报告
+# UDS 8.0 最终验收报告（补充深度审计 · 历史快照）
 
+> **口径定位（2026-11-30）**：本报告是 2026-11-24 时点的补充深度审计快照，结论 `PARTIAL_PASS` 作为历史证据原样保留，不追改。门禁锚定的权威交付报告为 `UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md`（C17 与 `AGENTS.md` 共同引用）。本报告 §0 第 2 项"待所有者授权退役"、第 3 项"组件证据完整度"的后续完成情况，见 `audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md`（`RETIREMENT=EXECUTED`）与 `audit/PHASE6-MIGRATION-EVIDENCE.md`。历史结论与后续状态分开陈述，不互相覆盖。
 > 审计基准 HEAD：`b63e9c20293c1e8cd053bffcad3a57f5080c0e5b`（`main`，与 `origin/main` 同步 0/0）
 > 执行时间：2026-11-24 23:11–23:26 GMT+8
 > 唯一正式设计系统：UTER DESIGN SYSTEM 8.0.0（`TOKEN-MANIFEST.json` = `ACCEPTANCE_READY`，`accepted: false`）

@@ -31,7 +31,7 @@ export type DsTokenName = "--ds-border-width-card" | "--ds-border-width-code" | 
 
 export interface DsToken { layer: string; category: string; type: string; unit: string; light: string | number; dark: string | number; description: string; themeIndependent: boolean }
 
-export const DS7_TOKENS: Record<DsTokenName, DsToken> = {
+export const DS8_TOKENS: Record<DsTokenName, DsToken> = {
   "--ds-color-brand-1": {
     "layer": "primitive",
     "category": "brand",
@@ -7712,18 +7712,18 @@ export const DS7_TOKENS: Record<DsTokenName, DsToken> = {
 }
 
 
-export const DS7_TOKEN_NAMES = Object.keys(DS7_TOKENS) as DsTokenName[]
+export const DS8_TOKEN_NAMES = Object.keys(DS8_TOKENS) as DsTokenName[]
 
 export function dsToken(name: DsTokenName, theme: DsTheme = 'light'): string | number {
-  const t = DS7_TOKENS[name]
+  const t = DS8_TOKENS[name]
   const v = t[theme]
   if (typeof v === 'number') return t.unit === 'px' ? `${v}px` : t.unit === 'ms' ? `${v}ms` : v
   return v
 }
 
-export const DS7_GRADIENT_UTILITY = "ds-text-gradient-brand" as const
-export const DS7_SYNTAX_LANGUAGES = ["JavaScript","TypeScript","JSX","TSX","JSON","JSONC","HTML","CSS","SCSS","Bash","Shell","cURL","Python","Go","Java","Rust","SQL","YAML","TOML","Markdown","MDX","XML","GraphQL","Dockerfile","Diff","Plain Text"] as const
-export const DS7_HIGHLIGHTER_ENGINES = [
+export const DS8_GRADIENT_UTILITY = "ds-text-gradient-brand" as const
+export const DS8_SYNTAX_LANGUAGES = ["JavaScript","TypeScript","JSX","TSX","JSON","JSONC","HTML","CSS","SCSS","Bash","Shell","cURL","Python","Go","Java","Rust","SQL","YAML","TOML","Markdown","MDX","XML","GraphQL","Dockerfile","Diff","Plain Text"] as const
+export const DS8_HIGHLIGHTER_ENGINES = [
   {
     "name": "CodeMirror 6",
     "version": "^6.x",

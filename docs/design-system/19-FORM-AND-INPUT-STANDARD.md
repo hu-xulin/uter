@@ -12,7 +12,7 @@
 
 Text / Password / Number / Search / Textarea 及 Label / Helper / Error / Prefix / Suffix / Clear / Copy / Password Visibility 的完整尺寸与状态。
 
-本模块属于 UDS 8.0.0 五层架构 `Primitive → Semantic → Component → UI Component → Product Page`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；现有 UDS 3.0 runtime compatibility boundary 按 ADR-0002 保留，直到项目所有者明确授权迁移并完成当前 HEAD 绑定的行为、视觉与兼容回归验证；该边界不构成并行设计系统或第二套 Token。视觉基线见 `VISUAL-BASELINE.json`。
+本模块属于 UDS 8.0.0 五层架构 `Primitive → Semantic → Component → UI Component → Product Page`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获项目所有者退役授权并完成当前 HEAD 绑定的行为、视觉与兼容回归验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行；该历史边界不构成并行设计系统或第二套 Token。视觉基线见 `VISUAL-BASELINE.json`。
 
 | 属性 | 值 |
 |---|---|
@@ -119,10 +119,11 @@ Showcase 中 `#mod-19` 分区提供本模块的真实渲染：色块、字号、
 1. 8 状态 × 控件类型矩阵齐全
 2. L1 字段空串/掩码跳过写入有可执行守卫测试
 3. 已保存字段刷新后回显有可执行守卫测试
-4. 本模块引用的每个 Token 必须能在 TOKEN-MANIFEST.json 中解析，且 CSS / TS / Showcase 三处数值一致
-5. check-design-system-8.0.0.mjs 对应检查项 EXIT=0
-6. Light / Dark 两套映射完整，无缺失键、无主题特例裸色值
-7. Do / Don’t 中的反例在全库静态扫描中命中数为 0（或已登记进 EXCEPTION-REGISTRY.json）
+4. 可见性切换 aria-pressed 状态同步有可执行守卫测试（覆盖 PasswordInput / SecretInput / SecretTextarea / SecretFileInput）
+5. 本模块引用的每个 Token 必须能在 TOKEN-MANIFEST.json 中解析，且 CSS / TS / Showcase 三处数值一致
+6. check-design-system-8.0.0.mjs 对应检查项 EXIT=0
+7. Light / Dark 两套映射完整，无缺失键、无主题特例裸色值
+8. Do / Don’t 中的反例在全库静态扫描中命中数为 0（或已登记进 EXCEPTION-REGISTRY.json）
 
 | 检查项 | 执行方式 | 当前结果 |
 |---|---|---|
