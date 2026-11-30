@@ -65,6 +65,7 @@ import {
   TableHeader,
   TableRow,
 } from '../table'
+import { VerifiedSecretInput } from '../verified-secret-input'
 
 /**
  * UDS8 结构/数据/输入组件契约守卫（第 4 批）。
@@ -251,6 +252,42 @@ describe('UDS8 结构与数据组件契约', () => {
     expect(textarea).not.toBeNull()
     expect(textarea.readOnly).toBe(true)
     expect(textarea.value).toBe('wxyz****abcd')
+  })
+
+  test('VerifiedSecretInput 的揭示与清除都绑定具体 fieldKey', () => {
+    const disclosure = {
+      revealed: {} as Record<string, string>,
+      pendingKey: null as string | null,
+      reveal: vi.fn(),
+      hide: vi.fn(),
+    }
+    const { rerender } = render(
+      <VerifiedSecretInput
+        fieldKey='settings.api_key'
+        disclosure={disclosure}
+        value='abcd****wxyz'
+        onChange={vi.fn()}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Reveal secret/i }))
+    expect(disclosure.reveal).toHaveBeenCalledWith('settings.api_key')
+
+    rerender(
+      <VerifiedSecretInput
+        fieldKey='settings.api_key'
+        disclosure={{
+          ...disclosure,
+          revealed: { 'settings.api_key': 'plain-value' },
+        }}
+        value='abcd****wxyz'
+        onChange={vi.fn()}
+      />
+    )
+    expect((document.querySelector('input') as HTMLInputElement).value).toBe(
+      'plain-value'
+    )
+    fireEvent.focus(document.querySelector('input') as HTMLInputElement)
+    expect(disclosure.hide).toHaveBeenCalledWith('settings.api_key')
   })
 
   test('ContextMenu 受控打开时暴露 menu 角色', () => {

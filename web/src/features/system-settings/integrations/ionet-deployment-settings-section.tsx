@@ -38,7 +38,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { testDeploymentConnectionWithKey } from '@/features/models/api'
 import { VerifiedSecretInput as SecretInput } from '@/features/system-settings/components/verified-secret-input'
-import { isMaskedSecret, maskSecret } from '@/lib/secret'
+import { maskSecret } from '@/lib/secret'
 
 import {
   SettingsForm,
@@ -49,6 +49,7 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 
 const schema = z.object({
   enabled: z.boolean(),
@@ -96,14 +97,15 @@ export function IoNetDeploymentSettingsSection({
       })
     }
 
-    // 掩码串是后端下发的展示值：不提交，保留库中原密钥。
-    if (
-      (values.apiKey || '') !== (defaultValues.apiKey || '') &&
-      !isMaskedSecret(values.apiKey || '')
-    ) {
+    // L1 契约：空串与掩码串都表示「保留已存值」，两者都不提交。
+    const nextApiKey = values.apiKey || ''
+    const shouldWriteApiKey =
+      !shouldSkipSecretWrite(nextApiKey) &&
+      nextApiKey !== (defaultValues.apiKey || '')
+    if (shouldWriteApiKey) {
       updates.push({
         key: 'model_deployment.ionet.api_key',
-        value: String(values.apiKey || ''),
+        value: nextApiKey,
       })
     }
 
@@ -116,8 +118,13 @@ export function IoNetDeploymentSettingsSection({
       await updateOption.mutateAsync(update)
     }
 
-    // 保存后密钥字段回到掩码展示态，明文不留在表单里。
-    form.reset({ ...values, apiKey: maskSecret(values.apiKey || '') })
+    // 保存后密钥字段回到掩码展示态；未写入时保留原掩码，避免二次掩码。
+    form.reset({
+      ...values,
+      apiKey: shouldWriteApiKey
+        ? maskSecret(nextApiKey)
+        : defaultValues.apiKey || '',
+    })
   }
 
   useAutoSaveSettingsForm(form, onSubmit)

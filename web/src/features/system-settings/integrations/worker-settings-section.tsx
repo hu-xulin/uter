@@ -33,7 +33,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { VerifiedSecretInput as SecretInput } from '@/features/system-settings/components/verified-secret-input'
-import { isMaskedSecret, maskSecret } from '@/lib/secret'
+import { maskSecret } from '@/lib/secret'
 
 import {
   SettingsForm,
@@ -45,6 +45,7 @@ import { SettingsSection } from '../components/settings-section'
 import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 import { removeTrailingSlash } from './utils'
 
 const createWorkerSchema = (t: (key: string) => string) =>
@@ -90,11 +91,11 @@ export function WorkerSettingsSection({
       updates.push({ key: 'WorkerUrl', value: sanitizedUrl })
     }
 
-    // 掩码串是后端下发的展示值：不提交，保留库中原密钥。
-    if (
-      !isMaskedSecret(sanitizedKey) &&
+    // L1 契约：空串与掩码串都表示「保留已存值」，两者都不提交。
+    const shouldWriteKey =
+      !shouldSkipSecretWrite(sanitizedKey) &&
       (sanitizedKey !== initialKey || sanitizedUrl === '')
-    ) {
+    if (shouldWriteKey) {
       updates.push({ key: 'WorkerValidKey', value: sanitizedKey })
     }
 
@@ -111,8 +112,11 @@ export function WorkerSettingsSection({
     for (const update of updates) {
       await updateOption.mutateAsync(update)
     }
-    // 保存后密钥字段回到掩码展示态，明文不留在表单里。
-    form.setValue('WorkerValidKey', maskSecret(sanitizedKey))
+    // 保存后密钥字段回到掩码展示态；未写入时保留原掩码，避免二次掩码。
+    form.setValue(
+      'WorkerValidKey',
+      shouldWriteKey ? maskSecret(sanitizedKey) : initialKey
+    )
   }
 
   useAutoSaveSettingsForm(form, onSubmit)

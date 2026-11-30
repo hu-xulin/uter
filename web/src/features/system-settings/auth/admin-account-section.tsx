@@ -38,6 +38,7 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 
 const adminAccountSchema = z.object({
   AdminAccount: z.string(),
@@ -69,10 +70,16 @@ export function AdminAccountSection(props: AdminAccountSectionProps) {
   }, [props.defaultValues, form])
 
   const onSubmit = async (data: AdminAccountFormValues) => {
-    const updates = Object.entries(data).filter(
-      ([key, value]) =>
-        value !== props.defaultValues[key as keyof AdminAccountFormValues]
-    )
+    const updates = Object.entries(data).filter(([key, value]) => {
+      // 密码是 L1：清空或掩码串都代表保留已存值。
+      if (
+        key === 'AdminPassword' &&
+        shouldSkipSecretWrite(String(value ?? ''))
+      ) {
+        return false
+      }
+      return value !== props.defaultValues[key as keyof AdminAccountFormValues]
+    })
 
     for (const [key, value] of updates) {
       await updateOption.mutateAsync({ key, value: value ?? '' })

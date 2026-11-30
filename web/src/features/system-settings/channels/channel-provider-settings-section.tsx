@@ -35,8 +35,6 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { SecretInput } from '@/components/ui/secret-input'
-import { SecretTextarea } from '@/components/ui/secret-textarea'
 import {
   Select,
   SelectContent,
@@ -45,7 +43,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
+import {
+  VerifiedSecretInput,
+  VerifiedSecretTextarea,
+} from '@/components/ui/verified-secret-input'
 import { isMaskedSecret, maskMultilineSecret, maskSecret } from '@/lib/secret'
 
 import {
@@ -234,16 +235,6 @@ export function ChannelProviderSettingsSection(
     hint?: ReactNode
   ) => {
     const optionKey = channelProviderOptionKey(props.prefix, field)
-    const revealedValue = props.disclosure.revealed[optionKey]
-    const isRevealed = revealedValue !== undefined
-    const isPending = props.disclosure.pendingKey === optionKey
-    let actionLabel = t('Reveal')
-    if (isPending) {
-      actionLabel = t('Revealing...')
-    } else if (isRevealed) {
-      actionLabel = t('Hide')
-    }
-
     return (
       <FormField
         control={form.control}
@@ -251,58 +242,33 @@ export function ChannelProviderSettingsSection(
         render={({ field: formField }) => (
           <FormItem>
             <FormLabel>{label}</FormLabel>
-            <div className='flex flex-col gap-2'>
-              <div className='flex gap-2'>
-                <FormControl>
-                  {multiline ? (
-                    // API Key 与创建渠道时一致：一行一个 key。服务端的掩码、
-                    // 保存与自动填充都按多行处理，这里必须用多行组件承载，
-                    // 否则换行被单行 input 吞掉，自动读取时拿到的是被压平的
-                    // 单个字符串，而不是原本的一行一个 key。
-                    <SecretTextarea
-                      value={String(formField.value ?? '')}
-                      onChange={formField.onChange}
-                      placeholder={placeholder}
-                      rows={4}
-                    />
-                  ) : (
-                    <SecretInput
-                      value={String(formField.value ?? '')}
-                      onChange={formField.onChange}
-                      placeholder={placeholder}
-                      autoComplete='new-password'
-                    />
-                  )}
-                </FormControl>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  className='shrink-0'
-                  disabled={props.disclosure.isRevealing}
-                  onClick={() => {
-                    if (isRevealed) {
-                      props.disclosure.hide(optionKey)
-                      return
-                    }
-                    void props.disclosure.reveal(optionKey)
-                  }}
-                >
-                  {actionLabel}
-                </Button>
-              </div>
-              {isRevealed ? (
-                <Textarea
-                  readOnly
-                  rows={3}
-                  mono
-                  value={revealedValue}
-                  data-credential-key={optionKey}
-                  aria-label={t('Revealed credential')}
-                  className='font-mono'
+            <FormControl>
+              {multiline ? (
+                // API Key 与创建渠道时一致：一行一个 key。服务端的掩码、
+                // 保存与自动填充都按多行处理，这里必须用多行组件承载，
+                // 否则换行被单行 input 吞掉，自动读取时拿到的是被压平的
+                // 单个字符串，而不是原本的一行一个 key。
+                <VerifiedSecretTextarea
+                  fieldKey={optionKey}
+                  disclosure={props.disclosure}
+                  value={String(formField.value ?? '')}
+                  onChange={formField.onChange}
+                  onBlur={formField.onBlur}
+                  placeholder={placeholder}
+                  rows={4}
                 />
-              ) : null}
-            </div>
+              ) : (
+                <VerifiedSecretInput
+                  fieldKey={optionKey}
+                  disclosure={props.disclosure}
+                  value={String(formField.value ?? '')}
+                  onChange={formField.onChange}
+                  onBlur={formField.onBlur}
+                  placeholder={placeholder}
+                  autoComplete='new-password'
+                />
+              )}
+            </FormControl>
             {hint}
             <FormDescription>{description}</FormDescription>
             <FormMessage />
@@ -467,9 +433,6 @@ export function ChannelProviderSettingsSection(
                 props.prefix,
                 slot.slotId
               )
-              const revealedValue = props.disclosure.revealed[optionKey]
-              const isRevealed = revealedValue !== undefined
-              const isPending = props.disclosure.pendingKey === optionKey
               return (
                 <section
                   key={field.id}
@@ -620,19 +583,14 @@ export function ChannelProviderSettingsSection(
 
                   <div className='space-y-2'>
                     <Label>{t('API keys')}</Label>
-                    <SecretTextarea
+                    <VerifiedSecretTextarea
+                      fieldKey={optionKey}
+                      disclosure={props.disclosure}
                       aria-label={t('API keys {{index}}', { index: index + 1 })}
                       value={slot.apiKey}
                       onChange={(value) => updateSlot(index, { apiKey: value })}
                       placeholder={t('One key per line')}
                       rows={3}
-                      revealedValue={revealedValue ?? null}
-                      isRevealing={isPending}
-                      onReveal={() => {
-                        if (isRevealed) props.disclosure.hide(optionKey)
-                        else void props.disclosure.reveal(optionKey)
-                      }}
-                      onHide={() => props.disclosure.hide(optionKey)}
                     />
                   </div>
                 </section>

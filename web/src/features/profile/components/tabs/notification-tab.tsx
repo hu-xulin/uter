@@ -24,9 +24,9 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { SecretInput } from '@/components/ui/secret-input'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { VerifiedSecretInput } from '@/components/ui/verified-secret-input'
 import { Heading } from '@/design-system'
 import {
   SettingsControlChildren,
@@ -42,7 +42,6 @@ import {
 import { handleServerError } from '@/lib/handle-server-error'
 import type { NumberInputValue } from '@/lib/number-input'
 import { ROLE } from '@/lib/roles'
-import { isMaskedSecret } from '@/lib/secret'
 
 import { updateUserSettings } from '../../api'
 import {
@@ -120,21 +119,6 @@ export function NotificationTab({
       setSettings((prev) => ({ ...prev, [field]: value }))
     },
     []
-  )
-
-  const userSecretProps = useCallback(
-    (secretKey: 'webhook_secret' | 'gotify_token') => {
-      const current = settings[secretKey]
-      return {
-        revealedValue: secretDisclosure.revealed[secretKey] ?? null,
-        onReveal: isMaskedSecret(current)
-          ? () => void secretDisclosure.reveal(secretKey)
-          : undefined,
-        onHide: () => secretDisclosure.hide(secretKey),
-        isRevealing: secretDisclosure.pendingKey === secretKey,
-      }
-    },
-    [settings, secretDisclosure]
   )
 
   if (prevProfile !== profile) {
@@ -283,12 +267,13 @@ export function NotificationTab({
                 <Label htmlFor='webhookSecret' tier='field'>
                   {t('Webhook Secret')}
                 </Label>
-                <SecretInput
+                <VerifiedSecretInput
                   id='webhookSecret'
+                  fieldKey='webhook_secret'
+                  disclosure={secretDisclosure}
                   value={settings.webhook_secret}
                   onChange={(value) => updateField('webhook_secret', value)}
                   placeholder={t('Enter secret key')}
-                  {...userSecretProps('webhook_secret')}
                 />
               </div>
             </>
@@ -337,12 +322,13 @@ export function NotificationTab({
                 <Label htmlFor='gotifyToken' tier='field'>
                   {t('Gotify Application Token')}
                 </Label>
-                <SecretInput
+                <VerifiedSecretInput
                   id='gotifyToken'
+                  fieldKey='gotify_token'
+                  disclosure={secretDisclosure}
                   value={settings.gotify_token}
                   onChange={(value) => updateField('gotify_token', value)}
                   placeholder={t('Enter application token')}
-                  {...userSecretProps('gotify_token')}
                 />
                 <p className='text-muted-foreground text-sm'>
                   {t('Token obtained from your Gotify application')}

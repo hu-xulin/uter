@@ -71,6 +71,7 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import { formatPriceAdjustment } from '../utils/price-adjustment'
 import { AlipaySettingsSection } from './alipay-settings-section'
@@ -778,7 +779,7 @@ export function PaymentSettingsSection({
     }
 
     if (
-      sanitized.CreemWebhookSecret &&
+      !shouldSkipSecretWrite(sanitized.CreemWebhookSecret) &&
       sanitized.CreemWebhookSecret !== initial.CreemWebhookSecret
     ) {
       updates.push({

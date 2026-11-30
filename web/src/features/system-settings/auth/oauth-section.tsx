@@ -53,6 +53,7 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 import {
   buildOAuthCallbackUrl,
   resolveOAuthSiteUrl,
@@ -405,7 +406,16 @@ export function OAuthSection(props: OAuthSectionProps) {
     const changedKeys = (
       Object.keys(normalized) as Array<keyof FlatOAuthDefaults>
     )
-      .filter((key) => normalized[key] !== baselineRef.current[key])
+      .filter((key) => {
+        // OAuth Client Secret 是 L1：清空或保持掩码串都代表保留已存值。
+        if (
+          (OAUTH_SECRET_KEYS as readonly string[]).includes(key) &&
+          shouldSkipSecretWrite(String(normalized[key] ?? ''))
+        ) {
+          return false
+        }
+        return normalized[key] !== baselineRef.current[key]
+      })
       .sort((a, b) => Number(enableKeys.has(a)) - Number(enableKeys.has(b)))
 
     if (changedKeys.length === 0) {
@@ -425,8 +435,13 @@ export function OAuthSection(props: OAuthSectionProps) {
     }
 
     // 凭据字段只按掩码回填：明文不留在表单与基线里，下一次保存也不会
-    // 把掩码串当「已修改值」提交。
-    const maskedBaseline = maskOAuthSecrets(normalized)
+    // 把掩码串当「已修改值」提交。被守卫跳过的密钥字段继续沿用旧基线，
+    // 避免「清空但没保存」把已存值在基线里抹成空串。
+    const nextBaseline: FlatOAuthDefaults = { ...baselineRef.current }
+    for (const key of changedKeys) {
+      Object.assign(nextBaseline, { [key]: normalized[key] })
+    }
+    const maskedBaseline = maskOAuthSecrets(nextBaseline)
     baselineRef.current = maskedBaseline
     baselineSerializedRef.current = JSON.stringify(maskedBaseline)
     form.reset(buildFormDefaults(maskedBaseline))

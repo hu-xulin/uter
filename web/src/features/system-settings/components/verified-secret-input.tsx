@@ -20,14 +20,12 @@ import {
   SecretFileInput,
   type SecretFileInputProps,
 } from '@/components/ui/secret-file-input'
+import type { SecretInputProps } from '@/components/ui/secret-input'
+import type { SecretTextareaProps } from '@/components/ui/secret-textarea'
 import {
-  SecretInput,
-  type SecretInputProps,
-} from '@/components/ui/secret-input'
-import {
-  SecretTextarea,
-  type SecretTextareaProps,
-} from '@/components/ui/secret-textarea'
+  VerifiedSecretInput as BaseVerifiedSecretInput,
+  VerifiedSecretTextarea as BaseVerifiedSecretTextarea,
+} from '@/components/ui/verified-secret-input'
 import { isMaskedSecret } from '@/lib/secret'
 
 import { useSystemSecretDisclosure } from '../hooks/use-system-secret-disclosure'
@@ -44,17 +42,11 @@ export function VerifiedSecretInput({
   ...props
 }: VerifiedProps & SecretInputProps) {
   const disclosure = useSystemSecretDisclosure()
-  const key = optionKey ?? props.name
-  const canReveal = Boolean(key && isMaskedSecret(props.value))
   return (
-    <SecretInput
+    <BaseVerifiedSecretInput
       {...props}
-      revealedValue={key ? (disclosure.revealed[key] ?? null) : null}
-      onReveal={
-        canReveal && key ? () => void disclosure.reveal(key) : undefined
-      }
-      onHide={key ? () => disclosure.hide(key) : undefined}
-      isRevealing={Boolean(key && disclosure.pendingKey === key)}
+      fieldKey={optionKey ?? props.name}
+      disclosure={disclosure}
     />
   )
 }
@@ -64,17 +56,11 @@ export function VerifiedSecretTextarea({
   ...props
 }: VerifiedProps & SecretTextareaProps) {
   const disclosure = useSystemSecretDisclosure()
-  const key = optionKey ?? props.name
-  const canReveal = Boolean(key && isMaskedSecret(props.value))
   return (
-    <SecretTextarea
+    <BaseVerifiedSecretTextarea
       {...props}
-      revealedValue={key ? (disclosure.revealed[key] ?? null) : null}
-      onReveal={
-        canReveal && key ? () => void disclosure.reveal(key) : undefined
-      }
-      onHide={key ? () => disclosure.hide(key) : undefined}
-      isRevealing={Boolean(key && disclosure.pendingKey === key)}
+      fieldKey={optionKey ?? props.name}
+      disclosure={disclosure}
     />
   )
 }

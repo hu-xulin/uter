@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
@@ -34,4 +36,43 @@ describe('统一契约 L1：空值与掩码一律跳过写入（不覆盖已存�
       expect(shouldSkipSecretWrite(value)).toBe(false)
     }
   )
+})
+
+describe('统一契约 L1：系统设置密钥保存路径必须共用单一守卫', () => {
+  const readSource = (relativePath: string) =>
+    readFileSync(new URL(relativePath, import.meta.url), 'utf8')
+
+  it.each([
+    ['../integrations/payment-settings-section.tsx', 'CreemWebhookSecret'],
+    ['../models/cost-optimization-section.tsx', 'def.secret'],
+    ['../auth/oauth-section.tsx', 'OAUTH_SECRET_KEYS'],
+    ['../auth/admin-account-section.tsx', 'AdminPassword'],
+    ['../auth/bot-protection-section.tsx', 'TurnstileSecretKey'],
+    ['../integrations/worker-settings-section.tsx', 'WorkerValidKey'],
+    ['../integrations/ionet-deployment-settings-section.tsx', 'apiKey'],
+    ['../channels/channel-provider-settings-form.ts', 'shouldSkipSecretWrite'],
+    [
+      '../models/model-description-localization-section.tsx',
+      'ModelDescriptionTranslateApiKey',
+    ],
+  ])('%s 使用 shouldSkipSecretWrite 守卫 %s', (relativePath, marker) => {
+    const source = readSource(relativePath)
+    expect(source).toContain('shouldSkipSecretWrite')
+    expect(source).toContain(marker)
+  })
+})
+
+describe('统一契约第 14 条：L1 输入控件只有一个实现入口', () => {
+  const readSource = (relativePath: string) =>
+    readFileSync(new URL(relativePath, import.meta.url), 'utf8')
+
+  it.each([
+    ['../channels/channel-provider-settings-section.tsx'],
+    ['../../profile/components/tabs/notification-tab.tsx'],
+    ['../components/verified-secret-input.tsx'],
+  ])('%s 复用通用 VerifiedSecretInput 入口', (relativePath) => {
+    expect(readSource(relativePath)).toContain(
+      "from '@/components/ui/verified-secret-input'"
+    )
+  })
 })

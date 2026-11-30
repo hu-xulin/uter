@@ -44,6 +44,7 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 
 const botProtectionSchema = z.object({
   TurnstileCheckEnabled: z.boolean(),
@@ -73,10 +74,16 @@ export function BotProtectionSection({
   }, [defaultValues, form])
 
   const onSubmit = async (data: BotProtectionFormValues) => {
-    const updates = Object.entries(data).filter(
-      ([key, value]) =>
-        value !== defaultValues[key as keyof BotProtectionFormValues]
-    )
+    const updates = Object.entries(data).filter(([key, value]) => {
+      // Turnstile Secret Key 是 L1：清空或掩码串都代表保留已存值。
+      if (
+        key === 'TurnstileSecretKey' &&
+        shouldSkipSecretWrite(String(value ?? ''))
+      ) {
+        return false
+      }
+      return value !== defaultValues[key as keyof BotProtectionFormValues]
+    })
 
     for (const [key, value] of updates) {
       await updateOption.mutateAsync({ key, value: value ?? '' })

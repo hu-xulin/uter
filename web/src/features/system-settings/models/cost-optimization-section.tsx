@@ -81,6 +81,7 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 /**
  * 降本优化（Cost Optimization）
@@ -395,6 +396,10 @@ export function CostOptimizationSection(props: Props) {
     const changedKeys = Object.keys(normalized).filter((key) => {
       const def = ALL_FIELDS.find((f) => f.name === key)
       if (!def) return false
+      // L1 契约：清空或保持掩码串都表示「保留已存值」，不得写空覆盖。
+      if (def.secret && shouldSkipSecretWrite(String(normalized[key] ?? ''))) {
+        return false
+      }
       return (
         serialize(def, normalized[key]) !==
         serialize(def, baselineRef.current[key])
