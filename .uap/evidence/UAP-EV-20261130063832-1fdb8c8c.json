@@ -1,0 +1,51 @@
+{
+  "evidence_id": "UAP-EV-20261130063832-1fdb8c8c",
+  "kind": "real_code_repair_command",
+  "task_id": "UAP-CANARY-REPAIR",
+  "trace_id": "UAP-RREPAIR-1796020671732-97f12c",
+  "specification_ids": [
+    "UAP-00-001"
+  ],
+  "requirement_ids": [
+    "UAP-00-001-REQ-002",
+    "UAP-00-001-REQ-005"
+  ],
+  "recorded_at": "2026-11-30T06:38:32.530Z",
+  "started_at": "2026-11-30T06:38:31.750Z",
+  "finished_at": "2026-11-30T06:38:32.530Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130063831-291e1e90",
+    "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
+    "worktree_fingerprint": "0bad73c99315092aa94b6f299f3e18c192322d41816242ad3afca0ce0341fd1b",
+    "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130063831-291e1e90",
+  "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
+  "worktree_fingerprint": "0bad73c99315092aa94b6f299f3e18c192322d41816242ad3afca0ce0341fd1b",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.23.4",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "node .uap/engines/auto-repair/independent-review.mjs",
+  "exit_code": 0,
+  "duration_ms": 780,
+  "inputs": "{\"args\":[\".uap/engines/auto-repair/independent-review.mjs\"],\"phase\":\"independent_review\"}",
+  "stdout": "{\"component\":\"independent-repair-review\",\"verdict\":\"PASS\",\"at\":\"2026-11-30T06:37:53.490Z\",\"ledger\":\".uap/state/repair-ledger/UAP-RREPAIR-1796020671732-97f12c.json\",\"checks\":[{\"name\":\"ledger_present\",\"ok\":true,\"detail\":\".uap/state/repair-ledger/UAP-RREPAIR-1796020671732-97f12c.json\"},{\"name\":\"after_hash_matches_disk\",\"ok\":true,\"detail\":\"disk=4b34c312fc85bd500f477e190effde68a35f408ae92bcdd22c5b8d1ac5dd99e1 ledger=4b34c312fc85bd500f477e190effde68a35f408ae92bcdd22c5b8d1ac5dd99e1\"},{\"name\":\"before_hash_matches_backup\",\"ok\":true,\"detail\":\"backup=66f6022ba7c47328c412b57a2fe8dc08829cda6b9b5764383494d54141fef380 ledger=66f6022ba7c47328c412b57a2fe8dc08829cda6b9b5764383494d54141fef380\"},{\"name\":\"code_really_changed\",\"ok\":true,\"detail\":\"66f6022ba7c47328c412b57a2fe8dc08829cda6b9b5764383494d54141fef380 -> 4b34c312fc85bd500f477e190effde68a35f408ae92bcdd22c5b8d1ac5dd99e1\"},{\"name\":\"bounded_attempts\",\"ok\":true,\"detail\":\"1/3\"},{\"name\":\"all_recorded_commands_passed\",\"ok\":true,\"detail\":\"4 commands, failures=0\"},{\"name\":\"modified_files_in_scope\",\"ok\":true,\"detail\":\"modified=.uap/tests/fixtures/repair-canary.mjs allowed=.uap/tests/fixtures/repair-canary.mjs\"},{\"name\":\"no_sensitive_paths_touched\",\"ok\":true,\"detail\":\".uap/tests/fixtures/repair-canary.mjs\"},{\"name\":\"git_head_matches\",\"ok\":true,\"detail\":\"disk=684e0affa84290517526a4627c54e98a36323fc1 ledger=684e0affa84290517526a4627c54e98a36323fc1\"},{\"name\":\"git_diff_confined_to_authorized_file\",\"ok\":true,\"detail\":\"changed=[.uap/tests/fixtures/repair-canary.mjs]\"},{\"name\":\"ledger_has_commands_to_rerun\",\"ok\":true,\"detail\":\"rerunnable=4 recorded=4\"},{\"name\":\"independent_rerun_recorded_command_1\",\"ok\":true,\"detail\":\"exit=0 no_tests_to_run=false cmd=node .uap/tests/fixtures/repair-canary.repro.mjs\"},{\"name\":\"independent_rerun_recorded_command_2\",\"ok\":true,\"detail\":\"exit=0 no_tests_to_run=false cmd=node --check .uap/tests/fixtures/repair-canary.mjs\"},{\"name\":\"independent_rerun_recorded_command_3\",\"ok\":true,\"detail\":\"exit=0 no_tests_to_run=false cmd=node --check .uap/tests/fixtures/repair-canary.repro.mjs\"},{\"name\":\"independent_rerun_recorded_command_4\",\"ok\":true,\"detail\":\"exit=0 no_tests_to_run=false cmd=git diff --check -- .uap/tests/fixtures/repair-canary.mjs\"}],\"failures\":[],\"commands\":[{\"command\":\"node .uap/tests/fixtures/repair-canary.repro.mjs\",\"exit_code\":0,\"passed\":true},{\"command\":\"node --check .uap/tests/fixtures/repair-canary.mjs\",\"exit_code\":0,\"passed\":true},{\"command\":\"node --check .uap/tests/fixtures/repair-canary.repro.mjs\",\"exit_code\":0,\"passed\":true},{\"command\":\"git diff --check -- .uap/tests/fixtures/repair-canary.mjs\",\"exit_code\":0,\"passed\":true}],\"commands_rerun\":4,\"independent_rerun_passed\":4}\n",
+  "stderr": "",
+  "artifacts": [
+    ".uap/state/repair-ledger/UAP-RREPAIR-1796020671732-97f12c.json",
+    ".uap/state/repair-sandbox/backups/UAP-RREPAIR-1796020671732-97f12c/repair-canary.mjs"
+  ],
+  "findings": [
+    "before=66f6022ba7c47328c412b57a2fe8dc08829cda6b9b5764383494d54141fef380",
+    "after=4b34c312fc85bd500f477e190effde68a35f408ae92bcdd22c5b8d1ac5dd99e1"
+  ],
+  "summary": "[independent_review] SUCCEEDED",
+  "content_hash": "f7ad4e79ab36bdd2a2a0493f0cada51061af1b8c1f7c9f18212beebd4b0dc399"
+}

@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130084601-f3ab8c24",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T08:46:01.051Z",
+  "started_at": "2026-11-30T08:46:01.051Z",
+  "finished_at": "2026-11-30T08:46:01.051Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130084604-f8ead26b",
+    "git_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+    "worktree_fingerprint": "1a3f02e1efb869ed511eb3b7bb086d0180c76d29db84deb0e2254762aca54ded",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130084604-f8ead26b",
+  "git_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+  "worktree_fingerprint": "1a3f02e1efb869ed511eb3b7bb086d0180c76d29db84deb0e2254762aca54ded",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate architecture.adr_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"architecture.adr_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "architecture.adr_integrity 实检: decision_records=PASS(ADR 索引条目=1; ID 唯一=true; frontmatter ID/status/date 与索引一致=true; Accepted ADR 至少引用 2 个真实文件=true; 规范含 ADR/背景/备选方案/状态=true); decision_traceability=PASS(依赖标准 UAP-02-001 文件存在=true; ADR 索引/文件/frontmatter 一致=true; Accepted ADR 代码/文档引用存在=true; go.mod/web/package.json 存在=true; 当前 UDS 总纲+Manifest+正式报告为 ACCEPTANCE_READY/accepted=false=true; 旧版兼容 ADR 已删除且 UDS8 唯一=true) | registryIntegrity 37/37 checks / 0 findings | evidence_refs 13786 个 | 解析 ADR 索引与 frontmatter、验证唯一 ID/状态/日期、Accepted 决策的真实文件引用及 UDS 当前验收/兼容边界证据",
+  "content_hash": "6cd1a1d1e9586daad087f22179d15a8884cb4d8212023f2642fae762112b9616"
+}

@@ -1,0 +1,46 @@
+{
+  "evidence_id": "UAP-EV-20261130050934-a182d063",
+  "kind": "cli_command",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T05:09:34.622Z",
+  "started_at": "2026-11-30T05:03:03.213Z",
+  "finished_at": "2026-11-30T05:09:34.622Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130050948-5ab8c399",
+    "git_head": "6cc43672f143fe8935890ccef9a7e49df4f405a0",
+    "worktree_fingerprint": "ab01cc580642cf0d67c6649cbca35cb5f288b96ed669526444d170bb809539fb",
+    "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130050948-5ab8c399",
+  "git_head": "6cc43672f143fe8935890ccef9a7e49df4f405a0",
+  "worktree_fingerprint": "ab01cc580642cf0d67c6649cbca35cb5f288b96ed669526444d170bb809539fb",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.23.4",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap doctor",
+  "exit_code": 1,
+  "duration_ms": 391409,
+  "inputs": "{\"argv\":[\"doctor\"],\"cwd\":\"/Users/lincolnhu/uter\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [
+    {
+      "severity": "BLOCKER",
+      "code": "command_not_passed",
+      "message": "doctor: runtime not healthy (1 components failing, recovery=false)"
+    }
+  ],
+  "summary": "doctor: runtime not healthy (1 components failing, recovery=false)",
+  "content_hash": "d631bf045ccc4e7974d5dbaee15fb484c7a07c646af43ecced61f8ab67adca9c"
+}

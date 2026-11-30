@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130053357-91affa45",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T05:33:57.460Z",
+  "started_at": "2026-11-30T05:33:57.460Z",
+  "finished_at": "2026-11-30T05:33:57.460Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130053336-eaf9798a",
+    "git_head": "3d24a1bff002c97a4c3bbd7e1fd9411aacadd294",
+    "worktree_fingerprint": "b5a7b1b29053e8a96ea9a5e11442701868ab81e5c346cd19047f2e5174bace56",
+    "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130053336-eaf9798a",
+  "git_head": "3d24a1bff002c97a4c3bbd7e1fd9411aacadd294",
+  "worktree_fingerprint": "b5a7b1b29053e8a96ea9a5e11442701868ab81e5c346cd19047f2e5174bace56",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.23.4",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate development.coding_compliance",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"development.coding_compliance\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "development.coding_compliance 实检: format=PASS(10/10 个验证器模块以换行结尾/无 tab/无 CRLF); lint=PASS(node 子进程 spawnSync(node --check) 对 10 个模块: exit_code=0 语法失败=0); typecheck=PASS(动态 import 10 个模块成功=10; 导出 validator 键合计=32); dead_code=PASS(registry 声明 32 个; 导出 32 个; 孤儿导出=0 未实现=0) | registryIntegrity 37/37 checks / 0 findings | evidence_refs 13346 个 | 真实对 10 个验证器模块做 node --check / 动态 import / 导出键与 registry 精确对齐; 未跑 Go/前端 lint 门禁(超出本次范围)",
+  "content_hash": "52be4c1bdd98f1d39ab02d75b33bd10c81b697360a22df2182388a5daf3bb9e2"
+}

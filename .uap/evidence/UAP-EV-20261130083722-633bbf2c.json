@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130083722-633bbf2c",
+  "kind": "health_probe",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T08:37:22.476Z",
+  "started_at": "2026-11-30T08:37:22.476Z",
+  "finished_at": "2026-11-30T08:37:22.476Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130083654-7d89b82a",
+    "git_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+    "worktree_fingerprint": "814a946a2ae6659a532091f506b95d3cbc5e11b919dab20c48a012d45dce3532",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130083654-7d89b82a",
+  "git_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+  "worktree_fingerprint": "814a946a2ae6659a532091f506b95d3cbc5e11b919dab20c48a012d45dce3532",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "evidence-engine.health()",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"secret\":\"EXAMPLE_ONLY_NOT_A_REAL_KEY\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "immutability probe",
+  "content_hash": "89cc9a86dc4b3bff0a1fc45a177995fe7d475a20369abbbe30b3f217314bddd8"
+}

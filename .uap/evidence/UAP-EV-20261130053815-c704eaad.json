@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130053815-c704eaad",
+  "kind": "cli_command",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T05:38:15.813Z",
+  "started_at": "2026-11-30T05:31:15.034Z",
+  "finished_at": "2026-11-30T05:38:15.813Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130053719-aace4d51",
+    "git_head": "3d24a1bff002c97a4c3bbd7e1fd9411aacadd294",
+    "worktree_fingerprint": "938665df48ca0918860284a7df2303427d829ee7862ae95e172d156f37da3f0a",
+    "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130053719-aace4d51",
+  "git_head": "3d24a1bff002c97a4c3bbd7e1fd9411aacadd294",
+  "worktree_fingerprint": "938665df48ca0918860284a7df2303427d829ee7862ae95e172d156f37da3f0a",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.23.4",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate --all",
+  "exit_code": 0,
+  "duration_ms": 420779,
+  "inputs": "{\"argv\":[\"validate\",\"--all\"],\"cwd\":\"/Users/lincolnhu/uter\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "validate: 32/32 validators passed with real checks",
+  "content_hash": "cd50d8d4e3c1f026f6b1aa885ca838339adf161471b26fdd4bf86595879b3ae4"
+}

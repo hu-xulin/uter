@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130053521-b965f467",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T05:35:21.396Z",
+  "started_at": "2026-11-30T05:35:21.396Z",
+  "finished_at": "2026-11-30T05:35:21.396Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130053528-ec853a5b",
+    "git_head": "3d24a1bff002c97a4c3bbd7e1fd9411aacadd294",
+    "worktree_fingerprint": "70b7d1a1bd0808a38e903fa87559dce8659baa482ff571d040a507c244c13b22",
+    "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130053528-ec853a5b",
+  "git_head": "3d24a1bff002c97a4c3bbd7e1fd9411aacadd294",
+  "worktree_fingerprint": "70b7d1a1bd0808a38e903fa87559dce8659baa482ff571d040a507c244c13b22",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.23.4",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate security.application_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"security.application_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "security.application_integrity 实检: vulnerability_scan=PASS(node 子进程上下文感知扫描 46 个 UAP .mjs: 真实危险调用=0 处(eval/new Function/execSync/child_process.exec 及经 exec 原语执行的破坏性 shell 片段); 良性命中(注释/检测正则/非执行字符串, 已逐条留痕)=3 处; 扫描器自检(危险 fixture 必须命中+良性 fixture 必须零命中)=true; exit_code=0; 未运行外部 CVE 库(离线), 不声称无 CVE); authz=PASS(service/authz/*.go=13 个; router/ 存在=true; AGENTS.md 含 OWASP/Authentication Security=true); secret_scan=PASS(子进程复跑 redact(): token/secret 均被 REDACTED=true; exit_code=0; BASELINE 保护 .env/*.db=true; policy secret_export=deny) | registryIntegrity 37/37 checks / 0 findings | evidence_refs 13353 个 | 真实运行 redact() 与 .mjs 危险模式扫描两个子进程; authz 基于真实 service/authz 代码与 AGENTS.md OWASP 约束; 全程只读/模拟",
+  "content_hash": "25483d3ff041fe4aec96655c952e9979137c4a8c5f17a1de9a5f2489777e5cfc"
+}

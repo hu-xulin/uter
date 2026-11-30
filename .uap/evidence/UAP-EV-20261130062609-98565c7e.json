@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130062609-98565c7e",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T06:26:09.202Z",
+  "started_at": "2026-11-30T06:26:09.202Z",
+  "finished_at": "2026-11-30T06:26:09.202Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130062620-509edc7f",
+    "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
+    "worktree_fingerprint": "28f2cbc6c2d088bf3e236189f57a555f54080651305d3f11fd81b1cd4393c135",
+    "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130062620-509edc7f",
+  "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
+  "worktree_fingerprint": "28f2cbc6c2d088bf3e236189f57a555f54080651305d3f11fd81b1cd4393c135",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.23.4",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate development.review_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"development.review_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "development.review_integrity 实检: review_execution=PASS(执行器不得自报 validation_results(assertExecutorResult 拒绝)=true; 正常 executorResult 通过=true; code_review 执行器已登记=true); finding_schema=PASS(finding() 返回 severity/code/message/extra 结构=true); blocking_rules=PASS(BLOCKER 降级 PASS->FAIL / MAJOR 不阻断 / executed:false 降级=true (p1=FAIL p2=PASS p3=FAIL)) | registryIntegrity 37/37 checks / 0 findings | evidence_refs 13415 个 | node 子进程真实复验 执行器/验证器分离 + finding schema + BLOCKER-only 阻断; 未调用 code-review 引擎 execute() 给自己盖章",
+  "content_hash": "ee6851f5a31880db1bb5cf78aa3e8317ba312a6817f8bfe5b502673c54476a6b"
+}

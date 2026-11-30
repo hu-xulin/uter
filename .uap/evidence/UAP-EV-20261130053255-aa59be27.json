@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130053255-aa59be27",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T05:32:55.502Z",
+  "started_at": "2026-11-30T05:32:55.502Z",
+  "finished_at": "2026-11-30T05:32:55.502Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130053254-6ce7201a",
+    "git_head": "073e7d2c6d9e94d5625bdd59ed210f9a0f8f9996",
+    "worktree_fingerprint": "957322da2c58d4a0be6f7fb0e3827eee22b19c0cc47c53184400b7b88f1b9f9b",
+    "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130053254-6ce7201a",
+  "git_head": "073e7d2c6d9e94d5625bdd59ed210f9a0f8f9996",
+  "worktree_fingerprint": "957322da2c58d4a0be6f7fb0e3827eee22b19c0cc47c53184400b7b88f1b9f9b",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.23.4",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate architecture.api_database_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"architecture.api_database_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "architecture.api_database_integrity 实检: api_contracts=PASS(router/*.go=26 个; api-router.go=true; 插件契约 v1.schema.json=true; 规范含 API/契约/幂等=true); schema_integrity=PASS(model/*.go=252 个; go.mod/common/json.go 存在=true; 规范含 数据库/字段/约束=true); migration_safety=PASS(model/migration_dialector.go=true; common/quota_math.go=true; 规范含 迁移/幂等/三方言/备份/回滚=true) | registryIntegrity 37/37 checks / 0 findings | evidence_refs 13340 个 | 基于真实 Go 代码目录(router 26 / model 193 个 .go)+插件契约+三方言迁移文件做静态核对; 不连接任何数据库",
+  "content_hash": "c5eab1712e365b863db8b5db7f01ceebf6b9ad52ea02348fff89871885ca130a"
+}
