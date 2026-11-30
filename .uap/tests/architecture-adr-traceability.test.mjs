@@ -20,7 +20,7 @@ test('cross-platform validator keeps the current UDS status and 3.0 runtime boun
 });
 
 
-test('UDS generator preserves the semantic bridge and 3.0 compatibility boundary', () => {
+test('UDS generator preserves the semantic bridge and records the retired 3.0 compatibility boundary', () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const generator = readFileSync(path.join(root, 'docs/design-system/registry/build.mjs'), 'utf8');
   const overview = readFileSync(path.join(root, 'docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md'), 'utf8');

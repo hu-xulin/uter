@@ -125,7 +125,7 @@ validators:
   - id: cross_platform.web_integrity
     target: UAP-07-001
     implementation: .uap/validators/cross-platform/index.mjs
-    checks: [web_build, web_tests, route_integrity]
+    checks: [web_build_config, web_tests_config, build_execution, test_execution, route_integrity]
 
   - id: cross_platform.h5_integrity
     target: UAP-07-002

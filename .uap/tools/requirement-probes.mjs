@@ -459,7 +459,9 @@ const PROBES = {
       && overview.includes('TOKEN-MANIFEST.json')
       && exists(path.join(ROOT, 'docs/design-system/SHOWCASE-8.0.0.html'));
     const compatibilityBoundary = compatibilityAdr.includes('3.0 runtime compatibility boundary')
-      && compatibilityAdr.includes('明确授权迁移')
+      && compatibilityAdr.includes('RETIREMENT=EXECUTED')
+      && compatibilityAdr.includes('Phase 6') && compatibilityAdr.includes('Phase 8')
+      && compatibilityAdr.includes('NOT_VERIFIED_FOR_RETIREMENT')
       && runtimeCss.includes('--ds-') && typographyCss.includes('3.0');
     const acceptanceHonest = acceptance.includes('ACCEPTANCE_READY')
       && /accepted\s*=\s*false/i.test(acceptance);
@@ -471,7 +473,7 @@ const PROBES = {
         + `|currentDocs=${currentDocs}|compatibilityBoundary=${compatibilityBoundary}|acceptanceHonest=${acceptanceHonest}`),
       duration_ms: 0,
     }, {
-      detail: `missing=${missing.join(',') || 'none'}; UDS=${manifest?.version ?? 'missing'}/${manifest?.status ?? 'missing'}; 3.0 runtime compatibility boundary documented and source retained=${compatibilityBoundary}; accepted=false preserved=${acceptanceHonest}`,
+      detail: `missing=${missing.join(',') || 'none'}; UDS=${manifest?.version ?? 'missing'}/${manifest?.status ?? 'missing'}; 3.0 runtime compatibility boundary authorization(Phase 6/8)+RETIREMENT=EXECUTED+unverified-preservation=${compatibilityBoundary}; accepted=false preserved=${acceptanceHonest}`,
     });
   },
 

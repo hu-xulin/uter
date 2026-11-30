@@ -139,6 +139,20 @@ const baseline = {
   // Fail-closed: a report that declares no git_head/execution_id cannot be
   // proven to belong to this code version, so it is never inherited as PASS.
   reports_without_version_binding: reports.filter((r) => !r.git_head).map((r) => r.file),
+  // Historical evidence is immutable: do not edit the report files themselves.
+  // Classification is derived from real git_head/execution_id bindings so a
+  // stale report can never be inherited as current acceptance evidence.
+  historical_only_reports: reports
+    .filter((r) => (r.git_head && r.git_head !== head) || !r.git_head)
+    .map((r) => ({
+      file: r.file,
+      classification: 'HISTORICAL_ONLY',
+      reason: !r.git_head ? 'no_version_binding' : 'head_mismatch',
+      git_head: r.git_head || null,
+      execution_id: r.execution_id || null,
+      generated_at: r.generated_at || null,
+      usable_for_current_acceptance: false,
+    })),
   scope: {
     task: 'UAP final closure: specification completeness, real autonomous repair, independent verification, Uter compliance',
     branch_policy: 'local main only; no branch, no PR, no push, no production deploy',
@@ -158,9 +172,10 @@ if (process.argv.includes('--bind')) {
     process.exit(1);
   }
   const e = JSON.parse(fs.readFileSync(current, 'utf8'));
-  const existing = fs.existsSync(REPORT)
-    ? JSON.parse(fs.readFileSync(REPORT, 'utf8'))
-    : baseline;
+  // Always re-capture facts from the current working tree before binding.
+  // Reusing a previous baseline here is how an old HEAD silently became the
+  // "current" execution environment.
+  const existing = baseline;
   existing.verification_execution = {
     execution_id: e.execution_id,
     git_head: e.git_head,

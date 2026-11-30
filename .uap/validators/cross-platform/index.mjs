@@ -40,18 +40,23 @@ function assemble(id, checks, results, opts = {}) {
   const t0 = opts.started || Date.now();
   const findings = [];
   for (const r of results) {
-    if (!r.ok) findings.push(finding(r.severity || 'BLOCKER', `check.${r.name}`, `${r.name}: ${r.detail}`));
+    if (r.blocked) findings.push(finding('BLOCKED', `check.${r.name}.blocked`, `${r.name}: ${r.detail}`));
+    else if (!r.ok) findings.push(finding(r.severity || 'BLOCKER', `check.${r.name}`, `${r.name}: ${r.detail}`));
   }
   for (const f of opts.findings || []) findings.push(f);
   const blockers = findings.filter((f) => f.severity === 'BLOCKER').length;
+  const hasBlocked = opts.blocked || results.some((r) => r.blocked);
   let status, executed, exit_code;
-  if (opts.blocked) {
-    status = 'BLOCKED'; executed = false; exit_code = null;
+  if (hasBlocked) {
+    // A blocked execution check is never converted into PASS. A real failure
+    // in another check still wins over BLOCKED.
+    status = blockers > 0 ? 'FAIL' : 'BLOCKED';
+    executed = false; exit_code = null;
   } else {
     const allOk = results.every((r) => r.ok) && blockers === 0;
     status = allOk ? 'PASS' : 'FAIL'; executed = true; exit_code = allOk ? 0 : 1;
   }
-  const parts = results.map((r) => `${r.name}=${r.ok ? 'PASS' : 'FAIL'}(${r.detail})`);
+  const parts = results.map((r) => `${r.name}=${r.blocked ? 'BLOCKED' : r.ok ? 'PASS' : 'FAIL'}(${r.detail})`);
   const ev = opts.evidence_refs || [];
   const evNote = ev.length ? `evidence_refs ${ev.length} 个` : 'evidence_refs=[] (ctx.evidenceIds 为空)';
   const r = opts.registry;
@@ -61,7 +66,7 @@ function assemble(id, checks, results, opts = {}) {
     validator_id: id, status, executed, exit_code,
     evidence_refs: ev, checks_run: checks, findings,
     commands: opts.commands || [], summary, duration_ms: Date.now() - t0,
-    block_category: opts.block_category || null,
+    block_category: opts.block_category || (results.some((r) => r.blocked) ? 'EVIDENCE_NOT_BOUND_TO_CURRENT_BATCH' : null),
   });
 }
 
@@ -84,15 +89,45 @@ export const validators = {
     const deps = { ...(pkg?.dependencies || {}), ...(pkg?.devDependencies || {}) };
     const routerDep = Object.keys(deps).some((k) => /@tanstack\/.*router/.test(k));
 
-    const rBuild = {
-      name: 'web_build',
+    // Structure checks are named *_config: they only prove the capability to
+    // build/test exists. Execution checks below consume real, batch-bound
+    // evidence and are BLOCKED (never PASS) when no matching execution exists.
+    const rBuildConfig = {
+      name: 'web_build_config',
       ok: cmdRan(self) && !!out && out.hasBuild === true && out.n > 1000 && !!pkg?.scripts?.['build:check'],
-      detail: `node 子进程统计 web/src .ts/.tsx=${out?.n ?? 'n/a'} 个; scripts.build=${out?.hasBuild} scripts.build:check=${!!pkg?.scripts?.['build:check']}; 未在本地执行完整 web 构建(需 bun 工具链), 不声称构建通过`,
+      detail: `node 子进程统计 web/src .ts/.tsx=${out?.n ?? 'n/a'} 个; scripts.build=${out?.hasBuild} scripts.build:check=${!!pkg?.scripts?.['build:check']}; 仅结构核验，不代表构建执行成功`,
     };
-    const rTests = {
-      name: 'web_tests',
+    const rTestsConfig = {
+      name: 'web_tests_config',
       ok: !!out && out.hasTest === true && out.tests > 100 && !!pkg?.scripts?.typecheck,
-      detail: `scripts.test=${out?.hasTest} scripts.typecheck=${!!pkg?.scripts?.typecheck}; web/src 测试文件=${out?.tests ?? 'n/a'} 个; 未在本地执行 bun run test, 不声称测试通过`,
+      detail: `scripts.test=${out?.hasTest} scripts.typecheck=${!!pkg?.scripts?.typecheck}; web/src 测试文件=${out?.tests ?? 'n/a'} 个; 仅结构核验，不代表测试执行成功`,
+    };
+    const cur = readJSON(rootPath('.uap/state/current-execution.json'), null);
+    const buildRep = readJSON(rootPath('.uap/reports/BUILD-RESULTS.json'), null);
+    const buildBound = !!cur && !!buildRep
+      && buildRep.execution_id === cur.execution_id
+      && buildRep.git_head === cur.git_head
+      && buildRep.worktree_fingerprint === cur.worktree_fingerprint;
+    const rBuildExec = {
+      name: 'build_execution',
+      ok: buildBound && buildRep.status === 'PASS' && buildRep.exit_code === 0,
+      blocked: !buildBound,
+      detail: buildBound
+        ? `BUILD-RESULTS 绑定当前批次 ${cur.execution_id} @ ${cur.git_head}; status=${buildRep.status} exit_code=${buildRep.exit_code}`
+        : `NOT_EXECUTED / BATCH_MISMATCH: BUILD-RESULTS.execution_id=${buildRep?.execution_id ?? 'null'} current=${cur?.execution_id ?? 'null'}; 不得判 PASS`,
+    };
+    const testRep = readJSON(rootPath('.uap/reports/TEST-RUNS.json'), null);
+    const boundRuns = (Array.isArray(testRep?.runs) ? testRep.runs : []).filter((r) => cur
+      && r.execution_id === cur.execution_id
+      && r.git_head === cur.git_head
+      && r.worktree_fingerprint === cur.worktree_fingerprint);
+    const rTestExec = {
+      name: 'test_execution',
+      ok: boundRuns.length > 0 && boundRuns.every((r) => r.exit_code === 0 && r.status === 'PASSED_EXECUTED'),
+      blocked: boundRuns.length === 0,
+      detail: boundRuns.length
+        ? `TEST-RUNS 当前批次记录=${boundRuns.length}; exit_codes=${boundRuns.map((r) => r.exit_code).join(',')}; statuses=${boundRuns.map((r) => r.status).join(',')}`
+        : `NOT_EXECUTED / BATCH_MISMATCH: TEST-RUNS 无绑定当前批次 ${cur?.execution_id ?? 'null'} @ ${cur?.git_head ?? 'null'} 的记录; 不得判 PASS`,
     };
     const routeTree = listFiles(rootPath('web/src'), { filter: (f) => /routeTree/i.test(f) }).length;
     const rRoute = {
@@ -101,9 +136,9 @@ export const validators = {
       detail: `routeTree 生成文件=${routeTree}; @tanstack/react-router 依赖=${routerDep}; web/src 存在=${exists(rootPath('web/src'))}`,
     };
     const blocked = !cmdRan(self);
-    return assemble('cross_platform.web_integrity', checks, [rBuild, rTests, rRoute], {
+    return assemble('cross_platform.web_integrity', checks, [rBuildConfig, rTestsConfig, rBuildExec, rTestExec, rRoute], {
       started, registry, evidence_refs: evidenceIds, commands: [self], blocked,
-      note: '真实运行 node 子进程解析 web/package.json 并统计源码/测试文件; 仅核对源码与配置结构完整性, 未跑完整 web 构建/测试',
+      note: '配置检查仅核对源码/脚本结构；build_execution 与 test_execution 必须读取绑定当前 execution_id/HEAD/指纹的真实执行证据，缺失即 BLOCKED',
     });
   },
 
@@ -177,10 +212,11 @@ export const validators = {
     const h5Spec = specById(configs).get('UAP-07-002');
 
     // UDS 8.0.0 is the current specification baseline, but ACCEPTANCE_READY
-    // is not user acceptance. The existing 3.0 runtime compatibility boundary
-    // must remain until the project owner 明确授权迁移 migration and
-    // current-head migration evidence is verified. Deleted migration artifacts
-    // are not treated as proof that the boundary has been retired.
+    // is not user acceptance. The 3.0 runtime compatibility boundary was retired
+    // on 2026-11-25 after the project owner 明确授权迁移 migration and
+    // current-head migration evidence was verified (RETIREMENT=EXECUTED).
+    // Deleted migration artifacts alone are not proof of retirement; the
+    // authorization and verification evidence is.
     const dsRel = 'docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md';
     const manifestRel = 'docs/design-system/TOKEN-MANIFEST.json';
     const acceptanceRel = 'docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md';
@@ -201,8 +237,8 @@ export const validators = {
       && /accepted\s*=\s*false/i.test(acceptance)
       && exists(rootPath('docs/design-system/SHOWCASE-8.0.0.html'));
     const runtimeBoundaryExplicit = ds.includes('颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威')
-      && compatibilityAdr.includes('3.0 runtime compatibility boundary')
-      && compatibilityAdr.includes('明确授权迁移')
+      && ['3.0 runtime compatibility boundary', 'RETIREMENT=EXECUTED', 'Phase 6', 'Phase 8', 'NOT_VERIFIED_FOR_RETIREMENT']
+        .every((marker) => compatibilityAdr.includes(marker))
       && runtimeCss.includes('--ds-')
       && typographyCss.includes('3.0');
     const dupTrees = ['h5/src', 'mobile/src', 'web-h5/src', 'm/src'].filter((d) => exists(rootPath(d)));
@@ -214,7 +250,7 @@ export const validators = {
       name: 'feature_mapping',
       ok: dupTrees.length === 0 && featureDirs > 0 && sharedTypeScale
         && agentsMd.includes('00-UTER-DESIGN-SYSTEM-OVERVIEW.md') && !!webSpec && !!h5Spec,
-      detail: `重复移动端源码树=${dupTrees.length ? dupTrees.join(',') : '无'}; web/src/features 实际 feature 目录数=${featureDirs}; UDS 8.0.0 SSOT/Token Manifest/正式验收报告/Showcase 完整且 accepted=false=${designSystemReady}; --ds-* bridge 与 3.0 runtime compatibility boundary 保留规则明确=${runtimeBoundaryExplicit}; AGENTS.md 绑定当前设计系统总纲=${agentsMd.includes('00-UTER-DESIGN-SYSTEM-OVERVIEW.md')}`,
+      detail: `重复移动端源码树=${dupTrees.length ? dupTrees.join(',') : '无'}; web/src/features 实际 feature 目录数=${featureDirs}; UDS 8.0.0 SSOT/Token Manifest/正式验收报告/Showcase 完整且 accepted=false=${designSystemReady}; --ds-* bridge 与 3.0 runtime compatibility boundary 退役证据明确=${runtimeBoundaryExplicit}; AGENTS.md 绑定当前设计系统总纲=${agentsMd.includes('00-UTER-DESIGN-SYSTEM-OVERVIEW.md')}`,
     };
 
     // api_consistency: single frontend API client + backend-only business rules.

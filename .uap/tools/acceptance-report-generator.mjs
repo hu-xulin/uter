@@ -126,7 +126,7 @@ const findings = [
   { id: 'F-06', item: '2 个未解决 P0 阻断（自主执行 / 回归闭环能力未验证）', status: 'OPEN', evidence: `.uap/reports/BLOCKED-ITEMS.md` },
   { id: 'F-07', item: '无隔离数据库的真实集成测试套件；财务验证仍为静态+内存模拟', status: 'BLOCKED', evidence: `.uap/tools/financial-simulation.mjs` },
   { id: 'F-08', item: '无覆盖登录/充值/退款/API Key/余额的完整业务流 Web E2E 套件', status: 'BLOCKED', evidence: `web/e2e/visual/playwright.config.ts` },
-  { id: 'F-09', item: '.uap/bin/uap.mjs 属用户未提交 WIP，真实修复入口无法合并进主 CLI', status: 'BLOCKED', evidence: `.uap/bin/uap-real-repair.mjs（独立入口）` },
+  { id: 'F-09', item: '真实代码修复入口已整合进主 CLI（./uap repair --real），uap-real-repair.mjs 仅保留为兼容入口', status: 'FIXED', evidence: `.uap/bin/uap.mjs（repair --real 分支）` },
   { id: 'F-10', item: '发布门禁 release check EXIT=1（预期：生产部署被拒绝）', status: 'EXPECTED_DENY', evidence: `.uap/state/acceptance-20261113/logs/stageC-release-check.log` },
   { id: 'F-11', item: '浏览器 E2E axe 轨：/docs 存在 critical 级「表单元素缺 label」可访问性违规', status: 'OPEN', evidence: `.uap/state/acceptance-20261113/logs/e2e-axe.log` },
   { id: 'F-12', item: '浏览器 E2E 视觉轨：19 个截图基线与当前渲染不一致（EXIT=1）', status: 'OPEN', evidence: `.uap/state/acceptance-20261113/logs/e2e-visual.log` },
@@ -311,14 +311,14 @@ const acceptanceBody = header('UAP 1.0 最终验收报告')
     ['完整业务流 Web E2E', 'BLOCKED', '现有套件仅为视觉/可访问性回归'],
     ['真实支付/退款验证', 'DENY', '策略禁止，仅允许模拟'],
     ['生产部署', 'DENY', 'release check 正确阻断'],
-    ['主 CLI 合并真实修复入口', 'BLOCKED', '.uap/bin/uap.mjs 属用户未提交 WIP'],
+    ['主 CLI 合并真实修复入口', 'FIXED', './uap repair --real 已提供正式入口，兼容入口仅作回退'],
   ])}\n`
   + `\n## 6b. 需要用户操作的事项（§15 E 六要素）\n\n${table(['事项', '为什么需要用户操作', '具体风险', '所需授权 / 外部条件', '授权后将执行的动作', '是否影响最终验收'], [
     ['补齐 538 条要求的当前有效验证证据', '需按 32 份规范逐条运行并绑定当前 execution，工作量与业务语义判断超出单次自动执行范围', '把未完成验证误报为通过', '逐项验收授权 + 各规范对应测试环境', '按 Requirement ID 逐条执行验证、绑定证据、重算状态', '是（当前 0/538）'],
     ['解除 2 个 P0 阻断', '自主执行能力与端到端回归闭环需人工风险负责人确认', '宣称 FULLY_VERIFIED 会构成虚假验收', '风险负责人签批', '执行对应验收路径并留独立证据', '是'],
     ['隔离数据库集成测试', '需要在独立测试库上做事务/并发/故障注入，禁止对生产库写入', '资金/订单数据损坏', '隔离测试数据库实例 + 迁移脚本 + 显式授权', '建立隔离库、执行事务/唯一约束/并发/崩溃恢复专项测试', '是'],
     ['完整业务流 Web E2E', '当前仅有视觉/可访问性回归套件，缺登录→充值→退款→API Key 等业务流 spec', '把视觉回归误当成业务正确性', '带隔离测试库的完整栈 + 专用测试账号 + 编写业务流 spec 的授权', '编写并执行业务流 spec，修复本轮 axe critical 违规与视觉基线差异', '是'],
-    ['主 CLI 合并真实修复入口', '.uap/bin/uap.mjs 是用户未提交 WIP，指令禁止覆盖', '覆盖用户并发修改', 'WIP 落库后授权合并', '把 uap-real-repair.mjs 作为 uap repair --real 分支合入主 CLI', '否（已有独立入口可用）'],
+    ['清理 uap-real-repair.mjs 兼容入口', '需先确认 CI、测试、文档均无依赖', '误删仍被调用的历史入口', '完成全仓引用核查后授权删除', '确认零依赖后删除兼容入口，仅保留 ./uap repair --real', '否（正式入口已可用）'],
     ['真实支付 / 退款 / 生产部署', '策略引擎 fail-closed 明确 DENY', '真实资金损失、生产事故', '原则上不建议授权；仅允许沙箱与测试环境', '不执行；保持 release check DENY', '否（设计上禁止）'],
   ])}\n\n> 上表之外，所有不需要外部授权的代码、测试、配置和文档修复均已在本次执行中完成，\n> 未以「等待人工验收」为由停止。\n`
   + `\n## 7. Git 与提交状态\n\n- 执行前后 HEAD 未变：\`${git(['rev-parse', 'HEAD'])}\`（本次**未创建提交**）。\n- 分支：\`${git(['branch', '--show-current'])}\`；未创建分支、未推送、未部署。\n- 执行前脏区 ${baselineDirtyCount ?? '—'} 个文件，全部保留；本次仅新增文件与对既有报告的追加。\n`;

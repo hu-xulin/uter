@@ -209,15 +209,15 @@ export const validators = {
       && /accepted\s*=\s*false/i.test(acceptance);
     const compatibilityBoundaryRecorded = !!compatibilityAdr
       && compatibilityAdr.status === 'Accepted'
-      && compatibilityAdr.body.includes('3.0 runtime compatibility boundary')
-      && compatibilityAdr.body.includes('明确授权迁移');
+      && ['3.0 runtime compatibility boundary', 'RETIREMENT=EXECUTED', 'Phase 6', 'Phase 8', 'NOT_VERIFIED_FOR_RETIREMENT']
+        .every((marker) => compatibilityAdr.body.includes(marker));
     const rTrace = {
       name: 'decision_traceability',
       ok: depTargetExists && adrRecordsValid && acceptedAdrEvidence
         && exists(rootPath('go.mod')) && exists(rootPath('web/package.json'))
         && currentDesignEvidence && compatibilityBoundaryRecorded
         && ['追溯', '依赖标准'].every((k) => spec.text.includes(k)),
-      detail: `依赖标准 UAP-02-001 文件存在=${depTargetExists}; ADR 索引/文件/frontmatter 一致=${adrRecordsValid}; Accepted ADR 代码/文档引用存在=${acceptedAdrEvidence}; go.mod/web/package.json 存在=${exists(rootPath('go.mod')) && exists(rootPath('web/package.json'))}; 当前 UDS 总纲+Manifest+正式报告为 ACCEPTANCE_READY/accepted=false=${currentDesignEvidence}; ADR-0002 明确保留 3.0 runtime compatibility boundary=${compatibilityBoundaryRecorded}`,
+      detail: `依赖标准 UAP-02-001 文件存在=${depTargetExists}; ADR 索引/文件/frontmatter 一致=${adrRecordsValid}; Accepted ADR 代码/文档引用存在=${acceptedAdrEvidence}; go.mod/web/package.json 存在=${exists(rootPath('go.mod')) && exists(rootPath('web/package.json'))}; 当前 UDS 总纲+Manifest+正式报告为 ACCEPTANCE_READY/accepted=false=${currentDesignEvidence}; ADR-0002 已记录 3.0 runtime compatibility boundary 退役授权=${compatibilityBoundaryRecorded}`,
     };
     return assemble('architecture.adr_integrity', checks, [rRecords, rTrace], {
       started, registry, evidence_refs: evidenceIds,

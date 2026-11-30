@@ -656,6 +656,12 @@ async function cmdTest({ flags, positional }) {
     test_files: data.test_files,
     evidence_refs: evidenceRef ? [evidenceRef] : [],
     recorded_at: data.generated_at,
+    // A test result without batch bindings cannot be used for current-HEAD
+    // acceptance; historical runs keep their original values (or null).
+    execution_id: data.execution_id || null,
+    git_head: data.git_head || null,
+    worktree_fingerprint: data.worktree_fingerprint || null,
+    environment_fingerprint: data.environment_fingerprint || null,
   };
   const testRunsPath = reportPath('TEST-RUNS.json');
   const prev = readJSON(testRunsPath, null);
