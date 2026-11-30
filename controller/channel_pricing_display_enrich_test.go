@@ -42,6 +42,14 @@ func TestEnrichChannelPricingOfficial(t *testing.T) {
 		require.InDelta(t, 3.999, views[0].Official.Tiers[0].OutputPerMillionUSD.Float64(), 1e-9)
 		// A cross-validated fallback is never a first-hand official list price.
 		require.Empty(t, views[0].Official.PriceKind)
+		// Regression: enriching a displayable official tier must refresh the
+		// shape/price_supported flags derived from that tier. Otherwise the
+		// Uter.api price preview reports a populated official price while
+		// price_supported stays false (the row had no normalized tier before
+		// enrichment), and the UI/API disagree about whether the model is
+		// priceable.
+		require.Equal(t, "per_1m_token", views[0].PriceShape)
+		require.True(t, views[0].PriceSupported)
 	})
 
 	t.Run("does not overwrite an authoritative official tier", func(t *testing.T) {
@@ -80,6 +88,8 @@ func TestEnrichChannelPricingOfficial(t *testing.T) {
 		require.NotNil(t, views[0].Official.Tiers[0].PerUnitUSD)
 		require.InDelta(t, 0.0895522, views[0].Official.Tiers[0].PerUnitUSD.Float64(), 1e-9)
 		require.Nil(t, views[0].Official.Tiers[0].InputPerMillionUSD)
+		require.Equal(t, "per_second", views[0].PriceShape)
+		require.True(t, views[0].PriceSupported)
 	})
 
 	t.Run("maps per-image reference without inventing a token price", func(t *testing.T) {

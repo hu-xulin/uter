@@ -76,6 +76,14 @@ func enrichChannelPricingOfficial(
 		// A reference-filled tier is not a first-hand official list price; keep
 		// PriceKind empty so cross-check logic never treats it as authoritative.
 		view.Official.PriceKind = ""
+		// Keep the shape/price_supported flags in sync with the tier that was
+		// just filled. These flags are derived in channelModelPricingToView
+		// from the row's own normalized payload, which by definition had no
+		// usable official tier on the enrich path (that is why we are here).
+		// Without this refresh an enriched row carries a fully populated
+		// official price but reports price_supported=false, so callers such as
+		// the Uter.api price preview cannot tell the model is priceable.
+		view.PriceShape, view.PriceSupported = classifyOfficialPricingShape(view.Official)
 	}
 }
 
