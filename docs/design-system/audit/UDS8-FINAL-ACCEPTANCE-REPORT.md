@@ -52,3 +52,40 @@
 4. 由项目所有者决策是否统一组件双维度状态命名、是否退役 D 类受保护兼容字段（须新授权）。
 
 以上四步完成且全绿后，方可重新评估全项目合规状态。
+
+---
+
+## 6. FINAL VERIFICATION 追加执行（2026-11-30 15:00–15:45 GMT+8）
+
+用户将本阶段定义为「UDS8 FINAL VERIFICATION」，要求严格按 7 步顺序只补缺口。本节记录该轮执行，不改写上文历史结论。
+
+### 6.1 七步执行结果
+
+| 步骤 | 结果 | 证据 |
+|---|---|---|
+| 1 固定环境 | 完成 | 用户选择「继续并复验」处理并发会话冲突；HEAD 持续前进，逐命令记录执行时刻 HEAD |
+| 2 三项门禁 FAIL | 2 项已修复 + 1 项隔离复验 | format/security 已 PASS；vitest 2 失败隔离重跑 8/8 PASS（资源争抢假 FAIL）；Go `TestUterRouteCreateFlow_StepByStep` 仍 FAIL，归属并发会话 UterRoute 渠道功能开发，非 UDS8 范围，BLOCKED |
+| 3 补齐视觉基线矩阵 | 部分完成（缺口显式化） | 新增 `UDS8-VISUAL-COVERAGE-MATRIX.json`：100 唯一路径（80 静态/20 参数化·OAuth）、理论 800 组合、**有基线仅 68、缺基线 732、N/A 20**；公开页实跑 20/26 PASS |
+| 4 处理 6 个视觉失败 | 归因完成，未改基线 | pricing/rankings = `HeaderNavModules.requireAuth=true` 配置差异；sign-in = Passkey `available` 动态；隔离副本固定配置为 false 后页正常渲染但模型数据空 → 全属 C 类；禁止自动接受差异，未改基线/生产 |
+| 5 当前 HEAD 全量重验 | 完成 | design:8:check 22/22、typecheck EXIT 0、axe 13/14→修复后 pricing PASS、公开页视觉 20/26 PASS |
+| 6 重新生成证据 | 完成 | `UDS8-CURRENT-HEAD-EVIDENCE.json` 追加 `final_verification` 段，绑定执行 HEAD；历史用户签名保留 |
+| 7 最终判定 | PARTIALLY_VERIFIED | 见 6.3 |
+
+### 6.2 本轮真实修复的缺陷
+
+1. **pricing 页 serious 无障碍违规**（新发现并修复）：排序按钮 `aria-label`（英文方向描述）未包含可见文本（中文 label），违反 WCAG 2.5.3 / axe `label-content-name-mismatch`。修复 `web/src/features/pricing/components/pricing-toolbar.tsx`：仅当 ariaLabel 未含可见 label 时补前缀，保留英文测试断言。验证：`pricing-controls.test.tsx` 14/14 PASS；隔离栈 pricing 单页 axe 1 passed。该修复已进入 HEAD。
+2. **视觉覆盖缺口显式化**：新增只读报告脚本 `web/scripts/uds8-visual-matrix-report.mjs`，禁止把缺基线算 PASS。
+
+### 6.3 最终判定（不变）
+
+**整体状态仍为 PARTIALLY_VERIFIED，不转 FULLY_VERIFIED。** 依据：
+- F 全量视觉回归未达标：800 组合仅 68 有基线（8.5%），732 缺基线；按用户「禁止自动接受差异」红线，无法自动补齐到全绿。
+- J 质量门禁未全绿：Go 1 个失败属并发会话业务功能开发中间态（BLOCKED，非本任务范围）。
+- 已修复项：format/security/vitest 假 FAIL/pricing a11y 均已闭环且有真实证据。
+
+### 6.4 达成 FULLY_VERIFIED 的剩余条件（更新）
+
+1. 732 个缺基线组合需按审批规则逐批人工审阅并冻结（无法自动化，需用户/owner 决策）。
+2. 动态页（pricing/rankings/sign-in）需在固定数据种子的隔离栈中重录基线（模型目录、Passkey 方法、榜单数据）。
+3. 并发会话 UterRoute 渠道功能完成后，重跑 `make test` 清零 `TestUterRouteCreateFlow_StepByStep`。
+4. 上述完成且在同一稳定 HEAD 全绿后，方可重新评估全项目合规。
