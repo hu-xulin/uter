@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "started": true,
   "health_check_passed": true,
-  "checked_at": "2026-11-30T08:48:04.415Z",
+  "checked_at": "2026-11-30T10:25:45.724Z",
   "components": {
     "orchestrator": {
       "component": "orchestrator",
@@ -11,7 +11,7 @@
       "checks": {
         "self": true
       },
-      "checked_at": "2026-11-30T08:47:28.301Z",
+      "checked_at": "2026-11-30T10:25:38.710Z",
       "note": "orchestrator is the caller of this health check"
     },
     "task-engine": {
@@ -26,8 +26,8 @@
         "executor_result_valid": true,
         "trace_id_present": true
       },
-      "checked_at": "2026-11-30T08:47:36.410Z",
-      "probe_task_id": "UAP-TASK-HEALTH-20261130084728-a2275e6f"
+      "checked_at": "2026-11-30T10:25:40.678Z",
+      "probe_task_id": "UAP-TASK-HEALTH-20261130102538-63ec36de"
     },
     "state-machine": {
       "component": "state-machine",
@@ -41,7 +41,7 @@
         "legal_edge_accepted": true,
         "recovery_edge_accepted": true
       },
-      "checked_at": "2026-11-30T08:47:36.410Z"
+      "checked_at": "2026-11-30T10:25:40.678Z"
     },
     "event-system": {
       "component": "event-system",
@@ -53,7 +53,7 @@
         "structured_fields": true,
         "task_query": true
       },
-      "checked_at": "2026-11-30T08:47:36.837Z"
+      "checked_at": "2026-11-30T10:25:41.186Z"
     },
     "scheduler": {
       "component": "scheduler",
@@ -66,7 +66,7 @@
         "file_conflict_detected": true,
         "concurrency_limit_defined": true
       },
-      "checked_at": "2026-11-30T08:47:36.838Z"
+      "checked_at": "2026-11-30T10:25:41.186Z"
     },
     "resource-manager": {
       "component": "resource-manager",
@@ -79,7 +79,7 @@
         "conflict_detector": true,
         "max_concurrency": 4
       },
-      "checked_at": "2026-11-30T08:47:36.840Z"
+      "checked_at": "2026-11-30T10:25:41.188Z"
     },
     "recovery-engine": {
       "component": "recovery-engine",
@@ -93,9 +93,9 @@
         "completed_steps_not_repeated": true,
         "recovery_evidence_written": true
       },
-      "probe_task_id": "UAP-TASK-INTERRUPT-20261130084736-c1e92795",
+      "probe_task_id": "UAP-TASK-INTERRUPT-20261130102541-89fd6911",
       "final_state": "SUCCEEDED",
-      "checked_at": "2026-11-30T08:47:58.037Z"
+      "checked_at": "2026-11-30T10:25:45.205Z"
     },
     "agent-runtime": {
       "component": "agent-runtime",
@@ -111,7 +111,7 @@
         "tool_guard_rejects_unknown": true,
         "policy_gate_active": true
       },
-      "checked_at": "2026-11-30T08:47:58.041Z"
+      "checked_at": "2026-11-30T10:25:45.207Z"
     },
     "evidence-engine": {
       "component": "evidence-engine",
@@ -126,8 +126,8 @@
         "command_and_exit_recorded": true,
         "secret_redaction": true
       },
-      "checked_at": "2026-11-30T08:48:04.333Z",
-      "probe_evidence_id": "UAP-EV-20261130084758-41cad42e"
+      "checked_at": "2026-11-30T10:25:45.676Z",
+      "probe_evidence_id": "UAP-EV-20261130102545-1d30437b"
     },
     "policy-engine": {
       "component": "policy-engine",
@@ -144,7 +144,7 @@
         "all_high_risk_denied": true,
         "audit_logged": true
       },
-      "checked_at": "2026-11-30T08:48:04.414Z"
+      "checked_at": "2026-11-30T10:25:45.724Z"
     }
   },
   "registry": {
