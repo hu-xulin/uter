@@ -23,8 +23,8 @@ For commercial licensing, please contact support@uter.ai
  * UDS 8.0.0 起 Showcase 由 `docs/design-system/registry/build.mjs` 从单一真源
  * `TOKEN-MANIFEST.json` 全量生成（SHOWCASE-8.0.0.html + web/public 副本），
  * 不再存在手写 showcase.html / showcase.tokens.js / UDS 8.0.0 §28 内联快照。
- * 本脚本因此收敛为 7.0 生成器的薄包装，避免在 web/scripts 里重复一套
- * 渲染逻辑：
+ * 本脚本因此收敛为唯一生成入口 build.mjs 的薄包装，避免在 web/scripts 里
+ * 重复一套渲染逻辑：
  *   --check  → build.mjs --check-showcase：以当前 manifest 重新渲染并与
  *              磁盘 SHOWCASE-8.0.0.html 逐字节比对，漂移即 FAIL（只读，不写文件）。
  *   默认     → build.mjs：重新生成全部 UDS 8.0.0 产物（含 Showcase）。
@@ -60,7 +60,9 @@ const result = spawnSync(process.execPath, args, {
 })
 
 if (result.error) {
-  console.error(`[G07] 无法启动 7.0 生成器：${result.error.message}`)
+  console.error(
+    `[G07] 无法启动 UDS 8.0.0 生成器（registry/build.mjs）：${result.error.message}`
+  )
   process.exit(2)
 }
 process.exit(result.status ?? 2)

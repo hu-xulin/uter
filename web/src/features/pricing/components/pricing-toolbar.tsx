@@ -87,7 +87,16 @@ function SortDirectionButton(props: SortDirectionButtonProps) {
       type='button'
       variant='outline'
       size='sm'
-      aria-label={props.ariaLabel}
+      // WCAG 2.5.3 / axe label-content-name-mismatch：accessible name 必须包含
+      // 可见文本（<span>{label}</span>）。原 aria-label 是英文方向描述，中文
+      // 界面下可见的「折扣/时间/名称/价格」不在 name 中，触发 serious 违规。
+      // 英文界面 ariaLabel 已含 label（如 "Name A to Z"），无需重复拼接；
+      // 其他语言才补上可见文本前缀。排序逻辑与英文测试断言均不变。
+      aria-label={
+        props.ariaLabel.includes(props.label)
+          ? props.ariaLabel
+          : `${props.label} ${props.ariaLabel}`
+      }
       aria-pressed={props.active}
       onClick={props.onClick}
       className={cn(

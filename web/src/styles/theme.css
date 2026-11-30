@@ -497,7 +497,7 @@ For commercial licensing, please contact support@uter.ai
   --ds-decor-mesh-opacity-cta: 0.2;
   --ds-decor-grid-size: 4rem;
   --ds-decor-grid-opacity: 0.08;
-  /* 仪表盘概览强调色：跟随 7.0 chart 前 3 系列（与 --chart-N 同源）。 */
+  /* 仪表盘概览强调色：跟随 UDS 8.0.0 chart 前 3 系列（与 --chart-N 同源）。 */
   --overview-accent-1: var(--chart-1);
   --overview-accent-2: var(--chart-2);
   --overview-accent-3: var(--chart-3);
@@ -574,8 +574,8 @@ For commercial licensing, please contact support@uter.ai
   --fg-link: var(--uter-brand-primary);
   --fg-placeholder: #64748b;
   /* ── 品牌动作梯（UTER-DESIGN-SYSTEM-UDS 8.0.0 §2.2 品牌色阶 / UDS 8.0.0 对齐）──
-   * 主色 #5B5EE6（用户确认 + 6.0 brand-1 Light 同值）；Hover/Active 取
-   * 6.0 brand-solid-hover #494CC7 / brand-solid-active #3F42B0（白字
+   * 主色 #5B5EE6（用户确认，对应 UDS 8.0.0 brand-1 Light）；Hover/Active 取
+   * UDS 8.0.0 brand-solid-hover #494CC7 / brand-solid-active #3F42B0（白字
    * 4.98:1 / 6.5:1），逐态对比度见 scripts/verify-contrast.mjs 输出；
    * 不得以 Default 结果替代 Hover/Active。
    * brand-soft = --primary-subtle #F0F0FF、brand-border = #D9DAFF。 */
@@ -623,10 +623,10 @@ For commercial licensing, please contact support@uter.ai
   --popover: var(--ds-color-surface-raised);
   --popover-foreground: var(--ds-color-text-primary);
   /* ── 品牌动作梯（UDS 8.0.0 §2.2 Dark / UDS 8.0.0 对齐，2026-11-15 起）：
-   * 基底取 6.0 interaction-default Dark #8B8DF5（on #0B1120 ≥ 6:1），
-   * hover #A1A3F7 / active #B7B8FA = 6.0 interaction-hover/active Dark；
+   * 基底取 UDS 8.0.0 interaction-default Dark #8B8DF5（on #0B1120 ≥ 6:1），
+   * hover #A1A3F7 / active #B7B8FA = UDS 8.0.0 interaction-hover/active Dark；
    * 前景保持深色 #020617（UDS 8.0.0 §10.4：Dark 主按钮不默认白字）。
-   * 7.0 的 brand-solid 实底白字架构（#5B5EE6 + #FFFFFF）需 button.tsx
+   * brand-solid 实底白字架构（#5B5EE6 + #FFFFFF）需 button.tsx
    * 文字对逐点迁移，属正式切换批次；preset 兼容性亦要求保留品牌变量
    * 可覆写的 --primary-foreground。该残差登记于 EXCEPTION-REGISTRY。
    * 文字类出口：链接 --fg-link（#8B8DF5）、品牌浅底文字

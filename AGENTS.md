@@ -194,10 +194,7 @@ there is no "pending standard system" transition state. UDS 8.0.0 is the sole
 design-system source of truth (`docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md`,
 `docs/design-system/35-DESIGN-GOVERNANCE-STANDARD.md`), remains
 ACCEPTANCE_READY / accepted=false, and runtime color authority for new UI is the
-TOKEN-MANIFEST-derived `--ds-*` bridge. The UDS 3.0 runtime compatibility
-boundary per ADR-0002 was retired on 2026-11-25 after explicit project-owner
-authorization and verified migration (RETIREMENT=EXECUTED); unverified
-consumers remain PRESERVED / NOT_VERIFIED_FOR_RETIREMENT and are not deleted.
+TOKEN-MANIFEST-derived `--ds-*` bridge. UDS 3.0 runtime compatibility boundary per ADR-0002 was retired on 2026-11-25 after explicit project-owner authorization and verified migration (RETIREMENT=EXECUTED); unverified consumers remain PRESERVED / NOT_VERIFIED_FOR_RETIREMENT and are not deleted.
 Payment/billing/auth work must still follow the "Billing safety invariants",
 "Authentication Security (OWASP Mandatory)" and "Database compatibility"
 sections of this file.

@@ -26,7 +26,7 @@ For commercial licensing, please contact support@uter.ai
  *      这些是别人的商标配色，改成 `--primary` 就等于改人家的 logo，
  *      在任何主题下都必须保持原样。
  *   2. 未知厂商兜底序列 —— 历史遗留的静态序列，仅用于排行榜里没有官方
- *      品牌色的厂商，迁移状态见 UDS-8.0.0-MIGRATION-REPORT。
+ *      品牌色的厂商，迁移执行证据见 docs/design-system/audit/PHASE6-MIGRATION-EVIDENCE.md。
  *
  * 多系列分类色已由 UDS 8.0.0 的 `--ds-color-chart-1..12` 语义层承担
  * （12 色，正常视觉 + 三类色觉缺陷模拟下任意两色 CIEDE2000 >= 10）。
@@ -131,7 +131,7 @@ export const OAUTH_BRAND_COLORS: Record<string, string> = {
  * 必须在**调用时**读 CSS 变量，不能在模块顶层算好常量：模块求值时机
  * 早于样式表注入，且主题切换后色值要跟着变（同 chartLegendItemStyle 的
  * 约定）。探针挂在 <body> 下，让 html.dark 与 body[data-ds-theme] 两种
- * 主题标记都能生效；7.0 系列色是实色 HEX，无需 canvas 归一化。
+ * 主题标记都能生效；UDS 8.0.0 系列色是实色 HEX，无需 canvas 归一化。
  *
  * SSR / 单测 / bridge 未加载时回退到生成的 TS 镜像（按 html 上的主题
  * 标记选 Light / Dark），保证 canvas 永远有真实颜色可画。
@@ -163,7 +163,7 @@ export function resolveUds6ChartPalette(): string[] {
  *
  * 取值刻意与 VENDOR_BRAND_COLORS 的厂商色保持低重复度，这样
  * 「有品牌色的厂商」和「未知厂商」在同一张饼图里不会撞色。
- * 迁移状态登记在 UDS-8.0.0-MIGRATION-REPORT（B3 批次）。
+ * 迁移执行证据见 docs/design-system/audit/PHASE6-MIGRATION-EVIDENCE.md（B3 批次）。
  */
 export const VENDOR_FALLBACK_PALETTE = [
   '#0ea5e9',

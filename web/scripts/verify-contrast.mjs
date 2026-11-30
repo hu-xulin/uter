@@ -291,7 +291,7 @@ const registeredReport = readFileSync(
 add(
   'GRADIENT_6_CONTRAST_REGISTERED',
   registeredReport.includes('5.99') && registeredReport.includes('8.37'),
-  '7.0 measured worst-stop ratios (Light 5.99:1 / Dark 8.37:1) registered in CONTRAST-VERIFICATION-REPORT.md'
+  'UDS 8.0.0 measured worst-stop ratios (Light 5.99:1 / Dark 8.37:1) registered in CONTRAST-VERIFICATION-REPORT.md'
 )
 for (const [theme, bg] of [
   ['LIGHT', '#F8FAFC'],

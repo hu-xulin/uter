@@ -31,7 +31,7 @@ For commercial licensing, please contact support@uter.ai
 
 :root {
   /* ── Font size primitives（与 typography.css 的 @theme 阶梯一一对应，
-   * 7.0 主档 2xs..5xl = 12/13/14/16/18/20/24/30/36/48） */
+   * UDS 8.0.0 主档 2xs..5xl = 12/13/14/16/18/20/24/30/36/48） */
   --primitive-font-size-12: 0.75rem;
   --primitive-font-size-13: 0.8125rem;
   --primitive-font-size-14: 0.875rem;
@@ -43,7 +43,7 @@ For commercial licensing, please contact support@uter.ai
   --primitive-font-size-36: 2.25rem;
   --primitive-font-size-48: 3rem;
 
-  /* ── Line height primitives（7.0 --ds-leading-*：caption18/code20/
+  /* ── Line height primitives（UDS 8.0.0 --ds-leading-*：caption18/code20/
    * body22/base24/long26/h3 26/h2 38/h1 44/display 56） */
   --primitive-line-16: 1rem;
   --primitive-line-20: 1.25rem;

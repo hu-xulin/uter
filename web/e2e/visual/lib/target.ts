@@ -38,3 +38,19 @@ export const VIEWPORTS = [
 ] as const
 
 export type ViewportName = (typeof VIEWPORTS)[number]['name']
+
+/**
+ * FINAL VERIFICATION 完整视口矩阵（用户指定 5 种）。
+ *
+ * 与 VIEWPORTS 分离的原因：VIEWPORTS 是既有 44 张冻结基线的口径，直接扩充会
+ * 让既有 spec 对 laptop/tablet/small-mobile 产生「缺快照 FAIL」红灯噪音，
+ * 淹没真实 UDS8 回归信号。全矩阵覆盖由独立的差异报告脚本枚举，缺基线的
+ * 组合标记 BLOCKED_MISSING_BASELINE 而非 PASS，也不触发自动接受差异。
+ */
+export const FULL_VIEWPORT_MATRIX = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'laptop', width: 1280, height: 800 },
+  { name: 'tablet', width: 768, height: 1024 },
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'small-mobile', width: 360, height: 800 },
+] as const
