@@ -1,25 +1,25 @@
 {
-  "generated_at": "2026-11-30T06:36:17.637Z",
+  "generated_at": "2026-11-30T08:48:51.111Z",
   "target": "http://localhost:3000",
   "mode": "dry-run rehearsal (authorized by AUTH-DEPLOY-2026-11-12; local artifacts only)",
   "version": {
-    "current": "v1.8.64",
-    "next_computed": "v1.8.65"
+    "current": "v1.8.66",
+    "next_computed": "v1.8.67"
   },
   "artifacts": {
     "dist_files": 2962,
-    "binary_sha256": "02c748fe352f2b7e7d4476ae29d6f40dc398734e7f279f820c78c50d32628b00"
+    "binary_sha256": "baf8048bf49a97943cdc2de9039ed1b82c1c4349fb4007212c2dd769bd50fabb"
   },
   "steps": [
     {
       "name": "preflight_artifacts",
       "ok": true,
-      "detail": "VERSION=v1.8.64; web/dist 清单=2962 个文件; release 二进制 sha256=02c748fe352f2b7e…"
+      "detail": "VERSION=v1.8.66; web/dist 清单=2962 个文件; release 二进制 sha256=baf8048bf49a9794…"
     },
     {
       "name": "version_advance_computed",
       "ok": true,
-      "detail": "current=v1.8.64 -> next=v1.8.65 (仅计算, 不回写仓库 VERSION)"
+      "detail": "current=v1.8.66 -> next=v1.8.67 (仅计算, 不回写仓库 VERSION)"
     },
     {
       "name": "publish_manifest_integrity",
@@ -39,7 +39,7 @@
     {
       "name": "boundary_temp_only",
       "ok": true,
-      "detail": "全部演练写入限于 /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-deploy-rehearsal-gQU3jo (os.tmpdir), 仓库无演练产物"
+      "detail": "全部演练写入限于 /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-deploy-rehearsal-4H3Nmb (os.tmpdir), 仓库无演练产物"
     }
   ],
   "verdict": {

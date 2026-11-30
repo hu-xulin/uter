@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generated_at": "2026-11-30T06:30:39.084Z",
+  "generated_at": "2026-11-30T08:49:08.666Z",
   "defects": [
     {
       "id": "UAP-DEFECT-0001",
@@ -181,8 +181,10 @@
       "validator_id": "architecture.adr_integrity",
       "repair_strategy": "requires source-level change; evaluate safely before applying",
       "repair_attempts": 0,
-      "status": "OPEN",
-      "evidence_refs": []
+      "status": "VERIFIED",
+      "evidence_refs": [],
+      "resolution": "root cause no longer reproduces: architecture.adr_integrity PASS on the fresh validation run",
+      "closed_at": "2026-11-30T08:49:08.666Z"
     },
     {
       "id": "UAP-DEFECT-0009",
@@ -223,8 +225,10 @@
       "validator_id": "cross_platform.consistency_integrity",
       "repair_strategy": "requires source-level change; evaluate safely before applying",
       "repair_attempts": 0,
-      "status": "OPEN",
-      "evidence_refs": []
+      "status": "VERIFIED",
+      "evidence_refs": [],
+      "resolution": "root cause no longer reproduces: cross_platform.consistency_integrity PASS on the fresh validation run",
+      "closed_at": "2026-11-30T08:49:08.666Z"
     }
   ],
   "registry_snapshot": {
@@ -237,8 +241,8 @@
   },
   "last_repair_at": "2026-11-12T15:16:52.800Z",
   "blocked_verifications": [],
-  "execution_id": "UAP-EXEC-20261130062947-c0bfb217",
-  "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
-  "worktree_fingerprint": "68118497fa6163f26aa42dcdff46b971a5aa46fff8b08908747991d4b96decba",
-  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52"
+  "execution_id": "UAP-EXEC-20261130084628-081667bb",
+  "git_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+  "worktree_fingerprint": "eec24e8b5c6c432a0b135ece5f1a25d5a426d9e594caf8f0802ef44b399d9d82",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a"
 }

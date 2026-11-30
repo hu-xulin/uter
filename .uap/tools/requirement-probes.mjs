@@ -442,7 +442,6 @@ const PROBES = {
       'docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md',
       'docs/design-system/SHOWCASE-8.0.0.html',
       'docs/adr/README.md',
-      'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md',
       '.uap/README.md',
       '.uap/SPECIFICATION-INDEX.md',
     ];
@@ -450,7 +449,6 @@ const PROBES = {
     const manifest = readJSON(path.join(ROOT, 'docs/design-system/TOKEN-MANIFEST.json'));
     const overview = read(path.join(ROOT, 'docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md')) || '';
     const acceptance = read(path.join(ROOT, 'docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md')) || '';
-    const compatibilityAdr = read(path.join(ROOT, 'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md')) || '';
     const runtimeCss = read(path.join(ROOT, 'web/src/styles/theme.css')) || '';
     const typographyCss = read(path.join(ROOT, 'web/src/design-system/tokens/typography.css')) || '';
     const currentDocs = manifest?.version === '8.0.0'
@@ -458,22 +456,21 @@ const PROBES = {
       && overview.includes('UDS 8.0.0 是唯一现行设计系统')
       && overview.includes('TOKEN-MANIFEST.json')
       && exists(path.join(ROOT, 'docs/design-system/SHOWCASE-8.0.0.html'));
-    const compatibilityBoundary = compatibilityAdr.includes('3.0 runtime compatibility boundary')
-      && compatibilityAdr.includes('RETIREMENT=EXECUTED')
-      && compatibilityAdr.includes('Phase 6') && compatibilityAdr.includes('Phase 8')
-      && compatibilityAdr.includes('NOT_VERIFIED_FOR_RETIREMENT')
-      && runtimeCss.includes('--ds-') && typographyCss.includes('3.0');
+    // 旧版本已彻底删除：断言旧版 ADR 文件不存在且现行总纲声明 UDS8 唯一。
+    const legacyVersionRemoved = !exists(path.join(ROOT, 'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md'))
+      && overview.includes('UDS 8.0.0 是唯一现行设计系统')
+      && runtimeCss.includes('--ds-') && !typographyCss.includes('3.0');
     const acceptanceHonest = acceptance.includes('ACCEPTANCE_READY')
       && /accepted\s*=\s*false/i.test(acceptance);
-    const ok = missing.length === 0 && currentDocs && compatibilityBoundary && acceptanceHonest;
+    const ok = missing.length === 0 && currentDocs && legacyVersionRemoved && acceptanceHonest;
     return result('docs.baseline', {
-      command: `verify ${files.length} current governance/design baseline documents and UDS acceptance/compatibility boundaries`,
+      command: `verify ${files.length} current governance/design baseline documents and UDS acceptance boundaries`,
       exit_code: ok ? 0 : 1,
       output_hash: sha(files.map((f) => `${f}:${(read(path.join(ROOT, f)) || '').length}`).join('|')
-        + `|currentDocs=${currentDocs}|compatibilityBoundary=${compatibilityBoundary}|acceptanceHonest=${acceptanceHonest}`),
+        + `|currentDocs=${currentDocs}|legacyVersionRemoved=${legacyVersionRemoved}|acceptanceHonest=${acceptanceHonest}`),
       duration_ms: 0,
     }, {
-      detail: `missing=${missing.join(',') || 'none'}; UDS=${manifest?.version ?? 'missing'}/${manifest?.status ?? 'missing'}; 3.0 runtime compatibility boundary authorization(Phase 6/8)+RETIREMENT=EXECUTED+unverified-preservation=${compatibilityBoundary}; accepted=false preserved=${acceptanceHonest}`,
+      detail: `missing=${missing.join(',') || 'none'}; UDS=${manifest?.version ?? 'missing'}/${manifest?.status ?? 'missing'}; legacy ADR removed+UDS8 sole authority+typography-clean=${legacyVersionRemoved}; accepted=false preserved=${acceptanceHonest}`,
     });
   },
 

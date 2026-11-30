@@ -199,7 +199,6 @@ export const validators = {
     const tokenManifest = readJSON(rootPath('docs/design-system/TOKEN-MANIFEST.json'), null);
     const acceptanceRel = 'docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md';
     const acceptance = exists(rootPath(acceptanceRel)) ? readText(rootPath(acceptanceRel)) : '';
-    const compatibilityAdr = adrRecords.find((a) => a.id === 'ADR-0002');
     const currentDesignEvidence = !!tokenManifest
       && tokenManifest.version === '8.0.0'
       && tokenManifest.status === 'ACCEPTANCE_READY'
@@ -207,17 +206,17 @@ export const validators = {
       && designOverview.includes('TOKEN-MANIFEST.json')
       && acceptance.includes('ACCEPTANCE_READY')
       && /accepted\s*=\s*false/i.test(acceptance);
-    const compatibilityBoundaryRecorded = !!compatibilityAdr
-      && compatibilityAdr.status === 'Accepted'
-      && ['3.0 runtime compatibility boundary', 'RETIREMENT=EXECUTED', 'Phase 6', 'Phase 8', 'NOT_VERIFIED_FOR_RETIREMENT']
-        .every((marker) => compatibilityAdr.body.includes(marker));
+    // 旧版本已彻底删除：断言不存在旧版兼容 ADR，且现行总纲声明 UDS 8.0.0 唯一。
+    const legacyVersionAdrRemoved = !exists(rootPath('docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md'))
+      && !adrRecords.some((a) => /^ADR-0002$/i.test(a.id))
+      && designOverview.includes('UDS 8.0.0 是唯一现行设计系统');
     const rTrace = {
       name: 'decision_traceability',
       ok: depTargetExists && adrRecordsValid && acceptedAdrEvidence
         && exists(rootPath('go.mod')) && exists(rootPath('web/package.json'))
-        && currentDesignEvidence && compatibilityBoundaryRecorded
+        && currentDesignEvidence && legacyVersionAdrRemoved
         && ['追溯', '依赖标准'].every((k) => spec.text.includes(k)),
-      detail: `依赖标准 UAP-02-001 文件存在=${depTargetExists}; ADR 索引/文件/frontmatter 一致=${adrRecordsValid}; Accepted ADR 代码/文档引用存在=${acceptedAdrEvidence}; go.mod/web/package.json 存在=${exists(rootPath('go.mod')) && exists(rootPath('web/package.json'))}; 当前 UDS 总纲+Manifest+正式报告为 ACCEPTANCE_READY/accepted=false=${currentDesignEvidence}; ADR-0002 已记录 3.0 runtime compatibility boundary 退役授权=${compatibilityBoundaryRecorded}`,
+      detail: `依赖标准 UAP-02-001 文件存在=${depTargetExists}; ADR 索引/文件/frontmatter 一致=${adrRecordsValid}; Accepted ADR 代码/文档引用存在=${acceptedAdrEvidence}; go.mod/web/package.json 存在=${exists(rootPath('go.mod')) && exists(rootPath('web/package.json'))}; 当前 UDS 总纲+Manifest+正式报告为 ACCEPTANCE_READY/accepted=false=${currentDesignEvidence}; 旧版兼容 ADR 已删除且 UDS8 唯一=${legacyVersionAdrRemoved}`,
     };
     return assemble('architecture.adr_integrity', checks, [rRecords, rTrace], {
       started, registry, evidence_refs: evidenceIds,

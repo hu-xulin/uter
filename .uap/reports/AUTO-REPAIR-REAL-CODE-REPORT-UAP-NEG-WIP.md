@@ -1,10 +1,10 @@
 # 真实业务代码自动修复验证报告
 
-- **Execution ID**：`UAP-RREPAIR-1796022793547-2be061`
+- **Execution ID**：`UAP-RREPAIR-1796028305331-d69bb6`
 - **Task ID**：`UAP-NEG-WIP`
 - **Workflow**：`uap-defect-repair` / `uap-final-verification`（本引擎为真实代码分支）
-- **Git HEAD**：`8421ea09f6b195ca81b2f86819dfedcd62dc0c90`
-- **开始 / 结束**：2026-11-30T07:13:13.547Z → 2026-11-30T07:13:13.665Z
+- **Git HEAD**：`4e27ea8141d5aa40b27e06ecaaadbbcd92efd802`
+- **开始 / 结束**：2026-11-30T08:45:05.331Z → 2026-11-30T08:45:05.372Z
 - **最终结论**：**BLOCKED**（attempts=0/3，失败升级=NO）
 - **修复对象**：`common/request_path.go`
 - **修复前 SHA256**：`null`
@@ -41,8 +41,8 @@
 
 | 命令 | 阶段 | 退出码 | 耗时(ms) |
 |---|---|---:|---:|
-| `git rev-parse HEAD rev-parse HEAD` | baseline | 0 | 14 |
-| `git status --short -- common/request_path.go status --short -- common/request_path.go` | baseline | 0 | 102 |
+| `git rev-parse HEAD rev-parse HEAD` | baseline | 0 | 15 |
+| `git status --short -- common/request_path.go status --short -- common/request_path.go` | baseline | 0 | 23 |
 
 ## 证据
 

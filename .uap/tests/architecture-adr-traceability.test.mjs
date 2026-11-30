@@ -20,14 +20,15 @@ test('cross-platform validator keeps the current UDS status and 3.0 runtime boun
 });
 
 
-test('UDS generator preserves the semantic bridge and records the retired 3.0 compatibility boundary', () => {
+test('UDS generator preserves the semantic bridge and records full retirement of the historical compatibility layer', () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const generator = readFileSync(path.join(root, 'docs/design-system/registry/build.mjs'), 'utf8');
   const overview = readFileSync(path.join(root, 'docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md'), 'utf8');
   const bridgeContract = '颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威';
   assert.ok(generator.includes(bridgeContract), 'generator template must preserve the runtime bridge contract');
   assert.ok(overview.includes(bridgeContract), 'generated overview must retain the runtime bridge contract');
-  assert.ok(overview.includes('UDS 3.0 runtime compatibility boundary'), 'generated overview must retain the compatibility boundary');
+  assert.ok(overview.includes('已彻底移除且不得重建'), 'generated overview must record full retirement');
+  assert.equal(overview.includes('UDS 3.0'), false, 'generated overview must not reference any legacy design-system version');
 });
 
 test('architecture index refresh excludes historical reports and preserves current ADR traceability', async () => {
@@ -43,7 +44,7 @@ test('architecture index refresh excludes historical reports and preserves curre
   assert.ok(adrIndex, 'ADR index must be included in the inventory');
   assert.equal(adrIndex.formal_adr, false, 'README is an index, not a formal ADR record');
   const legacyPath = ['docs', 'design-system', 'UTER-DESIGN-SYSTEM-3.0.md'].join('/');
-  assert.ok(inventory.documents.some((d) => d.path === 'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md'));
+  assert.equal(inventory.documents.some((d) => d.path === 'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md'), false, 'legacy compatibility ADR must be deleted');
   assert.equal(inventory.documents.some((d) => d.path.startsWith('.uap/reports/') || d.path.startsWith('.uap/evidence/') || d.path.startsWith('.uap/state/')), false);
   assert.equal(JSON.stringify(inventory.documents).includes(legacyPath), false);
   const health = architectureHealth();

@@ -1,5 +1,5 @@
 # UAP-07-003 — 跨平台一致性规范
-> **UDS 8.0.0 状态边界：** 当前唯一设计系统 SSOT 为 `TOKEN-MANIFEST.json`（version `8.0.0`、`ACCEPTANCE_READY`、`accepted: false`）。运行时颜色语义由 manifest 派生的 `--ds-*` bridge 提供；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获项目所有者授权并完成绑定当前 HEAD 的行为、视觉与兼容回归验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行；该历史边界不构成并行设计系统或第二套 Token。设计系统达到 `ACCEPTANCE_READY` 不等于用户已最终接受；不得将设计系统状态等同于 Uter 全站业务合规。
+> **UDS 8.0.0 状态边界：** 当前唯一设计系统 SSOT 为 `TOKEN-MANIFEST.json`（version `8.0.0`、`ACCEPTANCE_READY`、`accepted: false`）。运行时颜色语义由 manifest 派生的 `--ds-*` bridge 提供；UDS 8.0.0 是唯一设计规范与 Token 真源，旧版本及其兼容层、决策记录与证据文件已全部删除，不得重建。设计系统达到 `ACCEPTANCE_READY` 不等于用户已最终接受；不得将设计系统状态等同于 Uter 全站业务合规。
 
 
 **编号：** UAP-07-003

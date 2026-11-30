@@ -16,7 +16,7 @@ export const version = '1.0.0';
 export const executors = ['evolution.knowledge', 'evolution.continuous'];
 
 const INDEX_FILE = path.join(STATE, 'knowledge-index.json');
-const EXTRA_DOCS = ['AGENTS.md', 'CLAUDE.md', 'docs/adr/README.md', 'docs/adr/0001-uter-design-system-single-source-of-truth.md', 'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md', 'docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md', 'docs/design-system/TOKEN-MANIFEST.json', 'docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md', 'docs/design-system/SHOWCASE-8.0.0.html'];
+const EXTRA_DOCS = ['AGENTS.md', 'CLAUDE.md', 'docs/adr/README.md', 'docs/adr/0001-uter-design-system-single-source-of-truth.md', 'docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md', 'docs/design-system/TOKEN-MANIFEST.json', 'docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md', 'docs/design-system/SHOWCASE-8.0.0.html'];
 const RETIRED = ['AES', 'UAES', 'docs/ai-specs', 'uaes/standards'];
 const RETIRE_WORDS = /(退役|退休|已删除|不再|废除|废止|废弃|retired|deprecated|no longer|removed|pending replacement|承接|historical|历史|must not|do not|禁止|不得|说明)/i;
 const LEGACY_UDS3_PATH = ['docs', 'design-system', 'UTER-DESIGN-SYSTEM-3.0.md'].join('/');
@@ -228,10 +228,10 @@ export function health() {
   checks.design_system_authority_consistent = Boolean(manifest?.version && manifest.status === 'ACCEPTANCE_READY'
     && overview.includes(`UDS ${manifest.version}`) && adr1.includes(`UDS ${manifest.version}`)
     && /accepted\s*=\s*false/i.test(acceptance));
-  const compatibilityAdr = exists(rootPath('docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md'))
-    ? readText(rootPath('docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md')) : '';
-  checks.compatibility_boundary_documented = compatibilityAdr.includes('3.0 runtime compatibility boundary')
-    && compatibilityAdr.includes('明确授权迁移');
+  // 旧版本已彻底删除：断言不存在旧版本 ADR，且现行总纲声明 UDS 8.0.0 唯一。
+  const legacyAdrPath = 'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md';
+  checks.legacy_version_adr_removed = !exists(rootPath(legacyAdrPath))
+    && overview.includes('UDS 8.0.0 是唯一现行设计系统');
   let legacyUdsScan = null;
   try { legacyUdsScan = scanLegacyDesignSystemReferences(); } catch { legacyUdsScan = null; }
   checks.no_stale_uds_paths_in_active_sources = Boolean(legacyUdsScan && legacyUdsScan.active_reference_count === 0);

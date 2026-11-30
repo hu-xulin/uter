@@ -211,20 +211,15 @@ export const validators = {
     const webSpec = specById(configs).get('UAP-07-001');
     const h5Spec = specById(configs).get('UAP-07-002');
 
-    // UDS 8.0.0 is the current specification baseline, but ACCEPTANCE_READY
-    // is not user acceptance. The 3.0 runtime compatibility boundary was retired
-    // on 2026-11-25 after the project owner 明确授权迁移 migration and
-    // current-head migration evidence was verified (RETIREMENT=EXECUTED).
-    // Deleted migration artifacts alone are not proof of retirement; the
-    // authorization and verification evidence is.
+    // UDS 8.0.0 是唯一设计规范，ACCEPTANCE_READY 不等于用户接受。
+    // 旧版本及其兼容层已彻底删除，不保留任何旧版 ADR 或兼容 token。
     const dsRel = 'docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md';
     const manifestRel = 'docs/design-system/TOKEN-MANIFEST.json';
     const acceptanceRel = 'docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md';
     const ds = exists(rootPath(dsRel)) ? readText(rootPath(dsRel)) : '';
     const manifest = readJSON(rootPath(manifestRel), null);
     const acceptance = exists(rootPath(acceptanceRel)) ? readText(rootPath(acceptanceRel)) : '';
-    const compatibilityAdrRel = 'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md';
-    const compatibilityAdr = exists(rootPath(compatibilityAdrRel)) ? readText(rootPath(compatibilityAdrRel)) : '';
+    const legacyAdrRel = 'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md';
     const runtimeCss = exists(rootPath('web/src/styles/theme.css')) ? readText(rootPath('web/src/styles/theme.css')) : '';
     const typographyCss = exists(rootPath('web/src/design-system/tokens/typography.css'))
       ? readText(rootPath('web/src/design-system/tokens/typography.css')) : '';
@@ -237,10 +232,10 @@ export const validators = {
       && /accepted\s*=\s*false/i.test(acceptance)
       && exists(rootPath('docs/design-system/SHOWCASE-8.0.0.html'));
     const runtimeBoundaryExplicit = ds.includes('颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威')
-      && ['3.0 runtime compatibility boundary', 'RETIREMENT=EXECUTED', 'Phase 6', 'Phase 8', 'NOT_VERIFIED_FOR_RETIREMENT']
-        .every((marker) => compatibilityAdr.includes(marker))
+      && !exists(rootPath(legacyAdrRel))
+      && ds.includes('UDS 8.0.0 是唯一现行设计系统')
       && runtimeCss.includes('--ds-')
-      && typographyCss.includes('3.0');
+      && !typographyCss.includes('3.0');
     const dupTrees = ['h5/src', 'mobile/src', 'web-h5/src', 'm/src'].filter((d) => exists(rootPath(d)));
     const featureDirs = exists(rootPath('web/src/features'))
       ? fs.readdirSync(rootPath('web/src/features'), { withFileTypes: true }).filter((e) => e.isDirectory()).length
@@ -250,7 +245,7 @@ export const validators = {
       name: 'feature_mapping',
       ok: dupTrees.length === 0 && featureDirs > 0 && sharedTypeScale
         && agentsMd.includes('00-UTER-DESIGN-SYSTEM-OVERVIEW.md') && !!webSpec && !!h5Spec,
-      detail: `重复移动端源码树=${dupTrees.length ? dupTrees.join(',') : '无'}; web/src/features 实际 feature 目录数=${featureDirs}; UDS 8.0.0 SSOT/Token Manifest/正式验收报告/Showcase 完整且 accepted=false=${designSystemReady}; --ds-* bridge 与 3.0 runtime compatibility boundary 退役证据明确=${runtimeBoundaryExplicit}; AGENTS.md 绑定当前设计系统总纲=${agentsMd.includes('00-UTER-DESIGN-SYSTEM-OVERVIEW.md')}`,
+      detail: `重复移动端源码树=${dupTrees.length ? dupTrees.join(',') : '无'}; web/src/features 实际 feature 目录数=${featureDirs}; UDS 8.0.0 SSOT/Token Manifest/正式验收报告/Showcase 完整且 accepted=false=${designSystemReady}; --ds-* bridge 唯一权威且旧版 ADR 已删除、typography 无旧版溯源=${runtimeBoundaryExplicit}; AGENTS.md 绑定当前设计系统总纲=${agentsMd.includes('00-UTER-DESIGN-SYSTEM-OVERVIEW.md')}`,
     };
 
     // api_consistency: single frontend API client + backend-only business rules.

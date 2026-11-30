@@ -75,7 +75,7 @@ const GENERATED_AUDIT_REPORTS = Object.freeze([
   'design-system-audit.json', 'final-acceptance.json', 'gradient-validation.json',
   'remediation-state.json', 'rollback-drill.json', 'syntax-validation.json',
   'token-validation.json', 'uds8-final-acceptance.json', 'uds8-final-scan.json',
-  'uds8-legacy-reference-report.json', 'visual-baseline-check.json', 'visual-regression.json',
+  'visual-baseline-check.json', 'visual-regression.json',
 ].map((f) => `docs/design-system/audit/${f}`));
 
 // `bun run build:check` (the first command of `uap build`) regenerates the docs

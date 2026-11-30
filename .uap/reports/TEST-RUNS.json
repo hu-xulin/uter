@@ -1300,10 +1300,75 @@
         "UAP-EV-20261128194931-f5d99ef3"
       ],
       "recorded_at": "2026-11-28T19:49:28.631Z"
+    },
+    {
+      "command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/runtime.test.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 157255,
+      "status": "PASSED_EXECUTED",
+      "tap": {
+        "tests": 25,
+        "pass": 25,
+        "fail": 0
+      },
+      "test_files": [
+        ".uap/tests/runtime.test.mjs"
+      ],
+      "evidence_refs": [
+        "UAP-EV-20261130083931-4913a66e"
+      ],
+      "recorded_at": "2026-11-30T08:39:27.502Z",
+      "execution_id": "UAP-EXEC-20261130083829-fe3667d2",
+      "git_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+      "worktree_fingerprint": "40355d31aa6dd07c89703bddf1ddb735b49e9f557eeedc656cdc62fa21f80bd4",
+      "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a"
+    },
+    {
+      "command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/architecture-adr-traceability.test.mjs .uap/tests/ci-workflow-evidence.test.mjs .uap/tests/deployment-drill-classification.test.mjs .uap/tests/execution-identity-race.test.mjs .uap/tests/execution-lifecycle.test.mjs .uap/tests/final-acceptance-capabilities.test.mjs .uap/tests/final-acceptance-negative.test.mjs .uap/tests/final-remediation-regression.test.mjs .uap/tests/independent-repair-review.test.mjs .uap/tests/phase2-requirement-verification.test.mjs .uap/tests/phase2-security-negative.test.mjs .uap/tests/real-code-repair-boundaries.test.mjs .uap/tests/real-repair-e2e.test.mjs .uap/tests/requirement-behavior-suite.test.mjs .uap/tests/requirement-honesty.test.mjs .uap/tests/runtime.test.mjs .uap/tests/status-consistency.test.mjs .uap/tests/status-snapshot.test.mjs .uap/tests/test-collector.test.mjs .uap/tests/worktree-fingerprint-exclusions.test.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 560733,
+      "status": "PASSED_EXECUTED",
+      "tap": {
+        "tests": 221,
+        "pass": 221,
+        "fail": 0
+      },
+      "test_files": [
+        ".uap/tests/architecture-adr-traceability.test.mjs",
+        ".uap/tests/ci-workflow-evidence.test.mjs",
+        ".uap/tests/deployment-drill-classification.test.mjs",
+        ".uap/tests/execution-identity-race.test.mjs",
+        ".uap/tests/execution-lifecycle.test.mjs",
+        ".uap/tests/final-acceptance-capabilities.test.mjs",
+        ".uap/tests/final-acceptance-negative.test.mjs",
+        ".uap/tests/final-remediation-regression.test.mjs",
+        ".uap/tests/independent-repair-review.test.mjs",
+        ".uap/tests/phase2-requirement-verification.test.mjs",
+        ".uap/tests/phase2-security-negative.test.mjs",
+        ".uap/tests/real-code-repair-boundaries.test.mjs",
+        ".uap/tests/real-repair-e2e.test.mjs",
+        ".uap/tests/requirement-behavior-suite.test.mjs",
+        ".uap/tests/requirement-honesty.test.mjs",
+        ".uap/tests/runtime.test.mjs",
+        ".uap/tests/status-consistency.test.mjs",
+        ".uap/tests/status-snapshot.test.mjs",
+        ".uap/tests/test-collector.test.mjs",
+        ".uap/tests/worktree-fingerprint-exclusions.test.mjs"
+      ],
+      "evidence_refs": [
+        "UAP-EV-20261130085240-5851eafa"
+      ],
+      "recorded_at": "2026-11-30T08:52:37.043Z",
+      "execution_id": "UAP-EXEC-20261130084628-081667bb",
+      "git_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+      "worktree_fingerprint": "eec24e8b5c6c432a0b135ece5f1a25d5a426d9e594caf8f0802ef44b399d9d82",
+      "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a"
     }
   ],
   "schema_version": "1.0",
-  "generated_at": "2026-11-28T19:49:28.631Z",
+  "generated_at": "2026-11-30T08:52:37.043Z",
   "executor_ids": [
     "quality.engineering",
     "quality.testing",
@@ -1312,19 +1377,19 @@
   "node_version": "v22.22.2",
   "environment": "local",
   "summary": {
-    "total": 39,
-    "executed": 39,
-    "passed": 31,
+    "total": 41,
+    "executed": 41,
+    "passed": 33,
     "blocked": 0,
     "failed": 8
   },
   "test_plan": {
-    "generated_at": "2026-11-28T19:49:33.735Z",
+    "generated_at": "2026-11-30T08:52:43.756Z",
     "layers": [
       {
         "layer": "unit.go",
         "source": "*_test.go",
-        "discovered_test_files": 562,
+        "discovered_test_files": 601,
         "sample": [
           "main_docs_test.go",
           "common/api_type_task_plugin_test.go",
@@ -1342,7 +1407,7 @@
       {
         "layer": "unit.web",
         "source": "web/src/**/*.test.ts(x)",
-        "discovered_test_files": 410,
+        "discovered_test_files": 431,
         "sample": [
           "web/src/components/__tests__/cjk-term-text.test.tsx",
           "web/src/components/__tests__/command-menu.test.tsx",
@@ -1378,117 +1443,117 @@
     "ci_test_commands": [
       {
         "file": ".github/workflows/ci.yml",
-        "line": 219,
+        "line": 225,
         "command": "node .uap/bin/uap.mjs test --all"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 256,
+        "line": 262,
         "command": "node .uap/bin/uap.mjs verify-capabilities"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 261,
+        "line": 267,
         "command": "node .uap/bin/uap.mjs verify-database"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 266,
+        "line": 272,
         "command": "node .uap/bin/uap.mjs verify-payment"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 277,
+        "line": 283,
         "command": "node .uap/bin/uap.mjs verify-e2e"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 286,
+        "line": 292,
         "command": "node .uap/bin/uap.mjs verify-visual"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 291,
+        "line": 297,
         "command": "node .uap/bin/uap.mjs verify-security"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 296,
+        "line": 302,
         "command": "node .uap/bin/uap.mjs verify-requirements"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 306,
+        "line": 312,
         "command": "node --test .uap/tests/independent-verification.test.mjs"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 476,
+        "line": 481,
         "command": "go vet ./..."
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 480,
+        "line": 485,
         "command": "go vet ./..."
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 484,
+        "line": 489,
         "command": "GOWORK=off go vet ./..."
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 488,
+        "line": 493,
         "command": "GOWORK=off go vet ./..."
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 506,
+        "line": 511,
         "command": "make test"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 559,
+        "line": 564,
         "command": "go test -race -count=1 ./service/... ./relay/... ./middleware/... ./model/..."
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 564,
+        "line": 569,
         "command": "go test -race -count=1 ./e2e/..."
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 568,
+        "line": 573,
         "command": "GOWORK=off go test -race -count=1 ./..."
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 572,
+        "line": 577,
         "command": "GOWORK=off go test -race -count=1 ./..."
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 576,
+        "line": 581,
         "command": "GOWORK=off go test -race -count=1 ./..."
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 722,
+        "line": 727,
         "command": "node --test desktop-secrets.test.js"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 758,
+        "line": 769,
         "command": "bun run test"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 782,
+        "line": 793,
         "command": "bun run verify:contrast"
       },
       {
         "file": ".github/workflows/ci.yml",
-        "line": 791,
+        "line": 802,
         "command": "bun run test:visual"
       },
       {

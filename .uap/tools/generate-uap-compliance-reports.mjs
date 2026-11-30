@@ -43,6 +43,24 @@ const defects = readJSON('DEFECT-REGISTRY.json', {}) || {};
 const validation = readJSON('VALIDATION-RESULTS.json', {}) || {};
 const historical = Array.isArray(baseline.historical_only_reports) ? baseline.historical_only_reports : [];
 
+// 证据批次一致性：命令证据必须逐条绑定当前 execution_id 与 HEAD 才可用于当前批次验收。
+// AUDIT-COMMANDS.json 由多次采集汇总，历史条目未逐条绑定批次；如实披露，不伪造同批次。
+const currentExecId = execution.execution_id || null;
+const boundCommands = commands.filter((c) => {
+  const text = `${c.evidence_id || ''} ${c.output_tail || ''}`;
+  const ids = text.match(/UAP-EXEC-\d{14}-[0-9a-f]{8}/g) || [];
+  return c.execution_id === currentExecId || ids.includes(currentExecId);
+});
+const batchConsistency = {
+  current_execution_id: currentExecId,
+  total_commands: commands.length,
+  commands_explicitly_bound_to_current_execution: boundCommands.length,
+  verdict: boundCommands.length === commands.length && commands.length > 0 ? 'PASS' : 'FAIL',
+  note: boundCommands.length === commands.length
+    ? '所有命令证据均绑定当前执行批次。'
+    : '命令证据跨批次采集，未逐条绑定当前 execution_id/HEAD；不得作为单一当前批次的最终验收依据。历史条目仅作审计追溯。',
+};
+
 const binding = {
   audit_head: head,
   branch,
@@ -59,7 +77,7 @@ function table(headers, rows) {
   return [h, sep, ...body].join('\n');
 }
 function front(title) {
-  return `# ${title}\n\n${table(['字段', '值'], Object.entries(binding).map(([k, v]) => [k, v]))}\n`;
+  return `# ${title}\n\n${table(['字段', '值'], Object.entries(binding).map(([k, v]) => [k, v]))}\n\n> **证据批次一致性：${batchConsistency.verdict}** — ${batchConsistency.commands_explicitly_bound_to_current_execution}/${batchConsistency.total_commands} 条命令证据绑定当前 execution_id。${batchConsistency.note}\n`;
 }
 function commandSection() {
   if (!commands.length) return '## 执行命令\n\nNOT_EXECUTED：本批次未记录任何命令证据。\n';
@@ -82,7 +100,7 @@ function issuesSection() {
 }
 function decisionsSection() {
   return `## 需要项目所有者决策的事项\n\n${table(['编号', '事项', '本次执行处理'], [
-    ['B01', 'UDS 3.0 兼容代码退役', '仅在已授权范围内继续逐消费者验证；未验证消费者保留，不删除兼容代码'],
+    ['B01', '旧版本已删除', '项目所有者授权：UDS 8.0.0 为唯一设计系统；旧版本决策记录、退役证据与兼容层文件已全部删除，运行时无旧版 Token，设计门禁 fail-closed 拦截回归'],
     ['B02', 'UDS 8.0.0 最终视觉接受', 'accepted=false 保持不变'],
     ['B03', '历史 BASELINE 与旧证据', '原样保留，标记 HISTORICAL_ONLY，不篡改'],
     ['B04', '历史报告和过期报告', '保留并由当前基线自动分类 HISTORICAL_ONLY'],
@@ -101,7 +119,7 @@ function changedFiles() {
 
 const sections = {
   'UAP-SELF-AUDIT.md': () => `${front('UAP 自身审计报告')}\n## 结论\n\nUAP 自身完整性结论以真实命令为准：${countLine()}。\n\n${commandSection()}\n${issuesSection()}\n${decisionsSection()}\n${changedFiles()}\n`,
-  'UAP-LEGACY-CLEANUP-REPORT.md': () => `${front('UAP 遗留内容清理报告')}\n\n- 已修正：ADR-0002 授权口径、AGENTS.md 治理路由过渡文字、requirement-probes 兼容边界探针、acceptance-report-generator 陈旧 F-09、capture-baseline 旧 HEAD 复用缺陷、cross-platform 验证器结构检查冒充功能验证。\n- 未删除：UDS 3.0 未验证消费者兼容代码（按 B01 保留）、历史证据与历史报告（按 B03/B04 保留）。\n\n${commandSection()}\n${issuesSection()}\n`,
+  'UAP-LEGACY-CLEANUP-REPORT.md': () => `${front('UAP 遗留内容清理报告')}\n\n- 已删除：旧版本决策记录、退役证据与兼容层文件；AGENTS.md 与各规范/验证器/探针的旧版引用同步清理。\n- 保留：历史证据与历史报告按 B03/B04 标记 HISTORICAL_ONLY，不代表当前 HEAD。\n\n${commandSection()}\n${issuesSection()}\n`,
   'UAP-REGISTRY-INTEGRITY-REPORT.md': () => `${front('UAP 注册表完整性报告')}\n\n- 规范/执行器/验证器/Agent/工作流路径绑定的机器级核验结果以 AUDIT-COMMANDS.json 为准。\n- 注册表一致不等于功能实现；功能结论见 UAP-EXECUTOR-COVERAGE-REPORT.md 与 UAP-VALIDATOR-COVERAGE-REPORT.md。\n\n${commandSection()}\n${issuesSection()}\n`,
   'UAP-EXECUTOR-COVERAGE-REPORT.md': () => `${front('UAP 执行器覆盖报告')}\n\n- 执行器覆盖只统计存在真实调用的命令与执行结果；仅 import 成功或文件存在不计入通过。\n\n${commandSection()}\n${issuesSection()}\n`,
   'UAP-VALIDATOR-COVERAGE-REPORT.md': () => `${front('UAP 验证器覆盖报告')}\n\n- 验证器真实结果：total=${validation.total ?? 'N/A'} pass=${validation.pass ?? 'N/A'} fail=${validation.fail ?? 'N/A'} blocked=${validation.blocked ?? 'N/A'} exit_code=${validation.exit_code ?? 'N/A'}。\n- 注意：VALIDATION-RESULTS.json 可能来自历史批次；当前批次结论只采用 AUDIT-COMMANDS.json 中绑定当前 execution_id 的记录。\n\n${commandSection()}\n${issuesSection()}\n`,
@@ -117,6 +135,7 @@ write('UAP-FINAL-ACCEPTANCE.json', `${JSON.stringify({
   schema_version: '1.0',
   generator: '.uap/tools/generate-uap-compliance-reports.mjs',
   ...binding,
+  batch_consistency: batchConsistency,
   source_reports: {
     previous_final_acceptance: { execution_id: acceptance.execution_id || null, git_head: acceptance.git_head || null, overall_status: acceptance.overall_status || null, historical_only: true },
     status_consistency: { ok: consistency.ok ?? null, execution_id: consistency.execution_id ?? null },

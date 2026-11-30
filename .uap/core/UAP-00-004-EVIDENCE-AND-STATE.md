@@ -1,5 +1,5 @@
 # UAP-00-004 — 证据与状态管理规范
-> **UDS 8.0.0 状态边界：** 当前唯一设计系统 SSOT 为 `TOKEN-MANIFEST.json`（version `8.0.0`、`ACCEPTANCE_READY`、`accepted: false`）。运行时颜色语义由 manifest 派生的 `--ds-*` bridge 提供；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获项目所有者授权并完成绑定当前 HEAD 的行为、视觉与兼容回归验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行；该历史边界不构成并行设计系统或第二套 Token。设计系统达到 `ACCEPTANCE_READY` 不等于用户已最终接受；不得将设计系统状态等同于 Uter 全站业务合规。
+> **UDS 8.0.0 状态边界：** 当前唯一设计系统 SSOT 为 `TOKEN-MANIFEST.json`（version `8.0.0`、`ACCEPTANCE_READY`、`accepted: false`）。运行时颜色语义由 manifest 派生的 `--ds-*` bridge 提供；UDS 8.0.0 是唯一设计规范与 Token 真源，旧版本及其兼容层、决策记录与证据文件已全部删除，不得重建。设计系统达到 `ACCEPTANCE_READY` 不等于用户已最终接受；不得将设计系统状态等同于 Uter 全站业务合规。
 
 
 **编号：** UAP-00-004
@@ -41,7 +41,7 @@
 - 状态可恢复由 `.uap/config/workflow-registry.yaml` 的 `execution.persist_after_each_step: true` / `resume_on_interruption: true` / `require_evidence: true` 与 `uap-defect-repair` 的 `persist_evidence`、`uap-final-verification` 的 `verify_recovery` 落实。
 - 真实验证命令（证据中必须记录退出码）：`./scripts/verify-all.sh [--quick]`、`gofmt -l .`、`GOWORK=off go vet ./...`、`make test`、`cd web && bun run typecheck|lint|test|lint:design:strict|copyright:check|format:check|build:check`；CI 侧 `.github/workflows/ci.yml` / `release-gate.yml`。
 - 真实测试文件（存在不等于通过，须记录运行结果）：`common/quota_math_test.go`、`model/billing_integrity_test.go`、`relay/helper/openai_image_request_test.go`、`router/api-router.go` 配套的 `router/route_dump_test.go`、`web/src/design-system/__tests__`。
-- 「文件存在不能证明功能实现」的对照：`AGENTS.md` 的 Verification Evidence 要求报告写明确切命令、退出码、失败测试名与变更文件；`docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md` 的 `showcase-3.0.html` 与 `web/e2e/visual/` 两条本地截图轨 `BLOCKED` 表示「未执行」，不得报为 pass。
+- 「文件存在不能证明功能实现」的对照：`AGENTS.md` 的 Verification Evidence 要求报告写明确切命令、退出码、失败测试名与变更文件；`docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md` 的 `SHOWCASE-8.0.0.html` 与 `web/e2e/visual/` 两条本地截图轨 `BLOCKED` 表示「未执行」，不得报为 pass。
 - 报告索引 `.uap/reports/EVIDENCE-INDEX.md` 以 `evidence_refs` 关联 `.uap/evidence/`；`docs/product/reports/`（如 `BIDIRECTIONAL-SYNC-REPORT.md`）与 `docs/product/history/v1.json` 为 Uter 既有的可追溯报告范例。
 
 ## 执行流程

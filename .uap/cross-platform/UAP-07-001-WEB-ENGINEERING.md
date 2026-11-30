@@ -1,5 +1,5 @@
 # UAP-07-001 — Web 工程规范
-> **UDS 8.0.0 状态边界：** 当前唯一设计系统 SSOT 为 `TOKEN-MANIFEST.json`（version `8.0.0`、`ACCEPTANCE_READY`、`accepted: false`）。运行时颜色语义由 manifest 派生的 `--ds-*` bridge 提供；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获项目所有者授权并完成绑定当前 HEAD 的行为、视觉与兼容回归验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行；该历史边界不构成并行设计系统或第二套 Token。设计系统达到 `ACCEPTANCE_READY` 不等于用户已最终接受；不得将设计系统状态等同于 Uter 全站业务合规。
+> **UDS 8.0.0 状态边界：** 当前唯一设计系统 SSOT 为 `TOKEN-MANIFEST.json`（version `8.0.0`、`ACCEPTANCE_READY`、`accepted: false`）。运行时颜色语义由 manifest 派生的 `--ds-*` bridge 提供；UDS 8.0.0 是唯一设计规范与 Token 真源，旧版本及其兼容层、决策记录与证据文件已全部删除，不得重建。设计系统达到 `ACCEPTANCE_READY` 不等于用户已最终接受；不得将设计系统状态等同于 Uter 全站业务合规。
 
 
 **编号：** UAP-07-001
@@ -25,7 +25,7 @@
 7. 必须检查性能和资源加载。
 8. 关键业务流程必须有自动化测试。
 9. Web 修改必须执行类型检查、Lint、测试和构建。
-10. UI 必须遵循 Uter 当前有效设计系统；当前设计基线为 UTER Design System 3.0，除非仓库中存在更高版本且已明确生效的正式基线。
+10. UI 必须遵循 Uter 当前有效设计系统；唯一设计基线为 UDS 8.0.0（TOKEN-MANIFEST.json）；旧版本已删除，不得引入其它设计系统作为有效基线。
 11. 不得以视觉样式修改破坏业务交互。
 12. 必须检查不同屏幕尺寸。
 
@@ -74,7 +74,7 @@
 | 输入 | `task_id` | 任务唯一 ID，来自 `execution-mapping.yaml` 的 `execution_contract.required_input` |
 | 输入 | `specification_ids` | 关联规范 ID：`[UAP-07-001]` 及依赖 `UAP-01-001` |
 | 输入 | `scope` | 变更范围：`web/src/routes/`、`web/src/features/`、`web/src/design-system/tokens/` 中受影响的页面与组件 |
-| 输入 | `constraints` | 约束：UTER Design System 3.0 唯一基线、品牌色仅 `brand-colors.ts`、BLOCKED 不折算 PASS、权限组与 fail-closed |
+| 输入 | `constraints` | 约束：UDS 8.0.0 唯一基线（TOKEN-MANIFEST.json）、品牌色仅 `brand-colors.ts`、BLOCKED 不折算 PASS、权限组与 fail-closed |
 | 输入 | `acceptance_criteria` | 验收标准：构建通过、关键路由与流程测试通过、页面状态完整、设计规范一致性有验证结果 |
 | 输入 | `ctx` | Runtime 上下文，含 `.uap/state/BASELINE.json` 的 toolchain 与 `real_gate_commands` |
 | 输出 | `executorResult` | 由 `contract.mjs` 的 `executorResult()` 归一化的结构化执行结果 |

@@ -521,7 +521,7 @@ export async function generateReports({ final = false } = {}) {
     && udsAcceptance.includes('ACCEPTANCE_READY') && /accepted\s*=\s*false/i.test(udsAcceptance);
   write('CROSS-PLATFORM-REPORT.md', md('Cross-Platform Report', [
     ['平台目录探测', table(['路径', '存在', '文件数'], platformDirs.map((d) => [d, exists(rootPath(d)) ? 'YES' : 'NO', listFiles(rootPath(d)).length]))],
-    ['设计系统约束', `UDS 8.0.0 文档集：${udsReady ? 'PRESENT / ACCEPTANCE_READY / accepted=false' : `INCOMPLETE; missing=${udsMissing.join(',')}`}; --ds-* bridge 由 TOKEN-MANIFEST 派生；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获授权并完成验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行，不以已删除的 COMPAT/MIGRATION 文件推断现行范围；web/AGENTS.md：${exists(rootPath('web', 'AGENTS.md')) ? '存在' : '缺失'}。`],
+    ['设计系统约束', `UDS 8.0.0 文档集：${udsReady ? 'PRESENT / ACCEPTANCE_READY / accepted=false' : `INCOMPLETE; missing=${udsMissing.join(',')}`}; --ds-* bridge 由 TOKEN-MANIFEST 派生；旧版本及其兼容层、决策记录与证据文件已全部删除，UDS 8.0.0 为唯一权威；web/AGENTS.md：${exists(rootPath('web', 'AGENTS.md')) ? '存在' : '缺失'}。`],
     ['结论', '仅报告真实探测到的目录与命令结果；未完成独立平台构建验证的部分不标记为 PASS。'],
   ]));
 

@@ -113,8 +113,6 @@ describe('执行身份绑定', () => {
       'UDS final acceptance JSON 是每轮重新生成的审计输出');
     assert.ok(basis.excludes.includes('docs/design-system/audit/uds8-final-scan.json'),
       'UDS final scan JSON 是每轮重新生成的审计输出');
-    assert.ok(basis.excludes.includes('docs/design-system/audit/uds8-legacy-reference-report.json'),
-      'UDS legacy-reference JSON 是每轮重新生成的审计输出');
     assert.ok(!basis.excludes.some((p) => p.includes('/audit/') && p.endsWith('.md')),
       '手写审计 .md 源文档不得被排除');
     assert.ok(basis.excludes.includes('docs/design-system/03-COLOR-STANDARD.md'),

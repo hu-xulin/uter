@@ -1,5 +1,5 @@
 # UAP-02-003 — 技术决策规范
-> **UDS 8.0.0 状态边界：** 当前唯一设计系统 SSOT 为 `TOKEN-MANIFEST.json`（version `8.0.0`、`ACCEPTANCE_READY`、`accepted: false`）。运行时颜色语义由 manifest 派生的 `--ds-*` bridge 提供；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获项目所有者授权并完成绑定当前 HEAD 的行为、视觉与兼容回归验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行；该历史边界不构成并行设计系统或第二套 Token。设计系统达到 `ACCEPTANCE_READY` 不等于用户已最终接受；不得将设计系统状态等同于 Uter 全站业务合规。
+> **UDS 8.0.0 状态边界：** 当前唯一设计系统 SSOT 为 `TOKEN-MANIFEST.json`（version `8.0.0`、`ACCEPTANCE_READY`、`accepted: false`）。运行时颜色语义由 manifest 派生的 `--ds-*` bridge 提供；UDS 8.0.0 是唯一设计规范与 Token 真源，旧版本及其兼容层、决策记录与证据文件已全部删除，不得重建。设计系统达到 `ACCEPTANCE_READY` 不等于用户已最终接受；不得将设计系统状态等同于 Uter 全站业务合规。
 
 
 **编号：** UAP-02-003
@@ -12,7 +12,7 @@
 **依赖标准：** UAP-02-001
 
 ## 规范目标
-本规范以 ADR 记录 Uter 重大技术选择，避免无理由的技术栈替换：ADR 必须包含背景、问题、备选方案、决策、理由、影响和状态，并说明成本与风险。目标是让重大技术选择可追溯、决策与实际代码一致（如 Go 1.27.3 + Gin + GORM v2、React 19 + Rsbuild 2 + Bun、UTER Design System 3.0 唯一事实来源），重大依赖变更先做兼容性与安全性评估，决策实施后验证实际效果，原决策不再成立时提出 ADR 修订。
+本规范以 ADR 记录 Uter 重大技术选择，避免无理由的技术栈替换：ADR 必须包含背景、问题、备选方案、决策、理由、影响和状态，并说明成本与风险。目标是让重大技术选择可追溯、决策与实际代码一致（如 Go 1.27.3 + Gin + GORM v2、React 19 + Rsbuild 2 + Bun、UDS 8.0.0 / TOKEN-MANIFEST.json 唯一事实来源），重大依赖变更先做兼容性与安全性评估，决策实施后验证实际效果，原决策不再成立时提出 ADR 修订。
 
 ## 强制性要求
 1. 重要技术决策必须记录 ADR。
@@ -28,7 +28,7 @@
 
 ## Uter 落地细则
 - ADR 正式注册入口 `docs/adr/README.md`（`Architecture Decision Records（ADR）`）：状态定义 5 类（Proposed 待批准不得作为已生效规范 / Accepted 已批准必须遵循 / Rejected 仅保留历史 / Deprecated 不得作为当前依据 / Superseded 必须链接替代记录），维护规则 6 条（新 ADR 先核对现有决策避免重复编号、仅明确批准才 Accepted、必须记录来源/适用范围/实施状态/可核验证据、偏离 Accepted ADR 须修复实现或新 ADR 正式替代、状态变化不得删除历史并保留 Git 历史、历史决策须逐项盘点且未经核实不得批量补写为 Accepted）。
-- 现有 ADR：`docs/adr/0001-uter-design-system-single-source-of-truth.md`（索引 ID `ADR-0001`，标题「UTER Design System 3.0 作为设计规范唯一事实来源」，状态 Accepted，日期 2026-11-03）。
+- 现有 ADR：`docs/adr/0001-uter-design-system-single-source-of-truth.md`（索引 ID `ADR-0001`，标题「UDS 8.0.0 作为设计规范唯一事实来源」，状态 Accepted，日期 2026-11-03）。
 - 设计系统决策的实际落地：`docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md`（唯一设计实施标准，已核验章节 `# 0. 规范效力与执行原则` / `# 1. Typography` / `# 2. Color` / `# 3. Page Hierarchy` / `# 4. Surface 与 Border` / `# 5. Radius` / `# 6. Spacing` / `# 7. Density` / `# 8. Shadow 与 Elevation`）、视觉样本 `docs/design-system/SHOWCASE-8.0.0.html`、实现 `web/src/design-system/`、门禁 `cd web && bun run lint:design:strict`（`web/package.json` 的 `lint:design:strict: node scripts/check-design-tokens.mjs --strict`）与 `bunx vitest run src/design-system/__tests__`。
 - 现有技术栈（不得无理由替换）：`go.mod`（`module github.com/uter-ai/uter`，Go 1.27.3）、Gin + GORM v2、SQLite/MySQL/PostgreSQL 主库 + ClickHouse 日志库、Redis（go-redis）、Casbin（`service/authz/`）、JWT/WebAuthn/TOTP/OAuth；`web/package.json`（React 19、TypeScript、Rsbuild 2、TanStack Router/Query/Table、Zustand、Base UI、Tailwind CSS 4、Bun 包管理）；`electron/` 桌面包装；`plugins/tasks/*/plugin.js` 经 `pkg/jsplugin/` 由 Sobek 执行。
 - 独立模块决策：`relaykit/go.mod`（`module github.com/uter-ai/uter/relaykit`，独立可构建，禁止依赖根模块）、`tokenkit/tokenkit/` 独立 Go 模块；`AGENTS.md` 明确「不得在没有必要时替换现有成熟技术栈」，并要求 `cd relaykit && GOWORK=off go build ./...`、`cd tokenkit/tokenkit && GOWORK=off go vet ./... && GOWORK=off go test ./... && GOWORK=off go build ./...` 独立验证。
