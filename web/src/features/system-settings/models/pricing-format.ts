@@ -21,12 +21,9 @@ const SNAP_DECIMALS = 8
 const SNAP_EPSILON = 1e-12
 
 function toNumberOrNull(value: unknown): number | null {
-  if (
-    value === '' ||
-    value === null ||
-    value === undefined ||
-    value === false
-  ) {
+  if (typeof value === 'boolean') return null
+  if (typeof value === 'string' && value.trim() === '') return null
+  if (value === null || value === undefined) {
     return null
   }
 

@@ -29,7 +29,14 @@ export function parseUserSettings(settingsJson?: string): UserSettings {
   if (!settingsJson) return {}
 
   try {
-    return JSON.parse(settingsJson) as UserSettings
+    const parsed = JSON.parse(settingsJson) as unknown
+    // JSON.parse("null"), "42", '"text"' and "[]" all succeed but are not a
+    // settings object; returning them makes downstream `.notify_type` reads
+    // throw (null) or spread non-object fields into saved settings.
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {}
+    }
+    return parsed as UserSettings
   } catch {
     return {}
   }

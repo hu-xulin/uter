@@ -162,6 +162,10 @@ export function hasValue(value: unknown): boolean {
 }
 
 export function toNumberOrNull(value: unknown): number | null {
+  // Booleans are never a valid price/ratio: Number(true) would silently become
+  // 1 and create a real billing multiplier from a non-numeric source.
+  if (typeof value === 'boolean') return null
+  if (typeof value === 'string' && value.trim() === '') return null
   if (!hasValue(value) && value !== 0) return null
   const num = Number(value)
   return Number.isFinite(num) ? num : null

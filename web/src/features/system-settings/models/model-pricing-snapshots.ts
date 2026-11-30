@@ -71,7 +71,8 @@ export const isBasePricingUnset = (snapshot?: ModelPricingSnapshot) =>
     !hasPricingValue(snapshot.ratio))
 
 const toNumberOrNull = (value?: string) => {
-  if (!hasPricingValue(value)) return null
+  // A whitespace-only value must not become a real 0 billing multiplier.
+  if (value === undefined || value.trim() === '') return null
   const num = Number(value)
   return Number.isFinite(num) ? num : null
 }
