@@ -55,7 +55,7 @@ func TestResolveAliasPricingInheritance(t *testing.T) {
 	mapping := `{"base-dr":"base","review-dr":"review","dup-dr":"duplicate","absent-dr":"absent"}`
 	selected := []string{"base-dr", "review-dr", "dup-dr", "absent-dr", "base"}
 
-	inherit, unresolved := resolveAliasPricingInheritance(selected, mapping, rows)
+	inherit, unresolved := resolveAliasPricingInheritance(selected, mapping, rows, "")
 
 	require.Len(t, inherit, 1)
 	assert.Equal(t, "base-dr", inherit[0].Alias)
@@ -72,7 +72,7 @@ func TestResolveAliasPricingInheritanceChainAndCycle(t *testing.T) {
 	mapping := `{"a-dr":"b-dr","b-dr":"concrete","self-dr":"self-dr","loop-a":"loop-b","loop-b":"loop-a"}`
 	selected := []string{"a-dr", "b-dr", "self-dr", "loop-a", "loop-b"}
 
-	inherit, unresolved := resolveAliasPricingInheritance(selected, mapping, rows)
+	inherit, unresolved := resolveAliasPricingInheritance(selected, mapping, rows, "")
 
 	require.Len(t, inherit, 2)
 	byAlias := map[string]string{}
@@ -90,7 +90,7 @@ func TestResolveAliasPricingInheritanceNonBillableInternal(t *testing.T) {
 	rows := []model.ChannelModelPricing{bad}
 	mapping := `{"bad-dr":"bad-expr"}`
 
-	inherit, unresolved := resolveAliasPricingInheritance([]string{"bad-dr"}, mapping, rows)
+	inherit, unresolved := resolveAliasPricingInheritance([]string{"bad-dr"}, mapping, rows, "")
 
 	assert.Empty(t, inherit)
 	assert.Equal(t, []string{"bad-dr"}, unresolved)
@@ -100,7 +100,7 @@ func TestResolveAliasPricingInheritanceEmptyTargetValue(t *testing.T) {
 	rows := []model.ChannelModelPricing{aliasTestBillableRow(t, "base")}
 	mapping := `{"empty-dr":"","base-dr":"base"}`
 
-	inherit, unresolved := resolveAliasPricingInheritance([]string{"empty-dr", "base-dr"}, mapping, rows)
+	inherit, unresolved := resolveAliasPricingInheritance([]string{"empty-dr", "base-dr"}, mapping, rows, "")
 
 	require.Len(t, inherit, 1)
 	assert.Equal(t, "base-dr", inherit[0].Alias)
@@ -114,7 +114,7 @@ func TestResolveAliasPricingInheritanceKeepsExistingRow(t *testing.T) {
 	}
 	mapping := `{"base-dr":"base"}`
 
-	inherit, unresolved := resolveAliasPricingInheritance([]string{"base-dr"}, mapping, rows)
+	inherit, unresolved := resolveAliasPricingInheritance([]string{"base-dr"}, mapping, rows, "")
 
 	assert.Empty(t, inherit)
 	assert.Empty(t, unresolved)
@@ -124,7 +124,7 @@ func TestResolveAliasPricingInheritanceSkipsUnservedAlias(t *testing.T) {
 	rows := []model.ChannelModelPricing{aliasTestBillableRow(t, "base")}
 	mapping := `{"base-dr":"base"}`
 
-	inherit, unresolved := resolveAliasPricingInheritance([]string{"base"}, mapping, rows)
+	inherit, unresolved := resolveAliasPricingInheritance([]string{"base"}, mapping, rows, "")
 
 	assert.Empty(t, inherit)
 	assert.Empty(t, unresolved)
@@ -137,7 +137,7 @@ func TestResolveAliasPricingInheritanceFromAliasRowToServedUpstream(t *testing.T
 	rows := []model.ChannelModelPricing{aliasTestBillableRow(t, "base-dr")}
 	mapping := `{"base-dr":"base"}`
 
-	inherit, unresolved := resolveAliasPricingInheritance([]string{"base"}, mapping, rows)
+	inherit, unresolved := resolveAliasPricingInheritance([]string{"base"}, mapping, rows, "")
 
 	require.Len(t, inherit, 1)
 	assert.Equal(t, "base", inherit[0].Alias)
@@ -149,7 +149,7 @@ func TestResolveAliasPricingInheritanceReverseFollowsChain(t *testing.T) {
 	rows := []model.ChannelModelPricing{aliasTestBillableRow(t, "a-dr")}
 	mapping := `{"a-dr":"b-dr","b-dr":"concrete"}`
 
-	inherit, unresolved := resolveAliasPricingInheritance([]string{"concrete"}, mapping, rows)
+	inherit, unresolved := resolveAliasPricingInheritance([]string{"concrete"}, mapping, rows, "")
 
 	require.Len(t, inherit, 1)
 	assert.Equal(t, "concrete", inherit[0].Alias)
@@ -164,7 +164,7 @@ func TestResolveAliasPricingInheritanceReverseRejectsAmbiguousRows(t *testing.T)
 	}
 	mapping := `{"a-dr":"base","b-dr":"base"}`
 
-	inherit, unresolved := resolveAliasPricingInheritance([]string{"base"}, mapping, rows)
+	inherit, unresolved := resolveAliasPricingInheritance([]string{"base"}, mapping, rows, "")
 
 	assert.Empty(t, inherit)
 	assert.Equal(t, []string{"base"}, unresolved)
@@ -173,11 +173,11 @@ func TestResolveAliasPricingInheritanceReverseRejectsAmbiguousRows(t *testing.T)
 func TestResolveAliasPricingInheritanceEmptyMapping(t *testing.T) {
 	rows := []model.ChannelModelPricing{aliasTestBillableRow(t, "base")}
 
-	inherit, unresolved := resolveAliasPricingInheritance([]string{"base"}, "", rows)
+	inherit, unresolved := resolveAliasPricingInheritance([]string{"base"}, "", rows, "")
 	assert.Empty(t, inherit)
 	assert.Empty(t, unresolved)
 
-	inherit, unresolved = resolveAliasPricingInheritance([]string{"base"}, "{bad json", rows)
+	inherit, unresolved = resolveAliasPricingInheritance([]string{"base"}, "{bad json", rows, "")
 	assert.Empty(t, inherit)
 	assert.Empty(t, unresolved)
 }

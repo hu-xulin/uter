@@ -967,7 +967,13 @@ func AddChannel(c *gin.Context) {
 	// same pending, disabled state as the dedicated wizard. Without this they
 	// are inserted with GORM's enabled default and can be routed before any
 	// channel-scoped price exists.
-	if addChannelRequest.Channel.Type == constant.ChannelTypeUterAPI {
+	// Bailian uses the same gate: a channel is never routable until endpoint,
+	// keys, catalogue, prices and per-model billing have all been verified.
+	// Only accurately recognised Bailian endpoints are affected; other
+	// ChannelTypeAli channels keep their existing creation behaviour.
+	bailianPending := addChannelRequest.Channel.Type == constant.ChannelTypeAli &&
+		service.IsBailianBaseURL(addChannelRequest.Channel.GetBaseURL())
+	if addChannelRequest.Channel.Type == constant.ChannelTypeUterAPI || bailianPending {
 		settings := addChannelRequest.Channel.GetOtherSettings()
 		settings.PricingMode = dto.ChannelPricingModeScopedPending
 		addChannelRequest.Channel.SetOtherSettings(settings)
@@ -1050,9 +1056,11 @@ func AddChannel(c *gin.Context) {
 	for i := range channels {
 		batch := []model.Channel{channels[i]}
 		var err error
-		if channels[i].Type == constant.ChannelTypeUterAPI {
-			// A type-64 channel must never be visible as enabled before its
-			// channel-scoped price has been verified.
+		if channels[i].Type == constant.ChannelTypeUterAPI ||
+			(channels[i].Type == constant.ChannelTypeAli && service.IsBailianBaseURL(channels[i].GetBaseURL())) {
+			// A Bailian or type-64 channel must never be visible as enabled
+			// before its channel-scoped price has been verified. This insert is
+			// transactional: status=0 and disabled abilities commit together.
 			err = model.BatchInsertChannelsAsDisabled(batch)
 		} else {
 			err = model.BatchInsertChannels(batch)
@@ -1620,16 +1628,57 @@ func UpdateChannel(c *gin.Context) {
 		settings.PricingMode = dto.ChannelPricingModeScopedPending
 		channel.SetOtherSettings(settings)
 	}
+	// A verified Bailian channel is bound to the key and workspace that
+	// produced its price rows. Changing either invalidates the snapshot: park
+	// the channel disabled and PENDING until the edit sync re-verifies it.
+	var bailianEditPending bool
+	if keptType == constant.ChannelTypeAli && channel.Id > 0 && service.IsBailianBaseURL(channel.GetBaseURL()) &&
+		bailianPricingInputsChanged(&channel.Channel, originChannel, requestData) {
+		bailianEditPending = true
+		settings := channel.GetOtherSettings()
+		settings.PricingMode = dto.ChannelPricingModeScopedPending
+		channel.SetOtherSettings(settings)
+	}
+	// Uter Route treats an upstream address change as a supplier change, but a
+	// key rotation on the same supplier as an authorization re-check. Only the
+	// former invalidates the previous supplier's purchase prices; model names
+	// are request aliases and carry no cross-provider price authority.
+	var uterRouteEditImpactValue uterRouteEditImpact
+	var uterRouteEditRestoreStatus int
+	if keptType == constant.ChannelTypeUterRoute && channel.Id > 0 &&
+		!originChannel.GetOtherSettings().Draft {
+		uterRouteEditImpactValue = classifyUterRouteEdit(&channel, originChannel, requestData)
+		if uterRouteEditImpactValue != uterRouteEditNone {
+			uterRouteEditRestoreStatus = originChannel.Status
+		}
+	}
 	// The batch-pricing rule has its own save endpoint. A generic channel save
 	// carries a settings snapshot taken before that rule was edited, so never
 	// let the snapshot rewrite the stored rule.
 	preserveBatchPricingConfigOnUpdate(&channel.Channel, originChannel, settingsProvided)
+	// Keep the draft heartbeat fresh while the operator is still editing it.
+	touchDraftLastActive(channel.Id)
 	err = channel.Update()
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	model.InitChannelCache()
+	if uterRouteEditImpactValue == uterRouteEditIdentityChanged {
+		if guardErr := applyUterRouteEditPriceGuard(channel.Id, uterRouteIdentityChangeReason); guardErr != nil {
+			common.SysError(common.LogText(
+				"Uter Route upstream identity guard failed: channel_id=%d, error=%v", channel.Id, guardErr))
+		}
+		goControllerTask(func() {
+			syncUterRoutePricingAfterEdit(c.Request.Context(), channel.Id,
+				uterRouteEditRestoreStatus, uterRouteIdentityChangeReason)
+		})
+	} else if uterRouteEditImpactValue == uterRouteEditCredentialOnly {
+		goControllerTask(func() {
+			syncUterRoutePricingAfterEdit(c.Request.Context(), channel.Id,
+				0, uterRouteCredentialReviewReason)
+		})
+	}
 	if uterAPIEditPending {
 		// Status is a read-only request field, so the normal update cannot
 		// disable the channel. Force the same unverified state used by create.
@@ -1642,6 +1691,21 @@ func UpdateChannel(c *gin.Context) {
 		}
 		goControllerTask(func() {
 			syncUterAPIPricingAfterEdit(c.Request.Context(), channel.Id, uterAPIEditRestoreStatus)
+		})
+	}
+	if bailianEditPending {
+		// Status is read-only in the edit payload; force the disabled,
+		// unverified state and re-run the full create verification pipeline.
+		if err := model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).
+			Update("status", 0).Error; err != nil {
+			common.SysError(common.LogText("disable Bailian channel for re-verification failed: channel_id=%d, error=%v", channel.Id, err))
+		}
+		if err := model.UpdateAbilityStatus(channel.Id, false); err != nil {
+			common.SysError(common.LogText("disable Bailian abilities for re-verification failed: channel_id=%d, error=%v", channel.Id, err))
+		}
+		invalidateBailianVerification(channel.Id, "key or workspace changed")
+		goControllerTask(func() {
+			syncBailianAfterCreate(channel.Id)
 		})
 	}
 	if proxyChanged {

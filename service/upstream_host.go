@@ -10,8 +10,87 @@ import (
 	"strings"
 	"time"
 
+	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 )
+
+// BailianAllowPrivateEndpoints is the explicit opt-in that authorises a
+// self-hosted Bailian-compatible endpoint on a private address. Default deny:
+// an administrator must set this option before any private IP is reachable.
+const BailianAllowPrivateEndpoints = "BailianAllowPrivateEndpoints"
+
+// allowedBailianCustomPorts are the only ports a non-official custom endpoint
+// may use, even when private endpoints are authorised.
+var allowedBailianCustomPorts = map[string]bool{"80": true, "443": true, "8080": true, "8443": true}
+
+// bailianOfficialEndpoint reports whether the host is an official preset
+// endpoint. These are https-only and need no private-IP opt-in.
+func bailianOfficialEndpoint(host string) bool {
+	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	if host == "dashscope.aliyuncs.com" || host == "dashscope-intl.aliyuncs.com" ||
+		host == bailianUSDashScopeHost || host == bailianHKDashScopeHost {
+		return true
+	}
+	return MatchesUpstreamHost(host, "aliyuncs.com", "alibabacloud.com")
+}
+
+// isPrivateUpstreamIP covers RFC1918, loopback, link-local, CGNAT, unique-local
+// and unspecified addresses for both IPv4 and IPv6.
+func isPrivateUpstreamIP(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+}
+
+// validateBailianCustomEndpoint guards every Bailian HTTP request entry. It
+// distinguishes three endpoint classes: official presets (https + allowlisted
+// ports), administrator custom public endpoints (https + public IP only), and
+// explicitly authorised self-hosted endpoints (private IP allowed only when
+// BailianAllowPrivateEndpoints is set). DNS rebinding and metadata addresses
+// stay blocked in every class.
+func validateBailianCustomEndpoint(raw string) (*url.URL, error) {
+	parsed, err := validateUpstreamEndpoint(raw)
+	if err != nil {
+		return nil, err
+	}
+	host := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
+	port := parsed.Port()
+	if port == "" {
+		if strings.EqualFold(parsed.Scheme, "https") {
+			port = "443"
+		} else {
+			port = "80"
+		}
+	}
+	official := bailianOfficialEndpoint(host)
+	selfHostedAuthorised := strings.EqualFold(
+		strings.TrimSpace(common.GetOption(BailianAllowPrivateEndpoints)), "true",
+	)
+	if !official {
+		if !strings.EqualFold(parsed.Scheme, "https") && !selfHostedAuthorised {
+			return nil, errors.New("custom Bailian endpoint must use https unless a private self-hosted endpoint is authorised")
+		}
+		// An authorised self-hosted endpoint may use a non-standard port; an
+		// ordinary administrator custom endpoint is restricted to the allowlist.
+		if !selfHostedAuthorised && !allowedBailianCustomPorts[port] {
+			return nil, fmt.Errorf("custom Bailian endpoint port %q is not allowed", port)
+		}
+	}
+	// Literal IP checks are applied up front; hostnames are re-checked after
+	// resolution in safeUpstreamDialContext (DNS rebinding defence).
+	if ip := net.ParseIP(host); ip != nil {
+		if isBlockedUpstreamHost(host) {
+			return nil, fmt.Errorf("Bailian endpoint host %q is a blocked address", host)
+		}
+		if isPrivateUpstreamIP(ip) &&
+			!strings.EqualFold(strings.TrimSpace(common.GetOption(BailianAllowPrivateEndpoints)), "true") {
+			return nil, fmt.Errorf("Bailian endpoint host %q is a private address; authorise self-hosted endpoints to allow it", host)
+		}
+	}
+	return parsed, nil
+}
 
 // MatchesUpstreamHost reports whether raw points at one of the allowed domains
 // or a subdomain of them. Matching is done on the parsed hostname so lookalike

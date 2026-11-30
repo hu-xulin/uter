@@ -554,6 +554,25 @@ func BatchInsertChannelsAsDisabled(channels []Channel) error {
 // mode and abilities are committed together; a partial activation never reaches
 // the cache or the request router.
 func ActivateVerifiedUterAPIChannel(channelID int, settings string) error {
+	return activateVerifiedChannel(channelID, settings)
+}
+
+// ActivateVerifiedBailianChannel is the single atomic activation boundary for
+// a Bailian channel. The caller must have verified the endpoint, every enabled
+// key, the regional catalogue, official and channel prices, the derived Uter
+// sale price and per-model billing capability first. Status, pricing mode and
+// abilities are committed in one transaction, so a partially activated channel
+// can never be observed by the request router. The settings payload must carry
+// PricingMode=CHANNEL_SCOPED_ACTIVE; passing an empty or pending payload is
+// rejected to keep the gate fail-closed.
+func ActivateVerifiedBailianChannel(channelID int, settings string) error {
+	if !strings.Contains(strings.ToUpper(settings), "CHANNEL_SCOPED_ACTIVE") {
+		return fmt.Errorf("bailian activation requires active channel-scoped pricing mode")
+	}
+	return activateVerifiedChannel(channelID, settings)
+}
+
+func activateVerifiedChannel(channelID int, settings string) error {
 	if channelID <= 0 {
 		return fmt.Errorf("channel id is required")
 	}

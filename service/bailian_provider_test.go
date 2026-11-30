@@ -43,6 +43,7 @@ func TestBailianWorkspaceHosts(t *testing.T) {
 		{BailianRegionHongKong, "cn-hongkong.maas.aliyuncs.com"},
 		{BailianRegionGermany, "eu-central-1.maas.aliyuncs.com"},
 		{BailianRegionJapan, "ap-northeast-1.maas.aliyuncs.com"},
+		// Official 2026-11-30 region table: US also has a workspace-scoped host.
 		{BailianRegionUS, "us-east-1.maas.aliyuncs.com"},
 	}
 	for _, tc := range cases {
@@ -54,10 +55,26 @@ func TestBailianWorkspaceHosts(t *testing.T) {
 		assert.Equal(t, "ws-test", workspace)
 		assert.Equal(t, tc.region, region)
 	}
-	_, err := BailianWorkspaceBaseURL(BailianRegionBeijing, "")
+	// The legacy workspace-free DashScope host is recognised (US) but never
+	// generated: official docs publish the workspace-scoped host for US too.
+	var err error
+	legacyWorkspace, legacyRegion, ok := ParseBailianWorkspace("https://dashscope-us.aliyuncs.com")
+	assert.True(t, ok)
+	assert.Empty(t, legacyWorkspace)
+	assert.Equal(t, BailianRegionUS, legacyRegion)
+	// Hong Kong's DashScope host must map to HK, never to Beijing.
+	hkWorkspace, hkRegion, ok := ParseBailianWorkspace("https://cn-hongkong.dashscope.aliyuncs.com")
+	assert.True(t, ok)
+	assert.Empty(t, hkWorkspace)
+	assert.Equal(t, BailianRegionHongKong, hkRegion)
+	_, err = BailianWorkspaceBaseURL(BailianRegionUS, "ws/evil")
+	require.Error(t, err)
+	_, err = BailianWorkspaceBaseURL(BailianRegionBeijing, "")
 	require.Error(t, err)
 	_, err = BailianWorkspaceBaseURL(BailianRegionBeijing, "ws/evil")
 	require.Error(t, err)
+	// Unknown regions must stay unspecified rather than defaulting to Beijing.
+	assert.Equal(t, BailianRegionUnspecified, BailianRegionOf("https://ws-test.xx-fake.maas.aliyuncs.com"))
 }
 
 func TestBailianPriceNormalization(t *testing.T) {

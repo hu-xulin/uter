@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -49,6 +50,7 @@ func resolveAliasPricingInheritance(
 	selectedModels []string,
 	modelMapping string,
 	rows []model.ChannelModelPricing,
+	expectedProvider string,
 ) ([]aliasPricingInheritance, []string) {
 	if strings.TrimSpace(modelMapping) == "" {
 		return nil, nil
@@ -69,6 +71,26 @@ func resolveAliasPricingInheritance(
 		name := strings.TrimSpace(row.ModelName)
 		if name != "" {
 			byModel[name] = append(byModel[name], row)
+		}
+	}
+	// Model names are request aliases and are not unique across suppliers.
+	// Inheriting a row owned by another provider would bill this channel at a
+	// foreign supplier's purchase price, so only rows inside the channel's own
+	// supplier identity may seed an alias. An empty expectedProvider keeps the
+	// pure helper usable for callers that do not have a channel identity.
+	if expectedProvider = strings.TrimSpace(expectedProvider); expectedProvider != "" {
+		for name, nameRows := range byModel {
+			eligible := make([]model.ChannelModelPricing, 0, len(nameRows))
+			for _, row := range nameRows {
+				if strings.EqualFold(strings.TrimSpace(row.Provider), expectedProvider) {
+					eligible = append(eligible, row)
+				}
+			}
+			if len(eligible) == 0 {
+				delete(byModel, name)
+			} else {
+				byModel[name] = eligible
+			}
 		}
 	}
 	// A row keyed by any hop of the chain shares the billable identity of the
@@ -159,6 +181,24 @@ func billableInternalPricing(raw string) bool {
 	return err == nil
 }
 
+// aliasPricingProviderForChannel maps a channel to the provider identity used
+// on its price rows. The dedicated Uter-owned channel types write a more
+// specific row provider than their capability descriptor ID, so the mapping is
+// explicit here instead of being guessed from the model name.
+func aliasPricingProviderForChannel(channel *model.Channel) string {
+	if channel == nil {
+		return ""
+	}
+	switch channel.Type {
+	case constant.ChannelTypeUterRoute:
+		return "uterroute"
+	case constant.ChannelTypeUterAPI:
+		return "uterapi"
+	default:
+		return UpstreamProviderForChannel(channel.Type, channel.GetBaseURL()).ID
+	}
+}
+
 // EnsureRedirectAliasPricing materializes billable price rows for served names
 // whose row still sits under the other end of a redirect mapping.
 // Relay bills against the request alias, so a channel-scoped price must exist
@@ -179,6 +219,7 @@ func EnsureRedirectAliasPricing(channelID int) (created int, unresolved []string
 	}
 	inherit, unresolved := resolveAliasPricingInheritance(
 		channel.GetModels(), channel.GetModelMapping(), rows,
+		aliasPricingProviderForChannel(channel),
 	)
 	if len(inherit) == 0 {
 		return 0, unresolved, nil

@@ -26,7 +26,7 @@ Sign In / Sign Up / Email OTP / SMS OTP / OAuth / Verification / Error / Loading
 
 1. 认证卡片宽 400px、圆角 12px、内边距 32px、surface-base + 1px 边框；<480px 宽 100%−24px
 2. 标题 30px/38px semibold，副标题 14px/22px text-secondary
-3. 输入框高度 40px（H5 44px）、字号 ≥16px（H5 防放大）；Label 12px/18px
+3. 输入框高度 40px（H5 44px）、字号 ≥16px（H5 防放大）；Label 14px/22px（`--ds-text-sm`，现行兼容决策，见 §19）
 4. OTP 输入：6 格，每格 44×48px、圆角 lg 8px、字号 20px/26px、等宽数字；支持粘贴自动分发
 5. OAuth 按钮：高 40px、Outline 变体、厂商图标 20px；不得显示第三方品牌标语
 6. Primary 提交按钮高 40px（H5 44px）、宽 100%；Loading 保留文案 + Spinner + aria-busy

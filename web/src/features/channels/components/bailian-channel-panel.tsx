@@ -43,35 +43,104 @@ import { cn } from '@/lib/utils'
 
 import {
   applyBailianCatalog,
+  getBailianRegions,
   getBailianSyncStatus,
   getBailianCatalogCoverage,
   refreshBailianCatalog,
+  type BailianRegionSpec,
   type BailianSyncStatus,
 } from '../api'
 
-const REGIONS = [
-  { value: 'cn-beijing', suffix: 'cn-beijing.maas.aliyuncs.com' },
-  { value: 'ap-southeast-1', suffix: 'ap-southeast-1.maas.aliyuncs.com' },
-  { value: 'cn-hongkong', suffix: 'cn-hongkong.maas.aliyuncs.com' },
-  { value: 'eu-central-1', suffix: 'eu-central-1.maas.aliyuncs.com' },
-  { value: 'ap-northeast-1', suffix: 'ap-northeast-1.maas.aliyuncs.com' },
-  { value: 'us-east-1', suffix: 'us-east-1.maas.aliyuncs.com' },
-] as const
+// Offline fallback only. The authoritative table is returned by the backend
+// /api/ratio_sync/bailian/regions endpoint and must stay in sync with it.
+const FALLBACK_REGIONS: BailianRegionSpec[] = [
+  {
+    region: 'cn-beijing',
+    host: 'cn-beijing.maas.aliyuncs.com',
+    workspace_scoped: true,
+    dashscope_host: 'dashscope.aliyuncs.com',
+  },
+  {
+    region: 'ap-southeast-1',
+    host: 'ap-southeast-1.maas.aliyuncs.com',
+    workspace_scoped: true,
+    dashscope_host: 'dashscope-intl.aliyuncs.com',
+  },
+  {
+    region: 'cn-hongkong',
+    host: 'cn-hongkong.maas.aliyuncs.com',
+    workspace_scoped: true,
+    dashscope_host: 'cn-hongkong.dashscope.aliyuncs.com',
+  },
+  {
+    region: 'eu-central-1',
+    host: 'eu-central-1.maas.aliyuncs.com',
+    workspace_scoped: true,
+  },
+  {
+    region: 'ap-northeast-1',
+    host: 'ap-northeast-1.maas.aliyuncs.com',
+    workspace_scoped: true,
+  },
+  // US (Virginia) also has the official workspace-scoped host. Legacy
+  // dashscope-us.aliyuncs.com stays recognisable but is never generated.
+  {
+    region: 'us-east-1',
+    host: 'us-east-1.maas.aliyuncs.com',
+    workspace_scoped: true,
+    dashscope_host: 'dashscope-us.aliyuncs.com',
+  },
+]
 
-type RegionValue = (typeof REGIONS)[number]['value']
+const UNSPECIFIED_REGION = 'unspecified'
 
-function parseWorkspaceBase(baseUrl: string): {
-  workspace: string
-  region: RegionValue
-} {
-  const match = /^https?:\/\/([^.]+)\.([a-z0-9-]+)\.maas\.aliyuncs\.com/i.exec(
-    baseUrl.trim()
-  )
-  if (match) {
-    const region = REGIONS.find((item) => item.suffix.startsWith(match[2]))
-    return { workspace: match[1], region: region?.value ?? 'cn-beijing' }
+function parseWorkspaceBase(
+  baseUrl: string,
+  regions: BailianRegionSpec[]
+): { workspace: string; region: string } {
+  const trimmed = baseUrl.trim()
+  if (!trimmed) return { workspace: '', region: UNSPECIFIED_REGION }
+  let host: string
+  try {
+    host = new URL(
+      trimmed.includes('://') ? trimmed : `https://${trimmed}`
+    ).hostname.toLowerCase()
+  } catch {
+    return { workspace: '', region: UNSPECIFIED_REGION }
   }
-  return { workspace: '', region: 'cn-beijing' }
+  const direct = regions.find((item) => item.host === host)
+  if (direct) return { workspace: '', region: direct.region }
+  // Legacy workspace-free DashScope hosts map to their own region, never to
+  // Beijing: dashscope-us is US and cn-hongkong.dashscope is Hong Kong.
+  const legacy = regions.find(
+    (item) => item.dashscope_host && item.dashscope_host === host
+  )
+  if (legacy) return { workspace: '', region: legacy.region }
+  for (const item of regions) {
+    if (!item.workspace_scoped) continue
+    const suffix = `.${item.host}`
+    if (host.endsWith(suffix)) {
+      const workspace = host.slice(0, -suffix.length)
+      if (workspace && !workspace.includes('.')) {
+        return { workspace, region: item.region }
+      }
+    }
+  }
+  // Unknown hosts must stay unspecified; never silently default to Beijing.
+  return { workspace: '', region: UNSPECIFIED_REGION }
+}
+
+function buildWorkspaceBase(
+  workspace: string,
+  region: string,
+  regions: BailianRegionSpec[]
+): string | null {
+  const spec = regions.find((item) => item.region === region)
+  if (!spec) return null
+  if (!spec.workspace_scoped) return `https://${spec.host}`
+  const id = workspace.trim()
+  if (!id) return null
+  return `https://${id}.${spec.host}`
 }
 
 type StatItemProps = {
@@ -125,22 +194,47 @@ type BailianChannelPanelProps = {
 export function BailianChannelPanel(props: BailianChannelPanelProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const regionsQuery = useQuery({
+    queryKey: ['bailian-regions'],
+    queryFn: getBailianRegions,
+    retry: false,
+    meta: { errorToast: false },
+  })
+  // The backend table is authoritative; the local list is only an offline
+  // fallback. Both describe the same workspace-free US endpoint.
+  const regions = regionsQuery.data?.length
+    ? regionsQuery.data
+    : FALLBACK_REGIONS
   const parsed = useMemo(
-    () => parseWorkspaceBase(props.baseUrl),
-    [props.baseUrl]
+    () => parseWorkspaceBase(props.baseUrl, regions),
+    [props.baseUrl, regions]
   )
+  // The query key includes the channel ID: a cached result from another
+  // Bailian channel must never be rendered for this one.
+  const statusQueryKey = ['bailian-sync-status', props.channelId] as const
   const statusQuery = useQuery({
-    queryKey: ['bailian-sync-status'],
-    queryFn: getBailianSyncStatus,
+    queryKey: statusQueryKey,
+    queryFn: () => getBailianSyncStatus(props.channelId),
     enabled: props.channelId != null,
     retry: false,
     meta: { errorToast: false },
   })
 
-  const applyWorkspace = (workspace: string, region: RegionValue) => {
-    const suffix = REGIONS.find((item) => item.value === region)?.suffix
-    if (!workspace.trim() || !suffix) return
-    props.onChangeBaseUrl(`https://${workspace.trim()}.${suffix}`)
+  const applyWorkspace = (workspace: string, region: string) => {
+    const base = buildWorkspaceBase(workspace, region, regions)
+    if (!base || base === props.baseUrl.trim()) return
+    props.onChangeBaseUrl(base)
+    // Changing the region/workspace invalidates every price and model cache
+    // derived from the old endpoint; a stale catalog must never be applied.
+    void queryClient.invalidateQueries({
+      queryKey: ['bailian-sync-status', props.channelId],
+    })
+    void queryClient.invalidateQueries({
+      queryKey: ['bailian-catalog-coverage', props.channelId],
+    })
+    void queryClient.invalidateQueries({
+      queryKey: ['channel-model-pricing', props.channelId],
+    })
   }
 
   const coverageQuery = useQuery({
@@ -154,7 +248,9 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
     mutationFn: () => refreshBailianCatalog(props.channelId ?? 0),
     onSuccess: () => {
       toast.success(t('Channel catalog synchronized'))
-      void queryClient.invalidateQueries({ queryKey: ['bailian-sync-status'] })
+      void queryClient.invalidateQueries({
+        queryKey: ['bailian-sync-status', props.channelId],
+      })
       void queryClient.invalidateQueries({
         queryKey: ['bailian-catalog-coverage', props.channelId],
       })
@@ -167,7 +263,9 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
     mutationFn: () => applyBailianCatalog(props.channelId ?? 0),
     onSuccess: () => {
       toast.success(t('Catalog metadata applied'))
-      void queryClient.invalidateQueries({ queryKey: ['bailian-sync-status'] })
+      void queryClient.invalidateQueries({
+        queryKey: ['bailian-sync-status', props.channelId],
+      })
       void queryClient.invalidateQueries({
         queryKey: ['channel-model-pricing', props.channelId],
       })
@@ -181,15 +279,63 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
     payload?.post_create ??
     (payload?.channel_id != null ? (payload as BailianSyncStatus) : null)
   const scheduled = payload?.scheduled ?? null
+
+  // A finished_at timestamp alone used to report "Synced" after a failed
+  // pull. The explicit business state (or failing step) is authoritative.
+  const stepStates = Object.values(status?.steps ?? {}).map((s) => s.status)
+  const effectiveState = (status?.state ?? '').toUpperCase()
+  const failedStep =
+    status?.failure_step ??
+    Object.entries(status?.steps ?? {}).find(
+      ([, step]) => step.status === 'FAILED' || step.status === 'failed'
+    )?.[0]
   let bailianSyncLabel = t('Not synced yet')
-  let bailianSyncVariant: 'secondary' | 'warning' | 'default' = 'warning'
+  let bailianSyncVariant: 'secondary' | 'warning' | 'default' | 'destructive' =
+    'warning'
   if (refresh.isPending || apply.isPending || statusQuery.isLoading) {
     bailianSyncLabel = t('Syncing...')
     bailianSyncVariant = 'secondary'
-  } else if (status?.finished_at || scheduled?.finished_at) {
+  } else if (
+    effectiveState === 'PARTIAL_SUCCESS' ||
+    stepStates.some((s) => s === 'PARTIAL_SUCCESS' || s === 'partial_success')
+  ) {
+    // An explicit partial outcome outranks a failed step: a successful model
+    // sync with a failed price write is partial, not a total failure.
+    bailianSyncLabel = t('Partially synced')
+    bailianSyncVariant = 'warning'
+  } else if (
+    effectiveState === 'FAILED' ||
+    effectiveState === 'NEEDS_REVIEW' ||
+    failedStep
+  ) {
+    bailianSyncLabel =
+      effectiveState === 'NEEDS_REVIEW'
+        ? t('Pricing needs review')
+        : t('Sync failed')
+    bailianSyncVariant =
+      effectiveState === 'NEEDS_REVIEW' ? 'warning' : 'destructive'
+  } else if (effectiveState === 'RUNNING' || effectiveState === 'PENDING') {
+    bailianSyncLabel =
+      effectiveState === 'RUNNING' ? t('Syncing...') : t('Not synced yet')
+    bailianSyncVariant = effectiveState === 'RUNNING' ? 'secondary' : 'warning'
+  } else if (effectiveState === 'SUCCESS' || effectiveState === 'ACTIVE') {
     bailianSyncLabel = t('Synced')
     bailianSyncVariant = 'default'
   }
+  // finished_at is deliberately never inspected: it records that the sync
+  // wrote a row, not that the sync succeeded. A legacy row without an explicit
+  // state stays "Not synced yet" rather than being reported as success.
+  const failureReason = status?.failure_reason ?? ''
+  const isAuthFailure =
+    /unauthorized|authentication|forbidden|invalid api[- ]?key|http 401|http 403|no enabled api key/i.test(
+      failureReason
+    )
+  const syncFailureDetail = isAuthFailure
+    ? t('Authentication failed: {{reason}}', { reason: failureReason })
+    : failureReason ||
+      (failedStep
+        ? t('Failed step: {{step}}', { step: failedStep })
+        : undefined)
 
   const help = {
     actual: t(
@@ -272,18 +418,18 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
         <div className='space-y-1.5'>
           <Label htmlFor='bailian-region'>{t('Region')}</Label>
           <Select
-            value={parsed.region}
+            value={parsed.region === UNSPECIFIED_REGION ? '' : parsed.region}
             onValueChange={(value) => {
-              if (value) applyWorkspace(parsed.workspace, value as RegionValue)
+              if (value) applyWorkspace(parsed.workspace, value)
             }}
           >
             <SelectTrigger id='bailian-region' className='w-full'>
-              <SelectValue />
+              <SelectValue placeholder={t('Select a region')} />
             </SelectTrigger>
             <SelectContent>
-              {REGIONS.map((region) => (
-                <SelectItem key={region.value} value={region.value}>
-                  {t(region.value)}
+              {regions.map((region) => (
+                <SelectItem key={region.region} value={region.region}>
+                  {t(region.region)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -331,6 +477,11 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
             </Button>
             <Badge variant={bailianSyncVariant}>{bailianSyncLabel}</Badge>
           </div>
+          {syncFailureDetail ? (
+            <p className='text-destructive text-sm' role='alert'>
+              {syncFailureDetail}
+            </p>
+          ) : null}
           {props.channelId == null ? (
             <p className='text-muted-foreground text-sm'>
               {t('A draft channel is created automatically to fetch prices.')}
@@ -378,8 +529,24 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
               <StatItem
                 label={t('Scheduled sync')}
                 value={
-                  <Badge variant={scheduled.success ? 'default' : 'warning'}>
-                    {t(scheduled.success ? 'Success' : 'Failed')}
+                  <Badge
+                    variant={
+                      (scheduled.state ?? '').toUpperCase() ===
+                      'PARTIAL_SUCCESS'
+                        ? 'warning'
+                        : scheduled.success
+                          ? 'default'
+                          : 'warning'
+                    }
+                  >
+                    {t(
+                      (scheduled.state ?? '').toUpperCase() ===
+                        'PARTIAL_SUCCESS'
+                        ? 'Partially synced'
+                        : scheduled.success
+                          ? 'Success'
+                          : 'Failed'
+                    )}
                   </Badge>
                 }
                 help={help.scheduled}

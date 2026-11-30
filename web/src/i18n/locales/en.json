@@ -8002,6 +8002,7 @@
     "This is not a uter-cs admin token. Use the three-part login token or a service token of at least 32 characters; the admin password is not a token.": "This is not a uter-cs admin token. Use the three-part login token or a service token of at least 32 characters; the admin password is not a token.",
     "Where to get it: use the long-lived service token (uter-cs server/deploy/admin-service-token, never expires), or copy scs_token from DevTools → Application → Local Storage (expires after 7 days). Never paste the admin password.": "Where to get it: use the long-lived service token (uter-cs server/deploy/admin-service-token, never expires), or copy scs_token from DevTools → Application → Local Storage (expires after 7 days). Never paste the admin password.",
     "Sync failed": "Sync failed",
+    "Authentication failed: {{reason}}": "Authentication failed: {{reason}}",
     "Sync finished: {{verified}} of {{total}} models verified": "Sync finished: {{verified}} of {{total}} models verified",
     "No sync data yet. Run a sync to compare prices.": "No sync data yet. Run a sync to compare prices.",
     "Alignment": "Alignment",
@@ -8736,6 +8737,10 @@
     "Fetch prices": "Fetch prices",
     "Configure prices": "Configure prices",
     "Automatic updates": "Automatic updates",
+    "Model count": "Model count",
+    "Keep manually selected models": "Keep manually selected models",
+    "Keep in sync with upstream": "Keep in sync with upstream",
+    "Manual selection only refreshes prices and status for the models you chose; upstream sync adds and removes models when the upstream list changes.": "Manual selection only refreshes prices and status for the models you chose; upstream sync adds and removes models when the upstream list changes.",
     "Other settings": "Other settings",
     "Models and prices are fetched on create": "Models and prices are fetched on create",
     "Each filled key group fetches its own models and upstream prices when the channel is created; price checks and billing rules are verified in the same step.": "Each filled key group fetches its own models and upstream prices when the channel is created; price checks and billing rules are verified in the same step.",
@@ -8777,7 +8782,7 @@
     "Automatic update completed": "Automatic update completed",
     "Failed to run automatic update": "Failed to run automatic update",
     "Every created group channel checks upstream model changes and syncs them automatically. Sale prices stay exactly as configured in Configure prices; automatic updates only refresh upstream catalog and price data.": "Every created group channel checks upstream model changes and syncs them automatically. Sale prices stay exactly as configured in Configure prices; automatic updates only refresh upstream catalog and price data.",
-    "Upstream model detection is the single owner of the channel model list: it adds new models and reports removals. The schedule below only refreshes upstream catalog and official/channel price data. Sale prices are configured once in Configure prices and are never changed here.": "Upstream model detection is the single owner of the channel model list: it adds new models and reports removals. The schedule below only refreshes upstream catalog and official/channel price data. Sale prices are configured once in Configure prices and are never changed here.",
+    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.",
     "Prices are fetched from the Uter Route catalog": "Prices are fetched from the Uter Route catalog",
     "Prices are fetched from the Uter API catalog": "Prices are fetched from the Uter API catalog",
     "This channel exposes machine-readable upstream prices. Fetch the catalog and compare official and channel prices here.": "This channel exposes machine-readable upstream prices. Fetch the catalog and compare official and channel prices here.",
@@ -8989,6 +8994,10 @@
     "High to Low": "High to Low",
     "Newest to Oldest": "Newest to Oldest",
     "Oldest to Newest": "Oldest to Newest",
-    "Failed to save batch pricing rule": "Failed to save batch pricing rule"
+    "Failed to save batch pricing rule": "Failed to save batch pricing rule",
+    "Select a region": "Select a region",
+    "Pricing needs review": "Pricing needs review",
+    "Partially synced": "Partially synced",
+    "Failed step: {{step}}": "Failed step: {{step}}"
   }
 }

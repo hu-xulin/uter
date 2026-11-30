@@ -281,20 +281,17 @@ test('Uter.api 多密钥模式把去重后的 key 放在同一个渠道', async 
   ])
 })
 
-test('Uter.api 不同分组可使用不同密钥模式一次提交', async () => {
+test('Uter.api 创建时只能选一个分组，一次只创建一个渠道', async () => {
   const user = userEvent.setup()
   await pickUterApi(user)
-  await pickGroup(user, 'Claude Standard')
+
+  // 创建流程不再提供多分组入口：没有添加按钮，也没有第二个分组框。
+  expect(screen.queryByRole('button', { name: 'Add group' })).toBeNull()
+  expect(screen.getAllByRole('combobox', { name: 'Group' })).toHaveLength(1)
+
+  await pickGroup(user, 'Claude Economy')
   await pickMode(user, 'Multi-Key Mode (multiple keys, one channel)')
   typeKeys('sk-a\nsk-b')
-
-  await user.click(screen.getByRole('button', { name: 'Add group' }))
-  await user.click(screen.getByRole('combobox', { name: 'Group 2' }))
-  await user.click(
-    await screen.findByRole('option', { name: 'Claude Economy' })
-  )
-  await pickMode(user, 'Single Key', 2)
-  await user.type(screen.getByLabelText('API keys 2'), 'sk-c')
 
   await user.click(screen.getByRole('tab', { name: /Other settings/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
@@ -303,11 +300,10 @@ test('Uter.api 不同分组可使用不同密钥模式一次提交', async () =>
   const [, payload] = mocks.postSpy.mock.calls[0]
   expect(payload.slots).toEqual([
     {
-      name: 'Uter.api-Claude-max',
-      group: 'Claude-max',
+      name: 'Uter.api-Claude-kiro',
+      group: 'Claude-kiro',
       keys: ['sk-a', 'sk-b'],
     },
-    { name: 'Uter.api-Claude-kiro', group: 'Claude-kiro', keys: ['sk-c'] },
   ])
 })
 

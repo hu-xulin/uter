@@ -160,6 +160,7 @@ func testUterRouteSyncMatrix(t *testing.T) {
 }
 
 func testBailianSyncMatrix(t *testing.T) {
+	allowLocalBailianControllerFixture(t)
 	db := migrateProviderMatrixDB(t)
 	pages := 0
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

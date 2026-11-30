@@ -600,10 +600,19 @@ export function getKeyPromptForType(type: number): string {
   return TYPE_TO_KEY_PROMPT[type] || 'Enter API key for this channel'
 }
 
+// Operator-defined tier order for the families that have more than one
+// variant. Families not listed here keep the previous alphabetical order.
+const UTERAPI_GROUP_TIER_ORDER: Record<string, readonly string[]> = {
+  'Claude Code': ['经济', '福利', '标准', '高级'],
+  Codex: ['标准', '高级', '企业'],
+}
+
 /**
  * Sort Uter.api billing groups by model family so every variant of the same
  * model stays together. The family is the text before `·`; labels without the
- * separator are treated as a family of their own.
+ * separator are treated as a family of their own. Within Claude Code and Codex
+ * the variants follow the operator-defined tier order instead of the label's
+ * alphabetical order.
  */
 export function sortUterapiGroupSlots<T extends { label: string }>(
   slots: readonly T[]
@@ -618,13 +627,22 @@ export function sortUterapiGroupSlots<T extends { label: string }>(
       separatorIndex === -1 ? label : label.slice(0, separatorIndex)
     return family.trim()
   }
+  const tierRank = (family: string, label: string): number => {
+    const tiers = UTERAPI_GROUP_TIER_ORDER[family]
+    if (!tiers) return -1
+    const detail = label.slice(label.indexOf('·') + 1).trim()
+    const rank = tiers.findIndex((tier) => detail.startsWith(tier))
+    return rank === -1 ? tiers.length : rank
+  }
 
   return [...slots].sort((left, right) => {
-    const familyOrder = collator.compare(
-      familyOf(left.label),
-      familyOf(right.label)
-    )
+    const leftFamily = familyOf(left.label)
+    const rightFamily = familyOf(right.label)
+    const familyOrder = collator.compare(leftFamily, rightFamily)
     if (familyOrder !== 0) return familyOrder
+    const rankOrder =
+      tierRank(leftFamily, left.label) - tierRank(rightFamily, right.label)
+    if (rankOrder !== 0) return rankOrder
     return collator.compare(left.label, right.label)
   })
 }

@@ -31,7 +31,7 @@
 5. 表格仅保留横向行分隔线 1px `--ds-color-border-table`，不画竖线
 6. 代码块边框 1px，配合 `--ds-radius-xl` 10px 与 `--ds-color-code-background`
 7. 危险态边框使用 `--ds-color-border-danger` #B91C1C / #FCA5A5，且必须同时有错误文字
-8. 聚焦边框不得替代焦点环；焦点环为 2px `--ds-focus-ring-width` + 2px offset
+8. 聚焦边框不得替代焦点环；焦点环为 2px `--ds-focus-ring-width` 贴边、无 offset（现行兼容决策，与 §15.1 `outline-offset: 0` 一致）
 
 ## 3. Tokens
 
@@ -75,7 +75,7 @@ Showcase 中 `#mod-08` 分区提供本模块的真实渲染：色块、字号、
 
 ```tsx
 .input { border: var(--ds-border-width-input) solid var(--ds-color-border-input); }
-.input:focus-visible { outline: var(--ds-focus-ring-width) solid var(--ds-color-focus-ring); outline-offset: var(--ds-focus-ring-offset); }
+.input:focus-visible { outline: var(--ds-focus-ring-width) solid var(--ds-color-focus-ring); outline-offset: 0; }
 ```
 
 ## 7. Do

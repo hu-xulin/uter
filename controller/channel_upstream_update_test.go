@@ -764,6 +764,7 @@ func TestFetchBailianModelsNeverFallsBackToBuiltInCatalogue(t *testing.T) {
 }
 
 func TestFetchBailianModelsUsesWorkspaceCatalogOnly(t *testing.T) {
+	allowLocalBailianControllerFixture(t)
 	requests := make(chan string, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests <- r.URL.Path

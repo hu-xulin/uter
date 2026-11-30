@@ -20,6 +20,8 @@ type BailianUpstreamSyncStatus struct {
 	StartedAt   time.Time `json:"started_at"`
 	FinishedAt  time.Time `json:"finished_at"`
 	Success     bool      `json:"success"`
+	State       string    `json:"state,omitempty"`
+	FailedStep  string    `json:"failed_step,omitempty"`
 	Models      int       `json:"models"`
 	Channels    int       `json:"channels"`
 	Written     int       `json:"written"`
@@ -214,6 +216,7 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 	status.DueChannels = len(due)
 	if len(due) == 0 {
 		status.Success = true
+		status.State = BailianSyncStateSuccess
 		status.FinishedAt = time.Now().UTC()
 		saveBailianUpstreamSyncStatus(status)
 		return status, nil
@@ -221,13 +224,26 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 
 	for _, item := range due {
 		channel := item.channel
-		state := states.Channels[fmt.Sprintf("%d", channel.Id)]
+		channelKey := fmt.Sprintf("%d", channel.Id)
+		state := states.Channels[channelKey]
+		// An edit may have changed the key, workspace or model list while this
+		// cycle was queued. Discard the stale task instead of letting it write
+		// prices derived from authoritative data that no longer applies.
+		if saved, ok := states.Identities[channelKey]; ok {
+			current := bailianChannelFingerprintOf(channel)
+			if saved != (bailianChannelFingerprint{}) && saved != current {
+				status.Errors = append(status.Errors, fmt.Sprintf(
+					"channel %d: stale sync skipped (key, endpoint or models changed)", channel.Id,
+				))
+				continue
+			}
+		}
 		fail := func(err error) {
 			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, err))
 			recordBailianSyncFailure(&state, now)
 			RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), 0, 0, 0, 0, "", err,
 				model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
-			states.Channels[fmt.Sprintf("%d", channel.Id)] = state
+			states.Channels[channelKey] = state
 		}
 		if item.officialDue || item.channelDue {
 			key, _, apiErr := channel.GetNextEnabledKey()
@@ -297,12 +313,22 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 			if item.channelDue {
 				state.ChannelSyncAt = now.Unix()
 			}
-			states.Channels[fmt.Sprintf("%d", channel.Id)] = state
+			states.Channels[channelKey] = state
+			states.Identities[channelKey] = bailianChannelFingerprintOf(channel)
 		}
 	}
 	saveBailianChannelSyncState(states)
 	status.Success = len(status.Errors) == 0
 	status.FinishedAt = time.Now().UTC()
+	// A finished_at timestamp alone must never be read as success. The state
+	// distinguishes full success from a partial write so the console cannot
+	// report "Synced" after some channels failed.
+	if status.Success {
+		status.State = BailianSyncStateSuccess
+	} else {
+		status.State = BailianSyncStatePartialSuccess
+		status.FailedStep = "upstream_channels"
+	}
 	saveBailianUpstreamSyncStatus(status)
 	if !status.Success {
 		return status, fmt.Errorf("bailian upstream sync completed with %d error(s)", len(status.Errors))
@@ -336,18 +362,45 @@ func bailianUpstreamChannels() []*model.Channel {
 	return out
 }
 
+// bailianChannelFingerprint binds a saved sync snapshot to the key and region
+// that produced it. An in-flight sync that started before an edit must not
+// overwrite a newer snapshot with stale prices.
+type bailianChannelFingerprint struct {
+	Key    string `json:"key"`
+	Base   string `json:"base"`
+	Models string `json:"models"`
+}
+
+func bailianChannelFingerprintOf(channel *model.Channel) bailianChannelFingerprint {
+	if channel == nil {
+		return bailianChannelFingerprint{}
+	}
+	return bailianChannelFingerprint{
+		Key:    strings.TrimSpace(channel.Key),
+		Base:   strings.TrimSpace(channel.GetBaseURL()),
+		Models: strings.TrimSpace(channel.Models),
+	}
+}
+
 type bailianChannelSyncStateSetting struct {
-	Channels map[string]uterRouteChannelSyncState `json:"channels"`
+	Channels   map[string]uterRouteChannelSyncState `json:"channels"`
+	Identities map[string]bailianChannelFingerprint `json:"identities,omitempty"`
 }
 
 func loadBailianChannelSyncState() bailianChannelSyncStateSetting {
-	setting := bailianChannelSyncStateSetting{Channels: map[string]uterRouteChannelSyncState{}}
+	setting := bailianChannelSyncStateSetting{
+		Channels:   map[string]uterRouteChannelSyncState{},
+		Identities: map[string]bailianChannelFingerprint{},
+	}
 	raw := strings.TrimSpace(common.GetOption(bailianChannelSyncStateKey))
 	if raw != "" {
 		_ = common.UnmarshalJsonStr(raw, &setting)
 	}
 	if setting.Channels == nil {
 		setting.Channels = map[string]uterRouteChannelSyncState{}
+	}
+	if setting.Identities == nil {
+		setting.Identities = map[string]bailianChannelFingerprint{}
 	}
 	return setting
 }

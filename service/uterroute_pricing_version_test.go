@@ -1,0 +1,132 @@
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+package service
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/model"
+)
+
+func round2PassingVersionChecks() []PricingVersionCheck {
+	checks := make([]PricingVersionCheck, 0)
+	for _, name := range strings.Split(pricingVersionRequiredKeys, ",") {
+		checks = append(checks, PricingVersionCheck{Name: name, Passed: true})
+	}
+	return checks
+}
+
+func round2VersionRecords(t *testing.T, channelID int, modelName, source string) []model.ChannelOfficialPricingRecord {
+	t.Helper()
+	return []model.ChannelOfficialPricingRecord{{
+		ChannelId: channelID, Provider: "uterroute", ModelProvider: "uterroute",
+		ModelName: modelName, Currency: "USD",
+		NormalizedPricing: `{"currency":"USD","unit":"per_1m_token"}`,
+		InternalPricing:   fmt.Sprintf(`{"mode":"per_1m_token","input_usd_per_million":1,"source":%q}`, source),
+		Source:            source, FetchedAt: 1,
+	}}
+}
+
+// R2-03a: a version that fails validation must never become active, and the
+// previously active rows must remain billable.
+func TestRound2PricingVersionRejectsInvalidCandidate(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 1
+	_, err := model.UpsertChannelOfficialPricing(round2VersionRecords(t, channelID, "m-a", "uterroute"))
+	require.NoError(t, err)
+	before, err := model.ListChannelModelPricing(channelID)
+	require.NoError(t, err)
+	require.Len(t, before, 1)
+
+	candidate := &PricingVersionCandidate{
+		ChannelID: channelID,
+		Version:   "v2-bad",
+		Records:   round2VersionRecords(t, channelID, "m-a", "uterroute"),
+		Checks:    []PricingVersionCheck{{Name: "billing_expr", Passed: false, Reason: "compile_failed"}},
+	}
+
+	err = ActivatePricingVersion(candidate)
+
+	require.Error(t, err)
+	after, err := model.ListChannelModelPricing(channelID)
+	require.NoError(t, err)
+	require.Len(t, after, 1)
+	assert.Equal(t, before[0].InternalPricing, after[0].InternalPricing,
+		"a failed candidate must not overwrite the active version")
+	state := LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	assert.Equal(t, PricingVersionStateFailed, state.Status)
+}
+
+// R2-03b: a fully validated candidate activates atomically and records the
+// active version. Re-activating the same version is idempotent.
+func TestRound2PricingVersionActivatesAndIsIdempotent(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 2
+
+	candidate := &PricingVersionCandidate{
+		ChannelID: channelID,
+		Version:   "v3",
+		Records:   round2VersionRecords(t, channelID, "m-b", "uterroute"),
+		Checks:    round2PassingVersionChecks(),
+	}
+	require.NoError(t, ActivatePricingVersion(candidate))
+	require.NoError(t, ActivatePricingVersion(candidate))
+
+	state := LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	assert.Equal(t, PricingVersionStateActive, state.Status)
+	assert.Equal(t, "v3", state.ActiveVersion)
+	rows, err := model.ListChannelModelPricing(channelID)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.NotEmpty(t, rows[0].PricingVersion,
+		"an activated price row must carry a generated version")
+}
+
+// R2-03c: an incomplete candidate (missing required check categories) is
+// rejected before activation.
+func TestRound2PricingVersionRequiresCompleteChecks(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+
+	candidate := &PricingVersionCandidate{
+		ChannelID: 3,
+		Version:   "v4",
+		Records:   round2VersionRecords(t, 3, "m-c", "uterroute"),
+		Checks:    []PricingVersionCheck{{Name: "official_price", Passed: true}},
+	}
+	err := ActivatePricingVersion(candidate)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "incomplete")
+}

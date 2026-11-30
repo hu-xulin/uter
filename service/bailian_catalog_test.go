@@ -7,9 +7,22 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/uter-ai/uter/common"
 )
 
+// allowLocalBailianFixture authorises the httptest loopback endpoint as a
+// self-hosted upstream. This is the explicit opt-in the production guard
+// requires; assertions are left untouched.
+func allowLocalBailianFixture(t *testing.T) {
+	t.Helper()
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{BailianAllowPrivateEndpoints: "true"}
+	t.Cleanup(func() { common.OptionMap = previous })
+}
+
 func TestFetchBailianCatalogPaginatesAndParsesPrices(t *testing.T) {
+	allowLocalBailianFixture(t)
 	const key = "test-key"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "Bearer "+key, r.Header.Get("Authorization"))
@@ -80,6 +93,7 @@ func TestFetchBailianCatalogPaginatesAndParsesPrices(t *testing.T) {
 }
 
 func TestFetchBailianCatalogRejectsNonSuccess(t *testing.T) {
+	allowLocalBailianFixture(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"success":false,"message":"invalid key"}`))
 	}))
@@ -117,6 +131,7 @@ func TestNormalizeBailianBaseURLMapsConsoleToCatalogAPI(t *testing.T) {
 }
 
 func TestFetchBailianCatalogRejectsHTMLWithActionableError(t *testing.T) {
+	allowLocalBailianFixture(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
 		_, _ = w.Write([]byte("<!DOCTYPE html><html><body>Model Studio console</body></html>"))
@@ -130,6 +145,7 @@ func TestFetchBailianCatalogRejectsHTMLWithActionableError(t *testing.T) {
 }
 
 func TestFetchBailianCatalogRejectsEmptyCatalog(t *testing.T) {
+	allowLocalBailianFixture(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"success":true,"output":{"total":0,"models":[]}}`))
 	}))
@@ -140,6 +156,7 @@ func TestFetchBailianCatalogRejectsEmptyCatalog(t *testing.T) {
 }
 
 func TestFetchBailianCatalogRetriesServerErrors(t *testing.T) {
+	allowLocalBailianFixture(t)
 	attempts := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		attempts++
@@ -158,6 +175,7 @@ func TestFetchBailianCatalogRetriesServerErrors(t *testing.T) {
 }
 
 func TestFetchBailianCatalogMasksAPIKeyInErrors(t *testing.T) {
+	allowLocalBailianFixture(t)
 	const key = "sk-super-secret-value"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)

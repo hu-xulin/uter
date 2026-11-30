@@ -26,12 +26,12 @@ Text / Password / Number / Search / Textarea 及 Label / Helper / Error / Prefix
 
 1. 控件高度 Small 32 / Medium 36 / Large 40 / Touch 44 px；圆角 lg 8px；边框 1px border-input
 2. 输入文字 14px/22px；H5 输入强制 ≥16px（`--ds-control-h5-input-font-size`）防 iOS 自动放大
-3. Label 12px/18px medium text-primary，与控件间距 8px；必填标记用 `*` + aria-required
+3. Label 14px/22px medium text-primary（`--ds-text-sm`），与控件间距 8px；必填标记用 `*` + aria-required。现行兼容决策：控件标签使用正文 14px 档而非旧 12px/18px，由 `control-typography.test.ts` 守护
 4. Helper Text 12px/18px text-secondary，距控件 4px；Error Text 12px/18px status-danger + 图标 + aria-describedby
 5. Prefix / Suffix 置于控件内，宽 32px，颜色 text-secondary；Clear / Copy / Password Visibility 为 16px 图标按钮，触控目标 44px
-6. Hover：border-strong；Focus：2px 焦点环 + 2px offset；Error：border-danger + Error Text；Disabled：surface-sunken + text-disabled
+6. Hover：border-strong；Focus：2px 焦点环贴边、无 offset（现行兼容决策，与 §15.1 `outline-offset: 0` / `spec-guards.test.ts` 一致）；Error：border-danger + Error Text；Disabled：surface-sunken + text-disabled
 7. Textarea 最小高 80px、可纵向缩放；Number 输入右对齐 + tabular-nums
-8. Password Visibility 切换必须有 aria-label 与 aria-pressed 状态
+8. Password Visibility 切换（含 PasswordInput / SecretInput / SecretTextarea / SecretFileInput 等全部明文揭示按钮）必须同时提供 aria-label 与 aria-pressed；aria-pressed=true 表示当前明文可见、false 表示隐藏，且随状态同步更新，禁止只靠图标或 aria-label 表达切换态
 9. 表单错误在提交时聚焦第一个错误控件；不得只靠红色边框表达错误
 10. 字段敏感分级（与存储位置无关）：L0 公开文本 / L1 私密凭证（密码·密钥·token）/ L2 证书文件 / L3 多值凭证槽；新增字段必须先声明级别
 11. 保存即回显（统一契约核心）：已保存字段重新打开表单时必须按本级展示规则回填——L0 原样明文、L1 掩码串或「已配置」占位、L2 掩码态、L3 逐行掩码；禁止刷新后清空
@@ -102,6 +102,7 @@ Showcase 中 `#mod-19` 分区提供本模块的真实渲染：色块、字号、
 
 - aria-invalid / aria-describedby / aria-required 齐全
 - 提交时聚焦第一个错误控件
+- 所有可见性切换按钮必须同时提供 aria-label 与 aria-pressed，且 aria-pressed 与当前明文态一一对应
 
 - 全系统阈值：普通文字 ≥4.5:1、大号文字 ≥3:1、非文本 ≥3:1（WCAG 2.2 AA）
 - 例外只允许 WCAG 明确豁免项，并登记在 [`EXCEPTION-REGISTRY.json`](./EXCEPTION-REGISTRY.json)

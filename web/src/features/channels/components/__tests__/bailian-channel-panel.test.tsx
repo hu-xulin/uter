@@ -89,7 +89,7 @@ test('百炼面板未同步时显示 Not synced yet', async () => {
   expect(await screen.findByText('Not synced yet')).toBeVisible()
 })
 
-test('百炼面板 finished_at 存在时显示 Synced', async () => {
+test('百炼面板只有 finished_at 无 state 时不得显示 Synced', async () => {
   status = {
     synced: true,
     post_create: {
@@ -102,7 +102,10 @@ test('百炼面板 finished_at 存在时显示 Synced', async () => {
     },
   }
   renderPanel()
-  expect(await screen.findByText('Synced')).toBeVisible()
+  // finished_at only proves a row was written; without an explicit SUCCESS
+  // state the panel must stay at "Not synced yet".
+  expect(await screen.findByText('Not synced yet')).toBeVisible()
+  expect(screen.queryByText('Synced')).toBeNull()
 })
 
 // ── 工作区解析 ──────────────────────────────────────────────────
@@ -127,7 +130,7 @@ test('外部 base_url 改变后 workspace 输入框同步刷新', async () => {
     <QueryClientProvider client={client}>
       <BailianChannelPanel
         channelId={88}
-        baseUrl='https://ws-b.cn-shanghai.maas.aliyuncs.com/api/v1'
+        baseUrl='https://ws-b.ap-southeast-1.maas.aliyuncs.com/api/v1'
         onCreateDraft={undefined}
         onChangeBaseUrl={() => undefined}
       />

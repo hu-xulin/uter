@@ -76,7 +76,9 @@ func TestSyncBailianPricingAfterUpdateRecordsSyncStatus(t *testing.T) {
 
 	syncBailianPricingAfterUpdate(channel.Id)
 
-	status := service.LoadBailianSyncStatus()
+	// Status is channel-scoped so concurrent Bailian channels cannot overwrite
+	// each other; read through the scoped accessor.
+	status := service.LoadBailianSyncStatusForChannel(channel.Id)
 	require.NotNil(t, status)
 	require.Equal(t, channel.Id, status.ChannelID)
 	assert.Equal(t, "failed", status.Steps["pricing_refresh"].Status)

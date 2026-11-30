@@ -221,6 +221,14 @@ type ChannelOtherSettings struct {
 	// create wizard. Drafts are hidden from the channel list and are published
 	// (status=1, draft=false) by the final save step.
 	Draft bool `json:"draft,omitempty"`
+	// DraftIdempotencyKey identifies the create-wizard request that produced
+	// this draft. A retried request with the same key reuses the draft instead
+	// of leaving an abandoned duplicate row. It is never a credential.
+	DraftIdempotencyKey string `json:"draft_idempotency_key,omitempty"`
+	// DraftLastActiveAt is refreshed whenever the wizard edits the draft. The
+	// cleanup job measures inactivity from this value instead of creation time
+	// so an actively configured draft is never reclaimed as abandoned.
+	DraftLastActiveAt int64 `json:"draft_last_active_at,omitempty"`
 	// PricingMode is the explicit channel pricing contract. It replaces the old
 	// "does the price table have rows" inference:
 	//   CHANNEL_SCOPED_PENDING - never bill, prices not verified yet

@@ -18,14 +18,62 @@ import (
 )
 
 type channelDraftRequest struct {
-	Name         string                `json:"name"`
-	Type         int                   `json:"type"`
-	BaseURL      string                `json:"base_url"`
-	Key          string                `json:"key"`
-	Models       string                `json:"models"`
-	Group        string                `json:"group"`
-	Mode         string                `json:"mode"`
-	MultiKeyMode constant.MultiKeyMode `json:"multi_key_mode"`
+	Name           string                `json:"name"`
+	Type           int                   `json:"type"`
+	BaseURL        string                `json:"base_url"`
+	Key            string                `json:"key"`
+	Models         string                `json:"models"`
+	Group          string                `json:"group"`
+	Mode           string                `json:"mode"`
+	MultiKeyMode   constant.MultiKeyMode `json:"multi_key_mode"`
+	IdempotencyKey string                `json:"idempotency_key"`
+}
+
+// findReusableDraft returns the still-disabled draft produced by the same
+// create-wizard request. A published or ordinary channel is never reused: the
+// key only protects the create phase, not a live gateway.
+func findReusableDraft(idempotencyKey string) *model.Channel {
+	key := strings.TrimSpace(idempotencyKey)
+	if key == "" {
+		return nil
+	}
+	var channels []model.Channel
+	if err := model.DB.Where("status = ?", 0).Find(&channels).Error; err != nil {
+		return nil
+	}
+	for i := range channels {
+		settings := channels[i].GetOtherSettings()
+		if settings.Draft && settings.DraftIdempotencyKey == key {
+			return &channels[i]
+		}
+	}
+	return nil
+}
+
+// touchDraftLastActive records that the wizard is still working on a draft.
+// It is best effort: cleanup failing to see a heartbeat is safer than a write
+// failure aborting an otherwise valid channel edit.
+func touchDraftLastActive(channelID int) {
+	if channelID <= 0 {
+		return
+	}
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		return
+	}
+	settings := channel.GetOtherSettings()
+	if !settings.Draft {
+		return
+	}
+	settings.DraftLastActiveAt = time.Now().Unix()
+	raw, err := common.Marshal(settings)
+	if err != nil {
+		return
+	}
+	if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
+		Update("other_settings", string(raw)).Error; err != nil {
+		common.SysError(common.LogText("touch draft last activity failed: channel_id=%d, error=%v", channelID, err))
+	}
 }
 
 // normalizeDraftCredentialMode keeps a create-wizard draft's key shape and
@@ -126,6 +174,10 @@ func CreateChannelDraft(c *gin.Context) {
 		common.ApiErrorMsg(c, "Channel type is required")
 		return
 	}
+	if reused := findReusableDraft(req.IdempotencyKey); reused != nil {
+		common.ApiSuccess(c, gin.H{"id": reused.Id, "reused": true})
+		return
+	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		name = fmt.Sprintf("Draft channel %d", time.Now().Unix())
@@ -179,8 +231,11 @@ func CreateChannelDraft(c *gin.Context) {
 		return
 	}
 
+	now := time.Now().Unix()
 	other := dto.ChannelOtherSettings{
-		Draft: true,
+		Draft:               true,
+		DraftIdempotencyKey: strings.TrimSpace(req.IdempotencyKey),
+		DraftLastActiveAt:   now,
 		// A new channel is scoped-pending from the first write onward. It must
 		// never reach the global legacy price path, even while its price rows
 		// are empty.
@@ -285,6 +340,13 @@ func PublishChannelDraft(c *gin.Context) {
 	// never rewrites an existing row and never enables a non-billable price.
 	if _, _, aliasErr := service.EnsureRedirectAliasPricing(id); aliasErr != nil {
 		common.ApiError(c, aliasErr)
+		return
+	}
+	// Only type 65 is catalogue-backed. Resolve every selected alias through
+	// model_mapping and compare the real upstream model ID with the latest
+	// snapshot before any price is allowed to become billable.
+	if channel.Type == constant.ChannelTypeUterRoute &&
+		!applyUterRouteCatalogPublishGate(c, channel) {
 		return
 	}
 	rows, err := model.ListChannelModelPricing(id)

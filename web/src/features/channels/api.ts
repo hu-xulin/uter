@@ -1006,6 +1006,9 @@ export type BailianSyncStatus = {
   channel_id: number
   started_at?: string
   finished_at?: string
+  state?: string
+  failure_step?: string
+  failure_reason?: string
   actual_models?: number
   catalog_models?: number
   matched_models?: number
@@ -1014,13 +1017,18 @@ export type BailianSyncStatus = {
   metadata_created?: number
   metadata_updated?: number
   unmatched_models?: string[]
-  steps?: Record<string, { status: string; message?: string }>
+  steps?: Record<
+    string,
+    { status: string; message?: string; finished_at?: string }
+  >
 }
 
 export type BailianScheduledStatus = {
   started_at?: string
   finished_at?: string
   success: boolean
+  state?: string
+  failed_step?: string
   models: number
   channels: number
   written: number
@@ -1038,8 +1046,24 @@ export type BailianSyncStatusResponse = {
   channel_id?: number
 }
 
-export async function getBailianSyncStatus(): Promise<BailianSyncStatusResponse> {
-  const res = await api.get('/api/ratio_sync/bailian/status')
+export type BailianRegionSpec = {
+  region: string
+  host: string
+  workspace_scoped: boolean
+  dashscope_host?: string
+}
+
+export async function getBailianRegions(): Promise<BailianRegionSpec[]> {
+  const res = await api.get('/api/ratio_sync/bailian/regions')
+  return requireServerSuccess(res.data).data?.regions ?? []
+}
+
+export async function getBailianSyncStatus(
+  channelId?: number | null
+): Promise<BailianSyncStatusResponse> {
+  const params =
+    channelId != null && channelId > 0 ? { channel_id: channelId } : undefined
+  const res = await api.get('/api/ratio_sync/bailian/status', { params })
   return res.data?.data ?? { synced: false }
 }
 
@@ -1047,7 +1071,9 @@ export async function refreshBailianCatalog(channelId: number) {
   const res = await api.post('/api/ratio_sync/bailian/catalog/refresh', {
     channel_id: channelId,
   })
-  return res.data
+  // A HTTP 200 with success=false is a failed sync. Returning res.data raw
+  // used to let the caller show "Synced" after a rejected catalog pull.
+  return requireServerSuccess(res.data).data
 }
 
 export async function applyBailianCatalog(channelId: number) {

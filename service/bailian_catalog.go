@@ -108,11 +108,14 @@ func FetchBailianCatalog(ctx context.Context, baseURL, apiKey string) (*BailianC
 	if apiKey == "" {
 		return nil, errors.New("bailian API key is empty")
 	}
+	// Fail closed on an empty or unrecognised base URL. Defaulting to the
+	// Beijing DashScope host used to give every region Beijing's currency and
+	// price identity. No automatic rewrite of a recognised region is allowed:
+	// the channel's configured endpoint defines its price identity.
 	if baseURL == "" || bareAliyunHost(baseURL) {
-		// A bare `https://aliyuncs.com` (or an empty base) is not a Model Studio
-		// endpoint. The DashScope host serves the same catalog with the same
-		// key, so recover to it instead of failing the whole pull.
-		baseURL = "https://dashscope.aliyuncs.com"
+		return nil, errors.New(
+			"bailian base URL is empty or not a Model Studio endpoint; configure the workspace endpoint for the region",
+		)
 	}
 
 	candidates := []string{baseURL}
@@ -139,7 +142,7 @@ func FetchBailianCatalog(ctx context.Context, baseURL, apiKey string) (*BailianC
 
 func fetchBailianCatalogFromBase(ctx context.Context, baseURL, apiKey string) (*BailianCatalog, error) {
 	endpoint := strings.TrimRight(baseURL, "/") + bailianModelsPath
-	if _, err := validateUpstreamEndpoint(endpoint); err != nil {
+	if _, err := validateBailianCustomEndpoint(endpoint); err != nil {
 		return nil, err
 	}
 	client := newUpstreamHTTPClient(bailianRequestTimeout)
@@ -305,28 +308,26 @@ func bailianConsoleHost(raw string) bool {
 	return IsBailianConsoleURL(raw)
 }
 
-// bailianFallbackHosts returns the regional DashScope host that serves the same
-// public catalog. A workspace endpoint is business-space scoped and must never
-// widen to the public catalog: that fallback was the source of the misleading
-// ~294-model directory. Only hosts derived from the configured channel are
-// returned; this is not an arbitrary redirect.
+// bailianFallbackHosts returns a legacy DashScope host only when it belongs to
+// the SAME region as the configured channel. A workspace endpoint is
+// business-space scoped and must never widen to a public catalog: that
+// fallback produced the misleading ~294-model directory. Cross-region
+// fallbacks are forbidden because each region has its own API key, model list
+// and currency — routing HK/Germany/Japan/US to Beijing corrupted price
+// identity. Germany and Japan have no DashScope host at all.
 func bailianFallbackHosts(baseURL string) []string {
 	if workspaceID, _, ok := ParseBailianWorkspace(baseURL); ok && workspaceID != "" {
 		return nil
 	}
 	host := strings.ToLower(baseURL)
 	switch {
-	case strings.Contains(host, "cn-beijing.maas.aliyuncs.com"),
-		strings.Contains(host, "cn-hongkong.maas.aliyuncs.com"),
-		strings.Contains(host, "ap-northeast-1.maas.aliyuncs.com"),
-		strings.Contains(host, "eu-central-1.maas.aliyuncs.com"),
-		strings.Contains(host, "dashscope.aliyuncs.com"):
-		return []string{"https://dashscope.aliyuncs.com"}
-	case strings.Contains(host, "ap-southeast-1.maas.aliyuncs.com"),
-		strings.Contains(host, "dashscope-intl.aliyuncs.com"),
-		strings.Contains(host, "us-east-1.maas.aliyuncs.com"):
+	case strings.Contains(host, bailianUSDashScopeHost):
+		return []string{"https://" + bailianUSDashScopeHost}
+	case strings.Contains(host, bailianHKDashScopeHost):
+		return []string{"https://" + bailianHKDashScopeHost}
+	case strings.Contains(host, "dashscope-intl.aliyuncs.com"):
 		return []string{"https://dashscope-intl.aliyuncs.com"}
-	case bareAliyunHost(baseURL):
+	case strings.Contains(host, "dashscope.aliyuncs.com"):
 		return []string{"https://dashscope.aliyuncs.com"}
 	default:
 		return nil

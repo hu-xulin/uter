@@ -61,6 +61,28 @@ describe('sortUterapiGroupSlots', () => {
     ])
   })
 
+  test('orders Claude and Codex variants by the requested tier sequence', () => {
+    const sorted = sortUterapiGroupSlots([
+      { label: 'Claude Code · 标准（稳定）' },
+      { label: 'Claude Code · 高级（稳定快速）' },
+      { label: 'Codex · 企业（稳定快速）' },
+      { label: 'Claude Code · 经济（不稳定）' },
+      { label: 'Codex · 标准（稳定）' },
+      { label: 'Claude Code · 福利（无 Fable 模型）' },
+      { label: 'Codex · 高级（稳定快速）' },
+    ])
+
+    expect(sorted.map((slot) => slot.label)).toEqual([
+      'Claude Code · 经济（不稳定）',
+      'Claude Code · 福利（无 Fable 模型）',
+      'Claude Code · 标准（稳定）',
+      'Claude Code · 高级（稳定快速）',
+      'Codex · 标准（稳定）',
+      'Codex · 高级（稳定快速）',
+      'Codex · 企业（稳定快速）',
+    ])
+  })
+
   test('falls back to the whole label when no model separator is present', () => {
     const sorted = sortUterapiGroupSlots([
       { label: 'Grok · 标准' },

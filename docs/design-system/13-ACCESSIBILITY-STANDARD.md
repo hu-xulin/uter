@@ -26,7 +26,7 @@
 
 1. 普通文字 ≥4.5:1，大号文字（≥24px 或 ≥18.66px bold）≥3:1，UI 组件边界与状态指示 ≥3:1
 2. 键盘导航：所有交互元素可 Tab 到达；浮层打开焦点移入、关闭归还、Tab 循环不逃逸
-3. Focus Visible：2px 焦点环 + 2px offset；Focus Not Obscured：Sticky Header 不得遮挡聚焦元素
+3. Focus Visible：2px 焦点环贴边、无 offset（现行兼容决策，见 §15.1）；Focus Not Obscured：Sticky Header 不得遮挡聚焦元素
 4. Screen Reader：所有控件有 Accessible Name；图标按钮有 aria-label；状态变化用 aria-live
 5. Reduced Motion：prefers-reduced-motion 下动画降至 0.01ms
 6. 高对比度模式：forced-colors: active 下保留边框与焦点可见性，不依赖背景色

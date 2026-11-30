@@ -345,6 +345,7 @@ func SetApiRouter(router *gin.Engine) {
 			ratioSyncRoute.POST("/bailian/catalog/refresh", controller.RefreshBailianCatalog)
 			ratioSyncRoute.POST("/bailian/catalog/apply", controller.ApplyBailianCatalog)
 			ratioSyncRoute.GET("/bailian/status", controller.GetBailianSyncStatus)
+			ratioSyncRoute.GET("/bailian/regions", controller.GetBailianRegions)
 		}
 		upstreamRoute := apiRouter.Group("/upstream")
 		upstreamRoute.Use(middleware.RootAuth())

@@ -238,6 +238,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/ratio_sync/preset_prices":         accessTokenScopeRule("option:read"),
 	// Uter Route 同步：读接口只读定价，run 会写渠道与模型价格。
 	"GET /api/ratio_sync/bailian/status":           accessTokenScopeRule("option:read"),
+	"GET /api/ratio_sync/bailian/regions":          accessTokenScopeRule("option:read"),
 	"POST /api/ratio_sync/bailian/catalog/apply":   accessTokenScopeRule("option:write"),
 	"POST /api/ratio_sync/bailian/catalog/refresh": accessTokenScopeRule("option:write"),
 	"POST /api/upstream/uterroute/sync":            accessTokenScopeRule("option:write"),

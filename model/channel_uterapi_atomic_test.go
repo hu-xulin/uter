@@ -62,6 +62,37 @@ func TestBatchInsertChannelsAsDisabledNeverExposesEnabledRow(t *testing.T) {
 	}
 }
 
+func TestActivateVerifiedBailianChannelRequiresActiveScopedMode(t *testing.T) {
+	setupUterAPIAtomicTestDB(t)
+
+	require.NoError(t, BatchInsertChannelsAsDisabled([]Channel{{
+		Name:   "bailian-activate-gate",
+		Type:   constant.ChannelTypeAli,
+		Key:    "local-test-key",
+		Models: "qwen-plus",
+	}}))
+
+	var stored Channel
+	require.NoError(t, DB.First(&stored, "name = ?", "bailian-activate-gate").Error)
+
+	// A pending or empty payload must never activate a Bailian channel: the
+	// activation gate is fail-closed and preserves the disabled state.
+	require.Error(t, ActivateVerifiedBailianChannel(stored.Id, `{"pricing_mode":"CHANNEL_SCOPED_PENDING"}`))
+	require.NoError(t, DB.First(&stored, "id = ?", stored.Id).Error)
+	assert.Equal(t, common.ChannelStatusUnknown, stored.Status)
+
+	require.NoError(t, ActivateVerifiedBailianChannel(stored.Id, `{"pricing_mode":"CHANNEL_SCOPED_ACTIVE"}`))
+	require.NoError(t, DB.First(&stored, "id = ?", stored.Id).Error)
+	assert.Equal(t, common.ChannelStatusEnabled, stored.Status)
+
+	var abilities []Ability
+	require.NoError(t, DB.Where("channel_id = ?", stored.Id).Find(&abilities).Error)
+	require.NotEmpty(t, abilities)
+	for _, ability := range abilities {
+		assert.True(t, ability.Enabled)
+	}
+}
+
 func TestActivateVerifiedUterAPIChannelUpdatesStatusSettingsAndAbilitiesTogether(t *testing.T) {
 	setupUterAPIAtomicTestDB(t)
 

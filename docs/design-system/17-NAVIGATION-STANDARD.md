@@ -27,7 +27,7 @@ Header / Sidebar / Collapsed Sidebar / Breadcrumb / Tabs / Navigation Item / Mob
 1. Header 高 64px（<768px 56px），背景 surface-base，底边框 1px border-divider
 2. Sidebar 展开 240px、收起 64px；导航项高 36px、圆角 md 6px、图标 16px、文字 14px/22px
 3. Active 状态：surface-sunken 背景 + brand-1 左侧 2px 指示条 + 文字 text-primary semibold
-4. Hover：surface-sunken 背景，100ms standard 过渡；Focus：2px 焦点环 + 2px offset
+4. Hover：surface-sunken 背景，100ms standard 过渡；Focus：2px 焦点环贴边、无 offset（现行兼容决策，见 §15.1）
 5. Breadcrumb：12px/18px text-secondary，分隔符 `/`，当前项 text-primary；≥1024px 显示
 6. Tabs：高度 40px，项间距 24px，Active 底部 2px brand-1 指示条；键盘左右箭头可切换
 7. Mobile Navigation：<768px 底部标签栏高 56px + 汉堡抽屉；抽屉宽 100%，焦点移入并循环

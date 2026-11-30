@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -126,6 +127,17 @@ func setUterRouteFlowOption(t *testing.T, upstream string) {
 		common.OptionMap = map[string]string{}
 	}
 	common.OptionMap[service.UterRouteUpstreamURLOption] = upstream
+	// The mock catalogue is a loopback self-hosted gateway. Authorize exactly
+	// its address and port so the production SSRF policy can run unchanged.
+	previousPolicy, policyExisted := common.OptionMap[service.UterRouteGatewayPolicyOption]
+	parsed, parseErr := url.Parse(upstream)
+	require.NoError(t, parseErr)
+	port := parsed.Port()
+	if port == "" {
+		port = "80"
+	}
+	common.OptionMap[service.UterRouteGatewayPolicyOption] = fmt.Sprintf(
+		`{"enabled":true,"allowed_cidrs":["127.0.0.1/32","::1/128"],"allowed_ports":[%s]}`, port)
 	common.OptionMapRWMutex.Unlock()
 	t.Cleanup(func() {
 		common.OptionMapRWMutex.Lock()
@@ -133,6 +145,11 @@ func setUterRouteFlowOption(t *testing.T, upstream string) {
 			common.OptionMap[service.UterRouteUpstreamURLOption] = previous
 		} else {
 			delete(common.OptionMap, service.UterRouteUpstreamURLOption)
+		}
+		if policyExisted {
+			common.OptionMap[service.UterRouteGatewayPolicyOption] = previousPolicy
+		} else {
+			delete(common.OptionMap, service.UterRouteGatewayPolicyOption)
 		}
 		common.OptionMapRWMutex.Unlock()
 	})

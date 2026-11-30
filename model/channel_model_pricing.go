@@ -1430,6 +1430,64 @@ func MarkChannelPricingNeedsReviewForModels(channelId int, modelNames []string, 
 	return updated, nil
 }
 
+// ClearChannelPricingReviewForReason removes one specific review marker after
+// the condition that raised it has been re-verified. Rows carrying other
+// reasons keep their review state, so an unrelated authorization problem is
+// never silently cleared by a successful sync for a different cause.
+func ClearChannelPricingReviewForReason(channelID int, modelNames []string, reason string) (int, error) {
+	if DB == nil || channelID <= 0 || len(modelNames) == 0 {
+		return 0, nil
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return 0, nil
+	}
+	var rows []ChannelModelPricing
+	if err := DB.Where("channel_id = ? AND model_name IN ?", channelID, modelNames).Find(&rows).Error; err != nil {
+		return 0, err
+	}
+	updated := 0
+	for i := range rows {
+		row := &rows[i]
+		view := ChannelOfficialPricing{Currency: row.Currency, Source: row.PricingSource}
+		if strings.TrimSpace(row.NormalizedPricing) != "" {
+			if err := common.UnmarshalJsonStr(row.NormalizedPricing, &view); err != nil {
+				continue
+			}
+		}
+		if !view.NeedsReview {
+			continue
+		}
+		kept := view.ReviewReasons[:0]
+		for _, existing := range view.ReviewReasons {
+			if existing != reason {
+				kept = append(kept, existing)
+			}
+		}
+		view.ReviewReasons = kept
+		view.NeedsReview = len(kept) > 0
+		encoded, err := common.Marshal(view)
+		if err != nil {
+			continue
+		}
+		row.NormalizedPricing = string(encoded)
+		if !view.NeedsReview && row.PricingStatus == ChannelPricingStatusNeedsReview {
+			row.PricingStatus = ChannelPricingStatusConfigured
+		}
+		row.UpdatedAt = time.Now().Unix()
+		row.PricingVersion = channelPricingVersion(*row)
+		if err := DB.Save(row).Error; err != nil {
+			return updated, err
+		}
+		updated++
+	}
+	if updated > 0 {
+		InvalidateChannelPricingCache()
+		InvalidatePricingCache()
+	}
+	return updated, nil
+}
+
 // ErrChannelPricingIdentityRequired marks a write whose channel/model has more
 // than one region or deployment identity. The caller must state which identity
 // it edits instead of letting "configured first" pick one.

@@ -12,6 +12,8 @@ import (
 )
 
 func TestFetchUpstreamCatalogDispatchesAdapters(t *testing.T) {
+	// httptest loopback is an explicitly authorised self-hosted fixture.
+	allowLocalBailianFixture(t)
 	uterRouteServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "/api/pricing", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")

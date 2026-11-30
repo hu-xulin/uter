@@ -114,6 +114,13 @@ func SyncUterRouteUpstream(c *gin.Context) {
 		discountGroup = service.GetUterRouteDiscountGroup(req.ChannelID)
 	}
 
+	// SSRF boundary: the configured endpoint is the only legal target. A public
+	// HTTPS endpoint is accepted directly; a private or plain-HTTP endpoint is
+	// a self-hosted gateway and needs the administrator allowlist.
+	if err := service.ValidateUterRouteFetchEndpoint(req.BaseURL); err != nil {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
 	previous := service.LoadUterRouteUpstreamSnapshot()
 	snapshot, err := service.FetchUterRouteUpstream(c.Request.Context(), req.BaseURL)
 	if err != nil {

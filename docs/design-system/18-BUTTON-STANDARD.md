@@ -30,7 +30,7 @@
 4. Secondary：surface-sunken 底 + text-primary；Outline：1px border-input + transparent 底
 5. Ghost：透明底 + text-secondary，Hover surface-sunken；Destructive：#B91C1C 底 + 白字
 6. Link：text-link 色 + 下划线仅 Hover 出现；Icon：正方形，尺寸同 4 档，图标 16px
-7. Focus：2px 焦点环 + 2px offset；Disabled：opacity 0.5 + cursor not-allowed + 不可聚焦业务动作
+7. Focus：2px 焦点环贴边、无 offset（现行兼容决策，见 §15.1）；Disabled：opacity 0.5 + cursor not-allowed + 不可聚焦业务动作
 8. Loading：文字保留 + 前置 16px Spinner（1000ms linear），按钮宽度不变，aria-busy="true"
 9. 内边距：Small 12px、Medium 16px、Large 20px、Touch 24px 横向；图标与文字间距 8px
 10. 两字按钮：渲染 label 恰好为两个汉字时，宽度响应式（随内容自适应，不设固定宽度），左右内边距各 16px，取 `--ds-button-2char-padding-x`；带图标时 `has-data-[icon]` 的 pl/pr 也取同一变量，避免左侧被压回尺寸档内边距；非两字 label 保持所在尺寸档横向内边距
