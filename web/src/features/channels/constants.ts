@@ -60,9 +60,7 @@ export const UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES: ReadonlySet<number> =
  * Expressed as a re-export (rather than `const B = A`) so dead-code analysis
  * recognises it as an intentional alias instead of a duplicate export.
  */
-export {
-  UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES as NEW_API_COMPATIBLE_CHANNEL_TYPES,
-}
+export { UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES as NEW_API_COMPATIBLE_CHANNEL_TYPES }
 
 export const CHANNEL_TYPE_TASK_PLUGIN = 61
 

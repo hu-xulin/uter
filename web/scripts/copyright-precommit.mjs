@@ -80,10 +80,16 @@ function main() {
 
   if (targets.length === 0) return
 
-  const blocked = targets.filter((filePath) => hasUnstagedChanges(filePath, root))
+  const blocked = targets.filter((filePath) =>
+    hasUnstagedChanges(filePath, root)
+  )
   if (blocked.length > 0) {
-    console.error('✗ 版权头门禁：以下文件同时存在未暂存改动，无法安全自动补头。')
-    console.error('  请先提交或暂存这些改动，再重新提交；禁止用 --no-verify 绕过。')
+    console.error(
+      '✗ 版权头门禁：以下文件同时存在未暂存改动，无法安全自动补头。'
+    )
+    console.error(
+      '  请先提交或暂存这些改动，再重新提交；禁止用 --no-verify 绕过。'
+    )
     for (const filePath of blocked) console.error(`  - ${filePath}`)
     process.exitCode = 1
     return
@@ -93,10 +99,14 @@ function main() {
     path.relative(webDir, path.join(root, filePath)).split(path.sep).join('/')
   )
 
-  const result = spawnSync(process.execPath, [fixer, '--files', ...relativePaths], {
-    cwd: webDir,
-    encoding: 'utf8',
-  })
+  const result = spawnSync(
+    process.execPath,
+    [fixer, '--files', ...relativePaths],
+    {
+      cwd: webDir,
+      encoding: 'utf8',
+    }
+  )
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.stderr) process.stderr.write(result.stderr)
   if (result.status !== 0) {
@@ -105,7 +115,9 @@ function main() {
     return
   }
 
-  const changed = targets.filter((filePath) => hasUnstagedChanges(filePath, root))
+  const changed = targets.filter((filePath) =>
+    hasUnstagedChanges(filePath, root)
+  )
   if (changed.length === 0) return
 
   git(['add', '--', ...changed], { cwd: root, stdio: 'inherit' })

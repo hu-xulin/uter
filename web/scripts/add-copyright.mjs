@@ -82,9 +82,9 @@ const filesFlagIndex = process.argv.indexOf('--files')
 function targetedFiles(rootDir) {
   if (filesFlagIndex === -1) return null
 
-  const rawPaths = process.argv.slice(filesFlagIndex + 1).filter(
-    (arg) => arg !== '--check' && !arg.startsWith('--')
-  )
+  const rawPaths = process.argv
+    .slice(filesFlagIndex + 1)
+    .filter((arg) => arg !== '--check' && !arg.startsWith('--'))
   if (rawPaths.length === 0) {
     throw new Error('--files requires at least one path')
   }
@@ -96,7 +96,9 @@ function targetedFiles(rootDir) {
       (dir) => relative === dir || relative.startsWith(`${dir}/`)
     )
     if (!inTargetDir || !SOURCE_EXTENSIONS.has(path.extname(absolute))) {
-      throw new Error(`--files path is outside src/scripts or not a source file: ${rawPath}`)
+      throw new Error(
+        `--files path is outside src/scripts or not a source file: ${rawPath}`
+      )
     }
     return absolute
   })

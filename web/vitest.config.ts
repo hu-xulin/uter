@@ -60,9 +60,6 @@ export default defineConfig({
     // 版权门禁自检必须随 bun run test 执行：历史上 add-copyright.test.mjs
     // 放在 scripts/__tests__ 却从未被 include，守卫形同虚设。
     // 仅纳入该目录：scripts/oxlint 下的测试依赖另一套运行环境，不在此配置内。
-    include: [
-      'src/**/*.{test,spec}.{ts,tsx}',
-      'scripts/__tests__/*.test.mjs',
-    ],
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/__tests__/*.test.mjs'],
   },
 })

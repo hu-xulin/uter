@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -42,7 +48,10 @@ function setupRepo() {
   mkdirSync(join(root, 'web', 'scripts'), { recursive: true })
   mkdirSync(join(root, 'web', 'src'), { recursive: true })
   copyFileSync(fixerScript, join(root, 'web', 'scripts', 'add-copyright.mjs'))
-  copyFileSync(precommitScript, join(root, 'web', 'scripts', 'copyright-precommit.mjs'))
+  copyFileSync(
+    precommitScript,
+    join(root, 'web', 'scripts', 'copyright-precommit.mjs')
+  )
 }
 
 function runGate() {
@@ -60,7 +69,10 @@ afterEach(() => {
 describe('copyright pre-commit gate', () => {
   it('adds the header to a fully staged source file and re-stages it', () => {
     setupRepo()
-    writeFileSync(join(root, 'web', 'src', 'fixture.ts'), 'export const a = 1\n')
+    writeFileSync(
+      join(root, 'web', 'src', 'fixture.ts'),
+      'export const a = 1\n'
+    )
     git(['add', '--', 'web/src/fixture.ts'])
 
     const result = runGate()
@@ -74,9 +86,15 @@ describe('copyright pre-commit gate', () => {
 
   it('blocks when a staged source file also has unstaged changes', () => {
     setupRepo()
-    writeFileSync(join(root, 'web', 'src', 'fixture.ts'), 'export const a = 1\n')
+    writeFileSync(
+      join(root, 'web', 'src', 'fixture.ts'),
+      'export const a = 1\n'
+    )
     git(['add', '--', 'web/src/fixture.ts'])
-    writeFileSync(join(root, 'web', 'src', 'fixture.ts'), 'export const a = 2\n')
+    writeFileSync(
+      join(root, 'web', 'src', 'fixture.ts'),
+      'export const a = 2\n'
+    )
 
     const result = runGate()
 

@@ -84,8 +84,6 @@ describe('channel configuration section accessible grouping (Phase 2)', () => {
 
     // Visible heading text must match the accessible name of its group.
     expect(screen.getByText('Authentication')).toBeTruthy()
-    expect(
-      screen.getByRole('group', { name: 'Authentication' })
-    ).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Authentication' })).toBeTruthy()
   })
 })

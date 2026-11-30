@@ -88,10 +88,7 @@ describe('edit change impact derivation (Phase 5 §2.4)', () => {
 describe('ChannelEditChangeSummary presentation (Phase 5 §2.5)', () => {
   test('renders changed-field summary only in editing mode', () => {
     render(
-      <ChannelEditChangeSummary
-        dirtyFields={{ base_url: true }}
-        isEditing
-      />
+      <ChannelEditChangeSummary dirtyFields={{ base_url: true }} isEditing />
     )
     expect(screen.getByText(/Changed fields: Base URL/)).toBeTruthy()
     expect(screen.getByText(/Base URL.*Verify.*Sync/s)).toBeTruthy()
@@ -110,9 +107,7 @@ describe('ChannelEditChangeSummary presentation (Phase 5 §2.5)', () => {
   })
 
   test('hidden when editing but nothing changed', () => {
-    render(
-      <ChannelEditChangeSummary dirtyFields={{}} isEditing />
-    )
+    render(<ChannelEditChangeSummary dirtyFields={{}} isEditing />)
     expect(screen.queryByText(/Changed fields/i)).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
   })

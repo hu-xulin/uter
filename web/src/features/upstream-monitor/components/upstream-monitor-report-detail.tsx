@@ -115,7 +115,7 @@ export function UpstreamMonitorReportDetail(props: Props) {
     return shell(<EmptyState title={t('No reports yet')} />)
   }
   const billingStatusLabel = (
-    status: BillingReconciliation['status'] | undefined,
+    status: BillingReconciliation['status'] | undefined
   ): string => {
     if (status === 'matched') return `${t('Verified')} · ${t('Matched')}`
     if (status === 'mismatched') return `${t('Verified')} · ≠`
@@ -302,9 +302,7 @@ export function UpstreamMonitorReportDetail(props: Props) {
                 : t('Static (upstream usage only)')}
             </p>
             <p>
-              <span className='text-muted-foreground'>
-                {t('Status')}:{' '}
-              </span>
+              <span className='text-muted-foreground'>{t('Status')}: </span>
               {billingStatusLabel(report.billing.status)}
             </p>
             <p>

@@ -20,10 +20,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 
-import {
-  deriveChangeImpacts,
-  targetLabelKey,
-} from '../lib/edit-change-impact'
+import { deriveChangeImpacts, targetLabelKey } from '../lib/edit-change-impact'
 
 type ChannelEditChangeSummaryProps = {
   dirtyFields?: Readonly<Record<string, unknown>>
@@ -37,9 +34,7 @@ type ChannelEditChangeSummaryProps = {
  * The downstream impact list is derived from the actual field dependency map;
  * fields without a known dependency are intentionally omitted.
  */
-export function ChannelEditChangeSummary(
-  props: ChannelEditChangeSummaryProps
-) {
+export function ChannelEditChangeSummary(props: ChannelEditChangeSummaryProps) {
   const { t } = useTranslation()
   const impacts = deriveChangeImpacts(props.dirtyFields)
 
@@ -51,7 +46,11 @@ export function ChannelEditChangeSummary(
     <Alert variant='warning' role='status' className='space-y-2'>
       <AlertTitle>{t('Changed Fields')}</AlertTitle>
       <AlertDescription className='space-y-2'>
-        <p>{t('Changed fields: {{fields}}', { fields: changedLabels.join(', ') })}</p>
+        <p>
+          {t('Changed fields: {{fields}}', {
+            fields: changedLabels.join(', '),
+          })}
+        </p>
         <ul className='space-y-1 text-xs'>
           {impacts.map((impact) => (
             <li key={impact.field}>
