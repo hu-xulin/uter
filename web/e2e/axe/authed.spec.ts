@@ -20,7 +20,11 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { hasVisualCredentials, loginViaApi } from '../visual/lib/login'
-import { enabledRoutes, AUTHENTICATED_ROUTES } from '../visual/lib/pages'
+import {
+  enabledRoutes,
+  AUTHENTICATED_ROUTES,
+  AUTH_GATED_PUBLIC_ROUTES,
+} from '../visual/lib/pages'
 
 /**
  * 需登录页 axe 可访问性扫描（钱包 / 控制台等核心业务页）。
@@ -48,15 +52,13 @@ const BLOCKING_IMPACTS = new Set(['critical', 'serious'])
  * 到 /sign-in，公开 axe 轨因此扫不到真实 DOM（已在该轨显式 skip）。这里用
  * 真实登录态把它们纳入鉴权轨扫描，确保定价排序按钮等真实 serious 违规
  * 能被捕获，不再假通过。
+ *
+ * 清单本身定义在 visual/lib/pages.ts 的 AUTH_GATED_PUBLIC_ROUTES，与视觉轨
+ * 共用同一份口径，避免两处各自维护导致漂移。
  */
-const AUTH_GATED_PUBLIC_ROUTES = [
-  { name: 'pricing', path: '/pricing', ready: 'main, [role="main"]' },
-  { name: 'rankings', path: '/rankings', ready: 'main, [role="main"]' },
-]
-
 const routes = [
   ...enabledRoutes(AUTHENTICATED_ROUTES),
-  ...AUTH_GATED_PUBLIC_ROUTES,
+  ...enabledRoutes(AUTH_GATED_PUBLIC_ROUTES),
 ]
 
 test('axe: 鉴权页批量扫描', async ({ page }) => {

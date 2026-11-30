@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type { APIRequestContext, Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { WEB_ROOT } from './target'
 
@@ -98,6 +98,15 @@ export async function loginViaApi(
 export async function loginViaUi(page: Page): Promise<void> {
   const { username, password } = readBusinessCredentials()
   await page.goto('/sign-in', { waitUntil: 'domcontentloaded' })
+
+  // domcontentloaded 只代表 HTML 落地，SPA 的 SignInForm 是下一帧才挂载。
+  // 曾在 React 挂载前读 getByRole('checkbox').count()，得到 0 而跳过勾选，
+  // 表单提交被法律同意校验拦截、停在 /sign-in 直到 waitForURL 30s 超时
+  // （2026-11-30 编排器 verify-e2e 的 biz_23/UI1 失败根因）。
+  // 必须等真实表单字段可见后再判断同意勾选，绝不用固定 sleep 掩盖竞态。
+  await expect(page.locator('form input[name="username"]')).toBeVisible({
+    timeout: 20_000,
+  })
 
   // 站点启用用户协议/隐私政策后，SignInForm 的 onSubmit 会先校验法律同意勾选，
   // 未勾选直接 toast 并 return，根本不发起 /api/user/login。原生 input 被

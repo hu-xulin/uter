@@ -123,6 +123,41 @@ test.afterAll(async () => {
 // 1. 三类渠道的只读契约（列表 / 详情 / 模型）
 // ---------------------------------------------------------------------------
 
+/**
+ * 创建一个临时渠道作为只读契约样本，ID 纳入 afterAll 统一清理。
+ *
+ * R1 验证的是「管理员能读取渠道列表 + 详情 + 模型」这条只读链路，样本本身
+ * 由测试自备，而非依赖生产库恰好存有某个 type=65 渠道——隔离副本是生产的
+ * 精确拷贝，本就不保证存在该渠道（历史上因此长期失败）。U4 已证明 type=65
+ * 可在隔离副本上真实创建，这里复用同一载荷。
+ */
+async function createReadSampleChannel(
+  api: APIRequestContext
+): Promise<number> {
+  const suffix = Date.now().toString(36)
+  const channel: Record<string, unknown> = {
+    name: `E2E-UterRouteRead-${suffix}`,
+    type: CHANNEL_TYPE_UTER_ROUTE,
+    key: `sk-e2e-route-read-${suffix}`,
+    models: 'gpt-6-luna',
+    group: 'default',
+    base_url: 'https://dreamrouter.ai',
+  }
+  const createRes = await api.post('/api/channel/', {
+    data: { mode: 'single', channel },
+  })
+  expect(createRes.ok()).toBeTruthy()
+  const created = await json<{ id?: number; channel_id?: number }>(createRes)
+  expect(created.success).toBe(true)
+  const newId = defined(
+    created.data?.id ?? created.data?.channel_id,
+    'created channel id'
+  )
+  expect(newId).toBeGreaterThan(0)
+  createdChannelIds.push(newId)
+  return newId
+}
+
 test('R1 隔离栈管理员可读取渠道列表，三类渠道详情字段完整', async ({
   adminApi,
 }) => {
@@ -132,11 +167,13 @@ test('R1 隔离栈管理员可读取渠道列表，三类渠道详情字段完�
   expect(list.success).toBe(true)
   expect(list.data?.items).toBeTruthy()
 
-  // 已存在的 Uter Route 渠道 65 是可读的真实样本。
-  const route = defined(
-    list.data?.items.find((c) => c.type === CHANNEL_TYPE_UTER_ROUTE),
-    '隔离副本中的 Uter Route(65) 渠道'
+  // 优先用副本里已有的真实样本；没有则由测试自备一个临时 type=65 渠道，
+  // 使这条只读契约不依赖「生产库恰好有该渠道」这一脆弱前置条件。
+  const existing = list.data?.items.find(
+    (c) => c.type === CHANNEL_TYPE_UTER_ROUTE
   )
+  const routeId = existing?.id ?? (await createReadSampleChannel(adminApi))
+  const route = { id: routeId }
   const detail = await json<{
     id: number
     type: number
