@@ -274,6 +274,12 @@ export async function createUterAPIChannels(payload: {
   model_mapping?: string
   /** Stable per-wizard key so a retried submit reuses the created channels. */
   idempotency_key?: string
+  /**
+   * Operator-visible branding for every created channel. The wizard pre-fills
+   * the group's built-in logo but lets the operator replace it; an explicitly
+   * supplied value must win over the server-side default.
+   */
+  branding?: { logo?: string; logo_dark?: string }
 }): Promise<UterAPICreateResult> {
   const res = await api.post(
     '/api/channel/uterapi',

@@ -260,6 +260,7 @@ import {
   selectPricingRowsForReadiness,
   summarizeSelectedPricingReadiness,
 } from '../../lib/pricing-readiness'
+import { getUterapiGroupBranding } from '../../lib/uterapi-branding'
 import {
   collectInvalidStatusCodeEntries,
   collectNewDisallowedStatusCodeRedirects,
@@ -652,6 +653,11 @@ export function ChannelMutateDrawer({
   // 记录每个槽位里当前密钥是否由「选择分组自动填入」写入，避免切换分组时
   // 覆盖用户手工输入；由自动填入按钮/分组选择写入时则允许随分组更新。
   const autoFilledGroupBySlot = useRef<Record<string, string>>({})
+  // Uter.api 的分组 logo 只是新建渠道的初始值。只有当前 logo 为空、或仍是
+  // 上一次按分组自动写入的值时才随分组切换；用户手工填过的 logo 永不覆盖。
+  const autoBrandingLogoRef = useRef<{ light: string; dark: string } | null>(
+    null
+  )
   const isBailianTarget =
     providerTarget?.kind === 'builtin' &&
     providerTarget.type === CHANNEL_TYPE_ALI
@@ -1297,6 +1303,20 @@ export function ChannelMutateDrawer({
         setChoosingProvider(false)
         return
       }
+      // 从 Uter.api 改选其他供应商时，撤掉上次按分组写入的初始 logo；
+      // 用户手工填的 logo 仍由下面的 untouched 判断保留。
+      if (providerTarget?.kind === 'uterapi' && target.kind !== 'uterapi') {
+        const auto = autoBrandingLogoRef.current
+        if (
+          auto &&
+          (form.getValues('branding_logo')?.trim() ?? '') === auto.light &&
+          (form.getValues('branding_logo_dark')?.trim() ?? '') === auto.dark
+        ) {
+          form.setValue('branding_logo', '', { shouldDirty: true })
+          form.setValue('branding_logo_dark', '', { shouldDirty: true })
+        }
+        autoBrandingLogoRef.current = null
+      }
       if (target.kind === 'uterapi') {
         if (isEditing) return
         form.setValue('type', CHANNEL_TYPE_NEW_API, { shouldDirty: true })
@@ -1586,6 +1606,7 @@ export function ChannelMutateDrawer({
     if (!open) {
       setModelConfiguration(null)
       form.reset(CHANNEL_FORM_DEFAULT_VALUES)
+      autoBrandingLogoRef.current = null
       loadedForm.current = null
       setProviderTarget(null)
       setChoosingProvider(true)
@@ -2029,7 +2050,37 @@ export function ChannelMutateDrawer({
       setCredentialSlots((current) =>
         current.map((row) => (row.id === slotId ? { ...row, groupName } : row))
       )
-      if (index === 0) setUterapiGroupName(groupName)
+      if (index === 0) {
+        setUterapiGroupName(groupName)
+        const selectedGroupKey = uterapiGroupSlots.find(
+          (slot) => slot.name === groupName
+        )?.group
+        const branding = selectedGroupKey
+          ? getUterapiGroupBranding(selectedGroupKey)
+          : null
+        const light = form.getValues('branding_logo')?.trim() ?? ''
+        const dark = form.getValues('branding_logo_dark')?.trim() ?? ''
+        const auto = autoBrandingLogoRef.current
+        // 只有从未填过、或仍是本向导上一次按分组写入的值时才更新，绝不覆盖手填。
+        const stillAutoOwned = auto
+          ? light === auto.light && dark === auto.dark
+          : !light && !dark
+        if (stillAutoOwned) {
+          const nextLight = branding?.logo ?? ''
+          const nextDark = branding?.logoDark ?? ''
+          form.setValue('branding_logo', nextLight, {
+            shouldDirty: true,
+            shouldValidate: true,
+          })
+          form.setValue('branding_logo_dark', nextDark, {
+            shouldDirty: true,
+            shouldValidate: true,
+          })
+          autoBrandingLogoRef.current = branding
+            ? { light: nextLight, dark: nextDark }
+            : null
+        }
+      }
 
       const group = uterapiGroupSlots.find(
         (slot) => slot.name === groupName
@@ -2959,6 +3010,21 @@ export function ChannelMutateDrawer({
           setConfigurationSection('connection')
           return
         }
+        // Only an operator-edited branding is sent: otherwise each slot keeps
+        // its own group's built-in logo on the backend (a batch can mix Claude
+        // and Codex groups). Explicit empty strings are kept so clearing a logo
+        // in the editor also survives creation.
+        const operatorBranding = (() => {
+          const light = data.branding_logo?.trim() ?? ''
+          const dark = data.branding_logo_dark?.trim() ?? ''
+          const auto = autoBrandingLogoRef.current
+          const untouched = auto
+            ? light === auto.light && dark === auto.dark
+            : !light && !dark
+          return untouched
+            ? undefined
+            : { logo: light, logo_dark: dark }
+        })()
         try {
           const response = await createUterAPIChannels({
             slots: built.slots,
@@ -2968,6 +3034,7 @@ export function ChannelMutateDrawer({
             // Same stable key the draft flow uses: a retried submit must reuse
             // the channels created by the first attempt, never duplicate them.
             idempotency_key: draftIdempotencyKeyRef.current ?? undefined,
+            branding: operatorBranding,
           })
           const created = response.data?.created ?? 0
           // The create endpoint answers with a business-level ApiError

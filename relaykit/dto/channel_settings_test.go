@@ -747,10 +747,21 @@ func TestChannelBrandingValidation(t *testing.T) {
 	if err := valid.Validate(); err != nil {
 		t.Fatalf("valid branding rejected: %v", err)
 	}
+	for _, logo := range []string{
+		ChannelBrandingLogoClaudeLight, ChannelBrandingLogoClaudeDark,
+		ChannelBrandingLogoOpenAILight, ChannelBrandingLogoOpenAIDark,
+	} {
+		builtin := ChannelBranding{Logo: logo, LogoDark: logo}
+		if err := builtin.Validate(); err != nil {
+			t.Fatalf("built-in branding %q rejected: %v", logo, err)
+		}
+	}
 	for name, branding := range map[string]ChannelBranding{
-		"long name":  {DisplayName: strings.Repeat("x", 51)},
-		"bad scheme": {Logo: "javascript:alert(1)"},
-		"no host":    {Logo: "https:///logo.svg"},
+		"long name":         {DisplayName: strings.Repeat("x", 51)},
+		"bad scheme":        {Logo: "javascript:alert(1)"},
+		"no host":           {Logo: "https:///logo.svg"},
+		"unknown local":     {Logo: "/brand-logos/unknown.png"},
+		"relative nonasset": {Logo: "/etc/passwd"},
 	} {
 		if err := branding.Validate(); err == nil {
 			t.Fatalf("%s branding must be rejected", name)

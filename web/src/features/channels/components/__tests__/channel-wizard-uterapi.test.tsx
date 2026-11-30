@@ -669,3 +669,51 @@ test('Uter.api 自动填入按钮位于身份验证区，点击后只填入 API 
     expect.anything()
   )
 })
+
+// ── 品牌 Logo：分组选择预填内置初始值，且不覆盖手填 ──────────────
+
+test('Uter.api 选择 Claude 分组后品牌编辑区预填内置 logo', async () => {
+  const user = userEvent.setup()
+  await pickUterApi(user)
+  await pickGroup(user, 'Claude Standard')
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+
+  expect(screen.getByLabelText('Logo image')).toHaveValue(
+    '/brand-logos/claude-light.png'
+  )
+  expect(screen.getByLabelText('Dark logo image')).toHaveValue(
+    '/brand-logos/claude-dark.png'
+  )
+})
+
+test('Uter.api 切换分组时更新预填 logo，但保留手工填写的 logo', async () => {
+  mocks = setupWizardApiMocks({
+    groups: [
+      { key: 'Claude-max', name: 'Claude Standard', ratio: 2.5 },
+      { key: 'Codex Pro', name: 'Codex Standard', ratio: 0.4 },
+    ],
+  })
+  const user = userEvent.setup()
+  await pickUterApi(user)
+  await pickGroup(user, 'Claude Standard')
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  expect(screen.getByLabelText('Logo image')).toHaveValue(
+    '/brand-logos/claude-light.png'
+  )
+
+  // 操作者手填的 logo 在切换分组后必须保留。
+  await user.clear(screen.getByLabelText('Logo image'))
+  await user.type(
+    screen.getByLabelText('Logo image'),
+    'https://cdn.example/custom.png'
+  )
+  await user.click(screen.getByRole('tab', { name: /Connect channel/ }))
+  await pickGroup(user, 'Codex Standard')
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+
+  expect(screen.getByLabelText('Logo image')).toHaveValue(
+    'https://cdn.example/custom.png'
+  )
+})

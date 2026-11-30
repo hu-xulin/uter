@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -424,4 +425,87 @@ func TestResolveUterAPICreateSlotsUsesSavedGroupMode(t *testing.T) {
 			Mode: "multi_to_single", Strategy: constant.MultiKeyModePolling,
 		},
 	}, resolved)
+}
+
+func TestUterapiBrandingForGroup(t *testing.T) {
+	claude := &dto.ChannelBranding{
+		Logo:     dto.ChannelBrandingLogoClaudeLight,
+		LogoDark: dto.ChannelBrandingLogoClaudeDark,
+	}
+	openai := &dto.ChannelBranding{
+		Logo:     dto.ChannelBrandingLogoOpenAILight,
+		LogoDark: dto.ChannelBrandingLogoOpenAIDark,
+	}
+	for _, group := range []string{"Claude-max", "Claude-kiro", "CLAUDE Code · 标准"} {
+		assert.Equal(t, claude, uterapiBrandingForGroup(group), group)
+	}
+	for _, group := range []string{"Codex Pro", "codex-企业稳定", "CODEX · 标准"} {
+		assert.Equal(t, openai, uterapiBrandingForGroup(group), group)
+	}
+	for _, group := range []string{"", "  ", "Grok", "Gemini", "Claude-Codex 混合", "生图"} {
+		assert.Nil(t, uterapiBrandingForGroup(group), group)
+	}
+}
+
+func TestCreateUterAPIChannelsPersistsGroupBranding(t *testing.T) {
+	setupUterAPIRecipeDB(t)
+	newUterAPISlotServer(t)
+
+	recorder := runUterAPICreate(t, `{"slots":[
+		{"name":"Uter.api-claude-brand","group":"Claude-max","keys":["claude-key"]},
+		{"name":"Uter.api-codex-brand","group":"Codex Pro","keys":["codex-key"]}
+	],"group":"default"}`)
+
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	assert.Contains(t, recorder.Body.String(), `"created":2`)
+
+	all, err := model.GetAllChannels(0, 100, true, true)
+	require.NoError(t, err)
+	byName := map[string]*model.Channel{}
+	for _, ch := range all {
+		byName[ch.Name] = ch
+	}
+	claude := byName["Uter.api-claude-brand"]
+	codex := byName["Uter.api-codex-brand"]
+	require.NotNil(t, claude)
+	require.NotNil(t, codex)
+
+	claudeBranding := claude.GetOtherSettings().Branding
+	require.NotNil(t, claudeBranding)
+	assert.Equal(t, dto.ChannelBrandingLogoClaudeLight, claudeBranding.Logo)
+	assert.Equal(t, dto.ChannelBrandingLogoClaudeDark, claudeBranding.LogoDark)
+
+	codexBranding := codex.GetOtherSettings().Branding
+	require.NotNil(t, codexBranding)
+	assert.Equal(t, dto.ChannelBrandingLogoOpenAILight, codexBranding.Logo)
+	assert.Equal(t, dto.ChannelBrandingLogoOpenAIDark, codexBranding.LogoDark)
+}
+
+func TestCreateUterAPIChannelsOperatorBrandingWins(t *testing.T) {
+	setupUterAPIRecipeDB(t)
+	newUterAPISlotServer(t)
+
+	customLight := "https://cdn.example/custom-light.png"
+	customDark := "https://cdn.example/custom-dark.png"
+	body, err := json.Marshal(map[string]any{
+		"slots": []map[string]any{
+			{"name": "Uter.api-custom-brand", "group": "Codex Pro", "keys": []string{"codex-key"}},
+		},
+		"group": "default",
+		"branding": map[string]string{
+			"logo":      customLight,
+			"logo_dark": customDark,
+		},
+	})
+	require.NoError(t, err)
+	recorder := runUterAPICreate(t, string(body))
+
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	all, err := model.GetAllChannels(0, 100, true, true)
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	branding := all[0].GetOtherSettings().Branding
+	require.NotNil(t, branding)
+	assert.Equal(t, customLight, branding.Logo)
+	assert.Equal(t, customDark, branding.LogoDark)
 }

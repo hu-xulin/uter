@@ -145,6 +145,25 @@ const (
 	channelBrandingLogoMax = 700 * 1024
 )
 
+// Built-in channel brand logos shipped in web/public/brand-logos. They are the
+// only relative logo paths accepted: every other logo must stay an http(s) URL
+// or an image data URL. Keeping an exact allowlist means a stored value cannot
+// point at arbitrary site paths, while the managed Uter.api create flow can
+// persist a stable, host-independent asset reference.
+const (
+	ChannelBrandingLogoClaudeLight = "/brand-logos/claude-light.png"
+	ChannelBrandingLogoClaudeDark  = "/brand-logos/claude-dark.png"
+	ChannelBrandingLogoOpenAILight = "/brand-logos/openai-light.png"
+	ChannelBrandingLogoOpenAIDark  = "/brand-logos/openai-dark.png"
+)
+
+var builtinChannelBrandingLogos = map[string]struct{}{
+	ChannelBrandingLogoClaudeLight: {},
+	ChannelBrandingLogoClaudeDark:  {},
+	ChannelBrandingLogoOpenAILight: {},
+	ChannelBrandingLogoOpenAIDark:  {},
+}
+
 func (b *ChannelBranding) Validate() error {
 	if b == nil {
 		return nil
@@ -159,6 +178,9 @@ func (b *ChannelBranding) Validate() error {
 		}
 		if len(logo) > channelBrandingLogoMax {
 			return fmt.Errorf("branding logo exceeds %d bytes", channelBrandingLogoMax)
+		}
+		if _, builtin := builtinChannelBrandingLogos[logo]; builtin {
+			continue
 		}
 		if strings.HasPrefix(logo, "data:image/") {
 			continue

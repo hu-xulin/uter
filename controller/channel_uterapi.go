@@ -45,12 +45,41 @@ type uterapiKeySlot struct {
 // uterapiCreateRequest carries one entry per upstream billing group. Each group
 // has its own key(s) because uterapi binds a key to exactly one group.
 type uterapiCreateRequest struct {
-	Slots          []uterapiKeySlot `json:"slots"`
-	Group          string           `json:"group"`
-	Status         int              `json:"status"`
-	Models         string           `json:"models"`
-	ModelMapping   string           `json:"model_mapping"`
-	IdempotencyKey string           `json:"idempotency_key"`
+	Slots          []uterapiKeySlot     `json:"slots"`
+	Group          string               `json:"group"`
+	Status         int                  `json:"status"`
+	Models         string               `json:"models"`
+	ModelMapping   string               `json:"model_mapping"`
+	IdempotencyKey string               `json:"idempotency_key"`
+	Branding       *dto.ChannelBranding `json:"branding,omitempty"`
+}
+
+// uterapiBrandingForGroup resolves the built-in channel logo pair for a Uter.api
+// billing group. Matching is deliberately narrow: only an unambiguous Claude or
+// Codex family gets a default logo, every other group keeps the generic channel
+// icon, and an ambiguous label never silently picks one family. These are
+// initial values for a newly created channel; an operator can always replace
+// them through the normal channel branding editor.
+func uterapiBrandingForGroup(group string) *dto.ChannelBranding {
+	normalized := strings.ToLower(strings.TrimSpace(group))
+	if normalized == "" {
+		return nil
+	}
+	isClaude := strings.Contains(normalized, "claude")
+	isCodex := strings.Contains(normalized, "codex")
+	if isClaude == isCodex {
+		return nil
+	}
+	if isClaude {
+		return &dto.ChannelBranding{
+			Logo:     dto.ChannelBrandingLogoClaudeLight,
+			LogoDark: dto.ChannelBrandingLogoClaudeDark,
+		}
+	}
+	return &dto.ChannelBranding{
+		Logo:     dto.ChannelBrandingLogoOpenAILight,
+		LogoDark: dto.ChannelBrandingLogoOpenAIDark,
+	}
 }
 
 // findUterAPIIdempotentChannels returns channels previously created by the same
@@ -311,7 +340,17 @@ func CreateUterAPIChannels(c *gin.Context) {
 				channel.ChannelInfo.MultiKeyMode = constant.MultiKeyModePolling
 			}
 		}
+		// 分组家族只提供新建初始值：向导里操作者手填（或清空）过的 logo 优先。
+		// 手填值整体成对使用，避免把 A 组默认浅色与 B 组默认深色拼在一起。
+		branding := uterapiBrandingForGroup(upstreamGroup)
+		if req.Branding != nil {
+			branding = &dto.ChannelBranding{
+				Logo:     req.Branding.Logo,
+				LogoDark: req.Branding.LogoDark,
+			}
+		}
 		channelSettings := dto.ChannelOtherSettings{
+			Branding: branding,
 			// Persist the create idempotency key on every channel produced by this
 			// request so a retry can reclaim the whole batch atomically by key.
 			CreateIdempotencyKey: strings.TrimSpace(req.IdempotencyKey),
