@@ -28,7 +28,11 @@ export function ChannelAuthSection(props: ChannelAuthSectionProps) {
   const { t } = useTranslation()
 
   return (
-    <div className='border-border/60 flex flex-col gap-3 border-t pt-4'>
+    <div
+      role='group'
+      aria-label={t('Authentication')}
+      className='border-border/60 flex flex-col gap-3 border-t pt-4'
+    >
       <div className='flex items-center gap-2'>
         <KeyRound
           className='text-muted-foreground h-4 w-4'

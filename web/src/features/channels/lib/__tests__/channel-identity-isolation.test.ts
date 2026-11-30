@@ -48,8 +48,14 @@ describe('channel identity isolation: relay task-plugin set', () => {
   })
 
   test('semantic set excludes Bailian and ordinary OpenAI-compatible channels', () => {
-    assert.equal(UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(CHANNEL_TYPE_ALI), false)
-    assert.equal(UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(CHANNEL_TYPE_OPENAI), false)
+    assert.equal(
+      UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(CHANNEL_TYPE_ALI),
+      false
+    )
+    assert.equal(
+      UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(CHANNEL_TYPE_OPENAI),
+      false
+    )
   })
 
   test('legacy export remains an alias so existing imports keep working', () => {

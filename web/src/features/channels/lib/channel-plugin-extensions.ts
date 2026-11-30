@@ -57,7 +57,9 @@ export function readTaskExtendPluginKeys(
     | null
     | undefined
 ): string[] {
-  if (!UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(channelType) || !setting) return []
+  if (!UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(channelType) || !setting) {
+    return []
+  }
   const keys = Array.isArray(setting.task_extend_plugin_keys)
     ? setting.task_extend_plugin_keys.filter(
         (key): key is string => typeof key === 'string' && key.trim() !== ''

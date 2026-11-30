@@ -48,20 +48,21 @@ export const CHANNEL_TYPE_NEW_API = CHANNEL_TYPE_UTER_API
  * never mistake it as permission to route these custom channels through the
  * New API catalogue or /api/pricing endpoints.
  */
-export const UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES: ReadonlySet<number> = new Set([
-  CHANNEL_TYPE_UTER,
-  CHANNEL_TYPE_UTER_API,
-  CHANNEL_TYPE_UTER_ROUTE,
-])
+export const UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES: ReadonlySet<number> =
+  new Set([CHANNEL_TYPE_UTER, CHANNEL_TYPE_UTER_API, CHANNEL_TYPE_UTER_ROUTE])
 
 /**
  * @deprecated Use UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES. The old name incorrectly
  * implies Uter.api and Uter Route are New API channels; they are Uter-owned
  * custom channels with dedicated catalogue and pricing logic. Kept as an alias
  * so any outstanding imports keep working.
+ *
+ * Expressed as a re-export (rather than `const B = A`) so dead-code analysis
+ * recognises it as an intentional alias instead of a duplicate export.
  */
-export const NEW_API_COMPATIBLE_CHANNEL_TYPES: ReadonlySet<number> =
-  UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES
+export {
+  UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES as NEW_API_COMPATIBLE_CHANNEL_TYPES,
+}
 
 export const CHANNEL_TYPE_TASK_PLUGIN = 61
 

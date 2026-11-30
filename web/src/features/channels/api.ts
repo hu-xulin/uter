@@ -272,6 +272,8 @@ export async function createUterAPIChannels(payload: {
   models?: string
   /** Redirect mapping that turns those aliases into upstream model names. */
   model_mapping?: string
+  /** Stable per-wizard key so a retried submit reuses the created channels. */
+  idempotency_key?: string
 }): Promise<UterAPICreateResult> {
   const res = await api.post(
     '/api/channel/uterapi',

@@ -2958,6 +2958,9 @@ export function ChannelMutateDrawer({
             group: (data.group ?? []).join(',') || 'default',
             models: data.models ?? '',
             model_mapping: data.model_mapping ?? '',
+            // Same stable key the draft flow uses: a retried submit must reuse
+            // the channels created by the first attempt, never duplicate them.
+            idempotency_key: draftIdempotencyKeyRef.current ?? undefined,
           })
           const created = response.data?.created ?? 0
           // The create endpoint answers with a business-level ApiError

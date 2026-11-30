@@ -60,10 +60,18 @@ export const sideDrawerSwitchItemClassName = (className?: string) =>
 export function SideDrawerSection(props: {
   children: ReactNode
   className?: string
+  // Optional accessible-name wiring: pass the id of this section's heading
+  // so the <section> is exposed as a named region to assistive technology.
+  ariaLabelledBy?: string
 }) {
   return createElement(
     'section',
-    { className: sideDrawerSectionClassName(props.className) },
+    {
+      className: sideDrawerSectionClassName(props.className),
+      ...(props.ariaLabelledBy
+        ? { 'aria-labelledby': props.ariaLabelledBy }
+        : {}),
+    },
     props.children
   )
 }
@@ -74,6 +82,9 @@ export function SideDrawerSectionHeader(props: {
   icon?: ReactNode
   iconTone?: IconBadgeTone
   className?: string
+  // Optional id placed on the <h3> so SideDrawerSection can reference it
+  // via aria-labelledby. Absent by default to preserve existing callers.
+  headingId?: string
 }) {
   return createElement(
     'div',
@@ -88,7 +99,14 @@ export function SideDrawerSectionHeader(props: {
     createElement(
       'div',
       { className: 'min-w-0 flex-1' },
-      createElement('h3', { className: 'text-lg font-semibold' }, props.title),
+      createElement(
+        'h3',
+        {
+          className: 'text-lg font-semibold',
+          ...(props.headingId ? { id: props.headingId } : {}),
+        },
+        props.title
+      ),
       props.description
         ? createElement(
             'p',
