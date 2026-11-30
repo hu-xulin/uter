@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import i18next from 'i18next'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -83,6 +84,160 @@ test('enabling a never-saved schedule submits valid defaults instead of empty ba
   expect(body.basis).toBe('official')
   expect(body.mode).toBe('multiply')
   expect(body.value).toBe(0.6)
+})
+
+test('model count defaults to the manual selection boundary', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        channel_id: 7,
+        enabled: false,
+        schedule: {
+          enabled: false,
+          basis: '',
+          mode: '',
+          value: 0,
+          apply_on_sync: false,
+          interval_minutes: 0,
+          review_mode: '',
+          threshold_percent: 0,
+          model_sync_interval_minutes: 0,
+          official_sync_interval_minutes: 0,
+          channel_sync_interval_minutes: 0,
+          model_list_mode: '',
+        },
+      },
+    },
+  })
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: true, data: {} },
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingScheduleSection channelId={7} />
+    </QueryClientProvider>
+  )
+
+  expect(
+    screen.getByRole('combobox', { name: 'Model count' })
+  ).toHaveTextContent('Keep manually selected models')
+
+  await user.click(screen.getByRole('button', { name: 'Save schedule' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  const [, body] = put.mock.calls[0] as [string, Record<string, unknown>]
+  expect(body.model_list_mode).toBe('manual')
+})
+
+test('model count renders a localized label instead of the raw enum value', async () => {
+  i18next.addResourceBundle(
+    'zh',
+    'translation',
+    {
+      'Model count': '大模型数量',
+      'Keep manually selected models': '跟手动选择保持一致',
+      'Keep in sync with upstream': '跟上游渠道保持一致',
+    },
+    true,
+    true
+  )
+  await i18next.changeLanguage('zh')
+  try {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          channel_id: 7,
+          enabled: false,
+          schedule: {
+            enabled: false,
+            basis: '',
+            mode: '',
+            value: 0,
+            apply_on_sync: false,
+            interval_minutes: 0,
+            review_mode: '',
+            threshold_percent: 0,
+            model_sync_interval_minutes: 0,
+            official_sync_interval_minutes: 0,
+            channel_sync_interval_minutes: 0,
+            model_list_mode: '',
+          },
+        },
+      },
+    })
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <ChannelPricingScheduleSection channelId={7} />
+      </QueryClientProvider>
+    )
+
+    const combobox = await screen.findByRole('combobox', {
+      name: '大模型数量',
+    })
+    expect(combobox).toHaveTextContent('跟手动选择保持一致')
+    expect(combobox).not.toHaveTextContent('manual')
+  } finally {
+    await i18next.changeLanguage('en')
+  }
+})
+
+test('model count can opt in to mirroring the upstream model list', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        channel_id: 7,
+        enabled: true,
+        schedule: {
+          enabled: true,
+          basis: 'official',
+          mode: 'multiply',
+          value: 0.6,
+          apply_on_sync: true,
+          interval_minutes: 5,
+          review_mode: 'auto',
+          threshold_percent: 20,
+          model_sync_interval_minutes: 360,
+          official_sync_interval_minutes: 10,
+          channel_sync_interval_minutes: 10,
+          model_list_mode: 'manual',
+        },
+      },
+    },
+  })
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: true, data: {} },
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingScheduleSection channelId={7} />
+    </QueryClientProvider>
+  )
+
+  await user.click(screen.getByRole('combobox', { name: 'Model count' }))
+  await user.click(
+    screen.getByRole('option', { name: 'Keep in sync with upstream' })
+  )
+  await user.click(screen.getByRole('button', { name: 'Save schedule' }))
+
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  const [, body] = put.mock.calls[0] as [string, Record<string, unknown>]
+  expect(body.model_list_mode).toBe('upstream')
 })
 
 test('update now runs one immediate update for the selected channel', async () => {

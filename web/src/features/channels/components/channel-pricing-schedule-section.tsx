@@ -25,6 +25,13 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { handleServerError } from '@/lib/handle-server-error'
 
@@ -47,6 +54,7 @@ const defaultSchedule: ChannelPricingSchedule = {
   model_sync_interval_minutes: 360,
   official_sync_interval_minutes: 1440,
   channel_sync_interval_minutes: 60,
+  model_list_mode: 'manual',
 }
 
 // A channel that never saved a cadence is read back as a zero-value struct
@@ -77,6 +85,13 @@ function intervalValid(text: string): boolean {
   if (trimmed === '') return false
   const value = Number(trimmed)
   return Number.isInteger(value) && value >= 0
+}
+
+// Unknown/legacy values keep the safe manual boundary.
+function modelListMode(
+  mode: ChannelPricingSchedule['model_list_mode'] | undefined
+) {
+  return mode === 'upstream' ? 'upstream' : 'manual'
 }
 
 type ChannelPricingScheduleSectionProps = {
@@ -195,6 +210,42 @@ export function ChannelPricingScheduleSection(
               {t('Refresh upstream data automatically.')}
             </p>
           </div>
+        </div>
+
+        <div className='space-y-1.5 sm:col-span-2 xl:col-span-4'>
+          <Label htmlFor='schedule-model-list-mode'>{t('Model count')}</Label>
+          <Select
+            value={modelListMode(schedule.model_list_mode)}
+            onValueChange={(value) =>
+              setSchedule((current) => ({
+                ...current,
+                model_list_mode:
+                  value as ChannelPricingSchedule['model_list_mode'],
+              }))
+            }
+            disabled={disabled}
+          >
+            <SelectTrigger id='schedule-model-list-mode' className='w-full'>
+              <SelectValue>
+                {modelListMode(schedule.model_list_mode) === 'upstream'
+                  ? t('Keep in sync with upstream')
+                  : t('Keep manually selected models')}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value='manual'>
+                {t('Keep manually selected models')}
+              </SelectItem>
+              <SelectItem value='upstream'>
+                {t('Keep in sync with upstream')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className='text-muted-foreground text-sm'>
+            {t(
+              'Manual selection only refreshes prices and status for the models you chose; upstream sync adds and removes models when the upstream list changes.'
+            )}
+          </p>
         </div>
 
         <div className='space-y-1.5'>
