@@ -17,7 +17,7 @@
 
 ## 设计系统约束
 
-UDS 8.0.0 文档集：PRESENT / ACCEPTANCE_READY / accepted=false; --ds-* bridge 由 TOKEN-MANIFEST 派生；UDS 3.0 runtime compatibility boundary 保留至项目所有者明确授权迁移且迁移证据验证完成，不以已删除的 COMPAT/MIGRATION 文件推断退役；web/AGENTS.md：存在。
+UDS 8.0.0 文档集：PRESENT / ACCEPTANCE_READY / accepted=false; --ds-* bridge 由 TOKEN-MANIFEST 派生；UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获授权并完成验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行，不以已删除的 COMPAT/MIGRATION 文件推断现行范围；web/AGENTS.md：存在。
 
 ## 结论
 

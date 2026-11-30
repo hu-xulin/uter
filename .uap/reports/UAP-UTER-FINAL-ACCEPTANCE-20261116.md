@@ -2,7 +2,7 @@
 
 > **HISTORICAL / NOT CURRENT ACCEPTANCE EVIDENCE — 2026-11-17**
 >
-> This report is a prior-head snapshot and is not valid evidence for the current main HEAD. Its §9 statements that the UDS 3.0 runtime compatibility boundary was retired and that `COMPAT-MAP.json` verified all migration batches are superseded by [ADR-0002](../../docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md). The UDS 3.0 runtime compatibility boundary remains preserved until explicit project-owner authorization and verified current-HEAD migration. Do not reuse this report for current UAP acceptance.
+> This report is a prior-head snapshot and is not valid evidence for the current main HEAD. Its §9 statements that the UDS 3.0 runtime compatibility boundary was retired and that `COMPAT-MAP.json` verified all migration batches were historically disputed via [ADR-0002](../../docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md). That dispute is now closed: the project owner authorized retirement on 2026-11-25 and current-HEAD behavior/visual/compatibility verification passed (`RETIREMENT=EXECUTED`, `docs/design-system/audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md`); all UI follows UDS 8.0.0. This report's historical conclusions are unchanged, but its boundary status is superseded by that evidence. Do not reuse this report for current UAP acceptance.
 
 
 - 报告生成时间：2026-11-16（Asia/Shanghai）
