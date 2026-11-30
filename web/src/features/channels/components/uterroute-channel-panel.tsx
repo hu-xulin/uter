@@ -243,7 +243,9 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
             />
             {t('Sync Uter Route catalog')}
           </Button>
-          <Badge variant={syncStatusVariant}>{syncStatusLabel}</Badge>
+          <Badge variant={syncStatusVariant} role='status'>
+            {syncStatusLabel}
+          </Badge>
 
           {snapshot?.synced && summary ? (
             <span className='text-muted-foreground text-sm'>
@@ -264,7 +266,8 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
               {t('Synced at')}: {localizedFetchedAt}
             </span>
             <span>
-              {t('Price basis')}: {t(summary.price_basis)}
+              {t('Price basis')}:{' '}
+              {summary.price_basis ? t(summary.price_basis) : t('Unknown')}
             </span>
           </div>
         ) : (

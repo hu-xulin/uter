@@ -102,9 +102,7 @@ describe('Uter Route sync status accessible feedback (Phase 3)', () => {
     renderPanel()
     await screen.findByText(/2 models/)
     // Ratio basis unknown must never render as a bare "Price basis:" with no value.
-    // t('Unknown pricing basis') resolves to the key itself in this suite.
-    expect(
-      screen.getByText(/Price basis:.*Unknown pricing basis/)
-    ).toBeTruthy()
+    // The reused 'Unknown' key resolves to itself under the real i18n instance.
+    expect(screen.getByText(/Price basis:.*Unknown/)).toBeTruthy()
   })
 })

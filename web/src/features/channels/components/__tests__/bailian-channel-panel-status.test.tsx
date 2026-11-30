@@ -154,3 +154,12 @@ test('status request carries channel id so channels do not share state', async (
   renderPanel(88)
   await waitFor(() => expect(requestedChannelIds).toContain(88))
 })
+
+test('sync status is exposed as a live status region', async () => {
+  statusPayload = {
+    post_create: { channel_id: 88, state: 'SUCCESS', steps: {} },
+  }
+  renderPanel(88)
+  const status = await screen.findByRole('status')
+  expect(status.textContent?.length).toBeGreaterThan(0)
+})

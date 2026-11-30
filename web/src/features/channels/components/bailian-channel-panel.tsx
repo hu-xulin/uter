@@ -484,7 +484,9 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
               <Sparkles className='size-4' />
               {t('Apply catalog metadata')}
             </Button>
-            <Badge variant={bailianSyncVariant}>{bailianSyncLabel}</Badge>
+            <Badge variant={bailianSyncVariant} role='status'>
+              {bailianSyncLabel}
+            </Badge>
           </div>
           {syncFailureDetail ? (
             <p className='text-destructive text-sm' role='alert'>
