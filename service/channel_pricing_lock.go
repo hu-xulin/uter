@@ -31,6 +31,12 @@ import (
 // sync lock. Callers must skip this run rather than write a competing catalog.
 var ErrPricingSyncInProgress = errors.New("channel pricing sync is already running")
 
+// ErrChannelPricingLockUnavailable means the durable lock backend is missing.
+// Syncs MUST fail closed in this state: returning "acquired" without a real
+// cross-instance lock lets two gateway instances write competing price rows,
+// and a stale task can overwrite the current authorization's prices.
+var ErrChannelPricingLockUnavailable = errors.New("channel pricing sync lock backend unavailable")
+
 const channelPricingSyncLockTTL = 10 * time.Minute
 
 // AcquireChannelPricingSyncLock is the exported form used by controller-level
@@ -42,8 +48,14 @@ func AcquireChannelPricingSyncLock(channelID int) (func(), bool, error) {
 // acquireChannelPricingSyncLock claims the cross-instance lock for one channel.
 // The returned release function is safe to call only when acquired is true.
 func acquireChannelPricingSyncLock(channelID int) (func(), bool, error) {
-	if channelID <= 0 || model.DB == nil || !model.DB.Migrator().HasTable(&model.SystemTaskLock{}) {
-		return func() {}, true, nil
+	if channelID <= 0 {
+		return nil, false, fmt.Errorf("%w: invalid channel id %d", ErrChannelPricingLockUnavailable, channelID)
+	}
+	if model.DB == nil {
+		return nil, false, fmt.Errorf("%w: database is nil", ErrChannelPricingLockUnavailable)
+	}
+	if !model.DB.Migrator().HasTable(&model.SystemTaskLock{}) {
+		return nil, false, fmt.Errorf("%w: system_task_locks table missing", ErrChannelPricingLockUnavailable)
 	}
 	owner, err := common.GenerateRandomCharsKey(16)
 	if err != nil {

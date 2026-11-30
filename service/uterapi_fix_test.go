@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/glebarez/sqlite"
+	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -396,6 +398,19 @@ func TestPreviewUterAPIPriceCatalogUsesAuthenticatedCatalogWhenKeysProvided(t *t
 
 func TestRunUterAPIUpstreamSyncOnceRefreshesStalePrices(t *testing.T) {
 	db := setupUterAPIFixDB(t)
+	// The cross-instance sync lock now fails closed without Redis. Supply a
+	// real (in-process) Redis so this test exercises the production path
+	// instead of relying on the old fail-open behaviour.
+	model.WaitCacheSyncForTest()
+	redisServer := miniredis.RunT(t)
+	prevEnabled, prevRDB := common.RedisEnabled, common.RDB
+	common.RedisEnabled = true
+	common.RDB = redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
+	t.Cleanup(func() {
+		model.WaitCacheSyncForTest()
+		common.RedisEnabled = prevEnabled
+		common.RDB = prevRDB
+	})
 	server := newUterAPIFixServer(t,
 		map[string]string{"sk-fix": uterAPIFixPricing},
 		map[string][]string{"sk-fix": {"model-a"}},
