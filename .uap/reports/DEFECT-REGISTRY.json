@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generated_at": "2026-11-27T11:13:12.981Z",
+  "generated_at": "2026-11-30T06:30:39.084Z",
   "defects": [
     {
       "id": "UAP-DEFECT-0001",
@@ -162,6 +162,69 @@
       "evidence_refs": [],
       "resolution": "root cause no longer reproduces: development.dependency_integrity PASS on the fresh validation run",
       "closed_at": "2026-11-24T07:46:03.310Z"
+    },
+    {
+      "id": "UAP-DEFECT-0008",
+      "dedupe_key": "validator_architecture.adr_integrity|",
+      "title": "architecture.adr_integrity: FAIL",
+      "severity": "P1",
+      "domain": "quality",
+      "root_cause": "architecture.adr_integrity 实检: decision_records=PASS(ADR 索引条目=2; ID 唯一=true; frontmatter ID/status/date 与索引一致=true; Accepted ADR 至少引用 2 个真实文件=true; 规范含 ADR/背景/备选方案/状态=true); decision_traceability=FAIL(依赖标准 UAP-02-001 文件存在=true; ADR 索引/文件/frontmatter 一致=true; Accepted ADR 代码/文档引用存在=true; go.mod/web/package.json 存在=true; 当前 UDS 总纲+Manifest+正式报告为 ACCEPTANCE_READY/accepted=false=true; ADR-0002 已记录 3.0 runtime compatibility boundary 退役授权=false) | registryIntegrity 37/37 checks / 0 findings | evidence_refs 13415 个 | 解析 ADR 索引与 frontmatter、验证唯一 ID/状态/日期、Accepted 决策的真实文件引用及 UDS 当前验收/兼容边界证据",
+      "affected_files": [],
+      "affected_features": [
+        "UAP validation"
+      ],
+      "specification_ids": [
+        "UAP-00-002"
+      ],
+      "executor_id": "core.autonomous_execution",
+      "validator_id": "architecture.adr_integrity",
+      "repair_strategy": "requires source-level change; evaluate safely before applying",
+      "repair_attempts": 0,
+      "status": "OPEN",
+      "evidence_refs": []
+    },
+    {
+      "id": "UAP-DEFECT-0009",
+      "dedupe_key": "validator_cross_platform.web_integrity|",
+      "title": "cross_platform.web_integrity: BLOCKED",
+      "severity": "P1",
+      "domain": "quality",
+      "root_cause": "cross_platform.web_integrity 实检: web_build_config=PASS(node 子进程统计 web/src .ts/.tsx=1781 个; scripts.build=true scripts.build:check=true; 仅结构核验，不代表构建执行成功); web_tests_config=PASS(scripts.test=true scripts.typecheck=true; web/src 测试文件=429 个; 仅结构核验，不代表测试执行成功); build_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: BUILD-RESULTS.execution_id=UAP-EXEC-20261128193918-e84da8fc current=UAP-EXEC-20261130062710-4f9418a9; 不得判 PASS); test_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: TEST-RUNS 无绑定当前批次 UAP-EXEC-20261130062710-4f9418a9 @ 684e0affa84290517526a4627c54e98a36323fc1 的记录; 不得判 PASS); route_integrity=PASS(routeTree 生成文件=1; @tanstack/react-router 依赖=true; web/src 存在=true) | registryIntegrity 37/37 checks / 0 findings | evidence_refs 13415 个 | 配置检查仅核对源码/脚本结构；build_execution 与 test_execution 必须读取绑定当前 execution_id/HEAD/指纹的真实执行证据，缺失即 BLOCKED",
+      "affected_files": [],
+      "affected_features": [
+        "UAP validation"
+      ],
+      "specification_ids": [
+        "UAP-00-002"
+      ],
+      "executor_id": "core.autonomous_execution",
+      "validator_id": "cross_platform.web_integrity",
+      "repair_strategy": "requires source-level change; evaluate safely before applying",
+      "repair_attempts": 0,
+      "status": "OPEN",
+      "evidence_refs": []
+    },
+    {
+      "id": "UAP-DEFECT-0010",
+      "dedupe_key": "validator_cross_platform.consistency_integrity|",
+      "title": "cross_platform.consistency_integrity: FAIL",
+      "severity": "P1",
+      "domain": "quality",
+      "root_cause": "cross_platform.consistency_integrity 实检: feature_mapping=FAIL(重复移动端源码树=无; web/src/features 实际 feature 目录数=31; UDS 8.0.0 SSOT/Token Manifest/正式验收报告/Showcase 完整且 accepted=false=true; --ds-* bridge 与 3.0 runtime compatibility boundary 退役证据明确=false; AGENTS.md 绑定当前设计系统总纲=true); api_consistency=PASS(web/src 下 API 客户端/请求封装文件=261; 后端 service/authz 存在=true; 无独立 H5 API 树=true; 前后端共用同一 API 层); business_consistency=PASS(product-model.json source_of_truth=true; i18n locales=14; web/H5 规范依赖同一基线=true ([\"UAP-01-001\"]); 依赖存在=true) | registryIntegrity 37/37 checks / 0 findings | evidence_refs 13415 个 | 源码/配置级一致性真实核对(单一 web/src 源码树/统一 API/共享 SSOT); 真机两端一致性未验证(见 h5_integrity BLOCKED); feature 目录计数=31",
+      "affected_files": [],
+      "affected_features": [
+        "UAP validation"
+      ],
+      "specification_ids": [
+        "UAP-00-002"
+      ],
+      "executor_id": "core.autonomous_execution",
+      "validator_id": "cross_platform.consistency_integrity",
+      "repair_strategy": "requires source-level change; evaluate safely before applying",
+      "repair_attempts": 0,
+      "status": "OPEN",
+      "evidence_refs": []
     }
   ],
   "registry_snapshot": {
@@ -173,5 +236,9 @@
     "spec_files_nonempty": "PASS"
   },
   "last_repair_at": "2026-11-12T15:16:52.800Z",
-  "blocked_verifications": []
+  "blocked_verifications": [],
+  "execution_id": "UAP-EXEC-20261130062947-c0bfb217",
+  "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
+  "worktree_fingerprint": "68118497fa6163f26aa42dcdff46b971a5aa46fff8b08908747991d4b96decba",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52"
 }

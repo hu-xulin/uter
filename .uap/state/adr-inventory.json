@@ -1,14 +1,14 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-28T19:42:58.519Z",
-  "generated_for_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "generated_at": "2026-11-30T06:36:54.376Z",
+  "generated_for_head": "684e0affa84290517526a4627c54e98a36323fc1",
   "executor_ids": [
     "architecture.adr"
   ],
-  "document_count": 239,
+  "document_count": 258,
   "formal_adr_count": 2,
-  "candidate_count": 237,
-  "historical_document_count": 66,
+  "candidate_count": 256,
+  "historical_document_count": 72,
   "historical_roots_excluded": [
     ".uap/reports/",
     ".uap/evidence/",
@@ -46,20 +46,21 @@
       "path": "docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md",
       "scope": "adr",
       "formal_adr": true,
-      "title": "Preserve UDS 3.0 runtime compatibility boundary pending authorized migration",
+      "title": "Retire UDS 3.0 runtime compatibility boundary under authorized migration",
       "status": "Accepted",
       "date": "2026-11-17",
       "has_frontmatter": true,
       "sources": [
+        "docs/design-system/audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md",
         "docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md",
         "docs/design-system/TOKEN-MANIFEST.json",
         "docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md",
         "web/src/styles/theme.css",
         "web/src/design-system/tokens/typography.css"
       ],
-      "updated_at": "2026-11-17T02:11:40.464Z",
-      "hash": "bdecfa9a463e31e0a02f939fcabdc27a799c09407de62d60555a49ef760c5d2e",
-      "size": 1644
+      "updated_at": "2026-11-30T06:08:24.331Z",
+      "hash": "0377ce81eba1f0f996ebd8813808d49cfd620c0553c658410c8d64fcddac1890",
+      "size": 2090
     },
     {
       "id": "ADR-CANDIDATE-5767cabc",
@@ -105,10 +106,18 @@
       "status": null,
       "date": null,
       "has_frontmatter": false,
-      "sources": [],
-      "updated_at": "2026-11-23T06:07:06.691Z",
-      "hash": "e3cf718208c7ab9a8be6c7aa2f11a7f94f318d5472803b5fe7f6935fe6cddfd4",
-      "size": 4003
+      "sources": [
+        "docs/pricing/chat.md",
+        "docs/pricing/overview.md",
+        "docs/zh/guides/pricing/details.md",
+        "docs/en/models/fable-5-2/overview",
+        "docs/pricing/models/text.md",
+        "docs/audits/UTER-MANUAL-MODEL-SELECTION-BOUNDARY-20261129.md",
+        "web/src/features/channels/components/channel-pricing-panel.tsx"
+      ],
+      "updated_at": "2026-11-29T16:53:09.906Z",
+      "hash": "03e115e50dcc9ac31fd359a18da124a6b9bf22f606770c8b6610a6d7d7d648e0",
+      "size": 7905
     },
     {
       "id": "ADR-CANDIDATE-37e2ec05",
@@ -123,6 +132,39 @@
       "updated_at": "2026-11-23T06:07:06.692Z",
       "hash": "4e83da0ac5dcebae7a2ff442ee86b44441a11f6ca2d9a04ade7b9e12ae313c23",
       "size": 1402
+    },
+    {
+      "id": "ADR-CANDIDATE-270a30e0",
+      "path": "docs/audits/UTER-MANUAL-MODEL-SELECTION-BOUNDARY-20261129.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "渠道手动模型选择被自动覆盖问题定位与修复（2026-11-29）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "scripts/verify-all.sh"
+      ],
+      "updated_at": "2026-11-29T17:55:07.046Z",
+      "hash": "efb68d05abb0f36d07ab96d30e8ba99ba55c2ec5699b4480e35848b8a214bf83",
+      "size": 6332
+    },
+    {
+      "id": "ADR-CANDIDATE-e98236fa",
+      "path": "docs/audits/UTER-PERFORMANCE-AUDIT-20261129.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter 加载与运行性能审计（2026-11-29）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "web/src/features/pricing/api.ts",
+        "web/src/features/model-pricing/api.ts"
+      ],
+      "updated_at": "2026-11-29T14:05:23.655Z",
+      "hash": "6f0c77034916aa01d368f23e967ddd80be3e2262e92a47153ae7113dd094975e",
+      "size": 4435
     },
     {
       "id": "ADR-CANDIDATE-70c54ae7",
@@ -413,6 +455,151 @@
       "size": 1894
     },
     {
+      "id": "ADR-CANDIDATE-ef4be105",
+      "path": "docs/audits/UTER-ROUTE-CREATE-FLOW-AUDIT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route 创建 / 编辑 / 发现 / 发布链路审计",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-29T23:46:17.643Z",
+      "hash": "c47f221fc3df9120776d05125fbd8ffe819b43c506fddfd3bb83fb519c13143d",
+      "size": 3906
+    },
+    {
+      "id": "ADR-CANDIDATE-3146bcef",
+      "path": "docs/audits/UTER-ROUTE-CREATE-SECURITY-AUDIT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route 渠道创建生命周期安全审计",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-29T23:46:03.349Z",
+      "hash": "a9c3952fbdea9a140793be76fe66ef9c66baa2de7fcd43ee72bca0aad8096f46",
+      "size": 4523
+    },
+    {
+      "id": "ADR-CANDIDATE-93d25197",
+      "path": "docs/audits/UTER-ROUTE-FINAL-130-TEST-REPORT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route T01–T130 测试执行报告（最终审计）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T06:36:08.097Z",
+      "hash": "5d96c888d6f4e0af92ee3adfb69813c78ec92aa7e06e2af4917eb4a0da44e066",
+      "size": 2309
+    },
+    {
+      "id": "ADR-CANDIDATE-ca60dc8d",
+      "path": "docs/audits/UTER-ROUTE-FINAL-BILLING-RECONCILIATION.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route 真实账单对账报告（最终审计）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T06:36:17.299Z",
+      "hash": "2a7715dbb24bb8d2ba1eb1e856e2f468cab15b7ad00d742f0a8b09450235d8ba",
+      "size": 877
+    },
+    {
+      "id": "ADR-CANDIDATE-4b5410e5",
+      "path": "docs/audits/UTER-ROUTE-FINAL-CALL-CHAIN.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route 全量调用链图（最终审计）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T06:34:41.553Z",
+      "hash": "e609708c6e6834e7d167f40c935fecce23aa114af72a9dde86d39d2bc04b6d87",
+      "size": 2996
+    },
+    {
+      "id": "ADR-CANDIDATE-14ac8d27",
+      "path": "docs/audits/UTER-ROUTE-FINAL-PRICING-VERSION-CONSISTENCY.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route 价格版本一致性报告（最终审计）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T06:35:49.328Z",
+      "hash": "125edac955f018636da8107ac80f8f1d96b14717318e2681ac3d30269127d48e",
+      "size": 1942
+    },
+    {
+      "id": "ADR-CANDIDATE-7bfedec8",
+      "path": "docs/audits/UTER-ROUTE-FINAL-SECURITY-TEST-REPORT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route 安全测试报告（最终审计）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T06:35:58.034Z",
+      "hash": "e2db68816fbff3ac16ebb955d05b0ab60e3c84850d8cc18c07ef5a1f7d3a4d2b",
+      "size": 1752
+    },
+    {
+      "id": "ADR-CANDIDATE-f4988a2e",
+      "path": "docs/audits/UTER-ROUTE-PRICING-AUDIT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route 价格体系审计（官方价 / 渠道价 / 售价 / 采购成本）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-29T23:46:34.341Z",
+      "hash": "7cf3da72453ef69fdda802b52e53b3975038d93fba41141cf5054d86d50641b6",
+      "size": 4119
+    },
+    {
+      "id": "ADR-CANDIDATE-4abd69f9",
+      "path": "docs/audits/UTER-ROUTE-PRODUCTION-ACCEPTANCE.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route 全生命周期生产级验收报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-29T23:54:57.949Z",
+      "hash": "79908d32cecc6c30518857972f1276baf28fadef546a9423d7c4cd439adee006",
+      "size": 5526
+    },
+    {
+      "id": "ADR-CANDIDATE-b0b7f718",
+      "path": "docs/audits/UTER-ROUTE-SECOND-ROUND-ACCEPTANCE.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route 第二轮生产级整改验收报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "web/dist",
+        "web/e2e/visual/README.md",
+        "web/src/features/channels/api.ts",
+        "web/src/features/profile/constants.ts"
+      ],
+      "updated_at": "2026-11-30T05:30:35.087Z",
+      "hash": "4860f09c14a26655e327b6b6b670839126330dd68ff21c4c017e714ff2ee89ee",
+      "size": 15529
+    },
+    {
       "id": "ADR-CANDIDATE-2efde461",
       "path": "docs/audits/UTER-SELECT-CHANNEL-PRICING-AUDIT-20261128.md",
       "scope": "docs",
@@ -451,9 +638,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.051Z",
-      "hash": "b874dd8b98d9e1fc2dfc593247ed0b3c29769f4fd576cb6c4c8278414e864679",
-      "size": 5251
+      "updated_at": "2026-11-30T05:36:31.073Z",
+      "hash": "13f4cbab2be48b7352322db2a0c747c2e5a414ee50c32a92ce14c2d68bac09d3",
+      "size": 5299
     },
     {
       "id": "ADR-CANDIDATE-ccdd9310",
@@ -467,9 +654,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.052Z",
-      "hash": "8600667b3acf02bbcf0e23c1267829760ec00a4060c97cb2fa5872c676e25e67",
-      "size": 6210
+      "updated_at": "2026-11-30T05:36:31.074Z",
+      "hash": "3a45668c19f72d622bd576ddaaffb5ee5f5773dc2923b8d9a16c619eafc42cb5",
+      "size": 6258
     },
     {
       "id": "ADR-CANDIDATE-34c4b305",
@@ -483,9 +670,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.052Z",
-      "hash": "ec3c9809e9ba7b017d310c9c4dac12ee0d914f74d288ea950c483660fbe11b35",
-      "size": 4821
+      "updated_at": "2026-11-30T05:36:31.074Z",
+      "hash": "2421d704690c9f24e9a8074aec6a34a807f239a32cd5d4036ef3225b07649e4b",
+      "size": 4869
     },
     {
       "id": "ADR-CANDIDATE-82f0725a",
@@ -499,9 +686,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.052Z",
-      "hash": "87d153c7a244ed4017b91c974da29ec95e32f96eecbaf2f236ef75fab1763234",
-      "size": 5847
+      "updated_at": "2026-11-30T05:36:31.074Z",
+      "hash": "8d2207ccd0224048bd5faba8c91f5aefb5a67d05f1464c0892d422888a0f385e",
+      "size": 5895
     },
     {
       "id": "ADR-CANDIDATE-f0f44dc4",
@@ -515,9 +702,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.053Z",
-      "hash": "6f39846e1b54c543064b366e2e78287d898e7a5d3e4f27b269b4b11c98fd7fc4",
-      "size": 6541
+      "updated_at": "2026-11-30T05:36:31.075Z",
+      "hash": "755d03bb31b435f37e05e5bd95b30db8a91f1498239ba446db1a39b21ea54e75",
+      "size": 6589
     },
     {
       "id": "ADR-CANDIDATE-d9330089",
@@ -531,9 +718,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.053Z",
-      "hash": "301e132245df85a391782aecb5708beb4b157fba6dbf20f9632bbaa8b2a4dd67",
-      "size": 4905
+      "updated_at": "2026-11-30T05:36:31.075Z",
+      "hash": "3b3943c9eacc7cf6472eeb0a5077735af5a9b7d64d646119b53df95bdaf783d1",
+      "size": 4953
     },
     {
       "id": "ADR-CANDIDATE-f1b7ea8a",
@@ -547,9 +734,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.053Z",
-      "hash": "d26f9a4631b627b46545b8f140e0c157bc3d6af7a94a99e01325ec2d78530b33",
-      "size": 5193
+      "updated_at": "2026-11-30T05:36:31.075Z",
+      "hash": "a36d6cb79fc43e2401a6f4326ac97a0a1d908e30f8ac32345920fabe959556de",
+      "size": 5241
     },
     {
       "id": "ADR-CANDIDATE-1e46aadd",
@@ -563,9 +750,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.053Z",
-      "hash": "aa197975cd607ae6b4db77bdd9baa781b7c3799525075af34d3ffc1aef64148f",
-      "size": 4500
+      "updated_at": "2026-11-30T05:36:31.076Z",
+      "hash": "ec4de8afd9465597b95346989973c6ec41302e7a89a86530924aded792ae341f",
+      "size": 4548
     },
     {
       "id": "ADR-CANDIDATE-e4ac0792",
@@ -579,9 +766,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.054Z",
-      "hash": "64d840c1ffff6c744ea42f55d31798d61efb1f37496c4dbe0424db893443a400",
-      "size": 5204
+      "updated_at": "2026-11-30T05:36:31.076Z",
+      "hash": "2924d2bea99c858c22a1e10d985cadccf5f1b981c8a43cd1d83d9b4d1463c79c",
+      "size": 5264
     },
     {
       "id": "ADR-CANDIDATE-ac7342cd",
@@ -595,9 +782,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.055Z",
-      "hash": "cbaad83e469e56352fe7ef363376332730ecdcc506639446239954901bb026dd",
-      "size": 4992
+      "updated_at": "2026-11-30T05:36:31.076Z",
+      "hash": "5baf90d3471eb74f7c70944d5edda091c2fbf6f08a26dce968720a1009d95901",
+      "size": 5040
     },
     {
       "id": "ADR-CANDIDATE-b9a5dc56",
@@ -611,9 +798,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.055Z",
-      "hash": "a051106891232024b5895a0b932c6a16acd44ae659f99d6146d29b7afea2da2b",
-      "size": 4406
+      "updated_at": "2026-11-30T05:36:31.077Z",
+      "hash": "1b1cc97364ab8a97e9fe33d4e62fd0ab19977d7a6ef09414e22b67411c94c189",
+      "size": 4454
     },
     {
       "id": "ADR-CANDIDATE-8deecb09",
@@ -627,9 +814,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.056Z",
-      "hash": "0405b9fec66ce03b4307aa9866da6f7cd0f59b5c461c6ad15e3c64eec0d7362e",
-      "size": 5112
+      "updated_at": "2026-11-30T05:36:31.077Z",
+      "hash": "9630667aaa850085e1b30d52bf7e2104ef2fc70bb0d6c6abcf0e2b659e51cfad",
+      "size": 5160
     },
     {
       "id": "ADR-CANDIDATE-b1a3720a",
@@ -643,9 +830,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.056Z",
-      "hash": "40e5d0e7313e2647a491d903cdf53257e26d23b3779ed32a49c67227af3b6597",
-      "size": 4983
+      "updated_at": "2026-11-30T05:36:31.077Z",
+      "hash": "5d0dee6f6a2854c3691a9611b912527d4127092f01a322fefb93c4aeb8ff44b7",
+      "size": 5031
     },
     {
       "id": "ADR-CANDIDATE-b8aada26",
@@ -659,9 +846,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.056Z",
-      "hash": "e610ce2e3c8c1434d5f2056f750c96b5184125117a4592c4fe9623fce0d029b3",
-      "size": 4728
+      "updated_at": "2026-11-30T05:36:31.078Z",
+      "hash": "2c2fdcbca0ac86d03bfbbbd9e9300ce43ce7d497f425954be0b1bc071b5bb8db",
+      "size": 4790
     },
     {
       "id": "ADR-CANDIDATE-88f32bba",
@@ -675,9 +862,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.056Z",
-      "hash": "9667272048e69309a5d3dbe8c81da81568e6e0922f5664068146a197086f1893",
-      "size": 5127
+      "updated_at": "2026-11-30T05:36:31.078Z",
+      "hash": "e55ff9b7418ce53de270086ed6cafefc2a16e87b2965aafeaf5ee16551a82dc2",
+      "size": 5175
     },
     {
       "id": "ADR-CANDIDATE-19fb5dfe",
@@ -691,9 +878,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.057Z",
-      "hash": "f46e12b9936318bbaa1fd80fb28e20d434f195a9a6aad9cc415b54655761cd1d",
-      "size": 5096
+      "updated_at": "2026-11-30T05:36:31.078Z",
+      "hash": "ab3df29aedf59e9468c9613db83953dc0a89cc8b4f4b72f8eeb435852c1d6be4",
+      "size": 5144
     },
     {
       "id": "ADR-CANDIDATE-5b0869f8",
@@ -707,9 +894,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.057Z",
-      "hash": "585a3425a3878b71c21e944a193d100dc87a6daa2200d632bb3f0b4fa89fa12b",
-      "size": 4611
+      "updated_at": "2026-11-30T05:36:31.079Z",
+      "hash": "ea6a78afd2cfa0c65aaa026bf0568321455c39e8cf4fe85b92cbe5e46ed0f9df",
+      "size": 4659
     },
     {
       "id": "ADR-CANDIDATE-aad4b342",
@@ -723,9 +910,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.057Z",
-      "hash": "d0f536bd4c01e58f410fa51b8bc934912236e4905d47cfc952c6b10ba3bfe1f8",
-      "size": 4889
+      "updated_at": "2026-11-30T05:36:31.079Z",
+      "hash": "38c4bffdb410caa2cb1e62cdc87c4d33b585b4cc5bf4c97c6f8a989c736920a3",
+      "size": 4951
     },
     {
       "id": "ADR-CANDIDATE-51866330",
@@ -739,9 +926,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.057Z",
-      "hash": "81f5c0276eb6b6b1626430bd99ddb1023fdb5d92c0b4c46c04cbebea2ea884a6",
-      "size": 5704
+      "updated_at": "2026-11-30T05:36:31.079Z",
+      "hash": "1159b6e901235eb7ef4a5f5c8855dbfe56fca39d448a1780c4e8faf96388d68a",
+      "size": 5766
     },
     {
       "id": "ADR-CANDIDATE-f5bf4b98",
@@ -755,9 +942,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.057Z",
-      "hash": "09c516bf592ea5aef53869e4756008a7fc78f7feea4592bfa46b46a18bf3f71d",
-      "size": 5541
+      "updated_at": "2026-11-30T05:36:31.080Z",
+      "hash": "724dc60fa091800100a379a70b112ddb476f12c105ccb88ad1d58e5fda2d1543",
+      "size": 6530
     },
     {
       "id": "ADR-CANDIDATE-41727131",
@@ -771,9 +958,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.057Z",
-      "hash": "16fe76d1a7274bce8f6f57b5edc8abed6050e0334b49b6d4d40b2a433cf76847",
-      "size": 4983
+      "updated_at": "2026-11-30T05:36:31.080Z",
+      "hash": "3365e4b20fe1813eb3a554ae33750a47a6e0c73a8736d20528979da734b214f4",
+      "size": 5031
     },
     {
       "id": "ADR-CANDIDATE-8ed0bbfc",
@@ -787,9 +974,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.058Z",
-      "hash": "ba2c33820cc65c818136df3e51d91d59775bc18bac75fc472f8819a85c20d2fd",
-      "size": 6575
+      "updated_at": "2026-11-30T05:36:31.080Z",
+      "hash": "e92bd83f1b1b05edb4684f9f1cec1eabf662b6179251e41fa49a2c8099d3eeea",
+      "size": 6623
     },
     {
       "id": "ADR-CANDIDATE-625e5225",
@@ -803,9 +990,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.058Z",
-      "hash": "8174b5fb8329e1b3e56328f577f81505ee342c5ce50f31c09077fe9c8bfb0279",
-      "size": 5172
+      "updated_at": "2026-11-30T05:36:31.080Z",
+      "hash": "9e052a8e3580d436166d631a521efbe735f7430d4ed727388bdd8e6abefa59b3",
+      "size": 5220
     },
     {
       "id": "ADR-CANDIDATE-eb97ae07",
@@ -819,9 +1006,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.058Z",
-      "hash": "dfce56e3fd608c0f158368d5a6fc9d616d811fe29c088909d353e214a4157ffa",
-      "size": 5400
+      "updated_at": "2026-11-30T05:36:31.081Z",
+      "hash": "5452f39b61527d010c05f4bb4cba7fa7b3fbf3847de049198bb263b65c828015",
+      "size": 5448
     },
     {
       "id": "ADR-CANDIDATE-04e3a964",
@@ -839,9 +1026,9 @@
         "web/src/components/ui/markdown.tsx",
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.058Z",
-      "hash": "4fb4f761524c8c2c1586e7de8c800525a327fabd4a61b639890fb8b405703196",
-      "size": 7093
+      "updated_at": "2026-11-30T05:36:31.081Z",
+      "hash": "568b045f7bff067ce78e5bbaafe19184838900889001e1296c9b809cde9be3c0",
+      "size": 7141
     },
     {
       "id": "ADR-CANDIDATE-72e0a3e4",
@@ -855,9 +1042,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.059Z",
-      "hash": "f3abc391c0eaae950f77c0e697547b0b183168bfcb6f975c21d9572d46f7f3f2",
-      "size": 4780
+      "updated_at": "2026-11-30T05:36:31.082Z",
+      "hash": "3a5377c2303592b993617ea57801806e4047ff35823c5081a619889cc5cf4123",
+      "size": 4857
     },
     {
       "id": "ADR-CANDIDATE-58aae049",
@@ -871,9 +1058,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.059Z",
-      "hash": "6fac676c9559b2df8778449b3fc6a374220500885c28aa5a7fa653e5de6578e8",
-      "size": 4603
+      "updated_at": "2026-11-30T05:36:31.082Z",
+      "hash": "85c5e36925a1cfab17218edb74dbeffb0a457a79a7f9adcbdf06abc394d91aff",
+      "size": 4651
     },
     {
       "id": "ADR-CANDIDATE-d48d171e",
@@ -887,9 +1074,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.059Z",
-      "hash": "810bdbb34ab24deddedf7af3d77c57aa5e615741874d6b5b8a3415b16f6a0e91",
-      "size": 5424
+      "updated_at": "2026-11-30T05:36:31.083Z",
+      "hash": "cb1f38fa21ff4f497a5033c867794086834487f196f2d9808d165144194f757d",
+      "size": 5472
     },
     {
       "id": "ADR-CANDIDATE-549503f8",
@@ -903,9 +1090,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.059Z",
-      "hash": "ffdf717cec1e05c261eadf7d72549528e38ad31e3166853188f21f72525b3c7e",
-      "size": 5155
+      "updated_at": "2026-11-30T05:36:31.083Z",
+      "hash": "fabc29c02451171a13f9e145034a40cbc4cf50ba6c7b5032cdbf1518f52b1599",
+      "size": 5203
     },
     {
       "id": "ADR-CANDIDATE-75af7e6a",
@@ -919,9 +1106,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.059Z",
-      "hash": "38f5712390eaa0fa7f2eeb8976aa5be82e6a94267e5ea39291d3a89c3f778466",
-      "size": 5072
+      "updated_at": "2026-11-30T05:36:31.083Z",
+      "hash": "6ab75a1fedbfbe06a6678bdb44680be35306b2aa30ffc8074ea690cdc13e9117",
+      "size": 5120
     },
     {
       "id": "ADR-CANDIDATE-41597d10",
@@ -935,9 +1122,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.059Z",
-      "hash": "fe8e9d5ec4b280b6f68641431b445da52f69e79dac35a68cb5e1e3807c198661",
-      "size": 4864
+      "updated_at": "2026-11-30T05:36:31.084Z",
+      "hash": "dd7a708256d5ca59042120b1d5f0dcf86994fdf07645f2f602c243f7587e2fd8",
+      "size": 4912
     },
     {
       "id": "ADR-CANDIDATE-bb244950",
@@ -952,9 +1139,9 @@
         "web/src/routes/",
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.060Z",
-      "hash": "db065e29dfe238bc9ec7e0f3c1ccb51b1a427aa98fec5c0592762a6ea7209c8c",
-      "size": 4978
+      "updated_at": "2026-11-30T05:36:31.084Z",
+      "hash": "3fef259b732967f338ee3d104c4573147470b9138044e1557108328774e52b33",
+      "size": 5026
     },
     {
       "id": "ADR-CANDIDATE-7295dbf5",
@@ -968,9 +1155,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.060Z",
-      "hash": "867b9342f4bb0088ddce9bc13874473c52b1cf1ced4794952c4e2655565064c9",
-      "size": 5128
+      "updated_at": "2026-11-30T05:36:31.084Z",
+      "hash": "34db47f959019e4adbece8eb25f6125e279933e6dfa534345d35fdaad9cf93f1",
+      "size": 5176
     },
     {
       "id": "ADR-CANDIDATE-4aa91d76",
@@ -984,9 +1171,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.060Z",
-      "hash": "801fc2331eefb6988e0883af32592e1add9ffb6265e04ffd28528851cca2245f",
-      "size": 5086
+      "updated_at": "2026-11-30T05:36:31.085Z",
+      "hash": "ebc774409e5be201ca700e5677bddc3c415e39569ed53e32f9e539332125e8d6",
+      "size": 5134
     },
     {
       "id": "ADR-CANDIDATE-9ac697ff",
@@ -1000,9 +1187,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.060Z",
-      "hash": "3129fb7d93c9ada46d1b7fa8e58dd546194e1e4200e5d7cce3060a3f8851a691",
-      "size": 4259
+      "updated_at": "2026-11-30T05:36:31.085Z",
+      "hash": "33894ec4454d743b160938935065d22ba272dd35911b11df2d46c70b8472ea3f",
+      "size": 4307
     },
     {
       "id": "ADR-CANDIDATE-80deb812",
@@ -1016,9 +1203,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.060Z",
-      "hash": "a3f7afcb6d1cdac1e165dcc1a980efdca871dbdfc2f1359dd3ba96496ba6ae46",
-      "size": 4734
+      "updated_at": "2026-11-30T05:36:31.085Z",
+      "hash": "4521f6869c7268a7e51b51bfedd30cfe4633c251d5472562b2d4ee852d039672",
+      "size": 4782
     },
     {
       "id": "ADR-CANDIDATE-96dc8fe2",
@@ -1032,9 +1219,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.058Z",
-      "hash": "027e2ea7ebefb0d6b5dd2aeaaafa972d3736207fd35e4e6175c8e126ef3053b1",
-      "size": 7127
+      "updated_at": "2026-11-30T05:36:31.082Z",
+      "hash": "766cc705347483baa8c10465809f667d8eabef8a37b57a966c64f75dd6260b14",
+      "size": 7175
     },
     {
       "id": "ADR-CANDIDATE-0c68b7da",
@@ -1048,8 +1235,8 @@
       "sources": [
         "docs/design-system/registry/build.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:02.578Z",
-      "hash": "620e038b55a93f62adcf514e91daecc2366806d5a0f6fdde06b08e2c934861cf",
+      "updated_at": "2026-11-30T05:36:33.017Z",
+      "hash": "e3c895882793ae5aaac80ffe5510eec34dfb38d05013dec8d3bc5af4efc81523",
       "size": 6279
     },
     {
@@ -1064,20 +1251,21 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.060Z",
-      "hash": "71affc75ac666bb31d922572b29612884eebd6551b83c88a0a029f614bc8d905",
-      "size": 6224
+      "updated_at": "2026-11-30T05:36:31.085Z",
+      "hash": "fc6139613cc6e7b1618ef8421164969cc13e280bd143d037ee26ce75d7cebed1",
+      "size": 6272
     },
     {
       "id": "ADR-CANDIDATE-dad54530",
       "path": "docs/design-system/UDS-8.0-FINAL-ACCEPTANCE-REPORT.md",
       "scope": "design-system",
       "formal_adr": false,
-      "title": "UDS 8.0 最终验收报告",
+      "title": "UDS 8.0 最终验收报告（补充深度审计 · 历史快照）",
       "status": null,
       "date": null,
       "has_frontmatter": false,
       "sources": [
+        "AGENTS.md",
         "docs/adr/0002-...",
         "web/scripts/check-design-system-8.0.0.mjs",
         "docs/design-system/",
@@ -1085,9 +1273,9 @@
         "web/src/design-system/component-registry.json",
         "web/visual-regression/uds8/a11y-log.json"
       ],
-      "updated_at": "2026-11-25T03:15:38.563Z",
-      "hash": "d49fcb75a56ea74e48504cfc60a37a877859e52d292c9ee87f7bcb11377375d2",
-      "size": 8338
+      "updated_at": "2026-11-30T05:20:05.829Z",
+      "hash": "13896d137e4562ce548925cb6571f7c6da7519e9f2ef3d8ac23e05a9860130ef",
+      "size": 8707
     },
     {
       "id": "ADR-CANDIDATE-76ffd115",
@@ -1099,6 +1287,7 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [
+        "AGENTS.md",
         "docs/design-system/registry/build.mjs",
         "web/scripts/check-design-system-8.0.0.mjs",
         "web/src",
@@ -1109,12 +1298,11 @@
         "docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md",
         "docs/design-system/audit/uds8-final-scan.json",
         "docs/design-system/audit/uds8-final-acceptance.json",
-        "docs/design-system/audit/uds8-legacy-reference-report.json",
-        "scripts/verify-all.sh"
+        "docs/design-system/audit/uds8-legacy-reference-report.json"
       ],
-      "updated_at": "2026-11-16T13:35:40.069Z",
-      "hash": "8b2ba9d69ee0db2e4d45c738096d4b03325e61a980b70276000ed094e959a4cc",
-      "size": 3486
+      "updated_at": "2026-11-30T05:20:19.586Z",
+      "hash": "ecf41ec7b8cd94149c43e721961b7334244a96f20b70b7b0fbb67956faef8c36",
+      "size": 3940
     },
     {
       "id": "ADR-CANDIDATE-328cab39",
@@ -1249,6 +1437,105 @@
       "size": 5172
     },
     {
+      "id": "ADR-CANDIDATE-cb5d6445",
+      "path": "docs/design-system/audit/UDS8-FINAL-ACCEPTANCE-REPORT.md",
+      "scope": "design-system",
+      "formal_adr": false,
+      "title": "UDS 8.0.0 最终验收报告（本次治理任务）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T06:23:58.218Z",
+      "hash": "5b8b2efae34b9f4e14a484aaf4461b0d2750646997380de15f26b65905d8a20d",
+      "size": 2089
+    },
+    {
+      "id": "ADR-CANDIDATE-89d61635",
+      "path": "docs/design-system/audit/UDS8-FULL-COMPLIANCE-REPORT.md",
+      "scope": "design-system",
+      "formal_adr": false,
+      "title": "UDS8 全量合规报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "scripts/verify-all.sh"
+      ],
+      "updated_at": "2026-11-30T06:23:41.704Z",
+      "hash": "62c74adeb4985ee056308f99cf201374aac884241db2733f94c7ca9c1674fe0f",
+      "size": 2468
+    },
+    {
+      "id": "ADR-CANDIDATE-03d243ce",
+      "path": "docs/design-system/audit/UDS8-FULL-PROJECT-CLEANUP-REPORT.md",
+      "scope": "design-system",
+      "formal_adr": false,
+      "title": "UDS8 全项目清理报告（Phase 0–1）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "web/src/routes/",
+        "docs/design-system/registry/build.mjs",
+        "web/scripts/check-design-system-8.0.0.mjs",
+        "docs/design-system/runtime/tokens.ts",
+        "web/src/design-system/tokens/brand-colors.ts",
+        "web/scripts/sync-design-showcase.mjs",
+        "web/src/design-system/__tests__/uds8-generator-naming.test.ts"
+      ],
+      "updated_at": "2026-11-30T06:22:13.179Z",
+      "hash": "dfec477d6dea649e309e0e19b27f8aec30ee69d6520f616f3bf6571c8a41214b",
+      "size": 3318
+    },
+    {
+      "id": "ADR-CANDIDATE-ea908471",
+      "path": "docs/design-system/audit/UDS8-FULL-ROUTE-VISUAL-REGRESSION-REPORT.md",
+      "scope": "design-system",
+      "formal_adr": false,
+      "title": "UDS8 全站视觉回归报告（Phase 8）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T06:22:46.521Z",
+      "hash": "f2965cd830460eb665d3044f364bfefa2370bbabd6c2f7da81d9456665c998ce",
+      "size": 2536
+    },
+    {
+      "id": "ADR-CANDIDATE-3f6c84fc",
+      "path": "docs/design-system/audit/UDS8-FULL-SITE-MIGRATION-REPORT.md",
+      "scope": "design-system",
+      "formal_adr": false,
+      "title": "UDS8 全站迁移报告（Phase 2–3 + Phase 6）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "web/src/design-system/component-registry.json",
+        "docs/design-system/COMPONENT-REGISTRY.json",
+        "web/src/routes/",
+        "docs/design-system/audit/USER-ACCEPTANCE-EVIDENCE.json"
+      ],
+      "updated_at": "2026-11-30T06:22:26.116Z",
+      "hash": "1dfc308aa79de1e0652186a9022d13de366fd1dba0be1de7bece4b755715cf8f",
+      "size": 2790
+    },
+    {
+      "id": "ADR-CANDIDATE-58c1b35f",
+      "path": "docs/design-system/audit/UDS8-REMAINING-ISSUES.md",
+      "scope": "design-system",
+      "formal_adr": false,
+      "title": "UDS8 遗留问题报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T06:23:28.433Z",
+      "hash": "a351438451d91db75c496bbf11c1f06c26e4ae340559b4b82e8740471f10020e",
+      "size": 2292
+    },
+    {
       "id": "ADR-CANDIDATE-3c050535",
       "path": "docs/design-system/audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md",
       "scope": "design-system",
@@ -1267,6 +1554,22 @@
       "updated_at": "2026-11-25T03:15:38.873Z",
       "hash": "5973965b06ea5569f6f091359cc35731aae372022e4dbff9f951415ca86ef9dc",
       "size": 5021
+    },
+    {
+      "id": "ADR-CANDIDATE-f9a1ed01",
+      "path": "docs/design-system/audit/UDS8-UDS3-COMPATIBILITY-RETIREMENT-REPORT.md",
+      "scope": "design-system",
+      "formal_adr": false,
+      "title": "UDS3 兼容边界退役报告（Phase 7）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "web/src"
+      ],
+      "updated_at": "2026-11-30T06:23:00.270Z",
+      "hash": "bb222406b1a144904f246248bd0ab9c209e1d4b1038a20fb80727befdab7e537",
+      "size": 1926
     },
     {
       "id": "ADR-CANDIDATE-311e9199",
@@ -3805,9 +4108,9 @@
         ".uap/state/",
         ".uap/reports/"
       ],
-      "updated_at": "2026-11-17T02:11:40.450Z",
-      "hash": "a4c30052e35760d253acb0af0b7bfecbfb2ab2ab2198f39155cc54929f5b25c5",
-      "size": 3268
+      "updated_at": "2026-11-30T05:29:14.930Z",
+      "hash": "b40919394b63b789116c4e1d8bce0b422c7c4633c9488c40030d31980abde11e",
+      "size": 3325
     },
     {
       "id": "ADR-CANDIDATE-98f8832d",
@@ -3832,9 +4135,9 @@
         ".uap/architecture/UAP-02-003-TECHNICAL-DECISIONS.md",
         ".uap/agents/UAP-03-001-AGENT-ARCHITECTURE.md"
       ],
-      "updated_at": "2026-11-27T12:03:01.569Z",
-      "hash": "8bb8c96a2794aac3a0a614f872a501b24c224d334ee44a7957215db090804cf0",
-      "size": 14983
+      "updated_at": "2026-11-28T19:52:16.055Z",
+      "hash": "bcba09e4ee1d2a1fa3f215a67309849c2d3f950ebea9632001c90ac5feefb49a",
+      "size": 14942
     },
     {
       "id": "ADR-CANDIDATE-a58a3483",
@@ -3859,9 +4162,9 @@
         ".uap/runtime/evidence-engine/index.mjs",
         ".uap/evidence/"
       ],
-      "updated_at": "2026-11-17T02:11:40.451Z",
-      "hash": "6961b562d81d35342195bbc943ad9df82e7158d8173dd5c5cbc4b7fab3caee55",
-      "size": 9999
+      "updated_at": "2026-11-30T05:28:46.234Z",
+      "hash": "8b367f5e0d6ef42ae4ddf56510eeed8ee1bb30f6e6fb783dfb0adac14f3f21cd",
+      "size": 10025
     },
     {
       "id": "ADR-CANDIDATE-504ffd9c",
@@ -3967,9 +4270,9 @@
         "web/src/features/",
         "web/src/lib/"
       ],
-      "updated_at": "2026-11-17T02:11:40.451Z",
-      "hash": "e1ba143c5f1fed3e2c25e16432ca28bf158725860e241471f6cb9d8a5490a392",
-      "size": 9697
+      "updated_at": "2026-11-30T05:28:46.243Z",
+      "hash": "7dc1addbea2f89f652af7383d45b147ea6a200e6fae19211121f7d96cad1ac2c",
+      "size": 9723
     },
     {
       "id": "ADR-CANDIDATE-7e297911",
@@ -4021,9 +4324,9 @@
         "scripts/quality/gitleaks-allowlist.test.sh",
         "web/AGENTS.md"
       ],
-      "updated_at": "2026-11-17T02:11:40.452Z",
-      "hash": "bc277b1bdc9e0ccd4779d8b16b373022904d686b5b79a02ac623c971ba7712cc",
-      "size": 9726
+      "updated_at": "2026-11-30T05:28:46.242Z",
+      "hash": "d166e49322334a3a614baca124a49dbd5ed42016e8221c571f52a577b0da10e4",
+      "size": 9752
     },
     {
       "id": "ADR-CANDIDATE-02d7e169",
@@ -4048,9 +4351,9 @@
         ".uap/evidence/",
         ".uap/tools/spec-baseline.md"
       ],
-      "updated_at": "2026-11-17T02:11:40.452Z",
-      "hash": "1b8681179fbfef9e7983b8f2c696a7569c742be73e9eb1cffdd8fa6548877aa6",
-      "size": 10122
+      "updated_at": "2026-11-30T05:28:46.137Z",
+      "hash": "f519f49cc45622c50a03cd43cc4918f819f526d4173c409c46917a4f05d2713c",
+      "size": 10148
     },
     {
       "id": "ADR-CANDIDATE-2e5945d1",
@@ -4129,9 +4432,9 @@
         ".uap/reports",
         ".uap/runtime/_lib/util.mjs"
       ],
-      "updated_at": "2026-11-17T02:11:40.452Z",
-      "hash": "989cee2bd9a71004bc00418f4c798aba7c3d6fba8b2ec13558cf806570070a03",
-      "size": 9751
+      "updated_at": "2026-11-30T05:28:46.134Z",
+      "hash": "0daa0d6e899e056ae10ff484274bcfacd475349423060b87fdea203a80890b8c",
+      "size": 9777
     },
     {
       "id": "ADR-CANDIDATE-719d038f",
@@ -4156,9 +4459,9 @@
         "web/src/styles/theme.css",
         "web/src/design-system/tokens/brand-colors.ts"
       ],
-      "updated_at": "2026-11-17T02:11:40.453Z",
-      "hash": "03a80922e56db0cea4462b00e7b78496ea4c0f3eeb6ddbcbbd52b940e6f47e3e",
-      "size": 13859
+      "updated_at": "2026-11-30T05:28:46.127Z",
+      "hash": "e113b1d2daa2a7b17881a897d5cfe038d240a76bcbfdfa1ca1f734b0bb471a0f",
+      "size": 14665
     },
     {
       "id": "ADR-CANDIDATE-49857676",
@@ -4183,9 +4486,9 @@
         "web/src/features/usage-logs/components/common-log-mobile-card.tsx",
         "web/scripts/visual-regression.mjs"
       ],
-      "updated_at": "2026-11-17T02:11:40.454Z",
-      "hash": "8a65fd576c4d2a86fb4c462c1c428cac8bca0eb426d325966d073e02596f7da0",
-      "size": 13433
+      "updated_at": "2026-11-30T05:28:46.130Z",
+      "hash": "707ba2f5123ef0858258a501805c9fd4f98494d404014132260eccf3f038f8e5",
+      "size": 13565
     },
     {
       "id": "ADR-CANDIDATE-0bbaa8df",
@@ -4210,9 +4513,9 @@
         "web/index.html",
         "web/src/features/wallet/lib/payment.ts"
       ],
-      "updated_at": "2026-11-17T02:11:40.455Z",
-      "hash": "481993d3378e25ce0aa3823664e535934c0cfab6df632f797f42d269a0b6acae",
-      "size": 14271
+      "updated_at": "2026-11-30T05:28:46.128Z",
+      "hash": "488eac5ae454bbbdc1250cf2226aff7d801a5bf9ccee77ac5d4f846280f773e5",
+      "size": 14325
     },
     {
       "id": "ADR-CANDIDATE-de63831c",
@@ -4318,9 +4621,9 @@
         "scripts/quality/uter-quality.sh",
         ".uap/runtime/_lib/util.mjs"
       ],
-      "updated_at": "2026-11-17T02:11:40.455Z",
-      "hash": "67c3c80cfe32cf642079664c149315443830785d1df5d51ae44d617971a93791",
-      "size": 10195
+      "updated_at": "2026-11-30T05:28:46.231Z",
+      "hash": "6aea6f88a42b91691a8adc5967b0d8541e4c81ff6ea123356a5403630cd984b2",
+      "size": 10221
     },
     {
       "id": "ADR-CANDIDATE-f5ef00f0",
@@ -4399,9 +4702,9 @@
         ".uap/config/specification-registry.yaml",
         ".uap/engines/"
       ],
-      "updated_at": "2026-11-21T03:15:31.896Z",
-      "hash": "8c671d35796275b759c4c4ca23ea97002d44aed68daec6b75278a2be895ae2f6",
-      "size": 15571
+      "updated_at": "2026-11-30T05:29:31.909Z",
+      "hash": "8c9a548a9aec136e4ada6f377802a849b1914d302f66b73baeec7e096011a58a",
+      "size": 15650
     },
     {
       "id": "ADR-CANDIDATE-2d3229c6",
@@ -4426,9 +4729,9 @@
         ".uap/tools/spec-baseline.md",
         "scripts/coverage-gate.sh"
       ],
-      "updated_at": "2026-11-17T02:11:40.456Z",
-      "hash": "641f670a20bd425eebb6f24b5ac44d3427f7c683b104332e88a00d928780afd7",
-      "size": 17493
+      "updated_at": "2026-11-30T05:28:46.245Z",
+      "hash": "98bb763592c65bb7689d8c769d72ac807646c1f8333b04abe22de6ea6683dc53",
+      "size": 17519
     },
     {
       "id": "ADR-CANDIDATE-b6ae331a",
@@ -4480,9 +4783,9 @@
         "docs/product/registry/change-registry.yaml",
         "docs/product/PRODUCT-SYNC-STANDARD.md"
       ],
-      "updated_at": "2026-11-17T02:11:40.457Z",
-      "hash": "280706c189597ceee74c6d43390efc7d94d997d96d64e83368cae321d8993748",
-      "size": 9402
+      "updated_at": "2026-11-30T05:28:46.239Z",
+      "hash": "0894d81e490bec7ef5462aaaa658cdf9c04f3d0d73cb81362b3b87f22860f46d",
+      "size": 9428
     },
     {
       "id": "ADR-CANDIDATE-71a3fa72",
@@ -4534,9 +4837,9 @@
         ".uap/engines/auto-repair/index.mjs",
         "scripts/quality/uter-quality.sh"
       ],
-      "updated_at": "2026-11-17T02:11:40.457Z",
-      "hash": "78798af449b640f72291ebf183dfdaf58f4f1007c53bc4fa2e9db24040ae4f41",
-      "size": 12186
+      "updated_at": "2026-11-30T05:28:46.219Z",
+      "hash": "391bc972cd786ebb3da73f9ad58c41322e3cdc51d7e3805ad36f4eef1c1ae29d",
+      "size": 12212
     },
     {
       "id": "ADR-CANDIDATE-1f448bb8",
@@ -4561,9 +4864,9 @@
         ".uap/evidence",
         "scripts/coverage-gate.sh"
       ],
-      "updated_at": "2026-11-12T10:59:17.658Z",
-      "hash": "67e33a112fd618114753f415754ea8e87883136a2ca988f33aa401f8e4d1f889",
-      "size": 11535
+      "updated_at": "2026-11-30T05:20:57.128Z",
+      "hash": "c7225106376992329d02770956f0d34b63b37eb076b32efc9d9da2a8c466f104",
+      "size": 11538
     },
     {
       "id": "ADR-CANDIDATE-dd56be50",
@@ -4611,13 +4914,13 @@
         "scripts/quality/uter-quality.sh",
         ".uap/config/validator-registry.yaml",
         ".uap/config/permission-policy.yaml",
-        "scripts/quality/uter-p09-p10-boundary-check.rb",
-        ".uap/config/execution-mapping.yaml",
-        ".uap/runtime/agent-runtime/index.mjs"
+        ".uap/quality/UAP-05-001-QUALITY-ENGINEERING.md",
+        ".uap/security/UAP-06-001-APPLICATION-SECURITY.md",
+        ".uap/config/execution-mapping.yaml"
       ],
-      "updated_at": "2026-11-12T11:02:04.892Z",
-      "hash": "acb2b75c25d19fa59d0d844d166b2c0e24740d466fd1b569e6410a097f02313f",
-      "size": 12446
+      "updated_at": "2026-11-30T05:20:51.055Z",
+      "hash": "a3a61fc0d94975c638fd0fc2df12fcc9d3440d523e057613f27a9802f03a984f",
+      "size": 12544
     },
     {
       "id": "ADR-CANDIDATE-1882ce94",
@@ -4642,9 +4945,9 @@
         ".uap/engines/security/index.mjs",
         ".uap/config/workflow-registry.yaml"
       ],
-      "updated_at": "2026-11-17T02:11:40.459Z",
-      "hash": "525c8f6b24959c761590b255af760ef2180da1a4125f0acc37101e31d3266181",
-      "size": 13959
+      "updated_at": "2026-11-30T05:28:46.227Z",
+      "hash": "0d536ece73d7769666b2f1486d4561587e15eb6b3021e0d8b5b85eaacf7b3582",
+      "size": 13985
     },
     {
       "id": "ADR-CANDIDATE-691ccb02",
@@ -4669,9 +4972,9 @@
         ".uap/reports/EVIDENCE-INDEX.md",
         ".uap/validators/security/index.mjs"
       ],
-      "updated_at": "2026-11-12T10:55:32.957Z",
-      "hash": "8eca9e02c13a54df0ccbc40584ef6ef898948c9004aeb89f99b255ab37402308",
-      "size": 17956
+      "updated_at": "2026-11-30T05:23:52.173Z",
+      "hash": "2a0e9b98cbc7a7ecf24cc0bc47f3c0dfc64f340603123df7777cc440a786e953",
+      "size": 18114
     },
     {
       "id": "ADR-CANDIDATE-ad90d63f",

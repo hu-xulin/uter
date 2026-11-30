@@ -1,6 +1,6 @@
 # Quality Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-28T19:51:31.176Z · UAP 1.0.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T06:53:25.842Z · UAP 1.0.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 质量门禁
@@ -11,7 +11,8 @@
 
 | 项目 | 结果 |
 | --- | --- |
-| UAP 模块语法检查 | 194 个，失败 0 |
+| UAP 模块语法检查 | 197 个，失败 0 |
+| bun run build:check | exit 0 |
 | go build ./... | exit 0 |
 | bun run typecheck | exit 0 |
 | go vet ./... | exit 0 |
@@ -21,7 +22,7 @@
 
 ## 验证器结果
 
-32 PASS / 0 FAIL / 0 BLOCKED / undefined NOT_EXECUTED（共 32）
+29 PASS / 2 FAIL / 1 BLOCKED / undefined NOT_EXECUTED（共 32）
 
 ## 不得降低门禁
 

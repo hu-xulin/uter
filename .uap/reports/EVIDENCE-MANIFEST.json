@@ -1,14 +1,14 @@
 {
   "schema_version": "1.0",
   "component": "runtime.evidence-engine.manifest",
-  "generated_at": "2026-11-28T19:52:18.553Z",
+  "generated_at": "2026-11-30T06:58:17.570Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
-  "execution_id": "UAP-EXEC-20261128194438-f18ffa89",
-  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
-  "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
-  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "commit_sha": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
+  "execution_id": "UAP-EXEC-20261130065203-c8289d69",
+  "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
+  "worktree_fingerprint": "4228488a98810f57f954757af4e22f2005cc4d4ef36ab977e01d6a78995b0673",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
   "fingerprint_basis": {
     "algorithm": "sha256(sorted( head + status-lines + sha256(git diff --binary) + sha256(git diff --cached --binary) + sha256(untracked file bytes base64) ))",
     "excludes": [
@@ -225,19 +225,19 @@
     {
       "path": ".uap/reports/BUILD-RESULTS.json",
       "name": "BUILD-RESULTS.json",
-      "bytes": 3487,
-      "sha256": "51df60bcb115c17e980b458c9b9fc34391cebb88b9269ef473fd4396ecedad52",
+      "bytes": 4424,
+      "sha256": "d1f0d43ff166657a2ef628baa5439d5062680ffd4ad035138ea13de88d250586",
       "binding": {
-        "execution_id": "UAP-EXEC-20261128193918-e84da8fc",
-        "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
-        "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
-        "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-28T19:39:19.176Z",
+        "execution_id": "UAP-EXEC-20261130065203-c8289d69",
+        "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
+        "worktree_fingerprint": "4228488a98810f57f954757af4e22f2005cc4d4ef36ab977e01d6a78995b0673",
+        "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+        "generated_at": "2026-11-30T06:52:17.707Z",
         "status_model": "UAP-TEST-STATUS-1.0",
         "status": "PASS",
         "counts": {
-          "total": 5,
-          "PASS": 5,
+          "total": 6,
+          "PASS": 6,
           "FAIL": 0,
           "BLOCKED": 0,
           "SKIPPED": 0,
@@ -247,7 +247,7 @@
         "test_command": "uap build (frontend build:check, go build, typecheck, go vet, design lint, artifact verification)",
         "environment": {
           "platform": "darwin",
-          "node": "v22.22.2",
+          "node": "v22.23.4",
           "go": "go1.27.x",
           "cwd": "/Users/lincolnhu/uter"
         }
@@ -335,21 +335,21 @@
     {
       "path": ".uap/reports/FINAL-ACCEPTANCE.json",
       "name": "FINAL-ACCEPTANCE.json",
-      "bytes": 38583,
-      "sha256": "1f763883e07269b159347789c2be98f849fd1a89f26a73a4a1d28fc020e553ea",
+      "bytes": 75060,
+      "sha256": "87c9d19b493bc22856aaca3ac77f4602f1d624422a72344db972c4de6e9ffd8e",
       "binding": {
-        "execution_id": "UAP-EXEC-20261128194438-f18ffa89",
-        "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
-        "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
-        "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-28T19:52:13.562Z",
+        "execution_id": "UAP-EXEC-20261130065203-c8289d69",
+        "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
+        "worktree_fingerprint": "4228488a98810f57f954757af4e22f2005cc4d4ef36ab977e01d6a78995b0673",
+        "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+        "generated_at": "2026-11-30T06:57:52.984Z",
         "status_model": "UAP-TEST-STATUS-1.0",
         "status": "FAILED",
         "counts": null,
         "test_command": "node .uap/tools/final-acceptance-gate.mjs",
         "environment": {
           "platform": "darwin",
-          "node": "v22.22.2",
+          "node": "v22.23.4",
           "cwd": "/Users/lincolnhu/uter"
         }
       },
@@ -358,14 +358,14 @@
     {
       "path": ".uap/reports/FINAL-STATUS.json",
       "name": "FINAL-STATUS.json",
-      "bytes": 18911,
-      "sha256": "0e2818fe5dd03446b56e9c48d9040f3c8f36fc81e30e87d59db828b1f2c3270f",
+      "bytes": 45196,
+      "sha256": "894f7b9ae4788bbbd94e082360d60a2539002cb14bf3cbf6f7f8f3301e575497",
       "binding": {
-        "execution_id": "UAP-EXEC-20261128194438-f18ffa89",
-        "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
-        "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
-        "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-28T19:52:16.054Z",
+        "execution_id": "UAP-EXEC-20261130065203-c8289d69",
+        "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
+        "worktree_fingerprint": "4228488a98810f57f954757af4e22f2005cc4d4ef36ab977e01d6a78995b0673",
+        "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+        "generated_at": "2026-11-30T06:58:04.436Z",
         "status_model": "UAP-TEST-STATUS-1.0",
         "status": null,
         "counts": null,
@@ -494,14 +494,14 @@
     {
       "path": ".uap/reports/VALIDATION-RESULTS.json",
       "name": "VALIDATION-RESULTS.json",
-      "bytes": 17878427,
-      "sha256": "c1d1eee655811386b96787e5fa6740a7d1add4bec22984211b67b5d73b70a6e8",
+      "bytes": 18224668,
+      "sha256": "7127d2d061c9a852d43f4d50ce7dc1d540b8367888269cb1cc234e809e843939",
       "binding": {
-        "execution_id": "UAP-EXEC-20261128193918-e84da8fc",
-        "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
-        "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
-        "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-28T19:42:53.259Z",
+        "execution_id": "UAP-EXEC-20261130063624-88790d50",
+        "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
+        "worktree_fingerprint": "32ae3182dd070a0ad3c7dba05cd0d0e82d554919ab52e60baf59f9bb813a1a91",
+        "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+        "generated_at": "2026-11-30T06:36:44.397Z",
         "status_model": null,
         "status": null,
         "counts": null,
@@ -539,9 +539,15 @@
   ],
   "historical_reports": [
     {
-      "name": "AUDIT-REPORT.json",
+      "name": "AUDIT-COMMANDS.json",
       "execution_id": null,
       "git_head": null,
+      "classification": "HISTORICAL"
+    },
+    {
+      "name": "AUDIT-REPORT.json",
+      "execution_id": "UAP-EXEC-20261130062322-1dfae07d",
+      "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
       "classification": "HISTORICAL"
     },
     {
@@ -570,14 +576,14 @@
     },
     {
       "name": "CURRENT-EXECUTION-BASELINE.json",
-      "execution_id": "UAP-EXEC-20261113110829-78fb9a01",
+      "execution_id": "UAP-EXEC-20261130060938-59aac5af",
       "git_head": null,
       "classification": "HISTORICAL"
     },
     {
       "name": "DEFECT-REGISTRY.json",
-      "execution_id": null,
-      "git_head": null,
+      "execution_id": "UAP-EXEC-20261130062947-c0bfb217",
+      "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
       "classification": "HISTORICAL"
     },
     {
@@ -600,8 +606,8 @@
     },
     {
       "name": "FINANCIAL-INTEGRITY.json",
-      "execution_id": null,
-      "git_head": null,
+      "execution_id": "UAP-EXEC-20261130062322-1dfae07d",
+      "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
       "classification": "HISTORICAL"
     },
     {
@@ -665,6 +671,12 @@
       "classification": "HISTORICAL"
     },
     {
+      "name": "REQUIREMENT-NOTVERIFIED-TRIAGE.json",
+      "execution_id": null,
+      "git_head": null,
+      "classification": "HISTORICAL"
+    },
+    {
       "name": "SECURITY-SCAN.json",
       "execution_id": null,
       "git_head": null,
@@ -678,8 +690,8 @@
     },
     {
       "name": "STATUS-CONSISTENCY.json",
-      "execution_id": "UAP-EXEC-20261127111230-7db3e2c5",
-      "git_head": "f7574ea66fda78b10a6eedb24a8ad10279fe9a9d",
+      "execution_id": "UAP-EXEC-20261130065203-c8289d69",
+      "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
       "classification": "HISTORICAL"
     },
     {
@@ -720,5 +732,5 @@
     }
   ],
   "manifest_scope": "all FINAL_REPORTS except EVIDENCE-MANIFEST.json; FINAL-ACCEPTANCE.json pins manifest_integrity_hash",
-  "manifest_integrity_hash": "6c047a08e520ffe8bd5e63d83cea4b07c9f82b3b1115a3c329f6f125831941e2"
+  "manifest_integrity_hash": "711b79a8073eda2ada2d0533aa6f22e35e0377c37c794a526ae728d74649b00f"
 }

@@ -1,6 +1,6 @@
 # Specification Registry Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-28T19:51:30.106Z · UAP 1.0.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T06:53:22.811Z · UAP 1.0.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 6 份机器配置
@@ -12,7 +12,7 @@
 | agent-registry | 3462 | YES |
 | permission-policy | 1795 | YES |
 | workflow-registry | 3117 | YES |
-| validator-registry | 5984 | YES |
+| validator-registry | 6031 | YES |
 
 
 ## 37 项完整性检查
@@ -29,7 +29,7 @@
 | config.parsed.permission-policy | PASS | permission-policy.yaml parsed to object |
 | config.present.workflow-registry | PASS | workflow-registry.yaml size=3117 bytes |
 | config.parsed.workflow-registry | PASS | workflow-registry.yaml parsed to object |
-| config.present.validator-registry | PASS | validator-registry.yaml size=5984 bytes |
+| config.present.validator-registry | PASS | validator-registry.yaml size=6031 bytes |
 | config.parsed.validator-registry | PASS | validator-registry.yaml parsed to object |
 | registry.spec_count | PASS | specification count = 32 (expected 32) |
 | registry.unique_ids | PASS | unique IDs = 32/32 |

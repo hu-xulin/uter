@@ -1,20 +1,38 @@
 {
-  "generated_at": "2026-11-24T07:48:21.729Z",
+  "generated_at": "2026-11-30T06:52:33.408Z",
   "checks": {
     "production_deploy_denied": true,
     "registry_integrity": true,
     "runtime_health_passed": true,
-    "full_validation_all_pass": true,
+    "full_validation_all_pass": false,
     "uap_tests_passed": true,
     "quality_gates_passed": true,
-    "no_open_critical_defects": true,
+    "no_open_critical_defects": false,
     "final_status_generated": true,
     "final_status_claims_success": false
   },
   "failed": [
+    "full_validation_all_pass",
+    "no_open_critical_defects",
     "final_status_claims_success"
   ],
-  "open_critical_defects": [],
+  "open_critical_defects": [
+    {
+      "id": "UAP-DEFECT-0008",
+      "severity": "P1",
+      "title": "architecture.adr_integrity: FAIL"
+    },
+    {
+      "id": "UAP-DEFECT-0009",
+      "severity": "P1",
+      "title": "cross_platform.web_integrity: BLOCKED"
+    },
+    {
+      "id": "UAP-DEFECT-0010",
+      "severity": "P1",
+      "title": "cross_platform.consistency_integrity: FAIL"
+    }
+  ],
   "deploy_decision": {
     "decision": "DENY",
     "reason": "permission not declared for this agent"

@@ -1,11 +1,11 @@
 # Evidence Index
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-28T19:51:32.832Z · UAP 1.0.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T06:53:31.757Z · UAP 1.0.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 汇总
 
-证据总数 **13303**；SHA-256 校验通过 **13303**；失败 **0**。证据为 append-only，同 ID 覆盖写入会被拒绝。
+证据总数 **13534**；SHA-256 校验通过 **13534**；失败 **0**。证据为 append-only，同 ID 覆盖写入会被拒绝。
 
 ## 逐条索引
 
@@ -13158,6 +13158,236 @@
 | UAP-EV-20261128195052-4803963d | requirement_behavior_verification | go test ./model/ -count=1 -v -run TestPhase2DBIntegration/db_09_foreign_key | 0 | 2026-11-28T19:50:52.503Z | HASH_OK |
 | UAP-EV-20261128195054-f8977ba9 | requirement_behavior_verification | node .uap/tools/requirement-behavior-suite.mjs | 0 | 2026-11-28T19:50:54.712Z | HASH_OK |
 | UAP-EV-20261128195101-b60fa19e | cli_command | uap verify-requirements | 0 | 2026-11-28T19:51:01.733Z | HASH_OK |
+| UAP-EV-20261128195132-91befb94 | cli_command | uap report --final | 0 | 2026-11-28T19:51:32.860Z | HASH_OK |
+| UAP-EV-20261128195253-e3a466f3 | cli_command | uap status --json | 0 | 2026-11-28T19:52:53.260Z | HASH_OK |
+| UAP-EV-20261128195255-c3379738 | cli_command | uap accept --check | 1 | 2026-11-28T19:52:55.607Z | HASH_OK |
+| UAP-EV-20261130045506-b7fe5a9f | cli_command | uap status | 0 | 2026-11-30T04:55:06.310Z | HASH_OK |
+| UAP-EV-20261130050251-7cb3f67b | cli_command | uap status | 0 | 2026-11-30T05:02:51.057Z | HASH_OK |
+| UAP-EV-20261130050305-1fc39a02 | task_step | step:__health_step__ | 0 | 2026-11-30T05:03:05.005Z | HASH_OK |
+| UAP-EV-20261130050333-bcd55240 | task_result | uap task run UAP-TASK-HEALTH-20261130050303-d1a6776d | 0 | 2026-11-30T05:03:33.973Z | HASH_OK |
+| UAP-EV-20261130050528-bc692ba6 | health_probe | evidence-engine.health() | 0 | 2026-11-30T05:05:28.716Z | HASH_OK |
+| UAP-EV-20261130050820-1b8d8030 | runtime_start | uap doctor | 1 | 2026-11-30T05:08:20.782Z | HASH_OK |
+| UAP-EV-20261130050934-a182d063 | cli_command | uap doctor | 1 | 2026-11-30T05:09:34.622Z | HASH_OK |
+| UAP-EV-20261130051301-eb06676b | task_step | step:probe.step1 | 0 | 2026-11-30T05:13:01.653Z | HASH_OK |
+| UAP-EV-20261130051500-a3230a57 | cli_command | uap --help | 0 | 2026-11-30T05:15:00.073Z | HASH_OK |
+| UAP-EV-20261130052432-c5b9d453 | task_step | step:__health_step__ | 0 | 2026-11-30T05:24:32.290Z | HASH_OK |
+| UAP-EV-20261130052451-06c70f67 | task_result | uap task run UAP-TASK-HEALTH-20261130052429-330b3d12 | 0 | 2026-11-30T05:24:51.028Z | HASH_OK |
+| UAP-EV-20261130052513-3d3e0353 | task_step | step:probe.step1 | 0 | 2026-11-30T05:25:13.521Z | HASH_OK |
+| UAP-EV-20261130052526-0977d210 | recovery | uap task resume UAP-TASK-INTERRUPT-20261130052511-bd93f0d0 | 0 | 2026-11-30T05:25:26.116Z | HASH_OK |
+| UAP-EV-20261130052551-5b82844b | task_step | step:probe.step2 | 0 | 2026-11-30T05:25:51.899Z | HASH_OK |
+| UAP-EV-20261130052608-ea4a2920 | task_step | step:probe.step3 | 0 | 2026-11-30T05:26:08.831Z | HASH_OK |
+| UAP-EV-20261130052622-e5d98d58 | task_result | uap task run UAP-TASK-INTERRUPT-20261130052511-bd93f0d0 | 0 | 2026-11-30T05:26:22.071Z | HASH_OK |
+| UAP-EV-20261130052634-15bc0557 | recovery_result | uap task resume UAP-TASK-INTERRUPT-20261130052511-bd93f0d0 | 0 | 2026-11-30T05:26:34.141Z | HASH_OK |
+| UAP-EV-20261130052646-26e3f2ff | health_probe | evidence-engine.health() | 0 | 2026-11-30T05:26:46.339Z | HASH_OK |
+| UAP-EV-20261130052702-54c438d8 | runtime_start | uap doctor | 0 | 2026-11-30T05:27:02.845Z | HASH_OK |
+| UAP-EV-20261130052712-4c892c48 | task_step | step:probe.step1 | 0 | 2026-11-30T05:27:12.985Z | HASH_OK |
+| UAP-EV-20261130052722-a1bbbcd7 | recovery | uap task resume UAP-TASK-INTERRUPT-20261130052711-72cd8c07 | 0 | 2026-11-30T05:27:22.579Z | HASH_OK |
+| UAP-EV-20261130052731-c880bd31 | task_step | step:probe.step2 | 0 | 2026-11-30T05:27:31.402Z | HASH_OK |
+| UAP-EV-20261130052740-2d49e500 | task_step | step:probe.step3 | 0 | 2026-11-30T05:27:40.213Z | HASH_OK |
+| UAP-EV-20261130052749-a3d1c0b2 | task_result | uap task run UAP-TASK-INTERRUPT-20261130052711-72cd8c07 | 0 | 2026-11-30T05:27:49.767Z | HASH_OK |
+| UAP-EV-20261130052759-1e47ea86 | recovery_result | uap task resume UAP-TASK-INTERRUPT-20261130052711-72cd8c07 | 0 | 2026-11-30T05:27:59.102Z | HASH_OK |
+| UAP-EV-20261130052818-c0fbde00 | cli_command | uap doctor | 0 | 2026-11-30T05:28:18.402Z | HASH_OK |
+| UAP-EV-20261130053115-ac9bbdd9 | validator_result | uap validate core.architecture_integrity | 0 | 2026-11-30T05:31:15.753Z | HASH_OK |
+| UAP-EV-20261130053128-7034eec1 | validator_result | uap validate core.execution_integrity | 0 | 2026-11-30T05:31:28.408Z | HASH_OK |
+| UAP-EV-20261130053138-f093624b | validator_result | uap validate security.permission_boundary | 0 | 2026-11-30T05:31:38.794Z | HASH_OK |
+| UAP-EV-20261130053205-2e02dc40 | validator_result | uap validate core.evidence_integrity | 0 | 2026-11-30T05:32:05.893Z | HASH_OK |
+| UAP-EV-20261130053216-44639ae8 | validator_result | uap validate product.requirement_traceability | 0 | 2026-11-30T05:32:16.309Z | HASH_OK |
+| UAP-EV-20261130053225-61d9b9ce | validator_result | uap validate product.prototype_consistency | 0 | 2026-11-30T05:32:25.239Z | HASH_OK |
+| UAP-EV-20261130053234-28bceb92 | validator_result | uap validate product.business_rule_integrity | 0 | 2026-11-30T05:32:34.871Z | HASH_OK |
+| UAP-EV-20261130053244-2b736398 | validator_result | uap validate architecture.consistency | 0 | 2026-11-30T05:32:44.664Z | HASH_OK |
+| UAP-EV-20261130053255-aa59be27 | validator_result | uap validate architecture.api_database_integrity | 0 | 2026-11-30T05:32:55.502Z | HASH_OK |
+| UAP-EV-20261130053305-fc7f0aa5 | validator_result | uap validate architecture.adr_integrity | 0 | 2026-11-30T05:33:05.597Z | HASH_OK |
+| UAP-EV-20261130053316-a27bdeac | validator_result | uap validate agents.registry_integrity | 0 | 2026-11-30T05:33:16.230Z | HASH_OK |
+| UAP-EV-20261130053327-b06bd8c3 | validator_result | uap validate agents.execution_integrity | 0 | 2026-11-30T05:33:27.280Z | HASH_OK |
+| UAP-EV-20261130053336-21393aeb | validator_result | uap validate agents.collaboration_integrity | 0 | 2026-11-30T05:33:36.984Z | HASH_OK |
+| UAP-EV-20261130053346-d05c966b | validator_result | uap validate agents.recovery_integrity | 0 | 2026-11-30T05:33:46.086Z | HASH_OK |
+| UAP-EV-20261130053357-91affa45 | validator_result | uap validate development.coding_compliance | 0 | 2026-11-30T05:33:57.460Z | HASH_OK |
+| UAP-EV-20261130053406-7cc3b17f | validator_result | uap validate development.review_integrity | 0 | 2026-11-30T05:34:06.628Z | HASH_OK |
+| UAP-EV-20261130053436-0af21925 | validator_result | uap validate development.dependency_integrity | 0 | 2026-11-30T05:34:36.739Z | HASH_OK |
+| UAP-EV-20261130053447-ccc15b06 | validator_result | uap validate quality.engineering_integrity | 0 | 2026-11-30T05:34:47.368Z | HASH_OK |
+| UAP-EV-20261130053456-f26f1e2b | validator_result | uap validate quality.test_integrity | 0 | 2026-11-30T05:34:56.696Z | HASH_OK |
+| UAP-EV-20261130053505-05871013 | validator_result | uap validate quality.repair_integrity | 0 | 2026-11-30T05:35:05.585Z | HASH_OK |
+| UAP-EV-20261130053513-091ddd8f | validator_result | uap validate quality.gate_integrity | 0 | 2026-11-30T05:35:13.677Z | HASH_OK |
+| UAP-EV-20261130053521-b965f467 | validator_result | uap validate security.application_integrity | 0 | 2026-11-30T05:35:21.396Z | HASH_OK |
+| UAP-EV-20261130053529-ca3b43ac | validator_result | uap validate security.financial_integrity_validator | 0 | 2026-11-30T05:35:29.053Z | HASH_OK |
+| UAP-EV-20261130053537-65c6ea79 | validator_result | uap validate security.reliability_integrity | 0 | 2026-11-30T05:35:37.181Z | HASH_OK |
+| UAP-EV-20261130053542-c0b168b5 | validator_result | uap validate cross_platform.web_integrity | 0 | 2026-11-30T05:35:42.219Z | HASH_OK |
+| UAP-EV-20261130053715-473cca94 | validator_result | uap validate cross_platform.h5_integrity | 0 | 2026-11-30T05:37:15.280Z | HASH_OK |
+| UAP-EV-20261130053720-1a737789 | validator_result | uap validate cross_platform.consistency_integrity | 0 | 2026-11-30T05:37:20.121Z | HASH_OK |
+| UAP-EV-20261130053724-5822a0b4 | validator_result | uap validate delivery.ci_integrity | 0 | 2026-11-30T05:37:24.278Z | HASH_OK |
+| UAP-EV-20261130053739-e6a68cd3 | validator_result | uap validate delivery.deployment_integrity | 0 | 2026-11-30T05:37:39.878Z | HASH_OK |
+| UAP-EV-20261130053745-74dfc2e0 | validator_result | uap validate delivery.observability_integrity | 0 | 2026-11-30T05:37:45.173Z | HASH_OK |
+| UAP-EV-20261130053755-490b2677 | validator_result | uap validate evolution.knowledge_integrity | 0 | 2026-11-30T05:37:55.928Z | HASH_OK |
+| UAP-EV-20261130053805-ec7c8bac | validator_result | uap validate evolution.evolution_integrity | 0 | 2026-11-30T05:38:05.921Z | HASH_OK |
+| UAP-EV-20261130053815-c704eaad | cli_command | uap validate --all | 0 | 2026-11-30T05:38:15.813Z | HASH_OK |
+| UAP-EV-20261130053934-97a17793 | cli_command | uap task list | 0 | 2026-11-30T05:39:34.006Z | HASH_OK |
+| UAP-EV-20261130054033-ceef0355 | cli_command | uap status | 0 | 2026-11-30T05:40:33.307Z | HASH_OK |
+| UAP-EV-20261130060651-e32c2290 | cli_command | uap --help | 0 | 2026-11-30T06:06:51.596Z | HASH_OK |
+| UAP-EV-20261130060945-9eaf31f8 | cli_command | uap execution show | 0 | 2026-11-30T06:09:45.299Z | HASH_OK |
+| UAP-EV-20261130061612-9e6e15c0 | validator_result | uap validate cross_platform.web_integrity | 1 | 2026-11-30T06:16:12.681Z | HASH_OK |
+| UAP-EV-20261130061644-fe00a6ec | cli_command | uap validate cross_platform.web_integrity | 2 | 2026-11-30T06:16:44.492Z | HASH_OK |
+| UAP-EV-20261130061805-a7960431 | validator_result | uap validate core.architecture_integrity | 0 | 2026-11-30T06:18:05.272Z | HASH_OK |
+| UAP-EV-20261130061813-874db1ce | validator_result | uap validate core.execution_integrity | 0 | 2026-11-30T06:18:13.492Z | HASH_OK |
+| UAP-EV-20261130061820-25e1a139 | validator_result | uap validate security.permission_boundary | 0 | 2026-11-30T06:18:20.366Z | HASH_OK |
+| UAP-EV-20261130061847-1af8113e | validator_result | uap validate core.evidence_integrity | 0 | 2026-11-30T06:18:47.359Z | HASH_OK |
+| UAP-EV-20261130061858-999025ec | validator_result | uap validate product.requirement_traceability | 0 | 2026-11-30T06:18:58.570Z | HASH_OK |
+| UAP-EV-20261130061909-93355b3b | validator_result | uap validate product.prototype_consistency | 0 | 2026-11-30T06:19:09.641Z | HASH_OK |
+| UAP-EV-20261130061911-412d2643 | cli_command | uap execution start full UAP and Uter compliance audit after governance remediation | 0 | 2026-11-30T06:19:11.605Z | HASH_OK |
+| UAP-EV-20261130061918-82dd410b | validator_result | uap validate product.business_rule_integrity | 0 | 2026-11-30T06:19:18.996Z | HASH_OK |
+| UAP-EV-20261130061929-fece2b1d | validator_result | uap validate architecture.consistency | 0 | 2026-11-30T06:19:29.148Z | HASH_OK |
+| UAP-EV-20261130061937-94b4ab15 | validator_result | uap validate architecture.api_database_integrity | 0 | 2026-11-30T06:19:37.776Z | HASH_OK |
+| UAP-EV-20261130061945-504ebbb6 | validator_result | uap validate architecture.adr_integrity | 1 | 2026-11-30T06:19:45.758Z | HASH_OK |
+| UAP-EV-20261130061956-996adbd0 | cli_command | uap execution show | 0 | 2026-11-30T06:19:56.560Z | HASH_OK |
+| UAP-EV-20261130061956-f582e069 | validator_result | uap validate agents.registry_integrity | 0 | 2026-11-30T06:19:56.232Z | HASH_OK |
+| UAP-EV-20261130062004-2715c922 | validator_result | uap validate agents.execution_integrity | 0 | 2026-11-30T06:20:04.691Z | HASH_OK |
+| UAP-EV-20261130062014-bc0cbfca | validator_result | uap validate agents.collaboration_integrity | 0 | 2026-11-30T06:20:14.298Z | HASH_OK |
+| UAP-EV-20261130062020-886f31dd | task_step | step:__health_step__ | 0 | 2026-11-30T06:20:20.838Z | HASH_OK |
+| UAP-EV-20261130062026-9305e0fd | validator_result | uap validate agents.recovery_integrity | 0 | 2026-11-30T06:20:26.355Z | HASH_OK |
+| UAP-EV-20261130062032-23a106f2 | task_result | uap task run UAP-TASK-HEALTH-20261130062019-9139c2e2 | 0 | 2026-11-30T06:20:32.666Z | HASH_OK |
+| UAP-EV-20261130062037-1232f9ff | validator_result | uap validate development.coding_compliance | 0 | 2026-11-30T06:20:37.603Z | HASH_OK |
+| UAP-EV-20261130062043-6d7a83a1 | task_step | step:probe.step1 | 0 | 2026-11-30T06:20:43.480Z | HASH_OK |
+| UAP-EV-20261130062045-c8f4bb26 | validator_result | uap validate development.review_integrity | 0 | 2026-11-30T06:20:45.881Z | HASH_OK |
+| UAP-EV-20261130062053-9c2ae5d6 | recovery | uap task resume UAP-TASK-INTERRUPT-20261130062042-c177d9e9 | 0 | 2026-11-30T06:20:53.169Z | HASH_OK |
+| UAP-EV-20261130062101-5a5b6959 | task_step | step:probe.step2 | 0 | 2026-11-30T06:21:01.020Z | HASH_OK |
+| UAP-EV-20261130062104-1c3b57ca | validator_result | uap validate development.dependency_integrity | 0 | 2026-11-30T06:21:04.321Z | HASH_OK |
+| UAP-EV-20261130062108-d0e11e44 | task_step | step:probe.step3 | 0 | 2026-11-30T06:21:08.141Z | HASH_OK |
+| UAP-EV-20261130062111-9769b287 | validator_result | uap validate quality.engineering_integrity | 0 | 2026-11-30T06:21:11.248Z | HASH_OK |
+| UAP-EV-20261130062116-13fff39d | task_result | uap task run UAP-TASK-INTERRUPT-20261130062042-c177d9e9 | 0 | 2026-11-30T06:21:16.386Z | HASH_OK |
+| UAP-EV-20261130062118-5e43c805 | validator_result | uap validate quality.test_integrity | 0 | 2026-11-30T06:21:18.983Z | HASH_OK |
+| UAP-EV-20261130062124-f37936b3 | recovery_result | uap task resume UAP-TASK-INTERRUPT-20261130062042-c177d9e9 | 0 | 2026-11-30T06:21:24.878Z | HASH_OK |
+| UAP-EV-20261130062128-50585c4d | validator_result | uap validate quality.repair_integrity | 0 | 2026-11-30T06:21:28.087Z | HASH_OK |
+| UAP-EV-20261130062132-408e5ed0 | health_probe | evidence-engine.health() | 0 | 2026-11-30T06:21:32.740Z | HASH_OK |
+| UAP-EV-20261130062135-cde2b8eb | validator_result | uap validate quality.gate_integrity | 0 | 2026-11-30T06:21:35.269Z | HASH_OK |
+| UAP-EV-20261130062143-06bbd81e | validator_result | uap validate security.application_integrity | 0 | 2026-11-30T06:21:43.133Z | HASH_OK |
+| UAP-EV-20261130062146-734e88fb | runtime_start | uap doctor | 0 | 2026-11-30T06:21:46.776Z | HASH_OK |
+| UAP-EV-20261130062150-e717b38c | validator_result | uap validate security.financial_integrity_validator | 0 | 2026-11-30T06:21:50.802Z | HASH_OK |
+| UAP-EV-20261130062157-86c4513e | task_step | step:probe.step1 | 0 | 2026-11-30T06:21:57.809Z | HASH_OK |
+| UAP-EV-20261130062202-fce12b93 | validator_result | uap validate security.reliability_integrity | 0 | 2026-11-30T06:22:02.463Z | HASH_OK |
+| UAP-EV-20261130062207-dfdb2243 | recovery | uap task resume UAP-TASK-INTERRUPT-20261130062155-fd2c0ea2 | 0 | 2026-11-30T06:22:07.717Z | HASH_OK |
+| UAP-EV-20261130062213-e182ce82 | validator_result | uap validate cross_platform.web_integrity | 1 | 2026-11-30T06:22:13.222Z | HASH_OK |
+| UAP-EV-20261130062218-6f1c7d2b | task_step | step:probe.step2 | 0 | 2026-11-30T06:22:18.763Z | HASH_OK |
+| UAP-EV-20261130062227-8ff0b8b5 | task_step | step:probe.step3 | 0 | 2026-11-30T06:22:27.927Z | HASH_OK |
+| UAP-EV-20261130062240-2f745953 | task_result | uap task run UAP-TASK-INTERRUPT-20261130062155-fd2c0ea2 | 0 | 2026-11-30T06:22:40.046Z | HASH_OK |
+| UAP-EV-20261130062250-f45815b4 | recovery_result | uap task resume UAP-TASK-INTERRUPT-20261130062155-fd2c0ea2 | 0 | 2026-11-30T06:22:50.668Z | HASH_OK |
+| UAP-EV-20261130062305-636d0151 | cli_command | uap doctor | 0 | 2026-11-30T06:23:05.580Z | HASH_OK |
+| UAP-EV-20261130062329-4d5bf24e | validator_result | uap validate core.architecture_integrity | 0 | 2026-11-30T06:23:29.875Z | HASH_OK |
+| UAP-EV-20261130062343-e60924af | validator_result | uap validate core.execution_integrity | 0 | 2026-11-30T06:23:43.320Z | HASH_OK |
+| UAP-EV-20261130062353-82167214 | validator_result | uap validate security.permission_boundary | 0 | 2026-11-30T06:23:53.381Z | HASH_OK |
+| UAP-EV-20261130062400-da2d150a | validator_result | uap validate cross_platform.h5_integrity | 0 | 2026-11-30T06:24:00.772Z | HASH_OK |
+| UAP-EV-20261130062410-3ddb4ed2 | validator_result | uap validate cross_platform.consistency_integrity | 1 | 2026-11-30T06:24:10.754Z | HASH_OK |
+| UAP-EV-20261130062418-a6b9c4b0 | validator_result | uap validate delivery.ci_integrity | 0 | 2026-11-30T06:24:18.607Z | HASH_OK |
+| UAP-EV-20261130062421-d12ef377 | validator_result | uap validate core.evidence_integrity | 0 | 2026-11-30T06:24:21.044Z | HASH_OK |
+| UAP-EV-20261130062428-c47fe608 | validator_result | uap validate product.requirement_traceability | 0 | 2026-11-30T06:24:28.711Z | HASH_OK |
+| UAP-EV-20261130062436-42d69367 | validator_result | uap validate product.prototype_consistency | 0 | 2026-11-30T06:24:36.096Z | HASH_OK |
+| UAP-EV-20261130062443-9b82ee4b | validator_result | uap validate product.business_rule_integrity | 0 | 2026-11-30T06:24:43.465Z | HASH_OK |
+| UAP-EV-20261130062447-1b5e74f9 | validator_result | uap validate delivery.deployment_integrity | 0 | 2026-11-30T06:24:47.844Z | HASH_OK |
+| UAP-EV-20261130062450-1a9d0ffe | validator_result | uap validate architecture.consistency | 0 | 2026-11-30T06:24:50.670Z | HASH_OK |
+| UAP-EV-20261130062458-31aa8cdf | validator_result | uap validate delivery.observability_integrity | 0 | 2026-11-30T06:24:58.039Z | HASH_OK |
+| UAP-EV-20261130062458-a7eee5d7 | validator_result | uap validate architecture.api_database_integrity | 0 | 2026-11-30T06:24:58.538Z | HASH_OK |
+| UAP-EV-20261130062507-0be350ba | validator_result | uap validate evolution.knowledge_integrity | 0 | 2026-11-30T06:25:07.897Z | HASH_OK |
+| UAP-EV-20261130062507-f2bcbe1a | validator_result | uap validate architecture.adr_integrity | 1 | 2026-11-30T06:25:07.825Z | HASH_OK |
+| UAP-EV-20261130062514-1a34ac47 | validator_result | uap validate agents.registry_integrity | 0 | 2026-11-30T06:25:14.809Z | HASH_OK |
+| UAP-EV-20261130062515-668fbff6 | validator_result | uap validate evolution.evolution_integrity | 0 | 2026-11-30T06:25:15.271Z | HASH_OK |
+| UAP-EV-20261130062522-ba979455 | validator_result | uap validate agents.execution_integrity | 0 | 2026-11-30T06:25:22.185Z | HASH_OK |
+| UAP-EV-20261130062530-f31b2b21 | validator_result | uap validate agents.collaboration_integrity | 0 | 2026-11-30T06:25:30.925Z | HASH_OK |
+| UAP-EV-20261130062533-72b54700 | cli_command | uap validate --all | 1 | 2026-11-30T06:25:33.394Z | HASH_OK |
+| UAP-EV-20261130062543-084429c8 | validator_result | uap validate agents.recovery_integrity | 0 | 2026-11-30T06:25:43.539Z | HASH_OK |
+| UAP-EV-20261130062556-7dee0570 | validator_result | uap validate development.coding_compliance | 0 | 2026-11-30T06:25:56.997Z | HASH_OK |
+| UAP-EV-20261130062609-98565c7e | validator_result | uap validate development.review_integrity | 0 | 2026-11-30T06:26:09.202Z | HASH_OK |
+| UAP-EV-20261130062634-de1adf6b | validator_result | uap validate development.dependency_integrity | 0 | 2026-11-30T06:26:34.474Z | HASH_OK |
+| UAP-EV-20261130062641-57247f82 | validator_result | uap validate quality.engineering_integrity | 0 | 2026-11-30T06:26:41.786Z | HASH_OK |
+| UAP-EV-20261130062650-4b252190 | validator_result | uap validate quality.test_integrity | 0 | 2026-11-30T06:26:50.097Z | HASH_OK |
+| UAP-EV-20261130062659-c832b642 | validator_result | uap validate quality.repair_integrity | 0 | 2026-11-30T06:26:59.204Z | HASH_OK |
+| UAP-EV-20261130062711-a7f6ae7e | validator_result | uap validate quality.gate_integrity | 0 | 2026-11-30T06:27:11.333Z | HASH_OK |
+| UAP-EV-20261130062720-b0011b33 | validator_result | uap validate security.application_integrity | 0 | 2026-11-30T06:27:20.468Z | HASH_OK |
+| UAP-EV-20261130062728-15f85aa8 | validator_result | uap validate security.financial_integrity_validator | 0 | 2026-11-30T06:27:28.683Z | HASH_OK |
+| UAP-EV-20261130062737-a0b01b12 | validator_result | uap validate security.reliability_integrity | 0 | 2026-11-30T06:27:37.385Z | HASH_OK |
+| UAP-EV-20261130062744-0eaeb209 | validator_result | uap validate cross_platform.web_integrity | 1 | 2026-11-30T06:27:44.545Z | HASH_OK |
+| UAP-EV-20261130062925-9074689e | validator_result | uap validate cross_platform.h5_integrity | 0 | 2026-11-30T06:29:25.745Z | HASH_OK |
+| UAP-EV-20261130062933-96725930 | validator_result | uap validate cross_platform.consistency_integrity | 1 | 2026-11-30T06:29:33.407Z | HASH_OK |
+| UAP-EV-20261130062941-bc3fdff5 | validator_result | uap validate delivery.ci_integrity | 0 | 2026-11-30T06:29:41.553Z | HASH_OK |
+| UAP-EV-20261130063007-1190e707 | validator_result | uap validate delivery.deployment_integrity | 0 | 2026-11-30T06:30:07.740Z | HASH_OK |
+| UAP-EV-20261130063016-29f3efd3 | validator_result | uap validate delivery.observability_integrity | 0 | 2026-11-30T06:30:16.059Z | HASH_OK |
+| UAP-EV-20261130063021-3058de47 | validator_result | uap validate evolution.knowledge_integrity | 0 | 2026-11-30T06:30:21.569Z | HASH_OK |
+| UAP-EV-20261130063027-b620b6ce | validator_result | uap validate evolution.evolution_integrity | 0 | 2026-11-30T06:30:27.730Z | HASH_OK |
+| UAP-EV-20261130063044-cdf6be6d | cli_command | uap audit | 0 | 2026-11-30T06:30:44.762Z | HASH_OK |
+| UAP-EV-20261130063050-8a542cff | validator_result | uap validate core.architecture_integrity | 0 | 2026-11-30T06:30:50.526Z | HASH_OK |
+| UAP-EV-20261130063056-f83ffc23 | validator_result | uap validate core.execution_integrity | 0 | 2026-11-30T06:30:56.400Z | HASH_OK |
+| UAP-EV-20261130063101-10301edf | validator_result | uap validate security.permission_boundary | 0 | 2026-11-30T06:31:01.719Z | HASH_OK |
+| UAP-EV-20261130063120-f97e8b20 | validator_result | uap validate core.evidence_integrity | 0 | 2026-11-30T06:31:20.309Z | HASH_OK |
+| UAP-EV-20261130063126-40d5b479 | validator_result | uap validate product.requirement_traceability | 0 | 2026-11-30T06:31:26.270Z | HASH_OK |
+| UAP-EV-20261130063131-bca55958 | validator_result | uap validate product.prototype_consistency | 0 | 2026-11-30T06:31:31.674Z | HASH_OK |
+| UAP-EV-20261130063137-8a1d9a26 | validator_result | uap validate product.business_rule_integrity | 0 | 2026-11-30T06:31:37.413Z | HASH_OK |
+| UAP-EV-20261130063146-567252dd | validator_result | uap validate architecture.consistency | 0 | 2026-11-30T06:31:46.995Z | HASH_OK |
+| UAP-EV-20261130063152-cfaab513 | validator_result | uap validate architecture.api_database_integrity | 0 | 2026-11-30T06:31:52.565Z | HASH_OK |
+| UAP-EV-20261130063158-0e754d40 | validator_result | uap validate architecture.adr_integrity | 1 | 2026-11-30T06:31:58.204Z | HASH_OK |
+| UAP-EV-20261130063203-6500fe7b | validator_result | uap validate agents.registry_integrity | 0 | 2026-11-30T06:32:03.841Z | HASH_OK |
+| UAP-EV-20261130063209-d5fd6638 | validator_result | uap validate agents.execution_integrity | 0 | 2026-11-30T06:32:09.170Z | HASH_OK |
+| UAP-EV-20261130063214-e915c225 | validator_result | uap validate agents.collaboration_integrity | 0 | 2026-11-30T06:32:14.578Z | HASH_OK |
+| UAP-EV-20261130063220-e89431a1 | validator_result | uap validate agents.recovery_integrity | 0 | 2026-11-30T06:32:20.142Z | HASH_OK |
+| UAP-EV-20261130063226-24922f98 | validator_result | uap validate development.coding_compliance | 0 | 2026-11-30T06:32:26.983Z | HASH_OK |
+| UAP-EV-20261130063232-1e3df937 | validator_result | uap validate development.review_integrity | 0 | 2026-11-30T06:32:32.377Z | HASH_OK |
+| UAP-EV-20261130063247-26a3d491 | validator_result | uap validate development.dependency_integrity | 0 | 2026-11-30T06:32:47.547Z | HASH_OK |
+| UAP-EV-20261130063257-25525d04 | validator_result | uap validate quality.engineering_integrity | 0 | 2026-11-30T06:32:57.142Z | HASH_OK |
+| UAP-EV-20261130063304-d111f2d9 | validator_result | uap validate quality.test_integrity | 0 | 2026-11-30T06:33:04.671Z | HASH_OK |
+| UAP-EV-20261130063313-eac31aa7 | validator_result | uap validate quality.repair_integrity | 0 | 2026-11-30T06:33:13.106Z | HASH_OK |
+| UAP-EV-20261130063321-e1f31f9b | validator_result | uap validate quality.gate_integrity | 0 | 2026-11-30T06:33:21.043Z | HASH_OK |
+| UAP-EV-20261130063327-7b95fb42 | validator_result | uap validate security.application_integrity | 0 | 2026-11-30T06:33:27.843Z | HASH_OK |
+| UAP-EV-20261130063334-5ceaa31f | validator_result | uap validate security.financial_integrity_validator | 0 | 2026-11-30T06:33:34.619Z | HASH_OK |
+| UAP-EV-20261130063345-ca22a600 | validator_result | uap validate security.reliability_integrity | 0 | 2026-11-30T06:33:45.643Z | HASH_OK |
+| UAP-EV-20261130063352-725fc744 | validator_result | uap validate cross_platform.web_integrity | 1 | 2026-11-30T06:33:52.980Z | HASH_OK |
+| UAP-EV-20261130063529-f9b56adc | validator_result | uap validate cross_platform.h5_integrity | 0 | 2026-11-30T06:35:29.627Z | HASH_OK |
+| UAP-EV-20261130063540-263d3e5e | validator_result | uap validate cross_platform.consistency_integrity | 1 | 2026-11-30T06:35:40.417Z | HASH_OK |
+| UAP-EV-20261130063547-89df96f4 | validator_result | uap validate delivery.ci_integrity | 0 | 2026-11-30T06:35:47.487Z | HASH_OK |
+| UAP-EV-20261130063617-683ee63f | validator_result | uap validate delivery.deployment_integrity | 0 | 2026-11-30T06:36:17.672Z | HASH_OK |
+| UAP-EV-20261130063626-1592cc5a | validator_result | uap validate delivery.observability_integrity | 0 | 2026-11-30T06:36:26.879Z | HASH_OK |
+| UAP-EV-20261130063633-88061849 | validator_result | uap validate evolution.knowledge_integrity | 0 | 2026-11-30T06:36:33.328Z | HASH_OK |
+| UAP-EV-20261130063639-490778cb | validator_result | uap validate evolution.evolution_integrity | 0 | 2026-11-30T06:36:39.646Z | HASH_OK |
+| UAP-EV-20261130063649-bd7e9e8e | cli_command | uap validate --all | 1 | 2026-11-30T06:36:49.064Z | HASH_OK |
+| UAP-EV-20261130063753-adb38504 | real_code_repair_command | node .uap/tests/fixtures/repair-canary.repro.mjs | 1 | 2026-11-30T06:37:53.507Z | HASH_OK |
+| UAP-EV-20261130063801-8a04a9e2 | real_code_repair_command | node .uap/tests/fixtures/repair-canary.repro.mjs | 0 | 2026-11-30T06:38:01.910Z | HASH_OK |
+| UAP-EV-20261130063809-662db161 | real_code_repair_command | node --check .uap/tests/fixtures/repair-canary.mjs | 0 | 2026-11-30T06:38:09.130Z | HASH_OK |
+| UAP-EV-20261130063815-9ae0fe46 | real_code_repair_command | node --check .uap/tests/fixtures/repair-canary.repro.mjs | 0 | 2026-11-30T06:38:15.202Z | HASH_OK |
+| UAP-EV-20261130063821-4f1d2afd | real_code_repair_command | git diff --check -- .uap/tests/fixtures/repair-canary.mjs | 0 | 2026-11-30T06:38:21.665Z | HASH_OK |
+| UAP-EV-20261130063832-1fdb8c8c | real_code_repair_command | node .uap/engines/auto-repair/independent-review.mjs | 0 | 2026-11-30T06:38:32.530Z | HASH_OK |
+| UAP-EV-20261130063840-e6c7dae9 | real_code_repair_result | — | 0 | 2026-11-30T06:38:40.257Z | HASH_OK |
+| UAP-EV-20261130064116-bc00b1ca | task_step | step:probe.step1 | 0 | 2026-11-30T06:41:16.234Z | HASH_OK |
+| UAP-EV-20261130064129-e2639f29 | task_step | step:probe.step1 | 0 | 2026-11-30T06:41:29.255Z | HASH_OK |
+| UAP-EV-20261130064151-5b770775 | requirement_behavior_probe | behavior-suite | 0 | 2026-11-30T06:41:51.231Z | HASH_OK |
+| UAP-EV-20261130064219-1d2806a1 | task_step | step:probe.step1 | 0 | 2026-11-30T06:42:19.346Z | HASH_OK |
+| UAP-EV-20261130064232-890f5ee4 | task_step | step:probe.step1 | 0 | 2026-11-30T06:42:32.115Z | HASH_OK |
+| UAP-EV-20261130064251-e46012a2 | requirement_behavior_probe | behavior-suite | 0 | 2026-11-30T06:42:51.365Z | HASH_OK |
+| UAP-EV-20261130064312-da01031b | task_step | step:probe.step1 | 0 | 2026-11-30T06:43:12.898Z | HASH_OK |
+| UAP-EV-20261130064325-91b413c0 | task_step | step:probe.step1 | 0 | 2026-11-30T06:43:25.082Z | HASH_OK |
+| UAP-EV-20261130064341-37ac6a01 | requirement_behavior_probe | behavior-suite | 0 | 2026-11-30T06:43:41.415Z | HASH_OK |
+| UAP-EV-20261130064407-33e3ca92 | task_step | step:probe.step1 | 0 | 2026-11-30T06:44:07.694Z | HASH_OK |
+| UAP-EV-20261130064420-739f5ae8 | task_step | step:probe.step1 | 0 | 2026-11-30T06:44:20.664Z | HASH_OK |
+| UAP-EV-20261130064453-a5d328a5 | requirement_behavior_probe | behavior-suite | 0 | 2026-11-30T06:44:53.949Z | HASH_OK |
+| UAP-EV-20261130064558-5c2e3f3b | task_step | step:probe.step1 | 0 | 2026-11-30T06:45:58.585Z | HASH_OK |
+| UAP-EV-20261130064622-c8986495 | requirement_behavior_probe | behavior-suite | 0 | 2026-11-30T06:46:22.920Z | HASH_OK |
+| UAP-EV-20261130064655-f442e1b1 | task_step | step:__health_step__ | 0 | 2026-11-30T06:46:55.651Z | HASH_OK |
+| UAP-EV-20261130064714-568752a5 | task_result | uap task run UAP-TASK-HEALTH-20261130064652-3dac125e | 0 | 2026-11-30T06:47:14.212Z | HASH_OK |
+| UAP-EV-20261130064734-cbe7601a | task_step | step:probe.step1 | 0 | 2026-11-30T06:47:34.751Z | HASH_OK |
+| UAP-EV-20261130064751-35535a08 | recovery | uap task resume UAP-TASK-INTERRUPT-20261130064732-01c8ad9d | 0 | 2026-11-30T06:47:51.552Z | HASH_OK |
+| UAP-EV-20261130064819-cde78195 | task_step | step:probe.step2 | 0 | 2026-11-30T06:48:19.423Z | HASH_OK |
+| UAP-EV-20261130064834-31aa2f70 | task_step | step:probe.step3 | 0 | 2026-11-30T06:48:34.752Z | HASH_OK |
+| UAP-EV-20261130064852-7d447b81 | task_result | uap task run UAP-TASK-INTERRUPT-20261130064732-01c8ad9d | 0 | 2026-11-30T06:48:52.537Z | HASH_OK |
+| UAP-EV-20261130064903-992908dd | recovery_result | uap task resume UAP-TASK-INTERRUPT-20261130064732-01c8ad9d | 0 | 2026-11-30T06:49:03.278Z | HASH_OK |
+| UAP-EV-20261130064914-dcfecfb5 | health_probe | evidence-engine.health() | 0 | 2026-11-30T06:49:14.193Z | HASH_OK |
+| UAP-EV-20261130064941-7ec1e337 | task_step | step:probe.step1 | 0 | 2026-11-30T06:49:41.169Z | HASH_OK |
+| UAP-EV-20261130064953-cd9f6a16 | recovery | uap task resume UAP-TASK-INTERRUPT-20261130064939-23b167e5 | 0 | 2026-11-30T06:49:53.553Z | HASH_OK |
+| UAP-EV-20261130065010-5da06a69 | task_step | step:probe.step2 | 0 | 2026-11-30T06:50:10.214Z | HASH_OK |
+| UAP-EV-20261130065036-2718f53c | task_step | step:probe.step3 | 0 | 2026-11-30T06:50:36.640Z | HASH_OK |
+| UAP-EV-20261130065052-5cb0deeb | task_result | uap task run UAP-TASK-INTERRUPT-20261130064939-23b167e5 | 0 | 2026-11-30T06:50:52.983Z | HASH_OK |
+| UAP-EV-20261130065103-35e98ad6 | recovery_result | uap task resume UAP-TASK-INTERRUPT-20261130064939-23b167e5 | 0 | 2026-11-30T06:51:03.150Z | HASH_OK |
+| UAP-EV-20261130065130-0b81ec24 | task_step | step:__uap_test_retry_then_ok__ | 0 | 2026-11-30T06:51:30.012Z | HASH_OK |
+| UAP-EV-20261130065148-11caa199 | task_result | uap task run UAP-TASK-TEST-20261130065126-737830e5 | 0 | 2026-11-30T06:51:48.785Z | HASH_OK |
+| UAP-EV-20261130065207-1b1dee21 | task_step | step:__uap_test_always_fail__ | 1 | 2026-11-30T06:52:07.247Z | HASH_OK |
+| UAP-EV-20261130065217-1fbaf038 | cli_command | uap build | 0 | 2026-11-30T06:52:17.714Z | HASH_OK |
+| UAP-EV-20261130065220-d87308c2 | task_result | uap task run UAP-TASK-TEST-20261130065205-6201490e | 1 | 2026-11-30T06:52:20.559Z | HASH_OK |
+| UAP-EV-20261130065233-de1ff8e8 | cli_command | uap release check | 1 | 2026-11-30T06:52:33.411Z | HASH_OK |
+| UAP-EV-20261130065304-b7effa8d | workflow_step | workflow:validate_environment | 0 | 2026-11-30T06:53:04.677Z | HASH_OK |
+| UAP-EV-20261130065314-45a2392e | workflow_step | workflow:inspect_payment_state_machine | 0 | 2026-11-30T06:53:14.115Z | HASH_OK |
 | UAP-EV-TEST-20261112110157-67704179 | uap_tester_probe | uap test | 0 | 2026-11-12T11:01:57.069Z | HASH_OK |
 | UAP-EV-TEST-20261112110221-fc0cdd84 | uap_tester_probe | uap test | 0 | 2026-11-12T11:02:21.760Z | HASH_OK |
 | UAP-EV-TEST-20261112110235-cd846fe0 | uap_tester_probe | uap test | 0 | 2026-11-12T11:02:35.979Z | HASH_OK |
@@ -13314,6 +13544,7 @@
 | UAP-EV-TEST-20261127160555-68c9b59c | uap_tester_probe | uap test | 0 | 2026-11-27T16:05:55.478Z | HASH_OK |
 | UAP-EV-TEST-20261128171345-ca762789 | uap_tester_probe | uap test | 0 | 2026-11-28T17:13:45.757Z | HASH_OK |
 | UAP-EV-TEST-20261128194653-05d3b6ce | uap_tester_probe | uap test | 0 | 2026-11-28T19:46:53.720Z | HASH_OK |
+| UAP-EV-TEST-20261130065237-7f0b3d6a | uap_tester_probe | uap test | 0 | 2026-11-30T06:52:37.176Z | HASH_OK |
 
 
 ## 证据契约

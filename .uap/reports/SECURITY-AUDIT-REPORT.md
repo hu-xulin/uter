@@ -1,6 +1,6 @@
 # Security Audit Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-28T19:51:31.175Z · UAP 1.0.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T06:53:25.841Z · UAP 1.0.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 权限策略
@@ -46,7 +46,7 @@
 
 ## 拒绝决策审计
 
-policy-audit.jsonl 共 20793 条决策，12579 条 DENY。
+policy-audit.jsonl 共 21205 条决策，12811 条 DENY。
 
 ## 生产授权边界
 

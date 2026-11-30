@@ -203,31 +203,31 @@
   "skipped": 0,
   "not_run": 0,
   "not_applicable": 0,
-  "target": "http://localhost:3101",
+  "target": "http://localhost:3000",
   "passed": 14,
   "failed": 0,
   "critical": 0,
   "serious": 0,
   "critical_violations": [],
   "test_authentication": {
-    "isolated": true,
-    "mechanism": "isolated test stack (DB copy + dedicated port/env); no production auth change, no backend bypass",
+    "isolated": false,
+    "mechanism": "NOT_ISOLATED",
     "production_auth_policy_modified": false
   },
-  "generated_at": "2026-11-28T18:37:48.567Z",
+  "generated_at": "2026-11-30T07:08:53.766Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "commit_sha": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
   "test_environment": {
     "platform": "darwin",
-    "node": "v22.22.2",
+    "node": "v22.23.4",
     "cwd": "/Users/lincolnhu/uter",
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261128182744-c8eb6c77",
-  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
-  "worktree_fingerprint": "de2fa73e4097f1badb212be483789afc8666cfc89e4120c581c8c3cc9befc9f2",
-  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "evidence_ref": "UAP-EV-20261128183750-5fd9a12b"
+  "execution_id": "UAP-EXEC-20261130065203-c8289d69",
+  "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
+  "worktree_fingerprint": "4228488a98810f57f954757af4e22f2005cc4d4ef36ab977e01d6a78995b0673",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "evidence_ref": "UAP-EV-20261130070857-8439843f"
 }

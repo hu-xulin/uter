@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28T19:42:27.327Z",
+  "generated_at": "2026-11-30T06:35:29.502Z",
   "target": "http://localhost:3000",
   "blocked": false,
   "browser": "playwright bundled chromium (headless, real render)",
@@ -86,8 +86,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [294x40] eff=[294x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [294x40] eff=[294x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -136,8 +136,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [294x40] eff=[294x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [294x40] eff=[294x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -186,8 +186,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [294x40] eff=[294x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [294x40] eff=[294x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -333,8 +333,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [279x40] eff=[279x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [279x40] eff=[279x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -383,8 +383,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [279x40] eff=[279x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [279x40] eff=[279x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -433,8 +433,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [279x40] eff=[279x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [279x40] eff=[279x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -580,8 +580,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [334x40] eff=[334x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [334x40] eff=[334x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -630,8 +630,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [334x40] eff=[334x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [334x40] eff=[334x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -680,8 +680,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [334x40] eff=[334x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [334x40] eff=[334x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -827,8 +827,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [416x40] eff=[416x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -877,8 +877,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [416x40] eff=[416x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -927,8 +927,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [416x40] eff=[416x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -1069,8 +1069,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [416x40] eff=[416x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -1114,8 +1114,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [416x40] eff=[416x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"
@@ -1159,8 +1159,8 @@
             "a.absolute.top-4 \"优特智能\" [114x26] eff=[114x26]",
             "button.group/button.inline-flex \"GitHub使用 GitHub 登录\" [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"Discord使用 Discord 登录\" [416x40] eff=[416x40]",
-            "input#_r_2_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
-            "input#_r_4_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
+            "input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]",
             "button.group/button.inline-flex \"切换密码可见性\" [24x24] eff=[24x24]"
           ],
           "standard": "UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric"

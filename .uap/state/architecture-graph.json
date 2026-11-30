@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-28T19:42:58.519Z",
-  "generated_for_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "generated_at": "2026-11-30T06:36:54.376Z",
+  "generated_for_head": "684e0affa84290517526a4627c54e98a36323fc1",
   "executor_ids": [
     "architecture.analyzer",
     "architecture.api_database"
@@ -222,8 +222,9 @@
     {
       "from": "controller",
       "to": "relaykit",
-      "count": 5,
+      "count": 6,
       "sample_files": [
+        "controller/bailian_catalog.go",
         "controller/billing.go",
         "controller/channel-billing.go",
         "controller/channel-test.go"
@@ -755,7 +756,7 @@
       "note": "lower/equal layer importing upper layer (heuristic coupling smell)"
     }
   ],
-  "external_import_count": 64,
+  "external_import_count": 65,
   "external_imports_sample": [
     "bytes",
     "context",
@@ -877,1848 +878,1860 @@
     },
     {
       "method": "GET",
+      "path": "/pricing/descriptions",
+      "handler": "GetPricingDescriptions",
+      "line": 51
+    },
+    {
+      "method": "GET",
       "path": "/summary",
       "handler": "GetPerfMetricsSummary",
-      "line": 54
+      "line": 55
     },
     {
       "method": "GET",
       "path": "/rankings",
       "handler": "GetRankings",
-      "line": 57
+      "line": 58
     },
     {
       "method": "GET",
       "path": "/verification",
       "handler": "SendEmailVerification",
-      "line": 58
+      "line": 59
     },
     {
       "method": "GET",
       "path": "/reset_password",
       "handler": "SendPasswordResetEmail",
-      "line": 59
+      "line": 60
     },
     {
       "method": "POST",
       "path": "/user/reset",
       "handler": "ResetPassword",
-      "line": 60
+      "line": 61
     },
     {
       "method": "POST",
       "path": "/oauth/state",
       "handler": "GenerateOAuthCode",
-      "line": 62
+      "line": 63
     },
     {
       "method": "POST",
       "path": "/oauth/email/bind/start",
       "handler": "EmailBindStart",
-      "line": 63
+      "line": 64
     },
     {
       "method": "POST",
       "path": "/oauth/email/bind/resend",
       "handler": "EmailBindResend",
-      "line": 64
+      "line": 65
     },
     {
       "method": "POST",
       "path": "/oauth/email/bind",
       "handler": "EmailBind",
-      "line": 65
+      "line": 66
     },
     {
       "method": "POST",
       "path": "/oauth/wechat-web/state",
       "handler": "GenerateWeChatWebCode",
-      "line": 67
+      "line": 68
     },
     {
       "method": "GET",
       "path": "/oauth/wechat-web/origin",
       "handler": "GetWeChatWebFlowOrigin",
-      "line": 68
+      "line": 69
     },
     {
       "method": "GET",
       "path": "/oauth/wechat-web",
       "handler": "WeChatWebAuth",
-      "line": 69
+      "line": 70
     },
     {
       "method": "GET",
       "path": "/oauth/telegram/login",
       "handler": "TelegramLegacyAuth",
-      "line": 70
+      "line": 71
     },
     {
       "method": "POST",
       "path": "/oauth/telegram/bind/start",
       "handler": "TelegramLegacyAuth",
-      "line": 71
+      "line": 72
     },
     {
       "method": "GET",
       "path": "/oauth/telegram/bind/:flow_token",
       "handler": "TelegramLegacyAuth",
-      "line": 72
+      "line": 73
     },
     {
       "method": "GET",
       "path": "/oauth/:provider",
       "handler": "HandleOAuth",
-      "line": 74
+      "line": 75
     },
     {
       "method": "GET",
       "path": "/ratio_config",
       "handler": "GetRatioConfig",
-      "line": 75
+      "line": 76
     },
     {
       "method": "POST",
       "path": "/stripe/webhook",
       "handler": "StripeWebhook",
-      "line": 77
+      "line": 78
     },
     {
       "method": "POST",
       "path": "/creem/webhook",
       "handler": "CreemWebhook",
-      "line": 78
+      "line": 79
     },
     {
       "method": "POST",
       "path": "/waffo/webhook",
       "handler": "WaffoWebhook",
-      "line": 79
+      "line": 80
     },
     {
       "method": "POST",
       "path": "/waffo-pancake/webhook/:env",
       "handler": "WaffoPancakeWebhook",
-      "line": 82
+      "line": 83
     },
     {
       "method": "GET",
       "path": "/customer-service/deploy/llm",
       "handler": "GetCustomerServiceLLMConfig",
-      "line": 86
+      "line": 87
     },
     {
       "method": "PUT",
       "path": "/customer-service/deploy/llm",
       "handler": "UpdateCustomerServiceLLMConfig",
-      "line": 87
+      "line": 88
     },
     {
       "method": "GET",
       "path": "/customer-service/admin-token",
       "handler": "GetCustomerServiceAdminToken",
-      "line": 89
+      "line": 90
     },
     {
       "method": "GET",
       "path": "/verify/methods",
       "handler": "GetVerificationMethods",
-      "line": 92
+      "line": 93
     },
     {
       "method": "POST",
       "path": "/verify",
       "handler": "UniversalVerify",
-      "line": 93
+      "line": 94
     },
     {
       "method": "POST",
       "path": "/verify/email_code",
       "handler": "SendVerificationEmailCode",
-      "line": 96
+      "line": 97
     },
     {
       "method": "POST",
       "path": "/auth/refresh",
       "handler": "RefreshAuth",
-      "line": 100
+      "line": 101
     },
     {
       "method": "POST",
       "path": "/auth/logout",
       "handler": "AuthLogout",
-      "line": 101
+      "line": 102
     },
     {
       "method": "POST",
       "path": "/register",
       "handler": "Register",
-      "line": 102
+      "line": 103
     },
     {
       "method": "GET",
       "path": "/login/encryption-key",
       "handler": "GetPasswordEncryptionKey",
-      "line": 103
+      "line": 104
     },
     {
       "method": "POST",
       "path": "/login",
       "handler": "Login",
-      "line": 104
+      "line": 105
     },
     {
       "method": "GET",
       "path": "/login/email-code",
       "handler": "SendLoginEmailCode",
-      "line": 107
+      "line": 108
     },
     {
       "method": "POST",
       "path": "/login/email-code",
       "handler": "LoginByEmailCode",
-      "line": 108
+      "line": 109
     },
     {
       "method": "POST",
       "path": "/login/2fa",
       "handler": "Verify2FALogin",
-      "line": 109
+      "line": 110
     },
     {
       "method": "POST",
       "path": "/login/verify",
       "handler": "VerifyLogin",
-      "line": 110
+      "line": 111
     },
     {
       "method": "POST",
       "path": "/login/passkey/begin",
       "handler": "LoginPasskeyBegin",
-      "line": 111
+      "line": 112
     },
     {
       "method": "POST",
       "path": "/login/passkey/finish",
       "handler": "LoginPasskeyFinish",
-      "line": 112
+      "line": 113
     },
     {
       "method": "POST",
       "path": "/passkey/login/begin",
       "handler": "PasskeyLoginBegin",
-      "line": 113
+      "line": 114
     },
     {
       "method": "POST",
       "path": "/passkey/login/finish",
       "handler": "PasskeyLoginFinish",
-      "line": 114
+      "line": 115
     },
     {
       "method": "POST",
       "path": "/tokenlog",
       "handler": "TokenLog",
-      "line": 115
-    },
-    {
-      "method": "POST",
-      "path": "/epay/notify",
-      "handler": "EpayNotify",
       "line": 116
     },
     {
-      "method": "GET",
+      "method": "POST",
       "path": "/epay/notify",
       "handler": "EpayNotify",
       "line": 117
     },
     {
+      "method": "GET",
+      "path": "/epay/notify",
+      "handler": "EpayNotify",
+      "line": 118
+    },
+    {
       "method": "POST",
       "path": "/alipay/notify",
       "handler": "AlipayNotify",
-      "line": 118
+      "line": 119
     },
     {
       "method": "POST",
       "path": "/wechat/notify",
       "handler": "WechatPayNotify",
-      "line": 119
+      "line": 120
     },
     {
       "method": "GET",
       "path": "/groups",
       "handler": "GetUserGroups",
-      "line": 122
+      "line": 123
     },
     {
       "method": "GET",
       "path": "/sessions",
       "handler": "GetLoginSessions",
-      "line": 127
+      "line": 128
     },
     {
       "method": "DELETE",
       "path": "/sessions/:sid",
       "handler": "DeleteLoginSession",
-      "line": 128
+      "line": 129
     },
     {
       "method": "POST",
       "path": "/sessions/revoke-others",
       "handler": "RevokeOtherLoginSessions",
-      "line": 129
+      "line": 130
     },
     {
       "method": "GET",
       "path": "/self/groups",
       "handler": "GetUserGroups",
-      "line": 130
+      "line": 131
     },
     {
       "method": "GET",
       "path": "/self/channels",
       "handler": "GetUserChannels",
-      "line": 131
+      "line": 132
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetSelf",
-      "line": 132
+      "line": 133
     },
     {
       "method": "GET",
       "path": "/models",
       "handler": "GetUserModels",
-      "line": 133
+      "line": 134
     },
     {
       "method": "PUT",
       "path": "/self",
       "handler": "UpdateSelf",
-      "line": 134
+      "line": 135
     },
     {
       "method": "DELETE",
       "path": "/self",
       "handler": "DeleteSelf",
-      "line": 135
+      "line": 136
     },
     {
       "method": "GET",
       "path": "/catalog",
       "handler": "GetAccessTokenCatalog",
-      "line": 140
+      "line": 141
     },
     {
       "method": "GET",
       "path": "/scopes",
       "handler": "GetAccessTokenScopes",
-      "line": 141
+      "line": 142
     },
     {
       "method": "PATCH",
       "path": "/:id",
       "handler": "UpdateAccessToken",
-      "line": 143
+      "line": 144
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteAccessToken",
-      "line": 144
+      "line": 145
     },
     {
       "method": "DELETE",
       "path": "/legacy",
       "handler": "RevokeLegacyAccessToken",
-      "line": 145
+      "line": 146
     },
     {
       "method": "GET",
       "path": "/passkey",
       "handler": "PasskeyStatus",
-      "line": 147
+      "line": 148
     },
     {
       "method": "POST",
       "path": "/passkey/register/begin",
       "handler": "PasskeyRegisterBegin",
-      "line": 148
+      "line": 149
     },
     {
       "method": "POST",
       "path": "/passkey/register/finish",
       "handler": "PasskeyRegisterFinish",
-      "line": 149
+      "line": 150
     },
     {
       "method": "POST",
       "path": "/passkey/verify/begin",
       "handler": "PasskeyVerifyBegin",
-      "line": 150
+      "line": 151
     },
     {
       "method": "POST",
       "path": "/passkey/verify/finish",
       "handler": "PasskeyVerifyFinish",
-      "line": 151
+      "line": 152
     },
     {
       "method": "DELETE",
       "path": "/passkey",
       "handler": "PasskeyDelete",
-      "line": 152
+      "line": 153
     },
     {
       "method": "GET",
       "path": "/aff",
       "handler": "GetAffCode",
-      "line": 153
+      "line": 154
     },
     {
       "method": "GET",
       "path": "/topup/info",
       "handler": "GetTopUpInfo",
-      "line": 154
+      "line": 155
     },
     {
       "method": "GET",
       "path": "/topup/self",
       "handler": "GetUserTopUps",
-      "line": 155
+      "line": 156
     },
     {
       "method": "POST",
       "path": "/topup",
       "handler": "TopUp",
-      "line": 156
+      "line": 157
     },
     {
       "method": "POST",
       "path": "/pay",
       "handler": "RequestEpay",
-      "line": 157
+      "line": 158
     },
     {
       "method": "POST",
       "path": "/amount",
       "handler": "RequestAmount",
-      "line": 158
+      "line": 159
     },
     {
       "method": "POST",
       "path": "/stripe/pay",
       "handler": "RequestStripePay",
-      "line": 159
+      "line": 160
     },
     {
       "method": "POST",
       "path": "/stripe/amount",
       "handler": "RequestStripeAmount",
-      "line": 160
+      "line": 161
     },
     {
       "method": "POST",
       "path": "/creem/pay",
       "handler": "RequestCreemPay",
-      "line": 161
+      "line": 162
     },
     {
       "method": "POST",
       "path": "/alipay/webpay",
       "handler": "RequestAlipayWeb",
-      "line": 162
+      "line": 163
     },
     {
       "method": "POST",
       "path": "/alipay/query",
       "handler": "QueryAlipayOrder",
-      "line": 163
+      "line": 164
     },
     {
       "method": "POST",
       "path": "/wechat/query",
       "handler": "QueryWechatOrder",
-      "line": 164
+      "line": 165
     },
     {
       "method": "POST",
       "path": "/wechat/webpay",
       "handler": "RequestWechatPayWeb",
-      "line": 165
+      "line": 166
     },
     {
       "method": "POST",
       "path": "/waffo/amount",
       "handler": "RequestWaffoAmount",
-      "line": 166
+      "line": 167
     },
     {
       "method": "POST",
       "path": "/waffo/pay",
       "handler": "RequestWaffoPay",
-      "line": 167
+      "line": 168
     },
     {
       "method": "POST",
       "path": "/waffo-pancake/amount",
       "handler": "RequestWaffoPancakeAmount",
-      "line": 168
+      "line": 169
     },
     {
       "method": "POST",
       "path": "/waffo-pancake/pay",
       "handler": "RequestWaffoPancakePay",
-      "line": 169
+      "line": 170
     },
     {
       "method": "POST",
       "path": "/aff_transfer",
       "handler": "TransferAffQuota",
-      "line": 170
+      "line": 171
     },
     {
       "method": "PUT",
       "path": "/setting",
       "handler": "UpdateUserSetting",
-      "line": 171
+      "line": 172
     },
     {
       "method": "POST",
       "path": "/secret/:key/reveal",
       "handler": "RevealUserSecret",
-      "line": 172
+      "line": 173
     },
     {
       "method": "GET",
       "path": "/2fa/status",
       "handler": "Get2FAStatus",
-      "line": 175
+      "line": 176
     },
     {
       "method": "POST",
       "path": "/2fa/setup",
       "handler": "Setup2FA",
-      "line": 176
+      "line": 177
     },
     {
       "method": "POST",
       "path": "/2fa/enable",
       "handler": "Enable2FA",
-      "line": 177
+      "line": 178
     },
     {
       "method": "POST",
       "path": "/2fa/disable",
       "handler": "Disable2FA",
-      "line": 178
+      "line": 179
     },
     {
       "method": "POST",
       "path": "/2fa/backup_codes",
       "handler": "RegenerateBackupCodes",
-      "line": 179
+      "line": 180
     },
     {
       "method": "GET",
       "path": "/checkin",
       "handler": "GetCheckinStatus",
-      "line": 182
+      "line": 183
     },
     {
       "method": "POST",
       "path": "/checkin",
       "handler": "DoCheckin",
-      "line": 183
+      "line": 184
     },
     {
       "method": "GET",
       "path": "/oauth/bindings",
       "handler": "GetUserOAuthBindings",
-      "line": 186
+      "line": 187
     },
     {
       "method": "DELETE",
       "path": "/oauth/bindings/:provider_id",
       "handler": "UnbindCustomOAuth",
-      "line": 187
+      "line": 188
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllUsers",
-      "line": 193
+      "line": 194
     },
     {
       "method": "GET",
       "path": "/topup",
       "handler": "GetAllTopUps",
-      "line": 194
+      "line": 195
     },
     {
       "method": "POST",
       "path": "/topup/complete",
       "handler": "AdminCompleteTopUp",
-      "line": 195
+      "line": 196
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchUsers",
-      "line": 196
+      "line": 197
     },
     {
       "method": "GET",
       "path": "/:id/oauth/bindings",
       "handler": "GetUserOAuthBindingsByAdmin",
-      "line": 197
+      "line": 198
     },
     {
       "method": "DELETE",
       "path": "/:id/oauth/bindings/:provider_id",
       "handler": "UnbindCustomOAuthByAdmin",
-      "line": 198
+      "line": 199
     },
     {
       "method": "DELETE",
       "path": "/:id/bindings/:binding_type",
       "handler": "AdminClearUserBinding",
-      "line": 199
+      "line": 200
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetUser",
-      "line": 200
+      "line": 201
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreateUser",
-      "line": 201
+      "line": 202
     },
     {
       "method": "POST",
       "path": "/manage",
       "handler": "ManageUser",
-      "line": 202
+      "line": 203
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateUser",
-      "line": 203
+      "line": 204
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteUser",
-      "line": 204
+      "line": 205
     },
     {
       "method": "DELETE",
       "path": "/:id/reset_passkey",
       "handler": "AdminResetPasskey",
-      "line": 205
+      "line": 206
     },
     {
       "method": "GET",
       "path": "/2fa/stats",
       "handler": "Admin2FAStats",
-      "line": 208
+      "line": 209
     },
     {
       "method": "DELETE",
       "path": "/:id/2fa",
       "handler": "AdminDisable2FA",
-      "line": 209
+      "line": 210
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetMyOrganization",
-      "line": 224
+      "line": 225
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetOrganization",
-      "line": 229
+      "line": 230
     },
     {
       "method": "GET",
       "path": "/:id/stats",
       "handler": "GetOrganizationStats",
-      "line": 230
+      "line": 231
     },
     {
       "method": "GET",
       "path": "/:id/members",
       "handler": "GetOrganizationMembers",
-      "line": 231
+      "line": 232
     },
     {
       "method": "POST",
       "path": "/:id/members",
       "handler": "AddOrganizationMembers",
-      "line": 232
+      "line": 233
     },
     {
       "method": "PUT",
       "path": "/:id/members/:uid",
       "handler": "UpdateOrganizationMember",
-      "line": 233
+      "line": 234
     },
     {
       "method": "DELETE",
       "path": "/:id/members/:uid",
       "handler": "RemoveOrganizationMember",
-      "line": 234
+      "line": 235
     },
     {
       "method": "PUT",
       "path": "/:id",
       "handler": "UpdateOrganization",
-      "line": 235
+      "line": 236
     },
     {
       "method": "GET",
       "path": "/:id/logs",
       "handler": "GetOrganizationLogs",
-      "line": 236
+      "line": 237
     },
     {
       "method": "GET",
       "path": "/:id/logs/stat",
       "handler": "GetOrganizationLogsStat",
-      "line": 237
+      "line": 238
     },
     {
       "method": "GET",
       "path": "/:id/quota-dates",
       "handler": "GetOrganizationQuotaDates",
-      "line": 238
+      "line": 239
     },
     {
       "method": "GET",
       "path": "/:id/quota-dates/users",
       "handler": "GetOrganizationQuotaDatesByUser",
-      "line": 239
+      "line": 240
     },
     {
       "method": "GET",
       "path": "/:id/flow",
       "handler": "GetOrganizationFlow",
-      "line": 240
+      "line": 241
     },
     {
       "method": "GET",
       "path": "/:id/tasks",
       "handler": "GetOrganizationTasks",
-      "line": 241
+      "line": 242
     },
     {
       "method": "GET",
       "path": "/:id/drawings",
       "handler": "GetOrganizationMidjourney",
-      "line": 242
+      "line": 243
     },
     {
       "method": "GET",
       "path": "/:id/audit",
       "handler": "GetOrganizationAuditLogs",
-      "line": 243
+      "line": 244
     },
     {
       "method": "GET",
       "path": "/plans",
       "handler": "GetSubscriptionPlans",
-      "line": 259
+      "line": 260
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetSubscriptionSelf",
-      "line": 260
+      "line": 261
     },
     {
       "method": "PUT",
       "path": "/self/preference",
       "handler": "UpdateSubscriptionPreference",
-      "line": 261
+      "line": 262
     },
     {
       "method": "POST",
       "path": "/balance/pay",
       "handler": "SubscriptionRequestBalancePay",
-      "line": 262
+      "line": 263
     },
     {
       "method": "POST",
       "path": "/epay/pay",
       "handler": "SubscriptionRequestEpay",
-      "line": 263
+      "line": 264
     },
     {
       "method": "POST",
       "path": "/stripe/pay",
       "handler": "SubscriptionRequestStripePay",
-      "line": 264
+      "line": 265
     },
     {
       "method": "POST",
       "path": "/creem/pay",
       "handler": "SubscriptionRequestCreemPay",
-      "line": 265
+      "line": 266
     },
     {
       "method": "POST",
       "path": "/waffo-pancake/pay",
       "handler": "SubscriptionRequestWaffoPancakePay",
-      "line": 266
+      "line": 267
     },
     {
       "method": "GET",
       "path": "/plans",
       "handler": "AdminListSubscriptionPlans",
-      "line": 271
+      "line": 272
     },
     {
       "method": "POST",
       "path": "/plans",
       "handler": "AdminCreateSubscriptionPlan",
-      "line": 272
+      "line": 273
     },
     {
       "method": "PUT",
       "path": "/plans/:id",
       "handler": "AdminUpdateSubscriptionPlan",
-      "line": 273
+      "line": 274
     },
     {
       "method": "PATCH",
       "path": "/plans/:id",
       "handler": "AdminUpdateSubscriptionPlanStatus",
-      "line": 274
+      "line": 275
     },
     {
       "method": "POST",
       "path": "/bind",
       "handler": "AdminBindSubscription",
-      "line": 275
+      "line": 276
     },
     {
       "method": "POST",
       "path": "/plans/:id/subscriptions/reset",
       "handler": "AdminResetPlanSubscriptions",
-      "line": 276
+      "line": 277
     },
     {
       "method": "GET",
       "path": "/users/:id/subscriptions",
       "handler": "AdminListUserSubscriptions",
-      "line": 279
+      "line": 280
     },
     {
       "method": "POST",
       "path": "/users/:id/subscriptions",
       "handler": "AdminCreateUserSubscription",
-      "line": 280
+      "line": 281
     },
     {
       "method": "POST",
       "path": "/users/:id/subscriptions/reset",
       "handler": "AdminResetUserSubscriptionsByPlan",
-      "line": 281
+      "line": 282
     },
     {
       "method": "POST",
       "path": "/user_subscriptions/:id/invalidate",
       "handler": "AdminInvalidateUserSubscription",
-      "line": 282
+      "line": 283
     },
     {
       "method": "DELETE",
       "path": "/user_subscriptions/:id",
       "handler": "AdminDeleteUserSubscription",
-      "line": 283
+      "line": 284
     },
     {
       "method": "POST",
-      "path": "/subscription/epay/notify",
-      "handler": "SubscriptionEpayNotify",
-      "line": 287
-    },
-    {
-      "method": "GET",
       "path": "/subscription/epay/notify",
       "handler": "SubscriptionEpayNotify",
       "line": 288
     },
     {
       "method": "GET",
-      "path": "/subscription/epay/return",
-      "handler": "SubscriptionEpayReturn",
+      "path": "/subscription/epay/notify",
+      "handler": "SubscriptionEpayNotify",
       "line": 289
     },
     {
-      "method": "POST",
+      "method": "GET",
       "path": "/subscription/epay/return",
       "handler": "SubscriptionEpayReturn",
       "line": 290
     },
     {
+      "method": "POST",
+      "path": "/subscription/epay/return",
+      "handler": "SubscriptionEpayReturn",
+      "line": 291
+    },
+    {
       "method": "GET",
       "path": "/",
       "handler": "GetOptions",
-      "line": 294
+      "line": 295
     },
     {
       "method": "GET",
       "path": "/request_policy",
       "handler": "GetRequestPolicy",
-      "line": 295
+      "line": 296
     },
     {
       "method": "PATCH",
       "path": "/request_policy",
       "handler": "UpdateRequestPolicy",
-      "line": 296
+      "line": 297
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateOption",
-      "line": 297
+      "line": 298
     },
     {
       "method": "POST",
       "path": "/exchange_rate/sync",
       "handler": "SyncExchangeRate",
-      "line": 298
+      "line": 299
     },
     {
       "method": "PUT",
       "path": "/passkey/domains",
       "handler": "UpdatePasskeyDomains",
-      "line": 299
+      "line": 300
     },
     {
       "method": "GET",
       "path": "/model_pricing",
       "handler": "GetModelPricingConfig",
-      "line": 300
+      "line": 301
     },
     {
       "method": "PATCH",
       "path": "/model_pricing",
       "handler": "UpdateModelPricingConfig",
-      "line": 301
+      "line": 302
     },
     {
       "method": "POST",
       "path": "/model_pricing/convert",
       "handler": "PreviewModelPricingConversion",
-      "line": 302
+      "line": 303
     },
     {
       "method": "POST",
       "path": "/model_pricing/preview",
       "handler": "PreviewModelPricing",
-      "line": 303
+      "line": 304
     },
     {
       "method": "POST",
       "path": "/payment_compliance",
       "handler": "ConfirmPaymentCompliance",
-      "line": 304
+      "line": 305
     },
     {
       "method": "POST",
       "path": "/channel-provider/:key/reveal",
       "handler": "RevealChannelProviderCredential",
-      "line": 305
+      "line": 306
     },
     {
       "method": "POST",
       "path": "/:key/secret/reveal",
       "handler": "RevealSystemSecret",
-      "line": 306
+      "line": 307
     },
     {
       "method": "GET",
       "path": "/channel_affinity_cache",
       "handler": "GetChannelAffinityCacheStats",
-      "line": 307
+      "line": 308
     },
     {
       "method": "DELETE",
       "path": "/channel_affinity_cache",
       "handler": "ClearChannelAffinityCache",
-      "line": 308
+      "line": 309
     },
     {
       "method": "POST",
       "path": "/rest_model_ratio",
       "handler": "ResetModelRatio",
-      "line": 309
+      "line": 310
     },
     {
       "method": "GET",
       "path": "/waffo-pancake/catalog",
       "handler": "ListWaffoPancakeCatalog",
-      "line": 310
+      "line": 311
     },
     {
       "method": "POST",
       "path": "/waffo-pancake/pair",
       "handler": "CreateWaffoPancakePair",
-      "line": 311
+      "line": 312
     },
     {
       "method": "POST",
       "path": "/waffo-pancake/save",
       "handler": "SaveWaffoPancake",
-      "line": 312
+      "line": 313
     },
     {
       "method": "POST",
       "path": "/waffo-pancake/subscription-product",
       "handler": "CreateWaffoPancakeSubscriptionProduct",
-      "line": 313
+      "line": 314
     },
     {
       "method": "GET",
       "path": "/waffo-pancake/subscription-product-options",
       "handler": "ListWaffoPancakeSubscriptionProductOptions",
-      "line": 314
+      "line": 315
     },
     {
       "method": "POST",
       "path": "/discovery",
       "handler": "FetchCustomOAuthDiscovery",
-      "line": 321
+      "line": 322
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetCustomOAuthProviders",
-      "line": 322
+      "line": 323
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetCustomOAuthProvider",
-      "line": 323
+      "line": 324
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreateCustomOAuthProvider",
-      "line": 324
+      "line": 325
     },
     {
       "method": "PUT",
       "path": "/:id",
       "handler": "UpdateCustomOAuthProvider",
-      "line": 325
+      "line": 326
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteCustomOAuthProvider",
-      "line": 326
+      "line": 327
     },
     {
       "method": "GET",
       "path": "/stats",
       "handler": "GetPerformanceStats",
-      "line": 331
+      "line": 332
     },
     {
       "method": "DELETE",
       "path": "/disk_cache",
       "handler": "ClearDiskCache",
-      "line": 332
+      "line": 333
     },
     {
       "method": "POST",
       "path": "/reset_stats",
       "handler": "ResetPerformanceStats",
-      "line": 333
+      "line": 334
     },
     {
       "method": "POST",
       "path": "/gc",
       "handler": "ForceGC",
-      "line": 334
+      "line": 335
     },
     {
       "method": "GET",
       "path": "/logs",
       "handler": "GetLogFiles",
-      "line": 335
+      "line": 336
     },
     {
       "method": "DELETE",
       "path": "/logs",
       "handler": "CleanupLogFiles",
-      "line": 336
+      "line": 337
     },
     {
       "method": "GET",
       "path": "/channels",
       "handler": "GetSyncableChannels",
-      "line": 341
+      "line": 342
     },
     {
       "method": "POST",
       "path": "/fetch",
       "handler": "FetchUpstreamRatios",
-      "line": 342
+      "line": 343
     },
     {
       "method": "GET",
       "path": "/preset_prices",
       "handler": "GetPresetPrices",
-      "line": 343
+      "line": 344
     },
     {
       "method": "POST",
       "path": "/bailian/catalog/refresh",
       "handler": "RefreshBailianCatalog",
-      "line": 344
+      "line": 345
     },
     {
       "method": "POST",
       "path": "/bailian/catalog/apply",
       "handler": "ApplyBailianCatalog",
-      "line": 345
+      "line": 346
     },
     {
       "method": "GET",
       "path": "/bailian/status",
       "handler": "GetBailianSyncStatus",
-      "line": 346
+      "line": 347
+    },
+    {
+      "method": "GET",
+      "path": "/bailian/regions",
+      "handler": "GetBailianRegions",
+      "line": 348
     },
     {
       "method": "POST",
       "path": "/uterroute/sync",
       "handler": "SyncUterRouteUpstream",
-      "line": 351
+      "line": 353
     },
     {
       "method": "GET",
       "path": "/uterroute/snapshot",
       "handler": "GetUterRouteUpstreamSnapshot",
-      "line": 352
+      "line": 354
     },
     {
       "method": "GET",
       "path": "/uterroute/endpoint",
       "handler": "GetUterRouteEndpoint",
-      "line": 353
+      "line": 355
     },
     {
       "method": "GET",
       "path": "/channels",
       "handler": "GetUpstreamMonitorChannels",
-      "line": 359
+      "line": 361
     },
     {
       "method": "POST",
       "path": "/models",
       "handler": "FetchUpstreamMonitorModels",
-      "line": 360
+      "line": 362
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetUpstreamMonitorTask",
-      "line": 361
+      "line": 363
     },
     {
       "method": "PUT",
       "path": "/:id",
       "handler": "UpdateUpstreamMonitorTask",
-      "line": 363
+      "line": 365
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteUpstreamMonitorTask",
-      "line": 364
+      "line": 366
     },
     {
       "method": "POST",
       "path": "/:id/run",
       "handler": "RunUpstreamMonitorNow",
-      "line": 365
+      "line": 367
     },
     {
       "method": "GET",
       "path": "/:id/reports",
       "handler": "GetUpstreamMonitorReports",
-      "line": 366
+      "line": 368
     },
     {
       "method": "GET",
       "path": "/reports/:id",
       "handler": "GetUpstreamMonitorReport",
-      "line": 367
+      "line": 369
     },
     {
       "method": "GET",
       "path": "/instances",
       "handler": "GetRequestPluginInstances",
-      "line": 372
+      "line": 374
     },
     {
       "method": "PUT",
       "path": "/instances",
       "handler": "UpdateRequestPluginInstances",
-      "line": 373
+      "line": 375
     },
     {
       "method": "POST",
       "path": "/dry_run",
       "handler": "DryRunRequestPlugins",
-      "line": 374
+      "line": 376
     },
     {
       "method": "GET",
       "path": "/runtime/status",
       "handler": "GetTaskPluginRuntime",
-      "line": 382
+      "line": 384
     },
     {
       "method": "GET",
       "path": "/marketplace/sources",
       "handler": "GetTaskPluginMarketplaceSources",
-      "line": 383
+      "line": 385
     },
     {
       "method": "PUT",
       "path": "/marketplace/sources",
       "handler": "UpdateTaskPluginMarketplaceSources",
-      "line": 384
+      "line": 386
     },
     {
       "method": "GET",
       "path": "/marketplace/fetch",
       "handler": "FetchTaskPluginMarketplaceIndex",
-      "line": 385
+      "line": 387
     },
     {
       "method": "GET",
       "path": "/:key",
       "handler": "GetTaskPlugin",
-      "line": 386
+      "line": 388
     },
     {
       "method": "GET",
       "path": "/:key/icon",
       "handler": "GetTaskPluginIcon",
-      "line": 387
+      "line": 389
     },
     {
       "method": "GET",
       "path": "/:key/versions",
       "handler": "GetTaskPluginVersions",
-      "line": 388
+      "line": 390
     },
     {
       "method": "POST",
       "path": "/:key/activate",
       "handler": "ActivateTaskPlugin",
-      "line": 389
+      "line": 391
     },
     {
       "method": "POST",
       "path": "/:key/status",
       "handler": "SetTaskPluginStatus",
-      "line": 390
+      "line": 392
     },
     {
       "method": "POST",
       "path": "/:key/dryrun",
       "handler": "DryRunTaskPlugin",
-      "line": 391
+      "line": 393
     },
     {
       "method": "DELETE",
       "path": "/:key/versions/:version",
       "handler": "DeleteTaskPluginVersion",
-      "line": 392
+      "line": 394
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllTokens",
-      "line": 401
+      "line": 403
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchTokens",
-      "line": 402
+      "line": 404
     },
     {
       "method": "POST",
       "path": "/search",
       "handler": "SearchTokensPost",
-      "line": 403
+      "line": 405
     },
     {
       "method": "GET",
       "path": "/auto-groups",
       "handler": "GetTokenAutoGroups",
-      "line": 404
+      "line": 406
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetToken",
-      "line": 405
+      "line": 407
     },
     {
       "method": "POST",
       "path": "/:id/key",
       "handler": "GetTokenKey",
-      "line": 406
+      "line": 408
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "AddToken",
-      "line": 407
+      "line": 409
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateToken",
-      "line": 408
+      "line": 410
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteToken",
-      "line": 409
+      "line": 411
     },
     {
       "method": "POST",
       "path": "/batch",
       "handler": "DeleteTokenBatch",
-      "line": 410
+      "line": 412
     },
     {
       "method": "POST",
       "path": "/batch/keys",
       "handler": "GetTokenKeysBatch",
-      "line": 411
+      "line": 413
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetTokenUsage",
-      "line": 420
+      "line": 422
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllRedemptions",
-      "line": 427
+      "line": 429
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchRedemptions",
-      "line": 428
+      "line": 430
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetRedemption",
-      "line": 429
+      "line": 431
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "AddRedemption",
-      "line": 430
+      "line": 432
     },
     {
       "method": "POST",
       "path": "/batch",
       "handler": "DeleteRedemptionBatch",
-      "line": 431
+      "line": 433
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateRedemption",
-      "line": 432
+      "line": 434
     },
     {
       "method": "DELETE",
       "path": "/invalid",
       "handler": "DeleteInvalidRedemption",
-      "line": 433
+      "line": 435
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteRedemption",
-      "line": 434
+      "line": 436
     },
     {
       "method": "GET",
       "path": "/audit/self",
       "handler": "GetAuditLogs",
-      "line": 437
+      "line": 439
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllLogs",
-      "line": 439
+      "line": 441
     },
     {
       "method": "GET",
       "path": "/stat",
       "handler": "GetLogsStat",
-      "line": 440
+      "line": 442
     },
     {
       "method": "GET",
       "path": "/self/stat",
       "handler": "GetLogsSelfStat",
-      "line": 441
+      "line": 443
     },
     {
       "method": "GET",
       "path": "/channel_affinity_usage_cache",
       "handler": "GetChannelAffinityUsageCacheStats",
-      "line": 442
+      "line": 444
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchAllLogs",
-      "line": 443
+      "line": 445
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetUserLogs",
-      "line": 444
+      "line": 446
     },
     {
       "method": "GET",
       "path": "/export",
       "handler": "ExportAllLogs",
-      "line": 445
+      "line": 447
     },
     {
       "method": "GET",
       "path": "/self/export",
       "handler": "ExportUserLogs",
-      "line": 446
+      "line": 448
     },
     {
       "method": "GET",
       "path": "/self/search",
       "handler": "SearchUserLogs",
-      "line": 447
+      "line": 449
     },
     {
       "method": "POST",
       "path": "/log-cleanup",
       "handler": "CreateLogCleanupSystemTask",
-      "line": 452
+      "line": 454
     },
     {
       "method": "GET",
       "path": "/list",
       "handler": "ListSystemTasks",
-      "line": 453
+      "line": 455
     },
     {
       "method": "DELETE",
       "path": "/history",
       "handler": "DeleteSystemTaskHistory",
-      "line": 454
+      "line": 456
     },
     {
       "method": "GET",
       "path": "/current",
       "handler": "GetCurrentSystemTask",
-      "line": 455
+      "line": 457
     },
     {
       "method": "GET",
       "path": "/:task_id",
       "handler": "GetSystemTask",
-      "line": 456
+      "line": 458
     },
     {
       "method": "GET",
       "path": "/instances",
       "handler": "ListSystemInstances",
-      "line": 461
+      "line": 463
     },
     {
       "method": "GET",
       "path": "/sync",
       "handler": "GetNodeSync",
-      "line": 462
+      "line": 464
     },
     {
       "method": "DELETE",
       "path": "/stale-instances",
       "handler": "DeleteStaleSystemInstances",
-      "line": 463
+      "line": 465
     },
     {
       "method": "DELETE",
       "path": "/instances/:node_name",
       "handler": "DeleteStaleSystemInstance",
-      "line": 464
+      "line": 466
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllQuotaDates",
-      "line": 468
+      "line": 470
     },
     {
       "method": "GET",
       "path": "/users",
       "handler": "GetQuotaDatesByUser",
-      "line": 469
+      "line": 471
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetUserQuotaDates",
-      "line": 470
+      "line": 472
     },
     {
       "method": "GET",
       "path": "/flow",
       "handler": "GetAllFlowQuotaDates",
-      "line": 471
+      "line": 473
     },
     {
       "method": "GET",
       "path": "/flow/self",
       "handler": "GetUserFlowQuotaDates",
-      "line": 472
+      "line": 474
     },
     {
       "method": "GET",
       "path": "/token",
       "handler": "GetLogByKey",
-      "line": 476
+      "line": 478
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetGroups",
-      "line": 481
+      "line": 483
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetPrefillGroups",
-      "line": 487
+      "line": 489
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreatePrefillGroup",
-      "line": 488
+      "line": 490
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdatePrefillGroup",
-      "line": 489
+      "line": 491
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeletePrefillGroup",
-      "line": 490
+      "line": 492
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetUserMidjourney",
-      "line": 494
+      "line": 496
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllMidjourney",
-      "line": 495
+      "line": 497
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetUserTask",
-      "line": 499
+      "line": 501
     },
     {
       "method": "GET",
       "path": "/:task_id/artifacts",
       "handler": "GetDashboardTaskArtifacts",
-      "line": 501
+      "line": 503
     },
     {
       "method": "POST",
       "path": "/operations/preview",
       "handler": "PreviewVendorOperation",
-      "line": 507
+      "line": 509
     },
     {
       "method": "POST",
       "path": "/operations",
       "handler": "ApplyVendorOperation",
-      "line": 508
+      "line": 510
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllVendors",
-      "line": 509
+      "line": 511
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchVendors",
-      "line": 510
+      "line": 512
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetVendorMeta",
-      "line": 511
+      "line": 513
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreateVendorMeta",
-      "line": 512
+      "line": 514
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateVendorMeta",
-      "line": 513
+      "line": 515
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteVendorMeta",
-      "line": 514
+      "line": 516
     },
     {
       "method": "GET",
       "path": "/merge-rules",
       "handler": "ListVendorMergeRules",
-      "line": 515
+      "line": 517
     },
     {
       "method": "DELETE",
       "path": "/merge-rules/:id",
       "handler": "DeleteVendorMergeRule",
-      "line": 516
+      "line": 518
     },
     {
       "method": "GET",
       "path": "/sync_upstream/preview",
       "handler": "SyncUpstreamPreview",
-      "line": 522
+      "line": 524
     },
     {
       "method": "POST",
       "path": "/sync_upstream",
       "handler": "SyncUpstreamModels",
-      "line": 523
+      "line": 525
     },
     {
       "method": "POST",
       "path": "/delete",
       "handler": "BatchDeleteModelMeta",
-      "line": 524
+      "line": 526
     },
     {
       "method": "GET",
       "path": "/missing",
       "handler": "GetMissingModels",
-      "line": 525
+      "line": 527
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllModelsMeta",
-      "line": 526
+      "line": 528
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchModelsMeta",
-      "line": 527
+      "line": 529
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetModelMeta",
-      "line": 528
+      "line": 530
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreateModelMeta",
-      "line": 529
+      "line": 531
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateModelMeta",
-      "line": 530
+      "line": 532
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteModelMeta",
-      "line": 531
+      "line": 533
     },
     {
       "method": "GET",
       "path": "/settings",
       "handler": "GetModelDeploymentSettings",
-      "line": 538
+      "line": 540
     },
     {
       "method": "POST",
       "path": "/settings/test-connection",
       "handler": "TestIoNetConnection",
-      "line": 539
+      "line": 541
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllDeployments",
-      "line": 540
+      "line": 542
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchDeployments",
-      "line": 541
+      "line": 543
     },
     {
       "method": "POST",
       "path": "/test-connection",
       "handler": "TestIoNetConnection",
-      "line": 542
+      "line": 544
     },
     {
       "method": "GET",
       "path": "/hardware-types",
       "handler": "GetHardwareTypes",
-      "line": 543
+      "line": 545
     },
     {
       "method": "GET",
       "path": "/locations",
       "handler": "GetLocations",
-      "line": 544
+      "line": 546
     },
     {
       "method": "GET",
       "path": "/available-replicas",
       "handler": "GetAvailableReplicas",
-      "line": 545
+      "line": 547
     },
     {
       "method": "POST",
       "path": "/price-estimation",
       "handler": "GetPriceEstimation",
-      "line": 546
+      "line": 548
     },
     {
       "method": "GET",
       "path": "/check-name",
       "handler": "CheckClusterNameAvailability",
-      "line": 547
+      "line": 549
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreateDeployment",
-      "line": 548
+      "line": 550
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetDeployment",
-      "line": 550
+      "line": 552
     },
     {
       "method": "POST",
       "path": "/:id/registry-secret/reveal",
       "handler": "RevealDeploymentRegistrySecret",
-      "line": 551
+      "line": 553
     },
     {
       "method": "GET",
       "path": "/:id/logs",
       "handler": "GetDeploymentLogs",
-      "line": 552
+      "line": 554
     },
     {
       "method": "GET",
       "path": "/:id/containers",
       "handler": "ListDeploymentContainers",
-      "line": 553
+      "line": 555
     },
     {
       "method": "GET",
       "path": "/:id/containers/:container_id",
       "handler": "GetContainerDetails",
-      "line": 554
+      "line": 556
     },
     {
       "method": "PUT",
       "path": "/:id",
       "handler": "UpdateDeployment",
-      "line": 555
+      "line": 557
     },
     {
       "method": "PUT",
       "path": "/:id/name",
       "handler": "UpdateDeploymentName",
-      "line": 556
+      "line": 558
     },
     {
       "method": "POST",
       "path": "/:id/extend",
       "handler": "ExtendDeployment",
-      "line": 557
+      "line": 559
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteDeployment",
-      "line": 558
+      "line": 560
     }
   ],
-  "api_count": 323,
+  "api_count": 325,
   "database_anchors": {
     "go_mod_drivers": [
       "ClickHouse/ch-go",

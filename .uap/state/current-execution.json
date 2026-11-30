@@ -1,9 +1,9 @@
 {
-  "execution_id": "UAP-EXEC-20261128194438-f18ffa89",
-  "git_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
-  "worktree_fingerprint": "1ebb3a5208bbce7e40620eaa2fc29735dd9794b25855c24b38316ed5504285de",
-  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "started_at": "2026-11-28T19:44:38.784Z",
+  "execution_id": "UAP-EXEC-20261130071254-f1466a74",
+  "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
+  "worktree_fingerprint": "e6ea124ed0c463f21ee6141a8d947380e9fd714ac86c312e1c81b85db349bed4",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "started_at": "2026-11-30T07:12:54.279Z",
   "started_by": "code-version-changed",
   "status": "RUNNING"
 }

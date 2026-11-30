@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-27T11:11:00.656Z",
+  "generated_at": "2026-11-30T06:23:14.177Z",
   "simulated_only": true,
   "safety": {
     "network_calls": 0,
@@ -427,5 +427,9 @@
   "blocked": 0,
   "failed_ids": [],
   "blocked_ids": [],
-  "summary": "纯静态源码分析 + 进程内内存模拟（simulated_only=true；未连接任何支付网关/数据库/网络，未发起真实退款）。共 19 项检查（16 个源码场景 + 3 个内存模拟）：PASS=19, FAIL=0, BLOCKED=0。源码场景均在 Uter 真实源码中按字符串锚点匹配，未匹配即 FAIL/BLOCKED，不允许无条件 PASS；无法从源码证明的场景数（BLOCKED）= 0。 无 FAIL 场景。 注意：内存模拟 PASS 仅证明进程内逻辑自洽，绝不等于真实资金验证通过。"
+  "summary": "纯静态源码分析 + 进程内内存模拟（simulated_only=true；未连接任何支付网关/数据库/网络，未发起真实退款）。共 19 项检查（16 个源码场景 + 3 个内存模拟）：PASS=19, FAIL=0, BLOCKED=0。源码场景均在 Uter 真实源码中按字符串锚点匹配，未匹配即 FAIL/BLOCKED，不允许无条件 PASS；无法从源码证明的场景数（BLOCKED）= 0。 无 FAIL 场景。 注意：内存模拟 PASS 仅证明进程内逻辑自洽，绝不等于真实资金验证通过。",
+  "execution_id": "UAP-EXEC-20261130062322-1dfae07d",
+  "git_head": "684e0affa84290517526a4627c54e98a36323fc1",
+  "worktree_fingerprint": "2dc753e1355d7c566b2fc52edea8096c4880300c149392a7095bbdb727f7c6b7",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52"
 }

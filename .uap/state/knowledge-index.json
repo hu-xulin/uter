@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-28T19:42:58.806Z",
-  "generated_for_head": "fd1f4830c240101b0c1578bd2f3169032a42e1bc",
+  "generated_at": "2026-11-30T06:36:54.720Z",
+  "generated_for_head": "684e0affa84290517526a4627c54e98a36323fc1",
   "executor_ids": [
     "evolution.knowledge",
     "evolution.continuous"
@@ -29,9 +29,9 @@
         ".uap/runtime/policy-engine/index.mjs",
         "docs/ai-specs"
       ],
-      "updated_at": "2026-11-17T02:11:40.450Z",
-      "hash": "a4c30052e35760d253acb0af0b7bfecbfb2ab2ab2198f39155cc54929f5b25c5",
-      "size": 3268,
+      "updated_at": "2026-11-30T05:29:14.930Z",
+      "hash": "b40919394b63b789116c4e1d8bce0b422c7c4633c9488c40030d31980abde11e",
+      "size": 3325,
       "title": "UAP 1.0 — Uter Autonomous Engineering Platform",
       "section_hints": [
         "1. 分层",
@@ -64,9 +64,9 @@
         ".uap/agents/UAP-03-003-AGENT-COLLABORATION.md",
         ".uap/agents/UAP-03-004-AGENT-RECOVERY.md"
       ],
-      "updated_at": "2026-11-27T12:03:01.569Z",
-      "hash": "8bb8c96a2794aac3a0a614f872a501b24c224d334ee44a7957215db090804cf0",
-      "size": 14983,
+      "updated_at": "2026-11-28T19:52:16.055Z",
+      "hash": "bcba09e4ee1d2a1fa3f215a67309849c2d3f950ebea9632001c90ac5feefb49a",
+      "size": 14942,
       "title": "UAP 1.0 — 规范索引",
       "section_hints": [
         "统一最终状态（与 FINAL-STATUS.json、uap status 同源）",
@@ -97,9 +97,9 @@
         ".uap/runtime/recovery-engine/index.mjs",
         ".uap/runtime/_lib/paths.mjs"
       ],
-      "updated_at": "2026-11-17T02:11:40.451Z",
-      "hash": "6961b562d81d35342195bbc943ad9df82e7158d8173dd5c5cbc4b7fab3caee55",
-      "size": 9999,
+      "updated_at": "2026-11-30T05:28:46.234Z",
+      "hash": "8b367f5e0d6ef42ae4ddf56510eeed8ee1bb30f6e6fb783dfb0adac14f3f21cd",
+      "size": 10025,
       "title": "UAP-03-001 — Agent 架构规范",
       "section_hints": [
         "规范目标",
@@ -241,9 +241,9 @@
         "web/src/features/",
         "web/src/lib/"
       ],
-      "updated_at": "2026-11-17T02:11:40.451Z",
-      "hash": "e1ba143c5f1fed3e2c25e16432ca28bf158725860e241471f6cb9d8a5490a392",
-      "size": 9697,
+      "updated_at": "2026-11-30T05:28:46.243Z",
+      "hash": "7dc1addbea2f89f652af7383d45b147ea6a200e6fae19211121f7d96cad1ac2c",
+      "size": 9723,
       "title": "UAP-02-001 — 系统架构规范",
       "section_hints": [
         "规范目标",
@@ -313,9 +313,9 @@
         "scripts/quality/gitleaks-allowlist.test.sh",
         "web/AGENTS.md"
       ],
-      "updated_at": "2026-11-17T02:11:40.452Z",
-      "hash": "bc277b1bdc9e0ccd4779d8b16b373022904d686b5b79a02ac623c971ba7712cc",
-      "size": 9726,
+      "updated_at": "2026-11-30T05:28:46.242Z",
+      "hash": "d166e49322334a3a614baca124a49dbd5ed42016e8221c571f52a577b0da10e4",
+      "size": 9752,
       "title": "UAP-02-003 — 技术决策规范",
       "section_hints": [
         "规范目标",
@@ -349,9 +349,9 @@
         ".uap/config/validator-registry.yaml",
         ".uap/config/agent-registry.yaml"
       ],
-      "updated_at": "2026-11-17T02:11:40.452Z",
-      "hash": "1b8681179fbfef9e7983b8f2c696a7569c742be73e9eb1cffdd8fa6548877aa6",
-      "size": 10122,
+      "updated_at": "2026-11-30T05:28:46.137Z",
+      "hash": "f519f49cc45622c50a03cd43cc4918f819f526d4173c409c46917a4f05d2713c",
+      "size": 10148,
       "title": "UAP-00-001 — UAP 核心架构规范",
       "section_hints": [
         "规范目标",
@@ -457,9 +457,9 @@
         ".uap/config/workflow-registry.yaml",
         "scripts/verify-all.sh"
       ],
-      "updated_at": "2026-11-17T02:11:40.452Z",
-      "hash": "989cee2bd9a71004bc00418f4c798aba7c3d6fba8b2ec13558cf806570070a03",
-      "size": 9751,
+      "updated_at": "2026-11-30T05:28:46.134Z",
+      "hash": "0daa0d6e899e056ae10ff484274bcfacd475349423060b87fdea203a80890b8c",
+      "size": 9777,
       "title": "UAP-00-004 — 证据与状态管理规范",
       "section_hints": [
         "规范目标",
@@ -493,9 +493,9 @@
         "web/src/styles/theme-presets.css",
         "web/src/design-system/source/"
       ],
-      "updated_at": "2026-11-17T02:11:40.453Z",
-      "hash": "03a80922e56db0cea4462b00e7b78496ea4c0f3eeb6ddbcbbd52b940e6f47e3e",
-      "size": 13859,
+      "updated_at": "2026-11-30T05:28:46.127Z",
+      "hash": "e113b1d2daa2a7b17881a897d5cfe038d240a76bcbfdfa1ca1f734b0bb471a0f",
+      "size": 14665,
       "title": "UAP-07-001 — Web 工程规范",
       "section_hints": [
         "规范目标",
@@ -529,9 +529,9 @@
         "web/src/features/wallet/lib/payment-redirect.ts",
         "web/src/features/wallet/lib/alipay-return.ts"
       ],
-      "updated_at": "2026-11-17T02:11:40.454Z",
-      "hash": "8a65fd576c4d2a86fb4c462c1c428cac8bca0eb426d325966d073e02596f7da0",
-      "size": 13433,
+      "updated_at": "2026-11-30T05:28:46.130Z",
+      "hash": "707ba2f5123ef0858258a501805c9fd4f98494d404014132260eccf3f038f8e5",
+      "size": 13565,
       "title": "UAP-07-002 — H5 工程规范",
       "section_hints": [
         "规范目标",
@@ -565,9 +565,9 @@
         "web/AGENTS.md",
         "AGENTS.md"
       ],
-      "updated_at": "2026-11-17T02:11:40.455Z",
-      "hash": "481993d3378e25ce0aa3823664e535934c0cfab6df632f797f42d269a0b6acae",
-      "size": 14271,
+      "updated_at": "2026-11-30T05:28:46.128Z",
+      "hash": "488eac5ae454bbbdc1250cf2226aff7d801a5bf9ccee77ac5d4f846280f773e5",
+      "size": 14325,
       "title": "UAP-07-003 — 跨平台一致性规范",
       "section_hints": [
         "规范目标",
@@ -709,9 +709,9 @@
         "scripts/quality/uter-quality.sh",
         ".uap/runtime/_lib/util.mjs"
       ],
-      "updated_at": "2026-11-17T02:11:40.455Z",
-      "hash": "67c3c80cfe32cf642079664c149315443830785d1df5d51ae44d617971a93791",
-      "size": 10195,
+      "updated_at": "2026-11-30T05:28:46.231Z",
+      "hash": "6aea6f88a42b91691a8adc5967b0d8541e4c81ff6ea123356a5403630cd984b2",
+      "size": 10221,
       "title": "UAP-04-001 — 编码规范",
       "section_hints": [
         "规范目标",
@@ -817,9 +817,9 @@
         ".uap/tools/generate-baseline-report.mjs",
         "web/scripts/check-design-tokens.mjs"
       ],
-      "updated_at": "2026-11-21T03:15:31.896Z",
-      "hash": "8c671d35796275b759c4c4ca23ea97002d44aed68daec6b75278a2be895ae2f6",
-      "size": 15571,
+      "updated_at": "2026-11-30T05:29:31.909Z",
+      "hash": "8c9a548a9aec136e4ada6f377802a849b1914d302f66b73baeec7e096011a58a",
+      "size": 15650,
       "title": "UAP-09-001 — 知识管理规范",
       "section_hints": [
         "规范目标",
@@ -853,9 +853,9 @@
         ".uap/runtime/agent-runtime/index.mjs",
         ".uap/engines/knowledge/index.mjs"
       ],
-      "updated_at": "2026-11-17T02:11:40.456Z",
-      "hash": "641f670a20bd425eebb6f24b5ac44d3427f7c683b104332e88a00d928780afd7",
-      "size": 17493,
+      "updated_at": "2026-11-30T05:28:46.245Z",
+      "hash": "98bb763592c65bb7689d8c769d72ac807646c1f8333b04abe22de6ea6683dc53",
+      "size": 17519,
       "title": "UAP-09-002 — 持续进化规范",
       "section_hints": [
         "规范目标",
@@ -925,9 +925,9 @@
         "docs/design-system/SHOWCASE-8.0.0.html",
         "web/src/components/ui/"
       ],
-      "updated_at": "2026-11-17T02:11:40.457Z",
-      "hash": "280706c189597ceee74c6d43390efc7d94d997d96d64e83368cae321d8993748",
-      "size": 9402,
+      "updated_at": "2026-11-30T05:28:46.239Z",
+      "hash": "0894d81e490bec7ef5462aaaa658cdf9c04f3d0d73cb81362b3b87f22860f46d",
+      "size": 9428,
       "title": "UAP-01-002 — PRD 与原型双向同步规范",
       "section_hints": [
         "规范目标",
@@ -997,9 +997,9 @@
         "scripts/coverage-gate.sh",
         "web/package.json"
       ],
-      "updated_at": "2026-11-17T02:11:40.457Z",
-      "hash": "78798af449b640f72291ebf183dfdaf58f4f1007c53bc4fa2e9db24040ae4f41",
-      "size": 12186,
+      "updated_at": "2026-11-30T05:28:46.219Z",
+      "hash": "391bc972cd786ebb3da73f9ad58c41322e3cdc51d7e3805ad36f4eef1c1ae29d",
+      "size": 12212,
       "title": "UAP-05-001 — 质量工程总规范",
       "section_hints": [
         "规范目标",
@@ -1033,9 +1033,9 @@
         ".uap/engines/testing/index.mjs",
         ".uap/runtime/_lib/yaml.mjs"
       ],
-      "updated_at": "2026-11-12T10:59:17.658Z",
-      "hash": "67e33a112fd618114753f415754ea8e87883136a2ca988f33aa401f8e4d1f889",
-      "size": 11535,
+      "updated_at": "2026-11-30T05:20:57.128Z",
+      "hash": "c7225106376992329d02770956f0d34b63b37eb076b32efc9d9da2a8c466f104",
+      "size": 11538,
       "title": "UAP-05-002 — 自动化测试规范",
       "section_hints": [
         "规范目标",
@@ -1099,15 +1099,15 @@
         "scripts/quality/uter-quality.sh",
         ".uap/config/validator-registry.yaml",
         ".uap/config/permission-policy.yaml",
-        "scripts/quality/uter-p09-p10-boundary-check.rb",
+        ".uap/quality/UAP-05-001-QUALITY-ENGINEERING.md",
+        ".uap/security/UAP-06-001-APPLICATION-SECURITY.md",
         ".uap/config/execution-mapping.yaml",
         ".uap/runtime/agent-runtime/index.mjs",
-        ".uap/config/specification-registry.yaml",
-        ".uap/runtime/_lib/yaml.mjs"
+        ".uap/config/specification-registry.yaml"
       ],
-      "updated_at": "2026-11-12T11:02:04.892Z",
-      "hash": "acb2b75c25d19fa59d0d844d166b2c0e24740d466fd1b569e6410a097f02313f",
-      "size": 12446,
+      "updated_at": "2026-11-30T05:20:51.055Z",
+      "hash": "a3a61fc0d94975c638fd0fc2df12fcc9d3440d523e057613f27a9802f03a984f",
+      "size": 12544,
       "title": "UAP-05-004 — 质量门禁规范",
       "section_hints": [
         "规范目标",
@@ -1141,9 +1141,9 @@
         ".uap/runtime/_lib/yaml.mjs",
         ".uap/runtime/_lib/contract.mjs"
       ],
-      "updated_at": "2026-11-17T02:11:40.459Z",
-      "hash": "525c8f6b24959c761590b255af760ef2180da1a4125f0acc37101e31d3266181",
-      "size": 13959,
+      "updated_at": "2026-11-30T05:28:46.227Z",
+      "hash": "0d536ece73d7769666b2f1486d4561587e15eb6b3021e0d8b5b85eaacf7b3582",
+      "size": 13985,
       "title": "UAP-06-001 — 应用安全规范",
       "section_hints": [
         "规范目标",
@@ -1177,9 +1177,9 @@
         ".uap/config/execution-mapping.yaml",
         ".uap/state/BASELINE.json"
       ],
-      "updated_at": "2026-11-12T10:55:32.957Z",
-      "hash": "8eca9e02c13a54df0ccbc40584ef6ef898948c9004aeb89f99b255ab37402308",
-      "size": 17956,
+      "updated_at": "2026-11-30T05:23:52.173Z",
+      "hash": "2a0e9b98cbc7a7ecf24cc0bc47f3c0dfc64f340603123df7777cc440a786e953",
+      "size": 18114,
       "title": "UAP-06-002 — 资金与数据完整性规范",
       "section_hints": [
         "规范目标",
@@ -1302,9 +1302,9 @@
         "docs/design-system/35-DESIGN-GOVERNANCE-STANDARD.md",
         ".uap/SPECIFICATION-INDEX.md"
       ],
-      "updated_at": "2026-11-17T02:11:40.463Z",
-      "hash": "5398b27b11d12145379ba1578dba7a8b361a512a30e6aa2fee6862e99f9fab96",
-      "size": 40608,
+      "updated_at": "2026-11-30T06:20:55.642Z",
+      "hash": "0688da16295ef2482e46f6fa4e1ca1972bd46709f690824a05652ba090d827b2",
+      "size": 41402,
       "title": "UAP Agent Entry Point",
       "section_hints": [
         "1. Governance Authority",
@@ -1392,16 +1392,17 @@
       "path": "docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md",
       "scope": "documentation",
       "sources": [
+        "docs/design-system/audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md",
         "docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md",
         "docs/design-system/TOKEN-MANIFEST.json",
         "docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md",
         "web/src/styles/theme.css",
         "web/src/design-system/tokens/typography.css"
       ],
-      "updated_at": "2026-11-17T02:11:40.464Z",
-      "hash": "bdecfa9a463e31e0a02f939fcabdc27a799c09407de62d60555a49ef760c5d2e",
-      "size": 1644,
-      "title": "ADR-0002：在获准迁移并完成验证前保留 UDS 3.0 runtime compatibility boundary",
+      "updated_at": "2026-11-30T06:08:24.331Z",
+      "hash": "0377ce81eba1f0f996ebd8813808d49cfd620c0553c658410c8d64fcddac1890",
+      "size": 2090,
+      "title": "ADR-0002：UDS 3.0 runtime compatibility boundary 的授权迁移与退役验证",
       "section_hints": [
         "背景",
         "决策",
@@ -1417,9 +1418,9 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-28T15:00:01.051Z",
-      "hash": "b874dd8b98d9e1fc2dfc593247ed0b3c29769f4fd576cb6c4c8278414e864679",
-      "size": 5251,
+      "updated_at": "2026-11-30T05:36:31.073Z",
+      "hash": "13f4cbab2be48b7352322db2a0c747c2e5a414ee50c32a92ce14c2d68bac09d3",
+      "size": 5299,
       "title": "UTER DESIGN SYSTEM 8.0.0 · 00 Design System Overview",
       "section_hints": [
         "1. Overview",
@@ -1448,7 +1449,7 @@
         "web/src/design-system/tokens/brand-colors.ts",
         "web/src/components/ai-elements/code-block.tsx"
       ],
-      "updated_at": "2026-11-28T15:00:00.888Z",
+      "updated_at": "2026-11-30T05:36:30.824Z",
       "hash": "c491547268715b18ae08aa59706ce38f71d9cc2786e774d718cfcbb1b814176e",
       "size": 317799,
       "title": null,
@@ -1459,6 +1460,7 @@
       "path": "docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md",
       "scope": "design-system",
       "sources": [
+        "AGENTS.md",
         "docs/design-system/registry/build.mjs",
         "web/scripts/check-design-system-8.0.0.mjs",
         "web/src",
@@ -1473,9 +1475,9 @@
         "scripts/verify-all.sh",
         "web/e2e/visual/__screenshots__"
       ],
-      "updated_at": "2026-11-16T13:35:40.069Z",
-      "hash": "8b2ba9d69ee0db2e4d45c738096d4b03325e61a980b70276000ed094e959a4cc",
-      "size": 3486,
+      "updated_at": "2026-11-30T05:20:19.586Z",
+      "hash": "ecf41ec7b8cd94149c43e721961b7334244a96f20b70b7b0fbb67956faef8c36",
+      "size": 3940,
       "title": "UDS 8.0.0 最终实施与验收报告",
       "section_hints": [
         "1. 执行前 HEAD SHA",
@@ -1509,14 +1511,14 @@
         "web/src/components/json-editor.tsx",
         "web/src/components/ui/markdown.tsx"
       ],
-      "updated_at": "2026-11-28T15:00:02.569Z",
-      "hash": "381e41b1fe8eaad0215afe21878fc006504d996dd4b59116a1423fe298456c82",
-      "size": 914334,
+      "updated_at": "2026-11-30T05:36:33.010Z",
+      "hash": "059cfed0d71dc6e3ee42ac4ee6d0065440da5fa249b5ee19140f36c32865f5ea",
+      "size": 915423,
       "title": null,
       "section_hints": []
     }
   ],
-  "historical_document_count": 66,
+  "historical_document_count": 72,
   "historical_roots_excluded": [
     ".uap/reports/",
     ".uap/evidence/",
@@ -1536,7 +1538,7 @@
     "docs/design-system/SHOWCASE-8.0.0.html"
   ],
   "retired_runtime_dependency_scan": {
-    "scanned_file_count": 199,
+    "scanned_file_count": 200,
     "runtime_dependency_count": 0,
     "runtime_dependencies": [],
     "retirement_notes_ignored": 14,
@@ -1595,7 +1597,7 @@
     "policy": "spec prose saying \"retired\" is not a dependency; only command/import/path references count"
   },
   "legacy_design_system_path_scan": {
-    "scanned_file_count": 264,
+    "scanned_file_count": 273,
     "active_reference_count": 0,
     "active_references": [],
     "historical_tool_references": [
