@@ -75,6 +75,37 @@ function channelVerification() {
 
 afterEach(() => vi.restoreAllMocks())
 
+it('验证成功后展示揭示的明文渠道密钥', async () => {
+  const proof = channelVerification()
+  const post = vi.spyOn(api, 'post').mockImplementation((url) => {
+    if (url === '/api/verify') return Promise.resolve(proof)
+    if (url === '/api/channel/123/key') {
+      return Promise.resolve({
+        data: { success: true, data: { key: 'CHANNEL_A_SECRET' } },
+      })
+    }
+    throw new Error(`Unexpected POST ${url}`)
+  })
+  const user = userEvent.setup()
+  render(<Harness open channelId={123} />)
+  await user.click(screen.getByRole('button', { name: 'Reveal' }))
+  await user.type(
+    await screen.findByLabelText('Authenticator code or backup code'),
+    '123456'
+  )
+  await user.click(screen.getByRole('button', { name: 'Verify' }))
+  await waitFor(() =>
+    expect(screen.getByLabelText('Channel key')).toHaveTextContent(
+      'CHANNEL_A_SECRET'
+    )
+  )
+  expect(post).toHaveBeenCalledWith(
+    '/api/channel/123/key',
+    undefined,
+    expect.anything()
+  )
+})
+
 it.each(['switch', 'close'] as const)(
   'discards a pending channel key response after %s',
   async (change) => {
