@@ -26,7 +26,43 @@ import { usePortalContainer } from '@/components/ui/portal-container'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
 
-const Select = SelectPrimitive.Root
+// Base UI 只有在 Root 收到 items 时，SelectValue 才渲染选中项的 label；
+// 否则它会直接显示原始 value（例如 'manual' / 'upstream'），绕过 i18n。
+// 从 SelectContent 的 SelectItem 子节点自动派生这份映射，让所有 Select
+// 默认显示已翻译的标签，调用方仍可用 items prop 显式覆盖。
+function collectSelectItems(
+  children: React.ReactNode
+): Record<string, React.ReactNode> {
+  const items: Record<string, React.ReactNode> = {}
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child)) return
+    if (child.type === SelectItem) {
+      const props = child.props as {
+        value?: unknown
+        children?: React.ReactNode
+      }
+      if (props.value != null) items[String(props.value)] = props.children
+    }
+    const nested = (child.props as { children?: React.ReactNode } | null)
+      ?.children
+    if (nested != null) Object.assign(items, collectSelectItems(nested))
+  })
+  return items
+}
+
+function Select<Value, Multiple extends boolean | undefined = false>({
+  children,
+  items,
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
+  // children 每次渲染都可能是新引用，这里不做跨渲染缓存，避免拿到过期的 label。
+  const derived = collectSelectItems(children)
+  return (
+    <SelectPrimitive.Root<Value, Multiple> items={items ?? derived} {...props}>
+      {children}
+    </SelectPrimitive.Root>
+  )
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
