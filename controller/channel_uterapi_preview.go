@@ -19,11 +19,14 @@ For commercial licensing, please contact support@uter.ai
 package controller
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
+	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/service"
 )
 
@@ -75,4 +78,53 @@ func GetUterAPIPricePreview(c *gin.Context) {
 		"authenticated": preview.Authenticated,
 		"items":         items,
 	})
+}
+
+// SeedUterAPIPricePreview writes the wizard's read-only price preview into the
+// draft channel. Batch pricing operates on persisted channel rows; without
+// this bridge, applying a rule in the create wizard updates zero models while
+// the same rule works after the authoritative create-time sync.
+func SeedUterAPIPricePreview(c *gin.Context) {
+	channelID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || channelID <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	var req struct {
+		Group string `json:"group"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	group := strings.TrimSpace(req.Group)
+	if group == "" {
+		group = strings.TrimSpace(c.Query("group"))
+	}
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		common.ApiErrorT(c, "Channel not found")
+		return
+	}
+	if channel.Type != constant.ChannelTypeUterAPI {
+		common.ApiErrorT(c, "Only Uter.api channels can seed a price preview")
+		return
+	}
+	keys := make([]string, 0)
+	credentials := service.SubscriptionChannelProviderCredentials()
+	if slot, ok := credentials.SlotForGroup(group); ok {
+		keys = append(keys, slot.Keys...)
+	}
+	if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+		keys = append(keys, credentials.APIKey)
+	}
+	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
+	written, err := service.SeedUterAPIPreviewPricing(
+		ctx, channelID, uterapiBaseURL(), group, channel.GetModels(), keys...
+	)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"channel_id": channelID, "seeded": written})
 }

@@ -157,3 +157,51 @@ func PreviewRecordToPricingRow(record model.ChannelOfficialPricingRecord) model.
 		FetchedAt: record.FetchedAt,
 	}
 }
+
+// SeedUterAPIPreviewPricing materializes the read-only catalogue preview into
+// the draft channel's pricing rows. The create wizard shows official and
+// channel prices before the authoritative create-time sync, while batch
+// pricing can only update rows that already exist. Without this bridge the
+// wizard reports "0 models" even though the operator selected a full
+// catalogue. Only selected models are written; the create-time sync keeps
+// operator, batch and approved sale prices untouched.
+func SeedUterAPIPreviewPricing(
+	ctx context.Context,
+	channelID int,
+	baseURL, group string,
+	models []string,
+	keys ...string,
+) (int, error) {
+	if channelID <= 0 {
+		return 0, errors.New("channel id is required")
+	}
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return 0, errors.New("billing group is required")
+	}
+	preview, err := PreviewUterAPIPriceCatalogWithBaseURL(ctx, baseURL, group, keys...)
+	if err != nil {
+		return 0, err
+	}
+	wanted := make(map[string]bool, len(models))
+	for _, name := range models {
+		if name = strings.TrimSpace(name); name != "" {
+			wanted[name] = true
+		}
+	}
+	// The wizard only seeds after models are selected. An empty selection must
+	// never seed the whole public catalogue into a draft channel.
+	if len(wanted) == 0 {
+		return 0, nil
+	}
+	records := make([]model.ChannelOfficialPricingRecord, 0, len(preview.Records))
+	for _, record := range preview.Records {
+		record.ModelName = strings.TrimSpace(record.ModelName)
+		if len(wanted) > 0 && !wanted[record.ModelName] {
+			continue
+		}
+		record.ChannelId = channelID
+		records = append(records, record)
+	}
+	return model.UpsertChannelOfficialPricing(records)
+}

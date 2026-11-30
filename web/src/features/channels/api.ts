@@ -328,6 +328,27 @@ export async function getUterAPIPricePreview(
 }
 
 /**
+ * Materialize the read-only Uter.api preview into the draft channel so batch
+ * pricing can preview and apply rules before the authoritative create-time
+ * sync. Without persisted rows the batch endpoint updates zero models.
+ */
+export async function seedUterAPIPricePreview(
+  channelId: number,
+  group: string
+): Promise<{
+  success: boolean
+  message?: string
+  data?: { channel_id: number; seeded: number }
+}> {
+  const res = await api.post(
+    `/api/channel/${channelId}/uterapi/price-preview/seed`,
+    { group },
+    channelActionConfig()
+  )
+  return res.data
+}
+
+/**
  * Update existing channel
  */
 export async function updateChannel(

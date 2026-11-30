@@ -155,6 +155,7 @@ import {
   getPrefillGroups,
   getUterAPIPricePreview,
   getUterAPIPricingGroups,
+  seedUterAPIPricePreview,
   getTaskPluginOptions,
   getUterRouteEndpoint,
   syncUterRouteUpstream,
@@ -2599,6 +2600,62 @@ export function ChannelMutateDrawer({
     currentModelsArray.length,
     runBailianAutoFetch,
     createDraftChannel,
+  ])
+
+  // Uter.api prices are shown from a read-only catalogue preview before the
+  // channel is created. Batch pricing reads persisted channel rows, so
+  // materialize the selected group/models into the draft first; otherwise
+  // applying a rule reports "0 models" although the preview shows prices.
+  const uterApiPricingSeedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!autoProvisionRuntime || isEditing || !isUterApiTarget) return
+    if (effectiveChannelId == null) return
+    if (!selectedUterapiGroupKey || currentModelsArray.length === 0) return
+    const signature = [
+      effectiveChannelId,
+      selectedUterapiGroupKey,
+      ...currentModelsArray,
+    ].join('|')
+    if (uterApiPricingSeedRef.current === signature) return
+    // Selecting a dozen models fires one form update per model; debounce so
+    // the catalogue is materialized once the selection settles.
+    const timer = window.setTimeout(() => {
+      if (uterApiPricingSeedRef.current === signature) return
+      uterApiPricingSeedRef.current = signature
+      void (async () => {
+        try {
+          // The selected models only live in the form until the draft is
+          // refreshed; the seed endpoint reads them from the saved channel.
+          await createDraftChannel()
+          const result = await seedUterAPIPricePreview(
+            effectiveChannelId,
+            selectedUterapiGroupKey
+          )
+          if (result.success === false) {
+            throw new Error(result.message || t('Failed to sync channel prices'))
+          }
+        } catch {
+          // The authoritative create-time sync still writes and verifies the
+          // billable prices; this seed only enables the draft pricing step.
+          uterApiPricingSeedRef.current = null
+        } finally {
+          void queryClient.invalidateQueries({
+            queryKey: ['channel-model-pricing', effectiveChannelId],
+          })
+        }
+      })()
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [
+    autoProvisionRuntime,
+    isEditing,
+    isUterApiTarget,
+    effectiveChannelId,
+    selectedUterapiGroupKey,
+    currentModelsArray,
+    createDraftChannel,
+    queryClient,
+    t,
   ])
 
   // Handle model operations

@@ -183,6 +183,66 @@ test('Uter.api 选类型后自动建草稿，配置价格步骤显示完整批�
   ).toBe(false)
 })
 
+test('Uter.api 草稿选定分组和模型后落库预览价格，使批量定价有可更新行', async () => {
+  mocks = setupWizardApiMocks({
+    extraGet: (url) => {
+      if (
+        typeof url === 'string' &&
+        url.startsWith('/api/channel/fetch_models/')
+      ) {
+        return ['seed-model-a', 'seed-model-b']
+      }
+      if (typeof url === 'string' && url.includes('/model_pricing/schedule')) {
+        return { enabled: false }
+      }
+      return undefined
+    },
+  })
+  mocks.postSpy.mockImplementation(async (url: string) => {
+    if (url === '/api/channel/draft') {
+      return { data: { success: true, data: { id: 99 } } }
+    }
+    if (url.includes('/uterapi/price-preview/seed')) {
+      return {
+        data: {
+          success: true,
+          data: { channel_id: 99, seeded: 2 },
+        },
+      }
+    }
+    return { data: { success: true, data: { created: 1 } } }
+  })
+
+  const user = userEvent.setup()
+  render(<WizardHarness client={mocks.client} />)
+  await user.click(
+    await screen.findByRole('option', { name: /Uter\.api.*#64/i })
+  )
+  await waitFor(() => {
+    expectOneDraftCall()
+  })
+
+  await user.click(screen.getByRole('combobox', { name: 'Group' }))
+  await user.click(await screen.findByRole('option', { name: 'Claude Standard' }))
+
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  const modelsInput = screen.getByRole('combobox', {
+    name: 'Select models or add custom ones',
+  })
+  await user.type(modelsInput, 'seed-model-a{enter}')
+  await user.type(modelsInput, 'seed-model-b{enter}')
+
+  await waitFor(() => {
+    const seedCalls = mocks.postSpy.mock.calls.filter(
+      (call: unknown[]) =>
+        typeof call[0] === 'string' &&
+        call[0] === '/api/channel/99/uterapi/price-preview/seed'
+    )
+    expect(seedCalls.length).toBe(1)
+    expect(seedCalls[0][1]).toMatchObject({ group: 'Claude-max' })
+  })
+})
+
 test('Uter.api 自动更新步骤显示完整定时控件且可编辑', async () => {
   const user = userEvent.setup()
   await openUterApiWizard(user)
