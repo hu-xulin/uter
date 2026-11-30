@@ -11,7 +11,7 @@ import { BASE_URL } from './lib/target'
  * 两条轨的分工（2026-10-30 决策 B：双轨并存，互不替代）：
  *  - 第一轨 `scripts/visual-regression.mjs`（零依赖）：只截 docs/design-system/SHOWCASE-8.0.0.html
  *    静态核查页，秒级完成，本机 Chrome headless 即可。
- *  - 第二轨（本文件）：跑真实路由，含鉴权页，需要完整栈（Go 后端 + 前端 dev server）。
+ *  - 第二轨（本文件）：跑真实路由，含鉴权页，需要可访问的 Uter 服务（Go 后端内嵌 web/dist，或通过 VISUAL_BASE_URL 指向前端 dev server）。
  *
  * 本轨不进入通用跨平台前端 Job，但由 UAP governance Job 显式执行：
  * `uap.mjs verify-visual` 调用本配置，CI 固定使用 `macos-15-intel` 并断言
