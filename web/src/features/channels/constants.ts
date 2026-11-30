@@ -37,11 +37,31 @@ export const CHANNEL_TYPE_UTER_ROUTE = 65
  * @alias CHANNEL_TYPE_UTER_API
  */
 export const CHANNEL_TYPE_NEW_API = CHANNEL_TYPE_UTER_API
-export const NEW_API_COMPATIBLE_CHANNEL_TYPES: ReadonlySet<number> = new Set([
+
+/**
+ * Uter relay protocol channels (60/64/65) whose upstream gateway can host task
+ * plugins. This is the semantic meaning of the set historically named
+ * NEW_API_COMPATIBLE_CHANNEL_TYPES. It is NOT the "New API channel" concept:
+ * on the backend IsNewAPICompatibleChannelType matches ONLY type 60, whereas
+ * this family also includes the dedicated Uter.api (64) and Uter Route (65)
+ * channels. Use this name for task-plugin extension UI/binding so maintainers
+ * never mistake it as permission to route these custom channels through the
+ * New API catalogue or /api/pricing endpoints.
+ */
+export const UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES: ReadonlySet<number> = new Set([
   CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_ROUTE,
 ])
+
+/**
+ * @deprecated Use UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES. The old name incorrectly
+ * implies Uter.api and Uter Route are New API channels; they are Uter-owned
+ * custom channels with dedicated catalogue and pricing logic. Kept as an alias
+ * so any outstanding imports keep working.
+ */
+export const NEW_API_COMPATIBLE_CHANNEL_TYPES: ReadonlySet<number> =
+  UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES
 
 export const CHANNEL_TYPE_TASK_PLUGIN = 61
 

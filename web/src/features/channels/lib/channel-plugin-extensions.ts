@@ -22,7 +22,7 @@ import {
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_OPTIONS,
   CHANNEL_TYPE_TASK_PLUGIN,
-  NEW_API_COMPATIBLE_CHANNEL_TYPES,
+  UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES,
 } from '../constants'
 import type { ChannelSettings } from '../types'
 
@@ -46,9 +46,10 @@ export function supportsChannelPluginExtensions(channelType: number): boolean {
   )
 }
 
-// A New API channel proxies an upstream gateway that may host many plugins,
-// so the administrator lists the plugins the channel is extended with. The
-// single task_plugin_key stays valid there and is shown together with the list.
+// An Uter relay channel (60/64/65) proxies an upstream gateway that may host
+// many task plugins, so the administrator lists the plugins the channel is
+// extended with. These are Uter-owned custom channels, NOT New API catalogue
+// channels. The single task_plugin_key stays valid and is shown with the list.
 export function readTaskExtendPluginKeys(
   channelType: number,
   setting:
@@ -56,7 +57,7 @@ export function readTaskExtendPluginKeys(
     | null
     | undefined
 ): string[] {
-  if (!NEW_API_COMPATIBLE_CHANNEL_TYPES.has(channelType) || !setting) return []
+  if (!UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(channelType) || !setting) return []
   const keys = Array.isArray(setting.task_extend_plugin_keys)
     ? setting.task_extend_plugin_keys.filter(
         (key): key is string => typeof key === 'string' && key.trim() !== ''

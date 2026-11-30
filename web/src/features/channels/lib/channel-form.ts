@@ -33,7 +33,7 @@ import {
   ERROR_MESSAGES,
   FIELD_PASSTHROUGH_TYPES,
   MODEL_FETCHABLE_TYPES,
-  NEW_API_COMPATIBLE_CHANNEL_TYPES,
+  UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
 } from '../constants'
 import type { Channel } from '../types'
@@ -751,7 +751,7 @@ export function buildSettingJSON(formData: ChannelFormValues): string {
         : undefined,
     pricing_engine: formData.pricing_engine || undefined,
     task_extend_plugin_keys:
-      NEW_API_COMPATIBLE_CHANNEL_TYPES.has(formData.type) &&
+      UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(formData.type) &&
       formData.task_extend_plugin_keys?.length
         ? formData.task_extend_plugin_keys
         : undefined,
