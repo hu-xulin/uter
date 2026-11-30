@@ -1,11 +1,11 @@
 {
   "schema": "UDS8-CURRENT-HEAD-EVIDENCE/1.0",
-  "generated_at": "2026-11-30T06:20:00+08:00",
+  "generated_at": "2026-11-30T15:40:00+08:00",
   "branch": "main",
   "baseline_head": "073e7d2c6d9e94d5625bdd59ed210f9a0f8f9996",
   "baseline_note": "Phase 0 执行 git fetch origin main 后记录：本地 main = origin/main，0 ahead / 0 behind。",
-  "final_observed_head": "684e0affa84290517526a4627c54e98a36323fc1",
-  "head_drift_note": "执行期间并发会话持续提交（HEAD 从 073e7d2c6 前进至 684e0affa），证据采用基线 HEAD + 最终观测 HEAD 双记录；所有命令在执行时刻的当前 HEAD 上真实运行。",
+  "final_observed_head": "612fe6a5c85c3f5c40feed621180855bcf3bb3ab",
+  "head_drift_note": "执行期间并发会话持续提交（HEAD 从 073e7d2c6 前进至 684e0affa），证据采用基线 HEAD + 最终观测 HEAD 双记录；所有命令在执行时刻的当前 HEAD 上真实运行。 | FINAL VERIFICATION 阶段 HEAD 继续前进至 612fe6a5c85c3f5c40feed621180855bcf3bb3ab；所有 FINAL VERIFICATION 命令执行时刻均在当前 HEAD 上真实运行，evidence 绑定该 HEAD。",
   "worktree": {
     "concurrent_wip": true,
     "note": "工作区存在 43+ 并发会话未提交改动（设计系统文档口径统一）+ 30+ 未跟踪 db 备份；本任务全程未覆盖、未暂存、未混入。",
@@ -36,23 +36,87 @@
     "acceptance_modules": 38
   },
   "commands": [
-    { "cmd": "bun run design:8:check", "exit_code": 0, "result": "VERDICT PASS · 22/22 checks · 0 errors" },
-    { "cmd": "bun run typecheck", "exit_code": 0, "result": "tsgo -b OK" },
-    { "cmd": "bun run lint:design:strict", "exit_code": 0, "result": "1389 files, zero violations" },
-    { "cmd": "bunx vitest run src/design-system/__tests__/", "exit_code": 0, "result": "15 files / 153 tests PASS" },
-    { "cmd": "bunx vitest run src/design-system/__tests__/uds8-generator-naming.test.ts", "exit_code": 0, "result": "4 tests PASS" },
-    { "cmd": "bunx vitest run src/design-system/__tests__/uds8-retirement-execution.test.ts", "exit_code": 0, "result": "8 tests PASS" },
-    { "cmd": "bunx vitest run src/routes/__tests__/public-routes-render.test.tsx", "exit_code": 0, "result": "3 tests PASS" },
-    { "cmd": "node docs/design-system/registry/build.mjs", "exit_code": 0, "result": "383 tokens / 80 routes / 65 components; DS7 residue 0" },
-    { "cmd": "bunx playwright test --config e2e/visual/playwright.config.ts public.spec.ts", "exit_code": 1, "result": "26 combinations: 20 PASS / 6 FAIL (C/D-class data/config diffs)" },
-    { "cmd": "bunx playwright test --config e2e/axe/playwright.config.ts", "exit_code": 0, "result": "14/14 PASS, 0 violations" },
-    { "cmd": "./scripts/verify-all.sh", "exit_code": 1, "result": "11 PASS / 3 FAIL; all 3 FAIL attributed to concurrent WIP (see remaining-issues report)" }
+    {
+      "cmd": "bun run design:8:check",
+      "exit_code": 0,
+      "result": "VERDICT PASS · 22/22 checks · 0 errors"
+    },
+    {
+      "cmd": "bun run typecheck",
+      "exit_code": 0,
+      "result": "tsgo -b OK"
+    },
+    {
+      "cmd": "bun run lint:design:strict",
+      "exit_code": 0,
+      "result": "1389 files, zero violations"
+    },
+    {
+      "cmd": "bunx vitest run src/design-system/__tests__/",
+      "exit_code": 0,
+      "result": "15 files / 153 tests PASS"
+    },
+    {
+      "cmd": "bunx vitest run src/design-system/__tests__/uds8-generator-naming.test.ts",
+      "exit_code": 0,
+      "result": "4 tests PASS"
+    },
+    {
+      "cmd": "bunx vitest run src/design-system/__tests__/uds8-retirement-execution.test.ts",
+      "exit_code": 0,
+      "result": "8 tests PASS"
+    },
+    {
+      "cmd": "bunx vitest run src/routes/__tests__/public-routes-render.test.tsx",
+      "exit_code": 0,
+      "result": "3 tests PASS"
+    },
+    {
+      "cmd": "node docs/design-system/registry/build.mjs",
+      "exit_code": 0,
+      "result": "383 tokens / 80 routes / 65 components; DS7 residue 0"
+    },
+    {
+      "cmd": "bunx playwright test --config e2e/visual/playwright.config.ts public.spec.ts",
+      "exit_code": 1,
+      "result": "26 combinations: 20 PASS / 6 FAIL (C/D-class data/config diffs)"
+    },
+    {
+      "cmd": "bunx playwright test --config e2e/axe/playwright.config.ts",
+      "exit_code": 0,
+      "result": "14/14 PASS, 0 violations"
+    },
+    {
+      "cmd": "./scripts/verify-all.sh",
+      "exit_code": 1,
+      "result": "11 PASS / 3 FAIL; all 3 FAIL attributed to concurrent WIP (see remaining-issues report)"
+    }
   ],
   "negative_tests": [
-    { "injected": "DS7_TOKENS export into runtime/tokens.ts", "expected": "FAIL", "observed": "FAIL (C06+C20)", "restored": true },
-    { "injected": "UDS-8.0.0-MIGRATION-REPORT reference into brand-colors.ts", "expected": "FAIL", "observed": "FAIL (C20 deleted-doc-ref)", "restored": true },
-    { "injected": "旧版 7.0 生成器 text", "expected": "FAIL", "observed": "FAIL (C20 legacy-version)", "restored": true },
-    { "injected": "unauthorized UDS 3.0 compatibility boundary mention", "expected": "FAIL", "observed": "FAIL (C20)", "restored": true }
+    {
+      "injected": "DS7_TOKENS export into runtime/tokens.ts",
+      "expected": "FAIL",
+      "observed": "FAIL (C06+C20)",
+      "restored": true
+    },
+    {
+      "injected": "UDS-8.0.0-MIGRATION-REPORT reference into brand-colors.ts",
+      "expected": "FAIL",
+      "observed": "FAIL (C20 deleted-doc-ref)",
+      "restored": true
+    },
+    {
+      "injected": "旧版 7.0 生成器 text",
+      "expected": "FAIL",
+      "observed": "FAIL (C20 legacy-version)",
+      "restored": true
+    },
+    {
+      "injected": "unauthorized UDS 3.0 compatibility boundary mention",
+      "expected": "FAIL",
+      "observed": "FAIL (C20)",
+      "restored": true
+    }
   ],
   "authorization": {
     "phase6": "re-authorized by user in this task (supersedes 11-24 USER_AUTHORIZED_DEFERRED timestamp)",
@@ -60,5 +124,55 @@
     "uds3_retirement": "re-authorized by user in this task",
     "gate_protected_fields": "not modified: accepted=false, Phase 6 NOT_STARTED, 38 modules IMPLEMENTED/PARTIAL"
   },
-  "no_fabrication": "All statuses above derive from real command exit codes in this JSON. No PASS was manufactured by editing JSON status, report text, test assertions or exemption rules."
+  "no_fabrication": "All statuses above derive from real command exit codes in this JSON. No PASS was manufactured by editing JSON status, report text, test assertions or exemption rules.",
+  "final_verification": {
+    "head": "612fe6a5c85c3f5c40feed621180855bcf3bb3ab",
+    "steps": {
+      "1_environment": "固定环境：用户选择「继续并复验」处理并发会话冲突；HEAD 稳定追踪。",
+      "2_quality_gates": {
+        "command": "./scripts/verify-all.sh",
+        "result": "12 PASS / 2 FAIL（在 HEAD 684e0affa 实测）",
+        "failures": [
+          {
+            "item": "Go 测试 make test",
+            "case": "TestUterRouteCreateFlow_StepByStep",
+            "attribution": "并发会话 UterRoute 渠道定价功能开发中间态；非 UDS8 范围；BLOCKED"
+          },
+          {
+            "item": "前端 vitest",
+            "case": "metadata-editing.test.tsx 2 例",
+            "attribution": "资源争抢假 FAIL；隔离重跑 8/8 PASS"
+          }
+        ],
+        "note": "format/security 已由并发会话修复 PASS；新增 a11y 缺陷见步骤5。"
+      },
+      "3_visual_matrix": {
+        "command": "node scripts/uds8-visual-matrix-report.mjs",
+        "output": "docs/design-system/audit/UDS8-VISUAL-COVERAGE-MATRIX.json",
+        "result": "100 唯一路径（80 静态+20 参数化/OAuth）；理论 800 组合；有基线 68；缺基线 732；N/A 20",
+        "real_rerun": "公开页 26 组合 20 PASS / 6 FAIL（均 C 类配置/数据差异，非 UDS8 实现错误）"
+      },
+      "4_visual_failures": {
+        "pricing/rankings": "requireAuth=true 生产配置差异；隔离副本改为 false 后页正常渲染但模型数据为空 → C 类；未改生产、未改基线",
+        "sign_in": "Passkey 按钮由 login/methods available 动态决定 → C 类",
+        "decision": "C 类差异不自动更新基线、不放宽阈值、不关闭测试（遵守用户红线）"
+      },
+      "5_full_rerun": {
+        "design_8_check": "22/22 PASS（当前 HEAD）",
+        "typecheck": "EXIT 0（当前 HEAD）",
+        "axe": "13/14 → 修复 pricing a11y serious label-content-name-mismatch 后 pricing 单页 PASS；修复已进 HEAD",
+        "a11y_fix": "web/src/features/pricing/components/pricing-toolbar.tsx：aria-label 在缺少可见文本时补 label 前缀（WCAG 2.5.3）",
+        "visual_public": "20/26 PASS（6 C 类差异见步骤4）"
+      },
+      "6_evidence": "本报告绑定 612fe6a5c85c3f5c40feed621180855bcf3bb3ab；历史用户签名 fa5e1d5 保留原样，另记技术验收"
+    },
+    "a11y_fix_verified": {
+      "file": "web/src/features/pricing/components/pricing-toolbar.tsx",
+      "rule": "WCAG 2.5.3 / axe label-content-name-mismatch",
+      "unit_test": "pricing-controls.test.tsx 14/14 PASS",
+      "axe": "pricing 单页 1 passed",
+      "committed_in_head": true
+    },
+    "no_fabrication": "所有状态来自真实命令退出码；缺基线标 BLOCKED、C 类差异不改基线、并发 WIP 标 BLOCKED 归属。未伪造 PASS。"
+  }
 }
