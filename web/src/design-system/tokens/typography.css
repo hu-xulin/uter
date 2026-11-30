@@ -39,7 +39,7 @@ For commercial licensing, please contact support@uter.ai
  * 上调至 13（密集/代码/标签语义），xl 起每档 +1 档位（20/24/30/36/48）。
  * 行高对齐 7.0 --ds-leading-*：caption=18 / code=20 / body=22 /
  * base=24 / long=26 / h3=26 / h2=38 / h1=44 / display=56；24px 档
- * 7.0 未单列行高，沿用 3.0 的 24/32 惯例。
+ * 现行阶梯未单列行高，沿用既有 24/32 惯例。
  *
  * 行高基准（7.0 body=22、caption/code=20）：长时间阅读的段落需要呼吸感，
  * 控件文本因落在固定高度容器里（按钮 h-9、输入框 h-9），行高变化不
@@ -79,7 +79,7 @@ For commercial licensing, please contact support@uter.ai
   /* UDS 8.0.0 主档（04-TYPOGRAPHY-STANDARD.md §Token 表，TOKEN-MANIFEST 唯一真源）：
    * 2xs=12 / xs=13 / sm=14 / base=16 / lg=18 / xl=20 / 2xl=24 / 3xl=30 /
    * 4xl=36 / 5xl=48。行高对齐 --ds-leading-*：caption=18 / code=20 /
-   * body=22 / base=24 / h3=26 / （24px 沿用 3.0 惯例 32）/ h2=38 / h1=44 /
+   * body=22 / base=24 / h3=26 / （24px 沿用既有惯例 32）/ h2=38 / h1=44 /
    * display=56。2026-11-16 经用户授权从 v1.2 刻度正式切换到 7.0 值。 */
   --text-2xs: 0.75rem; /* 12px — 最小可见文字（全站下限，7.0 2xs） */
   --text-2xs--line-height: 1.125rem; /* 18px — 7.0 caption */
@@ -93,7 +93,7 @@ For commercial licensing, please contact support@uter.ai
   --text-mono-xs: 0.75rem; /* 12px — mono-xs：小型 ID、标签（= 7.0 2xs 同值） */
   --text-mono-xs--line-height: 1.125rem; /* 18px */
 
-  --text-mono: 0.8125rem; /* 13px — mono（3.0 mono-sm），正文里的等宽文本 */
+  --text-mono: 0.8125rem; /* 13px — mono（既有 mono-sm 刻度），正文里的等宽文本 */
   --text-mono--line-height: 1.25rem; /* 20px */
 
   --text-mono-base: 0.875rem; /* 14px — UDS 8.0.0 §1.5 mono-base：代码、技术信息 */
@@ -133,7 +133,7 @@ For commercial licensing, please contact support@uter.ai
   --text-xl--line-height: 1.625rem; /* 26px — 7.0 long/h3 */
 
   --text-2xl: 1.5rem; /* 24px — 区块标题（7.0 2xl） */
-  --text-2xl--line-height: 2rem; /* 32px — 7.0 未单列 24px 行高，沿用 3.0 的 24/32 惯例 */
+  --text-2xl--line-height: 2rem; /* 32px — 现行阶梯未单列 24px 行高，沿用既有 24/32 惯例 */
 
   --text-3xl: 1.875rem; /* 30px — 分区标题（7.0 3xl） */
   --text-3xl--line-height: 2.375rem; /* 38px — 7.0 h2 */

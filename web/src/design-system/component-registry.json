@@ -1669,6 +1669,40 @@
       }
     },
     {
+      "id": "UTER-CMP-VERIFIED_SECRET_INPUT",
+      "name": "VerifiedSecretInput",
+      "file": "src/components/ui/verified-secret-input.tsx",
+      "category": "input",
+      "status": "ACTIVE",
+      "contract": {
+        "states": ["default", "focus-visible", "disabled"],
+        "accessibility": {
+          "accessibleName": "REQUIRED_WHEN_INTERACTIVE",
+          "keyboard": "NATIVE_OR_PRIMITIVE_KEYBOARD_BEHAVIOR",
+          "focusVisible": "REQUIRED",
+          "stateExposure": "NATIVE_ARIA_OR_DATA_STATE",
+          "focusManagement": "NOT_APPLICABLE"
+        },
+        "responsive": {
+          "mustSupportNarrowViewport": true,
+          "overflow": "MUST_BE_DEFINED",
+          "touchTarget": "WCAG_2_2_TARGET_SIZE_OR_APPROVED_EXCEPTION"
+        },
+        "tokens": {
+          "mustUseSemanticTokens": true,
+          "allowArbitraryValues": false
+        },
+        "evidence": {
+          "status": "VERIFIED",
+          "tests": [
+            "src/components/ui/__tests__/component-contracts-structure.test.tsx"
+          ],
+          "browserTests": [],
+          "manualReview": []
+        }
+      }
+    },
+    {
       "id": "UTER-CMP-SELECT",
       "name": "Select",
       "file": "src/components/ui/select.tsx",

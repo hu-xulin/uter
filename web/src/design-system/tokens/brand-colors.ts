@@ -25,8 +25,7 @@ For commercial licensing, please contact support@uter.ai
  *   1. 第三方品牌标识色 —— 支付宝的蓝、微信支付的绿、OpenAI 的青绿。
  *      这些是别人的商标配色，改成 `--primary` 就等于改人家的 logo，
  *      在任何主题下都必须保持原样。
- *   2. 未知厂商兜底序列 —— 历史遗留的静态序列，仅用于排行榜里没有官方
- *      品牌色的厂商，迁移执行证据见 docs/design-system/audit/PHASE6-MIGRATION-EVIDENCE.md。
+ *   2. 未知厂商兜底序列 —— 静态序列，仅用于排行榜里没有官方品牌色的厂商。
  *
  * 多系列分类色已由 UDS 8.0.0 的 `--ds-color-chart-1..12` 语义层承担
  * （12 色，正常视觉 + 三类色觉缺陷模拟下任意两色 CIEDE2000 >= 10）。
@@ -163,7 +162,6 @@ export function resolveUds6ChartPalette(): string[] {
  *
  * 取值刻意与 VENDOR_BRAND_COLORS 的厂商色保持低重复度，这样
  * 「有品牌色的厂商」和「未知厂商」在同一张饼图里不会撞色。
- * 迁移执行证据见 docs/design-system/audit/PHASE6-MIGRATION-EVIDENCE.md（B3 批次）。
  */
 export const VENDOR_FALLBACK_PALETTE = [
   '#0ea5e9',

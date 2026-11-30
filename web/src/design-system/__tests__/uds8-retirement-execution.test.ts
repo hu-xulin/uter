@@ -16,27 +16,28 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
 const WEB = process.cwd()
 const DOCS = join(WEB, '..', 'docs')
+const REPO = join(WEB, '..')
 const readWeb = (rel: string) => readFileSync(join(WEB, rel), 'utf8')
 const readDocs = (rel: string) => readFileSync(join(DOCS, rel), 'utf8')
 
 const HEAD = 'fa5e1d5269f90490c17b500aa0c29bb19c022027'
 
 /**
- * UDS8 旧边界退役执行守卫（2026-11-25 所有者裁决：全部按 UDS8 执行）。
+ * UDS8 唯一性守卫。
  *
- * 这些断言锁定三件真实结果：
- *   ① CM-06 / font-sans 已做源码迁移；
- *   ② 173 组例外已写入 UDS8_ADOPTED 决策记录，EX-005 已 RESOLVED；
- *   ③ 签名材料已预填，用户只需输入姓名并手写签名。
+ * 旧版本设计系统及其兼容层证据已彻底删除。这些断言锁定两类真实结果：
+ *   ① 所有旧版本证据文件确实不存在（负向存在性守卫，fail-closed）；
+ *   ② UDS8 自身迁移成果仍然存续：CM-06 令牌化、字体别名清理、
+ *      173 组例外采纳为 UDS8_ADOPTED、签名凭证预填且不再引用已删证据。
  */
-describe('UDS8 退役执行守卫', () => {
+describe('UDS8 唯一性守卫', () => {
   const theme = readWeb('src/styles/theme.css')
 
   it('CM-06 输入框边框在 Light / Dark 都接入 UDS8 令牌', () => {
@@ -99,7 +100,7 @@ describe('UDS8 退役执行守卫', () => {
     expect(data.totals.statusCounts.UDS8_ADOPTED).toBe(173)
   })
 
-  it('EX-005 已 RESOLVED 并绑定执行证据', () => {
+  it('EX-005 决议证据指向当前工作树真实存在的文件', () => {
     const registry = JSON.parse(
       readDocs('design-system/EXCEPTION-REGISTRY.json')
     ) as {
@@ -115,8 +116,9 @@ describe('UDS8 退役执行守卫', () => {
     expect(ex005?.status).toBe('RESOLVED')
     expect(ex005?.action).toBe('MIGRATE_TO_UDS8')
     expect(ex005?.evidence).toBe(
-      'docs/design-system/audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md'
+      'docs/design-system/audit/comprehensive/decision-execution.json'
     )
+    expect(existsSync(join(REPO, String(ex005?.evidence ?? '')))).toBe(true)
     expect(ex005?.decision?.groups).toBe(173)
     expect(ex005?.decision?.registeredExceptionRemaining).toBe(0)
   })
@@ -130,32 +132,33 @@ describe('UDS8 退役执行守卫', () => {
     expect(html).toContain('registeredExceptions:173,uds8Adopted:173')
   })
 
-  it('退役板与决策板已预选全部 UDS8 迁移，不再要求填写三要素', () => {
-    const retirement = readDocs(
-      'design-system/audit/UDS8-RETIREMENT-COMPARISON.html'
-    )
-    const board = readDocs(
-      'design-system/audit/UDS8-FINAL-DECISION-AND-SIGNATURE.html'
-    )
-    expect(
-      retirement.match(/name="x\d+" value="migrate" checked/g)
-    ).toHaveLength(173)
-    expect(retirement).toContain('name="cm06" value="migrate" checked')
-    expect(retirement).toContain('name="fontalias" value="retire" checked')
-    expect(board).toContain('name="r1" value="retire" checked')
-    expect(board).toContain('name="r2" value="retire" checked')
-    expect(board).toContain('name="r3" value="retire" checked')
-    expect(board).not.toContain('acceptMode')
-    expect(board).toContain('id="rScope" size="50" value=')
-    expect(board).toContain('id="rAccept" size="44" value=')
+  it('旧版本退役证据文件均已删除', () => {
+    const removed = [
+      'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md',
+      'docs/design-system/audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md',
+      'docs/design-system/audit/UDS8-RETIREMENT-COMPARISON.html',
+      'docs/design-system/audit/UDS8-FINAL-DECISION-AND-SIGNATURE.html',
+      'docs/design-system/audit/UDS8-UDS3-COMPATIBILITY-RETIREMENT-REPORT.md',
+      'docs/design-system/audit/uds8-legacy-reference-report.json',
+      'docs/design-system/audit/UDS8-FULL-PROJECT-CLEANUP-REPORT.md',
+      'docs/design-system/audit/UDS8-FULL-SITE-MIGRATION-REPORT.md',
+      'docs/design-system/audit/PHASE6-MIGRATION-EVIDENCE.md',
+    ]
+    for (const rel of removed) {
+      expect(existsSync(join(REPO, rel)), rel).toBe(false)
+    }
   })
 
-  it('执行证据报告存在并绑定当前 HEAD', () => {
-    const report = readDocs(
-      'design-system/audit/UDS8-RETIREMENT-EXECUTION-EVIDENCE.md'
+  it('签名凭证与接受记录不再引用已删除的退役证据', () => {
+    const html = readDocs('design-system/audit/UDS8-SIGNATURE-CREDENTIAL.html')
+    expect(html).not.toContain('UDS8-RETIREMENT-EXECUTION-EVIDENCE')
+    const sig = JSON.parse(
+      readDocs('design-system/audit/UDS8-FINAL-ACCEPTANCE-SIGNATURE.json')
+    ) as { uds8_adoption?: { evidence?: string } }
+    const evidencePath = sig.uds8_adoption?.evidence
+    expect(evidencePath).toBe(
+      'docs/design-system/audit/comprehensive/decision-execution.json'
     )
-    expect(report).toContain(HEAD)
-    expect(report).toContain('UDS8_ADOPTED')
-    expect(report).toContain('font-ui')
+    expect(existsSync(join(REPO, String(evidencePath ?? '')))).toBe(true)
   })
 })

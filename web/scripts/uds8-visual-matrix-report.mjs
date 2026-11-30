@@ -1,4 +1,22 @@
 #!/usr/bin/env node
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
 /**
  * UDS8 FINAL VERIFICATION — 全矩阵视觉覆盖差异报告生成器（只读分析）。
  *
@@ -12,6 +30,7 @@
  * 用法（从 web/ 发起）：node scripts/uds8-visual-matrix-report.mjs
  * 输出：docs/design-system/audit/UDS8-VISUAL-COVERAGE-MATRIX.json
  */
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -139,7 +158,10 @@ for (const p of paths) {
       let status = 'BLOCKED_MISSING_BASELINE'
       let baseline = null
       // 现有基线只覆盖 light + desktop/mobile；dark 无独立基线。
-      if (theme === 'light' && (vp.name === 'desktop' || vp.name === 'mobile')) {
+      if (
+        theme === 'light' &&
+        (vp.name === 'desktop' || vp.name === 'mobile')
+      ) {
         for (const name of names) {
           const key = `${name}-${vp.name}`
           if (baselines.has(key)) {
@@ -174,9 +196,10 @@ const report = {
   generated_at: new Date().toISOString(),
   head: (() => {
     try {
-      return require('node:child_process')
-        .execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' })
-        .trim()
+      return execFileSync('git', ['rev-parse', 'HEAD'], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      }).trim()
     } catch {
       return 'unknown'
     }
@@ -186,10 +209,16 @@ const report = {
     viewports: VIEWPORTS,
     totalUniquePaths: paths.length,
     staticRoutes: paths.filter((p) => classify(p).kind === 'STATIC').length,
-    parameterizedRoutes: paths.filter((p) => classify(p).kind === 'PARAMETERIZED').length,
-    oauthRoutes: paths.filter((p) => classify(p).kind === 'OAUTH_CALLBACK').length,
+    parameterizedRoutes: paths.filter(
+      (p) => classify(p).kind === 'PARAMETERIZED'
+    ).length,
+    oauthRoutes: paths.filter((p) => classify(p).kind === 'OAUTH_CALLBACK')
+      .length,
   },
-  theoreticalFullMatrix: paths.filter((p) => classify(p).kind === 'STATIC').length * THEMES.length * VIEWPORTS.length,
+  theoreticalFullMatrix:
+    paths.filter((p) => classify(p).kind === 'STATIC').length *
+    THEMES.length *
+    VIEWPORTS.length,
   baselinePngCount: baselines.size,
   statusCounts: counts,
   noFabrication:
@@ -200,5 +229,7 @@ const report = {
 fs.mkdirSync(path.dirname(OUT), { recursive: true })
 fs.writeFileSync(OUT, `${JSON.stringify(report, null, 2)}\n`)
 console.log(`WROTE ${OUT}`)
-console.log(`paths=${report.dimensions.totalUniquePaths} static=${report.dimensions.staticRoutes} theoretical=${report.theoreticalFullMatrix} baselines=${baselines.size}`)
+console.log(
+  `paths=${report.dimensions.totalUniquePaths} static=${report.dimensions.staticRoutes} theoretical=${report.theoreticalFullMatrix} baselines=${baselines.size}`
+)
 console.log('statusCounts=', JSON.stringify(counts))

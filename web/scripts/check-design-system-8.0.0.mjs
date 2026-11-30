@@ -100,26 +100,17 @@ const LEGACY_NAME =
 // 用片段拼接构造正则，避免本检查器源码中的字面量被 C20 自身扫描命中。
 const LEGACY_PREFIX = 'DS' + '7_'
 const LEGACY_EXPORT = new RegExp(
-  '\\b' +
-    LEGACY_PREFIX +
-    '(?:TOKENS|TOKEN_NAMES|GRADIENT_UTILITY|SYNTAX_LANGUAGES|HIGHLIGHTER_ENGINES)\\b'
+  `\\b${LEGACY_PREFIX}(?:TOKENS|TOKEN_NAMES|GRADIENT_UTILITY|SYNTAX_LANGUAGES|HIGHLIGHTER_ENGINES)\\b`
 )
-const LEGACY_COMPATIBILITY_POLICY_FILE =
-  'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md'
-const LEGACY_ALLOWED_POLICY_LINE =
-  /UDS\s+3\.0\s+runtime compatibility boundary/i
-const LEGACY_ALLOWED_POLICY_AUTH =
-  /ADR-0002|明确授权迁移|project owner explicitly authorizes migration|explicit(?:\s+project[-\s]owner)?\s+(?:authorization|authorizes?\s+migration)/i
-// 已删除报告的裸名引用（如 brand-colors 曾引用 UDS-8.0.0-MIGRATION-REPORT）
-// 属于失效文档链接。以下文件是"说明该报告已删除/列出清理清单/定义扫描规则"
-// 的元描述，不是引用该报告作为有效依据，故豁免。
+// 旧版本设计系统已彻底删除：任何文件（含所谓"授权措辞"行）出现旧版本号
+// 与设计语境的组合一律 fail-closed，零豁免。
+// 已删除报告的裸名引用属于失效文档链接，一律 fail-closed。
+// 本检查器源码中的正则定义是扫描规则本身（用字符类别拼接，不构成裸名引用），
+// 故仅豁免自身；其余任何文件引用该失效报告均判 FAIL。
 const DELETED_DOC_REF = /UDS[- ]?8\.0(?:\.0)?[- ]?MIGRATION[- ]REPORT/i
 const DELETED_DOC_REF_ALLOW = new Set([
   'web/scripts/check-design-system-8.0.0.mjs',
   'docs/design-system/audit/uds8-final-scan.json',
-  'docs/design-system/audit/uds8-legacy-reference-report.json',
-  'docs/adr/0002-preserve-uds-3-runtime-compatibility-boundary.md',
-  'docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md',
 ])
 // 本次治理任务新生成的审计报告需要如实记录"修复了哪些旧命名/注入了哪些负向
 // 样本"，这些是审计证据而非产品实现中的旧引用。按文件级豁免（与上面的
@@ -128,10 +119,7 @@ const GOVERNANCE_REPORT_ALLOW = new Set([
   'docs/design-system/audit/UDS8-CURRENT-HEAD-EVIDENCE.json',
   'docs/design-system/audit/UDS8-FINAL-ACCEPTANCE-REPORT.md',
   'docs/design-system/audit/UDS8-FULL-COMPLIANCE-REPORT.md',
-  'docs/design-system/audit/UDS8-FULL-PROJECT-CLEANUP-REPORT.md',
-  'docs/design-system/audit/UDS8-FULL-SITE-MIGRATION-REPORT.md',
   'docs/design-system/audit/UDS8-FULL-ROUTE-VISUAL-REGRESSION-REPORT.md',
-  'docs/design-system/audit/UDS8-UDS3-COMPATIBILITY-RETIREMENT-REPORT.md',
   'docs/design-system/audit/UDS8-REMAINING-ISSUES.md',
 ])
 
@@ -184,20 +172,8 @@ function legacyScan() {
         return
       }
       if (LEGACY_VERSION.test(line) && LEGACY_CONTEXT.test(line)) {
-        // A single accepted ADR records the temporary compatibility boundary.
-        // Ignore only that policy file and explicit ADR-0002 authorization
-        // lines. Markdown wraps one sentence across lines, so the authorization
-        // clause may sit on the next line; allow that narrow carry-over only
-        // when this line itself carries the exact policy boundary phrase.
-        // Legacy token/code references remain fail-closed findings.
-        const context = line + '\n' + (lines[i + 1] ?? '')
-        const documentedBoundaryPolicy =
-          r === LEGACY_COMPATIBILITY_POLICY_FILE ||
-          (LEGACY_ALLOWED_POLICY_LINE.test(line) &&
-            LEGACY_ALLOWED_POLICY_AUTH.test(context))
-        if (!documentedBoundaryPolicy) {
-          hits.push({ file: r, line: i + 1, kind: 'text' })
-        }
+        // 旧版本设计系统已彻底删除，零豁免：包括带"授权/迁移"措辞的行。
+        hits.push({ file: r, line: i + 1, kind: 'text' })
       }
     })
   }
