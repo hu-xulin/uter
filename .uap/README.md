@@ -72,7 +72,7 @@ UAP 不依赖 AES / UAES / `docs/ai-specs` / `uaes/standards`（该体系已于 
 
 - 当前设计系统事实来源：`docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md`、`TOKEN-MANIFEST.json`、`UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md` 与 `SHOWCASE-8.0.0.html`。
 - UDS 8.0.0 当前为 `ACCEPTANCE_READY`、`accepted=false`；不得将其表述为用户已接受。
-- UDS 3.0 runtime compatibility boundary 按 ADR-0002 保留，直到项目所有者明确授权迁移且当前 HEAD 绑定的消费者盘点、行为/视觉/兼容回归证据全部验证通过。
+- UDS 3.0 runtime compatibility boundary 已按 ADR-0002 于 2026-11-25 获项目所有者授权并完成消费者盘点、行为/视觉/兼容回归验证后退役（RETIREMENT=EXECUTED），全部按 UDS 8.0.0 执行；该历史边界不构成并行设计系统或第二套 Token。
 - 已删除的 `UDS-8.0.0-MIGRATION-REPORT.md`、`COMPAT-MAP.json`、旧版 `FINAL-ACCEPTANCE-REPORT.md` 不得作为当前状态来源；缺失这些文件不构成兼容边界已退役的证据。
 - 任何历史 UAP 验收报告均不代表当前 HEAD。只有本次执行重新生成、包含唯一 requirement ID、精确证据引用、HEAD/工作树指纹和显式 BLOCKED/NOT_VERIFIED 项的报告才可用于当前验收。
 
