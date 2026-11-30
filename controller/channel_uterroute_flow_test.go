@@ -73,6 +73,13 @@ func setupUterRouteFlowTestDB(t *testing.T) *gorm.DB {
 // model and one ratio-only reference, mirroring a real Uter Route directory.
 // A bare model_ratio is now review-only by design, so the billable fixture
 // must publish an executable price rule.
+//
+// The ratio-only reference still carries a positive ratio: the upstream maps
+// any ratio > 0 to a labelled reference official price plus a channel price
+// tier. Keeping it positive lets the full catalogue sync satisfy the pricing
+// version gates while DERIVED_FROM_RATIOS still forces needs_review and blocks
+// automatic billing. A zero ratio would leave the row without either tier and
+// make a legitimate draft sync fail as an incomplete price version.
 const flowPricingFixture = `{
   "success": true,
   "pricing_version": "flow-v1",
@@ -87,7 +94,7 @@ const flowPricingFixture = `{
     },
     {
       "model_name": "review-only-a", "vendor_id": 2, "quota_type": 0,
-      "model_ratio": 0, "model_price": 0, "completion_ratio": 1,
+      "model_ratio": 0.5, "model_price": 0, "completion_ratio": 1,
       "enable_groups": ["default"],
       "supported_endpoint_types": ["openai"]
     }
