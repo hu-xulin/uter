@@ -159,7 +159,7 @@ This is an AI API gateway/proxy built with Go. It aggregates 40+ upstream AI pro
 
 ## AI Agent Operating Discipline (Mandatory)
 
-These four rules govern every AI-assisted change in this repository. They bind
+These five rules govern every AI-assisted change in this repository. They bind
 any agent or assistant editing code here, regardless of which tool drives the
 session, and they take precedence over convenience. Violating any one of them
 makes the work invalid even if the code itself compiles.
@@ -239,6 +239,35 @@ so and label the result unverified.
   verifying after each batch.
 - **Never stage secrets or local state**: `.env`, `*.db` / `-shm` / `-wal`,
   `logs/`, build artifacts must not enter commits, code, or documentation.
+
+### 5. Orchestrator Discipline (Mandatory)
+
+The full UAP orchestration chain — `final-remediation-run.mjs`, `uap test --all`,
+`uap validate --all`, `uap build`, `verify-visual`, and the isolated-stack flows —
+is a **milestone gate, not a per-change gate**. It is never a git hook and must
+never be inserted into the commit loop.
+
+- **Default to lightweight verification per change.** Use §2 gates plus targeted
+  tests: `gofmt -l`, `go vet`, `go test` on touched packages (with `-count=1` for
+  flaky cases); from `web/`, `bun run typecheck|lint|test|lint:design:strict|copyright:check|build:check`;
+  and the specific E2E/visual spec covering the change. That is sufficient to
+  commit. Do not withhold or delay a commit waiting on a full orchestration run.
+- **Run the orchestrator only at an explicit milestone** (release candidate,
+  acceptance review) or when the user asks for it by name. Announce the estimated
+  cost first; it serially runs build + self-tests + validators + isolated-stack
+  E2E/visual (10+ minutes) and rewrites hundreds of evidence/report/state files.
+- **Never poll, wait on, or re-run a stalled orchestrator** to make progress. If a
+  run is slow or fails at the orchestration layer (batch drift, stale HEAD,
+  `--no-stack` mode), stop it, report the code-level gate evidence, and continue
+  with commits. An orchestration-layer failure is not a code regression.
+- **Clean up after every orchestrator run in the same task.** Delete the
+  timestamped evidence batches it generates — `UAP-EV-<timestamp>-*`,
+  `UAP-EV-TEST-*`, `UAP-RREPAIR-*`, and `repair-sandbox/backups/` — keeping only
+  evidence that is strongly referenced by a tracked test or required by the
+  acceptance batch. Never let these runtime artefacts enter a commit.
+- **A consistent evidence batch is not a PASS.** Treat orchestrator verdicts as
+  advisory (BLOCKED / NOT_VERIFIED are honest states); authoritative per-change
+  results are the lightweight gates and targeted tests actually executed.
 
 ## Rules
 

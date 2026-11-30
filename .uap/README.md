@@ -43,6 +43,26 @@ UAP 是 Uter 仓库内部**唯一**的自主 AI 工程治理与执行系统。�
 所有命令返回真实退出码：`0` 成功，`1` 存在失败，`2` 环境不满足或被阻断。
 命令执行会写入 `.uap/evidence/` 证据与 `.uap/state/events.jsonl` 事件流。
 
+## 2.5 编排器使用纪律（强制，见 AGENTS.md §5）
+
+全量编排链（`final-remediation-run.mjs`、`uap test --all`、`uap validate --all`、
+`uap build`、`verify-visual`、隔离栈 E2E/visual）是**里程碑门禁**，不是逐改动门禁。
+它从不是 git hook，禁止进入提交循环。
+
+- 逐改动验收使用轻量门禁 + 定向测试（`AGENTS.md` §2：Go `gofmt`/`go vet`/`go test`；
+  `web/` 下 `bun run typecheck|lint|test|lint:design:strict|copyright:check|build:check`；
+  覆盖该改动的单条 E2E/visual spec）。轻量门禁通过即可提交，不得为等待全量编排而延迟提交。
+- 编排器只在显式里程碑（发布候选、验收评审）或用户点名时运行。它会串行跑
+  build + self-tests + validators + 隔离栈 E2E/visual（10 分钟以上），并重写数百份
+  evidence/report/state 文件。
+- **禁止轮询、等待或重跑卡住的编排器**。若在编排层失败（批次漂移、HEAD 陈旧、
+  `--no-stack` 模式），停止它，上报代码级门禁证据，继续提交。编排层失败不等于代码回归。
+- 每次编排器运行后，须在同一任务内清理其运行时产物：删除时间戳批次证据
+  `UAP-EV-<timestamp>-*`、`UAP-EV-TEST-*`、`UAP-RREPAIR-*`、`repair-sandbox/backups/`，
+  只保留被受跟踪测试强引用或验收批次所需的证据。这些运行时产物绝不进入提交。
+- 一致的证据批次不等于 PASS；BLOCKED / NOT_VERIFIED 是诚实状态。权威的逐改动结论
+  是实际执行的轻量门禁与定向测试。
+
 ## 3. 三个必须分开的验收结论
 
 UAP 明确拒绝用一层的证据替代另一层：
