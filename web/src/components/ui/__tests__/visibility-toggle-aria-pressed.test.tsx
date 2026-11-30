@@ -60,10 +60,9 @@ describe('可见性切换按钮的 aria-pressed（§19 规则 8）', () => {
     }
     const { rerender } = render(<SecretInput {...props} />)
 
-    expect(screen.getByRole('button', { name: 'Reveal secret' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(
+      screen.getByRole('button', { name: 'Reveal secret' })
+    ).toHaveAttribute('aria-pressed', 'false')
 
     rerender(<SecretInput {...props} revealedValue={PLAIN_TEXT} />)
     expect(screen.getByRole('button', { name: 'Hide secret' })).toHaveAttribute(
@@ -82,10 +81,9 @@ describe('可见性切换按钮的 aria-pressed（§19 规则 8）', () => {
     }
     const { rerender } = render(<SecretTextarea {...props} />)
 
-    expect(screen.getByRole('button', { name: 'Reveal secret' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(
+      screen.getByRole('button', { name: 'Reveal secret' })
+    ).toHaveAttribute('aria-pressed', 'false')
 
     rerender(<SecretTextarea {...props} revealedValue={PLAIN_TEXT} />)
     expect(screen.getByRole('button', { name: 'Hide secret' })).toHaveAttribute(
