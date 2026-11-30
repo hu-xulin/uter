@@ -1,0 +1,175 @@
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+package service
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/glebarez/sqlite"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/model"
+)
+
+func identityTestDB(t *testing.T) {
+	t.Helper()
+	model.WaitCacheSyncForTest()
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.ChannelModelPricing{}))
+	previousDB := model.DB
+	model.DB = db
+	previousOptions := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() {
+		model.WaitCacheSyncForTest()
+		model.DB = previousDB
+		common.OptionMap = previousOptions
+	})
+}
+
+// commitWithScope runs one CAS commit inside a transaction and returns the
+// transaction error. The price-write callback only flips a flag; these tests
+// exercise the version guard, not the row upsert itself.
+func commitWithScope(start AuthorizationScope, endpoint string, keys []string, group string, digests []string, at int64, wrote *bool) error {
+	commitRow := func(tx *gorm.DB) error { *wrote = true; return nil }
+	return model.DB.Transaction(func(tx *gorm.DB) error {
+		_, err := CommitPricingSyncWithIdentity(
+			tx, start, endpoint, keys, group, []string{"m-a"}, digests, at, commitRow,
+		)
+		return err
+	})
+}
+
+// P0-1a: key rotation, billing-group change and endpoint change each produce a
+// distinct authorization version, while key order does not. This is the basis
+// for detecting that a delayed task no longer matches its start snapshot.
+func TestRound2AuthorizationVersionTracksIdentity(t *testing.T) {
+	keys := []string{"sk-one", "sk-two"}
+	base := BeginPricingSync(7, "uterapi", "https://api.example.com/v1", keys, "Group-A", 100)
+
+	same := BeginPricingSync(7, "uterapi", "https://api.example.com/v1", []string{"sk-two", "sk-one"}, "Group-A", 100)
+	assert.Equal(t, base.AuthorizationVersion, same.AuthorizationVersion,
+		"key order must not change authorization identity")
+
+	rotated := BeginPricingSync(7, "uterapi", "https://api.example.com/v1", []string{"sk-one", "sk-three"}, "Group-A", 100)
+	assert.NotEqual(t, base.AuthorizationVersion, rotated.AuthorizationVersion, "key rotation must bump version")
+
+	groupChanged := BeginPricingSync(7, "uterapi", "https://api.example.com/v1", keys, "Group-B", 100)
+	assert.NotEqual(t, base.AuthorizationVersion, groupChanged.AuthorizationVersion, "group change must bump version")
+
+	endpointChanged := BeginPricingSync(7, "uterapi", "https://other.example.com/v1", keys, "Group-A", 100)
+	assert.NotEqual(t, base.AuthorizationVersion, endpointChanged.AuthorizationVersion, "endpoint change must bump version")
+
+	providerChanged := BeginPricingSync(7, "other", "https://api.example.com/v1", keys, "Group-A", 100)
+	assert.NotEqual(t, base.AuthorizationVersion, providerChanged.AuthorizationVersion, "provider change must bump version")
+}
+
+// P0-1b: changing any price row or the catalog produces a distinct pricing
+// version, while the same inputs produce the same (idempotent) version.
+func TestRound2PricingVersionTracksCatalogAndSnapshot(t *testing.T) {
+	scope := BeginPricingSync(7, "uterapi", "https://api.example.com/v1", []string{"sk-one"}, "Group-A", 100)
+	v1 := BuildPricingSyncIdentity(scope, []string{"m-a", "m-b"}, []string{"d-a", "d-b"}, 100)
+	v1Again := BuildPricingSyncIdentity(scope, []string{"m-b", "m-a"}, []string{"d-b", "d-a"}, 101)
+	assert.Equal(t, v1.PricingVersion, v1Again.PricingVersion,
+		"catalog/price inputs are order-independent and time-independent")
+
+	priceChanged := BuildPricingSyncIdentity(scope, []string{"m-a", "m-b"}, []string{"d-a", "d-b-new"}, 100)
+	assert.NotEqual(t, v1.PricingVersion, priceChanged.PricingVersion, "price change must bump version")
+
+	catalogChanged := BuildPricingSyncIdentity(scope, []string{"m-a", "m-b", "m-c"}, []string{"d-a", "d-b"}, 100)
+	assert.NotEqual(t, v1.PricingVersion, catalogChanged.PricingVersion, "catalog change must bump version")
+}
+
+// P0-1c: a stale task whose authorization changed after start is rejected by
+// the CAS and must not write price rows.
+func TestRound2CommitRejectsStaleAuthorization(t *testing.T) {
+	identityTestDB(t)
+
+	start := BeginPricingSync(7, "uterapi", "https://api.example.com/v1", []string{"sk-one"}, "Group-A", 100)
+	wrote := false
+	// Key was rotated after the task started: live keys differ from the snapshot.
+	err := commitWithScope(start, "https://api.example.com/v1", []string{"sk-rotated"}, "Group-A", []string{"d-a"}, 200, &wrote)
+	assert.True(t, errors.Is(err, ErrPricingSyncIdentityStale), "expected stale, got %v", err)
+	assert.False(t, wrote, "a stale task must not write price rows")
+}
+
+// P0-1d: a newer task that committed a different version after this one began
+// causes the old task's CAS to fail even when authorization is unchanged.
+func TestRound2CommitRejectsOlderVersion(t *testing.T) {
+	identityTestDB(t)
+
+	start := BeginPricingSync(7, "uterapi", "https://api.example.com/v1", []string{"sk-one"}, "Group-A", 100)
+	require.Empty(t, start.BaseVersion, "no version active at task start")
+
+	// Simulate a newer task committing a different version in the meantime.
+	newer := BuildPricingSyncIdentity(start, []string{"m-a"}, []string{"d-v2"}, 150)
+	require.NoError(t, model.UpdateOption(channelPricingIdentityKey(7), string(mustMarshalIdentity(newer))))
+
+	wrote := false
+	err := commitWithScope(start, "https://api.example.com/v1", []string{"sk-one"}, "Group-A", []string{"d-old"}, 200, &wrote)
+	assert.True(t, errors.Is(err, ErrPricingSyncIdentityStale), "expected stale version, got %v", err)
+	assert.False(t, wrote, "older task must not overwrite newer prices")
+}
+
+// P0-1f: the exported pre-write guard used by syncUterAPIChannelPricing rejects
+// a task when the live key set or billing group changed after it started.
+func TestRound2PreWriteGuardRejectsChangedAuth(t *testing.T) {
+	identityTestDB(t)
+
+	start := BeginPricingSync(7, "uterapi", "https://api.example.com/v1", []string{"sk-one"}, "Group-A", 100)
+
+	unchanged := AssertPricingIdentityCurrent(7, "uterapi", "https://api.example.com/v1", []string{"sk-one"}, "Group-A", start)
+	require.NoError(t, unchanged, "matching live auth must pass the guard")
+
+	keyRotated := AssertPricingIdentityCurrent(7, "uterapi", "https://api.example.com/v1", []string{"sk-two"}, "Group-A", start)
+	assert.True(t, errors.Is(keyRotated, ErrPricingSyncIdentityStale))
+
+	groupChanged := AssertPricingIdentityCurrent(7, "uterapi", "https://api.example.com/v1", []string{"sk-one"}, "Group-B", start)
+	assert.True(t, errors.Is(groupChanged, ErrPricingSyncIdentityStale))
+}
+
+// P0-1e: a current task commits its version and identity atomically.
+func TestRound2CommitSuccessRecordsIdentity(t *testing.T) {
+	identityTestDB(t)
+
+	start := BeginPricingSync(7, "uterapi", "https://api.example.com/v1", []string{"sk-one"}, "Group-A", 100)
+	wrote := false
+	var committed PricingSyncIdentity
+	err := model.DB.Transaction(func(tx *gorm.DB) error {
+		id, e := CommitPricingSyncWithIdentity(
+			tx, start, "https://api.example.com/v1", []string{"sk-one"}, "Group-A",
+			[]string{"m-a"}, []string{"d-a"}, 200,
+			func(tx *gorm.DB) error { wrote = true; return nil },
+		)
+		committed = id
+		return e
+	})
+	require.NoError(t, err)
+	assert.True(t, wrote)
+	assert.NotEmpty(t, committed.PricingVersion)
+
+	stored := LoadChannelPricingIdentity(7)
+	require.NotNil(t, stored)
+	assert.Equal(t, committed.PricingVersion, stored.PricingVersion)
+	assert.Equal(t, "Group-A", stored.BillingGroup)
+	assert.Equal(t, int64(200), stored.VerifiedAt)
+}

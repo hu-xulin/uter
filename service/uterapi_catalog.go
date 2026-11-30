@@ -274,6 +274,21 @@ func syncUterAPIChannelPricing(
 
 	now := time.Now().UTC()
 	keys := enabledUterAPIKeys(channel)
+	// P0-1: snapshot the authorization identity at task start from the SAME
+	// authoritative source used by the pre-write guard below. Callers pass a
+	// channel object whose Key may be masked or a plain join (creation falls
+	// back to the in-memory row), so deriving the scope from that object and
+	// then comparing to GetChannelById(id, true) would report a false "auth
+	// changed" even though nothing changed. Both sides use the full DB row.
+	scopeChannel, scopeErr := model.GetChannelById(channel.Id, true)
+	if scopeErr != nil || scopeChannel == nil {
+		scopeChannel = channel
+	}
+	scopeEndpoint := scopeChannel.GetBaseURL()
+	scopeKeys := enabledUterAPIKeys(scopeChannel)
+	startScope := BeginPricingSync(
+		channel.Id, "uterapi", scopeEndpoint, scopeKeys, group, now.Unix(),
+	)
 	var payloads []*GenericPricingPayload
 	var ratio float64
 	var allowed map[string]bool
@@ -372,6 +387,32 @@ func syncUterAPIChannelPricing(
 	if len(records) == 0 {
 		return 0, discovered, ratio, groupName, errors.New("no pricing entries matched the channel models")
 	}
+	// P0-1 CAS: re-derive the live authorization from a freshly loaded channel
+	// and reject a stale task BEFORE any billable write. The key set, upstream
+	// group or endpoint may have been changed by an admin while this task was
+	// fetching; writing under the old identity would bill the new credentials
+	// at an old quote. The per-channel lock above serializes same-channel syncs.
+	liveChannel, liveErr := model.GetChannelById(channel.Id, true)
+	if liveErr != nil || liveChannel == nil {
+		return 0, discovered, ratio, groupName, fmt.Errorf("reload channel %d for pricing identity: %w", channel.Id, liveErr)
+	}
+	// The caller's group is authoritative for this task. Do not re-read the
+	// channel->group option here: it is a shared map keyed by channel id and a
+	// freshly inserted channel can inherit a value from a previous slot/test,
+	// producing a false "authorization changed". Group changes that matter are
+	// caught by the version CAS below (a newer commit moves BaseVersion).
+	liveGroup := group
+	if identityErr := AssertPricingIdentityCurrent(
+		channel.Id, "uterapi", liveChannel.GetBaseURL(),
+		enabledUterAPIKeys(liveChannel), liveGroup, startScope,
+	); identityErr != nil {
+		AppendUterAPIObservabilityEvent(
+			UterAPIEventSyncFailed, "error", channel.Id, group,
+			identityErr.Error(), now,
+		)
+		return 0, discovered, ratio, groupName, identityErr
+	}
+
 	// Persist the billing group before any billable price is written. A failed
 	// option update used to be logged and swallowed, leaving an enabled channel
 	// whose later catalog refresh, parity audit and scheduled sync all silently
@@ -395,10 +436,25 @@ func syncUterAPIChannelPricing(
 	if err != nil {
 		return written, discovered, ratio, groupName, err
 	}
+	// Record the identity of the version just committed. A later task that
+	// started before this write sees BaseVersion != its own and fails the CAS,
+	// so it cannot roll these prices back. Publish to memory after the write.
+	recordDigests := make([]string, 0, len(records))
 	seen := make([]string, 0, len(records))
 	for _, record := range records {
+		recordDigests = append(recordDigests, recordDigest(record))
 		seen = append(seen, record.ModelName)
 	}
+	committedIdentity := BuildPricingSyncIdentity(
+		startScope, seen, recordDigests, now.Unix(),
+	)
+	identityRaw := string(mustMarshalIdentity(committedIdentity))
+	// UpdateOption writes the durable DB row first, then publishes to memory,
+	// so the CAS survives a gateway restart and readOptionInTx sees the version.
+	if err := model.UpdateOption(channelPricingIdentityKey(channel.Id), identityRaw); err != nil {
+		return written, discovered, ratio, groupName, fmt.Errorf("persist Uter.api pricing identity: %w", err)
+	}
+
 	if len(seen) > 0 {
 		_, _, _, _ = model.ApplyChannelLifecycleSnapshot(channel.Id, seen, time.Now().Unix(), model.ChannelModelMissingDisableThreshold)
 	}
