@@ -387,7 +387,6 @@ jobs:
             docs/design-system/GATE-EVIDENCE.json
             docs/design-system/audit/uds8-final-acceptance.json
             docs/design-system/audit/uds8-final-scan.json
-            docs/design-system/audit/uds8-legacy-reference-report.json
           if-no-files-found: warn
           include-hidden-files: true
           retention-days: 30
