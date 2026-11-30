@@ -42,7 +42,22 @@ test.skip(
 )
 
 const BLOCKING_IMPACTS = new Set(['critical', 'serious'])
-const routes = enabledRoutes(AUTHENTICATED_ROUTES)
+
+/**
+ * 公开导航但受 `HeaderNavModules.*.requireAuth` 守卫的页面：未登录时会重定向
+ * 到 /sign-in，公开 axe 轨因此扫不到真实 DOM（已在该轨显式 skip）。这里用
+ * 真实登录态把它们纳入鉴权轨扫描，确保定价排序按钮等真实 serious 违规
+ * 能被捕获，不再假通过。
+ */
+const AUTH_GATED_PUBLIC_ROUTES = [
+  { name: 'pricing', path: '/pricing', ready: 'main, [role="main"]' },
+  { name: 'rankings', path: '/rankings', ready: 'main, [role="main"]' },
+]
+
+const routes = [
+  ...enabledRoutes(AUTHENTICATED_ROUTES),
+  ...AUTH_GATED_PUBLIC_ROUTES,
+]
 
 test('axe: 鉴权页批量扫描', async ({ page }) => {
   // 单个「长用例」串行扫描 9 个启用鉴权路由：每次都要真实导航、等待 SPA

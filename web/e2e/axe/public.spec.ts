@@ -35,6 +35,31 @@ import { PUBLIC_ROUTES } from '../visual/lib/pages'
 const BLOCKING_IMPACTS = new Set(['critical', 'serious'])
 
 /**
+ * 认证守卫会按站点配置 `/api/status` 的 `HeaderNavModules.pricing/rankings.
+ * requireAuth` 把公开导航路由重定向到 `/sign-in`（SPA 客户端守卫，非 302）。
+ * 若仍把这些路由当「公开页」扫描，axe 扫到的是登录页 DOM，会假通过——
+ * 真实页面上的 serious 违规（如定价排序按钮 label-content-name-mismatch）
+ * 因此长期未被捕获。
+ *
+ * 判定：目标不是登录类页面，但最终落在 /sign-in，即被守卫重定向。
+ * 这类用例显式 skip（标注由鉴权轨覆盖），绝不计为 PASS。
+ */
+const AUTH_PAGES = new Set(['/sign-in', '/sign-up', '/forgot-password'])
+
+function redirectedToSignIn(targetPath: string, landedUrl: string): boolean {
+  const normalize = (p: string): string => p.replace(/\/+$/, '') || '/'
+  const target = normalize(targetPath)
+  if (AUTH_PAGES.has(target)) return false
+  let landed: string
+  try {
+    landed = normalize(new URL(landedUrl).pathname)
+  } catch {
+    return false
+  }
+  return landed === '/sign-in'
+}
+
+/**
  * 页面就绪等待：与 e2e/visual/lib/harness.ts 的 openRoute 同口径 ——
  * goto(domcontentloaded) + fonts.ready + OR 兜底软锚点（失败不硬退，
  * 锚点只是骨架屏启发式；axe 扫的是真实 DOM，多等少等不改变违规判定），
@@ -76,6 +101,15 @@ async function openForScan(
 for (const route of PUBLIC_ROUTES) {
   test(`axe: 公开页 ${route.path}`, async ({ page }) => {
     await openForScan(page, route.path, route.ready)
+
+    // 被认证守卫重定向时，上面扫到的是 /sign-in 而非目标页。显式 skip 并
+    // 标注由鉴权轨覆盖，避免假通过掩盖真实页面的 serious 违规。
+    if (redirectedToSignIn(route.path, page.url())) {
+      test.skip(
+        true,
+        `${route.path} 被认证守卫重定向到 /sign-in，axe 公开轨扫不到真实页面；由鉴权轨（authed.spec.ts）登录态覆盖，不计为 PASS`
+      )
+    }
 
     const results = await new AxeBuilder({ page }).analyze()
 
