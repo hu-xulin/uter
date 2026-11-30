@@ -13,14 +13,17 @@ import { BASE_URL } from './lib/target'
  *    静态核查页，秒级完成，本机 Chrome headless 即可。
  *  - 第二轨（本文件）：跑真实路由，含鉴权页，需要完整栈（Go 后端 + 前端 dev server）。
  *
- * 本轨刻意**不接 CI**（决策 C）：像素基线依赖本机字体渲染与 GPU 合成，
- * 跨 OS 会产生随机红灯；比对只在开发机手动执行。
+ * 本轨不进入通用跨平台前端 Job，但由 UAP governance Job 显式执行：
+ * `uap.mjs verify-visual` 调用本配置，CI 固定使用 `macos-15-intel` 并断言
+ * `x86_64`。本机与 CI 必须使用受控渲染环境；禁止自动更新快照，差异仍需审查。
  *
  * 路径约定：Playwright 把 testDir / outputDir / snapshotDir / globalSetup 都按
  * 本配置文件所在目录解析，所以一律用相对字符串，避免 ESM 下 `__dirname` 不可用。
  *
- * 前置条件：Go 后端 + `bun run dev` 已在运行。缺栈时 lib/service-gate.ts 判 BLOCKED
- * 并让整轮 fail —— 不允许把「服务没起」报成通过。
+ * 前置条件：`BASE_URL` 对应的 Uter 服务必须已启动。本地默认使用 :3000 的 Go 后端
+ * 内嵌构建产物；开发模式可通过 `VISUAL_BASE_URL` 指向 dev server。CI 由 UAP Job
+ * 启动使用临时 SQLite 的隔离 Go 服务并显式设置目标地址。缺栈时 service-gate.ts
+ * 判 BLOCKED 并让整轮 fail；鉴权凭据缺失也不得把相关场景计为 PASS。
  */
 
 /**
