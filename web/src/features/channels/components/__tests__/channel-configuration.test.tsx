@@ -3452,3 +3452,52 @@ describe('创建与编辑渠道的流程一致性', () => {
     expect(screen.getByLabelText('Channel display name')).toBeVisible()
   })
 })
+
+describe('edit close confirmation (Phase 5 §2.5)', () => {
+  test('unsaved edits are confirmed before the drawer closes', async () => {
+    const user = userEvent.setup()
+    render(<ConfigurationHarness currentRow={editingChannel} />)
+    await enterEditingWizard(user)
+    const nameInput = screen.getByDisplayValue('Existing channel')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Renamed channel')
+    await user.keyboard('{Escape}')
+
+    const confirmation = await screen.findByRole('alertdialog', {
+      name: 'Discard unsaved changes?',
+    })
+    expect(confirmation).toBeVisible()
+    // The drawer must stay open with the unsaved value intact.
+    expect(screen.getByDisplayValue('Renamed channel')).toBeVisible()
+  })
+
+  test('confirming discard closes the drawer and resets the form', async () => {
+    const user = userEvent.setup()
+    render(<ConfigurationHarness currentRow={editingChannel} />)
+    await enterEditingWizard(user)
+    const nameInput = screen.getByDisplayValue('Existing channel')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Renamed channel')
+    await user.keyboard('{Escape}')
+    const confirmation = await screen.findByRole('alertdialog', {
+      name: 'Discard unsaved changes?',
+    })
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Discard changes' })
+    )
+    await waitFor(() =>
+      expect(screen.queryByDisplayValue('Renamed channel')).toBeNull()
+    )
+  })
+
+  test('closing without edits still closes immediately', async () => {
+    const user = userEvent.setup()
+    render(<ConfigurationHarness currentRow={editingChannel} />)
+    await enterEditingWizard(user)
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByDisplayValue('Existing channel')).toBeNull()
+    )
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+})

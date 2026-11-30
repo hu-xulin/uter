@@ -111,7 +111,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useTheme } from '@/context/theme-provider'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
+import { ChannelEditChangeSummary } from '@/features/channels/components/channel-edit-change-summary'
 import { ChannelKeyDisplay } from '@/features/channels/components/channel-key-display'
 import { useSystemOptions } from '@/features/system-settings/hooks/use-system-options'
 import { useOptionalNumberField } from '@/features/system-settings/utils/numeric-field'
@@ -686,6 +688,7 @@ export function ChannelMutateDrawer({
   )
   const [choosingProvider, setChoosingProvider] = useState(true)
   const [pluginSettingsOpen, setPluginSettingsOpen] = useState(false)
+  const [closeConfirm, setCloseConfirm] = useState(false)
   const [configurationSection, setConfigurationSection] =
     useState<ChannelConfigurationSection>('connection')
   const [showDraftPricing, setShowDraftPricing] = useState(false)
@@ -861,6 +864,10 @@ export function ChannelMutateDrawer({
     resolver: channelFormResolver,
     defaultValues: CHANNEL_FORM_DEFAULT_VALUES,
   })
+
+  // Read formState during render so React Hook Form subscribes the drawer to
+  // dirty-state updates. Reading it only inside a callback yields a stale value.
+  const formIsDirty = form.formState.isDirty
 
   // Optional numeric fields: blank must stay blank instead of collapsing to 0.
   const priorityField = useOptionalNumberField(form, 'priority')
@@ -3237,13 +3244,28 @@ export function ChannelMutateDrawer({
         setChoosingProvider(false)
         return
       }
+      // Phase 5 §2.5: editing with unsaved changes requires confirmation
+      // before the form is reset. Creation drafts are intentionally exempt.
+      if (!v && isEditing && formIsDirty) {
+        details.cancel()
+        setCloseConfirm(true)
+        return
+      }
       onOpenChange(v)
       if (!v) {
         form.reset(CHANNEL_FORM_DEFAULT_VALUES)
         setClipboardConnectionInfo(null)
       }
     },
-    [onOpenChange, form, isSubmitting, showProviderPicker, providerTarget]
+    [
+      onOpenChange,
+      form,
+      isSubmitting,
+      isEditing,
+      formIsDirty,
+      showProviderPicker,
+      providerTarget,
+    ]
   )
 
   const proxyFields = (
@@ -6964,6 +6986,10 @@ export function ChannelMutateDrawer({
 
   const reviewSection = (
     <div className='space-y-4'>
+      <ChannelEditChangeSummary
+        dirtyFields={form.formState.dirtyFields}
+        isEditing={isEditing}
+      />
       <div className='flex flex-wrap items-start justify-between gap-3'>
         <div>
           <p className='font-medium'>{t('Review')}</p>
@@ -7564,6 +7590,21 @@ export function ChannelMutateDrawer({
           )}
         </SheetContent>
       </Sheet>
+
+      <ConfirmDialog
+        open={closeConfirm}
+        onOpenChange={setCloseConfirm}
+        title={t('Discard unsaved changes?')}
+        desc={t('Your changes have not been saved.')}
+        confirmText={t('Discard changes')}
+        destructive
+        handleConfirm={() => {
+          setCloseConfirm(false)
+          onOpenChange(false)
+          form.reset(CHANNEL_FORM_DEFAULT_VALUES)
+          setClipboardConnectionInfo(null)
+        }}
+      />
 
       {currentType === CHANNEL_TYPE_TASK_PLUGIN && currentTaskPluginKey && (
         <ChannelPluginConfigDialog
