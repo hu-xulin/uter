@@ -57,6 +57,26 @@ func applyUterRouteCatalogPublishGate(c *gin.Context, channel *model.Channel) bo
 				reasons[result.ServedModel] = result.Reason
 			}
 		}
+		// A price version is only evidence of currency when it is bound to the
+		// catalogue snapshot that produced it. Rows from an older directory are
+		// parked in review rather than published under a fresh model identity.
+		snapshot := service.LoadUterRouteUpstreamSnapshot()
+		priceRows, listErr := model.ListChannelModelPricing(channel.Id)
+		if listErr != nil {
+			common.ApiError(c, listErr)
+			return false
+		}
+		for _, row := range priceRows {
+			if row.PricingStatus != model.ChannelPricingStatusConfigured {
+				continue
+			}
+			if bindErr := service.VerifyPricingVersionCatalogBinding(
+				channel.Id, snapshot, row.PricingVersion); bindErr != nil {
+				name := strings.TrimSpace(row.ModelName)
+				reasons[name] = "PRICE_VERSION_CATALOG_MISMATCH: " + bindErr.Error()
+				verification.NeedsReview = append(verification.NeedsReview, name)
+			}
+		}
 		for name, reason := range reasons {
 			if _, err := model.MarkChannelPricingNeedsReviewForModels(
 				channel.Id, []string{name}, reason); err != nil {

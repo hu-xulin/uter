@@ -1610,9 +1610,10 @@ func UterRouteChannelPricingRecordsWithMapping(
 	var mapping map[string]string
 	if strings.TrimSpace(modelMapping) != "" {
 		if err := common.UnmarshalJsonStr(modelMapping, &mapping); err != nil {
-			// A malformed mapping must not suppress prices for the rest of the
-			// channel; fall back to direct name matching, as the relay does.
-			mapping = nil
+			// A malformed mapping is not evidence of model identity: falling
+			// back to the request name would let an alias inherit an unrelated
+			// supplier's price. Fail closed so the channel enters review.
+			return nil, fmt.Errorf("invalid Uter Route model_mapping: %w", err)
 		}
 	}
 

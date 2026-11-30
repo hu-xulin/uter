@@ -298,6 +298,16 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 				continue
 			}
 			written += count
+			// The scheduled task commits through the same pricing version
+			// state machine as the manual sync. A failed candidate is recorded
+			// as FAILED and leaves the active version untouched.
+			if versionErr := CommitUterRoutePricingVersion(channel.Id, snapshot, records); versionErr != nil {
+				status.Errors = append(status.Errors,
+					fmt.Sprintf("channel %d pricing version: %v", channel.Id, versionErr))
+				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, 0, 0, "", versionErr, model.ChannelSyncTypePrices)
+				advanceUterRouteChannelSyncState(&state, false, now)
+				continue
+			}
 			// An official or channel price change must flow through to the sale
 			// price using the rule configured in the pricing step. Only the
 			// models whose reference price actually moved are repriced, and the

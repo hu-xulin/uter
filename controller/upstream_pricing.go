@@ -189,6 +189,14 @@ func SyncUterRouteUpstream(c *gin.Context) {
 		channelPricingWritten = written
 		channelPricingRepriced = repriced
 		driftReviewCount = driftReviews
+		// Every manual sync commits through the same pricing version state
+		// machine as the scheduled task. A candidate that fails a gate leaves
+		// the previously active version untouched and marks FAILED.
+		if versionErr := service.CommitUterRoutePricingVersion(
+			targetChannel.Id, snapshot, records); versionErr != nil {
+			common.ApiErrorMsg(c, versionErr.Error())
+			return
+		}
 	}
 	// One transaction for snapshot + history removes the old half-state window
 	// where a failed history write left changes invisible against a new snapshot.
