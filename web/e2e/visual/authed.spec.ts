@@ -6,7 +6,11 @@ import {
   loginViaApi,
   VisualAuthUnavailableError,
 } from './lib/login'
-import { enabledRoutes, AUTHENTICATED_ROUTES } from './lib/pages'
+import {
+  enabledRoutes,
+  AUTHENTICATED_ROUTES,
+  AUTH_GATED_PUBLIC_ROUTES,
+} from './lib/pages'
 import { finalizeUapStatus, setUapStatus } from './lib/status'
 import { BASE_URL, ISOLATED_TEST_STACK, VIEWPORTS } from './lib/target'
 
@@ -45,7 +49,12 @@ function skipOrBlockOnAuthUnavailable(error: unknown): void {
   // 隔离栈上仍失败 / 凭据错误 / 网络错误 → 调用方原样抛出 → FAIL。
 }
 
-const routes = enabledRoutes(AUTHENTICATED_ROUTES)
+// pricing/rankings 是需登录的公开导航页（HeaderNavModules.*.requireAuth=true），
+// 必须和鉴权页一样在登录态采集，否则公开轨只能截到 /sign-in 重定向页当基线。
+const routes = [
+  ...enabledRoutes(AUTHENTICATED_ROUTES),
+  ...enabledRoutes(AUTH_GATED_PUBLIC_ROUTES),
+]
 
 for (const viewport of VIEWPORTS) {
   test(`鉴权页面基线 - ${viewport.name}`, async ({ page }) => {

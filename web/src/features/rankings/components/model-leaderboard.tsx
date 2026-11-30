@@ -113,6 +113,7 @@ function ModelList(props: {
                   ? 'text-foreground text-sm font-semibold tabular-nums'
                   : 'text-foreground text-sm font-semibold tabular-nums'
               }
+              data-visual-dynamic='ranking-value'
             >
               {formatTokens(row.total_tokens)}
               {!compact && (

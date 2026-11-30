@@ -201,7 +201,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
       </header>
 
       <div className='px-5 pb-5'>
-        <div className='h-60 sm:h-72'>
+        <div className='h-60 sm:h-72' data-visual-dynamic='ranking-value'>
           {themeReady && spec ? (
             <VChart
               key={`vendor-share-${resolvedTheme}-${props.period}`}
@@ -274,10 +274,16 @@ function VendorList(props: {
             {vendor.vendor}
           </VendorLink>
           <div className='shrink-0 text-right'>
-            <div className='text-foreground text-sm font-semibold tabular-nums'>
+            <div
+              className='text-foreground text-sm font-semibold tabular-nums'
+              data-visual-dynamic='ranking-value'
+            >
               {formatTokens(vendor.total_tokens)}
             </div>
-            <div className='text-muted-foreground text-sm tabular-nums'>
+            <div
+              className='text-muted-foreground text-sm tabular-nums'
+              data-visual-dynamic='ranking-value'
+            >
               {formatShare(vendor.share)}
             </div>
           </div>

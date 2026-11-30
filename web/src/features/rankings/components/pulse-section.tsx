@@ -121,7 +121,10 @@ function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
         >
           {props.row.model_name}
         </ModelLink>
-        <p className='text-muted-foreground truncate text-sm'>
+        <p
+          className='text-muted-foreground truncate text-sm'
+          data-visual-dynamic='ranking-value'
+        >
           #{props.row.current_rank} ·{' '}
           <VendorLink vendor={props.row.vendor}>{props.row.vendor}</VendorLink>
         </p>
@@ -131,6 +134,7 @@ function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
           'inline-flex shrink-0 items-center gap-0.5 text-sm font-semibold tabular-nums',
           props.intent === 'up' ? 'text-success' : 'text-destructive'
         )}
+        data-visual-dynamic='ranking-value'
       >
         {props.intent === 'up' ? (
           <ArrowUpRight className='size-4' />

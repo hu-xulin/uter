@@ -34,6 +34,7 @@ export function GrowthText(props: GrowthTextProps) {
     return (
       <span
         className={cn('text-muted-foreground tabular-nums', props.className)}
+        data-visual-dynamic='ranking-value'
       >
         0%
       </span>
@@ -47,6 +48,7 @@ export function GrowthText(props: GrowthTextProps) {
         isUp ? 'text-success' : 'text-destructive',
         props.className
       )}
+      data-visual-dynamic='ranking-value'
     >
       {isUp ? '↑' : '↓'}
       {Math.abs(v).toFixed(Math.abs(v) >= 100 ? 0 : 1)}%

@@ -39,6 +39,8 @@ src/i18n/locales/_reports/
 # 注：像素基线（e2e/visual/*.spec.ts-snapshots/*.png）**要进版本库**，它是「上次确认
 # 正确的样子」的唯一记录；会话快照 .auth/ 含登录 Cookie，绝不进版本库。
 .visual-e2e/
+# 基线重采前的旧截图备份：一次性审核产物，不进版本库（基线本身仍需入库）。
+e2e/visual/baseline-backup-*/
 .auth/
 /playwright-report/
 /test-results/

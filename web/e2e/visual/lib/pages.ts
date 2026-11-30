@@ -29,8 +29,10 @@ export const PUBLIC_ROUTES: VisualRoute[] = [
     mask: ['[data-visual-dynamic="home-stat-value"]'],
   },
   { name: 'about', path: '/about', ready: 'main, [role="main"]' },
-  { name: 'pricing', path: '/pricing', ready: 'main, [role="main"]' },
-  { name: 'rankings', path: '/rankings', ready: 'main, [role="main"]' },
+  // pricing / rankings 虽在公开导航里，但 HeaderNavModules.*.requireAuth=true
+  // 时路由守卫会把未登录访问重定向到 /sign-in。放在公开轨只会截到登录页当
+  // 基线（历史 8 个 diff 中有 4 个的根因）。这两页已移到 AUTH_GATED_PUBLIC_ROUTES，
+  // 由鉴权轨在登录态采集真实的定价/排行页面。
   { name: 'docs', path: '/docs', ready: 'main, [role="main"]' },
   { name: 'sign-in', path: '/sign-in', ready: 'form' },
   { name: 'sign-up', path: '/sign-up', ready: 'form' },
@@ -40,6 +42,37 @@ export const PUBLIC_ROUTES: VisualRoute[] = [
   { name: 'privacy-policy', path: '/privacy-policy' },
   { name: 'user-agreement', path: '/user-agreement' },
   { name: 'recharge-agreement', path: '/recharge-agreement' },
+]
+
+/**
+ * 公开导航但受 `HeaderNavModules.*.requireAuth` 守卫的页面。
+ *
+ * 产品口径（2026-11-30 决策）：pricing / rankings 定位为「需登录访问」。
+ * DB options.HeaderNavModules 中二者 requireAuth=true，路由守卫会把未登录
+ * 访问重定向到 /sign-in。因此它们不能放进 PUBLIC_ROUTES 由公开轨采集——
+ * 否则每张基线都是登录页（历史 8 个视觉 diff 中 4 个的根因）。
+ *
+ * 这里单独声明，由 authed.spec.ts 在真实登录态下串行采集，与 axe 轨的
+ * AUTH_GATED_PUBLIC_ROUTES 保持同一口径：既覆盖真实 DOM，又不伪造公开语义。
+ */
+export const AUTH_GATED_PUBLIC_ROUTES: VisualRoute[] = [
+  {
+    name: 'pricing',
+    path: '/pricing',
+    ready: 'main, [role="main"]',
+    // 定价页受 requireAuth 守卫，必须在登录态采集真实页面（公开轨只会截到
+    // /sign-in）。模型列表数据来自定价目录快照，结构稳定，无需 mask。
+  },
+  {
+    name: 'rankings',
+    path: '/rankings',
+    ready: 'main, [role="main"]',
+    // 排行榜的 Token 用量 / 占比 / 涨跌 / 日期轴都是实时用量数据，每次请求
+    // 都变。业务组件已用 data-visual-dynamic='ranking-value' 标记这些元素，
+    // 这里显式交给 harness mask（与首页 home-stat-value 同款），否则基线
+    // 重采后会立刻漂移（2026-11-30 实测 8 个历史 diff 中 2 个的根因）。
+    mask: ['[data-visual-dynamic="ranking-value"]'],
+  },
 ]
 
 /**

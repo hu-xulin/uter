@@ -177,7 +177,10 @@ export function ModelsSection(props: ModelsSectionProps) {
           </p>
         </div>
         <div className='shrink-0 text-right'>
-          <div className='text-foreground text-2xl font-semibold tabular-nums'>
+          <div
+            className='text-foreground text-2xl font-semibold tabular-nums'
+            data-visual-dynamic='ranking-value'
+          >
             {formatTokens(totalTokens)}
           </div>
           <div className='text-muted-foreground text-sm font-medium uppercase'>
@@ -187,7 +190,7 @@ export function ModelsSection(props: ModelsSectionProps) {
       </header>
 
       <div className='px-5 pb-5'>
-        <div className='h-60 sm:h-72'>
+        <div className='h-60 sm:h-72' data-visual-dynamic='ranking-value'>
           {themeReady && spec ? (
             <VChart
               key={`models-history-${resolvedTheme}-${props.period}`}
