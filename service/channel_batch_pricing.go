@@ -1825,6 +1825,12 @@ type ChannelPricingSchedule struct {
 	ReviewMode       string  `json:"review_mode"`       // auto | manual
 	ThresholdPercent float64 `json:"threshold_percent"` // manual review above this absolute change
 
+	// ModelListMode decides whether automatic updates may add or remove models
+	// on the channel. It is an explicit opt-in: manual keeps the operator's
+	// selection as an absolute boundary, upstream mirrors the upstream model
+	// list. An absent or unknown value always fails closed to manual.
+	ModelListMode string `json:"model_list_mode"`
+
 	// Independent price sync cadences in minutes. Zero uses the defaults below.
 	// ModelSyncIntervalMinutes is accepted for backward compatibility but no
 	// longer schedules model additions: the upstream model detection task is
@@ -1839,6 +1845,35 @@ const (
 	DefaultOfficialSyncIntervalMinutes = 1440 // 24 hours
 	DefaultChannelSyncIntervalMinutes  = 60   // 1 hour
 )
+
+const (
+	ChannelModelListModeManual   = "manual"
+	ChannelModelListModeUpstream = "upstream"
+)
+
+// normalizeChannelModelListMode fails closed: only an explicit "upstream"
+// value opts a channel into automatic model additions/removals.
+func normalizeChannelModelListMode(mode string) string {
+	if strings.EqualFold(strings.TrimSpace(mode), ChannelModelListModeUpstream) {
+		return ChannelModelListModeUpstream
+	}
+	return ChannelModelListModeManual
+}
+
+// ChannelAutoModelListSyncEnabled reports whether the operator explicitly
+// chose to mirror the upstream model list for this channel. Missing schedule,
+// disabled automatic updates, unknown values and invalid channel IDs all keep
+// the manual selection boundary.
+func ChannelAutoModelListSyncEnabled(channelID int) bool {
+	if channelID <= 0 {
+		return false
+	}
+	schedule, explicit := GetChannelPricingSchedule(channelID)
+	if !explicit || !schedule.Enabled {
+		return false
+	}
+	return normalizeChannelModelListMode(schedule.ModelListMode) == ChannelModelListModeUpstream
+}
 
 // EffectiveIntervals fills zero values with the documented defaults.
 func (s ChannelPricingSchedule) EffectiveIntervals() (model, official, channel int) {
@@ -1876,6 +1911,7 @@ func normalizeChannelPricingSchedule(schedule ChannelPricingSchedule) ChannelPri
 	if schedule.ReviewMode == "" {
 		schedule.ReviewMode = "auto"
 	}
+	schedule.ModelListMode = normalizeChannelModelListMode(schedule.ModelListMode)
 	return schedule
 }
 
@@ -1913,10 +1949,11 @@ func GetChannelPricingSchedule(channelID int) (ChannelPricingSchedule, bool) {
 // schedule entries may only provide cadence, enablement and review behavior.
 func DefaultChannelPricingSchedule() ChannelPricingSchedule {
 	return ChannelPricingSchedule{
-		Enabled:     true,
-		ApplyOnSync: false,
-		Mode:        BatchPricingModeNone,
-		ReviewMode:  "auto",
+		Enabled:       true,
+		ApplyOnSync:   false,
+		Mode:          BatchPricingModeNone,
+		ReviewMode:    "auto",
+		ModelListMode: ChannelModelListModeManual,
 	}
 }
 
@@ -2221,6 +2258,14 @@ func ResolveChannelPricingSchedule(channelID int) (ChannelPricingSchedule, bool)
 func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) error {
 	if channelID <= 0 {
 		return errors.New("channel id is required")
+	}
+	// Validate the raw value before normalization: an unknown mode must be
+	// rejected instead of silently collapsing to the manual default.
+	rawModelListMode := strings.TrimSpace(schedule.ModelListMode)
+	if rawModelListMode != "" &&
+		rawModelListMode != ChannelModelListModeManual &&
+		rawModelListMode != ChannelModelListModeUpstream {
+		return errors.New("model list mode must be manual or upstream")
 	}
 	channelPricingScheduleMutex.Lock()
 	defer channelPricingScheduleMutex.Unlock()

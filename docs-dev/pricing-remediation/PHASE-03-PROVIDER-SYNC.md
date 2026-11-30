@@ -58,6 +58,22 @@ type UpstreamProviderAdapter interface {
 抓取失败时 fail-closed，不使用旧价冒充新价；缓存 15 分钟，冷缓存由后台预热，
 `/api/pricing` 与「编辑渠道 → 获取价格」不会同步等待外部页面。
 
+### 2.2 大模型数量同步范围（显式 opt-in）
+
+自动更新面板新增「大模型数量」选择，真值为
+`ChannelPricingSchedule.ModelListMode`（`service/channel_batch_pricing.go`）：
+
+- `manual`（默认，缺值/未知值一律回退到此值）：上游检测只更新已选模型的
+  官方价、渠道价与生命周期状态，新增/下线模型继续暂存等待人工确认。
+- `upstream`：仅当用户对某个渠道显式选择「跟上游渠道保持一致」且自动更新
+  已启用时，定时任务与「立即更新」才应用上游检测到的模型新增/移除。
+
+唯一应用点是 `controller/channel_upstream_update.go` 的上游模型检测任务与
+`RunChannelPricingUpdateNow`；两者复用既有授权门禁（Uter.api 需逐个密钥的
+分组授权，其它渠道按分组/渠道名过滤），不经过 newapi 通用价格同步。
+`service.ChannelAutoModelListSyncEnabled()` 是唯一判定入口：无配置、未启用、
+未知值均 fail-closed 为 manual。
+
 ## 3. Uter.api 自动同步
 
 - `SyncUterAPIChannelPricing` 必须携带渠道 API Key；缺少可用密钥时直接失败，
@@ -88,8 +104,9 @@ type UpstreamProviderAdapter interface {
 ## 5. 验证
 
 ```bash
-go test ./service/ -run 'UterAPI|Generic|AutoVerifyCatalog' -count=1  # 通过
-GOWORK=off go test ./...                                            # exit 0
+go test ./service/ -run 'UterAPI|Generic|AutoVerifyCatalog|ChannelModelListMode' -count=1  # 通过
+go test ./controller/ -run 'MirrorUpstreamModelListMode|UpstreamAutoSyncRespectsManualModelSelection' -count=1  # 通过
+go build ./...                                                     # exit 0
 ```
 
 未执行真实供应商接口调用（无测试凭据），因此不声明真实验证通过。

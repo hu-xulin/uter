@@ -696,12 +696,28 @@ func SetChannelPricingSchedule(c *gin.Context) {
 
 // RunChannelPricingUpdateNow performs one automatic update immediately for a
 // single channel. It reuses the scheduled provider sync path so the saved
-// pricing rule and the operator-selected model list stay authoritative.
+// pricing rule and the operator-selected model list stay authoritative. When
+// the operator explicitly chose to mirror the upstream model list, the same
+// update also applies detected model additions/removals before prices refresh.
 func RunChannelPricingUpdateNow(c *gin.Context) {
 	channelID, err := strconv.Atoi(c.Param("id"))
 	if err != nil || channelID <= 0 {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
+	}
+	if service.ChannelAutoModelListSyncEnabled(channelID) {
+		channel, channelErr := model.GetChannelById(channelID, true)
+		if channelErr != nil || channel == nil {
+			common.ApiErrorMsg(c, "channel not found")
+			return
+		}
+		settings := channel.GetOtherSettings()
+		if _, _, modelErr := checkAndPersistChannelUpstreamModelUpdatesWithContext(
+			c.Request.Context(), channel, &settings, true, true,
+		); modelErr != nil {
+			common.ApiErrorMsg(c, modelErr.Error())
+			return
+		}
 	}
 	result, err := service.RunChannelPricingUpdateNow(c.Request.Context(), channelID)
 	if err != nil {

@@ -830,12 +830,32 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 	// upstream discoveries to the channel (that silently expanded a 31-model
 	// selection to the whole 278-model catalogue) nor remove a chosen model.
 	// New names are staged for explicit approval via applyChannelUpstreamModelUpdates.
+	// The one exception is an explicit per-channel opt-in saved in the
+	// Automatic updates panel ("mirror upstream model list"): only that mode
+	// may apply the detected additions/removals without another confirmation.
 	settings.UpstreamModelUpdateLastDetectedModels = pendingAddModels
 	settings.UpstreamModelUpdateLastRemovedModels = pendingRemoveModels
 
-	if err = updateChannelUpstreamModelSettings(channel, *settings, modelsChanged); err != nil {
+	if err = updateChannelUpstreamModelSettings(channel, *settings, false); err != nil {
 		return false, autoAdded, err
 	}
+
+	if allowAutoApply && service.ChannelAutoModelListSyncEnabled(channel.Id) &&
+		(len(pendingAddModels) > 0 || len(pendingRemoveModels) > 0) {
+		added, _, _, _, changed, applyErr := applyChannelUpstreamModelUpdates(
+			channel, pendingAddModels, nil, pendingRemoveModels,
+		)
+		if applyErr != nil {
+			return false, autoAdded, applyErr
+		}
+		modelsChanged = changed
+		autoAdded = len(added)
+		// applyChannelUpstreamModelUpdates cleared the staged changes in the
+		// database; keep the caller's settings view in sync so the task report
+		// does not count the same models twice.
+		*settings = channel.GetOtherSettings()
+	}
+
 	if modelsChanged {
 		if err = channel.UpdateAbilities(nil); err != nil {
 			return true, autoAdded, err
@@ -1051,12 +1071,16 @@ scanLoop:
 			}
 
 			settings := channel.GetOtherSettings()
-			if !settings.UpstreamModelUpdateCheckEnabled {
+			// Mirroring the upstream model list is an explicit opt-in saved in
+			// the Automatic updates panel. It must work even when the separate
+			// "detect upstream model changes" switch was never enabled.
+			mirrorUpstream := service.ChannelAutoModelListSyncEnabled(channel.Id)
+			if !settings.UpstreamModelUpdateCheckEnabled && !mirrorUpstream {
 				continue
 			}
 
 			checkedChannels++
-			modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdatesWithContext(ctx, channel, &settings, force, allowAutoApply)
+			modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdatesWithContext(ctx, channel, &settings, force, allowAutoApply || mirrorUpstream)
 			if err != nil {
 				failedChannels++
 				failedChannelIDs = append(failedChannelIDs, channel.Id)

@@ -75,6 +75,68 @@ func TestSetChannelPricingScheduleAcceptsDiscountPlus(t *testing.T) {
 	}))
 }
 
+func TestChannelModelListModeFailsClosedToManual(t *testing.T) {
+	previous := common.OptionMap
+	t.Cleanup(func() { common.OptionMap = previous })
+
+	require.Equal(t, ChannelModelListModeManual, normalizeChannelModelListMode(""))
+	require.Equal(t, ChannelModelListModeManual, normalizeChannelModelListMode("bogus"))
+	require.Equal(t, ChannelModelListModeUpstream, normalizeChannelModelListMode("UPSTREAM"))
+	require.Equal(t, ChannelModelListModeManual, DefaultChannelPricingSchedule().ModelListMode)
+
+	// No stored schedule, disabled updates and an unknown value all keep the
+	// operator's manual selection as the absolute boundary.
+	common.OptionMap = map[string]string{}
+	require.False(t, ChannelAutoModelListSyncEnabled(1270))
+	require.False(t, ChannelAutoModelListSyncEnabled(0))
+
+	write := func(schedule ChannelPricingSchedule) {
+		setting := ChannelPricingScheduleSetting{
+			Channels: map[string]ChannelPricingSchedule{"1270": schedule},
+		}
+		raw, err := common.Marshal(setting)
+		require.NoError(t, err)
+		common.OptionMap = map[string]string{ChannelPricingScheduleKey: string(raw)}
+	}
+
+	write(ChannelPricingSchedule{Enabled: true, ApplyOnSync: true, ModelListMode: ChannelModelListModeManual})
+	require.False(t, ChannelAutoModelListSyncEnabled(1270))
+
+	write(ChannelPricingSchedule{Enabled: false, ApplyOnSync: true, ModelListMode: ChannelModelListModeUpstream})
+	require.False(t, ChannelAutoModelListSyncEnabled(1270))
+
+	write(ChannelPricingSchedule{Enabled: true, ApplyOnSync: true, ModelListMode: "bogus"})
+	require.False(t, ChannelAutoModelListSyncEnabled(1270))
+
+	write(ChannelPricingSchedule{Enabled: true, ApplyOnSync: true, ModelListMode: ChannelModelListModeUpstream})
+	require.True(t, ChannelAutoModelListSyncEnabled(1270))
+}
+
+func TestSetChannelPricingScheduleValidatesModelListMode(t *testing.T) {
+	previous := common.OptionMap
+	t.Cleanup(func() { common.OptionMap = previous })
+	previousDB := model.DB
+	t.Cleanup(func() { model.DB = previousDB })
+
+	setupBatchPricingDB(t)
+	common.OptionMap = map[string]string{}
+
+	require.Error(t, SetChannelPricingSchedule(1, ChannelPricingSchedule{
+		Enabled: true, ApplyOnSync: true,
+		Basis: BatchPricingBasisOfficial, Mode: BatchPricingModeMultiply, Value: 0.6,
+		ModelListMode: "bogus",
+	}))
+	require.NoError(t, SetChannelPricingSchedule(1, ChannelPricingSchedule{
+		Enabled: true, ApplyOnSync: true,
+		Basis: BatchPricingBasisOfficial, Mode: BatchPricingModeMultiply, Value: 0.6,
+		ModelListMode: ChannelModelListModeUpstream,
+	}))
+	schedule, ok := GetChannelPricingSchedule(1)
+	require.True(t, ok)
+	require.Equal(t, ChannelModelListModeUpstream, schedule.ModelListMode)
+	require.True(t, ChannelAutoModelListSyncEnabled(1))
+}
+
 func TestAutomaticChannelSyncAllowedHonorsDisabledSchedule(t *testing.T) {
 	disabled := ChannelPricingSchedule{Enabled: false, ApplyOnSync: true}
 	enabled := ChannelPricingSchedule{Enabled: true, ApplyOnSync: true}

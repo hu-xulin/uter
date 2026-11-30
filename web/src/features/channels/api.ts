@@ -1271,6 +1271,8 @@ export type ChannelPricingSchedule = {
   model_sync_interval_minutes: number
   official_sync_interval_minutes: number
   channel_sync_interval_minutes: number
+  /** manual keeps the operator's selection; upstream mirrors the upstream model list. */
+  model_list_mode: 'manual' | 'upstream'
 }
 
 export async function getChannelPricingSchedule(channelId: number): Promise<{

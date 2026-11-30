@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -89,6 +90,56 @@ func TestUpstreamAutoSyncRespectsManualModelSelection(t *testing.T) {
 	reloaded, err := model.GetChannelById(channel.Id, true)
 	require.NoError(t, err)
 	assert.Equal(t, "manual-a", reloaded.Models)
+}
+
+// TestMirrorUpstreamModelListModeAppliesDetectedChanges locks the explicit
+// opt-in added to the Automatic updates panel. Once an operator chooses
+// "mirror upstream", scheduled updates may add and remove models; the default
+// manual mode above must still stage them for human approval.
+func TestMirrorUpstreamModelListModeAppliesDetectedChanges(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	previousOptions := common.OptionMap
+	t.Cleanup(func() { common.OptionMap = previousOptions })
+	common.OptionMap = map[string]string{}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[{"id":"manual-a"},{"id":"upstream-x"}]}`))
+	}))
+	defer server.Close()
+
+	channel := newAdvancedCustomModelListChannel(server.URL, "secret-key", "/v1/models", nil)
+	channel.Name = "mirror upstream model list"
+	channel.Models = "manual-a,stale-model"
+	settings := channel.GetOtherSettings()
+	settings.UpstreamModelUpdateCheckEnabled = true
+	settings.UpstreamModelUpdateAutoSyncEnabled = true
+	channel.SetOtherSettings(settings)
+	require.NoError(t, db.Create(channel).Error)
+	// Seed the schedule through the option map: this controller test fixture
+	// intentionally has no options table, and schedule persistence is covered
+	// by the service-layer test.
+	rawSchedule, err := common.Marshal(service.ChannelPricingScheduleSetting{
+		Channels: map[string]service.ChannelPricingSchedule{
+			fmt.Sprintf("%d", channel.Id): {
+				Enabled: true, ApplyOnSync: true,
+				Basis: service.BatchPricingBasisOfficial,
+				Mode:  service.BatchPricingModeMultiply, Value: 0.6,
+				ModelListMode: service.ChannelModelListModeUpstream,
+			},
+		},
+	})
+	require.NoError(t, err)
+	common.OptionMap = map[string]string{service.ChannelPricingScheduleKey: string(rawSchedule)}
+
+	modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, true, true)
+	require.NoError(t, err)
+	assert.True(t, modelsChanged, "explicit upstream mode must apply model changes")
+	assert.Equal(t, 1, autoAdded)
+	assert.Empty(t, settings.UpstreamModelUpdateLastDetectedModels, "applied models must not stay staged")
+
+	reloaded, err := model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"manual-a", "upstream-x"}, reloaded.GetModels())
 }
 
 // TestUserInitiatedApplyStillExpandsSelection guards the allowed path: only an
