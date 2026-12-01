@@ -58,6 +58,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
   sideDrawerContentClassName,
   sideDrawerFooterClassName,
@@ -110,7 +111,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useTheme } from '@/context/theme-provider'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import { ChannelEditChangeSummary } from '@/features/channels/components/channel-edit-change-summary'
 import { ChannelKeyDisplay } from '@/features/channels/components/channel-key-display'
@@ -176,6 +176,7 @@ import {
   CHANNEL_TYPES,
   CHANNEL_TYPE_ALI,
   CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_ROUTE,
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_OPTIONS,
@@ -264,7 +265,6 @@ import {
   selectPricingRowsForReadiness,
   summarizeSelectedPricingReadiness,
 } from '../../lib/pricing-readiness'
-import { getUterapiGroupBranding } from '../../lib/uterapi-branding'
 import {
   collectInvalidStatusCodeEntries,
   collectNewDisallowedStatusCodeRedirects,
@@ -274,6 +274,10 @@ import {
   assessBaseUrlTrust,
   nextTaskPluginBaseUrl,
 } from '../../lib/task-plugin-base-url'
+import {
+  builtinBrandingPairFor,
+  getUterapiGroupBranding,
+} from '../../lib/uterapi-branding'
 import {
   isUterRouteBaseUrl,
   isUterRouteConfiguredBaseUrl,
@@ -518,7 +522,6 @@ function credentialModeDescriptionKey(mode: CredentialKeyMode): string {
   }
   return 'Only the first key is used for a single-key channel'
 }
-
 
 type AutoProvisionStep = 'idle' | 'running' | 'done' | 'error'
 type AutoProvisionState = {
@@ -881,6 +884,36 @@ export function ChannelMutateDrawer({
     resolver: channelFormResolver,
     defaultValues: CHANNEL_FORM_DEFAULT_VALUES,
   })
+
+  // 按上游分组家族更新渠道 logo，创建态与编辑态共用。
+  // 仅在 logo 为空、或仍是本渠道按分组自动写入的值时才更新；用户手填的
+  // 自定义 logo 永不覆盖（autoBrandingLogoRef 为 null 且值非空即判定手填）。
+  const applyUterapiGroupBranding = useCallback(
+    (groupKey: string) => {
+      const branding = groupKey ? getUterapiGroupBranding(groupKey) : null
+      const light = form.getValues('branding_logo')?.trim() ?? ''
+      const dark = form.getValues('branding_logo_dark')?.trim() ?? ''
+      const auto = autoBrandingLogoRef.current
+      const stillAutoOwned = auto
+        ? light === auto.light && dark === auto.dark
+        : !light && !dark
+      if (!stillAutoOwned) return
+      const nextLight = branding?.logo ?? ''
+      const nextDark = branding?.logoDark ?? ''
+      form.setValue('branding_logo', nextLight, {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+      form.setValue('branding_logo_dark', nextDark, {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+      autoBrandingLogoRef.current = branding
+        ? { light: nextLight, dark: nextDark }
+        : null
+    },
+    [form]
+  )
 
   // Read formState during render so React Hook Form subscribes the drawer to
   // dirty-state updates. Reading it only inside a callback yields a stale value.
@@ -1666,6 +1699,16 @@ export function ChannelMutateDrawer({
       }
       const defaults = transformChannelToFormDefaults(channelData.data)
       form.reset(defaults)
+      // 编辑态初始化 logo 归属：落库 logo 若正好是某个分组的内置 pair，
+      // 视为自动写入，改分组时可随家族更新；手填的自定义 logo 保持 null，
+      // 从而不会被随后的分组切换覆盖。
+      autoBrandingLogoRef.current =
+        defaults.type === CHANNEL_TYPE_UTER_API
+          ? builtinBrandingPairFor(
+              defaults.branding_logo,
+              defaults.branding_logo_dark
+            )
+          : null
       loadedForm.current = {
         channelId: channelData.data.id,
         snapshot: JSON.stringify(form.getValues()),
@@ -2091,31 +2134,7 @@ export function ChannelMutateDrawer({
         const selectedGroupKey = uterapiGroupSlots.find(
           (slot) => slot.name === groupName
         )?.group
-        const branding = selectedGroupKey
-          ? getUterapiGroupBranding(selectedGroupKey)
-          : null
-        const light = form.getValues('branding_logo')?.trim() ?? ''
-        const dark = form.getValues('branding_logo_dark')?.trim() ?? ''
-        const auto = autoBrandingLogoRef.current
-        // 只有从未填过、或仍是本向导上一次按分组写入的值时才更新，绝不覆盖手填。
-        const stillAutoOwned = auto
-          ? light === auto.light && dark === auto.dark
-          : !light && !dark
-        if (stillAutoOwned) {
-          const nextLight = branding?.logo ?? ''
-          const nextDark = branding?.logoDark ?? ''
-          form.setValue('branding_logo', nextLight, {
-            shouldDirty: true,
-            shouldValidate: true,
-          })
-          form.setValue('branding_logo_dark', nextDark, {
-            shouldDirty: true,
-            shouldValidate: true,
-          })
-          autoBrandingLogoRef.current = branding
-            ? { light: nextLight, dark: nextDark }
-            : null
-        }
+        applyUterapiGroupBranding(selectedGroupKey ?? '')
       }
 
       const group = uterapiGroupSlots.find(
@@ -2155,6 +2174,7 @@ export function ChannelMutateDrawer({
     [
       credentialSlots,
       form,
+      applyUterapiGroupBranding,
       handleRevealProviderCredential,
       sensitiveLocked,
       systemOptionsQuery.data,
@@ -2688,7 +2708,9 @@ export function ChannelMutateDrawer({
             selectedUterapiGroupKey
           )
           if (result.success === false) {
-            throw new Error(result.message || t('Failed to sync channel prices'))
+            throw new Error(
+              result.message || t('Failed to sync channel prices')
+            )
           }
         } catch {
           // The authoritative create-time sync still writes and verifies the
@@ -3170,9 +3192,7 @@ export function ChannelMutateDrawer({
           const untouched = auto
             ? light === auto.light && dark === auto.dark
             : !light && !dark
-          return untouched
-            ? undefined
-            : { logo: light, logo_dark: dark }
+          return untouched ? undefined : { logo: light, logo_dark: dark }
         })()
         try {
           const response = await createUterAPIChannels({
@@ -6688,6 +6708,9 @@ export function ChannelMutateDrawer({
                         (candidate) => candidate.name === name
                       )
                       setEditingBillingGroup(slot?.group ?? '')
+                      // 编辑态改分组同样按家族同步内置 logo，与创建态一致。
+                      // 手填的自定义 logo 由 applyUterapiGroupBranding 自动保护。
+                      applyUterapiGroupBranding(slot?.group ?? '')
                     }}
                     items={uterapiGroupSlots.map((candidate) => ({
                       value: candidate.name,
@@ -7656,9 +7679,7 @@ export function ChannelMutateDrawer({
                         onClick={() => setChoosingProvider(false)}
                       >
                         <ArrowLeft className='size-4.5' aria-hidden='true' />
-                        <span className='shrink-0 sm:hidden'>
-                          {t('Back')}
-                        </span>
+                        <span className='shrink-0 sm:hidden'>{t('Back')}</span>
                         <span className='hidden shrink-0 sm:inline'>
                           {t('Back to configuration')}
                         </span>

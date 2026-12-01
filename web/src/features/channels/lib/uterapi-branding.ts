@@ -51,6 +51,30 @@ export function getUterapiGroupBranding(
   const isClaude = normalized.includes('claude')
   const isCodex = normalized.includes('codex')
   if (isClaude === isCodex) return null
-  const pair = isClaude ? UTERAPI_BRANDING_LOGOS.claude : UTERAPI_BRANDING_LOGOS.codex
+  const pair = isClaude
+    ? UTERAPI_BRANDING_LOGOS.claude
+    : UTERAPI_BRANDING_LOGOS.codex
   return { logo: pair.light, logoDark: pair.dark }
+}
+
+/**
+ * 反向识别：当前落库的浅色/深色 logo 是否正好是某个分组家族的内置 pair。
+ * 编辑已有渠道时用其结果标记「该 logo 由分组自动写入」，从而允许改分组时
+ * 随家族更新；手填的自定义 logo 不在内置 pair 中，会返回 null 而永不被覆盖。
+ */
+export function builtinBrandingPairFor(
+  light: string | undefined | null,
+  dark: string | undefined | null
+): { light: string; dark: string } | null {
+  const l = (light ?? '').trim()
+  const d = (dark ?? '').trim()
+  for (const pair of [
+    UTERAPI_BRANDING_LOGOS.claude,
+    UTERAPI_BRANDING_LOGOS.codex,
+  ]) {
+    if (l === pair.light && d === pair.dark) {
+      return { light: pair.light, dark: pair.dark }
+    }
+  }
+  return null
 }

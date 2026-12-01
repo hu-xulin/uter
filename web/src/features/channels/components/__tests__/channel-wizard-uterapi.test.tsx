@@ -364,28 +364,31 @@ const nameInputCases: NameInputCase[] = [
   },
 ]
 
-test.each(nameInputCases)('名称输入矩阵：$label', async ({ apply, expected }) => {
-  const user = userEvent.setup()
-  mocks.postSpy.mockResolvedValue({
-    data: { success: true, data: { created: 1, channels: [] } },
-  } as never)
-  await pickUterApi(user)
+test.each(nameInputCases)(
+  '名称输入矩阵：$label',
+  async ({ apply, expected }) => {
+    const user = userEvent.setup()
+    mocks.postSpy.mockResolvedValue({
+      data: { success: true, data: { created: 1, channels: [] } },
+    } as never)
+    await pickUterApi(user)
 
-  await apply(screen.getByRole('textbox', { name: /^Name/i }), user)
-  await pickGroup(user, 'Claude Economy')
-  typeKeys('sk-a')
+    await apply(screen.getByRole('textbox', { name: /^Name/i }), user)
+    await pickGroup(user, 'Claude Economy')
+    typeKeys('sk-a')
 
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
-  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+    await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+    await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
-  if (expected === null) {
-    await waitFor(() => expect(mocks.postSpy).not.toHaveBeenCalled())
-    return
+    if (expected === null) {
+      await waitFor(() => expect(mocks.postSpy).not.toHaveBeenCalled())
+      return
+    }
+    await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
+    const [, payload] = mocks.postSpy.mock.calls[0]
+    expect(payload.slots[0].name).toBe(expected)
   }
-  await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
-  const [, payload] = mocks.postSpy.mock.calls[0]
-  expect(payload.slots[0].name).toBe(expected)
-})
+)
 
 test('名称输入后切换分组与密钥模式仍保留用户名', async () => {
   const user = userEvent.setup()
@@ -424,7 +427,12 @@ type UterApiKeyCase = {
 }
 
 const uterApiKeyCases: UterApiKeyCase[] = [
-  { label: '单密钥', value: 'sk-one', expectedKeys: ['sk-one'], expectedSlots: 1 },
+  {
+    label: '单密钥',
+    value: 'sk-one',
+    expectedKeys: ['sk-one'],
+    expectedSlots: 1,
+  },
   {
     label: 'autofill 一次性填入',
     value: 'sk-autofilled',
@@ -461,32 +469,30 @@ const uterApiKeyCases: UterApiKeyCase[] = [
   },
 ]
 
-test.each(uterApiKeyCases)('Uter.api 密钥矩阵：$label', async ({
-  value,
-  mode,
-  expectedKeys,
-  expectedSlots,
-}) => {
-  const user = userEvent.setup()
-  mocks.postSpy.mockResolvedValue({
-    data: { success: true, data: { created: 1, channels: [] } },
-  } as never)
-  await pickUterApi(user)
+test.each(uterApiKeyCases)(
+  'Uter.api 密钥矩阵：$label',
+  async ({ value, mode, expectedKeys, expectedSlots }) => {
+    const user = userEvent.setup()
+    mocks.postSpy.mockResolvedValue({
+      data: { success: true, data: { created: 1, channels: [] } },
+    } as never)
+    await pickUterApi(user)
 
-  await pickGroup(user, 'Claude Economy')
-  if (mode) await pickMode(user, mode)
-  typeKeys(value)
+    await pickGroup(user, 'Claude Economy')
+    if (mode) await pickMode(user, mode)
+    typeKeys(value)
 
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
-  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+    await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+    await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
-  await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
-  const [, payload] = mocks.postSpy.mock.calls[0]
-  expect(payload.slots).toHaveLength(expectedSlots)
-  expect(payload.slots.map((slot: { keys: string[] }) => slot.keys)).toEqual(
-    expectedKeys.map((key) => [key])
-  )
-})
+    await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
+    const [, payload] = mocks.postSpy.mock.calls[0]
+    expect(payload.slots).toHaveLength(expectedSlots)
+    expect(payload.slots.map((slot: { keys: string[] }) => slot.keys)).toEqual(
+      expectedKeys.map((key) => [key])
+    )
+  }
+)
 
 // ── 创建态：提交成功 / 部分价格失败 / 服务端异常 / created=0 ─────
 
@@ -713,7 +719,9 @@ test('Uter.api 编辑态展示并可修改分组，PUT 保存分组绑定，保�
 
   // 改选另一个分组并提交，必须用专用端点保存分组绑定。
   await user.click(groupCombo)
-  await user.click(await screen.findByRole('option', { name: /Claude Standard/i }))
+  await user.click(
+    await screen.findByRole('option', { name: /Claude Standard/i })
+  )
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   const groupPut = mocks.putSpy.mock.calls.find(
     (call: unknown[]) => call[0] === '/api/channel/4242/upstream_billing_group'
@@ -989,5 +997,104 @@ test('Uter.api 切换分组时更新预填 logo，但保留手工填写的 logo'
 
   expect(screen.getByLabelText('Logo image')).toHaveValue(
     'https://cdn.example/custom.png'
+  )
+})
+
+// ── 编辑态：改上游分组必须同步分组家族的内置 logo ────────────────
+
+test('Uter.api 编辑态改分组时按家族更新内置 logo', async () => {
+  const user = userEvent.setup()
+  // 落库为 Claude 的内置 pair，模拟此前按分组自动写入的渠道。
+  const row = makeEditingChannel({
+    id: 4242,
+    type: CHANNEL_TYPE_UTER_API,
+    name: 'Claude-Max',
+    base_url: 'https://uter.api.example',
+    key: 'sk-existing',
+    settings: JSON.stringify({
+      branding: {
+        logo: '/brand-logos/claude-light.png',
+        logo_dark: '/brand-logos/claude-dark.png',
+      },
+    }),
+  })
+  mocks = setupWizardApiMocks({
+    editingRow: row,
+    groups: [
+      { key: 'Claude-max', name: 'Claude Standard', ratio: 2.5 },
+      { key: 'Codex Pro', name: 'Codex Standard', ratio: 0.4 },
+    ],
+    extraGet: (url) => {
+      if (url === '/api/channel/4242/upstream_billing_group') {
+        return { channel_id: 4242, group: 'Claude-max' }
+      }
+      return undefined
+    },
+  })
+  render(<WizardHarness client={mocks.client} currentRow={row} />)
+  await user.click(
+    await screen.findByRole('button', { name: 'Back to configuration' })
+  )
+  await screen.findByDisplayValue('Claude-Max')
+
+  await user.click(await screen.findByRole('combobox', { name: 'Group' }))
+  await user.click(
+    await screen.findByRole('option', { name: /Codex Standard/i })
+  )
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+
+  expect(screen.getByLabelText('Logo image')).toHaveValue(
+    '/brand-logos/openai-light.png'
+  )
+  expect(screen.getByLabelText('Dark logo image')).toHaveValue(
+    '/brand-logos/openai-dark.png'
+  )
+})
+
+test('Uter.api 编辑态手填 logo 改分组时不被覆盖', async () => {
+  const user = userEvent.setup()
+  const row = makeEditingChannel({
+    id: 4242,
+    type: CHANNEL_TYPE_UTER_API,
+    name: 'Claude-Basic',
+    base_url: 'https://uter.api.example',
+    key: 'sk-existing',
+    settings: JSON.stringify({
+      branding: {
+        logo: 'https://cdn.example/custom.png',
+        logo_dark: 'https://cdn.example/custom-dark.png',
+      },
+    }),
+  })
+  mocks = setupWizardApiMocks({
+    editingRow: row,
+    groups: [
+      { key: 'Claude-max', name: 'Claude Standard', ratio: 2.5 },
+      { key: 'Codex Pro', name: 'Codex Standard', ratio: 0.4 },
+    ],
+    extraGet: (url) => {
+      if (url === '/api/channel/4242/upstream_billing_group') {
+        return { channel_id: 4242, group: 'Claude-max' }
+      }
+      return undefined
+    },
+  })
+  render(<WizardHarness client={mocks.client} currentRow={row} />)
+  await user.click(
+    await screen.findByRole('button', { name: 'Back to configuration' })
+  )
+  await screen.findByDisplayValue('Claude-Basic')
+
+  await user.click(await screen.findByRole('combobox', { name: 'Group' }))
+  await user.click(
+    await screen.findByRole('option', { name: /Codex Standard/i })
+  )
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+
+  expect(screen.getByLabelText('Logo image')).toHaveValue(
+    'https://cdn.example/custom.png'
+  )
+  expect(screen.getByLabelText('Dark logo image')).toHaveValue(
+    'https://cdn.example/custom-dark.png'
   )
 })

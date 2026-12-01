@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { expect, test } from 'vitest'
 
 import {
+  builtinBrandingPairFor,
   getUterapiGroupBranding,
   UTERAPI_BRANDING_LOGOS,
 } from '../uterapi-branding'
@@ -42,7 +43,14 @@ test('Codex 分组使用 OpenAI 的浅色与深色内置 logo', () => {
 })
 
 test('其他分组与含糊分组不自动设置 logo', () => {
-  for (const group of ['', '   ', 'Grok', 'Gemini', 'Claude-Codex 混合', '生图']) {
+  for (const group of [
+    '',
+    '   ',
+    'Grok',
+    'Gemini',
+    'Claude-Codex 混合',
+    '生图',
+  ]) {
     expect(getUterapiGroupBranding(group)).toBeNull()
   }
 })
@@ -58,4 +66,49 @@ test('内置 logo 路径与后端校验白名单一致', () => {
       dark: '/brand-logos/openai-dark.png',
     },
   })
+})
+
+// 编辑态加载渠道时用反向识别决定 logo 是否「自动所有」：只有内置 pair
+// 才允许随分组更新，手填的自定义 logo 必须返回 null 以保证不被覆盖。
+test('反向识别内置分组 logo pair', () => {
+  expect(
+    builtinBrandingPairFor(
+      UTERAPI_BRANDING_LOGOS.claude.light,
+      UTERAPI_BRANDING_LOGOS.claude.dark
+    )
+  ).toEqual({
+    light: UTERAPI_BRANDING_LOGOS.claude.light,
+    dark: UTERAPI_BRANDING_LOGOS.claude.dark,
+  })
+  expect(
+    builtinBrandingPairFor(
+      UTERAPI_BRANDING_LOGOS.codex.light,
+      UTERAPI_BRANDING_LOGOS.codex.dark
+    )
+  ).toEqual({
+    light: UTERAPI_BRANDING_LOGOS.codex.light,
+    dark: UTERAPI_BRANDING_LOGOS.codex.dark,
+  })
+  // 允许前后空格，与表单 trims 后的值一致。
+  expect(
+    builtinBrandingPairFor(
+      `  ${UTERAPI_BRANDING_LOGOS.claude.light}  `,
+      `  ${UTERAPI_BRANDING_LOGOS.claude.dark}  `
+    )
+  ).toEqual({
+    light: UTERAPI_BRANDING_LOGOS.claude.light,
+    dark: UTERAPI_BRANDING_LOGOS.claude.dark,
+  })
+})
+
+test('手填或不完整 logo 不被识别为内置，避免改分组时被覆盖', () => {
+  for (const [light, dark] of [
+    ['', ''],
+    ['/img/my-claude.png', '/img/my-claude-dark.png'],
+    [UTERAPI_BRANDING_LOGOS.claude.light, ''],
+    [UTERAPI_BRANDING_LOGOS.claude.light, UTERAPI_BRANDING_LOGOS.codex.dark],
+    [undefined, undefined],
+  ]) {
+    expect(builtinBrandingPairFor(light, dark)).toBeNull()
+  }
 })
