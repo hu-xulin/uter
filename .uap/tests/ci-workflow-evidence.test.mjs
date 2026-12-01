@@ -145,3 +145,36 @@ test('audit report set must be fresh and bound to one current execution', () => 
   realPayment.financial.simulated_only = false
   assert.equal(verifyAuditEvidenceIdentity(realPayment, expected, '2026-11-29T00:59:59.000Z').ok, false)
 })
+
+test('build and self-test evidence precede the full audit and validator execution', () => {
+  const positions = [
+    'Open single UAP evidence batch',
+    'Generate current UAP build evidence',
+    'UAP complete self-test suite',
+    'UAP full audit and current architecture/knowledge index refresh',
+    'UAP registry and validator execution',
+  ].map((name) => workflow.indexOf(`- name: ${name}`))
+
+  assert.ok(positions.every((position) => position >= 0), 'all evidence steps must exist')
+  assert.ok(
+    positions.every((position, index) => index === 0 || positions[index - 1] < position),
+    `expected batch < build < self-test < full audit < validate, got ${positions.join(' < ')}`
+  )
+
+  const audit = stepBlock('UAP full audit and current architecture/knowledge index refresh')
+  assert.ok(audit.includes('H5_BASE_URL: http://127.0.0.1:3000'))
+  assert.ok(audit.includes('UTER_RELEASE_BINARY: ${{ runner.temp }}/uter-bin'))
+  assert.match(audit, /run: node \.uap\/bin\/uap\.mjs workflow run uap-full-audit/)
+})
+
+test('CI packages raw Playwright JSON reports with the UAP evidence artifact', () => {
+  const upload = stepBlock('Upload UAP evidence reports')
+  for (const report of [
+    'web/.visual-e2e/report.json',
+    'web/.axe-e2e/report.json',
+    'web/.business-e2e/report.json',
+  ]) {
+    assert.ok(upload.includes(report), `missing raw browser evidence: ${report}`)
+  }
+})
+
