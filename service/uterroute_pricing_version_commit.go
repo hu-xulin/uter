@@ -161,12 +161,14 @@ func CommitUterRoutePricingVersion(
 	}
 
 	checks := buildVersionChecks(records, snapshot)
-	// Capture the active version this candidate is prepared against. ActivatePricingVersion
-	// uses it as a CAS base so a stale sync task returning late cannot overwrite a
-	// newer committed version. A nil/failed state means a fresh channel (base="").
-	baseVersion := ""
-	if active := LoadPricingVersionState(channelID); active != nil && active.Status == PricingVersionStateActive {
-		baseVersion = active.ActiveVersion
+	// Capture the durable active version this candidate is prepared against.
+	// ActivatePricingVersion uses it as a CAS base so a stale sync task returning
+	// late cannot overwrite a newer committed version. The in-memory OptionMap
+	// can be stale across database swaps and is not the source of truth here;
+	// a missing/failed durable state means a fresh channel (base="").
+	baseVersion, err := durableActiveVersion(model.DB, channelID)
+	if err != nil {
+		return fmt.Errorf("load durable pricing version: %w", err)
 	}
 	candidate := &PricingVersionCandidate{
 		ChannelID:   channelID,

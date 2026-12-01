@@ -208,9 +208,14 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 	if version == "" {
 		version = candidateVersionID(candidate.Records)
 	}
-	active := LoadPricingVersionState(candidate.ChannelID)
-	if active != nil && active.Status == PricingVersionStateActive &&
-		active.ActiveVersion == version {
+	// Idempotency must follow the durable active version, not the in-memory
+	// option cache: a stale cache entry can make a fresh database look as if a
+	// version was already committed and skip the price-row write entirely.
+	committed, err := durableActiveVersion(model.DB, candidate.ChannelID)
+	if err != nil {
+		return err
+	}
+	if committed == version {
 		return nil // idempotent retry of the same logical version
 	}
 	state := PricingVersionState{

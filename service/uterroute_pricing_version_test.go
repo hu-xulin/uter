@@ -173,3 +173,63 @@ func TestRound2PricingVersionRejectsStaleBaseVersion(t *testing.T) {
 	assert.Contains(t, rows[0].InternalPricing, `"new"`,
 		"stale task must not overwrite the newer price row")
 }
+
+// A stale in-memory pricing version must not become the CAS base after the
+// service switches to a fresh database (as controller tests and recovery paths
+// do). The durable active version is the only valid source of truth.
+func TestCommitPricingVersionUsesDurableBaseNotOptionCache(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{
+		pricingVersionStateKey(9): stateString(PricingVersionState{
+			ChannelID:     9,
+			Status:        PricingVersionStateActive,
+			ActiveVersion: "hidden-v1",
+			UpdatedAt:     1,
+		}),
+	}
+	t.Cleanup(func() { common.OptionMap = previous })
+
+	channelID := 9
+	input := model.MoneyFromFloat(1)
+	tier := model.ChannelPricingTier{
+		RangeName:          "Default",
+		Unit:               "per_1m_token",
+		InputPerMillionUSD: &input,
+	}
+	normalized, err := common.Marshal(model.ChannelOfficialPricing{
+		Currency:           "USD",
+		NormalizedCurrency: "USD",
+		Unit:               "per_1m_token",
+		Tiers:              []model.ChannelPricingTier{tier},
+		ChannelPrice:       &tier,
+		Source:             "uterroute",
+	})
+	require.NoError(t, err)
+	output := model.MoneyFromFloat(2)
+	internal, err := common.Marshal(model.ChannelInternalPricing{
+		Mode:                model.ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion:  &input,
+		OutputUSDPerMillion: &output,
+		Source:              "uterroute",
+	})
+	require.NoError(t, err)
+	records := round2VersionRecords(t, channelID, "m-durable", "uterroute")
+	records[0].NormalizedPricing = string(normalized)
+	records[0].InternalPricing = string(internal)
+	snapshot := &UpstreamSnapshot{
+		ProviderID:     "uterroute",
+		PricingVersion: "flow-v1",
+		SourceEndpoint: "http://127.0.0.1/api/pricing",
+		Models: []UpstreamModelRecord{{
+			ProviderID:      "uterroute",
+			UpstreamModelID: "m-durable",
+			ModelName:       "m-durable",
+		}},
+	}
+
+	require.NoError(t, CommitUterRoutePricingVersion(channelID, snapshot, records))
+	durable, err := durableActiveVersion(model.DB, channelID)
+	require.NoError(t, err)
+	assert.Equal(t, "flow-v1", durable, "fresh database must commit against an empty durable base")
+}
