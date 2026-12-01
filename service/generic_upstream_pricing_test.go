@@ -20,6 +20,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -718,4 +719,13 @@ func TestGenericExpressionInternalPricingUsesDedicatedProviderSource(t *testing.
 	var internal model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(encoded, &internal))
 	require.Equal(t, "uterapi:/api/pricing#expression", internal.Source)
+}
+
+// 待审核价格落库失败时不得推进同步水位，否则该变更既未入审核表、
+// 又因水位推进不会被重试，永久丢失（根因#6）。
+func TestShouldAdvanceSyncStateAfterReview(t *testing.T) {
+	require.True(t, shouldAdvanceSyncStateAfterReview(nil),
+		"审核条目成功落库后应推进水位")
+	require.False(t, shouldAdvanceSyncStateAfterReview(errors.New("db write failed")),
+		"审核条目落库失败时不得推进水位，须留给下次同步重试")
 }

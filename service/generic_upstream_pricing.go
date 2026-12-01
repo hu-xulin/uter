@@ -1115,12 +1115,20 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			reviews = BuildChannelPricingReviews(changes, channel.Id, channel.GetModels(), schedule.ThresholdPercent)
 		}
 		if len(reviews) > 0 {
-			if reviewErr := AppendChannelPricingReviews(reviews); reviewErr != nil {
+			reviewErr := AppendChannelPricingReviews(reviews)
+			if reviewErr != nil {
 				common.SysError(common.LogText("append generic pricing reviews failed: channel_id=%d, error=%v", channel.Id, reviewErr))
 			}
 			// A change above the threshold must not be applied in the same run.
-			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, 0, len(reviews), "", nil, model.ChannelSyncTypePrices)
-			setGenericSyncState(channel.Id, now.Unix())
+			// Only advance the sync watermark when the review entries were
+			// actually persisted. Otherwise the change is neither queued for
+			// approval nor retried on the next cycle — it is silently lost.
+			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, 0, len(reviews), "", reviewErr, model.ChannelSyncTypePrices)
+			if shouldAdvanceSyncStateAfterReview(reviewErr) {
+				setGenericSyncState(channel.Id, now.Unix())
+			} else {
+				recordGenericSyncFailure(channel.Id, now)
+			}
 			AutoVerifyChannelPricing(channel.Id)
 			continue
 		}
@@ -1163,6 +1171,15 @@ func genericSyncStateFor(channelID int) int64 {
 
 func setGenericSyncState(channelID int, at int64) {
 	setSyncState(genericUpstreamSyncStateKey, channelID, at)
+}
+
+// shouldAdvanceSyncStateAfterReview decides whether the per-channel sync
+// watermark may advance after handling above-threshold changes. The watermark
+// must advance only when the pending-review entries were persisted; a persist
+// failure means the price change is queued nowhere, so the cycle must be
+// retried instead of being skipped forever.
+func shouldAdvanceSyncStateAfterReview(reviewErr error) bool {
+	return reviewErr == nil
 }
 
 // syncStateFor and setSyncState keep per-provider sync timestamps in separate
