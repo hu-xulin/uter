@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -19,6 +20,29 @@ func TestDefaultChannelPricingSchedule(t *testing.T) {
 	require.Equal(t, BatchPricingModeNone, s.Mode)
 	require.Zero(t, s.Value)
 	require.Equal(t, "auto", s.ReviewMode)
+}
+
+func TestDefaultScheduleForChannelType(t *testing.T) {
+	// Uter-owned relays mirror upstream models by default.
+	for _, channelType := range []int{constant.ChannelTypeUterAPI, constant.ChannelTypeUterRoute} {
+		s := DefaultScheduleForChannelType(channelType)
+		require.Equal(t, ChannelModelListModeUpstream, s.ModelListMode)
+		require.Equal(t, DefaultOfficialSyncIntervalMinutes, s.OfficialSyncIntervalMinutes)
+		require.Equal(t, DefaultChannelSyncIntervalMinutes, s.ChannelSyncIntervalMinutes)
+	}
+	// Every other channel (including Bailian) keeps the manual boundary.
+	for _, channelType := range []int{constant.ChannelTypeAli, 1, 0} {
+		s := DefaultScheduleForChannelType(channelType)
+		require.Equal(t, ChannelModelListModeManual, s.ModelListMode)
+		require.Equal(t, DefaultOfficialSyncIntervalMinutes, s.OfficialSyncIntervalMinutes)
+		require.Equal(t, DefaultChannelSyncIntervalMinutes, s.ChannelSyncIntervalMinutes)
+	}
+	// The approved cadence defaults are 10 minutes.
+	require.Equal(t, 10, DefaultOfficialSyncIntervalMinutes)
+	require.Equal(t, 10, DefaultChannelSyncIntervalMinutes)
+	// The parameterless fallback stays fail-closed to manual.
+	require.Equal(t, ChannelModelListModeManual, DefaultChannelPricingSchedule().ModelListMode)
+	require.Equal(t, "manual", DefaultModelListModeForChannelType(9999))
 }
 
 func TestResolveChannelPricingScheduleManualWins(t *testing.T) {

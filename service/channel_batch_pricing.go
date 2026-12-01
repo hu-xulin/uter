@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -1925,9 +1926,9 @@ type ChannelPricingSchedule struct {
 }
 
 const (
-	DefaultModelSyncIntervalMinutes    = 360  // 6 hours
-	DefaultOfficialSyncIntervalMinutes = 1440 // 24 hours
-	DefaultChannelSyncIntervalMinutes  = 60   // 1 hour
+	DefaultModelSyncIntervalMinutes    = 360 // 6 hours
+	DefaultOfficialSyncIntervalMinutes = 10  // 10 minutes
+	DefaultChannelSyncIntervalMinutes  = 10  // 10 minutes
 
 	// maxBatchPricingRuleValue caps operator-entered rule values. A larger
 	// finite value can still overflow downstream price arithmetic, and has no
@@ -2047,6 +2048,30 @@ func DefaultChannelPricingSchedule() ChannelPricingSchedule {
 		ReviewMode:    "auto",
 		ModelListMode: ChannelModelListModeManual,
 	}
+}
+
+// DefaultModelListModeForChannelType mirrors the frontend default: Uter-owned
+// relay channels (Uter.api / Uter Route) follow the upstream model list, every
+// other channel (including Alibaba Bailian) keeps the operator's manual
+// selection. Unknown types fail closed to manual.
+func DefaultModelListModeForChannelType(channelType int) string {
+	if channelType == constant.ChannelTypeUterAPI ||
+		channelType == constant.ChannelTypeUterRoute {
+		return ChannelModelListModeUpstream
+	}
+	return ChannelModelListModeManual
+}
+
+// DefaultScheduleForChannelType returns the full automatic-update default for
+// a channel type: 10-minute price cadences and the type-aware model-list mode.
+// It is used by creation and by the startup migration that normalizes existing
+// channels, so new and pre-existing channels share one authoritative default.
+func DefaultScheduleForChannelType(channelType int) ChannelPricingSchedule {
+	schedule := DefaultChannelPricingSchedule()
+	schedule.ModelListMode = DefaultModelListModeForChannelType(channelType)
+	schedule.OfficialSyncIntervalMinutes = DefaultOfficialSyncIntervalMinutes
+	schedule.ChannelSyncIntervalMinutes = DefaultChannelSyncIntervalMinutes
+	return schedule
 }
 
 const channelManualBatchPricingConfigKey = "batch_pricing_config"

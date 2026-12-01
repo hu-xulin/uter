@@ -440,6 +440,12 @@ func migrateDB() error {
 	if err := MigrateSchemaUp(DB); err != nil {
 		return fmt.Errorf("versioned schema migration failed: %w", err)
 	}
+	// Apply the approved automatic-update defaults (10-minute price cadences,
+	// Uter-owned relays mirror upstream models, every channel group = default)
+	// to pre-existing channels before any scheduler can run against stale data.
+	if err := MigrateChannelAutoupdateDefaults(DB); err != nil {
+		return fmt.Errorf("channel autoupdate defaults migration failed: %w", err)
+	}
 	// Monitoring is opt-in. Convert historical tasks to manual once, before any
 	// scheduler can pick them up, while leaving later explicit enables intact.
 	if err := MigrateUpstreamMonitorTasksToManual(DB); err != nil {

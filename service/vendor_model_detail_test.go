@@ -24,6 +24,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -132,11 +133,86 @@ func TestParseOpenAIModelDetailPricing(t *testing.T) {
 }
 
 func TestParseGeminiModelDetailPricing(t *testing.T) {
-	entry := parseGeminiModelDetailPricing(geminiDetailFixture)
+	// 固定“现在”，避免夹具里的 through 2026-12-31 到期后测试随真实日期漂移。
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	entry := parseGeminiModelDetailPricingAt(geminiDetailFixture, now)
 	require.NotNil(t, entry)
 	require.InDelta(t, 0.375, entry["model_ratio"], 1e-9)    // $0.75 / 2
 	require.InDelta(t, 5.0, entry["completion_ratio"], 1e-9) // $3.75 / $0.75
 	require.InDelta(t, 0.1, entry["cache_ratio"], 1e-9)      // $0.075 / $0.75
+}
+
+// 官网会同时发布“截至旧价”和“自某日起新价”。按输入空间矩阵覆盖生效日前后、
+// 边界当天、无日期与全部过期四种形态，禁止只测单一 happy path。
+func TestParseGeminiModelDetailPricingEffectiveDateMatrix(t *testing.T) {
+	const dated = `# Gemini 4 Argon
+
+## Pricing
+
+* Paid Tier, per 1M tokens in USD
+* Input price
+* $2.00 through November 30, 2026.
+  $4.00 starting December 1, 2026.
+* Output price (including thinking tokens)
+* $10.00 through November 30, 2026.
+  $20.00 starting December 1, 2026.
+* Context caching price
+* $0.10 through November 30, 2026.
+  $0.20 starting December 1, 2026.
+`
+	const plain = `# Legacy model
+
+## Pricing
+
+* Input price
+* $0.75
+* Output price
+* $3.75
+`
+	cases := []struct {
+		name      string
+		doc       string
+		now       time.Time
+		wantRatio float64
+		wantCache float64
+	}{
+		{
+			name:      "生效日前一天仍用旧价",
+			doc:       dated,
+			now:       time.Date(2026, 11, 30, 23, 0, 0, 0, time.UTC),
+			wantRatio: 1.0, // $2 / 2
+			wantCache: 0.05,
+		},
+		{
+			name:      "生效日当天切换新价",
+			doc:       dated,
+			now:       time.Date(2026, 12, 1, 0, 30, 0, 0, time.UTC),
+			wantRatio: 2.0, // $4 / 2
+			wantCache: 0.05,
+		},
+		{
+			name:      "生效日之后保持新价",
+			doc:       dated,
+			now:       time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC),
+			wantRatio: 2.0,
+			wantCache: 0.05,
+		},
+		{
+			name:      "无日期标注保持第一个金额",
+			doc:       plain,
+			now:       time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+			wantRatio: 0.375,
+			wantCache: 0,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			entry := parseGeminiModelDetailPricingAt(tc.doc, tc.now)
+			require.NotNil(t, entry)
+			require.InDelta(t, tc.wantRatio, entry["model_ratio"], 1e-9)
+			require.InDelta(t, tc.wantCache, entry["cache_ratio"], 1e-9)
+		})
+	}
 }
 
 func TestParseAnthropicModelDetailPricing(t *testing.T) {

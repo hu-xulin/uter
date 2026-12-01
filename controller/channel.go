@@ -958,6 +958,13 @@ func AddChannel(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	// The accessible user group always defaults to "default". The frontend
+	// seeds this value, but API clients and drafts may omit it; fill it before
+	// persistence so every newly created channel is reachable by the default
+	// group regardless of the caller.
+	if strings.TrimSpace(addChannelRequest.Channel.Group) == "" {
+		addChannelRequest.Channel.Group = "default"
+	}
 	// Encrypt the optional console-login password before any persistence.
 	if err := normalizeUpstreamConsoleOnSave(addChannelRequest.Channel, nil); err != nil {
 		common.ApiError(c, err)

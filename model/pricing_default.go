@@ -331,6 +331,17 @@ var defaultProductIcons = map[string]string{
 // 首段命中（如 wan-t2v 的首段恰是 "wan"），走前一条路径，结果一致。
 var defaultProductIconPrefixes = map[string]string{
 	"wan": "Wan",
+	// HappyOyster 是阿里百炼的开放式世界模型系列（happyoyster-1.0-adventure …），
+	// @lobehub/icons 没有独立的 HappyOyster 品牌。运营已人工确认该系列使用
+	// HappyHorse 图标（adventure 的 models.icon=HappyHorse 显示正确）。模型名带
+	// 版本号（首段 happyoyster-1.0 命不中裸键），故登记在前缀表而非首段表。
+	// 未手动设置图标的同系列型号此前一律回落首字母占位，这是定价页 logo
+	// 缺失的根因（2026-12-01 用户反馈）。
+	"happyoyster": "HappyHorse",
+	// HappyHorse 是阿里百炼的视频生成模型系列（happyhorse-1.0-t2v …），
+	// @lobehub/icons 有该品牌（仅 Avatar 变体）。此前这些型号完全未登记归因，
+	// 元数据重复行一旦覆盖手工图标就回落首字母占位（2026-12-01 用户反馈）。
+	"happyhorse": "HappyHorse",
 }
 
 // defaultProductIconPrefixKeys 按长度降序，长前缀优先，避免短前缀抢先命中。
@@ -390,6 +401,35 @@ func isGlmModelName(modelName string) bool {
 		return !((r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'))
 	})
 	return slices.Contains(segments, "glm")
+}
+
+// isYiIconKey reports whether an icon key is the 01.AI / Yi brand (any variant).
+// Used only to correct the historical substring misattribution where "yi"
+// matched inside Alibaba model names such as tongyi / zhiying.
+func isYiIconKey(icon string) bool {
+	base := strings.ToLower(strings.TrimSpace(icon))
+	if i := strings.IndexByte(base, '.'); i >= 0 {
+		base = base[:i]
+	}
+	return base == "yi"
+}
+
+// isAlibabaQwenFamilyModelName reports whether a model belongs to Alibaba's
+// Qwen/Tongyi family by name. These names were historically misattributed to
+// the Yi brand because the short token "yi" appears as a substring in
+// "tongyi" and "zhiying". The frontend model-provider already classifies all
+// of them under Qwen; this keeps the pricing payload consistent.
+func isAlibabaQwenFamilyModelName(modelName string) bool {
+	lower := strings.ToLower(strings.TrimSpace(modelName))
+	for _, prefix := range []string{
+		"tongyi", "sambert", "cosyvoice", "paraformer", "fun-asr",
+		"gte-", "text-embedding", "multimodal-embedding",
+	} {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func defaultProductIconForModel(modelName string) string {

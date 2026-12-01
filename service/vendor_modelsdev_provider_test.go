@@ -30,8 +30,9 @@ import (
 // claude-haiku-4-5 at ratio 0.175 (teapot-router $0.35) instead of the
 // Anthropic list price 0.5 ($1).
 const modelsDevProviderFixture = `{
-  "anthropic": {"models": {
-    "claude-haiku-4-5": {"cost": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 1.25}}
+  "anthropic": {"doc": "https://docs.anthropic.com", "models": {
+    "claude-haiku-4-5": {"cost": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 1.25}},
+    "claude-haiku-4-5-20251001": {"cost": {"input": 1, "output": 5}}
   }},
   "teapot-router": {"models": {
     "claude-haiku-4-5": {"cost": {"input": 0.35, "output": 1.75}}
@@ -66,7 +67,8 @@ func TestParseModelsDevAllPrefersVendorOverReseller(t *testing.T) {
 	require.InDelta(t, 0.1, out["claude-haiku-4-5"]["cache_ratio"], 1e-9)
 	require.InDelta(t, 1.25, out["claude-haiku-4-5"]["create_cache_ratio"], 1e-9)
 
-	// 第一方 provider 变体（anthropic-via-x）仍属 Anthropic，胜过 jzstoken 的折扣价。
+	// 真正来自 anthropic 的版本化条目胜过 jzstoken 的折扣价；
+	// 仅名称相似的 anthropic-via-x 不算原厂，不得参与官方候选。
 	require.InDelta(t, 0.5, out["claude-haiku-4-5-20251001"]["model_ratio"], 1e-9)
 
 	// 同样适用于 Google / OpenAI：第一方价优先于转售商折扣。
@@ -74,12 +76,16 @@ func TestParseModelsDevAllPrefersVendorOverReseller(t *testing.T) {
 	require.InDelta(t, 1.0, out["gpt-6"]["model_ratio"], 1e-9)
 }
 
-func TestParseModelsDevAllFallsBackToLowestWhenNoVendorListed(t *testing.T) {
-	// 没有第一方 provider 时保留原有的最低价兜底，避免空结果。
+// 旧规则「无原厂时回退最低价」会把经销商折扣价伪装成官方价，已被本任务明确禁止。
+// 该用例锁定新契约：没有通过身份准入的记录时必须返回 OFFICIAL_PROVIDER_NOT_FOUND。
+func TestParseModelsDevAllRejectsResellerOnlyModels(t *testing.T) {
 	doc := `{"reseller-a":{"models":{"mystery-model":{"cost":{"input":2,"output":8}}}},
               "reseller-b":{"models":{"mystery-model":{"cost":{"input":1,"output":4}}}}}`
 	out, err := parseModelsDevAllOfficialReference(doc)
-	require.NoError(t, err)
-	require.InDelta(t, 0.5, out["mystery-model"]["model_ratio"], 1e-9)
-	require.InDelta(t, 4.0, out["mystery-model"]["completion_ratio"], 1e-9)
+	require.ErrorIs(t, err, ErrOfficialProviderNotFound)
+	require.Nil(t, out)
+
+	_, status, err := parseModelsDevAllOfficialReferenceDetailed(doc)
+	require.ErrorIs(t, err, ErrOfficialProviderNotFound)
+	require.Equal(t, OfficialSourceUnknownProvider, status["mystery-model"])
 }

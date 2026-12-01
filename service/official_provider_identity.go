@@ -62,12 +62,12 @@ var ErrOfficialProviderNotFound = errors.New("official provider not found")
 type ProviderIdentity string
 
 const (
-	ProviderOfficial           ProviderIdentity = "OFFICIAL_PROVIDER"
+	ProviderOfficial             ProviderIdentity = "OFFICIAL_PROVIDER"
 	ProviderThirdPartyAggregator ProviderIdentity = "THIRD_PARTY_AGGREGATOR"
-	ProviderThirdPartyHosted   ProviderIdentity = "THIRD_PARTY_HOSTED"
-	ProviderThirdPartyReseller ProviderIdentity = "THIRD_PARTY_RESELLER"
-	ProviderCloudHosted        ProviderIdentity = "CLOUD_HOSTED"
-	ProviderUnknown            ProviderIdentity = "UNKNOWN_PROVIDER"
+	ProviderThirdPartyHosted     ProviderIdentity = "THIRD_PARTY_HOSTED"
+	ProviderThirdPartyReseller   ProviderIdentity = "THIRD_PARTY_RESELLER"
+	ProviderCloudHosted          ProviderIdentity = "CLOUD_HOSTED"
+	ProviderUnknown              ProviderIdentity = "UNKNOWN_PROVIDER"
 )
 
 // officialProviderEvidence 是一个被确认的原厂 provider 及其官方域名证据。
@@ -108,32 +108,32 @@ var officialProviderRegistry = map[string]officialProviderEvidence{
 // 这里列出的是聚合平台、转发服务和已知转售商；未列出的 provider 也可通过
 // 官方注册表缺席 + 模型原厂不匹配被拒绝，此表仅用于给出更精确的分类标签。
 var knownThirdPartyProviders = map[string]ProviderIdentity{
-	"openrouter":      ProviderThirdPartyAggregator,
-	"groq":            ProviderThirdPartyHosted,
-	"together_ai":     ProviderThirdPartyHosted,
-	"fireworks_ai":    ProviderThirdPartyHosted,
-	"replicate":       ProviderThirdPartyHosted,
-	"deepinfra":       ProviderThirdPartyHosted,
-	"azure":           ProviderCloudHosted,
-	"amazon-bedrock":  ProviderCloudHosted,
+	"openrouter":       ProviderThirdPartyAggregator,
+	"groq":             ProviderThirdPartyHosted,
+	"together_ai":      ProviderThirdPartyHosted,
+	"fireworks_ai":     ProviderThirdPartyHosted,
+	"replicate":        ProviderThirdPartyHosted,
+	"deepinfra":        ProviderThirdPartyHosted,
+	"azure":            ProviderCloudHosted,
+	"amazon-bedrock":   ProviderCloudHosted,
 	"amazon_sagemaker": ProviderCloudHosted,
-	"vertex":          ProviderCloudHosted,
-	"vertex_ai":       ProviderCloudHosted,
-	"cloudflare":      ProviderCloudHosted,
-	"teapot-router":   ProviderThirdPartyReseller,
-	"jzstoken":        ProviderThirdPartyReseller,
-	"xxapi":           ProviderThirdPartyReseller,
-	"qihang-ai":       ProviderThirdPartyReseller,
-	"korouter":        ProviderThirdPartyReseller,
-	"llmgateway":      ProviderThirdPartyReseller,
-	"edenai":          ProviderThirdPartyAggregator,
-	"abacus":          ProviderThirdPartyAggregator,
-	"modelis":         ProviderThirdPartyReseller,
-	"auriko":          ProviderThirdPartyReseller,
-	"cortecs":         ProviderThirdPartyReseller,
-	"commandcode":     ProviderThirdPartyReseller,
-	"xpersona":        ProviderThirdPartyReseller,
-	"outerlabs":       ProviderThirdPartyReseller,
+	"vertex":           ProviderCloudHosted,
+	"vertex_ai":        ProviderCloudHosted,
+	"cloudflare":       ProviderCloudHosted,
+	"teapot-router":    ProviderThirdPartyReseller,
+	"jzstoken":         ProviderThirdPartyReseller,
+	"xxapi":            ProviderThirdPartyReseller,
+	"qihang-ai":        ProviderThirdPartyReseller,
+	"korouter":         ProviderThirdPartyReseller,
+	"llmgateway":       ProviderThirdPartyReseller,
+	"edenai":           ProviderThirdPartyAggregator,
+	"abacus":           ProviderThirdPartyAggregator,
+	"modelis":          ProviderThirdPartyReseller,
+	"auriko":           ProviderThirdPartyReseller,
+	"cortecs":          ProviderThirdPartyReseller,
+	"commandcode":      ProviderThirdPartyReseller,
+	"xpersona":         ProviderThirdPartyReseller,
+	"outerlabs":        ProviderThirdPartyReseller,
 }
 
 // modelFamilyOfficialProviders 定义模型家族到原厂 provider 的映射。

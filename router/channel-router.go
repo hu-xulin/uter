@@ -134,6 +134,7 @@ var channelPermissionRoutes = []permissionRoute{
 	{method: http.MethodPost, path: "/:id/model_pricing/reviews/approve", permission: authz.ChannelSensitiveWrite, handler: controller.ApproveChannelPricingReviews},
 	{method: http.MethodPost, path: "/:id/model_pricing/reviews/reject", permission: authz.ChannelSensitiveWrite, handler: controller.RejectChannelPricingReviews},
 	{method: http.MethodGet, path: "/:id/model_pricing/schedule", permission: authz.ChannelRead, handler: controller.GetChannelPricingSchedule},
+	{method: http.MethodGet, path: "/:id/model_pricing/sync-summary", permission: authz.ChannelRead, handler: controller.GetChannelPricingSyncSummary},
 	{method: http.MethodPut, path: "/:id/model_pricing/schedule", permission: authz.ChannelSensitiveWrite, handler: controller.SetChannelPricingSchedule},
 	{method: http.MethodPost, path: "/:id/model_pricing/schedule/run", permission: authz.ChannelSensitiveWrite, handler: controller.RunChannelPricingUpdateNow},
 	{method: http.MethodPost, path: "/:id/upstream/prices/sync", permission: authz.ChannelOperate, handler: controller.SyncGenericChannelPricing},

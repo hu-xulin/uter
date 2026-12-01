@@ -28,6 +28,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	xhtml "golang.org/x/net/html"
 )
@@ -804,17 +805,74 @@ func parseLiteLLMOfficialReference(doc string) (map[string]map[string]float64, e
 		if name == "" {
 			continue
 		}
-		score := litellmCandidateScore(name, key, cost)
-		current, exists := selected[name]
-		if !exists || score > current.score || (score == current.score && price < current.price) {
-			selected[name] = litellmCandidate{entry: entry, score: score, price: price}
+		// LiteLLM ordering, record position and provider names are not proof of
+		// manufacturer identity. Only a record that can be tied to the model's
+		// own vendor (confirmed provider, or an official-domain source) enters
+		// the official candidate pool; everything else is rejected outright.
+		if !litellmOfficialSourceEligible(name, key, cost) {
+			continue
 		}
+		current, exists := selected[name]
+		if !exists {
+			selected[name] = litellmCandidate{entry: entry, score: 100, price: price}
+			continue
+		}
+		// Two confirmed official records for one model: keep the deterministic
+		// first entry. Price must never decide which "official" price wins.
+		_ = current
 	}
 	out := map[string]map[string]float64{}
 	for name, candidate := range selected {
 		out[name] = candidate.entry
 	}
+	if len(out) == 0 {
+		return nil, ErrOfficialProviderNotFound
+	}
 	return out, nil
+}
+
+// litellmNonOfficialKeyPrefixes are upstream hosting/reselling namespaces that
+// must never be treated as the model manufacturer's own API price, even when
+// the record carries a vendor-looking model name.
+var litellmNonOfficialKeyPrefixes = []string{
+	"azure_ai/", "azure/", "databricks/", "fireworks_ai/", "nebius/",
+	"together_ai/", "perplexity/", "sail/", "inferenceapis/",
+	"vertex_ai/", "vertex/", "amazon_bedrock/", "bedrock/", "openrouter/",
+}
+
+// litellmOfficialSourceEligible applies source eligibility before priority.
+// A LiteLLM record qualifies only when either its provider is confirmed in the
+// official registry for this model family, or its source URL resolves to an
+// official documentation host of that family AND its provider is a known
+// direct-provider alias for the model.
+func litellmOfficialSourceEligible(modelName, key string, cost litellmCostEntry) bool {
+	lowerKey := strings.ToLower(strings.TrimSpace(key))
+	for _, prefix := range litellmNonOfficialKeyPrefixes {
+		if strings.HasPrefix(lowerKey, prefix) {
+			return false
+		}
+	}
+	provider := normalizeProviderID(cost.LiteLLMProvider)
+	identity := ClassifyModelsDevProvider(provider, cost.Source)
+	if identity == ProviderThirdPartyAggregator ||
+		identity == ProviderThirdPartyHosted ||
+		identity == ProviderThirdPartyReseller ||
+		identity == ProviderCloudHosted {
+		return false
+	}
+	if OfficialPriceEligible(provider, cost.Source, modelName) {
+		return true
+	}
+	if strings.TrimSpace(cost.Source) == "" ||
+		!docHostMatches(cost.Source, litellmOfficialDomains(modelName)) {
+		return false
+	}
+	for _, direct := range litellmDirectProviders(modelName) {
+		if normalizeProviderID(direct) == provider {
+			return true
+		}
+	}
+	return false
 }
 
 func litellmReferenceEntry(cost litellmCostEntry) (map[string]float64, float64) {
@@ -946,36 +1004,77 @@ func fetchModelsDevAllOfficialReference(ctx context.Context, url string) (map[st
 // parseModelsDevAllOfficialReference resolves one official reference per model
 // from models.dev's provider-indexed catalogue.
 //
-// models.dev publishes the same model under every reseller that lists it, with
-// wildly different prices ($1 at anthropic vs $0.0778 at a discount reseller for
-// claude-haiku-4-5-20251001). Picking the cheapest entry made the plaza show a
-// reseller's discount as the "official" list price. Rank the model's own vendor
-// first (the same first-party provider rule the LiteLLM adapter uses); only
-// when no first-party provider publishes the model fall back to the lowest
-// quote so obscure models still get a reference.
+// Root cause fixed here: models.dev publishes the same model under every
+// reseller that lists it ($1 at anthropic vs $0.35 at teapot-router for
+// claude-haiku-4-5). The old code allowed a reseller with score 0 to win the
+// lowest-price comparison whenever no first-party record existed, so a
+// discount quote silently became "official price". Source priority must never
+// bypass source eligibility: only records whose provider is confirmed to be
+// the model's own manufacturer may enter the official candidate pool. If none
+// qualify, the caller gets ErrOfficialProviderNotFound and keeps the last
+// valid price — it never falls back to a third-party quote.
 func parseModelsDevAllOfficialReference(doc string) (map[string]map[string]float64, error) {
+	out, _, err := parseModelsDevAllOfficialReferenceDetailed(doc)
+	return out, err
+}
+
+// parseModelsDevAllOfficialReferenceDetailed also returns the per-model
+// resolution status so tests and diagnostics can distinguish "no official
+// provider" from "unknown provider" and "dimension mismatch".
+func parseModelsDevAllOfficialReferenceDetailed(doc string) (
+	map[string]map[string]float64,
+	map[string]string,
+	error,
+) {
 	var raw map[string]struct {
+		Doc    string                       `json:"doc"`
 		Models map[string]modelsDevAllModel `json:"models"`
 	}
 	if err := json.Unmarshal([]byte(doc), &raw); err != nil {
-		return nil, fmt.Errorf("decode models.dev all response: %w", err)
+		return nil, nil, fmt.Errorf("decode models.dev all response: %w", err)
 	}
 	keys := make([]string, 0, len(raw))
 	for provider := range raw {
 		keys = append(keys, provider)
 	}
+	// Provider iteration is deterministic. When two confirmed first-party
+	// records disagree, the first one wins and the disagreement is recorded —
+	// price is never used as a tie-breaker.
 	sort.Strings(keys)
 
 	selected := map[string]litellmCandidate{}
+	status := map[string]string{}
 	for _, provider := range keys {
+		providerDoc := raw[provider].Doc
+		identity := ClassifyModelsDevProvider(provider, providerDoc)
 		modelNames := make([]string, 0, len(raw[provider].Models))
 		for name := range raw[provider].Models {
 			modelNames = append(modelNames, name)
 		}
 		sort.Strings(modelNames)
 		for _, name := range modelNames {
+			canonical := normalizeOfficialModelName(name)
+			if canonical == "" {
+				continue
+			}
+			// Eligibility is checked BEFORE any price comparison. Identity,
+			// provider-to-model-family match, price and freshness are separate
+			// concerns and must not be folded into one score.
+			if !OfficialPriceEligible(provider, providerDoc, name) {
+				if _, recorded := status[canonical]; !recorded {
+					if identity == ProviderUnknown {
+						status[canonical] = OfficialSourceUnknownProvider
+					} else {
+						status[canonical] = OfficialSourceRejected
+					}
+				}
+				continue
+			}
 			cost := raw[provider].Models[name].Cost
 			if cost.Input == nil || !isFinitePositive(*cost.Input) {
+				if _, recorded := status[canonical]; !recorded {
+					status[canonical] = OfficialSourceDimensionMismatch
+				}
 				continue
 			}
 			input := *cost.Input
@@ -985,6 +1084,9 @@ func parseModelsDevAllOfficialReference(doc string) (map[string]map[string]float
 			}
 			entry := tokenReference(input, output)
 			if entry == nil {
+				if _, recorded := status[canonical]; !recorded {
+					status[canonical] = OfficialSourceDimensionMismatch
+				}
 				continue
 			}
 			if cost.CacheRead != nil && *cost.CacheRead > 0 && input > 0 {
@@ -993,25 +1095,13 @@ func parseModelsDevAllOfficialReference(doc string) (map[string]map[string]float
 			if cost.CacheWrite != nil && *cost.CacheWrite > 0 && input > 0 {
 				entry["create_cache_ratio"] = *cost.CacheWrite / input
 			}
-			canonical := normalizeOfficialModelName(name)
-			if canonical == "" {
+			if _, exists := selected[canonical]; exists {
+				// Multiple confirmed first-party records: keep the deterministic
+				// first one. Never switch to the cheaper quote.
 				continue
 			}
-			// A first-party provider quote outranks any reseller, regardless
-			// of price. Among equal-rank providers keep the lowest quote.
-			score := 0
-			lowerProvider := strings.ToLower(provider)
-			for _, direct := range litellmDirectProviders(canonical) {
-				if lowerProvider == direct || strings.HasPrefix(lowerProvider, direct+"-") ||
-					strings.HasSuffix(lowerProvider, "-"+direct) || strings.Contains(lowerProvider, direct+"/") {
-					score = 100
-					break
-				}
-			}
-			current, exists := selected[canonical]
-			if !exists || score > current.score || (score == current.score && input < current.price) {
-				selected[canonical] = litellmCandidate{entry: entry, score: score, price: input}
-			}
+			selected[canonical] = litellmCandidate{entry: entry, score: 100, price: input}
+			status[canonical] = OfficialSourceVerified
 		}
 	}
 	out := map[string]map[string]float64{}
@@ -1019,9 +1109,9 @@ func parseModelsDevAllOfficialReference(doc string) (map[string]map[string]float
 		out[name] = candidate.entry
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("no models.dev all prices parsed")
+		return nil, status, ErrOfficialProviderNotFound
 	}
-	return out, nil
+	return out, status, nil
 }
 
 func isFinitePositive(value float64) bool {
@@ -1449,31 +1539,132 @@ func parseGeminiModelID(doc string) string {
 
 var geminiPricePattern = regexp.MustCompile(`\$\s*([0-9]+(?:\.[0-9]+)?)`)
 
+// Gemini 官网会在同一个价格单元格里同时公布「截至某日」和「自某日起」两个
+// 金额。必须按当前日期选择生效价，不能永远取第一个金额，否则生效日一过就会
+// 把过期价当成官网价。
+var geminiDatedPricePattern = regexp.MustCompile(`(?i)\b(through|until|starting|from)\s+([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})`)
+
+var geminiMonthNames = map[string]time.Month{
+	"january": time.January, "february": time.February, "march": time.March,
+	"april": time.April, "may": time.May, "june": time.June,
+	"july": time.July, "august": time.August, "september": time.September,
+	"october": time.October, "november": time.November, "december": time.December,
+}
+
+type geminiDatedAmount struct {
+	value    float64
+	start    time.Time
+	end      time.Time
+	hasStart bool
+	hasEnd   bool
+}
+
+func geminiMonth(raw string) (time.Month, bool) {
+	key := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
+	if month, ok := geminiMonthNames[key]; ok {
+		return month, true
+	}
+	if len(key) < 3 {
+		return 0, false
+	}
+	for name, month := range geminiMonthNames {
+		if strings.HasPrefix(name, key) {
+			return month, true
+		}
+	}
+	return 0, false
+}
+
+func newGeminiDatedAmount(value float64, line string) geminiDatedAmount {
+	entry := geminiDatedAmount{value: value}
+	match := geminiDatedPricePattern.FindStringSubmatch(line)
+	if len(match) != 5 {
+		return entry
+	}
+	month, ok := geminiMonth(match[2])
+	if !ok {
+		return entry
+	}
+	day, err := strconv.Atoi(match[3])
+	if err != nil || day < 1 || day > 31 {
+		return entry
+	}
+	year, err := strconv.Atoi(match[4])
+	if err != nil {
+		return entry
+	}
+	start := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	switch strings.ToLower(match[1]) {
+	case "through", "until":
+		entry.end = start.Add(24*time.Hour - time.Nanosecond)
+		entry.hasEnd = true
+	case "starting", "from":
+		entry.start = start
+		entry.hasStart = true
+	}
+	return entry
+}
+
+func effectiveGeminiAmount(candidates []geminiDatedAmount, now time.Time) float64 {
+	for _, candidate := range candidates {
+		if candidate.hasStart && now.Before(candidate.start) {
+			continue
+		}
+		if candidate.hasEnd && now.After(candidate.end) {
+			continue
+		}
+		return candidate.value
+	}
+	// 没有日期标注或所有日期都已过期时，保留旧的“第一个金额”行为，避免
+	// 官网格式变化导致官方价直接消失。
+	if len(candidates) > 0 {
+		return candidates[0].value
+	}
+	return 0
+}
+
 // parseGeminiModelDetailPricing reads the `## Pricing` section of a Gemini
-// model page, where prices appear as bullet labels followed by the first
-// (current) dollar amount. Time-sliced future prices are intentionally ignored
-// in favour of the first published figure.
+// model page at the current UTC date. A dimension may publish both an expiring
+// and an effective-dated amount; the amount effective at `now` wins.
 func parseGeminiModelDetailPricing(doc string) map[string]float64 {
+	return parseGeminiModelDetailPricingAt(doc, time.Now().UTC())
+}
+
+// parseGeminiModelDetailPricingAt is the deterministic core kept separate so
+// the effective-date boundary can be tested without waiting for a real date.
+func parseGeminiModelDetailPricingAt(doc string, now time.Time) map[string]float64 {
 	pricing := pricingSectionByHeading(doc, "##", "Pricing")
-	inputUSD, outputUSD, cacheUSD := 0.0, 0.0, 0.0
-	// Gemini publishes the dimension label and the amount on separate lines,
-	// so track the pending dimension and take the first dollar amount that
-	// follows it (later amounts are future-dated price changes).
+	amounts := map[string]float64{}
+	// Collect every dated amount under one dimension label, then choose the one
+	// effective at `now` when the next label (or end of section) is reached.
 	current := ""
+	var candidates []geminiDatedAmount
+	flush := func() {
+		if current != "" {
+			if value := effectiveGeminiAmount(candidates, now); value > 0 {
+				amounts[current] = value
+			}
+		}
+		candidates = nil
+		current = ""
+	}
 	for _, line := range strings.Split(pricing, "\n") {
 		lower := strings.ToLower(strings.TrimSpace(line))
 		switch {
 		case strings.Contains(lower, "input price"):
+			flush()
 			current = "input"
 			continue
 		case strings.Contains(lower, "output price"):
+			flush()
 			current = "output"
 			continue
 		case strings.Contains(lower, "caching price"):
+			flush()
 			current = "cache"
 			continue
 		case strings.Contains(lower, "paid tier") || strings.Contains(lower, "free tier") || strings.Contains(lower, "feature"):
-			current = ""
+			flush()
 			continue
 		}
 		if current == "" {
@@ -1487,22 +1678,16 @@ func parseGeminiModelDetailPricing(doc string) map[string]float64 {
 		if err != nil || value <= 0 {
 			continue
 		}
-		switch current {
-		case "input":
-			inputUSD = value
-		case "output":
-			outputUSD = value
-		case "cache":
-			cacheUSD = value
-		}
-		current = "" // first amount wins; ignore the future-dated figure
+		candidates = append(candidates, newGeminiDatedAmount(value, line))
 	}
-	entry := tokenReference(inputUSD, outputUSD)
+	flush()
+
+	entry := tokenReference(amounts["input"], amounts["output"])
 	if entry == nil {
 		return nil
 	}
-	if cacheUSD > 0 {
-		entry["cache_ratio"] = cacheUSD / inputUSD
+	if amounts["cache"] > 0 {
+		entry["cache_ratio"] = amounts["cache"] / amounts["input"]
 	}
 	return entry
 }

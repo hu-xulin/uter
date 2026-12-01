@@ -1158,6 +1158,15 @@ func resolvePricingIcon(
 	if isGlmModelName(name) {
 		return "ChatGLM"
 	}
+	// 历史同步把短品牌词 "yi" 当作子串，导致阿里百炼的通义/语音模型
+	// （tongyi-*、sambert-zhiying）被错写成零一万物 Yi.* 图标并落库。
+	// 前端 model-provider 已把这些名字归到 Qwen 家族；这里做同口径纠正，
+	// 只改「名字明确属阿里系且存量图标恰为 Yi 变体」的记录，真正的 yi-*
+	// 模型与人工设置的其它图标一律不动（与 GLM 按名覆盖同样的显示层纠正，
+	// 不改写持久化的 models.icon）。
+	if isAlibabaQwenFamilyModelName(name) && meta != nil && isYiIconKey(meta.Icon) {
+		return "Qwen"
+	}
 	if meta != nil && meta.Icon != "" {
 		return meta.Icon
 	}

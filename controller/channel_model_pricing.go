@@ -675,6 +675,17 @@ func GetChannelPricingSchedule(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{"channel_id": channelID, "enabled": ok, "schedule": schedule})
 }
 
+// GetChannelPricingSyncSummary exposes the persisted result of the last
+// completed pricing sync for the "Update settings" panel.
+func GetChannelPricingSyncSummary(c *gin.Context) {
+	channelID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || channelID <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	common.ApiSuccess(c, service.GetChannelPricingSyncSummary(channelID))
+}
+
 // SetChannelPricingSchedule stores a channel's post-sync pricing rule.
 func SetChannelPricingSchedule(c *gin.Context) {
 	channelID, err := strconv.Atoi(c.Param("id"))
