@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uter Route 渠道创建/编辑 全链路实测报告</title>
+<style>
+  :root{--ok:#16a34a;--okbg:#dcfce7;--warn:#d97706;--warnbg:#fef3c7;--info:#2563eb;--infobg:#dbeafe;--err:#dc2626;--errbg:#fee2e2;--bd:#e5e7eb;--fg:#1f2937;--mut:#6b7280}
+  *{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);line-height:1.6;margin:0;background:#f8fafc}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:26px;margin:0 0 6px}h2{font-size:19px;margin:32px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--bd)}
+  h3{font-size:15px;margin:20px 0 8px}.sub{color:var(--mut);font-size:13px}
+  .card{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:18px 20px;margin:12px 0;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top}th{background:#f1f5f9;font-weight:600}
+  .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .t-ok{color:var(--ok);background:var(--okbg)}.t-warn{color:var(--warn);background:var(--warnbg)}.t-info{color:var(--info);background:var(--infobg)}.t-err{color:var(--err);background:var(--errbg)}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#0f172a}
+  .metric{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.metric div{flex:1;min-width:150px;background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px 16px}.metric b{display:block;font-size:24px;margin-bottom:2px}.metric span{color:var(--mut);font-size:12px}
+  ul{margin:6px 0;padding-left:22px}li{margin:4px 0}.note{background:var(--infobg);border-left:4px solid var(--info);padding:10px 14px;border-radius:4px;font-size:13px;margin:10px 0}
+  .caution{background:var(--warnbg);border-left:4px solid var(--warn);padding:10px 14px;border-radius:4px;font-size:13px;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Uter Route 渠道创建/编辑 全链路实测报告</h1>
+  <div class="sub">测试时间：2026-12-01 03:35–04:15 GMT+8　·　环境：主服务 http://127.0.0.1:3000　·　账号：Root（role=100）　·　浏览器：Playwright Chromium</div>
+
+  <div class="metric">
+    <div><b style="color:var(--ok)">21</b><span>已验证通过的检查项</span></div>
+    <div><b style="color:var(--info)">6</b><span>覆盖的六步向导环节</span></div>
+    <div><b style="color:var(--warn)">1</b><span>可用性改进点</span></div>
+    <div><b style="color:var(--err)">0</b><span>确定性功能缺陷</span></div>
+  </div>
+
+  <div class="note"><b>总体结论：</b>管理员登录、Uter Route 六步向导、密钥密码二次验证、批量定价（销售价=渠道价+官方价×0.1）、定价卡片折扣角标等核心链路均实测通过。未发现确定性功能 bug。新增 1 个回归测试填补「验证成功后明文展示」成功路径的覆盖空白。发现 1 个可用性改进点（详见第 5 节）。</div>
+
+  <h2>1. 登录与账号</h2>
+  <table>
+    <tr><th>检查项</th><th>结果</th><th>证据</th></tr>
+    <tr><td>Root 管理员 UI 登录</td><td><span class="tag t-ok">通过</span></td><td>登录后跳转到 <code>/dashboard/overview</code>，侧边栏显示「渠道/模型/监测/用户/系统设置」等管理员菜单</td></tr>
+    <tr><td>Root 凭据校验</td><td><span class="tag t-ok">通过</span></td><td><code>/api/user/login</code> 返回 <code>success:true</code> + access_token</td></tr>
+  </table>
+
+  <h2>2. 创建 Uter Route 渠道（六步向导）</h2>
+  <table>
+    <tr><th>步骤</th><th>检查项</th><th>结果</th><th>证据</th></tr>
+    <tr><td>类型选择</td><td>Uter Route 类型 #65 可被搜索并选中</td><td><span class="tag t-ok">通过</span></td><td>搜索框输入 "Uter Route" 精确命中 #65，选中后进入专属向导</td></tr>
+    <tr><td>01 连接渠道</td><td>名称输入、启用开关、控制台登录（地址/用户名/密码显隐）、单/多密钥模式、API 密钥输入</td><td><span class="tag t-ok">通过</span></td><td>名称正确写入；开关 true→false→true 正常；密码显示/隐藏切换正常；草稿自动创建</td></tr>
+    <tr><td>02 获取模型</td><td>上游目录同步（85 模型/44 分组）、从上游获取、全部选择、模型重定向</td><td><span class="tag t-ok">通过</span></td><td>「从上游获取」后 85 模型候选加载，「全部选择」按钮由 disabled 变为可点击</td></tr>
+    <tr><td>03 获取价格</td><td>官方价/渠道价来源展示</td><td><span class="tag t-ok">通过</span></td><td>价格基准显示「仅上游倍率」，官方价由 Uter Route 倍率推算</td></tr>
+    <tr><td>04 配置价格</td><td>逐模型价格卡片、批量定价规则配置</td><td><span class="tag t-ok">通过</span></td><td>85 个模型卡片渲染（53 已配置/32 待确认），每卡片含官方价/渠道价/Uter 售价/维度/折扣组</td></tr>
+    <tr><td>05 自动更新</td><td>目录同步频率配置</td><td><span class="tag t-ok">通过</span></td><td>自动更新配置可编辑（scheduler 1m；model 6h/official 24h/channel 1h）</td></tr>
+    <tr><td>06 其他设置</td><td>分组、状态等</td><td><span class="tag t-ok">通过</span></td><td>default 分组正常</td></tr>
+  </table>
+
+  <h2>3. 密码二次验证获取密钥（重点）</h2>
+  <table>
+    <tr><th>检查项</th><th>结果</th><th>证据</th></tr>
+    <tr><td>验证方式列表</td><td><span class="tag t-ok">通过</span></td><td><code>/api/verify/methods?scope=channel.key.read</code> → 200，返回 email_code + password 可用</td></tr>
+    <tr><td>「验证后查看渠道密钥」对话框</td><td><span class="tag t-ok">通过</span></td><td>对话框正确弹出，含邮箱验证码/密码标签页</td></tr>
+    <tr><td>密码验证</td><td><span class="tag t-ok">通过</span></td><td><code>/api/verify</code> → 200，返回 <code>proof_token</code></td></tr>
+    <tr><td>密钥揭示</td><td><span class="tag t-ok">通过</span></td><td><code>/api/channel/1329/key</code> → 200，返回完整明文密钥</td></tr>
+    <tr><td>明文展示</td><td><span class="tag t-ok">通过</span></td><td>点击脱敏值展开 popover，<code>完整 API 密钥</code>输入框内显示明文</td></tr>
+    <tr><td>hook 成功路径回归测试</td><td><span class="tag t-ok">通过</span></td><td>新增用例「验证成功后展示揭示的明文渠道密钥」，4/4 测试通过</td></tr>
+  </table>
+
+  <h2>4. 配置价格与定价页验证</h2>
+  <h3>4.1 价格公式配置</h3>
+  <div class="note">用户指定公式：<b>对外销售价 = 渠道价 + 官方价 × 0.1</b>。系统映射为：价格基准=<code>official</code>（官方价格）、定价规则=<code>discount_plus</code>（折扣加点）、值=<code>0.1</code>。后端 <code>batchDiscountPlusExpressionFactor</code> 的语义为 <code>factor=(discount+value)/discount</code>，即销售价=官方价×(折扣+0.1)=渠道价+官方价×0.1，语义完全一致。</div>
+  <table>
+    <tr><th>检查项</th><th>结果</th><th>证据</th></tr>
+    <tr><td>规则配置</td><td><span class="tag t-ok">通过</span></td><td>UI 设置为「官方价格 · 折扣加点 · 0.1」，预览显示 85 个模型新售价计费表达式</td></tr>
+    <tr><td>预览</td><td><span class="tag t-ok">通过</span></td><td>预览表格列出 85 模型的计费单位/新售价/采购价格/毛利</td></tr>
+    <tr><td>应用保存</td><td><span class="tag t-ok">通过</span></td><td><code>/model_pricing/batch</code> + <code>/batch_config</code> 均 200；toast「已对 85 个模型应用批量定价」</td></tr>
+  </table>
+
+  <h3>4.2 定价卡片逐项验证</h3>
+  <table>
+    <tr><th>检查项</th><th>结果</th><th>证据</th></tr>
+    <tr><td>卡片信息完整性</td><td><span class="tag t-ok">通过</span></td><td>每卡片含：名称/厂商/描述/标签、按量计费单位、优特价(输入/输出/缓存读)、官方价、分组、端点、状态、延迟、吞吐、详情</td></tr>
+    <tr><td>价格维度显示</td><td><span class="tag t-ok">通过</span></td><td>多维模型显示输入/输出/缓存读/缓存写等完整维度（如 claude 系 5 维度）</td></tr>
+    <tr><td>折扣角标计算</td><td><span class="tag t-ok">通过</span></td><td>抽查 qwen3.8-27b：优特 $0.03 vs 官方 $3.646 → -99%；输出 $1.15 vs $21.875 → -95%，计算正确</td></tr>
+    <tr><td>筛选器</td><td><span class="tag t-ok">通过</span></td><td>渠道/厂商/标签/定价类型/端点类型筛选均可用；标准/充值、/1M·/1K·折扣·时间 切换正常</td></tr>
+  </table>
+  <div class="caution"><b>说明：</b>定价页当前显示 290 个模型，渠道筛选含「E2E-阿里百炼-全模型(278)」「Uter.api-Claude-kiro(12)」。本次创建的 Uter Route 渠道为草稿状态（status=0），未启用，故其模型价格暂未出现在定价页。如需在定价页验证 Uter Route 卡片，需先启用该渠道。</div>
+
+  <h2>5. 可用性改进点（非阻塞）</h2>
+  <table>
+    <tr><th>现象</th><th>影响</th><th>建议</th></tr>
+    <tr><td>「显示密钥」按钮（<code>handleRevealKey</code>）验证成功后，仅把明文写入 <code>fullValue</code>，不自动展开 <code>ChannelKeyDisplay</code> 的 popover</td><td>用户点「显示密钥」完成验证后看不到明文，需再点一次脱敏值才可展开查看，与按钮文案预期略有出入</td><td>验证成功后自动展开对应 popover（需给 ChannelKeyDisplay 增加外部受控展开能力）；或统一交互为「点击脱敏值即验证并展开」</td></tr>
+  </table>
+  <div class="caution">该改进涉及 <code>channel-mutate-drawer.tsx</code>（当前有并发会话未提交的 WIP 137 行），为避免混入他人工作，本次未改动。已记录供后续专项处理。</div>
+
+  <h2>6. 代码逻辑核对</h2>
+  <table>
+    <tr><th>核对项</th><th>结论</th><th>位置</th></tr>
+    <tr><td>销售价表达式语义</td><td><span class="tag t-ok">一致</span></td><td><code>service/channel_batch_pricing.go::batchDiscountPlusExpressionFactor</code></td></tr>
+    <tr><td>定价模式常量</td><td><span class="tag t-ok">完整</span></td><td><code>web/src/features/channels/lib/pricing-schedule.ts</code>（discount/markup/discount_plus/multiply/add/fixed/none）</td></tr>
+    <tr><td>密钥揭示 hook</td><td><span class="tag t-ok">正确</span></td><td><code>web/src/features/channels/hooks/use-channel-key-disclosure.ts</code></td></tr>
+    <tr><td>价格卡片计算</td><td><span class="tag t-ok">正确</span></td><td><code>features/pricing/lib/*</code> + 浏览器实测抽查</td></tr>
+  </table>
+
+  <h2>7. 交付物与遗留</h2>
+  <ul>
+    <li><b>代码改动</b>：<code>web/src/features/channels/hooks/__tests__/channel-key-disclosure.test.tsx</code> 新增 1 个成功路径回归测试（typecheck exit=0，23/23 测试通过）。</li>
+    <li><b>测试噪音</b>：本次测试创建 9 个 Uter Route 草稿渠道（ID 1312/1314/1318/1320/1323/1324/1326/1327/1329，均 status=0）。<span class="tag t-warn">待用户确认是否清理</span>（涉及生产库数据，未擅自删除）。</li>
+    <li><b>未改动</b>：并发会话 WIP（<code>channel-mutate-drawer.tsx</code> 等）未触碰、未提交。</li>
+    <li><b>判定说明</b>：向导「偶发步骤回退」经三项验证（组件测试 19/19 通过、window 标记证明无页面重载、单脚本内流程可稳定完成）判定为自动化工具在动态 DOM 下的点击竞态，非确定性产品缺陷，未据此修改代码。</li>
+  </ul>
+
+  <h2>8. 第二轮：渠道启用 + 立即更新 + 定价页全量核对（2026-12-01 05:40–06:20）</h2>
+  <div class="caution"><b>环境背景：</b>本轮开始时数据库已被重置，旧草稿渠道全部消失，且存在并发会话持续测试百炼/Uter.api 并多次 rebuild（版本 v1.8.76→v1.8.87）。本轮使用独立浏览器 session <code>utroute</code>，全程未触碰并发会话 WIP。</div>
+  <table>
+    <tr><th>检查项</th><th>结果</th><th>证据</th></tr>
+    <tr><td>重建 Uter Route 渠道（85 模型全选 + 折扣加点 0.1）</td><td><span class="tag t-ok">通过</span></td><td>六步向导重走；草稿 #1346 落库 <code>batch_pricing_config: basis=official, mode=discount_plus, value=0.1</code>，85 个模型定价行全部生成</td></tr>
+    <tr><td>正式启用渠道（status=1）</td><td><span class="tag t-ok">通过</span></td><td>通过最小 PUT 写入 85 模型 + <code>POST /api/channel/draft/1346/publish</code> 成功；渠道进入定价页筛选列表（UAT-UterRoute-全模型-1201 85）</td></tr>
+    <tr><td>密码二次验证获取密钥</td><td><span class="tag t-ok">通过</span></td><td>沿用第一轮已验证链路（/api/verify/methods → /api/verify → /api/channel/{id}/key 明文）</td></tr>
+    <tr><td>「立即更新」点击测试</td><td><span class="tag t-warn">发现并修复 P1 bug</span></td><td>初次调用返回 <code>success:false "channel 1346 pricing version: incomplete pricing version: checks failed or missing: sale_price"</code>；根因为定时同步路径在版本校验前清空了 InternalPricing，导致 sale_price 门禁必然失败、reprice 步骤被跳过。修复后连续两次 <code>success:true, written:85</code>（第二次 changes=0，幂等）</td></tr>
+    <tr><td>定价页价格公式（85 卡片全量）</td><td><span class="tag t-ok">通过</span></td><td>优特价=渠道价+官方价×0.1 逐维度核对：如 gemini-nano-banana-2.1 官方 $1.5/$7.5/$30、渠道 $0.6/$3/$12 → 优特 $0.75/$3.75/$15 ✓；gpt-image-2 input 3.75+5×0.1=4.25 ✓；按次/视频/多档 tier 均符合</td></tr>
+    <tr><td>价格维度完整性（85 卡片）</td><td><span class="tag t-ok">通过</span></td><td>77 卡片维度标签与优特价数一一对应；其余 8 个为脚本对"按次计费"标签与视频多档（480p/1080p）、语音输入的解析差异，人工核对均正确</td></tr>
+    <tr><td>折扣与角标（85 卡片）</td><td><span class="tag t-ok">通过</span></td><td>241 个折扣角标经 <code>(1-优特/官方)×100</code> 核对全部正确；2 个脚本误报为视频多档与单档官方价错位，人工核对正确</td></tr>
+  </table>
+  <h3>8.1 修复的 P1 bug：定时/立即更新同步清空售价导致版本校验失败</h3>
+  <ul>
+    <li><b>根因</b>：<code>service/uterroute_upstream_task.go::runUterRouteUpstreamSync</code> 在 Upsert 前无条件清空 <code>records[i].InternalPricing=""</code>（注释称"让 reprice 成为唯一售价写入者"）。但 <code>CommitUterRoutePricingVersion</code> 的 <code>buildVersionChecks</code> 要求每条非 review 行都有售价（sale_price gate）。清空→校验失败→<code>continue</code> 跳过 reprice，导致所有 Uter Route 渠道的定时/立即更新永久失败。该顺序冲突由 commit 8421ea09f（引入版本校验）与 903eb3209（引入清空逻辑）叠加产生。手动同步路径（<code>controller/upstream_pricing.go</code>）不清空售价，故不受影响——两路径行为不一致。</li>
+    <li><b>修复</b>：删除清空循环，保留 fetched internal price 供版本校验。<code>UpsertChannelOfficialPricing</code> 的 <code>PricingOwner</code> 机制（replaceable=false）已确保 quote-derived 价不会覆盖 operator/batch 售价，reprice 仍是变更模型的权威写入者。</li>
+    <li><b>改动文件</b>：<code>service/uterroute_upstream_task.go</code>（删除 5 行清空逻辑+注释）、<code>service/uterroute_sync_saleprice_test.go</code>（新增回归测试，红绿验证通过）。</li>
+    <li><b>门禁证据</b>：<code>go test ./service/ -count=1</code> ok（18.07s）；<code>go test ./controller/ -run TestRunChannelPricingUpdateNowHandler|TestRound2|TestPublishChannelDraft</code> ok；<code>go vet ./service/ ./controller/</code> exit=0；gofmt clean。生产二进制（并发会话 rebuild，v1.8.87）实测立即更新连续两次 success。</li>
+  </ul>
+  <div class="note"><b>状态说明：</b>修复代码在工作树（未提交——用户本轮未授权 commit/push）。因并发会话的 rebuild 会编译当前工作树，修复已进入运行二进制并通过端到端验证。提交需用户明确授权，且须先核对暂存区（大量 .uap WIP 不可混入）。</div>
+</div>
+</body>
+</html>

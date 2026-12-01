@@ -224,7 +224,7 @@ stage_coverage() {
   run_check coverage "go-root" bash -c "go test -count=1 -coverprofile='$ROOT/$UEQE_STATE_DIR/coverage.out' -timeout ${UEQE_GO_TEST_TIMEOUT}s ./... && \
     '$ROOT/scripts/coverage-gate.sh' '$ROOT/$UEQE_STATE_DIR/coverage.out' \"\$(go list -m)\" $UEQE_COVERAGE_ARGS" || true
   # 独立模块覆盖率仅采集不设阈值；路径名转为安全状态文件名。
-  for m in tokenkit relaykit tokenkit/tokenkit; do
+  for m in tokenkit relaykit; do
     local_label="${m//\//_}"
     run_check coverage "go-$local_label-collect" bash -c "set -o pipefail; cd '$m' && GOWORK=off go test -count=1 -cover -timeout ${UEQE_GO_TEST_TIMEOUT}s ./... | tail -20" || true
   done

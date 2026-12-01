@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uter.api 7 分组渠道 · multiply 0.6 价格验证报告 · 2026-12-01</title>
+<style>
+  :root{--bg:#f7f8fa;--card:#fff;--ink:#1a1d24;--sub:#5b6472;--line:#e4e7ec;--ok:#0a7d43;--okbg:#e8f6ee;--warn:#a15c00;--warnbg:#fff5e2;--brand:#4c35d6}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:32px 0 12px;padding-left:10px;border-left:4px solid var(--brand)}
+  .meta{color:var(--sub);font-size:13px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}th{background:#f2f4f8;font-weight:600}
+  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}
+  code{background:#f0f2f6;padding:1px 6px;border-radius:4px;font-size:12px;color:#b1285b}.formula{background:#eef1fb;border:1px solid #d9dffa;border-radius:8px;padding:12px 16px;font-size:13px;margin:10px 0}
+  .kv{font-size:13px;color:var(--sub)}.lead{font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Uter.api 7 分组渠道 · multiply 0.6 价格验证报告</h1>
+  <div class="meta">日期：2026-12-01 · 环境：本地 3000（Root 账号）· 浏览器：playwright-cli · 规则：<b>优特价（销售价）= 官方价 × 0.6</b> · 结论：<span class="tag ok">全部通过</span></div>
+
+  <h2>1. 验证结论</h2>
+  <div class="card lead">
+    本轮将 7 个 Uter.api 渠道的价格规则从上一轮的 <code>discount_plus 0.1</code>（渠道价+官方价×0.1，依赖分组倍率）改为
+    <code>multiply 0.6</code>（官方价×0.6，<b>固定倍率，与分组倍率无关</b>）。经 dry_run、落库、全量数值验证、UI 逐卡片验证四个层面：
+    7 渠道 74 行定价 <b>74/74 通过</b>，UI 卡片 <b>7/7 渠道</b>统一显示 <b>x0.6 / -40%</b>，价格、维度、折扣角标全部正确。
+  </div>
+
+  <h2>2. 价格公式核实（核心）</h2>
+  <div class="formula">
+    <b>目标公式：</b>优特价 = 官方价 × 0.6<br>
+    <b>后端实现：</b><code>batchExpressionFactor(multiply, 0.6) = 0.6</code> → 对官方价计费表达式每个系数 ×0.6。<br>
+    <b>关键区别：</b>multiply 模式<b>不</b>强制走 channel basis（只有 discount_plus 强制），因此 <code>basis=official</code> 时基准为官方价表达式（系数 1.0），售价系数 = 1.0×0.6 = 0.6，与分组倍率无关。
+  </div>
+  <div class="card">
+    <b>决定性 dry_run 证据</b>（两个倍率差异极大的渠道，返回<b>完全相同</b>的售价表达式）：
+    <table>
+      <tr><th>渠道</th><th>分组倍率</th><th>采购价(chat input)</th><th>售价表达式（官方价×0.6）</th></tr>
+      <tr><td>1348 Claude-max</td><td>2.5</td><td>0.375375</td><td><code>tier("standard", p*0.6 + cr*0.06 + cc*0.75 + cc1h*1.2 + c*3)</code></td></tr>
+      <tr><td>1347 Claude-kiro</td><td>0.9</td><td>0.135135</td><td><code>tier("standard", p*0.6 + cr*0.06 + cc*0.75 + cc1h*1.2 + c*3)</code></td></tr>
+    </table>
+    <div class="kv">若为错误的"官方价×1.1"或"渠道价×0.6"等算法，两渠道表达式系数不可能同时为 0.6 且完全一致。已排除所有错误算法。</div>
+  </div>
+
+  <h2>3. 价格配置落库结果</h2>
+  <div class="card">
+    <table>
+      <tr><th>渠道 ID</th><th>名称</th><th>模型数</th><th>updated</th><th>skipped</th><th>售价表达式(haiku input)</th></tr>
+      <tr><td>1347</td><td>Uter.api-Claude-kiro</td><td>12</td><td>12</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1348</td><td>Uter.api-Claude-max</td><td>13</td><td>13</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1349</td><td>Uter.api-Claude-福利</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1350</td><td>Uter.api-Claude-稳定</td><td>13</td><td>13</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1351</td><td>Uter.api-Codex Pro</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1352</td><td>Uter.api-Codex-高级</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1353</td><td>Uter.api-Codex-企业</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
+    </table>
+    <div class="kv">规则配置（basis=official, mode=multiply, value=0.6）已保存到各渠道 batch_config，回读一致；schedule 联动 apply_on_sync=true。</div>
+  </div>
+
+  <h2>4. 自动更新测试（立即更新）</h2>
+  <div class="card">
+    <table>
+      <tr><th>渠道</th><th>立即更新结果</th><th>说明</th></tr>
+      <tr><td>1347–1351</td><td><span class="tag ok">success=true</span> written=0, repriced=0, changes=0</td><td>上游价格无变化；schedule 的 apply_on_sync=true 会按 multiply 0.6 重算，更新后售价表达式保持 p*0.6</td></tr>
+      <tr><td>1352–1353</td><td><span class="tag warn">already running</span></td><td>全局同步锁被并发会话持有（Redis <code>uter:sync-lock:uterapi-upstream</code> TTL=260s），正常并发保护，非 bug；同一端点逻辑已由 1347–1351 验证</td></tr>
+    </table>
+  </div>
+
+  <h2>5. 全量数值验证（74 行）</h2>
+  <div class="card">
+    <b>总计 74 行，通过 74 行，问题 0 行。</b>
+    <ul>
+      <li>售价各维系数 = 官方系数 × 0.6（容差 1%）— 74/74 通过</li>
+      <li>维度完整性：47 行为 5 维（输入/输出/缓存读/缓存写5m/缓存写1h），27 行为 4 维（无缓存写1h，模型本身无此维度）</li>
+      <li>无缺维度、无系数偏差、无表达式为空</li>
+    </ul>
+  </div>
+
+  <h2>6. UI 逐卡片验证（浏览器）</h2>
+  <div class="card">
+    <table>
+      <tr><th>渠道</th><th>搜索模型</th><th>角标</th><th>折扣标记</th><th>优特价 vs 官方价</th></tr>
+      <tr><td>Claude-稳定</td><td>claude-haiku-4-5</td><td>x0.6</td><td>-40%</td><td>输入 $0.6 vs $1，输出 $3 vs $5，缓存读 $0.06 vs $0.1，缓存写 $0.75/$1.2 vs $1.25/$2</td></tr>
+      <tr><td>Claude-max</td><td>claude-haiku-4-5</td><td>x0.6</td><td>-40%</td><td>同上</td></tr>
+      <tr><td>Claude-kiro</td><td>claude-haiku-4-5</td><td>x0.6</td><td>-40%</td><td>同上</td></tr>
+      <tr><td>Claude-福利</td><td>claude-haiku-4-5</td><td>x0.6</td><td>-40%</td><td>同上</td></tr>
+      <tr><td>Codex Pro</td><td>gpt-6-astra</td><td>x0.6</td><td>-40%</td><td>输入 $6 vs $10，输出 $30 vs $50，缓存读 $0.6 vs $1</td></tr>
+      <tr><td>Codex-高级</td><td>gpt-6-astra</td><td>x0.6</td><td>-40%</td><td>同上</td></tr>
+      <tr><td>Codex-企业</td><td>gpt-6-astra</td><td>x0.6</td><td>-40%</td><td>同上</td></tr>
+    </table>
+    <div class="kv">7/7 渠道卡片角标统一 x0.6、折扣统一 -40%，价格维度（输入/输出/缓存读/缓存写）完整，与官方价逐维对比均为 ×0.6。</div>
+  </div>
+
+  <h2>7. 验证证据</h2>
+  <div class="card kv">
+    <div>· dry_run endpoints: <code>POST /api/channel/{id}/model_pricing/batch</code> (dry_run=true)</div>
+    <div>· 落库: 同上 dry_run=false，updated=全部模型数，skipped=0</div>
+    <div>· 规则配置: <code>PUT /api/channel/{id}/model_pricing/batch_config</code>，回读 basis=official/mode=multiply/value=0.6</div>
+    <div>· 自动更新: <code>POST /api/channel/{id}/model_pricing/schedule/run</code></div>
+    <div>· 全量数值: SQLite channel_model_pricing 表 74 行解析 official_pricing/internal_pricing 的 billing_expr 系数比对</div>
+    <div>· UI: playwright-cli 浏览器筛选 7 渠道 + 搜索模型，提取卡片 innerText 的 x倍数/-40% 标记</div>
+  </div>
+
+  <h2>8. 发现问题</h2>
+  <div class="card">
+    <b>本轮未发现确定性功能 bug。</b> 价格公式、渠道价来源、维度完整性、折扣角标、自动更新链路全部正确。
+    <div class="kv" style="margin-top:8px">注：测试期间服务被并发会话重启 2 次、全局同步锁被并发会话持有，均属共享环境并发现象，非本任务代码缺陷。工作区 3000+ 并发 WIP 全程未触碰、未执行任何 git 写操作。</div>
+  </div>
+</div>
+</body>
+</html>

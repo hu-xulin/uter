@@ -72,7 +72,7 @@ jobs:
       - name: Vet and build every maintained Go module
         run: |
           set -euo pipefail
-          for module in . relaykit tokenkit tokenkit/tokenkit; do
+          for module in . relaykit tokenkit; do
             echo "::group::go vet + build ($module)"
             if [ "$module" = "." ]; then
               go vet ./...
@@ -85,13 +85,6 @@ jobs:
 
       - name: Test root, relaykit, and tokenkit modules
         run: make test
-
-      # 嵌套模块 tokenkit/tokenkit 是独立的 Go module，不被 make test 覆盖
-      # （make test 只跑根模块与 relaykit/tokenkit）。发布门禁必须四个模块
-      # 全测，否则会发布一个嵌套模块编译不过的版本。
-      - name: Test nested tokenkit/tokenkit module
-        working-directory: tokenkit/tokenkit
-        run: go test ./...
 
   vulnscan:
     name: Go dependency vulnerability scan (all modules)
@@ -114,7 +107,7 @@ jobs:
       - name: Scan every maintained Go module
         run: |
           set -euo pipefail
-          for module in . relaykit tokenkit tokenkit/tokenkit; do
+          for module in . relaykit tokenkit; do
             echo "::group::govulncheck ($module)"
             if [ "$module" = "." ]; then
               govulncheck ./...

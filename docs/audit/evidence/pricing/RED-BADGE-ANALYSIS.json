@@ -1,0 +1,251 @@
+{
+  "audit_time": "2026-12-01T17:50 GMT+8",
+  "trigger": "用户指出红色角标价格全部错误，推翻原报告 169 角标 PASS 结论",
+  "original_conclusion_revoked": "169 个角标数值核验 PASS（循环自证：用同卡片优特价/官方价核同卡片角标，未验证优特价来源是否正确）",
+  "red_badge_cards": 12,
+  "classification": {
+    "class_1_wrong_channel_selected": {
+      "description": "官方价正确，但页面选中了贵渠道的表达式价，存在更低渠道价；红色角标是选错渠道导致",
+      "root_cause": "model/pricing.go:626 channelPricePreferred() 对 quotaType=4 表达式价 inputUSD=1 占位常量，先到先得(incumbent stays)，数据库遍历顺序决定上页面的是哪个渠道价",
+      "affected": [
+        {
+          "model": "gpt-6-luna",
+          "official_input": 0.1,
+          "page_selected_channel": "GPT-Pro",
+          "page_price": 0.4,
+          "page_badge": "x4",
+          "cheaper_channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）",
+          "cheaper_price": 0.07,
+          "expected_badge_if_cheapest": "x0.7",
+          "official_evidence": "models.dev 28 个来源 input=0.1 一致"
+        },
+        {
+          "model": "gpt-5.6-luna",
+          "official_input": 0.2,
+          "page_selected_channel": "GPT-Pro",
+          "page_price": 1.0,
+          "page_badge": "x5",
+          "cheaper_channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）",
+          "cheaper_price": 0.14,
+          "expected_badge_if_cheapest": "x0.7",
+          "official_evidence": "models.dev 27 个来源 input=0.2 一致"
+        }
+      ]
+    },
+    "class_2_rule_price_above_official": {
+      "description": "Uter Route（数据库渠道名优特-精选，channel_id=1380）的 discount_plus 0.1 生成价高于官方价；百炼渠道（channel_id=1381）配置的是官方价 multiply 0.8，二者不得混淆",
+      "affected": [
+        {
+          "model": "gemini-4-argon",
+          "official_input": 1.0,
+          "page_price": 1.4,
+          "page_badge": "x1.4",
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）",
+          "note": "batch: channel discount_plus 0.1000"
+        },
+        {
+          "model": "gemini-4-hydrogen",
+          "official_input": 0.75,
+          "page_price": 1.05,
+          "page_badge": "x1.4",
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）"
+        },
+        {
+          "model": "qwen3.6-flash",
+          "official_input": 0.17991,
+          "page_price": 0.27,
+          "page_badge": "x1.5",
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）",
+          "note": "百炼渠道（1381）配置 multiply 0.8，但该模型价格行当前为 official_only 未生成售价；红色角标来自 Uter Route（1380）的 discount_plus 0.1"
+        },
+        {
+          "model": "deepseek-v4-1-flash-261017",
+          "official_input": 0.14972,
+          "page_price": 0.24,
+          "page_badge": "x1.6",
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）"
+        },
+        {
+          "model": "deepseek-v4-1-flash-260910",
+          "official_input": 0.14972,
+          "page_price": 0.24,
+          "page_badge": "x1.6",
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）"
+        },
+        {
+          "model": "doubao-seedream-5-0-260128",
+          "official_price": 0.032,
+          "page_price": 0.0336,
+          "page_badge": "x1.05",
+          "quota_type": 1,
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）"
+        },
+        {
+          "model": "doubao-seedream-4-5-251128",
+          "official_price": 0.036,
+          "page_price": 0.0378,
+          "page_badge": "x1.05",
+          "quota_type": 1,
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）"
+        },
+        {
+          "model": "MiniMax-M2.5",
+          "official_input": 0.3,
+          "page_price": 0.315,
+          "page_badge": "x1.05",
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）"
+        },
+        {
+          "model": "wan3.0-video",
+          "page_badge": "x1.39",
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）",
+          "note": "按秒视频价，需单独核对 duration 系数来源"
+        },
+        {
+          "model": "wan3.0-video-prime",
+          "page_badge": "x1.39",
+          "channel": "Uter Route（数据库渠道名优特-精选，channel_id=1380）",
+          "note": "按秒视频价，需单独核对 duration 系数来源"
+        }
+      ]
+    }
+  },
+  "scale": {
+    "models_with_multiple_tiered_expr_prices": 45,
+    "tiered_expr_price_rows": 169,
+    "active_enabled_channels_only": {
+      "models": 27,
+      "rows": 106,
+      "min_rows_per_model": 2,
+      "max_rows_per_model": 5,
+      "avg_rows_per_model": 3.92592592592593
+    },
+    "note": "45/169 是数据库原始行统计；其中渠道 1283 已不存在（遗留 85 行），不参与页面展示。按启用渠道过滤后为 27 模型/106 行，全部受 channelPricePreferred 先到先得规则影响。"
+  },
+  "expression_rows_granularity_clarification": {
+    "question": "45 个模型存在多个表达式价（169 行）是指多档位吗？",
+    "answer": "不是。该统计的粒度是「模型 × 渠道」，每一行是某个渠道的一份 tiered_expr 售价；同一个模型因为多个渠道各自生成了不同的表达式，所以出现多行。",
+    "granularity": "model × channel",
+    "not_multi_tier": true,
+    "min_rows_per_model": 2,
+    "max_rows_per_model": 6,
+    "avg_rows_per_model": 3.75555555555556,
+    "example_model": "gpt-6-luna",
+    "example_channel_ids": [1283, 1375, 1377, 1379, 1380],
+    "models_with_internal_multi_tier_expression": 20,
+    "internal_multi_tier_definition": "单个 tiered_expr 内出现多个 tier(...) 分支，例如按上下文长度分档；这是表达式内部的多档位，与 45 模型/169 行的跨渠道统计不是同一层级。",
+    "sql_evidence": [
+      "WITH expr_rows AS (SELECT model_name, count(*) n, count(DISTINCT internal_pricing) variants FROM channel_model_pricing WHERE internal_pricing LIKE '%tiered_expr%' AND pricing_status='configured' GROUP BY model_name HAVING variants > 1) SELECT count(*) AS models, sum(n) AS rows, min(n), max(n), avg(n) FROM expr_rows;",
+      "SELECT model_name, channel_id, substr(internal_pricing,1,60) FROM channel_model_pricing WHERE model_name='gpt-6-luna' AND internal_pricing LIKE '%tiered_expr%' ORDER BY channel_id;",
+      "WITH e AS (SELECT model_name, (length(internal_pricing)-length(replace(internal_pricing,'tier(','')))/5 AS tc FROM channel_model_pricing WHERE internal_pricing LIKE '%tiered_expr%' AND pricing_status='configured') SELECT count(DISTINCT model_name) FROM e WHERE tc > 1;"
+    ]
+  },
+  "channel_rule_correction_2026_12_01_1801": {
+    "user_statement": "阿里百炼渠道设置的价格是官方价*0.8；Uter Route 渠道设置的价格是 discount_plus 0.1，不要搞错。",
+    "verified_mapping": {
+      "uter_route": {
+        "database_channel_id": 1380,
+        "database_name": "优特-精选",
+        "settings_branding_display_name": "Uter Route",
+        "rule_evidence": "internal_pricing.note = batch: channel discount_plus 0.1000 (expression)",
+        "rule": "售价 = 渠道价 + 官方价 × 0.1"
+      },
+      "alibaba_bailian": {
+        "database_channel_id": 1381,
+        "database_name": "优特-百炼",
+        "settings_batch_pricing_config": "basis=official, mode=multiply, value=0.8",
+        "rule_evidence": "internal_pricing.note = batch: official multiply 0.8000",
+        "rule": "售价 = 官方价 × 0.8",
+        "current_data_note": "278 条价格行中 137 条已生成售价；qwen3.6-flash 仍为 official_only，未生成售价。"
+      }
+    },
+    "correction": "此前把 discount_plus 0.1 笼统写成『优特-精选规则』不够准确；应明确为 Uter Route（数据库名优特-精选，1380）。百炼 1381 是 multiply 0.8，不能归为 discount_plus。"
+  },
+  "required_next_step": "需用户决定：(1) 是否修 channelPricePreferred 让表达式价按真实最低价选择；(2) Uter Route 的 discount_plus 0.1 导致售价越过官方价是否符合运营意图。修复后必须新增独立价格源核验（逐渠道算真实售价验证最低价选择），不得再只核对角标算术关系。",
+  "class_2_channel_vs_official": {
+    "answer_to_user_question": "渠道价是否比官方价高？——不是。10 张第二类卡片对应的渠道价全部低于官方价（0.6~0.95 倍）。售价高于官方价是 Uter Route（数据库渠道名优特-精选，1380）的 discount_plus 0.1（售价=渠道价+官方价*0.1）叠加结果；阿里百炼渠道（1381）是官方价 multiply 0.8，不是这批红色角标的来源。",
+    "rows": [
+      {
+        "model": "gemini-4-argon",
+        "channel": 1.2,
+        "official": 2.0,
+        "ratio": 0.6,
+        "sale": 1.4,
+        "formula": "1.2 + 2.0*0.1 = 1.4"
+      },
+      {
+        "model": "gemini-4-hydrogen",
+        "channel": 0.9,
+        "official": 1.5,
+        "ratio": 0.6,
+        "sale": 1.05,
+        "formula": "0.9 + 1.5*0.1 = 1.05"
+      },
+      {
+        "model": "qwen3.6-flash",
+        "channel": 0.243,
+        "official": 0.27,
+        "ratio": 0.9,
+        "sale": 0.27,
+        "formula": "0.243 + 0.27*0.1 = 0.27"
+      },
+      {
+        "model": "deepseek-v4-1-flash-261017",
+        "channel": 0.21,
+        "official": 0.3,
+        "ratio": 0.7,
+        "sale": 0.24,
+        "formula": "0.21 + 0.3*0.1 = 0.24"
+      },
+      {
+        "model": "deepseek-v4-1-flash-260910",
+        "channel": 0.21,
+        "official": 0.3,
+        "ratio": 0.7,
+        "sale": 0.24,
+        "formula": "0.21 + 0.3*0.1 = 0.24"
+      },
+      {
+        "model": "doubao-seedream-5-0-260128",
+        "channel": 0.0304,
+        "official": 0.032,
+        "ratio": 0.95,
+        "sale": 0.0336,
+        "formula": "0.0304 + 0.032*0.1 = 0.0336"
+      },
+      {
+        "model": "doubao-seedream-4-5-251128",
+        "channel": 0.0342,
+        "official": 0.036,
+        "ratio": 0.95,
+        "sale": 0.0378,
+        "formula": "0.0342 + 0.036*0.1 = 0.0378"
+      },
+      {
+        "model": "MiniMax-M2.5",
+        "channel": 0.285,
+        "official": 0.3,
+        "ratio": 0.95,
+        "sale": 0.315,
+        "formula": "0.285 + 0.3*0.1 = 0.315"
+      },
+      {
+        "model": "wan3.0-video",
+        "channel": 0.05373132,
+        "official": 0.0895522,
+        "ratio": 0.6,
+        "sale": 0.125373,
+        "note": "按秒，需独立核 duration 系数"
+      },
+      {
+        "model": "wan3.0-video-prime",
+        "channel": 0.08059704,
+        "official": 0.1343284,
+        "ratio": 0.6,
+        "sale": 0.18806,
+        "note": "按秒，需独立核 duration 系数"
+      }
+    ],
+    "source": "channel_model_pricing.normalized_pricing (channel_price vs official tiers)"
+  }
+}

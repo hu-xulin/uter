@@ -1,0 +1,89 @@
+{
+  "audit_time": "2026-12-01T18:12 GMT+8",
+  "trigger": "用户质疑：Models.dev 多渠道只取官方渠道价、官网优先的规则是否仍在代码中；为什么没有从官网获取官方价",
+  "conclusion": "两条规则都已写入代码并通过回归测试；本次审计此前只写了 API/Models.dev 交叉核验，没有把官网一手证据逐条落盘，是审计表述和方法缺口。另发现一个真实代码缺口：Gemini 官网含生效日期价格，旧解析器永远取第一个金额，2026-12-01 起会把已过期的 $2 当成 gemini-4-argon 官网价，已修复。",
+  "existing_rules_verified": {
+    "vendor_site_out ranks_all_other_sources": {
+      "code": "controller/pricing.go:284-297 resolveOfficialPrices 注释；controller/pricing.go:314-334 resolveOfficialPricesWithReferences；controller/pricing.go:351-367 mergeOfficialPriceSources",
+      "order": ["厂商官网页面", "Models.dev/LiteLLM 聚合", "选中的预设", "上游渠道参考兜底", "兄弟预设兜底"],
+      "channel_override_guard": "controller/pricing.go:374-410 overlayChannelOfficialPrices 只在官方价缺失时填空，不能覆盖已解析官方价",
+      "tests": [
+        "controller/pricing_source_test.go:77 TestResolveOfficialPricesPrefersVendorPagesOverAggregatesAndPresets",
+        "controller/pricing_source_test.go:238 TestOverlayChannelOfficialPricesKeepsOfficialPriority"
+      ]
+    },
+    "modelsdev_first_party_provider_only": {
+      "code": "service/vendor_official_pricing_parsers.go:957-1025 parseModelsDevAllOfficialReference",
+      "rule": "一方 provider 得 100 分；同分才取最低价；没有任何一方 provider 时才回退最低报价",
+      "provider_map": "service/vendor_official_pricing_parsers.go:870-896 litellmDirectProviders：gpt*→openai，gemini*→google，claude*→anthropic，qwen/wan*→dashscope/qwencloud/qwen_ai_platform",
+      "aggregate_order": "service/vendor_official_pricing.go:137-152：models.dev 在 LiteLLM 之前，先到先得",
+      "tests": [
+        "service/vendor_modelsdev_provider_test.go:59 TestParseModelsDevAllPrefersVendorOverReseller",
+        "service/vendor_official_pricing_test.go:131 TestAggregatedPricingSourcesPriority",
+        "service/vendor_official_pricing_test.go:91 TestParseLiteLLMPrefersDirectVendorOverReseller"
+      ],
+      "test_command": "go -C /Users/lincolnhu/uter test ./service ./controller -run 'TestParseModelsDevAllPrefersVendorOverReseller|TestParseModelsDevAllFallsBackToLowestWhenNoVendorListed|TestAggregatedPricingSourcesPriority|TestResolveOfficialPricesPrefersVendorPagesOverAggregatesAndPresets|TestOverlayChannelOfficialPricesKeepsOfficialPriority|TestParseLiteLLMPrefersDirectVendorOverReseller' -count=1",
+      "test_exit_code": 0
+    }
+  },
+  "live_source_evidence": {
+    "models_dev_api": "https://models.dev/api.json?type=all",
+    "openai_official_pricing": "https://developers.openai.com/api/docs/pricing.md",
+    "gemini_official_pricing": "https://ai.google.dev/gemini-api/docs/pricing.md",
+    "findings": [
+      {
+        "model": "gpt-6-luna",
+        "modelsdev_providers": 28,
+        "modelsdev_openai_input": 0.1,
+        "modelsdev_cheaper_reseller_example": {"provider": "kunavo", "input": 0.04},
+        "openai_official_page_input": 0.1,
+        "api_official_model_ratio": 0.05,
+        "api_official_input": 0.1,
+        "result": "一致；Reseller 低价未被选为官方价"
+      },
+      {
+        "model": "gpt-5.6-luna",
+        "modelsdev_providers": 27,
+        "modelsdev_openai_input": 0.2,
+        "modelsdev_cheaper_reseller_example": {"provider": "xxapi", "input": 0.01231},
+        "openai_official_page_input": 0.2,
+        "api_official_model_ratio": 0.1,
+        "api_official_input": 0.2,
+        "result": "一致；Reseller 低价未被选为官方价"
+      },
+      {
+        "model": "qwen3.6-flash",
+        "api_official_model_ratio": 0.08995502248875561,
+        "api_official_input": 0.17991004497751123,
+        "bailian_channel_config": "official multiply 0.8",
+        "bailian_pricing_row_status": "official_only（未生成售价）",
+        "result": "官网价兜底正常；红色角标来自 Uter Route discount_plus 0.1，不是百炼 multiply 0.8"
+      },
+      {
+        "model": "gemini-4-argon",
+        "gemini_official_page_quote": "$2.00 through November 30, 2026; $4.00 starting December 1, 2026",
+        "modelsdev_google_input": 2.0,
+        "api_official_input_before_fix": 1.0,
+        "expected_official_input_on_2026_12_01": 4.0,
+        "result": "发现真实缺口：官网生效日期切换未处理；已修复解析器"
+      }
+    ]
+  },
+  "code_fix": {
+    "files": [
+      "service/vendor_official_pricing_parsers.go",
+      "service/vendor_model_detail_test.go"
+    ],
+    "summary": "parseGeminiModelDetailPricing 改为按当前 UTC 日期解析；新增 parseGeminiModelDetailPricingAt、geminiDatedPricePattern、effectiveGeminiAmount，同一个维度下的 through/until 与 starting/from 金额按生效窗口选择，旧的无日期格式仍取第一个金额。",
+    "test_matrix": [
+      "生效日前一天用旧价",
+      "生效日当天切换新价",
+      "生效日之后保持新价",
+      "无日期标注保持第一个金额"
+    ],
+    "test_command": "gofmt -w service/vendor_official_pricing_parsers.go service/vendor_model_detail_test.go && go -C /Users/lincolnhu/uter test ./service -run 'TestParseGeminiModelDetailPricing|TestParseOpenAIModelDetailPricing|TestParseAnthropicModelDetailPricing|TestParseModelsDevAllPrefersVendorOverReseller|TestAggregatedPricingSourcesPriority' -count=1",
+    "test_exit_code": 0,
+    "impact_scope": "只改变 Gemini 官网价参考值在生效日的解析；不修改渠道计费价、数据库运营数据或用户手动模型范围。"
+  },
+  "remaining": "需要重跑全量审计与前端回归，并确认 gemini-4-argon 等 24 条 Gemini 官网生效日价格在新缓存刷新后落到定价页。"
+}

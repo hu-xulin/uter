@@ -32,3 +32,18 @@ func init() {
 func GetFetchSetting() *FetchSetting {
 	return &defaultFetchSetting
 }
+
+// ---------------------------------------------------------------------------
+// 站点地址与 Worker 配置
+//
+// 这些变量由配置管理器在启动和 /api/option 更新时写入，被 oauth、controller、
+// service 等包广泛读取；保留原有符号与零值语义，避免改动引用方。
+var ServerAddress = "http://localhost:3000"
+var TaskPublicAddress = ""
+var WorkerUrl = ""
+var WorkerValidKey = ""
+var WorkerAllowHttpImageRequestEnabled = false
+
+func EnableWorker() bool {
+	return WorkerUrl != ""
+}

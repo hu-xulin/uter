@@ -1,0 +1,24 @@
+{
+  "audit_time": "2026-12-01T09:07:02.027Z",
+  "base_url": "http://localhost:3000",
+  "page_info": {
+    "current": 1,
+    "totalPages": 18,
+    "totalModels": 348,
+    "domCardCount": 20,
+    "pageTextSample": "\n延迟\n—s\n吞吐\n—t/s\n详情\nclaude-haiku-4-5x0.3\n\nAnthropic\n\n快速型 Claude，适合轻量智能体、办公任务与即时响应对话\n\n标签\n文本\n动态计费\n（/ 1M Tokens）\n输入\n输出\n缓存读\n缓存写 (5m)\n缓存写 (1h)\n优特\n$0.3\n$1.5\n$0.03\n$0.375\n$0.6\n官方\n$1\n-70%\n$5\n-70%\n$0.1\n-70%\n$1.25\n-70%\n$2\n-70%\n分组\ndefault\n端点\nopenai, openai-response\n+4\n状态\n—\n延迟\n—s\n吞吐\n—t/s\n详情\n\n第 1 页，共 18 页\n\n上一页\n下一页"
+  },
+  "collected_cards": 348,
+  "unique_names": 348,
+  "duplicated_names": 0,
+  "overflow": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflow": false
+  },
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "page_errors": [],
+  "failed_requests": []
+}

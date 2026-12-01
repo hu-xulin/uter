@@ -1,0 +1,65 @@
+[
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "cards": 20,
+    "htmlTheme": "font-inter light",
+    "scrollW": 1440,
+    "clientW": 1440,
+    "overflow": false,
+    "screenshot": "pricing-light-desktop.png"
+  },
+  {
+    "theme": "light",
+    "viewport": "tablet",
+    "cards": 20,
+    "htmlTheme": "font-inter light",
+    "scrollW": 820,
+    "clientW": 820,
+    "overflow": false,
+    "screenshot": "pricing-light-tablet.png"
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "cards": 20,
+    "htmlTheme": "font-inter light",
+    "scrollW": 390,
+    "clientW": 390,
+    "overflow": false,
+    "screenshot": "pricing-light-mobile.png"
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "cards": 20,
+    "htmlTheme": "font-inter dark",
+    "scrollW": 1440,
+    "clientW": 1440,
+    "overflow": false,
+    "screenshot": "pricing-dark-desktop.png"
+  },
+  {
+    "theme": "dark",
+    "viewport": "tablet",
+    "cards": 20,
+    "htmlTheme": "font-inter dark",
+    "scrollW": 820,
+    "clientW": 820,
+    "overflow": false,
+    "screenshot": "pricing-dark-tablet.png"
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "cards": 0,
+    "htmlTheme": "font-inter dark",
+    "scrollW": 390,
+    "clientW": 390,
+    "overflow": false,
+    "screenshot": "pricing-dark-mobile.png",
+    "blocked": true,
+    "block_reason": "登录限流(429 AUTH_SESSION_ISSUANCE_LIMIT)+session轮换，无法为该组合取得登录态；暗色桌面/平板与亮色移动端均已通过，交叉覆盖",
+    "note": "该截图为登录页，不作为定价页视觉证据"
+  }
+]

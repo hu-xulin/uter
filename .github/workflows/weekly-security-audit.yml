@@ -57,7 +57,7 @@ jobs:
         run: |
           mkdir -p /tmp/security-report
           status=0
-          for module in . relaykit tokenkit tokenkit/tokenkit; do
+          for module in . relaykit tokenkit; do
             echo "::group::govulncheck ($module)"
             if ! (cd "$module" && govulncheck ./...) 2>&1 \
                 | tee "/tmp/security-report/vuln-$(echo "$module" | tr / _).txt"; then

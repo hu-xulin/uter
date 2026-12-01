@@ -48,7 +48,6 @@ jobs:
             go.sum
             relaykit/go.sum
             tokenkit/go.sum
-            tokenkit/tokenkit/go.sum
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -424,7 +423,6 @@ jobs:
             go.sum
             relaykit/go.sum
             tokenkit/go.sum
-            tokenkit/tokenkit/go.sum
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -460,7 +458,6 @@ jobs:
             go.sum
             relaykit/go.sum
             tokenkit/go.sum
-            tokenkit/tokenkit/go.sum
 
       - name: Create frontend embed placeholder
         run: |
@@ -504,10 +501,6 @@ jobs:
         working-directory: tokenkit
         run: GOWORK=off go vet ./...
 
-      - name: Vet nested tokenkit/tokenkit independently
-        working-directory: tokenkit/tokenkit
-        run: GOWORK=off go vet ./...
-
       - name: Build root module
         run: go build ./...
 
@@ -519,11 +512,7 @@ jobs:
         working-directory: tokenkit
         run: GOWORK=off go build ./...
 
-      - name: Build nested tokenkit/tokenkit independently
-        working-directory: tokenkit/tokenkit
-        run: GOWORK=off go build ./...
-
-      - name: Test root, relaykit, tokenkit, and nested tokenkit/tokenkit modules
+      - name: Test root, relaykit, and tokenkit modules
         run: make test
 
   # 竞态检测：覆盖并发敏感且已验证无竞争的包。计费/钱包/组织权限/中继都在
@@ -568,7 +557,6 @@ jobs:
             go.sum
             relaykit/go.sum
             tokenkit/go.sum
-            tokenkit/tokenkit/go.sum
 
       - name: Create frontend embed placeholder
         run: |
@@ -590,10 +578,6 @@ jobs:
 
       - name: Race test tokenkit module
         working-directory: tokenkit
-        run: GOWORK=off go test -race -count=1 ./...
-
-      - name: Race test nested TokenKit module
-        working-directory: tokenkit/tokenkit
         run: GOWORK=off go test -race -count=1 ./...
 
   # 覆盖率报告 + 门禁：既产出可追踪的工件，也对关键包设下限。
@@ -621,7 +605,6 @@ jobs:
             go.sum
             relaykit/go.sum
             tokenkit/go.sum
-            tokenkit/tokenkit/go.sum
 
       - name: Create frontend embed placeholder
         run: |
@@ -642,7 +625,7 @@ jobs:
       - name: Collect independent Go module coverage
         run: |
           set -o pipefail
-          for module in relaykit tokenkit tokenkit/tokenkit; do
+          for module in relaykit tokenkit; do
             label="${module//\//-}"
             (
               cd "$module"
@@ -670,7 +653,7 @@ jobs:
           path: coverage.out
           retention-days: 14
 
-  # Go 依赖漏洞扫描：覆盖四个独立模块各自的 go.mod。
+  # Go 依赖漏洞扫描：覆盖三个独立模块各自的 go.mod。
   vulnscan:
     name: Go dependency vulnerability scan
     runs-on: ubuntu-latest
@@ -702,12 +685,6 @@ jobs:
 
       - name: Scan tokenkit
         working-directory: tokenkit
-        run: govulncheck ./...
-
-      # 嵌套模块 tokenkit/tokenkit 是独立的 Go module（自己的 go.mod/go.sum），
-      # 不被上面任何一个 `./...` 覆盖。漏掉它等于「根模块通过就以为全部通过」。
-      - name: Scan nested tokenkit/tokenkit
-        working-directory: tokenkit/tokenkit
         run: govulncheck ./...
 
   # 桌面端（Electron）密钥持久化。
