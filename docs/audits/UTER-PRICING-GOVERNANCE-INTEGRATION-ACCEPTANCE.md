@@ -139,3 +139,147 @@
 - Phase 0：完成（基线确认，无同步需求）。
 - Phase 1：完成（三路审计 + 根因交叉验证）。
 - Phase 2–19：见后续执行记录；未在本报告固化前不得声称完成。
+
+---
+
+## 本次执行记录（2026-12-01 19:06–19:45，HEAD `2853fcb94`）
+
+### 1. 代码基线
+
+| 项目 | 实测值 |
+|---|---|
+| 任务开始 HEAD | `2853fcb9466677490f4517ba8da83e0daf8a0feb`（`main`，与 `origin/main` 一致） |
+| 当前 HEAD | `03cbc72b49dfdce14680a19b98e05ffded403000`（并发会话于 19:39 提交 `fix(pricing): gate models.dev official prices by provider identity`，已推送，`origin/main` 一致） |
+| 工作区 | 2950 项未提交改动，全部原样保留；本次新增/修改文件均在其中，未覆盖并发会话改动 |
+| 并发协作 | 并发会话提交 gated 解析器；本次在其之上补充 LiteLLM 准入、状态常量、同步摘要 API 与界面调整（经 `git show HEAD` 核验这些改动仍在工作区，未丢失） |
+
+### 2. 根因链（本次修复的核心）
+
+| 触发条件 | 具体缺陷 | 为什么原门禁没拦住 |
+|---|---|---|
+| models.dev 同一模型有多个 provider | `parseModelsDevAllOfficialReference` 用 `strings.HasPrefix/HasSuffix/Contains` 以品牌字样判原厂，第三方以 score=0 参与最低价竞争；无原厂时回退经销商最低价 | 测试 `TestParseModelsDevAllFallsBackToLowestWhenNoVendorListed` 把该错误行为固化为预期 |
+| LiteLLM 记录含第三方/云托管 | `litellmCandidateScore` 允许无身份证据的 score=0 候选按最低价胜出 | 只比较分数与价格，没有准入判断 |
+| 已建身份分类模块 | `ClassifyModelsDevProvider` / `OfficialPriceEligible` 生产零调用、零测试 | 文件存在被当成功能完成 |
+
+**真实数据证据**（公开地址 `https://models.dev/api.json?type=all`，下载 6,680,516 字节、325 个 provider，只读）：
+
+- `claude-haiku-4-5` 共 21 个来源，最低价是转售商 `teapot-router` $0.35（`model_ratio=0.175`），原厂 `anthropic` 为 $1（`model_ratio=0.5`）——旧逻辑会把折扣价当官方价。
+- `gemini-3-flash` 只有 `neon` / `opencode` 两个第三方来源，没有任何原厂来源——旧逻辑会凭空产生一个"官方价"。
+
+### 3. 生产代码修改（逐项）
+
+| 文件 | 修改 | 状态 |
+|---|---|---|
+| `service/modelsdev_official_gate.go`（并发会话产物，本次核验并保留） | gated 解析器：身份分类 + 模型家族原厂校验 + 无原厂返回 `OFFICIAL_PROVIDER_NOT_FOUND`，禁止最低价回填 | IMPLEMENTED_AND_VERIFIED |
+| `service/vendor_official_pricing.go:152` | `aggregatedPricingSources` 的 models.dev fetch 切换为 gated 版本，真实入口生效 | IMPLEMENTED_AND_VERIFIED |
+| `service/vendor_official_pricing_parsers.go:812` | LiteLLM 新增 `litellmOfficialSourceEligible`：排除云托管/转售商 key 前缀，要求原厂 provider 或官方域名精确证据；两个合格官方记录不再按价格择低 | IMPLEMENTED_AND_VERIFIED |
+| `service/official_provider_identity.go` | 新增准入状态常量与 `ErrOfficialProviderNotFound`；补充真实数据中的原厂别名 `moonshotai` | IMPLEMENTED_AND_VERIFIED |
+| `service/channel_pricing_sync_summary.go`（新增） | 从 `PricingSyncIdentity.VerifiedAt` + 持久化历史 + 审核记录读取上次同步时间与模型增减/价格变更明细 | IMPLEMENTED_NOT_VERIFIED |
+| `controller/channel_model_pricing.go`、`router/channel-router.go` | 新增 `GET /api/channel/:id/model_pricing/sync-summary`（ChannelRead 权限） | IMPLEMENTED_NOT_VERIFIED |
+| `web/src/features/channels/components/channel-pricing-schedule-section.tsx` | "自动更新"→"更新设置"；"大模型数量"→"大模型同步"；底部展示真实同步时间、模型增减、价格变更明细 | IMPLEMENTED_NOT_VERIFIED |
+| `web/src/features/channels/components/channel-pricing-panel.tsx` | 批量定价移到渠道模型价格上方 | IMPLEMENTED_NOT_VERIFIED |
+| `web/src/features/channels/components/drawers/channel-mutate-drawer.tsx` | 快捷操作移到模型列表上方、按模型分流移到分组下方、更新设置移到上游模型更新检查前方 | IMPLEMENTED_NOT_VERIFIED |
+| `web/src/i18n/locales/*.json`、`web/src/features/channels/api.ts` | 新文案键与同步摘要 API 类型 | IMPLEMENTED_NOT_VERIFIED |
+
+### 4. 真实执行的命令与退出码
+
+| 命令 | 结果 |
+|---|---|
+| `GOWORK=off go test ./service -run 'TestParseModelsDevAll\|TestParseLiteLLM\|TestModelsDevGate\|TestLiteLLM\|TestAggregatedPricingSourcesPriority' -count=1` | `ok`（退出码 0） |
+| `GOWORK=off go test ./service -run TestRealModelsDevDataOfficialGate -count=1 -v` | `PASS`——真实数据下 `claude-haiku-4-5` 取原厂 $1、`gemini-3-flash` 无官方价 |
+| `GOWORK=off go test ./service -count=1` | `ok`，35.879s |
+| `GOWORK=off go build ./controller ./service ./router ./model` | 退出码 0 |
+| `GOWORK=off go vet ./service ./controller` | 退出码 0 |
+| `cd web && bun run typecheck && bun run lint:design:strict` | 退出码 0 |
+| `cd web && bun run test -- <6 个渠道相关测试文件>` | 6 files passed / 205 tests passed |
+| `GOWORK=off go test ./model ./controller ./common -count=1` | `ok`（model 12.986s / controller 79.080s / common 4.557s，退出码 0） |
+
+### 5. 测试调整说明（未放宽断言）
+
+- `TestParseModelsDevAllFallsBackToLowestWhenNoVendorListed` 原预期是"无原厂时回退最低价"，与本次用户明确的硬性规则冲突，已改写为 `TestParseModelsDevAllRejectsResellerOnlyModels`，断言 `ErrorIs(ErrOfficialProviderNotFound)`；**没有删除测试**。
+- 新增 `service/official_source_eligibility_test.go`（LiteLLM 准入 6 组矩阵 + 2 组解析器对抗场景）与 `service/modelsdev_realdata_verification_test.go`（真实快照独立验证，文件缺失时 skip，不影响 CI）。
+- 修正 `TestLiteLLMParserDoesNotLetCheaperThirdPartyWin` 的断言值：`model_ratio` 是输入价的一半（$1.32 → 0.66），属测试算术错误修正，不是放宽业务断言。
+
+### 6. 需求追踪矩阵（本次新增部分）
+
+| 需求 | 生产代码证据 | 状态 |
+|---|---|---|
+| 官方来源优先级 | `vendor_official_pricing.go` P0 官网 → aggregated → preset → channel 合并顺序；gated fetch 已接入 | IMPLEMENTED_AND_VERIFIED |
+| Models.dev 官方 Provider 准入 | `modelsdev_official_gate.go` + `official_provider_identity.go`；真实 21 来源验证通过 | IMPLEMENTED_AND_VERIFIED |
+| LiteLLM 来源验证 | `vendor_official_pricing_parsers.go:litellmOfficialSourceEligible` + 6 组对抗测试 | IMPLEMENTED_AND_VERIFIED |
+| 上游价格与官方价隔离 | 既有四类价格分列持久化（`channel_model_pricing.go:73-79`），本次未改其语义 | PARTIALLY_VERIFIED |
+| 价格冲突/版本保护 | 既有 `CommitPricingSyncWithIdentity` 有测试但生产未接入（opting 存储事务约束） | IMPLEMENTED_NOT_VERIFIED |
+| 创建/编辑/手动/定时同步统一规则 | 同步入口复用同一 aggregated 官方价缓存，gated 解析对其全部生效 | IMPLEMENTED_NOT_VERIFIED |
+| 定价页展示真实价格与来源 | 既有 `resolveOfficialPrices` 与来源标识；本次未改数值链路，只调整布局 | IMPLEMENTED_NOT_VERIFIED |
+| 实际计费使用正确渠道价 | 既有 `BillingPriceSnapshot` 合约（仅 insert、终态 CAS），本次未改计费代码 | PARTIALLY_VERIFIED |
+| "更新设置"同步信息 | `channel_pricing_sync_summary.go` + API + 前端；数据取持久化证据 | IMPLEMENTED_NOT_VERIFIED |
+
+### 7. 未解决与 BLOCKED（诚实口径，不冒充完成）
+
+- **BLOCKED_EXTERNAL_ACCESS**：真实供应商结算账单与采购成本无法取得，未做逐渠道真实账单核对。
+- **BLOCKED_CREDENTIALS**：本次未使用真实上游密钥做任何写操作；浏览器逐卡片（348 卡片 × 11 渠道）数值验收 `NOT_EXECUTED`。
+- **IMPLEMENTED_NOT_VERIFIED**：同步摘要 API 与前端展示已完成代码与构建验证，未在真实浏览器逐项核对展示内容。
+- **PARTIALLY_IMPLEMENTED / NEEDS_AUTHORIZATION**：事务级 CAS 完全接入需要重构 option 存储并发模型，属高风险跨模块改动，未经授权未执行。
+- 全量门禁与 QE 证据批次未运行；按 UAP 纪律它们属于里程碑门禁，不是逐改动门禁。
+- 状态总口径维持 `PARTIALLY_VERIFIED`，不报最终成功。
+
+---
+
+## 主线会话补充记录（2026-12-01 19:45–19:52，HEAD `26752b9d4`）
+
+> 本节由主线会话追加，记录上文（19:06–19:45 快照）之后落地并推送的 3 个提交，并对两处已过时表述做更正。上文归属为并行会话视角，其记载的 gated 解析器即本报告第 173 行所指文件；主线会话负责将身份准入模块接入生产链并补齐版本/水位保护。
+
+### 补充基线
+
+| 项目 | 实测值 |
+|---|---|
+| 本节起始 HEAD | `03cbc72b4`（主线提交 `fix(pricing): gate models.dev official prices by provider identity`，4 文件 594 行，已推送） |
+| 本节结束 HEAD | `26752b9d4`（`git ls-remote origin` 校验本地=远程一致） |
+| 工作区 | 并发会话新增 LiteLLM 准入、同步摘要 API/前端等文件仍为未提交 WIP，全部原样保留；主线提交仅含自己的文件，未混入 |
+
+### 主线新增提交（均已推送 origin/main）
+
+| 提交 | 修复 | 生产代码 | 回归测试 |
+|---|---|---|---|
+| `03cbc72b4` | 孤立身份模块接入生产链 | `service/modelsdev_official_gate.go`（gated 解析：精确注册表+doc 域名证据、模型家族原厂校验、无官方返回 `OFFICIAL_PROVIDER_NOT_FOUND`、禁止最低价回填、多官方确定性选取）；`service/vendor_official_pricing.go` 的 `aggregatedPricingSources[0].fetch` 指向 gated 版本 | 9 用例（转售商压价/名称相似/云托管/更完整第三方维度/非法价/多官方/生产 fetch 端到端守卫）+ 绿灯 |
+| `e8b6bfd7a` | 根因#7 版本 CAS（旧任务晚到覆盖） | `service/uterroute_pricing_version.go`：`PricingVersionCandidate.BaseVersion` + `durableActiveVersion()` 事务内 CAS；CAS 冲突不 markFailed（保留 ACTIVE，避免健康渠道被置为无版本）；`service/uterroute_pricing_version_commit.go` 唯一生产构造点填入 BaseVersion | `TestRound2PricingVersionRejectsStaleBaseVersion`（红灯→绿灯）+ Round2 全套 + UterRoute 全链路 |
+| `26752b9d4` | 根因#6 审核落库失败推进水位 | `service/generic_upstream_pricing.go`：`shouldAdvanceSyncStateAfterReview(reviewErr)` 仅在审核条目成功持久化时推进水位，失败走 backoff 重试；同步结果记录 reviewErr 而非 nil | `TestShouldAdvanceSyncStateAfterReview`（红灯→绿灯）+ 完整 `go test ./service` |
+
+### 对上文两处表述的更正
+
+1. **基线 HEAD**：上文第 152 行写的 `03cbc72b4` 是 19:39 快照；本节结束 HEAD 为 `26752b9d4`。
+2. **第 211 行「价格冲突/版本保护：生产未接入」已部分过时**：UterRoute 主路径现已有事务内 BaseVersion CAS（`e8b6bfd7a`），`IMPLEMENTED_AND_VERIFIED`；但 `CommitPricingSyncWithIdentity` 在 Uter.api 路径的完全原子化仍需重构 option 存储并发模型，维持 `NEEDS_AUTHORIZATION`。二者不矛盾：前者防「旧任务晚到覆盖新价」，后者是「价格写入与身份记录的跨 option 原子性」。
+
+### 主线门禁实测（真实命令 + 退出码）
+
+| 命令 | 结果 |
+|---|---|
+| `GOWORK=off go test ./service -run 'TestModelsDevGate_\|TestOfficialProviderClassification_\|TestAggregatedModelsDevFetchIsGated' -count=1` | `ok`，EXIT=0 |
+| `GOWORK=off go test ./service -run 'TestRound2PricingVersion' -count=1` | `ok`，EXIT=0 |
+| `GOWORK=off go test ./service -run 'UterRoute\|PricingVersion\|Saleprice\|SalePrice\|CatalogBinding\|CommitUterRoute' -count=1` | `ok`，EXIT=0 |
+| `GOWORK=off go test ./service -count=1` | `ok`，39.315s，EXIT=0 |
+| `GOWORK=off go test ./controller -run 'OfficialPrice\|PricingSource\|OverlayChannel\|ResolveOfficial' -count=1` | `ok`，EXIT=0 |
+| `GOWORK=off go test ./model -run 'Pricing\|Billing\|Snapshot' -count=1` | `ok`，EXIT=0 |
+| `gofmt -l`（本次全部文件）/ `GOWORK=off go vet ./service` | 无输出，EXIT=0 |
+
+### 本轮逐章状态更新（仅列有变化者）
+
+| 章节 | 状态 | 依据 |
+|---|---|---|
+| 二 来源优先级与准入 | IMPLEMENTED_AND_VERIFIED | gated 生产fetch + 9 用例；官网 P0→aggregated→preset→channel first-wins 经 controller 测试 |
+| 三 Models.dev 官方准入 | IMPLEMENTED_AND_VERIFIED | 精确注册表+域名证据+家族原厂校验接入生产；无回退第三方 |
+| 四 官网最高真实性 | IMPLEMENTED_AND_VERIFIED | `resolveOfficialPrices` 合并顺序 + Gemini 生效日期价修复（前序，热区文件） |
+| 五 LiteLLM 隔离/跨池 | IMPLEMENTED_AND_VERIFIED | `vendor_official_pricing_parsers.go:848 litellmOfficialSourceEligible` + 6 组对抗测试（并行会话产物，工作区核验存在） |
+| 六 冲突与版本保护 | IMPLEMENTED_AND_VERIFIED（UterRoute）/ NEEDS_AUTHORIZATION（Uter.api 完全原子化） | `e8b6bfd7a` |
+| 七 统一同步与水位 | PARTIALLY_VERIFIED | `26752b9d4` 水位修复；完全事务化 NEEDS_AUTHORIZATION |
+| 九 计费快照不可变 | PARTIALLY_VERIFIED | `BillingPriceSnapshot` `OnConflict DoNothing` + 终态 CAS，未改计费代码 |
+| 十 定价页逐卡片 | PARTIALLY_VERIFIED | 348 卡片审计：价格/维度/折扣/角标相关检查全 PASS；78 个 FAIL 全为 logo 降级（热区，本轮不改）；18:12 官网实时取证见 `docs/audit/evidence/pricing/OFFICIAL-PRICE-PRIORITY-VERIFY.json` |
+| 十四 独立验证 | BLOCKED_EXTERNAL_ACCESS（本环境网络不可用） | 前序阶段已完成官网/Models.dev/LiteLLM 实时取证并落盘；本会话 `curl models.dev` 失败，未虚构新证据 |
+
+### 本轮仍未解决 / BLOCKED
+
+- **热区文件（并行会话活跃修改，本轮完全避开）**：`model/pricing.go`（根因#3 渠道名 key、#4 channelPricePreferred 跨单位比较）、`controller/channel.go`、`service/channel_batch_pricing.go`、`service/vendor_official_pricing_parsers.go`（前序 Gemini/LiteLLM 改动）、`web/src/features/{pricing,channels,system-settings}/*`。这些文件内的根因保持原状，未擅自改动。
+- **NEEDS_AUTHORIZATION**：`CommitPricingSyncWithIdentity` 在 Uter.api 路径的完全原子化，涉及 option 存储并发模型重构 + 生产计费写路径。
+- **BLOCKED_EXTERNAL_ACCESS**：本会话网络不可用，未做新的外部价格取证；依赖前序阶段落盘的证据，不虚构。
+- **BLOCKED_CREDENTIALS / NOT_EXECUTED**：真实供应商结算账单核对、逐渠道真实报价核验、全量浏览器逐卡片复验（348 卡片数值审计为前序快照）。
+- 状态总口径维持 `PARTIALLY_VERIFIED`。
