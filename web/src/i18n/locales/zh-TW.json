@@ -8783,6 +8783,7 @@
     "Automatic update completed": "自動更新已完成",
     "Failed to run automatic update": "自動更新執行失敗",
     "Every created group channel checks upstream model changes and syncs them automatically. Sale prices stay exactly as configured in Configure prices; automatic updates only refresh upstream catalog and price data.": "每個建立的群組渠道都會檢查上游模型變更並自動同步。售價嚴格保持在「設定價格」中設定的值；自動更新只重新整理上游目錄與價格資料。",
+    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "預設「跟手動選擇保持一致」是絕對邊界：上游新增或下線的模型只暫存待人工確認，自動更新只刷新已選模型的價格與狀態。在「大模型數量」中選擇「跟上游渠道保持一致」後，自動更新與定時任務才會按上游清單增刪模型。售價仍按「設定價格」中儲存的規則計算，手工錄入的價格不會被覆蓋。",
     "Prices are fetched from the Uter Route catalog": "價格從 Uter Route 目錄擷取",
     "Prices are fetched from the Uter API catalog": "價格從 Uter API 目錄擷取",
     "This channel exposes machine-readable upstream prices. Fetch the catalog and compare official and channel prices here.": "該渠道提供機器可讀的上游價格。可在此擷取目錄並比對官方價與渠道價。",
@@ -9001,15 +9002,6 @@
     "Failed step: {{step}}": "失败步骤：{{step}}",
     "Failed to save the upstream billing group": "儲存上游收費分組失敗",
     "Changing the group rebinds this channel to that upstream billing group on save.": "變更分組會在儲存時將此渠道重新綁定到對應的上游收費分組。",
-    "USD / Mtok": "USD / Mtok",
-    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model sync to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "預設「跟手動選擇保持一致」是絕對邊界：上游新增或下線的模型只暫存待人工確認，自動更新只刷新已選模型的價格與狀態。在「大模型數量」中選擇「跟上游渠道保持一致」後，自動更新與定時任務才會按上游清單增刪模型。售價仍按「設定價格」中儲存的規則計算，手工錄入的價格不會被覆蓋。",
-    "Last sync": "上次同步",
-    "Model sync": "大模型同步",
-    "Models added": "新增模型",
-    "Models removed": "移除模型",
-    "No price changes recorded": "暫無價格變更記錄",
-    "No sync records yet": "暫無同步記錄",
-    "Pricing version": "價格版本",
-    "Update settings": "更新設定"
+    "USD / Mtok": "USD / Mtok"
   }
 }

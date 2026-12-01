@@ -8783,6 +8783,7 @@
     "Automatic update completed": "Автоматическое обновление завершено",
     "Failed to run automatic update": "Не удалось выполнить автоматическое обновление",
     "Every created group channel checks upstream model changes and syncs them automatically. Sale prices stay exactly as configured in Configure prices; automatic updates only refresh upstream catalog and price data.": "Каждый созданный групповой канал проверяет изменения моделей у провайдера и синхронизирует их автоматически. Цены продажи остаются ровно такими, какими заданы в «Настроить цены»; автообновление обновляет только каталог и данные о ценах.",
+    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "По умолчанию ручной выбор является строгой границей: обнаруженные вышестоящие модели только подготавливаются к проверке, а обновляются только цены и статусы выбранных моделей. Выберите «Синхронизировать с апстримом» в «Количество моделей», чтобы автоматические обновления добавляли и удаляли модели согласно списку апстрима. Цены продажи определяются правилом, сохранённым в «Настройке цен»; введённые вручную цены сохраняются.",
     "Prices are fetched from the Uter Route catalog": "Цены загружаются из каталога Uter Route",
     "Prices are fetched from the Uter API catalog": "Цены загружаются из каталога Uter API",
     "This channel exposes machine-readable upstream prices. Fetch the catalog and compare official and channel prices here.": "Этот канал публикует цены поставщика в машиночитаемом виде. Здесь можно загрузить каталог и сравнить официальные цены и цены канала.",
@@ -9001,15 +9002,6 @@
     "Failed step: {{step}}": "Неудавшийся шаг: {{step}}",
     "Failed to save the upstream billing group": "Не удалось сохранить вышестоящую тарифную группу",
     "Changing the group rebinds this channel to that upstream billing group on save.": "Изменение группы привяжет этот канал к указанной вышестоящей тарифной группе при сохранении.",
-    "USD / Mtok": "USD / Mtok",
-    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model sync to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "По умолчанию ручной выбор является строгой границей: обнаруженные вышестоящие модели только подготавливаются к проверке, а обновляются только цены и статусы выбранных моделей. Выберите «Синхронизировать с апстримом» в «Количество моделей», чтобы автоматические обновления добавляли и удаляли модели согласно списку апстрима. Цены продажи определяются правилом, сохранённым в «Настройке цен»; введённые вручную цены сохраняются.",
-    "Last sync": "Last sync",
-    "Model sync": "Model sync",
-    "Models added": "Models added",
-    "Models removed": "Models removed",
-    "No price changes recorded": "No price changes recorded",
-    "No sync records yet": "No sync records yet",
-    "Pricing version": "Pricing version",
-    "Update settings": "Update settings"
+    "USD / Mtok": "USD / Mtok"
   }
 }

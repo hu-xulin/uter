@@ -8783,6 +8783,7 @@
     "Automatic update completed": "自動更新が完了しました",
     "Failed to run automatic update": "自動更新の実行に失敗しました",
     "Every created group channel checks upstream model changes and syncs them automatically. Sale prices stay exactly as configured in Configure prices; automatic updates only refresh upstream catalog and price data.": "作成された各グループチャネルは上流モデルの変更を確認し、自動同期します。販売価格は価格設定で設定した値のままです。自動更新は上流カタログと価格データのみを更新します。",
+    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "デフォルトでは手動選択が絶対的な境界です：上流で検出されたモデルはレビュー待ちとして保持され、選択済みモデルの価格と状態のみが更新されます。「モデル数」で「上流と同期」を選択すると、自動アップデートと定期タスクが上流の一覧に合わせてモデルを追加・削除します。販売価格は「価格設定」に保存されたルールに従い、手動入力した価格は保持されます。",
     "Prices are fetched from the Uter Route catalog": "価格は Uter Route カタログから取得されます",
     "Prices are fetched from the Uter API catalog": "価格は Uter API カタログから取得されます",
     "This channel exposes machine-readable upstream prices. Fetch the catalog and compare official and channel prices here.": "このチャネルは上流の価格を機械可読形式で公開しています。ここでカタログを取得し、公式価格とチャネル価格を比較できます。",
@@ -9001,15 +9002,6 @@
     "Failed step: {{step}}": "失敗した手順: {{step}}",
     "Failed to save the upstream billing group": "上流の課金グループを保存できませんでした",
     "Changing the group rebinds this channel to that upstream billing group on save.": "グループを変更すると、保存時にこのチャネルがその上流課金グループに再バインドされます。",
-    "USD / Mtok": "USD / Mtok",
-    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model sync to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "デフォルトでは手動選択が絶対的な境界です：上流で検出されたモデルはレビュー待ちとして保持され、選択済みモデルの価格と状態のみが更新されます。「モデル数」で「上流と同期」を選択すると、自動アップデートと定期タスクが上流の一覧に合わせてモデルを追加・削除します。販売価格は「価格設定」に保存されたルールに従い、手動入力した価格は保持されます。",
-    "Last sync": "Last sync",
-    "Model sync": "Model sync",
-    "Models added": "Models added",
-    "Models removed": "Models removed",
-    "No price changes recorded": "No price changes recorded",
-    "No sync records yet": "No sync records yet",
-    "Pricing version": "Pricing version",
-    "Update settings": "Update settings"
+    "USD / Mtok": "USD / Mtok"
   }
 }
