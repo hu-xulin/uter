@@ -399,6 +399,7 @@ func migrateDB() error {
 		&ChannelPricingHistory{},
 		&ChannelPricingReview{},
 		&BillingPriceSnapshot{},
+		&BillingSnapshotAnomaly{},
 		&BillingCostBreakdown{},
 		&BillingFinancialLedger{},
 		&BillingExchangeRate{},

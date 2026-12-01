@@ -187,10 +187,28 @@ func updateTaskPriceSnapshotSettlement(task *model.Task, pre, settled int64, usa
 	}
 	snapshot, snapErr := model.GetBillingPriceSnapshot(requestID, task.TaskID, modelName)
 	if snapErr != nil {
-		// 历史任务或未落凭证的请求：没有可记的财务流水，不是错误。
-		if !errors.Is(snapErr, gorm.ErrRecordNotFound) {
-			common.SysError(common.LogText("load task billing snapshot for financials failed: task=%s model=%s: %s", task.TaskID, modelName, snapErr.Error()))
+		if errors.Is(snapErr, gorm.ErrRecordNotFound) {
+			// A known write failure already has a durable incident; do not
+			// relabel it as legacy. Otherwise mark the absence explicitly so
+			// reconciliation can see that no contract was fabricated.
+			known, checkErr := model.HasBillingSnapshotAnomaly(requestID, task.TaskID, model.BillingSnapshotAnomalyWriteFailed)
+			if checkErr != nil {
+				common.SysError(common.LogText("check billing snapshot anomaly failed: task=%s model=%s: %s", task.TaskID, modelName, checkErr.Error()))
+			} else if !known {
+				anomalyErr := model.SaveBillingSnapshotAnomaly(model.BillingSnapshotAnomaly{
+					RequestId: requestID,
+					TaskId:    task.TaskID,
+					ModelName: modelName,
+					Reason:    model.BillingSnapshotAnomalyLegacyMissing,
+					Detail:    "settled task has no immutable price contract",
+				})
+				if anomalyErr != nil {
+					common.SysError(common.LogText("persist legacy billing snapshot anomaly failed: task=%s model=%s: %s", task.TaskID, modelName, anomalyErr.Error()))
+				}
+			}
+			return
 		}
+		common.SysError(common.LogText("load task billing snapshot for financials failed: task=%s model=%s: %s", task.TaskID, modelName, snapErr.Error()))
 		return
 	}
 	saleQuota := settled

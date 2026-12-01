@@ -21,6 +21,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -109,11 +110,99 @@ type BillingPriceSnapshot struct {
 
 func (BillingPriceSnapshot) TableName() string { return "billing_price_snapshots" }
 
+// Billing snapshot anomaly reasons. These are queryable accounting incidents;
+// a system log alone is not a durable voucher and must never be the only
+// record of a charged request without a price contract.
+const (
+	BillingSnapshotAnomalyWriteFailed   = "SNAPSHOT_WRITE_FAILED"
+	BillingSnapshotAnomalyLegacyMissing = "LEGACY_NO_SNAPSHOT"
+	BillingSnapshotAnomalySettleMissing = "SETTLEMENT_SNAPSHOT_MISSING"
+)
+
+// BillingSnapshotAnomaly records a missing or unwritable price voucher. It
+// never carries a fabricated contract: the only authoritative price contract
+// is BillingPriceSnapshot, written before the request moves money.
+type BillingSnapshotAnomaly struct {
+	Id        int64  `gorm:"primaryKey;autoIncrement"`
+	RequestId string `gorm:"size:64;index"`
+	TaskId    string `gorm:"size:64;index"`
+	ModelName string `gorm:"size:255;index"`
+	ChannelId int    `gorm:"index"`
+	Reason    string `gorm:"size:64;index"`
+	Detail    string `gorm:"type:text"`
+	CreatedAt int64  `gorm:"index"`
+}
+
+func (BillingSnapshotAnomaly) TableName() string { return "billing_snapshot_anomalies" }
+
+func SaveBillingSnapshotAnomaly(anomaly BillingSnapshotAnomaly) error {
+	if DB == nil {
+		return errors.New("billing snapshot anomaly database is unavailable")
+	}
+	if anomaly.RequestId == "" && anomaly.TaskId == "" {
+		return errors.New("billing snapshot anomaly needs a request or task identity")
+	}
+	if anomaly.CreatedAt == 0 {
+		anomaly.CreatedAt = time.Now().Unix()
+	}
+	return DB.Create(&anomaly).Error
+}
+
+func ListBillingSnapshotAnomalies(limit int) ([]BillingSnapshotAnomaly, error) {
+	if DB == nil {
+		return nil, errors.New("billing snapshot anomaly database is unavailable")
+	}
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	var rows []BillingSnapshotAnomaly
+	err := DB.Order("id desc").Limit(limit).Find(&rows).Error
+	return rows, err
+}
+
+// HasBillingSnapshotAnomaly reports whether an incident of this reason is
+// already recorded for the request/task, so a later settlement callback does
+// not mislabel a known write failure as a legacy request.
+func HasBillingSnapshotAnomaly(requestId, taskId, reason string) (bool, error) {
+	if DB == nil {
+		return false, errors.New("billing snapshot anomaly database is unavailable")
+	}
+	var count int64
+	err := DB.Model(&BillingSnapshotAnomaly{}).
+		Where("request_id = ? AND task_id = ? AND reason = ?", requestId, taskId, reason).
+		Count(&count).Error
+	return count > 0, err
+}
+
 // SaveBillingPriceSnapshot inserts one snapshot. A duplicate identity (retry,
 // duplicate callback) is ignored so the first record stays authoritative.
 func SaveBillingPriceSnapshot(snapshot BillingPriceSnapshot) error {
 	if DB == nil || snapshot.ModelName == "" {
 		return nil
+	}
+	if snapshot.CreatedAt == 0 {
+		snapshot.CreatedAt = time.Now().Unix()
+	}
+	return DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&snapshot).Error
+}
+
+// SaveBillingPriceSnapshotForCharge is the strict entry point for a charged
+// request. Unlike the permissive legacy helper, incomplete input and an
+// unavailable database are errors: a new charge must not move money without a
+// durable price contract. Duplicate identities remain idempotent (first write
+// wins) so retries and duplicate callbacks cannot rewrite history.
+func SaveBillingPriceSnapshotForCharge(snapshot BillingPriceSnapshot) error {
+	if DB == nil {
+		return errors.New("billing snapshot database is unavailable")
+	}
+	if strings.TrimSpace(snapshot.RequestId) == "" {
+		return errors.New("billing snapshot requires a request ID")
+	}
+	if strings.TrimSpace(snapshot.ModelName) == "" {
+		return errors.New("billing snapshot requires a model name")
+	}
+	if strings.TrimSpace(snapshot.PriceContract) == "" {
+		return errors.New("billing snapshot requires a price contract")
 	}
 	if snapshot.CreatedAt == 0 {
 		snapshot.CreatedAt = time.Now().Unix()

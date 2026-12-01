@@ -197,7 +197,7 @@ func billingSnapshotUsage(info *relaycommon.RelayInfo) string {
 func saveBillingPriceSnapshotWithRetry(row model.BillingPriceSnapshot) error {
 	var err error
 	for attempt := range billingSnapshotWriteAttempts {
-		if err = model.SaveBillingPriceSnapshot(row); err == nil {
+		if err = model.SaveBillingPriceSnapshotForCharge(row); err == nil {
 			return nil
 		}
 		if attempt < billingSnapshotWriteAttempts-1 {
@@ -217,6 +217,20 @@ func markBillingSnapshotError(other *model.LogOther, info *relaycommon.RelayInfo
 	if other != nil {
 		other.SetAdmin("billing_snapshot_error", err.Error())
 		other.SetAdmin("billing_snapshot_request_id", info.RequestId)
+	}
+	// The bill-level marker helps a support agent; the anomaly table is the
+	// queryable accounting incident used by reconciliation. A log line alone
+	// is not a durable voucher and must never be the only evidence.
+	anomalyErr := model.SaveBillingSnapshotAnomaly(model.BillingSnapshotAnomaly{
+		RequestId: info.RequestId,
+		TaskId:    taskIDForLog(info),
+		ModelName: info.GetBillingModelName(),
+		ChannelId: info.GetChannelID(),
+		Reason:    model.BillingSnapshotAnomalyWriteFailed,
+		Detail:    err.Error(),
+	})
+	if anomalyErr != nil {
+		common.SysError(common.LogText("persist billing snapshot anomaly failed: request=%s: %s", info.RequestId, anomalyErr.Error()))
 	}
 }
 
