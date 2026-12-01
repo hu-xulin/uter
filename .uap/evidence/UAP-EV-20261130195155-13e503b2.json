@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130195155-13e503b2",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T19:51:55.455Z",
+  "started_at": "2026-11-30T19:51:55.455Z",
+  "finished_at": "2026-11-30T19:51:55.455Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130192639-a4e06ab3",
+    "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+    "worktree_fingerprint": "00ce9da1fb5b40f29f6e5e085205b70ea1d24f3b16116f0d4d17982d6b1b8c9a",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130192639-a4e06ab3",
+  "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+  "worktree_fingerprint": "00ce9da1fb5b40f29f6e5e085205b70ea1d24f3b16116f0d4d17982d6b1b8c9a",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate quality.engineering_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"quality.engineering_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "quality.engineering_integrity 实检: review_engine=PASS(动态 import .uap/engines/code-review/index.mjs 并调用 health(): health().ok=true); test_engine=PASS(动态 import .uap/engines/testing/index.mjs 并调用 health(): health().ok=true); repair_engine=PASS(动态 import .uap/engines/auto-repair/index.mjs 并调用 health(): health().ok=true); gates=PASS(动态 import .uap/engines/testing/index.mjs 并调用 health(): health().ok=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 3034 个 | 4 个引擎均动态 import 且 health().ok===true",
+  "content_hash": "02c4adecf18adfdb644ac9e365f865b7161c3e5272c322c7a8be2e32dc19fd14"
+}

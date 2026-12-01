@@ -26,8 +26,8 @@ policy:
   empty_evidence_files: forbidden
 
 # The 13 mandated execution batches. `specs` are the repo's OWN registered
-# specification IDs (definitions are not renamed). Every one of the 32 specs
-# appears in exactly one batch so all 538 requirements are covered.
+# specification IDs (definitions are not renamed). Every one of the 35 specs
+# appears in exactly one batch so all 594 requirements are covered.
 batches:
   - id: uap_foundation
     name: UAP Foundation
@@ -67,7 +67,7 @@ batches:
     probes: [reg.agents, reg.workflows, runtime.workflows, runtime.doctor, runtime.repair, policy.runtime-deny]
   - id: quality_engineering
     name: Quality Engineering
-    specs: [UAP-05-001, UAP-05-002, UAP-05-003, UAP-05-004]
+    specs: [UAP-05-001, UAP-05-002, UAP-05-003, UAP-05-004, UAP-05-005, UAP-05-006, UAP-05-007]
     probes: [runtime.uap-tests, runtime.validators, runtime.repair, go.refund-integrity, go.payment-sandbox, web.unit, card.visual, card.security]
   - id: security_and_reliability
     name: Security & Reliability
@@ -150,7 +150,7 @@ keyword_rules:
   - keyword: 依赖
     probes: [go.build, go.vet]
 
-# NOT_APPLICABLE is deliberately EMPTY by default. These 32 governance specs
+# NOT_APPLICABLE is deliberately EMPTY by default. These 35 governance specs
 # describe the UAP platform itself, so every statement is in scope. Any future
 # N/A must list requirement_id + reason + basis + approving validator here.
 not_applicable_rules: []
@@ -925,6 +925,2361 @@ behavior_probes:
         forbid_output: []
         requirement_id: UAP-00-003-ACC-004
         behavior: '敏感信息不进普通日志：redact 对真实 token/密码串做脱敏'
+      - name: 'req.UAP-00-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-00-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-REQ-002'
+        required_output: ['REQ_ASSERT UAP-00-001-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-00-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-REQ-004'
+        required_output: ['REQ_ASSERT UAP-00-001-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-REQ-006'
+        required_output: ['REQ_ASSERT UAP-00-001-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-00-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-REQ-011'
+        required_output: ['REQ_ASSERT UAP-00-001-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-REQ-012'
+        required_output: ['REQ_ASSERT UAP-00-001-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-ACC-001'
+        required_output: ['REQ_ASSERT UAP-00-001-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-ACC-002'
+        required_output: ['REQ_ASSERT UAP-00-001-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-00-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-001-ACC-006'
+        required_output: ['REQ_ASSERT UAP-00-001-ACC-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-001-ACC-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-002-REQ-007'
+        required_output: ['REQ_ASSERT UAP-00-002-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-002-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-002-REQ-009'
+        required_output: ['REQ_ASSERT UAP-00-002-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-002-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-002-REQ-015'
+        required_output: ['REQ_ASSERT UAP-00-002-REQ-015 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-002-REQ-015
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-002-ACC-002'
+        required_output: ['REQ_ASSERT UAP-00-002-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-002-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-003-REQ-008'
+        required_output: ['REQ_ASSERT UAP-00-003-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-003-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-003-REQ-009'
+        required_output: ['REQ_ASSERT UAP-00-003-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-003-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-003-REQ-012'
+        required_output: ['REQ_ASSERT UAP-00-003-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-003-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-00-004-REQ-009'
+        required_output: ['REQ_ASSERT UAP-00-004-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-00-004-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-002'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-004'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-005'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-006'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-007'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-009'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-010'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-011'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-REQ-012'
+        required_output: ['REQ_ASSERT UAP-01-001-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-ACC-001'
+        required_output: ['REQ_ASSERT UAP-01-001-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-ACC-002'
+        required_output: ['REQ_ASSERT UAP-01-001-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-01-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-001'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-002'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-003'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-004'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-005'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-006'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-007'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-008'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-009'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-010'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-011'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-REQ-012'
+        required_output: ['REQ_ASSERT UAP-01-002-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-ACC-001'
+        required_output: ['REQ_ASSERT UAP-01-002-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-ACC-002'
+        required_output: ['REQ_ASSERT UAP-01-002-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-ACC-003'
+        required_output: ['REQ_ASSERT UAP-01-002-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-ACC-004'
+        required_output: ['REQ_ASSERT UAP-01-002-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-002-ACC-005'
+        required_output: ['REQ_ASSERT UAP-01-002-ACC-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-002-ACC-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-REQ-001'
+        required_output: ['REQ_ASSERT UAP-01-003-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-REQ-002'
+        required_output: ['REQ_ASSERT UAP-01-003-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-REQ-003'
+        required_output: ['REQ_ASSERT UAP-01-003-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-REQ-004'
+        required_output: ['REQ_ASSERT UAP-01-003-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-REQ-005'
+        required_output: ['REQ_ASSERT UAP-01-003-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-REQ-006'
+        required_output: ['REQ_ASSERT UAP-01-003-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-REQ-007'
+        required_output: ['REQ_ASSERT UAP-01-003-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-REQ-010'
+        required_output: ['REQ_ASSERT UAP-01-003-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-REQ-012'
+        required_output: ['REQ_ASSERT UAP-01-003-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-ACC-001'
+        required_output: ['REQ_ASSERT UAP-01-003-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-ACC-002'
+        required_output: ['REQ_ASSERT UAP-01-003-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-ACC-003'
+        required_output: ['REQ_ASSERT UAP-01-003-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-01-003-ACC-004'
+        required_output: ['REQ_ASSERT UAP-01-003-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-01-003-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-002'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-004'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-005'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-006'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-007'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-009'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-010'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-011'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-REQ-012'
+        required_output: ['REQ_ASSERT UAP-02-001-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-ACC-001'
+        required_output: ['REQ_ASSERT UAP-02-001-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-ACC-002'
+        required_output: ['REQ_ASSERT UAP-02-001-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-02-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-001-ACC-004'
+        required_output: ['REQ_ASSERT UAP-02-001-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-001-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-REQ-001'
+        required_output: ['REQ_ASSERT UAP-02-002-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-REQ-004'
+        required_output: ['REQ_ASSERT UAP-02-002-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-REQ-007'
+        required_output: ['REQ_ASSERT UAP-02-002-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-REQ-010'
+        required_output: ['REQ_ASSERT UAP-02-002-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-REQ-011'
+        required_output: ['REQ_ASSERT UAP-02-002-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-REQ-012'
+        required_output: ['REQ_ASSERT UAP-02-002-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-REQ-013'
+        required_output: ['REQ_ASSERT UAP-02-002-REQ-013 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-REQ-013
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-REQ-014'
+        required_output: ['REQ_ASSERT UAP-02-002-REQ-014 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-REQ-014
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-ACC-001'
+        required_output: ['REQ_ASSERT UAP-02-002-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-ACC-003'
+        required_output: ['REQ_ASSERT UAP-02-002-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-002-ACC-004'
+        required_output: ['REQ_ASSERT UAP-02-002-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-002-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-001'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-002'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-003'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-004'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-005'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-006'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-007'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-008'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-009'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-REQ-010'
+        required_output: ['REQ_ASSERT UAP-02-003-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-ACC-001'
+        required_output: ['REQ_ASSERT UAP-02-003-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-ACC-002'
+        required_output: ['REQ_ASSERT UAP-02-003-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-02-003-ACC-003'
+        required_output: ['REQ_ASSERT UAP-02-003-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-02-003-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-03-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-03-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-REQ-005'
+        required_output: ['REQ_ASSERT UAP-03-001-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-REQ-006'
+        required_output: ['REQ_ASSERT UAP-03-001-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-REQ-007'
+        required_output: ['REQ_ASSERT UAP-03-001-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-03-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-REQ-009'
+        required_output: ['REQ_ASSERT UAP-03-001-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-REQ-010'
+        required_output: ['REQ_ASSERT UAP-03-001-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-03-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-001-ACC-004'
+        required_output: ['REQ_ASSERT UAP-03-001-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-001-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-REQ-001'
+        required_output: ['REQ_ASSERT UAP-03-002-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-REQ-002'
+        required_output: ['REQ_ASSERT UAP-03-002-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-REQ-004'
+        required_output: ['REQ_ASSERT UAP-03-002-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-REQ-005'
+        required_output: ['REQ_ASSERT UAP-03-002-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-REQ-006'
+        required_output: ['REQ_ASSERT UAP-03-002-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-REQ-007'
+        required_output: ['REQ_ASSERT UAP-03-002-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-REQ-008'
+        required_output: ['REQ_ASSERT UAP-03-002-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-REQ-009'
+        required_output: ['REQ_ASSERT UAP-03-002-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-REQ-010'
+        required_output: ['REQ_ASSERT UAP-03-002-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-ACC-001'
+        required_output: ['REQ_ASSERT UAP-03-002-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-ACC-002'
+        required_output: ['REQ_ASSERT UAP-03-002-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-ACC-003'
+        required_output: ['REQ_ASSERT UAP-03-002-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-002-ACC-004'
+        required_output: ['REQ_ASSERT UAP-03-002-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-002-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-REQ-001'
+        required_output: ['REQ_ASSERT UAP-03-003-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-REQ-002'
+        required_output: ['REQ_ASSERT UAP-03-003-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-REQ-003'
+        required_output: ['REQ_ASSERT UAP-03-003-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-REQ-006'
+        required_output: ['REQ_ASSERT UAP-03-003-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-REQ-007'
+        required_output: ['REQ_ASSERT UAP-03-003-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-REQ-011'
+        required_output: ['REQ_ASSERT UAP-03-003-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-REQ-012'
+        required_output: ['REQ_ASSERT UAP-03-003-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-ACC-001'
+        required_output: ['REQ_ASSERT UAP-03-003-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-ACC-003'
+        required_output: ['REQ_ASSERT UAP-03-003-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-003-ACC-004'
+        required_output: ['REQ_ASSERT UAP-03-003-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-003-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-004-REQ-002'
+        required_output: ['REQ_ASSERT UAP-03-004-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-004-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-004-REQ-007'
+        required_output: ['REQ_ASSERT UAP-03-004-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-004-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-004-ACC-003'
+        required_output: ['REQ_ASSERT UAP-03-004-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-004-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-03-004-ACC-004'
+        required_output: ['REQ_ASSERT UAP-03-004-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-03-004-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-002'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-004'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-005'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-006'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-007'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-009'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-010'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-011'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-REQ-012'
+        required_output: ['REQ_ASSERT UAP-04-001-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-ACC-001'
+        required_output: ['REQ_ASSERT UAP-04-001-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-ACC-002'
+        required_output: ['REQ_ASSERT UAP-04-001-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-04-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-ACC-004'
+        required_output: ['REQ_ASSERT UAP-04-001-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-001-ACC-005'
+        required_output: ['REQ_ASSERT UAP-04-001-ACC-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-001-ACC-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-001'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-002'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-003'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-004'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-005'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-006'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-007'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-008'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-009'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-010'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-011'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-REQ-012'
+        required_output: ['REQ_ASSERT UAP-04-002-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-ACC-001'
+        required_output: ['REQ_ASSERT UAP-04-002-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-ACC-002'
+        required_output: ['REQ_ASSERT UAP-04-002-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-ACC-003'
+        required_output: ['REQ_ASSERT UAP-04-002-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-002-ACC-004'
+        required_output: ['REQ_ASSERT UAP-04-002-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-002-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-001'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-002'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-003'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-004'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-005'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-006'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-007'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-008'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-009'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-010'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-011'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-REQ-012'
+        required_output: ['REQ_ASSERT UAP-04-003-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-ACC-001'
+        required_output: ['REQ_ASSERT UAP-04-003-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-ACC-002'
+        required_output: ['REQ_ASSERT UAP-04-003-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-ACC-003'
+        required_output: ['REQ_ASSERT UAP-04-003-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-04-003-ACC-004'
+        required_output: ['REQ_ASSERT UAP-04-003-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-04-003-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-002'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-004'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-005'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-006'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-007'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-009'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-REQ-012'
+        required_output: ['REQ_ASSERT UAP-05-001-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-ACC-001'
+        required_output: ['REQ_ASSERT UAP-05-001-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-ACC-002'
+        required_output: ['REQ_ASSERT UAP-05-001-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-05-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-001-ACC-004'
+        required_output: ['REQ_ASSERT UAP-05-001-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-001-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-REQ-001'
+        required_output: ['REQ_ASSERT UAP-05-002-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-REQ-002'
+        required_output: ['REQ_ASSERT UAP-05-002-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-REQ-003'
+        required_output: ['REQ_ASSERT UAP-05-002-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-REQ-004'
+        required_output: ['REQ_ASSERT UAP-05-002-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-REQ-005'
+        required_output: ['REQ_ASSERT UAP-05-002-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-REQ-006'
+        required_output: ['REQ_ASSERT UAP-05-002-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-REQ-008'
+        required_output: ['REQ_ASSERT UAP-05-002-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-REQ-009'
+        required_output: ['REQ_ASSERT UAP-05-002-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-ACC-001'
+        required_output: ['REQ_ASSERT UAP-05-002-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-ACC-002'
+        required_output: ['REQ_ASSERT UAP-05-002-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-002-ACC-004'
+        required_output: ['REQ_ASSERT UAP-05-002-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-002-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-001'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-002'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-003'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-004'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-005'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-006'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-007'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-008'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-009'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-010'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-012'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-013'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-013 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-013
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-REQ-014'
+        required_output: ['REQ_ASSERT UAP-05-003-REQ-014 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-REQ-014
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-ACC-001'
+        required_output: ['REQ_ASSERT UAP-05-003-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-ACC-002'
+        required_output: ['REQ_ASSERT UAP-05-003-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-ACC-003'
+        required_output: ['REQ_ASSERT UAP-05-003-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-003-ACC-004'
+        required_output: ['REQ_ASSERT UAP-05-003-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-003-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-001'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-002'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-003'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-004'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-005'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-006'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-007'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-008'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-009'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-010'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-011'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-REQ-012'
+        required_output: ['REQ_ASSERT UAP-05-004-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-ACC-001'
+        required_output: ['REQ_ASSERT UAP-05-004-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-ACC-002'
+        required_output: ['REQ_ASSERT UAP-05-004-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-004-ACC-003'
+        required_output: ['REQ_ASSERT UAP-05-004-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-004-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-002'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-004'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-005'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-006'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-007'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-009'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-010'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-011'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-012'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-REQ-013'
+        required_output: ['REQ_ASSERT UAP-06-001-REQ-013 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-REQ-013
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-ACC-001'
+        required_output: ['REQ_ASSERT UAP-06-001-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-ACC-002'
+        required_output: ['REQ_ASSERT UAP-06-001-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-06-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-001-ACC-004'
+        required_output: ['REQ_ASSERT UAP-06-001-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-001-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-001'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-002'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-003'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-004'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-005'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-006'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-007'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-009'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-014'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-014 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-014
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-REQ-018'
+        required_output: ['REQ_ASSERT UAP-06-002-REQ-018 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-REQ-018
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-ACC-001'
+        required_output: ['REQ_ASSERT UAP-06-002-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-ACC-002'
+        required_output: ['REQ_ASSERT UAP-06-002-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-ACC-003'
+        required_output: ['REQ_ASSERT UAP-06-002-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-ACC-004'
+        required_output: ['REQ_ASSERT UAP-06-002-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-ACC-005'
+        required_output: ['REQ_ASSERT UAP-06-002-ACC-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-ACC-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-002-ACC-006'
+        required_output: ['REQ_ASSERT UAP-06-002-ACC-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-002-ACC-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-001'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-002'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-003'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-004'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-005'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-006'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-007'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-008'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-009'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-010'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-011'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-REQ-012'
+        required_output: ['REQ_ASSERT UAP-06-003-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-ACC-001'
+        required_output: ['REQ_ASSERT UAP-06-003-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-ACC-002'
+        required_output: ['REQ_ASSERT UAP-06-003-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-ACC-003'
+        required_output: ['REQ_ASSERT UAP-06-003-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-06-003-ACC-004'
+        required_output: ['REQ_ASSERT UAP-06-003-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-06-003-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-002'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-004'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-005'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-006'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-007'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-009'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-010'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-011'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-REQ-012'
+        required_output: ['REQ_ASSERT UAP-07-001-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-ACC-001'
+        required_output: ['REQ_ASSERT UAP-07-001-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-ACC-002'
+        required_output: ['REQ_ASSERT UAP-07-001-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-07-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-001-ACC-004'
+        required_output: ['REQ_ASSERT UAP-07-001-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-001-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-001'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-002'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-003'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-004'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-005'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-006'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-007'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-008'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-009'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-010'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-011'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-REQ-012'
+        required_output: ['REQ_ASSERT UAP-07-002-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-ACC-001'
+        required_output: ['REQ_ASSERT UAP-07-002-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-ACC-002'
+        required_output: ['REQ_ASSERT UAP-07-002-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-ACC-003'
+        required_output: ['REQ_ASSERT UAP-07-002-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-002-ACC-004'
+        required_output: ['REQ_ASSERT UAP-07-002-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-002-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-001'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-002'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-003'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-004'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-005'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-006'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-007'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-008'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-009'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-010'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-011'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-REQ-012'
+        required_output: ['REQ_ASSERT UAP-07-003-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-ACC-001'
+        required_output: ['REQ_ASSERT UAP-07-003-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-ACC-002'
+        required_output: ['REQ_ASSERT UAP-07-003-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-ACC-003'
+        required_output: ['REQ_ASSERT UAP-07-003-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-07-003-ACC-004'
+        required_output: ['REQ_ASSERT UAP-07-003-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-07-003-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-002'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-004'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-005'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-007'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-009'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-011'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-REQ-012'
+        required_output: ['REQ_ASSERT UAP-08-001-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-ACC-001'
+        required_output: ['REQ_ASSERT UAP-08-001-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-ACC-002'
+        required_output: ['REQ_ASSERT UAP-08-001-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-08-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-001'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-002'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-003'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-004'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-005'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-006'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-007'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-008'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-011'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-REQ-012'
+        required_output: ['REQ_ASSERT UAP-08-002-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-ACC-001'
+        required_output: ['REQ_ASSERT UAP-08-002-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-ACC-002'
+        required_output: ['REQ_ASSERT UAP-08-002-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-ACC-003'
+        required_output: ['REQ_ASSERT UAP-08-002-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-002-ACC-004'
+        required_output: ['REQ_ASSERT UAP-08-002-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-002-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-003-REQ-001'
+        required_output: ['REQ_ASSERT UAP-08-003-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-003-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-003-REQ-006'
+        required_output: ['REQ_ASSERT UAP-08-003-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-003-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-003-REQ-007'
+        required_output: ['REQ_ASSERT UAP-08-003-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-003-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-003-REQ-008'
+        required_output: ['REQ_ASSERT UAP-08-003-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-003-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-003-REQ-009'
+        required_output: ['REQ_ASSERT UAP-08-003-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-003-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-003-REQ-012'
+        required_output: ['REQ_ASSERT UAP-08-003-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-003-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-003-ACC-002'
+        required_output: ['REQ_ASSERT UAP-08-003-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-003-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-003-ACC-003'
+        required_output: ['REQ_ASSERT UAP-08-003-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-003-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-08-003-ACC-004'
+        required_output: ['REQ_ASSERT UAP-08-003-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-08-003-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-001'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-002'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-003'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-004'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-005'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-006'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-007'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-008'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-009'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-010'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-011'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-REQ-012'
+        required_output: ['REQ_ASSERT UAP-09-001-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-ACC-001'
+        required_output: ['REQ_ASSERT UAP-09-001-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-ACC-002'
+        required_output: ['REQ_ASSERT UAP-09-001-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-ACC-003'
+        required_output: ['REQ_ASSERT UAP-09-001-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-001-ACC-004'
+        required_output: ['REQ_ASSERT UAP-09-001-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-001-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-001'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-002'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-003'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-004'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-005'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-006'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-007'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-008'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-009'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-010'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-011'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-012'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-013'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-013 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-013
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-REQ-014'
+        required_output: ['REQ_ASSERT UAP-09-002-REQ-014 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-REQ-014
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-ACC-001'
+        required_output: ['REQ_ASSERT UAP-09-002-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-ACC-002'
+        required_output: ['REQ_ASSERT UAP-09-002-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-ACC-003'
+        required_output: ['REQ_ASSERT UAP-09-002-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-09-002-ACC-004'
+        required_output: ['REQ_ASSERT UAP-09-002-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-09-002-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-001'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-002'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-003'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-004'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-005'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-006'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-007'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-008'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-009'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-010'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-011'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-012'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-013'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-013 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-013
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-014'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-014 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-014
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-REQ-015'
+        required_output: ['REQ_ASSERT UAP-05-005-REQ-015 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-REQ-015
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-ACC-001'
+        required_output: ['REQ_ASSERT UAP-05-005-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-ACC-002'
+        required_output: ['REQ_ASSERT UAP-05-005-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-ACC-003'
+        required_output: ['REQ_ASSERT UAP-05-005-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-ACC-004'
+        required_output: ['REQ_ASSERT UAP-05-005-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-ACC-005'
+        required_output: ['REQ_ASSERT UAP-05-005-ACC-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-ACC-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-005-ACC-006'
+        required_output: ['REQ_ASSERT UAP-05-005-ACC-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-005-ACC-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-001'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-002'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-003'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-004'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-005'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-006'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-007'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-008'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-009'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-010'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-011'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-REQ-012'
+        required_output: ['REQ_ASSERT UAP-05-006-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-ACC-001'
+        required_output: ['REQ_ASSERT UAP-05-006-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-ACC-002'
+        required_output: ['REQ_ASSERT UAP-05-006-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-ACC-003'
+        required_output: ['REQ_ASSERT UAP-05-006-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-ACC-004'
+        required_output: ['REQ_ASSERT UAP-05-006-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-ACC-005'
+        required_output: ['REQ_ASSERT UAP-05-006-ACC-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-ACC-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-006-ACC-006'
+        required_output: ['REQ_ASSERT UAP-05-006-ACC-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-006-ACC-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-001'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-002'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-003'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-004'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-005'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-006'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-006 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-006
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-007'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-007 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-007
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-008'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-008 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-008
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-009'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-009 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-009
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-010'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-010 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-010
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-011'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-011 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-011
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-REQ-012'
+        required_output: ['REQ_ASSERT UAP-05-007-REQ-012 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-REQ-012
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-ACC-001'
+        required_output: ['REQ_ASSERT UAP-05-007-ACC-001 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-ACC-001
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-ACC-002'
+        required_output: ['REQ_ASSERT UAP-05-007-ACC-002 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-ACC-002
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-ACC-003'
+        required_output: ['REQ_ASSERT UAP-05-007-ACC-003 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-ACC-003
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-ACC-004'
+        required_output: ['REQ_ASSERT UAP-05-007-ACC-004 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-ACC-004
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
+      - name: 'req.UAP-05-007-ACC-005'
+        required_output: ['REQ_ASSERT UAP-05-007-ACC-005 PASS']
+        forbid_output: []
+        requirement_id: UAP-05-007-ACC-005
+        behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）'
 # END GENERATED: bhv.requirement-behavior-suite
 
 external_dependency_probes: []

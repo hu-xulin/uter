@@ -15,6 +15,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { UAP_BASELINE } from '../runtime/_lib/config.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '../..');
@@ -118,8 +119,8 @@ const PROBES = {
     const missing = specs.filter((s) => !s.file || !exists(path.join(ROOT, s.file)));
     const incomplete = specs.filter((s) => !s.executor || !s.validator || !s.domain);
     return result('reg.specifications', {
-      command: 'parse specification-registry.yaml + stat 32 spec files',
-      exit_code: specs.length === 32 && !missing.length && !incomplete.length ? 0 : 1,
+      command: 'parse specification-registry.yaml + stat spec files',
+      exit_code: specs.length === UAP_BASELINE.current.specifications && !missing.length && !incomplete.length ? 0 : 1,
       output_hash: sha(JSON.stringify(specs)),
       duration_ms: 0,
     }, { detail: `${specs.length} specs, missing files=${missing.length}, incomplete mapping=${incomplete.length}` });
@@ -129,7 +130,7 @@ const PROBES = {
     const missing = vs.filter((v) => !v.implementation || !exists(path.join(ROOT, v.implementation)));
     return result('reg.validators', {
       command: 'parse validator-registry.yaml + stat implementations',
-      exit_code: vs.length === 32 && !missing.length ? 0 : 1,
+      exit_code: vs.length === UAP_BASELINE.current.validators && !missing.length ? 0 : 1,
       output_hash: sha(JSON.stringify(vs)), duration_ms: 0,
     }, { detail: `${vs.length} validators, missing=${missing.length}` });
   },
@@ -145,9 +146,9 @@ const PROBES = {
   'reg.agents': async () => {
     const ag = registryList('agent-registry.yaml', /^\s*-\s*id:\s*([a-z0-9-]+)\s*$/);
     return result('reg.agents', {
-      command: 'parse agent-registry.yaml', exit_code: ag.length === 11 ? 0 : 1,
+      command: 'parse agent-registry.yaml', exit_code: ag.length === UAP_BASELINE.current.agents ? 0 : 1,
       output_hash: sha(JSON.stringify(ag)), duration_ms: 0,
-    }, { detail: `${ag.length} registered agents (expected 11)` });
+    }, { detail: `${ag.length} registered agents (expected ${UAP_BASELINE.current.agents})` });
   },
   'reg.workflows': async () => {
     const wf = registryList('workflow-registry.yaml', /^\s*-\s*id:\s*([a-z0-9-]+)\s*$/);

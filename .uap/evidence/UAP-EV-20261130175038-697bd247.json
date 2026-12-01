@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130175038-697bd247",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T17:50:38.433Z",
+  "started_at": "2026-11-30T17:50:38.433Z",
+  "finished_at": "2026-11-30T17:50:38.433Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130173823-950d98a9",
+    "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+    "worktree_fingerprint": "c3de15798faf2985bb71eb71bc13b98a08d6e8db0a1b5ffbb78a81324fb74345",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130173823-950d98a9",
+  "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+  "worktree_fingerprint": "c3de15798faf2985bb71eb71bc13b98a08d6e8db0a1b5ffbb78a81324fb74345",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate architecture.adr_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"architecture.adr_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "architecture.adr_integrity 实检: decision_records=PASS(ADR 索引条目=1; ID 唯一=true; frontmatter ID/status/date 与索引一致=true; Accepted ADR 至少引用 2 个真实文件=true; 规范含 ADR/背景/备选方案/状态=true); decision_traceability=PASS(依赖标准 UAP-02-001 文件存在=true; ADR 索引/文件/frontmatter 一致=true; Accepted ADR 代码/文档引用存在=true; go.mod/web/package.json 存在=true; 当前 UDS 总纲+Manifest+正式报告为 ACCEPTANCE_READY/accepted=false=true; 旧版兼容 ADR 已删除且 UDS8 唯一=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 2035 个 | 解析 ADR 索引与 frontmatter、验证唯一 ID/状态/日期、Accepted 决策的真实文件引用及 UDS 当前验收/兼容边界证据",
+  "content_hash": "810a141c34839321ba571e993480fdcb2904f8220d0f2557317fe83e554418d8"
+}

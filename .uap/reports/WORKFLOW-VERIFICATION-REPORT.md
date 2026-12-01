@@ -1,6 +1,6 @@
 # Workflow Verification Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T06:53:23.167Z · UAP 1.0.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T20:41:19.832Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 7 个注册工作流
@@ -14,6 +14,10 @@
 | uap-quality-gate | Quality Gate | 9 | all_required_gates_pass |
 | uap-financial-verification | Financial Integrity Verification | 8 | financial_integrity_verified |
 | uap-final-verification | Final Verification | 9 | full_operational_acceptance |
+| uap-qe-workflow-a | Requirement-Driven Development | 10 | requirement_verified_with_current_evidence |
+| uap-qe-workflow-b | Code Change Verification | 10 | all_affected_scenarios_current_and_pass |
+| uap-qe-workflow-c | Bug Auto Repair | 12 | defect_verified_or_blocked |
+| uap-qe-workflow-d | Continuous Quality Monitoring | 10 | trend_report_with_real_execution_evidence |
 
 
 ## 端到端运行记录
@@ -137,4 +141,4 @@
 
 ## 汇总
 
-注册 7；已运行 113；成功 94。
+注册 11；已运行 113；成功 94。

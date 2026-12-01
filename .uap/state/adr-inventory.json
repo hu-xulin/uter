@@ -1,14 +1,14 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-30T08:43:16.603Z",
-  "generated_for_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+  "generated_at": "2026-11-30T20:30:11.534Z",
+  "generated_for_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
   "executor_ids": [
     "architecture.adr"
   ],
-  "document_count": 255,
+  "document_count": 262,
   "formal_adr_count": 1,
-  "candidate_count": 254,
-  "historical_document_count": 91,
+  "candidate_count": 261,
+  "historical_document_count": 102,
   "historical_roots_excluded": [
     ".uap/reports/",
     ".uap/evidence/",
@@ -54,6 +54,20 @@
       "updated_at": "2026-11-30T07:56:32.863Z",
       "hash": "48d397c23a7947ab9e95f488bd53223db0edf100476c40127c6bdc257bbd283d",
       "size": 690
+    },
+    {
+      "id": "ADR-CANDIDATE-ef985778",
+      "path": "docs/audits/BAILIAN-CREATE-EDIT-MONITOR-FINAL-AUDIT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "阿里百炼：创建/编辑/监测第二轮专项审计报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T09:22:25.812Z",
+      "hash": "7959a180b7949c1ed1c8f2142c6fa04d286a0a8df8dde080f78c1da88e55aa5c",
+      "size": 2624
     },
     {
       "id": "ADR-CANDIDATE-1cabdf46",
@@ -119,6 +133,22 @@
       "updated_at": "2026-11-29T16:53:09.906Z",
       "hash": "03e115e50dcc9ac31fd359a18da124a6b9bf22f606770c8b6610a6d7d7d648e0",
       "size": 7905
+    },
+    {
+      "id": "ADR-CANDIDATE-c492b5a5",
+      "path": "docs/audits/THREE-CHANNELS-CREATE-EDIT-MONITOR-CROSS-AUDIT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "三渠道创建/编辑/监测第二轮综合审计与缺陷修复报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "docs/audits/UTER-MANUAL-MODEL-SELECTION-BOUNDARY-20261129.md"
+      ],
+      "updated_at": "2026-11-30T09:22:14.161Z",
+      "hash": "e0655c0b8b5531b73c93aa82e956dc37a44a08155edd42e5a5a656cb898b5d96",
+      "size": 7675
     },
     {
       "id": "ADR-CANDIDATE-37e2ec05",
@@ -456,6 +486,20 @@
       "size": 1894
     },
     {
+      "id": "ADR-CANDIDATE-d3557660",
+      "path": "docs/audits/UTER-ROUTE-CREATE-EDIT-MONITOR-FINAL-AUDIT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter Route：创建/编辑/监测第二轮专项审计报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-11-30T09:22:49.416Z",
+      "hash": "3e5648c392eea74dd062a211c9c581e4495ee3fc496ffa5630a08bf937208af8",
+      "size": 2929
+    },
+    {
       "id": "ADR-CANDIDATE-ef4be105",
       "path": "docs/audits/UTER-ROUTE-CREATE-FLOW-AUDIT.md",
       "scope": "docs",
@@ -656,6 +700,22 @@
       "updated_at": "2026-11-30T07:09:39.927Z",
       "hash": "3a84bb74fdf810e97ed199beaf86271474d422d896b8a8c936de1940f8fb7231",
       "size": 7373
+    },
+    {
+      "id": "ADR-CANDIDATE-e131ea3a",
+      "path": "docs/audits/UTERAPI-CREATE-EDIT-MONITOR-FINAL-AUDIT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter.api：创建/编辑/监测第二轮专项审计报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        ".uap/reports/UTERAPI-CHANNEL-CREATION-FINAL-ACCEPTANCE-20261130.md"
+      ],
+      "updated_at": "2026-11-30T09:22:38.289Z",
+      "hash": "1d08d676e45344a204426db5e3d73d8077414a0c051786fe59b6c3691c29ccd1",
+      "size": 2989
     },
     {
       "id": "ADR-CANDIDATE-d2bab9de",
@@ -4044,9 +4104,9 @@
         ".uap/state/",
         ".uap/reports/"
       ],
-      "updated_at": "2026-11-30T08:10:13.958Z",
-      "hash": "024dde4a1ebca71cb17e23789e8c4a0928256d18d55a838691d0b16e7a07b8b1",
-      "size": 3094
+      "updated_at": "2026-11-30T17:03:09.481Z",
+      "hash": "61deb0849386f196254f7f3d6510993bc67aaede2a30ee03d07fe419b02d23c7",
+      "size": 3968
     },
     {
       "id": "ADR-CANDIDATE-98f8832d",
@@ -4071,9 +4131,9 @@
         ".uap/architecture/UAP-02-003-TECHNICAL-DECISIONS.md",
         ".uap/agents/UAP-03-001-AGENT-ARCHITECTURE.md"
       ],
-      "updated_at": "2026-11-30T06:58:04.460Z",
-      "hash": "3530c3f74d155dd55201fab1104c44a131f0e4835e1344e79024bdc63b0808db",
-      "size": 14952
+      "updated_at": "2026-11-30T19:53:50.256Z",
+      "hash": "bcbd93868f52fbfffec3d518e632efd3fce2e9b29ef2d589fefa621f7a11cb39",
+      "size": 15553
     },
     {
       "id": "ADR-CANDIDATE-a58a3483",
@@ -4857,6 +4917,76 @@
       "updated_at": "2026-11-30T05:20:51.055Z",
       "hash": "a3a61fc0d94975c638fd0fc2df12fcc9d3440d523e057613f27a9802f03a984f",
       "size": 12544
+    },
+    {
+      "id": "ADR-CANDIDATE-3eee4930",
+      "path": ".uap/quality/UAP-05-005-TEST-TRACEABILITY-AND-SCENARIOS.md",
+      "scope": "uap-doc",
+      "formal_adr": false,
+      "title": "UAP-05-005 — 测试需求追踪与测试场景注册规范",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        ".uap/reports/REQUIREMENT-TRACEABILITY-MATRIX.json",
+        ".uap/config/qe-registry.yaml",
+        ".uap/config/qe-scenarios.yaml",
+        "web/src/",
+        ".uap/tests/",
+        ".uap/tools/requirement-matrix.mjs",
+        "web/src/features/channels/components/__tests__/channel-wizard-uterapi.test.tsx",
+        ".uap/engines/qe/index.mjs",
+        ".uap/reports/QE-TRACEABILITY.json",
+        ".uap/validators/qe/index.mjs",
+        ".uap/evidence/"
+      ],
+      "updated_at": "2026-11-30T14:14:28.820Z",
+      "hash": "c7d64a1890270dcec837d23ec389f6696aaf6e44389bc693c6d78f18326e5625",
+      "size": 5582
+    },
+    {
+      "id": "ADR-CANDIDATE-b9ba24b2",
+      "path": ".uap/quality/UAP-05-006-DEEP-TEST-ENGINEERING.md",
+      "scope": "uap-doc",
+      "formal_adr": false,
+      "title": "UAP-05-006 — 深度测试与异常探索规范",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "web/src/features/channels/",
+        "web/src/features/channels/components/__tests__/channel-wizard-uterapi.test.tsx",
+        ".uap/state/qe-mutation-sandbox/",
+        ".uap/reports/QE-MUTATION.json",
+        ".uap/engines/qe/index.mjs",
+        ".uap/reports/QE-DEEP-TEST.json",
+        ".uap/validators/qe/index.mjs"
+      ],
+      "updated_at": "2026-11-30T14:14:46.077Z",
+      "hash": "06ceead957a6d7ecd090157dfadd84288fbaf6a911f2b0659166a8fc9451ef8c",
+      "size": 5060
+    },
+    {
+      "id": "ADR-CANDIDATE-49f2499c",
+      "path": ".uap/quality/UAP-05-007-INDEPENDENT-QUALITY-VALIDATION.md",
+      "scope": "uap-doc",
+      "formal_adr": false,
+      "title": "UAP-05-007 — 独立质量验证与持续质量门禁规范",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        ".uap/tools/final-acceptance-gate.mjs",
+        ".uap/config/agent-registry.yaml",
+        ".uap/engines/qe/index.mjs",
+        ".uap/validators/qe/index.mjs",
+        ".uap/runtime/agent-runtime/index.mjs",
+        ".uap/reports/QE-TRACEABILITY.json",
+        ".uap/reports/EVIDENCE-INDEX.json"
+      ],
+      "updated_at": "2026-11-30T14:15:02.085Z",
+      "hash": "8d4d8c872338ecd064240545077b3f88d8208e149f69642f842857b5dc782f10",
+      "size": 4789
     },
     {
       "id": "ADR-CANDIDATE-1882ce94",

@@ -1,9 +1,9 @@
 {
   "status_model": "UAP-TEST-STATUS-1.0",
-  "status": "PASS",
+  "status": "FAIL",
   "suite": "security_verification",
   "command": "node --test .uap/tests/phase2-security-negative.test.mjs + go test ./controller/ -run TestPhase2SecurityNegative + gitleaks detect",
-  "exit_code": 0,
+  "exit_code": 1,
   "items": [
     {
       "id": "neg_N1 没有有效证据的 requirement 不能产生 VERIFIED",
@@ -48,13 +48,6 @@
       "runner_ok": true
     },
     {
-      "id": "neg_N7 用户 WIP 不能被自动修复覆盖（既有边界测试真实通过）",
-      "title": "N7 用户 WIP 不能被自动修复覆盖（既有边界测试真实通过）",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true
-    },
-    {
       "id": "neg_N8 Go handler 层 19 类业务安全负向测试必须全部真实 PASS（TestPhase2SecurityNegative）",
       "title": "N8 Go handler 层 19 类业务安全负向测试必须全部真实 PASS（TestPhase2SecurityNegative）",
       "status": "PASS",
@@ -62,11 +55,25 @@
       "runner_ok": true
     },
     {
-      "id": "neg_Phase 2 安全负向测试",
+      "id": "neg_fail_N7 用户 WIP 不能被自动修复覆盖（既有边界测试真实通过）",
+      "title": "N7 用户 WIP 不能被自动修复覆盖（既有边界测试真实通过）",
+      "status": "FAIL",
+      "reason": "node:test not ok",
+      "runner_ok": false
+    },
+    {
+      "id": "neg_fail_Phase 2 安全负向测试",
       "title": "Phase 2 安全负向测试",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true
+      "status": "FAIL",
+      "reason": "node:test not ok",
+      "runner_ok": false
+    },
+    {
+      "id": "neg_suite_exit",
+      "title": "negative test suite exit code",
+      "status": "FAIL",
+      "reason": "exit=1",
+      "runner_ok": false
     },
     {
       "id": "business_neg_n01",
@@ -343,16 +350,16 @@
     }
   ],
   "counts": {
-    "PASS": 48,
-    "FAIL": 0,
+    "PASS": 46,
+    "FAIL": 3,
     "SKIPPED": 0,
     "BLOCKED": 0,
     "NOT_RUN": 0,
     "NOT_APPLICABLE": 0
   },
-  "total": 48,
-  "pass": 48,
-  "fail": 0,
+  "total": 49,
+  "pass": 46,
+  "fail": 3,
   "blocked": 0,
   "skipped": 0,
   "not_run": 0,
@@ -360,9 +367,9 @@
   "negative_tests": [
     {
       "suite": "security_negative_tests",
-      "exit_code": 0,
-      "passed": 9,
-      "failed": 0,
+      "exit_code": 1,
+      "passed": 7,
+      "failed": 2,
       "tests": [
         "N1 没有有效证据的 requirement 不能产生 VERIFIED",
         "N2 哈希不一致 / 绑定不一致的证据不能产生 VERIFIED",
@@ -370,9 +377,7 @@
         "N4 沙箱配置误指向生产网关必须被拒绝执行",
         "N5 未授权生产操作必须被权限策略拒绝（fail-closed）",
         "N6 重复任务不能造成重复资金副作用（真实隔离库故障注入）",
-        "N7 用户 WIP 不能被自动修复覆盖（既有边界测试真实通过）",
-        "N8 Go handler 层 19 类业务安全负向测试必须全部真实 PASS（TestPhase2SecurityNegative）",
-        "Phase 2 安全负向测试"
+        "N8 Go handler 层 19 类业务安全负向测试必须全部真实 PASS（TestPhase2SecurityNegative）"
       ]
     },
     {
@@ -774,7 +779,7 @@
     ]
   },
   "gitleaks": {
-    "command": "gitleaks detect --no-git --source .uap/reports --no-banner --exit-code 1 --report-format json --report-path /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-gitleaks-17468.json",
+    "command": "gitleaks detect --no-git --source .uap/reports --no-banner --exit-code 1 --report-format json --report-path /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-gitleaks-58369.json",
     "exit_code": 0,
     "clean": true,
     "findings": 0
@@ -783,20 +788,20 @@
     "default_effect": "deny",
     "production_denies_verified": true
   },
-  "generated_at": "2026-11-30T07:13:42.702Z",
+  "generated_at": "2026-11-30T20:38:53.856Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
+  "commit_sha": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
   "test_environment": {
     "platform": "darwin",
-    "node": "v22.23.4",
+    "node": "v22.22.2",
     "cwd": "/Users/lincolnhu/uter",
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261130071254-f1466a74",
-  "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
-  "worktree_fingerprint": "e6ea124ed0c463f21ee6141a8d947380e9fd714ac86c312e1c81b85db349bed4",
-  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
-  "evidence_ref": "UAP-EV-20261130071346-4179fe89"
+  "execution_id": "UAP-EXEC-20261130201827-ceea293d",
+  "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+  "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "evidence_ref": "UAP-EV-20261130203853-35c098a7"
 }

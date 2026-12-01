@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130202300-f34889ed",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T20:23:00.894Z",
+  "started_at": "2026-11-30T20:23:00.894Z",
+  "finished_at": "2026-11-30T20:23:00.894Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130201827-ceea293d",
+    "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+    "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130201827-ceea293d",
+  "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+  "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate product.business_rule_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"product.business_rule_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "product.business_rule_integrity 实检: rule_ids=PASS(BR- 唯一规则ID=165; requirement-registry business_rule_ids 行=124; 规范声明 BR- 前缀=true); conflict_detection=PASS(product-model.conflicts=0; change-registry conflicts:[]=true; 规范冲突检测语义=true); business_test_coverage=PASS(test_case_ids 行=124; TC- 唯一ID=124; 规范含正向/反向/边界/并发=true; web/src/features 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 3422 个 | 真实统计 BR- 规则/TC- 用例 ID + 冲突为空 + 业务测试覆盖维度; 资金规则仅模拟/静态验证",
+  "content_hash": "651645c92aed7ad3082d20312d9d160325aa2aa92cfb09cbf9ec4349f81b3533"
+}

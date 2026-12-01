@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130142922-cded8e0c",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T14:29:22.296Z",
+  "started_at": "2026-11-30T14:29:22.296Z",
+  "finished_at": "2026-11-30T14:29:22.296Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130142728-75e0214d",
+    "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+    "worktree_fingerprint": "513a21519a89fcc80ca9b666d06fb5b479747b8491a2f6c1f1cc4e8c701f2559",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130142728-75e0214d",
+  "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+  "worktree_fingerprint": "513a21519a89fcc80ca9b666d06fb5b479747b8491a2f6c1f1cc4e8c701f2559",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate development.dependency_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"development.dependency_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "development.dependency_integrity 实检: lockfile=PASS(go.sum=true; go.mod 声明 module=true; web/package.json 可解析=true); vulnerabilities=PASS(本地配置明文密钥命中=0; policy secret_export=deny=true; fail_closed=true; 未运行外部 CVE 库扫描(离线), 不声称无 CVE); unused_dependencies=PASS(Knip 已执行=true; 零发现/干净退出=true (exit=0, timeout=false, spawn_error=none); 报告尾部={\"issues\":[]}; BASELINE.new_dependencies_installed=0(零新增); 无退役 AES/UAES 治理引用=true; go.mod 含 require=true; web scripts 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 1247 个 | 真实执行 web/package.json 的 Knip + 读取 Go/前端锁文件与 UAP baseline + 配置明文密钥正则扫描; 未自动删除任何依赖",
+  "content_hash": "9d1beef705f0478d7398cecc7828fd02237ed6e51644fb3501d0242e75c5955d"
+}

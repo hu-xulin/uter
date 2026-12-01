@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-30T08:43:16.914Z",
-  "generated_for_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+  "generated_at": "2026-11-30T20:30:12.121Z",
+  "generated_for_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
   "executor_ids": [
     "evolution.knowledge",
     "evolution.continuous"
   ],
-  "document_count": 44,
+  "document_count": 47,
   "documents": [
     {
       "id": "KN-b4d2da0632",
@@ -29,13 +29,14 @@
         ".uap/runtime/policy-engine/index.mjs",
         "docs/ai-specs"
       ],
-      "updated_at": "2026-11-30T08:10:13.958Z",
-      "hash": "024dde4a1ebca71cb17e23789e8c4a0928256d18d55a838691d0b16e7a07b8b1",
-      "size": 3094,
+      "updated_at": "2026-11-30T17:03:09.481Z",
+      "hash": "61deb0849386f196254f7f3d6510993bc67aaede2a30ee03d07fe419b02d23c7",
+      "size": 3968,
       "title": "UAP 1.0 — Uter Autonomous Engineering Platform",
       "section_hints": [
         "1. 分层",
         "2. 快速开始",
+        "2.5 编排器使用纪律（强制，见 AGENTS.md §5）",
         "3. 三个必须分开的验收结论",
         "4. 安全边界",
         "5. 独立性",
@@ -64,9 +65,9 @@
         ".uap/agents/UAP-03-003-AGENT-COLLABORATION.md",
         ".uap/agents/UAP-03-004-AGENT-RECOVERY.md"
       ],
-      "updated_at": "2026-11-30T06:58:04.460Z",
-      "hash": "3530c3f74d155dd55201fab1104c44a131f0e4835e1344e79024bdc63b0808db",
-      "size": 14952,
+      "updated_at": "2026-11-30T19:53:50.256Z",
+      "hash": "bcbd93868f52fbfffec3d518e632efd3fce2e9b29ef2d589fefa621f7a11cb39",
+      "size": 15553,
       "title": "UAP 1.0 — 规范索引",
       "section_hints": [
         "统一最终状态（与 FINAL-STATUS.json、uap status 同源）",
@@ -1121,6 +1122,94 @@
       ]
     },
     {
+      "id": "KN-3eee49307b",
+      "path": ".uap/quality/UAP-05-005-TEST-TRACEABILITY-AND-SCENARIOS.md",
+      "scope": "uap-spec",
+      "sources": [
+        ".uap/reports/REQUIREMENT-TRACEABILITY-MATRIX.json",
+        ".uap/config/qe-registry.yaml",
+        ".uap/config/qe-scenarios.yaml",
+        "web/src/",
+        ".uap/tests/",
+        ".uap/tools/requirement-matrix.mjs",
+        "web/src/features/channels/components/__tests__/channel-wizard-uterapi.test.tsx",
+        ".uap/engines/qe/index.mjs",
+        ".uap/reports/QE-TRACEABILITY.json",
+        ".uap/validators/qe/index.mjs",
+        ".uap/evidence/"
+      ],
+      "updated_at": "2026-11-30T14:14:28.820Z",
+      "hash": "c7d64a1890270dcec837d23ec389f6696aaf6e44389bc693c6d78f18326e5625",
+      "size": 5582,
+      "title": "UAP-05-005 — 测试需求追踪与测试场景注册规范",
+      "section_hints": [
+        "规范目标",
+        "强制性要求",
+        "Uter 落地细则",
+        "执行流程",
+        "对应执行器",
+        "对应验证器",
+        "输入和输出",
+        "失败处理"
+      ]
+    },
+    {
+      "id": "KN-b9ba24b260",
+      "path": ".uap/quality/UAP-05-006-DEEP-TEST-ENGINEERING.md",
+      "scope": "uap-spec",
+      "sources": [
+        "web/src/features/channels/",
+        "web/src/features/channels/components/__tests__/channel-wizard-uterapi.test.tsx",
+        ".uap/state/qe-mutation-sandbox/",
+        ".uap/reports/QE-MUTATION.json",
+        ".uap/engines/qe/index.mjs",
+        ".uap/reports/QE-DEEP-TEST.json",
+        ".uap/validators/qe/index.mjs"
+      ],
+      "updated_at": "2026-11-30T14:14:46.077Z",
+      "hash": "06ceead957a6d7ecd090157dfadd84288fbaf6a911f2b0659166a8fc9451ef8c",
+      "size": 5060,
+      "title": "UAP-05-006 — 深度测试与异常探索规范",
+      "section_hints": [
+        "规范目标",
+        "强制性要求",
+        "Uter 落地细则",
+        "执行流程",
+        "对应执行器",
+        "对应验证器",
+        "输入和输出",
+        "失败处理"
+      ]
+    },
+    {
+      "id": "KN-49f2499c29",
+      "path": ".uap/quality/UAP-05-007-INDEPENDENT-QUALITY-VALIDATION.md",
+      "scope": "uap-spec",
+      "sources": [
+        ".uap/tools/final-acceptance-gate.mjs",
+        ".uap/config/agent-registry.yaml",
+        ".uap/engines/qe/index.mjs",
+        ".uap/validators/qe/index.mjs",
+        ".uap/runtime/agent-runtime/index.mjs",
+        ".uap/reports/QE-TRACEABILITY.json",
+        ".uap/reports/EVIDENCE-INDEX.json"
+      ],
+      "updated_at": "2026-11-30T14:15:02.085Z",
+      "hash": "8d4d8c872338ecd064240545077b3f88d8208e149f69642f842857b5dc782f10",
+      "size": 4789,
+      "title": "UAP-05-007 — 独立质量验证与持续质量门禁规范",
+      "section_hints": [
+        "规范目标",
+        "强制性要求",
+        "Uter 落地细则",
+        "执行流程",
+        "对应执行器",
+        "对应验证器",
+        "输入和输出",
+        "失败处理"
+      ]
+    },
+    {
       "id": "KN-1882ce940f",
       "path": ".uap/security/UAP-06-001-APPLICATION-SECURITY.md",
       "scope": "uap-spec",
@@ -1302,9 +1391,9 @@
         ".uap/SPECIFICATION-INDEX.md",
         ".uap/quality/UAP-05-001-QUALITY-ENGINEERING.md"
       ],
-      "updated_at": "2026-11-30T07:56:25.877Z",
-      "hash": "a3099cc79f5241796710dc1f51fe6f1e527bfe201b52fd55565afa0ecb9023a0",
-      "size": 40819,
+      "updated_at": "2026-11-30T13:26:41.071Z",
+      "hash": "76f2155d9fee6a96a9030aa47a13edad2584c36a33f71645185694463819cb94",
+      "size": 42816,
       "title": "UAP Agent Entry Point",
       "section_hints": [
         "1. Governance Authority",
@@ -1493,7 +1582,7 @@
       "section_hints": []
     }
   ],
-  "historical_document_count": 91,
+  "historical_document_count": 102,
   "historical_roots_excluded": [
     ".uap/reports/",
     ".uap/evidence/",
@@ -1512,19 +1601,19 @@
     "docs/design-system/SHOWCASE-8.0.0.html"
   ],
   "retired_runtime_dependency_scan": {
-    "scanned_file_count": 200,
+    "scanned_file_count": 399,
     "runtime_dependency_count": 0,
     "runtime_dependencies": [],
     "retirement_notes_ignored": 14,
     "ignored_note_samples": [
       {
         "file": ".uap/README.md",
-        "line": 67,
+        "line": 87,
         "snippet": "UAP 不依赖 AES / UAES / `docs/ai-specs` / `uaes/standards`（该体系已于 2026-11-12 退役）。"
       },
       {
         "file": ".uap/SPECIFICATION-INDEX.md",
-        "line": 165,
+        "line": 171,
         "snippet": "| `independence.no_retired_governance_refs` | PASS | AES/UAES references in configs = 0 |"
       },
       {
@@ -1549,17 +1638,17 @@
       },
       {
         "file": ".uap/runtime/_lib/config.mjs",
-        "line": 246,
+        "line": 268,
         "snippet": "// 10. Zero runtime dependency on retired AES/UAES governance."
       },
       {
         "file": ".uap/runtime/_lib/config.mjs",
-        "line": 248,
+        "line": 270,
         "snippet": "const retiredRefs = (configText.match(/\\b(?:AES|UAES|uaes|docs\\/ai-specs|uaes\\/standards)\\b/g) || []);"
       },
       {
         "file": ".uap/runtime/_lib/config.mjs",
-        "line": 250,
+        "line": 272,
         "snippet": "`AES/UAES references in configs = ${retiredRefs.length}`);"
       },
       {
@@ -1571,7 +1660,7 @@
     "policy": "spec prose saying \"retired\" is not a dependency; only command/import/path references count"
   },
   "legacy_design_system_path_scan": {
-    "scanned_file_count": 267,
+    "scanned_file_count": 285,
     "active_reference_count": 0,
     "active_references": [],
     "historical_tool_references": [

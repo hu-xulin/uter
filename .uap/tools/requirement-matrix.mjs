@@ -321,25 +321,48 @@ function assembleMatrix(requirements, specs, tests, overlay) {
   };
 }
 
-/** ID-stability guard: a regenerated matrix must never silently renumber. */
-function assertStableIds(rows) {
+/**
+ * ID-stability guard: a regenerated matrix must never SILENTLY renumber.
+ *
+ * UAP 1.1.0 (UAP-QE) adds three quality specs, so the requirement set grows
+ * legitimately. That growth is only allowed through an EXPLICIT, audited
+ * baseline upgrade with `--upgrade-baseline <reason>`; the previous ID set must
+ * remain an ordered prefix of the new one (append-only), never reordered,
+ * renamed or removed. This preserves the original anti-renumber guarantee.
+ */
+const BASELINE_LEDGER = path.join(UAP, 'reports', 'REQUIREMENT-ID-BASELINE.jsonl');
+
+function assertStableIds(rows, opts = {}) {
   const ids = rows.map((r) => r.requirement_id);
   if (new Set(ids).size !== ids.length) throw new Error('duplicate requirement IDs');
-  if (fs.existsSync(OUT_JSON)) {
-    const prev = readJSON(OUT_JSON, null);
-    const prevIds = (prev?.requirements || []).map((r) => r.requirement_id);
-    if (prevIds.length && (prevIds.length !== ids.length || prevIds.some((x, i) => x !== ids[i]))) {
-      throw new Error('requirement ID set changed — refusing to silently renumber');
-    }
+  if (!fs.existsSync(OUT_JSON)) return;
+  const prev = readJSON(OUT_JSON, null);
+  const prevIds = (prev?.requirements || []).map((r) => r.requirement_id);
+  if (!prevIds.length) return;
+  const identical = prevIds.length === ids.length && prevIds.every((x, i) => x === ids[i]);
+  if (identical) return;
+  // Append-only extension is the ONLY legitimate change.
+  const isAppendOnly = ids.length > prevIds.length && prevIds.every((x, i) => x === ids[i]);
+  if (!isAppendOnly) throw new Error('requirement ID set changed — refusing to silently renumber');
+  const reason = typeof opts.upgradeBaseline === 'string' ? opts.upgradeBaseline.trim() : '';
+  if (!reason) {
+    throw new Error('requirement set grew; pass --upgrade-baseline <reason> with an audited justification');
   }
+  fs.appendFileSync(BASELINE_LEDGER, `${JSON.stringify({
+    at: new Date().toISOString(),
+    reason,
+    previous_count: prevIds.length,
+    new_count: ids.length,
+    added_ids: ids.slice(prevIds.length),
+  })}\n`, 'utf8');
 }
 
 /**
  * Write the strict matrix JSON (the ONE owned generated artifact).
  * `rows` may already be fully enriched (from verifyRequirements) or base rows.
  */
-export function writeMatrix(rows, { specs = null, tests = null, overlay = null } = {}) {
-  assertStableIds(rows);
+export function writeMatrix(rows, { specs = null, tests = null, overlay = null, upgradeBaseline = null } = {}) {
+  assertStableIds(rows, { upgradeBaseline });
   const s = specs || loadSpecRegistry();
   const t = tests || collectTestCases();
   const m = assembleMatrix(rows, s, t, overlay);
@@ -349,15 +372,18 @@ export function writeMatrix(rows, { specs = null, tests = null, overlay = null }
 }
 
 const checkOnly = process.argv.includes('--check');
+const upgradeFlagIndex = process.argv.indexOf('--upgrade-baseline');
+const upgradeBaseline = upgradeFlagIndex >= 0 ? process.argv[upgradeFlagIndex + 1] : null;
 if (checkOnly) {
   const { requirements, specs, tests } = extractRequirements();
-  assertStableIds(requirements);
+  assertStableIds(requirements, { upgradeBaseline });
   console.log(`CHECK OK: ${requirements.length} requirements, IDs stable, ` +
     `${specs.length} specs, ${tests.length} test cases discovered`);
 } else if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  const m = buildMatrix();
+  const base = buildMatrix();
+  assertStableIds(base.requirements, { upgradeBaseline });
   fs.mkdirSync(path.dirname(OUT_JSON), { recursive: true });
-  fs.writeFileSync(OUT_JSON, `${JSON.stringify(m, null, 2)}\n`, 'utf8');
-  console.log(`matrix written: ${m.totals.requirements} requirements / ${m.totals.specifications} specs`);
-  console.log(`states: ${JSON.stringify(m.states)}`);
+  fs.writeFileSync(OUT_JSON, `${JSON.stringify(base, null, 2)}\n`, 'utf8');
+  console.log(`matrix written: ${base.totals.requirements} requirements / ${base.totals.specifications} specs`);
+  console.log(`states: ${JSON.stringify(base.states)}`);
 }

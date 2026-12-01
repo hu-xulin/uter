@@ -26,13 +26,13 @@
     "backend": "Gin + GORM v2; SQLite / MySQL / PostgreSQL; Redis; 87 Go packages in root module",
     "frontend_dir": "web",
     "frontend_package_manager": "bun",
-    "go_modules": [".", "relaykit", "tokenkit", "tokenkit/tokenkit"],
+    "go_modules": [".", "relaykit", "tokenkit"],
     "ci_workflows": ["ci.yml", "docker-build.yml", "docker-image-branch.yml", "electron-build.yml", "nightly-full-audit.yml", "release-gate.yml", "release.yml", "sync-release-to-gitcode.yml", "weekly-security-audit.yml"]
   },
   "real_gate_commands": [
     "./scripts/verify-all.sh [--quick]",
     "gofmt -l .",
-    "GOWORK=off go vet ./... (plus relaykit / tokenkit / tokenkit/tokenkit)",
+    "GOWORK=off go vet ./... (plus relaykit / tokenkit)",
     "make test",
     "cd web && bun run typecheck",
     "cd web && bun run lint",

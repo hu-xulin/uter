@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130142624-56f12634",
+  "kind": "runtime_test_run",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T14:26:24.064Z",
+  "started_at": "2026-11-30T14:25:55.432Z",
+  "finished_at": "2026-11-30T14:26:24.064Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130142556-745097db",
+    "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+    "worktree_fingerprint": "2cdd1c0c14c28d0a637b492a5c923d4da5cb87da3fcee7678a320a719ee23a3d",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130142556-745097db",
+  "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+  "worktree_fingerprint": "2cdd1c0c14c28d0a637b492a5c923d4da5cb87da3fcee7678a320a719ee23a3d",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/runtime.test.mjs",
+  "exit_code": 1,
+  "duration_ms": 28632,
+  "inputs": "{\"mode\":\"selected\",\"test_files\":[\".uap/tests/runtime.test.mjs\"]}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "node --test 1 files -> exit 1, tap pass=24 fail=1",
+  "content_hash": "e5fb327c53649349492948bdfed71458901ba9bbc3d32d3e24b6da39b15f04fa"
+}

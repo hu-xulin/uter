@@ -1,0 +1,42 @@
+{
+  "evidence_id": "UAP-EV-20261130201706-cfa746f0",
+  "kind": "task_step",
+  "task_id": "UAP-TASK-INTERRUPT-20261130201705-16b96fb3",
+  "trace_id": "UAP-TRACE-20261130201705-3e6c53d7",
+  "specification_ids": [
+    "UAP-03-004"
+  ],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T20:17:06.345Z",
+  "started_at": "2026-11-30T20:17:06.345Z",
+  "finished_at": "2026-11-30T20:17:06.345Z",
+  "execution": {
+    "execution_id": null,
+    "git_head": null,
+    "worktree_fingerprint": null,
+    "environment_fingerprint": null,
+    "binding_status": "BINDING_FAILED",
+    "binding_error": "execution batch lock UAP-EXEC-20261130195531-9a2d03fa HEAD mismatch (fail-closed)"
+  },
+  "execution_id": null,
+  "git_head": null,
+  "worktree_fingerprint": null,
+  "environment_fingerprint": null,
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "step:probe.step1",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"step_id\":\"step-1\",\"attempts\":1}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "probe.step1 succeeded",
+  "content_hash": "cac20894e48ab96e1d108eabe2f4283d8b0fcef5cd139ceecd3174d72690e367"
+}

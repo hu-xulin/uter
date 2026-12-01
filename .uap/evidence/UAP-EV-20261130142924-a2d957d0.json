@@ -1,0 +1,46 @@
+{
+  "evidence_id": "UAP-EV-20261130142924-a2d957d0",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T14:29:24.639Z",
+  "started_at": "2026-11-30T14:29:24.639Z",
+  "finished_at": "2026-11-30T14:29:24.639Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130142728-75e0214d",
+    "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+    "worktree_fingerprint": "513a21519a89fcc80ca9b666d06fb5b479747b8491a2f6c1f1cc4e8c701f2559",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130142728-75e0214d",
+  "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+  "worktree_fingerprint": "513a21519a89fcc80ca9b666d06fb5b479747b8491a2f6c1f1cc4e8c701f2559",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate quality.qe_deep_test_integrity",
+  "exit_code": 1,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"quality.qe_deep_test_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [
+    {
+      "severity": "BLOCKER",
+      "code": "qe.mutation_score",
+      "message": "mutation_score: 变异得分=N/A (要求>=90); status=N/A"
+    }
+  ],
+  "summary": "quality.qe_deep_test_integrity 独立复算: execution_real=PASS(真实执行命令条目=3, 无证据却标 PASS 的=0); assertion_effective=PASS(含原始输出摘要的记录=3/3); seed_bound=PASS(种子绑定由 behavior_probes 的 random_seed 字段承载；当前无 fuzz 执行证据，不计 PASS); mutation_score=FAIL(变异得分=N/A (要求>=90); status=N/A); no_false_pass=PASS(NOT_TESTED=0, PASS=3, FAIL=0) | 独立复算 exit_code/输出/变异得分，不信任引擎自报",
+  "content_hash": "3ee5d6ad3377c0703f76b61c166d6be77e3cefa7bf4e629947463d4a92031dbf"
+}

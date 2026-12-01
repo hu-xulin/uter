@@ -1,4 +1,4 @@
-[UAP] PASS (exit 0) — payment: LOCAL_SIMULATION PASS (30 real tests); real-provider sandbox remains BLOCKED_EXTERNAL_DEPENDENCY
+[UAP] PASS (exit 0) — payment: LOCAL_SIMULATION PASS (41 real tests); real-provider sandbox remains BLOCKED_EXTERNAL_DEPENDENCY
 {
   "status_model": "UAP-TEST-STATUS-1.0",
   "status": "PASS",
@@ -7,6 +7,127 @@
   "exit_code": 0,
   "items": [
     {
+      "id": "TestQECriticalAdapterValidationMatrix",
+      "title": "TestQECriticalAdapterValidationMatrix",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalAdapterValidationMatrix",
+        "--- PASS: TestQECriticalAdapterValidationMatrix (0.00s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalAdapterValidationMatrix/endpoint_guards",
+      "title": "TestQECriticalAdapterValidationMatrix/endpoint_guards",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalAdapterValidationMatrix/endpoint_guards",
+        "--- PASS: TestQECriticalAdapterValidationMatrix/endpoint_guards (0.00s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalAdapterValidationMatrix/credential_shape_guards",
+      "title": "TestQECriticalAdapterValidationMatrix/credential_shape_guards",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalAdapterValidationMatrix/credential_shape_guards",
+        "--- PASS: TestQECriticalAdapterValidationMatrix/credential_shape_guards (0.00s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalAdapterValidationMatrix/provider_sandbox_still_fails_closed_after_shape_validation",
+      "title": "TestQECriticalAdapterValidationMatrix/provider_sandbox_still_fails_closed_after_shape_validation",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalAdapterValidationMatrix/provider_sandbox_still_fails_closed_after_shape_validation",
+        "--- PASS: TestQECriticalAdapterValidationMatrix/provider_sandbox_still_fails_closed_after_shape_validation (0.00s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalMemoryStoreMatrix",
+      "title": "TestQECriticalMemoryStoreMatrix",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalMemoryStoreMatrix",
+        "--- PASS: TestQECriticalMemoryStoreMatrix (0.00s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalGatewayGuardMatrix",
+      "title": "TestQECriticalGatewayGuardMatrix",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalGatewayGuardMatrix",
+        "--- PASS: TestQECriticalGatewayGuardMatrix (0.34s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalGatewayGuardMatrix/create_order_guards",
+      "title": "TestQECriticalGatewayGuardMatrix/create_order_guards",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalGatewayGuardMatrix/create_order_guards",
+        "--- PASS: TestQECriticalGatewayGuardMatrix/create_order_guards (0.00s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalGatewayGuardMatrix/refund_guard",
+      "title": "TestQECriticalGatewayGuardMatrix/refund_guard",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalGatewayGuardMatrix/refund_guard",
+        "--- PASS: TestQECriticalGatewayGuardMatrix/refund_guard (0.00s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalGatewayGuardMatrix/signed_notification_with_invalid_amount",
+      "title": "TestQECriticalGatewayGuardMatrix/signed_notification_with_invalid_amount",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalGatewayGuardMatrix/signed_notification_with_invalid_amount",
+        "--- PASS: TestQECriticalGatewayGuardMatrix/signed_notification_with_invalid_amount (0.00s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalGatewayGuardMatrix/unknown_stored_status_is_passed_through",
+      "title": "TestQECriticalGatewayGuardMatrix/unknown_stored_status_is_passed_through",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalGatewayGuardMatrix/unknown_stored_status_is_passed_through",
+        "--- PASS: TestQECriticalGatewayGuardMatrix/unknown_stored_status_is_passed_through (0.21s)"
+      ]
+    },
+    {
+      "id": "TestQECriticalGatewayGuardMatrix/notification_store_error_is_returned",
+      "title": "TestQECriticalGatewayGuardMatrix/notification_store_error_is_returned",
+      "status": "PASS",
+      "reason": null,
+      "runner_ok": true,
+      "output": [
+        "=== RUN   TestQECriticalGatewayGuardMatrix/notification_store_error_is_returned",
+        "--- PASS: TestQECriticalGatewayGuardMatrix/notification_store_error_is_returned (0.07s)"
+      ]
+    },
+    {
       "id": "TestSignatureVerificationAcceptsValid",
       "title": "TestSignatureVerificationAcceptsValid",
       "status": "PASS",
@@ -14,7 +135,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSignatureVerificationAcceptsValid",
-        "--- PASS: TestSignatureVerificationAcceptsValid (0.10s)"
+        "--- PASS: TestSignatureVerificationAcceptsValid (0.04s)"
       ]
     },
     {
@@ -25,7 +146,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSignatureVerificationRejectsTampered",
-        "--- PASS: TestSignatureVerificationRejectsTampered (0.12s)"
+        "--- PASS: TestSignatureVerificationRejectsTampered (0.17s)"
       ]
     },
     {
@@ -40,145 +161,6 @@
       ]
     },
     {
-      "id": "TestSignatureVerificationRejectsTampered/changed_trade_no",
-      "title": "TestSignatureVerificationRejectsTampered/changed_trade_no",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestSignatureVerificationRejectsTampered/changed_trade_no",
-        "--- PASS: TestSignatureVerificationRejectsTampered/changed_trade_no (0.00s)"
-      ]
-    },
-    {
-      "id": "TestSignatureVerificationRejectsTampered/missing_signature",
-      "title": "TestSignatureVerificationRejectsTampered/missing_signature",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestSignatureVerificationRejectsTampered/missing_signature",
-        "--- PASS: TestSignatureVerificationRejectsTampered/missing_signature (0.00s)"
-      ]
-    },
-    {
-      "id": "TestSignatureVerificationRejectsTampered/garbage_signature",
-      "title": "TestSignatureVerificationRejectsTampered/garbage_signature",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestSignatureVerificationRejectsTampered/garbage_signature",
-        "--- PASS: TestSignatureVerificationRejectsTampered/garbage_signature (0.00s)"
-      ]
-    },
-    {
-      "id": "TestNotificationHandling",
-      "title": "TestNotificationHandling",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestNotificationHandling",
-        "--- PASS: TestNotificationHandling (0.02s)"
-      ]
-    },
-    {
-      "id": "TestDuplicateNotificationIsIdempotent",
-      "title": "TestDuplicateNotificationIsIdempotent",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestDuplicateNotificationIsIdempotent",
-        "--- PASS: TestDuplicateNotificationIsIdempotent (0.12s)"
-      ]
-    },
-    {
-      "id": "TestOrderQueryFourState",
-      "title": "TestOrderQueryFourState",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestOrderQueryFourState",
-        "--- PASS: TestOrderQueryFourState (0.14s)"
-      ]
-    },
-    {
-      "id": "TestRefundStatusIdempotent",
-      "title": "TestRefundStatusIdempotent",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestRefundStatusIdempotent",
-        "--- PASS: TestRefundStatusIdempotent (0.05s)"
-      ]
-    },
-    {
-      "id": "TestAmountSnapshotMismatchRejected",
-      "title": "TestAmountSnapshotMismatchRejected",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestAmountSnapshotMismatchRejected",
-        "--- PASS: TestAmountSnapshotMismatchRejected (0.04s)"
-      ]
-    },
-    {
-      "id": "TestConfigRejectsProductionGateway",
-      "title": "TestConfigRejectsProductionGateway",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestConfigRejectsProductionGateway",
-        "--- PASS: TestConfigRejectsProductionGateway (0.00s)"
-      ]
-    },
-    {
-      "id": "TestConfigRejectsProviderSandboxWithoutCredentials",
-      "title": "TestConfigRejectsProviderSandboxWithoutCredentials",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestConfigRejectsProviderSandboxWithoutCredentials",
-        "--- PASS: TestConfigRejectsProviderSandboxWithoutCredentials (0.00s)"
-      ]
-    },
-    {
-      "id": "TestReportDeclaresLocalSimulation",
-      "title": "TestReportDeclaresLocalSimulation",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestReportDeclaresLocalSimulation",
-        "--- PASS: TestReportDeclaresLocalSimulation (0.35s)"
-      ]
-    },
-    {
-      "id": "TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes",
-      "title": "TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes",
-        "--- PASS: TestReportDeclaresLocalSimulation/file_backed_store_disclosed_still_no_production_writes (0.18s)"
-      ]
-    },
-    {
-      "id": "TestFaultInjections",
-      "title": "TestFaultInjections",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true,
-      "output": [
-        "=== RUN   TestFaultInjections",
-
+      "
 … (truncated; use --json for full output)
-evidence: UAP-EV-20261115062102-8f91e4be
+evidence: UAP-EV-20261130203814-34f65c8c

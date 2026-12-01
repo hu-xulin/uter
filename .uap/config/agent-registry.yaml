@@ -91,6 +91,52 @@ agents:
     tools: [knowledge_engine, traceability_engine]
     output_schema: agent-result
 
+  # ---- UAP-QE test agents (UAP 1.1.0); independence boundaries are enforced ----
+  - id: uap-qe-designer-agent
+    name: Requirement Test Designer
+    role: independent_test_design
+    implementation: .uap/engines/qe/index.mjs
+    permissions: [project_read, evidence_write]
+    tools: [qe_engine, requirement_registry]
+    output_schema: agent-result
+    constraints: [no_implementation_source_for_expectations, no_project_write]
+
+  - id: uap-qe-executor-agent
+    name: Test Executor
+    role: deep_test_execution
+    implementation: .uap/engines/qe/index.mjs
+    permissions: [project_read, local_command, test_environment, evidence_write]
+    tools: [qe_engine, test_engine]
+    output_schema: agent-result
+    constraints: [isolated_environment_only, real_funding_denied]
+
+  - id: uap-qe-hunter-agent
+    name: Bug Hunter
+    role: blind_spot_exploration
+    implementation: .uap/engines/qe/index.mjs
+    permissions: [project_read, local_command, test_environment, evidence_write]
+    tools: [qe_engine, security_scanner]
+    output_schema: agent-result
+    constraints: [isolated_environment_only, preserve_failures]
+
+  - id: uap-qe-regression-agent
+    name: Regression Guardian
+    role: permanent_regression_management
+    implementation: .uap/engines/qe/index.mjs
+    permissions: [project_read, local_command, test_environment, evidence_write]
+    tools: [qe_engine, test_engine]
+    output_schema: agent-result
+    constraints: [no_test_deletion, no_assertion_weakening]
+
+  - id: uap-qe-validator-agent
+    name: Independent Quality Validator
+    role: independent_quality_validation
+    implementation: .uap/validators/qe/index.mjs
+    permissions: [project_read, evidence_write]
+    tools: [qe_validator, evidence_engine]
+    output_schema: validator-result
+    constraints: [no_project_write, no_inherit_developer_pass]
+
 defaults:
   deny_unregistered_agents: true
   deny_undeclared_tools: true

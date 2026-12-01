@@ -107,6 +107,78 @@ workflows:
       - generate_final_report
     acceptance: full_operational_acceptance
 
+  # ---- UAP-QE quality workflows (UAP 1.1.0) ----
+  - id: uap-qe-workflow-a
+    name: Requirement-Driven Development
+    implementation: .uap/workflows/index.mjs
+    steps:
+      - requirement_analysis
+      - business_rule_extraction
+      - risk_grading
+      - scenario_generation
+      - independent_design_review
+      - development_task_creation
+      - development_execution
+      - automated_verification
+      - independent_acceptance
+      - evidence_archive
+    acceptance: requirement_verified_with_current_evidence
+
+  - id: uap-qe-workflow-b
+    name: Code Change Verification
+    implementation: .uap/workflows/index.mjs
+    steps:
+      - identify_changed_files
+      - identify_affected_modules
+      - identify_linked_requirements
+      - identify_affected_scenarios
+      - unit_tests
+      - integration_tests
+      - exception_tests
+      - regression_tests
+      - e2e_by_risk
+      - independent_verification
+    acceptance: all_affected_scenarios_current_and_pass
+
+  - id: uap-qe-workflow-c
+    name: Bug Auto Repair
+    implementation: .uap/workflows/index.mjs
+    steps:
+      - record_defect
+      - generate_repro_sample
+      - identify_root_cause
+      - failing_regression_test_first
+      - fix_root_cause
+      - run_original_failing_test
+      - run_new_exception_tests
+      - run_linked_modules
+      - run_global_regression
+      - independent_verification
+      - update_requirement_evidence
+      - update_bug_registry
+    retry:
+      max_attempts_per_root_cause: 3
+      stop_on_permission_denied: true
+      stop_on_unrecoverable: true
+      preserve_original_failed_evidence: true
+    acceptance: defect_verified_or_blocked
+
+  - id: uap-qe-workflow-d
+    name: Continuous Quality Monitoring
+    implementation: .uap/workflows/index.mjs
+    steps:
+      - check_coverage
+      - check_historical_bugs
+      - check_uncovered_exceptions
+      - run_fuzz
+      - run_combination
+      - run_mutation
+      - check_dependency_impact
+      - check_test_stability
+      - check_long_running_issues
+      - generate_trend_report
+    acceptance: trend_report_with_real_execution_evidence
+
 execution:
   persist_after_each_step: true
   resume_on_interruption: true

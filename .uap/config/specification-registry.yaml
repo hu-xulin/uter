@@ -275,3 +275,28 @@ specifications:
     executor: evolution.continuous
     validator: evolution.evolution_integrity
     dependencies: [UAP-09-001, UAP-05-004]
+
+  # ---- UAP-QE (UAP 1.1.0): quality-domain additions, same numbering scheme ----
+  - id: UAP-05-005
+    file: .uap/quality/UAP-05-005-TEST-TRACEABILITY-AND-SCENARIOS.md
+    domain: quality
+    criticality: P0
+    executor: quality.qe_traceability
+    validator: quality.qe_traceability_integrity
+    dependencies: [UAP-05-001, UAP-05-002, UAP-01-001]
+
+  - id: UAP-05-006
+    file: .uap/quality/UAP-05-006-DEEP-TEST-ENGINEERING.md
+    domain: quality
+    criticality: P0
+    executor: quality.qe_deep_test
+    validator: quality.qe_deep_test_integrity
+    dependencies: [UAP-05-002, UAP-05-005, UAP-06-002]
+
+  - id: UAP-05-007
+    file: .uap/quality/UAP-05-007-INDEPENDENT-QUALITY-VALIDATION.md
+    domain: quality
+    criticality: P0
+    executor: quality.qe_validation
+    validator: quality.qe_validation_integrity
+    dependencies: [UAP-05-004, UAP-05-005, UAP-05-006, UAP-00-004]

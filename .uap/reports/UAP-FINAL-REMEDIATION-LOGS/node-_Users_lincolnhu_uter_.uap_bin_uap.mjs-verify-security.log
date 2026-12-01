@@ -1,10 +1,10 @@
-[UAP] PASS (exit 0) — security verification PASS: 48 real negative checks + clean secret scan
+[UAP] FAIL (exit 1) — security verification FAILED: PASS=46 FAIL=3 business_categories=38 gitleaks_clean=true
 {
   "status_model": "UAP-TEST-STATUS-1.0",
-  "status": "PASS",
+  "status": "FAIL",
   "suite": "security_verification",
   "command": "node --test .uap/tests/phase2-security-negative.test.mjs + go test ./controller/ -run TestPhase2SecurityNegative + gitleaks detect",
-  "exit_code": 0,
+  "exit_code": 1,
   "items": [
     {
       "id": "neg_N1 没有有效证据的 requirement 不能产生 VERIFIED",
@@ -49,13 +49,6 @@
       "runner_ok": true
     },
     {
-      "id": "neg_N7 用户 WIP 不能被自动修复覆盖（既有边界测试真实通过）",
-      "title": "N7 用户 WIP 不能被自动修复覆盖（既有边界测试真实通过）",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true
-    },
-    {
       "id": "neg_N8 Go handler 层 19 类业务安全负向测试必须全部真实 PASS（TestPhase2SecurityNegative）",
       "title": "N8 Go handler 层 19 类业务安全负向测试必须全部真实 PASS（TestPhase2SecurityNegative）",
       "status": "PASS",
@@ -63,11 +56,25 @@
       "runner_ok": true
     },
     {
-      "id": "neg_Phase 2 安全负向测试",
+      "id": "neg_fail_N7 用户 WIP 不能被自动修复覆盖（既有边界测试真实通过）",
+      "title": "N7 用户 WIP 不能被自动修复覆盖（既有边界测试真实通过）",
+      "status": "FAIL",
+      "reason": "node:test not ok",
+      "runner_ok": false
+    },
+    {
+      "id": "neg_fail_Phase 2 安全负向测试",
       "title": "Phase 2 安全负向测试",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true
+      "status": "FAIL",
+      "reason": "node:test not ok",
+      "runner_ok": false
+    },
+    {
+      "id": "neg_suite_exit",
+      "title": "negative test suite exit code",
+      "status": "FAIL",
+      "reason": "exit=1",
+      "runner_ok": false
     },
     {
       "id": "business_neg_n01",
@@ -241,16 +248,6 @@
       "id": "business_neg_n06",
       "title": "business negative: n06",
       "status": "PASS",
-      "reason": null,
-      "runner_ok": true
-    },
-    {
-      "id": "business_neg_n07",
-      "title": "business negative: n07",
-      "status": "PASS",
-      "reason": null,
-      "runner_ok": true
-    },
-   
+      
 … (truncated; use --json for full output)
-evidence: UAP-EV-20261115062139-ffeb144a
+evidence: UAP-EV-20261130203853-e57d5d8d

@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130142910-a950c6f0",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T14:29:10.768Z",
+  "started_at": "2026-11-30T14:29:10.768Z",
+  "finished_at": "2026-11-30T14:29:10.768Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130142728-75e0214d",
+    "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+    "worktree_fingerprint": "513a21519a89fcc80ca9b666d06fb5b479747b8491a2f6c1f1cc4e8c701f2559",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130142728-75e0214d",
+  "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+  "worktree_fingerprint": "513a21519a89fcc80ca9b666d06fb5b479747b8491a2f6c1f1cc4e8c701f2559",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate agents.registry_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"agents.registry_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "agents.registry_integrity 实检: agent_ids=PASS(agents=16 唯一ID=16; 每个含 role/output_schema=true; registry agent_unique/count=true/true); implementation_exists=PASS(真实实现文件缺失=0/16; registry.agent_implementation=true); permission_mapping=PASS(未在 permission-policy 声明的权限=0; registry.agent_permissions=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 1241 个 | 逐个 exists() 检查 agent.implementation 真实文件; 缺失如实计为 FAIL, 不以\"已登记\"替代\"实现存在\"",
+  "content_hash": "b10bed146251c9cb11432a25d75c1d8092b22b7abe12d7b3fc0138934bcf5c5a"
+}

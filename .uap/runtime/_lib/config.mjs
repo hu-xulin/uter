@@ -11,7 +11,24 @@ export const CONFIG_NAMES = Object.freeze([
   'permission-policy',
   'workflow-registry',
   'validator-registry',
+  'qe-registry',
 ]);
+
+/**
+ * UAP 1.1.0 (UAP-QE) single-source baseline counts.
+ * Every registry-count check and cross-module assertion MUST read from here.
+ * Prior to UAP-QE these numbers were scattered as literals (32/11/7/538),
+ * which made any legitimate governance upgrade break registry integrity.
+ */
+export const UAP_BASELINE = Object.freeze({
+  platform_version: '1.1.0',
+  /** quality-domain specs added by UAP-QE: UAP-05-005/006/007 */
+  added_spec_ids: ['UAP-05-005', 'UAP-05-006', 'UAP-05-007'],
+  /** original counts carried over from UAP 1.0.0 */
+  original: Object.freeze({ specifications: 32, agents: 11, workflows: 7, validators: 32, requirements: 538 }),
+  /** derived counts after UAP-QE registration */
+  current: Object.freeze({ specifications: 35, agents: 16, workflows: 11, validators: 35, requirements: 594, configs: 7 }),
+});
 
 export const REQUIRED_SPEC_SECTIONS = Object.freeze([
   '标准编号',
@@ -121,8 +138,11 @@ export function registryIntegrity(configs = loadAllConfigs()) {
   const specs = registry.specifications || [];
   const ids = specs.map((s) => s.id);
 
-  // 2. Exactly 32 unique specification IDs.
-  add('registry.spec_count', specs.length === 32, `specification count = ${specs.length} (expected 32)`);
+  // 2. UAP 1.1.0: 32 original + 3 UAP-QE quality specs = 35 unique IDs.
+  const expectedSpecs = UAP_BASELINE.current.specifications;
+  add('registry.config_count', CONFIG_NAMES.length === UAP_BASELINE.current.configs,
+    `machine configs = ${CONFIG_NAMES.length} (expected ${UAP_BASELINE.current.configs})`);
+  add('registry.spec_count', specs.length === expectedSpecs, `specification count = ${specs.length} (expected ${expectedSpecs})`);
   add('registry.unique_ids', new Set(ids).size === ids.length, `unique IDs = ${new Set(ids).size}/${ids.length}`);
   add('registry.status_values', JSON.stringify(registry.status_values) === JSON.stringify(EXPECTED_STATUS_VALUES),
     `status_values = ${(registry.status_values || []).length} values, equality=${JSON.stringify(registry.status_values) === JSON.stringify(EXPECTED_STATUS_VALUES)}`);
@@ -220,7 +240,8 @@ export function registryIntegrity(configs = loadAllConfigs()) {
     if (!agent.implementation || !fs.existsSync(path.join(ROOT, agent.implementation))) missingAgentImpl.push(agent.id);
   }
   add('registry.agent_unique', new Set(agentIds).size === agentIds.length, `unique agent IDs = ${new Set(agentIds).size}/${agentIds.length}`);
-  add('registry.agent_count', agents.length === 11, `registered agents = ${agents.length} (expected 11)`);
+  const expectedAgents = UAP_BASELINE.current.agents;
+  add('registry.agent_count', agents.length === expectedAgents, `registered agents = ${agents.length} (expected ${expectedAgents})`);
   add('registry.agent_permissions', undeclaredPerms.length === 0, `undeclared permissions = ${undeclaredPerms.length}`);
   add('registry.agent_implementation', missingAgentImpl.length === 0, `agents without real implementation = ${missingAgentImpl.length}`);
 
@@ -235,9 +256,10 @@ export function registryIntegrity(configs = loadAllConfigs()) {
   add('policy.enforcement', (configs['permission-policy'].enforcement || {}).fail_closed === true,
     `enforcement.fail_closed=${(configs['permission-policy'].enforcement || {}).fail_closed}`);
 
-  // 9. Workflow registry: 7 unique workflows, each with real steps and implementation.
+  // 9. Workflow registry: 7 original + 4 UAP-QE workflows = 11 unique workflows.
   const workflows = configs['workflow-registry'].workflows || [];
-  add('registry.workflow_count', workflows.length === 7, `workflows = ${workflows.length} (expected 7)`);
+  const expectedWorkflows = UAP_BASELINE.current.workflows;
+  add('registry.workflow_count', workflows.length === expectedWorkflows, `workflows = ${workflows.length} (expected ${expectedWorkflows})`);
   add('registry.workflow_unique', new Set(workflows.map((w) => w.id)).size === workflows.length,
     `unique workflow IDs = ${new Set(workflows.map((w) => w.id)).size}`);
   const badWorkflows = workflows.filter((w) => !(w.steps || []).length || !w.implementation || !fs.existsSync(path.join(ROOT, w.implementation)));

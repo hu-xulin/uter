@@ -21,6 +21,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const UAP = path.join(ROOT, '.uap');
 
 import { parseYAML } from '../runtime/_lib/yaml.mjs';
+import { UAP_BASELINE } from '../runtime/_lib/config.mjs';
 import { classify, classifyStrict, detectSharedEvidence, VERIFICATION_STATES, loadRegistry, coverageMap } from '../tools/requirement-verification.mjs';
 import { PROBE_IDS } from '../tools/requirement-probes.mjs';
 
@@ -215,8 +216,9 @@ describe('Phase 2 分类器 fail-closed', () => {
     }
   });
 
-  test('批次注册表覆盖全部 32 份规范且每批探针真实注册', () => {
+  test(`批次注册表覆盖全部 ${UAP_BASELINE.current.specifications} 份规范且每批探针真实注册`, () => {
     const specIds = SPECS.map((s) => s.id);
+    assert.equal(specIds.length, UAP_BASELINE.current.specifications, 'registered spec count drift');
     const covered = REGISTRY.batches.flatMap((b) => b.specs);
     assert.deepEqual(covered.length, specIds.length, 'every spec in exactly one batch');
     assert.deepEqual(new Set(covered).size, covered.length, 'no duplicate spec assignment');
@@ -226,7 +228,8 @@ describe('Phase 2 分类器 fail-closed', () => {
     assert.deepEqual(unknown, [], `unregistered probes: ${unknown.join(',')}`);
   });
 
-  test('coverageMap 为全部 538 条要求建立显式映射', () => {
+  test(`coverageMap 为全部 ${UAP_BASELINE.current.requirements} 条要求建立显式映射`, () => {
+    assert.equal(matrix.requirements.length, UAP_BASELINE.current.requirements, 'requirement matrix count drift');
     const map = coverageMap(matrix, REGISTRY);
     assert.equal(map.size, matrix.requirements.length);
     for (const [id, cov] of map) {

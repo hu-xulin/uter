@@ -1,5 +1,5 @@
 import { ROOT, rootPath } from '../../runtime/_lib/paths.mjs';
-import { loadAllConfigs, registryIntegrity, validatorById, specById, REQUIRED_SPEC_SECTIONS } from '../../runtime/_lib/config.mjs';
+import { loadAllConfigs, registryIntegrity, validatorById, specById, REQUIRED_SPEC_SECTIONS, UAP_BASELINE } from '../../runtime/_lib/config.mjs';
 import { validatorResult, finding } from '../../runtime/_lib/contract.mjs';
 import { exists, readText, readJSON, listFiles } from '../../runtime/_lib/util.mjs';
 
@@ -99,7 +99,7 @@ export const validators = {
     const rBounds = {
       name: 'module_boundaries',
       ok: dirsOk === 10 && domainsInSpecs.every((d) => DOMAINS.includes(d))
-        && specs.length === 32 && regPass(registry, 'registry.unique_ids'),
+        && specs.length === UAP_BASELINE.current.specifications && regPass(registry, 'registry.unique_ids'),
       detail: `10 个域目录存在=${dirsOk}/10; 登记 domain 全部合法=${domainsInSpecs.every((d) => DOMAINS.includes(d))} (${domainsInSpecs.length} 个); spec 数=${specs.length}; unique_ids=${regPass(registry, 'registry.unique_ids')}`,
     };
 

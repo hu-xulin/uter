@@ -37,7 +37,7 @@
         "runner_ok": true,
         "output": [
           "=== RUN   TestIsolatedDBConcurrentWritersRespectUniqueConstraint",
-          "--- PASS: TestIsolatedDBConcurrentWritersRespectUniqueConstraint (0.10s)"
+          "--- PASS: TestIsolatedDBConcurrentWritersRespectUniqueConstraint (0.03s)"
         ]
       },
       {
@@ -48,7 +48,7 @@
         "runner_ok": true,
         "output": [
           "=== RUN   TestIsolatedDBConcurrentQuotaUpdatesNeverLoseIncrements",
-          "--- PASS: TestIsolatedDBConcurrentQuotaUpdatesNeverLoseIncrements (0.08s)"
+          "--- PASS: TestIsolatedDBConcurrentQuotaUpdatesNeverLoseIncrements (0.05s)"
         ]
       },
       {
@@ -59,7 +59,7 @@
         "runner_ok": true,
         "output": [
           "=== RUN   TestIsolatedDBDuplicateTradeNoIsRejected",
-          "--- PASS: TestIsolatedDBDuplicateTradeNoIsRejected (0.03s)"
+          "--- PASS: TestIsolatedDBDuplicateTradeNoIsRejected (0.01s)"
         ]
       },
       {
@@ -81,8 +81,8 @@
         "runner_ok": true,
         "output": [
           "=== RUN   TestPhase2BusinessFunctions/record_topup_log_writes_row",
-          "    phase2_business_functions_test.go:194: RecordTopupLog persisted one topup ledger row: id=1 request_id=2026111506205513458100026a4fa6bBiuwBWLr",
-          "--- PASS: TestPhase2BusinessFunctions/record_topup_log_writes_row (0.02s)"
+          "    phase2_business_functions_test.go:194: RecordTopupLog persisted one topup ledger row: id=1 request_id=2026113020380677105400026a4fa6bHHzxjSBJ",
+          "--- PASS: TestPhase2BusinessFunctions/record_topup_log_writes_row (0.03s)"
         ]
       },
       {
@@ -126,7 +126,7 @@
         "runner_ok": true,
         "output": [
           "=== RUN   TestPhase2BusinessFunctions/create_refund_intent_idempotent_snapshot",
-          "--- PASS: TestPhase2BusinessFunctions/create_refund_intent_idempotent_snapshot (0.02s)"
+          "--- PASS: TestPhase2BusinessFunctions/create_refund_intent_idempotent_snapshot (0.03s)"
         ]
       },
       {
@@ -137,8 +137,8 @@
         "runner_ok": true,
         "output": [
           "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_applies_once",
-          "[SYS] 2026/11/15 - 14:20:55 | failed to sync token quota cache after refund intent 1: redis client is nil",
+          "[SYS] 2026/12/01 - 04:38:06 | failed to sync token quota cache after refund intent 1: redis client is nil",
           "    phase2_business_functions_test.go:335: ExecuteRefundIntent: quota 100->130, token remain 50->70 used 20->0, status done",
           "--- PASS: TestPhase2BusinessFunctions/execute_refund
 … (truncated; use --json for full output)
-evidence: UAP-EV-20261115062057-2d628b54
+evidence: UAP-EV-20261130203809-7685888c

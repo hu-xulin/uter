@@ -1,10 +1,10 @@
 # 真实业务代码自动修复验证报告
 
-- **Execution ID**：`UAP-RREPAIR-1796028305730-d7ca5d`
+- **Execution ID**：`UAP-RREPAIR-1796071102976-30e2b2`
 - **Task ID**：`UAP-NEG-NO-DEFECT`
 - **Workflow**：`uap-defect-repair` / `uap-final-verification`（本引擎为真实代码分支）
-- **Git HEAD**：`4e27ea8141d5aa40b27e06ecaaadbbcd92efd802`
-- **开始 / 结束**：2026-11-30T08:45:05.730Z → 2026-11-30T08:45:13.589Z
+- **Git HEAD**：`0bd2f058a35bb35b9402c1971bf3659c8ecbdeea`
+- **开始 / 结束**：2026-11-30T20:38:22.976Z → 2026-11-30T20:38:28.292Z
 - **最终结论**：**BLOCKED**（attempts=0/3，失败升级=NO）
 - **修复对象**：`common/copy.go`
 - **修复前 SHA256**：`null`
@@ -45,8 +45,8 @@
 | 命令 | 阶段 | 退出码 | 耗时(ms) |
 |---|---|---:|---:|
 | `git rev-parse HEAD rev-parse HEAD` | baseline | 0 | 13 |
-| `git status --short -- common/copy.go status --short -- common/copy.go` | baseline | 0 | 30 |
-| `go test ./model/ -run ^TestReproTrailingSlashCanonicalPathBreaksChannelMatching$ -count=1 test ./model/ -run ^TestReproTrailingSlashCanonicalPathBreaksChannelMatching$ -count=1` | reproduction_before | 0 | 7805 |
+| `git status --short -- common/copy.go status --short -- common/copy.go` | baseline | 0 | 20 |
+| `go test ./model/ -run ^TestReproTrailingSlashCanonicalPathBreaksChannelMatching$ -count=1 test ./model/ -run ^TestReproTrailingSlashCanonicalPathBreaksChannelMatching$ -count=1` | reproduction_before | 0 | 5277 |
 
 ## 证据
 

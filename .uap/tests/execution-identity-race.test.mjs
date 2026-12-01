@@ -30,7 +30,14 @@ function parallelIdentities(count) {
   return Promise.all(Array.from({ length: count }, () => new Promise((resolve, reject) => {
     let out = '';
     let err = '';
-    const child = spawn(process.execPath, ['-e', PROBE], { cwd: ROOT });
+    // Inherit the parent environment so an active UAP_BATCH_LOCK_ID reaches
+    // every worker. Without this, running the suite inside a verification batch
+    // spawned 8 UNLOCKED readers; when a concurrent source edit drifted the
+    // fingerprint they each opened a NEW execution and overwrote the shared
+    // current-execution.json pointer, breaking the batch's evidence binding.
+    // The lock only pins WHICH identity is returned — the concurrency/identity
+    // assertions below still run unchanged.
+    const child = spawn(process.execPath, ['-e', PROBE], { cwd: ROOT, env: { ...process.env } });
     child.stdout.on('data', (chunk) => { out += chunk; });
     child.stderr.on('data', (chunk) => { err += chunk; });
     child.on('error', reject);

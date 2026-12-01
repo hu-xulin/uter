@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130203915-f102f148",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T20:39:15.730Z",
+  "started_at": "2026-11-30T20:39:15.730Z",
+  "finished_at": "2026-11-30T20:39:15.730Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130201827-ceea293d",
+    "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+    "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130201827-ceea293d",
+  "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+  "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate core.architecture_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"core.architecture_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "core.architecture_integrity 实检: module_presence=PASS(35/35 规范文件 >=2000B 且含 11 sections 与自身 ID); dependency_integrity=PASS(自算依赖图 cycles=0 missing_deps=0; registry.unique_ids=true,registry.dependencies_exist=true,registry.dependencies_acyclic=true); interface_integrity=PASS(动态 import 11 个 runtime 模块, 11 个导出 component+health()) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 3648 个(UAP-EV-20261113030342-1e3f21d2,UAP-EV-20261113030342-20cc1eb2…) | node 子进程复跑 registryIntegrity: exit_code=0 timed_out=false spawn_error=none 40/40 checks",
+  "content_hash": "291b5a8611997c62ee250dff19f4cef121459b0f45a0a8024ca13ef994260a66"
+}

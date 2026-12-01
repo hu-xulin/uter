@@ -1,4 +1,4 @@
-[UAP] FAIL (exit 1) — final acceptance: FAILED, consistency FAILED (4)
+[UAP] FAIL (exit 1) — final acceptance: FAILED, consistency FAILED (5)
 {
   "mode": "full-closure",
   "prepare_status": "FAILED",
@@ -9,12 +9,12 @@
   "overall_status": "FAILED",
   "claim_allowed": false,
   "counts": {
-    "gate_groups": 6,
-    "gate_groups_pass": 4,
-    "gate_groups_fail": 2,
+    "gate_groups": 7,
+    "gate_groups_pass": 3,
+    "gate_groups_fail": 4,
     "necessary_blocked": 2,
-    "necessary_unverified": 477,
-    "problems": 16
+    "necessary_unverified": 38,
+    "problems": 50
   },
   "blocked_items": [
     {
@@ -24,39 +24,47 @@
     },
     {
       "id": "REQUIREMENTS-NOT-ALL-VERIFIED",
-      "reason": "477 requirement(s) are NOT_VERIFIED / BLOCKED / NOT_APPLICABLE",
+      "reason": "38 requirement(s) are NOT_VERIFIED / BLOCKED / NOT_APPLICABLE",
       "impact": "full requirement closure not achieved"
     }
   ],
   "problems": [
     "e2e: 1 FAIL scenario(s)",
-    "visual: status=FAIL exit=1 diffs=28",
-    "evidence: code changed AFTER report generation: fingerprint now=5fa1a2d08d25b381b1f4d9ea1915418e81608e408a014fe5d8a7b1869d48520c bound=6e74c888051eaa0319cc2fe2a36a5324611f2581a19602426cb3955129b3297b",
-    "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b manifest=UAP-EXEC-20261115061321-6a98eb1a",
+    "accessibility: status=FAIL passed=11 failed=1",
+    "accessibility: 1 critical violation(s)",
+    "visual: status=FAIL exit=1 diffs=2",
+    "security: status=FAIL",
+    "evidence: code changed AFTER report generation: fingerprint now=0e9608c4888e0ec96671134294b100e0dec4c730ffada6096195712fd2d62427 bound=c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+    "evidence: ACCESSIBILITY-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+    "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
+    "evidence: ACCESSIBILITY-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
     "evidence: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch with manifest",
-    "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b manifest=UAP-EXEC-20261115061321-6a98eb1a",
+    "evidence: E2E-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+    "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
+    "evidence: E2E-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
     "evidence: E2E-RESULTS.json: worktree_fingerprint mismatch with manifest",
-    "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261115042431-b07928d5 manifest=UAP-EXEC-20261115061321-6a98eb1a",
+    "evidence: VISUAL-REGRESSION.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+    "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
+    "evidence: VISUAL-REGRESSION.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
     "evidence: VISUAL-REGRESSION.json: worktree_fingerprint mismatch with manifest",
-    "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b expected=UAP-EXEC-20261115061321-6a98eb1a",
+    "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d",
+    "evidence: E2E-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
     "evidence: E2E-RESULTS.json: worktree_fingerprint mismatch",
-    "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b expected=UAP-EXEC-20261115061321-6a98eb1a",
+    "evidence: E2E-RESULTS.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+    "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d",
+    "evidence: ACCESSIBILITY-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
     "evidence: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch",
-    "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261115042431-b07928d5 expected=UAP-EXEC-20261115061321-6a98eb1a",
+    "evidence: ACCESSIBILITY-RESULTS.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+    "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d",
+    "evidence: VISUAL-REGRESSION.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
     "evidence: VISUAL-REGRESSION.json: worktree_fingerprint mismatch",
-    "477 requirement(s) lack current valid evidence — VERIFIED requires a real behaviour probe bound to this execution"
+    "evidence: VISUAL-REGRESSION.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea"
   ],
   "status_consistency": {
     "ok": false,
-    "checks_passed": 15,
-    "checks_total": 19,
+    "checks_passed": 16,
+    "checks_total": 21,
     "problems": [
-      "all_final_reports_bound_to_same_batch: E2E-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b expected=UAP-EXEC-20261115061321-6a98eb1a; E2E-RESULTS.json: worktree_fingerprint mismatch; ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b expected=UAP-EXEC-20261115061321-6a98eb1a; ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch; VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261115042431-b07928d5 expected=UAP-EXEC-20261115061321-6a98eb1a; VISUAL-REGRESSION.json: worktree_fingerprint mismatch",
-      "code_unchanged_since_batch_start: now=5fa1a2d08d25b381b1f4d9ea1915418e81608e408a014fe5d8a7b1869d48520c bound=6e74c888051eaa0319cc2fe2a36a5324611f2581a19602426cb3955129b3297b",
-      "capability_cards_have_real_counts_and_bindings: E2E-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b; E2E-RESULTS.json: fingerprint mismatch; ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b; ACCESSIBILITY-RESULTS.json: fingerprint mismatch; VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261115042431-b07928d5; VISUAL-REGRESSION.json: fingerprint mismatch",
-      "evidence_manifest_hashes_and_bindings: code changed AFTER report generation: fingerprint now=5fa1a2d08d25b381b1f4d9ea1915418e81608e408a014fe5d8a7b1869d48520c bound=6e74c888051eaa0319cc2fe2a36a5324611f2581a19602426cb3955129b3297b; ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b manifest=UAP-EXEC-20261115061321-6a98eb1a; ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch with manifest; E2E-RESULTS.json: execution_id=UAP-EXEC-20261115054215-355c926b manifest=UAP-EXEC-20261115061321-6a98eb1a; E2E-RESULTS.json: worktree_fingerprint mismatch with manifest; VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261115042431-b07928d5 manifest=UAP-EXEC-20261115061321-6a98eb1a; VISUAL-REGRESSION.json: worktree_fingerprint mismatch with manifest"
-    ]
-  },
-  "evidence_manifest_path": ".uap/reports/EVIDENCE-MANIFEST.json"
-}
-evidence: UAP-EV-20261115062209-cebeb5d7
+      "all_final_reports_bound_to_same_batch: E2E-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d; E2E-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea; E2E-RESULTS.json: worktree_fingerprint mismatch; E2E-RESULTS.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea; ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d; ACCESSIBILITY-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea; ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch; ACCESSIBILITY-RESULTS.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea; VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d; VISUAL-REGRESSION.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea; VISUAL-REGRESSIO
+… (truncated; use --json for full output)
+evidence: UAP-EV-20261130204131-32ce46ba

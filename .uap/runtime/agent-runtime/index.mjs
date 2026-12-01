@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../_lib/paths.mjs';
-import { loadConfig } from '../_lib/config.mjs';
+import { loadConfig, UAP_BASELINE } from '../_lib/config.mjs';
 import { nowISO, redact } from '../_lib/util.mjs';
 import { check } from '../policy-engine/index.mjs';
 import { record } from '../evidence-engine/index.mjs';
@@ -91,7 +91,7 @@ export async function invoke(agentId, task = {}, { action = 'agent.invoke', perm
 export function health() {
   const agents = listAgents();
   const checks = {
-    agents_registered: agents.length === 11,
+    agents_registered: agents.length === UAP_BASELINE.current.agents,
     unique_ids: new Set(agents.map((a) => a.id)).size === agents.length,
     all_declare_permissions: agents.every((a) => Array.isArray(a.permissions) && a.permissions.length > 0),
     all_declare_tools: agents.every((a) => Array.isArray(a.tools) && a.tools.length > 0),

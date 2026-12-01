@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT, FILES, rootPath } from '../../runtime/_lib/paths.mjs';
 import {
   loadAllConfigs, registryIntegrity, validatorById, specById,
-  executorEntries, REQUIRED_SPEC_SECTIONS,
+  executorEntries, REQUIRED_SPEC_SECTIONS, UAP_BASELINE,
 } from '../../runtime/_lib/config.mjs';
 import { validatorResult, finding, TASK_TRANSITIONS } from '../../runtime/_lib/contract.mjs';
 import { exists, readText, readJSON, listFiles } from '../../runtime/_lib/util.mjs';
@@ -90,7 +90,7 @@ export const validators = {
     }
     const rModule = {
       name: 'module_presence',
-      ok: good === specs.length && good === 32 && bad.length === 0,
+      ok: good === specs.length && good === UAP_BASELINE.current.specifications && bad.length === 0,
       detail: `${good}/${specs.length} 规范文件 >=2000B 且含 11 sections 与自身 ID${bad.length ? '; 未达标 ' + bad.slice(0, 4).join(',') + (bad.length > 4 ? '…' : '') : ''}`,
     };
 

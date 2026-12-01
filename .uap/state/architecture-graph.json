@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-30T08:43:16.603Z",
-  "generated_for_head": "4e27ea8141d5aa40b27e06ecaaadbbcd92efd802",
+  "generated_at": "2026-11-30T20:30:11.534Z",
+  "generated_for_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
   "executor_ids": [
     "architecture.analyzer",
     "architecture.api_database"

@@ -1,35 +1,35 @@
 {
-  "generated_at": "2026-11-30T08:48:51.111Z",
-  "target": "http://localhost:3000",
+  "generated_at": "2026-11-30T20:40:56.905Z",
+  "target": "http://localhost:3100",
   "mode": "dry-run rehearsal (authorized by AUTH-DEPLOY-2026-11-12; local artifacts only)",
   "version": {
-    "current": "v1.8.66",
-    "next_computed": "v1.8.67"
+    "current": "v1.8.83",
+    "next_computed": "v1.8.84"
   },
   "artifacts": {
-    "dist_files": 2962,
-    "binary_sha256": "baf8048bf49a97943cdc2de9039ed1b82c1c4349fb4007212c2dd769bd50fabb"
+    "dist_files": 2966,
+    "binary_sha256": "d3b3b45fb998d2eae4a25a2434c3a00ddb0ae9c47be13625df40580b3966c78f"
   },
   "steps": [
     {
       "name": "preflight_artifacts",
       "ok": true,
-      "detail": "VERSION=v1.8.66; web/dist 清单=2962 个文件; release 二进制 sha256=baf8048bf49a9794…"
+      "detail": "VERSION=v1.8.83; web/dist 清单=2966 个文件; release 二进制 sha256=d3b3b45fb998d2ea…"
     },
     {
       "name": "version_advance_computed",
       "ok": true,
-      "detail": "current=v1.8.66 -> next=v1.8.67 (仅计算, 不回写仓库 VERSION)"
+      "detail": "current=v1.8.83 -> next=v1.8.84 (仅计算, 不回写仓库 VERSION)"
     },
     {
       "name": "publish_manifest_integrity",
       "ok": true,
-      "detail": "发布槽复制 web/dist(2962 文件) 与构建清单逐文件 sha256 比对: 完全一致"
+      "detail": "发布槽复制 web/dist(2966 文件) 与构建清单逐文件 sha256 比对: 完全一致"
     },
     {
       "name": "health_check_live",
       "ok": true,
-      "detail": "GET /api/status -> 200; 目标=http://localhost:3000 (仅本地服务, 不触生产)"
+      "detail": "GET /api/status -> 200; 目标=http://localhost:3100 (仅本地服务, 不触生产)"
     },
     {
       "name": "rollback_restores_previous_release",
@@ -39,7 +39,7 @@
     {
       "name": "boundary_temp_only",
       "ok": true,
-      "detail": "全部演练写入限于 /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-deploy-rehearsal-4H3Nmb (os.tmpdir), 仓库无演练产物"
+      "detail": "全部演练写入限于 /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-deploy-rehearsal-UeoWWZ (os.tmpdir), 仓库无演练产物"
     }
   ],
   "verdict": {

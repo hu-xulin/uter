@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import { rootPath } from '../runtime/_lib/paths.mjs';
 import { newId, redact, readText, exists, deepEqual } from '../runtime/_lib/util.mjs';
-import { CONFIG_NAMES, loadConfig, loadAllConfigs, registryIntegrity, configPath } from '../runtime/_lib/config.mjs';
+import { CONFIG_NAMES, loadConfig, loadAllConfigs, registryIntegrity, configPath, UAP_BASELINE } from '../runtime/_lib/config.mjs';
 import { parseYAML, YAMLError } from '../runtime/_lib/yaml.mjs';
 import { TASK_STATES, executorResult, validatorResult, finding, assertExecutorResult, ContractError } from '../runtime/_lib/contract.mjs';
 import { COMMAND_ALLOWLIST, isCommandAllowed } from '../runtime/_lib/proc.mjs';
@@ -59,7 +59,7 @@ describe('类别1 Runtime 启动', () => {
 
 describe('类别2 配置加载', () => {
   test('6 份 YAML 全部可解析且关键键存在', () => {
-    assert.equal(CONFIG_NAMES.length, 6);
+    assert.equal(CONFIG_NAMES.length, UAP_BASELINE.current.configs);
     const cfg = loadAllConfigs();
     for (const name of CONFIG_NAMES) {
       const c = loadConfig(name);
@@ -120,8 +120,8 @@ describe('类别3 规范注册表', () => {
 describe('类别4 Agent 注册', () => {
   test('listAgents() 为 11 个；assertTool 拒绝未声明工具；invoke 对未注册 Agent 返回 BLOCKED', async () => {
     const agents = listAgents();
-    assert.equal(agents.length, 11);
-    assert.equal(new Set(agents.map((a) => a.id)).size, 11);
+    assert.equal(agents.length, UAP_BASELINE.current.agents);
+    assert.equal(new Set(agents.map((a) => a.id)).size, UAP_BASELINE.current.agents);
     assert.equal(assertTool('uap-orchestrator', 'task_engine'), true);
     assert.throws(() => assertTool('uap-orchestrator', '__not_declared_tool__'), /not declared/);
     const out = await invoke('__ghost_agent__', { objective: 'probe' });
@@ -327,8 +327,8 @@ describe('类别12 证据完整性', () => {
 describe('类别13 工作流端到端', () => {
   test('listWorkflows() 为 7 个；stepExecutor 对 validate_environment 返回真实工具链版本与 exit_code', async () => {
     const wfs = listWorkflows();
-    assert.equal(wfs.length, 7);
-    assert.equal(new Set(wfs.map((w) => w.id)).size, 7);
+    assert.equal(wfs.length, UAP_BASELINE.current.workflows);
+    assert.equal(new Set(wfs.map((w) => w.id)).size, UAP_BASELINE.current.workflows);
     const env = await stepExecutor({ task: { task_id: newId('UAP-TASK-TEST') }, step: { name: 'validate_environment' } });
     assert.equal(env.status, 'SUCCEEDED');
     assert.equal(typeof env.outputs.node, 'string');

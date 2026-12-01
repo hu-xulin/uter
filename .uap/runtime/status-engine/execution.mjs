@@ -56,6 +56,21 @@ const LOCK_WAIT_MS = Number(process.env.UAP_IDENTITY_LOCK_WAIT_MS || (LOCK_STALE
 // fully bound by the fingerprint.
 const GENERATED_INDEX = '.uap/SPECIFICATION-INDEX.md';
 
+// UAP-QE generated strategy/scenario registries. These are PRODUCED by
+// qe-strategy-generator.mjs (and carry a generated_at timestamp), not
+// hand-authored source. Their integrity is independently verified by
+// quality.qe_traceability_integrity (statement_sha256 binding + full design
+// coverage), exactly as SPECIFICATION-INDEX.md is a derived artefact. Binding
+// them made the worktree fingerprint drift on every evidence-batch run, which
+// split the batch execution identity and caused recurring "evidence not bound
+// to current execution". They are generated outputs, so exclude them here;
+// the generator rewrites them deterministically each batch and the validator
+// re-checks their content, so excluding them never weakens correctness.
+const GENERATED_QE_CONFIGS = Object.freeze([
+  '.uap/config/qe-strategies.yaml',
+  '.uap/config/qe-scenarios.yaml',
+]);
+
 // tsgo-cache/ holds TypeScript incremental build artefacts (*.tsbuildinfo).
 // `uap build` moves them aside and `tsgo -b` recreates them on every build /
 // self-test / type-gate run. They are a local build cache, never source, and
@@ -157,6 +172,7 @@ const VOLATILE_PREFIXES = Object.freeze([
   '.uap/state/', '.uap/reports/', '.uap/evidence/',
   '.uap/state', '.uap/reports', '.uap/evidence',
   GENERATED_INDEX,
+  ...GENERATED_QE_CONFIGS,
   'tsgo-cache/', 'tsgo-cache',
   ...GENERATED_AUDIT_REPORTS,
   ...GENERATED_FRONTEND_BUILD,
@@ -170,6 +186,7 @@ const VOLATILE_PREFIXES = Object.freeze([
 const DIFF_EXCLUDES = Object.freeze([
   ':(exclude).uap/state', ':(exclude).uap/reports', ':(exclude).uap/evidence',
   `:(exclude)${GENERATED_INDEX}`,
+  ...GENERATED_QE_CONFIGS.map((f) => `:(exclude)${f}`),
   ':(exclude)tsgo-cache',
   ...GENERATED_AUDIT_REPORTS.map((f) => `:(exclude)${f}`),
   ...GENERATED_FRONTEND_BUILD.map((f) => `:(exclude)${f}`),
@@ -270,7 +287,7 @@ export function fingerprintBasis() {
     diff_excludes: [...DIFF_EXCLUDES],
     includes_untracked_files: true,
     includes_file_content: true,
-    note: 'runtime artefacts (.uap/state, .uap/reports, .uap/evidence), the generated SPECIFICATION-INDEX.md, the tsgo-cache build cache, the generated frontend build outputs (web/public/docs-search, sitemap.xml), the generated design-system audit/*.json reports, Playwright HTML/JSON reports under web/.visual-e2e, web/.axe-e2e and web/.business-e2e, and the UDS 8.0.0 code-generation outputs (runtime/, registries, specification docs, SHOWCASE, public copies, semantic bridge, chart palette, visual-regression/uds8 run logs+screenshots) are excluded; all SOURCE remains bound (registry/*.mjs, component-registry.json, the frozen VISUAL-BASELINE.json, audit/baseline|vscode source). Generated-vs-source consistency is enforced by check-design-system-8.0.0.mjs',
+    note: 'runtime artefacts (.uap/state, .uap/reports, .uap/evidence), the generated SPECIFICATION-INDEX.md and generated QE configs (qe-strategies.yaml/qe-scenarios.yaml, validated independently), the tsgo-cache build cache, the generated frontend build outputs (web/public/docs-search, sitemap.xml), the generated design-system audit/*.json reports, Playwright HTML/JSON reports under web/.visual-e2e, web/.axe-e2e and web/.business-e2e, and the UDS 8.0.0 code-generation outputs (runtime/, registries, specification docs, SHOWCASE, public copies, semantic bridge, chart palette, visual-regression/uds8 run logs+screenshots) are excluded; all SOURCE remains bound (registry/*.mjs, component-registry.json, the frozen VISUAL-BASELINE.json, audit/baseline|vscode source). Generated-vs-source consistency is enforced by check-design-system-8.0.0.mjs',
   };
 }
 

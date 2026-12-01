@@ -41,6 +41,9 @@ engines:
     testing: .uap/engines/testing
     auto_repair: .uap/engines/auto-repair
     gates: .uap/engines/testing
+    qe_traceability: .uap/engines/qe
+    qe_deep_test: .uap/engines/qe
+    qe_validation: .uap/engines/qe
 
   security:
     policy: .uap/runtime/policy-engine
@@ -87,6 +90,9 @@ executor_entries:
   quality.testing: .uap/engines/testing/index.mjs
   quality.auto_repair: .uap/engines/auto-repair/index.mjs
   quality.gates: .uap/engines/testing/index.mjs
+  quality.qe_traceability: .uap/engines/qe/index.mjs
+  quality.qe_deep_test: .uap/engines/qe/index.mjs
+  quality.qe_validation: .uap/engines/qe/index.mjs
   security.application: .uap/engines/security/index.mjs
   security.financial_integrity: .uap/engines/security/index.mjs
   security.reliability: .uap/engines/security/index.mjs

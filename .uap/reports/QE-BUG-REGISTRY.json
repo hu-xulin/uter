@@ -1,0 +1,48 @@
+{
+  "registry": "UAP-QE-BUG-REGISTRY",
+  "schema_version": "1.0",
+  "policy": "bug_first_then_regression_then_fix_then_reverify",
+  "bugs": [
+    {
+      "bug_id": "BUG-UAPQE-001",
+      "title": "blindSpotScan 未 await async 的 traceabilityStats 导致 TypeError",
+      "discovered_by": "UAP-QE 自检（Workflow D 持续质量监控实际执行）",
+      "discovered_at": "2026-11-30T14:20:00+08:00",
+      "git_head_at_discovery": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+      "severity": "High",
+      "repro": "node --input-type=module -e \"import {blindSpotScan} from './.uap/engines/qe/index.mjs'; blindSpotScan()\"",
+      "observed": "TypeError: Cannot read properties of undefined (reading 'filter') at blindSpotScan",
+      "root_cause": "traceabilityStats() 是 async 函数返回 Promise，blindSpotScan() 同步调用后把 Promise 当结果对象访问 per_requirement",
+      "failing_regression_test": ".uap/tests/qe-blindspot-async-regression.test.mjs",
+      "fix": "将 blindSpotScan 改为 async 并 await traceabilityStats()；execute() 调用处同步加 await",
+      "status": "VERIFIED",
+      "permanent_regression_cases": 4,
+      "reverification": {
+        "original_repro_exit_code": 0,
+        "regression_test": "node --test .uap/tests/qe-blindspot-async-regression.test.mjs -> 4/4 pass, exit 0",
+        "linked_module": "./uap test -> exit 0, 14/14 categories passed",
+        "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b"
+      },
+      "evidence": "UAP-EV-20261130142759-faf8d5d4"
+    },
+    {
+      "bug_id": "BUG-UAPQE-002",
+      "title": "变异测试 M02 存活：下界边界缺少 clamp==nil 断言",
+      "discovered_by": "UAP-QE 变异测试（Workflow D）",
+      "git_head_at_discovery": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+      "severity": "High",
+      "repro": "M02: value < minQuota -> value <= minQuota 存活",
+      "root_cause": "现有测试只断言数值，未断言恰好等于边界时 clamp 必须为 nil",
+      "failing_regression_test": "common/quota_math_test.go::TestQuotaExactBoundsAreNotClamped",
+      "fix": "新增边界断言测试（恰好 MaxQuota/MinQuota 时 clamp==nil）",
+      "status": "VERIFIED",
+      "reverification": {
+        "mutation_score_before": 80,
+        "mutation_score_after": 100,
+        "mutant_M02": "KILLED",
+        "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b"
+      },
+      "permanent_regression_cases": 1
+    }
+  ]
+}

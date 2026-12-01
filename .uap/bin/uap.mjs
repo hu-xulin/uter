@@ -536,7 +536,7 @@ async function cmdValidate({ flags, positional }) {
   } else if (flags.has('all')) {
     selected = ids;
   } else {
-    // `uap validate` runs the core governance subset; `--all` runs all 32.
+    // `uap validate` runs the core governance subset; `--all` runs all 35 (UAP 1.1.0 baseline).
     selected = ids.filter((id) => id.startsWith('core.') || id.startsWith('security.permission'));
     if (!selected.length) selected = ids.slice(0, 4);
   }
@@ -2185,7 +2185,7 @@ Commands:
   doctor                     Start runtime, probe all 10 components + interruption recovery
   audit                      Full Uter audit, financial simulation, build DEFECT-REGISTRY.json
   validate [id]              Run core governance validators (or one validator id)
-  validate --all             Run all 32 registered validators
+  validate --all             Run all 35 registered validators
   test [name]                Run selected UAP tests (real node --test)
   test --all                 Run all .uap/tests/*.test.mjs
   task list [--state=X]      List persisted tasks

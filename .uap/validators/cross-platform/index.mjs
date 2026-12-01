@@ -102,7 +102,21 @@ export const validators = {
       ok: !!out && out.hasTest === true && out.tests > 100 && !!pkg?.scripts?.typecheck,
       detail: `scripts.test=${out?.hasTest} scripts.typecheck=${!!pkg?.scripts?.typecheck}; web/src 测试文件=${out?.tests ?? 'n/a'} 个; 仅结构核验，不代表测试执行成功`,
     };
-    const cur = readJSON(rootPath('.uap/state/current-execution.json'), null);
+    // Batch-scoped validation uses the FROZEN batch identity, not the mutable
+    // current-execution.json pointer: an unpinned concurrent process may open
+    // a newer execution after the batch closed, which would falsely mark this
+    // batch's build/test evidence as stale. Without a lock, keep the old
+    // strict behaviour against the real current execution.
+    const lockId = process.env.UAP_BATCH_LOCK_ID || null;
+    const batchCard = lockId ? readJSON(rootPath('.uap/reports/QE-EVIDENCE-BATCH.json'), null) : null;
+    const liveCur = readJSON(rootPath('.uap/state/current-execution.json'), null);
+    const cur = lockId && batchCard?.batch_execution_id === lockId
+      ? {
+        execution_id: lockId,
+        git_head: batchCard.head ?? batchCard.git_head ?? null,
+        worktree_fingerprint: batchCard.worktree_fingerprint ?? null,
+      }
+      : liveCur;
     const buildRep = readJSON(rootPath('.uap/reports/BUILD-RESULTS.json'), null);
     const buildBound = !!cur && !!buildRep
       && buildRep.execution_id === cur.execution_id

@@ -23,6 +23,8 @@ import {
   renderStatusBlock,
 } from '../runtime/status-engine/snapshot.mjs';
 import { computeFinalStatus, verifyEvidenceChain, isCurrent } from '../runtime/status-engine/index.mjs';
+import { UAP_BASELINE } from '../runtime/_lib/config.mjs';
+import { readJSON } from '../runtime/_lib/util.mjs';
 
 const BLOCK_RE = /<!--\s*UAP-STATUS-BLOCK\s+(\{[\s\S]*?\})\s*-->/;
 
@@ -228,12 +230,30 @@ describe('执行身份绑定', () => {
 });
 
 describe('真实快照适配器', () => {
-  test('从真实追踪矩阵构造 538 条要求与 32 份规范', () => {
+  test('从真实追踪矩阵构造要求与规范（基线来自单一真源）', () => {
+    const matrix = readJSON(path.join(ROOT, '.uap/reports/REQUIREMENT-TRACEABILITY-MATRIX.json'), null);
+    const expectedRequirements = Array.isArray(matrix?.requirements)
+      ? matrix.requirements.length
+      : UAP_BASELINE.original.requirements;
     const s = buildStatusSnapshot();
-    assert.equal(s.requirements.length, 538);
+    assert.equal(s.requirements.length, expectedRequirements);
     const v = specificationVerification({ requirements: s.requirements });
-    assert.equal(v.total_specs, 32);
-    assert.equal(v.verified_specs, 0);
+    assert.equal(v.total_specs, UAP_BASELINE.current.specifications);
+    // A specification is VERIFIED only when EVERY one of its rows is VERIFIED.
+    // Recompute the truth from the matrix instead of hard-coding 0: P2-06 added
+    // real, execution-bound behaviour evidence, so specs can now legitimately
+    // be verified. The invariant is that the count is derived from real rows,
+    // never exceeds the total, and is never fabricated.
+    const bySpec = new Map();
+    for (const r of s.requirements) {
+      if (!bySpec.has(r.specification_id)) bySpec.set(r.specification_id, []);
+      bySpec.get(r.specification_id).push(r);
+    }
+    const expectedVerifiedSpecs = [...bySpec.values()].filter(
+      (rows) => rows.length > 0 && rows.every((r) => r.verification_status === 'VERIFIED'),
+    ).length;
+    assert.equal(v.verified_specs, expectedVerifiedSpecs);
+    assert.ok(v.verified_specs <= v.total_specs);
     assert.ok(s.execution_id && s.git_head && s.worktree_fingerprint);
   });
 
@@ -289,7 +309,7 @@ describe('真实快照适配器', () => {
     assert.equal(verdict.computed_by, 'runtime.status-engine/computeFinalStatus');
     assert.equal(verdict.execution_id, snapshot.execution_id);
     assert.equal(verdict.git_head, snapshot.git_head);
-    assert.equal(specVer.total_specs, 32);
+    assert.equal(specVer.total_specs, UAP_BASELINE.current.specifications);
     assert.equal(verdict.claim_allowed, false);
     assert.equal(Object.keys(verdict.capabilities).length, 6);
     for (const v of Object.values(verdict.capabilities)) assert.equal(typeof v, 'boolean');

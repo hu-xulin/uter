@@ -1,0 +1,1091 @@
+{
+  "registry": "UAP-QE-COVERAGE",
+  "generated_at": "2026-11-30T20:02:00.523Z",
+  "execution_id": "UAP-EXEC-20261130195531-9a2d03fa",
+  "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+  "status": "EXECUTED",
+  "command": "go test -coverprofile=.uap/state/qe-cover.out -count=1 ./service/paymentsandbox/ ./common/ ./model/",
+  "exit_code": 0,
+  "packages": [
+    "./service/paymentsandbox/",
+    "./common/",
+    "./model/"
+  ],
+  "statement_coverage": 49.7,
+  "package_coverage": [
+    {
+      "package": "github.com/uter-ai/uter/service/paymentsandbox",
+      "statement_coverage": 96.9
+    },
+    {
+      "package": "github.com/uter-ai/uter/common",
+      "statement_coverage": 36.3
+    },
+    {
+      "package": "github.com/uter-ai/uter/model",
+      "statement_coverage": 51.6
+    }
+  ],
+  "critical_function_coverage": [
+    {
+      "location": "github.com/uter-ai/uter/common/container_usage.go:109",
+      "function": "readCgroupCPUQuotaCores",
+      "coverage": 84.2
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/page_info.go:57",
+      "function": "GetPageQuery",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota.go:5",
+      "function": "GetTrustQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota.go:20",
+      "function": "GetWalletDebtFloorQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:22",
+      "function": "ValidateWalletQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:82",
+      "function": "saturateQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:86",
+      "function": "saturateQuotaBounded",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:102",
+      "function": "strictQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:112",
+      "function": "QuotaFromFloat",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:119",
+      "function": "QuotaFromFloatChecked",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:125",
+      "function": "QuotaFromFloatStrict",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:133",
+      "function": "QuotaRound",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:140",
+      "function": "QuotaRoundChecked",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:146",
+      "function": "QuotaRoundStrict",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:152",
+      "function": "QuotaFromDecimal",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:159",
+      "function": "QuotaFromDecimalChecked",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:166",
+      "function": "QuotaFromDecimalStrict",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/quota_math.go:172",
+      "function": "WalletQuotaFromDecimalStrict",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/rate-limit.go:194",
+      "function": "Refund",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/topup_amount.go:22",
+      "function": "NormalizeTopUpAmount",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/topup_amount.go:38",
+      "function": "ParseTopUpAmountSetting",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/common/verification.go:95",
+      "function": "VerifyCodeWithKey",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/accounting_tx.go:12",
+      "function": "adjustUserUsedQuotaTx",
+      "coverage": 90.9
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/accounting_tx.go:51",
+      "function": "adjustChannelUsedQuotaTx",
+      "coverage": 90.9
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/auth_flow.go:127",
+      "function": "applyAuthFlowMatch",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/billing_ledger.go:126",
+      "function": "SaveBillingLedgerEntry",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/billing_ledger.go:143",
+      "function": "ListBillingLedgerEntries",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:45",
+      "function": "billingSnapshotSettlementSources",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:114",
+      "function": "SaveBillingPriceSnapshot",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:141",
+      "function": "UpdateBillingPriceSnapshotSettlement",
+      "coverage": 96
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:197",
+      "function": "GetBillingPriceSnapshot",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:209",
+      "function": "ListBillingPriceSnapshots",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:221",
+      "function": "GetBillingPriceSnapshotByRequest",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel.go:123",
+      "function": "Apply",
+      "coverage": 62.5
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel.go:180",
+      "function": "ApplyChannelGroupFilter",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel.go:622",
+      "function": "ChannelBailianPriceSnapshotID",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel.go:626",
+      "function": "channelBailianPriceSnapshotID",
+      "coverage": 78.3
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel.go:1299",
+      "function": "UpdateChannelUsedQuotaWithError",
+      "coverage": 83.3
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel.go:1311",
+      "function": "UpdateChannelUsedQuota",
+      "coverage": 50
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel.go:1319",
+      "function": "updateChannelUsedQuota",
+      "coverage": 77.8
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:1320",
+      "function": "ApplyOfficialCrossCheckForChannelPricing",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:2008",
+      "function": "ApplyChannelLifecycleSnapshot",
+      "coverage": 88.5
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel_official_crosscheck.go:450",
+      "function": "applyOfficialCrossCheck",
+      "coverage": 85
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel_priority.go:58",
+      "function": "GetChannelPriorityOrder",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel_priority.go:68",
+      "function": "ReorderChannelPriority",
+      "coverage": 88.9
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/checkin.go:49",
+      "function": "checkinQuotaAward",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/email_quota.go:29",
+      "function": "EmailQuotaDate",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/log.go:19",
+      "function": "applyExplicitLogTextFilter",
+      "coverage": 25
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/log.go:129",
+      "function": "clickHouseLogOrder",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/log.go:303",
+      "function": "RecordErrorLog",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/log.go:526",
+      "function": "apply",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/log.go:733",
+      "function": "SumUsedQuota",
+      "coverage": 52.4
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/log_other.go:193",
+      "function": "Snapshot",
+      "coverage": 66.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/main.go:303",
+      "function": "ensureUserQuotaColumns",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/main.go:818",
+      "function": "migrateSubscriptionPlanPriceAmount",
+      "coverage": 4.9
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/main.go:902",
+      "function": "priceAmountExceedsDecimal106",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney.go:56",
+      "function": "applyTaskQueryUserFilter",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_log_outbox.go:56",
+      "function": "deliverMidjourneyRefundLog",
+      "coverage": 80
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_log_outbox.go:132",
+      "function": "claimMidjourneyRefundOutboxEvent",
+      "coverage": 70.6
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_log_outbox.go:172",
+      "function": "finishMidjourneyRefundOutboxEvent",
+      "coverage": 80
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_log_outbox.go:217",
+      "function": "ProcessMidjourneyRefundOutboxOnce",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_log_outbox.go:263",
+      "function": "HasPendingMidjourneyRefundOutbox",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_operation.go:127",
+      "function": "CreateMidjourneyRefundOperationTx",
+      "coverage": 60
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_outbox.go:95",
+      "function": "CreateMidjourneyRefundOutboxTx",
+      "coverage": 60
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_outbox.go:109",
+      "function": "CreateMidjourneyRefundOperationWithOutboxTx",
+      "coverage": 63.6
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_transaction.go:15",
+      "function": "markMidjourneyRefundReconciliationTx",
+      "coverage": 76.5
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_transaction.go:70",
+      "function": "RefundMidjourneyTaskBilling",
+      "coverage": 68.9
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/midjourney_refund_transaction.go:344",
+      "function": "FindPendingMidjourneyRefundTaskIDs",
+      "coverage": 80
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/model_extra.go:4",
+      "function": "GetModelQuotaTypes",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/model_metadata_sync.go:166",
+      "function": "ApplyMetadataSync",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/model_pricing_config.go:239",
+      "function": "GetModelPricingSnapshot",
+      "coverage": 58.9
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/option.go:378",
+      "function": "applyMinTopUpOption",
+      "coverage": 55.6
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/option.go:465",
+      "function": "ApplyOptionMapValue",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:328",
+      "function": "AsOrgQuotaError",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:724",
+      "function": "SetMemberSubQuotaLimit",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:731",
+      "function": "IncrUsedQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:738",
+      "function": "PreConsumeOrgQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:772",
+      "function": "EnforceOrgQuota",
+      "coverage": 10
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:813",
+      "function": "OrgAdmissionReserveAmount",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:821",
+      "function": "GetOrgMemberSubQuotaState",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:852",
+      "function": "ReserveOrgQuota",
+      "coverage": 73.1
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:923",
+      "function": "OrgRemainingQuota",
+      "coverage": 50
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:980",
+      "function": "IncrOrgUsedQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:986",
+      "function": "incrOrgUsedQuotaTx",
+      "coverage": 83.3
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:1046",
+      "function": "GetOrgUsedQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/organization.go:1126",
+      "function": "AdjustOrgAndMemberUsedQuota",
+      "coverage": 62.5
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/passkey_option.go:255",
+      "function": "applyPasskeyDomainOptions",
+      "coverage": 50
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/pricing.go:709",
+      "function": "applyChannelPriceDisplay",
+      "coverage": 71.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:67",
+      "function": "quotaResultFromLua",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:81",
+      "function": "cacheTryReserveUserQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:90",
+      "function": "cacheApplyUserQuotaDelta",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:99",
+      "function": "cacheTryReserveTokenQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:108",
+      "function": "cacheApplyTokenQuotaDelta",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:119",
+      "function": "persistUserQuotaDelta",
+      "coverage": 88.9
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:134",
+      "function": "persistTokenQuotaDelta",
+      "coverage": 88.9
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:155",
+      "function": "reserveUserQuotaDB",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:162",
+      "function": "reserveTokenQuotaDB",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:176",
+      "function": "TryReserveUserQuota",
+      "coverage": 95.5
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/quota_reserve.go:214",
+      "function": "TryReserveTokenQuota",
+      "coverage": 95.8
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/refund_intent.go:72",
+      "function": "validateRefundIntent",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/refund_intent.go:110",
+      "function": "CreateRefundIntent",
+      "coverage": 93.8
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/refund_intent.go:148",
+      "function": "ExecuteRefundIntent",
+      "coverage": 95.1
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/refund_intent.go:233",
+      "function": "syncRefundIntentCaches",
+      "coverage": 81.8
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/refund_intent.go:257",
+      "function": "SweepPendingRefundIntents",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/request_policy.go:205",
+      "function": "refreshRequestPolicySnapshot",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/schema_migrations.go:187",
+      "function": "VerifySchemaVersionConsistency",
+      "coverage": 64.1
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/subscription.go:250",
+      "function": "GetSubscriptionOrderByTradeNo",
+      "coverage": 66.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/subscription.go:595",
+      "function": "CompleteSubscriptionOrder",
+      "coverage": 35.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/subscription.go:800",
+      "function": "ExpireSubscriptionOrder",
+      "coverage": 65
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/subscription.go:833",
+      "function": "FailPendingSubscriptionOrder",
+      "coverage": 85
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/subscription.go:896",
+      "function": "calcSubscriptionBalanceQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/subscription.go:1575",
+      "function": "refundSubscriptionPreConsumeForUserTx",
+      "coverage": 96.3
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/subscription.go:1619",
+      "function": "refundSubscriptionPreConsumeTx",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/subscription.go:1624",
+      "function": "RefundSubscriptionPreConsume",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/system_task.go:177",
+      "function": "query",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/task.go:613",
+      "function": "Snapshot",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/task.go:633",
+      "function": "UpdateQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/task_billing_state.go:141",
+      "function": "TaskBillingIdempotencyKey",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/task_billing_state.go:146",
+      "function": "LoadTaskBillingSnapshot",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/task_plugin.go:186",
+      "function": "GetTaskPluginSyncSnapshot",
+      "coverage": 73.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/token.go:404",
+      "function": "IncreaseTokenQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/token.go:424",
+      "function": "increaseTokenQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/token.go:431",
+      "function": "increaseTokenQuotaTx",
+      "coverage": 82.4
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/token.go:465",
+      "function": "DecreaseTokenQuota",
+      "coverage": 40
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/token.go:483",
+      "function": "decreaseTokenQuota",
+      "coverage": 66.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/token.go:602",
+      "function": "IncreaseTokenQuotaPersisted",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/token.go:622",
+      "function": "DecreaseTokenQuotaPersisted",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/topup.go:79",
+      "function": "topUpQuotaMaxCurrent",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/topup.go:89",
+      "function": "ValidateTopUpQuotaCapacity",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/topup.go:108",
+      "function": "creditTopUpQuota",
+      "coverage": 94.1
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/topup.go:552",
+      "function": "topUpQueryCutoff",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:46",
+      "function": "UpdateQuotaData",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:59",
+      "function": "logQuotaDataCache",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:76",
+      "function": "LogQuotaData",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:100",
+      "function": "SaveQuotaDataCache",
+      "coverage": 63.2
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:150",
+      "function": "logQuotaDataCacheLocked",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:165",
+      "function": "quotaDataCacheKey",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:180",
+      "function": "GetQuotaDataByUsername",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:195",
+      "function": "GetQuotaDataByUserId",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:206",
+      "function": "GetQuotaDataGroupByUser",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata.go:228",
+      "function": "GetAllQuotaDates",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_flow.go:30",
+      "function": "GetFlowQuotaData",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_flow.go:47",
+      "function": "flowQuotaBaseQuery",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_flow.go:54",
+      "function": "getSelfFlowQuotaData",
+      "coverage": 80
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_flow.go:68",
+      "function": "getAdminFlowQuotaData",
+      "coverage": 83.3
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_flow.go:91",
+      "function": "getRootFlowQuotaData",
+      "coverage": 64.3
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_migration.go:39",
+      "function": "dedupeQuotaDataAggregatesOnce",
+      "coverage": 65.2
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_migration.go:79",
+      "function": "findDuplicatedQuotaDataAggregates",
+      "coverage": 83.3
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_migration.go:117",
+      "function": "mergeQuotaDataAggregate",
+      "coverage": 66.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_migration.go:138",
+      "function": "quotaDataAggregateWhere",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_rankings.go:22",
+      "function": "GetRankingQuotaTotals",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_rankings.go:35",
+      "function": "GetRankingQuotaBuckets",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/usedata_rankings.go:59",
+      "function": "applyRankingQuotaTimeRange",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:53",
+      "function": "Apply",
+      "coverage": 71.4
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:342",
+      "function": "emailQuery",
+      "coverage": 66.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:621",
+      "function": "TransferAffQuotaToQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1316",
+      "function": "GetUserQuota",
+      "coverage": 83.3
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1328",
+      "function": "GetUserUsedQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1399",
+      "function": "IncreaseUserQuota",
+      "coverage": 50
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1426",
+      "function": "increaseUserQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1432",
+      "function": "increaseUserQuotaTx",
+      "coverage": 81.8
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1452",
+      "function": "DecreaseUserQuota",
+      "coverage": 78.6
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1478",
+      "function": "decreaseUserQuota",
+      "coverage": 73.3
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1516",
+      "function": "UpdateUserUsedQuotaAndRequestCount",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1528",
+      "function": "UpdateUserUsedQuotaWithError",
+      "coverage": 81.8
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1548",
+      "function": "UpdateUserUsedQuota",
+      "coverage": 50
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1554",
+      "function": "updateUserUsedQuotaAndRequestCount",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1590",
+      "function": "updateUserQuotaUsedQuotaAndRequestCount",
+      "coverage": 66.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1663",
+      "function": "IncrUserUsedQuotaClamped",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1669",
+      "function": "incrUserUsedQuotaClampedTx",
+      "coverage": 66.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1696",
+      "function": "GetUserQuotaForAdmission",
+      "coverage": 77.8
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1718",
+      "function": "admissionQuotaLowWater",
+      "coverage": 75
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user.go:1729",
+      "function": "AdjustUserUsedQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_cache.go:272",
+      "function": "cacheIncrUserQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_cache.go:280",
+      "function": "cacheDecrUserQuota",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_cache.go:287",
+      "function": "syncCreditUserQuotaCache",
+      "coverage": 50
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_cache.go:305",
+      "function": "getUserQuotaCache",
+      "coverage": 75
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_month_quota.go:34",
+      "function": "GetUserMonthConsumedQuota",
+      "coverage": 70.6
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_month_quota.go:68",
+      "function": "evictMonthlyQuotaCacheLocked",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_month_quota.go:92",
+      "function": "ResetUserMonthQuotaCache",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_month_quota.go:105",
+      "function": "sumConsumedQuotaSince",
+      "coverage": 66.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_quota_adjustment.go:25",
+      "function": "AdjustUserQuota",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/user_session.go:380",
+      "function": "confirmUserSessionActiveSnapshot",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/utils.go:223",
+      "function": "ApplyTaskBillingUsageDelta",
+      "coverage": 85.4
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/utils.go:288",
+      "function": "ApplyTaskRefundUsage",
+      "coverage": 66.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/vendor_management.go:260",
+      "function": "ApplyVendorOperation",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/vendor_management.go:272",
+      "function": "applyVendorOperation",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/vendor_meta.go:373",
+      "function": "applyPromotedVendorFields",
+      "coverage": 0
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:486",
+      "function": "CreateOrder",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:498",
+      "function": "GetOrder",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:508",
+      "function": "Credit",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:544",
+      "function": "LedgerCount",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:644",
+      "function": "verify",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:684",
+      "function": "ParseAndVerifyNotification",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:707",
+      "function": "CreateOrder",
+      "coverage": 90
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:737",
+      "function": "QueryOrder",
+      "coverage": 91.7
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:798",
+      "function": "CloseOrder",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:804",
+      "function": "RefundStatus",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/service/paymentsandbox/adapter.go:825",
+      "function": "RefundEffectCount",
+      "coverage": 100
+    }
+  ],
+  "branch_coverage": {
+    "status": "EXECUTED",
+    "actual": 56.97691959571579,
+    "method": "go/ast branch exits mapped to compiler coverprofile basic blocks (count>0 = covered)",
+    "total_exits": 6791,
+    "mapped_exits": 6629,
+    "covered_exits": 3777,
+    "unmapped_exits": 162,
+    "exit_kinds": {
+      "if-then": 5360,
+      "for-body": 53,
+      "switch-case": 509,
+      "switch-default": 87,
+      "range-body": 633,
+      "if-else": 141,
+      "select-case": 8
+    }
+  },
+  "critical_path": {
+    "basis": "业务域客观定义，事先声明于 qe-registry.yaml，不按覆盖率挑选",
+    "files": [
+      "common/quota_math.go",
+      "model/quota_reserve.go",
+      "common/topup_amount.go",
+      "service/paymentsandbox/adapter.go",
+      "model/refund_intent.go",
+      "model/accounting_tx.go",
+      "model/topup.go",
+      "model/billing_price_snapshot.go",
+      "model/billing_ledger.go"
+    ],
+    "statement_coverage": {
+      "percent": 95.28746465598492,
+      "covered_statements": 1011,
+      "total_statements": 1061,
+      "files": [
+        "quota_math.go",
+        "quota_reserve.go",
+        "topup_amount.go",
+        "adapter.go",
+        "refund_intent.go",
+        "accounting_tx.go",
+        "topup.go",
+        "billing_price_snapshot.go",
+        "billing_ledger.go"
+      ]
+    },
+    "branch_coverage": {
+      "percent": 100,
+      "covered_exits": 346,
+      "total_exits": 346,
+      "files": [
+        "quota_math.go",
+        "quota_reserve.go",
+        "topup_amount.go",
+        "adapter.go",
+        "refund_intent.go",
+        "accounting_tx.go",
+        "topup.go",
+        "billing_price_snapshot.go",
+        "billing_ledger.go"
+      ]
+    }
+  },
+  "honesty": "statement coverage 来自真实 go test -coverprofile；branch coverage 来自真实 go/ast 分支出口映射到编译器 coverprofile 基本块（count>0=覆盖）；门禁按 UAP-05-006 使用关键代码路径口径，整包数据同时报告供透明复核；未达标如实保留，绝不伪造 PASS"
+}

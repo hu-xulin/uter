@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130152555-16dcbb2a",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T15:25:55.009Z",
+  "started_at": "2026-11-30T15:25:55.009Z",
+  "finished_at": "2026-11-30T15:25:55.009Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130152455-a0a365d2",
+    "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+    "worktree_fingerprint": "0e267ccc41b4f8beef8e3e968da30a29e7c13d750f05673f3f9a1433808dc254",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130152455-a0a365d2",
+  "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+  "worktree_fingerprint": "0e267ccc41b4f8beef8e3e968da30a29e7c13d750f05673f3f9a1433808dc254",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate quality.qe_validation_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"quality.qe_validation_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "quality.qe_validation_integrity 独立复算: agent_independence=PASS(QE Agent 角色定义=5, 未注册=0, 总 Agent=16); workflow_completeness=PASS(QE Workflow 期望=uap-qe-workflow-a,uap-qe-workflow-b,uap-qe-workflow-c,uap-qe-workflow-d, 未注册=0); gate_metrics=PASS(门禁项=12, PASS=10, claim_allowed=false); evidence_binding=PASS(git_head=16b4a5da5b826809bf1869ebb71f84c3bb27545b, execution_id=UAP-EXEC-20261130152233-6125c9a8); no_status_forgery=PASS(六态未被转换为 PASS=true) | 独立读取配置与报告复算，不信任引擎状态",
+  "content_hash": "5fb29099c6961c0a2225458388e44dae348fd3412185678351133bdacd019007"
+}

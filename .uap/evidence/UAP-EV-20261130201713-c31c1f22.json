@@ -1,0 +1,44 @@
+{
+  "evidence_id": "UAP-EV-20261130201713-c31c1f22",
+  "kind": "requirement_behavior_verification",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [
+    "UAP-02-002"
+  ],
+  "requirement_ids": [
+    "UAP-02-002-REQ-004"
+  ],
+  "recorded_at": "2026-11-30T20:17:13.622Z",
+  "started_at": "2026-11-30T20:17:13.622Z",
+  "finished_at": "2026-11-30T20:17:13.622Z",
+  "execution": {
+    "execution_id": null,
+    "git_head": null,
+    "worktree_fingerprint": null,
+    "environment_fingerprint": null,
+    "binding_status": "BINDING_FAILED",
+    "binding_error": "execution batch lock UAP-EXEC-20261130195531-9a2d03fa HEAD mismatch (fail-closed)"
+  },
+  "execution_id": null,
+  "git_head": null,
+  "worktree_fingerprint": null,
+  "environment_fingerprint": null,
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "go test ./model/ -count=1 -v -run TestPhase2DBIntegration/db_09_foreign_key",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"assertions\":[{\"name\":\"db_09_foreign_key_enforced\",\"required_output\":[\"FK enforced\",\"orphan rejected\"],\"found\":true}]}",
+  "stdout": "=== RUN   TestPhase2DBIntegration\n=== RUN   TestPhase2DBIntegration/db_09_foreign_key\n    phase2_db_integration_test.go:436: observed PRAGMA foreign_keys=1, top_ups FK relations=1\n    phase2_db_integration_test.go:462: FK enforced (foreign_keys=1, relations=1): legal order accepted, orphan rejected\n--- PASS: TestPhase2DBIntegration (0.03s)\n    --- PASS: TestPhase2DBIntegration/db_09_foreign_key (0.03s)\nPASS\nok  \tgithub.com/uter-ai/uter/model\t1.533s\n",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "behaviour run bhv.model-foreign-key: 1/1 distinct assertions observed in real stdout",
+  "content_hash": "7d9eb0e487fa4e12dbe503017b6304413f8e26919411e83eb5cc9576159a8c98"
+}

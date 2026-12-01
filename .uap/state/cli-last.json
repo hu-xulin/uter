@@ -5,11 +5,11 @@
   "data": {
     "started": true,
     "health_check_passed": true,
-    "evidence_ref": "UAP-EV-20261130102545-02593fdf",
+    "evidence_ref": "UAP-EV-20261201050757-70d13fd2",
     "registry": {
       "ok": true,
-      "checks_passed": 37,
-      "checks_total": 37,
+      "checks_passed": 40,
+      "checks_total": 40,
       "findings": 0
     },
     "components": [
@@ -76,14 +76,14 @@
         "completed_steps_not_repeated": true,
         "recovery_evidence_written": true
       },
-      "probe_task_id": "UAP-TASK-INTERRUPT-20261130102546-eea6d384",
+      "probe_task_id": "UAP-TASK-INTERRUPT-20261201050757-17222434",
       "final_state": "SUCCEEDED",
-      "checked_at": "2026-11-30T10:25:50.092Z"
+      "checked_at": "2026-12-01T05:08:04.278Z"
     },
-    "generated_at": "2026-11-30T10:25:45.724Z"
+    "generated_at": "2026-12-01T05:07:57.111Z"
   },
   "command": "doctor",
-  "duration_ms": 11628,
-  "generated_at": "2026-11-30T10:25:50.326Z",
-  "evidence_ref": "UAP-EV-20261130102550-a34ff673"
+  "duration_ms": 23517,
+  "generated_at": "2026-12-01T05:08:04.649Z",
+  "evidence_ref": "UAP-EV-20261201050804-acea141f"
 }

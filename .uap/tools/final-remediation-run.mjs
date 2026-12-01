@@ -195,6 +195,11 @@ async function main() {
   };
 
   // ---- phase 2: real build + self-tests (no source edits after this) -----
+  // `uap doctor` writes state/recovery-verification.json bound to THIS batch.
+  // The status engine only reports `recovery=true` when that card's execution
+  // id / HEAD / worktree fingerprint match the current execution. Without this
+  // step the recovery capability stayed bound to an old batch forever.
+  await record('doctor', uap('doctor', ['doctor'], { timeoutMs: 600000 }));
   await record('build', uap('build', ['build'], { timeoutMs: 1800000 }));
   // Snapshot the CURRENT report bytes against THIS batch before the self-tests
   // so the evidence chain has a fresh, batch-bound baseline manifest. This is a
@@ -222,6 +227,35 @@ async function main() {
     });
   }
   await record('uap_selftest', uap('uap_selftest', ['test', '--all'], { timeoutMs: 1200000 }));
+
+  // ---- phase 2b: QE evidence in THIS SAME batch ---------------------------
+  // The QE generators and the batch card MUST be produced inside the single
+  // final-remediation execution. Previously qe-evidence-batch.mjs opened its
+  // OWN execution, so its 7 reports were always bound to a different id than
+  // the requirement matrix / capability cards / final reports, and the
+  // integrity gate correctly refused to promote the mixed batch. The generator
+  // now detects UAP_BATCH_LOCK_ID and reuses our frozen execution instead.
+  let qeBatchOk = false;
+  {
+    const r = await runProcess(process.execPath, [path.join(ROOT, '.uap', 'tools', 'qe-evidence-batch.mjs')], {
+      env: BATCH_ENV, timeoutMs: 1800000,
+    });
+    qeBatchOk = r.exit_code === 0;
+    steps.push({ step: 'qe_evidence_batch', ...r });
+    const d = driftRecord(batch, 'qe_evidence_batch');
+    if (d.ip_drifted || d.fingerprint_drifted) drift.push(d);
+    console.log(`[${r.exit_code === 0 ? 'OK' : 'FAIL'}] qe_evidence_batch exit=${r.exit_code} ${r.duration_ms}ms${d.ip_drifted || d.fingerprint_drifted ? ' *** DRIFT ***' : ''}`);
+  }
+  // Run scenario execution AFTER the QE batch card is COHERENT. The UAP-05-007
+  // scenarios assert quality.qe_validation_integrity, which checks that card;
+  // running them inside the batch was a circular dependency (card not yet
+  // written) that failed 17 scenarios. Here the validator can genuinely PASS
+  // and each scenario's distinct REQ_ASSERT marker is observed for real.
+  if (qeBatchOk) {
+    await record('qe_scenario_executor', runProcess(process.execPath,
+      [path.join(ROOT, '.uap', 'tools', 'qe-scenario-executor.mjs')],
+      { env: BATCH_ENV, timeoutMs: 1800000 }));
+  }
 
   // ---- phase 3 pre-check: ensure web/dist exists (concurrent-build race) --
   // A concurrent session may run its own `bun run build`, which does

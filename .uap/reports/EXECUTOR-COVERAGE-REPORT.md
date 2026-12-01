@@ -1,6 +1,6 @@
 # Executor Coverage Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T06:53:22.815Z · UAP 1.0.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T20:41:19.679Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 逐项映射（真实动态 import）
@@ -27,6 +27,9 @@
 | quality.testing | .uap/engines/testing/index.mjs | YES | YES | artifactOk,execute,gatePlan,health,plan | — |
 | quality.auto_repair | .uap/engines/auto-repair/index.mjs | YES | YES | execute,health | — |
 | quality.gates | .uap/engines/testing/index.mjs | YES | YES | artifactOk,execute,gatePlan,health,plan | — |
+| quality.qe_traceability | .uap/engines/qe/index.mjs | YES | YES | blindSpotScan,execute,gateStatus,gradeRisk,health,mutationScore,runDeepTests,traceabilityStats | — |
+| quality.qe_deep_test | .uap/engines/qe/index.mjs | YES | YES | blindSpotScan,execute,gateStatus,gradeRisk,health,mutationScore,runDeepTests,traceabilityStats | — |
+| quality.qe_validation | .uap/engines/qe/index.mjs | YES | YES | blindSpotScan,execute,gateStatus,gradeRisk,health,mutationScore,runDeepTests,traceabilityStats | — |
 | security.policy | .uap/runtime/policy-engine/index.mjs | YES | YES | PolicyDeniedError,assertAllowed,auditTrail,check,deniedDecisions,execute,health | — |
 | security.application | .uap/engines/security/index.mjs | YES | YES | execute,health | — |
 | security.financial_integrity | .uap/engines/security/index.mjs | YES | YES | execute,health | — |
@@ -43,4 +46,4 @@
 
 ## 汇总
 
-注册 32 项；唯一实现文件 16 个；可 import 16 个；缺失 0 个。
+注册 35 项；唯一实现文件 17 个；可 import 17 个；缺失 0 个。

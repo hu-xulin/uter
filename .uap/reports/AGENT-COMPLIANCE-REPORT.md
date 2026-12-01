@@ -1,6 +1,6 @@
 # Agent Compliance Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T06:53:23.165Z · UAP 1.0.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T20:41:19.831Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 11 个 Agent
@@ -18,6 +18,11 @@
 | uap-cross-platform-agent | platform_consistency | project_read,project_write,local_command,evidence_write | 2 | agent-result | .uap/engines/cross-platform/index.mjs | YES |
 | uap-delivery-agent | build_and_delivery | project_read,local_command,test_environment,evidence_write | 2 | delivery-result | .uap/engines/delivery/index.mjs | YES |
 | uap-knowledge-agent | knowledge_management | project_read,knowledge_write,evidence_write | 2 | agent-result | .uap/engines/knowledge/index.mjs | YES |
+| uap-qe-designer-agent | independent_test_design | project_read,evidence_write | 2 | agent-result | .uap/engines/qe/index.mjs | YES |
+| uap-qe-executor-agent | deep_test_execution | project_read,local_command,test_environment,evidence_write | 2 | agent-result | .uap/engines/qe/index.mjs | YES |
+| uap-qe-hunter-agent | blind_spot_exploration | project_read,local_command,test_environment,evidence_write | 2 | agent-result | .uap/engines/qe/index.mjs | YES |
+| uap-qe-regression-agent | permanent_regression_management | project_read,local_command,test_environment,evidence_write | 2 | agent-result | .uap/engines/qe/index.mjs | YES |
+| uap-qe-validator-agent | independent_quality_validation | project_read,evidence_write | 2 | validator-result | .uap/validators/qe/index.mjs | YES |
 
 
 ## 策略引擎健康

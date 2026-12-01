@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, UAP, STATE, REPORTS, EVIDENCE, FILES, uapPath, rootPath, relToRoot } from '../runtime/_lib/paths.mjs';
 import { nowISO, readJSON, writeJSON, readText, exists, listFiles, hash } from '../runtime/_lib/util.mjs';
-import { loadAllConfigs, registryIntegrity, readVersion, executorEntries, specById, validatorById, CONFIG_NAMES, configPath, REQUIRED_SPEC_SECTIONS } from '../runtime/_lib/config.mjs';
+import { loadAllConfigs, registryIntegrity, readVersion, executorEntries, specById, validatorById, CONFIG_NAMES, configPath, REQUIRED_SPEC_SECTIONS, UAP_BASELINE } from '../runtime/_lib/config.mjs';
 import { list as listEvidence, get as getEvidence, verify as verifyEvidence } from '../runtime/evidence-engine/index.mjs';
 import { health as policyHealth, deniedDecisions, auditTrail } from '../runtime/policy-engine/index.mjs';
 import { listAgents, implementationExists } from '../runtime/agent-runtime/index.mjs';
@@ -92,7 +92,7 @@ function bound(card, snapshot) {
 
 function threeResults({ specRowsOut, registry, runtimeCard, validation, defects, financial, gates, audit, tests, snapshot }) {
   const specComplete = specRowsOut.filter((s) => s.complete).length;
-  const specOk = specComplete === 32 && registry.ok;
+  const specOk = specComplete === UAP_BASELINE.current.specifications && registry.ok;
   const runtimeComponents = Object.values(runtimeCard?.components || {});
   // A validator that cannot run because the environment or an authorization is
   // missing is NOT a capability failure — but it is also not a PASS. Only a
@@ -110,7 +110,7 @@ function threeResults({ specRowsOut, registry, runtimeCard, validation, defects,
   const testsCurrent = bound(tests, snapshot);
   const runtimeOk = runtimeCard?.health_check_passed === true
     && runtimeComponents.length > 0 && runtimeComponents.every((c) => c.ok === true)
-    && validation?.total === 32 && failCount === 0 && undeclaredBlocked.length === 0
+    && validation?.total === UAP_BASELINE.current.validators && failCount === 0 && undeclaredBlocked.length === 0
     && tests?.exit_code === 0 && validationCurrent && testsCurrent;
   const list = defects?.defects || [];
   const openP0 = list.filter((d) => d.severity === 'P0' && !['FIXED', 'VERIFIED', 'ACCEPTED_RISK'].includes(d.status)).length;
@@ -120,7 +120,7 @@ function threeResults({ specRowsOut, registry, runtimeCard, validation, defects,
   // being folded into either verdict.
   const uterOk = Boolean(audit) && Boolean(defects) && Boolean(financial)
     && financial.failed === 0 && financial.blocked === 0
-    && validation?.total === 32 && validation?.pass === 32
+    && validation?.total === UAP_BASELINE.current.validators && validation?.pass === UAP_BASELINE.current.validators
     && gates?.failed === 0 && openP0 === 0 && openP1 === 0
     && validationCurrent && testsCurrent
     && financial?.simulated_only !== true;  // simulation is not real financial integrity
@@ -243,7 +243,7 @@ function finalStatus(ctx) {
       started: runtimeCardExists,
       health_check_passed: runtimeCard?.health_check_passed ?? false,
       end_to_end_passed: validationIsCurrent && testsAreCurrent && verdict.claim_allowed,
-      all_validators_passed: validationIsCurrent && validation.total === 32 && validation.pass === 32,
+      all_validators_passed: validationIsCurrent && validation.total === UAP_BASELINE.current.validators && validation.pass === UAP_BASELINE.current.validators,
       validation_bound_to_current_execution: validationIsCurrent,
       tests_bound_to_current_execution: testsAreCurrent,
       recovery_test_passed: recovery?.ok === true,

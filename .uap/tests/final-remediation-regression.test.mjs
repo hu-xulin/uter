@@ -148,7 +148,10 @@ test('R8 并发下所有进程收敛到同一执行身份且无锁超时（真�
     + ".then(m => console.log(JSON.stringify(m.currentExecution())))";
   const results = await Promise.all(Array.from({ length: 8 }, () => new Promise((resolve, reject) => {
     let out = '', err = '';
-    const child = spawn(process.execPath, ['-e', PROBE], { cwd: ROOT });
+    // Inherit the parent env so an active UAP_BATCH_LOCK_ID reaches every
+    // worker. Unlocked readers inside a batch open NEW executions on fingerprint
+    // drift and overwrite the shared pointer, breaking evidence binding.
+    const child = spawn(process.execPath, ['-e', PROBE], { cwd: ROOT, env: { ...process.env } });
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
     child.on('error', reject);

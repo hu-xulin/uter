@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { ROOT, rootPath } from '../../runtime/_lib/paths.mjs';
 import {
-  loadAllConfigs, registryIntegrity, validatorById, executorEntries,
+  loadAllConfigs, registryIntegrity, validatorById, executorEntries, UAP_BASELINE,
 } from '../../runtime/_lib/config.mjs';
 import { validatorResult, finding } from '../../runtime/_lib/contract.mjs';
 import { exists, readText, readJSON } from '../../runtime/_lib/util.mjs';
@@ -109,7 +109,7 @@ export const validators = {
       } catch (e) { importBad.push(`${f}(${e.message})`); }
     }
     const rType = {
-      name: 'typecheck', ok: importBad.length === 0 && exportedKeys.size === 32,
+      name: 'typecheck', ok: importBad.length === 0 && exportedKeys.size === UAP_BASELINE.current.validators,
       detail: `动态 import ${impls.length} 个模块成功=${impls.length - importBad.length}; 导出 validator 键合计=${exportedKeys.size}${importBad.length ? '; 异常 ' + importBad.slice(0, 2).join(',') : ''}`,
     };
 

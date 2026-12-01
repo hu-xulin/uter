@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130190924-8236093a",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T19:09:24.671Z",
+  "started_at": "2026-11-30T19:09:24.671Z",
+  "finished_at": "2026-11-30T19:09:24.671Z",
+  "execution": {
+    "execution_id": null,
+    "git_head": null,
+    "worktree_fingerprint": null,
+    "environment_fingerprint": null,
+    "binding_status": "BINDING_FAILED",
+    "binding_error": "execution batch lock UAP-EXEC-20261130185559-e15a3742 does not match current identity (fail-closed)"
+  },
+  "execution_id": null,
+  "git_head": null,
+  "worktree_fingerprint": null,
+  "environment_fingerprint": null,
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate cross_platform.consistency_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"cross_platform.consistency_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "cross_platform.consistency_integrity 实检: feature_mapping=PASS(重复移动端源码树=无; web/src/features 实际 feature 目录数=31; UDS 8.0.0 SSOT/Token Manifest/正式验收报告/Showcase 完整且 accepted=false=true; --ds-* bridge 唯一权威且旧版 ADR 已删除、typography 无旧版溯源=true; AGENTS.md 绑定当前设计系统总纲=true); api_consistency=PASS(web/src 下 API 客户端/请求封装文件=261; 后端 service/authz 存在=true; 无独立 H5 API 树=true; 前后端共用同一 API 层); business_consistency=PASS(product-model.json source_of_truth=true; i18n locales=14; web/H5 规范依赖同一基线=true ([\"UAP-01-001\"]); 依赖存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 2607 个 | 源码/配置级一致性真实核对(单一 web/src 源码树/统一 API/共享 SSOT); 真机两端一致性未验证(见 h5_integrity BLOCKED); feature 目录计数=31",
+  "content_hash": "0a4d67c039b292975d0a3c0b7ed1b83cf99e8f936132b48f9e00551bf3af1ed9"
+}

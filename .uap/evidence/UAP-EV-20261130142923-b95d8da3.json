@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261130142923-b95d8da3",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-11-30T14:29:23.525Z",
+  "started_at": "2026-11-30T14:29:23.525Z",
+  "finished_at": "2026-11-30T14:29:23.525Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261130142728-75e0214d",
+    "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+    "worktree_fingerprint": "513a21519a89fcc80ca9b666d06fb5b479747b8491a2f6c1f1cc4e8c701f2559",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261130142728-75e0214d",
+  "git_head": "16b4a5da5b826809bf1869ebb71f84c3bb27545b",
+  "worktree_fingerprint": "513a21519a89fcc80ca9b666d06fb5b479747b8491a2f6c1f1cc4e8c701f2559",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate quality.repair_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"quality.repair_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "quality.repair_integrity 实检: root_cause=PASS(failure_policy retryable=bounded_retry permission_denied=block missing_dependency=block unrecoverable=fail (按根因分类)); bounded_retry=PASS(max_repair_attempts_per_root_cause=3; 子进程复验 FAILED->QUEUED 重试路径存在=true 且有界(<=3)=true; exit_code=0); regression=PASS(回归入口 verify-all.sh/ci.yml 存在=true; preserve_user_changes=true; validation_failed=repair_then_revalidate; BASELINE 已改跟踪文件=0) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 1250 个 | 真实读取 execution-mapping 失败策略/重试上限 + node 子进程复验重试路径有界 + 回归门禁入口; 不调用 auto-repair 引擎 execute()",
+  "content_hash": "6f45a4a0e050077f5e3bb17eae3096671a34a93059b1b3c1d6228f39e423ae21"
+}

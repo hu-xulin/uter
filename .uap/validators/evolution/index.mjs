@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { ROOT, FILES, rootPath } from '../../runtime/_lib/paths.mjs';
 import {
-  loadAllConfigs, registryIntegrity, validatorById, specById, readVersion,
+  loadAllConfigs, registryIntegrity, validatorById, specById, readVersion, UAP_BASELINE,
 } from '../../runtime/_lib/config.mjs';
 import { validatorResult, finding, TASK_TRANSITIONS } from '../../runtime/_lib/contract.mjs';
 import { exists, readText, readJSON } from '../../runtime/_lib/util.mjs';
@@ -78,7 +78,7 @@ export const validators = {
     const filesOnDisk = specs.filter((s) => exists(rootPath(s.file))).length;
     const rSource = {
       name: 'source_traceability',
-      ok: specs.length === 32 && withFile === 32 && !!pm?.source_of_truth
+      ok: specs.length === UAP_BASELINE.current.specifications && withFile === UAP_BASELINE.current.specifications && !!pm?.source_of_truth
         && exists(rootPath('docs/adr/README.md')) && !!version,
       detail: `32 条规范均声明 file 字段=${withFile}/32; product-model.json source_of_truth=${!!pm?.source_of_truth}; docs/adr/README.md=${exists(rootPath('docs/adr/README.md'))}; VERSION=${version}; (规范文件当前实际落盘 ${filesOnDisk}/32, 如实记录)`,
     };

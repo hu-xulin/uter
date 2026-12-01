@@ -1,0 +1,23 @@
+[BATCH] REUSE external execution=UAP-EXEC-20261130201827-ceea293d head=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea
+[OK] uap-build exit=0 172681ms *** source-drift(warn) ***
+[FAIL] uap-test-all exit=1 311521ms *** source-drift(warn) ***
+[ABORT] uap-test-all 失败，停止批次（禁止用部分证据制造 PASS）
+{
+  "status": "INCOHERENT",
+  "execution_id": "UAP-EXEC-20261130201827-ceea293d",
+  "bindings": [
+    "QE-TRACEABILITY.json=false",
+    "QE-BLIND-SPOTS.json=false",
+    "QE-GATES.json=false",
+    "QE-DEEP-TEST.json=false",
+    "QE-MUTATION.json=false",
+    "QE-COVERAGE.json=false"
+  ],
+  "runtime_bindings": [
+    "BUILD-RESULTS.json=true",
+    "TEST-RUNS.json=false"
+  ],
+  "exec_drift_count": 0,
+  "source_drift_count": 3,
+  "report": ".uap/reports/QE-EVIDENCE-BATCH.json"
+}

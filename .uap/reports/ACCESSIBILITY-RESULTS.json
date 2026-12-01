@@ -1,19 +1,19 @@
 {
   "status_model": "UAP-TEST-STATUS-1.0",
-  "status": "PASS",
+  "status": "FAIL",
   "suite": "accessibility",
   "command": "npx playwright test --config e2e/axe/playwright.config.ts",
-  "exit_code": 0,
+  "exit_code": 1,
   "items": [
     {
       "id": "axe_0_axe: 鉴权页批量扫描",
       "title": "axe: 鉴权页批量扫描",
-      "status": "PASS",
-      "reason": null,
+      "status": "FAIL",
+      "reason": "Error: 鉴权页存在 critical/serious 可访问性违规：\n/pricing serious/definition-list \"<dl> elements must only directly contain properly-ordered <dt> and <dd> groups, <script>, <template> or <div> elements\" -> .group\\/card.text-card-foreground.ring-foreground\\/10:nth-child(1) > .rounded-b-xl.p-\\(--ds-card-padding\\",
       "source": "runner",
-      "runner_ok": true,
+      "runner_ok": false,
       "runner_statuses": [
-        "passed"
+        "failed"
       ],
       "evidence_ref": null,
       "suite": "axe"
@@ -45,33 +45,7 @@
       "suite": "axe"
     },
     {
-      "id": "axe_3_axe: 公开页 /pricing",
-      "title": "axe: 公开页 /pricing",
-      "status": "PASS",
-      "reason": null,
-      "source": "runner",
-      "runner_ok": true,
-      "runner_statuses": [
-        "passed"
-      ],
-      "evidence_ref": null,
-      "suite": "axe"
-    },
-    {
-      "id": "axe_4_axe: 公开页 /rankings",
-      "title": "axe: 公开页 /rankings",
-      "status": "PASS",
-      "reason": null,
-      "source": "runner",
-      "runner_ok": true,
-      "runner_statuses": [
-        "passed"
-      ],
-      "evidence_ref": null,
-      "suite": "axe"
-    },
-    {
-      "id": "axe_5_axe: 公开页 /docs",
+      "id": "axe_3_axe: 公开页 /docs",
       "title": "axe: 公开页 /docs",
       "status": "PASS",
       "reason": null,
@@ -84,7 +58,7 @@
       "suite": "axe"
     },
     {
-      "id": "axe_6_axe: 公开页 /sign-in",
+      "id": "axe_4_axe: 公开页 /sign-in",
       "title": "axe: 公开页 /sign-in",
       "status": "PASS",
       "reason": null,
@@ -97,7 +71,7 @@
       "suite": "axe"
     },
     {
-      "id": "axe_7_axe: 公开页 /sign-up",
+      "id": "axe_5_axe: 公开页 /sign-up",
       "title": "axe: 公开页 /sign-up",
       "status": "PASS",
       "reason": null,
@@ -110,7 +84,7 @@
       "suite": "axe"
     },
     {
-      "id": "axe_8_axe: 公开页 /forgot-password",
+      "id": "axe_6_axe: 公开页 /forgot-password",
       "title": "axe: 公开页 /forgot-password",
       "status": "PASS",
       "reason": null,
@@ -123,7 +97,7 @@
       "suite": "axe"
     },
     {
-      "id": "axe_9_axe: 公开页 /404",
+      "id": "axe_7_axe: 公开页 /404",
       "title": "axe: 公开页 /404",
       "status": "PASS",
       "reason": null,
@@ -136,7 +110,7 @@
       "suite": "axe"
     },
     {
-      "id": "axe_10_axe: 公开页 /500",
+      "id": "axe_8_axe: 公开页 /500",
       "title": "axe: 公开页 /500",
       "status": "PASS",
       "reason": null,
@@ -149,7 +123,7 @@
       "suite": "axe"
     },
     {
-      "id": "axe_11_axe: 公开页 /privacy-policy",
+      "id": "axe_9_axe: 公开页 /privacy-policy",
       "title": "axe: 公开页 /privacy-policy",
       "status": "PASS",
       "reason": null,
@@ -162,7 +136,7 @@
       "suite": "axe"
     },
     {
-      "id": "axe_12_axe: 公开页 /user-agreement",
+      "id": "axe_10_axe: 公开页 /user-agreement",
       "title": "axe: 公开页 /user-agreement",
       "status": "PASS",
       "reason": null,
@@ -175,7 +149,7 @@
       "suite": "axe"
     },
     {
-      "id": "axe_13_axe: 公开页 /recharge-agreement",
+      "id": "axe_11_axe: 公开页 /recharge-agreement",
       "title": "axe: 公开页 /recharge-agreement",
       "status": "PASS",
       "reason": null,
@@ -189,45 +163,50 @@
     }
   ],
   "counts": {
-    "PASS": 14,
-    "FAIL": 0,
+    "PASS": 11,
+    "FAIL": 1,
     "SKIPPED": 0,
     "BLOCKED": 0,
     "NOT_RUN": 0,
     "NOT_APPLICABLE": 0
   },
-  "total": 14,
-  "pass": 14,
-  "fail": 0,
+  "total": 12,
+  "pass": 11,
+  "fail": 1,
   "blocked": 0,
   "skipped": 0,
   "not_run": 0,
   "not_applicable": 0,
-  "target": "http://localhost:3000",
-  "passed": 14,
-  "failed": 0,
-  "critical": 0,
-  "serious": 0,
-  "critical_violations": [],
+  "target": "http://localhost:3100",
+  "passed": 11,
+  "failed": 1,
+  "critical": 1,
+  "serious": 2,
+  "critical_violations": [
+    {
+      "spec": "axe: 鉴权页批量扫描",
+      "message": "Error: 鉴权页存在 critical/serious 可访问性违规：\n/pricing serious/definition-list \"<dl> elements must only directly contain properly-ordered <dt> and <dd> groups, <script>, <template> or <div> elements\" -> .group\\/card.text-card-foreground.ring-foreground\\/10:nth-child(1) > .rounded-b-xl.p-\\(--ds-card-padding\\).group-data-\\[size\\=sm\\]\\/card\\:p-\\[calc\\(var\\(--ds-card-padding\\)\\*0\\.75\\)\\] > .border-border\\/60."
+    }
+  ],
   "test_authentication": {
-    "isolated": false,
-    "mechanism": "NOT_ISOLATED",
+    "isolated": true,
+    "mechanism": "isolated test stack (DB copy + dedicated port/env); no production auth change, no backend bypass",
     "production_auth_policy_modified": false
   },
-  "generated_at": "2026-11-30T07:08:53.766Z",
+  "generated_at": "2026-11-30T19:50:30.846Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
+  "commit_sha": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
   "test_environment": {
     "platform": "darwin",
-    "node": "v22.23.4",
+    "node": "v22.22.2",
     "cwd": "/Users/lincolnhu/uter",
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261130065203-c8289d69",
-  "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
-  "worktree_fingerprint": "4228488a98810f57f954757af4e22f2005cc4d4ef36ab977e01d6a78995b0673",
-  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
-  "evidence_ref": "UAP-EV-20261130070857-8439843f"
+  "execution_id": "UAP-EXEC-20261130192639-a4e06ab3",
+  "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+  "worktree_fingerprint": "00ce9da1fb5b40f29f6e5e085205b70ea1d24f3b16116f0d4d17982d6b1b8c9a",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "evidence_ref": "UAP-EV-20261130195030-fc9af9ef"
 }

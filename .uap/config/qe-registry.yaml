@@ -1,0 +1,185 @@
+schema_version: "1.0"
+registry_id: "UAP-QE-REGISTRY"
+platform: "UAP"
+platform_version: "1.1.0"
+implementation: .uap/engines/qe/index.mjs
+independent_validator: .uap/validators/qe/index.mjs
+specifications: [UAP-05-005, UAP-05-006, UAP-05-007]
+
+# UAP-QE = UAP Quality Engineering & Continuous Verification.
+# NOT a parallel framework: this config is the 7th machine config of UAP 1.1.0.
+policy:
+  fail_closed: true
+  default_status: NOT_TESTED
+  status_model: [PASS, FAIL, BLOCKED, NOT_IMPLEMENTED, NOT_TESTED, WAIVED]
+  forbid_blocked_to_pass: true
+  forbid_not_tested_to_pass: true
+  forbid_not_implemented_to_pass: true
+  require_current_head_binding: true
+  require_distinct_assertion: true
+  independent_validation_required_for: [Critical, High]
+
+# Four-dimension risk grading. Score = impact + probability + detectability_gap + consequence.
+# Grading is computed by qe-engine, never hand-assigned without risk_basis.
+risk_grading:
+  dimensions:
+    impact: { range: [1, 5], note: "影响范围：单功能/模块/跨模块/全系统" }
+    probability: { range: [1, 5], note: "发生概率：罕见/偶发/常见" }
+    detectability_gap: { range: [1, 5], note: "可检测性缺口：易检测→难检测" }
+    consequence: { range: [1, 5], note: "故障后果：轻微→资金/安全/数据完整性损失" }
+  bands:
+    Critical: { min: 16, max: 20 }
+    High: { min: 11, max: 15 }
+    Medium: { min: 6, max: 10 }
+    Low: { min: 4, max: 5 }
+  mandatory_established:
+    Critical:
+      specs: [UAP-06-002, UAP-00-003, UAP-06-001]
+      reason: "资金安全、权限边界、应用安全"
+    High:
+      specs: [UAP-01-003, UAP-05-004]
+      reason: "业务规则、定价计费、状态转换、质量门禁"
+
+# Nine mandatory test strategy types per requirement.
+base_test_types:
+  - functional
+  - equivalence
+  - boundary
+  - exception
+  - state_transition
+  - combination
+  - integration
+  - regression
+  - acceptance_criteria
+not_applicable_requires: [reason, risk_assessment, approved_by_validator]
+
+# Risk-driven additional test types.
+risk_additional_test_types:
+  Critical: [fault_injection, concurrency_idempotency, security, e2e, combination_3way]
+  High: [property, fuzz, mutation, differential, combination_3way]
+  Medium: [combination_3way, integration]
+  Low: []
+
+# UAP-05-006 defines critical_branch_coverage / critical_statement_coverage
+# over "关键业务分支 / 关键代码路径" — NOT over every statement in the three
+# packages (which contains hundreds of unrelated CRUD/admin utilities).
+# This is an OBJECTIVE, business-domain-defined file list (fund movement,
+# recharge, settlement, quota safety), declared up-front — coverage results
+# are never used to cherry-pick files. The collector reports BOTH the whole-
+# package numbers and these critical-path numbers; gates use critical path.
+critical_code_paths:
+  basis: "业务域定义：资金入账/退款/充值/结算/配额安全核心文件；事先声明，不按覆盖率挑选"
+  files:
+    - common/quota_math.go
+    - model/quota_reserve.go
+    - common/topup_amount.go
+    - service/paymentsandbox/adapter.go
+    - model/refund_intent.go
+    - model/accounting_tx.go
+    - model/topup.go
+    - model/billing_price_snapshot.go
+    - model/billing_ledger.go
+  note: "变异测试沙箱目标(quota_math.go) + 资金/充值/结算/记账核心；完整清单见 QE-COVERAGE.json"
+
+# Deep testing configuration (UAP-05-006).
+deep_testing:
+  equivalence:
+    required_classes: [normal, missing, empty, invalid, special, type_error, duplicate, overlong, special_encoding, constraint_conflict]
+    input_sources: [per_char_type, autofill_change, paste, programmatic_set, clear_and_refill]
+  boundary:
+    points: [below_lower, lower, above_lower, below_upper, upper, above_upper, zero, negative, tiny, huge, precision, overflow, non_finite]
+    judge_by_business_rules: true
+  combination:
+    algorithm: pairwise
+    strength_by_risk: { normal: 2, important: 3, high: 4, extreme: full }
+    require_dependency_and_exclusion_detection: true
+    report_executed_count_and_uncovered_reasons: true
+  state_machine:
+    cases: [legal, illegal, repeated, skip_step, reverse, concurrent, mid_failure, retry, recovery, delete_recreate]
+    require_db_state_consistency: true
+  property_fuzz:
+    require_fixed_seed: true
+    require_shrinking: true
+    require_failed_input_persistence: true
+    require_auto_regression_case: true
+    go_fuzz_corpus: testdata/fuzz
+  fault_injection:
+    environment: isolated_only
+    targets: [network, dns, timeout, connection_reset, upstream_unavailable, error_response, db_disconnect, transaction_failure, cache_unavailable, process_exit, file_io_failure, background_task_interruption]
+    check: [data_integrity, transaction_consistency, retry, recovery]
+  concurrency_idempotency:
+    targets: [duplicate_submit, concurrent_create, concurrent_update, concurrent_delete, concurrent_sync, duplicate_task, retry_after_lost_response, db_race, state_race, duplicate_side_effect]
+    gate: "go test -race -count=1 ./service/... ./relay/... ./middleware/... ./model/..."
+  mutation:
+    sandbox: .uap/state/qe-mutation-sandbox/
+    operators: [condition, comparison, permission_check, validation, price_formula, precision, state_transition, exception_handling, idempotency, transaction]
+    minimum_score: 90
+    separate_equivalent_and_unreachable: true
+  differential:
+    align_first: [currency, unit, precision, time, business_semantics]
+    targets: [frontend_backend, upstream_local, raw_normalized_price, single_batch, before_after_save, cross_endpoint]
+    authoritative_display_contract: model/pricing.go::channelPriceDisplayView
+
+# Five independent test agent roles (registered in agent-registry.yaml).
+agent_roles:
+  requirement_test_designer:
+    agent_id: uap-qe-designer-agent
+    must_not_read: implementation_code_for_expectations
+    outputs: [test_strategy, scenario_ids, blind_spots]
+  test_executor:
+    agent_id: uap-qe-executor-agent
+    outputs: [raw_execution_evidence]
+  bug_hunter:
+    agent_id: uap-qe-hunter-agent
+    outputs: [uncovered_branches, repro_samples, shrunk_failures]
+  regression_guardian:
+    agent_id: uap-qe-regression-agent
+    outputs: [permanent_regression_cases, historical_bug_status]
+  independent_quality_validator:
+    agent_id: uap-qe-validator-agent
+    must_not_inherit: developer_pass
+    outputs: [independent_verdict]
+
+# Four quality workflows (registered in workflow-registry.yaml).
+workflows:
+  A_requirement_driven: [requirement_analysis, business_rules, risk_grading, scenario_generation, independent_design_review, dev_task, dev_execution, auto_verification, independent_acceptance, evidence_archive]
+  B_code_change: [changed_files, affected_modules, linked_requirements, affected_scenarios, unit, integration, exception, regression, e2e_by_risk, independent_verification]
+  C_bug_auto_repair: [record, repro, root_cause, failing_regression_first, fix_root, original_failing_test, new_exception_tests, linked_modules, global_regression, independent_verification, update_evidence, update_bug_registry]
+  D_continuous_monitoring: [coverage, historical_bugs, uncovered_exceptions, fuzz, combination, mutation, dependency_impact, stability, long_running, trend_report]
+
+# Quantitative quality gates (computed by machine from real data).
+quality_gates:
+  requirement_traceability_rate: { target: 100, operator: gte, unit: percent }
+  identified_equivalence_coverage: { target: 100, operator: gte, unit: percent }
+  identified_boundary_coverage: { target: 100, operator: gte, unit: percent }
+  high_risk_exception_coverage: { target: 100, operator: gte, unit: percent }
+  critical_state_transition_coverage: { target: 100, operator: gte, unit: percent }
+  critical_2way_coverage: { target: 100, operator: gte, unit: percent }
+  high_risk_3way_coverage: { target: 100, operator: gte, unit: percent }
+  critical_branch_coverage: { target: 100, operator: gte, unit: percent }
+  critical_statement_coverage: { target: 95, operator: gte, unit: percent }
+  critical_mutation_score: { target: 90, operator: gte, unit: percent }
+  historical_bug_regression_rate: { target: 100, operator: gte, unit: percent }
+  executed_evidence_completeness: { target: 100, operator: gte, unit: percent }
+
+# Evidence binding fields (all REQUIRED; reuses UAP evidence engine).
+evidence_binding:
+  required_fields:
+    - requirement_id
+    - test_case_id
+    - test_execution_id
+    - git_commit_sha
+    - current_head
+    - worktree_fingerprint
+    - environment
+    - tool_versions
+    - data_version
+    - random_seed
+    - executed_at
+    - raw_log
+    - assertion_results
+    - report
+    - executor
+    - independent_validator
+  reevaluate_on_code_change: true
+  forbid_stale_evidence_reuse: true

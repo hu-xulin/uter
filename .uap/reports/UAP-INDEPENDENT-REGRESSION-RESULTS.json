@@ -1,18 +1,18 @@
 {
   "schema_version": "1.0",
   "status_model": "UAP-TEST-STATUS-1.0",
-  "generated_at": "2026-11-30T07:02:29.359Z",
+  "generated_at": "2026-11-30T20:41:16.831Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
-  "git_head": "8421ea09f6b195ca81b2f86819dfedcd62dc0c90",
-  "execution_id": "UAP-EXEC-20261130065203-c8289d69",
-  "worktree_fingerprint": "4228488a98810f57f954757af4e22f2005cc4d4ef36ab977e01d6a78995b0673",
+  "commit_sha": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+  "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+  "execution_id": "UAP-EXEC-20261130201827-ceea293d",
+  "worktree_fingerprint": "0e9608c4888e0ec96671134294b100e0dec4c730ffada6096195712fd2d62427",
   "command": "node .uap/tools/phase2-capability-cards.mjs",
   "exit_code": 0,
   "environment": {
     "platform": "darwin",
-    "node": "v22.23.4",
+    "node": "v22.22.2",
     "cwd": "/Users/lincolnhu/uter",
     "isolated": true,
     "sandbox": "os.tmpdir() dedicated repair sandbox (no tracked file modified)"
@@ -135,7 +135,7 @@
       "name": "original_test_independent_rerun",
       "command": "node",
       "args": [
-        "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-5hJ68O/tests/original.test.mjs"
+        "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-YiFGhF/tests/original.test.mjs"
       ],
       "exit_code": 0,
       "timed_out": false,
@@ -146,7 +146,7 @@
       "name": "regression_test_independent_rerun",
       "command": "node",
       "args": [
-        "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-5hJ68O/tests/regression.test.mjs"
+        "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-YiFGhF/tests/regression.test.mjs"
       ],
       "exit_code": 0,
       "timed_out": false,
@@ -157,7 +157,7 @@
       "name": "module_test_independent_rerun",
       "command": "node",
       "args": [
-        "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-5hJ68O/tests/module.test.mjs"
+        "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-YiFGhF/tests/module.test.mjs"
       ],
       "exit_code": 0,
       "timed_out": false,
@@ -168,7 +168,7 @@
       "name": "full_test_independent_rerun",
       "command": "node",
       "args": [
-        "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-5hJ68O/tests/full.test.mjs"
+        "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-YiFGhF/tests/full.test.mjs"
       ],
       "exit_code": 0,
       "timed_out": false,
@@ -286,14 +286,14 @@
   "provenance": {
     "repair_command": "node .uap/tools/real-repair-e2e.mjs",
     "repair_exit_code": 0,
-    "independent_command": "node .uap/tools/independent-regression-e2e.mjs /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-5hJ68O 60000",
+    "independent_command": "node .uap/tools/independent-regression-e2e.mjs /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-YiFGhF 60000",
     "independent_exit_code": 0,
     "independent_verdict": "PASS",
-    "evidence_ref": "UAP-EV-20261130070207-99a228d2",
-    "evidence_hash": "dd71d511c985ca7f5c0ce7fc348597ddd2014ecc5fbcd9de84ef51cb70b5f559",
+    "evidence_ref": "UAP-EV-20261130204116-d6567640",
+    "evidence_hash": "fb37a889e20055196c61d343f0e3530b25e9b1a5be67989ce3630610c4fa6010",
     "evidence_hash_valid": true,
     "evidence_binding_valid": true,
-    "sandbox_dir": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-5hJ68O",
+    "sandbox_dir": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-rrepair-YiFGhF",
     "generated_by": "real command results (never hand-edited status)"
   }
 }

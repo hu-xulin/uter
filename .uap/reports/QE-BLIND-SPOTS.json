@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-11-30T20:02:22.249Z",
+  "execution_id": "UAP-EXEC-20261130195531-9a2d03fa",
+  "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+  "blind_spots": [],
+  "insufficient_high_risk": [],
+  "unexecuted_requirements": [
+    "UAP-05-007-REQ-001",
+    "UAP-05-007-REQ-002",
+    "UAP-05-007-REQ-003",
+    "UAP-05-007-REQ-004",
+    "UAP-05-007-REQ-005",
+    "UAP-05-007-REQ-006",
+    "UAP-05-007-REQ-007",
+    "UAP-05-007-REQ-008",
+    "UAP-05-007-REQ-009",
+    "UAP-05-007-REQ-010",
+    "UAP-05-007-REQ-011",
+    "UAP-05-007-REQ-012",
+    "UAP-05-007-ACC-001",
+    "UAP-05-007-ACC-002",
+    "UAP-05-007-ACC-003",
+    "UAP-05-007-ACC-004",
+    "UAP-05-007-ACC-005"
+  ],
+  "total": 594
+}

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, UAP, STATE, REPORTS, FILES } from '../runtime/_lib/paths.mjs';
-import { loadAllConfigs, registryIntegrity, executorEntries, CONFIG_NAMES, configPath } from '../runtime/_lib/config.mjs';
+import { loadAllConfigs, registryIntegrity, executorEntries, CONFIG_NAMES, configPath, UAP_BASELINE } from '../runtime/_lib/config.mjs';
 import { runCommand } from '../runtime/_lib/proc.mjs';
 import { parseYAML } from '../runtime/_lib/yaml.mjs';
 import { nowISO, writeJSON, readJSON, listFiles, readText, exists } from '../runtime/_lib/util.mjs';
@@ -367,7 +367,7 @@ export async function runAll() {
 export function health() {
   const workflows = listWorkflows();
   const checks = {
-    workflows_registered: workflows.length === 7,
+    workflows_registered: workflows.length === UAP_BASELINE.current.workflows,
     unique_ids: new Set(workflows.map((w) => w.id)).size === workflows.length,
     all_have_steps: workflows.every((w) => (w.steps || []).length >= 5),
     all_have_acceptance: workflows.every((w) => Boolean(w.acceptance)),

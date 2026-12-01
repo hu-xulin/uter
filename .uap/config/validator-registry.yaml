@@ -107,6 +107,22 @@ validators:
     implementation: .uap/validators/quality/index.mjs
     checks: [gate_execution, blocking, bypass_detection]
 
+  # ---- UAP-QE validators (independent from QE engine) ----
+  - id: quality.qe_traceability_integrity
+    target: UAP-05-005
+    implementation: .uap/validators/qe/index.mjs
+    checks: [traceability_rate, scenario_fields, risk_grading, independence]
+
+  - id: quality.qe_deep_test_integrity
+    target: UAP-05-006
+    implementation: .uap/validators/qe/index.mjs
+    checks: [execution_real, assertion_effective, seed_bound, mutation_score, no_false_pass]
+
+  - id: quality.qe_validation_integrity
+    target: UAP-05-007
+    implementation: .uap/validators/qe/index.mjs
+    checks: [agent_independence, workflow_completeness, gate_metrics, evidence_binding, no_status_forgery]
+
   - id: security.application_integrity
     target: UAP-06-001
     implementation: .uap/validators/security/index.mjs

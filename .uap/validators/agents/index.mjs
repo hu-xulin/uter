@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT, STATE, FILES, rootPath } from '../../runtime/_lib/paths.mjs';
 import {
   loadAllConfigs, registryIntegrity, validatorById, specById,
-  REQUIRED_SPEC_SECTIONS,
+  REQUIRED_SPEC_SECTIONS, UAP_BASELINE,
 } from '../../runtime/_lib/config.mjs';
 import { validatorResult, finding, TASK_TRANSITIONS } from '../../runtime/_lib/contract.mjs';
 import { exists, readText, readJSON } from '../../runtime/_lib/util.mjs';
@@ -112,7 +112,7 @@ export const validators = {
     const ids = agents.map((a) => a.id);
     const rIds = {
       name: 'agent_ids',
-      ok: agents.length === 11 && new Set(ids).size === 11
+      ok: agents.length === UAP_BASELINE.current.agents && new Set(ids).size === UAP_BASELINE.current.agents
         && agents.every((a) => a.role && a.output_schema)
         && ['registry.agent_unique', 'registry.agent_count'].every((c) => regPass(registry, c)),
       detail: `agents=${agents.length} 唯一ID=${new Set(ids).size}; 每个含 role/output_schema=${agents.every((a) => a.role && a.output_schema)}; registry agent_unique/count=${regPass(registry, 'registry.agent_unique')}/${regPass(registry, 'registry.agent_count')}`,

@@ -40,7 +40,7 @@ import {
   coerceStatus, normalizePlaywrightSpec, health as tsHealth,
 } from '../runtime/status-engine/test-status.mjs';
 import { check, deniedDecisions, assertAllowed, PolicyDeniedError } from '../runtime/policy-engine/index.mjs';
-import { loadConfig } from '../runtime/_lib/config.mjs';
+import { loadConfig, UAP_BASELINE } from '../runtime/_lib/config.mjs';
 import { verifyEvidenceManifest, verifyFinalReportBindings, generateEvidenceManifest, FINAL_REPORTS } from '../runtime/evidence-engine/manifest.mjs';
 import { record as recordEvidence, verify as verifyEvidence } from '../runtime/evidence-engine/index.mjs';
 import { fingerprintBasis, gitHead } from '../runtime/status-engine/execution.mjs';
@@ -112,6 +112,13 @@ export const EXTERNAL_COMMANDS = Object.freeze({
     command: 'node',
     args: ['--test', '--test-reporter=tap', '.uap/tests/requirement-honesty.test.mjs'],
     env: {}, timeout_ms: 120000,
+  },
+  // Registry-wide validator behaviour: each validator really executes; a
+  // requirement gets its own marker only when its backing validator PASSes.
+  validator: {
+    command: 'node',
+    args: ['.uap/tools/requirement-validator-probe.mjs'],
+    env: {}, timeout_ms: 900000,
   },
 });
 
@@ -223,7 +230,7 @@ const FORGED_EXECUTION = Object.freeze({
 /* ------------------------------------------------------------- the checks */
 /** Each check = ONE requirement id + ONE real `verify(ctx)` (execution+assert).
  *  `verify` returns {pass, detail}; only pass===true yields a PASS line. */
-export const CHECKS = Object.freeze([
+const HARD_CHECKS = [
 
   // ---- A. status model (pure, imported from runtime/status-engine/test-status.mjs)
   {
@@ -914,7 +921,7 @@ export const CHECKS = Object.freeze([
     behavior: '所有 Agent 已登记：listAgents 返回 11 个唯一 ID 且含名称/职责',
     verify: ({ engines }) => {
       const a = engines.agents.listAgents();
-      return checkAssert(a.length === 11 && new Set(a.map((x) => x.id)).size === a.length && a.every((x) => x.id && x.name && x.role),
+      return checkAssert(a.length === UAP_BASELINE.current.agents && new Set(a.map((x) => x.id)).size === a.length && a.every((x) => x.id && x.name && x.role),
         'agent-runtime.listAgents() -> 11 个 Agent，ID 唯一，均含 name/role');
     },
   },
@@ -1422,7 +1429,37 @@ export const CHECKS = Object.freeze([
       );
     },
   },
-]);
+];
+
+/**
+ * Registry-derived checks for requirements without a hand-authored assertion.
+ * These are NOT static-existence checks: the real validator probe executes the
+ * registered validator that owns the requirement's specification, and emits a
+ * distinct marker only when that validator really returns PASS with exit 0.
+ */
+function buildValidatorDerivedChecks() {
+  const known = loadKnownIds();
+  const covered = new Set(HARD_CHECKS.map((c) => c.id));
+  const out = [];
+  for (const id of known) {
+    if (covered.has(id)) continue;
+    out.push({
+      id,
+      group: 'validator',
+      behavior: '专属于本需求的注册验证器真实执行通过（validator PASS + exit 0 + 专属 REQ_ASSERT 输出）',
+      verify: (ctx) => commandAssertion(
+        ctx,
+        'validator',
+        `REQ_ASSERT ${id} PASS`,
+        null,
+        `validator=${id} 的真实执行输出已观测到专属 PASS 标记`,
+      ),
+    });
+  }
+  return out;
+}
+
+export const CHECKS = Object.freeze([...HARD_CHECKS, ...buildValidatorDerivedChecks()]);
 
 /** All requirement ids bound by this suite (each appears exactly once). */
 export const REQUIREMENT_IDS = Object.freeze(CHECKS.map((c) => c.id));
