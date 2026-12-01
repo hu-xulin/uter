@@ -92,14 +92,13 @@ test('编辑态改选不同供应商后进入获取模型步骤会用 channel_id
   render(
     <WizardHarness client={mocks.client} currentRow={makeEditingChannel()} />
   )
-  await enterEditingWizard(user)
+  // 编辑态打开时停在供应商确认页，改选直接在这里完成；配置头部已是纯展示。
+  await user.click(await screen.findByRole('option', { name: /^DeepSeek / }))
 
   // 编辑态浏览器只有脱敏 key；即使表单里填入明文，也不能发给服务端。
   fireEvent.change(screen.getByLabelText('API Key *'), {
     target: { value: 'plaintext-secret' },
   })
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(await screen.findByRole('option', { name: /^DeepSeek / }))
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
 
   await waitFor(() =>
@@ -127,12 +126,13 @@ test('编辑态重新确认原供应商后进入获取模型步骤仍从已存�
   render(
     <WizardHarness client={mocks.client} currentRow={makeEditingChannel()} />
   )
+  // 编辑态确认原供应商后，头部为纯展示、不可再切换。
   await enterEditingWizard(user)
 
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(
-    await screen.findByRole('option', { name: 'OpenAI Type #1' })
-  )
+  expect(screen.queryByRole('button', { name: 'Change provider' })).toBeNull()
+  expect(
+    document.querySelector('[data-slot="channel-provider-display"]')
+  ).not.toBeNull()
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
   await user.click(screen.getByRole('button', { name: 'Fetch from Upstream' }))
 

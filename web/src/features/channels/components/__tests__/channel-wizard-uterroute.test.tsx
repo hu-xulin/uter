@@ -317,7 +317,10 @@ test('Uter Route endpoint 查询失败时仍可进入向导', async () => {
   await pickUterRoute(user)
 
   expect(
-    screen.getByRole('button', { name: 'Change provider' })
+    screen.queryByRole('button', { name: 'Change provider' })
+  ).toBeNull()
+  expect(
+    document.querySelector('[data-slot="channel-provider-display"]')
   ).toHaveTextContent('Uter Route')
   expect(screen.getAllByRole('tab')).toHaveLength(6)
 })
