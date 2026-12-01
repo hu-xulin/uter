@@ -171,18 +171,27 @@ func AssertPricingIdentityCurrent(
 
 // LoadChannelPricingIdentity returns the durable identity of the last
 // successfully committed price version, or nil if none was ever recorded.
-// The in-memory option map is the fast path; the database row is the durable
-// fallback so a just-committed transaction is visible even before the caller
-// publishes the option to memory.
+//
+// The database row is the SINGLE authoritative source. The CAS base captured
+// by BeginPricingSync and the CAS compare performed inside
+// CommitPricingSyncWithIdentityAndOptions (which reads through the
+// transaction's connection) MUST read the same data. Reading the in-memory
+// option map here while the commit reads the DB allowed a stale map entry —
+// after a DB restore, a channel id recycled across databases, or a value
+// published by another node — to be treated as the active base. A legitimate
+// first commit was then rejected as "version moved from <stale> to <empty>",
+// silently leaving the channel disabled with no prices.
+//
+// Every commit writes the identity to the DB inside the SAME transaction as
+// the price rows, so the DB is always current. The in-memory map is a
+// downstream cache published after commit and is never read back into the CAS
+// protocol.
 func LoadChannelPricingIdentity(channelID int) *PricingSyncIdentity {
-	if channelID <= 0 {
+	if channelID <= 0 || model.DB == nil {
 		return nil
 	}
 	key := channelPricingIdentityKey(channelID)
-	raw := strings.TrimSpace(common.GetOption(key))
-	if raw == "" && model.DB != nil {
-		raw = strings.TrimSpace(readOptionInTx(model.DB, key))
-	}
+	raw := strings.TrimSpace(readOptionInTx(model.DB, key))
 	if raw == "" {
 		return nil
 	}

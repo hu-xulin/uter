@@ -262,3 +262,34 @@ func TestCommitPricingSyncRollsBackGroupOnPriceWriteFailure(t *testing.T) {
 	assert.Equal(t, `{"4102":"Group-A"}`, readOptionInTx(model.DB, GenericUpstreamBillingGroupKey),
 		"price write failure must roll the group option back")
 }
+
+// P0-1g: the CAS base (captured by BeginPricingSync) and the CAS compare
+// (performed inside CommitPricingSyncWithIdentityAndOptions) must read the
+// SAME authoritative source. A stale in-memory option-map identity with no
+// matching durable row — produced when a channel id is recycled across test
+// databases, after a DB restore, or by another node publishing to a shared
+// cache — must never be mistaken for the active base. Otherwise a fresh DB
+// with no identity is rejected as "stale" and the channel stays disabled.
+func TestRound2CASBaseUsesDurableRowNotStaleMemory(t *testing.T) {
+	identityTestDB(t)
+	channelID := 777
+
+	// Only the in-memory map holds an identity; the database has no row.
+	stale := PricingSyncIdentity{
+		ChannelID:      channelID,
+		PricingVersion: "stale-memory-version",
+		VerifiedAt:     1,
+	}
+	common.OptionMap[channelPricingIdentityKey(channelID)] = string(mustMarshalIdentity(stale))
+	require.Empty(t, readOptionInTx(model.DB, channelPricingIdentityKey(channelID)),
+		"precondition: no durable identity row exists")
+
+	start := BeginPricingSync(channelID, "uterapi", "https://api.example.com/v1", []string{"sk-one"}, "Group-A", 100)
+	assert.Empty(t, start.BaseVersion,
+		"CAS base must come from the durable DB row, not a stale in-memory entry")
+
+	wrote := false
+	err := commitWithScope(start, "https://api.example.com/v1", []string{"sk-one"}, "Group-A", []string{"d-a"}, 200, &wrote)
+	require.NoError(t, err, "a fresh DB with no identity must accept the first commit")
+	assert.True(t, wrote, "the first commit must write its price rows")
+}
