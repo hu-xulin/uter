@@ -66,6 +66,12 @@ export type BillingPluginVariant = {
   billing_usage_examples?: BillingUsageExample[]
 }
 
+/** One official price tier of a channel model (e.g. 720P/1080P/2K). */
+export type PricingOfficialTier = {
+  label: string
+  usd: number
+}
+
 export type PricingChannelPrice = {
   name: string
   model_ratio?: number
@@ -86,6 +92,8 @@ export type PricingChannelPrice = {
   official_create_cache_ratio?: number
   official_model_price?: number
   official_per_second_usd?: number
+  /** Every official tier with its own label and USD, for per-tier rendering. */
+  official_tiers?: PricingOfficialTier[]
   quota_type: number
 }
 
@@ -138,6 +146,8 @@ export type PricingModel = {
   channel_internal_per_second_usd?: number
   /** Same channel's official per-second list price for comparison. */
   channel_official_per_second_usd?: number
+  /** Every official tier of the selected channel (e.g. 720P/1080P/2K). */
+  channel_official_tiers?: PricingOfficialTier[]
   /** Per-channel configured sale prices keyed by channel display name. */
   channel_prices?: Record<string, PricingChannelPrice>
   /** When the selected channel has a price row that is not billable. */

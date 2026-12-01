@@ -66,6 +66,7 @@ import {
   getOfficialPresetTokenUSD,
   getMarkupMultiplier,
   getTokenPriceUSD,
+  hasOnlyNonBillableChannelPrices,
 } from '../lib/price'
 import { getTaskEnumFields, getTaskNumberFields } from '../lib/task-expr'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
@@ -182,6 +183,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const usdExchangeRate = props.usdExchangeRate ?? 1
   const showRechargePrice = props.showRechargePrice ?? false
   const isTokenBased = isTokenBasedModel(props.model)
+  // When the channel row carries no billable sale price, the displayed 优特
+  // value is only the global fallback ratio (37.5 on this installation).
+  // Comparing it against the preset's token price in a markup badge produced
+  // absurd values such as x2497.5. Suppress row-level markups in that case,
+  // matching the DiscountTag guard in getDiscountInfo.
+  const noBillableSale = hasOnlyNonBillableChannelPrices(props.model)
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
   const billingMode = getBillingModeLabelKey(props.model)
   const tokenUnitSuffix = `${tokenUnitLabel} Tokens`
@@ -239,6 +246,24 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [props.model, dynamicPriceOptions, currency]
   )
+  // Official per-tier prices come from the provider variant expression, which
+  // carries the authoritative official amounts (the channel model's own
+  // billing_expr is the operator sale price). Use it to show every tier on the
+  // card's Official row instead of a single min-price reference.
+  const officialVariantSummary = useMemo(() => {
+    const variant = props.model.billing_plugin_variants?.[0]
+    if (!variant?.billing_expr) return null
+    return getDynamicPricingSummary(
+      {
+        ...props.model,
+        billing_expr: variant.billing_expr,
+        billing_mode: variant.billing_mode || 'tiered_expr',
+        billing_usage_schema:
+          variant.billing_usage_schema || props.model.billing_usage_schema,
+      },
+      { ...dynamicPriceOptions, groupRatioMultiplier: 1 }
+    )
+  }, [props.model, dynamicPriceOptions])
   const officialSummary = useMemo(
     () =>
       getDynamicPricingSummary(props.model, {
@@ -400,6 +425,20 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     // official_prices 里明明有 official_price_per_second。补上按秒口径，保证
     // 任何模型都不缺官方价。
     if (entry.unit === 'second') {
+      // A channel's own official basis (converted from its authoritative
+      // normalized_pricing, e.g. Bailian raw_components.normalized_usd) is
+      // more precise than the remote preset's per-second reference. The preset
+      // can carry a stale or unconverted amount (CNY 0.9 shown as $0.9/s).
+      // Prefer the channel value when present, then fall back to the preset so
+      // models without a channel basis keep their official reference price.
+      const channelPerSecond = props.model.channel_official_per_second_usd
+      if (
+        typeof channelPerSecond === 'number' &&
+        Number.isFinite(channelPerSecond) &&
+        channelPerSecond > 0
+      ) {
+        return { usd: channelPerSecond, perRequest: false }
+      }
       const perSecond = getOfficialPerSecondUSD(officialRatios)
       return perSecond != null ? { usd: perSecond, perRequest: false } : null
     }
@@ -419,7 +458,16 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   // official_price_per_second（与表格视图同一口径）。
   const cardPerSecond = props.model.channel_internal_per_second_usd
   if (typeof cardPerSecond === 'number' && cardPerSecond > 0) {
-    const officialPerSecond = getOfficialPerSecondUSD(officialRatios)
+    // Prefer the channel's authoritative official basis (converted from its
+    // normalized_pricing) over the remote preset, which can carry a raw CNY
+    // amount mislabelled as USD (e.g. Bailian 0.9 shown as $0.9/s).
+    const channelOfficial = props.model.channel_official_per_second_usd
+    const officialPerSecond =
+      typeof channelOfficial === 'number' &&
+      Number.isFinite(channelOfficial) &&
+      channelOfficial > 0
+        ? channelOfficial
+        : getOfficialPerSecondUSD(officialRatios)
     const perSecondDiscount =
       officialPerSecond != null && cardPerSecond < officialPerSecond
         ? Math.round((1 - cardPerSecond / officialPerSecond) * 100)
@@ -525,14 +573,140 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                 key={`u-${entry.key}`}
                 className='text-sm font-semibold tabular-nums'
               >
-                {entry.formattedRange ?? entry.formatted}
+                {entry.tierPrices && entry.tierPrices.length > 1 ? (
+                  <span className='inline-flex flex-wrap gap-x-2 gap-y-0.5'>
+                    {entry.tierPrices.map((tier) => (
+                      <span key={tier.label} className='whitespace-nowrap'>
+                        {tier.formatted}（{tier.label}）
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  (entry.formattedRange ?? entry.formatted)
+                )}
               </span>
             ))}
             <span className='text-muted-foreground text-sm whitespace-nowrap'>
               {t('Official')}
             </span>
             {dims.map((entry) => {
+              // 后端下发的渠道权威官方多档（如百炼 happyhorse 的 720P/1080P，
+              // 由 normalized_pricing.raw_components[].normalized_usd 提升）。
+              // 优特价已逐档展示时，官方价必须同档展示，并按相同档位 label
+              // 逐档计算倍率；否则会拿最大优特档比单个官方价，出现错误的
+              // "+7% x1.07" 角标（0.144144 / 0.135135）。
+              const backendOfficialTiers =
+                props.model.channel_official_tiers
+              if (
+                entry.tierPrices &&
+                entry.tierPrices.length > 1 &&
+                backendOfficialTiers &&
+                backendOfficialTiers.length > 1
+              ) {
+                return (
+                  <span
+                    key={`o-${entry.key}`}
+                    className='text-muted-foreground text-sm tabular-nums'
+                  >
+                    <span className='inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5'>
+                      {backendOfficialTiers.map((tier) => {
+                        // Match the Uter tier strictly by label. A positional
+                        // fallback used to pair official 480P ($0.0676) with
+                        // Uter 720P ($0.1081) whenever the Uter side had fewer
+                        // tiers, rendering a bogus "（720P）x1.6" badge on the
+                        // 480P row and mislabelling it. Keep the intentional
+                        // label reuse from the Uter row when a same-label tier
+                        // exists (both rows must read the same tier name), but
+                        // never fall back by index and never compute a cross-
+                        // tier markup.
+                        const uterTier = entry.tierPrices?.find(
+                          (candidate) =>
+                            candidate.label.toUpperCase() ===
+                            tier.label.toUpperCase()
+                        )
+                        const tierMarkup =
+                          !noBillableSale && uterTier != null && tier.usd > 0
+                            ? getMarkupMultiplier(
+                                uterTier.value *
+                                  (dynamicPriceOptions.groupRatioMultiplier ?? 1),
+                                tier.usd
+                              )
+                            : null
+                        return (
+                          <span key={tier.label} className='whitespace-nowrap'>
+                            {formatDynamicUnitPrice(
+                              tier.usd,
+                              officialFormatOptions
+                            )}
+                            （{uterTier?.label ?? tier.label}）
+                            {tierMarkup != null && (
+                              <span className='text-warning-soft-foreground ml-1 font-semibold'>
+                                x{tierMarkup}
+                              </span>
+                            )}
+                          </span>
+                        )
+                      })}
+                    </span>
+                  </span>
+                )
+              }
+              // Multi-tier official prices: render every tier from the
+              // provider's authoritative variant expression, aligned with the
+              // Uter tier labels shown above. When there is no variant (the
+              // Bailian video rows carry their multi-tier amounts directly in
+              // the model expression), fall back to the group-ratio-1 summary
+              // so the official row is also shown tier-by-tier, never a range.
+              // An explicit official preset always wins over that fallback.
               const preset = presetOfficialUSDFor(entry)
+              const officialEntry =
+                officialVariantSummary?.primaryEntries.find(
+                  (candidate) => candidate.field === entry.field
+                ) ??
+                (preset
+                  ? undefined
+                  : officialSummary?.primaryEntries.find(
+                      (candidate) => candidate.field === entry.field
+                    ))
+              if (
+                entry.tierPrices &&
+                entry.tierPrices.length > 1 &&
+                officialEntry?.tierPrices &&
+                officialEntry.tierPrices.length > 1
+              ) {
+                return (
+                  <span
+                    key={`o-${entry.key}`}
+                    className='text-muted-foreground text-sm tabular-nums'
+                  >
+                    <span className='inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5'>
+                      {officialEntry.tierPrices.map((tier) => {
+                        const uterTier = entry.tierPrices?.find(
+                          (candidate) => candidate.label === tier.label
+                        )
+                        const tierMarkup =
+                          !noBillableSale && uterTier != null && tier.value > 0
+                            ? getMarkupMultiplier(
+                                uterTier.value *
+                                  (dynamicPriceOptions.groupRatioMultiplier ?? 1),
+                                tier.value
+                              )
+                            : null
+                        return (
+                          <span key={tier.label} className='whitespace-nowrap'>
+                            {tier.formatted}（{tier.label}）
+                            {tierMarkup != null && (
+                              <span className='text-warning-soft-foreground ml-1 font-semibold'>
+                                x{tierMarkup}
+                              </span>
+                            )}
+                          </span>
+                        )
+                      })}
+                    </span>
+                  </span>
+                )
+              }
               if (preset) {
                 const offText = preset.perRequest
                   ? formatTaskUsageUnitPrice(preset.usd, officialFormatOptions)
@@ -739,7 +913,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           official,
           isDiscount,
           percent,
-          markup: officialComparable
+          markup: officialComparable && !noBillableSale
             ? getMarkupMultiplier(uterVal, officialVal)
             : null,
         }
@@ -845,7 +1019,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             ),
         isDiscount,
         percent,
-        markup: getMarkupMultiplier(uterVal, officialVal),
+        markup: !noBillableSale
+          ? getMarkupMultiplier(uterVal, officialVal)
+          : null,
       },
     ]
     priceSummary = (

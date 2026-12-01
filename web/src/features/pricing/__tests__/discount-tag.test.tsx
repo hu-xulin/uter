@@ -319,3 +319,39 @@ describe('getMarkupMultiplier', () => {
     expect(getMarkupMultiplier(uter, officialPrice)).toBe(expected)
   })
 })
+
+describe('per-image Bailian dynamic pricing badge', () => {
+  it('does not render an absurd x24975 markup from nominal model_ratio', () => {
+    const perImageModel = pricingModel({
+      model_name: 'qwen-image-3.0-pro',
+      model_ratio: 37.5,
+      billing_plugin_variants: [
+        {
+          plugin_key: 'alibaba',
+          plugin_name: 'Alibaba Bailian',
+          billing_expr:
+            'tier("qwen-image-3-pro", u("image_count") * (u("output_image_type") == "qima_output_2k" ? 0.074962518741 : 0.03748125937) + u("input_image_count") * 0.00299850075)',
+          billing_mode: 'tiered_expr',
+          billing_usage_schema: {
+            image_count: { type: 'number', unit: 'count' },
+            input_image_count: { type: 'number', unit: 'count' },
+            output_image_type: { enum: ['qima_output_1k', 'qima_output_2k'] },
+          },
+        },
+      ],
+    } as unknown as PricingModel)
+    render(
+      <DiscountTag
+        model={perImageModel}
+        officialPrices={{
+          'qwen-image-3.0-pro': {
+            model_ratio: 0.0015015015015015015,
+            official_price_per_image: 0.003003003003003003,
+          },
+        }}
+        selectedGroup='default'
+      />
+    )
+    expect(screen.queryByText(/^x\d{3,}$/)).not.toBeInTheDocument()
+  })
+})

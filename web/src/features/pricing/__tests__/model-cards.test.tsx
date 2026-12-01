@@ -464,7 +464,7 @@ describe('model cards', () => {
     )
   })
 
-  it('keeps task price ranges in their actual usage unit instead of the selected token unit', () => {
+  it('shows each task price tier in its actual usage unit instead of a range or the selected token unit', () => {
     render(
       <ModelCard
         model={pricingModel({
@@ -480,7 +480,10 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    expect(screen.getAllByText('$0.4 – $0.8')).toHaveLength(2)
+    // 多档价逐档展示，不再折叠成区间；Uter 与 Official 两行都列出全部档位。
+    expect(screen.queryByText('$0.4 – $0.8')).not.toBeInTheDocument()
+    expect(screen.getAllByText('$0.8（pro）')).toHaveLength(2)
+    expect(screen.getAllByText('$0.4（std）')).toHaveLength(2)
     expect(screen.getByText('seconds')).toBeVisible()
     expect(screen.queryByText(/1K|1M/)).not.toBeInTheDocument()
   })
@@ -500,7 +503,7 @@ describe('model cards', () => {
     expect(screen.queryByText('Input')).not.toBeInTheDocument()
   })
 
-  it('shows a spaced task token range with its unit when an example price is present', () => {
+  it('shows each task token tier with its unit when an example price is present', () => {
     render(
       <ModelCard
         model={pricingModel({
@@ -519,7 +522,9 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    expect(screen.getAllByText('$42 – $70')).toHaveLength(2)
+    expect(screen.queryByText('$42 – $70')).not.toBeInTheDocument()
+    expect(screen.getAllByText('$70（pro）')).toHaveLength(2)
+    expect(screen.getAllByText('$42（std）')).toHaveLength(2)
     expect(screen.getByText('tokens')).toBeVisible()
     expect(screen.getByText(/480p · 5s ≈/)).toBeVisible()
   })

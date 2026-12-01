@@ -147,8 +147,12 @@ it('shows nested task conditions and prices in detail and group tables without a
   expect(
     screen.getAllByText(/resolution: 768P · Outside these times:/).length
   ).toBeGreaterThan(0)
-  // The Uter card renders the range in both the Uter and Official rows.
-  expect(screen.getAllByText('$0.072 – $0.15')).toHaveLength(2)
+  // 卡片按档位逐档展示（Uter 与 Official 两行各一组），不再折叠成区间。
+  expect(screen.queryByText('$0.072 – $0.15')).not.toBeInTheDocument()
+  expect(screen.getAllByText('$0.072（768P）')).toHaveLength(2)
+  expect(screen.getAllByText('$0.09（768P）')).toHaveLength(2)
+  expect(screen.getAllByText('$0.12（4K）')).toHaveLength(2)
+  expect(screen.getAllByText('$0.15（4K）')).toHaveLength(2)
   expect(screen.getAllByText('$0.24').length).toBeGreaterThan(0)
   expect(screen.queryByText('Matched')).not.toBeInTheDocument()
 })

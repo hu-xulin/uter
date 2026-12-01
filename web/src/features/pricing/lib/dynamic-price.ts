@@ -70,6 +70,10 @@ export type DynamicPriceEntry = {
   value: number
   formatted: string
   formattedRange?: string
+  /** Per-tier display for multi-tier prices (e.g. 720P/1080P video). When
+   * present with more than one entry the UI must show every tier instead of a
+   * min-max range so the operator can see each resolution's price. */
+  tierPrices?: Array<{ label: string; formatted: string; value: number }>
   minValue?: number
   maxValue?: number
   unit: 'token' | BillingUsageUnit | 'request' | 'image'
@@ -489,7 +493,12 @@ export function getDynamicPricingSummary(
     }
     const ranges = new Map<
       string,
-      { entry: DynamicPriceEntry; min: number; max: number }
+      {
+        entry: DynamicPriceEntry
+        min: number
+        max: number
+        tierPrices: Array<{ label: string; formatted: string; value: number }>
+      }
     >()
     for (const providerEntries of [
       ...summaries.map((summary) => summary.entries),
@@ -511,20 +520,28 @@ export function getDynamicPricingSummary(
           entry: merged,
           min: Math.min(range?.min ?? Infinity, entry.minValue ?? entry.value),
           max: Math.max(range?.max ?? -Infinity, entry.maxValue ?? entry.value),
+          tierPrices: [
+            ...(range?.tierPrices ?? []),
+            ...(entry.tierPrices ?? []),
+          ],
         })
       }
     }
-    const entries = [...ranges.values()].map(({ entry, min, max }) => ({
-      ...entry,
-      value: min,
-      minValue: min,
-      maxValue: max,
-      formatted: formatTaskUsageUnitPrice(min, options),
-      formattedRange:
-        min === max
-          ? undefined
-          : `${formatTaskUsageUnitPrice(min, options)} – ${formatTaskUsageUnitPrice(max, options)}`,
-    }))
+    const entries = [...ranges.values()].map(({ entry, min, max, tierPrices }) => {
+      const distinctTiers = tierPrices.length > 1
+      return {
+        ...entry,
+        value: min,
+        minValue: min,
+        maxValue: max,
+        tierPrices: distinctTiers ? tierPrices : undefined,
+        formatted: formatTaskUsageUnitPrice(min, options),
+        formattedRange:
+          min === max
+            ? undefined
+            : `${formatTaskUsageUnitPrice(min, options)} – ${formatTaskUsageUnitPrice(max, options)}`,
+      }
+    })
     const primaryKeys = new Set(
       summaries.flatMap((summary) =>
         summary.primaryEntries
@@ -602,28 +619,51 @@ export function getDynamicPricingSummary(
     }
   }
   if (isTaskUsage) {
-    const priceRanges = new Map<string, { min: number; max: number }>()
+    const priceRanges = new Map<
+      string,
+      { min: number; max: number; tierPrices: Array<{ label: string; formatted: string; value: number }> }
+    >()
     for (const [field] of getTaskNumberFields(model.billing_usage_schema)) {
       let min = Number.POSITIVE_INFINITY
       let max = Number.NEGATIVE_INFINITY
+      const tierPrices: Array<{ label: string; formatted: string; value: number }> = []
       for (const taskTier of tiers) {
         if (!isTaskPricingTier(taskTier)) continue
         const value = Number(taskTier.unitPrices[field])
         if (!Number.isFinite(value) || value < 0) continue
         min = Math.min(min, value)
         max = Math.max(max, value)
+        // Keep every tier's own price with its condition label. Prefer the
+        // enum condition value (e.g. 720P) over the tier name, which is often
+        // a shared label repeated across tiers ("wan27-26-video").
+        const conditionLabel = taskTier.conditions
+          .map((condition) => condition.value)
+          .filter(Boolean)
+          .join('·')
+        const label = (conditionLabel || taskTier.label || '').trim()
+        if (label && label !== 'base') {
+          tierPrices.push({
+            label,
+            formatted: formatTaskUsageUnitPrice(value, options),
+            value,
+          })
+        }
       }
       if (Number.isFinite(min) && Number.isFinite(max)) {
-        priceRanges.set(field, { min, max })
+        priceRanges.set(field, { min, max, tierPrices })
       }
     }
     entries = entries.map((entry) => {
       const range = priceRanges.get(entry.field)
       if (!range) return entry
+      const distinctTiers = range.tierPrices.length > 1
       return {
         ...entry,
         minValue: range.min,
         maxValue: range.max,
+        tierPrices: distinctTiers ? range.tierPrices : undefined,
+        // Keep the range for table cells and other compact consumers; the card
+        // renderer prefers tierPrices and shows every tier explicitly.
         formattedRange:
           range.min === range.max
             ? undefined

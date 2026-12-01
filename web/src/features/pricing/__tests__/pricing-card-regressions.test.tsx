@@ -164,11 +164,14 @@ describe('定价页卡片展示回归', () => {
     expect(screen.getByText(/\$0\.000033\s*\/\s*second/i)).toBeTruthy()
   })
 
-  it('MiniMax-H3 表达式解析为可读档位而非直接展示原文', () => {
+  it('MiniMax-H3 表达式解析为逐档可读价格而非区间或原文', () => {
     renderCard(minimaxH3, { official_price_per_second: 0.0746268657 })
     expect(screen.queryByText(/Special billing expression/i)).toBeNull()
     expect(screen.queryByText(/has\(lower\(param/i)).toBeNull()
-    expect(screen.getByText(/\$0\.041045\s*–\s*\$0\.065672/)).toBeTruthy()
+    // 每档单独展示，不再折叠成 `$0.041045 – $0.065672` 区间。
+    expect(screen.queryByText(/\$0\.041045\s*–\s*\$0\.065672/)).toBeNull()
+    expect(screen.getAllByText('$0.065672（2k）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.041045（768p）').length).toBeGreaterThan(0)
   })
 })
 
@@ -212,8 +215,9 @@ describe('分时定价倍率一致性', () => {
     // 分支。过去 presetOfficialUSDFor 只认 model_ratio，官方单元格恒为 "-"。
     renderCard(minimaxH3, { official_price_per_second: 0.0746268657 })
     expect(screen.getByText('$0.074627')).toBeTruthy()
-    // Uter 价仍展示档位区间，官方价不再缺失。
-    expect(screen.getByText(/\$0\.041045\s*–\s*\$0\.065672/)).toBeTruthy()
+    // Uter 价逐档展示，官方价用 preset 秒价、不再缺失。
+    expect(screen.getAllByText('$0.065672（2k）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.041045（768p）').length).toBeGreaterThan(0)
   })
 
   it('峰时角标与价格行倍率一致为 x1.1，不再出现 x2.2', () => {
@@ -230,5 +234,84 @@ describe('分时定价倍率一致性', () => {
     renderCard(deepseekTimePricing, deepseekOfficial)
     expect(screen.getAllByText('x1.1').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText('x2.2')).toBeNull()
+  })
+})
+
+describe('渠道官方秒价优先于远程 preset', () => {
+  it('后端下发的多档官方价逐档展示，且每档倍率与优特价同档对齐（无错误 x1.07）', () => {
+    // 回归：happyhorse 这类多档视频模型，优特价按 720P/1080P 逐档展示，
+    // 但官方价过去只拿到单档 0.135135（720P），前端拿最大优特档 0.144144
+    // 去除它 → 错误的 "+7% x1.07"。后端新增 channel_official_tiers 下发
+    // 全量官方档位后，两行必须逐档对齐，每档按同一档位计算倍率。
+    const model: PricingModel = {
+      ...wanVideo,
+      model_name: 'happyhorse-1.0-i2v-multitier',
+      // 不设 channel_internal_per_second_usd，走 dynamicSummary 分支。
+      channel_internal_per_second_usd: undefined,
+      channel_official_per_second_usd: 0.135135,
+      channel_official_tiers: [
+        { label: '720P', usd: 0.135135 },
+        { label: '1080P', usd: 0.24024 },
+      ],
+      billing_mode: 'tiered_expr',
+      billing_expr:
+        'u("resolution") == "720P" ? tier("720p", u("seconds") * 0.081081) : tier("1080p", u("seconds") * 0.144144)',
+    }
+    renderCard(model, { official_price_per_second: 0.9 })
+    // 优特价逐档展示（label 来自表达式 tier 名，大小写按原样）。
+    expect(screen.getByText('$0.081081（720P）')).toBeTruthy()
+    expect(screen.getByText('$0.144144（1080p）')).toBeTruthy()
+    // 官方价逐档展示，且用后端的权威 USD 值，不是单档也不是 preset 的 0.9。
+    // 档位 label 复用优特行的同档 label，保证两行档位名对齐。
+    expect(screen.getAllByText('$0.135135（720P）').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('$0.24024（1080p）')).toBeTruthy()
+    // 每档倍率 0.081081/0.135135 = 0.6（折扣），不再出现错误的 x1.07。
+    expect(screen.queryByText('x1.07')).toBeNull()
+    expect(screen.queryByText('$0.135135 / second')).toBeNull()
+  })
+
+  it('happyhorse 多档视频官方价用渠道 normalized_usd 而非 preset 的 CNY 原值', () => {
+    const model: PricingModel = {
+      ...wanVideo,
+      model_name: 'happyhorse-1.0-i2v',
+      channel_internal_per_second_usd: 0.081081,
+      channel_official_per_second_usd: 0.135135,
+      billing_mode: 'tiered_expr',
+      billing_expr:
+        'tier("bailian-video", u("seconds") * (u("resolution") == "720P" ? 0.081081 : 0.144144))',
+    }
+    // preset carries the unconverted CNY amount (0.9) as if it were USD.
+    renderCard(model, { official_price_per_second: 0.9 })
+    // The official basis uses the channel's converted USD value, not the
+    // stale preset's raw CNY amount ($0.9). getByText needs the full node text.
+    expect(screen.getByText('$0.135135 / second')).toBeTruthy()
+    expect(screen.queryByText('$0.9 / second')).toBeNull()
+  })
+})
+
+describe('backend multi-tier official prices with fewer Uter tiers', () => {
+  it('does not mislabel or cross-compare an official tier that has no same-label Uter tier', () => {
+    // happyhorse-1.1-i2v: official has 480P/720P/1080P but the Uter side only
+    // exposes 720P/1080P. A positional fallback used to pair official 480P
+    // ($0.067568) with Uter 720P ($0.108108), producing a bogus x1.6 badge
+    // and printing "（720P）" on the 480P row.
+    const model: PricingModel = {
+      ...wanVideo,
+      model_name: 'happyhorse-1.1-i2v-missing-low-tier',
+      channel_internal_per_second_usd: undefined,
+      channel_official_per_second_usd: 0.135135,
+      channel_official_tiers: [
+        { label: '480P', usd: 0.067568 },
+        { label: '720P', usd: 0.135135 },
+        { label: '1080P', usd: 0.24024 },
+      ],
+      billing_mode: 'tiered_expr',
+      billing_expr:
+        'u("resolution") == "720P" ? tier("720P", u("seconds") * 0.108108) : tier("1080P", u("seconds") * 0.144144)',
+    }
+    renderCard(model, { official_price_per_second: 0.9 })
+    // 480P official value keeps its own label and carries no cross-tier markup.
+    expect(screen.getByText('$0.067568（480P）')).toBeTruthy()
+    expect(screen.queryByText('x1.6')).toBeNull()
   })
 })

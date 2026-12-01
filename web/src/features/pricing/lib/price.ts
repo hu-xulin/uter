@@ -656,6 +656,30 @@ function badgeFromRatio(ratio: number): DiscountInfo {
 }
 
 /**
+ * True when the channel rows carry no billable sale price. The plaza payload
+ * keeps a global fallback `model_ratio` (37.5 on this installation) for such
+ * models; comparing it against the preset's token ratio produced absurd
+ * badges like x2497.5. The top-level `channel_pricing_status` is only set
+ * when a channel is selected, so the per-channel rows must be checked too.
+ */
+export function hasOnlyNonBillableChannelPrices(model: PricingModel): boolean {
+  if (
+    model.channel_pricing_status != null &&
+    model.channel_pricing_status !== 'configured'
+  ) {
+    return true
+  }
+  const rows = Object.values(model.channel_prices ?? {})
+  if (rows.length === 0) return false
+  return rows.every(
+    (row) =>
+      row.status !== 'configured' &&
+      !(typeof row.model_ratio === 'number' && row.model_ratio > 0) &&
+      !(typeof row.model_price === 'number' && row.model_price > 0)
+  )
+}
+
+/**
  * Compare the platform price (model_ratio adjusted by the viewer's group
  * ratio) against the official preset price. A discount exists when the
  * platform price is lower than the official price; a markup (`x1.05`) exists
@@ -728,8 +752,34 @@ export function getDiscountInfo(
 
   // Expression-billed models keep the admin discount inside billing_expr
   // (model_ratio is not the effective price), so compare the cheapest token
-  // tier's input price against the preset's input price instead.
+  // tier's input price against the preset's input price instead. When the
+  // channel row has no configured sale price the expression still resolves
+  // against the global fallback (37.5), so any badge derived here is fake.
+  if (hasOnlyNonBillableChannelPrices(model)) {
+    return {
+      hasDiscount: false,
+      percent: 0,
+      zhe: 10,
+      markup: null,
+      ratio: null,
+    }
+  }
   const dynamicInputUSD = getDynamicInputPriceUSD(model)
+  // Per-image / per-request dynamic tiers (Bailian qwen-image-*.pro, etc.)
+  // expose only `unitPrices`, never a token input tier. `model_ratio` is a
+  // nominal fallback for these models, so dividing it by the preset's token
+  // ratio produces absurd badges (x24975 on qwen-image-3.0-pro). When the
+  // model has dynamic tiers but no token input price there is no valid
+  // comparison on this path — stop here, same as the per-second guard above.
+  if (dynamicInputUSD == null && getDynamicPricingTiers(model).length > 0) {
+    return {
+      hasDiscount: false,
+      percent: 0,
+      zhe: 10,
+      markup: null,
+      ratio: null,
+    }
+  }
   if (
     official != null &&
     Number.isFinite(official) &&
@@ -741,6 +791,22 @@ export function getDiscountInfo(
     if (Number.isFinite(effectiveInputUSD) && effectiveInputUSD > 0) {
       return badgeFromRatio(effectiveInputUSD / officialInputUSD)
     }
+    return {
+      hasDiscount: false,
+      percent: 0,
+      zhe: 10,
+      markup: null,
+      ratio: null,
+    }
+  }
+
+  // A channel row without an effective configured sale price exposes its
+  // catalog status (`needs_review`, `official_only`, ...) while `model_ratio`
+  // stays at the global fallback (37.5 on this installation). Dividing that
+  // fallback by the preset's token ratio produced absurd badges such as
+  // x2497.5 on qwen3.7-flash. The price-cell already hides the price for
+  // these rows; the title badge must use the same configured-only gate.
+  if (hasOnlyNonBillableChannelPrices(model)) {
     return {
       hasDiscount: false,
       percent: 0,
