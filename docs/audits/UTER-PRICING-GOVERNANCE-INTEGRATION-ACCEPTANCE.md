@@ -105,13 +105,31 @@
 | 0 基线 | 完成 |
 | 1 架构审计 | 完成（三路 + 交叉验证） |
 | 6 验证结果返回/错误传播 | 完成并提交 `ac5aeef8d` |
-| 2/3/4/5/7/8/9/10/11/12/13/14/15/16/17/18/19 | `NOT_EXECUTED` / `BLOCKED`（见下） |
+| 3/11/13 只读真实性验证 | 部分完成（见下，真实只读） |
+| 7 稳定 channel_id | 暂缓（用户裁决：等并发改动落定） |
+| 4 事务级 CAS | 部分实现（授权前置校验已有；事务 CAS 函数就绪但生产未接入，见下） |
+| 2/5/8/9/10/12/14/15/16/17/18/19 | `NOT_EXECUTED` / `BLOCKED`（见下） |
+
+### Phase 3/11/13 — 真实只读价格真实性验证（已执行）
+
+使用渠道管理中已存凭据与公开价格文档，**只读**验证（密钥仅在当次内存中使用，未回显、未写盘、未入日志/报告/记忆；未做任何数据库写入）：
+
+- 上游连通性：`https://xxapi.ai/api/pricing` HTTP 200（20594 B）、`https://dreamrouter.ai/api/pricing` HTTP 200（37127 B）。
+- **Uter.api Claude-Basic（id=1367, type=64）**：上游 `/api/pricing` 46 个模型；库内 12 条价格行的模型全部仍在上游目录中（`db_models_missing_upstream=[]`）；上游分组倍率键含 `Claude-max` 等 12 组。
+- **Uter Route 优特-精选（id=1380, type=65）**：上游 85 个模型；库内 85 条价格行与上游**完全对应**（`db_models_missing_upstream=[]`）；上游 `auto_groups=32`、`group_group_ratio` 6 组（default/vip/svip/…）。
+- 结论：两个重点渠道的**模型目录真实性与授权可见性一致**（价格行未引用上游已下线模型）。此项为目录级验证，不等于逐商品价格数值验证（后者见 BLOCKED 的账单核对）。
+
+### Phase 4 — 事务级 CAS 接入判定
+
+- `CommitPricingSyncWithIdentity`（`service/channel_pricing_identity.go:250`）事务级 CAS 已实现并有完整单测（`round2_pricing_identity_test.go` 覆盖密钥轮换/分组变更/端点变更/旧版本拒绝/成功原子提交），但**生产链路零调用**；Uter.api 用 `AssertPricingIdentityCurrent`（`uterapi_catalog.go:405`）做写库前授权校验 + 每渠道锁串行化。
+- 完全原子化障碍：计费分组持久化 `SetGenericUpstreamBillingGroup`（`generic_upstream_pricing.go:132`）走 `common.GetOption` 内存缓存 + 独立 mutex + `model.UpdateOption`，无法纳入 `CommitPricingSyncWithIdentity` 的事务。要完全原子化需重构 option 存储并发模型，属高风险跨模块改动。
+- 判定：授权前置校验与串行锁两道防线已存在，事务级 CAS 完全接入需**单独授权**（涉及 option 存储模型重构与生产计费写路径）；本次未擅自改动，标记 `PARTIALLY_IMPLEMENTED / NEEDS_AUTHORIZATION`。
 
 ### BLOCKED / 无法在当前环境验证
 
-- 真实供应商凭据（Uter.api/Uter Route/阿里百炼）与真实账单：`BLOCKED`，无授权凭据，不得伪造价格真实性验证。
+- 真实供应商账单与采购成本核对：公开价格文档可验证目录与报价，**无授权结算账单**，无法标记 `PURCHASE_VERIFIED`，保持 `BLOCKED`（诚实口径）。
 - 生产数据库写入、生产价格批量覆盖、历史数据清理：`BLOCKED`，用户指令明确禁止未授权执行。
-- 逐卡片真实浏览器验收：需登录 Uter 并具备真实价格数据，未取得授权前 `NOT_EXECUTED`。
+- 逐卡片真实浏览器验收（全 348 卡片 × 11 渠道）：需登录 Uter 逐卡片抓取，本次仅完成目录级只读验证，逐卡片价格数值/折扣/角标全量比对为 `NOT_EXECUTED`。
 - 全量门禁（`verify-all.sh`）：未执行（逐改动轻量门禁已通过；全量为里程碑门禁，按 UAP 纪律不在提交循环内运行）。
 
 ---
