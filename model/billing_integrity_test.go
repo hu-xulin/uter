@@ -393,3 +393,28 @@ func assertBatchUpdateRetriesAbsent(t *testing.T, type_ int, id int) {
 	_, ok := batchUpdateRetries[type_][id]
 	assert.False(t, ok)
 }
+
+// TestBillingSnapshotSettlementSourcesStateMachine covers every branch of the
+// billing price snapshot settlement transition table — the core money-settle
+// state machine that decides whether a snapshot may move to a new status.
+// Every case asserts the exact allowed source set, never just "no error".
+func TestBillingSnapshotSettlementSourcesStateMachine(t *testing.T) {
+	cases := []struct {
+		target    string
+		want      []string
+		wantAllow bool
+	}{
+		{BillingSnapshotStatusPending, []string{"", BillingSnapshotStatusPending}, true},
+		{BillingSnapshotStatusSettled, []string{"", BillingSnapshotStatusPending, BillingSnapshotStatusSettleFailed}, true},
+		{BillingSnapshotStatusRefunded, []string{"", BillingSnapshotStatusPending, BillingSnapshotStatusSettleFailed}, true},
+		{BillingSnapshotStatusSettleFailed, []string{"", BillingSnapshotStatusPending}, true},
+		{"unknown_target", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.target, func(t *testing.T) {
+			got, ok := billingSnapshotSettlementSources(tc.target)
+			assert.Equal(t, tc.wantAllow, ok)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

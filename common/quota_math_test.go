@@ -82,6 +82,29 @@ func TestQuotaFromFloatChecked(t *testing.T) {
 	}
 }
 
+// BUG-UAPQE-002 permanent regression (UAP-QE mutation M02 survivor):
+// values exactly on the min/max boundary are IN_RANGE and must NOT produce a
+// clamp marker. Without this assertion, changing `value < minQuota` to
+// `value <= minQuota` silently creates a false underflow audit event while
+// returning the same number, so no existing test detects it.
+func TestQuotaExactBoundsAreNotClamped(t *testing.T) {
+	quota, clamp := QuotaFromFloatChecked(float64(MaxQuota))
+	assert.Equal(t, MaxQuota, quota)
+	assert.Nil(t, clamp, "exact upper bound must be in range, not clamped")
+
+	quota, clamp = QuotaFromFloatChecked(float64(MinQuota))
+	assert.Equal(t, MinQuota, quota)
+	assert.Nil(t, clamp, "exact lower bound must be in range, not clamped")
+
+	quota, clamp = QuotaRoundChecked(float64(MaxQuota))
+	assert.Equal(t, MaxQuota, quota)
+	assert.Nil(t, clamp)
+
+	quota, clamp = QuotaRoundChecked(float64(MinQuota))
+	assert.Equal(t, MinQuota, quota)
+	assert.Nil(t, clamp)
+}
+
 func TestQuotaFromFloatStrictReturnsTypedClampError(t *testing.T) {
 	quota, err := QuotaFromFloatStrict(42.9)
 	require.NoError(t, err)
@@ -143,4 +166,70 @@ func TestWalletQuotaFromDecimalStrict(t *testing.T) {
 	require.ErrorAs(t, err, &clamp)
 	assert.Equal(t, "WalletQuotaFromDecimal", clamp.Op)
 	assert.Equal(t, QuotaClampOverflow, clamp.Kind)
+}
+
+// TestValidateWalletQuotaCoversUpperBound covers the previously-uncovered
+// guard in ValidateWalletQuota (the wallet upper-bound rejection branch), plus
+// the documented contract that negative balances remain valid (billing may
+// temporarily overdraw a wallet).
+func TestValidateWalletQuotaCoversUpperBound(t *testing.T) {
+	require.NoError(t, ValidateWalletQuota(MaxWalletQuota))
+	require.NoError(t, ValidateWalletQuota(-1)) // negative balance is valid
+	require.NoError(t, ValidateWalletQuota(0))
+
+	err := ValidateWalletQuota(MaxWalletQuota + 1)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "wallet quota exceeds")
+}
+
+// TestQuotaClampNilReceiversCoversAuditAndError covers the nil-receiver guards
+// of QuotaClamp.Error() and QuotaClamp.AuditMap() — both were previously at 0%
+// coverage and are used by every billing audit path.
+func TestQuotaClampNilReceiversCoversAuditAndError(t *testing.T) {
+	var nilClamp *QuotaClamp
+	assert.Equal(t, "", nilClamp.Error())
+	assert.Nil(t, nilClamp.AuditMap())
+
+	clamp := &QuotaClamp{
+		Op: "QuotaRound", Kind: QuotaClampOverflow,
+		Original: float64(MaxQuota) + 100, Clamped: MaxQuota,
+	}
+	msg := clamp.Error()
+	assert.Contains(t, msg, "QuotaRound")
+	assert.Contains(t, msg, "overflow")
+	m := clamp.AuditMap()
+	assert.Equal(t, "QuotaRound", m["op"])
+	assert.Equal(t, QuotaClampOverflow, m["kind"])
+	assert.Equal(t, float64(MaxQuota)+100, m["original"])
+	assert.Equal(t, MaxQuota, m["clamped"])
+}
+
+// TestStrictRoundingAndDecimalBoundsCoversRejectBranches covers the strict
+// rounding/decimal variants that were previously at 0%: they must reject a
+// would-be saturated value with a typed clamp error and accept in-range input.
+func TestStrictRoundingAndDecimalBoundsCoversRejectBranches(t *testing.T) {
+	// In-range values pass.
+	q, err := QuotaRoundStrict(12.6)
+	require.NoError(t, err)
+	assert.Equal(t, 13, q) // half away from zero
+	q, err = QuotaFromDecimalStrict(decimal.NewFromFloat(7.4))
+	require.NoError(t, err)
+	assert.Equal(t, 7, q)
+
+	// Out-of-range values are rejected with a typed clamp (no silent clamp).
+	_, err = QuotaRoundStrict(float64(MaxQuota) + 1)
+	var clamp *QuotaClamp
+	require.ErrorAs(t, err, &clamp)
+	assert.Equal(t, QuotaClampOverflow, clamp.Kind)
+	assert.Equal(t, "QuotaRound", clamp.Op)
+
+	_, err = QuotaFromDecimalStrict(decimal.NewFromInt(int64(MaxQuota) + 1))
+	require.ErrorAs(t, err, &clamp)
+	assert.Equal(t, QuotaClampOverflow, clamp.Kind)
+	assert.Equal(t, "QuotaFromDecimal", clamp.Op)
+
+	// NaN is rejected by strict paths too.
+	_, err = QuotaRoundStrict(math.NaN())
+	require.ErrorAs(t, err, &clamp)
+	assert.Equal(t, QuotaClampNaN, clamp.Kind)
 }
