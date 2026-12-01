@@ -143,9 +143,13 @@ var vendorOfficialSources = []officialPricingSource{
 // before this aggregate in controller.resolveOfficialPrices.
 var aggregatedPricingSources = []officialPricingSource{
 	{
-		id:    "models.dev-all",
-		urls:  []string{modelsDevAPIPricingURL, modelsDevModelsURL, modelsDevGitHubURL},
-		fetch: fetchModelsDevAllOfficialReference,
+		id:   "models.dev-all",
+		urls: []string{modelsDevAPIPricingURL, modelsDevModelsURL, modelsDevGitHubURL},
+		// Gated fetch enforces source identity (OFFICIAL_PROVIDER + model-family
+		// first-party) before a models.dev quote can enter the official reference.
+		// Resellers / cloud-hosted / unknown providers are rejected and a missing
+		// official provider no longer falls back to the cheapest third-party quote.
+		fetch: fetchModelsDevAllOfficialReferenceGated,
 		post:  applyModelsDevAliases,
 	},
 	{id: "litellm", urls: []string{litellmPriceMapURL, litellmCostMapDocsURL}, fetch: fetchLiteLLMOfficialReference},
