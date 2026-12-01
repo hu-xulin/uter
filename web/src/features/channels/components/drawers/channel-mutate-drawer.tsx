@@ -5211,6 +5211,111 @@ export function ChannelMutateDrawer({
                   )}
                 />
               )}
+            <Separator className='my-4' />
+
+            <div className='space-y-3'>
+              <div>
+                <p className='text-sm font-medium'>{t('Quick actions')}</p>
+                <p className='text-muted-foreground text-sm'>
+                  {t(
+                    'Use presets or upstream discovery to populate the model list faster.'
+                  )}
+                </p>
+              </div>
+              <div className='flex flex-wrap gap-2'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={handleFillRelatedModels}
+                  disabled={!basicModels.length}
+                >
+                  <FileText className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
+                  {t('Fill Related Models')}
+                </Button>
+                {MODEL_FETCHABLE_TYPES.has(currentType) && (
+                  <>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={handleFetchModels}
+                      disabled={
+                        !canDiscoverModels || discovery.status === 'loading'
+                      }
+                    >
+                      <Sparkles
+                        className='mr-2 h-4.5 w-4.5'
+                        aria-hidden='true'
+                      />
+                      {t('Fetch from Upstream')}
+                    </Button>
+                    {!canDiscoverModels && (
+                      <span className='text-muted-foreground basis-full text-xs'>
+                        {t('No permission to perform this action')}
+                      </span>
+                    )}
+                  </>
+                )}
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={handleCopyModels}
+                  disabled={currentModelsArray.length === 0}
+                  title={
+                    currentModelsArray.length === 0
+                      ? t('No models selected')
+                      : undefined
+                  }
+                >
+                  <Copy className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
+                  {t('Copy All')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={handleSelectAllUpstreamModels}
+                  disabled={
+                    upstreamModelList.length === 0 || allUpstreamModelsSelected
+                  }
+                  title={selectAllTitle}
+                >
+                  <CheckCheck className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
+                  {t('Select All')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  onClick={handleClearModels}
+                  disabled={currentModelsArray.length === 0}
+                >
+                  <Eraser className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
+                  {t('Clear All')}
+                </Button>
+              </div>
+              {prefillGroups.length > 0 && (
+                <div className='flex flex-wrap items-center gap-2'>
+                  <span className='text-muted-foreground text-xs'>
+                    {t('Preset groups')}:
+                  </span>
+                  {prefillGroups.map((group) => (
+                    <Button
+                      key={group.id}
+                      type='button'
+                      variant='secondary'
+                      size='sm'
+                      onClick={() => handleAddPrefillGroup(group)}
+                    >
+                      {group.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <FormField
               control={form.control}
               name='models'
@@ -5279,10 +5384,6 @@ export function ChannelMutateDrawer({
                         : t('Set up model redirects')}
                     </Button>
                   </div>
-                  <ChannelModelWeightInline
-                    channelId={channelId}
-                    models={currentModelsArray}
-                  />
                   {canBindTaskPlugin &&
                     canHavePluginExtensions &&
                     !showProviderPicker && (
@@ -5491,110 +5592,6 @@ export function ChannelMutateDrawer({
               </div>
             )}
 
-            <Separator className='my-4' />
-
-            <div className='space-y-3'>
-              <div>
-                <p className='text-sm font-medium'>{t('Quick actions')}</p>
-                <p className='text-muted-foreground text-sm'>
-                  {t(
-                    'Use presets or upstream discovery to populate the model list faster.'
-                  )}
-                </p>
-              </div>
-              <div className='flex flex-wrap gap-2'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={handleFillRelatedModels}
-                  disabled={!basicModels.length}
-                >
-                  <FileText className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
-                  {t('Fill Related Models')}
-                </Button>
-                {MODEL_FETCHABLE_TYPES.has(currentType) && (
-                  <>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      onClick={handleFetchModels}
-                      disabled={
-                        !canDiscoverModels || discovery.status === 'loading'
-                      }
-                    >
-                      <Sparkles
-                        className='mr-2 h-4.5 w-4.5'
-                        aria-hidden='true'
-                      />
-                      {t('Fetch from Upstream')}
-                    </Button>
-                    {!canDiscoverModels && (
-                      <span className='text-muted-foreground basis-full text-xs'>
-                        {t('No permission to perform this action')}
-                      </span>
-                    )}
-                  </>
-                )}
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={handleCopyModels}
-                  disabled={currentModelsArray.length === 0}
-                  title={
-                    currentModelsArray.length === 0
-                      ? t('No models selected')
-                      : undefined
-                  }
-                >
-                  <Copy className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
-                  {t('Copy All')}
-                </Button>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={handleSelectAllUpstreamModels}
-                  disabled={
-                    upstreamModelList.length === 0 || allUpstreamModelsSelected
-                  }
-                  title={selectAllTitle}
-                >
-                  <CheckCheck className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
-                  {t('Select All')}
-                </Button>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  onClick={handleClearModels}
-                  disabled={currentModelsArray.length === 0}
-                >
-                  <Eraser className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
-                  {t('Clear All')}
-                </Button>
-              </div>
-              {prefillGroups.length > 0 && (
-                <div className='flex flex-wrap items-center gap-2'>
-                  <span className='text-muted-foreground text-xs'>
-                    {t('Preset groups')}:
-                  </span>
-                  {prefillGroups.map((group) => (
-                    <Button
-                      key={group.id}
-                      type='button'
-                      variant='secondary'
-                      size='sm'
-                      onClick={() => handleAddPrefillGroup(group)}
-                    >
-                      {group.name}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
 
           <div className='border-border/60 rounded-lg border p-4'>
@@ -5624,6 +5621,13 @@ export function ChannelMutateDrawer({
                   <FormMessage />
                 </FormItem>
               )}
+            />
+          </div>
+
+          <div className='border-border/60 rounded-lg border p-4'>
+            <ChannelModelWeightInline
+              channelId={channelId}
+              models={currentModelsArray}
             />
           </div>
         </div>
@@ -7240,18 +7244,23 @@ export function ChannelMutateDrawer({
 
   const autoUpdateSection = (
     <div className='space-y-5'>
+      <ChannelPricingScheduleSection
+        channelId={effectiveChannelId}
+        baseUrl={form.watch('base_url') ?? ''}
+        channelType={currentType}
+      />
       {upstreamModelDetectionFields}
       <div className='space-y-2 rounded-lg border p-4'>
         <p className='font-medium'>{t('Model detection vs. price sync')}</p>
         <p className='text-muted-foreground text-sm'>
           {t(
-            'By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose "Keep in sync with upstream" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.'
+            'By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose "Keep in sync with upstream" in Model sync to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.'
           )}
         </p>
       </div>
       {/* The cadence controls stay visible during creation so operators can
-          see and prepare the full automatic-update settings. The section
-          disables itself until a channel exists to save against. */}
+          see and prepare the full update settings. The section disables itself
+          until a channel exists to save against. */}
       {!effectiveChannelId ? (
         <p className='text-muted-foreground text-sm'>
           {t(
@@ -7259,10 +7268,6 @@ export function ChannelMutateDrawer({
           )}
         </p>
       ) : null}
-      <ChannelPricingScheduleSection
-        channelId={effectiveChannelId}
-        baseUrl={form.watch('base_url') ?? ''}
-      />
     </div>
   )
 
@@ -7431,6 +7436,7 @@ export function ChannelMutateDrawer({
           baseUrl={form.watch('base_url') ?? ''}
           onCreateDraft={isEditing ? undefined : createDraftChannel}
           configureOnly
+          channelType={currentType}
           modelMapping={reviewMapping}
           onConfigSnapshot={handlePricingConfigSnapshot}
           publishedModels={
@@ -7461,6 +7467,7 @@ export function ChannelMutateDrawer({
           baseUrl={form.watch('base_url') ?? ''}
           onCreateDraft={isEditing ? undefined : createDraftChannel}
           configureOnly
+          channelType={currentType}
           modelMapping={reviewMapping}
           onConfigSnapshot={handlePricingConfigSnapshot}
           publishedModels={

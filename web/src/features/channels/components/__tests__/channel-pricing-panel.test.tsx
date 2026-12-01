@@ -191,7 +191,7 @@ test('automatic update cadence exposes labels without touching sale prices', asy
   renderPanel()
 
   expect(
-    await screen.findByText(/Scheduled price update|Automatic updates/)
+    await screen.findByText(/Scheduled price update|Update settings/)
   ).toBeVisible()
   for (const label of [
     'Enabled',
@@ -288,12 +288,12 @@ test('renders official, channel and default-marked Uter prices separately', asyn
   expect(await screen.findByText(/Uter sale price: Expression/)).toBeVisible()
 })
 
-test('create wizard hides the schedule because Automatic updates owns it', async () => {
+test('create wizard hides the schedule because Update settings owns it', async () => {
   renderPanel({ showSchedule: false })
 
   expect((await screen.findAllByText('All models')).length).toBeGreaterThan(0)
   expect(
-    screen.queryByText(/Scheduled price update|Automatic updates/)
+    screen.queryByText(/Scheduled price update|Update settings/)
   ).not.toBeInTheDocument()
 })
 
@@ -304,7 +304,7 @@ test('creation pricing step keeps only configuration controls', async () => {
   expect(await screen.findByText('qwen-plus')).toBeVisible()
   for (const hidden of [
     'Upstream catalog',
-    /Scheduled price update|Automatic updates/,
+    /Scheduled price update|Update settings/,
     'Pending price reviews',
     'Sync diagnostics',
     'Upstream parity',

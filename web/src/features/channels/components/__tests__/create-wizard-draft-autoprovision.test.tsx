@@ -121,7 +121,7 @@ test('草稿就绪后自动更新步骤的定时控件可编辑', async () => {
     expectOneDraftCall()
   })
 
-  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
+  await user.click(screen.getByRole('tab', { name: /Update settings/ }))
   const saveSchedule = await screen.findByRole('button', {
     name: 'Save schedule',
   })
@@ -251,7 +251,7 @@ test('Uter.api 自动更新步骤显示完整定时控件且可编辑', async ()
     expectOneDraftCall()
   })
 
-  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
+  await user.click(screen.getByRole('tab', { name: /Update settings/ }))
   const saveSchedule = await screen.findByRole('button', {
     name: 'Save schedule',
   })

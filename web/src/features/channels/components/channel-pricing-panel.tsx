@@ -68,6 +68,7 @@ import {
   isUterRouteBaseUrl,
   isUterRouteConfiguredBaseUrl,
 } from '../lib/uterroute'
+import { ChannelModelPricingSection } from './channel-model-pricing-section'
 import { ChannelPricingScheduleSection } from './channel-pricing-schedule-section'
 
 const DEFAULT_BATCH_CONFIG: ChannelBatchPricingConfig = {
@@ -143,6 +144,8 @@ type ChannelPricingPanelProps = {
   onCreateDraft?: () => Promise<number | null>
   /** Create wizard moves the schedule to the Automatic updates step. */
   showSchedule?: boolean
+  /** Drives automatic-update defaults (Uter-owned channels mirror upstream models). */
+  channelType?: number | null
   // Creation flow: only the price configuration controls, no audits/history.
   configureOnly?: boolean
   /** Current channel redirects; pricing rows are shown under published aliases only. */
@@ -1701,12 +1704,21 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         ) : null}
       </section>
 
+      {!disabled && props.channelId != null ? (
+        <ChannelModelPricingSection
+          channelId={props.channelId}
+          modelMapping={props.modelMapping}
+          publishedModels={props.publishedModels}
+        />
+      ) : null}
+
       {!props.configureOnly ? (
         <>
           <ChannelPricingScheduleSection
             channelId={props.channelId}
             baseUrl={props.baseUrl}
             show={props.showSchedule !== false}
+            channelType={props.channelType}
           />
 
           {!disabled && props.channelId != null ? (

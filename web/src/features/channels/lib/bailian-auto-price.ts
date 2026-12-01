@@ -16,13 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-export {
-  buildGitHubOAuthUrl,
-  buildDiscordOAuthUrl,
-  buildOIDCOAuthUrl,
-  buildLinuxDOOAuthUrl,
-} from '@/lib/oauth'
-
-// ============================================================================
-// OAuth Providers Utilities
-// ============================================================================
+/**
+ * Identity of a Bailian catalog auto-price job. The model set is part of the
+ * key because BailianPricingRecords only writes rows for the models supplied
+ * at apply time: selecting more models after an earlier apply must re-run it.
+ * Order-independent so re-selecting the same set does not re-apply.
+ */
+export function bailianAutoPriceKey(
+  channelId: number,
+  models: readonly string[]
+): string {
+  const unique = [
+    ...new Set(models.map((m) => String(m).trim()).filter(Boolean)),
+  ]
+  return `bailian:${channelId}:${unique.sort().join(',')}`
+}

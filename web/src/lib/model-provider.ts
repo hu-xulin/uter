@@ -146,7 +146,10 @@ const MODEL_PROVIDER_RULES: readonly ModelProviderRule[] = [
     pattern: /(?:^|[/.:])wan(?:x?\d|[-_])/,
   },
   { name: 'HappyHorse', icon: 'HappyHorse', keywords: ['happyhorse'] },
-  { name: 'HappyOyster', icon: 'HappyOyster', keywords: ['happyoyster'] },
+  // HappyOyster 在 @lobehub/icons 没有独立品牌；运营确认与 happyoyster 系列
+  // 共用 HappyHorse 图标（与定价页 models.icon 归因一致）。登记不存在的
+  // HappyOyster 会让用量日志徽标静默回落首字母占位。
+  { name: 'HappyOyster', icon: 'HappyHorse', keywords: ['happyoyster'] },
   { name: 'Moonshot', icon: 'Moonshot.Color', keywords: ['moonshot', 'kimi-'] },
   {
     name: 'MiniMax',

@@ -148,7 +148,7 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
     { id: 'models', label: t('Fetch models') },
     { id: 'pricing_fetch', label: t('Fetch prices') },
     { id: 'pricing_config', label: t('Configure prices') },
-    { id: 'auto_update', label: t('Automatic updates') },
+    { id: 'auto_update', label: t('Update settings') },
     { id: 'other', label: t('Other settings') },
   ]
   const currentIndex = Math.max(

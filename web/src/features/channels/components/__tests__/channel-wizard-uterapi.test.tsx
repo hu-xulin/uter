@@ -97,7 +97,7 @@ test('Uter.api 创建向导展示全部六步且每一步都可切换', async ()
     /Fetch models/,
     /Fetch prices/,
     /Configure prices/,
-    /Automatic updates/,
+    /Update settings/,
     /Other settings/,
   ]
   expect(screen.getAllByRole('tab')).toHaveLength(6)

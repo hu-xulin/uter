@@ -24,6 +24,11 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
+import {
+  CHANNEL_TYPE_ALI,
+  CHANNEL_TYPE_UTER_API,
+  CHANNEL_TYPE_UTER_ROUTE,
+} from '../../constants'
 import { ChannelPricingScheduleSection } from '../channel-pricing-schedule-section'
 
 beforeEach(() => {
@@ -72,8 +77,11 @@ test('enabling a never-saved schedule submits valid defaults instead of empty ba
   await waitFor(() =>
     expect(
       screen.getByLabelText('Official price interval (minutes)')
-    ).toHaveValue('1440')
+    ).toHaveValue('10')
   )
+  expect(
+    screen.getByLabelText('Channel price interval (minutes)')
+  ).toHaveValue('10')
 
   await user.click(screen.getByRole('switch'))
   await user.click(screen.getByRole('button', { name: 'Save schedule' }))
@@ -124,7 +132,7 @@ test('model count defaults to the manual selection boundary', async () => {
   )
 
   expect(
-    screen.getByRole('combobox', { name: 'Model count' })
+    screen.getByRole('combobox', { name: 'Model sync' })
   ).toHaveTextContent('Keep manually selected models')
 
   await user.click(screen.getByRole('button', { name: 'Save schedule' }))
@@ -133,12 +141,12 @@ test('model count defaults to the manual selection boundary', async () => {
   expect(body.model_list_mode).toBe('manual')
 })
 
-test('model count renders a localized label instead of the raw enum value', async () => {
+test('model sync renders a localized label instead of the raw enum value', async () => {
   i18next.addResourceBundle(
     'zh',
     'translation',
     {
-      'Model count': '大模型数量',
+      'Model sync': '大模型同步',
       'Keep manually selected models': '跟手动选择保持一致',
       'Keep in sync with upstream': '跟上游渠道保持一致',
     },
@@ -183,7 +191,7 @@ test('model count renders a localized label instead of the raw enum value', asyn
     )
 
     const combobox = await screen.findByRole('combobox', {
-      name: '大模型数量',
+      name: '大模型同步',
     })
     expect(combobox).toHaveTextContent('跟手动选择保持一致')
     expect(combobox).not.toHaveTextContent('manual')
@@ -192,7 +200,7 @@ test('model count renders a localized label instead of the raw enum value', asyn
   }
 })
 
-test('model count can opt in to mirroring the upstream model list', async () => {
+test('model sync can opt in to mirroring the upstream model list', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: {
       success: true,
@@ -229,7 +237,7 @@ test('model count can opt in to mirroring the upstream model list', async () => 
     </QueryClientProvider>
   )
 
-  await user.click(screen.getByRole('combobox', { name: 'Model count' }))
+  await user.click(screen.getByRole('combobox', { name: 'Model sync' }))
   await user.click(
     screen.getByRole('option', { name: 'Keep in sync with upstream' })
   )
@@ -303,6 +311,93 @@ test('update now is disabled until a channel is selected', () => {
   )
   expect(screen.getByRole('button', { name: 'Update now' })).toBeDisabled()
 })
+
+// A never-configured schedule falls back to the product defaults, which are
+// channel-type aware: Uter-owned relays mirror upstream models, everyone else
+// (including Alibaba Bailian) keeps the manual boundary. Both price cadences
+// default to 10 minutes for every channel type.
+test.each([
+  {
+    name: 'Uter.api mirrors upstream models',
+    type: CHANNEL_TYPE_UTER_API,
+    expected: 'Keep in sync with upstream',
+    savedMode: 'upstream',
+  },
+  {
+    name: 'Uter Route mirrors upstream models',
+    type: CHANNEL_TYPE_UTER_ROUTE,
+    expected: 'Keep in sync with upstream',
+    savedMode: 'upstream',
+  },
+  {
+    name: 'Alibaba Bailian keeps manual selection',
+    type: CHANNEL_TYPE_ALI,
+    expected: 'Keep manually selected models',
+    savedMode: 'manual',
+  },
+  {
+    name: 'an ordinary provider keeps manual selection',
+    type: 1,
+    expected: 'Keep manually selected models',
+    savedMode: 'manual',
+  },
+])(
+  'default schedule for $name uses $savedMode and 10-minute price cadences',
+  async ({ type, expected, savedMode }) => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          channel_id: 7,
+          enabled: false,
+          schedule: {
+            enabled: false,
+            basis: '',
+            mode: '',
+            value: 0,
+            apply_on_sync: false,
+            interval_minutes: 0,
+            review_mode: '',
+            threshold_percent: 0,
+            model_sync_interval_minutes: 0,
+            official_sync_interval_minutes: 0,
+            channel_sync_interval_minutes: 0,
+            model_list_mode: '',
+          },
+        },
+      },
+    })
+    const put = vi.spyOn(api, 'put').mockResolvedValue({
+      data: { success: true, data: {} },
+    })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={client}>
+        <ChannelPricingScheduleSection channelId={7} channelType={type} />
+      </QueryClientProvider>
+    )
+
+    expect(
+      screen.getByRole('combobox', { name: 'Model sync' })
+    ).toHaveTextContent(expected)
+    expect(
+      screen.getByLabelText('Official price interval (minutes)')
+    ).toHaveValue('10')
+    expect(
+      screen.getByLabelText('Channel price interval (minutes)')
+    ).toHaveValue('10')
+
+    await user.click(screen.getByRole('button', { name: 'Save schedule' }))
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+    const [, body] = put.mock.calls[0] as [string, Record<string, unknown>]
+    expect(body.model_list_mode).toBe(savedMode)
+    expect(body.official_sync_interval_minutes).toBe(10)
+    expect(body.channel_sync_interval_minutes).toBe(10)
+  }
+)
 
 function savedScheduleResponse() {
   return {
@@ -405,7 +500,7 @@ test('字段联动与开关切换不得清空或覆盖已编辑的同步间隔',
   fireEvent.change(official, { target: { value: '30' } })
   fireEvent.change(channel, { target: { value: '45' } })
 
-  await user.click(screen.getByRole('combobox', { name: 'Model count' }))
+  await user.click(screen.getByRole('combobox', { name: 'Model sync' }))
   await user.click(
     screen.getByRole('option', { name: 'Keep in sync with upstream' })
   )

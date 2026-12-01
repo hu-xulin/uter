@@ -113,6 +113,56 @@ test('counts unique models, not provider rows, and surfaces the review filter', 
   expect(screen.getByText('m-b')).toBeInTheDocument()
 })
 
+test('only the first model price detail is expanded by default', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getChannelModelPricing).mockResolvedValue({
+    success: true,
+    data: {
+      items: [
+        record('model-first', 'uterroute', 'configured'),
+        record('model-second', 'uterroute', 'configured'),
+        record('model-third', 'uterroute', 'configured'),
+      ],
+    },
+  } as never)
+
+  renderSection()
+  await waitFor(() =>
+    expect(screen.getByText(/3 models · 3 configured · 0 review/)).toBeVisible()
+  )
+
+  // 所有模型的标题行都在，可通过外层容器下拉查看。
+  expect(screen.getByText('model-first')).toBeVisible()
+  expect(screen.getByText('model-second')).toBeVisible()
+  expect(screen.getByText('model-third')).toBeVisible()
+
+  // 默认只有第一个模型展开价格明细；其余两个的价格标签不渲染。
+  const firstToggle = screen.getByRole('button', {
+    name: /model-first/,
+  })
+  const secondToggle = screen.getByRole('button', {
+    name: /model-second/,
+  })
+  const thirdToggle = screen.getByRole('button', {
+    name: /model-third/,
+  })
+  expect(firstToggle).toHaveAttribute('aria-expanded', 'true')
+  expect(secondToggle).toHaveAttribute('aria-expanded', 'false')
+  expect(thirdToggle).toHaveAttribute('aria-expanded', 'false')
+
+  // 只有一处 Uter 售价明细（属于第一个模型）。
+  expect(screen.getAllByText(/Uter sale price:/)).toHaveLength(1)
+
+  // 点击第二个模型可切换展开，第一个自动收起。
+  await user.click(secondToggle)
+  expect(
+    screen.getByRole('button', { name: /model-first/ })
+  ).toHaveAttribute('aria-expanded', 'false')
+  expect(
+    screen.getByRole('button', { name: /model-second/ })
+  ).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('shows only published aliases when the channel uses redirects', async () => {
   vi.mocked(getChannelModelPricing).mockResolvedValue({
     success: true,

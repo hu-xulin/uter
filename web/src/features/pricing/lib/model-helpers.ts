@@ -20,6 +20,7 @@ import { resolveModelIconKey } from '@/lib/lobe-icon'
 
 import { EXCLUDED_GROUPS, FILTER_ALL, QUOTA_TYPE_VALUES } from '../constants'
 import type { PricingModel } from '../types'
+import { canonicalVendorName } from './vendor-normalize'
 
 // ----------------------------------------------------------------------------
 // Model Helper Utilities
@@ -55,6 +56,26 @@ export function pricingModelIconKey(
   const base = key.split('.')[0]?.trim().toLowerCase()
   if (base === 'openai') return 'OpenAI.Mono'
   return key
+}
+
+/**
+ * 定价卡片 Logo 的供应商兜底键。
+ *
+ * 卡片只渲染「模型自己的产品 logo」，模型目录未登记 icon 时会退化成首字母
+ * 占位。阿里百炼（Alibaba / Qwen 家族）的语音/嵌入/重排等模型普遍没有独立
+ * 产品 logo，但同属 Qwen 产品线，用 Qwen.Color 兜底比首字母更能表达归属
+ * （用户 2026-12-01 裁决：使用 Qwen.Color 兜底）。
+ *
+ * 边界：只在 icon 为空/纯空白时兜底；只要模型已有 icon（含 Qwen.Color /
+ * Wan.Color 等）一律原样保留，绝不覆盖运营已配置的品牌归属。
+ */
+export function pricingModelIconWithFallback(
+  modelIcon: string | undefined | null,
+  vendorName?: string | undefined | null
+): string {
+  const trimmed = typeof modelIcon === 'string' ? modelIcon.trim() : ''
+  if (trimmed) return modelIcon as string
+  return canonicalVendorName(vendorName) === 'Alibaba' ? 'Qwen.Color' : ''
 }
 
 /**

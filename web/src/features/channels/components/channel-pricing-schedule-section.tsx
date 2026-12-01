@@ -37,32 +37,26 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import {
   getChannelPricingSchedule,
+  getChannelPricingSyncSummary,
   runChannelPricingUpdateNow,
   setChannelPricingSchedule,
   type ChannelPricingSchedule,
 } from '../api'
-
-const defaultSchedule: ChannelPricingSchedule = {
-  enabled: false,
-  basis: 'official',
-  mode: 'multiply',
-  value: 0.6,
-  apply_on_sync: false,
-  interval_minutes: 5,
-  review_mode: 'auto',
-  threshold_percent: 20,
-  model_sync_interval_minutes: 360,
-  official_sync_interval_minutes: 1440,
-  channel_sync_interval_minutes: 60,
-  model_list_mode: 'manual',
-}
+import {
+  DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES,
+  DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES,
+  defaultScheduleForType,
+} from '../lib/channel-pricing-schedule-defaults'
 
 // A channel that never saved a cadence is read back as a zero-value struct
 // (basis/mode "", value 0). Treat the whole object as unset so those fields
 // cannot overwrite the valid defaults and break server-side validation.
 // Partially filled legacy data keeps explicit values and drops empty ones.
-function resolveSchedule(saved: ChannelPricingSchedule | undefined) {
-  const loaded = { ...defaultSchedule }
+function resolveSchedule(
+  saved: ChannelPricingSchedule | undefined,
+  channelType: number | null | undefined
+) {
+  const loaded = defaultScheduleForType(channelType)
   if (saved) {
     const unset =
       !String(saved.basis ?? '').trim() && !String(saved.mode ?? '').trim()
@@ -81,6 +75,11 @@ function resolveSchedule(saved: ChannelPricingSchedule | undefined) {
 }
 
 const MAX_CHANNEL_PRICING_INTERVAL_MINUTES = 365 * 24 * 60
+
+function formatSyncTime(unixSeconds: number): string {
+  if (!unixSeconds || unixSeconds <= 0) return ''
+  return new Date(unixSeconds * 1000).toLocaleString()
+}
 
 function intervalValid(text: string): boolean {
   const trimmed = text.trim()
@@ -108,6 +107,8 @@ type ChannelPricingScheduleSectionProps = {
   baseUrl?: string
   /** False renders nothing (create wizard renders it in the Automatic updates step). */
   show?: boolean
+  /** Channel type drives the default model-list mode (Uter-owned channels mirror upstream). */
+  channelType?: number | null
 }
 
 // The schedule only refreshes upstream catalog and official/channel price
@@ -127,7 +128,18 @@ export function ChannelPricingScheduleSection(
     meta: { errorToast: false },
   })
 
-  const initial = resolveSchedule(scheduleQuery.data?.schedule)
+  const syncSummaryQuery = useQuery({
+    queryKey: ['channel-pricing-sync-summary', props.channelId],
+    queryFn: () => getChannelPricingSyncSummary(props.channelId ?? 0),
+    enabled: props.channelId != null,
+    retry: false,
+    meta: { errorToast: false },
+  })
+
+  const initial = resolveSchedule(
+    scheduleQuery.data?.schedule,
+    props.channelType
+  )
   const [schedule, setSchedule] = useState<ChannelPricingSchedule>(
     initial.schedule
   )
@@ -143,7 +155,10 @@ export function ChannelPricingScheduleSection(
   // re-render.
   if (prevScheduleData !== scheduleQuery.data) {
     setPrevScheduleData(scheduleQuery.data)
-    const next = resolveSchedule(scheduleQuery.data?.schedule)
+    const next = resolveSchedule(
+      scheduleQuery.data?.schedule,
+      props.channelType
+    )
     setSchedule(next.schedule)
     setOfficialInterval(next.officialInterval)
     setChannelInterval(next.channelInterval)
@@ -180,6 +195,9 @@ export function ChannelPricingScheduleSection(
       void queryClient.invalidateQueries({
         queryKey: ['channel-model-pricing', props.channelId],
       })
+      void queryClient.invalidateQueries({
+        queryKey: ['channel-pricing-sync-summary', props.channelId],
+      })
     },
     onError: (error) =>
       handleServerError(error, t('Failed to run automatic update')),
@@ -196,7 +214,7 @@ export function ChannelPricingScheduleSection(
   return (
     <section className='space-y-3 rounded-lg border p-3'>
       <div>
-        <Label>{t('Automatic updates')}</Label>
+        <Label>{t('Update settings')}</Label>
         <p className='text-muted-foreground text-sm'>
           {t(
             'Refreshes the upstream catalog and official/channel prices on this cadence. When prices change, sale prices are recalculated using the rule saved in Configure prices; manually entered model prices are preserved.'
@@ -221,7 +239,7 @@ export function ChannelPricingScheduleSection(
         </div>
 
         <div className='space-y-1.5 sm:col-span-2 xl:col-span-4'>
-          <Label htmlFor='schedule-model-list-mode'>{t('Model count')}</Label>
+          <Label htmlFor='schedule-model-list-mode'>{t('Model sync')}</Label>
           <Select
             value={modelListMode(schedule.model_list_mode)}
             onValueChange={(value) =>
@@ -265,7 +283,7 @@ export function ChannelPricingScheduleSection(
             inputMode='numeric'
             value={officialInterval}
             onChange={(event) => setOfficialInterval(event.target.value)}
-            placeholder='1440'
+            placeholder={String(DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES)}
             disabled={disabled}
           />
         </div>
@@ -279,7 +297,7 @@ export function ChannelPricingScheduleSection(
             inputMode='numeric'
             value={channelInterval}
             onChange={(event) => setChannelInterval(event.target.value)}
-            placeholder='60'
+            placeholder={String(DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES)}
             disabled={disabled}
           />
         </div>
@@ -308,6 +326,59 @@ export function ChannelPricingScheduleSection(
             {runNow.isPending ? t('Updating...') : t('Update now')}
           </Button>
         </div>
+      </div>
+
+      <div className='space-y-2 border-t pt-3'>
+        <p className='text-sm font-medium'>{t('Last sync')}</p>
+        {syncSummaryQuery.data ? (
+          <div className='text-muted-foreground space-y-1 text-sm'>
+            <p>
+              {t('Sync time')}:{' '}
+              {formatSyncTime(syncSummaryQuery.data.last_sync_at ?? 0) ||
+                t('No sync records yet')}
+            </p>
+            {syncSummaryQuery.data.pricing_version ? (
+              <p>
+                {t('Pricing version')}: {syncSummaryQuery.data.pricing_version}
+              </p>
+            ) : null}
+            <p>
+              {t('Models added')}:{' '}
+              {(syncSummaryQuery.data.model_added ?? []).length > 0
+                ? (syncSummaryQuery.data.model_added ?? []).join(', ')
+                : t('No records')}
+            </p>
+            <p>
+              {t('Models removed')}:{' '}
+              {(syncSummaryQuery.data.model_removed ?? []).length > 0
+                ? (syncSummaryQuery.data.model_removed ?? []).join(', ')
+                : t('No records')}
+            </p>
+            {(syncSummaryQuery.data.price_changes ?? []).length > 0 ? (
+              <ul className='max-h-40 space-y-0.5 overflow-y-auto'>
+                {(syncSummaryQuery.data.price_changes ?? []).map(
+                  (change) => (
+                  <li key={JSON.stringify(change)}>
+                    {change.model_name}:{' '}
+                    {change.old_input_usd ?? '—'} →{' '}
+                    {change.new_input_usd ?? '—'} {t('USD / Mtok')}
+                    {change.old_output_usd != null ||
+                    change.new_output_usd != null
+                      ? ` · ${t('Output')}: ${change.old_output_usd ?? '—'} → ${change.new_output_usd ?? '—'}`
+                      : ''}
+                  </li>
+                  )
+                )}
+              </ul>
+            ) : (
+              <p>{t('No price changes recorded')}</p>
+            )}
+          </div>
+        ) : (
+          <p className='text-muted-foreground text-sm'>
+            {t('No sync records yet')}
+          </p>
+        )}
       </div>
     </section>
   )

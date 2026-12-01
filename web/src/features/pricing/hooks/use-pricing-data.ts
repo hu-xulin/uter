@@ -23,7 +23,10 @@ import { useStatus } from '@/hooks/use-status'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getPricing, getPricingDescriptions } from '../api'
-import { excludeRedirectedUpstreams } from '../lib/model-helpers'
+import {
+  excludeRedirectedUpstreams,
+  pricingModelIconWithFallback,
+} from '../lib/model-helpers'
 import {
   canonicalVendorIcon,
   canonicalVendorName,
@@ -115,6 +118,7 @@ export function usePricingData(enabled = true) {
       return {
         ...model,
         key: model.model_name,
+        icon: pricingModelIconWithFallback(model.icon, vendorName),
         vendor_name: vendorName,
         vendor_icon: canonicalVendorIcon(vendorName, vendor?.icon),
         vendor_description: vendor?.description,

@@ -26,19 +26,19 @@ import { AuthOperationError } from '@/lib/secure-verification'
 import { createServerError } from '@/lib/server-error-message'
 import type { SystemStatus, CustomOAuthProviderInfo } from '@/types/system'
 
-import { buildWeChatWebOAuthUrl } from '../../../lib/oauth'
+import {
+  buildGitHubOAuthUrl,
+  buildDiscordOAuthUrl,
+  buildOIDCOAuthUrl,
+  buildLinuxDOOAuthUrl,
+  buildWeChatWebOAuthUrl,
+} from '@/lib/oauth'
 import {
   createOAuthAuthorization,
   createOAuthFlow,
   logout,
   startWeChatWebFlow,
 } from '../api'
-import {
-  buildGitHubOAuthUrl,
-  buildDiscordOAuthUrl,
-  buildOIDCOAuthUrl,
-  buildLinuxDOOAuthUrl,
-} from '../lib/oauth'
 import { rememberOAuthLoginRedirect } from '../lib/oauth-callback-mode'
 
 /**

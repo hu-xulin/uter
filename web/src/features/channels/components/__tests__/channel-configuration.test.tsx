@@ -575,7 +575,7 @@ async function openOtherStep(user: ReturnType<typeof userEvent.setup>) {
 }
 
 async function openAutoUpdateStep(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
+  await user.click(screen.getByRole('tab', { name: /Update settings/ }))
 }
 
 test('selecting a plugin opens a prefilled channel and creates its explicit binding', async () => {
@@ -1421,9 +1421,10 @@ test('editing legacy channels retains the full provider list and saves the origi
   const legacy = screen.getByRole('option', { name: 'Sora Type #55' })
   expect(legacy).toHaveAttribute('aria-current', 'true')
   await user.click(legacy)
-  // The saved model is preserved in both the picker chip and the per-model
-  // routing panel that mirrors the models selected for an existing channel.
-  expect(screen.getAllByText('custom-model')).toHaveLength(2)
+  // The saved model is preserved in the picker chip. The per-model routing
+  // panel is collapsed by default, so its copy of the model name is not
+  // rendered until the user expands it.
+  expect(screen.getAllByText('custom-model')).toHaveLength(1)
   expect(screen.getByDisplayValue('https://saved.example')).toBeVisible()
   fireEvent.change(screen.getByLabelText('Name *'), {
     target: { value: 'Renamed legacy channel' },
@@ -1456,7 +1457,8 @@ test('opening an existing plugin preserves its saved configuration', async () =>
   expect(await enterEditingWizard(user)).toBeVisible()
   expect(screen.getByDisplayValue('Existing channel')).toBeVisible()
   expect(screen.getByDisplayValue('https://saved.example')).toBeVisible()
-  expect(screen.getAllByText('custom-model')).toHaveLength(2)
+  // 按模型分流列表默认收起，模型名此时只出现在选择器 chip 中。
+  expect(screen.getAllByText('custom-model')).toHaveLength(1)
   expect(screen.queryByLabelText('Task plugin *')).not.toBeInTheDocument()
   await openCreateAdvancedSection(user, 'Routing & Mapping')
   expect(screen.getByLabelText('Priority')).toHaveValue(7)
@@ -1840,7 +1842,7 @@ test('Uter.api create uses six steps and creates one chosen group at a time', as
   expect(tabs.join(' ')).toMatch(/Fetch models/)
   expect(tabs.join(' ')).toMatch(/Fetch prices/)
   expect(tabs.join(' ')).toMatch(/Configure prices/)
-  expect(tabs.join(' ')).toMatch(/Automatic updates/)
+  expect(tabs.join(' ')).toMatch(/Update settings/)
   expect(tabs.join(' ')).toMatch(/Other settings/)
 
   await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
@@ -1987,7 +1989,7 @@ test('create runs six fixed steps and keeps advanced settings on the last step',
     screen.queryByRole('button', { name: 'Configure pricing now' })
   ).toBeNull()
 
-  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
+  await user.click(screen.getByRole('tab', { name: /Update settings/ }))
   expect(screen.getByText('Upstream Model Update Check')).toBeVisible()
   expect(
     screen.getByRole('switch', { name: 'Upstream Model Update Check' })
@@ -3259,6 +3261,17 @@ test('the Models step shows model sync status, fields, and a scrollable routing 
   for (const list of routingLists) {
     expect(list).toHaveClass('max-h-[27.5rem]', 'overflow-y-auto')
   }
+  // 按模型分流列表默认收起：模型行不渲染，仅显示展开按钮。
+  expect(screen.queryAllByLabelText('Priority - model-1')).toHaveLength(0)
+  const expandButtons = screen.getAllByRole('button', {
+    name: /Per-model routing/,
+  })
+  const expandButton = expandButtons.find(
+    (button) => button.getAttribute('aria-expanded') === 'false'
+  )
+  expect(expandButton).toBeDefined()
+  await user.click(expandButton as HTMLElement)
+  expect(screen.getAllByLabelText('Priority - model-1').length).toBeGreaterThan(0)
 })
 
 test('the review step labels the channel type, status, and group count', async () => {
@@ -3285,7 +3298,7 @@ describe('创建与编辑渠道的流程一致性', () => {
     'Fetch models',
     'Fetch prices',
     'Configure prices',
-    'Automatic updates',
+    'Update settings',
     'Other settings',
   ]
 

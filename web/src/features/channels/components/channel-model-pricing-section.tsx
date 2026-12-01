@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Sparkles } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -191,6 +191,9 @@ export function ChannelModelPricingSection(
   const [editing, setEditing] = useState<ChannelModelPricingRecord | null>(null)
   const [draft, setDraft] = useState<EditDraft | null>(null)
   const [reviewOnly, setReviewOnly] = useState(false)
+  // 渠道模型价格默认只展开一个模型的价格明细，其余模型收起为标题行，
+  // 通过外层容器下拉滚动查看。expandedModel 为 null 时自动展开可见列表的首项。
+  const [expandedModel, setExpandedModel] = useState<string | null>(null)
 
   const listQuery = useQuery({
     queryKey: ['channel-model-pricing', props.channelId],
@@ -575,14 +578,33 @@ export function ChannelModelPricingSection(
     }
     return (
       <div className='max-h-80 overflow-y-auto rounded-md border'>
-        {visibleItems.map((item) => {
+        {visibleItems.map((item, index) => {
           const raw = rawPriceComponent(item)
+          const itemKey = `${item.model_name}|${item.provider}|${item.region}|${item.deployment_id}`
+          // 默认只展开第一个模型的价格明细；其余收起为可点击标题行，
+          // 外层容器仍可下拉滚动查看全部模型。
+          const isExpanded = expandedModel === null
+            ? index === 0
+            : expandedModel === itemKey
           return (
             <div
-              key={`${item.model_name}|${item.provider}|${item.region}|${item.deployment_id}`}
+              key={itemKey}
               className='space-y-1.5 border-b px-3 py-2.5 text-sm last:border-b-0'
             >
-              <div className='flex flex-wrap items-center gap-2'>
+              <button
+                type='button'
+                className='flex w-full flex-wrap items-center gap-2 text-left'
+                aria-expanded={isExpanded}
+                aria-label={`${item.model_name} · ${t(item.pricing_status)}`}
+                onClick={() =>
+                  setExpandedModel(isExpanded ? null : itemKey)
+                }
+              >
+                {isExpanded ? (
+                  <ChevronDown className='text-muted-foreground size-4 shrink-0' aria-hidden='true' />
+                ) : (
+                  <ChevronRight className='text-muted-foreground size-4 shrink-0' aria-hidden='true' />
+                )}
                 <span className='font-mono font-medium break-words'>
                   {item.model_name}
                 </span>
@@ -608,8 +630,10 @@ export function ChannelModelPricingSection(
                     {t('Unsupported price shape')}: {item.price_shape}
                   </Badge>
                 ) : null}
-              </div>
+              </button>
 
+              {isExpanded ? (
+                <>
               <div className='text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
                 <span>
                   {t('Upstream official price')}: {officialPriceLabel(item)}
@@ -831,6 +855,8 @@ export function ChannelModelPricingSection(
                   {t('Edit')}
                 </Button>
               </div>
+                </>
+              ) : null}
             </div>
           )
         })}

@@ -1362,6 +1362,32 @@ export type ChannelPricingSchedule = {
   model_list_mode: 'manual' | 'upstream'
 }
 
+export type ChannelPricingSyncSummary = {
+  channel_id: number
+  last_sync_at: number
+  pricing_version?: string
+  model_added: string[]
+  model_removed: string[]
+  price_changes: {
+    model_name: string
+    old_input_usd?: number
+    new_input_usd?: number
+    old_output_usd?: number
+    new_output_usd?: number
+    changed_at: number
+    source?: string
+  }[]
+}
+
+export async function getChannelPricingSyncSummary(
+  channelId: number
+): Promise<ChannelPricingSyncSummary> {
+  const res = await api.get(
+    `/api/channel/${channelId}/model_pricing/sync-summary`
+  )
+  return requireServerSuccess(res.data).data
+}
+
 export async function getChannelPricingSchedule(channelId: number): Promise<{
   channel_id: number
   enabled: boolean
