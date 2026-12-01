@@ -3,6 +3,8 @@ package model
 import (
 	"errors"
 	"maps"
+	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -94,7 +96,12 @@ type Pricing struct {
 	// ChannelPricesByID keys the same rows by the stable channel ID. Display
 	// names are mutable and non-unique (rename, delete-and-recreate), so the
 	// name-keyed map can bind one channel's price to a different channel.
-	ChannelPricesByID           map[string]PricingChannelPrice `json:"channel_prices_by_id,omitempty"`
+	ChannelPricesByID map[string]PricingChannelPrice `json:"channel_prices_by_id,omitempty"`
+	// ChannelPricesByIdentity keys prices by the full upstream identity
+	// (channel ID, provider, region, deployment). Two rows of one channel ID
+	// that serve different regions/deployments must not be folded into one
+	// display entry; the stable channel-ID map alone cannot express that.
+	ChannelPricesByIdentity     map[string]PricingChannelPrice `json:"channel_prices_by_identity,omitempty"`
 	ChannelInternalPerMinuteUSD float64                        `json:"channel_internal_per_minute_usd,omitempty"`
 	ChannelPricingTiered        bool                           `json:"channel_pricing_tiered,omitempty"`
 	ChannelPricingStatus        string                         `json:"channel_pricing_status,omitempty"`
@@ -152,7 +159,15 @@ type PricingChannelPrice struct {
 	AudioRatio           float64               `json:"audio_ratio,omitempty"`
 	AudioCompletionRatio float64               `json:"audio_completion_ratio,omitempty"`
 	Status               string                `json:"status,omitempty"`
-	QuotaType            int                   `json:"quota_type"`
+	// Region / DeploymentID keep the full upstream identity on the wire so a
+	// channel serving several regions cannot be mislabelled as one price.
+	Region       string `json:"region,omitempty"`
+	DeploymentID string `json:"deployment_id,omitempty"`
+	// ComparisonScope names the currency/unit/dimension/tier/region/deployment
+	// that the amount belongs to. "NOT_COMPARABLE" means the row must not take
+	// part in a lowest-price competition.
+	ComparisonScope string `json:"comparison_scope,omitempty"`
+	QuotaType       int    `json:"quota_type"`
 }
 
 type PricingVendor struct {
@@ -405,20 +420,28 @@ func appendPricingEndpoint(endpoints []string, endpoint string) []string {
 // only to display the model square's price and discount. Billing resolves the
 // same row per request, so the plaza and the invoice agree.
 type channelInternalPrice struct {
-	channelID        int
-	channelName      string
-	pricing          ChannelInternalPricing
-	quotaType        int
-	modelRatio       float64
-	completionRatio  float64
-	modelPrice       float64
-	inputUSD         float64
-	officialTier     *ChannelPricingTier
-	officialUnit     string
-	officialTiers    []PricingOfficialTier
-	perSecondUSD     float64
-	perMinuteUSD     float64
-	billingExpr      string
+	channelID       int
+	channelName     string
+	provider        string
+	currency        string
+	tier            string
+	region          string
+	deploymentID    string
+	pricing         ChannelInternalPricing
+	quotaType       int
+	modelRatio      float64
+	completionRatio float64
+	modelPrice      float64
+	inputUSD        float64
+	officialTier    *ChannelPricingTier
+	officialUnit    string
+	officialTiers   []PricingOfficialTier
+	perSecondUSD    float64
+	perMinuteUSD    float64
+	billingExpr     string
+	// exprComparable marks that inputUSD holds a real first-tier token price
+	// (not the inputUSD=1 placeholder) and can take part in a price comparison.
+	exprComparable   bool
 	audioRatio       float64
 	audioCompletion  float64
 	cacheRatio       float64
@@ -505,9 +528,12 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	return channelOfficialView{tier: &tier, unit: unit, official: official}, nil
 }
 
-// loadChannelInternalPrices returns the lowest configured channel price per
-// model. Channels that are disabled or unnamed are ignored.
-func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]channelInternalPrice, map[string]map[string]channelInternalPrice, map[string]map[int]channelInternalPrice) {
+// loadChannelInternalPrices returns the configured channel price per model in
+// four views: the plaza's lowest comparable price, the legacy name view, the
+// stable channel-ID view, and a full-upstream-identity view that keeps two
+// regions/deployments of one channel distinct. Disabled or unnamed channels
+// are ignored.
+func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]channelInternalPrice, map[string]map[string]channelInternalPrice, map[string]map[int]channelInternalPrice, map[string]map[string]channelInternalPrice) {
 	channelNames := make(map[int]string)
 	for _, ability := range abilities {
 		name := strings.TrimSpace(ability.ChannelName)
@@ -519,12 +545,12 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 		}
 	}
 	if len(channelNames) == 0 {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	var rows []ChannelModelPricing
 	if err := DB.Find(&rows).Error; err != nil {
 		common.SysLog(common.LogText("load channel internal prices failed: %v", err))
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	best := make(map[string]channelInternalPrice)
 	byChannel := make(map[string]map[string]channelInternalPrice)
@@ -533,6 +559,10 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 	// entry. Keep an ID-indexed view so the plaza can bind a price to the exact
 	// channel even after a rename or delete-and-recreate.
 	byChannelID := make(map[string]map[int]channelInternalPrice)
+	// byIdentity is the full upstream identity view. Region/deployment are part
+	// of the database unique key, so collapsing them here would make one
+	// channel ID advertise a price that billing will not use for that region.
+	byIdentity := make(map[string]map[string]channelInternalPrice)
 	for _, row := range rows {
 		channelName, enabled := channelNames[row.ChannelId]
 		if !enabled {
@@ -549,32 +579,37 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 				continue
 			}
 			entry := channelInternalPrice{
-				channelID: row.ChannelId, channelName: channelName, quotaType: -1, status: row.PricingStatus,
+				channelID: row.ChannelId, channelName: channelName, provider: row.Provider,
+				currency: row.Currency, region: row.Region, deploymentID: row.DeploymentId,
+				quotaType: -1, status: row.PricingStatus,
 			}
 			if view, viewErr := channelPricingOfficialView(row.NormalizedPricing); viewErr == nil {
 				entry.officialTier = view.tier
 				entry.officialUnit = view.unit
 				entry.officialTiers = view.official
+				if view.tier != nil {
+					entry.tier = officialTierLabel(view.tier.RangeName)
+				}
 			}
-			if byChannel[row.ModelName] == nil {
-				byChannel[row.ModelName] = map[string]channelInternalPrice{}
-			}
-			byChannel[row.ModelName][channelName] = entry
-			if byChannelID[row.ModelName] == nil {
-				byChannelID[row.ModelName] = map[int]channelInternalPrice{}
-			}
-			byChannelID[row.ModelName][row.ChannelId] = entry
+			setChannelPriceViews(byChannel, byChannelID, byIdentity, row.ModelName, channelName, entry)
 			continue
 		}
 		var internal ChannelInternalPricing
 		if err := common.UnmarshalJsonStr(row.InternalPricing, &internal); err != nil {
 			continue
 		}
-		candidate := channelInternalPrice{channelID: row.ChannelId, channelName: channelName, pricing: internal, status: row.PricingStatus}
+		candidate := channelInternalPrice{
+			channelID: row.ChannelId, channelName: channelName, provider: row.Provider,
+			currency: row.Currency, region: row.Region, deploymentID: row.DeploymentId,
+			pricing: internal, status: row.PricingStatus,
+		}
 		if view, err := channelPricingOfficialView(row.NormalizedPricing); err == nil {
 			candidate.officialTier = view.tier
 			candidate.officialUnit = view.unit
 			candidate.officialTiers = view.official
+			if view.tier != nil {
+				candidate.tier = officialTierLabel(view.tier.RangeName)
+			}
 		}
 		switch internal.Mode {
 		case ChannelPricingModePerMillionTokens:
@@ -618,6 +653,17 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 			candidate.quotaType = 4
 			candidate.billingExpr = internal.BillingExpr
 			candidate.inputUSD = 1
+			// An expression row has no single amount, so every such row used the
+			// inputUSD=1 placeholder and channelPricePreferred kept whichever row
+			// it saw first. The plaza then showed an expensive channel's price and
+			// derived bogus x10/x8 markup badges. Compare the real first-tier
+			// prompt-token coefficient instead so the cheapest configured channel
+			// wins. Rows without a token input term (per-second / per-request
+			// expressions) keep the placeholder and still defer to absolute rows.
+			if comparable, ok := tieredExprComparableInputUSD(internal.BillingExpr); ok {
+				candidate.inputUSD = comparable
+				candidate.exprComparable = true
+			}
 		case ChannelPricingModePerMinute:
 			if !moneyPositive(internal.PerMinuteUSD) {
 				continue
@@ -630,24 +676,52 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 			// have no single card price.
 			continue
 		}
-		if byChannel[row.ModelName] == nil {
-			byChannel[row.ModelName] = map[string]channelInternalPrice{}
-		}
-		if previous, exists := byChannel[row.ModelName][channelName]; !exists || channelPricePreferred(candidate, previous) {
-			byChannel[row.ModelName][channelName] = candidate
-		}
-		if byChannelID[row.ModelName] == nil {
-			byChannelID[row.ModelName] = map[int]channelInternalPrice{}
-		}
-		if previous, exists := byChannelID[row.ModelName][row.ChannelId]; !exists || channelPricePreferred(candidate, previous) {
-			byChannelID[row.ModelName][row.ChannelId] = candidate
-		}
+		setChannelPriceViews(byChannel, byChannelID, byIdentity, row.ModelName, channelName, candidate)
 		current, exists := best[row.ModelName]
 		if !exists || channelPricePreferred(candidate, current) {
 			best[row.ModelName] = candidate
 		}
 	}
-	return best, byChannel, byChannelID
+	return best, byChannel, byChannelID, byIdentity
+}
+
+// setChannelPriceViews writes one candidate into all three lookup views. Each
+// view uses the same preference function so the card, the filtered card and
+// the plaza's lowest comparable price can never disagree about which row
+// represents a price identity.
+func setChannelPriceViews(
+	byChannel map[string]map[string]channelInternalPrice,
+	byChannelID map[string]map[int]channelInternalPrice,
+	byIdentity map[string]map[string]channelInternalPrice,
+	model, channelName string,
+	candidate channelInternalPrice,
+) {
+	if byChannel[model] == nil {
+		byChannel[model] = map[string]channelInternalPrice{}
+	}
+	if previous, exists := byChannel[model][channelName]; !exists || channelPricePreferred(candidate, previous) {
+		byChannel[model][channelName] = candidate
+	}
+	if byChannelID[model] == nil {
+		byChannelID[model] = map[int]channelInternalPrice{}
+	}
+	if previous, exists := byChannelID[model][candidate.channelID]; !exists || channelPricePreferred(candidate, previous) {
+		byChannelID[model][candidate.channelID] = candidate
+	}
+	if byIdentity[model] == nil {
+		byIdentity[model] = map[string]channelInternalPrice{}
+	}
+	key := channelPriceIdentityKey(candidate)
+	if previous, exists := byIdentity[model][key]; !exists || channelPricePreferred(candidate, previous) {
+		byIdentity[model][key] = candidate
+	}
+}
+
+// channelPriceIdentityKey is the wire key of the full upstream identity. It is
+// deliberately provider-aware: the database unique index includes provider,
+// region and deployment, so channel ID alone is not a price identity.
+func channelPriceIdentityKey(price channelInternalPrice) string {
+	return strconv.Itoa(price.channelID) + "|" + price.provider + "|" + price.region + "|" + price.deploymentID
 }
 
 // buildChannelPricesByID converts one model's ID-indexed channel prices into
@@ -665,18 +739,172 @@ func buildChannelPricesByID(byID map[int]channelInternalPrice) map[string]Pricin
 	return entries
 }
 
+// buildChannelPricesByIdentity exposes the full upstream identity view. The
+// key stays the composite identity string so two regions of one channel can be
+// selected independently; the channel ID is also carried inside the value.
+func buildChannelPricesByIdentity(byIdentity map[string]channelInternalPrice) map[string]PricingChannelPrice {
+	if len(byIdentity) == 0 {
+		return nil
+	}
+	entries := make(map[string]PricingChannelPrice, len(byIdentity))
+	for key, candidate := range byIdentity {
+		entries[key] = channelPriceDisplayView(candidate.channelName, candidate)
+	}
+	return entries
+}
+
+// tieredExprInputCoefficient matches a prompt-token price coefficient in a
+// tiered billing expression, e.g. `p * 0.132`, `p*1.5`, `p *(0.07)`. Only a
+// positive finite literal is accepted, so a zero/negative/absent coefficient
+// is never treated as a comparable price (fail-closed: keep the placeholder).
+var tieredExprInputCoefficient = regexp.MustCompile(
+	`\bp\s*\*\s*\(?([0-9]+(?:\.[0-9]+)?)\)?`,
+)
+
+// tieredExprComparableInputUSD extracts the first prompt-token coefficient of
+// a tiered expression as a comparable "USD per 1M input tokens" value. The
+// first tier is the short-context branch that the plaza's badge and price row
+// both use, so it is the only sound basis for choosing between two expression
+// rows. Returns ok=false when no usable token coefficient exists (per-second,
+// per-request or task-usage expressions), leaving the caller's placeholder in
+// place — such a row must not win a comparison it cannot be priced for.
+func tieredExprComparableInputUSD(expr string) (float64, bool) {
+	match := tieredExprInputCoefficient.FindStringSubmatch(expr)
+	if len(match) < 2 {
+		return 0, false
+	}
+	value, err := strconv.ParseFloat(match[1], 64)
+	if err != nil || math.IsInf(value, 0) || math.IsNaN(value) || value <= 0 {
+		return 0, false
+	}
+	return value, true
+}
+
+// pricingUnitForQuotaType maps the internal billing mode to the unit its
+// inputUSD amount is denominated in. A bare amount from two different units is
+// never a valid price comparison.
+func pricingUnitForQuotaType(quotaType int) string {
+	switch quotaType {
+	case 0:
+		return "per_1m_token"
+	case 1:
+		return "per_call"
+	case 2:
+		return "per_second"
+	case 3:
+		return "per_minute"
+	case 4:
+		return "per_1m_token_expr"
+	default:
+		return "unpriced"
+	}
+}
+
+func normalizedComparisonCurrency(currency string) string {
+	value := strings.ToUpper(strings.TrimSpace(currency))
+	if value == "" {
+		return "USD"
+	}
+	return value
+}
+
+// channelPriceComparable reports whether inputUSD is a real amount in a known
+// currency and unit. The raw internal price fields are USD-denominated, so a
+// non-USD source-currency row is deliberately treated as NOT_COMPARABLE: the
+// plaza must not claim a lowest price from an amount whose currency it cannot
+// prove. Expression rows need a real token probe; the inputUSD=1 placeholder
+// is not a price.
+func channelPriceComparable(price channelInternalPrice) bool {
+	if math.IsNaN(price.inputUSD) || math.IsInf(price.inputUSD, 0) {
+		return false
+	}
+	if normalizedComparisonCurrency(price.currency) != "USD" {
+		return false
+	}
+	if price.quotaType == 4 {
+		return price.exprComparable
+	}
+	return price.quotaType >= 0 && price.quotaType <= 3
+}
+
+// comparisonIdentity is the dimension tuple the amount belongs to. Comparing
+// amounts across different identities would compare USD/token against
+// USD/second, or one region's quote against another's.
+func (price channelInternalPrice) comparisonIdentity() string {
+	return strings.Join([]string{
+		normalizedComparisonCurrency(price.currency),
+		pricingUnitForQuotaType(price.quotaType),
+		price.tier,
+		price.region,
+		price.deploymentID,
+	}, "|")
+}
+
+// identityLess is an order-independent tie-breaker. It replaces "first row in
+// the database wins" when two rows are not comparable, so shuffling rows
+// cannot change the price shown on the plaza.
+func identityLess(candidate, previous channelInternalPrice) bool {
+	if candidate.channelID != previous.channelID {
+		return candidate.channelID < previous.channelID
+	}
+	for _, pair := range [][2]string{
+		{candidate.provider, previous.provider},
+		{candidate.region, previous.region},
+		{candidate.deploymentID, previous.deploymentID},
+		{candidate.tier, previous.tier},
+		{candidate.comparisonIdentity(), previous.comparisonIdentity()},
+	} {
+		if pair[0] != pair[1] {
+			return pair[0] < pair[1]
+		}
+	}
+	return false
+}
+
 // channelPricePreferred decides which configured row represents a model on the
-// pricing page. An expression row carries no single amount: its inputUSD is a
-// placeholder, so it must never win a "lowest price" comparison against a row
-// with a real absolute price. Between two absolute rows the lower price wins;
-// between two expression rows the incumbent stays.
+// pricing page. Absolute rows always outrank expression placeholders: an
+// expression has no single billable amount. Within one kind, only rows sharing
+// the full currency/unit/dimension/tier/region/deployment identity may be
+// compared by amount; all other decisions use a deterministic identity
+// tie-breaker so database order never decides the "lowest price".
 func channelPricePreferred(candidate, previous channelInternalPrice) bool {
 	candidateExpr := candidate.quotaType == 4
 	previousExpr := previous.quotaType == 4
 	if candidateExpr != previousExpr {
 		return !candidateExpr
 	}
-	return candidate.inputUSD < previous.inputUSD
+	candidateComparable := channelPriceComparable(candidate)
+	previousComparable := channelPriceComparable(previous)
+	if candidateComparable != previousComparable {
+		return candidateComparable
+	}
+	if !candidateComparable || candidate.comparisonIdentity() != previous.comparisonIdentity() {
+		return identityLess(candidate, previous)
+	}
+	if candidate.inputUSD != previous.inputUSD {
+		return candidate.inputUSD < previous.inputUSD
+	}
+	return identityLess(candidate, previous)
+}
+
+// channelPriceComparisonScope is the human-readable boundary of the amount.
+// The plaza shows it next to "lowest comparable price" so the number is never
+// presented as a universal minimum across unrelated billing units.
+func channelPriceComparisonScope(price channelInternalPrice) string {
+	scope := normalizedComparisonCurrency(price.currency) + " " + pricingUnitForQuotaType(price.quotaType)
+	if price.tier != "" {
+		scope += " tier=" + price.tier
+	}
+	if price.region != "" {
+		scope += " region=" + price.region
+	}
+	if price.deploymentID != "" {
+		scope += " deployment=" + price.deploymentID
+	}
+	if !channelPriceComparable(price) {
+		scope += " NOT_COMPARABLE"
+	}
+	return scope
 }
 
 // channelPriceDisplayView is the single display contract for one configured
@@ -688,7 +916,14 @@ func channelPricePreferred(candidate, previous channelInternalPrice) bool {
 // and carries BillingMode/BillingExpr explicitly. The raw internal mode 4 is an
 // implementation detail and must not leak into the display contract.
 func channelPriceDisplayView(name string, price channelInternalPrice) PricingChannelPrice {
-	entry := PricingChannelPrice{ChannelID: price.channelID, Name: name, Status: price.status}
+	entry := PricingChannelPrice{
+		ChannelID:       price.channelID,
+		Name:            name,
+		Status:          price.status,
+		Region:          price.region,
+		DeploymentID:    price.deploymentID,
+		ComparisonScope: channelPriceComparisonScope(price),
+	}
 	switch price.quotaType {
 	case 0:
 		entry.QuotaType = 0
@@ -1415,7 +1650,7 @@ func updatePricing() {
 		}
 	}
 
-	channelPrices, channelPricesByChannel, channelPricesByChannelID := loadChannelInternalPrices(enableAbilities)
+	channelPrices, channelPricesByChannel, channelPricesByChannelID, channelPricesByIdentity := loadChannelInternalPrices(enableAbilities)
 	pricingMap = make([]Pricing, 0)
 	pluginGeneration := jsplugin.DefaultRegistry.Generation()
 	for model, groups := range modelGroupsMap {
@@ -1504,6 +1739,9 @@ func updatePricing() {
 		// stays on the wire only for clients that have not migrated yet.
 		if perChannelID := channelPricesByChannelID[model]; len(perChannelID) > 0 {
 			pricing.ChannelPricesByID = buildChannelPricesByID(perChannelID)
+		}
+		if perIdentity := channelPricesByIdentity[model]; len(perIdentity) > 0 {
+			pricing.ChannelPricesByIdentity = buildChannelPricesByIdentity(perIdentity)
 		}
 		if ratio_setting.ContainsAudioRatio(model) {
 			audioRatio := ratio_setting.GetAudioRatio(model)

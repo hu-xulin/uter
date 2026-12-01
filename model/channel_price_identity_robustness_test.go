@@ -85,6 +85,270 @@ func TestChannelPriceDisplayViewNeverLeaksInternalMode(t *testing.T) {
 	})
 }
 
+// TestTieredExprComparableInputUSDMatrix locks the expression-price parsing
+// used to pick the cheapest channel. It enumerates real expression shapes,
+// spacing variants, boundary values and non-comparable expressions.
+func TestTieredExprComparableInputUSDMatrix(t *testing.T) {
+	type parseCase struct {
+		name    string
+		expr    string
+		wantUSD float64
+		wantOK  bool
+	}
+	cases := []parseCase{
+		{
+			name:    "canonical tier spaces",
+			expr:    `len <= 272000 ? tier("0_272k", p * 0.132 + c * 0.792 + cr * 0.0132 + cc * 0.165) : tier("long", p * 0.264 + c * 1.188)`,
+			wantUSD: 0.132,
+			wantOK:  true,
+		},
+		{
+			name:    "no spaces",
+			expr:    `tier("x", p*1.5+c*6)`,
+			wantUSD: 1.5,
+			wantOK:  true,
+		},
+		{
+			name:    "parenthesized coefficient",
+			expr:    `tier("x", p *(0.07) + c *(0.42))`,
+			wantUSD: 0.07,
+			wantOK:  true,
+		},
+		{
+			name:    "first tier wins over long context",
+			expr:    `tier("short", p * 1 + c * 6) : tier("long", p * 2 + c * 9)`,
+			wantUSD: 1,
+			wantOK:  true,
+		},
+		{
+			name:    "zero coefficient not comparable",
+			expr:    `tier("x", p * 0 + c * 0)`,
+			wantUSD: 0,
+			wantOK:  false,
+		},
+		{
+			name:    "per-second expression has no token coefficient",
+			expr:    `tier("720P", (duration) * 0.06268654)`,
+			wantUSD: 0,
+			wantOK:  false,
+		},
+		{
+			name:    "per-request expression has no token coefficient",
+			expr:    `tier("x", fixed * 2.5)`,
+			wantUSD: 0,
+			wantOK:  false,
+		},
+		{
+			name:    "empty expression",
+			expr:    ``,
+			wantUSD: 0,
+			wantOK:  false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := tieredExprComparableInputUSD(tc.expr)
+			assert.Equal(t, tc.wantOK, ok, "ok")
+			assert.InDelta(t, tc.wantUSD, got, 1e-12, "comparable input USD")
+		})
+	}
+}
+
+// TestChannelPricePreferredCheapestExpressionRow reproduces the plaza bug:
+// all candidate rows are tiered expressions. Before the fix every row used the
+// inputUSD=1 placeholder so the incumbent (database order) won and the most
+// expensive channel was shown with a bogus markup badge. Now the real first
+// tier coefficient decides.
+func TestChannelPricePreferredCheapestExpressionRow(t *testing.T) {
+	type rowCase struct {
+		name       string
+		candidate  channelInternalPrice
+		previous   channelInternalPrice
+		wantSwitch bool
+	}
+	exprRow := func(expr string, comparable float64, ok bool) channelInternalPrice {
+		row := channelInternalPrice{quotaType: 4, inputUSD: 1, billingExpr: expr}
+		if ok {
+			row.inputUSD = comparable
+			row.exprComparable = true
+		}
+		return row
+	}
+	cases := []rowCase{
+		{
+			name:       "cheaper expression replaces expensive incumbent",
+			candidate:  exprRow(`tier("x", p * 0.14 + c * 0.84)`, 0.14, true),
+			previous:   exprRow(`tier("x", p * 2 + c * 12)`, 2, true),
+			wantSwitch: true,
+		},
+		{
+			name:       "expensive expression does not replace cheap incumbent",
+			candidate:  exprRow(`tier("x", p * 2 + c * 12)`, 2, true),
+			previous:   exprRow(`tier("x", p * 0.14 + c * 0.84)`, 0.14, true),
+			wantSwitch: false,
+		},
+		{
+			name:       "equal expression keeps incumbent",
+			candidate:  exprRow(`tier("x", p * 1 + c * 6)`, 1, true),
+			previous:   exprRow(`tier("x", p * 1 + c * 6)`, 1, true),
+			wantSwitch: false,
+		},
+		{
+			name:       "non-comparable expression never replaces incumbent",
+			candidate:  exprRow(`tier("720P", (duration) * 0.06)`, 1, false),
+			previous:   exprRow(`tier("x", p * 2 + c * 12)`, 2, true),
+			wantSwitch: false,
+		},
+		{
+			name:       "absolute price still beats expression row",
+			candidate:  channelInternalPrice{quotaType: 0, inputUSD: 6.6},
+			previous:   exprRow(`tier("x", p * 0.14 + c * 0.84)`, 0.14, true),
+			wantSwitch: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.wantSwitch, channelPricePreferred(tc.candidate, tc.previous))
+		})
+	}
+}
+
+// TestChannelPricePreferredRejectsIncomparableAmounts locks the P1 rule that
+// inputUSD is only comparable inside one currency/unit/dimension/tier/region/
+// deployment identity. Cross-unit bare amounts must never win a "lowest price"
+// comparison, and the fallback must be deterministic so database row order
+// cannot change the plaza result.
+func TestChannelPricePreferredRejectsIncomparableAmounts(t *testing.T) {
+	row := func(id int, quotaType int, usd float64, currency, region, deployment string) channelInternalPrice {
+		return channelInternalPrice{
+			channelID: id, quotaType: quotaType, inputUSD: usd,
+			currency: currency, region: region, deploymentID: deployment,
+		}
+	}
+	perToken := row(1, 0, 5, "USD", "", "")
+	perCall := row(2, 1, 0.01, "USD", "", "")
+	perSecond := row(3, 2, 0.001, "USD", "", "")
+	perMinute := row(4, 3, 0.5, "USD", "", "")
+	cnyToken := row(5, 0, 0.1, "CNY", "", "")
+	beijing := row(6, 0, 9, "USD", "cn-beijing", "")
+	singapore := row(7, 0, 1, "USD", "ap-southeast-1", "")
+
+	tests := []struct {
+		name      string
+		candidate channelInternalPrice
+		previous  channelInternalPrice
+		want      bool
+	}{
+		{name: "per-call higher ID loses despite smaller amount", candidate: perCall, previous: perToken, want: false},
+		{name: "per-token lower ID wins despite larger amount", candidate: perToken, previous: perCall, want: true},
+		{name: "per-second lower ID wins", candidate: perSecond, previous: perMinute, want: true},
+		{name: "per-minute higher ID loses", candidate: perMinute, previous: perSecond, want: false},
+		{name: "CNY higher ID loses despite cheaper amount", candidate: cnyToken, previous: perToken, want: false},
+		{name: "different region higher ID loses", candidate: singapore, previous: beijing, want: false},
+		{name: "same dimension lower amount wins", candidate: row(8, 0, 2, "USD", "", ""), previous: perToken, want: true},
+		{name: "same dimension higher amount loses", candidate: row(9, 0, 8, "USD", "", ""), previous: perToken, want: false},
+		{name: "incomparable rows fall back to lower channel ID", candidate: row(0, 1, 99, "USD", "", ""), previous: perToken, want: true},
+		{name: "incomparable rows keep lower channel ID incumbent", candidate: perCall, previous: row(1, 0, 1, "USD", "", ""), want: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, channelPricePreferred(tc.candidate, tc.previous))
+		})
+	}
+}
+
+// TestLoadChannelInternalPricesKeepsIncomparableRowsStable exercises the full
+// DB-backed path with randomized row order. The cheapest raw float (per-call
+// $0.01) must not become the plaza's "lowest price" merely because it is a
+// smaller number in a different billing unit.
+func TestLoadChannelInternalPricesKeepsIncomparableRowsStable(t *testing.T) {
+	setupChannelModelPricingDB(t)
+
+	internal := func(mode string, field string, usd float64) string {
+		pricing := ChannelInternalPricing{Mode: mode, Source: "test"}
+		amount := MoneyFromFloatPtr(&usd)
+		switch field {
+		case "input":
+			pricing.InputUSDPerMillion = amount
+			pricing.OutputUSDPerMillion = amount
+		case "call":
+			pricing.PerCallUSD = amount
+		case "second":
+			pricing.PerSecondUSD = amount
+		default:
+			t.Fatalf("unsupported field %q", field)
+		}
+		encoded, err := common.Marshal(pricing)
+		require.NoError(t, err)
+		return string(encoded)
+	}
+
+	records := []ChannelOfficialPricingRecord{
+		{ChannelId: 11, Provider: "test", ModelName: "mixed", Currency: "USD", InternalPricing: internal(ChannelPricingModePerMillionTokens, "input", 5), Source: "test"},
+		{ChannelId: 12, Provider: "test", ModelName: "mixed", Currency: "USD", InternalPricing: internal(ChannelPricingModePerCall, "call", 0.01), Source: "test"},
+		{ChannelId: 13, Provider: "test", ModelName: "mixed", Currency: "USD", InternalPricing: internal(ChannelPricingModePerSecond, "second", 0.001), Source: "test"},
+		{ChannelId: 14, Provider: "test", ModelName: "mixed", Currency: "CNY", InternalPricing: internal(ChannelPricingModePerMillionTokens, "input", 0.1), Source: "test"},
+	}
+	abilities := []AbilityWithChannel{
+		{Ability: Ability{ChannelId: 11, Model: "mixed", Enabled: true}, ChannelName: "token", ChannelStatus: common.ChannelStatusEnabled},
+		{Ability: Ability{ChannelId: 12, Model: "mixed", Enabled: true}, ChannelName: "call", ChannelStatus: common.ChannelStatusEnabled},
+		{Ability: Ability{ChannelId: 13, Model: "mixed", Enabled: true}, ChannelName: "second", ChannelStatus: common.ChannelStatusEnabled},
+		{Ability: Ability{ChannelId: 14, Model: "mixed", Enabled: true}, ChannelName: "cny", ChannelStatus: common.ChannelStatusEnabled},
+	}
+
+	orders := [][]ChannelOfficialPricingRecord{
+		records,
+		{records[3], records[2], records[1], records[0]},
+		{records[2], records[0], records[3], records[1]},
+	}
+	for _, order := range orders {
+		require.NoError(t, DB.Exec("DELETE FROM channel_model_pricing").Error)
+		_, err := UpsertChannelOfficialPricing(order)
+		require.NoError(t, err)
+		InvalidatePricingCache()
+
+		best, _, _, _ := loadChannelInternalPrices(abilities)
+		require.Equal(t, 11, best["mixed"].channelID, "lowest raw float in another unit must not win")
+		require.Equal(t, 0, best["mixed"].quotaType)
+	}
+}
+
+// TestLoadChannelInternalPricesPreservesRegionDeploymentIdentity verifies that
+// two rows for the same channel ID but different upstream identities are not
+// folded into one display entry.
+func TestLoadChannelInternalPricesPreservesRegionDeploymentIdentity(t *testing.T) {
+	setupChannelModelPricingDB(t)
+
+	encoded, err := common.Marshal(ChannelInternalPricing{
+		Mode:                ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion:  MoneyFromFloatPtr(float64Ptr(1)),
+		OutputUSDPerMillion: MoneyFromFloatPtr(float64Ptr(4)),
+		Source:              "test",
+	})
+	require.NoError(t, err)
+	internal := string(encoded)
+	_, err = UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{
+		{ChannelId: 21, Provider: "test", Region: "cn-beijing", ModelName: "regional", Currency: "USD", InternalPricing: internal, Source: "test"},
+		{ChannelId: 21, Provider: "test", Region: "ap-southeast-1", DeploymentId: "d2", ModelName: "regional", Currency: "USD", InternalPricing: internal, Source: "test"},
+	})
+	require.NoError(t, err)
+	InvalidatePricingCache()
+
+	_, _, _, byIdentity := loadChannelInternalPrices([]AbilityWithChannel{
+		{Ability: Ability{ChannelId: 21, Model: "regional", Enabled: true}, ChannelName: "region-channel", ChannelStatus: common.ChannelStatusEnabled},
+	})
+	require.Len(t, byIdentity["regional"], 2, "same channel ID with two upstream identities must stay distinct")
+
+	entries := buildChannelPricesByIdentity(byIdentity["regional"])
+	var regions []string
+	for _, entry := range entries {
+		require.Equal(t, 21, entry.ChannelID)
+		regions = append(regions, entry.Region)
+		require.NotEmpty(t, entry.ComparisonScope, "display must expose the price comparison scope")
+	}
+	assert.ElementsMatch(t, []string{"cn-beijing", "ap-southeast-1"}, regions)
+}
+
 func TestLoadChannelInternalPricesIgnoresMalformedAndDisabledRows(t *testing.T) {
 	setupChannelModelPricingDB(t)
 
@@ -109,7 +373,7 @@ func TestLoadChannelInternalPricesIgnoresMalformedAndDisabledRows(t *testing.T) 
 		{Ability: Ability{ChannelId: 101, Model: "enabled-m", Enabled: true}, ChannelName: "启用渠道", ChannelStatus: common.ChannelStatusEnabled},
 		{Ability: Ability{ChannelId: 102, Model: "disabled-m", Enabled: true}, ChannelName: "禁用渠道", ChannelStatus: 0},
 	}
-	best, byChannel, _ := loadChannelInternalPrices(abilities)
+	best, byChannel, _, _ := loadChannelInternalPrices(abilities)
 	require.Contains(t, best, "enabled-m", "enabled channel price must load")
 	require.NotContains(t, best, "disabled-m", "disabled channel must not contribute a price")
 	require.Contains(t, byChannel, "enabled-m")
