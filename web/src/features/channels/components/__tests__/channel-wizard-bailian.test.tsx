@@ -469,3 +469,22 @@ test('百炼编辑态可切换 Region 与 Workspace ID', async () => {
   // surface it.
   expect(screen.queryByText('Gateway address changed')).toBeNull()
 })
+
+// ── 回归：选择更多模型后必须重新 apply 目录价格 ─────────────────
+// BailianPricingRecords only writes price rows for the models passed at apply
+// time. The auto-price key therefore has to change when the model set grows,
+// otherwise a 62-model apply followed by "select all 278" leaves the extra
+// models permanently unpriced.
+test('百炼自动拉价 key 随模型集合变化，顺序无关', async () => {
+  const { bailianAutoPriceKey } = await import('../../lib/bailian-auto-price')
+  const small = bailianAutoPriceKey(42, ['model-a', 'model-b'])
+  const grown = bailianAutoPriceKey(42, ['model-a', 'model-b', 'model-c'])
+  expect(grown).not.toBe(small)
+
+  // Order and duplicates must not create a new key (no needless re-apply).
+  expect(
+    bailianAutoPriceKey(42, ['model-b', 'model-a', 'model-b'])
+  ).toBe(small)
+  // A different channel never shares the key.
+  expect(bailianAutoPriceKey(43, ['model-a', 'model-b'])).not.toBe(small)
+})

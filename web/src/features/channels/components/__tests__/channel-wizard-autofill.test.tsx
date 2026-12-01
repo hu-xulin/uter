@@ -420,3 +420,80 @@ test('Uter Route 控制台自动获取：输密码后填入地址、用户名与
     expect.anything()
   )
 })
+
+// ── 回归：百炼走 step-up 自动填入后，渠道类型必须保持阿里百炼 ────
+// 真实浏览器复现：创建百炼渠道 → 点「自动填入信息」→ 密码验证 →
+// 向导头部的 provider 从「阿里百炼」变成「Uter Route」(type 65)，
+// 导致用百炼凭据创建出错误类型的渠道。此测试锁定该回归。
+test('百炼自动填入凭据并验证后，渠道类型保持阿里百炼(17)不被改成 Uter Route', async () => {
+  const user = userEvent.setup()
+  mocks = setupWizardApiMocks({
+    extraGet: (url) => {
+      if (url === '/api/verify/methods') {
+        return {
+          scope: 'channel.credential.read',
+          methods: [{ method: 'password', available: true }],
+          oauth_providers: [],
+          password_encryption_enabled: false,
+        }
+      }
+      if (url === '/api/option/') {
+        return [
+          {
+            key: 'ChannelProviderCredentialMasks',
+            value: JSON.stringify({
+              bailian: { api_key: 'bailian-key****mask' },
+            }),
+          },
+          {
+            key: 'channel_provider.bailian.api_url',
+            value: 'ws-ssc8bd9i0yuj89n4.cn-beijing.maas.aliyuncs.com',
+          },
+        ]
+      }
+      return undefined
+    },
+  })
+  mocks.postSpy.mockImplementation(async (url: string) => {
+    if (url === '/api/verify') {
+      return {
+        data: {
+          success: true,
+          data: {
+            proof_token: 'proof-bailian',
+            scope: 'channel.credential.read',
+            method: 'password',
+            expires_at: Math.floor(Date.now() / 1000) + 60,
+          },
+        },
+      } as never
+    }
+    if (String(url).includes('/reveal')) {
+      return {
+        data: {
+          success: true,
+          data: { key: 'bailian', value: 'sk-bailian-real-key' },
+        },
+      } as never
+    }
+    return { data: { success: true, data: {} } } as never
+  })
+
+  render(<WizardHarness client={mocks.client} />)
+  await user.click(await screen.findByRole('option', { name: /^Ali\b/i }))
+  await screen.findByDisplayValue('Ali')
+
+  await user.click(await screen.findByTestId('credentials-autofill-button'))
+  const dialogs = await screen.findAllByRole('dialog')
+  const dialog = dialogs.at(-1) as HTMLElement
+  const password = dialog.querySelector('input[type="password"]')
+  await user.type(password as HTMLInputElement, 'login-password')
+  await user.click(within(dialog).getByRole('button', { name: 'Verify' }))
+
+  await waitFor(() =>
+    expect(screen.getByDisplayValue('sk-bailian-real-key')).toBeVisible()
+  )
+  // 核心断言：自动填入 + 验证不能把渠道类型改成 Uter Route (65)。
+  expect(screen.queryByDisplayValue('Uter Route')).toBeNull()
+  expect(screen.getByDisplayValue('Ali')).toBeVisible()
+})

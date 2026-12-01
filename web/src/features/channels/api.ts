@@ -496,6 +496,38 @@ export async function seedChannelModelPricing(
   return res.data
 }
 
+/**
+ * Read the upstream billing group bound to a channel (Uter.api / generic
+ * upstream). Empty group means the channel was never assigned one.
+ */
+export async function getChannelUpstreamBillingGroup(
+  id: number
+): Promise<{
+  success: boolean
+  message?: string
+  data?: { channel_id: number; group: string }
+}> {
+  const res = await api.get(`/api/channel/${id}/upstream_billing_group`)
+  return res.data
+}
+
+/** Persist the selected upstream billing group for an existing channel. */
+export async function setChannelUpstreamBillingGroup(
+  id: number,
+  group: string
+): Promise<{
+  success: boolean
+  message?: string
+  data?: { channel_id: number; group: string }
+}> {
+  const res = await api.put(
+    `/api/channel/${id}/upstream_billing_group`,
+    { group },
+    channelActionConfig()
+  )
+  return res.data
+}
+
 export type BillingPriceSnapshot = {
   id: number
   request_id: string

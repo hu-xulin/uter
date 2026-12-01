@@ -511,6 +511,46 @@ test('Uter.api 创建成功：提示成功并关闭抽屉', async () => {
   )
 })
 
+test('Uter.api 创建成功后对新渠道默认应用官方价×0.6 批量定价', async () => {
+  const user = userEvent.setup()
+  mocks.postSpy.mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        created: 1,
+        channels: [
+          {
+            channel_id: 9001,
+            name: 'Uter.api-Claude-kiro',
+            group: 'Claude-kiro',
+          },
+        ],
+      },
+    },
+  } as never)
+  await pickUterApi(user)
+  await pickGroup(user, 'Claude Economy')
+  typeKeys('sk-ok')
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  // The dedicated create endpoint writes an AUTO x1.0 sale price. The wizard
+  // must apply the product default (official × 0.6) for real, otherwise the
+  // pricing page keeps showing x1.0 / 0%.
+  await waitFor(() =>
+    expect(mocks.postSpy).toHaveBeenCalledWith(
+      '/api/channel/9001/model_pricing/batch',
+      expect.objectContaining({
+        basis: 'official',
+        mode: 'multiply',
+        value: 0.6,
+        dry_run: false,
+      })
+    )
+  )
+})
+
 test('Uter.api 任一分渠道价格同步失败：提示 warning 而非 success', async () => {
   const user = userEvent.setup()
   mocks.postSpy.mockResolvedValue({
@@ -630,29 +670,82 @@ test('Uter.api 价格预览返回空目录：Fetch prices 显示空状态', asyn
 
 // ── 编辑态：type 64 走普通编辑路径 ──────────────────────────────
 
-test('Uter.api 编辑态走 PUT 更新：无分组 UI、保留 Base URL 与 Key 输入', async () => {
+test('Uter.api 编辑态展示并可修改分组，PUT 保存分组绑定，保留 Base URL 与 Key 输入', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
+    id: 4242,
     type: CHANNEL_TYPE_UTER_API,
     name: 'Uter.api existing',
     base_url: 'https://uter.api.example',
     key: 'sk-existing',
   })
-  mocks = setupWizardApiMocks({ editingRow: row })
+  mocks = setupWizardApiMocks({
+    editingRow: row,
+    extraGet: (url) => {
+      // 编辑态读当前渠道已绑定的上游分组。
+      if (url === '/api/channel/4242/upstream_billing_group') {
+        return { channel_id: 4242, group: 'Claude-kiro' }
+      }
+      return undefined
+    },
+  })
   render(<WizardHarness client={mocks.client} currentRow={row} />)
   await user.click(
     await screen.findByRole('button', { name: 'Back to configuration' })
   )
   await screen.findByDisplayValue('Uter.api existing')
 
-  expect(screen.queryByRole('combobox', { name: 'Group' })).toBeNull()
+  // 编辑态必须能看到分组下拉，并回显已保存的分组。
+  const groupCombo = await screen.findByRole('combobox', { name: 'Group' })
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith(
+      '/api/channel/4242/upstream_billing_group'
+    )
+  )
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith(
+      '/api/channel/4242/upstream_billing_group'
+    )
+  )
   expect(screen.getByRole('textbox', { name: 'Base URL' })).toBeVisible()
   // The stored key is masked until reveal; assert the key textarea by name.
   expect(screen.getByRole('textbox', { name: 'API Key *' })).toBeVisible()
 
+  // 改选另一个分组并提交，必须用专用端点保存分组绑定。
+  await user.click(groupCombo)
+  await user.click(await screen.findByRole('option', { name: /Claude Standard/i }))
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
-  await waitFor(() => expect(mocks.putSpy).toHaveBeenCalled())
+  const groupPut = mocks.putSpy.mock.calls.find(
+    (call: unknown[]) => call[0] === '/api/channel/4242/upstream_billing_group'
+  )
+  expect(groupPut).toBeDefined()
+  // 保存的是纯分组 key（Claude-max），不是下拉 value 的 Uter.api- 前缀形式。
+  expect(groupPut?.[1]).toEqual({ group: 'Claude-max' })
   expect(mocks.postSpy).not.toHaveBeenCalled()
+})
+
+test('Uter.api 创建态密钥留空时，获取模型步骤可同步模型信息且不跳回连接步骤', async () => {
+  // 回归：Uter.api 密钥来自系统设置，创建态可以留空。过去 handleFetchModels
+  // 无条件要求 form.key 非空，点「Sync model information」会被跳回连接步骤，
+  // 导致「全部选择」永远 disabled、无法选全部模型。
+  const user = userEvent.setup()
+  await pickUterApi(user)
+  await pickGroup(user, 'Claude Economy')
+  // 不填 key，直接切到「获取模型」步骤。
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await screen.findByRole('tabpanel', { name: /Fetch models/ })
+
+  await user.click(
+    screen.getByRole('button', { name: /Sync model information/i })
+  )
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith('/api/channel/models')
+  )
+  // 仍停留在获取模型步骤，没有被跳回连接步骤。
+  expect(screen.getByRole('tab', { name: /Fetch models/ })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
 })
 
 // ── 选择分组后自动填入该分组已保存的密钥 ────────────────────────
