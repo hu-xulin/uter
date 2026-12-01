@@ -42,11 +42,11 @@ func TestMigrateChannelAutoupdateDefaults(t *testing.T) {
 	}
 
 	legacySchedule := map[string]any{
-		"enabled":                      true,
-		"basis":                        "official",
-		"mode":                         "multiply",
-		"value":                        0.6,
-		"model_list_mode":              "manual",
+		"enabled":                        true,
+		"basis":                          "official",
+		"mode":                           "multiply",
+		"value":                          0.6,
+		"model_list_mode":                "manual",
 		"official_sync_interval_minutes": 1440,
 		"channel_sync_interval_minutes":  60,
 	}

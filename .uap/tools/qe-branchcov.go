@@ -20,14 +20,14 @@ import (
 )
 
 type Block struct {
-	RelPath    string
-	StartLine  int
-	StartCol   int
-	EndLine    int
-	EndCol     int
-	NumStmt    int
-	Count      int
-	AbsPath    string
+	RelPath   string
+	StartLine int
+	StartCol  int
+	EndLine   int
+	EndCol    int
+	NumStmt   int
+	Count     int
+	AbsPath   string
 }
 
 func main() {
@@ -108,13 +108,13 @@ func main() {
 		rate = float64(covered) / float64(withBlock) * 100
 	}
 	out := map[string]interface{}{
-		"method": "go/ast branch exits mapped to compiler coverprofile basic blocks (count>0 = covered)",
-		"total_exits": total,
-		"mapped_exits": withBlock,
-		"covered_exits": covered,
-		"unmapped_exits": total - withBlock,
+		"method":          "go/ast branch exits mapped to compiler coverprofile basic blocks (count>0 = covered)",
+		"total_exits":     total,
+		"mapped_exits":    withBlock,
+		"covered_exits":   covered,
+		"unmapped_exits":  total - withBlock,
 		"branch_coverage": rate,
-		"exits": exits,
+		"exits":           exits,
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
@@ -201,8 +201,10 @@ func parseProfile(path string) ([]Block, []string) {
 		if len(s) != 2 || len(e) != 2 {
 			continue
 		}
-		sl, _ := strconv.Atoi(s[0]); sc0, _ := strconv.Atoi(s[1])
-		el, _ := strconv.Atoi(e[0]); ec, _ := strconv.Atoi(e[1])
+		sl, _ := strconv.Atoi(s[0])
+		sc0, _ := strconv.Atoi(s[1])
+		el, _ := strconv.Atoi(e[0])
+		ec, _ := strconv.Atoi(e[1])
 		blocks = append(blocks, Block{
 			RelPath: p, StartLine: sl, StartCol: sc0, EndLine: el, EndCol: ec,
 			NumStmt: numStmt, Count: count,
