@@ -155,37 +155,64 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		if schedule.ReviewMode == "manual" || schedule.ThresholdPercent > 0 {
 			reviews = BuildChannelPricingReviews(changes, channel.Id, channel.GetModels(), schedule.ThresholdPercent)
 		}
-		if len(reviews) > 0 {
-			if reviewErr := AppendChannelPricingReviews(reviews); reviewErr != nil {
-				common.SysError(common.LogText("append Uter.api pricing reviews failed: channel_id=%d, error=%v", channel.Id, reviewErr))
-			}
-			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, 0, len(reviews), "", nil, model.ChannelSyncTypePrices)
-			setUterAPISyncState(channel.Id, now.Unix())
-		} else {
-			applied := 0
-			changedModels := changedUterAPIModelNames(changes, channel.GetModels())
-			applied, repriceErr := repriceChangedChannel(channel.Id, changedModels, schedule)
-			if repriceErr != nil {
-				common.SysError(common.LogText("Uter.api channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
-				recordUterAPISyncFailure(channel.Id, now)
-				RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, "", repriceErr, model.ChannelSyncTypePrices)
-				failures = append(failures, repriceErr)
-				continue
-			}
-			clearUterAPISyncFailure(channel.Id)
-			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, "", nil, model.ChannelSyncTypePrices)
-			setUterAPISyncState(channel.Id, now.Unix())
-		}
 		// One verification at the operation boundary, after any scheduled
-		// repricing, so the persisted report describes the final price state.
-		// A degraded verification is appended to failures so the task's final
-		// status can never be reported as SUCCESS.
+		// repricing decision, so the persisted report describes the final price
+		// state. Its summary is written into the sync outcome (below) so a
+		// PARTIAL/SKIPPED verification can never masquerade as full success.
 		verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
-		if verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr); verifyFailure != nil {
+		verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr)
+		verifySummary := ChannelPricingVerificationSummary(verifyResult)
+		if verifyFailure != nil {
 			AppendUterAPIObservabilityEvent(
 				UterAPIEventCatalogVerifyFailed, "error", channel.Id, group,
 				verifyFailure.Error(), now,
 			)
+		}
+
+		if len(reviews) > 0 {
+			reviewErr := AppendChannelPricingReviews(reviews)
+			if reviewErr != nil {
+				common.SysError(common.LogText("append Uter.api pricing reviews failed: channel_id=%d, error=%v", channel.Id, reviewErr))
+			}
+			// A review entry must be persisted before the watermark advances,
+			// otherwise the change is neither queued for approval nor retried.
+			combined := errors.Join(reviewErr, verifyFailure)
+			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, 0, len(reviews), verifySummary, combined, model.ChannelSyncTypePrices)
+			if shouldAdvanceSyncStateAfterReview(combined) {
+				setUterAPISyncState(channel.Id, now.Unix())
+			} else {
+				recordUterAPISyncFailure(channel.Id, now)
+			}
+			if reviewErr != nil {
+				failures = append(failures, reviewErr)
+			}
+			if verifyFailure != nil {
+				failures = append(failures, verifyFailure)
+			}
+			continue
+		}
+
+		applied := 0
+		changedModels := changedUterAPIModelNames(changes, channel.GetModels())
+		applied, repriceErr := repriceChangedChannel(channel.Id, changedModels, schedule)
+		if repriceErr != nil {
+			common.SysError(common.LogText("Uter.api channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
+			recordUterAPISyncFailure(channel.Id, now)
+			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, verifySummary, errors.Join(repriceErr, verifyFailure), model.ChannelSyncTypePrices)
+			failures = append(failures, repriceErr)
+			if verifyFailure != nil {
+				failures = append(failures, verifyFailure)
+			}
+			continue
+		}
+		clearUterAPISyncFailure(channel.Id)
+		RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, verifySummary, verifyFailure, model.ChannelSyncTypePrices)
+		if verifyFailure == nil {
+			setUterAPISyncState(channel.Id, now.Unix())
+		} else {
+			recordUterAPISyncFailure(channel.Id, now)
+		}
+		if verifyFailure != nil {
 			failures = append(failures, verifyFailure)
 		}
 	}

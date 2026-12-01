@@ -141,3 +141,38 @@ func TestAutoVerifyThinWrapperPreservesRunID(t *testing.T) {
 	assert.NotEmpty(t, res.SyncRunID)
 	assert.Equal(t, ChannelPricingVerifyStatusSkipped, res.OverallStatus)
 }
+
+// TestUterAPISyncOutcomeUsesVerificationAndReviewEvidence locks the Phase-3
+// contract for the Uter.api scheduled task: a degraded PARTIAL/SKIPPED verdict
+// is non-fatal but must still produce a visible summary, while a hard review
+// persistence failure or verification failure suppresses the watermark advance
+// and enters backoff. Together they keep sync status and verification status
+// distinct instead of reporting a fully successful cycle.
+func TestUterAPISyncOutcomeUsesVerificationAndReviewEvidence(t *testing.T) {
+	partial := ChannelPricingVerificationResult{
+		ChannelID:     1,
+		OverallStatus: ChannelPricingVerifyStatusPartial,
+		SyncRunID:     "run-uterapi-partial",
+	}
+	summary := ChannelPricingVerificationSummary(partial)
+	assert.Contains(t, summary, "status=PARTIALLY_VERIFIED",
+		"PARTIAL must be visible in the persisted sync outcome summary")
+	assert.Nil(t, ChannelPricingVerificationFailure(partial, nil),
+		"PARTIAL is non-fatal: data sync still succeeded")
+
+	reviewErr := errors.New("review write failed")
+	assert.False(t, shouldAdvanceSyncStateAfterReview(errors.Join(reviewErr, ChannelPricingVerificationFailure(partial, nil))),
+		"a failed review persistence must not advance the sync watermark")
+	assert.False(t, shouldAdvanceSyncStateAfterReview(reviewErr),
+		"a bare review failure must not advance the watermark")
+	assert.True(t, shouldAdvanceSyncStateAfterReview(nil),
+		"a fully successful cycle may advance the watermark")
+
+	failed := ChannelPricingVerificationResult{
+		ChannelID:     1,
+		OverallStatus: ChannelPricingVerifyStatusFailed,
+		SyncRunID:     "run-uterapi-failed",
+	}
+	assert.NotNil(t, ChannelPricingVerificationFailure(failed, nil),
+		"a hard verification failure must be fatal and enter backoff")
+}
