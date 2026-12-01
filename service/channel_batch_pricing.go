@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
@@ -1796,26 +1798,49 @@ func annotateBatchMargin(item *BatchPricingItem) {
 	}
 }
 
-func applyBatchRule(base float64, mode string, value float64) (float64, bool) {
-	var out float64
+// batchPriceScale is the canonical precision of a stored sale price. Both
+// Dry Run and Apply round at this single point, after the decimal rule has
+// been evaluated, so the preview and the written contract cannot diverge.
+const batchPriceScale int32 = 10
+
+// applyBatchRuleDecimal is the single arithmetic kernel for batch pricing.
+// Money is decimal-backed; keeping the rule evaluation in decimal avoids
+// float64 drift on tiny prices and on repeated syncs (e.g. ten 10% markups).
+func applyBatchRuleDecimal(base decimal.Decimal, mode string, value decimal.Decimal) (decimal.Decimal, bool) {
+	var out decimal.Decimal
 	switch mode {
 	case BatchPricingModeDiscount, BatchPricingModeMultiply:
-		out = base * value
+		out = base.Mul(value)
 	case BatchPricingModeMarkup:
-		out = base * (1 + value)
+		out = base.Mul(decimal.NewFromInt(1).Add(value))
 	case BatchPricingModeAdd:
-		out = base + value
+		out = base.Add(value)
 	case BatchPricingModeFixed:
 		out = value
 	case BatchPricingModeNone:
 		out = base
 	default:
-		return 0, false
+		return decimal.Zero, false
 	}
-	if math.IsNaN(out) || math.IsInf(out, 0) || out < 0 {
-		return 0, false
+	if out.IsNegative() {
+		return decimal.Zero, false
 	}
 	return out, true
+}
+
+func applyBatchRule(base float64, mode string, value float64) (float64, bool) {
+	if math.IsNaN(base) || math.IsInf(base, 0) || math.IsNaN(value) || math.IsInf(value, 0) {
+		return 0, false
+	}
+	out, ok := applyBatchRuleDecimal(decimal.NewFromFloat(base), mode, decimal.NewFromFloat(value))
+	if !ok {
+		return 0, false
+	}
+	result, _ := roundPriceDecimal(out).Float64()
+	if math.IsNaN(result) || math.IsInf(result, 0) || result < 0 {
+		return 0, false
+	}
+	return result, true
 }
 
 // validateBatchRule enforces the finite/non-negative contract shared by the
@@ -1926,16 +1951,19 @@ func matchesModelPrefixes(name string, prefixes []string) bool {
 	return false
 }
 
+// roundPriceDecimal rounds at the one canonical scale. Half values round away
+// from zero (shopspring decimal's default), matching the previous math.Round
+// contract without a float multiply/divide round trip.
+func roundPriceDecimal(value decimal.Decimal) decimal.Decimal {
+	return value.Round(batchPriceScale)
+}
+
 func roundPrice(value float64) float64 {
-	scaled := value * 1e10
-	if math.IsNaN(scaled) || math.IsInf(scaled, 0) {
-		// Preserve a finite input instead of turning it into Inf (or, after
-		// MoneyFromFloat, silently into zero). applyBatchRule already rejects
-		// non-finite rule output before this point.
+	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return value
 	}
-	rounded := math.Round(scaled) / 1e10
-	if math.IsNaN(rounded) || math.IsInf(rounded, 0) {
+	rounded, ok := roundPriceDecimal(decimal.NewFromFloat(value)).Float64()
+	if !ok || math.IsNaN(rounded) || math.IsInf(rounded, 0) {
 		return value
 	}
 	return rounded
