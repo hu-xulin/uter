@@ -17,18 +17,21 @@
 2. 必须分析根因和影响范围。
 3. 必须生成修复计划。
 4. 必须优先修复根因，不得只掩盖症状。
-5. 修复必须符合代码规范和安全边界。
-6. 每个根因最多尝试 3 种实质不同的修复方案。
-7. 修复失败必须保留证据。
-8. 修复后必须执行相关测试。
-9. 关键修改必须重新审查。
-10. 失败后不得无限循环。
-11. 自动修复不得删除失败测试或降低质量门禁。
-12. 修复必须生成前后差异和验证报告。
-13. 修复涉及用户未提交内容时必须保护原始内容。
-14. 无法安全自动修复时必须标记 BLOCKED。
+5. **必须一次性彻底修复：同类问题全部实例与产生问题的源头（生成器 / 模板 / 校验器判据 / 钩子链路）必须一并处理，禁止「发现一个补一个」的补丁式修复，禁止同类缺陷再次出现。**
+6. 修复必须符合代码规范和安全边界。
+7. 每个根因最多尝试 3 种实质不同的修复方案。
+8. 修复失败必须保留证据。
+9. 修复后必须执行相关测试。
+10. 关键修改必须重新审查。
+11. 失败后不得无限循环。
+12. 自动修复不得删除失败测试或降低质量门禁。
+13. 修复必须生成前后差异和验证报告。
+14. 修复涉及用户未提交内容时必须保护原始内容。
+15. 无法安全自动修复时必须标记 BLOCKED。
 
 ## Uter 落地细则
+- **一次性彻底修复（用户 2026-12-01 明确要求，强制）**：判定根因后必须先枚举同类全部实例，再同时处理源头与实例；判据缺失或过窄导致问题反复出现时，修复对象是判据本身（例：版权头检查器曾以「整块完全匹配含商业许可行」判据把变形的自有版权头误判为第三方，导致同类残缺头反复出现；正确修复是改为「版权人为 Uter.ai 即标准化」，并一次性标准化全部 29 个变形文件）。仅修复当次报错文件、或只改实例不改判据，验收一律 FAIL，不得以「本次问题已解决」声明完成。
+- **回归测试必须覆盖根因变体**：修复判据类缺陷时，回归用例必须覆盖全部变形形态（缺行、措辞偏差、注释风格差异、仅剩版权人一行）与真实例外（第三方版权必须跳过），并验证修复后幂等；回归通过前不得标记修复完成。
 - 修复工作流的机器定义是 `.uap/config/workflow-registry.yaml` 的 `uap-defect-repair`：`classify_defect → identify_root_cause → calculate_impact → generate_repair_plan → apply_authorized_repair → run_regression → independent_review → persist_evidence`，`acceptance: defect_verified_or_blocked`，`retry.max_attempts_per_root_cause: 3`、`stop_on_permission_denied: true`、`stop_on_unrecoverable: true`。
 - 每个根因最多 3 次的上限同时写死在 `.uap/config/execution-mapping.yaml` 的 `execution.max_repair_attempts_per_root_cause: 3` 与 `preserve_user_changes: true`；`execution.failure_policy` 规定 `validation_failed: repair_then_revalidate`，即修复后必须复验而非直接标记完成。
 - 「从已确认缺陷开始」的输入来源：`quality.test_integrity` 的 findings（UAP-05-002）、`development.review_integrity` 的结构化发现（UAP-04-002）与 `.uap/config/workflow-registry.yaml` 的 `uap-full-audit` 步骤 `build_defect_registry`；`AGENTS.md` Verification Evidence 要求缺陷记录带可复制命令、退出码与失败测试名。
@@ -99,6 +102,7 @@
 2. 能够停止无效重试
 3. 修复前后差异可追溯
 4. 不会通过破坏测试制造成功。
+5. 同类缺陷全部实例已一次性修复，产生问题的源头已修补，且回归测试锁住根因变体与真实例外；若同类问题仍可再次出现，验收 FAIL。
 
 ## 证据要求
 - 证据统一落盘到 `.uap/evidence/`，索引写入 `.uap/reports/EVIDENCE-INDEX.md`；证据 ID 由 `.uap/runtime/_lib/util.mjs` 的 `newId('UAP-EVD')` 生成稳定唯一 ID（格式 `UAP-EVD-<时间戳>-<随机>`），每次修复尝试（含失败尝试）各自独立，禁止与历史证据复用。
