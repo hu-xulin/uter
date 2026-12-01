@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/uter-ai/uter/common"
@@ -175,11 +176,23 @@ var (
 	lastGetPricingTime   time.Time
 	updatePricingLock    sync.Mutex
 
+	// pricingCacheEpoch 在每次定价缓存失效时递增。跨包（controller）的派生
+	// 缓存（例如定价广场的官方参考价）用它判断底层定价是否已变化，从而在
+	// 自动更新写入新价格后立即刷新，而不是等到自己的短 TTL 过期。这样销售价
+	// 与官方参考价不会在 TTL 窗口内错配，折扣角标也不会算出错误值。
+	pricingCacheEpoch atomic.Uint64
+
 	// 缓存映射：模型名 -> 启用分组 / 计费类型
 	modelEnableGroups     = make(map[string][]string)
 	modelQuotaTypeMap     = make(map[string]int)
 	modelEnableGroupsLock = sync.RWMutex{}
 )
+
+// PricingCacheEpoch 返回当前定价缓存版本号。派生缓存应在读取时记录该值，
+// 并在版本变化时重建，保证与官方价/销售价的写入保持同步。
+func PricingCacheEpoch() uint64 {
+	return pricingCacheEpoch.Load()
+}
 
 var (
 	modelSupportEndpointTypes = make(map[string][]constant.EndpointType)
@@ -208,6 +221,8 @@ func InvalidatePricingCache() {
 	pricingChannelsList = nil
 	vendorsList = nil
 	lastGetPricingTime = time.Time{}
+	// 通知跨包派生缓存（如定价广场官方参考价）底层定价已变化，必须重建。
+	pricingCacheEpoch.Add(1)
 }
 
 // GetVendors 返回当前定价接口使用到的供应商信息

@@ -451,6 +451,41 @@ func channelOfficialPriceFingerprint(official, channel *model.ChannelPricingTier
 	return string(encoded)
 }
 
+// channelOfficialPriceFingerprintFull serializes the complete official and
+// channel quote that drives sale-price computation. Upstream channel prices
+// frequently arrive as multiple ChannelPriceTiers (tiered/阶梯报价) rather
+// than a single ChannelPrice, and a discount ratio can also change the charged
+// amount. Comparing only ChannelPrice (as channelOfficialPriceFingerprint does)
+// makes a tiers-only upstream change invisible to change detection, so the
+// configured batch rule never reprices and the plaza keeps showing a stale
+// sale price and discount. This full fingerprint is used by the sync snapshot
+// to close that gap.
+func channelOfficialPriceFingerprintFull(view model.ChannelOfficialPricing) string {
+	encoded, err := common.Marshal(struct {
+		Unit          string                     `json:"unit,omitempty"`
+		Tiers         []model.ChannelPricingTier `json:"tiers,omitempty"`
+		BillingMode   string                     `json:"billing_mode,omitempty"`
+		BillingExpr   string                     `json:"billing_expr,omitempty"`
+		PriceKind     string                     `json:"price_kind,omitempty"`
+		ChannelPrice  *model.ChannelPricingTier  `json:"channel_price,omitempty"`
+		ChannelTiers  []model.ChannelPricingTier `json:"channel_tiers,omitempty"`
+		DiscountRatio *float64                   `json:"discount_ratio,omitempty"`
+	}{
+		Unit:          view.Unit,
+		Tiers:         view.Tiers,
+		BillingMode:   view.BillingMode,
+		BillingExpr:   view.BillingExpr,
+		PriceKind:     view.PriceKind,
+		ChannelPrice:  view.ChannelPrice,
+		ChannelTiers:  view.ChannelPriceTiers,
+		DiscountRatio: view.DiscountRatio,
+	})
+	if err != nil {
+		return ""
+	}
+	return string(encoded)
+}
+
 // officialTierPrimaryUSD extracts the primary USD amount of one official tier.
 func officialTierPrimaryUSD(tier *model.ChannelPricingTier) float64 {
 	if tier == nil {
@@ -478,10 +513,18 @@ func channelOfficialPriceSnapshot(channelID int) map[string]channelOfficialPrice
 		if common.UnmarshalJsonStr(row.NormalizedPricing, &view) != nil || len(view.Tiers) == 0 {
 			continue
 		}
+		// channelPricePoint's headline amounts remain the single tier for the
+		// legacy numeric fallback, but its fingerprint must cover the full
+		// quote (multiple ChannelPriceTiers, discount ratio, tiered expression)
+		// so a tiers-only upstream change is detected and repriced.
+		channelPrimary := view.ChannelPrice
+		if channelPrimary == nil && len(view.ChannelPriceTiers) > 0 {
+			channelPrimary = &view.ChannelPriceTiers[0]
+		}
 		out[row.ModelName] = channelOfficialPricePoint{
 			official:    officialTierPrimaryUSD(&view.Tiers[0]),
-			channel:     officialTierPrimaryUSD(view.ChannelPrice),
-			fingerprint: channelOfficialPriceFingerprint(&view.Tiers[0], view.ChannelPrice),
+			channel:     officialTierPrimaryUSD(channelPrimary),
+			fingerprint: channelOfficialPriceFingerprintFull(view),
 		}
 	}
 	return out

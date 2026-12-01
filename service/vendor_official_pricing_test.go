@@ -188,3 +188,48 @@ func TestStepFunOfficialSourcesUseCnPricingDomain(t *testing.T) {
 		require.NotContains(t, url, "platform.stepfun.com")
 	}
 }
+
+// 官网价格单元格自带币种标注（元/美元），必须优先于按区域的推断。
+// 阿里国际站（新加坡/欧洲/美国）表格里仍以 CNY 计价，若按区域猜成 USD，
+// 11.743 CNY 会被当成 11.743 USD，qwen-max 官方倍率从 0.18 膨胀到 5.87，
+// 定价页因此显示 -97% 的虚假折扣。这里锁定"明确标注优先于推断"。
+func TestBailianPriceCurrencyPrefersExplicitCellLabel(t *testing.T) {
+	// 单元格明确写了 CNY，即使区域被推断为 USD，也必须按 CNY 处理。
+	require.Equal(t, "CNY", bailianPriceCurrency(
+		BailianPrice{Type: "input_token", Price: "11.743", PriceUnit: "每百万tokens", Currency: "CNY"},
+		"USD",
+	))
+	// 单元格明确写了 USD，即使区域被推断为 CNY，也必须按 USD 处理。
+	require.Equal(t, "USD", bailianPriceCurrency(
+		BailianPrice{Type: "input_token", Price: "1.6", PriceUnit: "每百万tokens", Currency: "USD"},
+		"CNY",
+	))
+	// 只有单元格没标注币种时才回退到区域推断。
+	require.Equal(t, "USD", bailianPriceCurrency(
+		BailianPrice{Type: "input_token", Price: "1.6", PriceUnit: "每百万tokens"},
+		"USD",
+	))
+}
+
+// 同一模型出现在多个区域表时，选择必须确定性：北京站优先，避免 Go map
+// 随机遍历让 ap-southeast-1 的价格覆盖 cn-beijing 的权威价。
+func TestBailianRegionOrderPutsBeijingFirst(t *testing.T) {
+	require.Less(t, bailianRegionOrder(BailianRegionBeijing), bailianRegionOrder(BailianRegionHongKong))
+	require.Less(t, bailianRegionOrder(BailianRegionHongKong), bailianRegionOrder(BailianRegionSingapore))
+	require.Equal(t, 0, bailianRegionOrder(BailianRegionBeijing))
+}
+
+// 端到端锁定：真实官网 markdown 解析出的 qwen-max 官方倍率必须是 CNY→USD
+// 换算后的量级（~0.18），而不是把国际站 CNY 数字当 USD 的 5.87。
+func TestAlibabaVendorQwenMaxCNYConverted(t *testing.T) {
+	out, err := fetchAlibabaOfficialReference(t.Context(), alibabaChinaPricingURL+".md")
+	if err != nil {
+		t.Skipf("official page unavailable: %v", err)
+	}
+	entry, ok := out["qwen-max"]
+	require.True(t, ok, "qwen-max must be present in the official Alibaba reference")
+	// 官网 cn-beijing qwen-max 输入价约 2.4 CNY/M；换算成倍率约 2.4/6.67/2≈0.18。
+	// 上界 0.5 远低于错误值 5.87，能稳定识别"CNY 当 USD"的回归。
+	require.Greater(t, entry["model_ratio"], 0.0)
+	require.Less(t, entry["model_ratio"], 0.5, "qwen-max official ratio must be CNY-converted, not inflated")
+}

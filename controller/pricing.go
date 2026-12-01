@@ -183,6 +183,9 @@ var officialPricesCache = struct {
 type officialPricesCacheEntry struct {
 	prices    map[string]map[string]float64
 	fetchedAt time.Time
+	// epoch 是写入该缓存时的定价版本号。自动更新落库会递增该版本号，
+	// 使缓存在 TTL 过期前即失效，避免新销售价配旧官方参考价算错折扣。
+	epoch uint64
 }
 
 const officialPricesCacheTTL = 20 * time.Second
@@ -196,17 +199,21 @@ func resetOfficialPricesCache() {
 
 func cachedResolveOfficialPrices(source string) map[string]map[string]float64 {
 	key := normalizePricingSource(source)
+	epoch := model.PricingCacheEpoch()
 	officialPricesCache.RLock()
 	entry, ok := officialPricesCache.entries[key]
 	officialPricesCache.RUnlock()
-	if ok && time.Since(entry.fetchedAt) < officialPricesCacheTTL {
+	// 缓存命中需同时满足：未过期、且底层定价版本未变化。自动更新写入
+	// 新官方价/销售价后 pricingCacheEpoch 递增，这里立即重新解析，避免
+	// 销售价已更新而官方参考价仍是旧值造成折扣角标偶发错误。
+	if ok && entry.epoch == epoch && time.Since(entry.fetchedAt) < officialPricesCacheTTL {
 		return cloneOfficialTopLevel(entry.prices)
 	}
 
 	prices := resolveOfficialPrices(key)
 	officialPricesCache.Lock()
 	officialPricesCache.entries[key] = officialPricesCacheEntry{
-		prices: prices, fetchedAt: time.Now(),
+		prices: prices, fetchedAt: time.Now(), epoch: model.PricingCacheEpoch(),
 	}
 	officialPricesCache.Unlock()
 	return cloneOfficialTopLevel(prices)

@@ -315,6 +315,39 @@ func officialNodeText(node *xhtml.Node) string {
 
 // ---------------- Alibaba ----------------
 
+// bailianPriceCurrency returns the currency to use for one official-page price.
+// The page parser already reads the currency label (元/美元/CNY/USD/$) from the
+// same cell as the number, so that explicit value is authoritative. Falling
+// back to a region guess is only valid when the cell carried no currency at all.
+// Using the region guess unconditionally was the root cause of a 34x official
+// price inflation: Alibaba's Singapore/Europe/US tables still print CNY amounts,
+// but bailianCurrencyForRegion classified those regions as USD, so 11.743 CNY
+// was converted as if it were 11.743 USD (qwen-max model_ratio 5.8715 instead
+// of 0.18) and the plaza rendered a fake -97% discount badge.
+func bailianPriceCurrency(price BailianPrice, regionCurrency string) string {
+	if currency := strings.TrimSpace(price.Currency); currency != "" {
+		return currency
+	}
+	return regionCurrency
+}
+
+// bailianRegionOrder sorts regions so the deterministic primary listing wins
+// when the same model is published in several regional tables. Go map iteration
+// order is random; without an explicit order the last region visited silently
+// overwrote the entry (e.g. ap-southeast-1's 11.743 CNY overwriting
+// cn-beijing's 2.4 CNY for qwen-max). The Beijing table is the canonical
+// Chinese-site price and must win; other regions only fill models absent there.
+func bailianRegionOrder(region BailianRegion) int {
+	switch region {
+	case BailianRegionBeijing:
+		return 0
+	case BailianRegionHongKong:
+		return 1
+	default:
+		return 2
+	}
+}
+
 func fetchAlibabaOfficialReference(ctx context.Context, url string) (map[string]map[string]float64, error) {
 	doc, err := fetchOfficialPricingDocument(ctx, url)
 	if err != nil {
@@ -324,13 +357,33 @@ func fetchAlibabaOfficialReference(ctx context.Context, url string) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]map[string]float64{}
-	for region, byModel := range page {
-		currency, knownCurrency := bailianCurrencyForRegion(region)
-		if !knownCurrency || currency == "" {
-			continue
+	regionCurrency := func(region BailianRegion) (string, bool) {
+		currency, known := bailianCurrencyForRegion(region)
+		return currency, known && currency != ""
+	}
+	regions := make([]BailianRegion, 0, len(page))
+	for region := range page {
+		if currency, ok := regionCurrency(region); ok && currency != "" {
+			regions = append(regions, region)
 		}
-		for model, ranges := range byModel {
+	}
+	sort.Slice(regions, func(i, j int) bool {
+		oi, oj := bailianRegionOrder(regions[i]), bailianRegionOrder(regions[j])
+		if oi != oj {
+			return oi < oj
+		}
+		return string(regions[i]) < string(regions[j])
+	})
+	out := map[string]map[string]float64{}
+	for _, region := range regions {
+		regionCur, _ := regionCurrency(region)
+		for model, ranges := range page[region] {
+			// A model already resolved from a higher-priority region stays; the
+			// remaining regions only fill gaps.
+			normalizedModel := normalizeOfficialModelName(model)
+			if existing, ok := out[normalizedModel]; ok && len(existing) > 0 {
+				continue
+			}
 			entry := map[string]float64{}
 			var inputUSD float64
 			// Inputs first so output/cache ratios can be derived from the same
@@ -345,6 +398,7 @@ func fetchAlibabaOfficialReference(ctx context.Context, url string) (map[string]
 					if err != nil || value <= 0 {
 						continue
 					}
+					currency := bailianPriceCurrency(price, regionCur)
 					inputUSD = officialUnitUSD(value, price.PriceUnit, currency)
 					if inputUSD > 0 {
 						entry["model_ratio"] = inputUSD / 2
@@ -362,6 +416,7 @@ func fetchAlibabaOfficialReference(ctx context.Context, url string) (map[string]
 					if err != nil || value <= 0 {
 						continue
 					}
+					currency := bailianPriceCurrency(price, regionCur)
 					unit, _ := normalizeBailianPriceUnit(price.PriceUnit)
 					switch {
 					case unit == "per_second":
@@ -403,7 +458,7 @@ func fetchAlibabaOfficialReference(ctx context.Context, url string) (map[string]
 				}
 			}
 			if len(entry) > 0 {
-				out[normalizeOfficialModelName(model)] = entry
+				out[normalizedModel] = entry
 			}
 		}
 	}
