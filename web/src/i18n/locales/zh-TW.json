@@ -1479,6 +1479,7 @@
     "Cache Write": "緩存寫",
     "Cache Write (1h)": "緩存寫 (1h)",
     "Cache Write (5m)": "緩存寫 (5m)",
+    "Cache Write (12h)": "快取寫 (12h)",
     "Cache write price": "緩存寫入價格",
     "Standard cache write price": "標準快取寫入價格",
     "Cache create (5m) price": "快取寫入（5 分鐘）價格",
@@ -8002,10 +8003,6 @@
     "This is not a uter-cs admin token. Use the three-part login token or a service token of at least 32 characters; the admin password is not a token.": "這不是 uter-cs 管理員權杖。請使用三段式登入權杖或至少 32 個字元的服務權杖；管理員密碼不是權杖。",
     "Where to get it: use the long-lived service token (uter-cs server/deploy/admin-service-token, never expires), or copy scs_token from DevTools → Application → Local Storage (expires after 7 days). Never paste the admin password.": "從哪裡取得：使用長期有效的服務權杖（uter-cs server/deploy/admin-service-token，永不過期），或從開發者工具 → Application → Local Storage 複製 scs_token（7 天後過期）。切勿貼上管理員密碼。",
     "Sync failed": "同步失敗",
-    "Select a region": "选择地域",
-    "Failed step: {{step}}": "失败步骤：{{step}}",
-    "Pricing needs review": "价格待审核",
-    "Partially synced": "部分同步成功",
     "Authentication failed: {{reason}}": "驗證失敗：{{reason}}",
     "Sync finished: {{verified}} of {{total}} models verified": "同步完成：已驗證 {{verified}}/{{total}} 個模型",
     "No sync data yet. Run a sync to compare prices.": "還沒有同步資料。執行一次同步來比較價格。",
@@ -8998,6 +8995,12 @@
     "High to Low": "由高到低",
     "Newest to Oldest": "由最新到最舊",
     "Oldest to Newest": "由最舊到最新",
-    "Failed to save batch pricing rule": "儲存批量定價規則失敗"
+    "Failed to save batch pricing rule": "儲存批量定價規則失敗",
+    "Select a region": "选择地域",
+    "Pricing needs review": "价格待审核",
+    "Partially synced": "部分同步成功",
+    "Failed step: {{step}}": "失败步骤：{{step}}",
+    "Failed to save the upstream billing group": "儲存上游收費分組失敗",
+    "Changing the group rebinds this channel to that upstream billing group on save.": "變更分組會在儲存時將此渠道重新綁定到對應的上游收費分組。"
   }
 }

@@ -1479,6 +1479,7 @@
     "Cache Write": "Ghi bộ nhớ đệm",
     "Cache Write (1h)": "Ghi cache (1h)",
     "Cache Write (5m)": "Ghi cache (5m)",
+    "Cache Write (12h)": "Ghi cache (12h)",
     "Cache write price": "Giá ghi cache",
     "Standard cache write price": "Giá ghi bộ nhớ đệm tiêu chuẩn",
     "Cache create (5m) price": "Giá ghi bộ nhớ đệm (5 phút)",
@@ -8002,10 +8003,6 @@
     "This is not a uter-cs admin token. Use the three-part login token or a service token of at least 32 characters; the admin password is not a token.": "Đây không phải token quản trị uter-cs. Hãy dùng token đăng nhập ba phần hoặc token dịch vụ dài ít nhất 32 ký tự; mật khẩu quản trị không phải là token.",
     "Where to get it: use the long-lived service token (uter-cs server/deploy/admin-service-token, never expires), or copy scs_token from DevTools → Application → Local Storage (expires after 7 days). Never paste the admin password.": "Lấy ở đâu: dùng token dịch vụ dài hạn (uter-cs server/deploy/admin-service-token, không hết hạn), hoặc sao chép scs_token từ DevTools → Application → Local Storage (hết hạn sau 7 ngày). Tuyệt đối không dán mật khẩu quản trị.",
     "Sync failed": "Đồng bộ thất bại",
-    "Select a region": "Chọn khu vực",
-    "Failed step: {{step}}": "Bước thất bại: {{step}}",
-    "Pricing needs review": "Giá cần xem xét",
-    "Partially synced": "Đồng bộ một phần",
     "Authentication failed: {{reason}}": "Xác thực thất bại: {{reason}}",
     "Sync finished: {{verified}} of {{total}} models verified": "Đồng bộ xong: đã xác minh {{verified}}/{{total}} mô hình",
     "No sync data yet. Run a sync to compare prices.": "Chưa có dữ liệu đồng bộ. Hãy chạy đồng bộ để so sánh giá.",
@@ -8998,6 +8995,12 @@
     "High to Low": "High to Low",
     "Newest to Oldest": "Newest to Oldest",
     "Oldest to Newest": "Oldest to Newest",
-    "Failed to save batch pricing rule": "Không lưu được quy định định giá hàng loạt"
+    "Failed to save batch pricing rule": "Không lưu được quy định định giá hàng loạt",
+    "Select a region": "Chọn khu vực",
+    "Pricing needs review": "Giá cần xem xét",
+    "Partially synced": "Đồng bộ một phần",
+    "Failed step: {{step}}": "Bước thất bại: {{step}}",
+    "Failed to save the upstream billing group": "Không lưu được nhóm tính phí thượng nguồn",
+    "Changing the group rebinds this channel to that upstream billing group on save.": "Thay đổi nhóm sẽ liên kết lại kênh này với nhóm tính phí thượng nguồn đó khi lưu."
   }
 }

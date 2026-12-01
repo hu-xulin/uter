@@ -1479,6 +1479,7 @@
     "Cache Write": "Запись в кэш",
     "Cache Write (1h)": "Запись кэша (1h)",
     "Cache Write (5m)": "Запись кэша (5m)",
+    "Cache Write (12h)": "Запись кэша (12h)",
     "Cache write price": "Цена записи кэша",
     "Standard cache write price": "Стандартная цена записи кэша",
     "Cache create (5m) price": "Цена записи кэша (5 мин)",
@@ -8002,10 +8003,6 @@
     "This is not a uter-cs admin token. Use the three-part login token or a service token of at least 32 characters; the admin password is not a token.": "Это не токен администратора uter-cs. Используйте трёхчастный токен входа или сервисный токен не короче 32 символов; пароль администратора не является токеном.",
     "Where to get it: use the long-lived service token (uter-cs server/deploy/admin-service-token, never expires), or copy scs_token from DevTools → Application → Local Storage (expires after 7 days). Never paste the admin password.": "Где взять: используйте долгоживущий сервисный токен (uter-cs server/deploy/admin-service-token, не истекает), или скопируйте scs_token из DevTools → Application → Local Storage (истекает через 7 дней). Никогда не вставляйте пароль администратора.",
     "Sync failed": "Синхронизация не удалась",
-    "Select a region": "Выберите регион",
-    "Failed step: {{step}}": "Неудавшийся шаг: {{step}}",
-    "Pricing needs review": "Цена требует проверки",
-    "Partially synced": "Частичная синхронизация",
     "Authentication failed: {{reason}}": "Ошибка аутентификации: {{reason}}",
     "Sync finished: {{verified}} of {{total}} models verified": "Синхронизация завершена: проверено {{verified}} из {{total}} моделей",
     "No sync data yet. Run a sync to compare prices.": "Данных синхронизации пока нет. Запустите синхронизацию, чтобы сравнить цены.",
@@ -8998,6 +8995,12 @@
     "High to Low": "High to Low",
     "Newest to Oldest": "Newest to Oldest",
     "Oldest to Newest": "Oldest to Newest",
-    "Failed to save batch pricing rule": "Не удалось сохранить правило массового ценообразования"
+    "Failed to save batch pricing rule": "Не удалось сохранить правило массового ценообразования",
+    "Select a region": "Выберите регион",
+    "Pricing needs review": "Цена требует проверки",
+    "Partially synced": "Частичная синхронизация",
+    "Failed step: {{step}}": "Неудавшийся шаг: {{step}}",
+    "Failed to save the upstream billing group": "Не удалось сохранить вышестоящую тарифную группу",
+    "Changing the group rebinds this channel to that upstream billing group on save.": "Изменение группы привяжет этот канал к указанной вышестоящей тарифной группе при сохранении."
   }
 }

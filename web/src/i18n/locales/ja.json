@@ -1479,6 +1479,7 @@
     "Cache Write": "キャッシュ書き込み",
     "Cache Write (1h)": "キャッシュ書込 (1h)",
     "Cache Write (5m)": "キャッシュ書込 (5m)",
+    "Cache Write (12h)": "キャッシュ書込 (12h)",
     "Cache write price": "キャッシュ書き込み価格",
     "Standard cache write price": "標準キャッシュ書き込み価格",
     "Cache create (5m) price": "キャッシュ書き込み（5分）価格",
@@ -8002,10 +8003,6 @@
     "This is not a uter-cs admin token. Use the three-part login token or a service token of at least 32 characters; the admin password is not a token.": "これは uter-cs の管理者トークンではありません。3 分割のログイントークン、または 32 文字以上のサービストークンを使用してください。管理者パスワードはトークンではありません。",
     "Where to get it: use the long-lived service token (uter-cs server/deploy/admin-service-token, never expires), or copy scs_token from DevTools → Application → Local Storage (expires after 7 days). Never paste the admin password.": "取得方法：有効期限のないサービストークン（uter-cs server/deploy/admin-service-token）を使うか、DevTools → Application → Local Storage から scs_token をコピーしてください（7 日で失効）。管理者パスワードは絶対に貼り付けないでください。",
     "Sync failed": "同期に失敗しました",
-    "Select a region": "リージョンを選択",
-    "Failed step: {{step}}": "失敗した手順: {{step}}",
-    "Pricing needs review": "価格要確認",
-    "Partially synced": "一部同期済み",
     "Authentication failed: {{reason}}": "認証に失敗しました: {{reason}}",
     "Sync finished: {{verified}} of {{total}} models verified": "同期完了：{{total}} 件中 {{verified}} 件のモデルを検証しました",
     "No sync data yet. Run a sync to compare prices.": "同期データがまだありません。同期を実行して価格を比較してください。",
@@ -8998,6 +8995,12 @@
     "High to Low": "High to Low",
     "Newest to Oldest": "Newest to Oldest",
     "Oldest to Newest": "Oldest to Newest",
-    "Failed to save batch pricing rule": "一括料金ルールの保存に失敗しました"
+    "Failed to save batch pricing rule": "一括料金ルールの保存に失敗しました",
+    "Select a region": "リージョンを選択",
+    "Pricing needs review": "価格要確認",
+    "Partially synced": "一部同期済み",
+    "Failed step: {{step}}": "失敗した手順: {{step}}",
+    "Failed to save the upstream billing group": "上流の課金グループを保存できませんでした",
+    "Changing the group rebinds this channel to that upstream billing group on save.": "グループを変更すると、保存時にこのチャネルがその上流課金グループに再バインドされます。"
   }
 }

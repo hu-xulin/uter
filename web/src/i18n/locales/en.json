@@ -1479,6 +1479,7 @@
     "Cache Write": "Cache Write",
     "Cache Write (1h)": "Cache Write (1h)",
     "Cache Write (5m)": "Cache Write (5m)",
+    "Cache Write (12h)": "Cache Write (12h)",
     "Cache write price": "Cache write price",
     "Standard cache write price": "Standard cache write price",
     "Cache create (5m) price": "Cache create (5m) price",
@@ -8998,6 +8999,8 @@
     "Select a region": "Select a region",
     "Pricing needs review": "Pricing needs review",
     "Partially synced": "Partially synced",
-    "Failed step: {{step}}": "Failed step: {{step}}"
+    "Failed step: {{step}}": "Failed step: {{step}}",
+    "Failed to save the upstream billing group": "Failed to save the upstream billing group",
+    "Changing the group rebinds this channel to that upstream billing group on save.": "Changing the group rebinds this channel to that upstream billing group on save."
   }
 }
