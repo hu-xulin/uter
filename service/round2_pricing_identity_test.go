@@ -173,3 +173,92 @@ func TestRound2CommitSuccessRecordsIdentity(t *testing.T) {
 	assert.Equal(t, "Group-A", stored.BillingGroup)
 	assert.Equal(t, int64(200), stored.VerifiedAt)
 }
+
+// P0-03/P0-04 root: the price rows, the identity version and the billing-group
+// option are ONE atomic commit under the identity CAS. A stale task (key rotated
+// after it started) must write none of them — otherwise the new credentials
+// would be billed at the stale quote AND the group would flip without prices.
+func TestCommitPricingSyncAtomicityWithGroupOption(t *testing.T) {
+	identityTestDB(t)
+	channelID := 4101
+	keys := []string{"sk-one"}
+	endpoint := "https://api.example.com/v1"
+	group := "Group-A"
+
+	start := BeginPricingSync(channelID, "uterapi", endpoint, keys, group, 100)
+	groupOption := `{"4101":"Group-A"}`
+	extra := map[string]string{GenericUpstreamBillingGroupKey: groupOption}
+	wrote := false
+
+	// First commit succeeds: price row callback runs, identity and group land.
+	require.NoError(t, model.DB.Transaction(func(tx *gorm.DB) error {
+		_, err := CommitPricingSyncWithIdentityAndOptions(
+			tx, start, endpoint, keys, group, []string{"m-a"}, []string{"digest-a"}, 100, extra,
+			func(tx *gorm.DB) error { wrote = true; return nil },
+		)
+		return err
+	}))
+	require.True(t, wrote)
+	require.NotNil(t, LoadChannelPricingIdentity(channelID))
+	assert.Equal(t, groupOption, readOptionInTx(model.DB, GenericUpstreamBillingGroupKey))
+
+	// A NEW task starts on the committed base.
+	start2 := BeginPricingSync(channelID, "uterapi", endpoint, keys, group, 200)
+	assert.Equal(t, LoadChannelPricingIdentity(channelID).PricingVersion, start2.BaseVersion)
+
+	// Its key rotates during the fetch. The commit sees live keys != scope ->
+	// CAS rejects; the price callback must NOT run and the group must NOT flip.
+	rotated := []string{"sk-rotated"}
+	groupOptionB := `{"4101":"Group-B"}`
+	wrote2 := false
+	err := model.DB.Transaction(func(tx *gorm.DB) error {
+		_, e := CommitPricingSyncWithIdentityAndOptions(
+			tx, start2, endpoint, rotated, group, []string{"m-b"}, []string{"digest-b"}, 200,
+			map[string]string{GenericUpstreamBillingGroupKey: groupOptionB},
+			func(tx *gorm.DB) error { wrote2 = true; return nil },
+		)
+		return e
+	})
+	require.ErrorIs(t, err, ErrPricingSyncIdentityStale)
+	assert.False(t, wrote2, "a stale task must not write price rows")
+	assert.Equal(t, groupOption, readOptionInTx(model.DB, GenericUpstreamBillingGroupKey),
+		"a stale task must not flip the billing group")
+
+	// Identity version unchanged after the rejected commit.
+	assert.Equal(t, start2.BaseVersion, LoadChannelPricingIdentity(channelID).PricingVersion)
+}
+
+// P0-04: a price-row write failure inside the commit must also roll back the
+// billing-group option, so a failed sync can never leave a new group against
+// old prices.
+func TestCommitPricingSyncRollsBackGroupOnPriceWriteFailure(t *testing.T) {
+	identityTestDB(t)
+	channelID := 4102
+	keys := []string{"sk-one"}
+	endpoint := "https://api.example.com/v1"
+	group := "Group-A"
+	start := BeginPricingSync(channelID, "uterapi", endpoint, keys, group, 100)
+
+	require.NoError(t, model.DB.Transaction(func(tx *gorm.DB) error {
+		_, err := CommitPricingSyncWithIdentityAndOptions(
+			tx, start, endpoint, keys, group, []string{"m-a"}, []string{"d"}, 100,
+			map[string]string{GenericUpstreamBillingGroupKey: `{"4102":"Group-A"}`}, nil,
+		)
+		return err
+	}))
+	assert.Equal(t, `{"4102":"Group-A"}`, readOptionInTx(model.DB, GenericUpstreamBillingGroupKey))
+
+	start2 := BeginPricingSync(channelID, "uterapi", endpoint, keys, group, 200)
+	writeFail := errors.New("injected price write failure")
+	err := model.DB.Transaction(func(tx *gorm.DB) error {
+		_, e := CommitPricingSyncWithIdentityAndOptions(
+			tx, start2, endpoint, keys, group, []string{"m-b"}, []string{"d2"}, 200,
+			map[string]string{GenericUpstreamBillingGroupKey: `{"4102":"Group-B"}`},
+			func(tx *gorm.DB) error { return writeFail },
+		)
+		return e
+	})
+	require.ErrorIs(t, err, writeFail)
+	assert.Equal(t, `{"4102":"Group-A"}`, readOptionInTx(model.DB, GenericUpstreamBillingGroupKey),
+		"price write failure must roll the group option back")
+}

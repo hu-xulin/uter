@@ -174,6 +174,33 @@ func genericUpstreamBillingGroupFromCredentialSlot(channelID int) string {
 // interleave their read-modify-write cycles or one channel's group is lost.
 var genericUpstreamBillingGroupMu sync.Mutex
 
+// GenericUpstreamBillingGroupOptionValue builds the group option value for one
+// channel WITHOUT writing it, so a sync can commit the group together with the
+// price rows and identity in one transaction. An empty group clears the entry.
+func GenericUpstreamBillingGroupOptionValue(channelID int, group string) (string, error) {
+	if channelID <= 0 {
+		return "", errors.New("channel id is required")
+	}
+	genericUpstreamBillingGroupMu.Lock()
+	defer genericUpstreamBillingGroupMu.Unlock()
+	groups := map[string]string{}
+	raw := strings.TrimSpace(common.GetOption(GenericUpstreamBillingGroupKey))
+	if raw != "" {
+		_ = common.UnmarshalJsonStr(raw, &groups)
+	}
+	group = strings.TrimSpace(group)
+	if group == "" {
+		delete(groups, fmt.Sprintf("%d", channelID))
+	} else {
+		groups[fmt.Sprintf("%d", channelID)] = group
+	}
+	encoded, err := common.Marshal(groups)
+	if err != nil {
+		return "", err
+	}
+	return string(encoded), nil
+}
+
 // SetGenericUpstreamBillingGroup stores or clears the upstream group.
 func SetGenericUpstreamBillingGroup(channelID int, group string) error {
 	if channelID <= 0 {

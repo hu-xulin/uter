@@ -258,6 +258,28 @@ func CommitPricingSyncWithIdentity(
 	verifiedAt int64,
 	commitPriceRows func(*gorm.DB) error,
 ) (PricingSyncIdentity, error) {
+	return CommitPricingSyncWithIdentityAndOptions(
+		tx, scope, liveEndpoint, liveKeys, liveBillingGroup,
+		catalogModels, recordDigests, verifiedAt, nil, commitPriceRows,
+	)
+}
+
+// CommitPricingSyncWithIdentityAndOptions additionally writes the supplied
+// option rows inside the same transaction — used to atomically switch the
+// upstream billing group together with the price rows it produced and the
+// identity version that authorizes them.
+func CommitPricingSyncWithIdentityAndOptions(
+	tx *gorm.DB,
+	scope AuthorizationScope,
+	liveEndpoint string,
+	liveKeys []string,
+	liveBillingGroup string,
+	catalogModels []string,
+	recordDigests []string,
+	verifiedAt int64,
+	extraOptions map[string]string,
+	commitPriceRows func(*gorm.DB) error,
+) (PricingSyncIdentity, error) {
 	if tx == nil {
 		return PricingSyncIdentity{}, errors.New("pricing sync commit requires a transaction")
 	}
@@ -289,6 +311,16 @@ func CommitPricingSyncWithIdentity(
 	}
 	if err := model.UpdateOptionInTx(tx, channelPricingIdentityKey(scope.ChannelID), string(mustMarshalIdentity(identity))); err != nil {
 		return PricingSyncIdentity{}, fmt.Errorf("persist pricing sync identity: %w", err)
+	}
+	extraKeys := make([]string, 0, len(extraOptions))
+	for key := range extraOptions {
+		extraKeys = append(extraKeys, key)
+	}
+	sort.Strings(extraKeys)
+	for _, key := range extraKeys {
+		if err := model.UpdateOptionInTx(tx, key, extraOptions[key]); err != nil {
+			return PricingSyncIdentity{}, fmt.Errorf("persist coupled option %s: %w", key, err)
+		}
 	}
 	return identity, nil
 }

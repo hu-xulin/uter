@@ -30,6 +30,8 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/setting/operation_setting"
@@ -413,12 +415,15 @@ func syncUterAPIChannelPricing(
 		return 0, discovered, ratio, groupName, identityErr
 	}
 
-	// Persist the billing group before any billable price is written. A failed
-	// option update used to be logged and swallowed, leaving an enabled channel
-	// whose later catalog refresh, parity audit and scheduled sync all silently
-	// skipped because the group was never recorded.
-	if err := SetGenericUpstreamBillingGroup(channel.Id, group); err != nil {
-		return 0, discovered, ratio, groupName, fmt.Errorf("persist Uter.api billing group %q: %w", group, err)
+	// P0-04: the billing group is NOT written here any more. It is committed in
+	// the SAME transaction as the derived price rows and the identity version
+	// (see CommitPricingSyncWithIdentityAndOptions below), so a new group can
+	// never go live against old prices, and a price-write failure rolls the
+	// group back with it. We only compute its option value now (a read), which
+	// must happen before the write transaction opens on SQLite.
+	groupOptionValue, groupOptErr := GenericUpstreamBillingGroupOptionValue(channel.Id, group)
+	if groupOptErr != nil {
+		return 0, discovered, ratio, groupName, fmt.Errorf("build Uter.api billing group option: %w", groupOptErr)
 	}
 	if ratio != 1 {
 		for i := range records {
@@ -494,35 +499,67 @@ func syncUterAPIChannelPricing(
 		return 0, discovered, ratio, groupName,
 			fmt.Errorf("all %d Uter.api price records failed second verification; nothing written", len(records))
 	}
-	written, err := model.UpsertChannelOfficialPricing(verified)
-	if err != nil {
-		return written, discovered, ratio, groupName, err
+	// P0-03/P0-04: price rows, the identity version and the billing-group option
+	// are committed in ONE transaction under a compare-and-swap on the identity
+	// captured at task start. A stale task (rotated key / changed group / newer
+	// commit) writes nothing; a partial write rolls everything back. Only the
+	// records that passed second verification (verified) reach the store, the
+	// identity digest and the purchase-cost contract.
+	// Cross-check runs BEFORE the transaction (its baseline lookup needs a
+	// separate connection and would deadlock a held SQLite writer).
+	model.ApplyOfficialCrossCheckForChannelPricing(verified)
+	// P0-03: re-read the channel RIGHT BEFORE the commit so a key rotation or
+	// endpoint change that happened during the fetch is observed by the CAS.
+	// Using the channel loaded before verification would let a task fetched
+	// under old credentials write prices under the new credential identity.
+	commitChannel, commitErr := model.GetChannelById(channel.Id, true)
+	if commitErr != nil || commitChannel == nil {
+		return 0, discovered, ratio, groupName,
+			fmt.Errorf("reload channel %d for pricing commit: %w", channel.Id, commitErr)
 	}
-	// Record the identity of the version just committed. A later task that
-	// started before this write sees BaseVersion != its own and fails the CAS,
-	// so it cannot roll these prices back. Publish to memory after the write.
-	recordDigests := make([]string, 0, len(records))
-	seen := make([]string, 0, len(records))
-	for _, record := range records {
+	recordDigests := make([]string, 0, len(verified))
+	for _, record := range verified {
 		recordDigests = append(recordDigests, recordDigest(record))
-		seen = append(seen, record.ModelName)
 	}
-	committedIdentity := BuildPricingSyncIdentity(
-		startScope, seen, recordDigests, now.Unix(),
-	)
-	identityRaw := string(mustMarshalIdentity(committedIdentity))
-	// UpdateOption writes the durable DB row first, then publishes to memory,
-	// so the CAS survives a gateway restart and readOptionInTx sees the version.
-	if err := model.UpdateOption(channelPricingIdentityKey(channel.Id), identityRaw); err != nil {
-		return written, discovered, ratio, groupName, fmt.Errorf("persist Uter.api pricing identity: %w", err)
+	catalogModels := append([]string(nil), authorizedServed...)
+	extraOptions := map[string]string{GenericUpstreamBillingGroupKey: groupOptionValue}
+	var committedIdentity PricingSyncIdentity
+	writeErr := model.DB.Transaction(func(tx *gorm.DB) error {
+		identity, err := CommitPricingSyncWithIdentityAndOptions(
+			tx, startScope, commitChannel.GetBaseURL(), enabledUterAPIKeys(commitChannel), group,
+			catalogModels, recordDigests, now.Unix(), extraOptions,
+			func(tx *gorm.DB) error {
+				_, err := model.UpsertChannelOfficialPricingInTx(tx, verified)
+				return err
+			},
+		)
+		if err != nil {
+			return err
+		}
+		committedIdentity = identity
+		return nil
+	})
+	if writeErr != nil {
+		return 0, discovered, ratio, groupName, writeErr
 	}
+	written := len(verified)
+	// Publish the committed options to memory only after the transaction.
+	_ = model.ApplyOptionMapValue(channelPricingIdentityKey(channel.Id), string(mustMarshalIdentity(committedIdentity)))
+	_ = model.ApplyOptionMapValue(GenericUpstreamBillingGroupKey, groupOptionValue)
+	model.InvalidateChannelPricingWriteCaches(verified, channel.Id)
 
-	if len(seen) > 0 {
-		_, _, _, _ = model.ApplyChannelLifecycleSnapshot(channel.Id, seen, time.Now().Unix(), model.ChannelModelMissingDisableThreshold)
+	// P1-3.1: the model lifecycle uses the FULL authorized catalogue
+	// (authorizedServed), never the price records. A model that is still served
+	// and authorized but has no public quote stays visible; it must not be
+	// disabled just because no price row was derived for it.
+	if len(catalogModels) > 0 {
+		_, _, _, _ = model.ApplyChannelLifecycleSnapshot(channel.Id, catalogModels, time.Now().Unix(), model.ChannelModelMissingDisableThreshold)
 	}
 	// The purchase contract must use the same real-USD basis as the converted
 	// channel price; otherwise profit would be measured against credit dollars.
-	applyGenericGroupPurchaseCost(channel.Id, payload, records, channel.GetModelMapping(), 1/operation_setting.USDExchangeRate)
+	// Only verified, committed rows may feed cost — a filtered-out row must not
+	// pollute the purchase price.
+	applyGenericGroupPurchaseCost(channel.Id, payload, verified, channel.GetModelMapping(), 1/operation_setting.USDExchangeRate)
 	// Verification belongs to the operation boundary, not the sync kernel.
 	// A scheduled refresh still has to apply its pricing schedule afterwards,
 	// so it verifies once at the end of that cycle instead.
