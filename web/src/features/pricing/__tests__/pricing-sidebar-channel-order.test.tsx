@@ -64,6 +64,7 @@ function buildModels(): PricingModel[] {
         completion_ratio: 1,
         enable_groups: ['default'],
         channels: [channel],
+        channel_ids: [index + 1],
       } as PricingModel)
     }
   }
@@ -106,7 +107,13 @@ describe('PricingSidebar 渠道排序', () => {
         onChannelChange={vi.fn()}
         onTagChange={vi.fn()}
         vendors={[]}
-        channels={[...CHANNEL_ORDER].reverse()}
+        channels={[...CHANNEL_ORDER]
+          .reverse()
+          .map((channel) => ({
+            id: CHANNEL_ORDER.indexOf(channel) + 1,
+            name: channel,
+            type: 0,
+          }))}
         models={models}
         facetModels={facetModels}
         hasActiveFilters={false}

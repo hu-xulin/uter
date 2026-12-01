@@ -133,7 +133,7 @@ export interface PricingToolbarProps {
   onChannelChange: (value: string) => void
   onTagChange: (value: string) => void
   vendors: PricingVendor[]
-  channels: string[]
+  channels: PricingChannel[]
   channelTypes?: Record<string, number>
   channelBrandings?: Record<string, PricingChannel>
   models: PricingModel[]

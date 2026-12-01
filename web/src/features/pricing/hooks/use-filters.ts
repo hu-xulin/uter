@@ -33,7 +33,7 @@ import {
   CONTEXT_SIZE_TAG_PATTERN,
 } from '../constants'
 import { buildFacetModels, filterAndSortModels } from '../lib/filters'
-import type { PricingModel, TokenUnit } from '../types'
+import type { PricingChannel, PricingModel, TokenUnit } from '../types'
 
 type FilterState = {
   search?: string
@@ -55,7 +55,24 @@ function normalizeViewMode(value: unknown): ViewMode {
   return VIEW_MODES.CARD
 }
 
-export function useFilters(models: PricingModel[]) {
+// Channel filter values are channel IDs. Legacy URLs/bookmarks may still carry
+// a display name; resolve it once catalogue metadata is available so the URL
+// parameter, facet counts and cache keys all use the stable identity.
+function resolveChannelValue(
+  value: string | undefined,
+  channels: PricingChannel[]
+): string | undefined {
+  if (!value || value === FILTER_ALL || /^\d+$/.test(value)) return value
+  const match = channels.find(
+    (channel) => channel.name === value && typeof channel.id === 'number'
+  )
+  return match ? String(match.id) : value
+}
+
+export function useFilters(
+  models: PricingModel[],
+  channelMetadata: PricingChannel[] = []
+) {
   const search = useSearch({ from: '/_public/pricing/' })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
@@ -77,11 +94,21 @@ export function useFilters(models: PricingModel[]) {
   const vendorFilter = filterState.vendor || FILTER_ALL
   // 默认渠道在目录中不存在（渠道尚未创建或被停用）时降级为「所有渠道」，
   // 避免访客看到空白列表；URL 显式指定的渠道不受影响。
-  const selectedChannel = filterState.channel || FILTER_ALL
+  const selectedChannel =
+    resolveChannelValue(filterState.channel, channelMetadata) || FILTER_ALL
+  const defaultChannelIDs = channelMetadata
+    .filter((channel) => channel.name === DEFAULT_CHANNEL_FILTER)
+    .map((channel) => String(channel.id))
+  const isDefaultChannel =
+    selectedChannel === DEFAULT_CHANNEL_FILTER ||
+    defaultChannelIDs.includes(selectedChannel)
+  const selectedChannelExists = /^\d+$/.test(selectedChannel)
+    ? models.some((model) =>
+        model.channel_ids?.includes(Number(selectedChannel))
+      )
+    : models.some((model) => model.channels?.includes(selectedChannel))
   const channelFilter =
-    selectedChannel === DEFAULT_CHANNEL_FILTER &&
-    models.length > 0 &&
-    !models.some((model) => model.channels?.includes(DEFAULT_CHANNEL_FILTER))
+    isDefaultChannel && models.length > 0 && !selectedChannelExists
       ? FILTER_ALL
       : selectedChannel
   const quotaTypeFilter = filterState.quotaType || QUOTA_TYPES.ALL

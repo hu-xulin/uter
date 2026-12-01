@@ -66,8 +66,8 @@ function renderSidebar(
       onChannelChange={vi.fn()}
       onTagChange={vi.fn()}
       vendors={[]}
-      channels={['Claude-Basic']}
-      channelTypes={{ 'Claude-Basic': 64 }}
+      channels={[{ id: 1, name: 'Claude-Basic', type: 64 }]}
+      channelTypes={{ '1': 64 }}
       channelBrandings={channelBrandings}
       models={models}
       facetModels={facetModels}

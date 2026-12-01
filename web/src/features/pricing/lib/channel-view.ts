@@ -34,9 +34,40 @@ function positiveRatio(value: number | undefined): value is number {
 }
 
 /**
+ * Find one channel's price by its stable ID. The ID-keyed map is the primary
+ * contract; the full-identity map is the fallback for a channel that serves
+ * several regions/deployments, where a single channel ID has several rows.
+ */
+function findPriceByChannelID(
+  model: PricingModel,
+  channelID: string
+): PricingChannelPrice | undefined {
+  const direct = model.channel_prices_by_id?.[channelID]
+  if (direct) return direct
+  const identities = model.channel_prices_by_identity
+  if (!identities) return undefined
+  const prefix = `${channelID}|`
+  const key = Object.keys(identities).find((candidate) =>
+    candidate.startsWith(prefix)
+  )
+  return key ? identities[key] : undefined
+}
+
+function resolveNumericChannelID(
+  channelFilter: string,
+  channelIdByName?: Record<string, number>
+): string | undefined {
+  if (/^\d+$/.test(channelFilter)) return channelFilter
+  const mapped = channelIdByName?.[channelFilter]
+  return mapped === undefined ? undefined : String(mapped)
+}
+
+/**
  * Select the price shown for one channel filter. The model list keeps the
- * cheapest channel price for the all-channels view; a specific channel must
- * show its own configured price and official basis instead.
+ * cheapest comparable channel price for the all-channels view; a specific
+ * channel must show its own configured price and official basis instead.
+ * `channelFilter` is a channel ID for new clients; legacy name values and the
+ * optional name map are kept only as fallback for older payloads/bookmarks.
  */
 export function applyChannelView(
   models: PricingModel[],
@@ -48,16 +79,16 @@ export function applyChannelView(
   if (channelFilter === allChannels) {
     return { models, officialPrices: officialPrices ?? {} }
   }
+  const numericID = resolveNumericChannelID(channelFilter, channelIdByName)
   const official: OfficialPrices = { ...officialPrices }
   const viewed = models.map((model) => {
-    // Stable identity first: display names are mutable and non-unique, so the
-    // legacy name-keyed map can bind another channel's price to this filter.
-    // Old payloads without channel_prices_by_id fall back to the name map.
-    const selectedID = channelIdByName?.[channelFilter]
-    const byID = selectedID === undefined ? undefined : model.channel_prices_by_id?.[String(selectedID)]
-    const channelPrice = byID ?? model.channel_prices?.[channelFilter]
+    const byID = numericID
+      ? findPriceByChannelID(model, numericID)
+      : undefined
+    const legacyName = numericID ? byID?.name : channelFilter
+    const channelPrice = byID ?? model.channel_prices?.[legacyName ?? channelFilter]
     if (!channelPrice) {
-      if (model.channels?.includes(channelFilter)) {
+      if (model.channels?.includes(legacyName ?? channelFilter)) {
         return { ...model, channel_pricing_status: 'missing' }
       }
       return model
@@ -88,6 +119,7 @@ function applyChannelPrice(
   const merged = { ...model }
   if (merged.channel_prices) delete merged.channel_prices
   if (price.status) merged.channel_pricing_status = price.status
+  if (price.comparison_scope) merged.price_comparison_scope = price.comparison_scope
 
   // official_only / needs_review rows carry no billable price. Keep the
   // catalogue price untouched and only surface the review status/basis.

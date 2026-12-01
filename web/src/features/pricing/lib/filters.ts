@@ -70,13 +70,21 @@ export function filterByVendor(
 }
 
 /**
- * Filter models by the enabled channel that serves them (管理-渠道的展示名).
+ * Filter models by the enabled channel that serves them. New clients pass a
+ * numeric channel ID; names remain only as a fallback for older bookmarks and
+ * payloads that predate `channel_ids`.
  */
 export function filterByChannel(
   models: PricingModel[],
   channel: string
 ): PricingModel[] {
   if (channel === FILTER_ALL) return models
+  if (/^\d+$/.test(channel)) {
+    const id = Number(channel)
+    return models.filter(
+      (m) => m.channel_ids?.includes(id) ?? m.channels?.includes(channel)
+    )
+  }
   return models.filter((m) => m.channels?.includes(channel))
 }
 

@@ -60,7 +60,10 @@ function toolbarProps(): PricingToolbarProps {
     onChannelChange: vi.fn(),
     onTagChange: vi.fn(),
     vendors: [],
-    channels: ['优特渠道', '聚合渠道'],
+    channels: [
+      { id: 1, name: '优特渠道', type: 0 },
+      { id: 2, name: '聚合渠道', type: 0 },
+    ],
     models: [],
     facetModels: facetsOf([]),
     hasActiveFilters: false,
@@ -212,7 +215,7 @@ describe('pricing controls', () => {
           '代理渠道',
           '内部渠道',
           '测试渠道',
-        ]}
+        ].map((name, index) => ({ id: index + 1, name, type: 0 }))}
         vendors={[
           { id: 1, name: 'Vendor A' },
           { id: 2, name: 'Vendor B' },
@@ -433,11 +436,11 @@ describe('pricing controls', () => {
     expect(dialog).toHaveAttribute('data-side', 'left')
     expect(within(dialog).getByRole('button', { name: 'Reset' })).toBeDisabled()
     await user.click(within(dialog).getByRole('button', { name: /聚合渠道/ }))
-    expect(props.onChannelChange).toHaveBeenCalledWith('聚合渠道')
+    expect(props.onChannelChange).toHaveBeenCalledWith('2')
     rerender(
       <PricingToolbar
         {...props}
-        channelFilter='聚合渠道'
+        channelFilter='2'
         hasActiveFilters
         activeFilterCount={1}
       />
@@ -543,7 +546,11 @@ describe('pricing controls', () => {
     render(
       <PricingSidebar
         {...props}
-        channels={['优特渠道', '阿里百炼', '未知渠道']}
+        channels={['优特渠道', '阿里百炼', '未知渠道'].map((name, index) => ({
+          id: index + 1,
+          name,
+          type: 0,
+        }))}
         vendors={[]}
         models={[base]}
         facetModels={facetsOf([base])}

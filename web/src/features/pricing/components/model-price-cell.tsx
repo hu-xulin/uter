@@ -386,6 +386,9 @@ export function ModelPriceCell(props: {
       caption = `${currencyLabel} / ${t('request')}`
     }
   }
+  if (props.model.price_comparison_scope) {
+    caption += ` · ${props.model.price_comparison_scope}`
+  }
   const officialByVar = options.officialPricesByVariable
   const hasPresetOfficial =
     Boolean(officialByVar) &&

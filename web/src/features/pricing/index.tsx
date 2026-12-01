@@ -97,20 +97,10 @@ export function Pricing() {
     activeFilterCount,
     clearFilters,
     clearSearch,
-  } = useFilters(models || [])
+  } = useFilters(models || [], channelMetadata || [])
 
-  // 稳定渠道身份：展示名可变且不唯一，定价按渠道 ID 绑定才不会在改名或
-  // 删后重建时串价。同名渠道以目录中最后一个为准（与后端 channel ID 视图
-  // 的冲突解决保持一致）。
-  const channelIdByName = useMemo(
-    () =>
-      Object.fromEntries(
-        (channelMetadata ?? [])
-          .filter((channel) => typeof channel.id === 'number')
-          .map((channel) => [channel.name, channel.id as number])
-      ) as Record<string, number>,
-    [channelMetadata]
-  )
+  // 稳定渠道身份：目录的 channel_id/channel_ids 是权威，展示名只做标签。
+  // 同名渠道因此可以各自独立筛选；旧 payload 没有 ID 时仍按名称回退。
 
   // When a channel filter is active, show that channel's configured sale
   // price and official basis instead of the cheapest price across channels.
@@ -121,14 +111,13 @@ export function Pricing() {
       filteredModels,
       channelFilter,
       officialPrices,
-      FILTER_ALL,
-      channelIdByName
+      FILTER_ALL
     )
     return {
       ...view,
       models: sortModels(view.models, sortBy, view.officialPrices, FILTER_ALL),
     }
-  }, [filteredModels, channelFilter, officialPrices, sortBy, channelIdByName])
+  }, [filteredModels, channelFilter, officialPrices, sortBy])
 
   const handleModelClick = useCallback((modelName: string) => {
     setSelectedModelName(modelName)
@@ -144,32 +133,41 @@ export function Pricing() {
     [channelView.models, selectedModelName]
   )
 
-  // 渠道筛选的可选值来自目录里每个模型实际承载的启用渠道（管理-渠道的
-  // name），只保留能在当前目录命中的渠道，避免出现点了必然为空的选项。
+  // 渠道筛选的可选值来自目录里每个模型实际承载的启用渠道；value 用 ID，
+  // label 用名称。图标与 branding 也按 ID 索引，同名渠道不会互相覆盖。
   const channelTypes = useMemo(
     () =>
       Object.fromEntries(
-        (channelMetadata ?? []).map((channel) => [channel.name, channel.type])
+        (channelMetadata ?? [])
+          .filter((channel) => typeof channel.id === 'number')
+          .map((channel) => [String(channel.id), channel.type])
       ) as Record<string, number>,
     [channelMetadata]
   )
 
-  // 渠道自定义 logo（branding 白名单）按展示名索引，供侧栏优先于类型图标渲染。
   const channelBrandings = useMemo(
     () =>
       Object.fromEntries(
-        (channelMetadata ?? []).map((channel) => [channel.name, channel])
-      ),
+        (channelMetadata ?? [])
+          .filter((channel) => typeof channel.id === 'number')
+          .map((channel) => [String(channel.id), channel])
+      ) as Record<string, (typeof channelMetadata)[number]>,
     [channelMetadata]
   )
 
   const availableChannels = useMemo(() => {
-    const seen = new Set<string>()
+    const seenNames = new Set<string>()
+    const seenIDs = new Set<number>()
     for (const model of models || []) {
-      for (const channel of model.channels ?? []) seen.add(channel)
+      for (const channel of model.channels ?? []) seenNames.add(channel)
+      for (const channel of model.channel_ids ?? []) seenIDs.add(channel)
     }
-    return [...seen]
-  }, [models])
+    return (channelMetadata ?? []).filter(
+      (channel) =>
+        typeof channel.id === 'number' &&
+        (seenNames.has(channel.name) || seenIDs.has(channel.id))
+    )
+  }, [models, channelMetadata])
 
   const handleClearAll = useCallback(() => {
     clearFilters()

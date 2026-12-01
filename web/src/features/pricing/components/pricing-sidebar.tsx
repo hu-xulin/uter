@@ -85,11 +85,11 @@ export interface PricingSidebarProps {
   onChannelChange: (value: string) => void
   onTagChange: (value: string) => void
   vendors: PricingVendor[]
-  /** 可筛选的渠道展示名（来自管理-渠道，已由目录数据过滤）。 */
-  channels: string[]
-  /** 渠道名 → 渠道类型，用于复用创建渠道时的 ChannelTypeLogo。 */
+  /** 可筛选的渠道（来自管理-渠道）；筛选 value 用 ID，label 用名称。 */
+  channels: PricingChannel[]
+  /** 渠道 ID → 渠道类型，用于复用创建渠道时的 ChannelTypeLogo。 */
   channelTypes?: Record<string, number>
-  /** 渠道名 → branding 白名单，自定义 logo 优先于 ChannelTypeLogo。 */
+  /** 渠道 ID → branding 白名单，自定义 logo 优先于 ChannelTypeLogo。 */
   channelBrandings?: Record<string, PricingChannel>
   models: PricingModel[]
   facetModels: PricingFacetModels
@@ -103,6 +103,14 @@ function countBy(
   predicate: (model: PricingModel) => boolean
 ): number {
   return models.reduce((count, model) => count + (predicate(model) ? 1 : 0), 0)
+}
+
+// Stable filter value. Legacy payloads without an ID keep their name as the
+// value; new payloads always bind to the channel ID.
+function channelValue(channel: PricingChannel): string {
+  return typeof channel.id === 'number' && channel.id > 0
+    ? String(channel.id)
+    : channel.name
 }
 
 function FilterChip(props: FilterChipProps) {
@@ -291,20 +299,39 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
       channel,
       count: countBy(
         props.facetModels.channel,
-        (model) => model.channels?.includes(channel) ?? false
+        (model) =>
+          (typeof channel.id === 'number' &&
+            model.channel_ids?.includes(channel.id)) ||
+          model.channels?.includes(channel.name) ||
+          false
       ),
     }))
     .filter(
-      ({ channel, count }) => count > 0 || channel === props.channelFilter
+      ({ channel, count }) =>
+        count > 0 || channelValue(channel) === props.channelFilter
     )
   if (
     props.channelFilter !== FILTER_ALL &&
-    !knownChannelCounts.some(({ channel }) => channel === props.channelFilter)
+    !knownChannelCounts.some(
+      ({ channel }) => channelValue(channel) === props.channelFilter
+    )
   ) {
-    knownChannelCounts.push({ channel: props.channelFilter, count: 0 })
+    const numericID = Number(props.channelFilter)
+    knownChannelCounts.push({
+      channel:
+        Number.isInteger(numericID) && numericID > 0
+          ? { id: numericID, name: props.channelFilter, type: 0 }
+          : { name: props.channelFilter, type: 0 },
+      count: 0,
+    })
   }
   const channelCounts = knownChannelCounts.sort((a, b) =>
-    comparePinnedChannelOrder(a.channel, a.count, b.channel, b.count)
+    comparePinnedChannelOrder(
+      a.channel.name,
+      a.count,
+      b.channel.name,
+      b.count
+    )
   )
   // 每个渠道都带一枚标识：优特/内部渠道用品牌 Logo，聚合渠道用合并图标；
   // 其余渠道按它承载模型的供应商图标推断（同名渠道取出现最多的供应商），
@@ -327,10 +354,12 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
       />
     ),
   }
-  const channelMarkOf = (channel: string): ReactNode => {
+  const channelMarkOf = (channel: PricingChannel): ReactNode => {
+    const value = channelValue(channel)
     // 渠道自定义 logo（branding 白名单）优先于类型图标：与渠道列表页一致，
     // 暗色模式优先 logo_dark，缺失时回退 logo。data URL 与 http(s) URL 均支持。
-    const branding = props.channelBrandings?.[channel]
+    const branding =
+      props.channelBrandings?.[value] ?? props.channelBrandings?.[channel.name]
     const customLogo = branding
       ? (isDark
           ? branding.logo_dark?.trim() || branding.logo?.trim()
@@ -345,13 +374,14 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
         />
       )
     }
-    const channelType = props.channelTypes?.[channel]
+    const channelType =
+      props.channelTypes?.[value] ?? props.channelTypes?.[channel.name]
     if (channelType !== undefined) {
       return <ChannelTypeLogo type={channelType} size={14} />
     }
-    const fixed = channelMarks[channel]
+    const fixed = channelMarks[channel.name]
     if (fixed) return fixed
-    const topVendorIcon = channelVendorIcons.get(channel)
+    const topVendorIcon = channelVendorIcons.get(channel.name)
     return topVendorIcon ? (
       getLobeIcon(topVendorIcon, 16)
     ) : (
@@ -365,8 +395,8 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
       count: props.channels.length,
     },
     ...channelCounts.map(({ channel, count }) => ({
-      value: channel,
-      label: channel,
+      value: channelValue(channel),
+      label: channel.name,
       count,
       icon: channelMarkOf(channel),
     })),

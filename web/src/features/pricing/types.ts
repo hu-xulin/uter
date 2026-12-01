@@ -96,6 +96,11 @@ export type PricingChannelPrice = {
   official_per_second_usd?: number
   /** Every official tier with its own label and USD, for per-tier rendering. */
   official_tiers?: PricingOfficialTier[]
+  /** Upstream identity of this price row; required for same-ID multi-region channels. */
+  region?: string
+  deployment_id?: string
+  /** Currency/unit/dimension/tier/region/deployment of the displayed amount. */
+  comparison_scope?: string
   quota_type: number
 }
 
@@ -128,8 +133,12 @@ export type PricingModel = {
   audio_ratio?: number | null
   audio_completion_ratio?: number | null
   enable_groups: string[]
-  /** 承载该模型的启用渠道展示名（管理-渠道的 name），用于定价页按渠道筛选。 */
+  /** 承载该模型的启用渠道展示名（管理-渠道的 name，旧契约）。 */
   channels?: string[]
+  /** Stable channel IDs of the same enabled channels; authoritative for filtering. */
+  channel_ids?: number[]
+  /** Currency/unit/dimension scope of the displayed lowest comparable price. */
+  price_comparison_scope?: string
   tags?: string
   /**
    * API-reference capability group (audio/chat/completions/embeddings/image/
@@ -155,6 +164,8 @@ export type PricingModel = {
   channel_prices?: Record<string, PricingChannelPrice>
   /** Per-channel configured sale prices keyed by stable channel ID. */
   channel_prices_by_id?: Record<string, PricingChannelPrice>
+  /** Full upstream identity (ID|provider|region|deployment) keyed sale prices. */
+  channel_prices_by_identity?: Record<string, PricingChannelPrice>
   /** When the selected channel has a price row that is not billable. */
   channel_pricing_status?: string
   /**
