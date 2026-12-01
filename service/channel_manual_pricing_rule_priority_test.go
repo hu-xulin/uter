@@ -111,7 +111,8 @@ func TestRepriceChangedChannelUsesManualRuleNotHiddenSchedule(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	updated := repriceChangedChannel(1262, []string{"model-a"}, hidden)
+	updated, err := repriceChangedChannel(1262, []string{"model-a"}, hidden)
+	require.NoError(t, err)
 	require.Equal(t, 1, updated)
 
 	rows, err := model.ListChannelModelPricing(1262)

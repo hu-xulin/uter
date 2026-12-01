@@ -279,7 +279,33 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				continue
 			}
 			before := channelOfficialPriceSnapshot(channel.Id)
-			written, recordErr := model.UpsertChannelOfficialPricing(BailianPricingRecords(catalog, channel.GetModels()))
+			records := BailianPricingRecords(catalog, channel.GetModels())
+			// Second verification: re-fetch the Bailian catalog and its official
+			// help-center page in a fresh context, then compare both official and
+			// channel prices before anything is persisted.
+			verified := VerifyAndFilterPricingRecords(context.Background(), channel.Id, records,
+				func(vctx context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+					// Force a fresh help-center page so the official-price half
+					// of the comparison is really against the website, not the
+					// same TTL snapshot that produced the row under test.
+					resetBailianOfficialPricingPageCache()
+					fresh, err := FetchBailianCatalog(vctx, channel.GetBaseURL(), strings.TrimSpace(key))
+					if err != nil {
+						return nil, err
+					}
+					fresh.ChannelID = channel.Id
+					fresh.Region = BailianRegionOf(channel.GetBaseURL())
+					if err := ApplyBailianOfficialPricingPage(vctx, fresh); err != nil {
+						return nil, err
+					}
+					fresh.ReferencePrice = NormalizeBailianPrices(fresh)
+					return BailianPricingRecords(fresh, channel.GetModels()), nil
+				})
+			if len(verified) == 0 && len(records) > 0 {
+				fail(fmt.Errorf("all %d Bailian price records failed second verification; nothing written", len(records)))
+				continue
+			}
+			written, recordErr := model.UpsertChannelOfficialPricing(verified)
 			if recordErr != nil {
 				fail(recordErr)
 				continue
@@ -298,8 +324,13 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 			// computed by the panel rule through the shared entry point.
 			after := channelOfficialPriceSnapshot(channel.Id)
 			changed := channelOfficialPriceChanged(before, after, channel.GetModels())
-			repriced := repriceChangedChannel(channel.Id, changed, item.schedule)
+			repriced, repriceErr := repriceChangedChannel(channel.Id, changed, item.schedule)
 			status.Repriced += repriced
+			if repriceErr != nil {
+				fail(repriceErr)
+				AutoVerifyChannelPricing(channel.Id)
+				continue
+			}
 			AutoVerifyChannelPricing(channel.Id)
 			summary, _ := common.Marshal(map[string]any{
 				"models": len(catalog.Models), "written": written,

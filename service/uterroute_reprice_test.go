@@ -69,7 +69,8 @@ func TestUterRouteRepriceChangedChannelRespectsManualPrice(t *testing.T) {
 		ApplyOnSync: true, Basis: BatchPricingBasisOfficial,
 		Mode: BatchPricingModeDiscount, Value: 0.5,
 	}
-	updated := repriceChangedChannel(1, []string{"model-a", "model-b"}, schedule)
+	updated, err := repriceChangedChannel(1, []string{"model-a", "model-b"}, schedule)
+	require.NoError(t, err)
 	require.Equal(t, 2, updated, "both auto-priced models must be repriced")
 
 	rows, err := model.ListChannelModelPricing(1)
@@ -96,7 +97,8 @@ func TestUterRouteRepriceChangedChannelRespectsManualPrice(t *testing.T) {
 			manualPrice = row.InternalPricing
 		}
 	}
-	updated = repriceChangedChannel(1, []string{"model-a", "model-b"}, schedule)
+	updated, err = repriceChangedChannel(1, []string{"model-a", "model-b"}, schedule)
+	require.NoError(t, err)
 	require.Equal(t, 1, updated, "only the non-manual model should be repriced")
 	afterRows, err := model.ListChannelModelPricing(1)
 	require.NoError(t, err)
@@ -113,14 +115,71 @@ func TestUterRouteRepriceNoOpWithoutRule(t *testing.T) {
 		batchOfficialRecord(1, "model-a"),
 	})
 	require.NoError(t, err)
-	require.Equal(t, 0, repriceChangedChannel(1, []string{"model-a"}, ChannelPricingSchedule{}))
-	require.Equal(t, 0, repriceChangedChannel(1, []string{"model-a"}, ChannelPricingSchedule{ApplyOnSync: true}))
-	require.Equal(t, 0, repriceChangedChannel(1, []string{"model-a"}, ChannelPricingSchedule{
-		ApplyOnSync: true, Mode: BatchPricingModeNone,
-	}))
-	require.Equal(t, 0, repriceChangedChannel(1, nil, ChannelPricingSchedule{
-		ApplyOnSync: true, Mode: BatchPricingModeDiscount, Value: 0.5,
-	}))
+	for _, tc := range []struct {
+		name     string
+		changed  []string
+		schedule ChannelPricingSchedule
+	}{
+		{"disabled schedule", []string{"model-a"}, ChannelPricingSchedule{}},
+		{"apply on sync off", []string{"model-a"}, ChannelPricingSchedule{ApplyOnSync: true}},
+		{"mode none", []string{"model-a"}, ChannelPricingSchedule{ApplyOnSync: true, Mode: BatchPricingModeNone}},
+		{"no changed models", nil, ChannelPricingSchedule{ApplyOnSync: true, Mode: BatchPricingModeDiscount, Value: 0.5}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			updated, err := repriceChangedChannel(1, tc.changed, tc.schedule)
+			require.NoError(t, err)
+			require.Equal(t, 0, updated)
+		})
+	}
 }
 
 func floatPtrForTest(v float64) *float64 { return &v }
+
+// TestScheduledRepriceFailuresSeparatesExpectedSkips 固定自动更新失败判定：
+// 手填价保护、规则不适用属于正常 no-op；写入失败与版本冲突必须让调用方
+// 感知，否则同步水位会推进，错误价将永久停留在旧值上。
+func TestScheduledRepriceFailuresSeparatesExpectedSkips(t *testing.T) {
+	cases := []struct {
+		name       string
+		result     BatchPricingResult
+		wantCount  int
+		wantDetail []string
+	}{
+		{
+			name: "只有正常跳过",
+			result: BatchPricingResult{Skipped: []BatchPricingSkipped{
+				{ModelName: "model-a", Reason: "manual model price preserved"},
+				{ModelName: "model-b", Reason: "official basis unavailable"},
+			}},
+			wantCount: 0,
+		},
+		{
+			name: "写入失败必须计数",
+			result: BatchPricingResult{Skipped: []BatchPricingSkipped{
+				{ModelName: "model-a", Reason: "manual model price preserved"},
+				{ModelName: "model-b", Reason: "database is locked", Failure: true},
+			}},
+			wantCount:  1,
+			wantDetail: []string{"model-b: database is locked"},
+		},
+		{
+			name: "版本冲突必须计数",
+			result: BatchPricingResult{
+				Conflicts: []string{"model-a|provider||"},
+				Skipped: []BatchPricingSkipped{
+					{ModelName: "model-a", Reason: "price changed after preview; re-run the preview", Failure: true},
+				},
+			},
+			wantCount:  2,
+			wantDetail: []string{"model-a|provider||", "model-a: price changed after preview; re-run the preview"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			count, details := scheduledRepriceFailures(&tc.result)
+			require.Equal(t, tc.wantCount, count)
+			require.Equal(t, tc.wantDetail, details)
+		})
+	}
+}

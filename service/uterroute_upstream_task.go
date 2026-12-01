@@ -295,6 +295,31 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			// price. The reprice step below remains the authoritative writer
 			// for channels whose official/channel price actually changed.
 			before := channelOfficialPriceSnapshot(channel.Id)
+			// Second verification before any price is persisted: re-fetch the
+			// upstream in a brand-new context so operation-level caches cannot
+			// return the very snapshot we are trying to verify. Both official and
+			// channel prices must agree across the two independent fetches; a
+			// rejected row never reaches the sale-price path.
+			verified := VerifyAndFilterPricingRecords(context.Background(), channel.Id, records,
+				func(vctx context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+					fresh, err := FetchUterRouteUpstream(vctx, channel.GetBaseURL())
+					if err != nil {
+						return nil, err
+					}
+					return UterRouteChannelPricingRecordsWithMapping(
+						fresh, channel.Id, manualModels,
+						GetUterRouteDiscountGroup(channel.Id), channel.GetModelMapping(),
+					)
+				})
+			if len(verified) == 0 && len(records) > 0 {
+				verifyErr := errors.New("all Uter Route price records failed second verification; nothing written")
+				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, verifyErr))
+				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), 0, 0, 0, "", verifyErr, model.ChannelSyncTypePrices)
+				advanceUterRouteChannelSyncState(&state, false, now)
+				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
+				continue
+			}
+			records = verified
 			count, upsertErr := model.UpsertChannelOfficialPricing(records)
 			if upsertErr != nil {
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, upsertErr))
@@ -333,8 +358,16 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			if driftReviews > 0 {
 				status.Reviews += driftReviews
 			}
-			repriced := repriceChangedChannel(channel.Id, changed, due.schedule)
+			repriced, repriceErr := repriceChangedChannel(channel.Id, changed, due.schedule)
 			status.Repriced += repriced
+			if repriceErr != nil {
+				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, repriceErr))
+				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, repriced, driftReviews, "", repriceErr, model.ChannelSyncTypePrices)
+				AutoVerifyChannelPricing(channel.Id)
+				advanceUterRouteChannelSyncState(&state, false, now)
+				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
+				continue
+			}
 			RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, repriced, driftReviews, "", nil, model.ChannelSyncTypePrices)
 			AutoVerifyChannelPricing(channel.Id)
 			if due.officialDue {
@@ -494,28 +527,59 @@ func channelOfficialPriceChanged(
 // repriceChangedChannel applies the channel's configured batch pricing rule to
 // the models whose official/channel price changed. It never overwrites a
 // hand-edited price (OverwriteManual stays false) and is a no-op when no rule
-// is configured or ApplyOnSync is off. Returns the number of rows repriced.
-func repriceChangedChannel(channelID int, changed []string, schedule ChannelPricingSchedule) int {
+// is configured or ApplyOnSync is off.
+//
+// A partial write is a FAILURE, not a success: skipped/conflicted rows keep
+// stale prices. The caller must see the error so it does not advance the sync
+// watermark and strand those models on the old price forever.
+func repriceChangedChannel(channelID int, changed []string, schedule ChannelPricingSchedule) (int, error) {
 	if len(changed) == 0 || !schedule.ApplyOnSync {
-		return 0
+		return 0, nil
 	}
 	// A model escalated to a human pricing review (drift above threshold,
 	// manual mode) must not be silently repriced before that human decides.
 	changed = excludeModelsAwaitingReview(changed, ListChannelPricingReviews(channelID))
 	if len(changed) == 0 {
-		return 0
+		return 0, nil
 	}
 	options := ScheduledBatchPricingOptions(channelID, changed, schedule)
 	mode := strings.TrimSpace(options.Mode)
 	if mode == "" || mode == BatchPricingModeNone {
-		return 0
+		return 0, nil
 	}
 	result, err := ApplyChannelBatchPricingWithOptions(channelID, options)
 	if err != nil {
 		common.SysError(common.LogText("apply scheduled pricing after upstream sync failed: channel_id=%d error=%v", channelID, err))
-		return 0
+		return 0, err
 	}
-	return result.Updated
+	failures, details := scheduledRepriceFailures(result)
+	if failures > 0 {
+		return result.Updated, fmt.Errorf(
+			"scheduled pricing partially failed: %d/%d rows repriced, %d real failures: %s",
+			result.Updated, len(changed), failures, strings.Join(details, "; "),
+		)
+	}
+	return result.Updated, nil
+}
+
+// scheduledRepriceFailures separates real write failures from legitimate
+// no-ops. Kept pure so the failure contract is testable without a DB.
+func scheduledRepriceFailures(result *BatchPricingResult) (int, []string) {
+	if result == nil {
+		return 0, nil
+	}
+	failures := len(result.Conflicts)
+	details := append([]string(nil), result.Conflicts...)
+	for _, skipped := range result.Skipped {
+		if !skipped.Failure {
+			// Expected skips (hand-edited price, unsupported rule, absent
+			// reference price) are legitimate no-ops, not a failed sync.
+			continue
+		}
+		failures++
+		details = append(details, skipped.ModelName+": "+skipped.Reason)
+	}
+	return failures, details
 }
 
 // mergeChannelModelNames returns upstream models the channel does not list

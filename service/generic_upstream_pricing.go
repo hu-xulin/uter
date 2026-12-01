@@ -809,7 +809,21 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		if err != nil {
 			return 0, models, err
 		}
-		written, err := model.UpsertChannelOfficialPricing(records)
+		verified := VerifyAndFilterPricingRecords(context.Background(), channel.Id, records,
+			func(vctx context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+				fresh, err := FetchUterRouteUpstream(vctx, channel.GetBaseURL())
+				if err != nil {
+					return nil, err
+				}
+				return UterRouteChannelPricingRecordsWithMapping(
+					fresh, channel.Id, channel.GetModels(),
+					GetUterRouteDiscountGroup(channel.Id), channel.GetModelMapping(),
+				)
+			})
+		if len(verified) == 0 && len(records) > 0 {
+			return 0, models, errors.New("all Uter Route price records failed second verification; nothing written")
+		}
+		written, err := model.UpsertChannelOfficialPricing(verified)
 		if err != nil {
 			return written, models, err
 		}
@@ -871,11 +885,45 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 			}
 		}
 	}
-	written, err := model.UpsertChannelOfficialPricing(records)
+	// Second verification before persisting: re-fetch the upstream document in
+	// a fresh context and rebuild the same records, then compare the official
+	// and channel prices row by row. A mismatched row is dropped so it can
+	// never be turned into a sale price by the scheduled rule.
+	verified := VerifyAndFilterPricingRecords(context.Background(), channel.Id, records,
+		func(vctx context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+			fresh, err := FetchGenericUpstreamPricing(vctx, channel.GetBaseURL(), channel.GetKeys())
+			if err != nil {
+				return nil, err
+			}
+			var freshRecords []model.ChannelOfficialPricingRecord
+			if deriveSalePrice {
+				freshRecords = GenericChannelPricingRecordsWithQuota(
+					channel.Id, channel.GetModels(), fresh.Data, time.Now().UTC(),
+					genericQuotaPerUnit(GenericPricingEntry{}, fresh),
+				)
+			} else {
+				freshRecords = GenericOfficialPricingRecords(
+					channel.Id, channel.GetModels(), fresh.Data, time.Now().UTC(),
+					genericQuotaPerUnit(GenericPricingEntry{}, fresh),
+				)
+			}
+			if group := GetGenericUpstreamBillingGroup(channel.Id); group != "" {
+				if ratio := fresh.GroupRatio[group]; ratio > 0 && ratio != 1 {
+					for i := range freshRecords {
+						applyGroupRatioToRecord(&freshRecords[i], group, ratio)
+					}
+				}
+			}
+			return freshRecords, nil
+		})
+	if len(verified) == 0 && len(records) > 0 {
+		return 0, models, errors.New("all generic price records failed second verification; nothing written")
+	}
+	written, err := model.UpsertChannelOfficialPricing(verified)
 	if err != nil {
 		return written, models, err
 	}
-	applyGenericGroupPurchaseCost(channel.Id, entries, records, channel.GetModelMapping(), 1)
+	applyGenericGroupPurchaseCost(channel.Id, entries, verified, channel.GetModelMapping(), 1)
 	// Model existence and price availability are separate: a callable model
 	// without a public price stays in the catalogue and must not be disabled
 	// just because it produced no price record.
@@ -1074,7 +1122,15 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			continue
 		}
 		changedModels := changedGenericModelNamesForChannel(changes, channel.GetModels())
-		applied := repriceChangedChannel(channel.Id, changedModels, schedule)
+		applied, repriceErr := repriceChangedChannel(channel.Id, changedModels, schedule)
+		if repriceErr != nil {
+			common.SysError(common.LogText("generic channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
+			recordGenericSyncFailure(channel.Id, now)
+			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, applied, 0, "", repriceErr, model.ChannelSyncTypePrices)
+			failures = append(failures, repriceErr)
+			AutoVerifyChannelPricing(channel.Id)
+			continue
+		}
 		clearGenericSyncFailure(channel.Id)
 		RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, applied, 0, "", nil, model.ChannelSyncTypePrices)
 		setGenericSyncState(channel.Id, now.Unix())

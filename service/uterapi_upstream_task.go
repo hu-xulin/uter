@@ -159,7 +159,14 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		} else {
 			applied := 0
 			changedModels := changedUterAPIModelNames(changes, channel.GetModels())
-			applied = repriceChangedChannel(channel.Id, changedModels, schedule)
+			applied, repriceErr := repriceChangedChannel(channel.Id, changedModels, schedule)
+			if repriceErr != nil {
+				common.SysError(common.LogText("Uter.api channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
+				recordUterAPISyncFailure(channel.Id, now)
+				RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, "", repriceErr, model.ChannelSyncTypePrices)
+				failures = append(failures, repriceErr)
+				continue
+			}
 			clearUterAPISyncFailure(channel.Id)
 			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, "", nil, model.ChannelSyncTypePrices)
 			setUterAPISyncState(channel.Id, now.Unix())

@@ -432,7 +432,69 @@ func syncUterAPIChannelPricing(
 	if err := applyUterAPICreditExchangeRate(records); err != nil {
 		return 0, discovered, ratio, groupName, err
 	}
-	written, err := model.UpsertChannelOfficialPricing(records)
+	// Second verification before any billable write: re-fetch the authorized
+	// Uter.api catalogue in a brand-new context (the caller may carry an
+	// operation-level cache holding the snapshot under test), rebuild the same
+	// rows including group ratio and credit exchange rate, then compare every
+	// official and channel price. A mismatched row is dropped and never becomes
+	// a sale price.
+	verified := VerifyAndFilterPricingRecords(context.Background(), channel.Id, records,
+		func(vctx context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+			// Use the side-effect-free fetch path. The refresh variant writes
+			// key-health state and observability events, which must not be
+			// duplicated by a verification probe. A refresh may legitimately
+			// run on a healthy key subset; probing with a degraded key would
+			// fail for auth reasons and look like a price mismatch.
+			verifyKeys := keys
+			if health := loadUterAPIKeyHealth(channel.Id); len(health) > 0 {
+				healthy := make([]string, 0, len(keys))
+				for _, key := range keys {
+					if state, ok := health[uterAPIKeyFingerprint(key)]; ok && state.Status == uterAPIKeyHealthy {
+						healthy = append(healthy, key)
+					}
+				}
+				if len(healthy) > 0 {
+					verifyKeys = healthy
+				}
+			}
+			freshPayloads, freshErr := fetchUterAPIPricingPayloads(vctx, channel.GetBaseURL(), verifyKeys)
+			if freshErr != nil {
+				return nil, freshErr
+			}
+			freshRatio, freshErr := validateUterAPIGroupConsistency(freshPayloads, group)
+			if freshErr != nil {
+				return nil, freshErr
+			}
+			freshAllowed := authorizedUterAPIModelSet(freshPayloads, group)
+			if len(freshPayloads) == 0 || freshPayloads[0] == nil {
+				return nil, errors.New("Uter.api verification returned no pricing payload")
+			}
+			freshAuthorized := make([]string, 0, len(authorizedServed))
+			for _, name := range authorizedServed {
+				if freshAllowed[upstreamName(name)] {
+					freshAuthorized = append(freshAuthorized, name)
+				}
+			}
+			fresh := GenericChannelPricingRecordsWithMapping(
+				channel.Id, freshAuthorized, freshPayloads[0].Data, now,
+				genericQuotaPerUnit(GenericPricingEntry{}, freshPayloads[0]),
+				deriveSalePrice, "uterapi", channel.GetModelMapping(),
+			)
+			if freshRatio != 1 {
+				for i := range fresh {
+					applyGroupRatioToRecord(&fresh[i], group, freshRatio)
+				}
+			}
+			if err := applyUterAPICreditExchangeRate(fresh); err != nil {
+				return nil, err
+			}
+			return fresh, nil
+		})
+	if len(verified) == 0 && len(records) > 0 {
+		return 0, discovered, ratio, groupName,
+			fmt.Errorf("all %d Uter.api price records failed second verification; nothing written", len(records))
+	}
+	written, err := model.UpsertChannelOfficialPricing(verified)
 	if err != nil {
 		return written, discovered, ratio, groupName, err
 	}

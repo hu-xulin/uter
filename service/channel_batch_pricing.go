@@ -137,6 +137,11 @@ type BatchPricingSkipped struct {
 	// is about one specific identity, so a multi-identity model stays traceable.
 	Identity string `json:"identity,omitempty"`
 	Reason   string `json:"reason"`
+	// Failure marks a row that should have been written but could not be
+	// (version conflict or write error). Expected skips — hand-edited prices,
+	// unsupported rules, absent reference prices — stay false so a normal
+	// no-op is never mistaken for a failed sync.
+	Failure bool `json:"failure,omitempty"`
 }
 
 // BatchPricingResult is the preview/apply outcome.
@@ -1025,12 +1030,14 @@ func ApplyChannelBatchPricingWithOptions(
 					result.Conflicts = append(result.Conflicts, identityKey)
 					result.Skipped = append(result.Skipped, BatchPricingSkipped{
 						ModelName: write.row.ModelName, Identity: identityKey,
-						Reason: "price changed after preview; re-run the preview",
+						Reason: "price changed after preview; re-run the preview", Failure: true,
 					})
 					continue
 				}
 				if err != nil {
-					result.Skipped = append(result.Skipped, BatchPricingSkipped{ModelName: write.row.ModelName, Reason: err.Error()})
+					result.Skipped = append(result.Skipped, BatchPricingSkipped{
+						ModelName: write.row.ModelName, Reason: err.Error(), Failure: true,
+					})
 					continue
 				}
 				written++
@@ -1440,7 +1447,14 @@ func resolveBatchBasePrice(row model.ChannelModelPricing, basis string) (batchBa
 				return batchBasePrice{}, "absolute official price unavailable (ratio-only upstream)"
 			}
 			if uterRoute.ModelRatio != nil && *uterRoute.ModelRatio > 0 {
-				input := *uterRoute.ModelRatio * 2
+				// A ratio is defined against the instance's quota-per-unit, not a
+				// hard-coded 500000. Deriving it with a fixed multiplier silently
+				// produced a wrong sale price on deployments with a different
+				// quota basis. Refuse to guess when the basis is invalid.
+				if common.QuotaPerUnit <= 0 {
+					return batchBasePrice{}, "quota-per-unit basis is invalid; cannot derive price from ratio"
+				}
+				input := *uterRoute.ModelRatio * 1e6 / common.QuotaPerUnit
 				base := batchBasePrice{mode: model.ChannelPricingModePerMillionTokens, inputUSD: &input}
 				if uterRoute.CompletionRatio != nil && *uterRoute.CompletionRatio > 0 {
 					output := input * *uterRoute.CompletionRatio
@@ -1702,8 +1716,8 @@ func resolvePurchasePrimaryPrice(row model.ChannelModelPricing) *float64 {
 	if uterRoute.Unit == "per_second" || uterRoute.Unit == "per_minute" {
 		return uterRoute.ModelPrice
 	}
-	if uterRoute.ModelRatio != nil && *uterRoute.ModelRatio > 0 {
-		input := *uterRoute.ModelRatio * 2
+	if uterRoute.ModelRatio != nil && *uterRoute.ModelRatio > 0 && common.QuotaPerUnit > 0 {
+		input := *uterRoute.ModelRatio * 1e6 / common.QuotaPerUnit
 		return &input
 	}
 	return uterRoute.ModelPrice
