@@ -130,3 +130,46 @@ func TestRound2PricingVersionRequiresCompleteChecks(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "incomplete")
 }
+
+// R2-03d: a candidate prepared against an older base version must be rejected
+// when a newer version has since been activated. This is the stale-sync
+// overwrite guard: an old task returning late cannot clobber a newer price
+// version. CAS is opt-in via BaseVersion so legacy callers stay compatible.
+func TestRound2PricingVersionRejectsStaleBaseVersion(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 7
+
+	// First activation establishes v2 as active (base is empty = fresh channel).
+	first := &PricingVersionCandidate{
+		ChannelID: channelID,
+		Version:   "v2",
+		Records:   round2VersionRecords(t, channelID, "m-stale", "new"),
+		Checks:    round2PassingVersionChecks(),
+	}
+	require.NoError(t, ActivatePricingVersion(first))
+
+	// A stale candidate prepared when v1 was active returns late. Its base no
+	// longer matches the current active version (v2), so it must be refused.
+	stale := &PricingVersionCandidate{
+		ChannelID:   channelID,
+		Version:     "v3",
+		BaseVersion: "v1",
+		Records:     round2VersionRecords(t, channelID, "m-stale", "stale"),
+		Checks:      round2PassingVersionChecks(),
+	}
+	err := ActivatePricingVersion(stale)
+	require.Error(t, err)
+
+	state := LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	assert.Equal(t, "v2", state.ActiveVersion, "stale task must not advance the active version")
+
+	rows, err := model.ListChannelModelPricing(channelID)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Contains(t, rows[0].InternalPricing, `"new"`,
+		"stale task must not overwrite the newer price row")
+}

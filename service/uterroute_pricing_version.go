@@ -55,11 +55,44 @@ type PricingVersionCheck struct {
 
 // PricingVersionCandidate is a fully prepared, not yet active price version.
 type PricingVersionCandidate struct {
-	ChannelID  int                                  `json:"channel_id"`
-	Version    string                               `json:"version"`
-	Records    []model.ChannelOfficialPricingRecord `json:"records"`
-	Checks     []PricingVersionCheck                `json:"checks"`
-	PreparedAt int64                                `json:"prepared_at"`
+	ChannelID int    `json:"channel_id"`
+	Version   string `json:"version"`
+	// BaseVersion is the active version the candidate was prepared against.
+	// When non-empty, activation is a compare-and-swap: it succeeds only if the
+	// durable active version is still BaseVersion at commit time. This prevents
+	// a stale sync task that returns late from overwriting a newer price version.
+	// Empty keeps legacy behavior for callers that do not track a base version.
+	BaseVersion string                               `json:"base_version,omitempty"`
+	Records     []model.ChannelOfficialPricingRecord `json:"records"`
+	Checks      []PricingVersionCheck                `json:"checks"`
+	PreparedAt  int64                                `json:"prepared_at"`
+}
+
+// ErrPricingVersionConflict signals that the durable active version changed
+// after this candidate was prepared (a concurrent sync committed a newer one).
+var ErrPricingVersionConflict = errors.New("pricing version conflict: active version changed since prepare")
+
+// durableActiveVersion reads the committed active version from the option table
+// inside the caller's transaction. Unlike LoadPricingVersionState (which reads
+// the in-memory OptionMap), this observes other tasks' committed writes, so it
+// is the correct source of truth for a compare-and-swap.
+func durableActiveVersion(tx *gorm.DB, channelID int) (string, error) {
+	var option model.Option
+	err := tx.Where("key = ?", pricingVersionStateKey(channelID)).First(&option).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	var state PricingVersionState
+	if err := common.Unmarshal([]byte(strings.TrimSpace(option.Value)), &state); err != nil {
+		return "", err
+	}
+	if state.Status != PricingVersionStateActive {
+		return "", nil
+	}
+	return state.ActiveVersion, nil
 }
 
 // PricingVersionState is the durable, recoverable commit record for a channel.
@@ -191,13 +224,31 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		return err
 	}
 	err = model.DB.Transaction(func(tx *gorm.DB) error {
+		// Compare-and-swap against the durable active version. A stale task that
+		// prepared against an older base must not overwrite a newer committed
+		// version, even if it reaches the transaction after the newer one.
+		if base := strings.TrimSpace(candidate.BaseVersion); base != "" {
+			durable, err := durableActiveVersion(tx, candidate.ChannelID)
+			if err != nil {
+				return err
+			}
+			if durable != base {
+				return fmt.Errorf("%w: base=%s durable=%s", ErrPricingVersionConflict, base, durable)
+			}
+		}
 		if _, err := model.UpsertChannelOfficialPricingInTx(tx, candidate.Records); err != nil {
 			return err
 		}
 		return model.UpdateOptionInTx(tx, pricingVersionStateKey(candidate.ChannelID), string(stateRaw))
 	})
 	if err != nil {
-		markPricingVersionFailed(candidate, err)
+		// A CAS conflict is a normal concurrency outcome, not a failure of the
+		// channel's active version. Do NOT mark FAILED here: that would clear the
+		// ActiveVersion and make a healthy channel look versionless. The newer
+		// committed version stays active; only the stale candidate is rejected.
+		if !errors.Is(err, ErrPricingVersionConflict) {
+			markPricingVersionFailed(candidate, err)
+		}
 		return err
 	}
 	// Publish the committed state to memory only after the transaction succeeds.

@@ -161,12 +161,20 @@ func CommitUterRoutePricingVersion(
 	}
 
 	checks := buildVersionChecks(records, snapshot)
+	// Capture the active version this candidate is prepared against. ActivatePricingVersion
+	// uses it as a CAS base so a stale sync task returning late cannot overwrite a
+	// newer committed version. A nil/failed state means a fresh channel (base="").
+	baseVersion := ""
+	if active := LoadPricingVersionState(channelID); active != nil && active.Status == PricingVersionStateActive {
+		baseVersion = active.ActiveVersion
+	}
 	candidate := &PricingVersionCandidate{
-		ChannelID:  channelID,
-		Version:    snapshot.PricingVersion,
-		Records:    records,
-		Checks:     checks,
-		PreparedAt: common.GetTimestamp(),
+		ChannelID:   channelID,
+		Version:     snapshot.PricingVersion,
+		BaseVersion: baseVersion,
+		Records:     records,
+		Checks:      checks,
+		PreparedAt:  common.GetTimestamp(),
 	}
 	if strings.TrimSpace(candidate.Version) == "" {
 		candidate.Version = candidateVersionID(records)
