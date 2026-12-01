@@ -109,7 +109,7 @@ func TestLoadChannelInternalPricesIgnoresMalformedAndDisabledRows(t *testing.T) 
 		{Ability: Ability{ChannelId: 101, Model: "enabled-m", Enabled: true}, ChannelName: "启用渠道", ChannelStatus: common.ChannelStatusEnabled},
 		{Ability: Ability{ChannelId: 102, Model: "disabled-m", Enabled: true}, ChannelName: "禁用渠道", ChannelStatus: 0},
 	}
-	best, byChannel := loadChannelInternalPrices(abilities)
+	best, byChannel, _ := loadChannelInternalPrices(abilities)
 	require.Contains(t, best, "enabled-m", "enabled channel price must load")
 	require.NotContains(t, best, "disabled-m", "disabled channel must not contribute a price")
 	require.Contains(t, byChannel, "enabled-m")

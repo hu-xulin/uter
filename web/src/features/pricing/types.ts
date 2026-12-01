@@ -73,6 +73,8 @@ export type PricingOfficialTier = {
 }
 
 export type PricingChannelPrice = {
+  /** Stable channel identity. Name is mutable; ID is authoritative. */
+  channel_id?: number
   name: string
   model_ratio?: number
   completion_ratio?: number
@@ -148,8 +150,11 @@ export type PricingModel = {
   channel_official_per_second_usd?: number
   /** Every official tier of the selected channel (e.g. 720P/1080P/2K). */
   channel_official_tiers?: PricingOfficialTier[]
-  /** Per-channel configured sale prices keyed by channel display name. */
+  /** Per-channel configured sale prices keyed by channel display name.
+   * Legacy contract; prefer channel_prices_by_id for stable identity. */
   channel_prices?: Record<string, PricingChannelPrice>
+  /** Per-channel configured sale prices keyed by stable channel ID. */
+  channel_prices_by_id?: Record<string, PricingChannelPrice>
   /** When the selected channel has a price row that is not billable. */
   channel_pricing_status?: string
   /**
@@ -205,6 +210,8 @@ export type PricingFacetModels = {
 }
 
 export type PricingChannel = {
+  /** Stable channel ID; use this to bind prices, never the mutable name. */
+  id?: number
   name: string
   type: number
   /** Per-channel branding whitelist from channels.settings (never raw settings). */

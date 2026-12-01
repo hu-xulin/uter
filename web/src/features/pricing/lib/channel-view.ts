@@ -42,14 +42,20 @@ export function applyChannelView(
   models: PricingModel[],
   channelFilter: string,
   officialPrices: OfficialPrices | undefined,
-  allChannels: string
+  allChannels: string,
+  channelIdByName?: Record<string, number>
 ): { models: PricingModel[]; officialPrices: OfficialPrices } {
   if (channelFilter === allChannels) {
     return { models, officialPrices: officialPrices ?? {} }
   }
   const official: OfficialPrices = { ...officialPrices }
   const viewed = models.map((model) => {
-    const channelPrice = model.channel_prices?.[channelFilter]
+    // Stable identity first: display names are mutable and non-unique, so the
+    // legacy name-keyed map can bind another channel's price to this filter.
+    // Old payloads without channel_prices_by_id fall back to the name map.
+    const selectedID = channelIdByName?.[channelFilter]
+    const byID = selectedID === undefined ? undefined : model.channel_prices_by_id?.[String(selectedID)]
+    const channelPrice = byID ?? model.channel_prices?.[channelFilter]
     if (!channelPrice) {
       if (model.channels?.includes(channelFilter)) {
         return { ...model, channel_pricing_status: 'missing' }

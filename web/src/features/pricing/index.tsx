@@ -99,6 +99,19 @@ export function Pricing() {
     clearSearch,
   } = useFilters(models || [])
 
+  // 稳定渠道身份：展示名可变且不唯一，定价按渠道 ID 绑定才不会在改名或
+  // 删后重建时串价。同名渠道以目录中最后一个为准（与后端 channel ID 视图
+  // 的冲突解决保持一致）。
+  const channelIdByName = useMemo(
+    () =>
+      Object.fromEntries(
+        (channelMetadata ?? [])
+          .filter((channel) => typeof channel.id === 'number')
+          .map((channel) => [channel.name, channel.id as number])
+      ) as Record<string, number>,
+    [channelMetadata]
+  )
+
   // When a channel filter is active, show that channel's configured sale
   // price and official basis instead of the cheapest price across channels.
   // 折扣角标用渠道视图价格计算，因此排序必须在 applyChannelView 之后进行，
@@ -108,13 +121,14 @@ export function Pricing() {
       filteredModels,
       channelFilter,
       officialPrices,
-      FILTER_ALL
+      FILTER_ALL,
+      channelIdByName
     )
     return {
       ...view,
       models: sortModels(view.models, sortBy, view.officialPrices, FILTER_ALL),
     }
-  }, [filteredModels, channelFilter, officialPrices, sortBy])
+  }, [filteredModels, channelFilter, officialPrices, sortBy, channelIdByName])
 
   const handleModelClick = useCallback((modelName: string) => {
     setSelectedModelName(modelName)

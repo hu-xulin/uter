@@ -579,7 +579,7 @@ func TestLoadChannelInternalPricesPrefersLowestConfiguredChannel(t *testing.T) {
 		{ChannelId: 2, Provider: "uterroute", ModelName: "m", Currency: "USD", InternalPricing: internal(0.2, 0.8), Source: "uterroute-official"},
 	})
 	require.NoError(t, err)
-	prices, _ := loadChannelInternalPrices([]AbilityWithChannel{
+	prices, _, _ := loadChannelInternalPrices([]AbilityWithChannel{
 		{Ability: Ability{ChannelId: 1, Model: "m", Enabled: true}, ChannelName: "渠道一", ChannelStatus: common.ChannelStatusEnabled},
 		{Ability: Ability{ChannelId: 2, Model: "m", Enabled: true}, ChannelName: "渠道二", ChannelStatus: common.ChannelStatusEnabled},
 		{Ability: Ability{ChannelId: 3, Model: "m", Enabled: true}, ChannelName: "停用渠道", ChannelStatus: common.ChannelStatusManuallyDisabled},
@@ -1083,7 +1083,7 @@ func TestLoadChannelInternalPricesKeepsPerChannelAndReviewEntries(t *testing.T) 
 		Update("pricing_status", ChannelPricingStatusNeedsReview).Error)
 	InvalidatePricingCache()
 
-	best, byChannel := loadChannelInternalPrices([]AbilityWithChannel{
+	best, byChannel, _ := loadChannelInternalPrices([]AbilityWithChannel{
 		{Ability: Ability{ChannelId: 1, Model: "shared", Enabled: true}, ChannelName: "阿里百炼", ChannelStatus: common.ChannelStatusEnabled},
 		{Ability: Ability{ChannelId: 2, Model: "shared", Enabled: true}, ChannelName: "优特渠道", ChannelStatus: common.ChannelStatusEnabled},
 		{Ability: Ability{ChannelId: 3, Model: "review-only", Enabled: true}, ChannelName: "阿里百炼", ChannelStatus: common.ChannelStatusEnabled},
@@ -1140,7 +1140,7 @@ func TestLoadChannelInternalPricesAbsolutePriceWinsOverExpressionRow(t *testing.
 		require.NoError(t, err)
 		InvalidatePricingCache()
 
-		best, byChannel := loadChannelInternalPrices([]AbilityWithChannel{
+		best, byChannel, _ := loadChannelInternalPrices([]AbilityWithChannel{
 			{Ability: Ability{ChannelId: 9, Model: "m", Enabled: true}, ChannelName: "优特精选", ChannelStatus: common.ChannelStatusEnabled},
 		})
 		require.Equal(t, 0, best["m"].quotaType, "expression placeholder must not outrank the absolute price")

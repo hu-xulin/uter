@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -87,8 +88,13 @@ type Pricing struct {
 	// the global usage expression.
 	ChannelInternalPerSecondUSD float64 `json:"channel_internal_per_second_usd,omitempty"`
 	// ChannelPrices keeps every enabled channel's configured sale price, keyed
-	// by channel display name. The plaza picks the selected channel's entry.
-	ChannelPrices               map[string]PricingChannelPrice `json:"channel_prices,omitempty"`
+	// by channel display name. Retained for backward compatibility with older
+	// clients; new clients must prefer ChannelPricesByID.
+	ChannelPrices map[string]PricingChannelPrice `json:"channel_prices,omitempty"`
+	// ChannelPricesByID keys the same rows by the stable channel ID. Display
+	// names are mutable and non-unique (rename, delete-and-recreate), so the
+	// name-keyed map can bind one channel's price to a different channel.
+	ChannelPricesByID           map[string]PricingChannelPrice `json:"channel_prices_by_id,omitempty"`
 	ChannelInternalPerMinuteUSD float64                        `json:"channel_internal_per_minute_usd,omitempty"`
 	ChannelPricingTiered        bool                           `json:"channel_pricing_tiered,omitempty"`
 	ChannelPricingStatus        string                         `json:"channel_pricing_status,omitempty"`
@@ -123,6 +129,7 @@ type PricingOfficialTier struct {
 // plaza uses the selected channel's entry when a channel filter is active, so
 // the same model can show a different price per channel.
 type PricingChannelPrice struct {
+	ChannelID                int     `json:"channel_id,omitempty"`
 	Name                     string  `json:"name"`
 	ModelRatio               float64 `json:"model_ratio,omitempty"`
 	CompletionRatio          float64 `json:"completion_ratio,omitempty"`
@@ -137,15 +144,15 @@ type PricingChannelPrice struct {
 	OfficialPerSecondUSD     float64 `json:"official_per_second_usd,omitempty"`
 	// OfficialTiers carries every official price tier (e.g. 720P/1080P) so the
 	// plaza card can show each tier with its own amount and markup.
-	OfficialTiers            []PricingOfficialTier `json:"official_tiers,omitempty"`
-	BillingMode              string  `json:"billing_mode,omitempty"`
-	BillingExpr              string  `json:"billing_expr,omitempty"`
-	CacheRatio               float64 `json:"cache_ratio,omitempty"`
-	CreateCacheRatio         float64 `json:"create_cache_ratio,omitempty"`
-	AudioRatio               float64 `json:"audio_ratio,omitempty"`
-	AudioCompletionRatio     float64 `json:"audio_completion_ratio,omitempty"`
-	Status                   string  `json:"status,omitempty"`
-	QuotaType                int     `json:"quota_type"`
+	OfficialTiers        []PricingOfficialTier `json:"official_tiers,omitempty"`
+	BillingMode          string                `json:"billing_mode,omitempty"`
+	BillingExpr          string                `json:"billing_expr,omitempty"`
+	CacheRatio           float64               `json:"cache_ratio,omitempty"`
+	CreateCacheRatio     float64               `json:"create_cache_ratio,omitempty"`
+	AudioRatio           float64               `json:"audio_ratio,omitempty"`
+	AudioCompletionRatio float64               `json:"audio_completion_ratio,omitempty"`
+	Status               string                `json:"status,omitempty"`
+	QuotaType            int                   `json:"quota_type"`
 }
 
 type PricingVendor struct {
@@ -161,6 +168,7 @@ type PricingVendor struct {
 // The branding fields are a strict whitelist copied from channels.settings —
 // never expose the raw settings (they carry upstream console credentials).
 type PricingChannel struct {
+	ID          int    `json:"id,omitempty"`
 	Name        string `json:"name"`
 	Type        int    `json:"type"`
 	DisplayName string `json:"display_name,omitempty"`
@@ -397,6 +405,7 @@ func appendPricingEndpoint(endpoints []string, endpoint string) []string {
 // only to display the model square's price and discount. Billing resolves the
 // same row per request, so the plaza and the invoice agree.
 type channelInternalPrice struct {
+	channelID        int
 	channelName      string
 	pricing          ChannelInternalPricing
 	quotaType        int
@@ -498,7 +507,7 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 
 // loadChannelInternalPrices returns the lowest configured channel price per
 // model. Channels that are disabled or unnamed are ignored.
-func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]channelInternalPrice, map[string]map[string]channelInternalPrice) {
+func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]channelInternalPrice, map[string]map[string]channelInternalPrice, map[string]map[int]channelInternalPrice) {
 	channelNames := make(map[int]string)
 	for _, ability := range abilities {
 		name := strings.TrimSpace(ability.ChannelName)
@@ -510,15 +519,20 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 		}
 	}
 	if len(channelNames) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var rows []ChannelModelPricing
 	if err := DB.Find(&rows).Error; err != nil {
 		common.SysLog(common.LogText("load channel internal prices failed: %v", err))
-		return nil, nil
+		return nil, nil, nil
 	}
 	best := make(map[string]channelInternalPrice)
 	byChannel := make(map[string]map[string]channelInternalPrice)
+	// byChannelID is the stable identity view. Display names are mutable and
+	// non-unique; the legacy byChannel map can collapse two channels into one
+	// entry. Keep an ID-indexed view so the plaza can bind a price to the exact
+	// channel even after a rename or delete-and-recreate.
+	byChannelID := make(map[string]map[int]channelInternalPrice)
 	for _, row := range rows {
 		channelName, enabled := channelNames[row.ChannelId]
 		if !enabled {
@@ -535,7 +549,7 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 				continue
 			}
 			entry := channelInternalPrice{
-				channelName: channelName, quotaType: -1, status: row.PricingStatus,
+				channelID: row.ChannelId, channelName: channelName, quotaType: -1, status: row.PricingStatus,
 			}
 			if view, viewErr := channelPricingOfficialView(row.NormalizedPricing); viewErr == nil {
 				entry.officialTier = view.tier
@@ -546,13 +560,17 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 				byChannel[row.ModelName] = map[string]channelInternalPrice{}
 			}
 			byChannel[row.ModelName][channelName] = entry
+			if byChannelID[row.ModelName] == nil {
+				byChannelID[row.ModelName] = map[int]channelInternalPrice{}
+			}
+			byChannelID[row.ModelName][row.ChannelId] = entry
 			continue
 		}
 		var internal ChannelInternalPricing
 		if err := common.UnmarshalJsonStr(row.InternalPricing, &internal); err != nil {
 			continue
 		}
-		candidate := channelInternalPrice{channelName: channelName, pricing: internal, status: row.PricingStatus}
+		candidate := channelInternalPrice{channelID: row.ChannelId, channelName: channelName, pricing: internal, status: row.PricingStatus}
 		if view, err := channelPricingOfficialView(row.NormalizedPricing); err == nil {
 			candidate.officialTier = view.tier
 			candidate.officialUnit = view.unit
@@ -618,12 +636,33 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 		if previous, exists := byChannel[row.ModelName][channelName]; !exists || channelPricePreferred(candidate, previous) {
 			byChannel[row.ModelName][channelName] = candidate
 		}
+		if byChannelID[row.ModelName] == nil {
+			byChannelID[row.ModelName] = map[int]channelInternalPrice{}
+		}
+		if previous, exists := byChannelID[row.ModelName][row.ChannelId]; !exists || channelPricePreferred(candidate, previous) {
+			byChannelID[row.ModelName][row.ChannelId] = candidate
+		}
 		current, exists := best[row.ModelName]
 		if !exists || channelPricePreferred(candidate, current) {
 			best[row.ModelName] = candidate
 		}
 	}
-	return best, byChannel
+	return best, byChannel, byChannelID
+}
+
+// buildChannelPricesByID converts one model's ID-indexed channel prices into
+// the display DTO keyed by stable channel ID (stringified for JSON objects).
+// The ID is authoritative; the name is carried for display only, so a rename
+// or a second channel with the same name cannot cross-bind a price.
+func buildChannelPricesByID(byID map[int]channelInternalPrice) map[string]PricingChannelPrice {
+	if len(byID) == 0 {
+		return nil
+	}
+	entries := make(map[string]PricingChannelPrice, len(byID))
+	for id, candidate := range byID {
+		entries[strconv.Itoa(id)] = channelPriceDisplayView(candidate.channelName, candidate)
+	}
+	return entries
 }
 
 // channelPricePreferred decides which configured row represents a model on the
@@ -649,7 +688,7 @@ func channelPricePreferred(candidate, previous channelInternalPrice) bool {
 // and carries BillingMode/BillingExpr explicitly. The raw internal mode 4 is an
 // implementation detail and must not leak into the display contract.
 func channelPriceDisplayView(name string, price channelInternalPrice) PricingChannelPrice {
-	entry := PricingChannelPrice{Name: name, Status: price.status}
+	entry := PricingChannelPrice{ChannelID: price.channelID, Name: name, Status: price.status}
 	switch price.quotaType {
 	case 0:
 		entry.QuotaType = 0
@@ -1265,7 +1304,7 @@ func updatePricing() {
 	}
 	slices.Sort(channelNames)
 	for _, name := range channelNames {
-		item := PricingChannel{Name: name, Type: channelTypeByName[name]}
+		item := PricingChannel{ID: channelIDByName[name], Name: name, Type: channelTypeByName[name]}
 		if branding := channelBrandings[channelIDByName[name]]; branding != nil {
 			item.DisplayName = branding.DisplayName
 			item.Logo = branding.Logo
@@ -1376,7 +1415,7 @@ func updatePricing() {
 		}
 	}
 
-	channelPrices, channelPricesByChannel := loadChannelInternalPrices(enableAbilities)
+	channelPrices, channelPricesByChannel, channelPricesByChannelID := loadChannelInternalPrices(enableAbilities)
 	pricingMap = make([]Pricing, 0)
 	pluginGeneration := jsplugin.DefaultRegistry.Generation()
 	for model, groups := range modelGroupsMap {
@@ -1460,6 +1499,11 @@ func updatePricing() {
 				entries[name] = channelPriceDisplayView(name, candidate)
 			}
 			pricing.ChannelPrices = entries
+		}
+		// Stable-identity view: prefer this in the plaza. The name-keyed map above
+		// stays on the wire only for clients that have not migrated yet.
+		if perChannelID := channelPricesByChannelID[model]; len(perChannelID) > 0 {
+			pricing.ChannelPricesByID = buildChannelPricesByID(perChannelID)
 		}
 		if ratio_setting.ContainsAudioRatio(model) {
 			audioRatio := ratio_setting.GetAudioRatio(model)
