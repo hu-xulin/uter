@@ -8783,7 +8783,6 @@
     "Automatic update completed": "Automatic update completed",
     "Failed to run automatic update": "Failed to run automatic update",
     "Every created group channel checks upstream model changes and syncs them automatically. Sale prices stay exactly as configured in Configure prices; automatic updates only refresh upstream catalog and price data.": "Every created group channel checks upstream model changes and syncs them automatically. Sale prices stay exactly as configured in Configure prices; automatic updates only refresh upstream catalog and price data.",
-    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.",
     "Prices are fetched from the Uter Route catalog": "Prices are fetched from the Uter Route catalog",
     "Prices are fetched from the Uter API catalog": "Prices are fetched from the Uter API catalog",
     "This channel exposes machine-readable upstream prices. Fetch the catalog and compare official and channel prices here.": "This channel exposes machine-readable upstream prices. Fetch the catalog and compare official and channel prices here.",
@@ -9002,6 +9001,15 @@
     "Failed step: {{step}}": "Failed step: {{step}}",
     "Failed to save the upstream billing group": "Failed to save the upstream billing group",
     "Changing the group rebinds this channel to that upstream billing group on save.": "Changing the group rebinds this channel to that upstream billing group on save.",
-    "USD / Mtok": "USD / Mtok"
+    "USD / Mtok": "USD / Mtok",
+    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model sync to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model sync to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.",
+    "Last sync": "Last sync",
+    "Model sync": "Model sync",
+    "Models added": "Models added",
+    "Models removed": "Models removed",
+    "No price changes recorded": "No price changes recorded",
+    "No sync records yet": "No sync records yet",
+    "Pricing version": "Pricing version",
+    "Update settings": "Update settings"
   }
 }

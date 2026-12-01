@@ -8783,7 +8783,6 @@
     "Automatic update completed": "Cập nhật tự động đã hoàn tất",
     "Failed to run automatic update": "Không thể chạy cập nhật tự động",
     "Every created group channel checks upstream model changes and syncs them automatically. Sale prices stay exactly as configured in Configure prices; automatic updates only refresh upstream catalog and price data.": "Mỗi kênh nhóm được tạo sẽ kiểm tra thay đổi mô hình từ nguồn và tự động đồng bộ. Giá bán giữ nguyên đúng như đã đặt trong Cấu hình giá; tự động cập nhật chỉ làm mới danh mục và dữ liệu giá từ nguồn.",
-    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model count to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "Theo mặc định, lựa chọn thủ công là ranh giới tuyệt đối: các mô hình phát hiện từ thượng nguồn chỉ được đưa vào hàng đợi chờ duyệt và chỉ giá/trạng thái của các mô hình đã chọn được làm mới. Chọn \"Đồng bộ với thượng nguồn\" trong Số lượng mô hình để các cập nhật tự động thêm/xóa mô hình theo danh sách thượng nguồn. Giá bán tuân theo quy tắc đã lưu trong Cấu hình giá; giá nhập thủ công được giữ nguyên.",
     "Prices are fetched from the Uter Route catalog": "Giá được lấy từ danh mục Uter Route",
     "Prices are fetched from the Uter API catalog": "Giá được lấy từ danh mục Uter API",
     "This channel exposes machine-readable upstream prices. Fetch the catalog and compare official and channel prices here.": "Kênh này cung cấp giá upstream ở định dạng có thể đọc bằng máy. Tại đây bạn có thể lấy danh mục và so sánh giá chính thức với giá kênh.",
@@ -9002,6 +9001,15 @@
     "Failed step: {{step}}": "Bước thất bại: {{step}}",
     "Failed to save the upstream billing group": "Không lưu được nhóm tính phí thượng nguồn",
     "Changing the group rebinds this channel to that upstream billing group on save.": "Thay đổi nhóm sẽ liên kết lại kênh này với nhóm tính phí thượng nguồn đó khi lưu.",
-    "USD / Mtok": "USD / Mtok"
+    "USD / Mtok": "USD / Mtok",
+    "By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose \"Keep in sync with upstream\" in Model sync to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.": "Theo mặc định, lựa chọn thủ công là ranh giới tuyệt đối: các mô hình phát hiện từ thượng nguồn chỉ được đưa vào hàng đợi chờ duyệt và chỉ giá/trạng thái của các mô hình đã chọn được làm mới. Chọn \"Đồng bộ với thượng nguồn\" trong Số lượng mô hình để các cập nhật tự động thêm/xóa mô hình theo danh sách thượng nguồn. Giá bán tuân theo quy tắc đã lưu trong Cấu hình giá; giá nhập thủ công được giữ nguyên.",
+    "Last sync": "Last sync",
+    "Model sync": "Model sync",
+    "Models added": "Models added",
+    "Models removed": "Models removed",
+    "No price changes recorded": "No price changes recorded",
+    "No sync records yet": "No sync records yet",
+    "Pricing version": "Pricing version",
+    "Update settings": "Update settings"
   }
 }
