@@ -283,3 +283,51 @@
 - **BLOCKED_EXTERNAL_ACCESS**：本会话网络不可用，未做新的外部价格取证；依赖前序阶段落盘的证据，不虚构。
 - **BLOCKED_CREDENTIALS / NOT_EXECUTED**：真实供应商结算账单核对、逐渠道真实报价核验、全量浏览器逐卡片复验（348 卡片数值审计为前序快照）。
 - 状态总口径维持 `PARTIALLY_VERIFIED`。
+
+## GPT-Pro / GPT-Max / GPT-Ultra luna 错价专项修复（2026-12-01 20:20–21:05）
+
+### 基线与实际证据
+
+- 工作区 HEAD：`d87883ee439155761ca6305f17a47316faef21fd`；`origin/main`：`89bd163c807c2d1d313a76f7362c36e30ee3f284`。并发会话仍在活跃改仓库，本轮未 reset、未 clean、未覆盖未提交改动。
+- 只读查询本地 `one-api.db` 的真实行：渠道 `1375 GPT-Pro`、`1377 GPT-Max`、`1379 GPT-Ultra` 中 `gpt-6-luna` / `gpt-5.6-luna` 的 `official_pricing.billing_expr` 与同渠道 `gpt-6-sol` / `gpt-5.6-sol` 逐字相同（`p * 2 + c * 10`、`p * 5 + c * 30`），属于模型身份串价。
+- 这些行的 `normalized_pricing` 为 `price_kind=BILLING_EXPRESSION`、`tiers=null`、`channel_price` 为分组折扣后的上游报价，说明 sol 档上游表达式被当成 luna 的官方基准。
+- P0/P1 真实官方参考价来自 models.dev 的 OpenAI 官方 Provider：`gpt-6-luna` 输入 `$0.1` / 输出 `$0.5` / cache_read `$0.01` / cache_write `$0.125`；`gpt-5.6-luna` 输入 `$0.2` / 输出 `$1.2` / cache_read `$0.02` / cache_write `$0.25`。
+- 当前售价基准来自错误表达式：`×0.2/×0.3/×0.4` 分别写成 `p*0.4+c*2`、`p*0.6+c*3`、`p*0.8+c*4`（gpt-6-luna），与真实官方价计算结果相差约 20 倍。
+
+### 根因链
+
+1. Uter.api 上游 `/api/pricing` 把 sol 档计费表达式挂在 luna 模型名下。
+2. `genericOfficialPricing` 将可执行上游表达式写为 `BILLING_EXPRESSION`，只把折扣后金额写入 `ChannelPrice`，`Tiers` 保持为空；这条语义本身正确。
+3. `resolveBatchBasePrice` 旧实现在校验 `PriceKind` 之前，先返回任意 `EXECUTABLE` 的 `BillingExpr`，使普通上游渠道报价绕过 official 准入。
+4. 保存的批量规则以 official 为基准，把被污染的表达式缩放后写入 `internal_pricing`，从而把上游报价伪装成官方价并生成错误优特价。
+5. Tiers 为空时展示层虽可从 P0/P1 参考链补官方价，但批量定价链路没有使用同一套参考链，形成“显示价正确、售价基准错误”的自洽错价。
+
+### 生产代码修改
+
+| 文件 | 修复 |
+|---|---|
+| `service/generic_upstream_pricing.go` | 新增 `authoritativeOfficialReferences` / `applyAuthoritativeOfficialReference`，把 P0 官网优先、P1 Models.dev/LiteLLM 次之的 gated 参考价写入缺失的 official `Tiers`；新增 `officialReferenceExpression` 与 `scaledOfficialReferenceTier`，创建态默认售价和分组折扣渠道价都从同一模型身份的官方价推导。 |
+| `service/uterapi_catalog.go` | `applyGroupRatioToRecord` 对带 `uter-official-reference` tiers 的行，用官方 tier 乘分组倍率生成 `ChannelPrice`，不再解析残留的上游 sol 表达式。 |
+| `service/channel_batch_pricing.go` | 新增 `officialBillingExpressionSourceEligible` 与 `resolveBatchBasePriceWithReferences`；official 基准先校验真实 official tiers，普通 `uterapi:/api/pricing` 可执行表达式直接拒绝；旧行在参考链命中时回退到 P0/P1/P2 官方价而不是跳过或沿用渠道报价。 |
+| `controller/ratio_sync.go` | preset 层 models.dev 解析补 `doc` 身份证据并调用 `service.OfficialPriceEligible`；`shouldReplaceModelsDevCandidate` 不再用最低价选胜者，只保留与价格无关的确定性顺序；无原厂候选 fail-closed，防止第三方低价从预设层重新进入官方价。 |
+| `service/gpt_luna_official_price_governance_test.go` | 新增 luna 专项回归：真实价 `$0.1/$0.5`、`$0.2/$1.2`，拒绝 sol 表达式，分组折扣从官方 tier 推导，models.dev 官方 Provider 身份不被转售商低价污染，端到端缓存链路验证。 |
+| `controller/ratio_sync_test.go` | 新增 preset 层对抗用例：更便宜的 reseller 不得覆盖原厂价；只有转售商时解析失败。 |
+| `service/uterapi_preview_seed_test.go` | 将“草稿预览可批量定价”用例的基准从 official 改为 channel：该 fixture 没有 P0/P1/P2 官方参考价，按新规则不得把 Uter.api 渠道报价当 official；断言仍是必须可批量定价，未删除测试、未放宽数值断言。 |
+
+### 命令与退出码
+
+| 命令 | 退出码 | 结果 |
+|---|---:|---|
+| `gofmt -w service/generic_upstream_pricing.go service/uterapi_catalog.go service/channel_batch_pricing.go service/gpt_luna_official_price_governance_test.go service/uterapi_preview_seed_test.go` | 0 | 成功 |
+| `go test ./service -run 'TestResolveBatchBasePrice\|TestApplyChannelBatchPricing\|TestLuna\|TestApplyGroupRatioToLuna\|TestParseModelsDevGatedLuna\|TestGenericLunaRecord\|TestGenericChannelPricing\|TestUterAPI' -count=1` | 0 | 通过 |
+| `go test ./service -count=1` | 0 | 服务端全量通过（33.95s） |
+| `go test ./controller -run 'Pricing\|Price\|UterAPI\|ChannelModel' -count=1` | 0 | 控制器定价相关通过（16.24s） |
+| `go test ./controller -run 'TestParseModelsDev\|TestConvertModelsDev\|TestModelsDev\|TestPricing\|TestResolveOfficialPrices' -count=1` | 0 | preset 层官方身份准入与定价页来源测试通过（4.02s） |
+| `go test ./controller -run 'TestSyncUterRouteUpstreamKeepsBaselineWhenChannelWriteFails\|TestUterRouteCreateFlow_StepByStep\|TestUterRouteEditFlow_StepByStep\|TestAuditSyncUterRouteAcceptsExactConfiguredEndpoint' -count=1` | 0 | 全量运行中出现的 4 个 UterRoute 用例隔离运行均通过，属全量测试顺序/全局版本状态问题，非本次修改引入 |
+| `go test ./service ./model ./controller -count=1` | 1 | `service` 通过；`model` 因并发会话未跟踪文件 `model/pricing_channel_id_identity_test.go` 引用不存在的 `buildChannelPricesByID` 编译失败；`controller` 上述 4 个顺序相关用例失败。均未改动或删除相关测试。 |
+
+### 存量数据与未解决项
+
+- 未直接写生产数据库、未手工改价格快照、未改历史账单。存量 GPT 渠道错误行将在下一次价格同步和已保存批量规则重算时按新代码纠正；若需立即修复线上三渠道，必须在授权下执行同步/重算或受控数据修复，并保留审计记录。
+- 浏览器逐卡片复验未执行；外部官网实时抓取在本环境仍受限，官方价证据沿用已落盘的 models.dev 真实数据与 P0/P1 链路。
+- 本专项状态：`CODE_FIXED_AND_TESTED`；存量数据纠正状态：`PENDING_AUTHORIZED_RESYNC`；总口径继续维持 `PARTIALLY_VERIFIED`，不报最终成功。

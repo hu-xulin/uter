@@ -81,7 +81,7 @@ test('新建渠道的“自动更新”步骤展示真实定时设置控件，�
   const user = userEvent.setup()
   await openOpenAiWizard(user)
 
-  await user.click(screen.getByRole('tab', { name: /Update settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
 
   // 回归点：创建态此前只显示“先创建渠道”占位，定时/启停/立即更新设置全部消失。
   expect(

@@ -109,19 +109,65 @@ func genericQuotaPerUnit(entry GenericPricingEntry, payload *GenericPricingPaylo
 const GenericUpstreamBillingGroupKey = "GenericUpstreamBillingGroups"
 
 // GetGenericUpstreamBillingGroup returns the selected upstream group, or "".
+// The persisted option is authoritative when present. Legacy type-64 channels
+// created before that option was written carry no entry; their key still
+// belongs to a saved Uter.api credential slot, whose group is the same
+// upstream billing group. Falling back to that slot keeps "run now", scheduled
+// sync and authorized model discovery working for those channels without ever
+// inventing a group from the downstream Channel.Group.
 func GetGenericUpstreamBillingGroup(channelID int) string {
 	if channelID <= 0 {
 		return ""
 	}
 	raw := strings.TrimSpace(common.GetOption(GenericUpstreamBillingGroupKey))
-	if raw == "" {
+	if raw != "" {
+		groups := map[string]string{}
+		if err := common.UnmarshalJsonStr(raw, &groups); err == nil {
+			if group := strings.TrimSpace(groups[fmt.Sprintf("%d", channelID)]); group != "" {
+				return group
+			}
+		}
+	}
+	return genericUpstreamBillingGroupFromCredentialSlot(channelID)
+}
+
+// genericUpstreamBillingGroupFromCredentialSlot resolves the upstream billing
+// group from the authoritative System Settings credential slots for a legacy
+// channel whose derived option entry is missing. It only covers Uter.api
+// channels, matches enabled keys exactly, and fails closed on ambiguity so a
+// key overlap can never authorize the wrong group's prices.
+func genericUpstreamBillingGroupFromCredentialSlot(channelID int) string {
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil || !isUterAPIPricingChannel(channel) {
 		return ""
 	}
-	groups := map[string]string{}
-	if err := common.UnmarshalJsonStr(raw, &groups); err != nil {
+	keys := enabledUterAPIKeys(channel)
+	if len(keys) == 0 {
 		return ""
 	}
-	return strings.TrimSpace(groups[fmt.Sprintf("%d", channelID)])
+	credentials := SubscriptionChannelProviderCredentials()
+	if len(credentials.Slots) == 0 {
+		return ""
+	}
+	resolved := ""
+	for _, slot := range credentials.Slots {
+		group := strings.TrimSpace(slot.Group)
+		if group == "" {
+			continue
+		}
+		for _, slotKey := range slot.Keys {
+			for _, key := range keys {
+				if key != slotKey {
+					continue
+				}
+				if resolved != "" && resolved != group {
+					return ""
+				}
+				resolved = group
+			}
+		}
+	}
+	return resolved
 }
 
 // The group map is one shared JSON option. Concurrent channel syncs must not
@@ -306,6 +352,182 @@ func genericPricingRecordSource(providerID string) string {
 	return providerID + ":/api/pricing"
 }
 
+// officialReferencePricingSource marks official tiers copied from the same
+// P0/P1/P2 reference chain used by the pricing page. It is deliberately not a
+// first-hand vendor URL: the row keeps the upstream expression and channel
+// quote for audit while the official side stays attributable to the gated
+// reference collector.
+const officialReferencePricingSource = "uter-official-reference"
+
+// authoritativeOfficialReferences returns the cached official-price layers in
+// their documented priority: vendor pages first, then Models.dev / LiteLLM.
+// Dimensions are never mixed across sources; mergeOfficialReferences keeps one
+// complete source per model.
+func authoritativeOfficialReferences() map[string]map[string]float64 {
+	out := cloneOfficialReferences(CachedVendorOfficialReference())
+	mergeOfficialReferences(out, CachedAggregatedOfficialReference())
+	return out
+}
+
+func authoritativeOfficialReference(modelName string, refs map[string]map[string]float64) (map[string]float64, bool) {
+	canonical := normalizeOfficialModelName(modelName)
+	for _, key := range []string{canonical, strings.ToLower(strings.TrimSpace(modelName))} {
+		if key == "" {
+			continue
+		}
+		if entry, ok := refs[key]; ok && len(entry) > 0 {
+			return entry, true
+		}
+	}
+	return nil, false
+}
+
+// officialReferenceTier converts one gated reference entry into the same
+// normalized tier shape used by the display layer. model_ratio is documented
+// as USD-per-1M divided by two; completion/cache ratios are relative to input.
+func officialReferenceTier(entry map[string]float64) (model.ChannelPricingTier, bool) {
+	if len(entry) == 0 {
+		return model.ChannelPricingTier{}, false
+	}
+	if perSecond, ok := entry["official_price_per_second"]; ok && perSecond > 0 {
+		value := model.MoneyFromFloat(perSecond)
+		return model.ChannelPricingTier{RangeName: "Default", Unit: "per_second", PerUnitUSD: &value}, true
+	}
+	if modelPrice, ok := entry["model_price"]; ok && modelPrice > 0 {
+		value := model.MoneyFromFloat(modelPrice)
+		return model.ChannelPricingTier{RangeName: "Default", Unit: "per_call", PerUnitUSD: &value}, true
+	}
+	if perImage, ok := entry["official_price_per_image"]; ok && perImage > 0 {
+		value := model.MoneyFromFloat(perImage)
+		return model.ChannelPricingTier{RangeName: "Default", Unit: "per_image", PerUnitUSD: &value}, true
+	}
+	ratio, ok := entry["model_ratio"]
+	if !ok || ratio <= 0 || math.IsInf(ratio, 0) || math.IsNaN(ratio) {
+		return model.ChannelPricingTier{}, false
+	}
+	input := model.MoneyFromFloat(ratio * 2)
+	tier := model.ChannelPricingTier{RangeName: "Default", Unit: "per_1m_token", InputPerMillionUSD: &input}
+	if completion, ok := entry["completion_ratio"]; ok && completion > 0 {
+		output := model.MoneyFromFloat(input.Float64() * completion)
+		tier.OutputPerMillionUSD = &output
+	}
+	if cache, ok := entry["cache_ratio"]; ok && cache > 0 {
+		cacheUSD := model.MoneyFromFloat(input.Float64() * cache)
+		tier.CachePerMillionUSD = &cacheUSD
+	}
+	if createCache, ok := entry["create_cache_ratio"]; ok && createCache > 0 {
+		createCacheUSD := model.MoneyFromFloat(input.Float64() * createCache)
+		tier.CreateCachePerMillionUSD = &createCacheUSD
+	}
+	return tier, true
+}
+
+// applyAuthoritativeOfficialReference fills a missing official side from the
+// gated reference chain. A row that already carries an official tier is never
+// overwritten; a missing reference stays missing and fails closed.
+func applyAuthoritativeOfficialReference(view *model.ChannelOfficialPricing, modelName string, refs map[string]map[string]float64) bool {
+	if view == nil || len(view.Tiers) > 0 || len(refs) == 0 {
+		return false
+	}
+	entry, ok := authoritativeOfficialReference(modelName, refs)
+	if !ok {
+		return false
+	}
+	tier, ok := officialReferenceTier(entry)
+	if !ok {
+		return false
+	}
+	view.Tiers = []model.ChannelPricingTier{tier}
+	view.Unit = tier.Unit
+	view.Source = officialReferencePricingSource
+	// The tier is a cross-validated reference, not a first-hand list price;
+	// keeping PriceKind empty preserves the existing strict cross-check rules.
+	view.PriceKind = ""
+	return true
+}
+
+// officialReferenceExpression mirrors a gated official token tier as an
+// executable billing expression. It is used only for the initial sale price
+// of a newly created channel; scheduled pricing still comes from the saved
+// operator rule.
+func officialReferenceExpression(view model.ChannelOfficialPricing, updatedAt int64, providerID string) string {
+	if len(view.Tiers) != 1 {
+		return ""
+	}
+	tier := view.Tiers[0]
+	if tier.InputPerMillionUSD == nil || !tier.InputPerMillionUSD.Decimal().IsPositive() {
+		return ""
+	}
+	parts := make([]string, 0, 4)
+	add := func(name string, amount *model.Money) {
+		if amount == nil || !amount.Decimal().IsPositive() {
+			return
+		}
+		parts = append(parts, name+" * "+strconv.FormatFloat(amount.Float64(), 'f', -1, 64))
+	}
+	add("p", tier.InputPerMillionUSD)
+	add("cr", tier.CachePerMillionUSD)
+	add("cc", tier.CreateCachePerMillionUSD)
+	add("c", tier.OutputPerMillionUSD)
+	if len(parts) == 0 {
+		return ""
+	}
+	internal := model.ChannelInternalPricing{
+		Mode:        model.ChannelPricingModeTieredExpr,
+		BillingExpr: `tier("base", ` + strings.Join(parts, " + ") + `)`,
+		Source:      officialReferencePricingSource + "#expression",
+		UpdatedAt:   updatedAt,
+	}
+	_ = providerID
+	encoded, err := common.Marshal(internal)
+	if err != nil {
+		return ""
+	}
+	return string(encoded)
+}
+
+// scaledOfficialReferenceTier applies a channel discount to the gated official
+// tier. Upstream expression text is never used here: a gateway can publish an
+// alias's price under the wrong model name, while the reference tier is bound
+// to the requested model identity.
+func scaledOfficialReferenceTier(tier model.ChannelPricingTier, ratio float64) model.ChannelPricingTier {
+	scaleMoney := func(in *model.Money) *model.Money {
+		if in == nil {
+			return nil
+		}
+		scaled := model.MoneyFromFloat(in.Float64() * ratio)
+		return &scaled
+	}
+	return model.ChannelPricingTier{
+		RangeName:                             tier.RangeName,
+		TimeBand:                              tier.TimeBand,
+		MinInputTokens:                        tier.MinInputTokens,
+		MaxInputTokens:                        tier.MaxInputTokens,
+		Unit:                                  tier.Unit,
+		InputPerMillionUSD:                    scaleMoney(tier.InputPerMillionUSD),
+		OutputPerMillionUSD:                   scaleMoney(tier.OutputPerMillionUSD),
+		CachePerMillionUSD:                    scaleMoney(tier.CachePerMillionUSD),
+		CreateCachePerMillionUSD:              scaleMoney(tier.CreateCachePerMillionUSD),
+		CreateCache1hPerMillionUSD:            scaleMoney(tier.CreateCache1hPerMillionUSD),
+		CreateCache12hPerMillionUSD:           scaleMoney(tier.CreateCache12hPerMillionUSD),
+		ImageInputPerMillionUSD:               scaleMoney(tier.ImageInputPerMillionUSD),
+		ImageOutputPerMillionUSD:              scaleMoney(tier.ImageOutputPerMillionUSD),
+		ImageCachePerMillionUSD:               scaleMoney(tier.ImageCachePerMillionUSD),
+		ThinkingInputPerMillionUSD:            scaleMoney(tier.ThinkingInputPerMillionUSD),
+		ThinkingOutputPerMillionUSD:           scaleMoney(tier.ThinkingOutputPerMillionUSD),
+		ThinkingCachePerMillionUSD:            scaleMoney(tier.ThinkingCachePerMillionUSD),
+		ThinkingCreateCachePerMillionUSD:      scaleMoney(tier.ThinkingCreateCachePerMillionUSD),
+		ThinkingImageInputPerMillionUSD:       scaleMoney(tier.ThinkingImageInputPerMillionUSD),
+		MultiInputOutputPerMillionUSD:         scaleMoney(tier.MultiInputOutputPerMillionUSD),
+		ThinkingMultiInputOutputPerMillionUSD: scaleMoney(tier.ThinkingMultiInputOutputPerMillionUSD),
+		AudioInputPerMillionUSD:               scaleMoney(tier.AudioInputPerMillionUSD),
+		AudioOutputPerMillionUSD:              scaleMoney(tier.AudioOutputPerMillionUSD),
+		PerUnitUSD:                            scaleMoney(tier.PerUnitUSD),
+		RawPriceTypes:                         append([]string(nil), tier.RawPriceTypes...),
+		RawComponents:                         append([]model.ChannelPricingRawComponent(nil), tier.RawComponents...),
+	}
+}
+
 // GenericChannelPricingRecordsWithMapping is the redirect-aware form used by
 // Uter.api. After a batch redirect the channel's model list holds request names
 // (aliases) while the upstream catalogue still publishes raw model names.
@@ -351,6 +573,7 @@ func GenericChannelPricingRecordsWithMapping(
 	}
 
 	records := make([]model.ChannelOfficialPricingRecord, 0, len(entries))
+	officialRefs := authoritativeOfficialReferences()
 	for _, entry := range entries {
 		upstreamName := strings.TrimSpace(entry.ModelName)
 		if upstreamName == "" {
@@ -372,7 +595,10 @@ func GenericChannelPricingRecordsWithMapping(
 			if providerID == "uterapi" {
 				rewriteGatewayOfficialPrice(&official)
 			}
-			official.Source = genericPricingRecordSource(providerID)
+			officialReferenceApplied := applyAuthoritativeOfficialReference(&official, servedName, officialRefs)
+			if !officialReferenceApplied {
+				official.Source = genericPricingRecordSource(providerID)
+			}
 			raw, err := common.Marshal(entry)
 			if err != nil {
 				continue
@@ -385,7 +611,12 @@ func GenericChannelPricingRecordsWithMapping(
 			_ = reasons
 			internal := ""
 			if deriveSalePrice {
-				internal = genericExpressionInternalPricing(entry, now.Unix(), providerID)
+				if officialReferenceApplied {
+					internal = officialReferenceExpression(official, now.Unix(), providerID)
+				}
+				if internal == "" {
+					internal = genericExpressionInternalPricing(entry, now.Unix(), providerID)
+				}
 			}
 			records = append(records, model.ChannelOfficialPricingRecord{
 				ChannelId: channelID, Provider: providerID,
@@ -764,7 +995,14 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		}
 		// The refresh kernel no longer verifies by itself: this manual/generic
 		// boundary owns the single verification after the price rows are saved.
-		AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+		verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+		if verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr); verifyFailure != nil {
+			AppendUterAPIObservabilityEvent(
+				UterAPIEventCatalogVerifyFailed, "error", channel.Id, group,
+				verifyFailure.Error(), time.Now().UTC(),
+			)
+			return written, discovered, verifyFailure
+		}
 		return written, discovered, nil
 	}
 	release, acquired, err := acquireChannelPricingSyncLock(channel.Id)
@@ -1123,13 +1361,18 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			// Only advance the sync watermark when the review entries were
 			// actually persisted. Otherwise the change is neither queued for
 			// approval nor retried on the next cycle — it is silently lost.
-			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, 0, len(reviews), "", reviewErr, model.ChannelSyncTypePrices)
-			if shouldAdvanceSyncStateAfterReview(reviewErr) {
+			verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+			verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr)
+			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, 0, len(reviews), "",
+				errors.Join(reviewErr, verifyFailure), model.ChannelSyncTypePrices)
+			if shouldAdvanceSyncStateAfterReview(errors.Join(reviewErr, verifyFailure)) {
 				setGenericSyncState(channel.Id, now.Unix())
 			} else {
 				recordGenericSyncFailure(channel.Id, now)
 			}
-			AutoVerifyChannelPricing(channel.Id)
+			if verifyFailure != nil {
+				failures = append(failures, verifyFailure)
+			}
 			continue
 		}
 		changedModels := changedGenericModelNamesForChannel(changes, channel.GetModels())
@@ -1137,15 +1380,25 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		if repriceErr != nil {
 			common.SysError(common.LogText("generic channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
 			recordGenericSyncFailure(channel.Id, now)
+			verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+			if verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr); verifyFailure != nil {
+				failures = append(failures, verifyFailure)
+			}
 			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, applied, 0, "", repriceErr, model.ChannelSyncTypePrices)
 			failures = append(failures, repriceErr)
-			AutoVerifyChannelPricing(channel.Id)
+			continue
+		}
+		verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+		verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr)
+		if verifyFailure != nil {
+			recordGenericSyncFailure(channel.Id, now)
+			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, applied, 0, "", verifyFailure, model.ChannelSyncTypePrices)
+			failures = append(failures, verifyFailure)
 			continue
 		}
 		clearGenericSyncFailure(channel.Id)
 		RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, applied, 0, "", nil, model.ChannelSyncTypePrices)
 		setGenericSyncState(channel.Id, now.Unix())
-		AutoVerifyChannelPricing(channel.Id)
 	}
 	if channelID > 0 && !matched {
 		return fmt.Errorf("channel %d is not a generic New API channel", channelID)

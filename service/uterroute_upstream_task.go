@@ -360,16 +360,29 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			}
 			repriced, repriceErr := repriceChangedChannel(channel.Id, changed, due.schedule)
 			status.Repriced += repriced
+			verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+			verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr)
 			if repriceErr != nil {
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, repriceErr))
+				if verifyFailure != nil {
+					status.Errors = append(status.Errors, fmt.Sprintf("channel %d verification: %v", channel.Id, verifyFailure))
+				}
 				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, repriced, driftReviews, "", repriceErr, model.ChannelSyncTypePrices)
-				AutoVerifyChannelPricing(channel.Id)
 				advanceUterRouteChannelSyncState(&state, false, now)
 				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
 				continue
 			}
-			RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, repriced, driftReviews, "", nil, model.ChannelSyncTypePrices)
-			AutoVerifyChannelPricing(channel.Id)
+			if verifyFailure != nil {
+				status.Errors = append(status.Errors, fmt.Sprintf("channel %d verification: %v", channel.Id, verifyFailure))
+				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, repriced, driftReviews, "", verifyFailure, model.ChannelSyncTypePrices)
+				advanceUterRouteChannelSyncState(&state, false, now)
+				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
+				continue
+			}
+			// A degraded (PARTIAL/SKIPPED) verification is recorded in the sync
+			// summary so the console cannot read a normal sync as fully verified.
+			verifySummary := ChannelPricingVerificationSummary(verifyResult)
+			RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, repriced, driftReviews, verifySummary, nil, model.ChannelSyncTypePrices)
 			if due.officialDue {
 				state.OfficialSyncAt = now.Unix()
 			}
@@ -385,6 +398,9 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 	status.Success = len(status.Errors) == 0
 	status.FinishedAt = time.Now().UTC()
 	saveUterRouteUpstreamSyncStatus(status)
+	if !status.Success {
+		return status, fmt.Errorf("uterroute upstream sync completed with %d error(s)", len(status.Errors))
+	}
 	return status, nil
 }
 

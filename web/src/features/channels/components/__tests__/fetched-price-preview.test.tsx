@@ -23,6 +23,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
+import type { ChannelOfficialPricingTier } from '../../types'
 import {
   FetchedPricePreview,
   PricePreviewTable,
@@ -95,6 +96,140 @@ test('fetched price preview shows official and channel prices per model', async 
   expect(await screen.findByText('qwen-plus')).toBeVisible()
   expect(screen.getByText('$2.0000 / $4.0000')).toBeVisible()
   expect(screen.getByText('$1.5000 / $3.0000')).toBeVisible()
+  // 渠道折扣 = 渠道价 / 官方价，两个维度分别计算：1.5/2、3/4。
+  expect(screen.getByText('Channel discount')).toBeVisible()
+  expect(screen.getByText('0.7500 / 0.7500')).toBeVisible()
+})
+
+type DiscountCase = {
+  name: string
+  officialTier: ChannelOfficialPricingTier
+  quoteInput: number | undefined
+  quoteOutput: number | undefined
+  expected: string
+}
+
+function tokenTier(
+  input: number | undefined,
+  output: number | undefined
+): ChannelOfficialPricingTier {
+  return {
+    range_name: 'base',
+    unit: 'per_1m_token',
+    input_per_million_usd: input,
+    output_per_million_usd: output,
+  }
+}
+
+const discountCases: DiscountCase[] = [
+  {
+    name: '正常值：两个维度折扣不同',
+    officialTier: tokenTier(10, 50),
+    quoteInput: 0.5997,
+    quoteOutput: 25,
+    expected: '0.0600 / 0.5000',
+  },
+  {
+    name: '前导零小值：0.05997 按四位小数四舍五入',
+    officialTier: tokenTier(10, 50),
+    quoteInput: 0.05997,
+    quoteOutput: 2.9985,
+    expected: '0.0060 / 0.0600',
+  },
+  {
+    name: '官方价 input 为 0：该维度不可算，只显示 output',
+    officialTier: tokenTier(0, 50),
+    quoteInput: 5,
+    quoteOutput: 25,
+    expected: '0.5000',
+  },
+  {
+    name: '官方价两个维度都为 0：整体不可用',
+    officialTier: tokenTier(0, 0),
+    quoteInput: 5,
+    quoteOutput: 25,
+    expected: '—',
+  },
+  {
+    name: '官方价字段缺失：整体不可用',
+    officialTier: tokenTier(undefined, undefined),
+    quoteInput: 5,
+    quoteOutput: 25,
+    expected: '—',
+  },
+  {
+    name: '渠道价 input 缺失：只显示 output',
+    officialTier: tokenTier(10, 50),
+    quoteInput: undefined,
+    quoteOutput: 25,
+    expected: '0.5000',
+  },
+  {
+    name: '负值不合法：该维度不可算',
+    officialTier: tokenTier(-10, 50),
+    quoteInput: 5,
+    quoteOutput: 25,
+    expected: '0.5000',
+  },
+]
+
+test.each(discountCases)('渠道折扣矩阵：$name', (caseItem) => {
+  const row = {
+    ...pricingItem(),
+    official: {
+      ...pricingItem().official,
+      tiers: caseItem.officialTier ? [caseItem.officialTier] : [],
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      input_per_million_usd: caseItem.quoteInput,
+      output_per_million_usd: caseItem.quoteOutput,
+    },
+  }
+  render(<PricePreviewTable items={[row]} />)
+
+  expect(screen.getByText(caseItem.expected)).toBeVisible()
+})
+
+test('渠道折扣按 per-unit 模型只显示单值，且可用首档归一化金额', () => {
+  const row = {
+    ...pricingItem(),
+    official: {
+      ...pricingItem().official,
+      tiers: [{ range_name: 'base', unit: 'per_second', per_unit_usd: 2 }],
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      unit: 'per_second',
+      per_unit_usd: undefined,
+      tiers: [{ range_name: 'base', unit: 'per_second', per_unit_usd: 0.5 }],
+    },
+  }
+  render(<PricePreviewTable items={[row]} />)
+
+  expect(screen.getByText('0.2500')).toBeVisible()
+})
+
+test('渠道价不可用时折扣列显示破折号而不是复用官方价', () => {
+  const needsReviewRow = {
+    ...pricingItem(),
+    pricing_status: 'needs_review',
+    upstream_quote: {
+      price_basis: 'OFFICIAL_REFERENCE',
+      currency: 'USD',
+      unit: 'per_1m_token',
+      input_per_million_usd: 10,
+      output_per_million_usd: 50,
+      source: 'uterroute-expression',
+    },
+  }
+  render(<PricePreviewTable items={[needsReviewRow]} />)
+
+  // 官方价 $2/$4 仍显示；渠道价列显示 Not available，折扣列显示破折号。
+  expect(screen.getByText('$2.0000 / $4.0000')).toBeVisible()
+  expect(screen.getByText('Not available')).toBeVisible()
+  expect(screen.getByText('—')).toBeVisible()
+  expect(screen.queryByText('5.0000 / 12.5000')).not.toBeInTheDocument()
 })
 
 test('fetched price preview keeps Bailian third-party price as channel price only', () => {

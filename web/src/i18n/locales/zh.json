@@ -449,6 +449,7 @@
     "Discount off official price": "官方价折扣",
     "Pricing mode hint": "倍率作用于同步报价与渠道倍率之上；绝对最终价是全部折扣后的价格；绝对基础价是渠道倍率前的价格；官方价折扣按官方原价比例计费（0.7 即七折）。",
     "Channel price": "渠道价格",
+    "Channel discount": "渠道折扣",
     "Per minute": "每分钟",
     "Additional service price": "附加服务价",
     "Failed to prepare the draft channel": "无法准备草稿渠道",

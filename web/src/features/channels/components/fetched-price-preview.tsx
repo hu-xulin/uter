@@ -102,6 +102,61 @@ function quoteLabel(
 }
 
 /**
+ * 渠道折扣 = 渠道价 / 官方价，逐维度计算。比值必须是有限正数；官方价为 0
+ * 或字段缺失时无法算折扣，返回不可用而不是 Infinity / NaN。
+ */
+function formatRatio(
+  numerator: number | undefined,
+  denominator: number | undefined
+): string {
+  if (
+    typeof numerator !== 'number' ||
+    !Number.isFinite(numerator) ||
+    typeof denominator !== 'number' ||
+    !Number.isFinite(denominator) ||
+    denominator <= 0
+  ) {
+    return '—'
+  }
+  return (numerator / denominator).toFixed(4)
+}
+
+/**
+ * 折扣列与官方价 / 渠道价两列共用同一组 tier 解析结果，保证三列口径一致：
+ * per-unit 模型只显示单值，token 模型显示 input / output 两个维度。
+ * 任一维度缺值时只显示可计算的维度；全部缺值才返回不可用。
+ */
+function discountLabel(
+  officialTier: ChannelOfficialPricingTier | undefined,
+  quote: ChannelUpstreamQuoteView | undefined
+): string {
+  // 折扣是派生列，任何无法计算的情形都显示破折号：既不和「官方价 / 渠道价」
+  // 列的 "Not available" 文案混淆，也不会渲染出 Infinity / NaN。
+  if (!officialTier || !quote) return '—'
+
+  if (isPerUnitTier(officialTier) || isPerUnitTier(quote)) {
+    const officialAmount = resolveDisplayPerUnitUSD(officialTier)
+    const quoteAmount =
+      resolveDisplayPerUnitUSD(quote) ??
+      resolveDisplayPerUnitUSD(quote.tiers?.[0])
+    return formatRatio(quoteAmount, officialAmount)
+  }
+
+  const input = formatRatio(
+    quote.input_per_million_usd,
+    officialTier.input_per_million_usd
+  )
+  const output = formatRatio(
+    quote.output_per_million_usd,
+    officialTier.output_per_million_usd
+  )
+  if (input === '—' && output === '—') return '—'
+  if (output === '—') return input
+  if (input === '—') return output
+  return `${input} / ${output}`
+}
+
+/**
  * Shared table body for both the saved-channel price preview and the
  * pre-creation catalogue preview. One formatter keeps the two views identical.
  */
@@ -115,15 +170,16 @@ export function PricePreviewTable({
     <div className='max-h-80 overflow-y-auto rounded-md border text-sm'>
       {/* 表头固定在滚动容器顶部：只滚动下面的价格行，滚动时行不会从半透明
           背景下透出来，所以这里用不透明的 bg-muted。 */}
-      <div className='bg-muted sticky top-0 z-10 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b px-3 py-2 font-medium'>
+      <div className='bg-muted sticky top-0 z-10 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b px-3 py-2 font-medium'>
         <span>{t('Model')}</span>
         <span>{t('Official price')}</span>
         <span>{t('Channel price')}</span>
+        <span>{t('Channel discount')}</span>
       </div>
       {items.map((item) => (
         <div
           key={item.model_name}
-          className='grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b px-3 py-2 last:border-b-0'
+          className='grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b px-3 py-2 last:border-b-0'
         >
           <span className='font-mono break-words'>{item.model_name}</span>
           <span className='tabular-nums'>
@@ -133,6 +189,14 @@ export function PricePreviewTable({
             {canDisplayChannelPrice(item)
               ? quoteLabel(item.upstream_quote, t)
               : t('Not available')}
+          </span>
+          <span className='tabular-nums'>
+            {canDisplayChannelPrice(item)
+              ? discountLabel(
+                  resolveOfficialDisplayTier(item.official),
+                  item.upstream_quote
+                )
+              : '—'}
           </span>
         </div>
       ))}

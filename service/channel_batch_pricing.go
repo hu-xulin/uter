@@ -1366,6 +1366,50 @@ func officialBasisExprFromAutoDerivedSale(row model.ChannelModelPricing) (string
 }
 
 func resolveBatchBasePrice(row model.ChannelModelPricing, basis string) (batchBasePrice, string) {
+	return resolveBatchBasePriceWithReferences(row, basis, authoritativeOfficialReferences())
+}
+
+// officialBillingExpressionSourceEligible distinguishes a genuine authorized
+// official reference expression from a gateway/channel quote. A New API
+// compatible gateway publishes executable billing rules for the price it
+// sells; those rules are not the model vendor's list price and must never be
+// consumed through an "official" batch basis.
+func officialBillingExpressionSourceEligible(row model.ChannelModelPricing, official model.ChannelOfficialPricing) bool {
+	sources := []string{row.PricingSource, official.Source}
+	for _, source := range sources {
+		lower := strings.ToLower(strings.TrimSpace(source))
+		if lower == officialReferencePricingSource {
+			return true
+		}
+		if strings.HasPrefix(lower, "uterroute-official") ||
+			strings.HasPrefix(lower, "uter-official-reference") {
+			return true
+		}
+	}
+	return false
+}
+
+func batchBaseFromOfficialReference(modelName string, refs map[string]map[string]float64) (batchBasePrice, bool) {
+	entry, ok := authoritativeOfficialReference(modelName, refs)
+	if !ok {
+		return batchBasePrice{}, false
+	}
+	tier, ok := officialReferenceTier(entry)
+	if !ok {
+		return batchBasePrice{}, false
+	}
+	base, reason := batchBaseFromTier(tier)
+	if reason != "" {
+		return batchBasePrice{}, false
+	}
+	return base, true
+}
+
+func resolveBatchBasePriceWithReferences(
+	row model.ChannelModelPricing,
+	basis string,
+	refs map[string]map[string]float64,
+) (batchBasePrice, string) {
 	if basis == BatchPricingBasisCurrent {
 		return resolveCurrentBatchBasePrice(row)
 	}
@@ -1374,12 +1418,38 @@ func resolveBatchBasePrice(row model.ChannelModelPricing, basis string) (batchBa
 	if strings.TrimSpace(row.NormalizedPricing) != "" {
 		parsedOfficial = common.UnmarshalJsonStr(row.NormalizedPricing, &official) == nil
 	}
+	// A genuine official tier beats an executable upstream expression. Without
+	// this ordering a channel-quote expression stored beside an authoritative
+	// reference would silently become the "official" basis again.
+	if basis == BatchPricingBasisOfficial && parsedOfficial && len(official.Tiers) > 0 {
+		switch official.PriceKind {
+		case "", "OFFICIAL_ABSOLUTE", "OFFICIAL_RATIO", "OFFICIAL_LIST":
+		default:
+			return batchBasePrice{}, "official basis unavailable: " + strings.ToLower(strings.ReplaceAll(official.PriceKind, "_", " "))
+		}
+		if len(official.Tiers) > 1 {
+			if expr, ok := officialBasisExprFromAutoDerivedSale(row); ok {
+				return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
+			}
+			return batchBasePrice{}, "multiple official price tiers require review"
+		}
+		return batchBaseFromTier(official.Tiers[0])
+	}
 	// A model priced by an executable upstream rule (image/audio/cache
 	// dimensions) cannot be flattened to a single amount without losing those
 	// dimensions. Hand the expression to the caller so a multiplicative rule
 	// scales every coefficient and the price stays identical to the upstream.
 	if parsedOfficial && strings.TrimSpace(official.BillingExpr) != "" &&
 		official.ExpressionStatus == "EXECUTABLE" {
+		if basis == BatchPricingBasisOfficial && !officialBillingExpressionSourceEligible(row, official) {
+			// The row may be an older record written before the reference-tier
+			// enrichment existed. Rebase it on the same gated P0/P1/P2 source
+			// the pricing page uses instead of pricing against a gateway quote.
+			if base, ok := batchBaseFromOfficialReference(row.ModelName, refs); ok {
+				return base, ""
+			}
+			return batchBasePrice{}, "official basis unavailable: upstream channel expression is not a vendor official price"
+		}
 		expr := strings.TrimSpace(official.BillingExpr)
 		if basis == BatchPricingBasisChannel && official.DiscountRatio != nil &&
 			*official.DiscountRatio > 0 && *official.DiscountRatio != 1 {
@@ -1404,35 +1474,8 @@ func resolveBatchBasePrice(row model.ChannelModelPricing, basis string) (batchBa
 				return batchBaseFromTier(*official.ChannelPrice)
 			}
 		}
-	} else if parsedOfficial && len(official.Tiers) > 0 {
-		switch official.PriceKind {
-		case "", "OFFICIAL_ABSOLUTE", "OFFICIAL_RATIO", "OFFICIAL_LIST":
-			// OFFICIAL_LIST is the help-center importer's authoritative absolute
-			// quote (Bailian writes it with an http(s) source). It is the same
-			// class of amount as OFFICIAL_ABSOLUTE and must be usable as an
-			// official basis, otherwise a saved batch rule silently skips every
-			// row and leaves the default sale price in place.
-		default:
-			// A provider ratio, discount or estimate is not the official list
-			// price; pricing against it would silently publish a guessed price.
-			return batchBasePrice{}, "official basis unavailable: " + strings.ToLower(strings.ReplaceAll(official.PriceKind, "_", " "))
-		}
-		if len(official.Tiers) > 1 {
-			// A multi-tier official price (e.g. Bailian 720P/1080P video) is
-			// represented at sale time by a single executable tiered_expr whose
-			// coefficients are the per-tier official amounts. Flattening it to
-			// one amount would drop every tier, so rebuild the official basis
-			// expression from the authoritative component prices. The subsequent
-			// multiplicative rule then scales EVERY tier coefficient uniformly
-			// (x0.6 -> 0.6x per tier). Only auto-derived expressions qualify:
-			// operator/batch written prices are protected and must never be
-			// silently rebased.
-			if expr, ok := officialBasisExprFromAutoDerivedSale(row); ok {
-				return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
-			}
-			return batchBasePrice{}, "multiple official price tiers require review"
-		}
-		return batchBaseFromTier(official.Tiers[0])
+	} else if base, ok := batchBaseFromOfficialReference(row.ModelName, refs); ok {
+		return base, ""
 	}
 
 	var uterRoute UterRouteNormalizedPricing

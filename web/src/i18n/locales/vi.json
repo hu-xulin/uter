@@ -449,6 +449,7 @@
     "Discount off official price": "Chiết khấu theo giá chính thức",
     "Pricing mode hint": "Hệ số áp dụng trên báo giá đã đồng bộ và hệ số kênh. Giá cuối cùng là tuyệt đối sau mọi chiết khấu; giá cơ sở là tuyệt đối trước hệ số kênh; chiết khấu theo giá chính thức là tỷ lệ của giá niêm yết (0.7 = 70%).",
     "Channel price": "Giá kênh",
+    "Channel discount": "Chiết khấu kênh",
     "Per minute": "Mỗi phút",
     "Additional service price": "Giá dịch vụ bổ sung",
     "Failed to prepare the draft channel": "Không thể chuẩn bị kênh nháp",

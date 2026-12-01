@@ -178,7 +178,16 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		}
 		// One verification at the operation boundary, after any scheduled
 		// repricing, so the persisted report describes the final price state.
-		AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+		// A degraded verification is appended to failures so the task's final
+		// status can never be reported as SUCCESS.
+		verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+		if verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr); verifyFailure != nil {
+			AppendUterAPIObservabilityEvent(
+				UterAPIEventCatalogVerifyFailed, "error", channel.Id, group,
+				verifyFailure.Error(), now,
+			)
+			failures = append(failures, verifyFailure)
+		}
 	}
 	if channelID > 0 && !matched {
 		return fmt.Errorf("channel %d is not an Uter.api channel", channelID)

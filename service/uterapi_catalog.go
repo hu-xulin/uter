@@ -527,7 +527,10 @@ func syncUterAPIChannelPricing(
 	// A scheduled refresh still has to apply its pricing schedule afterwards,
 	// so it verifies once at the end of that cycle instead.
 	if verify {
-		AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+		verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+		if verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr); verifyFailure != nil {
+			return written, discovered, ratio, groupName, verifyFailure
+		}
 	}
 	return written, discovered, ratio, groupName, nil
 }
@@ -564,12 +567,22 @@ func applyGroupRatioToRecord(record *model.ChannelOfficialPricingRecord, group s
 		// never the operator sale price. Use the official upstream expression
 		// as the base; the internal expression already carries Uter's markup
 		// and would contaminate the quote (e.g. 10 -> 11 before the discount).
-		quoteExpr := official.BillingExpr
-		if strings.TrimSpace(quoteExpr) == "" {
-			quoteExpr = originalExpr
-		}
-		if quoteExpr != "" {
-			setChannelPriceFromExpression(&official, quoteExpr, ratio)
+		if official.Source == officialReferencePricingSource && len(official.Tiers) > 0 {
+			// The upstream catalogue may publish an alias under another model's
+			// expression. When the official side came from the gated reference
+			// chain, derive the discounted channel quote from that same model
+			// identity instead of parsing the upstream expression text.
+			tier := scaledOfficialReferenceTier(official.Tiers[0], ratio)
+			tier.RangeName = "channel"
+			official.ChannelPrice = &tier
+		} else {
+			quoteExpr := official.BillingExpr
+			if strings.TrimSpace(quoteExpr) == "" {
+				quoteExpr = originalExpr
+			}
+			if quoteExpr != "" {
+				setChannelPriceFromExpression(&official, quoteExpr, ratio)
+			}
 		}
 		official.DiscountGroup = group
 		official.DiscountRatio = &ratio

@@ -449,6 +449,7 @@
     "Discount off official price": "Remise sur le prix officiel",
     "Pricing mode hint": "Le multiplicateur s'applique au tarif synchronisé et au multiplicateur du canal. Le prix final est absolu après toutes les remises ; le prix de base est absolu avant le multiplicateur du canal ; la remise sur le prix officiel est une fraction du prix catalogue (0.7 = 70 %).",
     "Channel price": "Prix du canal",
+    "Channel discount": "Remise du canal",
     "Per minute": "Par minute",
     "Additional service price": "Prix du service supplémentaire",
     "Failed to prepare the draft channel": "Impossible de préparer le canal brouillon",

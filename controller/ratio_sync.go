@@ -1030,6 +1030,8 @@ func convertOpenRouterToRatioData(reader io.Reader) (map[string]any, error) {
 }
 
 type modelsDevProvider struct {
+	// Doc 是 provider 官方文档地址，是官方身份准入的证据之一。
+	Doc    string                    `json:"doc"`
 	Models map[string]modelsDevModel `json:"models"`
 }
 
@@ -1174,16 +1176,12 @@ func buildModelsDevCandidate(provider string, cost modelsDevCost) (modelsDevCand
 }
 
 func shouldReplaceModelsDevCandidate(current, next modelsDevCandidate) bool {
-	currentNonZero := current.Input > 0
-	nextNonZero := next.Input > 0
-	if currentNonZero != nextNonZero {
-		// Prefer non-zero pricing data; this matches "cheapest non-zero" conflict policy.
-		return nextNonZero
+	// 价格高低、维度完整度和更新时间都不参与官方价来源选择。调用方已按 provider
+	// 名称排序并先做官方身份准入，因此首个合格原厂来源稳定胜出；这里只保留
+	// 一个与价格无关的全序兜底，避免未来调用顺序变化时破坏确定性。
+	if next.Provider == current.Provider {
+		return false
 	}
-	if nextNonZero && !nearlyEqual(next.Input, current.Input) {
-		return next.Input < current.Input
-	}
-	// Stable tie-breaker for deterministic result.
 	return next.Provider < current.Provider
 }
 
@@ -1199,9 +1197,11 @@ func shouldReplaceModelsDevCandidate(current, next modelsDevCandidate) bool {
 //	audio_completion_ratio  = output_audio_cost / input_audio_cost
 //
 // reasoning, context_over_200k and tiers have no local ratio field and are
-// dropped. Duplicate model keys across providers are resolved by selecting the
-// cheapest non-zero input cost. If only zero-priced candidates exist,
-// a zero ratio is kept.
+// dropped. Duplicate model keys across providers are resolved only among
+// official providers of that model family: the first qualified source wins in
+// deterministic provider order. Price is never a tie-breaker and a reseller's
+// cheaper quote cannot enter the official preset. If only zero-priced official
+// candidates exist, a zero ratio is kept.
 func convertModelsDevToRatioData(reader io.Reader) (map[string]any, error) {
 	converted, _, err := parseModelsDevPricing(reader)
 	return converted, err
@@ -1241,6 +1241,12 @@ func parseModelsDevPricing(reader io.Reader) (map[string]any, map[string]ModelsD
 		sort.Strings(modelNames)
 
 		for _, modelName := range modelNames {
+			// 与 service 层 P1 准入完全一致：provider 必须是官方 Provider，
+			// 且必须是该模型家族的原厂。经销商/云托管/聚合商即使价格更低、
+			// 维度更全，也没有资格进入官方倍率预设。
+			if !service.OfficialPriceEligible(provider, providerData.Doc, modelName) {
+				continue
+			}
 			candidate, ok := buildModelsDevCandidate(provider, providerData.Models[modelName].Cost)
 			if !ok {
 				continue

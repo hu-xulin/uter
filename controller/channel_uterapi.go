@@ -629,7 +629,10 @@ func syncUterAPIPricingAfterEdit(parent context.Context, channelID, restoreStatu
 		}
 	}
 	if reason == "" {
-		service.AutoVerifyChannelPricingWithContext(ctx, channelID)
+		verifyResult, verifyErr := service.AutoVerifyChannelPricingWithContext(ctx, channelID)
+		if verifyFailure := service.ChannelPricingVerificationFailure(verifyResult, verifyErr); verifyFailure != nil {
+			reason = verifyFailure.Error()
+		}
 	}
 	settings := channel.GetOtherSettings()
 	if reason != "" {

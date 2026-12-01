@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
@@ -154,6 +156,51 @@ func (r ChannelPricingVerificationResult) DeriveOverallStatus() string {
 	}
 }
 
+// ChannelPricingVerificationFailure folds a verification outcome into one
+// error that sync tasks and controllers propagate. It returns a non-nil error
+// only for hard failures: a verifier/persistence error or a CONTRACT_ERROR
+// terminal status. Those can never be misreported as SUCCESS.
+//
+// Degraded outcomes (PARTIALLY_VERIFIED / SKIPPED) are a different class: a
+// provider without an authorized catalogue API is a normal deployment, and the
+// degradation is already captured by the persisted report and OverallStatus.
+// Aborting an otherwise valid sync for those would make every such channel
+// permanently unsyncable. Call sites still record the degradation through
+// ChannelPricingVerificationSummary so it remains visible in task state.
+func ChannelPricingVerificationFailure(result ChannelPricingVerificationResult, err error) error {
+	runID := strings.TrimSpace(result.SyncRunID)
+	if runID == "" {
+		runID = "unknown"
+	}
+	if err != nil {
+		return fmt.Errorf("pricing verification failed channel_id=%d run_id=%s: %w", result.ChannelID, runID, err)
+	}
+	if result.OverallStatus == ChannelPricingVerifyStatusFailed {
+		reason := strings.Join(result.Errors, "; ")
+		if reason == "" {
+			reason = result.ContractStatus
+		}
+		return fmt.Errorf("pricing verification %s channel_id=%d run_id=%s: %s",
+			result.OverallStatus, result.ChannelID, runID, reason)
+	}
+	return nil
+}
+
+// ChannelPricingVerificationSummary renders a compact, traceable status line
+// for task summaries and sync-state records. Degraded verifications do not
+// abort the sync but must remain visible so the console never implies a full
+// verification that did not happen.
+func ChannelPricingVerificationSummary(result ChannelPricingVerificationResult) string {
+	parts := []string{
+		"status=" + result.OverallStatus,
+		"run_id=" + result.SyncRunID,
+	}
+	if len(result.Errors) > 0 {
+		parts = append(parts, "errors="+strings.Join(result.Errors, "; "))
+	}
+	return strings.Join(parts, " ")
+}
+
 // AutoVerifyChannelPricing runs the deterministic price-contract check after a
 // sync and persists the report. It is the thin compatibility wrapper for call
 // sites that only need the work performed; new sync main flows should call
@@ -171,6 +218,7 @@ func AutoVerifyChannelPricing(channelID int) ChannelPricingVerificationResult {
 func AutoVerifyChannelPricingWithContext(ctx context.Context, channelID int) (ChannelPricingVerificationResult, error) {
 	result := ChannelPricingVerificationResult{
 		ChannelID:      channelID,
+		SyncRunID:      uuid.NewString(),
 		ContractStatus: ChannelPricingVerifyContractError,
 		CatalogStatus:  ChannelPricingVerifyCatalogSkipped,
 	}

@@ -994,7 +994,18 @@ func syncBailianPricingAfterUpdate(channelID int) {
 			Status: "ok", Finished: time.Now().UTC(),
 		}
 	})
-	service.AutoVerifyChannelPricing(channelID)
+	verifyResult := service.AutoVerifyChannelPricing(channelID)
+	if verifyFailure := service.ChannelPricingVerificationFailure(verifyResult, nil); verifyFailure != nil {
+		message := verifyFailure.Error()
+		mark("failed", message)
+		_ = service.UpdateBailianSyncStatus(channelID, func(status *service.BailianSyncStatus) {
+			status.State = service.BailianSyncStateFailed
+			status.FailureStep = "pricing_verify"
+			status.FailureReason = message
+		})
+		common.SysError(common.LogText("bailian update pricing verification failed for channel %d: %s", channelID, message))
+		return
+	}
 	// A Bailian channel is never left enabled on an unverified price update.
 	// Re-run the same per-model billing gate used at creation; failures keep
 	// the current status untouched and leave the pending mode in place.

@@ -326,16 +326,28 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 			changed := channelOfficialPriceChanged(before, after, channel.GetModels())
 			repriced, repriceErr := repriceChangedChannel(channel.Id, changed, item.schedule)
 			status.Repriced += repriced
-			if repriceErr != nil {
-				fail(repriceErr)
-				AutoVerifyChannelPricing(channel.Id)
-				continue
-			}
-			AutoVerifyChannelPricing(channel.Id)
+			verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
+			verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr)
 			summary, _ := common.Marshal(map[string]any{
 				"models": len(catalog.Models), "written": written,
 				"changes": len(changes), "repriced": repriced,
+				"verification": ChannelPricingVerificationSummary(verifyResult),
 			})
+			if repriceErr != nil {
+				fail(repriceErr)
+				if verifyFailure != nil {
+					fail(verifyFailure)
+				}
+				RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
+					string(summary), repriceErr, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
+				continue
+			}
+			if verifyFailure != nil {
+				fail(verifyFailure)
+				RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
+					string(summary), verifyFailure, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
+				continue
+			}
 			RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
 				string(summary), nil, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
 			state.Failures = 0

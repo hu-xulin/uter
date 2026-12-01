@@ -56,8 +56,10 @@ func TestSeedUterAPIPreviewPricingMakesDraftBatchApplicable(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
 
+	// 预览行只有 Uter.api 渠道报价、没有 P0/P1/P2 官方参考价时不具备
+	// official 基准资格；本用例验证草稿落库后可按真实渠道基准批量定价。
 	applied, err := ApplyChannelBatchPricingWithOptions(77, BatchPricingOptions{
-		Basis:  BatchPricingBasisOfficial,
+		Basis:  BatchPricingBasisChannel,
 		Mode:   BatchPricingModeMultiply,
 		Value:  0.6,
 		DryRun: true,

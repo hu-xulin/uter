@@ -575,7 +575,7 @@ async function openOtherStep(user: ReturnType<typeof userEvent.setup>) {
 }
 
 async function openAutoUpdateStep(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('tab', { name: /Update settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
 }
 
 test('selecting a plugin opens a prefilled channel and creates its explicit binding', async () => {
@@ -1842,7 +1842,8 @@ test('Uter.api create uses six steps and creates one chosen group at a time', as
   expect(tabs.join(' ')).toMatch(/Fetch models/)
   expect(tabs.join(' ')).toMatch(/Fetch prices/)
   expect(tabs.join(' ')).toMatch(/Configure prices/)
-  expect(tabs.join(' ')).toMatch(/Update settings/)
+  expect(tabs.join(' ')).toMatch(/Automatic updates/)
+  expect(tabs.join(' ')).not.toMatch(/Update settings/)
   expect(tabs.join(' ')).toMatch(/Other settings/)
 
   await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
@@ -1989,7 +1990,7 @@ test('create runs six fixed steps and keeps advanced settings on the last step',
     screen.queryByRole('button', { name: 'Configure pricing now' })
   ).toBeNull()
 
-  await user.click(screen.getByRole('tab', { name: /Update settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
   expect(screen.getByText('Upstream Model Update Check')).toBeVisible()
   expect(
     screen.getByRole('switch', { name: 'Upstream Model Update Check' })
@@ -3298,7 +3299,7 @@ describe('创建与编辑渠道的流程一致性', () => {
     'Fetch models',
     'Fetch prices',
     'Configure prices',
-    'Update settings',
+    'Automatic updates',
     'Other settings',
   ]
 

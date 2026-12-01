@@ -56,10 +56,17 @@ func UpsertUterRouteChannelPricingAndRepriceWithCommit(
 	schedule, _ := ResolveChannelPricingSchedule(channelID)
 	var repriceErr error
 	repriced, repriceErr = repriceChangedChannel(channelID, changed, schedule)
-	AutoVerifyChannelPricing(channelID)
+	verifyResult := AutoVerifyChannelPricing(channelID)
+	verifyFailure := ChannelPricingVerificationFailure(verifyResult, nil)
 	if repriceErr != nil {
-		RecordChannelSyncOutcome(channelID, "uterroute", common.GetTimestamp(), len(records), written, repriced, 0, "", repriceErr, model.ChannelSyncTypePrices)
-		return written, repriced, repriceErr
+		RecordChannelSyncOutcome(channelID, "uterroute", common.GetTimestamp(), len(records), written, repriced, 0, "",
+			errors.Join(repriceErr, verifyFailure), model.ChannelSyncTypePrices)
+		return written, repriced, errors.Join(repriceErr, verifyFailure)
+	}
+	if verifyFailure != nil {
+		RecordChannelSyncOutcome(channelID, "uterroute", common.GetTimestamp(), len(records), written, repriced, 0, "",
+			verifyFailure, model.ChannelSyncTypePrices)
+		return written, repriced, verifyFailure
 	}
 	RecordChannelSyncOutcome(channelID, "uterroute", common.GetTimestamp(), len(records), written, repriced, 0, "", nil, model.ChannelSyncTypePrices)
 	return written, repriced, nil

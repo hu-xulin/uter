@@ -449,6 +449,7 @@
     "Discount off official price": "Discount off official price",
     "Pricing mode hint": "Multiplier applies on top of the synced quote and channel multiplier. Final price is absolute after all discounts; base price is absolute before the channel multiplier; discount off official price is a fraction of the vendor list price (0.7 = 70%).",
     "Channel price": "Channel price",
+    "Channel discount": "Channel discount",
     "Per minute": "Per minute",
     "Additional service price": "Additional service price",
     "Failed to prepare the draft channel": "Failed to prepare the draft channel",

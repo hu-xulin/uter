@@ -238,6 +238,40 @@ const modelsDevFixture = `{
   }}
 }`
 
+func TestParseModelsDevPricingRejectsCheaperResellerCandidate(t *testing.T) {
+	const officialOnly = `{
+		"openai": {"doc": "https://platform.openai.com/docs/pricing", "models": {
+			"gpt-6-luna": {"cost": {"input": 0.1, "output": 0.5}}
+		}}
+	}`
+	const withReseller = `{
+		"reseller-a": {"doc": "https://reseller.example/pricing", "models": {
+			"gpt-6-luna": {"cost": {"input": 0.01, "output": 0.02}}
+		}},
+		"openai": {"doc": "https://platform.openai.com/docs/pricing", "models": {
+			"gpt-6-luna": {"cost": {"input": 0.1, "output": 0.5}}
+		}}
+	}`
+	official, _, err := parseModelsDevPricing(strings.NewReader(officialOnly))
+	require.NoError(t, err)
+	mixed, _, err := parseModelsDevPricing(strings.NewReader(withReseller))
+	require.NoError(t, err)
+	officialRatios := official["model_ratio"].(map[string]any)
+	mixedRatios := mixed["model_ratio"].(map[string]any)
+	assert.Equal(t, officialRatios["gpt-6-luna"], mixedRatios["gpt-6-luna"])
+	assert.NotEqual(t, 0.01/2, mixedRatios["gpt-6-luna"])
+}
+
+func TestParseModelsDevPricingFailsClosedWithoutOfficialProvider(t *testing.T) {
+	const resellerOnly = `{
+		"reseller-a": {"doc": "https://reseller.example/pricing", "models": {
+			"gpt-6-luna": {"cost": {"input": 0.01, "output": 0.02}}
+		}}
+	}`
+	_, _, err := parseModelsDevPricing(strings.NewReader(resellerOnly))
+	require.ErrorContains(t, err, "no valid models.dev pricing entries found")
+}
+
 func TestParseModelsDevPricingKeepsExtraDimensions(t *testing.T) {
 	converted, dimensions, err := parseModelsDevPricing(strings.NewReader(modelsDevFixture))
 	require.NoError(t, err)
