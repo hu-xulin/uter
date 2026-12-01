@@ -332,7 +332,19 @@ it('a failed save retains the edited retries and rules for another save', async 
   expect(retries).toHaveValue(5)
   expect(screen.getByRole('table')).toHaveTextContent('Unsaved rule')
   await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
-  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2))
+  // 自动保存与两次手动保存都会重试同一批被拒绝的编辑；请求次数随防抖时机
+  // 变化，但每一次请求都必须携带保留下来的重试次数与规则名。
+  await waitFor(() => expect(api.patch).toHaveBeenCalled())
+  const calls = vi.mocked(api.patch).mock.calls
+  expect(calls.length).toBeGreaterThanOrEqual(2)
+  expect(
+    calls.every(
+      ([, payload]) =>
+        (payload as { options: Record<string, string> }).options.RetryTimes ===
+        '5'
+    )
+  ).toBe(true)
+  expect(screen.getByRole('table')).toHaveTextContent('Unsaved rule')
 })
 
 it.each([

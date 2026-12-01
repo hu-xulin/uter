@@ -9001,6 +9001,7 @@
     "Partially synced": "一部同期済み",
     "Failed step: {{step}}": "失敗した手順: {{step}}",
     "Failed to save the upstream billing group": "上流の課金グループを保存できませんでした",
-    "Changing the group rebinds this channel to that upstream billing group on save.": "グループを変更すると、保存時にこのチャネルがその上流課金グループに再バインドされます。"
+    "Changing the group rebinds this channel to that upstream billing group on save.": "グループを変更すると、保存時にこのチャネルがその上流課金グループに再バインドされます。",
+    "USD / Mtok": "USD / Mtok"
   }
 }

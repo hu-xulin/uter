@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Calculator, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -60,6 +61,7 @@ import {
   type ChannelBatchPricingResult,
   type UpstreamInvoiceImportResult,
 } from '../api'
+import { useAutoSave } from '../../system-settings/hooks/use-auto-save'
 import { invalidatePricingQueries } from '../lib/channel-actions'
 import { PRICING_MODES } from '../lib/pricing-schedule'
 import {
@@ -148,6 +150,12 @@ type ChannelPricingPanelProps = {
   modelMapping?: string
   /** Models currently published by the channel, used to resolve active aliases. */
   publishedModels?: string[]
+  /**
+   * 面板把当前定价规则快照交给父级（渠道抽屉），供主保存一并落库。
+   * 面板自身的 600ms 防抖自动保存仍然保留；这个回调解决的是"用户改完
+   * 立刻点保存/关抽屉"时，防抖尚未触发、规则从未写入后端的缺口。
+   */
+  onConfigSnapshot?: (config: ChannelBatchPricingConfig) => void
 }
 
 const MODEL_CATEGORY_LABELS: Record<string, string> = {
@@ -306,48 +314,47 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   const billingUnitLabel = (value: string) =>
     BILLING_UNIT_LABELS[value] ? t(BILLING_UNIT_LABELS[value]) : value
   const queryClient = useQueryClient()
-  const [basis, setBasis] = useState<'official' | 'channel' | 'current'>(
-    'official'
-  )
-  const [mode, setMode] = useState<string>('multiply')
-  const [value, setValue] = useState('0.6')
-  const [scope, setScope] = useState<'all' | 'prefix' | 'category' | 'models'>(
-    'all'
-  )
-  const [prefixes, setPrefixes] = useState('')
-  const [category, setCategory] = useState('text')
-  const [selectedModels, setSelectedModels] = useState<string[]>([])
-  const [filterProviders, setFilterProviders] = useState('')
-  const [filterRegions, setFilterRegions] = useState('')
-  const [filterDeployments, setFilterDeployments] = useState('')
-  const [filterSources, setFilterSources] = useState('')
-  const [filterModes, setFilterModes] = useState('')
+  // 会被持久化的规则字段统一交给 RHF；useWatch 订阅整张表单，保持原先
+  // useState 草稿"改一处即重渲染"的行为。
+  const form = useForm<ChannelBatchPricingConfig>({
+    defaultValues: DEFAULT_BATCH_CONFIG,
+  })
+  const watchedConfig = useWatch({
+    control: form.control,
+    compute: (values) => values,
+  })
+  const {
+    basis,
+    mode,
+    value,
+    scope,
+    prefixes,
+    category,
+    selected_models: selectedModels,
+    filter_providers: filterProviders,
+    filter_regions: filterRegions,
+    filter_deployments: filterDeployments,
+    filter_sources: filterSources,
+    filter_modes: filterModes,
+    dimensions,
+    tier_rules_text: tierRulesText,
+    overwrite_manual: overwriteManual,
+    min_margin_percent: minMarginPercent,
+    protection_mode: protectionMode,
+    approval_note: approvalNote,
+  } = watchedConfig
+  // 下列均为不落库的 UI 临时状态。
   const [modelSearch, setModelSearch] = useState('')
   const [priceFilter, setPriceFilter] = useState<
     'all' | 'missing' | 'needs_review'
   >('all')
   const [confirmZeroFixed, setConfirmZeroFixed] = useState(false)
-  const [dimensions, setDimensions] = useState<string[]>([])
-  const [tierRulesText, setTierRulesText] = useState('')
-  const [overwriteManual, setOverwriteManual] = useState(false)
-  const [minMarginPercent, setMinMarginPercent] = useState('')
-  const [protectionMode, setProtectionMode] = useState<
-    'strict' | 'partial' | 'approval'
-  >('partial')
-  const [approvalNote, setApprovalNote] = useState('')
   const [preview, setPreview] = useState<ChannelBatchPricingResult | null>(null)
   const [invoiceText, setInvoiceText] = useState('')
   const [invoiceResult, setInvoiceResult] =
     useState<UpstreamInvoiceImportResult | null>(null)
   const [creatingDraft, setCreatingDraft] = useState(false)
-  const [lastSavedSignature, setLastSavedSignature] = useState<string | null>(
-    null
-  )
-  // The debounce timer is cancelled when the drawer unmounts. Keep the last
-  // edited config and saved signature in refs so unmount can flush a pending
-  // edit immediately before the panel disappears.
-  const pendingConfigRef = useRef<ChannelBatchPricingConfig | null>(null)
-  const savedSignatureRef = useRef<string | null>(null)
+  // Apply 与自动保存共用同一个 PUT，inFlight 签名用于避免重复回写。
   const inFlightSignatureRef = useRef<string | null>(null)
 
   // Restore the operator's last manual batch-pricing rule when the channel is
@@ -360,126 +367,59 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     retry: false,
     meta: { errorToast: false },
   })
-  // Hydrate during render (not in an effect) so a refetch can never overwrite
-  // values the operator is currently typing. Matches the rule-signature
-  // pattern already used in this component.
-  const [lastHydratedChannel, setLastHydratedChannel] = useState<number | null>(
-    null
-  )
+  // 只在每个 channel id 首次拿到保存值时 hydrate 一次，后续 refetch 不会
+  // 覆盖操作员正在输入的值；reset 放进 effect，避免在渲染体里反复重置。
+  const lastHydratedChannelRef = useRef<number | null>(null)
   const saved = savedConfigQuery.data
-  if (
-    props.channelId != null &&
-    lastHydratedChannel !== props.channelId &&
-    saved
-  ) {
-    setLastHydratedChannel(props.channelId)
-    setBasis(
-      saved.basis === 'channel' || saved.basis === 'current'
-        ? saved.basis
-        : 'official'
-    )
-    setMode(saved.mode || 'multiply')
-    setValue(saved.value ?? '0.6')
-    setScope(
-      saved.scope === 'prefix' ||
-        saved.scope === 'category' ||
-        saved.scope === 'models'
-        ? saved.scope
-        : 'all'
-    )
-    setPrefixes(saved.prefixes ?? '')
-    setCategory(saved.category || 'text')
-    setSelectedModels(
-      Array.isArray(saved.selected_models) ? saved.selected_models : []
-    )
-    setFilterProviders(saved.filter_providers ?? '')
-    setFilterRegions(saved.filter_regions ?? '')
-    setFilterDeployments(saved.filter_deployments ?? '')
-    setFilterSources(saved.filter_sources ?? '')
-    setFilterModes(saved.filter_modes ?? '')
-    setDimensions(Array.isArray(saved.dimensions) ? saved.dimensions : [])
-    setTierRulesText(saved.tier_rules_text ?? '')
-    setOverwriteManual(saved.overwrite_manual === true)
-    setMinMarginPercent(saved.min_margin_percent ?? '')
-    setProtectionMode(
-      saved.protection_mode === 'strict' || saved.protection_mode === 'approval'
-        ? saved.protection_mode
-        : 'partial'
-    )
-    setApprovalNote(saved.approval_note ?? '')
-    // Mark the hydrated values as already persisted so the auto-save effect
-    // below does not immediately write them back.
-    setLastSavedSignature(configSignatureOf(normalizeConfig(saved)))
-  } else if (
-    props.channelId != null &&
-    lastHydratedChannel !== props.channelId &&
-    savedConfigQuery.isSuccess &&
-    saved === null
-  ) {
-    // A channel with no saved rule starts from the same defaults. Mark them
-    // as the baseline too, otherwise the unmount flush would write an edit
-    // the operator never made (and wizard mocks would see a stray PUT).
-    setLastHydratedChannel(props.channelId)
-    setLastSavedSignature(configSignatureOf(DEFAULT_BATCH_CONFIG))
-  }
+  // 已保存基线直接由查询缓存派生：PUT 成功后 saveConfig 会写回同一份缓存，
+  // 因此不需要再维护一份容易漂移的 lastSavedSignature state。
+  const savedSignature = useMemo(() => {
+    if (saved) return configSignatureOf(normalizeConfig(saved))
+    if (savedConfigQuery.isSuccess) {
+      return configSignatureOf(DEFAULT_BATCH_CONFIG)
+    }
+    return null
+  }, [saved, savedConfigQuery.isSuccess])
+  // Hydration 每个 channel id 只做一次：reset 后查询缓存已经代表已保存基线，
+  // 让后面的 refetch 不会覆盖操作员正在输入的值。
+  useEffect(() => {
+    if (
+      props.channelId == null ||
+      lastHydratedChannelRef.current === props.channelId
+    ) {
+      return
+    }
+    if (saved) {
+      form.reset(normalizeConfig(saved))
+      lastHydratedChannelRef.current = props.channelId
+    } else if (savedConfigQuery.isSuccess) {
+      // A channel with no saved rule starts from the same defaults. 这里不
+      // reset：沿用原实现，保留操作员在回显之前可能已经输入的值。
+      lastHydratedChannelRef.current = props.channelId
+    }
+  }, [props.channelId, saved, savedConfigQuery.isSuccess, form])
 
   // Persist every manual rule edit, not only an explicit Apply: the operator
   // expects each configured control to survive a reload. Debounced so typing
   // in the value field does not issue one request per keystroke.
+  // 规则快照直接由 useWatch 的表单值归一化得到，字段与旧的对象字面量一致。
   const configFromState = useMemo<ChannelBatchPricingConfig>(
-    () => ({
-      basis,
-      mode,
-      value,
-      scope,
-      prefixes,
-      category,
-      selected_models: selectedModels,
-      filter_providers: filterProviders,
-      filter_regions: filterRegions,
-      filter_deployments: filterDeployments,
-      filter_sources: filterSources,
-      filter_modes: filterModes,
-      dimensions,
-      tier_rules_text: tierRulesText,
-      overwrite_manual: overwriteManual,
-      min_margin_percent: minMarginPercent,
-      protection_mode: protectionMode,
-      approval_note: approvalNote,
-    }),
-    [
-      basis,
-      mode,
-      value,
-      scope,
-      prefixes,
-      category,
-      selectedModels,
-      filterProviders,
-      filterRegions,
-      filterDeployments,
-      filterSources,
-      filterModes,
-      dimensions,
-      tierRulesText,
-      overwriteManual,
-      minMarginPercent,
-      protectionMode,
-      approvalNote,
-    ]
+    () => normalizeConfig(watchedConfig),
+    [watchedConfig]
   )
   const configSignature = configSignatureOf(configFromState)
 
+  // 把当前规则快照上报给父级，渠道主保存时据此兜底落库。仅在配置真正
+  // 变化时才上报，避免每次渲染都触发父级 state/ref 更新。
+  const onConfigSnapshotRef = useRef(props.onConfigSnapshot)
+  const configFromStateRef = useRef(configFromState)
   useEffect(() => {
-    // Only track a config the panel has actually loaded. In creation flows or
-    // mocked wizards there is no saved config query, so unmount must not
-    // invent a save.
-    if (!savedConfigQuery.isSuccess) return
-    pendingConfigRef.current = configFromState
-  }, [configFromState, savedConfigQuery.isSuccess])
+    onConfigSnapshotRef.current = props.onConfigSnapshot
+    configFromStateRef.current = configFromState
+  }, [props.onConfigSnapshot, configFromState])
   useEffect(() => {
-    savedSignatureRef.current = lastSavedSignature
-  }, [lastSavedSignature])
+    onConfigSnapshotRef.current?.(configFromStateRef.current)
+  }, [configSignature])
 
   const historyQuery = useQuery({
     queryKey: ['channel-pricing-history', props.channelId],
@@ -647,7 +587,6 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
       saveChannelBatchPricingConfig(props.channelId ?? 0, config),
     onSuccess: (_data, config) => {
       const signature = configSignatureOf(config)
-      setLastSavedSignature(signature)
       if (inFlightSignatureRef.current === signature) {
         inFlightSignatureRef.current = null
       }
@@ -670,45 +609,21 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     },
   })
 
-  // Persist every manual rule edit, not only an explicit Apply: the operator
-  // expects each configured control to survive a reload. Debounced so typing
-  // in the value field does not issue one request per keystroke.
-  useEffect(() => {
-    if (props.channelId == null) return
-    if (!savedConfigQuery.isSuccess) return
-    if (configSignature === lastSavedSignature) return
-    const timer = window.setTimeout(() => {
-      inFlightSignatureRef.current = configSignature
-      saveConfig.mutate(configFromState)
-    }, 600)
-    return () => window.clearTimeout(timer)
-  }, [
-    props.channelId,
-    savedConfigQuery.isSuccess,
-    configSignature,
-    lastSavedSignature,
-    configFromState,
-    saveConfig,
-  ])
-
-  // Closing or saving the drawer unmounts this panel before the 600ms timer
-  // fires. Flush the pending edit with the same idempotent PUT so an operator
-  // who changes one value and immediately closes never loses it.
-  const saveMutateRef = useRef(saveConfig.mutate)
-  useEffect(() => {
-    saveMutateRef.current = saveConfig.mutate
-  }, [saveConfig.mutate])
-  useEffect(
-    () => () => {
-      const pending = pendingConfigRef.current
-      if (!pending) return
-      const signature = configSignatureOf(pending)
-      if (signature === savedSignatureRef.current) return
-      if (signature === inFlightSignatureRef.current) return
-      saveMutateRef.current(pending)
+  // Persist every manual rule edit, not only an explicit Apply. 防抖、去重、
+  // 卸载 flush 与静默提示统一由 useAutoSave 提供；这里只负责提供规则快照和
+  // 落库回调，避免面板再维护一套 timer/签名状态。
+  useAutoSave({
+    enabled:
+      props.channelId != null &&
+      savedConfigQuery.isSuccess &&
+      configSignature !== savedSignature,
+    revision: configSignature,
+    save: async () => {
+      await saveConfig.mutateAsync(
+        configFromStateRef.current ?? configFromState
+      )
     },
-    []
-  )
+  })
 
   const batch = useMutation({
     mutationFn: (dryRun: boolean) => {
@@ -1025,14 +940,6 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         </section>
       ) : null}
 
-      {!disabled && props.channelId != null ? (
-        <ChannelModelPricingSection
-          channelId={props.channelId}
-          modelMapping={props.modelMapping}
-          publishedModels={props.publishedModels}
-        />
-      ) : null}
-
       <section className='space-y-3 rounded-lg border p-3'>
         <div>
           <Label>{t('Batch pricing')}</Label>
@@ -1056,8 +963,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               ]}
               value={basis}
               onValueChange={(next) =>
-                setBasis(
-                  next === 'channel' || next === 'current' ? next : 'official'
+                form.setValue(
+                  'basis',
+                  next === 'channel' || next === 'current' ? next : 'official',
+                  { shouldDirty: true }
                 )
               }
             >
@@ -1086,10 +995,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               value={mode}
               onValueChange={(next) => {
                 if (!next) return
-                setMode(next)
+                form.setValue('mode', next, { shouldDirty: true })
                 // 折扣加点以渠道价与官方价两个基准计算，与现价基准互斥。
                 if (next === 'discount_plus' && basis === 'current') {
-                  setBasis('official')
+                  form.setValue('basis', 'official', { shouldDirty: true })
                 }
               }}
             >
@@ -1114,7 +1023,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               id='batch-pricing-value'
               inputMode='decimal'
               value={value}
-              onChange={(event) => setValue(event.target.value)}
+              onChange={(event) =>
+                form.setValue('value', event.target.value, {
+                  shouldDirty: true,
+                })
+              }
               placeholder='0.6'
               disabled={mode === 'none'}
             />
@@ -1135,10 +1048,14 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                     <Checkbox
                       checked={checked}
                       onCheckedChange={(next) =>
-                        setDimensions((current) =>
+                        form.setValue(
+                          'dimensions',
                           next === true
-                            ? [...current, dimension.value]
-                            : current.filter((item) => item !== dimension.value)
+                            ? [...form.getValues('dimensions'), dimension.value]
+                            : form
+                                .getValues('dimensions')
+                                .filter((item) => item !== dimension.value),
+                          { shouldDirty: true }
                         )
                       }
                     />
@@ -1157,7 +1074,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             </summary>
             <Textarea
               value={tierRulesText}
-              onChange={(event) => setTierRulesText(event.target.value)}
+              onChange={(event) =>
+                form.setValue('tier_rules_text', event.target.value, {
+                  shouldDirty: true,
+                })
+              }
               placeholder='[{"range_name":"long","mode":"multiply","value":0.5}]'
               className='mt-1 min-h-20 font-mono'
             />
@@ -1183,10 +1104,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                   next === 'category' ||
                   next === 'models'
                 ) {
-                  setScope(next)
+                  form.setValue('scope', next, { shouldDirty: true })
                   return
                 }
-                setScope('all')
+                form.setValue('scope', 'all', { shouldDirty: true })
               }}
             >
               <SelectTrigger id='batch-pricing-scope' className='w-full'>
@@ -1207,31 +1128,51 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               <Input
                 aria-label={t('Provider')}
                 value={filterProviders}
-                onChange={(event) => setFilterProviders(event.target.value)}
+                onChange={(event) =>
+                  form.setValue('filter_providers', event.target.value, {
+                    shouldDirty: true,
+                  })
+                }
                 placeholder={t('Provider')}
               />
               <Input
                 aria-label={t('Region')}
                 value={filterRegions}
-                onChange={(event) => setFilterRegions(event.target.value)}
+                onChange={(event) =>
+                  form.setValue('filter_regions', event.target.value, {
+                    shouldDirty: true,
+                  })
+                }
                 placeholder={t('Region')}
               />
               <Input
                 aria-label={t('Deployment')}
                 value={filterDeployments}
-                onChange={(event) => setFilterDeployments(event.target.value)}
+                onChange={(event) =>
+                  form.setValue('filter_deployments', event.target.value, {
+                    shouldDirty: true,
+                  })
+                }
                 placeholder={t('Deployment')}
               />
               <Input
                 aria-label={t('Price source')}
                 value={filterSources}
-                onChange={(event) => setFilterSources(event.target.value)}
+                onChange={(event) =>
+                  form.setValue('filter_sources', event.target.value, {
+                    shouldDirty: true,
+                  })
+                }
                 placeholder={t('Price source')}
               />
               <Input
                 aria-label={t('Billing mode')}
                 value={filterModes}
-                onChange={(event) => setFilterModes(event.target.value)}
+                onChange={(event) =>
+                  form.setValue('filter_modes', event.target.value, {
+                    shouldDirty: true,
+                  })
+                }
                 placeholder={t('Billing mode')}
               />
             </div>
@@ -1247,7 +1188,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               <Input
                 id='batch-pricing-prefixes'
                 value={prefixes}
-                onChange={(event) => setPrefixes(event.target.value)}
+                onChange={(event) =>
+                  form.setValue('prefixes', event.target.value, {
+                    shouldDirty: true,
+                  })
+                }
                 placeholder='gpt-, claude-'
               />
             </div>
@@ -1260,7 +1205,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                   ([value, label]) => ({ value, label: t(label) })
                 )}
                 value={category}
-                onValueChange={(next) => next && setCategory(next)}
+                onValueChange={(next) =>
+                  next && form.setValue('category', next, { shouldDirty: true })
+                }
               >
                 <SelectTrigger id='batch-pricing-category' className='w-full'>
                   <SelectValue />
@@ -1336,11 +1283,18 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                   type='button'
                   variant='outline'
                   size='sm'
-                  onClick={() => {
-                    setSelectedModels((current) => [
-                      ...new Set([...current, ...filteredModels]),
-                    ])
-                  }}
+                  onClick={() =>
+                    form.setValue(
+                      'selected_models',
+                      [
+                        ...new Set([
+                          ...form.getValues('selected_models'),
+                          ...filteredModels,
+                        ]),
+                      ],
+                      { shouldDirty: true }
+                    )
+                  }
                 >
                   {t('Select all filtered')}
                 </Button>
@@ -1348,7 +1302,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                   type='button'
                   variant='ghost'
                   size='sm'
-                  onClick={() => setSelectedModels([])}
+                  onClick={() =>
+                    form.setValue('selected_models', [], { shouldDirty: true })
+                  }
                 >
                   {t('Clear selection')}
                 </Button>
@@ -1374,10 +1330,14 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                       <Checkbox
                         checked={checked}
                         onCheckedChange={(next) =>
-                          setSelectedModels((current) =>
+                          form.setValue(
+                            'selected_models',
                             next === true
-                              ? [...current, name]
-                              : current.filter((item) => item !== name)
+                              ? [...form.getValues('selected_models'), name]
+                              : form
+                                  .getValues('selected_models')
+                                  .filter((item) => item !== name),
+                            { shouldDirty: true }
                           )
                         }
                       />
@@ -1410,7 +1370,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             <Checkbox
               checked={overwriteManual}
               onCheckedChange={(checked) =>
-                setOverwriteManual(checked === true)
+                form.setValue('overwrite_manual', checked === true, {
+                  shouldDirty: true,
+                })
               }
             />
             <span>
@@ -1429,7 +1391,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               inputMode='decimal'
               placeholder='10'
               value={minMarginPercent}
-              onChange={(event) => setMinMarginPercent(event.target.value)}
+              onChange={(event) =>
+                form.setValue('min_margin_percent', event.target.value, {
+                  shouldDirty: true,
+                })
+              }
               aria-invalid={!minMarginValid}
             />
             <p className='text-muted-foreground text-sm'>
@@ -1456,7 +1422,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               value={protectionMode}
               onValueChange={(next) =>
                 next &&
-                setProtectionMode(next as 'strict' | 'partial' | 'approval')
+                form.setValue(
+                  'protection_mode',
+                  next as 'strict' | 'partial' | 'approval',
+                  { shouldDirty: true }
+                )
               }
             >
               <SelectTrigger id='batch-protection-mode' className='w-full'>
@@ -1481,7 +1451,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               <Input
                 id='batch-approval-note'
                 value={approvalNote}
-                onChange={(event) => setApprovalNote(event.target.value)}
+                onChange={(event) =>
+                  form.setValue('approval_note', event.target.value, {
+                    shouldDirty: true,
+                  })
+                }
                 placeholder={t('Recorded with the price history')}
                 aria-invalid={!approvalValid}
               />

@@ -41,7 +41,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 import {
   HEADER_NAV_DEFAULT,
@@ -146,7 +146,7 @@ export function HeaderNavigationSection({
     })
   }
 
-  useAutoSaveSettingsForm(form, onSubmit)
+  useAutoSave({ form, onSubmit })
 
   const resetToDefault = () => {
     form.reset(toFormValues(HEADER_NAV_DEFAULT))

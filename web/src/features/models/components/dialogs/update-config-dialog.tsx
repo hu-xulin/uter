@@ -212,7 +212,11 @@ export function UpdateConfigDialog({
         queryClient.invalidateQueries({
           queryKey: deploymentsQueryKeys.lists(),
         })
-        queryClient.invalidateQueries({ queryKey: ['deployment-details'] })
+        // 本弹窗读取的 key 是 deployment-details-for-update；失效不匹配的
+        // deployment-details 不会刷新它，重开仍看到保存前的旧配置。
+        queryClient.invalidateQueries({
+          queryKey: ['deployment-details-for-update', deploymentId],
+        })
         onOpenChange(false)
         return
       }

@@ -68,7 +68,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 
@@ -288,7 +288,7 @@ export function PerformanceSection(props: Props) {
     }
   }
 
-  useAutoSaveSettingsForm(form, onSubmit)
+  useAutoSave({ form, onSubmit })
 
   const resetStats = async () => {
     try {

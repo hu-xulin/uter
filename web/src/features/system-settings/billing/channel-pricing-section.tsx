@@ -18,7 +18,19 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import {
+  type Dispatch,
+  type SetStateAction,
+  useMemo,
+  useState,
+} from 'react'
+import {
+  Controller,
+  useFieldArray,
+  useForm,
+  useWatch,
+  type Control,
+} from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -39,7 +51,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 export const CHANNEL_PRICE_OPTION_KEY = 'ChannelPriceSetting'
@@ -290,6 +302,181 @@ function ChannelModelPicker({
   )
 }
 
+// ----------------------------------------------------------------------------
+// Nested models field array
+// ----------------------------------------------------------------------------
+
+/**
+ * A channel's per-model pricing rules. Kept as a child component so the nested
+ * `channels.${index}.models` array can be driven by its own useFieldArray
+ * (hooks must not be called inside a map callback).
+ */
+function ChannelModelsEditor({
+  control,
+  rowId,
+  index,
+  channelId,
+  models,
+  channelModelsMap,
+  pickerRowId,
+  setPickerRowId,
+}: {
+  control: Control<Draft>
+  rowId: string
+  index: number
+  channelId: string
+  models: ModelRuleDraft[]
+  channelModelsMap: Record<string, string[]>
+  pickerRowId: string | null
+  setPickerRowId: Dispatch<SetStateAction<string | null>>
+}) {
+  const { t } = useTranslation()
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: `channels.${index}.models`,
+  })
+  // A channel's pickable models are its configured model list plus everything
+  // the upstream price sheet returned.
+  function modelsForRow(): string[] {
+    const configured = channelModelsMap[channelId] ?? []
+    return [...new Set(configured)]
+  }
+
+  return (
+    <SettingsControlChildren className='space-y-2'>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <Label tier='default' className='text-muted-foreground'>
+          {t('Per-model overrides')}
+        </Label>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={!channelId}
+          onClick={() =>
+            setPickerRowId((prev) => (prev === rowId ? null : rowId))
+          }
+        >
+          <Plus data-icon='inline-start' />
+          <span>{t('Batch add models')}</span>
+        </Button>
+      </div>
+      {pickerRowId === rowId && (
+        <ChannelModelPicker
+          models={modelsForRow()}
+          existing={new Set(models.map((m) => m.model))}
+          onApply={(pickedModels) => {
+            const current = new Set(models.map((m) => m.model))
+            const additions = pickedModels
+              .filter((m) => !current.has(m))
+              .map((m) => ({ ...newModelRow(), model: m }))
+            if (additions.length) append(additions)
+          }}
+          onClose={() => setPickerRowId(null)}
+        />
+      )}
+      {models.length === 0 ? (
+        <p className='text-muted-foreground text-sm'>
+          {t('No models configured for channel')}
+        </p>
+      ) : (
+        fields.map((modelField, ruleIndex) => {
+          const model = models[ruleIndex] ?? (modelField as ModelRuleDraft)
+          const modelOptions = modelsForRow().map((m) => ({
+            value: m,
+            label: m,
+          }))
+          return (
+            <div
+              key={modelField.id}
+              className='flex flex-wrap items-center gap-2'
+            >
+              <Controller
+                control={control}
+                name={`channels.${index}.models.${ruleIndex}.model`}
+                render={({ field: input }) => (
+                  <Combobox
+                    options={modelOptions}
+                    value={input.value || null}
+                    onValueChange={(value) => input.onChange(value ?? '')}
+                    allowCustomValue
+                    searchPlaceholder={t('Search models')}
+                    placeholder='gpt-4o'
+                    className='w-56'
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name={`channels.${index}.models.${ruleIndex}.mode`}
+                render={({ field: input }) => (
+                  <Combobox
+                    options={[
+                      {
+                        value: 'multiplier',
+                        label: t('Multiplier'),
+                      },
+                      {
+                        value: 'price',
+                        label: t('Absolute final price'),
+                      },
+                      {
+                        value: 'fixed_base',
+                        label: t('Absolute base price'),
+                      },
+                    ]}
+                    value={input.value}
+                    onValueChange={(value) =>
+                      input.onChange(normalizeRuleMode(value ?? undefined))
+                    }
+                    className='w-52'
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name={`channels.${index}.models.${ruleIndex}.value`}
+                render={({ field: input }) => (
+                  <Input
+                    {...input}
+                    autoComplete='off'
+                    className='w-32'
+                    inputMode='decimal'
+                    placeholder={rulePlaceholder(model.mode)}
+                  />
+                )}
+              />
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                aria-label={t('Remove')}
+                onClick={() => remove(ruleIndex)}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          )
+        })
+      )}
+      {/* 「新增模型规则」是这一组里的主操作，用矩形描边按钮而不是
+          无边框的文字按钮：它和底部的「新增渠道规则」同级，样式要一致。 */}
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        onClick={() => append(newModelRow())}
+      >
+        <Plus data-icon='inline-start' />
+        <span>{t('Add model rule')}</span>
+      </Button>
+      <p className='text-muted-foreground text-sm'>
+        {t('Pricing mode hint')}
+      </p>
+    </SettingsControlChildren>
+  )
+}
+
 /**
  * Per-channel model pricing (需求2).
  *
@@ -307,8 +494,15 @@ export function ChannelPricingSection({
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
 
-  const [saved] = useState(() => serialize(deserialize(defaultSetting)))
-  const [draft, setDraft] = useState<Draft>(() => deserialize(defaultSetting))
+  const [saved, setSaved] = useState(() => serialize(deserialize(defaultSetting)))
+  const form = useForm<Draft>({
+    defaultValues: deserialize(defaultSetting),
+  })
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: 'channels',
+  })
+  const draft = useWatch({ control: form.control }) as Draft
   const [pickerRowId, setPickerRowId] = useState<string | null>(null)
 
   const channelsQuery = useQuery({
@@ -339,42 +533,6 @@ export function ChannelPricingSection({
     }
     return map
   }, [channelsQuery.data])
-
-  // A channel's pickable models are its configured model list plus everything
-  // the upstream price sheet returned.
-  function modelsForRow(row: ChannelDraft): string[] {
-    const configured = channelModelsMap[row.channelId] ?? []
-    return [...new Set(configured)]
-  }
-
-  function patchRow(id: string, patch: Partial<ChannelDraft>) {
-    setDraft((prev) => ({
-      ...prev,
-      channels: prev.channels.map((row) =>
-        row.id === id ? { ...row, ...patch } : row
-      ),
-    }))
-  }
-
-  function patchRule(
-    channelRowId: string,
-    ruleId: string,
-    patch: Partial<ModelRuleDraft>
-  ) {
-    setDraft((prev) => ({
-      ...prev,
-      channels: prev.channels.map((row) =>
-        row.id === channelRowId
-          ? {
-              ...row,
-              models: row.models.map((rule) =>
-                rule.id === ruleId ? { ...rule, ...patch } : rule
-              ),
-            }
-          : row
-      ),
-    }))
-  }
 
   function validate(): boolean {
     const seen = new Set<string>()
@@ -426,12 +584,13 @@ export function ChannelPricingSection({
       key: CHANNEL_PRICE_OPTION_KEY,
       value: serialized,
     })
+    setSaved(serialized)
   }
 
-  useAutoSaveOnChange(onSave, serialized, { enabled: isDirty })
+  useAutoSave({ revision: serialized, save: onSave, enabled: isDirty })
 
   function onReset() {
-    setDraft(deserialize(defaultSetting))
+    form.reset(deserialize(defaultSetting))
   }
 
   return (
@@ -446,17 +605,21 @@ export function ChannelPricingSection({
       />
       <SettingsFormGrid>
         <SettingsFormGridItem span='full'>
-          <SettingsSwitchField
-            controlId='channel-pricing-enabled'
-            checked={draft.enabled}
-            onCheckedChange={(checked) =>
-              setDraft((prev) => ({ ...prev, enabled: checked }))
-            }
-            label={t('Enabled')}
-            // 整段功能的总开关也是一条配置项标题：与全站设置页统一 16/600，
-            // 不再单独放大到 18px。
-            description={t(
-              'Charge requests differently depending on which upstream channel served them.'
+          <Controller
+            control={form.control}
+            name='enabled'
+            render={({ field }) => (
+              <SettingsSwitchField
+                controlId='channel-pricing-enabled'
+                checked={field.value}
+                onCheckedChange={field.onChange}
+                label={t('Enabled')}
+                // 整段功能的总开关也是一条配置项标题：与全站设置页统一 16/600，
+                // 不再单独放大到 18px。
+                description={t(
+                  'Charge requests differently depending on which upstream channel served them.'
+                )}
+              />
             )}
           />
         </SettingsFormGridItem>
@@ -469,224 +632,106 @@ export function ChannelPricingSection({
           </SettingsFormGridItem>
         ) : null}
 
-        {draft.channels.map((row) => (
-          <SettingsFormGridItem key={row.id} span='full'>
-            <div className='bg-muted/20 space-y-3 rounded-lg border p-3'>
-              <div className='flex flex-wrap items-end justify-between gap-3'>
-                <div className='flex min-w-0 flex-wrap items-end gap-3'>
-                  {/* 用 `flex flex-col gap-1` 而不是 `space-y-1`：Base UI 的
-                      Combobox 会在末尾渲染一个 `position: fixed` 的隐藏
-                      input，Tailwind v4 的 `space-y-*` 是
-                      `> :not(:last-child) { margin-bottom }`，这个隐藏节点
-                      把下拉框挤成「非最后一个子元素」，于是多出一份 4px 下
-                      边距 —— 三个控件在 `items-end` 里就差了 4px。
-                      flex 的 `gap` 不作用于脱离文档流的子元素，正好没有这个问题。 */}
-                  <div className='flex flex-col gap-1'>
-                    <Label tier='field' className='text-muted-foreground'>
-                      {t('Channel')}
-                    </Label>
-                    <Combobox
-                      options={channelOptions}
-                      value={row.channelId}
-                      onValueChange={(value) =>
-                        patchRow(row.id, { channelId: value ?? '' })
-                      }
-                      disabled={channelsQuery.isLoading}
-                      placeholder={t('Select a channel')}
-                      // 与同一行的倍率输入框、启用开关同高
-                      // （--ds-control-height-md）：InputGroup 会按内容撑出
-                      // 2px，这里显式钉住高度。
-                      className='h-(--ds-control-height-md) w-64'
-                    />
+        {fields.map((field, index) => {
+          const row = draft.channels[index] ?? field
+          return (
+            <SettingsFormGridItem key={field.id} span='full'>
+              <div className='bg-muted/20 space-y-3 rounded-lg border p-3'>
+                <div className='flex flex-wrap items-end justify-between gap-3'>
+                  <div className='flex min-w-0 flex-wrap items-end gap-3'>
+                    {/* 用 `flex flex-col gap-1` 而不是 `space-y-1`：Base UI 的
+                        Combobox 会在末尾渲染一个 `position: fixed` 的隐藏
+                        input，Tailwind v4 的 `space-y-*` 是
+                        `> :not(:last-child) { margin-bottom }`，这个隐藏节点
+                        把下拉框挤成「非最后一个子元素」，于是多出一份 4px 下
+                        边距 —— 三个控件在 `items-end` 里就差了 4px。
+                        flex 的 `gap` 不作用于脱离文档流的子元素，正好没有这个问题。 */}
+                    <div className='flex flex-col gap-1'>
+                      <Label tier='field' className='text-muted-foreground'>
+                        {t('Channel')}
+                      </Label>
+                      <Controller
+                        control={form.control}
+                        name={`channels.${index}.channelId`}
+                        render={({ field: input }) => (
+                          <Combobox
+                            options={channelOptions}
+                            value={input.value}
+                            onValueChange={(value) =>
+                              input.onChange(value ?? '')
+                            }
+                            disabled={channelsQuery.isLoading}
+                            placeholder={t('Select a channel')}
+                            // 与同一行的倍率输入框、启用开关同高
+                            // （--ds-control-height-md）：InputGroup 会按内容撑出
+                            // 2px，这里显式钉住高度。
+                            className='h-(--ds-control-height-md) w-64'
+                          />
+                        )}
+                      />
+                    </div>
+                    <div className='flex flex-col gap-1'>
+                      <Label tier='field' className='text-muted-foreground'>
+                        {t('Channel-wide multiplier')}
+                      </Label>
+                      <Controller
+                        control={form.control}
+                        name={`channels.${index}.ratio`}
+                        render={({ field: input }) => (
+                          <Input
+                            {...input}
+                            autoComplete='off'
+                            className='h-(--ds-control-height-md) w-32'
+                            inputMode='decimal'
+                            placeholder='1'
+                          />
+                        )}
+                      />
+                    </div>
+                    {/* 开关组按控件高度居中，不再靠 pb-1 目测微调。 */}
+                    <div className='flex h-(--ds-control-height-md) items-center gap-2'>
+                      <Controller
+                        control={form.control}
+                        name={`channels.${index}.enabled`}
+                        render={({ field: input }) => (
+                          <Switch
+                            checked={input.value}
+                            onCheckedChange={input.onChange}
+                          />
+                        )}
+                      />
+                      <Label tier='default'>{t('Enabled')}</Label>
+                    </div>
                   </div>
-                  <div className='flex flex-col gap-1'>
-                    <Label tier='field' className='text-muted-foreground'>
-                      {t('Channel-wide multiplier')}
-                    </Label>
-                    <Input
-                      autoComplete='off'
-                      className='h-(--ds-control-height-md) w-32'
-                      inputMode='decimal'
-                      placeholder='1'
-                      value={row.ratio}
-                      onChange={(event) =>
-                        patchRow(row.id, { ratio: event.target.value })
-                      }
-                    />
-                  </div>
-                  {/* 开关组按控件高度居中，不再靠 pb-1 目测微调。 */}
-                  <div className='flex h-(--ds-control-height-md) items-center gap-2'>
-                    <Switch
-                      checked={row.enabled}
-                      onCheckedChange={(checked) =>
-                        patchRow(row.id, { enabled: checked })
-                      }
-                    />
-                    <Label tier='default'>{t('Enabled')}</Label>
+                  <div className='flex items-center gap-2'>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      onClick={() => remove(index)}
+                    >
+                      <Trash2 data-icon='inline-start' />
+                      <span>{t('Remove')}</span>
+                    </Button>
                   </div>
                 </div>
-                <div className='flex items-center gap-2'>
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='sm'
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        channels: prev.channels.filter(
-                          (item) => item.id !== row.id
-                        ),
-                      }))
-                    }
-                  >
-                    <Trash2 data-icon='inline-start' />
-                    <span>{t('Remove')}</span>
-                  </Button>
-                </div>
-              </div>
-              <p className='text-muted-foreground text-sm'>
-                {t('Channel-wide multiplier hint')}
-              </p>
-              <SettingsControlChildren className='space-y-2'>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <Label tier='default' className='text-muted-foreground'>
-                    {t('Per-model overrides')}
-                  </Label>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    disabled={!row.channelId}
-                    onClick={() =>
-                      setPickerRowId((prev) =>
-                        prev === row.id ? null : row.id
-                      )
-                    }
-                  >
-                    <Plus data-icon='inline-start' />
-                    <span>{t('Batch add models')}</span>
-                  </Button>
-                </div>
-                {pickerRowId === row.id && (
-                  <ChannelModelPicker
-                    models={modelsForRow(row)}
-                    existing={new Set(row.models.map((m) => m.model))}
-                    onApply={(models) => {
-                      const current = new Set(row.models.map((m) => m.model))
-                      const additions = models
-                        .filter((m) => !current.has(m))
-                        .map((m) => ({ ...newModelRow(), model: m }))
-                      if (additions.length) {
-                        patchRow(row.id, {
-                          models: [...row.models, ...additions],
-                        })
-                      }
-                    }}
-                    onClose={() => setPickerRowId(null)}
-                  />
-                )}
-                {row.models.length === 0 ? (
-                  <p className='text-muted-foreground text-sm'>
-                    {t('No models configured for channel')}
-                  </p>
-                ) : (
-                  row.models.map((rule) => {
-                    const modelOptions = modelsForRow(row).map((m) => ({
-                      value: m,
-                      label: m,
-                    }))
-                    return (
-                      <div
-                        key={rule.id}
-                        className='flex flex-wrap items-center gap-2'
-                      >
-                        <Combobox
-                          options={modelOptions}
-                          value={rule.model || null}
-                          onValueChange={(value) =>
-                            patchRule(row.id, rule.id, { model: value ?? '' })
-                          }
-                          allowCustomValue
-                          searchPlaceholder={t('Search models')}
-                          placeholder='gpt-4o'
-                          className='w-56'
-                        />
-                        <Combobox
-                          options={[
-                            {
-                              value: 'multiplier',
-                              label: t('Multiplier'),
-                            },
-                            {
-                              value: 'price',
-                              label: t('Absolute final price'),
-                            },
-                            {
-                              value: 'fixed_base',
-                              label: t('Absolute base price'),
-                            },
-                          ]}
-                          value={rule.mode}
-                          onValueChange={(value) =>
-                            patchRule(row.id, rule.id, {
-                              mode: normalizeRuleMode(value ?? undefined),
-                            })
-                          }
-                          className='w-52'
-                        />
-                        <Input
-                          autoComplete='off'
-                          className='w-32'
-                          inputMode='decimal'
-                          placeholder={rulePlaceholder(rule.mode)}
-                          value={rule.value}
-                          onChange={(event) =>
-                            patchRule(row.id, rule.id, {
-                              value: event.target.value,
-                            })
-                          }
-                        />
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='icon'
-                          aria-label={t('Remove')}
-                          onClick={() =>
-                            patchRow(row.id, {
-                              models: row.models.filter(
-                                (item) => item.id !== rule.id
-                              ),
-                            })
-                          }
-                        >
-                          <Trash2 />
-                        </Button>
-                      </div>
-                    )
-                  })
-                )}
-                {/* 「新增模型规则」是这一组里的主操作，用矩形描边按钮而不是
-                    无边框的文字按钮：它和底部的「新增渠道规则」同级，样式要一致。 */}
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={() =>
-                    patchRow(row.id, {
-                      models: [...row.models, newModelRow()],
-                    })
-                  }
-                >
-                  <Plus data-icon='inline-start' />
-                  <span>{t('Add model rule')}</span>
-                </Button>
                 <p className='text-muted-foreground text-sm'>
-                  {t('Pricing mode hint')}
+                  {t('Channel-wide multiplier hint')}
                 </p>
-              </SettingsControlChildren>
-            </div>
-          </SettingsFormGridItem>
-        ))}
+                <ChannelModelsEditor
+                  control={form.control}
+                  rowId={row.id}
+                  index={index}
+                  channelId={row.channelId}
+                  models={row.models}
+                  channelModelsMap={channelModelsMap}
+                  pickerRowId={pickerRowId}
+                  setPickerRowId={setPickerRowId}
+                />
+              </div>
+            </SettingsFormGridItem>
+          )
+        })}
 
         <SettingsFormGridItem span='full'>
           <Button
@@ -694,12 +739,7 @@ export function ChannelPricingSection({
             variant='outline'
             size='sm'
             disabled={!draft.enabled}
-            onClick={() =>
-              setDraft((prev) => ({
-                ...prev,
-                channels: [...prev.channels, newChannelRow()],
-              }))
-            }
+            onClick={() => append(newChannelRow())}
           >
             <Plus data-icon='inline-start' />
             <span>{t('Add channel rule')}</span>

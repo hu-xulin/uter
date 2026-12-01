@@ -49,6 +49,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { ChannelAffinitySection } from '../general/channel-affinity'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import { getPolicyConfig, type PolicyConfig } from './api'
 import { policyLabel } from './policy-label'
@@ -102,7 +103,7 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
     compute: (current) => current,
   })
 
-  const save = async (submitted: RoutingPolicyFormValues) => {
+  const saveValues = async (submitted: RoutingPolicyFormValues) => {
     const next = routingPolicyOptions(submitted)
     next.AutomaticRetryStatusCodes = parseHttpStatusCodeRules(
       next.AutomaticRetryStatusCodes
@@ -122,18 +123,31 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
         return value !== previous
       })
     )
-    if (Object.keys(delta).length === 0) {
-      toast.info(t('No changes to save'))
-      return
-    }
+    if (Object.keys(delta).length === 0) return false
+
     try {
       const data = await mutation.mutateAsync(delta)
       form.reset(routingPolicyFormValues(data.options))
+      return true
     } catch (error) {
       handleServerError(error)
+      return false
+    }
+  }
+
+  const save = async (submitted: RoutingPolicyFormValues) => {
+    if (!(await saveValues(submitted))) {
+      toast.info(t('No changes to save'))
     }
   }
   const submit = form.handleSubmit((submitted) => save(submitted))
+
+  useAutoSave({
+    form,
+    onSubmit: async (submitted) => {
+      await saveValues(submitted)
+    },
+  })
 
   // The session rules stay in the main column, between the defaults they
   // inherit and the retry budget.

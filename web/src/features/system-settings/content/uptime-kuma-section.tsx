@@ -18,8 +18,8 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Trash2, Save } from 'lucide-react'
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useState } from 'react'
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -53,7 +53,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 type UptimeKumaGroup = {
@@ -61,6 +61,16 @@ type UptimeKumaGroup = {
   categoryName: string
   url: string
   slug: string
+}
+
+type Draft = {
+  enabled: boolean
+  items: UptimeKumaGroup[]
+}
+
+/** 持久化格式与原来一致：只序列化列表，开关仍走独立 option key。 */
+function serialize(draft: Draft): string {
+  return JSON.stringify(draft.items)
 }
 
 type UptimeKumaSectionProps = {
@@ -107,28 +117,38 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
     return []
   }
 
-  const [groups, setGroups] = useState<UptimeKumaGroup[]>(() =>
-    parseGroups(data)
+  const [saved, setSaved] = useState(() =>
+    serialize({ enabled, items: parseGroups(data) })
   )
-  const [prevData, setPrevData] = useState(data)
-  const [isEnabled, setIsEnabled] = useState(enabled)
-  const [prevEnabled, setPrevEnabled] = useState(enabled)
-
-  if (data !== prevData) {
-    setPrevData(data)
-    setGroups(parseGroups(data))
-  }
-
-  if (enabled !== prevEnabled) {
-    setPrevEnabled(enabled)
-    setIsEnabled(enabled)
-  }
-  const [hasChanges, setHasChanges] = useState(false)
+  const [previousData, setPreviousData] = useState(data)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [editingGroup, setEditingGroup] = useState<UptimeKumaGroup | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<'single' | 'batch'>('single')
+
+  // 草稿对象由标准 RHF 接管：列表用 useFieldArray，开关用 Controller。
+  const settingsForm = useForm<Draft>({
+    defaultValues: { enabled, items: parseGroups(data) },
+  })
+  const { append, remove, replace, update } = useFieldArray({
+    control: settingsForm.control,
+    name: 'items',
+  })
+  const draft = useWatch({ control: settingsForm.control }) as Draft
+  const groups = draft.items
+  const serialized = serialize(draft)
+  const isDirty = serialized !== saved
+
+  // props 回显：与原来「data / enabled 变化时同步到本地草稿」一致。
+  useEffect(() => {
+    settingsForm.setValue('enabled', enabled)
+  }, [enabled, settingsForm])
+
+  if (data !== previousData) {
+    setPreviousData(data)
+    replace(parseGroups(data))
+  }
 
   const form = useForm<UptimeKumaFormValues>({
     resolver: zodResolver(uptimeKumaSchema),
@@ -145,7 +165,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
         key: 'console_setting.uptime_kuma_enabled',
         value: checked,
       })
-      setIsEnabled(checked)
+      settingsForm.setValue('enabled', checked)
       toast.success(t('Setting saved'))
     } catch (error) {
       handleServerError(error, t('Failed to update setting'))
@@ -189,13 +209,12 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
 
   const confirmDelete = () => {
     if (deleteTarget === 'single' && editingGroup) {
-      setGroups((prev) => prev.filter((item) => item.id !== editingGroup.id))
-      setHasChanges(true)
+      const index = groups.findIndex((item) => item.id === editingGroup.id)
+      if (index !== -1) remove(index)
       toast.success(t('Group deleted. Click "Save Settings" to apply.'))
     } else if (deleteTarget === 'batch') {
-      setGroups((prev) => prev.filter((item) => !selectedIds.includes(item.id)))
+      replace(groups.filter((item) => !selectedIds.includes(item.id)))
       setSelectedIds([])
-      setHasChanges(true)
       toast.success(
         t('{{count}} groups deleted. Click "Save Settings" to apply.', {
           count: selectedIds.length,
@@ -208,18 +227,14 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
 
   const handleSubmitForm = (values: UptimeKumaFormValues) => {
     if (editingGroup) {
-      setGroups((prev) =>
-        prev.map((item) =>
-          item.id === editingGroup.id ? { ...item, ...values } : item
-        )
-      )
+      const index = groups.findIndex((item) => item.id === editingGroup.id)
+      if (index !== -1) update(index, { ...editingGroup, ...values })
       toast.success(t('Group updated. Click "Save Settings" to apply.'))
     } else {
       const newId = Math.max(...groups.map((item) => item.id), 0) + 1
-      setGroups((prev) => [...prev, { id: newId, ...values }])
+      append({ id: newId, ...values })
       toast.success(t('Group added. Click "Save Settings" to apply.'))
     }
-    setHasChanges(true)
     setShowDialog(false)
   }
 
@@ -227,18 +242,16 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
     try {
       await updateOption.mutateAsync({
         key: 'console_setting.uptime_kuma_groups',
-        value: JSON.stringify(groups),
+        value: serialized,
       })
-      setHasChanges(false)
+      setSaved(serialized)
       toast.success(t('Uptime Kuma groups saved successfully'))
     } catch (error) {
       handleServerError(error, t('Failed to save Uptime Kuma groups'))
     }
   }
 
-  useAutoSaveOnChange(handleSaveAll, JSON.stringify(groups), {
-    enabled: hasChanges,
-  })
+  useAutoSave({ revision: serialized, save: handleSaveAll, enabled: isDirty })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? groups.map((item) => item.id) : [])
@@ -273,18 +286,24 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               onClick={handleSaveAll}
               size='sm'
               variant='secondary'
-              disabled={!hasChanges || updateOption.isPending}
+              disabled={!isDirty || updateOption.isPending}
             >
               <Save className='mr-2 h-4.5 w-4.5' />
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
           </div>
-          <SettingsSwitchField
-            checked={isEnabled}
-            onCheckedChange={handleToggleEnabled}
-            label={t('Enabled')}
-            labelTier='field'
-            className='py-0'
+          <Controller
+            control={settingsForm.control}
+            name='enabled'
+            render={({ field }) => (
+              <SettingsSwitchField
+                checked={field.value}
+                onCheckedChange={handleToggleEnabled}
+                label={t('Enabled')}
+                labelTier='field'
+                className='py-0'
+              />
+            )}
           />
         </div>
 

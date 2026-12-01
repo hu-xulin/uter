@@ -60,7 +60,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { shouldSkipSecretWrite } from '../lib/secret-field-guard'
 
@@ -174,7 +174,7 @@ export function ModelDescriptionLocalizationSection({ defaultValues }: Props) {
     }
   }
 
-  useAutoSaveSettingsForm(form, onSubmit)
+  useAutoSave({ form, onSubmit })
 
   return (
     <SettingsSection title={t('Multilingual')}>

@@ -20,6 +20,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import * as z from 'zod'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -46,6 +47,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useSavePolicy } from './use-save-policy'
 
 const sensitiveSchema = z.object({
@@ -86,24 +88,38 @@ export function RequestChecksSection({
     form.reset(defaultValues)
   }, [defaultValues, form])
 
-  const onSubmit = async (values: SensitiveFormValues) => {
+  const saveValues = async (values: SensitiveFormValues) => {
     const updates = Object.entries(values).filter(
       ([key, value]) =>
         value !== defaultValues[key as keyof SensitiveFormValues]
     )
+    if (updates.length === 0) return false
 
     try {
-      if (updates.length > 0) {
-        await updateOption.mutateAsync(
-          Object.fromEntries(
-            updates.map(([key, value]) => [key, String(value ?? '')])
-          )
+      await updateOption.mutateAsync(
+        Object.fromEntries(
+          updates.map(([key, value]) => [key, String(value ?? '')])
         )
-      }
+      )
+      return true
     } catch (error) {
       handleServerError(error)
+      return false
     }
   }
+
+  const onSubmit = async (values: SensitiveFormValues) => {
+    if (!(await saveValues(values))) {
+      toast.info(t('No changes to save'))
+    }
+  }
+
+  useAutoSave({
+    form,
+    onSubmit: async (values) => {
+      await saveValues(values)
+    },
+  })
 
   return (
     <SettingsSection title={t('Request checks')}>

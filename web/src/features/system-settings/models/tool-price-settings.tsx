@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { Code2, Copy, Eye, Plus, Trash2 } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 
 import { StaticDataTable } from '@/components/data-table'
@@ -28,7 +29,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
-import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const OPTION_KEY = 'tool_price_setting.prices'
@@ -71,6 +72,10 @@ type ToolPriceRow = {
   price: string
 }
 
+type Draft = {
+  rows: ToolPriceRow[]
+}
+
 function parseToolPrice(value: string): number | null {
   if (value.trim() === '') return null
   const price = Number(value)
@@ -88,6 +93,10 @@ function rowsToObject(rows: ToolPriceRow[]): Record<string, number> {
     prices[k] = price
   }
   return prices
+}
+
+function serializeRows(rows: ToolPriceRow[]): string {
+  return JSON.stringify(rowsToObject(rows))
 }
 
 function objectToRows(prices: Record<string, number>): ToolPriceRow[] {
@@ -139,38 +148,53 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
   const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
-  const [rows, setRows] = useState<ToolPriceRow[]>([])
   const [jsonText, setJsonText] = useState('')
   const [jsonError, setJsonError] = useState('')
   const [nextRowId, setNextRowId] = useState(1)
 
-  useEffect(() => {
-    const prices = parseInitialPrices(defaultValue)
-    const initialRows = objectToRows(prices)
-    setRows(initialRows)
-    setJsonText(JSON.stringify(prices, null, 2))
-    setJsonError('')
-    setNextRowId(initialRows.length + 1)
-  }, [defaultValue])
-
-  const currentPrices = useMemo(() => rowsToObject(rows), [rows])
-  const invalidRowIds = useMemo(
+  // 草稿由标准 RHF 管理；基线用 state 保存 serialized，不写 ref。
+  const [saved, setSaved] = useState(() =>
+    serializeRows(objectToRows(parseInitialPrices(defaultValue)))
+  )
+  const form = useForm<Draft>({
+    defaultValues: { rows: objectToRows(parseInitialPrices(defaultValue)) },
+  })
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: 'rows',
+  })
+  const draft = useWatch({ control: form.control }) as Draft
+  const rows = draft.rows
+  const serialized = useMemo(() => serializeRows(rows), [rows])
+  const isDirty = serialized !== saved
+  const invalidRowIndexes = useMemo(
     () =>
       new Set(
         rows
-          .filter((row) => parseToolPrice(row.price) === null)
-          .map((row) => row.id)
+          .map((row, index) => (parseToolPrice(row.price) === null ? index : -1))
+          .filter((index) => index >= 0)
       ),
     [rows]
   )
 
-  const syncFromRows = useCallback((nextRows: ToolPriceRow[]) => {
-    setRows(nextRows)
-    setJsonText(JSON.stringify(rowsToObject(nextRows), null, 2))
+  useEffect(() => {
+    const prices = parseInitialPrices(defaultValue)
+    const initialRows = objectToRows(prices)
+    form.reset({ rows: initialRows })
+    setJsonText(JSON.stringify(prices, null, 2))
     setJsonError('')
-  }, [])
+    setNextRowId(initialRows.length + 1)
+    setSaved(serializeRows(initialRows))
+  }, [defaultValue, form])
 
-  const handleJsonChange = useCallback(
+  // 可视化表格的每次编辑都同步回 JSON 编辑器载体，并清除 JSON 解析错误。
+  const syncJsonFromForm = useCallback(() => {
+    setJsonText(JSON.stringify(rowsToObject(form.getValues('rows')), null, 2))
+    setJsonError('')
+  }, [form])
+
+  // JSON 编辑器是本地 state 驱动的编辑模式载体；解析成功才 reset 进表单。
+  const applyJsonText = useCallback(
     (text: string) => {
       setJsonText(text)
       try {
@@ -192,45 +216,37 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           prices[key] = value
         }
         const nextRows = objectToRows(prices)
-        setRows(nextRows)
+        form.reset({ rows: nextRows })
         setNextRowId(nextRows.length + 1)
         setJsonError('')
       } catch (error) {
         setJsonError(error instanceof Error ? error.message : t('Invalid JSON'))
       }
     },
-    [t]
-  )
-
-  const updateRow = useCallback(
-    (id: number, field: 'key' | 'price', value: string) => {
-      syncFromRows(
-        rows.map((r) => (r.id === id ? { ...r, [field]: value } : r))
-      )
-    },
-    [rows, syncFromRows]
+    [form, t]
   )
 
   const addRow = useCallback(() => {
-    const newRow: ToolPriceRow = { id: nextRowId, key: '', price: '0' }
+    append({ id: nextRowId, key: '', price: '0' })
     setNextRowId((prev) => prev + 1)
-    syncFromRows([...rows, newRow])
-  }, [nextRowId, rows, syncFromRows])
+    syncJsonFromForm()
+  }, [append, nextRowId, syncJsonFromForm])
 
   const removeRow = useCallback(
-    (id: number) => {
-      syncFromRows(rows.filter((r) => r.id !== id))
+    (index: number) => {
+      remove(index)
+      syncJsonFromForm()
     },
-    [rows, syncFromRows]
+    [remove, syncJsonFromForm]
   )
 
   const resetToDefault = useCallback(() => {
     const initialRows = objectToRows(DEFAULT_PRICES)
-    setRows(initialRows)
+    form.reset({ rows: initialRows })
     setJsonText(JSON.stringify(DEFAULT_PRICES, null, 2))
     setJsonError('')
     setNextRowId(initialRows.length + 1)
-  }, [])
+  }, [form])
 
   const handleCopyJson = useCallback(async () => {
     try {
@@ -242,7 +258,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
   }, [jsonText, t])
 
   const handleSave = useCallback(async () => {
-    if (invalidRowIds.size > 0) {
+    if (invalidRowIndexes.size > 0) {
       toast.error(t('Please enter a valid number'))
       return
     }
@@ -252,18 +268,19 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
     }
     await updateOption.mutateAsync({
       key: OPTION_KEY,
-      value: JSON.stringify(currentPrices),
+      value: serialized,
     })
-  }, [currentPrices, editMode, invalidRowIds.size, jsonError, t, updateOption])
+    if (isDirty) setSaved(serialized)
+  }, [editMode, invalidRowIndexes.size, isDirty, jsonError, serialized, t, updateOption])
 
-  useAutoSaveOnChange(
-    handleSave,
-    `${editMode}:${jsonError}:${JSON.stringify(currentPrices)}`
-  )
+  useAutoSave({ revision: `${editMode}:${jsonError}:${serialized}`, save: handleSave })
 
   const toggleEditMode = useCallback(() => {
+    if (editMode === 'json') {
+      applyJsonText(jsonText)
+    }
     setEditMode((prev) => (prev === 'visual' ? 'json' : 'visual'))
-  }, [])
+  }, [applyJsonText, editMode, jsonText])
 
   return (
     <div className='space-y-4'>
@@ -330,22 +347,31 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
       {editMode === 'visual' ? (
         <StaticDataTable
           data={rows}
-          getRowKey={(row) => row.id}
+          getRowKey={(_row, index) => fields[index]?.id ?? index}
           emptyClassName='text-muted-foreground py-8'
           emptyContent={t('No tools configured')}
           columns={[
             {
               id: 'tool',
               header: t('Tool identifier'),
-              cell: (row) => (
-                <Input
-                  autoComplete='off'
-                  value={row.key}
-                  placeholder='web_search_preview:gpt-4o*'
-                  // 工具标识是机器可读的键（`web_search_preview:gpt-4o*`）：
-                  // 等宽后 `_` 与 `:` 位置稳定，多个近似键才能逐字对上。
-                  mono
-                  onChange={(e) => updateRow(row.id, 'key', e.target.value)}
+              cell: (_row, index) => (
+                <Controller
+                  control={form.control}
+                  name={`rows.${index}.key`}
+                  render={({ field }) => (
+                    <Input
+                      {...field}
+                      autoComplete='off'
+                      placeholder='web_search_preview:gpt-4o*'
+                      // 工具标识是机器可读的键（`web_search_preview:gpt-4o*`）：
+                      // 等宽后 `_` 与 `:` 位置稳定，多个近似键才能逐字对上。
+                      mono
+                      onChange={(event) => {
+                        field.onChange(event)
+                        syncJsonFromForm()
+                      }}
+                    />
+                  )}
                 />
               ),
             },
@@ -353,28 +379,35 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
               id: 'price',
               header: t('Price ($/1K calls)'),
               className: 'w-[200px]',
-              cell: (row) => {
-                const isInvalid = invalidRowIds.has(row.id)
+              cell: (row, index) => {
+                const isInvalid = invalidRowIndexes.has(index)
                 return (
-                  <Field data-invalid={isInvalid}>
-                    <Input
-                      autoComplete='off'
-                      type='number'
-                      min={0}
-                      step={0.0001}
-                      value={row.price}
-                      aria-invalid={isInvalid}
-                      aria-label={`${t('Price ($/1K calls)')}: ${row.key || t('Tool identifier')}`}
-                      onChange={(e) =>
-                        updateRow(row.id, 'price', e.target.value)
-                      }
-                    />
-                    {isInvalid ? (
-                      <FieldError>
-                        {t('Please enter a valid number')}
-                      </FieldError>
-                    ) : null}
-                  </Field>
+                  <Controller
+                    control={form.control}
+                    name={`rows.${index}.price`}
+                    render={({ field }) => (
+                      <Field data-invalid={isInvalid}>
+                        <Input
+                          {...field}
+                          autoComplete='off'
+                          type='number'
+                          min={0}
+                          step={0.0001}
+                          aria-invalid={isInvalid}
+                          aria-label={`${t('Price ($/1K calls)')}: ${row.key || t('Tool identifier')}`}
+                          onChange={(event) => {
+                            field.onChange(event)
+                            syncJsonFromForm()
+                          }}
+                        />
+                        {isInvalid ? (
+                          <FieldError>
+                            {t('Please enter a valid number')}
+                          </FieldError>
+                        ) : null}
+                      </Field>
+                    )}
+                  />
                 )
               },
             },
@@ -383,11 +416,11 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
               header: t('Actions'),
               className: 'text-right',
               cellClassName: 'text-right',
-              cell: (row) => (
+              cell: (_row, index) => (
                 <Button
                   variant='ghost'
                   size='icon'
-                  onClick={() => removeRow(row.id)}
+                  onClick={() => removeRow(index)}
                   aria-label={t('Delete')}
                 >
                   <Trash2 className='text-destructive h-4.5 w-4.5' />
@@ -400,7 +433,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
         <div className='space-y-2'>
           <JsonCodeEditor
             value={jsonText}
-            onChange={handleJsonChange}
+            onChange={applyJsonText}
             heightClassName='h-72 min-h-72 max-h-72'
             aria-invalid={Boolean(jsonError)}
           />
@@ -413,7 +446,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           onClick={handleSave}
           disabled={
             updateOption.isPending ||
-            invalidRowIds.size > 0 ||
+            invalidRowIndexes.size > 0 ||
             (editMode === 'json' && !!jsonError)
           }
         >

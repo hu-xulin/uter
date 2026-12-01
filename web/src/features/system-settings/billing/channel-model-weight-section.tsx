@@ -18,7 +18,19 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import {
+  type Dispatch,
+  type SetStateAction,
+  useMemo,
+  useState,
+} from 'react'
+import {
+  Controller,
+  useFieldArray,
+  useForm,
+  useWatch,
+  type Control,
+} from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -39,7 +51,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 export const CHANNEL_MODEL_WEIGHT_OPTION_KEY = 'ChannelModelWeight'
@@ -251,6 +263,160 @@ function ChannelModelPicker({
 }
 
 // ----------------------------------------------------------------------------
+// Nested models field array
+// ----------------------------------------------------------------------------
+
+/**
+ * A channel's per-model rules. Kept as a child component so the nested
+ * `channels.${index}.models` array can be driven by its own useFieldArray
+ * (hooks must not be called inside a map callback).
+ */
+function ChannelModelsEditor({
+  control,
+  rowId,
+  index,
+  channelId,
+  models,
+  channelModelsMap,
+  pickerRowId,
+  setPickerRowId,
+}: {
+  control: Control<Draft>
+  rowId: string
+  index: number
+  channelId: string
+  models: ModelRuleDraft[]
+  channelModelsMap: Record<string, string[]>
+  pickerRowId: string | null
+  setPickerRowId: Dispatch<SetStateAction<string | null>>
+}) {
+  const { t } = useTranslation()
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: `channels.${index}.models`,
+  })
+
+  return (
+    <SettingsControlChildren className='space-y-2'>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <Label tier='default' className='text-muted-foreground'>
+          {t('Per-model overrides')}
+        </Label>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={!channelId}
+          onClick={() =>
+            setPickerRowId((prev) => (prev === rowId ? null : rowId))
+          }
+        >
+          <Plus data-icon='inline-start' />
+          <span>{t('Batch add models')}</span>
+        </Button>
+      </div>
+      {pickerRowId === rowId && (
+        <ChannelModelPicker
+          models={channelModelsMap[channelId] ?? []}
+          existing={new Set(models.map((m) => m.model))}
+          onApply={(pickedModels) => {
+            const current = new Set(models.map((m) => m.model))
+            const additions = pickedModels
+              .filter((m) => !current.has(m))
+              .map((m) => ({ ...newModelRow(), model: m }))
+            if (additions.length) append(additions)
+          }}
+          onClose={() => setPickerRowId(null)}
+        />
+      )}
+      {models.length === 0 ? (
+        <p className='text-muted-foreground text-sm'>
+          {t('No models configured for channel')}
+        </p>
+      ) : (
+        fields.map((modelField, ruleIndex) => {
+          const model = models[ruleIndex] ?? (modelField as ModelRuleDraft)
+          const modelOptions = (channelModelsMap[channelId] ?? []).map((m) => ({
+            value: m,
+            label: m,
+          }))
+          return (
+            <div
+              key={modelField.id}
+              className='flex flex-wrap items-center gap-2'
+            >
+              <Controller
+                control={control}
+                name={`channels.${index}.models.${ruleIndex}.model`}
+                render={({ field: input }) => (
+                  <Combobox
+                    options={modelOptions}
+                    value={input.value || null}
+                    onValueChange={(value) => input.onChange(value ?? '')}
+                    allowCustomValue
+                    searchPlaceholder={t('Search models')}
+                    placeholder='gpt-4o'
+                    className='w-56'
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name={`channels.${index}.models.${ruleIndex}.weight`}
+                render={({ field: input }) => (
+                  <Input
+                    {...input}
+                    autoComplete='off'
+                    className='w-24'
+                    inputMode='decimal'
+                    placeholder={t('Weight')}
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name={`channels.${index}.models.${ruleIndex}.priority`}
+                render={({ field: input }) => (
+                  <Input
+                    {...input}
+                    autoComplete='off'
+                    className='w-24'
+                    inputMode='decimal'
+                    placeholder={t('Priority')}
+                    aria-label={`${t('Priority')} - ${model.model || ''}`}
+                  />
+                )}
+              />
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                aria-label={t('Remove')}
+                onClick={() => remove(ruleIndex)}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          )
+        })
+      )}
+      <Button
+        type='button'
+        variant='ghost'
+        size='sm'
+        onClick={() => append(newModelRow())}
+      >
+        <Plus data-icon='inline-start' />
+        <span>{t('Add model rule')}</span>
+      </Button>
+      <p className='text-muted-foreground text-sm'>
+        {t('Per-model weight & priority hint')}
+      </p>
+    </SettingsControlChildren>
+  )
+}
+
+// ----------------------------------------------------------------------------
 // Component
 // ----------------------------------------------------------------------------
 
@@ -271,8 +437,15 @@ export function ChannelModelWeightSection({
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
 
-  const [saved] = useState(() => serialize(deserialize(defaultSetting)))
-  const [draft, setDraft] = useState<Draft>(() => deserialize(defaultSetting))
+  const [saved, setSaved] = useState(() => serialize(deserialize(defaultSetting)))
+  const form = useForm<Draft>({
+    defaultValues: deserialize(defaultSetting),
+  })
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: 'channels',
+  })
+  const draft = useWatch({ control: form.control }) as Draft
   const [pickerRowId, setPickerRowId] = useState<string | null>(null)
 
   const channelsQuery = useQuery({
@@ -303,35 +476,6 @@ export function ChannelModelWeightSection({
     }
     return map
   }, [channelsQuery.data])
-
-  function patchRow(id: string, patch: Partial<ChannelDraft>) {
-    setDraft((prev) => ({
-      ...prev,
-      channels: prev.channels.map((row) =>
-        row.id === id ? { ...row, ...patch } : row
-      ),
-    }))
-  }
-
-  function patchRule(
-    channelRowId: string,
-    ruleId: string,
-    patch: Partial<ModelRuleDraft>
-  ) {
-    setDraft((prev) => ({
-      ...prev,
-      channels: prev.channels.map((row) =>
-        row.id === channelRowId
-          ? {
-              ...row,
-              models: row.models.map((rule) =>
-                rule.id === ruleId ? { ...rule, ...patch } : rule
-              ),
-            }
-          : row
-      ),
-    }))
-  }
 
   function validate(): boolean {
     const seen = new Set<string>()
@@ -381,12 +525,13 @@ export function ChannelModelWeightSection({
       key: CHANNEL_MODEL_WEIGHT_OPTION_KEY,
       value: serialized,
     })
+    setSaved(serialized)
   }
 
-  useAutoSaveOnChange(onSave, serialized, { enabled: isDirty })
+  useAutoSave({ revision: serialized, save: onSave, enabled: isDirty })
 
   function onReset() {
-    setDraft(deserialize(defaultSetting))
+    form.reset(deserialize(defaultSetting))
   }
 
   return (
@@ -401,15 +546,19 @@ export function ChannelModelWeightSection({
       />
       <SettingsFormGrid>
         <SettingsFormGridItem span='full'>
-          <SettingsSwitchField
-            controlId='channel-model-weight-enabled'
-            checked={draft.enabled}
-            onCheckedChange={(checked) =>
-              setDraft((prev) => ({ ...prev, enabled: checked }))
-            }
-            label={t('Enabled')}
-            description={t(
-              'Route models per (channel, model) instead of using the channel-level weight / priority for every model.'
+          <Controller
+            control={form.control}
+            name='enabled'
+            render={({ field }) => (
+              <SettingsSwitchField
+                controlId='channel-model-weight-enabled'
+                checked={field.value}
+                onCheckedChange={field.onChange}
+                label={t('Enabled')}
+                description={t(
+                  'Route models per (channel, model) instead of using the channel-level weight / priority for every model.'
+                )}
+              />
             )}
           />
         </SettingsFormGridItem>
@@ -422,181 +571,73 @@ export function ChannelModelWeightSection({
           </SettingsFormGridItem>
         ) : null}
 
-        {draft.channels.map((row) => (
-          <SettingsFormGridItem key={row.id} span='full'>
-            <div className='bg-muted/20 space-y-3 rounded-lg border p-3'>
-              <div className='flex flex-wrap items-end justify-between gap-3'>
-                <div className='flex min-w-0 flex-wrap items-end gap-3'>
-                  <div className='space-y-1'>
-                    <Label tier='default' className='text-muted-foreground'>
-                      {t('Channel')}
-                    </Label>
-                    <Combobox
-                      options={channelOptions}
-                      value={row.channelId}
-                      onValueChange={(value) =>
-                        patchRow(row.id, { channelId: value ?? '' })
-                      }
-                      disabled={channelsQuery.isLoading}
-                      placeholder={t('Select a channel')}
-                      className='w-64'
-                    />
+        {fields.map((field, index) => {
+          const row = draft.channels[index] ?? field
+          return (
+            <SettingsFormGridItem key={field.id} span='full'>
+              <div className='bg-muted/20 space-y-3 rounded-lg border p-3'>
+                <div className='flex flex-wrap items-end justify-between gap-3'>
+                  <div className='flex min-w-0 flex-wrap items-end gap-3'>
+                    <div className='space-y-1'>
+                      <Label tier='default' className='text-muted-foreground'>
+                        {t('Channel')}
+                      </Label>
+                      <Controller
+                        control={form.control}
+                        name={`channels.${index}.channelId`}
+                        render={({ field: input }) => (
+                          <Combobox
+                            options={channelOptions}
+                            value={input.value}
+                            onValueChange={(value) =>
+                              input.onChange(value ?? '')
+                            }
+                            disabled={channelsQuery.isLoading}
+                            placeholder={t('Select a channel')}
+                            className='w-64'
+                          />
+                        )}
+                      />
+                    </div>
+                    <div className='flex items-center gap-2 pb-1'>
+                      <Controller
+                        control={form.control}
+                        name={`channels.${index}.enabled`}
+                        render={({ field: input }) => (
+                          <Switch
+                            checked={input.value}
+                            onCheckedChange={input.onChange}
+                          />
+                        )}
+                      />
+                      <Label tier='default'>{t('Enabled')}</Label>
+                    </div>
                   </div>
-                  <div className='flex items-center gap-2 pb-1'>
-                    <Switch
-                      checked={row.enabled}
-                      onCheckedChange={(checked) =>
-                        patchRow(row.id, { enabled: checked })
-                      }
-                    />
-                    <Label tier='default'>{t('Enabled')}</Label>
-                  </div>
-                </div>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  onClick={() =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      channels: prev.channels.filter(
-                        (item) => item.id !== row.id
-                      ),
-                    }))
-                  }
-                >
-                  <Trash2 data-icon='inline-start' />
-                  <span>{t('Remove')}</span>
-                </Button>
-              </div>
-
-              <SettingsControlChildren className='space-y-2'>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <Label tier='default' className='text-muted-foreground'>
-                    {t('Per-model overrides')}
-                  </Label>
                   <Button
                     type='button'
-                    variant='outline'
+                    variant='ghost'
                     size='sm'
-                    disabled={!row.channelId}
-                    onClick={() =>
-                      setPickerRowId((prev) =>
-                        prev === row.id ? null : row.id
-                      )
-                    }
+                    onClick={() => remove(index)}
                   >
-                    <Plus data-icon='inline-start' />
-                    <span>{t('Batch add models')}</span>
+                    <Trash2 data-icon='inline-start' />
+                    <span>{t('Remove')}</span>
                   </Button>
                 </div>
-                {pickerRowId === row.id && (
-                  <ChannelModelPicker
-                    models={channelModelsMap[row.channelId] ?? []}
-                    existing={new Set(row.models.map((m) => m.model))}
-                    onApply={(models) => {
-                      const current = new Set(row.models.map((m) => m.model))
-                      const additions = models
-                        .filter((m) => !current.has(m))
-                        .map((m) => ({ ...newModelRow(), model: m }))
-                      if (additions.length) {
-                        patchRow(row.id, {
-                          models: [...row.models, ...additions],
-                        })
-                      }
-                    }}
-                    onClose={() => setPickerRowId(null)}
-                  />
-                )}
-                {row.models.length === 0 ? (
-                  <p className='text-muted-foreground text-sm'>
-                    {t('No models configured for channel')}
-                  </p>
-                ) : (
-                  row.models.map((rule) => {
-                    const modelOptions = (
-                      channelModelsMap[row.channelId] ?? []
-                    ).map((m) => ({ value: m, label: m }))
-                    return (
-                      <div
-                        key={rule.id}
-                        className='flex flex-wrap items-center gap-2'
-                      >
-                        <Combobox
-                          options={modelOptions}
-                          value={rule.model || null}
-                          onValueChange={(value) =>
-                            patchRule(row.id, rule.id, { model: value ?? '' })
-                          }
-                          allowCustomValue
-                          searchPlaceholder={t('Search models')}
-                          placeholder='gpt-4o'
-                          className='w-56'
-                        />
-                        <Input
-                          autoComplete='off'
-                          className='w-24'
-                          inputMode='decimal'
-                          placeholder={t('Weight')}
-                          value={rule.weight}
-                          onChange={(event) =>
-                            patchRule(row.id, rule.id, {
-                              weight: event.target.value,
-                            })
-                          }
-                        />
-                        <Input
-                          autoComplete='off'
-                          className='w-24'
-                          inputMode='decimal'
-                          placeholder={t('Priority')}
-                          aria-label={`${t('Priority')} - ${rule.model || ''}`}
-                          value={rule.priority}
-                          onChange={(event) =>
-                            patchRule(row.id, rule.id, {
-                              priority: event.target.value,
-                            })
-                          }
-                        />
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='icon'
-                          aria-label={t('Remove')}
-                          onClick={() =>
-                            patchRow(row.id, {
-                              models: row.models.filter(
-                                (item) => item.id !== rule.id
-                              ),
-                            })
-                          }
-                        >
-                          <Trash2 />
-                        </Button>
-                      </div>
-                    )
-                  })
-                )}
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  onClick={() =>
-                    patchRow(row.id, {
-                      models: [...row.models, newModelRow()],
-                    })
-                  }
-                >
-                  <Plus data-icon='inline-start' />
-                  <span>{t('Add model rule')}</span>
-                </Button>
-                <p className='text-muted-foreground text-sm'>
-                  {t('Per-model weight & priority hint')}
-                </p>
-              </SettingsControlChildren>
-            </div>
-          </SettingsFormGridItem>
-        ))}
+
+                <ChannelModelsEditor
+                  control={form.control}
+                  rowId={row.id}
+                  index={index}
+                  channelId={row.channelId}
+                  models={row.models}
+                  channelModelsMap={channelModelsMap}
+                  pickerRowId={pickerRowId}
+                  setPickerRowId={setPickerRowId}
+                />
+              </div>
+            </SettingsFormGridItem>
+          )
+        })}
 
         <SettingsFormGridItem span='full'>
           <Button
@@ -604,12 +645,7 @@ export function ChannelModelWeightSection({
             variant='outline'
             size='sm'
             disabled={!draft.enabled}
-            onClick={() =>
-              setDraft((prev) => ({
-                ...prev,
-                channels: [...prev.channels, newChannelRow()],
-              }))
-            }
+            onClick={() => append(newChannelRow())}
           >
             <Plus data-icon='inline-start' />
             <span>{t('Add channel rule')}</span>

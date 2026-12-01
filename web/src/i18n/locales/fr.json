@@ -9001,6 +9001,7 @@
     "Partially synced": "Synchronisation partielle",
     "Failed step: {{step}}": "Étape échouée : {{step}}",
     "Failed to save the upstream billing group": "Échec de l’enregistrement du groupe de facturation en amont",
-    "Changing the group rebinds this channel to that upstream billing group on save.": "Modifier le groupe réassociera ce canal à ce groupe de facturation en amont lors de l’enregistrement."
+    "Changing the group rebinds this channel to that upstream billing group on save.": "Modifier le groupe réassociera ce canal à ce groupe de facturation en amont lors de l’enregistrement.",
+    "USD / Mtok": "USD / Mtok"
   }
 }

@@ -9001,6 +9001,7 @@
     "Partially synced": "Partially synced",
     "Failed step: {{step}}": "Failed step: {{step}}",
     "Failed to save the upstream billing group": "Failed to save the upstream billing group",
-    "Changing the group rebinds this channel to that upstream billing group on save.": "Changing the group rebinds this channel to that upstream billing group on save."
+    "Changing the group rebinds this channel to that upstream billing group on save.": "Changing the group rebinds this channel to that upstream billing group on save.",
+    "USD / Mtok": "USD / Mtok"
   }
 }

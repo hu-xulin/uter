@@ -155,7 +155,11 @@ export function ExtendDeploymentDialog({
         queryClient.invalidateQueries({
           queryKey: deploymentsQueryKeys.lists(),
         })
-        queryClient.invalidateQueries({ queryKey: ['deployment-details'] })
+        // 与本弹窗读取的 deployment-details-for-extend 对齐，否则保存成功后
+        // 重开仍读到旧快照（"保存了却没回显"）。
+        queryClient.invalidateQueries({
+          queryKey: ['deployment-details-for-extend', deploymentId],
+        })
         onOpenChange(false)
         return
       }

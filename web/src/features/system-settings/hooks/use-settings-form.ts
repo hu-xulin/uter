@@ -17,9 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import i18next from 'i18next'
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   useForm,
+  useWatch,
   type UseFormProps,
   type FieldValues,
   type FieldNamesMarkedBoolean,
@@ -28,7 +29,7 @@ import { toast } from 'sonner'
 
 import { isSecretOptionKey } from '@/lib/secret-option-keys'
 
-import { beginAutoSave, endAutoSave, isAutoSaving } from './auto-save-state'
+import { useAutoSave } from './use-auto-save'
 
 type SettingsFormOptions<T extends FieldValues> = UseFormProps<T> & {
   onSubmit: (data: T, changedFields: Record<string, unknown>) => Promise<void>
@@ -213,18 +214,6 @@ export function useSettingsForm<T extends FieldValues>({
   )
   /* eslint-enable react-hooks/refs */
 
-  const autoSaveTimerRef = useRef<number | null>(null)
-  const autoSaveSignatureRef = useRef<string | null>(null)
-
-  useEffect(
-    () => () => {
-      if (autoSaveTimerRef.current !== null) {
-        window.clearTimeout(autoSaveTimerRef.current)
-      }
-    },
-    []
-  )
-
   useEffect(() => {
     if (!expandedDefaults) return
 
@@ -289,49 +278,48 @@ export function useSettingsForm<T extends FieldValues>({
     form.reset(data)
   }
 
+  // 显式订阅整份表单值。旧实现靠 form/onSubmit 的不稳定引用"偶然"重跑
+  // effect，本质没有订阅值变化；这里用 useWatch 钉死触发源。
+  const watchedValues = useWatch({ control: form.control })
+  const [autoSaveRevision, setAutoSaveRevision] = useState<string>(
+    JSON.stringify(null)
+  )
+
+  // 在 effect 内与 baseline 比较（baseline 是 ref，不能在渲染期读）。
   useEffect(() => {
     if (!autoSave) return
-
-    const values = form.getValues()
-    const current = flattenValues(values)
-    const changedFields = Object.fromEntries(
-      Object.entries(current).filter(
-        ([key, value]) => !compare(value, baselineRef.current[key])
-      )
-    )
-    const keys = Object.keys(changedFields)
-    if (keys.length === 0 || keys.some(isSecretOptionKey)) return
-
-    const signature = JSON.stringify(changedFields)
-    if (signature === autoSaveSignatureRef.current) return
-    autoSaveSignatureRef.current = signature
-
-    if (autoSaveTimerRef.current !== null) {
-      window.clearTimeout(autoSaveTimerRef.current)
-    }
-    autoSaveTimerRef.current = window.setTimeout(() => {
-      autoSaveTimerRef.current = null
-      if (isAutoSaving()) return
-
-      const latest = form.getValues()
-      const latestFlat = flattenValues(latest)
-      const latestChanged = Object.fromEntries(
-        Object.entries(latestFlat).filter(
-          ([key, value]) => !compare(value, baselineRef.current[key])
-        )
-      )
-      const latestKeys = Object.keys(latestChanged)
-      if (latestKeys.length === 0 || latestKeys.some(isSecretOptionKey)) return
-
-      beginAutoSave()
-      void Promise.resolve(onSubmit(latest, latestChanged)).finally(() => {
-        endAutoSave()
-        baselineRef.current = latestFlat
-        defaultValuesRef.current = latest
-        serializedDefaultsRef.current = JSON.stringify(latestFlat)
+    const current = flattenValues(watchedValues as T)
+    const changed = Object.fromEntries(
+      Object.entries(current).filter(([key, value]) => {
+        if (isSecretOptionKey(key)) return false
+        return !compare(value, baselineRef.current[key])
       })
-    }, 700)
-  }, [autoSave, compare, form, onSubmit])
+    )
+    setAutoSaveRevision(JSON.stringify(changed))
+  }, [autoSave, watchedValues, compare])
+
+  const saveAuto = useCallback(async () => {
+    const latest = form.getValues()
+    const latestFlat = flattenValues(latest)
+    const latestChanged = Object.fromEntries(
+      Object.entries(latestFlat).filter(([key, value]) => {
+        if (isSecretOptionKey(key)) return false
+        return !compare(value, baselineRef.current[key])
+      })
+    )
+    if (Object.keys(latestChanged).length === 0) return
+
+    await onSubmit(latest, latestChanged)
+    baselineRef.current = latestFlat
+    defaultValuesRef.current = latest
+    serializedDefaultsRef.current = JSON.stringify(latestFlat)
+  }, [form, compare, onSubmit])
+
+  useAutoSave({
+    enabled: autoSave,
+    revision: autoSaveRevision,
+    save: saveAuto,
+  })
 
   const handleReset = () => {
     form.reset(defaultValuesRef.current)

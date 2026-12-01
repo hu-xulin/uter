@@ -9001,6 +9001,7 @@
     "Partially synced": "Частичная синхронизация",
     "Failed step: {{step}}": "Неудавшийся шаг: {{step}}",
     "Failed to save the upstream billing group": "Не удалось сохранить вышестоящую тарифную группу",
-    "Changing the group rebinds this channel to that upstream billing group on save.": "Изменение группы привяжет этот канал к указанной вышестоящей тарифной группе при сохранении."
+    "Changing the group rebinds this channel to that upstream billing group on save.": "Изменение группы привяжет этот канал к указанной вышестоящей тарифной группе при сохранении.",
+    "USD / Mtok": "USD / Mtok"
   }
 }

@@ -18,8 +18,8 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Trash2, Save } from 'lucide-react'
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useState } from 'react'
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -54,13 +54,23 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 type FAQ = {
   id: number
   question: string
   answer: string
+}
+
+type Draft = {
+  enabled: boolean
+  items: FAQ[]
+}
+
+/** 持久化格式与原来一致：只序列化列表，开关仍走独立 option key。 */
+function serialize(draft: Draft): string {
+  return JSON.stringify(draft.items)
 }
 
 type FAQSectionProps = {
@@ -99,16 +109,38 @@ function parseFaqData(data: string): FAQ[] {
 export function FAQSection({ enabled, data }: FAQSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
-  const [faqList, setFaqList] = useState<FAQ[]>(() => parseFaqData(data))
-  const [isEnabled, setIsEnabled] = useState(enabled)
-  const [prevData, setPrevData] = useState(data)
-  const [prevEnabled, setPrevEnabled] = useState(enabled)
-  const [hasChanges, setHasChanges] = useState(false)
+  const [saved, setSaved] = useState(() =>
+    serialize({ enabled, items: parseFaqData(data) })
+  )
+  const [previousData, setPreviousData] = useState(data)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [editingFaq, setEditingFaq] = useState<FAQ | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<'single' | 'batch'>('single')
+
+  // 草稿对象由标准 RHF 接管：列表用 useFieldArray，开关用 Controller。
+  const settingsForm = useForm<Draft>({
+    defaultValues: { enabled, items: parseFaqData(data) },
+  })
+  const { append, remove, replace, update } = useFieldArray({
+    control: settingsForm.control,
+    name: 'items',
+  })
+  const draft = useWatch({ control: settingsForm.control }) as Draft
+  const faqList = draft.items
+  const serialized = serialize(draft)
+  const isDirty = serialized !== saved
+
+  // props 回显：与原来「data / enabled 变化时同步到本地草稿」一致。
+  useEffect(() => {
+    settingsForm.setValue('enabled', enabled)
+  }, [enabled, settingsForm])
+
+  if (data !== previousData) {
+    setPreviousData(data)
+    replace(parseFaqData(data))
+  }
 
   const form = useForm<FAQFormValues>({
     resolver: zodResolver(faqSchema),
@@ -118,24 +150,13 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
     },
   })
 
-  // Keep the editable list and toggle in sync with incoming props without
-  // resetting local edits on every render.
-  if (prevData !== data) {
-    setPrevData(data)
-    setFaqList(parseFaqData(data))
-  }
-  if (prevEnabled !== enabled) {
-    setPrevEnabled(enabled)
-    setIsEnabled(enabled)
-  }
-
   const handleToggleEnabled = async (checked: boolean) => {
     try {
       await updateOption.mutateAsync({
         key: 'console_setting.faq_enabled',
         value: checked,
       })
-      setIsEnabled(checked)
+      settingsForm.setValue('enabled', checked)
       toast.success(t('Setting saved'))
     } catch (error) {
       handleServerError(error, t('Failed to update setting'))
@@ -177,15 +198,12 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
 
   const confirmDelete = () => {
     if (deleteTarget === 'single' && editingFaq) {
-      setFaqList((prev) => prev.filter((item) => item.id !== editingFaq.id))
-      setHasChanges(true)
+      const index = faqList.findIndex((item) => item.id === editingFaq.id)
+      if (index !== -1) remove(index)
       toast.success(t('FAQ deleted. Click "Save Settings" to apply.'))
     } else if (deleteTarget === 'batch') {
-      setFaqList((prev) =>
-        prev.filter((item) => !selectedIds.includes(item.id))
-      )
+      replace(faqList.filter((item) => !selectedIds.includes(item.id)))
       setSelectedIds([])
-      setHasChanges(true)
       toast.success(
         t('{{count}} FAQs deleted. Click "Save Settings" to apply.', {
           count: selectedIds.length,
@@ -198,18 +216,14 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
 
   const handleSubmitForm = (values: FAQFormValues) => {
     if (editingFaq) {
-      setFaqList((prev) =>
-        prev.map((item) =>
-          item.id === editingFaq.id ? { ...item, ...values } : item
-        )
-      )
+      const index = faqList.findIndex((item) => item.id === editingFaq.id)
+      if (index !== -1) update(index, { ...editingFaq, ...values })
       toast.success(t('FAQ updated. Click "Save Settings" to apply.'))
     } else {
       const newId = Math.max(...faqList.map((item) => item.id), 0) + 1
-      setFaqList((prev) => [...prev, { id: newId, ...values }])
+      append({ id: newId, ...values })
       toast.success(t('FAQ added. Click "Save Settings" to apply.'))
     }
-    setHasChanges(true)
     setShowDialog(false)
   }
 
@@ -217,18 +231,16 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
     try {
       await updateOption.mutateAsync({
         key: 'console_setting.faq',
-        value: JSON.stringify(faqList),
+        value: serialized,
       })
-      setHasChanges(false)
+      setSaved(serialized)
       toast.success(t('FAQ saved successfully'))
     } catch (error) {
       handleServerError(error, t('Failed to save FAQ'))
     }
   }
 
-  useAutoSaveOnChange(handleSaveAll, JSON.stringify(faqList), {
-    enabled: hasChanges,
-  })
+  useAutoSave({ revision: serialized, save: handleSaveAll, enabled: isDirty })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? faqList.map((item) => item.id) : [])
@@ -263,18 +275,24 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
               onClick={handleSaveAll}
               size='sm'
               variant='secondary'
-              disabled={!hasChanges || updateOption.isPending}
+              disabled={!isDirty || updateOption.isPending}
             >
               <Save className='mr-2 h-4.5 w-4.5' />
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
           </div>
-          <SettingsSwitchField
-            checked={isEnabled}
-            onCheckedChange={handleToggleEnabled}
-            label={t('Enabled')}
-            labelTier='field'
-            className='py-0'
+          <Controller
+            control={settingsForm.control}
+            name='enabled'
+            render={({ field }) => (
+              <SettingsSwitchField
+                checked={field.value}
+                onCheckedChange={handleToggleEnabled}
+                label={t('Enabled')}
+                labelTier='field'
+                className='py-0'
+              />
+            )}
           />
         </div>
 

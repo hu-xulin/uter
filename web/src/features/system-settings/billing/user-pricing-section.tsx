@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -32,7 +33,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 export const USER_PRICE_OPTION_KEY = 'UserPriceSetting'
@@ -118,6 +119,8 @@ function deserialize(raw: string): Draft {
  * into the group ratio when billing, so heavy users can be charged a lower
  * (or higher) effective rate. Ranges are half-open: min <= spend < max, and an
  * empty upper bound means "no upper limit".
+ *
+ * 表单状态由标准 RHF 管理：useForm + useFieldArray + Controller + useWatch。
  */
 export function UserPricingSection({
   defaultSetting,
@@ -139,17 +142,15 @@ export function UserPricingSection({
     currencyUnit = meta.symbol
   }
 
-  const [saved] = useState(() => serialize(deserialize(defaultSetting)))
-  const [draft, setDraft] = useState<Draft>(() => deserialize(defaultSetting))
-
-  function patchTier(id: string, patch: Partial<TierDraft>) {
-    setDraft((prev) => ({
-      ...prev,
-      tiers: prev.tiers.map((tier) =>
-        tier.id === id ? { ...tier, ...patch } : tier
-      ),
-    }))
-  }
+  const [saved, setSaved] = useState(() => serialize(deserialize(defaultSetting)))
+  const form = useForm<Draft>({
+    defaultValues: deserialize(defaultSetting),
+  })
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: 'tiers',
+  })
+  const draft = useWatch({ control: form.control }) as Draft
 
   function validate(): boolean {
     for (const tier of draft.tiers) {
@@ -187,12 +188,13 @@ export function UserPricingSection({
       key: USER_PRICE_OPTION_KEY,
       value: serialized,
     })
+    setSaved(serialized)
   }
 
-  useAutoSaveOnChange(onSave, serialized, { enabled: isDirty })
+  useAutoSave({ revision: serialized, save: onSave, enabled: isDirty })
 
   function onReset() {
-    setDraft(deserialize(defaultSetting))
+    form.reset(deserialize(defaultSetting))
   }
 
   return (
@@ -207,17 +209,21 @@ export function UserPricingSection({
       />
       <SettingsFormGrid>
         <SettingsFormGridItem span='full'>
-          <SettingsSwitchField
-            controlId='user-pricing-enabled'
-            checked={draft.enabled}
-            onCheckedChange={(checked) =>
-              setDraft((prev) => ({ ...prev, enabled: checked }))
-            }
-            label={t('Enabled')}
-            // 整段功能的总开关也是一条配置项标题：与全站设置页统一 16/600，
-            // 不再单独放大到 18px。
-            description={t(
-              'Give users a different rate depending on how much they spent this month.'
+          <Controller
+            control={form.control}
+            name='enabled'
+            render={({ field }) => (
+              <SettingsSwitchField
+                controlId='user-pricing-enabled'
+                checked={field.value}
+                onCheckedChange={field.onChange}
+                label={t('Enabled')}
+                // 整段功能的总开关也是一条配置项标题：与全站设置页统一 16/600，
+                // 不再单独放大到 18px。
+                description={t(
+                  'Give users a different rate depending on how much they spent this month.'
+                )}
+              />
             )}
           />
         </SettingsFormGridItem>
@@ -235,57 +241,64 @@ export function UserPricingSection({
               <span>{t('Description')}</span>
               <span />
             </div>
-            {draft.tiers.map((tier) => (
+            {fields.map((field, index) => (
               <div
-                key={tier.id}
+                key={field.id}
                 className='grid grid-cols-[1fr_1fr_1fr_1.2fr_auto] items-center gap-2'
               >
-                <Input
-                  autoComplete='off'
-                  inputMode='decimal'
-                  placeholder='0'
-                  value={tier.min}
-                  onChange={(event) =>
-                    patchTier(tier.id, { min: event.target.value })
-                  }
+                <Controller
+                  control={form.control}
+                  name={`tiers.${index}.min`}
+                  render={({ field: input }) => (
+                    <Input
+                      {...input}
+                      autoComplete='off'
+                      inputMode='decimal'
+                      placeholder='0'
+                    />
+                  )}
                 />
-                <Input
-                  autoComplete='off'
-                  inputMode='decimal'
-                  placeholder={t('No upper limit')}
-                  value={tier.max}
-                  onChange={(event) =>
-                    patchTier(tier.id, { max: event.target.value })
-                  }
+                <Controller
+                  control={form.control}
+                  name={`tiers.${index}.max`}
+                  render={({ field: input }) => (
+                    <Input
+                      {...input}
+                      autoComplete='off'
+                      inputMode='decimal'
+                      placeholder={t('No upper limit')}
+                    />
+                  )}
                 />
-                <Input
-                  autoComplete='off'
-                  inputMode='decimal'
-                  placeholder='1'
-                  value={tier.ratio}
-                  onChange={(event) =>
-                    patchTier(tier.id, { ratio: event.target.value })
-                  }
+                <Controller
+                  control={form.control}
+                  name={`tiers.${index}.ratio`}
+                  render={({ field: input }) => (
+                    <Input
+                      {...input}
+                      autoComplete='off'
+                      inputMode='decimal'
+                      placeholder='1'
+                    />
+                  )}
                 />
-                <Input
-                  autoComplete='off'
-                  placeholder={t('Description')}
-                  value={tier.label}
-                  onChange={(event) =>
-                    patchTier(tier.id, { label: event.target.value })
-                  }
+                <Controller
+                  control={form.control}
+                  name={`tiers.${index}.label`}
+                  render={({ field: input }) => (
+                    <Input
+                      {...input}
+                      autoComplete='off'
+                      placeholder={t('Description')}
+                    />
+                  )}
                 />
                 <Button
                   type='button'
                   variant='ghost'
                   size='icon'
                   aria-label={t('Remove')}
-                  onClick={() =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      tiers: prev.tiers.filter((item) => item.id !== tier.id),
-                    }))
-                  }
+                  onClick={() => remove(index)}
                 >
                   <Trash2 />
                 </Button>
@@ -296,12 +309,7 @@ export function UserPricingSection({
               variant='outline'
               size='sm'
               disabled={!draft.enabled}
-              onClick={() =>
-                setDraft((prev) => ({
-                  ...prev,
-                  tiers: [...prev.tiers, newTier()],
-                }))
-              }
+              onClick={() => append(newTier())}
             >
               <Plus data-icon='inline-start' />
               <span>{t('Add tier')}</span>

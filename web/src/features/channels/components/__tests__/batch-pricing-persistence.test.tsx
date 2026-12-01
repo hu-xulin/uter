@@ -126,7 +126,8 @@ beforeEach(() => {
 function renderPanel(
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
+  }),
+  onConfigSnapshot?: (config: { value: string }) => void
 ) {
   return render(
     <QueryClientProvider client={client}>
@@ -134,6 +135,7 @@ function renderPanel(
         channelId={7}
         baseUrl='https://example.com'
         configureOnly
+        onConfigSnapshot={onConfigSnapshot}
       />
     </QueryClientProvider>
   )
@@ -236,6 +238,27 @@ test('applying a rule persists it so the next open can restore it', async () => 
   expect(post).toHaveBeenCalledWith(
     '/api/channel/7/model_pricing/batch',
     expect.objectContaining({ value: 0.42 })
+  )
+})
+
+test('编辑规则后向父级上报快照，供主保存兜底落库', async () => {
+  const onConfigSnapshot = vi.fn()
+  const user = userEvent.setup()
+  renderPanel(undefined, onConfigSnapshot)
+
+  const valueInput = await screen.findByLabelText('Value')
+  await waitFor(() => expect(valueInput).toHaveValue('0.42'))
+  onConfigSnapshot.mockClear()
+
+  await user.clear(valueInput)
+  await user.type(valueInput, '0.8')
+
+  // 父级必须拿到包含新值的完整规则快照，才能在主保存时原子落库，
+  // 避免"改完立刻保存 → 防抖未触发 → 重开显示默认值"。
+  await waitFor(() =>
+    expect(onConfigSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({ value: '0.8', basis: 'official', mode: 'multiply' })
+    )
   )
 })
 

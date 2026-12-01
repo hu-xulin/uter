@@ -9001,6 +9001,7 @@
     "Partially synced": "部分同步成功",
     "Failed step: {{step}}": "失败步骤：{{step}}",
     "Failed to save the upstream billing group": "保存上游计费分组失败",
-    "Changing the group rebinds this channel to that upstream billing group on save.": "更改分组会在保存时将该渠道重新绑定到对应的上游计费分组。"
+    "Changing the group rebinds this channel to that upstream billing group on save.": "更改分组会在保存时将该渠道重新绑定到对应的上游计费分组。",
+    "USD / Mtok": "USD / Mtok"
   }
 }

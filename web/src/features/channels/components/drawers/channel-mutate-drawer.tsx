@@ -163,6 +163,7 @@ import {
   refreshBailianCatalog,
   refreshCodexCredential,
   saveChannelBatchPricingConfig,
+  type ChannelBatchPricingConfig,
   saveChannelUpstreamConsoleCredentials,
   setChannelPricingSchedule,
   setChannelUpstreamBillingGroup,
@@ -671,6 +672,15 @@ export function ChannelMutateDrawer({
   // 上一次按分组自动写入的值时才随分组切换；用户手工填过的 logo 永不覆盖。
   const autoBrandingLogoRef = useRef<{ light: string; dark: string } | null>(
     null
+  )
+  // 定价面板把当前规则快照交给抽屉：主保存时兜底落库，避免用户改完立刻
+  // 点保存时 600ms 防抖尚未触发、规则从未写入后端（重开显示默认 0.6）。
+  const pricingConfigSnapshotRef = useRef<ChannelBatchPricingConfig | null>(null)
+  const handlePricingConfigSnapshot = useCallback(
+    (config: ChannelBatchPricingConfig) => {
+      pricingConfigSnapshotRef.current = config
+    },
+    []
   )
   const isBailianTarget =
     providerTarget?.kind === 'builtin' &&
@@ -3398,6 +3408,17 @@ export function ChannelMutateDrawer({
       }
 
       try {
+        // 兜底落库定价面板规则：面板的 600ms 防抖在"改完立刻保存"时可能
+        // 尚未触发，导致用户选的规则从未写入后端、重开又显示默认值。
+        // 必须在主保存之前写入，这样 UpdateChannel 读取的 origin 已是最新
+        // 规则，preserveBatchPricingConfigOnUpdate 恢复时不会回退旧值。
+        const pricingSnapshot = pricingConfigSnapshotRef.current
+        if (effectiveChannelId != null && pricingSnapshot) {
+          await saveChannelBatchPricingConfig(
+            effectiveChannelId,
+            pricingSnapshot
+          )
+        }
         await channelMutation.mutateAsync(data)
         // Editing a Uter.api channel: persist a changed upstream billing group
         // through its dedicated endpoint. The group lives in the backend's
@@ -7411,6 +7432,7 @@ export function ChannelMutateDrawer({
           onCreateDraft={isEditing ? undefined : createDraftChannel}
           configureOnly
           modelMapping={reviewMapping}
+          onConfigSnapshot={handlePricingConfigSnapshot}
           publishedModels={
             Array.isArray(reviewModels)
               ? reviewModels
@@ -7440,6 +7462,7 @@ export function ChannelMutateDrawer({
           onCreateDraft={isEditing ? undefined : createDraftChannel}
           configureOnly
           modelMapping={reviewMapping}
+          onConfigSnapshot={handlePricingConfigSnapshot}
           publishedModels={
             Array.isArray(reviewModels)
               ? reviewModels

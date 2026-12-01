@@ -18,8 +18,8 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Trash2, Save } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useState } from 'react'
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -64,7 +64,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveOnChange } from '../hooks/use-auto-save-on-change'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 type ApiInfo = {
@@ -73,6 +73,16 @@ type ApiInfo = {
   route: string
   description: string
   color: string
+}
+
+type Draft = {
+  enabled: boolean
+  items: ApiInfo[]
+}
+
+/** 持久化格式与原来一致：只序列化列表，开关仍走独立 option key。 */
+function serialize(draft: Draft): string {
+  return JSON.stringify(draft.items)
 }
 
 type ApiInfoSectionProps = {
@@ -127,19 +137,43 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
   const apiInfoSchema = createApiInfoSchema(t)
-  const parsedApiInfoList = useMemo(() => parseApiInfoList(data), [data])
-  const [draftApiInfoList, setDraftApiInfoList] = useState<ApiInfo[] | null>(
-    null
+  const [saved, setSaved] = useState(() =>
+    serialize({ enabled, items: parseApiInfoList(data) })
   )
-  const [isEnabledDraft, setIsEnabledDraft] = useState<boolean | null>(null)
+  const [previousData, setPreviousData] = useState(data)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [editingApiInfo, setEditingApiInfo] = useState<ApiInfo | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<'single' | 'batch'>('single')
-  const apiInfoList = draftApiInfoList ?? parsedApiInfoList
-  const isEnabled = isEnabledDraft ?? enabled
-  const hasChanges = draftApiInfoList !== null
+
+  // 草稿对象由标准 RHF 接管：列表用 useFieldArray，开关用 Controller。
+  const settingsForm = useForm<Draft>({
+    defaultValues: { enabled, items: parseApiInfoList(data) },
+  })
+  const { append, remove, replace, update } = useFieldArray({
+    control: settingsForm.control,
+    name: 'items',
+  })
+  const draft = useWatch({ control: settingsForm.control }) as Draft
+  const apiInfoList = draft.items
+  const serialized = serialize(draft)
+  const isDirty = serialized !== saved
+
+  // props 回显：与原来「无草稿时跟随 props、有草稿时本地优先」一致。
+  useEffect(() => {
+    if (settingsForm.formState.dirtyFields.enabled) return
+    settingsForm.setValue('enabled', enabled)
+  }, [enabled, settingsForm])
+
+  if (data !== previousData) {
+    setPreviousData(data)
+    if (!isDirty) {
+      const items = parseApiInfoList(data)
+      replace(items)
+      setSaved(serialize({ enabled: draft.enabled, items }))
+    }
+  }
 
   const form = useForm<ApiInfoFormValues>({
     resolver: zodResolver(apiInfoSchema),
@@ -157,7 +191,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
         key: 'console_setting.api_info_enabled',
         value: checked,
       })
-      setIsEnabledDraft(checked)
+      settingsForm.setValue('enabled', checked, { shouldDirty: true })
       toast.success(t('Setting saved'))
     } catch (error) {
       handleServerError(error, t('Failed to update setting'))
@@ -203,14 +237,11 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
 
   const confirmDelete = () => {
     if (deleteTarget === 'single' && editingApiInfo) {
-      setDraftApiInfoList(
-        apiInfoList.filter((item) => item.id !== editingApiInfo.id)
-      )
+      const index = apiInfoList.findIndex((item) => item.id === editingApiInfo.id)
+      if (index !== -1) remove(index)
       toast.success(t('API info deleted. Click "Save Settings" to apply.'))
     } else if (deleteTarget === 'batch') {
-      setDraftApiInfoList(
-        apiInfoList.filter((item) => !selectedIds.includes(item.id))
-      )
+      replace(apiInfoList.filter((item) => !selectedIds.includes(item.id)))
       setSelectedIds([])
       toast.success(
         t('{{count}} API entries deleted. Click "Save Settings" to apply.', {
@@ -224,15 +255,12 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
 
   const handleSubmitForm = (values: ApiInfoFormValues) => {
     if (editingApiInfo) {
-      setDraftApiInfoList(
-        apiInfoList.map((item) =>
-          item.id === editingApiInfo.id ? { ...item, ...values } : item
-        )
-      )
+      const index = apiInfoList.findIndex((item) => item.id === editingApiInfo.id)
+      if (index !== -1) update(index, { ...editingApiInfo, ...values })
       toast.success(t('API info updated. Click "Save Settings" to apply.'))
     } else {
       const newId = Math.max(...apiInfoList.map((item) => item.id), 0) + 1
-      setDraftApiInfoList([...apiInfoList, { id: newId, ...values }])
+      append({ id: newId, ...values })
       toast.success(t('API info added. Click "Save Settings" to apply.'))
     }
     setShowDialog(false)
@@ -242,19 +270,17 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
     try {
       const result = await updateOption.mutateAsync({
         key: 'console_setting.api_info',
-        value: JSON.stringify(apiInfoList),
+        value: serialized,
       })
       if (result.success) {
-        setDraftApiInfoList(null)
+        setSaved(serialized)
       }
     } catch (error) {
       handleServerError(error, t('Failed to save API info'))
     }
   }
 
-  useAutoSaveOnChange(handleSaveAll, JSON.stringify(apiInfoList), {
-    enabled: draftApiInfoList !== null || isEnabledDraft !== null,
-  })
+  useAutoSave({ revision: serialized, save: handleSaveAll, enabled: isDirty })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? apiInfoList.map((item) => item.id) : [])
@@ -291,17 +317,23 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
               onClick={handleSaveAll}
               size='sm'
               variant='secondary'
-              disabled={!hasChanges || updateOption.isPending}
+              disabled={!isDirty || updateOption.isPending}
             >
               <Save className='mr-2 h-4.5 w-4.5' />
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
           </div>
-          <SettingsSwitchField
-            checked={isEnabled}
-            onCheckedChange={handleToggleEnabled}
-            label={t('Enabled')}
-            className='py-0'
+          <Controller
+            control={settingsForm.control}
+            name='enabled'
+            render={({ field }) => (
+              <SettingsSwitchField
+                checked={field.value}
+                onCheckedChange={handleToggleEnabled}
+                label={t('Enabled')}
+                className='py-0'
+              />
+            )}
           />
         </div>
 

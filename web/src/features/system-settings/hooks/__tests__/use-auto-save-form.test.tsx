@@ -20,7 +20,7 @@ import { act, renderHook } from '@testing-library/react'
 import { useForm } from 'react-hook-form'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useAutoSaveSettingsForm } from '../use-auto-save-settings-form'
+import { useAutoSave } from '../use-auto-save'
 
 type Values = {
   Notice: string
@@ -39,7 +39,7 @@ function useTestForm(
   enabled = true
 ) {
   const form = useForm<Values>({ defaultValues: DEFAULTS })
-  useAutoSaveSettingsForm(form, onSubmit, { delay: 50, enabled })
+  useAutoSave({ form, onSubmit, delay: 50, enabled })
   return form
 }
 
@@ -50,7 +50,7 @@ async function flushDebounce() {
   })
 }
 
-describe('useAutoSaveSettingsForm', () => {
+describe('useAutoSave', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -114,5 +114,52 @@ describe('useAutoSaveSettingsForm', () => {
     await flushDebounce()
 
     expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('密钥字段变脏不再永久阻塞其它普通字段的自动保存', async () => {
+    const onSubmit = vi.fn(async (_data: Values) => {})
+    const { result } = renderHook(() => useTestForm(onSubmit))
+
+    // 先让密钥字段变脏（历史实现会把整批 pendingKeys 永久锁死）。
+    act(() => {
+      result.current.setValue('GitHubClientSecret', 'new-secret', {
+        shouldDirty: true,
+      })
+    })
+    await flushDebounce()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    // 再改普通字段：必须照常触发自动保存。
+    act(() => {
+      result.current.setValue('Notice', 'plain change', {
+        shouldDirty: true,
+      })
+    })
+    await flushDebounce()
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0]?.[0].Notice).toBe('plain change')
+  })
+
+  it('提交前把密钥字段还原为默认值，绝不写明文', async () => {
+    const onSubmit = vi.fn(async (_data: Values) => {})
+    const { result } = renderHook(() => useTestForm(onSubmit))
+
+    act(() => {
+      result.current.setValue('GitHubClientSecret', 'plaintext-credential', {
+        shouldDirty: true,
+      })
+      result.current.setValue('Notice', 'plain change', {
+        shouldDirty: true,
+      })
+    })
+    await flushDebounce()
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0]?.[0].Notice).toBe('plain change')
+    expect(onSubmit.mock.calls[0]?.[0].GitHubClientSecret).toBe(DEFAULTS.GitHubClientSecret)
+    expect(onSubmit.mock.calls[0]?.[0].GitHubClientSecret).not.toBe(
+      'plaintext-credential'
+    )
   })
 })

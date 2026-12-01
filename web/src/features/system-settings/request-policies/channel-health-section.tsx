@@ -58,6 +58,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useResetForm } from '../hooks/use-reset-form'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import type { HealthSettings } from './defaults'
@@ -288,17 +289,14 @@ export function ChannelHealthSection({
     [autoDisableStatusCodes]
   )
 
-  const onSubmit = useCallback(
+  const saveValues = useCallback(
     async (values: ChannelHealthFormValues) => {
       const normalized = normalizeFormValues(values)
       const updates = (
         Object.keys(normalized) as Array<keyof NormalizedChannelHealthValues>
       ).filter((key) => normalized[key] !== baselineRef.current[key])
 
-      if (updates.length === 0) {
-        toast.info(t('No changes to save'))
-        return
-      }
+      if (updates.length === 0) return false
 
       try {
         await updateOption.mutateAsync(
@@ -307,12 +305,31 @@ export function ChannelHealthSection({
           )
         )
         baselineRef.current = normalized
+        return true
       } catch (error) {
         handleServerError(error)
+        return false
       }
     },
-    [t, updateOption]
+    [updateOption]
   )
+
+  const onSubmit = useCallback(
+    async (values: ChannelHealthFormValues) => {
+      if (!(await saveValues(values))) {
+        toast.info(t('No changes to save'))
+      }
+    },
+    [saveValues, t]
+  )
+
+  useAutoSave({
+    form,
+    onSubmit: async (values) => {
+      await saveValues(values)
+    },
+  })
+
   const submit = useCallback(
     (event?: FormEvent<HTMLFormElement>) => {
       void form.handleSubmit(onSubmit)(event)

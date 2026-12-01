@@ -36,7 +36,7 @@ import { Input } from '@/components/ui/input'
 import { SettingsForm } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
-import { useAutoSaveSettingsForm } from '../hooks/use-auto-save-settings-form'
+import { useAutoSave } from '../hooks/use-auto-save'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const tokenLimitSchema = z.object({
@@ -92,7 +92,7 @@ export function TokenLimitSection({ defaultValues }: TokenLimitSectionProps) {
     }
   }
 
-  useAutoSaveSettingsForm(form, onSubmit)
+  useAutoSave({ form, onSubmit })
 
   return (
     <SettingsSection title={t('Token Limits')}>

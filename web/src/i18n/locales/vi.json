@@ -9001,6 +9001,7 @@
     "Partially synced": "Đồng bộ một phần",
     "Failed step: {{step}}": "Bước thất bại: {{step}}",
     "Failed to save the upstream billing group": "Không lưu được nhóm tính phí thượng nguồn",
-    "Changing the group rebinds this channel to that upstream billing group on save.": "Thay đổi nhóm sẽ liên kết lại kênh này với nhóm tính phí thượng nguồn đó khi lưu."
+    "Changing the group rebinds this channel to that upstream billing group on save.": "Thay đổi nhóm sẽ liên kết lại kênh này với nhóm tính phí thượng nguồn đó khi lưu.",
+    "USD / Mtok": "USD / Mtok"
   }
 }
