@@ -74,7 +74,6 @@ import {
   formatResponseTime,
   getBalanceVariant,
   getChannelDisplayBranding,
-  getChannelTypeIcon,
   getChannelTypeLabel,
   getResponseTimeConfig,
   isMultiKeyChannel,
@@ -91,7 +90,7 @@ import {
 import { parseUpstreamUpdateMeta } from '../lib/upstream-update-utils'
 import type { Channel } from '../types'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
-import { TaskPluginChannelBadge } from './channel-type-badge'
+import { ChannelTypeLogo, TaskPluginChannelBadge } from './channel-type-badge'
 import { useChannels } from './channels-provider'
 import { DataTableRowActions } from './data-table-row-actions'
 import { DataTableTagRowActions } from './data-table-tag-row-actions'
@@ -830,7 +829,6 @@ export function useChannelsColumns(
           const { displayName: customDisplayName, logo: customLogo } =
             getChannelDisplayBranding(channel.settings, isDark)
           const typeName = customDisplayName || t(typeNameKey)
-          const iconName = getChannelTypeIcon(type)
           const isMultiKey = isMultiKeyChannel(channel)
           const multiKeyMode = channel.channel_info?.multi_key_mode ?? 'random'
           const MultiKeyModeIcon =
@@ -890,9 +888,11 @@ export function useChannelsColumns(
                               aria-hidden='true'
                               className='size-4 rounded-full object-cover'
                             />
-                          ) : undefined
+                          ) : (
+                            <ChannelTypeLogo type={type} size={18} />
+                          )
                         }
-                        iconKey={customLogo ? null : `${iconName}.Color`}
+                        iconKey={null}
                         iconSize={18}
                         label={typeName}
                         colorText={false}
