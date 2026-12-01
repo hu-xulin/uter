@@ -164,11 +164,7 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_ENV, `UAP_BATCH_LOCK_ID=${execution.execution_id}\n`);
           console.log(JSON.stringify(execution, null, 2));
           NODE
-      - name: UAP full audit and current architecture/knowledge index refresh
-        id: uap_full_audit
-        if: always()
-        continue-on-error: true
-        run: node .uap/bin/uap.mjs workflow run uap-full-audit
+
       - name: Generate current UAP build evidence
         id: uap_build
         if: always()
@@ -181,6 +177,58 @@ jobs:
         if: always()
         continue-on-error: true
         run: node .uap/bin/uap.mjs doctor
+      # The audit invokes runAllValidators(); build + self-test evidence must exist first.
+
+      # It still runs under always(), so failures remain visible rather than skipped.
+
+      - name: UAP complete self-test suite
+        id: uap_test
+        if: always()
+        continue-on-error: true
+        run: node .uap/bin/uap.mjs test --all
+
+      - name: Publish full UAP self-test failure context
+        if: always()
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p = '.uap/reports/RUNTIME-TEST-RESULTS.json';
+          if (!fs.existsSync(p)) {
+            console.log('RUNTIME-TEST-RESULTS.json not generated');
+            process.exit(0);
+          }
+          const report = JSON.parse(fs.readFileSync(p, 'utf8'));
+          console.log(JSON.stringify({
+            exit_code: report.exit_code,
+            timed_out: report.timed_out,
+            duration_ms: report.duration_ms,
+            test_files: report.test_files,
+            failed_tests: report.failed_tests ?? [],
+            stderr_tail: report.stderr_tail,
+          }, null, 2));
+          console.log('--- TAP FAILURE SUMMARIES ---');
+          console.log(JSON.stringify(report.failed_tests ?? [], null, 2));
+          const tap = String(report.stdout_tail || '');
+          const lines = tap.split('\n');
+          const failed = [];
+          for (let i = 0; i < lines.length; i++) {
+            if (/^not ok \d+/.test(lines[i]) || /failureType:|error:|AssertionError|ERR_/.test(lines[i])) {
+              failed.push(lines.slice(Math.max(0, i - 5), Math.min(lines.length, i + 18)).join('\n'));
+            }
+          }
+          console.log('--- TAP FAILURE CONTEXT ---');
+          console.log(failed.length ? failed.join('\\n--- FAILURE ---\\n') : tap.slice(-12000));
+          NODE
+
+      - name: UAP full audit and current architecture/knowledge index refresh
+        id: uap_full_audit
+        if: always()
+        continue-on-error: true
+        env:
+          H5_BASE_URL: http://127.0.0.1:3000
+          UTER_RELEASE_BINARY: ${{ runner.temp }}/uter-bin
+        run: node .uap/bin/uap.mjs workflow run uap-full-audit
+
       - name: UAP registry and validator execution
         id: uap_validate
         if: always()
@@ -218,43 +266,8 @@ jobs:
             console.log(fs.readFileSync(log, 'utf8').split('\n').slice(-80).join('\n'));
           }
           NODE
-      - name: UAP complete self-test suite
-        id: uap_test
-        if: always()
-        continue-on-error: true
-        run: node .uap/bin/uap.mjs test --all
-      - name: Publish full UAP self-test failure context
-        if: always()
-        run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          const p = '.uap/reports/RUNTIME-TEST-RESULTS.json';
-          if (!fs.existsSync(p)) {
-            console.log('RUNTIME-TEST-RESULTS.json not generated');
-            process.exit(0);
-          }
-          const report = JSON.parse(fs.readFileSync(p, 'utf8'));
-          console.log(JSON.stringify({
-            exit_code: report.exit_code,
-            timed_out: report.timed_out,
-            duration_ms: report.duration_ms,
-            test_files: report.test_files,
-            failed_tests: report.failed_tests ?? [],
-            stderr_tail: report.stderr_tail,
-          }, null, 2));
-          console.log('--- TAP FAILURE SUMMARIES ---');
-          console.log(JSON.stringify(report.failed_tests ?? [], null, 2));
-          const tap = String(report.stdout_tail || '');
-          const lines = tap.split('\n');
-          const failed = [];
-          for (let i = 0; i < lines.length; i++) {
-            if (/^not ok \d+/.test(lines[i]) || /failureType:|error:|AssertionError|ERR_/.test(lines[i])) {
-              failed.push(lines.slice(Math.max(0, i - 5), Math.min(lines.length, i + 18)).join('\n'));
-            }
-          }
-          console.log('--- TAP FAILURE CONTEXT ---');
-          console.log(failed.length ? failed.join('\\n--- FAILURE ---\\n') : tap.slice(-12000));
-          NODE
+
+
       - name: UAP real code repair and independent regression
         if: always() && github.event_name == 'push'
         id: uap_capabilities
@@ -379,6 +392,9 @@ jobs:
           name: uap-evidence-${{ github.sha }}
           path: |
             .uap/reports/*.json
+            web/.visual-e2e/report.json
+            web/.axe-e2e/report.json
+            web/.business-e2e/report.json
             .uap/reports/PHASE-2-REMEDIATION-REPORT.md
             .uap/state/knowledge-index.json
             .uap/state/adr-inventory.json
