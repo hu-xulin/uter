@@ -1077,6 +1077,43 @@ func pricingReplaceableByOwner(owner, raw string) bool {
 	return owner == ChannelPricingOwnerAuto && bySource
 }
 
+// PricingOwnerProtectionIntact probes the owner-aware overwrite contract with
+// representative inputs. It is the evidence behind the manual_price_protection
+// activation gate: the gate passes only if an explicit non-AUTO owner survives
+// an automatic sync AND an AUTO owner with an auto-derived source remains
+// refreshable. A broken replaceable rule makes this return false, so the gate
+// is falsifiable instead of a hardcoded true. The rule is injectable so tests
+// can prove the probe fails when protection regresses.
+func PricingOwnerProtectionIntact(replaceable func(owner, raw string) bool) bool {
+	if replaceable == nil {
+		return false
+	}
+	manualRaw := `{"source":"manual","input_per_million_usd":1}`
+	batchRaw := `{"source":"batch","input_per_million_usd":1}`
+	approvedRaw := `{"source":"review-approved","input_per_million_usd":1}`
+	autoRaw := `{"source":"newapi-expression","input_per_million_usd":1}`
+	// Explicit operators must never be replaceable by an automatic sync.
+	for _, owner := range []string{
+		ChannelPricingOwnerOperator, ChannelPricingOwnerBatch, ChannelPricingOwnerApproved,
+	} {
+		if replaceable(owner, manualRaw) || replaceable(owner, batchRaw) || replaceable(owner, approvedRaw) {
+			return false
+		}
+	}
+	// The automatic path must still be able to refresh its own rows; a rule
+	// that freezes everything would silently strand stale prices.
+	if !replaceable(ChannelPricingOwnerAuto, autoRaw) || !replaceable("", autoRaw) {
+		return false
+	}
+	return true
+}
+
+// ManualPriceProtectionIntact probes the production owner rule. It is the
+// real signal consumed by the Uter Route version activation gate.
+func ManualPriceProtectionIntact() bool {
+	return PricingOwnerProtectionIntact(pricingReplaceableByOwner)
+}
+
 // IsAutoDerivedPricingRowFor is the owner-aware variant used when changing a
 // row's provider identity; manual, batch and approved rows are never removed.
 func IsAutoDerivedPricingRowFor(owner, source, internalPricing string) bool {

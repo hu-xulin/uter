@@ -24,6 +24,16 @@ const (
 	channelPricingCatalogVerifyRetryBase   = 200 * time.Millisecond
 )
 
+// autoVerifyRunner is the single post-commit verification executor. Every
+// production commit path runs auto verification THROUGH this variable, and the
+// Uter Route version gate reads the same variable as its auto_verify evidence.
+// Binding the gate to the real executor (instead of a hardcoded true) makes
+// the gate falsifiable: detaching verification here both stops it running and
+// fails the activation gate, so a version can never be published on a promise
+// of verification that the binary cannot actually perform. It is a variable
+// only so tests can prove that failure mode; production never reassigns it.
+var autoVerifyRunner = AutoVerifyChannelPricingWithContext
+
 // fetchCatalogWithBackoff retries a transient catalog fetch with exponential
 // backoff. Every attempt shares ctx, so the outer verification deadline is
 // never exceeded; a cancelled deadline aborts immediately.
@@ -206,7 +216,17 @@ func ChannelPricingVerificationSummary(result ChannelPricingVerificationResult) 
 // sites that only need the work performed; new sync main flows should call
 // AutoVerifyChannelPricingWithContext and consume the returned result.
 func AutoVerifyChannelPricing(channelID int) ChannelPricingVerificationResult {
-	result, _ := AutoVerifyChannelPricingWithContext(context.Background(), channelID)
+	if autoVerifyRunner == nil {
+		// A detached executor is a real verification failure, never a silent
+		// success. This is the same signal the version gate reads.
+		return ChannelPricingVerificationResult{
+			ChannelID:      channelID,
+			ContractStatus: ChannelPricingVerifyContractError,
+			Errors:         []string{"auto verification executor is not wired"},
+			OverallStatus:  ChannelPricingVerifyStatusFailed,
+		}
+	}
+	result, _ := autoVerifyRunner(context.Background(), channelID)
 	return result
 }
 

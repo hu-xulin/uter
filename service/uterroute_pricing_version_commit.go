@@ -133,8 +133,16 @@ func buildVersionChecks(
 		check("upstream_discount", discountOK, "every row must resolve an upstream discount tier"),
 		check("channel_price", channelOK, "every row must carry a channel price tier"),
 		check("sale_price", saleOK, "billable rows must carry an internal sale price"),
-		check("manual_price_protection", true, "upsert never overwrites an operator-owned price"),
-		check("auto_verify", true, "auto verification runs after every commit"),
+		// These two gates are evidence-based, not hardcoded true. The owner
+		// rule is probed with representative operator/batch/approved/AUTO rows
+		// (a broken overwrite rule fails it), and auto_verify reflects the
+		// real post-commit executor the production path runs through. A binary
+		// that cannot verify, or that lost operator protection, can no longer
+		// activate a price version on a false guarantee.
+		check("manual_price_protection", model.ManualPriceProtectionIntact(),
+			"owner-aware upsert rule protects operator/batch/approved prices and still refreshes AUTO rows"),
+		check("auto_verify", autoVerifyRunner != nil,
+			"the wired auto-verification executor runs after every commit"),
 		check("price_identity", identityOK, "each price must resolve to the active catalogue"),
 		check("billing_expr", exprOK, "each sale price expression must compile"),
 	}
