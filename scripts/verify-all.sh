@@ -153,6 +153,16 @@ fi
 # 整改项（验收报告 §10）：verify-all 此前不含 security 层，本地门禁缺
 # govulncheck / gitleaks / 敏感文件抽查；工具缺失时 SKIP 不 FAIL（与 CI
 # vulnscan job 互补，CI 为权威强制层）。
+# ---------- UAP-QE 轻量自检（UAP 1.1.0）----------
+# 只校验 QE 引擎/验证器真实可运行 + 门禁报告绑定当前 HEAD；
+# 不把 NOT_TESTED 指标伪装成 PASS，也不因指标未达标阻断逐改动提交。
+# 全量质量门禁仍由 CI 的 uap validate --all / uap test --all 承担。
+if [ -f "$ROOT/scripts/quality/uap-qe-selfcheck.mjs" ]; then
+  step "UAP-QE 自检 (引擎/验证器/HEAD 绑定)" "node \"$ROOT/scripts/quality/uap-qe-selfcheck.mjs\" 2>&1" "$ROOT"
+else
+  skip "UAP-QE 自检" "自检脚本不存在（UAP-QE 未安装）"
+fi
+
 if [ "$QUICK" -eq 1 ]; then
   skip "安全扫描 (UEQE security)" "--quick 模式跳过"
 elif [ -x "$ROOT/scripts/quality/uter-quality.sh" ] \
