@@ -80,11 +80,19 @@ function resolveSchedule(saved: ChannelPricingSchedule | undefined) {
   }
 }
 
+const MAX_CHANNEL_PRICING_INTERVAL_MINUTES = 365 * 24 * 60
+
 function intervalValid(text: string): boolean {
   const trimmed = text.trim()
-  if (trimmed === '') return false
+  // Only plain decimal integers are accepted. Number("1e3") and
+  // Number("+5") would pass a numeric-only check but are not valid cadences.
+  if (!/^\d+$/.test(trimmed)) return false
   const value = Number(trimmed)
-  return Number.isInteger(value) && value >= 0
+  return (
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= MAX_CHANNEL_PRICING_INTERVAL_MINUTES
+  )
 }
 
 // Unknown/legacy values keep the safe manual boundary.

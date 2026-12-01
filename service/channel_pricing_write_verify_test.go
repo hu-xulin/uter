@@ -189,6 +189,69 @@ func TestVerifyPricingRecordsBeforeWriteMatrix(t *testing.T) {
 			},
 			wantRejected: []string{"catalog:model-a", "catalog:model-b"},
 		},
+		{
+			name: "NormalizedPricing 非法 JSON 必须拒绝",
+			records: []model.ChannelOfficialPricingRecord{{
+				ChannelId: 42, Provider: "test", ModelName: "malformed",
+				NormalizedPricing: `{"tiers":[`,
+			}},
+			refetch:      func(context.Context) ([]model.ChannelOfficialPricingRecord, error) { return nil, nil },
+			wantRejected: []string{"catalog:malformed"},
+		},
+		{
+			name:    "回查记录非法 JSON 必须拒绝对应候选",
+			records: base[:1],
+			refetch: func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+				fresh := cloneVerifyRecords(base[:1])
+				fresh[0].NormalizedPricing = `{"tiers":[`
+				return fresh, nil
+			},
+			wantRejected: []string{"catalog:model-a"},
+		},
+		{
+			name: "重复身份必须全部拒绝",
+			records: []model.ChannelOfficialPricingRecord{
+				verifyTestRecord("model-a", 5, 25),
+				verifyTestRecord("model-a", 5, 25),
+			},
+			refetch: func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+				return []model.ChannelOfficialPricingRecord{verifyTestRecord("model-a", 5, 25)}, nil
+			},
+			wantRejected: []string{"catalog:model-a", "catalog:model-a"},
+		},
+		{
+			name:    "回查额外记录不得误判",
+			records: base[:1],
+			refetch: func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+				return cloneVerifyRecords(base), nil
+			},
+			wantPassed: []string{idA},
+		},
+		{
+			name: "含分隔符的身份不得碰撞",
+			records: []model.ChannelOfficialPricingRecord{
+				func() model.ChannelOfficialPricingRecord {
+					r := verifyTestRecord("model-a", 5, 25)
+					r.Provider = "a|b"
+					return r
+				}(),
+				func() model.ChannelOfficialPricingRecord {
+					r := verifyTestRecord("model-b", 3, 15)
+					r.Provider = "a"
+					r.Region = "b"
+					return r
+				}(),
+			},
+			refetch: func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+				first := verifyTestRecord("model-a", 5, 25)
+				first.Provider = "a|b"
+				second := verifyTestRecord("model-b", 3, 15)
+				second.Provider = "a"
+				second.Region = "b"
+				return []model.ChannelOfficialPricingRecord{first, second}, nil
+			},
+			wantPassed: []string{"42|a%7Cb|||model-a", "42|a|b||model-b"},
+		},
 	}
 
 	for _, tc := range cases {
@@ -309,4 +372,37 @@ func TestVerifyAndFilterPricingRecordsVerifiesWhenChanged(t *testing.T) {
 		})
 	require.True(t, called, "a changed price must trigger the second verification")
 	require.Empty(t, passed, "a row that disagrees with the fresh fetch must not be written")
+}
+
+// TestVerifyPricingRecordsBeforeWriteRejectsCanceledContext 固定 ctx 已取消时
+// 即使回查函数错误地忽略取消信号，也不得放行任何价格。
+func TestVerifyPricingRecordsBeforeWriteRejectsCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	records := []model.ChannelOfficialPricingRecord{verifyTestRecord("model-a", 5, 25)}
+	report := VerifyPricingRecordsBeforeWrite(ctx, 42, records,
+		func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+			return cloneVerifyRecords(records), nil
+		})
+	require.Empty(t, report.Passed)
+	require.Equal(t, []string{"catalog:model-a"}, testVerifyRejectKinds(report))
+	require.Contains(t, report.Rejected[0].Reason, "canceled")
+}
+
+// TestVerifyAndFilterPricingRecordsRejectsMalformedJSON 固定"无已存快照 + 非法
+// JSON"也必须走闸门并被拒绝，防止解析失败被误当作无价格占位而静默落库。
+func TestVerifyAndFilterPricingRecordsRejectsMalformedJSON(t *testing.T) {
+	setupBatchPricingDB(t)
+	records := []model.ChannelOfficialPricingRecord{{
+		ChannelId: 42, Provider: "test", ModelName: "malformed",
+		NormalizedPricing: `{"tiers":[`,
+	}}
+	called := false
+	passed := VerifyAndFilterPricingRecords(context.Background(), 42, records,
+		func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+			called = true
+			return nil, nil
+		})
+	require.True(t, called, "malformed pricing must trigger the second verification")
+	require.Empty(t, passed)
 }

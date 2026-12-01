@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -302,4 +302,144 @@ test('update now is disabled until a channel is selected', () => {
     </QueryClientProvider>
   )
   expect(screen.getByRole('button', { name: 'Update now' })).toBeDisabled()
+})
+
+function savedScheduleResponse() {
+  return {
+    data: {
+      success: true,
+      data: {
+        channel_id: 7,
+        enabled: true,
+        schedule: {
+          enabled: true,
+          basis: 'official',
+          mode: 'multiply',
+          value: 0.6,
+          apply_on_sync: false,
+          interval_minutes: 5,
+          review_mode: 'auto',
+          threshold_percent: 20,
+          model_sync_interval_minutes: 360,
+          official_sync_interval_minutes: 11,
+          channel_sync_interval_minutes: 12,
+          model_list_mode: 'manual',
+        },
+      },
+    },
+  }
+}
+
+async function renderSavedSchedule() {
+  vi.spyOn(api, 'get').mockResolvedValue(savedScheduleResponse())
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: true, data: {} },
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingScheduleSection channelId={7} />
+    </QueryClientProvider>
+  )
+  await waitFor(() =>
+    expect(
+      screen.getByLabelText('Official price interval (minutes)')
+    ).toHaveValue('11')
+  )
+  return { user, put }
+}
+
+// 输入空间矩阵：来源（逐字符/一次性粘贴/清空重填）、值形态（正常、空格、空串、
+// 负数、小数、科学计数法、分隔符、边界值）都必须精确影响保存按钮和 payload。
+test.each([
+  { name: '逐字符输入正常值', value: '15', source: 'type', valid: true, expected: 15 },
+  { name: '一次性粘贴带空格', value: ' 20 ', source: 'paste', valid: true, expected: 20 },
+  { name: '清空后重填', value: '30', source: 'clear-refill', valid: true, expected: 30 },
+  { name: '空串', value: '', source: 'paste', valid: false },
+  { name: '纯空格', value: '   ', source: 'paste', valid: false },
+  { name: '负数', value: '-1', source: 'type', valid: false },
+  { name: '小数', value: '1.5', source: 'paste', valid: false },
+  { name: '科学计数法', value: '1e3', source: 'paste', valid: false },
+  { name: '加号前缀', value: '+5', source: 'paste', valid: false },
+  { name: '超过一年', value: '525601', source: 'paste', valid: false },
+  { name: '一年边界', value: '525600', source: 'paste', valid: true, expected: 525600 },
+  { name: '非数字', value: 'abc', source: 'paste', valid: false },
+])(
+  '官方价同步间隔 $name -> $value',
+  async ({ value, source, valid, expected }) => {
+    const { user, put } = await renderSavedSchedule()
+    const input = screen.getByLabelText('Official price interval (minutes)')
+    if (source === 'type') {
+      await user.clear(input)
+      await user.type(input, value)
+    } else if (source === 'clear-refill') {
+      await user.clear(input)
+      await user.paste(value)
+    } else {
+      fireEvent.change(input, { target: { value } })
+    }
+
+    const save = screen.getByRole('button', { name: 'Save schedule' })
+    if (!valid) {
+      expect(save).toBeDisabled()
+      expect(put).not.toHaveBeenCalled()
+      return
+    }
+
+    expect(save).toBeEnabled()
+    await user.click(save)
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+    const [, body] = put.mock.calls[0] as [string, Record<string, unknown>]
+    expect(body.official_sync_interval_minutes).toBe(expected)
+    expect(body.channel_sync_interval_minutes).toBe(12)
+  }
+)
+
+test('字段联动与开关切换不得清空或覆盖已编辑的同步间隔', async () => {
+  const { user, put } = await renderSavedSchedule()
+  const official = screen.getByLabelText('Official price interval (minutes)')
+  const channel = screen.getByLabelText('Channel price interval (minutes)')
+  fireEvent.change(official, { target: { value: '30' } })
+  fireEvent.change(channel, { target: { value: '45' } })
+
+  await user.click(screen.getByRole('combobox', { name: 'Model count' }))
+  await user.click(
+    screen.getByRole('option', { name: 'Keep in sync with upstream' })
+  )
+  await user.click(screen.getByRole('switch'))
+
+  expect(official).toHaveValue('30')
+  expect(channel).toHaveValue('45')
+  await user.click(screen.getByRole('button', { name: 'Save schedule' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  const [, body] = put.mock.calls[0] as [string, Record<string, unknown>]
+  expect(body.enabled).toBe(false)
+  expect(body.model_list_mode).toBe('upstream')
+  expect(body.official_sync_interval_minutes).toBe(30)
+  expect(body.channel_sync_interval_minutes).toBe(45)
+})
+
+test('保存失败后保留输入值，重试仍提交同一份 payload', async () => {
+  const { user, put } = await renderSavedSchedule()
+  put.mockRejectedValueOnce(new Error('boom'))
+  const official = screen.getByLabelText('Official price interval (minutes)')
+  fireEvent.change(official, { target: { value: '15' } })
+
+  await user.click(screen.getByRole('button', { name: 'Save schedule' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Save schedule' })).toBeEnabled()
+  )
+  expect(official).toHaveValue('15')
+
+  await user.click(screen.getByRole('button', { name: 'Save schedule' }))
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+  for (const call of put.mock.calls) {
+    const [, body] = call as [string, Record<string, unknown>]
+    expect(body.official_sync_interval_minutes).toBe(15)
+    expect(body.channel_sync_interval_minutes).toBe(12)
+  }
 })

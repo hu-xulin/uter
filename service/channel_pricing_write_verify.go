@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -43,29 +44,38 @@ type pricingWriteFingerprint struct {
 }
 
 func pricingWriteIdentity(record model.ChannelOfficialPricingRecord) string {
+	// Each component is escaped so a literal "|" inside a provider, region or
+	// model name cannot collide with another record's identity and borrow its
+	// verification result.
 	return strings.Join([]string{
-		strconv.Itoa(record.ChannelId), record.Provider, record.Region,
-		record.DeploymentId, record.ModelName,
+		strconv.Itoa(record.ChannelId), url.QueryEscape(record.Provider),
+		url.QueryEscape(record.Region), url.QueryEscape(record.DeploymentId),
+		url.QueryEscape(record.ModelName),
 	}, "|")
 }
 
-func marshalPricingWritePart(v any) string {
+func marshalPricingWritePart(v any) (string, error) {
 	raw, err := json.Marshal(v)
 	if err != nil {
-		return ""
+		return "", err
 	}
-	return string(raw)
+	return string(raw), nil
 }
 
 // pricingWriteFingerprintOf 从 NormalizedPricing 解析出官方价、渠道价两部分
 // 的可比对指纹——这正是随后驱动销售价计算的那份数据。第二个返回值表示记录
 // 是否携带任何可计费价格；纯 needs_review 占位行无需比对，也不应被闸门拦下。
-func pricingWriteFingerprintOf(record model.ChannelOfficialPricingRecord) (pricingWriteFingerprint, bool) {
+// 第三个返回值区分"合法的无价格占位"与"解析/序列化失败"：后者绝不能退化成
+// 占位行绕过闸门。
+func pricingWriteFingerprintOf(record model.ChannelOfficialPricingRecord) (pricingWriteFingerprint, bool, error) {
+	if strings.TrimSpace(record.NormalizedPricing) == "" {
+		return pricingWriteFingerprint{}, false, nil
+	}
 	var normalized model.ChannelOfficialPricing
 	if err := common.UnmarshalJsonStr(record.NormalizedPricing, &normalized); err != nil {
-		return pricingWriteFingerprint{}, false
+		return pricingWriteFingerprint{}, false, err
 	}
-	official := marshalPricingWritePart(struct {
+	official, err := marshalPricingWritePart(struct {
 		Unit        string                     `json:"unit,omitempty"`
 		Tiers       []model.ChannelPricingTier `json:"tiers,omitempty"`
 		BillingMode string                     `json:"billing_mode,omitempty"`
@@ -77,7 +87,10 @@ func pricingWriteFingerprintOf(record model.ChannelOfficialPricingRecord) (prici
 		BillingExpr: strings.TrimSpace(normalized.BillingExpr),
 		PriceKind:   normalized.PriceKind,
 	})
-	channel := marshalPricingWritePart(struct {
+	if err != nil {
+		return pricingWriteFingerprint{}, false, err
+	}
+	channel, err := marshalPricingWritePart(struct {
 		Price         *model.ChannelPricingTier  `json:"price,omitempty"`
 		Tiers         []model.ChannelPricingTier `json:"tiers,omitempty"`
 		DiscountRatio *float64                   `json:"discount_ratio,omitempty"`
@@ -85,9 +98,12 @@ func pricingWriteFingerprintOf(record model.ChannelOfficialPricingRecord) (prici
 		Price: normalized.ChannelPrice, Tiers: normalized.ChannelPriceTiers,
 		DiscountRatio: normalized.DiscountRatio,
 	})
+	if err != nil {
+		return pricingWriteFingerprint{}, false, err
+	}
 	hasOfficial := len(normalized.Tiers) > 0 || strings.TrimSpace(normalized.BillingExpr) != ""
 	hasChannel := normalized.ChannelPrice != nil || len(normalized.ChannelPriceTiers) > 0 || normalized.DiscountRatio != nil
-	return pricingWriteFingerprint{Official: official, Channel: channel}, hasOfficial || hasChannel
+	return pricingWriteFingerprint{Official: official, Channel: channel}, hasOfficial || hasChannel, nil
 }
 
 // VerifyPricingRecordsBeforeWrite 在官方价/渠道价落库前做二次验证。
@@ -126,6 +142,12 @@ func VerifyPricingRecordsBeforeWrite(
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	// A canceled/deadline-exceeded context must fail closed even when the
+	// injected refetch function mistakenly ignores it.
+	if err := ctx.Err(); err != nil {
+		rejectAll("catalog", "verification context is already done: "+err.Error())
+		return report
+	}
 	verifyCtx, cancel := context.WithTimeout(ctx, channelPricingWriteVerifyTimeout)
 	defer cancel()
 	fresh, err := refetch(verifyCtx)
@@ -133,20 +155,70 @@ func VerifyPricingRecordsBeforeWrite(
 		rejectAll("catalog", "fresh upstream verification fetch failed: "+err.Error())
 		return report
 	}
+	if err := ctx.Err(); err != nil {
+		rejectAll("catalog", "verification context done during fresh fetch: "+err.Error())
+		return report
+	}
+
+	// Duplicate identities in either batch make pass/fail attribution
+	// ambiguous. Passing one duplicate would also let PassedRecords admit both.
+	candidateSeen := make(map[string]bool, len(records))
+	duplicateCandidates := make(map[string]bool)
+	for _, record := range records {
+		identity := pricingWriteIdentity(record)
+		if candidateSeen[identity] {
+			duplicateCandidates[identity] = true
+		}
+		candidateSeen[identity] = true
+	}
 	freshByID := make(map[string]pricingWriteFingerprint, len(fresh))
+	freshInvalid := make(map[string]bool)
+	freshSeen := make(map[string]bool, len(fresh))
+	freshAmbiguous := make(map[string]bool)
 	for _, record := range fresh {
-		if fp, ok := pricingWriteFingerprintOf(record); ok {
-			freshByID[pricingWriteIdentity(record)] = fp
+		identity := pricingWriteIdentity(record)
+		if freshSeen[identity] {
+			freshAmbiguous[identity] = true
+		}
+		freshSeen[identity] = true
+		fp, hasPrice, parseErr := pricingWriteFingerprintOf(record)
+		if parseErr != nil {
+			freshInvalid[identity] = true
+			continue
+		}
+		if hasPrice {
+			freshByID[identity] = fp
 		}
 	}
 	for _, record := range records {
-		fp, hasPrice := pricingWriteFingerprintOf(record)
-		if !hasPrice {
-			// 没有可计费价格（纯 needs_review 占位）无需比对，原样通过。
-			report.Passed = append(report.Passed, pricingWriteIdentity(record))
+		identity := pricingWriteIdentity(record)
+		if duplicateCandidates[identity] {
+			report.Rejected = append(report.Rejected, PricingWriteRejection{
+				ModelName: record.ModelName, Identity: identity,
+				Kind: "catalog", Reason: "duplicate identity in verification batch; fail-closed",
+			})
 			continue
 		}
-		identity := pricingWriteIdentity(record)
+		fp, hasPrice, parseErr := pricingWriteFingerprintOf(record)
+		if parseErr != nil {
+			report.Rejected = append(report.Rejected, PricingWriteRejection{
+				ModelName: record.ModelName, Identity: identity,
+				Kind: "catalog", Reason: "malformed normalized pricing: " + parseErr.Error(),
+			})
+			continue
+		}
+		if !hasPrice {
+			// 没有可计费价格（纯 needs_review 占位）无需比对，原样通过。
+			report.Passed = append(report.Passed, identity)
+			continue
+		}
+		if freshInvalid[identity] || freshAmbiguous[identity] {
+			report.Rejected = append(report.Rejected, PricingWriteRejection{
+				ModelName: record.ModelName, Identity: identity,
+				Kind: "catalog", Reason: "fresh verification fetch is ambiguous or malformed for this model",
+			})
+			continue
+		}
 		freshFp, ok := freshByID[identity]
 		if !ok {
 			report.Rejected = append(report.Rejected, PricingWriteRejection{
@@ -187,13 +259,17 @@ func pricingRecordsChanged(channelID int, records []model.ChannelOfficialPricing
 			DeploymentId: row.DeploymentId, ModelName: row.ModelName,
 			NormalizedPricing: row.NormalizedPricing,
 		}
-		if fp, ok := pricingWriteFingerprintOf(record); ok {
+		if fp, hasPrice, err := pricingWriteFingerprintOf(record); err == nil && hasPrice {
 			stored[pricingWriteIdentity(record)] = fp
 		}
 	}
 	for _, record := range records {
-		fp, ok := pricingWriteFingerprintOf(record)
-		if !ok {
+		fp, hasPrice, err := pricingWriteFingerprintOf(record)
+		if err != nil {
+			// Malformed pricing must go through the gate, where it is rejected.
+			return true
+		}
+		if !hasPrice {
 			continue
 		}
 		previous, exists := stored[pricingWriteIdentity(record)]

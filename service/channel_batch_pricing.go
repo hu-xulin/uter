@@ -1778,21 +1778,26 @@ func applyBatchRule(base float64, mode string, value float64) (float64, bool) {
 // base batch rule and per-tier overrides.
 func validateBatchRule(mode string, value float64) error {
 	switch mode {
-	case BatchPricingModeDiscount, BatchPricingModeMultiply:
-		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
-			return errors.New("value must be a finite non-negative number")
+	case BatchPricingModeDiscount, BatchPricingModeMultiply, BatchPricingModeFixed:
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			return errors.New("value must be a finite number")
+		}
+		// Zero would price every selected model as free; that is never a
+		// plausible operator-intended automatic sale price.
+		if value <= 0 {
+			return errors.New("value must be greater than zero")
 		}
 	case BatchPricingModeMarkup, BatchPricingModeAdd, BatchPricingModeDiscountPlus:
 		if math.IsNaN(value) || math.IsInf(value, 0) {
 			return errors.New("value must be a finite number")
 		}
-	case BatchPricingModeFixed:
-		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
-			return errors.New("fixed price must be a finite non-negative number")
-		}
 	case BatchPricingModeNone:
+		return nil
 	default:
 		return errors.New("mode must be discount, markup, discount plus, multiply, add, fixed or none")
+	}
+	if math.Abs(value) > maxBatchPricingRuleValue {
+		return errors.New("value is outside the supported pricing range")
 	}
 	return nil
 }
@@ -1878,7 +1883,18 @@ func matchesModelPrefixes(name string, prefixes []string) bool {
 }
 
 func roundPrice(value float64) float64 {
-	return math.Round(value*1e10) / 1e10
+	scaled := value * 1e10
+	if math.IsNaN(scaled) || math.IsInf(scaled, 0) {
+		// Preserve a finite input instead of turning it into Inf (or, after
+		// MoneyFromFloat, silently into zero). applyBatchRule already rejects
+		// non-finite rule output before this point.
+		return value
+	}
+	rounded := math.Round(scaled) / 1e10
+	if math.IsNaN(rounded) || math.IsInf(rounded, 0) {
+		return value
+	}
+	return rounded
 }
 
 // ChannelPricingSchedule is the per-channel "apply this rule after each
@@ -1912,6 +1928,14 @@ const (
 	DefaultModelSyncIntervalMinutes    = 360  // 6 hours
 	DefaultOfficialSyncIntervalMinutes = 1440 // 24 hours
 	DefaultChannelSyncIntervalMinutes  = 60   // 1 hour
+
+	// maxBatchPricingRuleValue caps operator-entered rule values. A larger
+	// finite value can still overflow downstream price arithmetic, and has no
+	// plausible pricing meaning for per-million-token amounts.
+	maxBatchPricingRuleValue = 1e9
+	// maxChannelPricingIntervalMinutes caps every cadence at one year so an
+	// accidental huge integer cannot overflow scheduler durations.
+	maxChannelPricingIntervalMinutes = 365 * 24 * 60
 )
 
 const (
@@ -2097,24 +2121,35 @@ func loadChannelManualBatchPricingConfig(channelID int) (channelManualBatchPrici
 }
 
 func manualPricingFloat(value any) (float64, bool) {
+	finite := func(parsed float64) (float64, bool) {
+		if math.IsNaN(parsed) || math.IsInf(parsed, 0) {
+			return 0, false
+		}
+		return parsed, true
+	}
 	switch typed := value.(type) {
 	case float64:
-		return typed, true
+		return finite(typed)
 	case float32:
-		return float64(typed), true
+		return finite(float64(typed))
 	case int:
-		return float64(typed), true
+		return finite(float64(typed))
 	case int64:
-		return float64(typed), true
+		return finite(float64(typed))
 	case uint64:
-		return float64(typed), true
+		return finite(float64(typed))
 	case string:
 		trimmed := strings.TrimSpace(typed)
 		if trimmed == "" {
 			return 0, false
 		}
+		// strconv.ParseFloat accepts the literal "NaN"/"Inf" with a nil error;
+		// those values must never reach the pricing engine or a margin floor.
 		parsed, err := strconv.ParseFloat(trimmed, 64)
-		return parsed, err == nil
+		if err != nil {
+			return 0, false
+		}
+		return finite(parsed)
 	default:
 		return 0, false
 	}
@@ -2160,6 +2195,20 @@ func splitManualBatchPricingList(raw string) []string {
 	return result
 }
 
+func uniqueBatchPricingModels(models []string) []string {
+	out := make([]string, 0, len(models))
+	seen := make(map[string]bool, len(models))
+	for _, name := range models {
+		name = strings.TrimSpace(name)
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	return out
+}
+
 // manualBatchPricingOptions converts the operator's saved rule into the exact
 // batch engine options. Automatic sync always keeps OverwriteManual false and
 // limits Models to what actually changed, while respecting the saved scope,
@@ -2168,6 +2217,7 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 	if !rule.valid {
 		return BatchPricingOptions{}, false
 	}
+	models = uniqueBatchPricingModels(models)
 	// The batch engine treats an empty Models list as "every priced row".
 	// Automatic syncs must never use that interpretation: they may only touch
 	// the models the operator selected and that actually changed.
@@ -2201,7 +2251,7 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 		}
 		limited := make([]string, 0, len(models))
 		for _, name := range models {
-			if selected[strings.TrimSpace(name)] {
+			if selected[name] {
 				limited = append(limited, name)
 			}
 		}
@@ -2246,7 +2296,13 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 		options.TierRules = tierRules
 	}
 	if config.MinMarginPercent != nil {
-		if raw, ok := manualPricingFloat(config.MinMarginPercent); ok && raw != 0 {
+		raw, ok := manualPricingFloat(config.MinMarginPercent)
+		if !ok {
+			// A malformed margin floor must fail closed instead of being
+			// silently dropped and letting automatic repricing proceed.
+			return BatchPricingOptions{}, false
+		}
+		if raw != 0 {
 			if raw < 0 || raw > 100 {
 				return BatchPricingOptions{}, false
 			}
@@ -2262,7 +2318,7 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 // The hidden schedule is deliberately ignored for basis/mode/value; without a
 // valid panel rule the sync must not derive a sale price at all.
 func ScheduledBatchPricingOptions(channelID int, models []string, _ ChannelPricingSchedule) BatchPricingOptions {
-	copiedModels := append([]string(nil), models...)
+	copiedModels := uniqueBatchPricingModels(models)
 	config, ok := loadChannelManualBatchPricingConfig(channelID)
 	if !ok {
 		return BatchPricingOptions{Models: copiedModels, Mode: BatchPricingModeNone}
@@ -2338,42 +2394,34 @@ func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) e
 	channelPricingScheduleMutex.Lock()
 	defer channelPricingScheduleMutex.Unlock()
 	schedule = normalizeChannelPricingSchedule(schedule)
+	// Cadence and review fields are validated even for a disabled schedule:
+	// a later enablement or a panel rule must never inherit stored garbage.
+	if schedule.ReviewMode != "auto" && schedule.ReviewMode != "manual" {
+		return errors.New("review mode must be auto or manual")
+	}
+	if math.IsNaN(schedule.ThresholdPercent) || math.IsInf(schedule.ThresholdPercent, 0) ||
+		schedule.ThresholdPercent < 0 || schedule.ThresholdPercent > 100 {
+		return errors.New("threshold percent must be a finite percentage between 0 and 100")
+	}
+	if schedule.IntervalMinutes < 0 || schedule.IntervalMinutes > maxChannelPricingIntervalMinutes {
+		return errors.New("interval must be between 0 and one year in minutes")
+	}
+	if schedule.ModelSyncIntervalMinutes < 0 || schedule.ModelSyncIntervalMinutes > maxChannelPricingIntervalMinutes ||
+		schedule.OfficialSyncIntervalMinutes < 0 || schedule.OfficialSyncIntervalMinutes > maxChannelPricingIntervalMinutes ||
+		schedule.ChannelSyncIntervalMinutes < 0 || schedule.ChannelSyncIntervalMinutes > maxChannelPricingIntervalMinutes {
+		return errors.New("sync intervals must be between 0 and one year in minutes")
+	}
 	if schedule.Enabled {
 		if schedule.Basis != BatchPricingBasisOfficial && schedule.Basis != BatchPricingBasisChannel && schedule.Basis != BatchPricingBasisCurrent {
 			return errors.New("basis must be official, channel or current")
 		}
-		switch schedule.Mode {
-		case BatchPricingModeDiscount, BatchPricingModeMultiply, BatchPricingModeFixed:
-			if math.IsNaN(schedule.Value) || math.IsInf(schedule.Value, 0) || schedule.Value < 0 {
-				return errors.New("value must be a finite non-negative number")
-			}
-		case BatchPricingModeMarkup, BatchPricingModeAdd, BatchPricingModeDiscountPlus:
-			if math.IsNaN(schedule.Value) || math.IsInf(schedule.Value, 0) {
-				return errors.New("value must be a finite number")
-			}
-		case BatchPricingModeNone:
-		default:
-			return errors.New("unsupported pricing mode")
+		if err := validateBatchRule(schedule.Mode, schedule.Value); err != nil {
+			return err
 		}
 		// discount_plus rebases the channel quote on the official price, so a
 		// current-price basis is meaningless — mirror the batch engine gate.
 		if schedule.Mode == BatchPricingModeDiscountPlus && schedule.Basis == BatchPricingBasisCurrent {
 			return errors.New("discount plus rebases the channel price on the official price; choose the official or channel basis")
-		}
-		if schedule.IntervalMinutes < 0 {
-			return errors.New("interval must not be negative")
-		}
-		if schedule.ReviewMode == "" {
-			schedule.ReviewMode = "auto"
-		}
-		if schedule.ReviewMode != "auto" && schedule.ReviewMode != "manual" {
-			return errors.New("review mode must be auto or manual")
-		}
-		if math.IsNaN(schedule.ThresholdPercent) || math.IsInf(schedule.ThresholdPercent, 0) || schedule.ThresholdPercent < 0 {
-			return errors.New("threshold percent must be finite and non-negative")
-		}
-		if schedule.ModelSyncIntervalMinutes < 0 || schedule.OfficialSyncIntervalMinutes < 0 || schedule.ChannelSyncIntervalMinutes < 0 {
-			return errors.New("sync intervals must not be negative")
 		}
 	}
 	setting := ChannelPricingScheduleSetting{Channels: map[string]ChannelPricingSchedule{}}
