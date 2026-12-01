@@ -76,6 +76,11 @@ type Pricing struct {
 	ChannelOfficialCreateCacheRatio float64 `json:"channel_official_create_cache_ratio,omitempty"`
 	ChannelOfficialModelPrice       float64 `json:"channel_official_model_price,omitempty"`
 	ChannelOfficialPerSecondUSD     float64 `json:"channel_official_per_second_usd,omitempty"`
+	// ChannelOfficialTiers carries every official price tier of the selected
+	// channel (e.g. 720P/1080P). The plaza card renders each tier with its own
+	// amount and computes the markup against the matching tier, instead of
+	// comparing a single sale tier against an unrelated single official value.
+	ChannelOfficialTiers []PricingOfficialTier `json:"channel_official_tiers,omitempty"`
 	// ChannelInternalPerSecondUSD is the channel's configured sale price for a
 	// per-second media model. The card shows it as the Uter price instead of
 	// the global usage expression.
@@ -105,6 +110,14 @@ type Pricing struct {
 	OutputModalities []string `json:"output_modalities,omitempty"`
 }
 
+// PricingOfficialTier is one official price tier of a channel model, used by
+// the plaza card to render every resolution/duration tier separately instead
+// of a misleading single range or an unrelated preset.
+type PricingOfficialTier struct {
+	Label string  `json:"label"`
+	USD   float64 `json:"usd"`
+}
+
 // PricingChannelPrice is one channel's configured sale price for a model. The
 // plaza uses the selected channel's entry when a channel filter is active, so
 // the same model can show a different price per channel.
@@ -121,6 +134,9 @@ type PricingChannelPrice struct {
 	OfficialCreateCacheRatio float64 `json:"official_create_cache_ratio,omitempty"`
 	OfficialModelPrice       float64 `json:"official_model_price,omitempty"`
 	OfficialPerSecondUSD     float64 `json:"official_per_second_usd,omitempty"`
+	// OfficialTiers carries every official price tier (e.g. 720P/1080P) so the
+	// plaza card can show each tier with its own amount and markup.
+	OfficialTiers            []PricingOfficialTier `json:"official_tiers,omitempty"`
 	BillingMode              string  `json:"billing_mode,omitempty"`
 	BillingExpr              string  `json:"billing_expr,omitempty"`
 	CacheRatio               float64 `json:"cache_ratio,omitempty"`
@@ -375,6 +391,7 @@ type channelInternalPrice struct {
 	inputUSD         float64
 	officialTier     *ChannelPricingTier
 	officialUnit     string
+	officialTiers    []PricingOfficialTier
 	perSecondUSD     float64
 	perMinuteUSD     float64
 	billingExpr      string
@@ -385,9 +402,20 @@ type channelInternalPrice struct {
 	status           string
 }
 
+// officialTierLabel extracts the human-facing tier name from a range name
+// such as "Default|720P" or "Default|1080P". Returns the whole name when no
+// '|' separator is present.
+func officialTierLabel(rangeName string) string {
+	if i := strings.LastIndex(rangeName, "|"); i >= 0 && i+1 < len(rangeName) {
+		return strings.TrimSpace(rangeName[i+1:])
+	}
+	return strings.TrimSpace(rangeName)
+}
+
 type channelOfficialView struct {
-	tier *ChannelPricingTier
-	unit string
+	tier     *ChannelPricingTier
+	unit     string
+	official []PricingOfficialTier
 }
 
 func channelPricingOfficialView(raw string) (channelOfficialView, error) {
@@ -410,7 +438,47 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	if unit == "" {
 		unit = view.Unit
 	}
-	return channelOfficialView{tier: &tier, unit: unit}, nil
+	// Multi-tier per-second/per-image rows (e.g. Bailian happyhorse video)
+	// store the converted official amount in raw_components[].normalized_usd
+	// instead of per_unit_usd. Lift the first positive normalized amount so
+	// the plaza shows the real official unit price rather than falling back
+	// to an unrelated global preset (raw CNY 0.9 shown as $0.9/s). Billing
+	// data is untouched — this only feeds the display view.
+	if tier.PerUnitUSD == nil || tier.PerUnitUSD.IsZero() {
+		for _, component := range tier.RawComponents {
+			if component.NormalizedUSD.IsZero() {
+				continue
+			}
+			amount := component.NormalizedUSD
+			tier.PerUnitUSD = &amount
+			break
+		}
+	}
+	// Build the full multi-tier official list (e.g. 720P/1080P/2K) from every
+	// tier's converted USD amount. Used by the plaza card to show each tier
+	// with its own official price and its own Uter/official markup.
+	official := make([]PricingOfficialTier, 0, len(tiers))
+	for _, t := range tiers {
+		usd := 0.0
+		if t.PerUnitUSD != nil && !t.PerUnitUSD.IsZero() {
+			usd = t.PerUnitUSD.Float64()
+		} else {
+			for _, component := range t.RawComponents {
+				if !component.NormalizedUSD.IsZero() {
+					usd = component.NormalizedUSD.Float64()
+					break
+				}
+			}
+		}
+		if usd <= 0 {
+			continue
+		}
+		official = append(official, PricingOfficialTier{
+			Label: officialTierLabel(t.RangeName),
+			USD:   usd,
+		})
+	}
+	return channelOfficialView{tier: &tier, unit: unit, official: official}, nil
 }
 
 // loadChannelInternalPrices returns the lowest configured channel price per
@@ -457,6 +525,7 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 			if view, viewErr := channelPricingOfficialView(row.NormalizedPricing); viewErr == nil {
 				entry.officialTier = view.tier
 				entry.officialUnit = view.unit
+				entry.officialTiers = view.official
 			}
 			if byChannel[row.ModelName] == nil {
 				byChannel[row.ModelName] = map[string]channelInternalPrice{}
@@ -472,6 +541,7 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 		if view, err := channelPricingOfficialView(row.NormalizedPricing); err == nil {
 			candidate.officialTier = view.tier
 			candidate.officialUnit = view.unit
+			candidate.officialTiers = view.official
 		}
 		switch internal.Mode {
 		case ChannelPricingModePerMillionTokens:
@@ -627,6 +697,9 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 			}
 		}
 	}
+	// Every official tier travels with the display contract so the plaza card
+	// can render 720P/1080P/2K side by side and compute markup per tier.
+	entry.OfficialTiers = price.officialTiers
 	return entry
 }
 
@@ -643,6 +716,7 @@ func applyChannelPriceDisplay(pricing *Pricing, entry PricingChannelPrice) bool 
 	pricing.ChannelOfficialCreateCacheRatio = entry.OfficialCreateCacheRatio
 	pricing.ChannelOfficialModelPrice = entry.OfficialModelPrice
 	pricing.ChannelOfficialPerSecondUSD = entry.OfficialPerSecondUSD
+	pricing.ChannelOfficialTiers = entry.OfficialTiers
 
 	if entry.QuotaType < 0 {
 		return false

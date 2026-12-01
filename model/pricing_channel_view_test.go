@@ -147,6 +147,30 @@ func TestPricingChannelViewsShareOnePriceContract(t *testing.T) {
 	assert.Equal(t, ChannelPricingStatusNeedsReview, staleEntry.Status)
 }
 
+// Regression: the top-level Pricing view (used when no channel filter is
+// active) must carry the full official tier list, not just the single
+// per-second value. Without it the card shows one official tier while the
+// sale price has two, producing a bogus markup badge.
+func TestApplyChannelPriceDisplayCarriesOfficialTiers(t *testing.T) {
+	tiers := []PricingOfficialTier{
+		{Label: "720P", USD: 0.13513513513513514},
+		{Label: "1080P", USD: 0.24024024024024024},
+	}
+	entry := channelPriceDisplayView("E2E-百炼", channelInternalPrice{
+		quotaType:     2,
+		perSecondUSD:  0.08108108108108108,
+		officialTiers: tiers,
+	})
+	require.Len(t, entry.OfficialTiers, 2)
+	var pricing Pricing
+	applyChannelPriceDisplay(&pricing, entry)
+	require.Len(t, pricing.ChannelOfficialTiers, 2)
+	assert.Equal(t, "720P", pricing.ChannelOfficialTiers[0].Label)
+	assert.InDelta(t, 0.13513513513513514, pricing.ChannelOfficialTiers[0].USD, 1e-12)
+	assert.Equal(t, "1080P", pricing.ChannelOfficialTiers[1].Label)
+	assert.InDelta(t, 0.24024024024024024, pricing.ChannelOfficialTiers[1].USD, 1e-12)
+}
+
 func TestPricingTopLevelUsesBestConfiguredChannelPriceView(t *testing.T) {
 	resetPricingEndpointTestTables(t)
 	require.NoError(t, DB.AutoMigrate(&ChannelModelPricing{}))
@@ -264,4 +288,41 @@ func TestChannelPricingOfficialViewIgnoresChannelPriceTiers(t *testing.T) {
 	require.Error(t, err, "Bailian channel quotes must not become official tiers")
 	assert.Nil(t, view.tier)
 	assert.Empty(t, view.unit)
+}
+
+// Regression: Bailian multi-tier per-second models (e.g. happyhorse-1.0-i2v)
+// store the converted official amount in raw_components[].normalized_usd, not
+// in tier.per_unit_usd. Without lifting that value the plaza falls back to an
+// unrelated global preset (CNY 0.9 shown as $0.9/s) and loses the official row.
+func TestChannelPriceDisplayViewLiftsNormalizedUSDFromRawComponents(t *testing.T) {
+	raw := `{"currency":"CNY","source_currency":"CNY","normalized_currency":"USD",` +
+		`"fx_rate_to_usd":6.66,"unit":"per_second",` +
+		`"tiers":[{"range_name":"Default|720P","unit":"per_second",` +
+		`"raw_price_types":["video_ratio_720p"],` +
+		`"raw_components":[{"type":"video_ratio_720p","raw_amount":0.9,` +
+		`"raw_currency":"CNY","normalized_usd":0.13513513513513514}]},` +
+		`{"range_name":"Default|1080P","unit":"per_second",` +
+		`"raw_price_types":["video_ratio_1080p"],` +
+		`"raw_components":[{"type":"video_ratio_1080p","raw_amount":1.6,` +
+		`"raw_currency":"CNY","normalized_usd":0.24024024024024024}]}]}`
+	view, err := channelPricingOfficialView(raw)
+	require.NoError(t, err)
+	require.NotNil(t, view.tier)
+	price := channelInternalPrice{
+		quotaType:     2,
+		officialTier:  view.tier,
+		officialUnit:  view.unit,
+		officialTiers: view.official,
+	}
+	entry := channelPriceDisplayView("E2E-百炼", price)
+	assert.InDelta(t, 0.13513513513513514, entry.OfficialPerSecondUSD, 1e-12,
+		"official per-second must come from normalized_usd, not the raw CNY amount")
+	// Every tier must reach the display contract with its own label and USD,
+	// so the plaza card can show 720P/1080P separately and compute each tier's
+	// markup against the matching official tier instead of a single 720P value.
+	require.Len(t, entry.OfficialTiers, 2, "both official tiers must be carried to the card")
+	assert.Equal(t, "720P", entry.OfficialTiers[0].Label)
+	assert.InDelta(t, 0.13513513513513514, entry.OfficialTiers[0].USD, 1e-12)
+	assert.Equal(t, "1080P", entry.OfficialTiers[1].Label)
+	assert.InDelta(t, 0.24024024024024024, entry.OfficialTiers[1].USD, 1e-12)
 }
