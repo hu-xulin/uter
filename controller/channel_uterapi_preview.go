@@ -120,7 +120,7 @@ func SeedUterAPIPricePreview(c *gin.Context) {
 	}
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
 	written, err := service.SeedUterAPIPreviewPricing(
-		ctx, channelID, uterapiBaseURL(), group, channel.GetModels(), keys...
+		ctx, channelID, uterapiBaseURL(), group, channel.GetModels(), keys...,
 	)
 	if err != nil {
 		common.ApiError(c, err)
