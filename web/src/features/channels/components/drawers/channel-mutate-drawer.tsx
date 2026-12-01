@@ -25,7 +25,6 @@ import {
   PanelLeftOpen,
   AlertCircle,
   CheckCheck,
-  ChevronDown,
   ClipboardPaste,
   Loader2,
   Server,
@@ -75,7 +74,7 @@ import { LoadingState } from '@/components/loading-state'
 import { MultiSelect } from '@/components/multi-select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Form,
   FormControl,
@@ -141,6 +140,7 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import {
   applyBailianCatalog,
+  batchChannelModelPricing,
   createChannelDraft,
   createUterAPIChannels,
   fetchModels,
@@ -150,6 +150,7 @@ import {
   getChannelDefaultBaseURLs,
   getChannelModelPricing,
   getChannelPricingSchedule,
+  getChannelUpstreamBillingGroup,
   getChannelUpstreamReconciliation,
   getGroups,
   getPrefillGroups,
@@ -164,6 +165,7 @@ import {
   saveChannelBatchPricingConfig,
   saveChannelUpstreamConsoleCredentials,
   setChannelPricingSchedule,
+  setChannelUpstreamBillingGroup,
   syncChannelUpstreamPrices,
   updateChannel,
 } from '../../api'
@@ -223,6 +225,7 @@ import {
   findMissingModelsInMapping,
   validateModelMappingJson,
 } from '../../lib'
+import { bailianAutoPriceKey } from '../../lib/bailian-auto-price'
 import { invalidatePricingQueries } from '../../lib/channel-actions'
 import { fetchModelsWithCurrentAddress } from '../../lib/channel-address-refresh'
 import { runChannelAutoProvision } from '../../lib/channel-auto-provision'
@@ -516,6 +519,7 @@ function credentialModeDescriptionKey(mode: CredentialKeyMode): string {
   return 'Only the first key is used for a single-key channel'
 }
 
+
 type AutoProvisionStep = 'idle' | 'running' | 'done' | 'error'
 type AutoProvisionState = {
   models: AutoProvisionStep
@@ -608,7 +612,13 @@ export function ChannelMutateDrawer({
   const [autoPriceState, setAutoPriceState] = useState<
     'idle' | 'running' | 'done' | 'failed'
   >('idle')
-  const autoPriceChannelRef = useRef<number | null>(null)
+  // Tracks which (channel, model set) has been auto-priced. The model set is
+  // part of the key so that selecting more models after an initial catalog
+  // apply re-runs the sync: BailianPricingRecords only writes rows for the
+  // models passed at apply time, so a 62-model apply followed by "select all
+  // 278" must apply again or 216 models stay permanently unpriced. Uter Route
+  // keys on channel id only because its models come from the upstream catalog.
+  const autoPriceChannelRef = useRef<string | null>(null)
   const effectiveChannelId = channelId ?? draftChannelId
   const sensitiveLocked = isEditing && !canEditSensitive
   useEffect(() => {
@@ -755,11 +765,11 @@ export function ChannelMutateDrawer({
     choosingProvider &&
     (!isEditing || Boolean(providerTarget)) &&
     (canEditSensitive || !isEditing)
-  const providerControlRef = useRef<HTMLButtonElement>(null)
+  const providerDisplayRef = useRef<HTMLDivElement>(null)
   const previousProviderPicker = useRef(false)
   useEffect(() => {
     if (open && previousProviderPicker.current && !showProviderPicker) {
-      providerControlRef.current?.focus({ preventScroll: true })
+      providerDisplayRef.current?.focus({ preventScroll: true })
     }
     previousProviderPicker.current = showProviderPicker
   }, [open, showProviderPicker])
@@ -910,8 +920,26 @@ export function ChannelMutateDrawer({
       const response = requireServerSuccess(await getUterAPIPricingGroups())
       return response.data?.groups ?? []
     },
-    enabled: open && !isEditing && isUterApiTarget,
+    // Editing an existing Uter.api channel also needs the group list: the
+    // edit view renders the group selector so the operator can see/change the
+    // upstream billing group bound to the channel.
+    enabled: open && isUterApiTarget,
     staleTime: 5 * 60 * 1000,
+    retry: false,
+    meta: { errorToast: false },
+  })
+  // Upstream billing group bound to the channel being edited. The backend
+  // stores it per channel (GenericUpstreamBillingGroups), not on the channel
+  // row itself, so the edit view must read it through its dedicated endpoint.
+  const editingBillingGroupQuery = useQuery({
+    queryKey: ['channel-upstream-billing-group', channelId],
+    queryFn: async () => {
+      if (channelId == null) return ''
+      const response = await getChannelUpstreamBillingGroup(channelId)
+      return response.data?.group ?? ''
+    },
+    enabled: open && isEditing && isUterApiTarget && channelId != null,
+    staleTime: 0,
     retry: false,
     meta: { errorToast: false },
   })
@@ -930,6 +958,14 @@ export function ChannelMutateDrawer({
     (slot) => slot.name === uterapiGroupName
   )
   const selectedUterapiGroupKey = selectedUterapiGroup?.group ?? ''
+  // 编辑态的上游分组独立存储：创建态用 slot.name（Uter.api-<key>），编辑态
+  // 直接保存 group key，二者互斥。用户改过之后不再被异步读取结果覆盖。
+  const [editingBillingGroup, setEditingBillingGroup] = useState('')
+  const editingBillingGroupTouched = useRef(false)
+  useEffect(() => {
+    if (editingBillingGroupTouched.current) return
+    setEditingBillingGroup(editingBillingGroupQuery.data ?? '')
+  }, [editingBillingGroupQuery.data])
   const isUterRouteTarget = providerTarget?.kind === 'uterroute'
   const isBailianProvider = currentType === 17
   const uterRouteEndpointQuery = useQuery({
@@ -1164,7 +1200,6 @@ export function ChannelMutateDrawer({
     () => parseModelsString(currentModels),
     [currentModels]
   )
-
   // Shares the panel's cache key so the readiness summary and the inline
   // preview table see the same rows the operator just fetched.
   const pricingReadinessQuery = useQuery({
@@ -2217,9 +2252,18 @@ export function ChannelMutateDrawer({
       toast.error(t("You don't have necessary permission"))
       return
     }
+    // 托管渠道（Uter.api / Uter Route / 百炼）的密钥来自系统设置里已保存的
+    // 凭据，创建态可以留空（提交时用兜底密钥）。过去这里无条件要求 form.key
+    // 非空，导致 Uter.api 创建时在「获取模型」步骤点「同步模型信息」被跳回
+    // 连接步骤，模型无法全选。与 onSubmit 的托管豁免保持一致。
+    const managedKeyTarget =
+      providerTarget?.kind === 'uterapi' ||
+      isUterRouteCredentialTarget ||
+      isBailianProvider
     if (
       !isEditing &&
       !isAdvancedCustomLikeChannelType(type) &&
+      !managedKeyTarget &&
       !form.getValues('key')?.trim()
     ) {
       form.setError('key', {
@@ -2245,6 +2289,8 @@ export function ChannelMutateDrawer({
   }, [
     isEditing,
     isBailianProvider,
+    isUterRouteCredentialTarget,
+    providerTarget,
     channelId,
     queryClient,
     canDiscoverModels,
@@ -2555,8 +2601,9 @@ export function ChannelMutateDrawer({
   useEffect(() => {
     if (!autoProvisionRuntime || isEditing || !isUterRouteProvider) return
     if (effectiveChannelId == null) return
-    if (autoPriceChannelRef.current === effectiveChannelId) return
-    autoPriceChannelRef.current = effectiveChannelId
+    const priceKey = `uterroute:${effectiveChannelId}`
+    if (autoPriceChannelRef.current === priceKey) return
+    autoPriceChannelRef.current = priceKey
     void (async () => {
       try {
         await createDraftChannel()
@@ -2581,9 +2628,18 @@ export function ChannelMutateDrawer({
   useEffect(() => {
     if (!autoProvisionRuntime || isEditing || !isBailianProvider) return
     if (effectiveChannelId == null) return
-    if (currentModelsArray.length === 0) return
-    if (autoPriceChannelRef.current === effectiveChannelId) return
-    autoPriceChannelRef.current = effectiveChannelId
+    if (currentModelsArray.length === 0) {
+      // Clearing the model selection invalidates the previous price snapshot;
+      // a later re-selection (even of the identical set) must apply again.
+      autoPriceChannelRef.current = null
+      return
+    }
+    // Re-apply whenever the served model set changes. Selecting more models
+    // (for example "select all 278") after an earlier 62-model apply must
+    // re-run the catalog sync, otherwise the extra models have no price rows.
+    const priceKey = bailianAutoPriceKey(effectiveChannelId, currentModelsArray)
+    if (autoPriceChannelRef.current === priceKey) return
+    autoPriceChannelRef.current = priceKey
     void (async () => {
       try {
         await createDraftChannel()
@@ -2597,7 +2653,7 @@ export function ChannelMutateDrawer({
     isEditing,
     isBailianProvider,
     effectiveChannelId,
-    currentModelsArray.length,
+    currentModelsArray,
     runBailianAutoFetch,
     createDraftChannel,
   ])
@@ -2989,19 +3045,47 @@ export function ChannelMutateDrawer({
   }, [])
 
   // Uter.api creates its final channel(s) through the dedicated batch endpoint,
-  // which cannot reuse the wizard draft's channel id. Copy the pricing rule and
-  // schedule the operator configured on the draft onto each new channel so the
-  // Configure prices / Automatic updates steps have a real effect. The upstream
-  // price sync performed by the dedicated endpoint is left untouched.
+  // which cannot reuse the wizard draft's channel id. The dedicated endpoint's
+  // price sync derives an AUTO sale price at x1.0, so the operator's Configure
+  // prices rule (default "official × 0.6") would otherwise never be applied —
+  // the pricing page keeps showing x1.0/0%. Apply the batch-pricing rule for
+  // real on every new channel, then carry over the rule config and schedule so
+  // Automatic updates keeps re-deriving the sale price with the same rule.
+  // Upstream official/channel quotes written by the dedicated endpoint stay
+  // untouched: batch pricing only re-derives the sale price from them.
   const copyDraftPricingToChannels = useCallback(
     async (targetIds: number[], sourceChannelId: number | null) => {
-      if (!sourceChannelId || targetIds.length === 0) return
-      const [batchConfig, scheduleResponse] = await Promise.all([
-        getChannelBatchPricingConfig(sourceChannelId).catch(() => null),
-        getChannelPricingSchedule(sourceChannelId).catch(() => null),
-      ])
+      if (targetIds.length === 0) return
+      const [batchConfig, scheduleResponse] = sourceChannelId
+        ? await Promise.all([
+            getChannelBatchPricingConfig(sourceChannelId).catch(() => null),
+            getChannelPricingSchedule(sourceChannelId).catch(() => null),
+          ])
+        : [null, null]
+
+      // Honor the operator's wizard rule when present; otherwise fall back to
+      // the product default (official × 0.6). The draft panel seeds the same
+      // default, so a fresh wizard lands on 0.6 either way.
+      const parsedValue = batchConfig ? Number(batchConfig.value) : Number.NaN
+      const rule = {
+        basis: batchConfig?.basis ?? ('official' as const),
+        mode: batchConfig?.mode ?? 'multiply',
+        value: Number.isFinite(parsedValue) ? parsedValue : 0.6,
+        ...(batchConfig?.dimensions && batchConfig.dimensions.length > 0
+          ? { dimensions: batchConfig.dimensions }
+          : {}),
+      }
+
       await Promise.all(
         targetIds.map(async (targetId) => {
+          try {
+            await batchChannelModelPricing(targetId, {
+              ...rule,
+              dry_run: false,
+            })
+          } catch {
+            // Keep going: a pricing-rule failure must not fail channel creation.
+          }
           if (batchConfig) {
             try {
               await saveChannelBatchPricingConfig(targetId, batchConfig)
@@ -3295,6 +3379,31 @@ export function ChannelMutateDrawer({
 
       try {
         await channelMutation.mutateAsync(data)
+        // Editing a Uter.api channel: persist a changed upstream billing group
+        // through its dedicated endpoint. The group lives in the backend's
+        // GenericUpstreamBillingGroups option, not on the channel row, so the
+        // normal channel PUT cannot carry it. Only write on an explicit change.
+        if (
+          isEditing &&
+          isUterApiTarget &&
+          channelId != null &&
+          editingBillingGroupTouched.current
+        ) {
+          const result = await setChannelUpstreamBillingGroup(
+            channelId,
+            editingBillingGroup
+          )
+          if (result.success === false) {
+            toast.error(
+              result.message || t('Failed to save the upstream billing group')
+            )
+          } else {
+            await queryClient.invalidateQueries({
+              queryKey: ['channel-upstream-billing-group', channelId],
+            })
+            editingBillingGroupTouched.current = false
+          }
+        }
       } catch {
         // The mutation reports the server error; keep the draft open for correction.
       }
@@ -3311,6 +3420,10 @@ export function ChannelMutateDrawer({
       copyDraftPricingToChannels,
       handleSuccess,
       effectiveChannelId,
+      channelId,
+      isUterApiTarget,
+      editingBillingGroup,
+      queryClient,
       pricingReadinessQuery.data,
       pricingRows,
       credentialSlots,
@@ -6551,6 +6664,60 @@ export function ChannelMutateDrawer({
                     })}
                   </div>
                 )}
+              {/* 编辑 Uter.api 渠道时也要能看到/修改上游分组。后端把分组存在
+                  GenericUpstreamBillingGroups（非渠道行字段），通过专用端点
+                  读写；这里用同一份分组列表下拉，改动在提交时单独 PUT 保存。 */}
+              {isEditing && isUterApiTarget && (
+                <div className='space-y-2'>
+                  <Label>{t('Group')}</Label>
+                  {/* 等分组列表就绪再挂载受控 Select：Base UI 在 items 为空时
+                      挂载、随后异步补 items 的外部 value 不会回显 label。 */}
+                  <Select
+                    key={`edit-group-${uterapiGroupSlots.length}`}
+                    value={
+                      editingBillingGroup
+                        ? `Uter.api-${editingBillingGroup}`
+                        : undefined
+                    }
+                    onValueChange={(value) => {
+                      editingBillingGroupTouched.current = true
+                      // 下拉用 slot.name（Uter.api-<key>）做 value，与创建态
+                      // 一致；后端分组值是纯 key，这里去掉前缀再保存。
+                      const name = String(value ?? '')
+                      const slot = uterapiGroupSlots.find(
+                        (candidate) => candidate.name === name
+                      )
+                      setEditingBillingGroup(slot?.group ?? '')
+                    }}
+                    items={uterapiGroupSlots.map((candidate) => ({
+                      value: candidate.name,
+                      label: candidate.label,
+                    }))}
+                    disabled={uterapiGroupSlots.length === 0}
+                  >
+                    <SelectTrigger aria-label={t('Group')}>
+                      <SelectValue placeholder={t('Choose a group')} />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        {uterapiGroupSlots.map((candidate) => (
+                          <SelectItem
+                            key={candidate.name}
+                            value={candidate.name}
+                          >
+                            {candidate.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <p className='text-muted-foreground text-sm'>
+                    {t(
+                      'Changing the group rebinds this channel to that upstream billing group on save.'
+                    )}
+                  </p>
+                </div>
+              )}
               {/* 编辑态走 PUT 更新，凭据按普通渠道字段保存；只有新建托管渠道
                   才用分组 + 密钥槽输入，所以这里必须用 !isEditing 保护。 */}
               {(isEditing || providerTarget?.kind !== 'uterapi') && (
@@ -7476,56 +7643,45 @@ export function ChannelMutateDrawer({
                       {isEditing ? t('Edit Channel') : t('Create Channel')}
                     </span>
                   </SheetTitle>
-                  {(!showProviderPicker || providerTarget) && (
-                    <Button
-                      ref={providerControlRef}
-                      type='button'
-                      variant='outline'
-                      aria-label={
-                        showProviderPicker
-                          ? t('Back to configuration')
-                          : t('Change provider')
-                      }
-                      aria-description={channelHeaderLabel}
-                      title={channelHeaderLabel}
-                      className='min-w-0 shrink gap-2 sm:max-w-md'
-                      disabled={
-                        isSubmitting ||
-                        (!showProviderPicker &&
-                          (!canEditSensitive ||
-                            (isEditing && !channelData?.data)))
-                      }
-                      onClick={() => setChoosingProvider(!showProviderPicker)}
-                    >
-                      {showProviderPicker ? (
-                        <>
-                          <ArrowLeft className='size-4.5' aria-hidden='true' />
-                          <span className='shrink-0 sm:hidden'>
-                            {t('Back')}
-                          </span>
-                          <span className='hidden shrink-0 sm:inline'>
-                            {t('Back to configuration')}
-                          </span>
-                        </>
-                      ) : (
-                        channelHeaderIcon
-                      )}
-                      <span className='min-w-0 truncate'>
-                        {channelHeaderLabel}
-                      </span>
-                      {!showProviderPicker && (
-                        <>
-                          <span className='hidden shrink-0 sm:inline'>
-                            {t('Change provider')}
-                          </span>
-                          <ChevronDown
-                            className='size-4.5'
-                            aria-hidden='true'
-                          />
-                        </>
-                      )}
-                    </Button>
-                  )}
+                  {(!showProviderPicker || providerTarget) &&
+                    (showProviderPicker ? (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        aria-label={t('Back to configuration')}
+                        aria-description={channelHeaderLabel}
+                        title={channelHeaderLabel}
+                        className='min-w-0 shrink gap-2 sm:max-w-md'
+                        disabled={isSubmitting}
+                        onClick={() => setChoosingProvider(false)}
+                      >
+                        <ArrowLeft className='size-4.5' aria-hidden='true' />
+                        <span className='shrink-0 sm:hidden'>
+                          {t('Back')}
+                        </span>
+                        <span className='hidden shrink-0 sm:inline'>
+                          {t('Back to configuration')}
+                        </span>
+                        <span className='min-w-0 truncate'>
+                          {channelHeaderLabel}
+                        </span>
+                      </Button>
+                    ) : (
+                      <div
+                        ref={providerDisplayRef}
+                        data-slot='channel-provider-display'
+                        tabIndex={-1}
+                        className={cn(
+                          buttonVariants({ variant: 'outline' }),
+                          'pointer-events-none min-w-0 shrink gap-2 sm:max-w-md focus:outline-none'
+                        )}
+                      >
+                        {channelHeaderIcon}
+                        <span className='min-w-0 truncate'>
+                          {channelHeaderLabel}
+                        </span>
+                      </div>
+                    ))}
                   {currentType === CHANNEL_TYPE_TASK_PLUGIN &&
                     currentTaskPluginKey && (
                       <Button

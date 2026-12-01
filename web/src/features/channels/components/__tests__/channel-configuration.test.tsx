@@ -102,6 +102,17 @@ function deferredResponse<T>() {
   return { promise, resolve }
 }
 
+// 流程约定：点击“创建/编辑渠道”进入抽屉后，供应商在第一步的选择页一次性确定，
+// 头部的供应商控件是纯展示、不可点击的，不再提供中途切换入口。测试必须在进入
+// 配置页前就选对供应商，然后一次走完创建/编辑流程；中途退出会丢弃未保存草稿。
+function getProviderDisplay(): HTMLElement {
+  const display = document.querySelector(
+    '[data-slot="channel-provider-display"]'
+  )
+  if (!display) throw new Error('provider display element not found')
+  return display as HTMLElement
+}
+
 function ConfigurationHarness(props: {
   initialOpen?: boolean
   currentRow?: Channel
@@ -331,38 +342,33 @@ function useWideScreen() {
   } as DOMRect)
 }
 
-test('changing built-in providers updates server-provided URL placeholders without replacing the draft address', async () => {
-  const user = userEvent.setup()
-  render(<ConfigurationHarness />)
-  await user.click(screen.getByRole('option', { name: /^DeepSeek / }))
-  const address = screen.getByRole('textbox', { name: 'Base URL' })
-  await waitFor(() =>
-    expect(address).toHaveAttribute(
-      'placeholder',
-      'https://deepseek.server.example'
-    )
-  )
-  expect(address).toHaveValue('')
-  await user.type(address, 'https://custom.example')
-
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(screen.getByRole('option', { name: /^Gemini / }))
-  const geminiAddress = screen.getByRole('textbox', { name: 'Base URL' })
-  expect(geminiAddress).toHaveAttribute(
-    'placeholder',
-    'https://gemini.server.example'
-  )
-  expect(geminiAddress).toHaveValue('https://custom.example')
-  await user.clear(geminiAddress)
-  expect(geminiAddress).toHaveValue('')
-
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(screen.getByRole('option', { name: /^Uter Type #60$/ }))
-  expect(screen.getByRole('textbox', { name: 'Base URL' })).toHaveAttribute(
-    'placeholder',
-    'Leave empty to use default'
-  )
-})
+test.each([
+  {
+    provider: /^DeepSeek /,
+    placeholder: 'https://deepseek.server.example',
+  },
+  {
+    provider: /^Gemini /,
+    placeholder: 'https://gemini.server.example',
+  },
+  {
+    provider: /^Uter Type #60$/,
+    placeholder: 'Leave empty to use default',
+  },
+])(
+  'selecting built-in provider $provider shows its URL placeholder and keeps the draft address',
+  async ({ provider, placeholder }) => {
+    const user = userEvent.setup()
+    render(<ConfigurationHarness />)
+    await user.click(await screen.findByRole('option', { name: provider }))
+    const address = screen.getByRole('textbox', { name: 'Base URL' })
+    await waitFor(() => expect(address).toHaveAttribute('placeholder', placeholder))
+    expect(address).toHaveValue('')
+    await user.type(address, 'https://custom.example')
+    expect(address).toHaveAttribute('placeholder', placeholder)
+    expect(address).toHaveValue('https://custom.example')
+  }
+)
 
 test.each([
   {
@@ -633,95 +639,63 @@ async function openCreateAdvancedSection(
   }
 }
 
-test('changing plugins preserves credentials and custom settings while applying existing model and address rules', async () => {
+test('selecting a plugin keeps its default address and preserves credentials and custom settings', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
-  await user.click(await screen.findByRole('option', { name: /Video A/ }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Video B Plugin video-b' })
+  )
+  await user.click(screen.getByRole('tab', { name: /Connect(ion| channel)/ }))
+  expect(screen.getByDisplayValue('https://b.example')).toBeVisible()
   fireEvent.change(screen.getByLabelText('API Key *'), {
     target: { value: 'keep-secret' },
   })
   fireEvent.change(screen.getByLabelText('Name *'), {
     target: { value: 'My channel' },
   })
+  fireEvent.change(screen.getByDisplayValue('https://b.example'), {
+    target: { value: 'https://custom.example' },
+  })
+  expect(screen.getByLabelText('API Key *')).toHaveValue('keep-secret')
+  expect(screen.getByLabelText('Name *')).toHaveValue('My channel')
+  expect(screen.getByDisplayValue('https://custom.example')).toBeVisible()
   await openCreateAdvancedSection(user, 'Routing & Mapping')
   fireEvent.change(screen.getByLabelText('Priority'), {
     target: { value: '7' },
   })
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(
-    screen.getByRole('option', { name: 'Video B Plugin video-b' })
-  )
-  await user.click(screen.getByRole('tab', { name: /Connect(ion| channel)/ }))
-  expect(screen.getByLabelText('API Key *')).toHaveValue('keep-secret')
-  expect(screen.getByLabelText('Name *')).toHaveValue('My channel')
-  expect(screen.getByDisplayValue('https://b.example')).toBeVisible()
-  fireEvent.change(screen.getByDisplayValue('https://b.example'), {
-    target: { value: 'https://custom.example' },
-  })
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(screen.getByRole('option', { name: /Video A/ }))
-  expect(screen.getByDisplayValue('https://custom.example')).toBeVisible()
-  await openCreateAdvancedSection(user, 'Routing & Mapping')
   expect(screen.getByLabelText('Priority')).toHaveValue(7)
 })
 
-test('canceling provider selection or selecting the same provider preserves adjusted models', async () => {
+test('clearing models on the provider picker persists into the configuration', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
   await user.click(await screen.findByRole('option', { name: /Video A/ }))
   await user.click(screen.getByRole('button', { name: 'Clear All' }))
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  expect(screen.getByRole('dialog')).toHaveAccessibleDescription(/Video A/)
-  expect(screen.getByRole('option', { name: /Video A/ })).toHaveAttribute(
-    'aria-current',
-    'true'
-  )
-  expect(
-    within(
-      screen.getByRole('button', { name: 'Back to configuration' })
-    ).getByText('Video A')
-  ).toBeVisible()
-  await user.click(
-    screen.getByRole('button', { name: 'Back to configuration' })
-  )
-  expect(screen.getByRole('button', { name: 'Change provider' })).toHaveFocus()
   expect(
     screen.getByRole('button', { name: 'Configure Models' })
   ).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(screen.getByRole('option', { name: /Video A/ }))
-  expect(
-    screen.getByRole('button', { name: 'Configure Models' })
-  ).toBeDisabled()
+  expect(getProviderDisplay()).toHaveTextContent('Video A')
 })
 
 test.each(['Cancel', 'Escape'])(
-  '%s while changing an existing provider returns to the same draft and category',
+  '%s on the provider picker returns an existing channel to its configuration',
   async (action) => {
     const user = userEvent.setup()
     render(<ConfigurationHarness currentRow={editingChannel} />)
-    await enterEditingWizard(user)
-    await openCreateAdvancedSection(user, 'Routing & Mapping')
-    fireEvent.change(screen.getByLabelText('Priority'), {
-      target: { value: '8' },
-    })
-    await user.click(screen.getByRole('button', { name: 'Change provider' }))
+    // 编辑态打开即停在供应商选择页；Cancel/Escape 返回渠道配置草稿。
+    expect(
+      await screen.findByRole('button', { name: 'Back to configuration' })
+    ).toBeVisible()
     if (action === 'Escape') {
       await user.keyboard('{Escape}')
     } else {
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
     }
     expect(screen.getByRole('dialog')).toBeVisible()
-    expect(screen.getByRole('tab', { name: /Other settings/ })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
-    expect(screen.getByLabelText('Priority')).toHaveValue(8)
-    const providerControl = screen.getByRole('button', {
-      name: 'Change provider',
-    })
-    expect(providerControl).toHaveFocus()
-    expect(providerControl).toHaveTextContent('OpenAI')
+    expect(await screen.findByDisplayValue('Existing channel')).toBeVisible()
+    const providerDisplay = getProviderDisplay()
+    expect(providerDisplay).toHaveFocus()
+    expect(providerDisplay).toHaveTextContent('OpenAI')
   }
 )
 
@@ -744,13 +718,6 @@ test('submitting a missing plugin address focuses its field without leaving crea
     screen.getByText('Base URL is required for this channel type')
   ).toBeVisible()
   expect(post).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(screen.getByRole('option', { name: /Video A/ }))
-  await waitFor(() =>
-    expect(
-      screen.queryByText('Base URL is required for this channel type')
-    ).not.toBeInTheDocument()
-  )
 })
 
 test('a hidden creation drawer does not request plugin options', async () => {
@@ -1092,66 +1059,6 @@ test('retrying extension metadata preserves the editable built-in draft and sele
   ).not.toBeInTheDocument()
 })
 
-test('loading a replacement plugin preserves an already selected legacy creation draft', async () => {
-  const reply = deferredResponse<{
-    data: { success: boolean; data: TaskPluginOption[] }
-  }>()
-  const originalGet = vi.mocked(api.get).getMockImplementation()
-  vi.mocked(api.get).mockImplementation(async (url, config) => {
-    if (url === '/api/task_plugin_options') return reply.promise
-    return originalGet?.(url, config)
-  })
-  const post = vi
-    .spyOn(api, 'post')
-    .mockResolvedValue({ data: { success: true } })
-  const user = userEvent.setup()
-  render(<ConfigurationHarness />)
-  await user.click(screen.getByRole('option', { name: 'Sora Type #55' }))
-  fireEvent.change(screen.getByLabelText('Name *'), {
-    target: { value: 'Legacy draft' },
-  })
-  fireEvent.change(screen.getByLabelText('API Key *'), {
-    target: { value: 'draft-key' },
-  })
-  fireEvent.change(screen.getByLabelText(/Base URL/), {
-    target: { value: 'https://draft.example' },
-  })
-  await user.type(
-    screen.getByRole('combobox', { name: 'Select models or add custom ones' }),
-    'draft-model,'
-  )
-  await user.keyboard('{Escape}')
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await act(async () => {
-    reply.resolve({ data: { success: true, data: [soraPlugin] } })
-    await reply.promise
-  })
-  expect(
-    await screen.findByRole('option', { name: 'Sora Plugin sora' })
-  ).toBeVisible()
-  const legacy = screen.getByRole('option', { name: 'Sora Type #55' })
-  expect(legacy).toHaveAttribute('aria-current', 'true')
-  await user.click(legacy)
-  expect(screen.getByLabelText('Name *')).toHaveValue('Legacy draft')
-  expect(screen.getByLabelText('API Key *')).toHaveValue('draft-key')
-  expect(screen.getByLabelText(/Base URL/)).toHaveValue('https://draft.example')
-  expect(screen.getByRole('button', { name: 'draft-model' })).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
-  await waitFor(() =>
-    expect(post).toHaveBeenCalledWith(
-      '/api/channel',
-      expect.objectContaining({
-        channel: expect.objectContaining({ type: 55, name: 'Legacy draft' }),
-      }),
-      expect.anything()
-    )
-  )
-  const payload = post.mock.calls[0]?.[1] as { channel: { setting: string } }
-  expect(JSON.parse(payload.channel.setting)).not.toHaveProperty(
-    'task_plugin_key'
-  )
-})
-
 test('an invalid setting in another category is revealed and focused on submission', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
@@ -1409,43 +1316,39 @@ async function openCreateQuickOptions(
   return within(await screen.findByRole('group', { name: 'Quick options' }))
 }
 
-test('quick options show only applicable shortcuts when the provider changes', async () => {
-  const user = userEvent.setup()
-  render(<ConfigurationHarness />)
-  await user.click(screen.getByRole('option', { name: 'OpenAI Type #1' }))
-  let quick = await openCreateQuickOptions(user)
-  expect(quick.getAllByRole('switch')).toHaveLength(4)
-  expect(
-    quick.queryByRole('switch', { name: 'Force Format' })
-  ).not.toBeInTheDocument()
-  expect(
-    quick.queryByRole('switch', { name: 'Thinking to Content' })
-  ).not.toBeInTheDocument()
-  await user.click(quick.getByRole('switch', { name: 'Pass Through Body' }))
-  await user.click(
-    await screen.findByRole('button', { name: 'Enable passthrough' })
-  )
-  expect(
-    screen.getByRole('tab', { name: /Connect channel/ })
-  ).toHaveAccessibleName(/Incomplete/)
-
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(screen.getByRole('option', { name: /^DeepSeek / }))
-  quick = await openCreateQuickOptions(user)
-  expect(quick.getAllByRole('switch')).toHaveLength(3)
-  expect(
-    quick.queryByRole('switch', { name: 'Responses WebSocket' })
-  ).not.toBeInTheDocument()
-  expect(quick.getByRole('switch', { name: 'Pass Through Body' })).toBeChecked()
-
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(screen.getByRole('option', { name: /Video A/ }))
-  quick = await openCreateQuickOptions(user)
-  expect(quick.getAllByRole('switch')).toHaveLength(1)
-  expect(
-    quick.getByRole('switch', { name: 'Auto-disable channel' })
-  ).toBeChecked()
-})
+test.each([
+  {
+    provider: 'OpenAI Type #1',
+    count: 4,
+    absent: ['Force Format', 'Thinking to Content'],
+  },
+  {
+    provider: 'DeepSeek',
+    count: 3,
+    absent: ['Responses WebSocket'],
+  },
+  {
+    provider: 'Video A',
+    count: 1,
+    absent: [],
+  },
+])(
+  'quick options show only the shortcuts applicable to $provider',
+  async ({ provider, count, absent }) => {
+    const user = userEvent.setup()
+    render(<ConfigurationHarness />)
+    await user.click(
+      await screen.findByRole('option', { name: new RegExp(provider) })
+    )
+    const quick = await openCreateQuickOptions(user)
+    expect(quick.getAllByRole('switch')).toHaveLength(count)
+    for (const name of absent) {
+      expect(
+        quick.queryByRole('switch', { name })
+      ).not.toBeInTheDocument()
+    }
+  }
+)
 
 test('editing opens the shared configuration and omits an unchanged key on update', async () => {
   const channel = channelSchema.parse({
@@ -1475,7 +1378,7 @@ test('editing opens the shared configuration and omits an unchanged key on updat
   render(<ConfigurationHarness currentRow={channel} />)
   expect(await enterEditingWizard(user)).toBeVisible()
   expect(screen.queryByLabelText('Type *')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Change provider' })).toBeVisible()
+  expect(getProviderDisplay()).toBeVisible()
   expect(screen.getAllByRole('tab')).toHaveLength(6)
   expect(
     screen.getByRole('tab', { name: /Connect(ion| channel)/ })
@@ -1510,8 +1413,7 @@ test('editing legacy channels retains the full provider list and saves the origi
     .mockResolvedValue({ data: { success: true } })
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
-  await enterEditingWizard(user)
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
+  // 编辑态打开即停在供应商选择页，保留完整列表和当前类型高亮。
   expect(
     await screen.findByRole('option', { name: 'Sora Plugin sora' })
   ).toBeVisible()
@@ -1542,7 +1444,7 @@ test('editing legacy channels retains the full provider list and saves the origi
   expect(JSON.parse(payload.setting)).not.toHaveProperty('task_plugin_key')
 })
 
-test('opening and reselecting an existing plugin preserves its saved configuration', async () => {
+test('opening an existing plugin preserves its saved configuration', async () => {
   editingChannel = {
     ...editingChannel,
     type: 61,
@@ -1552,32 +1454,10 @@ test('opening and reselecting an existing plugin preserves its saved configurati
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   expect(await enterEditingWizard(user)).toBeVisible()
-  expect(screen.getByDisplayValue('https://saved.example')).toBeVisible()
-  // The saved model is preserved in both the picker chip and the per-model
-  // routing panel that mirrors the models selected for an existing channel.
-  expect(screen.getAllByText('custom-model')).toHaveLength(2)
-  expect(screen.queryByLabelText('Task plugin *')).not.toBeInTheDocument()
-  const providerControl = screen.getByRole('button', {
-    name: 'Change provider',
-  })
-  await user.click(await within(providerControl).findByText('Video A'))
-  await user.click(await screen.findByRole('option', { name: /Video A/ }))
-  // The saved model is preserved in both the picker chip and the per-model
-  // routing panel that mirrors the models selected for an existing channel.
-  expect(screen.getAllByText('custom-model')).toHaveLength(2)
-  expect(screen.getByDisplayValue('https://saved.example')).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(
-    screen.getByRole('button', { name: 'Back to configuration' })
-  )
-  // The saved model is preserved in both the picker chip and the per-model
-  // routing panel that mirrors the models selected for an existing channel.
-  expect(screen.getAllByText('custom-model')).toHaveLength(2)
-  await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  await user.click(screen.getByRole('option', { name: /^Video B Plugin/ }))
   expect(screen.getByDisplayValue('Existing channel')).toBeVisible()
   expect(screen.getByDisplayValue('https://saved.example')).toBeVisible()
-  expect(screen.getAllByText('video-b-1')).toHaveLength(2)
+  expect(screen.getAllByText('custom-model')).toHaveLength(2)
+  expect(screen.queryByLabelText('Task plugin *')).not.toBeInTheDocument()
   await openCreateAdvancedSection(user, 'Routing & Mapping')
   expect(screen.getByLabelText('Priority')).toHaveValue(7)
 })
@@ -1620,7 +1500,7 @@ test('a failed detail request blocks updating until retry loads the saved channe
     expect(screen.getByText('Failed to load channel')).toBeVisible()
   )
   expect(screen.getByRole('button', { name: 'Update Channel' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Change provider' })).toBeDisabled()
+  expect(getProviderDisplay()).toBeVisible()
   expect(screen.queryByLabelText('Name *')).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Retry' }))
   expect(await enterEditingWizard(user)).toBeVisible()
@@ -2082,9 +1962,8 @@ test('Uter Route appears in custom providers with its own channel number', async
       selector: 'input[name="base_url"]',
     })
   ).toBeNull()
-  expect(
-    await screen.findByRole('button', { name: 'Change provider' })
-  ).toHaveTextContent('Uter Route')
+  await waitFor(() => expect(getProviderDisplay()).toBeVisible())
+  expect(getProviderDisplay()).toHaveTextContent('Uter Route')
 })
 
 test('create runs six fixed steps and keeps advanced settings on the last step', async () => {
@@ -2417,7 +2296,7 @@ test('an operator without sensitive write permission can discover saved models a
   render(<ConfigurationHarness currentRow={editingChannel} />)
   // 无敏感写入权限按设计跳过供应商确认页，直接进入只读配置。
   await screen.findByDisplayValue('Existing channel')
-  expect(screen.getByRole('button', { name: 'Change provider' })).toBeDisabled()
+  expect(getProviderDisplay()).toBeVisible()
   expect(screen.getByLabelText('API Key *')).toBeDisabled()
   const quick = await openCreateQuickOptions(user)
   for (const name of [
@@ -3499,5 +3378,28 @@ describe('edit close confirmation (Phase 5 §2.5)', () => {
       expect(screen.queryByDisplayValue('Existing channel')).toBeNull()
     )
     expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+})
+
+describe('provider header display-only by default', () => {
+  test('配置阶段的供应商控件不渲染切换按钮或切换文案', async () => {
+    const user = userEvent.setup()
+    render(<ConfigurationHarness />)
+    await user.click(await screen.findByRole('option', { name: /^OpenAI / }))
+    expect(
+      screen.queryByRole('button', { name: 'Change provider' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Change provider')).not.toBeInTheDocument()
+  })
+
+  test('配置阶段的供应商展示元素不可点击且保留渠道名', async () => {
+    const user = userEvent.setup()
+    render(<ConfigurationHarness />)
+    await user.click(await screen.findByRole('option', { name: /^OpenAI / }))
+    const display = getProviderDisplay()
+    expect(display).toHaveTextContent('OpenAI')
+    expect(display).toHaveClass('pointer-events-none')
+    await user.click(display)
+    expect(screen.queryByRole('option', { name: /^OpenAI / })).toBeNull()
   })
 })
