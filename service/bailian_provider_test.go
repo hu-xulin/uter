@@ -582,7 +582,8 @@ func TestSeedBailianInternalPricingIsExplicit(t *testing.T) {
 	require.Zero(t, skipped)
 	pricing, ok := model.ResolveChannelBillingPricing(41, "qwen-plus")
 	require.True(t, ok)
-	assert.InDelta(t, 1.5*DefaultUterSaleMarkup, pricing.ModelRatio, 1e-9)
+	// 默认 1.10 加价已移除：优特价 = 官方价（1.5），等待价格配置规则覆盖。
+	assert.InDelta(t, 1.5, pricing.ModelRatio, 1e-9)
 
 	// A later sync does not create a sale price, but an operator-seeded one is
 	// retained because its source is no longer the automatic provider value.
@@ -1475,7 +1476,8 @@ func TestSeedBailianRefreshesAutomaticPriceWithDefaultMarkup(t *testing.T) {
 	assert.Equal(t, 1, seeded)
 	pricing, ok := model.ResolveChannelBillingPricing(42, "qwen-auto")
 	require.True(t, ok)
-	assert.InDelta(t, 3*DefaultUterSaleMarkup/2, pricing.ModelRatio, 1e-9)
+	// 默认 1.10 加价已移除：优特价 = 官方价（1.5）。
+	assert.InDelta(t, 3.0/2, pricing.ModelRatio, 1e-9)
 }
 
 // 原始币种与标准化金额币种必须分开记录，不能从 Currency 再次推断金额单位。
@@ -1694,7 +1696,8 @@ func TestRejudgeBailianOfficialListCrossCheckRestoresConfiguredPrice(t *testing.
 	var internal model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(row.InternalPricing, &internal))
 	require.NotNil(t, internal.InputUSDPerMillion)
-	assert.InDelta(t, 1.1, internal.InputUSDPerMillion.Float64(), 1e-9)
+	// 默认 1.10 加价已移除：恢复后的售价 = 官方价（1.0）。
+	assert.InDelta(t, 1.0, internal.InputUSDPerMillion.Float64(), 1e-9)
 	assert.Equal(t, bailianCatalogSource, internal.Source)
 }
 

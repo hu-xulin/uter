@@ -782,9 +782,6 @@ func uterRouteChannelInternalPricing(
 		pricing.CacheUSDPerMillion = floatMoneyPtr(line.CacheRead)
 		pricing.CreateCacheUSDPerMillion = floatMoneyPtr(line.CacheWrite)
 	}
-	if !applyDefaultSaleMarkup(&pricing) {
-		return "", false
-	}
 	encoded, err := common.Marshal(pricing)
 	if err != nil {
 		return "", false
@@ -836,9 +833,6 @@ func uterRouteChannelExpressionPricing(
 		DiscountModelGroup: modelGroup,
 		DiscountRatio:      factor,
 		UpdatedAt:          time.Now().Unix(),
-	}
-	if !applyDefaultSaleMarkup(&pricing) {
-		return "", false
 	}
 	encoded, err := common.Marshal(pricing)
 	if err != nil {

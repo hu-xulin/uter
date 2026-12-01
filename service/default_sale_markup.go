@@ -23,20 +23,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	"github.com/shopspring/decimal"
-
-	"github.com/uter-ai/uter/model"
 )
-
-// DefaultUterSaleMarkup is the default Uter sale price relative to the
-// upstream channel quote when the operator has not configured a rule.
-const DefaultUterSaleMarkup = 1.10
-
-// defaultUterSaleMarkupDecimal is the exact decimal form of the markup. Using
-// a string literal (not decimal.NewFromFloat) preserves the intended 1.10 and
-// avoids float64 round-trips when scaling Money amounts.
-var defaultUterSaleMarkupDecimal = decimal.RequireFromString("1.10")
 
 // The coefficient regexes below intentionally accept only plain decimals.
 // Reject exponent notation before they can match the mantissa (e.g. the "1"
@@ -66,6 +53,14 @@ var usageTernaryPriceLiteral = regexp.MustCompile(`([?:]\s*)([0-9]+(?:\.[0-9]+)?
 // literal, so no boundary guard is needed here.
 var usageFlatPriceLiteral = regexp.MustCompile(`(u\(\s*"(?:seconds|image_count|input_image_count|output_image_count)"\s*\)\s*\*\s*)([0-9]+(?:\.[0-9]+)?)`)
 
+// Some Bailian rows wrap a single flat price in parentheses, e.g.
+// `u("seconds") * (0.0958904109589041)`. The plain flat regex above requires
+// the decimal immediately after `*`, so it misses this shape and the row fails
+// closed (stays unscaled). Match the parenthesized single literal explicitly;
+// a ternary operand `u("seconds") * (u("resolution") == ... ? ...)` starts with
+// `u(` inside the parens and is therefore never matched here.
+var usageParenFlatPriceLiteral = regexp.MustCompile(`(u\(\s*"(?:seconds|image_count|input_image_count|output_image_count)"\s*\)\s*\*\s*\()([0-9]+(?:\.[0-9]+)?)(\))`)
+
 // scaleUsagePriceBranches scales only the ternary price literals under a
 // known `u("<usage fact>") * (...)` operand. It returns false when no operand
 // is present or its parentheses are unbalanced, so callers fail closed instead
@@ -84,6 +79,17 @@ func scaleUsagePriceBranches(expr string, factor float64) (string, bool) {
 		}
 		flatScaled = true
 		return match[1] + strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64)
+	})
+	// Parenthesized single price: `u("seconds") * (0.0958)`. Scale the literal
+	// while preserving the wrapping parentheses.
+	scaled = usageParenFlatPriceLiteral.ReplaceAllStringFunc(scaled, func(term string) string {
+		match := usageParenFlatPriceLiteral.FindStringSubmatch(term)
+		value, err := strconv.ParseFloat(match[2], 64)
+		if err != nil {
+			return term
+		}
+		flatScaled = true
+		return match[1] + strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64) + match[3]
 	})
 	locations := usagePriceBranchPrefix.FindAllStringIndex(scaled, -1)
 	if len(locations) == 0 {
@@ -208,53 +214,4 @@ func scaleBillingExprByFactor(expr string, factor float64) (string, bool) {
 		return "", false
 	}
 	return scaled, true
-}
-
-// applyDefaultSaleMarkup scales an automatically derived sale price by the
-// default markup. Operator, batch and approved prices never pass through this
-// function. It returns false when the expression cannot be made executable.
-func applyDefaultSaleMarkup(pricing *model.ChannelInternalPricing) bool {
-	if pricing == nil {
-		return false
-	}
-	for _, value := range []**model.Money{
-		&pricing.InputUSDPerMillion, &pricing.OutputUSDPerMillion,
-		&pricing.CacheUSDPerMillion, &pricing.CreateCacheUSDPerMillion,
-		&pricing.AudioInputUSDPerMillion, &pricing.AudioOutputUSDPerMillion,
-		&pricing.ImageInputUSDPerMillion, &pricing.ThinkingInputUSDPerMillion,
-		&pricing.ThinkingOutputUSDPerMillion, &pricing.ThinkingCacheUSDPerMillion,
-		&pricing.ThinkingCreateCacheUSDPerMillion, &pricing.ThinkingImageInputUSDPerMillion,
-		&pricing.MultiInputOutputUSDPerMillion, &pricing.ThinkingMultiInputOutputUSDPerMillion,
-		&pricing.PerCallUSD, &pricing.PerSecondUSD, &pricing.PerMinuteUSD,
-	} {
-		if *value != nil {
-			next := (**value).MulDecimal(defaultUterSaleMarkupDecimal)
-			*value = &next
-		}
-	}
-	for i := range pricing.Tiers {
-		tier := &pricing.Tiers[i]
-		for _, value := range []**model.Money{
-			&tier.InputUSDPerMillion, &tier.OutputUSDPerMillion,
-			&tier.CacheUSDPerMillion, &tier.CreateCacheUSDPerMillion,
-			&tier.AudioInputUSDPerMillion, &tier.AudioOutputUSDPerMillion,
-			&tier.ImageInputUSDPerMillion, &tier.ThinkingInputUSDPerMillion,
-			&tier.ThinkingOutputUSDPerMillion, &tier.ThinkingCacheUSDPerMillion,
-			&tier.ThinkingCreateCacheUSDPerMillion, &tier.ThinkingImageInputUSDPerMillion,
-			&tier.MultiInputOutputUSDPerMillion, &tier.ThinkingMultiInputOutputUSDPerMillion,
-		} {
-			if *value != nil {
-				next := (**value).MulDecimal(defaultUterSaleMarkupDecimal)
-				*value = &next
-			}
-		}
-	}
-	if pricing.BillingExpr != "" {
-		expr, ok := scaleBillingExprByFactor(pricing.BillingExpr, DefaultUterSaleMarkup)
-		if !ok {
-			return false
-		}
-		pricing.BillingExpr = expr
-	}
-	return true
 }

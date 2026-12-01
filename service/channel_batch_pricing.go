@@ -555,7 +555,7 @@ func ApplyChannelBatchPricingWithOptions(
 			}
 			scaled := base.expr
 			if factor != 1 {
-				scaledResult, scaleOK := uterRouteScaleExpr(base.expr, factor)
+				scaledResult, scaleOK := scaleBatchExpression(base.expr, factor)
 				if !scaleOK {
 					result.Skipped = append(result.Skipped, BatchPricingSkipped{ModelName: row.ModelName, Reason: "billing expression could not be scaled"})
 					continue
@@ -1315,6 +1315,48 @@ func marginViolationReason(margins []BatchDimensionMargin) string {
 	return "minimum margin violated on " + lowest
 }
 
+// scaleBatchExpression scales every price coefficient of an executable billing
+// expression. uterRouteScaleExpr handles identifier/duration terms; the
+// generic scaleBillingExprByFactor additionally scales literals inside usage
+// branches such as Bailian's `u("resolution") == "720P" ? a : b`, so a batch
+// multiplier reaches every tier. Both paths are validated as executable by
+// the caller.
+func scaleBatchExpression(expr string, factor float64) (string, bool) {
+	if scaled, ok := uterRouteScaleExpr(expr, factor); ok {
+		return scaled, true
+	}
+	return scaleBillingExprByFactor(expr, factor)
+}
+
+// officialBasisExprFromAutoDerivedSale rebuilds a multi-tier official price as
+// an executable expression from the authoritative official component prices.
+// It is only used when the current sale price is an auto-derived tiered_expr:
+// an operator/batch written price must never be silently rebased onto the
+// official quote. Using ComponentPrices (the raw official amounts) rather than
+// scaling back the current sale expression keeps the official basis exact and
+// avoids compounding rounding error.
+func officialBasisExprFromAutoDerivedSale(row model.ChannelModelPricing) (string, bool) {
+	if !model.ChannelInternalPricingIsAutoDerived(row.InternalPricing) {
+		return "", false
+	}
+	var internal model.ChannelInternalPricing
+	if err := common.UnmarshalJsonStr(row.InternalPricing, &internal); err != nil ||
+		internal.Mode != model.ChannelPricingModeTieredExpr ||
+		strings.TrimSpace(internal.BillingExpr) == "" {
+		return "", false
+	}
+	var official model.ChannelOfficialPricing
+	if err := common.UnmarshalJsonStr(row.NormalizedPricing, &official); err != nil ||
+		len(official.ComponentPrices) == 0 {
+		return "", false
+	}
+	expr := bailianVideoTaskExpression(official.ComponentPrices)
+	if expr == "" || !NormalizeUpstreamExpression(expr).Executable {
+		return "", false
+	}
+	return expr, true
+}
+
 func resolveBatchBasePrice(row model.ChannelModelPricing, basis string) (batchBasePrice, string) {
 	if basis == BatchPricingBasisCurrent {
 		return resolveCurrentBatchBasePrice(row)
@@ -1368,6 +1410,18 @@ func resolveBatchBasePrice(row model.ChannelModelPricing, basis string) (batchBa
 			return batchBasePrice{}, "official basis unavailable: " + strings.ToLower(strings.ReplaceAll(official.PriceKind, "_", " "))
 		}
 		if len(official.Tiers) > 1 {
+			// A multi-tier official price (e.g. Bailian 720P/1080P video) is
+			// represented at sale time by a single executable tiered_expr whose
+			// coefficients are the per-tier official amounts. Flattening it to
+			// one amount would drop every tier, so rebuild the official basis
+			// expression from the authoritative component prices. The subsequent
+			// multiplicative rule then scales EVERY tier coefficient uniformly
+			// (x0.6 -> 0.6x per tier). Only auto-derived expressions qualify:
+			// operator/batch written prices are protected and must never be
+			// silently rebased.
+			if expr, ok := officialBasisExprFromAutoDerivedSale(row); ok {
+				return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
+			}
 			return batchBasePrice{}, "multiple official price tiers require review"
 		}
 		return batchBaseFromTier(official.Tiers[0])

@@ -523,13 +523,14 @@ func compareParityTierPair(
 					dimension.Name, dimension.ChannelUSD, dimension.Name, dimension.OfficialUSD, dimension.ExpectedChannelUSD)
 			}
 		}
+		// 默认 1.10 加价已全局移除：自动派生售价应等于渠道价（倍率 1）。
+		// 优特价现在完全由价格配置规则生成，审计不再假设任何固定加价。
 		if autoDerived && channelValue != nil && saleValue != nil {
-			expectedSale := parityScaleMoney(channelValue, defaultUterSaleMarkupDecimal)
-			dimension.ExpectedSaleUSD = parityMoneyString(expectedSale)
-			if !parityMoneyEqual(saleValue, expectedSale) {
+			dimension.ExpectedSaleUSD = parityMoneyString(channelValue)
+			if !parityMoneyEqual(saleValue, channelValue) {
 				dimension.Mismatch = true
-				dimension.Reason = fmt.Sprintf("auto sale %s=%s but channel %s × default markup=%s",
-					dimension.Name, dimension.SaleUSD, dimension.ChannelUSD, dimension.ExpectedSaleUSD)
+				dimension.Reason = fmt.Sprintf("auto sale %s=%s but channel %s (no default markup expected)",
+					dimension.Name, dimension.SaleUSD, dimension.ChannelUSD)
 			}
 		}
 		if dimension.Mismatch {

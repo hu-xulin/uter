@@ -35,8 +35,9 @@ func parityRow(t *testing.T, name string, view model.ChannelOfficialPricing, fet
 	normalized, err := common.Marshal(view)
 	require.NoError(t, err)
 	internal, err := common.Marshal(model.ChannelInternalPricing{
-		Mode:               model.ChannelPricingModePerMillionTokens,
-		InputUSDPerMillion: model.MoneyFromFloatPtr(auditFloatPtr(3.3)),
+		Mode: model.ChannelPricingModePerMillionTokens,
+		// 默认 1.10 加价已移除：自动派生售价 = 渠道价（3），无加价。
+		InputUSDPerMillion: model.MoneyFromFloatPtr(auditFloatPtr(3)),
 		Source:             "bailian-official",
 	})
 	require.NoError(t, err)

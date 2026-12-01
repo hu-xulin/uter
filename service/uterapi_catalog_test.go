@@ -195,12 +195,12 @@ func TestUterAPIGroupRatioUpdatesChannelPriceAndUterMarkup(t *testing.T) {
 	var internal model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(record.InternalPricing, &internal))
 	// Assert the price semantics, not an implementation-specific string form:
-	// the group ratio and the Uter markup must both be reflected in the
-	// computed charge (10*0.5*1.1 = 5.5 input, 50*0.5*1.1 = 27.5 output).
+	// only the group ratio is reflected now — the default 1.10 Uter markup has
+	// been removed, so the charge is (10+50)*0.5 = 30.
 	params := billingexpr.TokenParams{P: 1, C: 1}
 	charge, _, err := billingexpr.RunExprWithRequest(internal.BillingExpr, params, billingexpr.RequestInput{})
 	require.NoError(t, err)
-	assert.InDelta(t, 33, charge, 1e-6, "discounted then marked up: (10+50)*0.5*1.1")
+	assert.InDelta(t, 30, charge, 1e-6, "group discount only: (10+50)*0.5")
 }
 
 func TestUterAPIGenericSyncRequiresBillingGroup(t *testing.T) {

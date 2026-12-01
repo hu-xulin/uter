@@ -665,10 +665,6 @@ func SeedBailianInternalPricing(channelID int, models []string, overwrite bool) 
 			skipped++
 			continue
 		}
-		if !applyDefaultSaleMarkup(&internal) {
-			skipped++
-			continue
-		}
 		if err := model.SetChannelInternalPricingFor(model.ChannelPricingIdentity{
 			ChannelId: channelID, Provider: row.Provider, Region: row.Region,
 			DeploymentId: row.DeploymentId, ModelName: row.ModelName,
@@ -808,12 +804,6 @@ func RejudgeBailianOfficialListCrossCheck(channelID int, apply bool) (BailianCro
 		if err := common.UnmarshalJsonStr(encoded, &internal); err != nil {
 			result.Skipped = append(result.Skipped, BailianCrossCheckRejudgeSkip{
 				Model: row.ModelName, Reason: "malformed derived price",
-			})
-			continue
-		}
-		if !applyDefaultSaleMarkup(&internal) {
-			result.Skipped = append(result.Skipped, BailianCrossCheckRejudgeSkip{
-				Model: row.ModelName, Reason: "default sale markup could not be applied",
 			})
 			continue
 		}

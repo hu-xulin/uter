@@ -213,8 +213,9 @@ func TestUterRouteChannelPricingRecordsDeriveChannelPriceFromDiscount(t *testing
 	require.NoError(t, common.UnmarshalJsonStr(record.InternalPricing, &internal))
 	require.NotNil(t, internal.InputUSDPerMillion)
 	require.NotNil(t, internal.OutputUSDPerMillion)
-	assert.InDelta(t, 3*DefaultUterSaleMarkup, internal.InputUSDPerMillion.Float64(), 1e-9)
-	assert.InDelta(t, 15*DefaultUterSaleMarkup, internal.OutputUSDPerMillion.Float64(), 1e-9)
+	// 默认 1.10 加价已移除：优特价 = 渠道折扣价（0.6 × 官方价）。
+	assert.InDelta(t, 3, internal.InputUSDPerMillion.Float64(), 1e-9)
+	assert.InDelta(t, 15, internal.OutputUSDPerMillion.Float64(), 1e-9)
 	require.Contains(t, record.InternalPricing, `"source":"uterroute-discount"`)
 
 	// A model without an upstream discount group never guesses a channel price.
@@ -849,7 +850,8 @@ func TestUterRouteExpressionKeepsAllTiersAndParksRatioReference(t *testing.T) {
 	// computed result instead of asserting an implementation-specific string.
 	var internal model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].InternalPricing, &internal))
-	assertExprScaledBy(t, expr, internal.BillingExpr, 0.6*DefaultUterSaleMarkup,
+	// 默认加价已移除：优特价 = 上游折扣 0.6（不再 ×1.1）。
+	assertExprScaledBy(t, expr, internal.BillingExpr, 0.6,
 		billingexpr.TokenParams{P: 1000, C: 500, Len: 1000},
 		billingexpr.TokenParams{P: 1000, C: 500, Len: 300000})
 	require.NotContains(t, records[0].NormalizedPricing, `"needs_review":true`)
@@ -996,7 +998,7 @@ func TestUterRouteExpressionWithoutAbsoluteLineShowsDiscountedChannelPrice(t *te
 	var internal model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].InternalPricing, &internal))
 	assertExprScaledBy(t, `tier("base", p * 10 + c * 50 + cr * 1)`, internal.BillingExpr,
-		0.6*DefaultUterSaleMarkup,
+		0.6,
 		billingexpr.TokenParams{P: 1000, C: 500, Len: 1000},
 		billingexpr.TokenParams{P: 2000, C: 100, Len: 2000, CR: 50})
 }

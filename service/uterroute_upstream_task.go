@@ -283,12 +283,17 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 				advanceUterRouteChannelSyncState(&state, false, now)
 				continue
 			}
-			// Only the operator's saved pricing rule may calculate a sale
-			// price. Strip any quote-derived price from the fetch rows so the
-			// reprice step below is the sole writer.
-			for i := range records {
-				records[i].InternalPricing = ""
-			}
+			// Keep the fetched internal price on the records. The commit below
+			// validates the candidate version with buildVersionChecks, which
+			// requires every non-review row to carry a sale price (sale_price
+			// gate). Stripping InternalPricing here made that gate fail for
+			// every Uter Route channel and aborted the sync before the reprice
+			// step, so automatic updates never applied the operator's rule.
+			// UpsertChannelOfficialPricing already protects operator/batch
+			// prices via PricingOwner (replaceable=false), so a quote-derived
+			// price can never overwrite a hand-edited or batch-configured sale
+			// price. The reprice step below remains the authoritative writer
+			// for channels whose official/channel price actually changed.
 			before := channelOfficialPriceSnapshot(channel.Id)
 			count, upsertErr := model.UpsertChannelOfficialPricing(records)
 			if upsertErr != nil {

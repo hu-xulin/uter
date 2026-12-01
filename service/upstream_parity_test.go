@@ -17,7 +17,8 @@ func TestBuildUpstreamParityReportClassifiesRows(t *testing.T) {
 		ChannelPriceTiers: []model.ChannelPricingTier{{Unit: "per_1m_token", InputPerMillionUSD: model.MoneyFromFloatPtr(&price)}},
 		Source:            "bailian-channel",
 	})
-	salePrice := 2.2
+	// 默认 1.10 加价已移除：自动派生售价 = 渠道价（2.0）。
+	salePrice := 2.0
 	configured, _ := common.Marshal(model.ChannelInternalPricing{
 		Mode:               model.ChannelPricingModePerMillionTokens,
 		InputUSDPerMillion: model.MoneyFromFloatPtr(&salePrice), OutputUSDPerMillion: model.MoneyFromFloatPtr(&salePrice),
@@ -73,7 +74,8 @@ func TestParityAuditDetectsPurchaseUnverified(t *testing.T) {
 			Formula: "reference_only: usd_per_1m = model_ratio * 2", FormulaVersion: "uterroute-ratio-v1",
 		},
 	})
-	expectedSale := 2.2
+	// 默认 1.10 加价已移除：自动派生售价 = 渠道价（2.0）。
+	expectedSale := 2.0
 	sale, _ := common.Marshal(model.ChannelInternalPricing{
 		Mode:               model.ChannelPricingModePerMillionTokens,
 		InputUSDPerMillion: model.MoneyFromFloatPtr(&expectedSale),
@@ -130,7 +132,8 @@ func TestParityAuditComparesEveryPriceDimension(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	saleInput, saleOutput, saleCache := 2.75, 5.5, 1.1
+	// 默认 1.10 加价已移除：自动派生售价 = 渠道价（2.5/5/1）。
+	saleInput, saleOutput, saleCache := 2.5, 5.0, 1.0
 	internal, err := common.Marshal(model.ChannelInternalPricing{
 		Mode: model.ChannelPricingModePerMillionTokens, Source: "uterroute-discount",
 		InputUSDPerMillion:  model.MoneyFromFloatPtr(&saleInput),

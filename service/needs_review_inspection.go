@@ -227,7 +227,7 @@ func needsReviewAction(classification string) string {
 	case needsReviewClassTiered:
 		return "keep the tiered shape; decide tier rules manually"
 	case needsReviewClassNoChannel:
-		return "no channel quote; cannot derive channel price x 1.10"
+		return "no channel quote; cannot derive a channel price from the official list"
 	default:
 		return "unclassified; a human must decide"
 	}

@@ -556,9 +556,6 @@ func genericExpressionInternalPricing(entry GenericPricingEntry, updatedAt int64
 		Source:      genericPricingRecordSource(resolveGenericProviderID(providerID)) + "#expression",
 		UpdatedAt:   updatedAt,
 	}
-	if !applyDefaultSaleMarkup(&internal) {
-		return ""
-	}
 	encoded, err := common.Marshal(internal)
 	if err != nil {
 		return ""
