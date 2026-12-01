@@ -68,7 +68,6 @@ import {
   isUterRouteBaseUrl,
   isUterRouteConfiguredBaseUrl,
 } from '../lib/uterroute'
-import { ChannelModelPricingSection } from './channel-model-pricing-section'
 import { ChannelPricingScheduleSection } from './channel-pricing-schedule-section'
 
 const DEFAULT_BATCH_CONFIG: ChannelBatchPricingConfig = {
