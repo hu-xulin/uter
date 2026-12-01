@@ -61,7 +61,10 @@ type Pricing struct {
 	EnableGroup          []string `json:"enable_groups"`
 	// Channels 是承载该模型的启用渠道展示名（管理-渠道的 name），定价页
 	// 「渠道」筛选直接消费它；空名渠道不会出现在这里。
-	Channels               []string                             `json:"channels,omitempty"`
+	Channels []string `json:"channels,omitempty"`
+	// ChannelIDs is the stable counterpart of Channels. A display name is
+	// mutable and non-unique, so the plaza's channel filter must bind to IDs.
+	ChannelIDs             []int                                `json:"channel_ids,omitempty"`
 	SupportedEndpointTypes []constant.EndpointType              `json:"supported_endpoint_types"`
 	BillingMode            string                               `json:"billing_mode,omitempty"`
 	BillingExpr            string                               `json:"billing_expr,omitempty"`
@@ -105,6 +108,9 @@ type Pricing struct {
 	ChannelInternalPerMinuteUSD float64                        `json:"channel_internal_per_minute_usd,omitempty"`
 	ChannelPricingTiered        bool                           `json:"channel_pricing_tiered,omitempty"`
 	ChannelPricingStatus        string                         `json:"channel_pricing_status,omitempty"`
+	// PriceComparisonScope names the currency/unit/dimension/tier/region/
+	// deployment of the displayed lowest comparable price.
+	PriceComparisonScope string `json:"price_comparison_scope,omitempty"`
 	// HiddenByRedirect marks an upstream name replaced by a channel's batch
 	// redirect alias. The row stays in the pricing payload so billing and
 	// schema consumers keep their original view; the plaza filters on this flag.
@@ -998,6 +1004,7 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 func applyChannelPriceDisplay(pricing *Pricing, entry PricingChannelPrice) bool {
 	pricing.ChannelPriceName = entry.Name
 	pricing.ChannelPricingStatus = entry.Status
+	pricing.PriceComparisonScope = entry.ComparisonScope
 	pricing.ChannelPricingTiered = entry.BillingMode == billing_setting.BillingModeTieredExpr
 	pricing.ChannelOfficialModelRatio = entry.OfficialModelRatio
 	pricing.ChannelOfficialCompletionRatio = entry.OfficialCompletionRatio
@@ -1498,6 +1505,7 @@ func updatePricing() {
 
 	modelGroupsMap := make(map[string]*types.Set[string])
 	modelChannelsMap := make(map[string]*types.Set[string])
+	modelChannelIDsMap := make(map[string]*types.Set[int])
 	channelTypeByName := make(map[string]int)
 	// channelIDByName keeps the ID of the winning ability for each channel name
 	// (same "smallest type wins" rule) so its branding can be attached below.
@@ -1522,6 +1530,12 @@ func updatePricing() {
 			modelChannelsMap[ability.Model] = channels
 		}
 		channels.Add(channelName)
+		channelIDs, ok := modelChannelIDsMap[ability.Model]
+		if !ok {
+			channelIDs = types.NewSet[int]()
+			modelChannelIDsMap[ability.Model] = channelIDs
+		}
+		channelIDs.Add(ability.ChannelId)
 		if existing, ok := channelTypeByName[channelName]; !ok || ability.ChannelType < existing {
 			channelTypeByName[channelName] = ability.ChannelType
 			channelIDByName[channelName] = ability.ChannelId
@@ -1664,6 +1678,11 @@ func updatePricing() {
 			channels := channelSet.Items()
 			slices.Sort(channels)
 			pricing.Channels = channels
+		}
+		if channelIDSet, ok := modelChannelIDsMap[model]; ok {
+			ids := channelIDSet.Items()
+			slices.Sort(ids)
+			pricing.ChannelIDs = ids
 		}
 
 		// 补充模型元数据（描述、标签、供应商、状态）

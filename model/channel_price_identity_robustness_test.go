@@ -349,6 +349,19 @@ func TestLoadChannelInternalPricesPreservesRegionDeploymentIdentity(t *testing.T
 	assert.ElementsMatch(t, []string{"cn-beijing", "ap-southeast-1"}, regions)
 }
 
+func TestApplyChannelPriceDisplayCarriesComparisonScope(t *testing.T) {
+	pricing := Pricing{}
+	applied := applyChannelPriceDisplay(&pricing, PricingChannelPrice{
+		QuotaType:       0,
+		ModelRatio:      0.1,
+		CompletionRatio: 1,
+		ComparisonScope: "USD per_1m_token",
+	})
+	require.True(t, applied)
+	require.Equal(t, "USD per_1m_token", pricing.PriceComparisonScope,
+		"plaza must know which dimension its lowest comparable price belongs to")
+}
+
 func TestLoadChannelInternalPricesIgnoresMalformedAndDisabledRows(t *testing.T) {
 	setupChannelModelPricingDB(t)
 
