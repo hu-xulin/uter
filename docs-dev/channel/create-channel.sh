@@ -95,4 +95,124 @@ fi
 $AB eval "(function(){const i=document.querySelector('input[placeholder=\"按名称、ID 或密钥筛选...\"]');const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(i,'');i.dispatchEvent(new Event('input',{bubbles:true}));return 1;})()" >/dev/null 2>&1
 sleep 1
 FINAL=$($AB eval "(function(){return (document.body.innerText.match(/ID \d+/g)||[]).length;})()" 2>/dev/null | tr -d '"')
-echo "  提交完成: $NAME（渠道总数 $FINAL）"
+
+# ---- 发布校验：HTTP 200 不等于发布成功，必须读响应体并复核最终状态 ----
+NAME="$NAME" python3 - <<'PY'
+import json, os, subprocess, urllib.parse
+
+name = os.environ['NAME']
+
+def run_eval(js):
+    p = subprocess.run(['agent-browser', 'eval', js], capture_output=True, text=True)
+    if p.returncode != 0:
+        raise SystemExit('浏览器执行失败: ' + p.stderr.strip())
+    raw = p.stdout.strip()
+    try:
+        value = json.loads(raw)
+    except Exception:
+        raise SystemExit('浏览器返回无法解析: ' + raw[:200])
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except Exception:
+            return value
+    return value
+
+def get_auth():
+    p = subprocess.run(['agent-browser', 'network', 'requests', '--type', 'xhr,fetch', '--json'],
+                       capture_output=True, text=True)
+    data = json.loads(p.stdout)
+    for item in reversed(data.get('data', {}).get('requests', [])):
+        headers = item.get('headers') or {}
+        auth = headers.get('Authorization') or headers.get('authorization')
+        if auth:
+            return auth
+    raise SystemExit('未找到授权头，无法执行发布校验')
+
+auth = get_auth()
+auth_literal = json.dumps(auth)
+
+def fetch(path, method='GET', body=None):
+    options = "{method:'" + method + "',headers:{Authorization:" + auth_literal + \
+              ",'Content-Type':'application/json'}"
+    if body is not None:
+        options += ",body:" + json.dumps(json.dumps(body, ensure_ascii=False))
+    options += "}"
+    js = "(async()=>{const r=await fetch(" + json.dumps(path) + "," + options + \
+         ");let j;try{j=await r.json()}catch(e){return JSON.stringify({http:r.status,ok:false,message:'invalid JSON'})}" + \
+         "return JSON.stringify(Object.assign({http:r.status},j));})()"
+    return run_eval(js)
+
+search = fetch('/api/channel/search?keyword=' + urllib.parse.quote(name))
+items = (search.get('data') or {}).get('items') or []
+matches = [item for item in items if item.get('name') == name]
+if not matches:
+    raise SystemExit('未找到待校验渠道: ' + name)
+channel_id = max(int(item['id']) for item in matches)
+
+def as_obj(value):
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except Exception:
+            return {}
+    return {}
+
+def is_active(channel):
+    settings = as_obj(channel.get('settings'))
+    return (channel.get('status') == 1 and not settings.get('draft') and
+            settings.get('pricing_mode') == 'CHANNEL_SCOPED_ACTIVE')
+
+channel = fetch('/api/channel/%d' % channel_id).get('data') or {}
+if not is_active(channel):
+    publish = fetch('/api/channel/draft/%d/publish' % channel_id, 'POST')
+    if not publish.get('success'):
+        code = publish.get('code')
+        blockers = (publish.get('data') or {}).get('models') or []
+        missing = [b.split(' (')[0].strip() for b in blockers
+                   if isinstance(b, str) and 'PRICE_MISSING' in b]
+        if code != 'CHANNEL_DRAFT_PRICING_NOT_BILLABLE' or not missing:
+            raise SystemExit('发布失败: ' + json.dumps(publish, ensure_ascii=False))
+        print('  发布拦截 PRICE_MISSING，移除未授权模型: ' + ', '.join(missing))
+        detail = fetch('/api/channel/%d' % channel_id).get('data') or {}
+        raw_models = detail.get('models') or ''
+        try:
+            models = json.loads(raw_models)
+        except Exception:
+            models = [x.strip() for x in raw_models.split(',') if x.strip()]
+        models = [m for m in models if m not in set(missing)]
+        payload = {k: v for k, v in detail.items() if k not in ('status', 'key', 'masked_key')}
+        payload['id'] = channel_id
+        payload['models'] = ','.join(models)
+        updated = fetch('/api/channel/', 'PUT', payload)
+        if not updated.get('success'):
+            raise SystemExit('移除未授权模型失败: ' + json.dumps(updated, ensure_ascii=False))
+        publish = fetch('/api/channel/draft/%d/publish' % channel_id, 'POST')
+    if not publish.get('success'):
+        raise SystemExit('发布最终失败: ' + json.dumps(publish, ensure_ascii=False))
+
+channel = fetch('/api/channel/%d' % channel_id).get('data') or {}
+settings = as_obj(channel.get('settings'))
+raw_models = channel.get('models') or ''
+try:
+    models = json.loads(raw_models)
+except Exception:
+    models = [x.strip() for x in raw_models.split(',') if x.strip()]
+pricing = fetch('/api/channel/%d/model_pricing' % channel_id)
+price_items = (pricing.get('data') or {}).get('items') or []
+billable = {item.get('model_name') for item in price_items
+            if item.get('pricing_status') == 'configured' and
+            item.get('pricing_version') and item.get('internal')}
+missing = [m for m in models if m not in billable]
+if not is_active(channel) or missing:
+    raise SystemExit('发布后校验失败: ' + json.dumps({
+        'id': channel_id, 'status': channel.get('status'),
+        'draft': settings.get('draft'), 'pricing_mode': settings.get('pricing_mode'),
+        'models': len(models), 'billable': len(billable), 'missing': missing,
+    }, ensure_ascii=False))
+print('  发布校验通过: id=%d status=%d 模型=%d 可计费价格行=%d' %
+      (channel_id, channel.get('status'), len(models), len(billable)))
+PY
+echo "  提交完成并已发布: $NAME（渠道总数 $FINAL）"
