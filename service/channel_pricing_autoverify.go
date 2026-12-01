@@ -89,20 +89,96 @@ func NormalizeParityRowsForChannel(channel *model.Channel, rows []model.ChannelM
 	return rows
 }
 
+// ChannelPricingVerificationResult is the structured outcome of a post-sync
+// price verification. It replaces the previous log-only void contract so a
+// sync caller can distinguish a passed verification from a partial one, a
+// hard failure, or an intentionally skipped channel, and propagate that into
+// task status (Phase 6 of the pricing-governance integration).
+type ChannelPricingVerificationResult struct {
+	ChannelID       int      `json:"channel_id"`
+	SyncRunID       string   `json:"sync_run_id,omitempty"`
+	ContractStatus  string   `json:"contract_status"`
+	CatalogStatus   string   `json:"catalog_status"`
+	OverallStatus   string   `json:"overall_status"`
+	VerifiedModels  int      `json:"verified_models"`
+	FailedModels    int      `json:"failed_models"`
+	MissingModels   int      `json:"missing_models"`
+	ReviewModels    int      `json:"review_models"`
+	ReportPersisted bool     `json:"report_persisted"`
+	Errors          []string `json:"errors,omitempty"`
+}
+
+// ChannelPricingCatalogResult is the structured outcome of the catalog-parity
+// half of verification, returned by the internal verifier so the outer result
+// can carry an honest catalog status instead of a void side effect.
+type ChannelPricingCatalogResult struct {
+	Status        string
+	MissingModels int
+	Errors        []string
+}
+
+const (
+	ChannelPricingVerifyStatusSuccess = "SUCCESS"
+	ChannelPricingVerifyStatusPartial = "PARTIALLY_VERIFIED"
+	ChannelPricingVerifyStatusFailed  = "FAILED"
+	ChannelPricingVerifyStatusSkipped = "SKIPPED"
+
+	// ChannelPricingVerifyContractError marks a contract check that could not
+	// be performed or persisted, distinct from a rule that actually failed.
+	ChannelPricingVerifyContractError  = "CONTRACT_ERROR"
+	ChannelPricingVerifyCatalogPassed  = "CATALOG_PASSED"
+	ChannelPricingVerifyCatalogFailed  = "CATALOG_FAILED"
+	ChannelPricingVerifyCatalogSkipped = "CATALOG_SKIPPED"
+)
+
+// DeriveOverallStatus folds the contract and catalog outcomes into one honest
+// terminal status. A hard contract error fails the whole verification; any
+// rule/catalog degradation is only partial; a report that could not be
+// persisted can never be fully verified; only all-pass plus a persisted
+// report is SUCCESS. Fail-closed by default.
+func (r ChannelPricingVerificationResult) DeriveOverallStatus() string {
+	switch {
+	case r.ContractStatus == ChannelPricingVerifyContractError:
+		return ChannelPricingVerifyStatusFailed
+	case r.ContractStatus == UpstreamReconcilePartial:
+		return ChannelPricingVerifyStatusPartial
+	case r.CatalogStatus == ChannelPricingVerifyCatalogFailed:
+		return ChannelPricingVerifyStatusPartial
+	case !r.ReportPersisted:
+		return ChannelPricingVerifyStatusPartial
+	case r.ContractStatus == UpstreamReconcileRulesPassed &&
+		r.CatalogStatus == ChannelPricingVerifyCatalogPassed:
+		return ChannelPricingVerifyStatusSuccess
+	default:
+		return ChannelPricingVerifyStatusPartial
+	}
+}
+
 // AutoVerifyChannelPricing runs the deterministic price-contract check after a
-// sync and persists the report, so verification needs no operator click. A
-// failed rule is surfaced as a system error; the review gate already prevents
-// an automatic price from billing.
-func AutoVerifyChannelPricing(channelID int) {
-	AutoVerifyChannelPricingWithContext(context.Background(), channelID)
+// sync and persists the report. It is the thin compatibility wrapper for call
+// sites that only need the work performed; new sync main flows should call
+// AutoVerifyChannelPricingWithContext and consume the returned result.
+func AutoVerifyChannelPricing(channelID int) ChannelPricingVerificationResult {
+	result, _ := AutoVerifyChannelPricingWithContext(context.Background(), channelID)
+	return result
 }
 
 // AutoVerifyChannelPricingWithContext is the context-aware form used by
 // Uter.api operations. An operation-scoped Uter.api cache in ctx is reused by
-// catalog parity so the sync and its verification inspect one snapshot.
-func AutoVerifyChannelPricingWithContext(ctx context.Context, channelID int) {
+// catalog parity so the sync and its verification inspect one snapshot. It
+// returns a structured result and a real error; verification failures are no
+// longer swallowed into log-only side effects.
+func AutoVerifyChannelPricingWithContext(ctx context.Context, channelID int) (ChannelPricingVerificationResult, error) {
+	result := ChannelPricingVerificationResult{
+		ChannelID:      channelID,
+		ContractStatus: ChannelPricingVerifyContractError,
+		CatalogStatus:  ChannelPricingVerifyCatalogSkipped,
+	}
 	if channelID <= 0 {
-		return
+		result.ContractStatus = ""
+		result.Errors = append(result.Errors, "channel_id is required")
+		result.OverallStatus = ChannelPricingVerifyStatusSkipped
+		return result, nil
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -110,38 +186,61 @@ func AutoVerifyChannelPricingWithContext(ctx context.Context, channelID int) {
 	report, err := ReconcileChannelUpstreamBilling(channelID)
 	if err != nil {
 		common.SysError(common.LogText("auto verify channel %d pricing failed: %s", channelID, err.Error()))
-		return
+		result.Errors = append(result.Errors, err.Error())
+		result.OverallStatus = result.DeriveOverallStatus()
+		return result, err
 	}
+	result.ContractStatus = report.Status
+	result.VerifiedModels = report.Summary[UpstreamReconcileRulesPassed]
+	result.FailedModels = report.Summary[UpstreamReconcileRuleFailed]
+	result.ReviewModels = report.Summary[UpstreamReconcileNoRule]
+
 	encoded, err := common.Marshal(report)
 	if err != nil {
-		return
+		result.Errors = append(result.Errors, err.Error())
+		result.OverallStatus = result.DeriveOverallStatus()
+		return result, err
 	}
 	if err := model.UpdateOption(ChannelPricingAutoVerifyPrefix+fmt.Sprintf("%d", channelID), string(encoded)); err != nil {
 		common.SysError(common.LogText("persist auto verify channel %d failed: %s", channelID, err.Error()))
+		result.Errors = append(result.Errors, err.Error())
+		result.OverallStatus = result.DeriveOverallStatus()
+		return result, err
 	}
+	result.ReportPersisted = true
 	if report.Status != UpstreamReconcileRulesPassed {
 		common.SysError(common.LogText(
 			"auto verify channel %d pricing status=%s failed_rules=%d",
 			channelID, report.Status, report.Summary[UpstreamReconcileRuleFailed],
 		))
+		result.Errors = append(result.Errors, common.LogText(
+			"contract status=%s failed_rules=%d", report.Status, report.Summary[UpstreamReconcileRuleFailed],
+		))
 	}
-	autoVerifyChannelCatalogWithContext(ctx, channelID)
+
+	catalog := autoVerifyChannelCatalogWithContext(ctx, channelID)
+	result.CatalogStatus = catalog.Status
+	result.MissingModels = catalog.MissingModels
+	result.Errors = append(result.Errors, catalog.Errors...)
+	result.OverallStatus = result.DeriveOverallStatus()
+	return result, nil
 }
 
 // autoVerifyChannelCatalog compares the provider's complete catalog with Uter's
 // rows after each successful sync and persists the result for audit. A provider
 // without a catalog adapter records no completeness claim.
-func autoVerifyChannelCatalog(channelID int) {
-	autoVerifyChannelCatalogWithContext(context.Background(), channelID)
+func autoVerifyChannelCatalog(channelID int) ChannelPricingCatalogResult {
+	return autoVerifyChannelCatalogWithContext(context.Background(), channelID)
 }
 
-func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
+func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) ChannelPricingCatalogResult {
+	result := ChannelPricingCatalogResult{Status: ChannelPricingVerifyCatalogSkipped}
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	channel, err := model.GetChannelById(channelID, true)
 	if err != nil || channel == nil {
-		return
+		return result
 	}
 	// The Uter.api catalog gate must key off the channel, not the provider
 	// descriptor: dedicated Uter.api channels advertise the "uter" capability
@@ -151,7 +250,7 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
 	// No billing group configured is a configuration gap, not a transient
 	// failure; keep the original behavior of skipping the completeness claim.
 	if isUterAPI && GetGenericUpstreamBillingGroup(channelID) == "" {
-		return
+		return result
 	}
 	ctx, cancel := context.WithTimeout(ctx, channelPricingCatalogVerifyTimeout)
 	defer cancel()
@@ -162,14 +261,14 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
 	}
 	models, catalogErr = fetchCatalogWithBackoff(ctx, fetchCatalog)
 	if catalogErr != nil {
+		reason := common.LogText("catalog parity fetch failed after %d attempts: %s",
+			channelPricingCatalogVerifyMaxAttempts, catalogErr.Error())
 		if isUterAPI {
 			// A catalog that could never be fetched must not be silently skipped:
 			// emit one bounded event so the missing completeness claim is visible.
 			AppendUterAPIObservabilityEvent(
 				UterAPIEventCatalogVerifyFailed, "warn", channelID, channel.Name,
-				fmt.Sprintf("catalog parity fetch failed after %d attempts: %s",
-					channelPricingCatalogVerifyMaxAttempts, catalogErr.Error()),
-				time.Now().UTC(),
+				reason, time.Now().UTC(),
 			)
 		} else {
 			common.SysError(common.LogText(
@@ -177,11 +276,15 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
 				channelID, channelPricingCatalogVerifyMaxAttempts, catalogErr.Error(),
 			))
 		}
-		return
+		result.Status = ChannelPricingVerifyCatalogFailed
+		result.Errors = append(result.Errors, reason)
+		return result
 	}
 	rows, err := model.ListChannelModelPricing(channelID)
 	if err != nil {
-		return
+		result.Status = ChannelPricingVerifyCatalogFailed
+		result.Errors = append(result.Errors, err.Error())
+		return result
 	}
 	// Redirected channels store price rows under request aliases while the
 	// upstream catalogue uses raw names. Compare both on the upstream identity
@@ -190,19 +293,26 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) {
 	parity := BuildUpstreamParityReportWithCatalog(channelID, channel.Name, rows, models, time.Now().UTC())
 	encoded, err := common.Marshal(parity)
 	if err != nil {
-		return
+		result.Status = ChannelPricingVerifyCatalogFailed
+		result.Errors = append(result.Errors, err.Error())
+		return result
 	}
 	key := ChannelPricingCatalogVerifyPrefix + fmt.Sprintf("%d", channelID)
 	if err := model.UpdateOption(key, string(encoded)); err != nil {
 		common.SysError(common.LogText("persist catalog verify channel %d failed: %s", channelID, err.Error()))
-		return
+		result.Status = ChannelPricingVerifyCatalogFailed
+		result.Errors = append(result.Errors, err.Error())
+		return result
 	}
+	result.Status = ChannelPricingVerifyCatalogPassed
 	if missing := parity.Summary[UpstreamParityModelMissing]; missing > 0 {
+		result.MissingModels = missing
 		common.SysError(common.LogText(
 			"auto verify channel %d catalog has %d upstream model(s) without Uter pricing rows",
 			channelID, missing,
 		))
 	}
+	return result
 }
 
 // normalizeParityRowsForModelMapping rewrites stored request aliases to their

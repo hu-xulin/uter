@@ -62,7 +62,12 @@ func UterAPIUpstreamSyncTask() {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for range ticker.C {
-		_ = runUterAPIUpstreamSync(context.Background(), false, 0)
+		// Phase 6.3: a scheduled task's overall error must never be silently
+		// discarded. The per-channel errors are already persisted via
+		// RecordChannelSyncOutcome; this records task-level failures (lock
+		// contention, empty channel set, joined per-channel errors) so a
+		// background failure is observable instead of invisible.
+		reportUpstreamTaskFailure("uterapi", runUterAPIUpstreamSync(context.Background(), false, 0))
 	}
 }
 

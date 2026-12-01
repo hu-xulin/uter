@@ -943,7 +943,10 @@ func GenericUpstreamSyncTask() {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for range ticker.C {
-		_ = runGenericUpstreamSync(context.Background(), false, 0)
+		// Phase 6.3: do not discard the overall task error (see
+		// reportUpstreamTaskFailure). Per-channel outcomes stay in
+		// ChannelSyncState; this surfaces task-level failures.
+		reportUpstreamTaskFailure("generic", runGenericUpstreamSync(context.Background(), false, 0))
 	}
 }
 
