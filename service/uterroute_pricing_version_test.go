@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -228,8 +229,156 @@ func TestCommitPricingVersionUsesDurableBaseNotOptionCache(t *testing.T) {
 		}},
 	}
 
-	require.NoError(t, CommitUterRoutePricingVersion(channelID, snapshot, records))
+	require.NoError(t, CommitUterRoutePricingVersion(channelID, snapshot, records, ""))
 	durable, err := durableActiveVersion(model.DB, channelID)
 	require.NoError(t, err)
 	assert.Equal(t, "flow-v1", durable, "fresh database must commit against an empty durable base")
+}
+
+// R2-02-root: an empty BaseVersion is NOT a wildcard that skips compare-and-swap.
+// A late task that prepared with "no active version" (base="") must be rejected
+// once a version has since been committed, otherwise it silently overwrites the
+// active version and its price rows. This is the slow-task-overwrites-fast-task
+// root cause regardless of which read path captured the base.
+func TestRound2PricingVersionEmptyBaseStillCAS(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 21
+
+	first := &PricingVersionCandidate{
+		ChannelID: channelID,
+		Version:   "v2",
+		Records:   round2VersionRecords(t, channelID, "m-cas", "new"),
+		Checks:    round2PassingVersionChecks(),
+	}
+	require.NoError(t, ActivatePricingVersion(first))
+
+	// A late task that believed the channel had no version (base="") tries to
+	// commit a different version. It must be refused by the same durable CAS.
+	late := &PricingVersionCandidate{
+		ChannelID:   channelID,
+		Version:     "v3",
+		BaseVersion: "",
+		Records:     round2VersionRecords(t, channelID, "m-cas", "stale"),
+		Checks:      round2PassingVersionChecks(),
+	}
+	err := ActivatePricingVersion(late)
+	require.ErrorIs(t, err, ErrPricingVersionConflict,
+		"an empty base must not bypass the CAS when a version already exists")
+
+	state := LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	assert.Equal(t, "v2", state.ActiveVersion,
+		"the late task must not advance the active version")
+	rows, err := model.ListChannelModelPricing(channelID)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Contains(t, rows[0].InternalPricing, `"new"`,
+		"the late task must not overwrite the committed price row")
+}
+
+// R2-02-first: two tasks racing to commit the first version of a fresh channel
+// (both with an empty base) must not both succeed. The durable CAS is the
+// arbiter; the in-memory lock alone is not shared across instances.
+func TestRound2PricingVersionFirstCommitCAS(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 22
+
+	first := &PricingVersionCandidate{
+		ChannelID: channelID,
+		Version:   "boot-a",
+		Records:   round2VersionRecords(t, channelID, "m-first", "a"),
+		Checks:    round2PassingVersionChecks(),
+	}
+	require.NoError(t, ActivatePricingVersion(first))
+
+	second := &PricingVersionCandidate{
+		ChannelID:   channelID,
+		Version:     "boot-b",
+		BaseVersion: "",
+		Records:     round2VersionRecords(t, channelID, "m-first", "b"),
+		Checks:      round2PassingVersionChecks(),
+	}
+	err := ActivatePricingVersion(second)
+	require.ErrorIs(t, err, ErrPricingVersionConflict,
+		"a second first-commit must lose the CAS")
+
+	state := LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	assert.Equal(t, "boot-a", state.ActiveVersion)
+	rows, err := model.ListChannelModelPricing(channelID)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Contains(t, rows[0].InternalPricing, `"a"`,
+		"the losing first-commit must not overwrite the winner's price row")
+}
+
+// R2-01-root: the catalogue binding, the ACTIVE version state and the price
+// rows are ONE atomic commit. A binding write failure must roll back the price
+// rows and leave the previously active version untouched — otherwise the
+// version claims a catalogue it never bound to and billing uses orphan rows.
+func TestRound2PricingVersionBindingFailureRollsBackAll(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 31
+
+	// Seed the old, active price row through a normal successful commit.
+	seed := &PricingVersionCandidate{
+		ChannelID: channelID,
+		Version:   "v1",
+		Records:   round2VersionRecords(t, channelID, "m-bind", "old"),
+		Checks:    round2PassingVersionChecks(),
+	}
+	require.NoError(t, ActivatePricingVersion(seed))
+	before, err := model.ListChannelModelPricing(channelID)
+	require.NoError(t, err)
+	require.Len(t, before, 1)
+
+	// Inject a binding-write failure, then attempt a newer candidate with a
+	// catalogue binding attached.
+	failBinding := errors.New("injected catalogue binding write failure")
+	pricingVersionBindingWriteHook = func() error { return failBinding }
+	t.Cleanup(func() { pricingVersionBindingWriteHook = nil })
+
+	newRecords := round2VersionRecords(t, channelID, "m-bind", "new")
+	candidate := &PricingVersionCandidate{
+		ChannelID:   channelID,
+		Version:     "v2",
+		BaseVersion: "v1",
+		Records:     newRecords,
+		Checks:      round2PassingVersionChecks(),
+		CatalogBinding: &PricingVersionCatalogBinding{
+			ChannelID:      channelID,
+			Provider:       "uterroute",
+			CatalogVersion: "v2-catalog",
+			PricingVersion: candidateVersionID(newRecords),
+			BoundAt:        1,
+		},
+	}
+	err = ActivatePricingVersion(candidate)
+	require.ErrorIs(t, err, failBinding)
+
+	// The whole activation rolled back: old price row, old ACTIVE version and
+	// no binding for the failed candidate.
+	after, err := model.ListChannelModelPricing(channelID)
+	require.NoError(t, err)
+	require.Len(t, after, 1)
+	assert.Equal(t, before[0].InternalPricing, after[0].InternalPricing,
+		"binding failure must roll back the price row")
+	state := LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	assert.Equal(t, "v1", state.ActiveVersion,
+		"binding failure must keep the old ACTIVE version")
+	binding := LoadPricingVersionCatalogBinding(channelID)
+	if binding != nil {
+		assert.NotEqual(t, "v2-catalog", binding.CatalogVersion,
+			"failed candidate must not leave a binding")
+	}
 }

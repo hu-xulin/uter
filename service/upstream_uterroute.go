@@ -527,6 +527,31 @@ func GetUterRouteDiscountGroup(channelID int) string {
 	return group
 }
 
+// UterRouteDiscountGroupOptionValue builds the discount-group option value for
+// one channel WITHOUT writing it. The returned map is intended for
+// CommitUterRoutePricingVersionWithOptions so a group switch is committed in
+// the same transaction as the price rows and ACTIVE version it produced.
+func UterRouteDiscountGroupOptionValue(channelID int, group string) (map[string]string, error) {
+	if channelID <= 0 {
+		return nil, errors.New("channel id is required")
+	}
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return nil, errors.New("discount group is required")
+	}
+	groups := map[string]string{}
+	raw := strings.TrimSpace(common.GetOption(UterRouteDiscountGroupOptionKey))
+	if raw != "" {
+		_ = common.UnmarshalJsonStr(raw, &groups)
+	}
+	groups[fmt.Sprintf("%d", channelID)] = group
+	encoded, err := common.Marshal(groups)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{UterRouteDiscountGroupOptionKey: string(encoded)}, nil
+}
+
 // SetUterRouteDiscountGroup stores the upstream billing group for one
 // channel.
 func SetUterRouteDiscountGroup(channelID int, group string) error {

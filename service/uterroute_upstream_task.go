@@ -228,6 +228,21 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 		return status, nil
 	}
 
+	// Capture each channel's durable active version at TASK START, before the
+	// network fetch below. This is the base the candidate is prepared against:
+	// reading it at commit time would let a slow task that fetched an old
+	// catalogue pass the CAS using a fast task's newer version as its base.
+	pricingBases := make(map[int]string, len(dueChannels))
+	for _, due := range dueChannels {
+		base, baseErr := CaptureUterRoutePricingBase(due.channel.Id)
+		if baseErr != nil {
+			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", due.channel.Id, baseErr))
+			saveUterRouteUpstreamSyncStatus(status)
+			return status, baseErr
+		}
+		pricingBases[due.channel.Id] = base
+	}
+
 	snapshot, err := FetchUterRouteUpstream(ctx, "")
 	if err != nil {
 		status.FinishedAt = time.Now().UTC()
@@ -320,24 +335,24 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 				continue
 			}
 			records = verified
-			count, upsertErr := model.UpsertChannelOfficialPricing(records)
-			if upsertErr != nil {
-				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, upsertErr))
-				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), 0, 0, 0, "", upsertErr, model.ChannelSyncTypePrices)
-				advanceUterRouteChannelSyncState(&state, false, now)
-				continue
-			}
-			written += count
+			// P0-01: CommitUterRoutePricingVersion is the SINGLE price-row
+			// writer. There is deliberately no upsert before it. A bare upsert
+			// here would overwrite the active price rows before the version
+			// gates/CAS ran, so a rejected candidate could not be rolled back
+			// and "keep the old version on failure" would be false. The version
+			// transaction writes price rows, ACTIVE state and the catalogue
+			// binding together (see ActivatePricingVersion).
 			// The scheduled task commits through the same pricing version
 			// state machine as the manual sync. A failed candidate is recorded
 			// as FAILED and leaves the active version untouched.
-			if versionErr := CommitUterRoutePricingVersion(channel.Id, snapshot, records); versionErr != nil {
+			if versionErr := CommitUterRoutePricingVersion(channel.Id, snapshot, records, pricingBases[channel.Id]); versionErr != nil {
 				status.Errors = append(status.Errors,
 					fmt.Sprintf("channel %d pricing version: %v", channel.Id, versionErr))
-				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, 0, 0, "", versionErr, model.ChannelSyncTypePrices)
+				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), 0, 0, 0, "", versionErr, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
 				continue
 			}
+			written += len(records)
 			// An official or channel price change must flow through to the sale
 			// price using the rule configured in the pricing step. Only the
 			// models whose reference price actually moved are repriced, and the
@@ -367,14 +382,14 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 				if verifyFailure != nil {
 					status.Errors = append(status.Errors, fmt.Sprintf("channel %d verification: %v", channel.Id, verifyFailure))
 				}
-				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, repriced, driftReviews, "", repriceErr, model.ChannelSyncTypePrices)
+				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), len(records), repriced, driftReviews, "", repriceErr, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
 				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
 				continue
 			}
 			if verifyFailure != nil {
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d verification: %v", channel.Id, verifyFailure))
-				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, repriced, driftReviews, "", verifyFailure, model.ChannelSyncTypePrices)
+				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), len(records), repriced, driftReviews, "", verifyFailure, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
 				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
 				continue
@@ -382,7 +397,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			// A degraded (PARTIAL/SKIPPED) verification is recorded in the sync
 			// summary so the console cannot read a normal sync as fully verified.
 			verifySummary := ChannelPricingVerificationSummary(verifyResult)
-			RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), count, repriced, driftReviews, verifySummary, nil, model.ChannelSyncTypePrices)
+			RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), len(records), repriced, driftReviews, verifySummary, nil, model.ChannelSyncTypePrices)
 			if due.officialDue {
 				state.OfficialSyncAt = now.Unix()
 			}

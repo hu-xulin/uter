@@ -67,6 +67,11 @@ func SyncUterRouteUpstream(c *gin.Context) {
 	var channelModels []string
 	var modelMapping string
 	var targetChannel *model.Channel
+	// P0-02: capture the durable active price version at task start, before the
+	// network fetch below. This is the CAS base the candidate is prepared
+	// against; a base read at commit time would let a slow sync overwrite a
+	// faster one that committed in between.
+	expectedBase := ""
 	discountGroup := service.UterRouteDiscountGroupDefault
 	if req.ChannelID > 0 {
 		channel, err := model.GetChannelById(req.ChannelID, true)
@@ -112,6 +117,12 @@ func SyncUterRouteUpstream(c *gin.Context) {
 		channelModels = channel.GetModels()
 		modelMapping = channel.GetModelMapping()
 		discountGroup = service.GetUterRouteDiscountGroup(req.ChannelID)
+		capturedBase, baseErr := service.CaptureUterRoutePricingBase(req.ChannelID)
+		if baseErr != nil {
+			common.ApiError(c, baseErr)
+			return
+		}
+		expectedBase = capturedBase
 	}
 
 	// SSRF boundary: the configured endpoint is the only legal target. A public
@@ -173,30 +184,31 @@ func SyncUterRouteUpstream(c *gin.Context) {
 		if driftErr != nil {
 			common.SysError(common.LogText("uterroute drift review failed: channel_id=%d error=%v", targetChannel.Id, driftErr))
 		}
-		commit := model.UpsertChannelOfficialPricing
+		// P0-01: the pricing version transaction is the SINGLE writer of price
+		// rows, ACTIVE state, catalogue binding and — when the operator switched
+		// group — the discount-group option. There is no bare upsert before the
+		// gates/CAS run, so a rejected candidate leaves the old prices, old
+		// group and old version intact. Records were derived from the effective
+		// group above (requestedGroup already folded into discountGroup).
+		var extraOptions map[string]string
 		if requestedGroup != "" {
-			commit = func(records []model.ChannelOfficialPricingRecord) (int, error) {
-				return service.CommitUterRouteDiscountGroupAndPricing(targetChannel.Id, requestedGroup, records)
+			groupOption, optErr := service.UterRouteDiscountGroupOptionValue(targetChannel.Id, requestedGroup)
+			if optErr != nil {
+				common.ApiError(c, optErr)
+				return
 			}
+			extraOptions = groupOption
 		}
-		written, repriced, upsertErr := service.UpsertUterRouteChannelPricingAndRepriceWithCommit(
-			targetChannel.Id, channelModels, records, commit,
+		written, repriced, commitErr := service.CommitUterRoutePricingVersionAndReprice(
+			targetChannel.Id, channelModels, snapshot, records, expectedBase, extraOptions,
 		)
-		if upsertErr != nil {
-			common.ApiErrorMsg(c, upsertErr.Error())
+		if commitErr != nil {
+			common.ApiErrorMsg(c, commitErr.Error())
 			return
 		}
 		channelPricingWritten = written
 		channelPricingRepriced = repriced
 		driftReviewCount = driftReviews
-		// Every manual sync commits through the same pricing version state
-		// machine as the scheduled task. A candidate that fails a gate leaves
-		// the previously active version untouched and marks FAILED.
-		if versionErr := service.CommitUterRoutePricingVersion(
-			targetChannel.Id, snapshot, records); versionErr != nil {
-			common.ApiErrorMsg(c, versionErr.Error())
-			return
-		}
 	}
 	// One transaction for snapshot + history removes the old half-state window
 	// where a failed history write left changes invisible against a new snapshot.

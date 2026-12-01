@@ -66,7 +66,22 @@ type PricingVersionCandidate struct {
 	Records     []model.ChannelOfficialPricingRecord `json:"records"`
 	Checks      []PricingVersionCheck                `json:"checks"`
 	PreparedAt  int64                                `json:"prepared_at"`
+	// CatalogBinding is written inside the same activation transaction as the
+	// price rows and ACTIVE state. A candidate without one (legacy direct
+	// callers) simply skips the binding write.
+	CatalogBinding *PricingVersionCatalogBinding `json:"catalog_binding,omitempty"`
+	// ExtraOptions are option rows written inside the same activation
+	// transaction. Used by the manual sync to commit a discount-group switch
+	// together with the price rows and version it was derived from, so a new
+	// group can never be active against old prices.
+	ExtraOptions map[string]string `json:"extra_options,omitempty"`
 }
+
+// pricingVersionBindingWriteHook is a test-only failure injection point. It
+// runs inside the activation transaction, immediately before the catalogue
+// binding is written, so a test can prove a binding failure rolls back the
+// price rows and the ACTIVE state together. Production always leaves it nil.
+var pricingVersionBindingWriteHook func() error
 
 // ErrPricingVersionConflict signals that the durable active version changed
 // after this candidate was prepared (a concurrent sync committed a newer one).
@@ -228,23 +243,60 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 	if err != nil {
 		return err
 	}
+	// Serialize the catalogue binding BEFORE the transaction so a marshal error
+	// never happens while the SQLite write lock is held.
+	bindingKey, bindingRaw := "", ""
+	if candidate.CatalogBinding != nil {
+		bindingBytes, marshalErr := common.Marshal(candidate.CatalogBinding)
+		if marshalErr != nil {
+			return marshalErr
+		}
+		bindingRaw = string(bindingBytes)
+		bindingKey = uterRouteCatalogBindingKey(candidate.ChannelID)
+	}
+	extraOptionKeys := make([]string, 0, len(candidate.ExtraOptions))
+	for key := range candidate.ExtraOptions {
+		extraOptionKeys = append(extraOptionKeys, key)
+	}
+	sort.Strings(extraOptionKeys)
 	err = model.DB.Transaction(func(tx *gorm.DB) error {
-		// Compare-and-swap against the durable active version. A stale task that
-		// prepared against an older base must not overwrite a newer committed
-		// version, even if it reaches the transaction after the newer one.
-		if base := strings.TrimSpace(candidate.BaseVersion); base != "" {
-			durable, err := durableActiveVersion(tx, candidate.ChannelID)
-			if err != nil {
-				return err
-			}
-			if durable != base {
-				return fmt.Errorf("%w: base=%s durable=%s", ErrPricingVersionConflict, base, durable)
-			}
+		// Compare-and-swap against the durable active version — UNCONDITIONALLY,
+		// including an empty base. An empty BaseVersion means "this task was
+		// prepared against a channel with no active version"; it is a claim
+		// that must be verified, never a wildcard that skips the check. Without
+		// this, a slow first-sync task returning after a fast one committed
+		// silently overwrites the newer version and its price rows.
+		base := strings.TrimSpace(candidate.BaseVersion)
+		durable, err := durableActiveVersion(tx, candidate.ChannelID)
+		if err != nil {
+			return err
+		}
+		durable = strings.TrimSpace(durable)
+		if durable != base {
+			return fmt.Errorf("%w: base=%q durable=%q", ErrPricingVersionConflict, base, durable)
 		}
 		if _, err := model.UpsertChannelOfficialPricingInTx(tx, candidate.Records); err != nil {
 			return err
 		}
-		return model.UpdateOptionInTx(tx, pricingVersionStateKey(candidate.ChannelID), string(stateRaw))
+		if err := model.UpdateOptionInTx(tx, pricingVersionStateKey(candidate.ChannelID), string(stateRaw)); err != nil {
+			return err
+		}
+		if bindingKey != "" {
+			if pricingVersionBindingWriteHook != nil {
+				if err := pricingVersionBindingWriteHook(); err != nil {
+					return err
+				}
+			}
+			if err := model.UpdateOptionInTx(tx, bindingKey, bindingRaw); err != nil {
+				return err
+			}
+		}
+		for _, key := range extraOptionKeys {
+			if err := model.UpdateOptionInTx(tx, key, candidate.ExtraOptions[key]); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		// A CAS conflict is a normal concurrency outcome, not a failure of the
@@ -261,6 +313,18 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		common.SysError(common.LogText("publish pricing version state: channel_id=%d error=%v",
 			candidate.ChannelID, err))
 	}
+	if bindingKey != "" {
+		if err := model.ApplyOptionMapValue(bindingKey, bindingRaw); err != nil {
+			common.SysError(common.LogText("publish pricing version catalogue binding: channel_id=%d error=%v",
+				candidate.ChannelID, err))
+		}
+	}
+	for _, key := range extraOptionKeys {
+		if err := model.ApplyOptionMapValue(key, candidate.ExtraOptions[key]); err != nil {
+			common.SysError(common.LogText("publish pricing version extra option: channel_id=%d key=%s error=%v",
+				candidate.ChannelID, key, err))
+		}
+	}
 	model.InvalidateChannelPricingWriteCaches(candidate.Records, candidate.ChannelID)
 	return nil
 }
@@ -269,12 +333,26 @@ func markPricingVersionFailed(candidate *PricingVersionCandidate, cause error) {
 	if candidate == nil || candidate.ChannelID <= 0 {
 		return
 	}
+	// A rejected candidate is diagnostic detail, NOT a reason to clear the
+	// channel's committed ACTIVE version. Preserve the durable active version
+	// in the FAILED record so a healthy channel never looks versionless after a
+	// transient gate/binding/database failure. CAS conflicts do not call here,
+	// but other failures must obey the same invariant.
+	active, activeErr := durableActiveVersion(model.DB, candidate.ChannelID)
+	if activeErr != nil {
+		// The database is unreliable right now; writing a FAILED state would
+		// itself risk clobbering the last known active version. Leave it alone.
+		common.SysError(common.LogText("skip pricing version failure marker: channel_id=%d error=%v",
+			candidate.ChannelID, activeErr))
+		return
+	}
 	state := PricingVersionState{
-		ChannelID: candidate.ChannelID,
-		Status:    PricingVersionStateFailed,
-		Candidate: candidate.Version,
-		LastError: cause.Error(),
-		UpdatedAt: time.Now().Unix(),
+		ChannelID:     candidate.ChannelID,
+		Status:        PricingVersionStateFailed,
+		ActiveVersion: active,
+		Candidate:     candidate.Version,
+		LastError:     cause.Error(),
+		UpdatedAt:     time.Now().Unix(),
 	}
 	if err := savePricingVersionState(nil, state); err != nil {
 		common.SysError(common.LogText("persist failed pricing version state: channel_id=%d error=%v",

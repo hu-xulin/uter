@@ -72,6 +72,47 @@ func UpsertUterRouteChannelPricingAndRepriceWithCommit(
 	return written, repriced, nil
 }
 
+// CommitUterRoutePricingVersionAndReprice is the manual-sync entry point after
+// P0-01: the version transaction is the SINGLE writer of price rows, ACTIVE
+// state, catalogue binding and (optionally) the discount-group option. The old
+// before/commit/after detect path is preserved — the before snapshot is taken
+// before the version commit, the after snapshot after it — so sale-price rules
+// still flow from the newly committed official/channel prices. A gate/CAS/
+// database failure returns before any reprice or sync-outcome "success" write.
+func CommitUterRoutePricingVersionAndReprice(
+	channelID int,
+	servedModels []string,
+	snapshot *UpstreamSnapshot,
+	records []model.ChannelOfficialPricingRecord,
+	expectedBase string,
+	extraOptions map[string]string,
+) (written int, repriced int, err error) {
+	before := channelOfficialPriceSnapshot(channelID)
+	if err := CommitUterRoutePricingVersionWithOptions(channelID, snapshot, records, expectedBase, extraOptions); err != nil {
+		return 0, 0, err
+	}
+	written = len(records)
+	after := channelOfficialPriceSnapshot(channelID)
+	changed := channelOfficialPriceChanged(before, after, servedModels)
+	schedule, _ := ResolveChannelPricingSchedule(channelID)
+	var repriceErr error
+	repriced, repriceErr = repriceChangedChannel(channelID, changed, schedule)
+	verifyResult := AutoVerifyChannelPricing(channelID)
+	verifyFailure := ChannelPricingVerificationFailure(verifyResult, nil)
+	if repriceErr != nil {
+		RecordChannelSyncOutcome(channelID, "uterroute", common.GetTimestamp(), len(records), written, repriced, 0, "",
+			errors.Join(repriceErr, verifyFailure), model.ChannelSyncTypePrices)
+		return written, repriced, errors.Join(repriceErr, verifyFailure)
+	}
+	if verifyFailure != nil {
+		RecordChannelSyncOutcome(channelID, "uterroute", common.GetTimestamp(), len(records), written, repriced, 0, "",
+			verifyFailure, model.ChannelSyncTypePrices)
+		return written, repriced, verifyFailure
+	}
+	RecordChannelSyncOutcome(channelID, "uterroute", common.GetTimestamp(), len(records), written, repriced, 0, "", nil, model.ChannelSyncTypePrices)
+	return written, repriced, nil
+}
+
 // CommitUterRouteDiscountGroupAndPricing stores the selected upstream billing
 // group and the price rows derived from it in ONE database transaction. A
 // failed price write rolls the group back to its previous value; a failed

@@ -140,15 +140,50 @@ func buildVersionChecks(
 	}
 }
 
+// CaptureUterRoutePricingBase reads the durable active price version at the
+// START of a sync task, before any network fetch or price derivation. The value
+// is the base a candidate is prepared against and MUST be captured here rather
+// than re-read at commit time: a slow task that fetches an old catalogue but
+// commits after a fast task would otherwise read the fast task's new version as
+// its base and pass the CAS with an old snapshot. The durable option row is the
+// only source of truth — the in-memory OptionMap can be stale across database
+// swaps. A missing state means a fresh channel (base="").
+func CaptureUterRoutePricingBase(channelID int) (string, error) {
+	base, err := durableActiveVersion(model.DB, channelID)
+	if err != nil {
+		return "", fmt.Errorf("capture durable pricing version: %w", err)
+	}
+	return base, nil
+}
+
 // CommitUterRoutePricingVersion is the single commit point for every Uter
 // Route price version: creation, manual sync, scheduled sync and post-edit
 // re-verification all route here. It activates only after the candidate has
 // passed all gates and binds the version to the catalogue snapshot that
 // produced it. A failed activation never replaces the active version.
+//
+// expectedBase MUST be captured by the caller at task start via
+// CaptureUterRoutePricingBase, before the network fetch. Passing a base read at
+// commit time defeats the stale-task guard this function exists to enforce.
 func CommitUterRoutePricingVersion(
 	channelID int,
 	snapshot *UpstreamSnapshot,
 	records []model.ChannelOfficialPricingRecord,
+	expectedBase string,
+) error {
+	return CommitUterRoutePricingVersionWithOptions(channelID, snapshot, records, expectedBase, nil)
+}
+
+// CommitUterRoutePricingVersionWithOptions is the group-switch form. The
+// discount-group option map (and any other coupled option) is committed inside
+// the SAME activation transaction as the price rows, ACTIVE version and catalogue
+// binding. A group switch can therefore never be active against old prices.
+func CommitUterRoutePricingVersionWithOptions(
+	channelID int,
+	snapshot *UpstreamSnapshot,
+	records []model.ChannelOfficialPricingRecord,
+	expectedBase string,
+	extraOptions map[string]string,
 ) error {
 	if channelID <= 0 {
 		return errors.New("channel id is required")
@@ -160,32 +195,31 @@ func CommitUterRoutePricingVersion(
 		return errors.New("refusing to activate an empty price version")
 	}
 
+	// UpsertChannelOfficialPricingInTx requires its caller to run the global
+	// cross-check BEFORE opening the write transaction (the baseline lookup
+	// uses a separate connection and would deadlock a held SQLite writer).
+	// Since the version transaction is now the single price-row writer, the
+	// cross-check belongs here — otherwise re-priced rows could silently lose
+	// their official-price cross-reference.
+	model.ApplyOfficialCrossCheckForChannelPricing(records)
 	checks := buildVersionChecks(records, snapshot)
-	// Capture the durable active version this candidate is prepared against.
-	// ActivatePricingVersion uses it as a CAS base so a stale sync task returning
-	// late cannot overwrite a newer committed version. The in-memory OptionMap
-	// can be stale across database swaps and is not the source of truth here;
-	// a missing/failed durable state means a fresh channel (base="").
-	baseVersion, err := durableActiveVersion(model.DB, channelID)
-	if err != nil {
-		return fmt.Errorf("load durable pricing version: %w", err)
-	}
 	candidate := &PricingVersionCandidate{
-		ChannelID:   channelID,
-		Version:     snapshot.PricingVersion,
-		BaseVersion: baseVersion,
-		Records:     records,
-		Checks:      checks,
-		PreparedAt:  common.GetTimestamp(),
+		ChannelID:    channelID,
+		Version:      snapshot.PricingVersion,
+		BaseVersion:  expectedBase,
+		Records:      records,
+		Checks:       checks,
+		PreparedAt:   common.GetTimestamp(),
+		ExtraOptions: extraOptions,
 	}
 	if strings.TrimSpace(candidate.Version) == "" {
 		candidate.Version = candidateVersionID(records)
 	}
-	if err := ActivatePricingVersion(candidate); err != nil {
-		return err
-	}
-
-	binding := PricingVersionCatalogBinding{
+	// The catalogue binding is committed INSIDE the activation transaction,
+	// together with the price rows and the ACTIVE version. A binding write
+	// failure now rolls the price rows and ACTIVE state back, and a successful
+	// activation always leaves a binding — no half-committed version/binding.
+	candidate.CatalogBinding = &PricingVersionCatalogBinding{
 		ChannelID:        channelID,
 		Provider:         snapshot.ProviderID,
 		EndpointIdentity: snapshot.SourceEndpoint,
@@ -193,14 +227,7 @@ func CommitUterRoutePricingVersion(
 		PricingVersion:   candidateVersionID(records),
 		BoundAt:          common.GetTimestamp(),
 	}
-	raw, err := common.Marshal(binding)
-	if err != nil {
-		return err
-	}
-	if err := model.UpdateOption(uterRouteCatalogBindingKey(channelID), string(raw)); err != nil {
-		return fmt.Errorf("persist catalogue price binding: %w", err)
-	}
-	return nil
+	return ActivatePricingVersion(candidate)
 }
 
 // VerifyPricingVersionCatalogBinding reports whether a price row's version is
