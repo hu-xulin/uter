@@ -13,6 +13,8 @@ GNU Affero General Public License for more details.
 
 You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
 */
 import { Loader2, QrCode, Smartphone, XCircle } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'

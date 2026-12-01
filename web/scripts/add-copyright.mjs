@@ -67,8 +67,15 @@ For commercial licensing, please contact support@uter.ai
 */
 `
 
-const PROJECT_COPYRIGHT_BLOCK_PATTERN =
-  /^\/\*\r?\nCopyright \(C\) .+? Uter.ai\r?\n[\s\S]*?For commercial licensing, please contact support@uter\.ai\r?\n\*\/\r?\n?/
+// 项目版权块的唯一判据是「Uter.ai 持有版权」，不再要求尾部必须是
+// `For commercial licensing`。历史上用整块完全匹配做判据，导致任何变形的
+// own 头（缺商业许可行、措辞差异、只剩一行）都落进第三方分支被永久跳过，
+// 于是每次新建文件都可能带一个检查器永远修不到的残缺头。
+const PROJECT_COPYRIGHT_OWNER_PATTERN =
+  /Copyright\s*\(C\)\s*\d{4}(?:\s*-\s*\d{4})?\s+Uter\.ai/i
+const PROJECT_COPYRIGHT_BLOCK_PATTERN = new RegExp(
+  `^\\/\\*[\\s\\S]*?${PROJECT_COPYRIGHT_OWNER_PATTERN.source}[\\s\\S]*?\\*\\/\\r?\\n?`
+)
 const THIRD_PARTY_COPYRIGHT_PATTERN =
   /^\/\*[\s\S]*?Copyright[\s\S]*?\*\/\r?\n?/i
 
@@ -113,10 +120,11 @@ function hasGeneratedMarker(text) {
 }
 
 function hasThirdPartyCopyright(text) {
-  return (
-    THIRD_PARTY_COPYRIGHT_PATTERN.test(text) &&
-    !PROJECT_COPYRIGHT_BLOCK_PATTERN.test(text)
-  )
+  // 只要头部声明 Uter.ai 为版权人，就归本项目处理并强制标准化；真正的
+  // 第三方头（其它版权人）继续保留跳过。
+  const [headBlock] = text.match(THIRD_PARTY_COPYRIGHT_PATTERN) ?? []
+  if (!headBlock) return false
+  return !PROJECT_COPYRIGHT_OWNER_PATTERN.test(headBlock)
 }
 
 async function collectSourceFiles(dir) {

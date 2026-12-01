@@ -82,6 +82,102 @@ describe('copyright header check', () => {
 
     expect(result.status).toBe(1)
   })
+
+  // 回归：own 头只要声明 Uter.ai 为版权人就必须标准化。此前判据要求整块
+  // 完全匹配（含商业许可行），任何措辞变形都会被误判为第三方并永久跳过，
+  // 导致残缺头反复出现在新建文件里。
+  it.each([
+    [
+      '缺商业许可行',
+      `/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program; see <https://www.gnu.org/licenses/>.
+*/
+`,
+    ],
+    [
+      '缺少 If not 措辞',
+      `/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+`,
+    ],
+    [
+      '仅剩版权人一行',
+      `/*
+Copyright (C) 2023-2026 Uter.ai
+*/
+`,
+    ],
+    [
+      '星号缩进的块注释',
+      `/*
+ * Copyright (C) 2023-2026 Uter.ai
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ */
+`,
+    ],
+  ])('normalizes a malformed Uter header: %s', (_label, header) => {
+    const check = runCheck(`${header}export const fixture = true\n`)
+    expect(check.status).toBe(1)
+    expect(check.stdout).toContain('updated 1')
+    expect(check.stdout).toContain('skipped third-party 0')
+
+    const fix = spawnSync(process.execPath, [scriptPath], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    expect(fix.status).toBe(0)
+    expect(readFileSync(join(root, 'src', 'fixture.ts'), 'utf8')).toBe(
+      `${canonicalHeader}export const fixture = true\n`
+    )
+
+    const recheck = spawnSync(process.execPath, [scriptPath, '--check'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    expect(recheck.status).toBe(0)
+    expect(recheck.stdout).toContain('updated 0')
+  })
+
+  it('keeps a genuine third-party header untouched', () => {
+    const thirdParty = `/*
+Copyright (C) 2019 Some Other Project
+Licensed under the MIT License.
+*/
+`
+    const result = runCheck(`${thirdParty}export const fixture = true\n`)
+
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('skipped third-party 1')
+    expect(result.stdout).toContain('updated 0')
+  })
 })
 
 describe('copyright header targeted mode (pre-commit)', () => {
