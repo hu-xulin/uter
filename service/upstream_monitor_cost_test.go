@@ -61,6 +61,53 @@ func TestProbeCostCapsOrderedByModality(t *testing.T) {
 	assert.Less(t, probeCostCapUSD(probeModalityImage), probeCostCapUSD(probeModalityVideo))
 }
 
+// TestBillingCostTestPreconditions 固化「测试前提条件」契约：文本/图像/视频
+// 单次调用成本必须严格低于 0.001 / 0.01 / 0.1 美元。严格低于是关键：等于上限
+// 不满足前提，未知/非法成本一律 fail-closed。
+func TestBillingCostTestPreconditions(t *testing.T) {
+	caps := []struct {
+		modality probeModality
+		cap      float64
+	}{
+		{probeModalityText, 0.001},
+		{probeModalityImage, 0.01},
+		{probeModalityVideo, 0.1},
+	}
+	for _, tc := range caps {
+		assert.Equal(t, tc.cap, probeCostCapUSD(tc.modality))
+		assert.True(t, probeCostPreconditionMet(tc.modality, tc.cap/2),
+			"低于上限必须满足前提: modality=%d", tc.modality)
+		assert.False(t, probeCostPreconditionMet(tc.modality, tc.cap),
+			"等于上限必须拒绝（严格低于）: modality=%d", tc.modality)
+		assert.False(t, probeCostPreconditionMet(tc.modality, tc.cap*2),
+			"超过上限必须拒绝: modality=%d", tc.modality)
+		assert.False(t, probeCostPreconditionMet(tc.modality, -1),
+			"非法成本必须 fail-closed: modality=%d", tc.modality)
+	}
+}
+
+// TestClaudeBasicCheapestModelMeetsTextPrecondition 验证用户指定的验证目标：
+// Claude-Basic 渠道最便宜的文本模型 claude-haiku-5-5 的真实单次探针成本
+// 必须满足文本类 < 0.001 美元的测试前提。
+func TestClaudeBasicCheapestModelMeetsTextPrecondition(t *testing.T) {
+	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
+		// Claude-Basic 的 claude-haiku-5-5: 输入 $0.03/M(ratio 0.015*2),
+		// 输出 $0.15/M(completion_ratio 5)，均为官方价缓存口径。
+		"claude-haiku-5-5": {"model_ratio": 0.015, "completion_ratio": 5},
+	})
+	cfg := UpstreamProbeConfig{Model: "claude-haiku-5-5", Depth: UpstreamDepthStandard}
+	budget, allowed := probePromptBudget(cfg, "hi", 128)
+	require.True(t, allowed, "最便宜模型必须允许探测")
+	require.Greater(t, budget, 0)
+
+	price, known, _ := monitorProbePriceForModel("claude-haiku-5-5")
+	require.True(t, known)
+	singleCallCost := float64(upstreamEstimateTokens("hi"))*price.inputUSDPerToken +
+		float64(budget)*price.outputUSDPerToken
+	assert.True(t, probeCostPreconditionMet(probeModalityText, singleCallCost),
+		"单次调用成本 %f 必须严格低于文本上限 0.001", singleCallCost)
+}
+
 func TestSelectProbeModelsKeepsAllText(t *testing.T) {
 	models := []string{"gpt-5.6-luna", "claude-opus-4-8", "qwen-max", "gpt-5.6-sol"}
 	require.Equal(t, models, selectProbeModels(models))

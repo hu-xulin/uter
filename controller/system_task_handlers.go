@@ -31,11 +31,16 @@ func RegisterScheduledSystemTasks() {
 // upstreamMonitorHandler runs the scheduled probe sweep for all enabled
 // upstream monitor tasks. Per-task intervals are enforced inside the runner,
 // so the framework-level interval is a fixed one-minute scan cadence.
+//
+// Automatic probing is OPT-IN and defaults to off: no API key is called by
+// the scheduler until an operator explicitly enables
+// monitor_setting.upstream_monitor_auto_enabled. Manual per-task runs are
+// unaffected and never consult this gate.
 type upstreamMonitorHandler struct{}
 
 func (upstreamMonitorHandler) Type() string { return model.SystemTaskTypeUpstreamMonitor }
 
-func (upstreamMonitorHandler) Enabled() bool { return true }
+func (upstreamMonitorHandler) Enabled() bool { return service.UpstreamMonitorAutoEnabled() }
 
 func (upstreamMonitorHandler) Interval() time.Duration { return time.Minute }
 

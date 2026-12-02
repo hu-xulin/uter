@@ -26,16 +26,37 @@ import (
 )
 
 // Probe cost ceilings (USD) for a single model in a single monitor run.
-// Monitoring is an opt-in, low-cost health check, never a benchmark: each
-// probe must stay inside these caps so an unattended or repeated run cannot
-// turn into a billing event. Text is chat-token metered; image/video task
-// models are per-call metered and are additionally de-duplicated by
-// vendor/version before probing.
+// 这些上限同时是监测模块对大模型做计费与账单验证的【测试前提】：单个模型
+// 单次调用成本必须严格低于对应模态上限。Monitoring is an opt-in, low-cost
+// health check, never a benchmark: each probe must stay strictly inside these
+// caps so an unattended or repeated run cannot turn into a billing event.
+// Text is chat-token metered; image/video task models are per-call metered and
+// are additionally de-duplicated by vendor/version before probing.
 const (
 	probeCostCapTextUSD  = 0.001
 	probeCostCapImageUSD = 0.01
 	probeCostCapVideoUSD = 0.1
 )
+
+// probeCostTestPreconditions 是计费/账单验证「单次调用成本上限」测试前提的
+// 单一真源：键为模态，值为严格上限（strictly less than）。任何付费探针在
+// 发起请求前都必须满足该前提，否则 fail-closed。
+var probeCostTestPreconditions = map[probeModality]float64{
+	probeModalityText:  probeCostCapTextUSD,
+	probeModalityImage: probeCostCapImageUSD,
+	probeModalityVideo: probeCostCapVideoUSD,
+}
+
+// probeCostPreconditionMet 报告 estimatedSingleCallUSD 是否满足对应模态的
+// 计费测试前提：成本必须存在、非负且严格低于上限（用户口径为「低于」，
+// 等于上限不满足）。未知模态或非法成本一律 fail-closed。
+func probeCostPreconditionMet(modality probeModality, estimatedSingleCallUSD float64) bool {
+	cap, ok := probeCostTestPreconditions[modality]
+	if !ok || cap <= 0 || estimatedSingleCallUSD < 0 {
+		return false
+	}
+	return estimatedSingleCallUSD < cap
+}
 
 // probeUnknownPriceOutputBudget is the strict completion budget used when a
 // model's price is not in the official-price cache. An unknown price must never
@@ -85,14 +106,10 @@ func classifyProbeModality(model string) probeModality {
 }
 
 func probeCostCapUSD(modality probeModality) float64 {
-	switch modality {
-	case probeModalityVideo:
-		return probeCostCapVideoUSD
-	case probeModalityImage:
-		return probeCostCapImageUSD
-	default:
-		return probeCostCapTextUSD
+	if cap, ok := probeCostTestPreconditions[modality]; ok {
+		return cap
 	}
+	return probeCostCapTextUSD
 }
 
 // monitorProbeReference resolves a model's already-warmed official price. The
@@ -250,13 +267,16 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 	if auth != nil && !authorizationBudgetsRemaining(auth) {
 		return 0, false
 	}
-	modalityCap := probeCostCapUSD(classifyProbeModality(cfg.Model))
+	modality := classifyProbeModality(cfg.Model)
+	modalityCap := probeCostCapUSD(modality)
 	if auth != nil && auth.PerRequestBudgetUSD > 0 {
 		modalityCap = min(modalityCap, auth.PerRequestBudgetUSD)
 	}
 	// 按次计费（图片/视频/音频）单次费用超过每次授权预算即拒绝；
 	// max_tokens 无法约束按次费用，必须在调用前拦截。
-	if price.perCallUSD > 0 && price.perCallUSD > modalityCap {
+	// 同时强制计费测试前提：单次调用价必须严格低于模态上限（等于上限也拒绝）。
+	if price.perCallUSD > 0 &&
+		(price.perCallUSD > modalityCap || !probeCostPreconditionMet(modality, price.perCallUSD)) {
 		return 0, false
 	}
 	perCallCap := modalityCap / float64(probeExpectedCalls(cfg.Depth))

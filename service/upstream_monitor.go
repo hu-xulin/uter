@@ -456,6 +456,14 @@ type UpstreamRunSummary struct {
 // across multiple master nodes.
 func RunScheduledUpstreamMonitor(ctx context.Context) (UpstreamRunSummary, error) {
 	summary := UpstreamRunSummary{}
+	// Second gate: a system task row created while auto-probing was enabled can
+	// still be claimed after the operator turns it off. The entry point must
+	// fail-closed so no scheduled path can call an API key without the explicit
+	// opt-in. Manual runs call RunAndPersistUpstreamMonitor directly and do not
+	// pass through here.
+	if !UpstreamMonitorAutoEnabled() {
+		return summary, nil
+	}
 	tasks, err := model.ListEnabledUpstreamMonitorTasks()
 	if err != nil {
 		return summary, err
