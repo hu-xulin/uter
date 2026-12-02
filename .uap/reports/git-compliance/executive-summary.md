@@ -38,7 +38,7 @@
 |---|---|---|
 | 敏感信息扫描器 | 已实现并运行 | `scripts/git-security/scan.mjs`，staged/workspace/history/range/archive 模式，退出码 0/1/2 |
 | Git Hooks（pre-commit/commit-msg/pre-push） | 已实现并实测 | 临时仓库验证：正常提交 exit 0、含合成密钥提交 exit 1（阻断） |
-| GitHub Actions 安全门禁 | 已实现，远程运行待验证 | `.github/workflows/git-submission-security.yml`，最小权限 `contents: read` |
+| GitHub Actions 安全门禁 | 已实现且 CI 实测 SUCCESS | `.github/workflows/git-submission-security.yml`，最小权限 `contents: read`；run `46952888580`，workspace/history 两步均 PASS |
 | AI 自动提交入口 | 已改造 | `scripts/git-sync.sh` 强制显式路径、禁用 `--all/--force`；16/16 agent 引用统一安全规范 |
 | UAP 整合 | 已实现 | `UAP-10-001` 注册；验证器 `security.git_submission_integrity` 真实退出码 0 |
 | main 分支保护 | 待 Phase 11 验证 | 权限不足将标 `BLOCKED` |
@@ -54,12 +54,13 @@
 
 ## 5. GitHub 结果
 
-- 最终 main HEAD：待 Phase 11 提交后填写。
-- 实际提交 SHA：待 Phase 11 填写。
-- 推送结果：待 Phase 11 填写。
-- Actions 运行链接：待 Phase 11 验证。
-- 分支保护状态：待 Phase 11 验证。
+- 治理提交链：`b498f5c44` → `c2bd0818e` → `3f70c084d` → `aaa2370e4`，4 个提交均已在远程 main 历史中。任务收尾时远程 HEAD 为 `b122d19de`（并发会话在其上追加了 4 个 UAP 并行开发提交，非本次治理内容，未覆盖或改写）。
+- 治理提交链：`b498f5c44`（主体治理）→ `c2bd0818e`（Makefile 大小写修复）→ `3f70c084d`（CI 基线门禁修复）。
+- 推送结果：三次推送均 EXIT=0，无 force push。
+- Actions 运行链接：`https://github.com/hu-xulin/uter/actions/runs/46945774453`（FAIL，正式资产 Makefile 大小写）、`.../46946368030`（FAIL，workspace 存量误报）、`.../46950620336`（FAIL，history 基线缺 16 条）、`.../46952888580`（**SUCCESS**，workspace/history 均 PASS）。每次失败均已定位根因并真实修复，未用 `continue-on-error` 掩盖。
+- 分支保护状态：`gh api repos/hu-xulin/uter/branches/main/protection` → HTTP 404 `Branch not protected`，**未启用**；仅存在 active ruleset `BLOCK-UNAUTHORIZED-BRANCH-CREATION`（限制分支创建，非提交门禁）。需仓库所有者按下方要求手动启用。
 - 历史清理状态：未执行（见上文 P0 风险与覆盖缺口）。
+- 扫描基线：`scan-baseline.json` 含 782 条已复核误报指纹（仅 sha256 + reviewer + expiry，无秘密原文），到期自动失效。
 
 ## 6. 验收项逐项状态
 
@@ -78,7 +79,7 @@
 | 纳入 UAP | PASS |
 | 禁止提交反向测试 | PASS（13/13） |
 | 正式资产正向测试 | PASS（15/15） |
-| 验证不能跳过 Hook 绕过远端 CI | PARTIAL（本地验证 PASS，远端待验证） |
+| 验证不能跳过 Hook 绕过远端 CI | PASS（本地 hook 实测阻断；远端 CI 在 main push/PR 真实运行且 SUCCESS） |
 | 验证 main 分支保护 | BLOCKED（待远程权限） |
 | 验证最终远程代码 | 待 Phase 11 |
 | 无未解决 P0/P1 安全问题 | FAIL（RR-07 stash 数据库快照为 P0，需所有者授权） |

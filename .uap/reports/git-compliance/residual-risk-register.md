@@ -36,8 +36,11 @@
 
 - 现象：本地已创建 `.github/workflows/git-submission-security.yml`；远程 Actions 实际运行与 main 分支保护状态需要 GitHub 权限验证。
 - 风险：本地 hook 可被 `--no-verify` 绕过，唯一可靠防线是远端 CI + 分支保护。
-- 处置：Phase 11 验证 GitHub Actions 实际运行链接与分支保护规则；权限不足则如实标 `BLOCKED` 并给出精确配置要求。
-- 状态：`IMPLEMENTED_NOT_VERIFIED`，待 Phase 11。
+- 实测：`gh api repos/hu-xulin/uter/branches/main/protection` → HTTP 404 `Branch not protected`；rulesets 仅有 active 的 `BLOCK-UNAUTHORIZED-BRANCH-CREATION`（限制分支创建，不构成提交门禁）。
+- 需所有者手动配置（本任务权限不足，标 `BLOCKED`）：在 Settings → Branches 启用 main 保护，勾选 "Require status checks to pass before merging"，并将 `Workspace, staged-equivalent, history and artifact hygiene`（工作流 `git-submission-security.yml` 的 job 名）设为必需状态检查；同时建议要求 PR、禁止 force push 与删除分支。
+- 本地 hook 可被 `--no-verify` 绕过，未启用分支保护前远端 CI 是唯一强制防线；CI 已在 main push/PR 上触发。
+- 缓解：远端 CI 已在 main push/PR 上真实运行并 SUCCESS（run `46952888580`）；但无分支保护时，拥有写权限者仍可通过非 PR 直推绕过检查。
+- 状态：`BLOCKED`（需仓库所有者授权配置）。
 
 ## RR-05 旧 nightly/weekly 工作流退出码问题（P1）
 
