@@ -6,6 +6,8 @@ This repository uses UAP as its autonomous engineering governance system.
 
 The authoritative rules are stored in `.uap/`.
 
+Before any `git add`, `git commit`, `git push`, GitHub API write, or automated sync, you MUST read and follow `.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md` (P0; registered as UAP-10-001). Never bypass hooks, CI, scanners, or this policy with `--no-verify` or forced pushes.
+
 Before making changes:
 
 1. Read `.uap/README.md`.

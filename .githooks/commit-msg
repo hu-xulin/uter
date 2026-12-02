@@ -1,0 +1,9 @@
+#!/bin/sh
+# Git 提交信息安全门禁：扫描提交信息，不覆盖用户已有的 commit-msg 钩子。
+set -u
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 2
+node "$ROOT/scripts/git-security/hooks.mjs" commit-msg "$@" || exit $?
+if [ -x "$ROOT/.git/hooks/commit-msg" ]; then
+  exec "$ROOT/.git/hooks/commit-msg" "$@"
+fi
+exit 0

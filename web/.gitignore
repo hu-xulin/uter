@@ -46,3 +46,29 @@ e2e/visual/baseline-backup-*/
 /test-results/
 .axe-e2e/
 .business-e2e/
+
+# Git 提交安全：真实环境文件与密钥容器。模板必须显式放行。
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+credentials.json
+service-account.json
+
+# Git 提交安全：数据库变体、备份与临时文件。
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.dump
+*.backup
+*.tmp
+*.swp
+Thumbs.db

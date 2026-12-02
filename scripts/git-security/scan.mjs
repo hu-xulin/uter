@@ -1,0 +1,334 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { classifyFile } from './file-classifier.mjs';
+import { getStagedEntries, readStagedFile, stagedDiffCheck } from './staged-diff.mjs';
+import { isArchive, scanArchive } from './archive-scan.mjs';
+import { MAX_FILE_BYTES, dedupeFindings, redact, scanText, sha256 } from './rules.mjs';
+import { buildReport, exitCodeForStatus, writeReports } from './report.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_ROOT = path.resolve(HERE, '../..');
+const DEFAULT_OUTPUT = path.join(DEFAULT_ROOT, '.uap/reports/git-compliance');
+const GITLEAKS_CONFIG = path.join(DEFAULT_ROOT, '.quality/gitleaks.toml');
+const GITLEAKS_TIMEOUT_MS = 600000;
+// 全历史扫描需要遍历所有 refs 的 patch，10 分钟对大型仓库偏短。
+// 单独放宽 history 模式，仍保留硬超时，超时即 BLOCKED（绝不伪造 PASS）。
+const GITLEAKS_HISTORY_TIMEOUT_MS = 1800000;
+
+function parseArgs(argv) {
+  const args = {
+    mode: 'staged',
+    root: DEFAULT_ROOT,
+    output: DEFAULT_OUTPUT,
+    range: null,
+    quiet: false,
+  };
+  for (const raw of argv.slice(2)) {
+    if (raw === '--quiet') args.quiet = true;
+    else if (raw.startsWith('--mode=')) args.mode = raw.slice('--mode='.length);
+    else if (raw.startsWith('--root=')) args.root = path.resolve(raw.slice('--root='.length));
+    else if (raw.startsWith('--output=')) args.output = path.resolve(raw.slice('--output='.length));
+    else if (raw.startsWith('--range=')) args.range = raw.slice('--range='.length);
+  }
+  if (!['staged', 'workspace', 'history', 'range', 'all'].includes(args.mode)) {
+    throw new Error(`unsupported mode: ${args.mode}`);
+  }
+  return args;
+}
+
+function run(command, commandArgs, cwd, timeout = GITLEAKS_TIMEOUT_MS) {
+  return spawnSync(command, commandArgs, {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 128 * 1024 * 1024,
+    timeout,
+  });
+}
+
+function commandText(command, args) {
+  return [command, ...args].map((part) => (/\s/.test(part) ? JSON.stringify(part) : part)).join(' ');
+}
+
+function gitText(root, args) {
+  const result = run('git', args, root, 120000);
+  if (result.status !== 0 || result.error) {
+    throw new Error(`git ${args.join(' ')} failed: ${result.error?.message ?? String(result.stderr ?? '').trim()}`);
+  }
+  return String(result.stdout ?? '').trim();
+}
+
+function listWorkspaceFiles(root) {
+  const tracked = run('git', ['ls-files', '-z'], root, 120000);
+  const untracked = run('git', ['ls-files', '--others', '--exclude-standard', '-z'], root, 120000);
+  if (tracked.error || tracked.status !== 0 || untracked.error || untracked.status !== 0) {
+    throw new Error('cannot enumerate workspace files');
+  }
+  const files = new Set();
+  for (const chunk of [tracked.stdout, untracked.stdout]) {
+    for (const item of String(chunk ?? '').split('\0')) {
+      if (item) files.add(item);
+    }
+  }
+  return [...files].sort();
+}
+
+function readFileSafe(root, relativePath) {
+  const absolute = path.join(root, relativePath);
+  let stat;
+  try {
+    stat = fs.statSync(absolute);
+  } catch (error) {
+    return { blocked: { file: relativePath, reason: `stat failed: ${error.message}` } };
+  }
+  if (!stat.isFile()) {
+    if (stat.isSymbolicLink()) return { blocked: { file: relativePath, reason: 'symbolic link requires manual review' } };
+    return {};
+  }
+  if (stat.size > MAX_FILE_BYTES) {
+    return { blocked: { file: relativePath, reason: `file size ${stat.size} exceeds ${MAX_FILE_BYTES}` } };
+  }
+  try {
+    return { buffer: fs.readFileSync(absolute) };
+  } catch (error) {
+    return { blocked: { file: relativePath, reason: `read failed: ${error.message}` } };
+  }
+}
+
+function gitleaksCommand(root, mode, range, reportPath) {
+  const common = [
+    '--no-banner',
+    '--no-color',
+    `--config=${GITLEAKS_CONFIG}`,
+    '--redact=100',
+    '--max-archive-depth=3',
+    '--max-target-megabytes=64',
+    '--report-format=json',
+    `--report-path=${reportPath}`,
+  ];
+  if (mode === 'staged') return ['git', '--staged', ...common, '.'];
+  if (mode === 'pre-commit') return ['git', '--pre-commit', ...common, '.'];
+  if (mode === 'history') return ['git', ...common, '.'];
+  if (mode === 'range') return ['git', ...common, `--log-opts=${range ?? 'HEAD^..HEAD'}`, '.'];
+  return ['dir', ...common, '.'];
+}
+
+function runGitleaks(root, mode, range, commands) {
+  const reportPath = path.join(root, '.uap/reports/git-compliance', `.gitleaks-${process.pid}-${Date.now()}.json`);
+  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+  fs.rmSync(reportPath, { force: true });
+  const args = gitleaksCommand(root, mode, range, reportPath);
+  const timeout = mode === 'history' ? GITLEAKS_HISTORY_TIMEOUT_MS : GITLEAKS_TIMEOUT_MS;
+  const result = run('gitleaks', args, root, timeout);
+  const findings = [];
+  const blocked = [];
+
+  if (result.error) {
+    blocked.push({ file: 'gitleaks', reason: `scanner unavailable: ${result.error.message}` });
+  } else if (result.status === 0) {
+    // no findings
+  } else if (result.status === 1) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+      for (const item of raw) {
+        const value = item.Secret ?? item.Match ?? '';
+        findings.push({
+          rule_id: `GITLEAKS:${item.RuleID ?? 'unknown'}`,
+          severity: 'BLOCKER',
+          kind: 'gitleaks',
+          file: item.File ?? 'unknown',
+          line: item.StartLine ?? null,
+          column: item.StartColumn ?? null,
+          redacted: redact(value),
+          fingerprint: item.Fingerprint ?? sha256(`${item.File}:${item.StartLine}:${value}`).slice(0, 24),
+          source: 'gitleaks',
+        });
+      }
+    } catch (error) {
+      blocked.push({ file: 'gitleaks-report', reason: `cannot parse report: ${error.message}` });
+    }
+  } else {
+    blocked.push({
+      file: 'gitleaks',
+      reason: `exit ${result.status}: ${String(result.stderr ?? '').trim().slice(0, 400)}`,
+    });
+  }
+
+  fs.rmSync(reportPath, { force: true });
+  commands.push({
+    command: commandText('gitleaks', args),
+    exit_code: result.status ?? -1,
+    result: result.status === 0 ? 'no findings' : result.status === 1 ? `${findings.length} findings` : 'blocked',
+  });
+  return { findings, blocked };
+}
+
+function findingForPath(classification, file) {
+  return {
+    rule_id: classification.rule_id,
+    severity: 'BLOCKER',
+    kind: 'forbidden_path',
+    file,
+    line: 1,
+    column: 1,
+    redacted: classification.reason,
+    fingerprint: sha256(`${file}:${classification.rule_id}`).slice(0, 24),
+  };
+}
+
+async function main() {
+  const args = parseArgs(process.argv);
+  const startedAt = new Date().toISOString();
+  const findings = [];
+  const blocked = [];
+  const unverified = [];
+  const commands = [];
+  const stats = { categories: {}, archive_entries: 0, staged_files: 0, workspace_files: 0 };
+  let scannedFiles = 0;
+  let scannedCommits = null;
+
+  // A repository with no commit yet (first commit, CI shallow checkout of an
+  // empty root) has no HEAD. That is a valid state for staged scanning and must
+  // not be treated as a blocked scan; only an unexpected git failure is blocked.
+  let head = null;
+  let branch = null;
+  try {
+    head = gitText(args.root, ['rev-parse', 'HEAD']) || null;
+  } catch (error) {
+    const probe = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: args.root, encoding: 'utf8' });
+    if (probe.status === 0) blocked.push({ file: 'git', reason: error.message });
+    else head = null;
+  }
+  try {
+    branch = gitText(args.root, ['branch', '--show-current']) || null;
+  } catch (error) {
+    blocked.push({ file: 'git', reason: error.message });
+  }
+
+  const scanBuffer = (buffer, virtualPath) => {
+    if (!Buffer.isBuffer(buffer)) return [];
+    if (buffer.length > MAX_FILE_BYTES) {
+      blocked.push({ file: virtualPath, reason: 'binary entry exceeds max file size' });
+      return [];
+    }
+    const utf8 = buffer.toString('utf8');
+    const found = scanText(utf8, virtualPath);
+    if (utf8.includes('\uFFFD')) {
+      found.push(...scanText(buffer.toString('latin1'), virtualPath));
+    }
+    return found;
+  };
+
+  const scanOne = (file, loader) => {
+    scannedFiles += 1;
+    const classification = classifyFile(file);
+    stats.categories[classification.category] = (stats.categories[classification.category] ?? 0) + 1;
+    if (classification.category === 'B') {
+      findings.push(findingForPath(classification, file));
+      return;
+    }
+    if (isArchive(file)) {
+      let tempDir = null;
+      try {
+        let archivePath;
+        if (loader) {
+          tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uter-staged-archive-'));
+          archivePath = path.join(tempDir, path.basename(file));
+          fs.writeFileSync(archivePath, loader(file));
+        } else {
+          archivePath = path.join(args.root, file);
+        }
+        const result = scanArchive(archivePath, file, scanBuffer);
+        findings.push(...result.findings);
+        blocked.push(...result.blocked);
+        stats.archive_entries += result.entries;
+      } catch (error) {
+        blocked.push({ file, reason: `archive scan failed: ${error.message}` });
+      } finally {
+        if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+      return;
+    }
+    const loaded = loader ? { buffer: loader(file) } : readFileSafe(args.root, file);
+    if (loaded.blocked) blocked.push(loaded.blocked);
+    if (loaded.buffer) findings.push(...scanBuffer(loaded.buffer, file));
+  };
+
+  const needWorkspace = args.mode === 'workspace' || args.mode === 'all';
+  const needStaged = args.mode === 'staged' || args.mode === 'all';
+  const needHistory = args.mode === 'history' || args.mode === 'all' || args.mode === 'range';
+
+  if (needWorkspace) {
+    try {
+      const files = listWorkspaceFiles(args.root);
+      stats.workspace_files = files.length;
+      for (const file of files) scanOne(file);
+    } catch (error) {
+      blocked.push({ file: 'workspace', reason: error.message });
+    }
+  }
+
+  if (needStaged) {
+    try {
+      const entries = getStagedEntries(args.root);
+      stats.staged_files = entries.length;
+      for (const entry of entries) {
+        if (entry.status.startsWith('D')) continue;
+        const buffer = readStagedFile(args.root, entry.path);
+        scanOne(entry.path, () => buffer);
+      }
+      const check = stagedDiffCheck(args.root);
+      commands.push(check);
+      if (!check.passed) blocked.push({ file: 'staged-diff', reason: 'git diff --cached --check failed' });
+    } catch (error) {
+      blocked.push({ file: 'staged', reason: error.message });
+    }
+  }
+
+  if (needHistory) {
+    if (args.mode === 'history') {
+      try {
+        scannedCommits = Number(gitText(args.root, ['rev-list', '--all', '--count']));
+      } catch (error) {
+        blocked.push({ file: 'history', reason: error.message });
+      }
+    }
+    const gl = runGitleaks(args.root, args.mode, args.range, commands);
+    findings.push(...gl.findings);
+    blocked.push(...gl.blocked);
+  }
+
+  if (args.mode === 'staged') {
+    const gl = runGitleaks(args.root, 'staged', null, commands);
+    findings.push(...gl.findings);
+    blocked.push(...gl.blocked);
+  }
+
+  const report = buildReport({
+    mode: args.mode,
+    started_at: startedAt,
+    git_head: head,
+    branch,
+    scanned_files: scannedFiles,
+    scanned_commits: scannedCommits,
+    commands,
+    findings: dedupeFindings(findings),
+    blocked,
+    unverified,
+    stats,
+  });
+
+  const { mdPath } = writeReports(report, args.output);
+  if (!args.quiet) {
+    process.stdout.write(`${report.status} mode=${report.mode} files=${scannedFiles} findings=${report.findings.length} blocked=${blocked.length} report=${mdPath}\n`);
+  }
+  process.exit(exitCodeForStatus(report.status));
+}
+
+main().catch((error) => {
+  process.stderr.write(`BLOCKED scanner failed: ${error.message}\n`);
+  process.exit(2);
+});

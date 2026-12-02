@@ -1,14 +1,9 @@
 #!/bin/sh
-# 本地钩子路由。
-#
-# main-only 分支策略要求 core.hooksPath=.githooks，但身份守卫与设计令牌、
-# LobeHub 图标、版权头门禁都由 web/scripts/setup-git-hooks.mjs 安装在
-# .git/hooks/pre-commit。设置 hooksPath 后 git 只看 .githooks，导致这些门禁
-# 全部变成死代码（历史踩坑：设计令牌门禁「装了却从不生效」）。
-#
-# 这里显式把控制权交回真正的 pre-commit；不复制任何门禁逻辑，避免两处漂移。
-# 没有安装规范钩子时（例如尚未 bun install）直接放行，CI 门禁仍会拦截。
-if [ -x .git/hooks/pre-commit ]; then
-  exec .git/hooks/pre-commit "$@"
+# Git 提交安全门禁：先扫描暂存区，再交回仓库既有 pre-commit 门禁链。
+set -u
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 2
+node "$ROOT/scripts/git-security/hooks.mjs" pre-commit "$@" || exit $?
+if [ -x "$ROOT/.git/hooks/pre-commit" ]; then
+  exec "$ROOT/.git/hooks/pre-commit" "$@"
 fi
 exit 0

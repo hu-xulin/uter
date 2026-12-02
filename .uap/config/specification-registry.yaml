@@ -300,3 +300,14 @@ specifications:
     executor: quality.qe_validation
     validator: quality.qe_validation_integrity
     dependencies: [UAP-05-004, UAP-05-005, UAP-05-006, UAP-00-004]
+
+  # ---- Phase 9: Git submission security governance ----
+  # The registration shell was merged into the single authoritative policy body;
+  # this entry points at that file so the rule has exactly one definition.
+  - id: UAP-10-001
+    file: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
+    domain: security
+    criticality: P0
+    executor: security.git_submission
+    validator: security.git_submission_integrity
+    dependencies: [UAP-00-003, UAP-00-004, UAP-06-001, UAP-08-001]

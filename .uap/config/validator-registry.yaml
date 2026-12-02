@@ -178,6 +178,12 @@ validators:
     implementation: .uap/validators/evolution/index.mjs
     checks: [change_impact, regression, rollback]
 
+  # ---- Phase 9: real scanners, no fabricated PASS ----
+  - id: security.git_submission_integrity
+    target: UAP-10-001
+    implementation: .uap/validators/security/git-submission.mjs
+    checks: [formal_assets_not_ignored, staged_secret_scan_real_exit]
+
 validation_policy:
   fail_if_validator_missing: true
   fail_if_validator_not_executable: true

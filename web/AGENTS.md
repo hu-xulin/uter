@@ -2,6 +2,8 @@
 
 本文档定义前端项目的开发规范与最佳实践，供开发与 AI 助手共同遵循。具体依赖与脚本以 `package.json` 为准。
 
+**Git 提交安全（P0）：** 在执行任何 `git add`、`git commit`、`git push`、GitHub API 写入或自动同步前，必须先读取并遵循 `.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md`（UAP-10-001）；禁止使用 `--no-verify`、强制推送或修改 ignore 规则绕过门禁。前端视觉基线、`.auth/` 与锁文件的具体边界见该文件及 `web/.gitignore`。
+
 ---
 
 ## 一、项目概览

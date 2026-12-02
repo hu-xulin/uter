@@ -179,6 +179,19 @@ workflows:
       - generate_trend_report
     acceptance: trend_report_with_real_execution_evidence
 
+  # ---- Phase 9: Git submission security gate ----
+  - id: uap-git-submission-security
+    name: Git Submission Security
+    implementation: .uap/workflows/index.mjs
+    steps:
+      - verify_submission_policy_referenced_by_agents
+      - check_formal_assets_not_ignored
+      - scan_workspace_secrets_and_forbidden_artifacts
+      - scan_full_git_history
+      - verify_remote_workflow_gate_present
+      - persist_redacted_evidence
+    acceptance: submission_security_verified_with_real_exit_codes
+
 execution:
   persist_after_each_step: true
   resume_on_interruption: true

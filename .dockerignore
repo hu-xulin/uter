@@ -76,3 +76,30 @@ Makefile
 
 # --- 最终镜像要 COPY 的许可证文件（*.md 会误伤，显式放行）---
 !THIRD-PARTY-LICENSES.md
+
+# --- Git 提交安全：凭据、密钥容器与运行数据不得进入构建上下文 ---
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+credentials.json
+service-account.json
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.dump
+*.backup
+*.log
+*.log.*
+*.tmp
+*.swp
+Thumbs.db

@@ -105,3 +105,50 @@ um-login.yaml
 test-results/
 playwright-report/
 blob-report/
+
+# Git 提交安全：真实环境文件与密钥容器。模板必须显式放行。
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+credentials.json
+service-account.json
+
+# Git 提交安全：数据库变体、备份、日志与临时文件。
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.dump
+*.backup
+*.log
+*.log.*
+*.tmp
+*.swp
+Thumbs.db
+
+# UAP 运行时产物：可清理、可重建，绝不进入 Git。
+# 正式证据（acceptance / release / security）在 .uap/evidence/，受保护、不可自动清理；
+# 普通命令证据写入按 execution 滚动的 runtime-evidence，由 `uap hygiene --prune` 清理。
+.uap/state/runtime-evidence/
+.uap/state/repair-ledger/
+.uap/state/repair-sandbox/
+.uap/state/repair-tasks/
+.uap/state/fingerprint-probe-*
+.uap/state/*.tmp
+# 历史验收批次中的日志与旧报告副本（决策结论保留，过程日志不入库）。
+.uap/state/acceptance-*/logs/
+.uap/state/acceptance-*/reports-before/
+
+# 多 AI 并行开发隔离产物：会话工作区、跨会话调度状态、测试运行目录。
+# 这些都是可重建的运行时数据，绝不进入 Git；删除前必须先检查未提交修改。
+.ai-worktrees/
+.ai-shared/
+.ai-test-runs/

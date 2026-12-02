@@ -99,6 +99,29 @@ if (!root) {
   process.exit(0)
 }
 
+function configuredHooksPath() {
+  try {
+    return execFileSync('git', ['config', '--get', 'core.hooksPath'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return null
+  }
+}
+
+const hooksPath = configuredHooksPath()
+if (!hooksPath) {
+  execFileSync('git', ['config', 'core.hooksPath', '.githooks'], {
+    cwd: root,
+    stdio: 'ignore',
+  })
+  console.log('✓ 已启用仓库托管 hooksPath=.githooks。')
+} else if (hooksPath !== '.githooks') {
+  console.log(`· 保留已有 core.hooksPath=${hooksPath}，未覆盖本地配置；请确认该目录已接入仓库安全钩子。`)
+}
+
 const hookPath = join(root, '.git', 'hooks', 'pre-commit')
 const gates = GATES.map((gate) => ({
   ...gate,

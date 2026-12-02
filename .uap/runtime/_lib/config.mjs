@@ -33,7 +33,10 @@ export const UAP_BASELINE = Object.freeze({
    * This value MUST equal the requirement count derived from the registered
    * spec files; phase2-requirement-verification.test.mjs locks that invariant.
    */
-  current: Object.freeze({ specifications: 35, agents: 16, workflows: 11, validators: 35, requirements: 598, configs: 7 }),
+  // 2026-12-03: Phase 9 adds UAP-10-001, its validator and its workflow.
+  // Requirements stay at 598: UAP-10-001 uses bullet-form controls and does not
+  // add numbered REQ/ACC items, so the registered-spec derivation is unchanged.
+  current: Object.freeze({ specifications: 36, agents: 16, workflows: 12, validators: 36, requirements: 598, configs: 7 }),
 });
 
 export const REQUIRED_SPEC_SECTIONS = Object.freeze([
@@ -144,7 +147,7 @@ export function registryIntegrity(configs = loadAllConfigs()) {
   const specs = registry.specifications || [];
   const ids = specs.map((s) => s.id);
 
-  // 2. UAP 1.1.0: 32 original + 3 UAP-QE quality specs = 35 unique IDs.
+  // 2. UAP 1.1.0 + Phase 9: 32 original + 3 UAP-QE quality specs + 1 git-submission spec = 36 unique IDs.
   const expectedSpecs = UAP_BASELINE.current.specifications;
   add('registry.config_count', CONFIG_NAMES.length === UAP_BASELINE.current.configs,
     `machine configs = ${CONFIG_NAMES.length} (expected ${UAP_BASELINE.current.configs})`);
@@ -262,7 +265,7 @@ export function registryIntegrity(configs = loadAllConfigs()) {
   add('policy.enforcement', (configs['permission-policy'].enforcement || {}).fail_closed === true,
     `enforcement.fail_closed=${(configs['permission-policy'].enforcement || {}).fail_closed}`);
 
-  // 9. Workflow registry: 7 original + 4 UAP-QE workflows = 11 unique workflows.
+  // 9. Workflow registry: 7 original + 4 UAP-QE + 1 Phase 9 git-submission workflow = 12 unique workflows.
   const workflows = configs['workflow-registry'].workflows || [];
   const expectedWorkflows = UAP_BASELINE.current.workflows;
   add('registry.workflow_count', workflows.length === expectedWorkflows, `workflows = ${workflows.length} (expected ${expectedWorkflows})`);

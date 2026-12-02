@@ -1,0 +1,9 @@
+#!/bin/sh
+# Git 推送安全门禁：扫描本次推送提交区间，再交回仓库既有 pre-push 门禁链。
+set -u
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 2
+node "$ROOT/scripts/git-security/hooks.mjs" pre-push "$@" || exit $?
+if [ -x "$ROOT/.git/hooks/pre-push" ]; then
+  exec "$ROOT/.git/hooks/pre-push" "$@"
+fi
+exit 0

@@ -10,6 +10,7 @@ agents:
     permissions: [project_read, task_create, task_dispatch, evidence_write]
     tools: [task_engine, state_machine, evidence_engine]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-product-agent
     name: Product Engineering Agent
@@ -18,6 +19,7 @@ agents:
     permissions: [project_read, product_write, evidence_write]
     tools: [product_engine, requirement_registry]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-architecture-agent
     name: Architecture Agent
@@ -26,6 +28,7 @@ agents:
     permissions: [project_read, architecture_write, evidence_write]
     tools: [architecture_engine, dependency_analyzer]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-development-agent
     name: Development Agent
@@ -34,6 +37,7 @@ agents:
     permissions: [project_read, project_write, local_command, evidence_write]
     tools: [development_engine, test_engine]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-review-agent
     name: Code Review Agent
@@ -42,6 +46,7 @@ agents:
     permissions: [project_read, evidence_write]
     tools: [review_engine, security_scanner]
     output_schema: review-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-test-agent
     name: Testing Agent
@@ -50,6 +55,7 @@ agents:
     permissions: [project_read, local_command, test_environment, evidence_write]
     tools: [test_engine, coverage_engine]
     output_schema: test-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-repair-agent
     name: Auto Repair Agent
@@ -58,6 +64,7 @@ agents:
     permissions: [project_read, project_write, local_command, evidence_write]
     tools: [repair_engine, test_engine]
     output_schema: repair-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-security-agent
     name: Security Agent
@@ -66,6 +73,7 @@ agents:
     permissions: [project_read, local_command, evidence_write]
     tools: [security_engine, dependency_scanner]
     output_schema: security-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-cross-platform-agent
     name: Cross Platform Agent
@@ -74,6 +82,7 @@ agents:
     permissions: [project_read, project_write, local_command, evidence_write]
     tools: [cross_platform_engine, browser_test_adapter]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-delivery-agent
     name: Delivery Agent
@@ -82,6 +91,7 @@ agents:
     permissions: [project_read, local_command, test_environment, evidence_write]
     tools: [delivery_engine, build_adapter]
     output_schema: delivery-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   - id: uap-knowledge-agent
     name: Knowledge Agent
@@ -90,6 +100,7 @@ agents:
     permissions: [project_read, knowledge_write, evidence_write]
     tools: [knowledge_engine, traceability_engine]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
 
   # ---- UAP-QE test agents (UAP 1.1.0); independence boundaries are enforced ----
   - id: uap-qe-designer-agent
@@ -99,6 +110,7 @@ agents:
     permissions: [project_read, evidence_write]
     tools: [qe_engine, requirement_registry]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
     constraints: [no_implementation_source_for_expectations, no_project_write]
 
   - id: uap-qe-executor-agent
@@ -108,6 +120,7 @@ agents:
     permissions: [project_read, local_command, test_environment, evidence_write]
     tools: [qe_engine, test_engine]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
     constraints: [isolated_environment_only, real_funding_denied]
 
   - id: uap-qe-hunter-agent
@@ -117,6 +130,7 @@ agents:
     permissions: [project_read, local_command, test_environment, evidence_write]
     tools: [qe_engine, security_scanner]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
     constraints: [isolated_environment_only, preserve_failures]
 
   - id: uap-qe-regression-agent
@@ -126,6 +140,7 @@ agents:
     permissions: [project_read, local_command, test_environment, evidence_write]
     tools: [qe_engine, test_engine]
     output_schema: agent-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
     constraints: [no_test_deletion, no_assertion_weakening]
 
   - id: uap-qe-validator-agent
@@ -135,6 +150,7 @@ agents:
     permissions: [project_read, evidence_write]
     tools: [qe_validator, evidence_engine]
     output_schema: validator-result
+    submission_policy: .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
     constraints: [no_project_write, no_inherit_developer_pass]
 
 defaults:

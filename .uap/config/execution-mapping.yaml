@@ -50,6 +50,7 @@ engines:
     application: .uap/engines/security
     financial_integrity: .uap/engines/security
     reliability: .uap/engines/security
+    git_submission: .uap/engines/security
 
   cross_platform:
     web: .uap/engines/cross-platform
@@ -96,6 +97,7 @@ executor_entries:
   security.application: .uap/engines/security/index.mjs
   security.financial_integrity: .uap/engines/security/index.mjs
   security.reliability: .uap/engines/security/index.mjs
+  security.git_submission: .uap/engines/security/index.mjs
   cross_platform.web: .uap/engines/cross-platform/index.mjs
   cross_platform.h5: .uap/engines/cross-platform/index.mjs
   cross_platform.consistency: .uap/engines/cross-platform/index.mjs

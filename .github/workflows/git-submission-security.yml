@@ -1,0 +1,71 @@
+name: Git Submission Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: git-submission-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  git-submission-security:
+    name: Workspace, staged-equivalent, history and artifact hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install pinned gitleaks
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Verify pinned scanner files exist
+        run: |
+          test -x scripts/git-security/scan.mjs
+          test -x scripts/git-security/hooks.mjs
+          test -f .quality/gitleaks.toml
+          test -f .uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md
+
+      - name: Check formal assets are not ignored
+        run: node scripts/git-security/check-formal-assets.mjs
+
+      - name: Scan workspace files and archives
+        run: node scripts/git-security/scan.mjs --mode=workspace --output=.uap/reports/git-compliance
+
+      - name: Scan full Git history
+        run: node scripts/git-security/scan.mjs --mode=history --output=.uap/reports/git-compliance
+
+      - name: Upload security scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4.6.2
+        with:
+          name: git-submission-security-reports
+          path: |
+            .uap/reports/git-compliance/scan-results.json
+            .uap/reports/git-compliance/secret-scan-report.md
+          retention-days: 30
+          if-no-files-found: warn

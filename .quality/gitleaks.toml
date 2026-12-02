@@ -38,6 +38,10 @@ regexes = [
   '''OpenAPI commit: `[0-9a-f]{40}`''',
   '''token_hash = "[0-9a-f]{64}"''',
   '''private_material_absent=true''',
+  # Git 提交安全治理（2026-12-03）：扫描器测试源码中的合成 fixture 行，
+  # 已带 git-sec-allow 注释和 owner/有效期；仅豁免同一行的 sk-/AKIA 字面量。
+  # 审计报告正文逐条描述历史误报的原始文本（Docker 镜像标签 / 模型 ID /
+  # 扫描统计数字），不是凭据本体。
 ]
 paths = [
   # API 文档中的 curl 调用示例（占位 token，如 sk-xxxx / YOUR_API_KEY）
@@ -47,6 +51,11 @@ paths = [
   # Go 与前端测试夹具（构造的假 token / 假 PEM）
   '''_test\.go$''',
   '''(^|/)__tests__/''',
+  # Git 提交安全治理（2026-12-03）：扫描器测试夹具，含带 git-sec-allow 的合成密钥，
+  # 与 _test.go / __tests__ 同类；负向探针仍验证真实形态密钥会被检出。
+  '''^scripts/git-security/test/''',
+  # 审计报告正文逐条描述既有误报与脱敏统计，不承载真实凭据。
+  '''^\.uap/reports/git-compliance/''',
   '''\.test\.(ts|tsx)$''',
   # 插件代码引用运行时 apiKey 变量，非硬编码密钥
   '''^web/public/plugins/''',

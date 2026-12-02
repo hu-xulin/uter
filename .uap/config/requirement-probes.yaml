@@ -26,8 +26,10 @@ policy:
   empty_evidence_files: forbidden
 
 # The 13 mandated execution batches. `specs` are the repo's OWN registered
-# specification IDs (definitions are not renamed). Every one of the 35 specs
-# appears in exactly one batch so all 598 requirements are covered.
+# specification IDs (definitions are not renamed). Every one of the 36 specs
+# appears in exactly one batch so all 598 requirements are covered (UAP-10-001
+# is a Phase 9 governance spec with bullet-form controls, adding no numbered
+# REQ/ACC items).
 batches:
   - id: uap_foundation
     name: UAP Foundation
@@ -71,7 +73,7 @@ batches:
     probes: [runtime.uap-tests, runtime.validators, runtime.repair, go.refund-integrity, go.payment-sandbox, web.unit, card.visual, card.security]
   - id: security_and_reliability
     name: Security & Reliability
-    specs: [UAP-06-001, UAP-06-002, UAP-06-003]
+    specs: [UAP-06-001, UAP-06-002, UAP-06-003, UAP-10-001]
     probes: [reg.policy, policy.runtime-deny, security.secret-scan, go.payment-security, go.refund-integrity, go.db-integration, card.security, card.payment-sandbox, runtime.release-deny]
   - id: devops_and_delivery
     name: DevOps & Delivery
