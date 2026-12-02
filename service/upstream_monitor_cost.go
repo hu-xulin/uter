@@ -23,6 +23,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/uter-ai/uter/model"
 )
 
 // Probe cost ceilings (USD) for a single model in a single monitor run.
@@ -120,6 +122,40 @@ type monitorProbePrice struct {
 	inputUSDPerToken  float64
 	outputUSDPerToken float64
 	perCallUSD        float64
+	// zeroCost is true only for an operator-confirmed zero purchase price.
+	// It is a cost fact for this channel, never an official reference price,
+	// so it may relax the unknown-price token cap but must never be shown as
+	// a verified charge basis.
+	zeroCost bool
+}
+
+// monitorProbePurchasePrice reads the channel's confirmed purchase contract.
+// A zero-cost record (explicitly verified by the operator) lets a probe use
+// the normal output budget: the "unknown price" 4-token cap exists to bound
+// spend on a possibly expensive model, which does not apply when the channel
+// owner has confirmed the model is free. Every other state - missing row,
+// unverified contract, non-zero or partial price - stays fail-closed and
+// returns false so the caller keeps the historical guard.
+func monitorProbePurchasePrice(channelID int, modelName string) (monitorProbePrice, bool) {
+	if channelID <= 0 || strings.TrimSpace(modelName) == "" || model.DB == nil {
+		return monitorProbePrice{}, false
+	}
+	row, err := model.GetChannelModelPricing(channelID, modelName)
+	if err != nil || row == nil {
+		return monitorProbePrice{}, false
+	}
+	cost := model.ParseChannelPurchaseCost(row.PurchasePricing)
+	if cost == nil || !cost.Verified {
+		return monitorProbePrice{}, false
+	}
+	pricing := cost.Pricing
+	if pricing.InputUSDPerMillion == nil || pricing.OutputUSDPerMillion == nil {
+		return monitorProbePrice{}, false
+	}
+	if pricing.InputUSDPerMillion.Decimal().IsZero() && pricing.OutputUSDPerMillion.Decimal().IsZero() {
+		return monitorProbePrice{zeroCost: true}, true
+	}
+	return monitorProbePrice{}, false
 }
 
 // monitorProbeDateSuffixRE strips dated checkpoints (e.g. -2026-04-25, -0813)
@@ -243,6 +279,14 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 		return 0, false
 	}
 	price, known, incomplete := monitorProbePriceForModel(cfg.Model)
+	// 渠道运营确认的零采购价优先于「未知官方价」：它不是官方价，不参与
+	// 价格展示或对账，只是证明本次探针不会产生费用，因此可以解除 4 token 上限。
+	if !known {
+		purchasePrice, purchaseKnown := monitorProbePurchasePrice(cfg.ChannelID, cfg.Model)
+		if purchaseKnown && purchasePrice.zeroCost {
+			return requested, true
+		}
+	}
 	auth := cfg.CostAuthorization
 	// 有价格条目但维度残缺时不可信：无法确定 output 成本，禁止作为预算依据。
 	// 这与"完全没有价格"不同——后者仅被压缩到最小预算，不会被伪造维度。

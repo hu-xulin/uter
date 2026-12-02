@@ -29,7 +29,7 @@ type UpstreamMonitorTask struct {
 	Model               string `json:"model" gorm:"type:varchar(256);not null"`
 	Models              string `json:"models" gorm:"type:text"`
 	Protocol            string `json:"protocol" gorm:"type:varchar(32);not null"`
-	CheckIntervalMinute int    `json:"check_interval_minute" gorm:"not null;default:30"`
+	CheckIntervalMinute int    `json:"check_interval_minute" gorm:"not null;default:43200"`
 	ProbeDepth          string `json:"probe_depth" gorm:"type:varchar(32);not null;default:standard"`
 	Enabled             bool   `json:"enabled" gorm:"not null"`
 	Status              string `json:"status" gorm:"type:varchar(32);not null;default:unknown"`

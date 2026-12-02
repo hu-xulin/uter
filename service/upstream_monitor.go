@@ -327,14 +327,20 @@ func upstreamComputeThroughput(chat *upstreamChatResponse) (float64, float64) {
 	return math.Round(tpot*10) / 10, math.Round(tps*10) / 10
 }
 
-// upstreamEstimateTokens is a deliberately conservative heuristic: CJK glyphs
-// cost roughly 0.6 token each, other runes roughly 0.25. It is only used to
-// detect gross inflation (>2.5x), never as a billing source of truth.
+// upstreamEstimateTokens estimates the token count of visible probe text.
+// Calibrated 2026-12-02 against tiktoken cl100k_base (the only tokenizer
+// vendored in this module): CJK glyphs cost ~1.0-1.25 token each and Latin
+// runes ~0.23. The old 0.6/CJK coefficient under-counted Chinese by ~2x,
+// which produced false "token inflation" findings (e.g. an honest 83-token
+// Claude answer estimated at 47 -> ratio 1.77, deducted 41 billing points)
+// and under-priced input cost in probePromptBudget. 1.0 is the conservative
+// lower bound of the measured CJK range; it is still only an inflation
+// heuristic, never a billing source of truth.
 func upstreamEstimateTokens(text string) int {
 	tokens := 0.0
 	for _, r := range text {
 		if r > 0x2E80 {
-			tokens += 0.6
+			tokens += 1.0
 		} else {
 			tokens += 0.25
 		}

@@ -135,7 +135,8 @@ func RunAndPersistUpstreamMonitorScoped(ctx context.Context, task *model.Upstrea
 
 	// The through-Uter billing leg is optional and fail-closed: without a
 	// configured probe token the report is static-only and says so explicitly.
-	uterBase, uterToken := UpstreamBillingProbeCredentials()
+	// 按渠道取用户配置的探针令牌：一个渠道一个密钥，探测时调用对应渠道的密钥。
+	uterBase, uterToken := UpstreamBillingProbeCredentialsForChannel(task.ChannelId)
 	baseCfg := UpstreamProbeConfig{
 		BaseURL:           endpoint.BaseURL,
 		APIKey:            endpoint.APIKey,
@@ -154,6 +155,9 @@ func RunAndPersistUpstreamMonitorScoped(ctx context.Context, task *model.Upstrea
 		result *UpstreamMonitorResult
 	}
 	probes := make([]modelProbe, len(models))
+	// 已由真实计费日志证实的替换模型不进入探针阶段：直接给出 fail-closed 结果，
+	// 既避免调用另一个模型造成误判，也避免无意义消耗 token。
+	substituted := observedSubstitutionMap(task.ChannelId)
 	sem := make(chan struct{}, probeConcurrencyForTask(task))
 	var wg sync.WaitGroup
 	for i, modelName := range models {
@@ -162,6 +166,13 @@ func RunAndPersistUpstreamMonitorScoped(ctx context.Context, task *model.Upstrea
 		go func(index int, name string) {
 			defer wg.Done()
 			defer func() { <-sem }()
+			if returned, ok := substituted[name]; ok {
+				probes[index] = modelProbe{
+					model:  name,
+					result: substitutedMonitorResult(name, returned),
+				}
+				return
+			}
 			cfg := baseCfg
 			cfg.Model = name
 			// Direct probes must use the upstream model id; the through-Uter

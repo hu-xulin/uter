@@ -81,6 +81,64 @@ func TestShouldAutoMonitorChannel(t *testing.T) {
 	assert.False(t, ShouldAutoMonitorChannel(noKey))
 }
 
+// TestShouldListProbeChannel guards the visibility rule shared by the billing
+// probe token card and the monitor task form: drafts and internal channels are
+// never shown, while a live channel with a stale draft flag stays visible.
+func TestShouldListProbeChannel(t *testing.T) {
+	draftSetting, err := common.Marshal(dto.ChannelOtherSettings{Draft: true})
+	require.NoError(t, err)
+
+	cases := []struct {
+		name     string
+		channel  *model.Channel
+		wantList bool
+	}{
+		{
+			name:     "published normal channel",
+			channel:  newSyncChannel(1, "normal", "default", "https://x.example.com", "m1", ""),
+			wantList: true,
+		},
+		{
+			name: "unpublished draft hidden",
+			channel: func() *model.Channel {
+				c := newSyncChannel(2, "draft", "default", "https://x.example.com", "m1", string(draftSetting))
+				c.Status = 0
+				return c
+			}(),
+			wantList: false,
+		},
+		{
+			name: "published with stale draft flag visible",
+			channel: func() *model.Channel {
+				c := newSyncChannel(3, "stale", "default", "https://x.example.com", "m1", string(draftSetting))
+				c.Status = common.ChannelStatusEnabled
+				return c
+			}(),
+			wantList: true,
+		},
+		{
+			name:     "internal group hidden",
+			channel:  newSyncChannel(4, "internal", "internal", "https://x.example.com", "m1", ""),
+			wantList: false,
+		},
+		{
+			name:     "internal token in group list hidden",
+			channel:  newSyncChannel(5, "mixed", " default, INTERNAL ", "https://x.example.com", "m1", ""),
+			wantList: false,
+		},
+		{
+			name:     "nil channel hidden",
+			channel:  nil,
+			wantList: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.wantList, ShouldListProbeChannel(tc.channel))
+		})
+	}
+}
+
 func TestSyncChannelMonitorCreateAndUpdate(t *testing.T) {
 	db := setupSyncTestDB(t)
 	channel := newSyncChannel(10, "Claude", "default", "https://api.example.com/v1/", "claude-3, claude-3, sonnet", "")

@@ -30,7 +30,7 @@ type upstreamMonitorTaskRequest struct {
 	Model               string   `json:"model" binding:"omitempty,max=256"`
 	Models              []string `json:"models"`
 	Protocol            string   `json:"protocol" binding:"required,oneof=openai anthropic"`
-	CheckIntervalMinute int      `json:"check_interval_minute" binding:"required,min=1,max=10080"`
+	CheckIntervalMinute int      `json:"check_interval_minute" binding:"required,min=1,max=525600"`
 	ProbeDepth          string   `json:"probe_depth" binding:"omitempty,oneof=quick standard full"`
 	Enabled             *bool    `json:"enabled"`
 }
@@ -169,6 +169,9 @@ func upstreamProtocolForChannel(channelType int) string {
 
 // GetUpstreamMonitorChannels lists channels available for monitoring. Only
 // display-safe fields are returned: API keys are masked and never plaintext.
+// Unpublished drafts and internal channels are hidden via the shared
+// service.ShouldListProbeChannel rule, so they never appear in the billing
+// probe token picker or the monitor task form (single source of truth).
 func GetUpstreamMonitorChannels(c *gin.Context) {
 	// selectAll loads the key column so it can be masked for display; no
 	// plaintext key is ever written to the response.
@@ -179,6 +182,9 @@ func GetUpstreamMonitorChannels(c *gin.Context) {
 	}
 	items := make([]gin.H, 0, len(channels))
 	for _, channel := range channels {
+		if !service.ShouldListProbeChannel(channel) {
+			continue
+		}
 		keys := channel.GetKeys()
 		masked := make([]string, 0, len(keys))
 		for _, key := range keys {

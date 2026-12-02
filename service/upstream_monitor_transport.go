@@ -84,6 +84,24 @@ func upstreamModelsEndpoint(cfg UpstreamProbeConfig) (string, error) {
 	return upstreamAPIBase(base) + "/models", nil
 }
 
+// setConfiguredAPIKeyHeader is the ONLY place where a monitor request picks up
+// the upstream credential. It refuses anything that is not an operator-configured
+// key (see upstream_monitor_secret_guard.go), so a generated/placeholder/masked
+// value can never be sent. Every request path must go through this function.
+func setConfiguredAPIKeyHeader(req *http.Request, cfg UpstreamProbeConfig) error {
+	key, err := configuredMonitorSecret(cfg.APIKey, "configured upstream API key")
+	if err != nil {
+		return err
+	}
+	if cfg.Protocol == UpstreamProtocolAnthropic {
+		req.Header.Set("x-api-key", key)
+		req.Header.Set("anthropic-version", "2023-06-01")
+	} else {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	return nil
+}
+
 func upstreamNewRequest(ctx context.Context, cfg UpstreamProbeConfig, url string, body any) (*http.Request, error) {
 	payload, err := common.Marshal(body)
 	if err != nil {
@@ -94,11 +112,8 @@ func upstreamNewRequest(ctx context.Context, cfg UpstreamProbeConfig, url string
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if cfg.Protocol == UpstreamProtocolAnthropic {
-		req.Header.Set("x-api-key", cfg.APIKey)
-		req.Header.Set("anthropic-version", "2023-06-01")
-	} else {
-		req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
+	if err := setConfiguredAPIKeyHeader(req, cfg); err != nil {
+		return nil, err
 	}
 	return req, nil
 }
@@ -432,11 +447,8 @@ func upstreamFetchModels(ctx context.Context, cfg UpstreamProbeConfig) ([]string
 	if err != nil {
 		return nil, err
 	}
-	if cfg.Protocol == UpstreamProtocolAnthropic {
-		req.Header.Set("x-api-key", cfg.APIKey)
-		req.Header.Set("anthropic-version", "2023-06-01")
-	} else {
-		req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
+	if err := setConfiguredAPIKeyHeader(req, cfg); err != nil {
+		return nil, err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -584,11 +596,8 @@ func upstreamGetRaw(ctx context.Context, cfg UpstreamProbeConfig, url string) (i
 	if err != nil {
 		return 0, nil, err
 	}
-	if cfg.Protocol == UpstreamProtocolAnthropic {
-		req.Header.Set("x-api-key", cfg.APIKey)
-		req.Header.Set("anthropic-version", "2023-06-01")
-	} else {
-		req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
+	if err := setConfiguredAPIKeyHeader(req, cfg); err != nil {
+		return 0, nil, err
 	}
 	client, err := upstreamHTTPClient(cfg)
 	if err != nil {
@@ -641,9 +650,11 @@ func pinnedUterProbeToken(token string, channelID int) (string, error) {
 	if channelID <= 0 {
 		return "", fmt.Errorf("probe channel id must be positive for a pinned through-Uter request")
 	}
-	trimmed := strings.TrimSpace(token)
-	if trimmed == "" {
-		return "", fmt.Errorf("probe token is empty")
+	// 用户红线：账单腿只能用用户手动配置并解密出的密钥；pin 派生必须基于它，
+	// 绝不允许代码凭空构造一个 token 来调用网关。
+	trimmed, err := configuredMonitorSecret(token, "configured Uter probe token")
+	if err != nil {
+		return "", err
 	}
 	key := strings.TrimPrefix(trimmed, "sk-")
 	key = strings.TrimSpace(key)
@@ -664,16 +675,34 @@ func pinnedUterProbeToken(token string, channelID int) (string, error) {
 // The request is pinned to cfg.ChannelID and uses cfg.Model (the platform alias
 // under test), never the upstream model id and never a gateway-selected channel.
 // The token is used only in memory and never logged.
+// throughUterBases splits the configured base URL(s). Multiple bases are
+// comma-separated and tried in order, e.g. "https://uter.ai,http://localhost:3000".
+// This lets one monitor task work both in production (public DNS) and on a
+// development host where the public name cannot resolve. A blank entry is
+// ignored; a single value keeps the historical behaviour exactly.
+func throughUterBases(raw string) []string {
+	bases := make([]string, 0, 2)
+	seen := map[string]bool{}
+	for _, part := range strings.Split(raw, ",") {
+		base := strings.TrimRight(strings.TrimSpace(part), "/")
+		if base == "" || seen[base] {
+			continue
+		}
+		seen[base] = true
+		bases = append(bases, base)
+	}
+	return bases
+}
+
 func throughUterChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string) (status int, body []byte, requestID string, err error) {
-	base := strings.TrimRight(strings.TrimSpace(cfg.UterBaseURL), "/")
-	if base == "" || strings.TrimSpace(cfg.UterToken) == "" {
+	bases := throughUterBases(cfg.UterBaseURL)
+	if len(bases) == 0 || strings.TrimSpace(cfg.UterToken) == "" {
 		return 0, nil, "", fmt.Errorf("uter base url or token is empty")
 	}
 	pinnedToken, err := pinnedUterProbeToken(cfg.UterToken, cfg.ChannelID)
 	if err != nil {
 		return 0, nil, "", err
 	}
-	endpoint := strings.TrimSuffix(base, "/v1") + "/v1/chat/completions"
 	payload := openAIChatRequest{
 		Model:       cfg.Model,
 		Messages:    []upstreamMsg{{Role: "user", Content: prompt}},
@@ -689,24 +718,39 @@ func throughUterChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string
 	if err != nil {
 		return 0, nil, "", err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(encoded))
-	if err != nil {
-		return 0, nil, "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+pinnedToken)
 	client, err := upstreamHTTPClient(cfg)
 	if err != nil {
 		return 0, nil, "", err
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, nil, "", err
+
+	var lastErr error
+	for _, base := range bases {
+		endpoint := strings.TrimSuffix(base, "/v1") + "/v1/chat/completions"
+		req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(encoded))
+		if reqErr != nil {
+			lastErr = reqErr
+			continue
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+pinnedToken)
+		resp, doErr := client.Do(req)
+		if doErr != nil {
+			// Transport-level failure (DNS/connection refused): the next
+			// candidate may still be reachable. A real HTTP response is never
+			// retried on another base - 4xx/5xx is a server verdict, not a
+			// routing failure, and must be reported as-is.
+			lastErr = doErr
+			continue
+		}
+		requestID = resp.Header.Get(common.RequestIdKey)
+		limited, readErr := io.ReadAll(io.LimitReader(resp.Body, upstreamMaxProbeBody))
+		resp.Body.Close()
+		return resp.StatusCode, limited, requestID, readErr
 	}
-	defer resp.Body.Close()
-	requestID = resp.Header.Get(common.RequestIdKey)
-	limited, readErr := io.ReadAll(io.LimitReader(resp.Body, upstreamMaxProbeBody))
-	return resp.StatusCode, limited, requestID, readErr
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no usable Uter base url")
+	}
+	return 0, nil, "", lastErr
 }
 
 // parseChatUsage extracts token counts from a non-streaming chat response body.

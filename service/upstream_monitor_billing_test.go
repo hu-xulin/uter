@@ -185,3 +185,55 @@ func TestReconcileBillingDetectsMismatch(t *testing.T) {
 	assert.Equal(t, 350, recon.TheoreticalQuota)
 	assert.Equal(t, 700, recon.UterActualQuota)
 }
+
+// 对账否决闸门：金额算对了也不能把替身模型当成卖出去的模型确认收款。
+// 覆盖输入空间：无替换(no-op)、日期别名(no-op)、跨型号替换(降级)、已失败的对账(仍保持降级)。
+func TestRejectSubstitutedModelFailClosed(t *testing.T) {
+	matched := BillingReconciliation{
+		Mode:   "full_chain",
+		Status: BillingReconMatched,
+		Match:  true,
+		Notes:  "Uter deduction matches quota recomputed from the same request snapshot (5% tolerance)",
+	}
+	cases := []struct {
+		name       string
+		fact       model.ResponseModelFact
+		wantMatch  bool
+		wantStatus string
+		wantNote   string
+	}{
+		{
+			name:      "no substitution keeps the match",
+			fact:      model.ResponseModelFact{RequestedModel: "gpt-6-luna", UpstreamModel: "gpt-6-luna", ReturnedModel: "gpt-6-luna"},
+			wantMatch: true, wantStatus: BillingReconMatched, wantNote: matched.Notes,
+		},
+		{
+			name:      "dated alias keeps the match",
+			fact:      model.ResponseModelFact{RequestedModel: "claude-haiku-4-5", UpstreamModel: "claude-haiku-4-5", ReturnedModel: "claude-haiku-4-5-20251001"},
+			wantMatch: true, wantStatus: BillingReconMatched, wantNote: matched.Notes,
+		},
+		{
+			name:      "empty returned keeps the match",
+			fact:      model.ResponseModelFact{RequestedModel: "gpt-6-luna", UpstreamModel: "gpt-6-luna", ReturnedModel: ""},
+			wantMatch: true, wantStatus: BillingReconMatched, wantNote: matched.Notes,
+		},
+		{
+			name:      "luna served as sol downgrades to unverified",
+			fact:      model.ResponseModelFact{RequestedModel: "gpt-6-luna", UpstreamModel: "gpt-6-luna", ReturnedModel: "gpt-6-sol"},
+			wantMatch: false, wantStatus: BillingReconUnverified, wantNote: "MODEL_SUBSTITUTED",
+		},
+		{
+			name:      "claude 5-5 downgraded to 4-5 downgrades to unverified",
+			fact:      model.ResponseModelFact{RequestedModel: "claude-haiku-5-5", UpstreamModel: "claude-haiku-5-5", ReturnedModel: "claude-haiku-4-5-20251001"},
+			wantMatch: false, wantStatus: BillingReconUnverified, wantNote: "MODEL_SUBSTITUTED",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := rejectSubstitutedModel(matched, tc.fact)
+			assert.Equal(t, tc.wantMatch, got.Match)
+			assert.Equal(t, tc.wantStatus, got.Status)
+			assert.Contains(t, got.Notes, tc.wantNote)
+		})
+	}
+}

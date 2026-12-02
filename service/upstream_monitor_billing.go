@@ -203,6 +203,29 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		recon.Status = BillingReconMismatched
 		recon.Notes = fmt.Sprintf("Uter deduction differs from same-request theoretical quota by %d (investigate)", recon.QuotaDelta)
 	}
+	// 最终否决闸门：金额对得上不等于卖对了模型。若本次真实请求的响应模型
+	// 与请求/上游模型不一致，说明上游交付了替身模型，按原价对账会把替身当成
+	// 用户购买的模型确认收款。这里 fail-closed 降级为 unverified，让运营在
+	// 对账时看到真实差异，而不是拿到一个虚假的 MATCH。
+	if fact, ok := model.GetResponseModelFactByRequest(requestID); ok {
+		recon = rejectSubstitutedModel(recon, fact)
+	}
+	return recon
+}
+
+// rejectSubstitutedModel is the pure final gate for upstream model substitution.
+// It is intentionally side-effect free so every classification can be unit
+// tested without a log database. A compatible observation is a no-op; only a
+// proven substitution downgrades a would-be MATCH to unverified.
+func rejectSubstitutedModel(recon BillingReconciliation, fact model.ResponseModelFact) BillingReconciliation {
+	if !model.ResponseModelSubstituted(fact) {
+		return recon
+	}
+	recon.Status = BillingReconUnverified
+	recon.Match = false
+	recon.Notes = fmt.Sprintf(
+		"MODEL_SUBSTITUTED: upstream returned %q for requested %q (upstream target %q); charge cannot be reconciled as the sold model",
+		fact.ReturnedModel, fact.RequestedModel, fact.UpstreamModel)
 	return recon
 }
 

@@ -33,9 +33,11 @@ const (
 	// automatic monitoring.
 	internalChannelGroup = "internal"
 	// defaultMonitorCheckInterval is the probe cadence for auto-created tasks.
-	// It is a monitor setting (not a channel parameter) so it can be tuned by
-	// the operator without changing the channel.
-	defaultMonitorCheckInterval = 30
+	// 30 days (not 30 minutes): monitoring is opt-in, but if that guard ever
+	// fails open the cadence still prevents repeated paid probes. It is a
+	// monitor setting (not a channel parameter) so it can be tuned by the
+	// operator without changing the channel.
+	defaultMonitorCheckInterval = 30 * 24 * 60
 )
 
 // channelMonitorSyncMu serialises check-then-act across concurrent channel
@@ -67,10 +69,17 @@ func IsInternalChannel(channel *model.Channel) bool {
 	return false
 }
 
-// ShouldAutoMonitorChannel reports whether a channel should get an automatic
-// monitor task. Internal channels, unpublished drafts and channels without a
-// usable base URL, key or model list cannot be probed and are skipped.
-func ShouldAutoMonitorChannel(channel *model.Channel) bool {
+// ShouldListProbeChannel reports whether a channel may appear in any
+// operator-facing probe channel picker (the billing-probe token card and the
+// monitor task form). Unpublished drafts and internal channels are hidden from
+// both: they carry no real upstream to reconcile against and must never attract
+// a configured probe token or a paid probe.
+//
+// This is the single source of truth for draft/internal visibility. Keep the
+// draft rule identical to ShouldAutoMonitorChannel: status=1 is live even if
+// an older publish path left settings.draft behind, so require BOTH conditions
+// to avoid hiding a production channel.
+func ShouldListProbeChannel(channel *model.Channel) bool {
 	if channel == nil || channel.Id <= 0 {
 		return false
 	}
@@ -82,7 +91,14 @@ func ShouldAutoMonitorChannel(channel *model.Channel) bool {
 	if channel.GetOtherSettings().Draft && channel.Status == 0 {
 		return false
 	}
-	if IsInternalChannel(channel) {
+	return !IsInternalChannel(channel)
+}
+
+// ShouldAutoMonitorChannel reports whether a channel should get an automatic
+// monitor task. Internal channels, unpublished drafts and channels without a
+// usable base URL, key or model list cannot be probed and are skipped.
+func ShouldAutoMonitorChannel(channel *model.Channel) bool {
+	if !ShouldListProbeChannel(channel) {
 		return false
 	}
 	if strings.TrimSpace(channel.GetBaseURL()) == "" {
