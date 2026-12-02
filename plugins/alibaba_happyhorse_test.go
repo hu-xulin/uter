@@ -1,6 +1,7 @@
 package plugins_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -124,7 +125,11 @@ func TestAlibabaHappyHorseDeclaredAndRouted(t *testing.T) {
 		schema, _ := plugin.Meta.UsageForModel(model)
 		resolution, ok := schema["resolution"]
 		require.True(t, ok, "model must have a resolution usage fact: "+model)
-		assert.Equal(t, []string{"720P", "1080P"}, resolution.Enum)
+		wantResolutions := []string{"720P", "1080P"}
+		if strings.Contains(model, "happyhorse-1.1-") {
+			wantResolutions = []string{"480P", "720P", "1080P"}
+		}
+		assert.Equal(t, wantResolutions, resolution.Enum, model)
 	}
 }
 
@@ -151,7 +156,7 @@ func TestAlibabaHappyHorseValidation(t *testing.T) {
 		})
 		require.ErrorContains(t, err, "duration must be an integer between 3 and 15")
 	})
-	t.Run("r2v rejects 480P", func(t *testing.T) {
+	t.Run("r2v accepts priced 480P on 1.1", func(t *testing.T) {
 		_, err := plugin.Engine.Call(t.Context(), "buildSubmitRequest", map[string]any{
 			"requestBody": map[string]any{
 				"model": "happyhorse-1.1-r2v", "prompt": "x",
@@ -160,6 +165,17 @@ func TestAlibabaHappyHorseValidation(t *testing.T) {
 			},
 			"upstreamModel": "happyhorse-1.1-r2v",
 		})
-		require.ErrorContains(t, err, "resolution must be one of 720P, 1080P")
+		require.NoError(t, err)
+	})
+	t.Run("r2v rejects unpriced resolution", func(t *testing.T) {
+		_, err := plugin.Engine.Call(t.Context(), "buildSubmitRequest", map[string]any{
+			"requestBody": map[string]any{
+				"model": "happyhorse-1.1-r2v", "prompt": "x",
+				"media":      []any{map[string]any{"type": "reference_image", "url": "https://cdn.example/1.png"}},
+				"resolution": "4K",
+			},
+			"upstreamModel": "happyhorse-1.1-r2v",
+		})
+		require.ErrorContains(t, err, "resolution must be one of 480P, 720P, 1080P")
 	})
 }

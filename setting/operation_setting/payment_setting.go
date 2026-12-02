@@ -3,6 +3,7 @@ package operation_setting
 import (
 	"math"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/Calcium-Ion/go-epay/epay"
@@ -209,6 +210,39 @@ var MinTopUp float64 = 1
 
 // USDExchangeRate 即 A：面向用户展示的美元汇率（外部行情）。
 var USDExchangeRate = DefaultUSDExchangeRate
+
+// DefaultUterAPICreditPurchaseCostRate 是 Uter.api（xxapi.ai）充值成本率的默认值。
+//
+// xxapi.ai 以「¥1 到账 $1 额度美元」售卖，但运营实测充值 ¥51.52 才到账 $50
+// 额度美元（港币/Stripe 通道成本），即每 1 额度美元实际成本 ¥1.0304。渠道价要
+// 展示「真实渠道价」（以真实美元计），必须在 ÷USD 汇率之后再乘该系数：
+//
+//	真实渠道价 = 官方价(额度美元面值) × 分组倍率 × 充值成本率 ÷ USD 汇率
+//
+// 该值由后台「系统设置 → 渠道管理 → 优特订阅 → 充值成本率」配置，负数、零与
+// 非有限值一律拒绝（validateOptionValue 守卫），避免把渠道价算成 0 或负数。
+const DefaultUterAPICreditPurchaseCostRate = 1.0304
+
+// UterAPICreditPurchaseCostRate 是 Uter.api 额度美元的真实充值成本率。
+// 仅用于渠道价展示口径（NormalizedPricing.ChannelPrice）换算，不参与计费。
+var (
+	uterAPICreditPurchaseCostRateMu    sync.RWMutex
+	uterAPICreditPurchaseCostRateState = DefaultUterAPICreditPurchaseCostRate
+)
+
+// GetUterAPICreditPurchaseCostRate returns the current display conversion rate.
+func GetUterAPICreditPurchaseCostRate() float64 {
+	uterAPICreditPurchaseCostRateMu.RLock()
+	defer uterAPICreditPurchaseCostRateMu.RUnlock()
+	return uterAPICreditPurchaseCostRateState
+}
+
+// SetUterAPICreditPurchaseCostRate publishes the validated rate atomically.
+func SetUterAPICreditPurchaseCostRate(rate float64) {
+	uterAPICreditPurchaseCostRateMu.Lock()
+	uterAPICreditPurchaseCostRateState = rate
+	uterAPICreditPurchaseCostRateMu.Unlock()
+}
 
 // Price 即 B：实际计价单价（本地货币 / 美元），恒为 A + PriceAdjustmentRate。
 var Price = DerivedPriceFromExchangeRate(DefaultUSDExchangeRate)
