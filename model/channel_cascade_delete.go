@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -11,10 +12,73 @@ import (
 	"github.com/uter-ai/uter/common"
 )
 
-// UterRouteDiscountGroupOptionKey 是按渠道 ID 为键保存 Uter Route 折扣组的配置项名称。
-// 常量放在 model 层，使渠道级联删除能在同一事务内原子清理已删渠道的键；
-// service 层通过别名引用，保证该名称只有一个定义来源。
-const UterRouteDiscountGroupOptionKey = "UterRouteChannelDiscountGroups"
+// 渠道 ID 关联配置项名称。所有以渠道 ID 为键（或内部 map 以渠道 ID 字符串为键）的
+// 配置项都必须在渠道删除的同一事务内原子清理，否则渠道删除后会留下孤儿状态
+// （例如已删除渠道 1283/1375 遗留的 UterRoutePricingVersion:<id> 行，污染聚合与矩阵口径）。
+// 常量放在 model 层，service / setting 层通过别名引用，保证每个名称只有一个定义来源。
+const (
+	// UterRouteDiscountGroupOptionKey 是按渠道 ID 为键保存 Uter Route 折扣组的配置项名称。
+	UterRouteDiscountGroupOptionKey = "UterRouteChannelDiscountGroups"
+
+	// 以下为“每渠道一行”的配置项前缀，键 = 前缀 + strconv.Itoa(channelID)。
+	UterRoutePricingVersionOptionPrefix   = "UterRoutePricingVersion:"
+	UterRouteCatalogBindingOptionPrefix   = "UterRouteCatalogBinding:"
+	ChannelPricingAutoVerifyOptionPrefix  = "ChannelPricingAutoVerify:"
+	ChannelPricingWriteVerifyOptionPrefix = "ChannelPricingWriteVerify:"
+	ChannelPricingIdentityOptionPrefix    = "ChannelPricingIdentity:"
+	ChannelPricingCatalogVerifyPrefix     = "ChannelPricingCatalogVerify:"
+	UterAPIKeyHealthEventOptionPrefix     = "UterAPIKeyHealthEvent:"
+	BailianCatalogSnapshotOptionKey       = "BailianCatalogSnapshot"
+	BailianCatalogSnapshotOptionPrefix    = BailianCatalogSnapshotOptionKey + ":"
+	BailianSyncStatusOptionKey            = "BailianSyncStatus"
+	BailianSyncStatusOptionPrefix         = BailianSyncStatusOptionKey + ":"
+
+	// 以下为顶层 JSON 对象以渠道 ID 字符串为 map 键的配置项。
+	GenericUpstreamSyncBackoffOptionKey = "GenericUpstreamSyncBackoff"
+	GenericUpstreamSyncStateOptionKey   = "GenericUpstreamSyncState"
+	GenericUpstreamBillingGroupsKey     = "GenericUpstreamBillingGroups"
+	UterAPISyncBackoffOptionKey         = "UterAPISyncBackoff"
+	UterAPISyncStateOptionKey           = "UterAPISyncState"
+	UterAPIKeyHealthOptionKey           = "UterAPIKeyHealth"
+
+	// 以下为嵌套成员对象以渠道 ID 字符串为 map 键的配置项。
+	UterRouteChannelSyncStateOptionKey = "UterRouteChannelSyncState"
+	BailianChannelSyncStateOptionKey   = "BailianChannelSyncState"
+	ChannelPricingScheduleOptionKey    = "ChannelPricingSchedule"
+	ChannelPriceSettingOptionKey       = "ChannelPriceSetting"
+	ChannelModelWeightOptionKey        = "ChannelModelWeight"
+)
+
+// channelKeyedOptionPrefixes 是删除渠道时必须整行清除的“每渠道一行”配置项前缀。
+var channelKeyedOptionPrefixes = []string{
+	UterRoutePricingVersionOptionPrefix,
+	UterRouteCatalogBindingOptionPrefix,
+	ChannelPricingAutoVerifyOptionPrefix,
+	ChannelPricingWriteVerifyOptionPrefix,
+	ChannelPricingIdentityOptionPrefix,
+	ChannelPricingCatalogVerifyPrefix,
+	UterAPIKeyHealthEventOptionPrefix,
+	BailianCatalogSnapshotOptionPrefix,
+	BailianSyncStatusOptionPrefix,
+}
+
+// channelKeyedMapOptions 列出需要从 JSON 对象中剔除渠道 ID 键的配置项；
+// member 为空表示顶层对象本身以渠道 ID 字符串为键，否则剔除指定嵌套成员。
+var channelKeyedMapOptions = []struct{ key, member string }{
+	{UterRouteDiscountGroupOptionKey, ""},
+	{GenericUpstreamSyncBackoffOptionKey, ""},
+	{GenericUpstreamSyncStateOptionKey, ""},
+	{GenericUpstreamBillingGroupsKey, ""},
+	{UterAPISyncBackoffOptionKey, ""},
+	{UterAPISyncStateOptionKey, ""},
+	{UterAPIKeyHealthOptionKey, ""},
+	{UterRouteChannelSyncStateOptionKey, "channels"},
+	{BailianChannelSyncStateOptionKey, "channels"},
+	{BailianChannelSyncStateOptionKey, "identities"},
+	{ChannelPricingScheduleOptionKey, "channels"},
+	{ChannelPriceSettingOptionKey, "channels"},
+	{ChannelModelWeightOptionKey, "channels"},
+}
 
 // channelCascadeTables enumerates every table that stores a logical foreign
 // reference to channels.id. Deleting a channel MUST clear these rows in the
@@ -109,9 +173,9 @@ func deleteChannelCascadeRows(tx *gorm.DB, ids []int) error {
 	return nil
 }
 
-// cleanupChannelKeyedOptions 从以渠道 ID 为键的 JSON 配置项中移除所有已删除的渠道 ID。
-// 只改动实际存在的键，其余渠道的设置值保持不变。写入走调用方的事务，
-// 因此与渠道删除一起原子提交或回滚。
+// cleanupChannelKeyedOptions 清理所有以渠道 ID 为键的配置项：整行删除“每渠道一行”的
+// 前缀键，并从 JSON 对象配置项中剔除已删除渠道的键。只改动实际存在的内容，
+// 其余渠道的设置值保持不变。写入走调用方的事务，因此与渠道删除一起原子提交或回滚。
 func cleanupChannelKeyedOptions(tx *gorm.DB, ids []int) error {
 	if tx == nil || len(ids) == 0 {
 		return nil
@@ -120,44 +184,31 @@ func cleanupChannelKeyedOptions(tx *gorm.DB, ids []int) error {
 	if !tx.Migrator().HasTable(&Option{}) {
 		return nil
 	}
-	var row Option
-	err := tx.Where("key = ?", UterRouteDiscountGroupOptionKey).First(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("read option %s: %w", UterRouteDiscountGroupOptionKey, err)
-	}
-	raw := strings.TrimSpace(row.Value)
-	if raw == "" {
-		return nil
-	}
-	groups := map[string]string{}
-	if err := common.UnmarshalJsonStr(raw, &groups); err != nil {
-		// 配置内容损坏时绝不能让一次合法的渠道删除回滚；孤儿键无害，审计会报告它。
-		common.SysError(common.LogText("cleanup %s: malformed JSON, skipped: %v", UterRouteDiscountGroupOptionKey, err))
-		return nil
-	}
 	changed := false
-	for _, id := range ids {
-		key := strconv.Itoa(id)
-		if _, ok := groups[key]; ok {
-			delete(groups, key)
+	for _, prefix := range channelKeyedOptionPrefixes {
+		keys := make([]string, 0, len(ids))
+		for _, id := range ids {
+			keys = append(keys, prefix+strconv.Itoa(id))
+		}
+		res := tx.Where("key IN ?", keys).Delete(&Option{})
+		if res.Error != nil {
+			return fmt.Errorf("delete options with prefix %s: %w", prefix, res.Error)
+		}
+		if res.RowsAffected > 0 {
 			changed = true
 		}
+	}
+	for _, opt := range channelKeyedMapOptions {
+		pruned, err := pruneChannelKeysFromOption(tx, opt.key, opt.member, ids)
+		if err != nil {
+			return err
+		}
+		changed = changed || pruned
 	}
 	if !changed {
 		return nil
 	}
-	encoded, err := common.Marshal(groups)
-	if err != nil {
-		return fmt.Errorf("encode option %s: %w", UterRouteDiscountGroupOptionKey, err)
-	}
-	if err := tx.Model(&Option{}).Where("key = ?", UterRouteDiscountGroupOptionKey).
-		Update("value", string(encoded)).Error; err != nil {
-		return fmt.Errorf("update option %s: %w", UterRouteDiscountGroupOptionKey, err)
-	}
-	// 刷新各节点的内存配置（GetUterRouteDiscountGroup 从内存读取）。同步任务与本事务
+	// 刷新各节点的内存配置（折扣组、调度、价格规则等均从内存读取）。同步任务与本事务
 	// 一起提交，因此回滚不会导致重新加载到一个从未落库的值。
 	// 隔离测试库可能没有迁移 system_tasks 表；生产环境始终有。
 	if tx.Migrator().HasTable(&SystemTask{}) {
@@ -166,4 +217,57 @@ func cleanupChannelKeyedOptions(tx *gorm.DB, ids []int) error {
 		}
 	}
 	return nil
+}
+
+// pruneChannelKeysFromOption 从 JSON 配置项的渠道 ID map 中剔除已删除渠道的键后回写。
+// member 为空表示顶层对象本身按渠道 ID 键控，否则只处理指定嵌套成员。配置项不存在、
+// 结构不符或内容损坏时跳过该项——损坏的配置绝不能让一次合法的渠道删除回滚。
+func pruneChannelKeysFromOption(tx *gorm.DB, key, member string, ids []int) (bool, error) {
+	var row Option
+	err := tx.Where("key = ?", key).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read option %s: %w", key, err)
+	}
+	raw := strings.TrimSpace(row.Value)
+	if raw == "" {
+		return false, nil
+	}
+	var doc map[string]any
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&doc); err != nil {
+		common.SysError(common.LogText("cleanup %s: malformed JSON, skipped: %v", key, err))
+		return false, nil
+	}
+	target := doc
+	if member != "" {
+		nested, ok := doc[member].(map[string]any)
+		if !ok {
+			return false, nil
+		}
+		target = nested
+	}
+	changed := false
+	for _, id := range ids {
+		idKey := strconv.Itoa(id)
+		if _, ok := target[idKey]; ok {
+			delete(target, idKey)
+			changed = true
+		}
+	}
+	if !changed {
+		return false, nil
+	}
+	encoded, err := common.Marshal(doc)
+	if err != nil {
+		return false, fmt.Errorf("encode option %s: %w", key, err)
+	}
+	if err := tx.Model(&Option{}).Where("key = ?", key).
+		Update("value", string(encoded)).Error; err != nil {
+		return false, fmt.Errorf("update option %s: %w", key, err)
+	}
+	return true, nil
 }

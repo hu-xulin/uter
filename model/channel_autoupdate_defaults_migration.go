@@ -29,6 +29,10 @@ import (
 const channelPricingScheduleOptionKey = "ChannelPricingSchedule"
 
 const (
+	// All three cadences are 10 minutes: channel create/edit automatic updates
+	// only refresh catalogues and price tables (no metered upstream key calls).
+	// 管理-监测's 30-day default is a separate feature and stays untouched.
+	autoupdateDefaultModelIntervalMinutes    = 10
 	autoupdateDefaultOfficialIntervalMinutes = 10
 	autoupdateDefaultChannelIntervalMinutes  = 10
 	autoupdateDefaultGroup                   = "default"
@@ -125,9 +129,11 @@ func MigrateChannelAutoupdateDefaults(db *gorm.DB) error {
 			entry["enabled"] = enabled
 		}
 		mode, _ := json.Marshal(autoupdateDefaultModelListMode(ch.Type))
+		modelInterval, _ := json.Marshal(autoupdateDefaultModelIntervalMinutes)
 		official, _ := json.Marshal(autoupdateDefaultOfficialIntervalMinutes)
 		channelInterval, _ := json.Marshal(autoupdateDefaultChannelIntervalMinutes)
 		entry["model_list_mode"] = mode
+		entry["model_sync_interval_minutes"] = modelInterval
 		entry["official_sync_interval_minutes"] = official
 		entry["channel_sync_interval_minutes"] = channelInterval
 

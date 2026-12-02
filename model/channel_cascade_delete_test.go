@@ -167,3 +167,147 @@ func TestDeleteChannelCascadeToleratesMalformedOption(t *testing.T) {
 	}))
 	assert.Equal(t, 0, countRows(t, db, "SELECT count(*) FROM channel_model_pricing WHERE channel_id=99"))
 }
+
+// 回归测试（F11-1）：以“前缀+渠道 ID”为独立行的配置项（定价版本、目录绑定、自动/写入/目录校验、
+// 定价身份、Key 健康事件、百炼快照与同步状态）不是 channel_id 列里的行，表级联循环无法覆盖。
+// 已删除渠道 1312–1380 曾整批遗留 UterRoutePricingVersion:<id> 孤儿行。
+// 清理必须只删已删渠道的行，存续渠道与全局键保持不变。
+func TestDeleteChannelCascadePurgesPerChannelOptionRows(t *testing.T) {
+	db := setupChannelCascadeTest(t)
+	require.NoError(t, db.AutoMigrate(&Option{}))
+
+	seed := []struct{ key, value string }{
+		{UterRoutePricingVersionOptionPrefix + "99", `{"stage":"ACTIVE"}`},
+		{UterRoutePricingVersionOptionPrefix + "22", `{"stage":"ACTIVE"}`},
+		{UterRouteCatalogBindingOptionPrefix + "99", `{}`},
+		{ChannelPricingAutoVerifyOptionPrefix + "99", `{}`},
+		{ChannelPricingWriteVerifyOptionPrefix + "99", `{}`},
+		{ChannelPricingIdentityOptionPrefix + "99", `{}`},
+		{ChannelPricingCatalogVerifyPrefix + "99", `{}`},
+		{UterAPIKeyHealthEventOptionPrefix + "99", `{}`},
+		{BailianCatalogSnapshotOptionPrefix + "99", `{}`},
+		{BailianSyncStatusOptionPrefix + "99", `{}`},
+		{BailianCatalogSnapshotOptionKey, `{"models":[]}`},
+		{BailianSyncStatusOptionKey, `{"state":"OK"}`},
+	}
+	for _, row := range seed {
+		require.NoError(t, db.Create(&Option{Key: row.key, Value: row.value}).Error)
+	}
+
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		return deleteChannelCascadeRows(tx, []int{99})
+	}))
+
+	for _, row := range seed {
+		keep := row.key == UterRoutePricingVersionOptionPrefix+"22" ||
+			row.key == BailianCatalogSnapshotOptionKey ||
+			row.key == BailianSyncStatusOptionKey
+		want := 0
+		if keep {
+			want = 1
+		}
+		var n int
+		require.NoError(t, db.Raw("SELECT count(*) FROM options WHERE key=?", row.key).Scan(&n).Error)
+		assert.Equal(t, want, n, "option key %s", row.key)
+	}
+}
+
+// 回归测试（F11-1）：JSON 对象配置项内部以渠道 ID 字符串为键（顶层 map 与嵌套
+// channels/identities 成员）必须剔除已删渠道的键，其余渠道条目原样保留。
+func TestDeleteChannelCascadePrunesChannelIDFromJSONOptions(t *testing.T) {
+	db := setupChannelCascadeTest(t)
+	require.NoError(t, db.AutoMigrate(&Option{}))
+
+	seed := []struct{ key, value string }{
+		{GenericUpstreamSyncBackoffOptionKey, `{"22":{"failures":1,"next_attempt_at":5},"99":{"failures":2,"next_attempt_at":9}}`},
+		{GenericUpstreamSyncStateOptionKey, `{"22":100,"99":200}`},
+		{GenericUpstreamBillingGroupsKey, `{"22":"group-a","99":"group-b"}`},
+		{UterAPISyncBackoffOptionKey, `{"99":{"failures":1,"next_attempt_at":9}}`},
+		{UterAPISyncStateOptionKey, `{"22":100,"99":200}`},
+		{UterAPIKeyHealthOptionKey, `{"22":{"fp1":{"status":"healthy"}},"99":{"fp2":{"status":"unhealthy"}}}`},
+		{UterRouteChannelSyncStateOptionKey, `{"channels":{"22":{"failures":1},"99":{"failures":3}}}`},
+		{BailianChannelSyncStateOptionKey, `{"channels":{"22":{"failures":1},"99":{"failures":3}},"identities":{"22":{"a":"b"},"99":{"a":"c"}}}`},
+		{ChannelPricingScheduleOptionKey, `{"channels":{"22":{"interval_hours":6},"99":{"interval_hours":12}}}`},
+		{ChannelPriceSettingOptionKey, `{"enabled":true,"channels":{"22":{"enabled":true},"99":{"enabled":false}}}`},
+		{ChannelModelWeightOptionKey, `{"enabled":true,"channels":{"22":{"gpt-9":{"weight":10}},"99":{"gpt-9":{"weight":20}}}}`},
+	}
+	for _, row := range seed {
+		require.NoError(t, db.Create(&Option{Key: row.key, Value: row.value}).Error)
+	}
+
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		return deleteChannelCascadeRows(tx, []int{99})
+	}))
+
+	for _, row := range seed {
+		var got Option
+		require.NoError(t, db.Where("key = ?", row.key).First(&got).Error)
+		var doc map[string]any
+		require.NoError(t, common.UnmarshalJsonStr(got.Value, &doc), "key %s", row.key)
+
+		member := ""
+		switch row.key {
+		case UterRouteChannelSyncStateOptionKey, ChannelPricingScheduleOptionKey,
+			ChannelPriceSettingOptionKey, ChannelModelWeightOptionKey:
+			member = "channels"
+		}
+		if member != "" {
+			doc = doc[member].(map[string]any)
+		}
+		assert.NotContains(t, doc, "99", "key %s 应剔除已删渠道 99", row.key)
+		if _, had22 := doc["22"]; had22 {
+			assert.Contains(t, doc, "22", "key %s 存续渠道 22 必须保留", row.key)
+		}
+	}
+	// identities 嵌套成员同样要剔除。
+	var got Option
+	require.NoError(t, db.Where("key = ?", BailianChannelSyncStateOptionKey).First(&got).Error)
+	var doc map[string]any
+	require.NoError(t, common.UnmarshalJsonStr(got.Value, &doc))
+	ids := doc["identities"].(map[string]any)
+	assert.NotContains(t, ids, "99")
+	assert.Contains(t, ids, "22")
+}
+
+func TestDeleteChannelCascadeJSONPruneKeepsLargeIntegerPrecision(t *testing.T) {
+	db := setupChannelCascadeTest(t)
+	require.NoError(t, db.AutoMigrate(&Option{}))
+	const large = "9007199254740993"
+	require.NoError(t, db.Create(&Option{
+		Key:   GenericUpstreamSyncStateOptionKey,
+		Value: `{"22":` + large + `,"99":200}`,
+	}).Error)
+
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		return deleteChannelCascadeRows(tx, []int{99})
+	}))
+
+	var got Option
+	require.NoError(t, db.Where("key = ?", GenericUpstreamSyncStateOptionKey).First(&got).Error)
+	assert.Contains(t, got.Value, large, "deleting one channel must not round unrelated large IDs")
+	assert.NotContains(t, got.Value, `"99"`)
+}
+
+// 回归测试（F11-1）：JSON 剔除写入与删除事务原子一致——事务回滚时孤儿键必须复原。
+func TestDeleteChannelCascadeJSONPruneRollsBack(t *testing.T) {
+	db := setupChannelCascadeTest(t)
+	require.NoError(t, db.AutoMigrate(&Option{}))
+	require.NoError(t, db.Create(&Option{
+		Key:   GenericUpstreamSyncStateOptionKey,
+		Value: `{"22":100,"99":200}`,
+	}).Error)
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if e := deleteChannelCascadeRows(tx, []int{99}); e != nil {
+			return e
+		}
+		return fmt.Errorf("forced failure")
+	})
+	require.Error(t, err)
+
+	var got Option
+	require.NoError(t, db.Where("key = ?", GenericUpstreamSyncStateOptionKey).First(&got).Error)
+	var doc map[string]any
+	require.NoError(t, common.UnmarshalJsonStr(got.Value, &doc))
+	assert.Contains(t, doc, "99", "事务回滚后孤儿键必须复原")
+}
