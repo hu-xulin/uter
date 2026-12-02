@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -627,14 +628,50 @@ func upstreamStructuredErrorOK(status int, body []byte) bool {
 	return common.Unmarshal(body, &anthropic) == nil && anthropic.Error.Message != ""
 }
 
+// pinnedUterProbeToken builds the Authorization value for the through-Uter
+// billing leg. A monitor probe must settle on the EXACT channel under test:
+// without a channel pin the gateway routes by the token's default group and
+// can silently charge a different channel/model than the one being verified.
+// The gateway's admin channel-pin contract is Bearer sk-<key>-<channelId>
+// (middleware/auth.go SetupContextForToken): it trims "sk-", splits on "-",
+// uses parts[0] as the token key and parts[1] as the forced channel id. So the
+// key itself must not contain "-"; anything ambiguous is rejected fail-closed.
+// A valid channel id is mandatory: an unpinned probe is never allowed to spend.
+func pinnedUterProbeToken(token string, channelID int) (string, error) {
+	if channelID <= 0 {
+		return "", fmt.Errorf("probe channel id must be positive for a pinned through-Uter request")
+	}
+	trimmed := strings.TrimSpace(token)
+	if trimmed == "" {
+		return "", fmt.Errorf("probe token is empty")
+	}
+	key := strings.TrimPrefix(trimmed, "sk-")
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return "", fmt.Errorf("probe token key is empty")
+	}
+	if strings.Contains(key, "-") {
+		// Ambiguous with the pin delimiter; refuse rather than let the gateway
+		// parse a wrong key or a wrong channel id.
+		return "", fmt.Errorf("probe token key must not contain '-'")
+	}
+	return "sk-" + key + "-" + strconv.Itoa(channelID), nil
+}
+
 // throughUterChat sends a minimal chat request through the Uter platform itself
 // (not directly to the upstream). The response carries the platform request id
 // in a header, which the caller uses to look up the real ledger deduction.
+// The request is pinned to cfg.ChannelID and uses cfg.Model (the platform alias
+// under test), never the upstream model id and never a gateway-selected channel.
 // The token is used only in memory and never logged.
 func throughUterChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string) (status int, body []byte, requestID string, err error) {
 	base := strings.TrimRight(strings.TrimSpace(cfg.UterBaseURL), "/")
 	if base == "" || strings.TrimSpace(cfg.UterToken) == "" {
 		return 0, nil, "", fmt.Errorf("uter base url or token is empty")
+	}
+	pinnedToken, err := pinnedUterProbeToken(cfg.UterToken, cfg.ChannelID)
+	if err != nil {
+		return 0, nil, "", err
 	}
 	endpoint := strings.TrimSuffix(base, "/v1") + "/v1/chat/completions"
 	payload := openAIChatRequest{
@@ -657,7 +694,7 @@ func throughUterChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string
 		return 0, nil, "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(cfg.UterToken))
+	req.Header.Set("Authorization", "Bearer "+pinnedToken)
 	client, err := upstreamHTTPClient(cfg)
 	if err != nil {
 		return 0, nil, "", err

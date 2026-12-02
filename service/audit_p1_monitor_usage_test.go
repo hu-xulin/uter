@@ -32,7 +32,7 @@ func TestAuditP1ResponseUsageMustMatchFrozenSnapshot(t *testing.T) {
 		`{"choices":[{"message":{"content":"391"}}],"usage":{"prompt_tokens":1000,"completion_tokens":5}}`)
 
 	recon := reconcileBilling(context.Background(), UpstreamProbeConfig{
-		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe",
+		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe", ChannelID: 1391,
 	}, 8, 2, 2)
 
 	require.False(t, recon.Match, "响应 usage 与快照 usage 不一致时不得 MATCH")

@@ -83,7 +83,7 @@ func TestReconcileBillingUsesSameRequestFrozenSnapshot(t *testing.T) {
 		`{"choices":[{"message":{"content":"391"}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`)
 
 	recon := reconcileBilling(context.Background(), UpstreamProbeConfig{
-		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe",
+		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe", ChannelID: 1391,
 	}, 8, 2, 2)
 
 	assert.Equal(t, "full_chain", recon.Mode)
@@ -115,7 +115,7 @@ func TestReconcileBillingMissingPriceNeverMatches(t *testing.T) {
 		`{"choices":[{"message":{"content":"391"}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`)
 
 	recon := reconcileBilling(context.Background(), UpstreamProbeConfig{
-		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe",
+		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe", ChannelID: 1391,
 	}, 8, 2, 2)
 
 	assert.Equal(t, "full_chain", recon.Mode)
@@ -147,7 +147,7 @@ func TestReconcileBillingUnsettledSnapshotNeverMatches(t *testing.T) {
 		`{"choices":[{"message":{"content":"391"}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`)
 
 	recon := reconcileBilling(context.Background(), UpstreamProbeConfig{
-		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe",
+		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe", ChannelID: 1391,
 	}, 8, 2, 2)
 
 	assert.Equal(t, BillingReconUnverified, recon.Status)
@@ -177,7 +177,7 @@ func TestReconcileBillingDetectsMismatch(t *testing.T) {
 		`{"choices":[{"message":{"content":"391"}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`)
 
 	recon := reconcileBilling(context.Background(), UpstreamProbeConfig{
-		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe",
+		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe", ChannelID: 1391,
 	}, 8, 2, 2)
 
 	assert.Equal(t, BillingReconMismatched, recon.Status)

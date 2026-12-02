@@ -10,8 +10,11 @@ import (
 const (
 	// UterBillingProbeTokenOption is the encrypted system option holding a
 	// dedicated Uter API token used only for the "through Uter" leg of billing
-	// reconciliation. It must be a low-privilege, small-quota token because a
-	// probe triggers a real (small) deduction on each run.
+	// reconciliation. Give it a small quota because a probe triggers a real
+	// (small) deduction on each run. It MUST belong to an admin account: the
+	// probe pins the request to the channel under test via the admin-only
+	// "sk-<key>-<channelId>" token suffix (middleware/auth.go), so a regular
+	// user token is rejected and the full-chain leg fails closed.
 	UterBillingProbeTokenOption = "monitor_setting.billing_probe_token"
 	// UterBillingProbeEnabledOption gates the full-chain leg explicitly.
 	UterBillingProbeEnabledOption = "monitor_setting.billing_probe_enabled"
