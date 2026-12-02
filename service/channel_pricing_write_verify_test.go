@@ -406,3 +406,63 @@ func TestVerifyAndFilterPricingRecordsRejectsMalformedJSON(t *testing.T) {
 	require.True(t, called, "malformed pricing must trigger the second verification")
 	require.Empty(t, passed)
 }
+
+// verifyRawComponentRecord 构造一条带 raw_components 汇率审计戳的记录，
+// 形状与 Bailian 官网页解析产物一致（fx_timestamp/effective_at=抓取时刻）。
+func verifyRawComponentRecord(name string, amount model.Money, fxStamp int64) model.ChannelOfficialPricingRecord {
+	normalized := model.ChannelOfficialPricing{
+		Unit: "per_second",
+		Tiers: []model.ChannelPricingTier{{
+			RangeName:  "Default",
+			PerUnitUSD: verifyMoneyPtr(model.MoneyFromFloat(0.00003293413173652695)),
+			Unit:       "per_second",
+			RawComponents: []model.ChannelPricingRawComponent{{
+				Type: "asr_input_token", RawAmount: amount, RawCurrency: "CNY",
+				RawUnit: "每秒", NormalizedUSD: model.MoneyFromFloat(0.00003293413173652695),
+				FXRate: 6.68, FXTimestamp: fxStamp, PriceSource: "bailian-channel",
+				EffectiveAt: fxStamp,
+			}},
+		}},
+	}
+	raw, _ := json.Marshal(normalized)
+	return model.ChannelOfficialPricingRecord{
+		ChannelId: 1403, Provider: "alibaba-bailian", ModelName: name,
+		NormalizedPricing: string(raw),
+	}
+}
+
+// TestVerifyPricingRecordsFetchTimestampsDoNotDriftFingerprint 复现 2026-12
+// Bailian 渠道 1403 事故根因：抓取时刻戳（fx_timestamp/effective_at）进入指纹
+// 导致两次抓取全量记录被误判为价格变化，二次验证永久 fail-closed、同步零写入。
+// 指纹必须只反映价格语义：仅时刻戳不同 → 通过；原始金额不同 → 仍然拒绝。
+func TestVerifyPricingRecordsFetchTimestampsDoNotDriftFingerprint(t *testing.T) {
+	base := verifyRawComponentRecord("fun-asr", model.MoneyFromFloat(0.00022), 1796190079)
+	drifted := verifyRawComponentRecord("fun-asr", model.MoneyFromFloat(0.00022), 1796190102)
+
+	baseFp, hasPrice, err := pricingWriteFingerprintOf(base)
+	require.NoError(t, err)
+	require.True(t, hasPrice)
+	driftFp, _, err := pricingWriteFingerprintOf(drifted)
+	require.NoError(t, err)
+	require.Equal(t, baseFp, driftFp, "fetch-time stamps must not enter the price fingerprint")
+
+	records := []model.ChannelOfficialPricingRecord{base}
+	report := VerifyPricingRecordsBeforeWrite(context.Background(), 1403, records,
+		func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+			return []model.ChannelOfficialPricingRecord{drifted}, nil
+		})
+	require.Empty(t, report.Rejected)
+	require.Equal(t, []string{pricingWriteIdentity(base)}, report.Passed)
+
+	changed := verifyRawComponentRecord("fun-asr", model.MoneyFromFloat(0.00024), 1796190102)
+	amountFp, _, err := pricingWriteFingerprintOf(changed)
+	require.NoError(t, err)
+	require.NotEqual(t, baseFp.Official, amountFp.Official, "real price changes must stay visible")
+
+	report = VerifyPricingRecordsBeforeWrite(context.Background(), 1403, records,
+		func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+			return []model.ChannelOfficialPricingRecord{changed}, nil
+		})
+	require.Empty(t, report.Passed)
+	require.Equal(t, []string{"official:fun-asr"}, testVerifyRejectKinds(report))
+}

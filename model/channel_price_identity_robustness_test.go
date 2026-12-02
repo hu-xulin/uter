@@ -243,12 +243,22 @@ func TestChannelPricePreferredRejectsIncomparableAmounts(t *testing.T) {
 		{name: "per-token lower ID wins despite larger amount", candidate: perToken, previous: perCall, want: true},
 		{name: "per-second lower ID wins", candidate: perSecond, previous: perMinute, want: true},
 		{name: "per-minute higher ID loses", candidate: perMinute, previous: perSecond, want: false},
-		{name: "CNY higher ID loses despite cheaper amount", candidate: cnyToken, previous: perToken, want: false},
-		{name: "different region higher ID loses", candidate: singapore, previous: beijing, want: false},
+		// internal_pricing amounts are already USD-denominated after the FX
+		// conversion; `currency` is only the upstream quote's source currency.
+		// A cheaper CNY-sourced row must therefore win on the real amount.
+		{name: "CNY-sourced cheaper amount wins", candidate: cnyToken, previous: perToken, want: true},
+		{name: "CNY-sourced dearer amount loses", candidate: row(5, 0, 9, "CNY", "", ""), previous: perToken, want: false},
+		{name: "cheaper quote from another region wins", candidate: singapore, previous: beijing, want: true},
+		{name: "dearer quote from another region loses", candidate: beijing, previous: singapore, want: false},
 		{name: "same dimension lower amount wins", candidate: row(8, 0, 2, "USD", "", ""), previous: perToken, want: true},
 		{name: "same dimension higher amount loses", candidate: row(9, 0, 8, "USD", "", ""), previous: perToken, want: false},
-		{name: "incomparable rows fall back to lower channel ID", candidate: row(0, 1, 99, "USD", "", ""), previous: perToken, want: true},
+		{name: "incomparable rows fall back to lower channel ID", candidate: row(0, 4, 1, "USD", "", ""), previous: row(1, 4, 1, "USD", "", ""), want: true},
 		{name: "incomparable rows keep lower channel ID incumbent", candidate: perCall, previous: row(1, 0, 1, "USD", "", ""), want: false},
+		{name: "zero amount is not a comparable price", candidate: row(2, 0, 0, "USD", "", ""), previous: perToken, want: false},
+		// Cross-unit decisions use the fixed unit rank, never the channel ID:
+		// a per-call row must lose to a per-token incumbent even when its ID is
+		// lower and its raw number is smaller.
+		{name: "lower-ID per-call candidate loses to per-token incumbent", candidate: row(0, 1, 99, "USD", "", ""), previous: perToken, want: false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -258,9 +268,11 @@ func TestChannelPricePreferredRejectsIncomparableAmounts(t *testing.T) {
 }
 
 // TestLoadChannelInternalPricesKeepsIncomparableRowsStable exercises the full
-// DB-backed path with randomized row order. The cheapest raw float (per-call
-// $0.01) must not become the plaza's "lowest price" merely because it is a
-// smaller number in a different billing unit.
+// DB-backed path with randomized row order. The cheapest raw float across
+// DIFFERENT units (per-call $0.01, per-second $0.001) must not become the
+// plaza's "lowest price". The CNY-sourced per-token row is a different case:
+// its amount is already USD after the FX conversion, so it legitimately wins
+// on price (0.1 < 5) and the chosen unit stays per-token.
 func TestLoadChannelInternalPricesKeepsIncomparableRowsStable(t *testing.T) {
 	setupChannelModelPricingDB(t)
 
@@ -307,8 +319,13 @@ func TestLoadChannelInternalPricesKeepsIncomparableRowsStable(t *testing.T) {
 		require.NoError(t, err)
 		InvalidatePricingCache()
 
-		best, _, _, _ := loadChannelInternalPrices(abilities)
-		require.Equal(t, 11, best["mixed"].channelID, "lowest raw float in another unit must not win")
+		best, _, byChannelID, _ := loadChannelInternalPrices(abilities)
+		// Channels are isolated: every channel keeps its own amount.
+		require.InDelta(t, 0.1, byChannelID["mixed"][14].inputUSD, 1e-9)
+		require.InDelta(t, 5, byChannelID["mixed"][11].inputUSD, 1e-9)
+		// The compatibility representative is the lowest channel ID, never the
+		// cheapest amount: cross-channel prices are not comparable.
+		require.Equal(t, 11, best["mixed"].channelID, "representative must be chosen by channel ID")
 		require.Equal(t, 0, best["mixed"].quotaType)
 	}
 }
@@ -391,4 +408,82 @@ func TestLoadChannelInternalPricesIgnoresMalformedAndDisabledRows(t *testing.T) 
 	require.NotContains(t, best, "disabled-m", "disabled channel must not contribute a price")
 	require.Contains(t, byChannel, "enabled-m")
 	require.NotContains(t, byChannel, "disabled-m")
+}
+
+// TestChannelPricesStayIsolatedPerChannel locks the 2026-12-02 product rule:
+// "官方价全局唯一，渠道价跟着渠道走，不同渠道的渠道价各自独立，不可比较".
+//
+// MiniMax-M2.5 exists on two channels with different purchase prices and
+// different rules:
+//   - 优特-精选 (1402): $0.3150/M   (discount_plus 0.1 on its own basis)
+//   - 优特-百炼 (1403): $0.2519/M   (official × 0.8)
+//
+// The plaza must render one card per channel and never collapse them into a
+// single "lowest price". This test guards the read side: each channel keeps
+// its OWN amount in byChannelID, and the compatibility `best` value is chosen
+// by channel ID, never by which channel happens to be cheaper.
+func TestChannelPricesStayIsolatedPerChannel(t *testing.T) {
+	setupChannelModelPricingDB(t)
+
+	million := func(input, output float64) string {
+		encoded, err := common.Marshal(ChannelInternalPricing{
+			Mode:                ChannelPricingModePerMillionTokens,
+			InputUSDPerMillion:  MoneyFromFloatPtr(&input),
+			OutputUSDPerMillion: MoneyFromFloatPtr(&output),
+			Source:              "test",
+		})
+		require.NoError(t, err)
+		return string(encoded)
+	}
+	uterRoute := ChannelOfficialPricingRecord{
+		ChannelId: 1402, Provider: "uterroute", ModelName: "MiniMax-M2.5",
+		Currency: "USD", InternalPricing: million(0.315, 1.26), Source: "test",
+	}
+	bailian := ChannelOfficialPricingRecord{
+		ChannelId: 1403, Provider: "alibaba-bailian", Region: "cn-beijing",
+		ModelName: "MiniMax-M2.5", Currency: "CNY",
+		InternalPricing: million(0.2519, 1.0075), Source: "test",
+	}
+	abilities := []AbilityWithChannel{
+		{Ability: Ability{ChannelId: 1402, Model: "MiniMax-M2.5", Enabled: true}, ChannelName: "优特-精选", ChannelStatus: common.ChannelStatusEnabled},
+		{Ability: Ability{ChannelId: 1403, Model: "MiniMax-M2.5", Enabled: true}, ChannelName: "优特-百炼", ChannelStatus: common.ChannelStatusEnabled},
+	}
+
+	for _, order := range [][]ChannelOfficialPricingRecord{
+		{uterRoute, bailian},
+		{bailian, uterRoute},
+	} {
+		require.NoError(t, DB.Exec("DELETE FROM channel_model_pricing").Error)
+		_, err := UpsertChannelOfficialPricing(order)
+		require.NoError(t, err)
+		InvalidatePricingCache()
+
+		best, _, byChannelID, _ := loadChannelInternalPrices(abilities)
+		perChannel := byChannelID["MiniMax-M2.5"]
+		require.Len(t, perChannel, 2, "each channel must keep its own row")
+		require.InDelta(t, 0.315, perChannel[1402].inputUSD, 1e-9,
+			"优特-精选 must keep its own sale price")
+		require.InDelta(t, 0.2519, perChannel[1403].inputUSD, 1e-9,
+			"优特-百炼 must keep its own sale price, never overwritten by another channel")
+
+		// Compatibility default: deterministic by channel ID, NOT "cheapest".
+		require.Equal(t, 1402, best["MiniMax-M2.5"].channelID,
+			"the representative row must be chosen by channel ID, never by price")
+	}
+}
+
+// TestBestChannelPreferredNeverComparesAcrossChannels locks that the
+// compatibility representative ignores the amount entirely when the two rows
+// belong to different channels, and still prefers the cheapest tier inside one
+// channel.
+func TestBestChannelPreferredNeverComparesAcrossChannels(t *testing.T) {
+	cheapOtherChannel := channelInternalPrice{channelID: 9, quotaType: 0, inputUSD: 0.01}
+	dearIncumbent := channelInternalPrice{channelID: 2, quotaType: 0, inputUSD: 99}
+	require.False(t, bestChannelPreferred(cheapOtherChannel, dearIncumbent),
+		"a cheaper amount on another channel must not win: channels are not comparable")
+
+	sameChannelHighTier := channelInternalPrice{channelID: 2, quotaType: 0, inputUSD: 5}
+	sameChannelLowTier := channelInternalPrice{channelID: 2, quotaType: 0, inputUSD: 1}
+	require.True(t, bestChannelPreferred(sameChannelLowTier, sameChannelHighTier),
+		"inside one channel the cheapest tier still represents the row")
 }

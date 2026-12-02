@@ -62,6 +62,7 @@ func TestPreviewUterAPIPriceCatalogAppliesGroupRatioAndDisplayName(t *testing.T)
 	server := previewCatalogServer(t)
 	withPreviewCatalogURL(t, server.URL)
 	withFXRate(t, 5)
+	withCreditCostRate(t, 1.0304)
 
 	preview, err := PreviewUterAPIPriceCatalog(context.Background(), "Codex")
 	require.NoError(t, err)
@@ -78,9 +79,10 @@ func TestPreviewUterAPIPriceCatalogAppliesGroupRatioAndDisplayName(t *testing.T)
 	require.NotNil(t, view.ChannelPrice.InputPerMillionUSD)
 	require.NotNil(t, view.ChannelPrice.OutputPerMillionUSD)
 	// Official expression 10/50 × 0.5 group ratio = 5/25 credit dollars;
-	// dividing by the 5 CNY/USD market rate gives the real channel price.
-	assert.InDelta(t, 1, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
-	assert.InDelta(t, 5, view.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+	// dividing by the 5 CNY/USD market rate and multiplying by the measured
+	// ¥51.52/$50 recharge cost gives the real channel price.
+	assert.InDelta(t, 1.0304, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 5.152, view.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
 }
 
 func TestPreviewUterAPIPriceCatalogFailsClosed(t *testing.T) {

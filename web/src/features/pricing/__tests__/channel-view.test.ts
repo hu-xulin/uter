@@ -315,3 +315,139 @@ it('lets the selected channel visual ratio override the global preset basis', ()
   expect(result.officialPrices['text-model'].model_ratio).toBe(0.25)
   expect(result.officialPrices['text-model'].image_output_ratio).toBe(8)
 })
+
+// Regression: wan3.0-video / wan3.0-video-prime (2026-12-02). The plaza card
+// mixes two different channel rows after filtering. The top-level card keeps
+// the cheapest comparable channel (优特-精选 / Uter Route, id 1402) whose
+// normalized_pricing carries only a single `base` official tier, while the
+// 优特-百炼 row (id 1403) carries the authoritative three resolution tiers.
+// When the visitor filters to 优特-百炼, applyChannelPrice replaces the sale
+// billing_expr with 1403's three-tier expression but leaves the top-level
+// channel_official_tiers (1402 base) and channel_official_per_second_usd
+// untouched. Result: the card shows 1403's Uter prices (480P $0.053973) next
+// to 1402's single base official ($0.134328) and a bogus x1.61 markup. The
+// official basis must travel with the selected channel row, exactly like the
+// sale price and the token/visual official ratios already do.
+describe('applyChannelView official tiers follow the selected channel', () => {
+  const makeVideoModel = (): PricingModel =>
+    model({
+      model_name: 'wan3.0-video-prime',
+      billing_mode: 'tiered_expr',
+      // Top-level (cheapest) row: Uter Route, single base official tier.
+      channel_official_per_second_usd: 0.1343284,
+      channel_official_tiers: [{ label: 'base', usd: 0.1343284 }],
+      billing_expr: 'tier("480p", u("seconds") * 0.04701494)',
+      channel_prices_by_id: {
+        '1403': {
+          channel_id: 1403,
+          name: '优特-百炼',
+          quota_type: 0,
+          status: 'configured',
+          billing_mode: 'tiered_expr',
+          billing_expr: 'tier("480p", u("seconds") * 0.0539730135)',
+          // Authoritative official three resolution tiers of this row.
+          official_per_second_usd: 0.06736526946107785,
+          official_tiers: [
+            { label: '480P', usd: 0.06736526946107785 },
+            { label: '720P', usd: 0.1347305389221557 },
+            { label: '1080P', usd: 0.2694610778443114 },
+          ],
+        },
+      },
+    })
+
+  it('replaces the top-level single base official tier with the selected channel three-tier basis', () => {
+    const result = applyChannelView([makeVideoModel()], '1403', {}, ALL, {
+      '优特-百炼': 1403,
+    })
+    const viewed = result.models[0]
+    expect(viewed.billing_expr).toContain('0.0539730135')
+    expect(viewed.channel_official_per_second_usd).toBeCloseTo(
+      0.06736526946107785,
+      10
+    )
+    expect(viewed.channel_official_tiers).toEqual([
+      { label: '480P', usd: 0.06736526946107785 },
+      { label: '720P', usd: 0.1347305389221557 },
+      { label: '1080P', usd: 0.2694610778443114 },
+    ])
+  })
+
+  it('drops a stale single base official basis when the selected channel has no official tier', () => {
+    // Fail-closed mirror: a channel row with no official quote must not inherit
+    // an unrelated channel's base price just because it was the top-level row.
+    const input = [
+      model({
+        channel_official_per_second_usd: 0.1343284,
+        channel_official_tiers: [{ label: 'base', usd: 0.1343284 }],
+        channel_prices_by_id: {
+          '1404': {
+            channel_id: 1404,
+            name: '无官方价渠道',
+            quota_type: 0,
+            status: 'configured',
+            billing_mode: 'tiered_expr',
+            billing_expr: 'tier("base", u("seconds") * 0.05)',
+          },
+        },
+      }),
+    ]
+    const result = applyChannelView(input, '1404', {}, ALL, {
+      无官方价渠道: 1404,
+    })
+    const viewed = result.models[0]
+    expect(viewed.channel_official_tiers).toBeUndefined()
+    expect(viewed.channel_official_per_second_usd).toBeUndefined()
+  })
+})
+
+describe('filtered channel discount badge uses the same-row official basis', () => {
+  it('shows a -20% discount (not a bogus x1.61 markup) after filtering to the Bailian row', () => {
+    // End-to-end for the 2026-12-02 report. Before the fix, filtering to
+    // 优特-百炼 (1403) replaced the Uter expression with its 0.8× sale prices
+    // but kept the top-level Uter Route (1402) single base official price
+    // ($0.134328). getDiscountInfo then compared the 720P-tier Uter price
+    // ($0.107946) against that unrelated base and rendered an x1.61 markup.
+    // After applyChannelView binds 1403's own official basis, the comparison
+    // is same-row: 0.107946 / 0.134730 = 0.80 -> -20% discount.
+    const input = [
+      model({
+        model_name: 'wan3.0-video-prime',
+        billing_mode: 'tiered_expr',
+        channel_official_per_second_usd: 0.1343284,
+        channel_official_tiers: [{ label: 'base', usd: 0.1343284 }],
+        billing_expr:
+          'tier("1080p", (duration > 0 ? duration : 5) * 0.18805969) : tier("480p", (duration > 0 ? duration : 5) * 0.04701494) : tier("720p", (duration > 0 ? duration : 5) * 0.09402988)',
+        channel_prices_by_id: {
+          '1403': {
+            channel_id: 1403,
+            name: '优特-百炼',
+            quota_type: 0,
+            status: 'configured',
+            billing_mode: 'tiered_expr',
+            billing_expr:
+              'tier("1080p", (duration > 0 ? duration : 5) * 0.215892054) : tier("480p", (duration > 0 ? duration : 5) * 0.0539730135) : tier("720p", (duration > 0 ? duration : 5) * 0.107946027)',
+            official_per_second_usd: 0.06736526946107785,
+            official_tiers: [
+              { label: '480P', usd: 0.06736526946107785 },
+              { label: '720P', usd: 0.1347305389221557 },
+              { label: '1080P', usd: 0.2694610778443114 },
+            ],
+          },
+        },
+      }),
+    ]
+    const result = applyChannelView(input, '1403', {}, ALL, {
+      '优特-百炼': 1403,
+    })
+    const viewed = result.models[0]
+    // Both sides now come from row 1403: 720P-tier Uter price / 720P official.
+    const uterPerSecond = 0.107946027 // last duration term of 1403 expression
+    const officialPerSecond = viewed.channel_official_tiers?.[1].usd ?? 0 // 720P
+    expect(officialPerSecond).toBeCloseTo(0.1347305389221557, 10)
+    const ratio = uterPerSecond / officialPerSecond
+    expect(ratio).toBeGreaterThan(0.79)
+    expect(ratio).toBeLessThan(0.81)
+    expect(Math.round((1 - ratio) * 100)).toBe(20)
+  })
+})

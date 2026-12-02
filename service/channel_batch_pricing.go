@@ -2022,9 +2022,15 @@ type ChannelPricingSchedule struct {
 }
 
 const (
-	DefaultModelSyncIntervalMinutes    = 360 // 6 hours
-	DefaultOfficialSyncIntervalMinutes = 10  // 10 minutes
-	DefaultChannelSyncIntervalMinutes  = 10  // 10 minutes
+	// Channel create/edit automatic updates only refresh the upstream catalogue
+	// and price tables — they do NOT call a metered upstream API key. They must
+	// stay fast so a changed upstream price is reflected quickly. The 30-day
+	// default belongs exclusively to 管理-监测, whose probe calls consume tokens
+	// (upstream-monitor-form.ts / upstream_monitor_sync.go); it is a different
+	// feature and must never be applied here.
+	DefaultModelSyncIntervalMinutes    = 10 // 10 minutes
+	DefaultOfficialSyncIntervalMinutes = 10 // 10 minutes
+	DefaultChannelSyncIntervalMinutes  = 10 // 10 minutes
 
 	// maxBatchPricingRuleValue caps operator-entered rule values. A larger
 	// finite value can still overflow downstream price arithmetic, and has no
@@ -2109,7 +2115,7 @@ type ChannelPricingScheduleSetting struct {
 	Channels map[string]ChannelPricingSchedule `json:"channels"`
 }
 
-const ChannelPricingScheduleKey = "ChannelPricingSchedule"
+const ChannelPricingScheduleKey = model.ChannelPricingScheduleOptionKey
 
 // GetChannelPricingSchedule returns one channel's schedule.
 // channelPricingScheduleMutex serializes the read-modify-write of the shared

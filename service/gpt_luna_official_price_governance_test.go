@@ -142,6 +142,52 @@ func TestApplyGroupRatioToLunaUsesOfficialReferenceTier(t *testing.T) {
 	assert.InDelta(t, 0.15, got.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
 }
 
+func TestApplyGroupRatioToNativeQuoteModelUsesExpression(t *testing.T) {
+	// claude-sonnet-5-5 shape: the row's own upstream expression is the real
+	// quote. Its cache dimension (0.2) differs from the gated vendor reference
+	// (0.1) while the input basis matches, so the channel quote must follow the
+	// expression, not the reference tier (audit 2026-12-02, defect D2).
+	view := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "expression",
+		Source: officialReferencePricingSource,
+		Tiers: func() []model.ChannelPricingTier {
+			input := model.MoneyFromFloat(2)
+			output := model.MoneyFromFloat(10)
+			cache := model.MoneyFromFloat(0.1)
+			createCache := model.MoneyFromFloat(2.5)
+			return []model.ChannelPricingTier{{
+				RangeName: "Default", Unit: "per_1m_token",
+				InputPerMillionUSD:       &input,
+				OutputPerMillionUSD:      &output,
+				CachePerMillionUSD:       &cache,
+				CreateCachePerMillionUSD: &createCache,
+			}}
+		}(),
+		BillingExpr:      `tier("standard", p * 2 + cr * 0.2 + cc * 2.5 + c * 10)`,
+		ExpressionStatus: "EXECUTABLE",
+	}
+	encoded, err := common.Marshal(view)
+	require.NoError(t, err)
+	record := model.ChannelOfficialPricingRecord{
+		ChannelId:         1391,
+		Provider:          "uterapi",
+		ModelName:         "claude-sonnet-5-5",
+		OfficialPricing:   `{}`,
+		NormalizedPricing: string(encoded),
+		Source:            "uterapi:/api/pricing",
+	}
+
+	applyGroupRatioToRecord(&record, "Claude-Basic", 0.9)
+
+	var got model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &got))
+	require.NotNil(t, got.ChannelPrice)
+	require.NotNil(t, got.ChannelPrice.CachePerMillionUSD)
+	assert.InDelta(t, 1.8, got.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 0.18, got.ChannelPrice.CachePerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 9, got.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+}
+
 func TestParseModelsDevGatedLunaKeepsOfficialProviderIdentity(t *testing.T) {
 	doc := `{
 		"openai": {

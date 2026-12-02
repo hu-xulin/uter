@@ -55,7 +55,7 @@ func TestVersionGateAutoVerifyDetectsDetachedVerification(t *testing.T) {
 		ModelName: "m-a", Currency: "USD",
 		NormalizedPricing: `{"currency":"USD","unit":"per_1m_token","tiers":[{"range_name":"base"}]}`,
 		InternalPricing:   `{"mode":"per_1m_token","input_per_million_usd":1,"source":"uterroute-official"}`,
-		Source: "uterroute-official", FetchedAt: 1,
+		Source:            "uterroute-official", FetchedAt: 1,
 	}}
 	snapshot := &UpstreamSnapshot{
 		ProviderID: "uterroute", PricingVersion: "v1",

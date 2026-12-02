@@ -95,9 +95,18 @@ var uterRouteExprTerm = regexp.MustCompile(`\b([a-z][a-z0-9_]*)\s*\*\s*([0-9]+(?
 // 出现**的值：表达式按「基准层在前、加价层在后」书写，首次出现即基准层，
 // 也正是定价页主价格展示的那一档。
 //
+// 唯一的例外是「限时促销」形态的顶层时间门控三元
+// （month/day/hour 等条件 ? tier("discount", …) : tier("peak", …)）：
+// 促销档写在前面只是把当前窗口摆在前，官方目录价永远是**非促销的默认档**
+// （gemini-4-argon 的 p*2 是已结束的 10–11 月促销价，官方是 p*4）。这种
+// 表达式改从默认分支取系数，见 uterRouteTimeGatedDefaultSource。
+//
 // 返回 ok=false 表示表达式里没有可用的输入单价——调用方据此跳过该模型并告警，
 // 绝不套用猜测值。
 func uterRouteOfficialUnitPrices(expr string) (uterRouteUnitPrices, bool) {
+	if defaultSource, ok := uterRouteTimeGatedDefaultSource(expr); ok {
+		expr = defaultSource
+	}
 	var prices uterRouteUnitPrices
 	seen := make(map[string]struct{}, 12)
 	for _, match := range uterRouteExprTerm.FindAllStringSubmatch(expr, -1) {
@@ -146,6 +155,56 @@ func uterRouteOfficialUnitPrices(expr string) (uterRouteUnitPrices, bool) {
 		}
 	}
 	return prices, prices.Input > 0
+}
+
+// uterRouteTimeFunctions 是 billingexpr 编译层支持的时间函数（compile.go），
+// 出现在三元条件里即说明这条分支按时间窗切换，是促销/时段价而非结构层。
+var uterRouteTimeFunctions = map[string]struct{}{
+	"hour": {}, "minute": {}, "weekday": {}, "month": {}, "day": {},
+}
+
+// uterRouteExprInputTerm 只匹配输入单价项 `p * <数字>`，用于确认三元分支
+// 两侧都是完整的计价层，而不是 weekday 折扣那种裸系数乘子（`? 0.5 : 1`）。
+var uterRouteExprInputTerm = regexp.MustCompile(`\bp\s*\*\s*[0-9]+(?:\.[0-9]+)?`)
+
+// uterRouteTimeGatedDefaultSource 识别「顶层时间门控 + 两侧独立计价层」的
+// 促销表达式，返回默认（else）分支的源码文本。
+//
+// 判定刻意收紧，任何一步不满足都返回 ok=false，让调用方保持原有正则行为：
+//  1. 表达式整体是一个三元（deepseek 的 `tier(...) * (weekday ? 0.5 : 1)`
+//     顶层是乘法，不会命中）；
+//  2. 条件里调用了时间函数；
+//  3. 两个分支都含 `p * <数字>` 输入单价项，证明各自是完整计价层。
+func uterRouteTimeGatedDefaultSource(expr string) (string, bool) {
+	_, body := splitUterRouteExprVersion(expr)
+	tree, err := parser.Parse(body)
+	if err != nil {
+		return "", false
+	}
+	conditional, ok := tree.Node.(*ast.ConditionalNode)
+	if !ok {
+		return "", false
+	}
+	if ast.Find(conditional.Cond, func(node ast.Node) bool {
+		call, isCall := node.(*ast.CallNode)
+		if !isCall {
+			return false
+		}
+		callee, isIdentifier := call.Callee.(*ast.IdentifierNode)
+		if !isIdentifier {
+			return false
+		}
+		_, isTime := uterRouteTimeFunctions[callee.Value]
+		return isTime
+	}) == nil {
+		return "", false
+	}
+	yes := conditional.Exp1.String()
+	defaultBranch := conditional.Exp2.String()
+	if !uterRouteExprInputTerm.MatchString(yes) || !uterRouteExprInputTerm.MatchString(defaultBranch) {
+		return "", false
+	}
+	return defaultBranch, true
 }
 
 // uterRouteExprUnitTermScaled 匹配表达式里 `<标识符> * <数字>` 的计价项，

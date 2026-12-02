@@ -18,8 +18,8 @@ For commercial licensing, please contact support@uter.ai
 */
 import { Code2, Copy, Eye, Plus, Trash2 } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { StaticDataTable } from '@/components/data-table'
@@ -171,7 +171,9 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
     () =>
       new Set(
         rows
-          .map((row, index) => (parseToolPrice(row.price) === null ? index : -1))
+          .map((row, index) =>
+            parseToolPrice(row.price) === null ? index : -1
+          )
           .filter((index) => index >= 0)
       ),
     [rows]
@@ -271,9 +273,20 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
       value: serialized,
     })
     if (isDirty) setSaved(serialized)
-  }, [editMode, invalidRowIndexes.size, isDirty, jsonError, serialized, t, updateOption])
+  }, [
+    editMode,
+    invalidRowIndexes.size,
+    isDirty,
+    jsonError,
+    serialized,
+    t,
+    updateOption,
+  ])
 
-  useAutoSave({ revision: `${editMode}:${jsonError}:${serialized}`, save: handleSave })
+  useAutoSave({
+    revision: `${editMode}:${jsonError}:${serialized}`,
+    save: handleSave,
+  })
 
   const toggleEditMode = useCallback(() => {
     if (editMode === 'json') {

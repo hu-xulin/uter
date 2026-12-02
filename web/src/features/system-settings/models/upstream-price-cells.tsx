@@ -54,7 +54,7 @@ export function SyncPriceCell(props: { values: PricingSyncValues }) {
           <CopyButton
             value={String(props.values.billing_expr)}
             size='icon'
-            className='size-6'
+            className='size-(--ds-icon-md)'
             aria-label={t('Copy billing expression')}
           />
         </div>

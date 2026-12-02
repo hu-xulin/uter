@@ -41,7 +41,7 @@ const (
 	PricingVersionStateActive  PricingVersionStage = "ACTIVE"
 	PricingVersionStateFailed  PricingVersionStage = "FAILED"
 	PricingVersionStateStaged  PricingVersionStage = "STAGED"
-	pricingVersionStatePrefix                      = "UterRoutePricingVersion:"
+	pricingVersionStatePrefix                      = model.UterRoutePricingVersionOptionPrefix
 	pricingVersionRequiredKeys                     = "official_price,upstream_discount,channel_price,sale_price,manual_price_protection,auto_verify,price_identity,billing_expr"
 )
 
@@ -92,22 +92,32 @@ var ErrPricingVersionConflict = errors.New("pricing version conflict: active ver
 // the in-memory OptionMap), this observes other tasks' committed writes, so it
 // is the correct source of truth for a compare-and-swap.
 func durableActiveVersion(tx *gorm.DB, channelID int) (string, error) {
+	version, _, err := durableActiveVersionAndFingerprint(tx, channelID)
+	return version, err
+}
+
+// durableActiveVersionAndFingerprint additionally returns the content
+// fingerprint of the rows the active version was last committed with. A state
+// written before the fingerprint existed returns an empty string, which forces
+// one rewrite so a derivation-code fix can self-heal rows whose upstream
+// version never changed.
+func durableActiveVersionAndFingerprint(tx *gorm.DB, channelID int) (string, string, error) {
 	var option model.Option
 	err := tx.Where("key = ?", pricingVersionStateKey(channelID)).First(&option).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", nil
+		return "", "", nil
 	}
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	var state PricingVersionState
 	if err := common.Unmarshal([]byte(strings.TrimSpace(option.Value)), &state); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if state.Status != PricingVersionStateActive {
-		return "", nil
+		return "", "", nil
 	}
-	return state.ActiveVersion, nil
+	return state.ActiveVersion, state.ContentFingerprint, nil
 }
 
 // PricingVersionState is the durable, recoverable commit record for a channel.
@@ -115,9 +125,14 @@ type PricingVersionState struct {
 	ChannelID     int                 `json:"channel_id"`
 	Status        PricingVersionStage `json:"status"`
 	ActiveVersion string              `json:"active_version,omitempty"`
-	Candidate     string              `json:"candidate,omitempty"`
-	LastError     string              `json:"last_error,omitempty"`
-	UpdatedAt     int64               `json:"updated_at"`
+	// ContentFingerprint is the hash of the derived price rows committed with
+	// ActiveVersion. The upstream version alone cannot prove the rows are
+	// current: derivation code can change while the upstream catalogue version
+	// stays identical.
+	ContentFingerprint string `json:"content_fingerprint,omitempty"`
+	Candidate          string `json:"candidate,omitempty"`
+	LastError          string `json:"last_error,omitempty"`
+	UpdatedAt          int64  `json:"updated_at"`
 }
 
 func pricingVersionStateKey(channelID int) string {
@@ -220,24 +235,31 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		return err
 	}
 	version := strings.TrimSpace(candidate.Version)
+	contentFingerprint := candidateVersionID(candidate.Records)
 	if version == "" {
-		version = candidateVersionID(candidate.Records)
+		version = contentFingerprint
 	}
 	// Idempotency must follow the durable active version, not the in-memory
 	// option cache: a stale cache entry can make a fresh database look as if a
 	// version was already committed and skip the price-row write entirely.
-	committed, err := durableActiveVersion(model.DB, candidate.ChannelID)
+	committed, fingerprint, err := durableActiveVersionAndFingerprint(model.DB, candidate.ChannelID)
 	if err != nil {
 		return err
 	}
-	if committed == version {
-		return nil // idempotent retry of the same logical version
+	// candidate.Version is the UPSTREAM catalogue version: a derivation-code fix
+	// can change every price row while the upstream version stays identical. The
+	// content fingerprint closes that gap — a stored version without a matching
+	// fingerprint rewrites the rows once (an empty fingerprint from a
+	// pre-upgrade state also forces exactly one self-healing rewrite).
+	if committed == version && fingerprint == contentFingerprint {
+		return nil // idempotent retry of the same logical version and rows
 	}
 	state := PricingVersionState{
-		ChannelID:     candidate.ChannelID,
-		Status:        PricingVersionStateActive,
-		ActiveVersion: version,
-		UpdatedAt:     time.Now().Unix(),
+		ChannelID:          candidate.ChannelID,
+		Status:             PricingVersionStateActive,
+		ActiveVersion:      version,
+		ContentFingerprint: contentFingerprint,
+		UpdatedAt:          time.Now().Unix(),
 	}
 	stateRaw, err := common.Marshal(state)
 	if err != nil {
@@ -338,7 +360,7 @@ func markPricingVersionFailed(candidate *PricingVersionCandidate, cause error) {
 	// in the FAILED record so a healthy channel never looks versionless after a
 	// transient gate/binding/database failure. CAS conflicts do not call here,
 	// but other failures must obey the same invariant.
-	active, activeErr := durableActiveVersion(model.DB, candidate.ChannelID)
+	active, fingerprint, activeErr := durableActiveVersionAndFingerprint(model.DB, candidate.ChannelID)
 	if activeErr != nil {
 		// The database is unreliable right now; writing a FAILED state would
 		// itself risk clobbering the last known active version. Leave it alone.
@@ -347,12 +369,13 @@ func markPricingVersionFailed(candidate *PricingVersionCandidate, cause error) {
 		return
 	}
 	state := PricingVersionState{
-		ChannelID:     candidate.ChannelID,
-		Status:        PricingVersionStateFailed,
-		ActiveVersion: active,
-		Candidate:     candidate.Version,
-		LastError:     cause.Error(),
-		UpdatedAt:     time.Now().Unix(),
+		ChannelID:          candidate.ChannelID,
+		Status:             PricingVersionStateFailed,
+		ActiveVersion:      active,
+		ContentFingerprint: fingerprint,
+		Candidate:          candidate.Version,
+		LastError:          cause.Error(),
+		UpdatedAt:          time.Now().Unix(),
 	}
 	if err := savePricingVersionState(nil, state); err != nil {
 		common.SysError(common.LogText("persist failed pricing version state: channel_id=%d error=%v",

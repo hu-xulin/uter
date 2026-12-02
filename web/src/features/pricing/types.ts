@@ -70,6 +70,14 @@ export type BillingPluginVariant = {
 export type PricingOfficialTier = {
   label: string
   usd: number
+  /** Price dimension: output_image (generation) vs input_image (prompt). */
+  dimension?: string
+  /** Currency of the raw amount; USD means vendor-published, other values are FX-converted. */
+  currency?: string
+  /** Where the amount came from (e.g. bailian-channel). */
+  source?: string
+  /** Deployment region of the published price. */
+  region?: string
 }
 
 export type PricingChannelPrice = {
@@ -145,6 +153,12 @@ export type PricingModel = {
   channels?: string[]
   /** Stable channel IDs of the same enabled channels; authoritative for filtering. */
   channel_ids?: number[]
+  /**
+   * Display name of the channel whose price this card shows. Set when the plaza
+   * expands one card per channel: channels are isolated, so every card must say
+   * which channel its sale price belongs to.
+   */
+  channel_price_name?: string
   /** Currency/unit/dimension scope of the displayed lowest comparable price. */
   price_comparison_scope?: string
   tags?: string

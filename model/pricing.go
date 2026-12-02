@@ -146,6 +146,15 @@ type Pricing struct {
 type PricingOfficialTier struct {
 	Label string  `json:"label"`
 	USD   float64 `json:"usd"`
+	// Dimension/Source carry the pricing semantics of this tier so the plaza
+	// can distinguish a per-input-image charge from a generated-image price,
+	// and a vendor-published USD amount from a CNY amount converted with the
+	// system FX rate. They are optional: older per-second/resolution tiers
+	// leave them empty and keep the existing contract unchanged.
+	Dimension string `json:"dimension,omitempty"`
+	Currency  string `json:"currency,omitempty"`
+	Source    string `json:"source,omitempty"`
+	Region    string `json:"region,omitempty"`
 }
 
 // PricingChannelPrice is one channel's configured sale price for a model. The
@@ -487,13 +496,23 @@ func officialTierLabel(rangeName string) string {
 	return strings.TrimSpace(rangeName)
 }
 
-// officialExprTier matches one `tier("label", ... duration * <usd>)` branch of
-// an upstream tiered_expr. Uter Route per-second task models (e.g.
-// MiniMax-H3-Max) carry only a single `base` row in tiers[] while the real
-// per-resolution official prices live in billing_expr; lifting every branch
-// keeps each video tier's own official price instead of collapsing to one.
+// officialExprTier matches one per-second `tier("label", <duration> * <usd>)`
+// branch of an upstream tiered_expr. Uter Route and Bailian video models carry
+// only a single `base` row in tiers[] while the real per-resolution official
+// prices live in billing_expr; lifting every branch keeps each video tier's
+// own official price instead of collapsing to one.
+//
+// Two upstream duration spellings are accepted because both occur in the
+// live channel_model_pricing table:
+//   - MiniMax-H3-Max: `duration * 0.0492537313`
+//   - wan3.0-video:   `(duration > 0 ? duration : 5) * 0.1791045`
+//
+// The duration side must be either a bare identifier or one parenthesised
+// expression containing it; the coefficient must be the last token before the
+// closing paren. That keeps token/request tiers and arithmetic such as
+// `duration * 0.1 + tip` out of the official-price list (fail-closed).
 var officialExprTier = regexp.MustCompile(
-	`tier\s*\(\s*"([^"]+)"\s*,\s*[^()]*?\bduration\b\s*\*\s*([0-9]+(?:\.[0-9]+)?)\s*\)`,
+	`tier\s*\(\s*"([^"]+)"\s*,\s*(?:\([^()]*\bduration\b[^()]*\)|\bduration\b)\s*\*\s*([0-9]+(?:\.[0-9]+)?)\s*\)`,
 )
 
 // officialTiersFromExpr extracts every labelled per-second price from an
@@ -570,7 +589,48 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	official := make([]PricingOfficialTier, 0, len(tiers))
 	for _, t := range tiers {
 		usd := 0.0
-		if t.PerUnitUSD != nil && !t.PerUnitUSD.IsZero() {
+		dimension := ""
+		currency := ""
+		source := ""
+		if t.Unit == "per_image" {
+			// Image tiers publish a raw `input_token` (per-input-image) charge
+			// first and the actual `image_standard` generation price second.
+			// per_unit_usd is written from the first component, so trusting it
+			// advertises ~$0.003 instead of the real ~$0.037/0.075 generation
+			// price. For per_image tiers the generation component is the
+			// authoritative official amount; fall back to per_unit_usd only
+			// when no generation component exists (e.g. input-only models).
+			var inputUSD, generationUSD float64
+			for _, component := range t.RawComponents {
+				amount := component.NormalizedUSD.Float64()
+				if amount <= 0 {
+					continue
+				}
+				typeName := strings.ToLower(component.Type)
+				if strings.Contains(typeName, "image_standard") ||
+					strings.Contains(typeName, "image_thinking") ||
+					strings.Contains(typeName, "generation") ||
+					strings.Contains(typeName, "output") {
+					if generationUSD <= 0 {
+						generationUSD = amount
+						dimension = "output_image"
+						currency = component.NormalizedCurrency
+						source = component.PriceSource
+					}
+				} else if inputUSD <= 0 {
+					inputUSD = amount
+				}
+			}
+			if generationUSD > 0 {
+				usd = generationUSD
+			} else {
+				usd = inputUSD
+				dimension = "input_image"
+			}
+			if usd <= 0 && t.PerUnitUSD != nil {
+				usd = t.PerUnitUSD.Float64()
+			}
+		} else if t.PerUnitUSD != nil && !t.PerUnitUSD.IsZero() {
 			usd = t.PerUnitUSD.Float64()
 		} else {
 			for _, component := range t.RawComponents {
@@ -584,8 +644,11 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 			continue
 		}
 		official = append(official, PricingOfficialTier{
-			Label: officialTierLabel(t.RangeName),
-			USD:   usd,
+			Label:     officialTierLabel(t.RangeName),
+			USD:       usd,
+			Dimension: dimension,
+			Currency:  currency,
+			Source:    source,
 		})
 	}
 	// Some upstream rows (Uter Route tiered_expr video models) publish only a
@@ -775,11 +838,27 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 		}
 		setChannelPriceViews(byChannel, byChannelID, byIdentity, row.ModelName, channelName, candidate)
 		current, exists := best[row.ModelName]
-		if !exists || channelPricePreferred(candidate, current) {
+		if !exists || bestChannelPreferred(candidate, current) {
 			best[row.ModelName] = candidate
 		}
 	}
 	return best, byChannel, byChannelID, byIdentity
+}
+
+// bestChannelPreferred picks the row that represents a model when no channel is
+// selected. Channels are fully isolated: each one carries its own purchase
+// price, its own rule and its own sale price, and those prices are NOT
+// comparable with each other (2026-12-02 product rule). So the representative
+// is chosen deterministically by channel ID and never by "which channel is
+// cheaper"; the plaza renders one card per channel anyway, so this value is
+// only the compatibility default for callers that still read the top-level
+// fields. Inside one channel the usual per-row preference still applies, since
+// those rows describe the same channel's tiers.
+func bestChannelPreferred(candidate, previous channelInternalPrice) bool {
+	if candidate.channelID != previous.channelID {
+		return candidate.channelID < previous.channelID
+	}
+	return channelPricePreferred(candidate, previous)
 }
 
 // setChannelPriceViews writes one candidate into all three lookup views. Each
@@ -906,16 +985,18 @@ func normalizedComparisonCurrency(currency string) string {
 }
 
 // channelPriceComparable reports whether inputUSD is a real amount in a known
-// currency and unit. The raw internal price fields are USD-denominated, so a
-// non-USD source-currency row is deliberately treated as NOT_COMPARABLE: the
-// plaza must not claim a lowest price from an amount whose currency it cannot
-// prove. Expression rows need a real token probe; the inputUSD=1 placeholder
-// is not a price.
+// unit. `channel_model_pricing.internal_pricing` stores every amount in USD
+// (`input_per_million_usd`, `per_call_usd`, …) after the FX conversion has
+// already been applied; `currency` only records the SOURCE currency of the
+// upstream quote. Rejecting a row because its source currency is CNY therefore
+// compared nothing but bookkeeping metadata and made every Alibaba Bailian
+// channel permanently unable to win the lowest-price comparison, so the plaza
+// advertised the more expensive Uter Route quote for kimi-k2.6, MiniMax-M2.5,
+// kimi-k2.5, qwen3.7-max and glm-5.1 (2026-12-02 audit). Comparability is a
+// unit question, not a provenance question. Expression rows still need a real
+// token probe; the inputUSD=1 placeholder is not a price.
 func channelPriceComparable(price channelInternalPrice) bool {
-	if math.IsNaN(price.inputUSD) || math.IsInf(price.inputUSD, 0) {
-		return false
-	}
-	if normalizedComparisonCurrency(price.currency) != "USD" {
+	if math.IsNaN(price.inputUSD) || math.IsInf(price.inputUSD, 0) || price.inputUSD <= 0 {
 		return false
 	}
 	if price.quotaType == 4 {
@@ -926,15 +1007,16 @@ func channelPriceComparable(price channelInternalPrice) bool {
 
 // comparisonIdentity is the dimension tuple the amount belongs to. Comparing
 // amounts across different identities would compare USD/token against
-// USD/second, or one region's quote against another's.
+// USD/second. Region, deployment and tier stay OUT of the identity on purpose:
+// every candidate here already collapsed to ONE representative amount per
+// channel (tiered tables contribute their first range), so those fields only
+// describe where the quote came from. Keeping them in the identity forced the
+// deterministic channel-ID tie-breaker instead of the real amount comparison
+// whenever two channels used different tier labels for the same single price
+// ("base" on Uter Route vs "Default" on Bailian) or quoted from different
+// regions — the same defect class as the currency check above.
 func (price channelInternalPrice) comparisonIdentity() string {
-	return strings.Join([]string{
-		normalizedComparisonCurrency(price.currency),
-		pricingUnitForQuotaType(price.quotaType),
-		price.tier,
-		price.region,
-		price.deploymentID,
-	}, "|")
+	return pricingUnitForQuotaType(price.quotaType)
 }
 
 // identityLess is an order-independent tie-breaker. It replaces "first row in
@@ -958,12 +1040,33 @@ func identityLess(candidate, previous channelInternalPrice) bool {
 	return false
 }
 
+// quotaTypeDisplayRank orders billing units for the single price a card can
+// show. Token prices come first because they are the plaza's primary unit;
+// per-call/per-second/per-minute rows describe media and task models that
+// normally have no token quote at all. The rank exists only to make the
+// cross-unit decision a TOTAL order: the previous channel-ID fallback was
+// deterministic per pair but not transitive, so the selected channel depended
+// on row order (0,1,2,3 → 14; 3,2,1,0 → 11; 2,0,3,1 → 12 on the same rows).
+func quotaTypeDisplayRank(quotaType int) int {
+	switch quotaType {
+	case 0, 4:
+		return 0
+	case 1:
+		return 1
+	case 2:
+		return 2
+	case 3:
+		return 3
+	default:
+		return 4
+	}
+}
+
 // channelPricePreferred decides which configured row represents a model on the
 // pricing page. Absolute rows always outrank expression placeholders: an
-// expression has no single billable amount. Within one kind, only rows sharing
-// the full currency/unit/dimension/tier/region/deployment identity may be
-// compared by amount; all other decisions use a deterministic identity
-// tie-breaker so database order never decides the "lowest price".
+// expression has no single billable amount. Within one unit, only comparable
+// rows may be compared by amount; a different unit falls back to a fixed unit
+// rank so database order never decides the "lowest price".
 func channelPricePreferred(candidate, previous channelInternalPrice) bool {
 	candidateExpr := candidate.quotaType == 4
 	previousExpr := previous.quotaType == 4
@@ -975,7 +1078,15 @@ func channelPricePreferred(candidate, previous channelInternalPrice) bool {
 	if candidateComparable != previousComparable {
 		return candidateComparable
 	}
-	if !candidateComparable || candidate.comparisonIdentity() != previous.comparisonIdentity() {
+	if !candidateComparable {
+		return identityLess(candidate, previous)
+	}
+	if candidate.comparisonIdentity() != previous.comparisonIdentity() {
+		candidateRank := quotaTypeDisplayRank(candidate.quotaType)
+		previousRank := quotaTypeDisplayRank(previous.quotaType)
+		if candidateRank != previousRank {
+			return candidateRank < previousRank
+		}
 		return identityLess(candidate, previous)
 	}
 	if candidate.inputUSD != previous.inputUSD {

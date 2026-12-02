@@ -122,13 +122,15 @@ func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T
 	previousOptions := common.OptionMap
 	common.OptionMap = map[string]string{UterAPIUpstreamURLOption: server.URL}
 	t.Cleanup(func() { common.OptionMap = previousOptions })
-	// The upstream quotes credit dollars (¥1 buys $1). Pin the market rate so
-	// the converted channel price is deterministic; official tiers must stay
-	// at the published dollar figures.
+	// The upstream quotes credit dollars (¥1 buys $1). Pin the market rate and
+	// the measured recharge cost so the converted channel price is deterministic;
+	// official tiers must stay at the published dollar figures.
 	const fxRate = 6.68
 	previousFX := operation_setting.USDExchangeRate
 	operation_setting.USDExchangeRate = fxRate
 	t.Cleanup(func() { operation_setting.USDExchangeRate = previousFX })
+	const costRate = 1.0304
+	withCreditCostRate(t, costRate)
 
 	ctx := context.Background()
 	codex, err := PreviewUterAPIPriceCatalog(ctx, "Codex Pro")
@@ -140,10 +142,10 @@ func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T
 	require.Empty(t, token.Tiers, "gateway expression must not be written to the official price side")
 	require.NotNil(t, token.ChannelPrice)
 	require.Equal(t, "per_1m_token", token.ChannelPrice.Unit)
-	require.InDelta(t, 0.8/fxRate, token.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 4/fxRate, token.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 0.04/fxRate, token.ChannelPrice.CachePerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 1/fxRate, token.ChannelPrice.CreateCachePerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.8*costRate/fxRate, token.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 4*costRate/fxRate, token.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.04*costRate/fxRate, token.ChannelPrice.CachePerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 1*costRate/fxRate, token.ChannelPrice.CreateCachePerMillionUSD.Float64(), 1e-12)
 	require.Equal(t, "Codex Pro", token.DiscountGroup)
 	require.NotNil(t, token.DiscountRatio)
 	require.InDelta(t, 0.4, *token.DiscountRatio, 1e-12)
@@ -157,7 +159,7 @@ func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T
 	require.Empty(t, image.Tiers, "gateway expression must not be written to the official price side")
 	require.NotNil(t, image.ChannelPrice)
 	require.Equal(t, "per_image", image.ChannelPrice.Unit)
-	require.InDelta(t, 0.35/fxRate, image.ChannelPrice.PerUnitUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.35*costRate/fxRate, image.ChannelPrice.PerUnitUSD.Float64(), 1e-12)
 	require.Equal(t, "image 4K 图像", image.DiscountGroup)
 	require.NotNil(t, image.DiscountRatio)
 	require.InDelta(t, 7, *image.DiscountRatio, 1e-12)
@@ -260,6 +262,8 @@ func TestSyncUterAPIChannelPricingHighClaudeGroupResolvesRedirectAliases(t *test
 	previousFX := operation_setting.USDExchangeRate
 	operation_setting.USDExchangeRate = fxRate
 	t.Cleanup(func() { operation_setting.USDExchangeRate = previousFX })
+	const costRate = 1.0304
+	withCreditCostRate(t, costRate)
 
 	baseURL, mappingRaw := server.URL, string(encodedMapping)
 	channel := &model.Channel{
@@ -303,10 +307,11 @@ func TestSyncUterAPIChannelPricingHighClaudeGroupResolvesRedirectAliases(t *test
 	require.NoError(t, common.UnmarshalJsonStr(first.NormalizedPricing, &official))
 	require.Empty(t, official.Tiers, "gateway expression must not occupy the official tier")
 	require.NotNil(t, official.ChannelPrice)
-	assert.InDelta(t, baseTier.InputPerMillionUSD.Float64()*groupRatio/fxRate,
+	assert.InDelta(t, baseTier.InputPerMillionUSD.Float64()*groupRatio*costRate/fxRate,
 		official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
 
-	// 重定向后仍必须能按别名冻结采购合同，且成本与换算后的渠道价同口径。
+	// 重定向后仍必须能按别名冻结采购合同。采购快照按独立的 purchase_pricing
+	// 契约走纯汇率换算，充值成本率只影响展示/存储的渠道价，不进入计费快照。
 	cost := model.ParseChannelPurchaseCost(first.PurchasePricing)
 	require.NotNil(t, cost, "redirected alias must keep a group purchase contract")
 	assert.Contains(t, cost.Pricing.BillingExpr, "* 3.5")

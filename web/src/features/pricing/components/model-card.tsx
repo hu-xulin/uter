@@ -46,6 +46,7 @@ import {
   getDynamicPricingSummary,
   getDynamicPricingTiers,
   isUnconfiguredTaskUsageModel,
+  withInferredUsageSchema,
   type DynamicPriceEntry,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
@@ -61,6 +62,7 @@ import {
   formatRequestPrice,
   formatUSDRequestPrice,
   formatUSDTokenPrice,
+  getOfficialPerImageUSD,
   getOfficialPerSecondUSD,
   getOfficialPresetRequestUSD,
   getOfficialPresetTokenUSD,
@@ -190,7 +192,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   // matching the DiscountTag guard in getDiscountInfo.
   const noBillableSale = hasOnlyNonBillableChannelPrices(props.model)
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
-  const billingMode = getBillingModeLabelKey(props.model)
+  // 徽标口径必须与价格行同源：wanx-v1 这类上游 schema=null 的按张图片模型，
+  // 价格行走 withInferredUsageSchema 推断出的 count 维度，但徽标过去直接读
+  // 原始 schema，判成「Dynamic Pricing (/ 1M Tokens)」造成单位误标。
+  const billingMode = getBillingModeLabelKey(
+    withInferredUsageSchema(props.model)
+  )
   const tokenUnitSuffix = `${tokenUnitLabel} Tokens`
   // Only token-priced modes (dynamic & token-based) append the
   // "/ 1M Tokens" unit suffix to the billing-mode badge.
@@ -442,6 +449,14 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       const perSecond = getOfficialPerSecondUSD(officialRatios)
       return perSecond != null ? { usd: perSecond, perRequest: false } : null
     }
+    // 按张计费的任务模型（wanx-v1 / qwen-image-2.1-pro 等，schema 缺失时由
+    // withInferredUsageSchema 推断出 unit='count'）：优特行显示每张单价，
+    // 官方参照取 official_prices 的 official_price_per_image，与折扣角标
+    // 同一口径；缺这一支时官方单元格只会输出 "-"，与角标 -20% 自相矛盾。
+    if (entry.unit === 'count' && !entry.tierPrices) {
+      const perImage = getOfficialPerImageUSD(officialRatios)
+      return perImage != null ? { usd: perImage, perRequest: true } : null
+    }
     const usd = officialTierVariablePriceUSD(
       officialRatios,
       entry.key as VisualPrice['variable']
@@ -595,8 +610,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               // 优特价已逐档展示时，官方价必须同档展示，并按相同档位 label
               // 逐档计算倍率；否则会拿最大优特档比单个官方价，出现错误的
               // "+7% x1.07" 角标（0.144144 / 0.135135）。
-              const backendOfficialTiers =
-                props.model.channel_official_tiers
+              const backendOfficialTiers = props.model.channel_official_tiers
               if (
                 entry.tierPrices &&
                 entry.tierPrices.length > 1 &&
@@ -715,7 +729,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                           !noBillableSale && uterTier != null && tier.value > 0
                             ? getMarkupMultiplier(
                                 uterTier.value *
-                                  (dynamicPriceOptions.groupRatioMultiplier ?? 1),
+                                  (dynamicPriceOptions.groupRatioMultiplier ??
+                                    1),
                                 tier.value
                               )
                             : null
@@ -940,9 +955,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           official,
           isDiscount,
           percent,
-          markup: officialComparable && !noBillableSale
-            ? getMarkupMultiplier(uterVal, officialVal)
-            : null,
+          markup:
+            officialComparable && !noBillableSale
+              ? getMarkupMultiplier(uterVal, officialVal)
+              : null,
         }
       })
       .filter((d) => d != null)
@@ -1168,7 +1184,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         <CopyButton
           value={props.model.model_name}
           tooltip={t('Copy model name')}
-          className='size-7'
+          className='size-(--ds-control-sm)'
           iconClassName='size-4'
         />
       </CardHeader>

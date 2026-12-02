@@ -45,6 +45,72 @@ func TestParseDeepSeekOfficialPricing(t *testing.T) {
 	require.Equal(t, prices["deepseek-v4-pro"], prices["deepseek-v4-pro-0813"])
 }
 
+// TestParseDeepSeekOfficialPricingCarriesCacheRatio guards the mixed-source
+// defect where the DeepSeek row's input/output came from the vendor page but
+// its cache_ratio was spliced in from Models.dev. The cache price must be
+// parsed from the same official table and row family (peak hit / peak miss).
+func TestParseDeepSeekOfficialPricingCarriesCacheRatio(t *testing.T) {
+	doc := `| MODEL | MODEL | MODEL | deepseek-flash(1) | deepseek-v4-pro |
+| --- | --- | --- | --- | --- |
+| PRICING(2) | 1M INPUT TOKENS / (CACHE HIT) | OFF-PEAK | $0.003 | $0.022 |
+| PRICING(2) | 1M INPUT TOKENS / (CACHE HIT) | PEAK | $0.006 | $0.044 |
+| PRICING(2) | 1M INPUT TOKENS / (CACHE MISS) | OFF-PEAK | $0.15 | $0.66 |
+| PRICING(2) | 1M INPUT TOKENS / (CACHE MISS) | PEAK | $0.3 | $1.32 |
+| PRICING(2) | 1M OUTPUT TOKENS | OFF-PEAK | $0.6 | $1.98 |
+| PRICING(2) | 1M OUTPUT TOKENS | PEAK | $1.2 | $3.96 |`
+
+	prices := parseDeepSeekOfficialPricing(doc)
+	// 0.044 / 1.32 = 0.0333... — same source, same currency as input/output.
+	require.InDelta(t, 0.044/1.32, prices["deepseek-v4-pro"]["cache_ratio"], 1e-9)
+	require.InDelta(t, 0.66, prices["deepseek-v4-pro"]["model_ratio"], 1e-9)
+	require.InDelta(t, 3.0, prices["deepseek-v4-pro"]["completion_ratio"], 1e-9)
+	require.Equal(t, prices["deepseek-v4-pro"], prices["deepseek-v4-pro-0813"])
+	require.InDelta(t, 0.006/0.3, prices["deepseek-flash"]["cache_ratio"], 1e-9)
+}
+
+// TestOfficialSourceOrderPrefersVendorOverReseller guards the authority
+// ordering that keeps a model's official row single-sourced. DeepSeek and
+// Zhipu own their prices; Alibaba Cloud merely resells both and publishes no
+// cache dimension. If the reseller wins, a lower-priority source's cache ratio
+// gets spliced onto the reseller's input/output (mixed-source price).
+func TestOfficialSourceOrderPrefersVendorOverReseller(t *testing.T) {
+	index := map[string]int{}
+	for i, source := range vendorOfficialSources {
+		index[source.id] = i
+	}
+	require.Contains(t, index, "deepseek")
+	require.Contains(t, index, "zai")
+	require.Contains(t, index, "alibaba-cn")
+	require.Less(t, index["deepseek"], index["alibaba-cn"], "DeepSeek's own page outranks the Alibaba reseller")
+	require.Less(t, index["zai"], index["alibaba-cn"], "bigmodel.cn outranks the Alibaba reseller for GLM")
+
+	// bigmodel.cn (mainland, CNY, carries cache-hit) must be the first z.ai URL.
+	for _, source := range vendorOfficialSources {
+		if source.id != "zai" {
+			continue
+		}
+		require.NotEmpty(t, source.urls)
+		require.Equal(t, bigmodelCnPricingURL, source.urls[0],
+			"the mainland price page with cache-hit dimension must be preferred")
+	}
+}
+
+// TestZaiSourcePrefersMainlandCacheDimension verifies the bigmodel.cn page
+// parses GLM cache-hit prices in CNY; the z.ai international page quotes USD
+// and a different (lower) cache ratio, which produced the 0.1857 vs 0.25
+// mismatch the user reported.
+func TestZaiSourcePrefersMainlandCacheDimension(t *testing.T) {
+	doc := `| 模型名称 | 上下文 | 输入单价（元/百万 Tokens） | 输出单价（元/百万 Tokens） | 缓存存储（元/百万 Tokens/小时） | 缓存命中（元/百万 Tokens） |
+| --- | :- | --- | --- | --- | --- |
+| GLM-5.3 | 1M | 8 | 28 | 限时免费 | 2 |
+| GLM-5.2 | 1M | 8 | 28 | 限时免费 | 2 |`
+	prices := parseOfficialTokenTables(doc, officialTokenTableSpec{
+		modelPattern: zaiModelPattern, defaultCurrency: "CNY",
+	})
+	require.InDelta(t, 0.25, prices["glm-5.3"]["cache_ratio"], 1e-9)
+	require.InDelta(t, 0.25, prices["glm-5.2"]["cache_ratio"], 1e-9)
+}
+
 func TestParseZaiOfficialPricing(t *testing.T) {
 	doc := `Prices per 1M tokens.
 | Model | Input | Cached Input | Cached Input Storage | Output |

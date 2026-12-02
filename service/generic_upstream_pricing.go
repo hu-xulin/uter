@@ -106,7 +106,7 @@ func genericQuotaPerUnit(entry GenericPricingEntry, payload *GenericPricingPaylo
 // GenericUpstreamBillingGroupKey stores the selected upstream billing group per
 // channel ({"<channel id>": "<group>"}). The group determines which upstream
 // quote the key can call and therefore the channel price before Uter markup.
-const GenericUpstreamBillingGroupKey = "GenericUpstreamBillingGroups"
+const GenericUpstreamBillingGroupKey = model.GenericUpstreamBillingGroupsKey
 
 // GetGenericUpstreamBillingGroup returns the selected upstream group, or "".
 // The persisted option is authoritative when present. Legacy type-64 channels
@@ -1463,7 +1463,7 @@ func RunGenericUpstreamSyncForChannel(ctx context.Context, channelID int) error 
 	return runGenericUpstreamSync(ctx, true, channelID)
 }
 
-const genericUpstreamSyncStateKey = "GenericUpstreamSyncState"
+const genericUpstreamSyncStateKey = model.GenericUpstreamSyncStateOptionKey
 
 func genericSyncStateFor(channelID int) int64 {
 	return syncStateFor(genericUpstreamSyncStateKey, channelID)
@@ -1589,7 +1589,7 @@ func applyGenericGroupPurchaseCost(
 	}
 }
 
-const genericUpstreamBackoffKey = "GenericUpstreamSyncBackoff"
+const genericUpstreamBackoffKey = model.GenericUpstreamSyncBackoffOptionKey
 
 type genericSyncBackoff struct {
 	Failures    int   `json:"failures"`

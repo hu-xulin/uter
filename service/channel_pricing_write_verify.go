@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"strconv"
 	"strings"
@@ -14,7 +13,7 @@ import (
 
 const (
 	// ChannelPricingWriteVerifyPrefix 保存每次落库前二次验证的报告，便于审计。
-	ChannelPricingWriteVerifyPrefix  = "ChannelPricingWriteVerify:"
+	ChannelPricingWriteVerifyPrefix  = model.ChannelPricingWriteVerifyOptionPrefix
 	channelPricingWriteVerifyTimeout = 30 * time.Second
 )
 
@@ -55,11 +54,44 @@ func pricingWriteIdentity(record model.ChannelOfficialPricingRecord) string {
 }
 
 func marshalPricingWritePart(v any) (string, error) {
-	raw, err := json.Marshal(v)
+	raw, err := common.Marshal(v)
 	if err != nil {
 		return "", err
 	}
 	return string(raw), nil
+}
+
+// fingerprintStableTiers strips fetch-time artefacts (fx_timestamp /
+// effective_at on raw components) from tiers before fingerprinting. Those
+// stamps record *when* a quote was observed, not *what* it costs, so keeping
+// them would make every re-fetch differ and deadlock the write gate (the
+// 2026-12 Bailian channel-1403 "all records failed second verification"
+// incident). Economics — amounts, currencies, units, fx_rate, source — stay.
+func fingerprintStableTiers(tiers []model.ChannelPricingTier) []model.ChannelPricingTier {
+	if len(tiers) == 0 {
+		return tiers
+	}
+	out := make([]model.ChannelPricingTier, len(tiers))
+	for i, tier := range tiers {
+		if len(tier.RawComponents) > 0 {
+			components := make([]model.ChannelPricingRawComponent, len(tier.RawComponents))
+			copy(components, tier.RawComponents)
+			for j := range components {
+				components[j].FXTimestamp = 0
+				components[j].EffectiveAt = 0
+			}
+			tier.RawComponents = components
+		}
+		out[i] = tier
+	}
+	return out
+}
+
+func fingerprintStableTier(tier *model.ChannelPricingTier) *model.ChannelPricingTier {
+	if tier == nil {
+		return nil
+	}
+	return &fingerprintStableTiers([]model.ChannelPricingTier{*tier})[0]
 }
 
 // pricingWriteFingerprintOf 从 NormalizedPricing 解析出官方价、渠道价两部分
@@ -82,7 +114,7 @@ func pricingWriteFingerprintOf(record model.ChannelOfficialPricingRecord) (prici
 		BillingExpr string                     `json:"billing_expr,omitempty"`
 		PriceKind   string                     `json:"price_kind,omitempty"`
 	}{
-		Unit: normalized.Unit, Tiers: normalized.Tiers,
+		Unit: normalized.Unit, Tiers: fingerprintStableTiers(normalized.Tiers),
 		BillingMode: normalized.BillingMode,
 		BillingExpr: strings.TrimSpace(normalized.BillingExpr),
 		PriceKind:   normalized.PriceKind,
@@ -95,7 +127,7 @@ func pricingWriteFingerprintOf(record model.ChannelOfficialPricingRecord) (prici
 		Tiers         []model.ChannelPricingTier `json:"tiers,omitempty"`
 		DiscountRatio *float64                   `json:"discount_ratio,omitempty"`
 	}{
-		Price: normalized.ChannelPrice, Tiers: normalized.ChannelPriceTiers,
+		Price: fingerprintStableTier(normalized.ChannelPrice), Tiers: fingerprintStableTiers(normalized.ChannelPriceTiers),
 		DiscountRatio: normalized.DiscountRatio,
 	})
 	if err != nil {
@@ -331,7 +363,7 @@ func VerifyAndFilterPricingRecords(
 // PersistPricingWriteVerification 保存验证报告供审计；保存失败只记日志，
 // 不影响已经 fail-closed 的写入决策。
 func PersistPricingWriteVerification(channelID int, report PricingWriteVerification) {
-	encoded, err := json.Marshal(report)
+	encoded, err := common.Marshal(report)
 	if err != nil {
 		return
 	}

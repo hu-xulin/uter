@@ -601,7 +601,7 @@ export function TierPriceFields(props: TierPriceFieldsProps) {
                     props.onCacheModeChange?.(value as CacheMode)
                   }
                 >
-                  <TabsList className='h-8'>
+                  <TabsList className='h-(--ds-control-sm)'>
                     <TabsTrigger
                       value={CACHE_MODE_GENERIC}
                       className='px-2 text-sm'

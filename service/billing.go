@@ -23,6 +23,11 @@ const (
 // 会话已存在时（任务重试换到另一个渠道）把预扣补到 preConsumedQuota，
 // 和首次预扣一样必须由余额覆盖。
 func PreConsumeBilling(c *gin.Context, preConsumedQuota int, relayInfo *relaycommon.RelayInfo) *types.NewAPIError {
+	// 所有运行时预扣入口（文本、任务、图片、分阶段结算、重试补扣）都经过这里，
+	// 亏损闸门放在最前面，确保任何请求在转发上游前都先做一次正价差判定。
+	if guardErr := enforceRuntimeProfitGuardRequest(c, preConsumedQuota, relayInfo); guardErr != nil {
+		return guardErr
+	}
 	if relayInfo != nil && relayInfo.QuotaClamp != nil {
 		return types.NewErrorWithStatusCode(
 			relayInfo.QuotaClamp,

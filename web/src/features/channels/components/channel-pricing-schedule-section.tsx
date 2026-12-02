@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, Save } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -150,18 +150,30 @@ export function ChannelPricingScheduleSection(
     initial.channelInterval
   )
   const [prevScheduleData, setPrevScheduleData] = useState(scheduleQuery.data)
+  // 服务端查询可能在操作员已经改了开关/下拉/间隔之后才返回（或 refetch 回来）。
+  // 无守卫地 setSchedule 会把「跟手动选择保持一致」等选择打回服务端旧值，
+  // 即用户看到的「手动选了却不回显」。任何本地交互都置位； adoption 只在
+  // 无本地编辑时发生。切换渠道时重置，避免把上一个渠道的编辑状态带过来。
+  const userEditedRef = useRef(false)
+  const lastChannelIdRef = useRef(props.channelId)
+  if (lastChannelIdRef.current !== props.channelId) {
+    lastChannelIdRef.current = props.channelId
+    userEditedRef.current = false
+  }
 
   // Adopt freshly loaded server values without resetting local edits on every
   // re-render.
   if (prevScheduleData !== scheduleQuery.data) {
     setPrevScheduleData(scheduleQuery.data)
-    const next = resolveSchedule(
-      scheduleQuery.data?.schedule,
-      props.channelType
-    )
-    setSchedule(next.schedule)
-    setOfficialInterval(next.officialInterval)
-    setChannelInterval(next.channelInterval)
+    if (!userEditedRef.current) {
+      const next = resolveSchedule(
+        scheduleQuery.data?.schedule,
+        props.channelType
+      )
+      setSchedule(next.schedule)
+      setOfficialInterval(next.officialInterval)
+      setChannelInterval(next.channelInterval)
+    }
   }
 
   const saveSchedule = useMutation({
@@ -226,9 +238,10 @@ export function ChannelPricingScheduleSection(
           <Switch
             checked={schedule.enabled}
             disabled={disabled}
-            onCheckedChange={(checked) =>
+            onCheckedChange={(checked) => {
+              userEditedRef.current = true
               setSchedule((current) => ({ ...current, enabled: checked }))
-            }
+            }}
           />
           <div className='space-y-0.5'>
             <Label>{t('Enabled')}</Label>
@@ -242,13 +255,14 @@ export function ChannelPricingScheduleSection(
           <Label htmlFor='schedule-model-list-mode'>{t('Model sync')}</Label>
           <Select
             value={modelListMode(schedule.model_list_mode)}
-            onValueChange={(value) =>
+            onValueChange={(value) => {
+              userEditedRef.current = true
               setSchedule((current) => ({
                 ...current,
                 model_list_mode:
                   value as ChannelPricingSchedule['model_list_mode'],
               }))
-            }
+            }}
             disabled={disabled}
           >
             <SelectTrigger id='schedule-model-list-mode' className='w-full'>
@@ -282,7 +296,10 @@ export function ChannelPricingScheduleSection(
             id='schedule-official-interval'
             inputMode='numeric'
             value={officialInterval}
-            onChange={(event) => setOfficialInterval(event.target.value)}
+            onChange={(event) => {
+              userEditedRef.current = true
+              setOfficialInterval(event.target.value)
+            }}
             placeholder={String(DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES)}
             disabled={disabled}
           />
@@ -296,7 +313,10 @@ export function ChannelPricingScheduleSection(
             id='schedule-channel-interval'
             inputMode='numeric'
             value={channelInterval}
-            onChange={(event) => setChannelInterval(event.target.value)}
+            onChange={(event) => {
+              userEditedRef.current = true
+              setChannelInterval(event.target.value)
+            }}
             placeholder={String(DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES)}
             disabled={disabled}
           />
@@ -356,19 +376,16 @@ export function ChannelPricingScheduleSection(
             </p>
             {(syncSummaryQuery.data.price_changes ?? []).length > 0 ? (
               <ul className='max-h-40 space-y-0.5 overflow-y-auto'>
-                {(syncSummaryQuery.data.price_changes ?? []).map(
-                  (change) => (
+                {(syncSummaryQuery.data.price_changes ?? []).map((change) => (
                   <li key={JSON.stringify(change)}>
-                    {change.model_name}:{' '}
-                    {change.old_input_usd ?? '—'} →{' '}
+                    {change.model_name}: {change.old_input_usd ?? '—'} →{' '}
                     {change.new_input_usd ?? '—'} {t('USD / Mtok')}
                     {change.old_output_usd != null ||
                     change.new_output_usd != null
                       ? ` · ${t('Output')}: ${change.old_output_usd ?? '—'} → ${change.new_output_usd ?? '—'}`
                       : ''}
                   </li>
-                  )
-                )}
+                ))}
               </ul>
             ) : (
               <p>{t('No price changes recorded')}</p>

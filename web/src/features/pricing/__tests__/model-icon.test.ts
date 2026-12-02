@@ -83,31 +83,106 @@ type IconFallbackCase = {
 
 const ICON_FALLBACK_CASES: IconFallbackCase[] = [
   // 来源形态：逐字段空值
-  { name: 'icon 为 undefined', icon: undefined, vendor: 'Alibaba', expected: 'Qwen.Color' },
-  { name: 'icon 为 null', icon: null, vendor: 'Alibaba', expected: 'Qwen.Color' },
+  {
+    name: 'icon 为 undefined',
+    icon: undefined,
+    vendor: 'Alibaba',
+    expected: 'Qwen.Color',
+  },
+  {
+    name: 'icon 为 null',
+    icon: null,
+    vendor: 'Alibaba',
+    expected: 'Qwen.Color',
+  },
   { name: 'icon 为空串', icon: '', vendor: 'Alibaba', expected: 'Qwen.Color' },
-  { name: 'icon 为纯空格', icon: '   ', vendor: 'Alibaba', expected: 'Qwen.Color' },
-  { name: 'icon 为 tab/换行', icon: '\t\n ', vendor: 'Alibaba', expected: 'Qwen.Color' },
+  {
+    name: 'icon 为纯空格',
+    icon: '   ',
+    vendor: 'Alibaba',
+    expected: 'Qwen.Color',
+  },
+  {
+    name: 'icon 为 tab/换行',
+    icon: '\t\n ',
+    vendor: 'Alibaba',
+    expected: 'Qwen.Color',
+  },
   // 值形态：已有 icon 一律原样保留（含前后空格也保留原串，不改运营数据）
-  { name: '已有 Qwen.Color 原样保留', icon: 'Qwen.Color', vendor: 'Alibaba', expected: 'Qwen.Color' },
-  { name: '已有 Wan.Color 不被 Qwen 覆盖', icon: 'Wan.Color', vendor: 'Alibaba', expected: 'Wan.Color' },
-  { name: '已有带空格的 icon 原样返回', icon: '  Claude.Color  ', vendor: 'Alibaba', expected: '  Claude.Color  ' },
+  {
+    name: '已有 Qwen.Color 原样保留',
+    icon: 'Qwen.Color',
+    vendor: 'Alibaba',
+    expected: 'Qwen.Color',
+  },
+  {
+    name: '已有 Wan.Color 不被 Qwen 覆盖',
+    icon: 'Wan.Color',
+    vendor: 'Alibaba',
+    expected: 'Wan.Color',
+  },
+  {
+    name: '已有带空格的 icon 原样返回',
+    icon: '  Claude.Color  ',
+    vendor: 'Alibaba',
+    expected: '  Claude.Color  ',
+  },
   // 字段联动：供应商别名归一化（canonicalVendorName）
-  { name: 'vendor=Alibaba 真实名', icon: '', vendor: 'Alibaba', expected: 'Qwen.Color' },
-  { name: 'vendor=qwen 别名', icon: '', vendor: 'qwen', expected: 'Qwen.Color' },
-  { name: 'vendor=aliyun 别名', icon: '', vendor: 'aliyun', expected: 'Qwen.Color' },
-  { name: 'vendor=QwenDomainModel 别名', icon: '', vendor: 'QwenDomainModel', expected: 'Qwen.Color' },
+  {
+    name: 'vendor=Alibaba 真实名',
+    icon: '',
+    vendor: 'Alibaba',
+    expected: 'Qwen.Color',
+  },
+  {
+    name: 'vendor=qwen 别名',
+    icon: '',
+    vendor: 'qwen',
+    expected: 'Qwen.Color',
+  },
+  {
+    name: 'vendor=aliyun 别名',
+    icon: '',
+    vendor: 'aliyun',
+    expected: 'Qwen.Color',
+  },
+  {
+    name: 'vendor=QwenDomainModel 别名',
+    icon: '',
+    vendor: 'QwenDomainModel',
+    expected: 'Qwen.Color',
+  },
   // canonicalVendorName 的别名表只收拼音/英文，中文显示名不在其内（既有契约）；
   // 真实数据 vendor.name 恒为 "Alibaba"，故中文名保持不兜底而不是扩表影响其它功能。
-  { name: 'vendor=中文显示名不在别名表', icon: '', vendor: '通义千问', expected: '' },
-  { name: 'vendor 带空格/大小写', icon: '', vendor: '  ALIBABA ', expected: 'Qwen.Color' },
+  {
+    name: 'vendor=中文显示名不在别名表',
+    icon: '',
+    vendor: '通义千问',
+    expected: '',
+  },
+  {
+    name: 'vendor 带空格/大小写',
+    icon: '',
+    vendor: '  ALIBABA ',
+    expected: 'Qwen.Color',
+  },
   // 非 Alibaba 不兜底，保持首字母路径
-  { name: '非 Alibaba 空 icon 保持空', icon: '', vendor: 'Anthropic', expected: '' },
+  {
+    name: '非 Alibaba 空 icon 保持空',
+    icon: '',
+    vendor: 'Anthropic',
+    expected: '',
+  },
   { name: 'OpenAI 空 icon 保持空', icon: '', vendor: 'OpenAI', expected: '' },
   { name: 'vendor 缺失保持空', icon: '', vendor: undefined, expected: '' },
   { name: 'vendor 为空串保持空', icon: '', vendor: '', expected: '' },
   // 非 Alibaba 已有 icon 不受影响
-  { name: '非 Alibaba 已有 icon 原样', icon: 'Claude.Color', vendor: 'Anthropic', expected: 'Claude.Color' },
+  {
+    name: '非 Alibaba 已有 icon 原样',
+    icon: 'Claude.Color',
+    vendor: 'Anthropic',
+    expected: 'Claude.Color',
+  },
 ]
 
 describe('pricingModelIconWithFallback', () => {

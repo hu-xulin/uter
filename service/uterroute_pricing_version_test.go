@@ -382,3 +382,60 @@ func TestRound2PricingVersionBindingFailureRollsBackAll(t *testing.T) {
 			"failed candidate must not leave a binding")
 	}
 }
+
+// Phase-10 F6-2: candidate.Version is the UPSTREAM catalogue version, so a
+// derivation-code fix keeps the version while changing every row. Activation
+// must compare the content fingerprint too — and a pre-upgrade state without a
+// fingerprint must self-heal with exactly one rewrite.
+func TestRound2PricingVersionSameVersionDifferentContentRewrites(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 11
+
+	base := round2VersionRecords(t, channelID, "m-fix", "uterroute")
+	require.NoError(t, ActivatePricingVersion(&PricingVersionCandidate{
+		ChannelID: channelID, Version: "v-fix", Records: base,
+		Checks: round2PassingVersionChecks(),
+	}))
+	state := LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	require.NotEmpty(t, state.ContentFingerprint,
+		"an activated state must persist the row content fingerprint")
+
+	// Same upstream version, corrected official tier (2 -> 4): must rewrite.
+	fixed := round2VersionRecords(t, channelID, "m-fix", "uterroute")
+	fixed[0].NormalizedPricing = `{"currency":"USD","unit":"per_1m_token","tiers":[{"range_name":"base","input_per_million_usd":4}]}`
+	require.NoError(t, ActivatePricingVersion(&PricingVersionCandidate{
+		ChannelID: channelID, Version: "v-fix", Records: fixed,
+		BaseVersion: state.ActiveVersion,
+		Checks:      round2PassingVersionChecks(),
+	}))
+	rows, err := model.ListChannelModelPricing(channelID)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Contains(t, rows[0].NormalizedPricing, `"input_per_million_usd":4`,
+		"same upstream version with changed derivation must refresh the stored rows")
+	state = LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	assert.Equal(t, candidateVersionID(fixed), state.ContentFingerprint)
+
+	// Re-activating identical content stays a no-op.
+	require.NoError(t, ActivatePricingVersion(&PricingVersionCandidate{
+		ChannelID: channelID, Version: "v-fix", Records: fixed,
+		BaseVersion: state.ActiveVersion, Checks: round2PassingVersionChecks(),
+	}))
+	// Legacy pre-upgrade state: active version without a fingerprint forces one
+	// rewrite instead of a silent permanent skip.
+	require.NoError(t, model.UpdateOption(pricingVersionStateKey(channelID),
+		`{"channel_id":11,"status":"ACTIVE","active_version":"v-fix","updated_at":1}`))
+	require.NoError(t, ActivatePricingVersion(&PricingVersionCandidate{
+		ChannelID: channelID, Version: "v-fix", Records: fixed,
+		BaseVersion: "v-fix", Checks: round2PassingVersionChecks(),
+	}))
+	state = LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	assert.Equal(t, candidateVersionID(fixed), state.ContentFingerprint,
+		"a legacy fingerprint-less state must be repaired on the next commit")
+}

@@ -18,7 +18,10 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, it } from 'vitest'
 
-import { pricingModelIconKey, pricingModelIconWithFallback } from '../lib/model-helpers'
+import {
+  pricingModelIconKey,
+  pricingModelIconWithFallback,
+} from '../lib/model-helpers'
 
 /**
  * 回归锁：定价页 78 个 Alibaba 无 icon 模型曾退化成首字母占位（2026-12-01 FAIL）。
@@ -50,8 +53,12 @@ describe('Alibaba 无 icon 模型的定价卡片 Logo 兜底', () => {
 
   it('已有产品 logo 的同厂模型不被兜底覆盖', () => {
     // 真实 API 中 wanx2.1-vace-plus=Wan.Color、qwen4-max=Qwen.Color
-    expect(pricingModelIconWithFallback('Wan.Color', 'Alibaba')).toBe('Wan.Color')
-    expect(pricingModelIconWithFallback('Qwen.Color', 'Alibaba')).toBe('Qwen.Color')
+    expect(pricingModelIconWithFallback('Wan.Color', 'Alibaba')).toBe(
+      'Wan.Color'
+    )
+    expect(pricingModelIconWithFallback('Qwen.Color', 'Alibaba')).toBe(
+      'Qwen.Color'
+    )
   })
 
   it('非 Alibaba 无 icon 模型仍走首字母路径（不影响其它供应商）', () => {

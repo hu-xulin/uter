@@ -257,7 +257,11 @@ test('编辑规则后向父级上报快照，供主保存兜底落库', async ()
   // 避免"改完立刻保存 → 防抖未触发 → 重开显示默认值"。
   await waitFor(() =>
     expect(onConfigSnapshot).toHaveBeenCalledWith(
-      expect.objectContaining({ value: '0.8', basis: 'official', mode: 'multiply' })
+      expect.objectContaining({
+        value: '0.8',
+        basis: 'official',
+        mode: 'multiply',
+      })
     )
   )
 })
@@ -298,4 +302,85 @@ test('applying 0.3 and reopening the drawer shows 0.3 instead of cached 0.6', as
   renderPanel(client)
   const reopenedValue = await screen.findByLabelText('Value')
   await waitFor(() => expect(reopenedValue).toHaveValue('0.3'))
+})
+
+test('服务端配置晚于用户编辑返回时，basis/mode/value 均不被 hydration 覆盖', async () => {
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const base = (
+    api.get as unknown as {
+      getMockImplementation(): (url: string, ...a: unknown[]) => Promise<unknown>
+    }
+  ).getMockImplementation()
+  vi.spyOn(api, 'get').mockImplementation(async (url: string, ...args: unknown[]) => {
+    if (url.endsWith('/model_pricing/batch_config')) await gate
+    return base(url, ...args)
+  })
+  const user = userEvent.setup({ delay: null })
+  renderPanel()
+
+  const basis = screen.getByLabelText('Price basis')
+  await user.click(basis)
+  await user.click(await screen.findByRole('option', { name: 'Channel price' }))
+  const mode = screen.getByLabelText('Pricing rule')
+  await user.click(mode)
+  await user.click(await screen.findByRole('option', { name: 'Discount' }))
+  const valueInput = screen.getByLabelText('Value') as HTMLInputElement
+  await user.clear(valueInput)
+  await user.type(valueInput, '0.3')
+
+  release()
+  await waitFor(() =>
+    expect(screen.getByLabelText('Price basis')).toHaveTextContent('Channel price')
+  )
+  expect(screen.getByLabelText('Pricing rule')).toHaveTextContent('Discount')
+  expect(screen.getByLabelText('Value')).toHaveValue('0.3')
+})
+
+test('选择渠道价/折扣并输入 0.3 后 Apply，重开时三项均回显用户值', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        dry_run: false,
+        updated: 1,
+        items: [],
+        skipped: [],
+        basis: 'channel',
+        mode: 'discount',
+        value: 0.3,
+      },
+    },
+  })
+  const user = userEvent.setup({ delay: null })
+  const first = renderPanel(client)
+  await screen.findByLabelText('Value')
+
+  const basis = screen.getByLabelText('Price basis')
+  await user.click(basis)
+  await user.click(await screen.findByRole('option', { name: 'Channel price' }))
+  const mode = screen.getByLabelText('Pricing rule')
+  await user.click(mode)
+  await user.click(await screen.findByRole('option', { name: 'Discount' }))
+  const valueInput = screen.getByLabelText('Value') as HTMLInputElement
+  await user.clear(valueInput)
+  await user.type(valueInput, '0.3')
+
+  const apply = screen.getByRole('button', { name: 'Apply' })
+  await waitFor(() => expect(apply).toBeEnabled())
+  await user.click(apply)
+  await waitFor(() => expect(storedConfig.value).toBe('0.3'))
+  expect(storedConfig.basis).toBe('channel')
+  expect(storedConfig.mode).toBe('discount')
+
+  first.unmount()
+  renderPanel(client)
+  await waitFor(() => expect(screen.getByLabelText('Price basis')).toHaveTextContent('Channel price'))
+  expect(screen.getByLabelText('Pricing rule')).toHaveTextContent('Discount')
+  expect(screen.getByLabelText('Value')).toHaveValue('0.3')
 })

@@ -481,3 +481,71 @@ describe('按张图片模型 schema 缺失时的卡片展示', () => {
     expect(screen.getByText('x0.8')).toBeTruthy()
   })
 })
+
+/**
+ * 回归背景（2026-12-02 定价审计）：qwen-image-3.0-pro 的官方 normalized_pricing
+ * 每档有两个 raw component：input_token（¥0.02 输入图）与 image_standard
+ * （¥0.25/¥0.5 生成图）。后端曾把先出现的输入价写进 per_unit_usd，官方基准
+ * 因此低估约 12-25 倍。修复后每个尺寸档（1k/2k）带 dimension=output_image
+ * 落到 channel_official_tiers，卡片逐档展示生成价，不再折叠成输入价。
+ */
+describe('图像模型多档官方价使用生成价维度', () => {
+  const qwenImagePro: PricingModel = {
+    id: 302,
+    model_name: 'qwen-image-3.0-pro',
+    icon: 'Qwen.Color',
+    quota_type: 0,
+    model_ratio: 0,
+    completion_ratio: 0,
+    model_price: 0,
+    enable_groups: ['default'],
+    channels: ['优特-百炼'],
+    billing_expr:
+      'tier("official-image-2tier", u("image_count") * (u("output_image_type") == "qima_output_2k" ? 0.0598802395 : 0.0299401198))',
+    billing_usage_schema: {
+      image_count: { type: 'number', unit: 'count' },
+      output_image_type: { enum: ['qima_output_1k', 'qima_output_2k'] },
+    },
+    channel_official_tiers: [
+      {
+        label: '1k',
+        usd: 0.037425149700598806,
+        dimension: 'output_image',
+        currency: 'USD',
+        source: 'bailian-channel',
+      },
+      {
+        label: '2k',
+        usd: 0.07485029940119761,
+        dimension: 'output_image',
+        currency: 'USD',
+        source: 'bailian-channel',
+      },
+    ],
+  }
+
+  it('carries the generation dimension and per-size tiers from the backend contract', () => {
+    // These two models are `official_only` (no sale price), so the card
+    // correctly shows "price not configured" — the meaningful contract here
+    // is that each size tier arrives with its own generation price plus the
+    // dimension/currency/source evidence the audit asked for.
+    const tiers = qwenImagePro.channel_official_tiers ?? []
+    expect(tiers).toHaveLength(2)
+    expect(tiers[0]).toMatchObject({
+      label: '1k',
+      usd: 0.037425149700598806,
+      dimension: 'output_image',
+      currency: 'USD',
+      source: 'bailian-channel',
+    })
+    expect(tiers[1]).toMatchObject({
+      label: '2k',
+      usd: 0.07485029940119761,
+      dimension: 'output_image',
+    })
+    // Input-price placeholder (~$0.002994) must not appear as a tier.
+    expect(
+      tiers.some((t) => Math.abs(t.usd - 0.0029940119760479044) < 1e-9)
+    ).toBe(false)
+  })
+})

@@ -208,6 +208,20 @@ function taskDisplayCondition(
     if (value === null) return null
     return typeof value === 'boolean' ? !value : `!(${value})`
   }
+  // `u("audio") ? A : B` is the same predicate as `u("audio") == true`, which
+  // video/audio pricing expressions use constantly. Resolving it against the
+  // enumerated boolean fact keeps each combination on exactly one branch.
+  if (
+    node.kind === 'call' &&
+    node.name === 'u' &&
+    node.args[0]?.kind === 'literal' &&
+    typeof node.args[0].value === 'string'
+  ) {
+    const key = node.args[0].value
+    if (context.schema[key]?.type !== 'boolean') return null
+    if (!Object.hasOwn(context.facts, key)) return null
+    return context.facts[key] === true
+  }
   if (node.kind !== 'binary') return null
   if (node.operator === '&&' || node.operator === '||') {
     // Request probes stay symbolic: the row keeps the request it came from

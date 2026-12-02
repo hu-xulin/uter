@@ -425,8 +425,28 @@ func fetchAlibabaOfficialReference(ctx context.Context, url string) (map[string]
 							entry["official_price_per_second"] = officialUnitUSD(value, price.PriceUnit, currency)
 						}
 					case unit == "per_image":
-						if _, exists := entry["official_price_per_image"]; !exists {
-							entry["official_price_per_image"] = officialUnitUSD(value, price.PriceUnit, currency)
+						// Image models publish two per-image rates: the input
+						// (image prompt) price and the output (generated image)
+						// price. Both normalise to `per_image`, and the input row
+						// comes first in the help-center table. A first-match-
+						// wins rule therefore let the ¥0.02 prompt price occupy
+						// official_price_per_image forever and discarded the
+						// real ¥0.18/¥0.25 generation price (qwen-image-3.0/pro),
+						// making every official comparison ~11x too low.
+						// Generation-type prices are authoritative and may
+						// overwrite an input-price placeholder; input prices
+						// only fill the field when no generation price exists.
+						usd := officialUnitUSD(value, price.PriceUnit, currency)
+						if usd <= 0 {
+							break
+						}
+						isGeneration := strings.Contains(typeName, "output") ||
+							strings.Contains(typeName, "generation") ||
+							strings.Contains(typeName, "image_standard")
+						if isGeneration {
+							entry["official_price_per_image"] = usd
+						} else if _, exists := entry["official_price_per_image"]; !exists {
+							entry["official_price_per_image"] = usd
 						}
 					case strings.Contains(typeName, "output") && strings.Contains(typeName, "token"):
 						if inputUSD > 0 {
@@ -485,6 +505,7 @@ func officialUnitUSD(value float64, rawUnit, currency string) float64 {
 var (
 	deepSeekModelColumnPattern = regexp.MustCompile(`(?i)deepseek-[a-z0-9.\-]+`)
 	deepSeekInputRowPattern    = regexp.MustCompile(`(?i)1M INPUT TOKENS.*CACHE MISS`)
+	deepSeekCacheHitRowPattern = regexp.MustCompile(`(?i)1M INPUT TOKENS.*CACHE HIT`)
 	deepSeekOutputRowPattern   = regexp.MustCompile(`(?i)1M OUTPUT TOKENS`)
 	deepSeekPeakPattern        = regexp.MustCompile(`(?i)peak`)
 )
@@ -521,6 +542,7 @@ func parseDeepSeekOfficialPricing(doc string) map[string]map[string]float64 {
 	}
 	inputs := map[int]float64{}
 	outputs := map[int]float64{}
+	cacheHits := map[int]float64{}
 	for _, row := range rows {
 		if len(row) < 4 || !deepSeekPeakPattern.MatchString(row[2]) {
 			continue
@@ -532,6 +554,22 @@ func parseDeepSeekOfficialPricing(doc string) map[string]map[string]float64 {
 				}
 				if value, currency, ok := parseOfficialMoney(row[col], "USD"); ok {
 					inputs[col] = toUSDAmount(value, currency)
+				}
+			}
+		}
+		// The cache-hit row is the authoritative cache read price. Parsing it
+		// from the same table/row family keeps cache_ratio in the same source
+		// and currency as input/output; without it a dimension fill would
+		// otherwise splice a cache ratio from a lower-priority aggregate
+		// (mixed-source price). Peak hit / peak miss is the ratio used by the
+		// plaza, matching the peak input/output already parsed above.
+		if deepSeekCacheHitRowPattern.MatchString(row[1]) {
+			for col := range columns {
+				if col >= len(row) {
+					continue
+				}
+				if value, currency, ok := parseOfficialMoney(row[col], "USD"); ok {
+					cacheHits[col] = toUSDAmount(value, currency)
 				}
 			}
 		}
@@ -551,6 +589,9 @@ func parseDeepSeekOfficialPricing(doc string) map[string]map[string]float64 {
 		entry := tokenReference(inputs[col], outputs[col])
 		if entry == nil {
 			continue
+		}
+		if inputs[col] > 0 && cacheHits[col] > 0 {
+			entry["cache_ratio"] = cacheHits[col] / inputs[col]
 		}
 		out[name] = entry
 	}
@@ -599,7 +640,16 @@ func fetchZaiOfficialReference(ctx context.Context, url string) (map[string]map[
 	if err != nil {
 		return nil, err
 	}
-	out := parseOfficialTokenTables(doc, officialTokenTableSpec{modelPattern: zaiModelPattern, defaultCurrency: "USD"})
+	// bigmodel.cn's mainland page quotes CNY (¥ per million) and is the only
+	// GLM table that publishes the cache-hit column. The z.ai international
+	// page quotes USD. Detect the currency from the document so both sources
+	// normalize through the same exchange rate instead of misreading ¥8 as
+	// $8 — the latter would fabricate a deep, nonexistent discount.
+	currency := "USD"
+	if strings.Contains(doc, "元/百万") || strings.Contains(doc, "元／百万") || strings.Contains(doc, "元 / 百万") {
+		currency = "CNY"
+	}
+	out := parseOfficialTokenTables(doc, officialTokenTableSpec{modelPattern: zaiModelPattern, defaultCurrency: currency})
 	if len(out) == 0 {
 		return nil, fmt.Errorf("no Z.AI official prices parsed")
 	}

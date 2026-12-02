@@ -538,7 +538,14 @@ func bailianPagePriceColumns(header []string) []bailianPagePriceColumn {
 		}
 		column := bailianPagePriceColumn{index: index}
 		switch {
-		case strings.Contains(trimmed, "缓存命中输入单价"):
+		// Explicit cache creation/read must be matched before the generic
+		// input/output rules — their headers contain 缓存 but also end in
+		// 输入/输出, so a looser rule would misclassify them as token prices.
+		case strings.Contains(trimmed, "显式缓存创建"):
+			column.kind = "cache_creation"
+		case strings.Contains(trimmed, "显式缓存读取"):
+			column.kind = "cache_read"
+		case strings.Contains(trimmed, "缓存命中输入单价"), strings.Contains(trimmed, "隐式缓存输入"):
 			column.kind = "cache_input"
 		case strings.Contains(trimmed, "输入和输出单价"), strings.Contains(trimmed, "输入和输出视频单价"):
 			column.kind = "combined"
@@ -638,6 +645,10 @@ func bailianPagePriceType(column bailianPagePriceColumn, cell, unit string, qual
 	switch column.kind {
 	case "cache_input":
 		return "input_token_cache"
+	case "cache_creation":
+		return "cache_creation"
+	case "cache_read":
+		return "input_token_cache_read"
 	case "input":
 		switch unit {
 		case "每万字符":
@@ -692,16 +703,30 @@ func bailianPagePriceType(column bailianPagePriceColumn, cell, unit string, qual
 }
 
 func bailianPageVideoPriceType(qualifier string) string {
+	resolution := ""
 	switch {
 	case strings.Contains(qualifier, "480P"), strings.Contains(qualifier, "480p"):
-		return "video_ratio_480p"
+		resolution = "480p"
 	case strings.Contains(qualifier, "720P"), strings.Contains(qualifier, "720p"):
-		return "video_ratio_720p"
+		resolution = "720p"
 	case strings.Contains(qualifier, "1080P"), strings.Contains(qualifier, "1080p"):
-		return "video_ratio_1080p"
+		resolution = "1080p"
 	default:
 		return "per_second"
 	}
+	// Bailian publishes a separate silent-video price matrix. The help-center
+	// page marks it in the row qualifier as `无声视频` or `audio=false`; the
+	// with-audio matrix is `有声视频` / `audio=true`. Without encoding that
+	// marker into the price type, both matrices normalise to the same
+	// `video_ratio_<res>` key, the noAudio key never exists, and
+	// bailianVideoTaskExpression cannot emit `u("audio") ? with : without` —
+	// every request is then charged the (higher) with-audio rate.
+	silent := strings.Contains(qualifier, "无声") ||
+		strings.Contains(strings.ToLower(qualifier), "audio=false")
+	if silent {
+		return "video_ratio_" + resolution + "_no_audio"
+	}
+	return "video_ratio_" + resolution
 }
 
 func appendBailianPageRange(ranges []BailianPriceRange, name string, prices []BailianPrice) []BailianPriceRange {

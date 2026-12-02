@@ -271,11 +271,17 @@ func channelUpstreamQuote(row model.ChannelModelPricing, official *model.Channel
 			}
 			return quote
 		case official.ChannelPrice != nil:
+			// 渠道价可能来自 Uter.api 目录、Uter Route 折扣或普通供应商，
+			// 展示来源必须跟随该价格行自身，不能硬编码成 Uter Route。
+			source := strings.TrimSpace(official.Source)
+			if source == "" {
+				source = "uterroute-discount"
+			}
 			quote := &channelUpstreamQuoteView{
 				PriceBasis:    "CHANNEL_DISCOUNT",
 				Currency:      official.Currency,
 				Unit:          official.ChannelPrice.Unit,
-				Source:        "uterroute-discount",
+				Source:        source,
 				DiscountGroup: official.DiscountGroup,
 				DiscountRatio: official.DiscountRatio,
 			}

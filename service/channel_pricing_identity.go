@@ -69,7 +69,7 @@ type AuthorizationScope struct {
 	StartedAt   int64  `json:"started_at"`
 }
 
-const channelPricingIdentityKeyPrefix = "ChannelPricingIdentity:"
+const channelPricingIdentityKeyPrefix = model.ChannelPricingIdentityOptionPrefix
 
 func channelPricingIdentityKey(channelID int) string {
 	return fmt.Sprintf("%s%d", channelPricingIdentityKeyPrefix, channelID)

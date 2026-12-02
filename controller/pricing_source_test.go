@@ -264,6 +264,66 @@ func TestMergeOfficialPriceSourcesFillsDimensionsByModel(t *testing.T) {
 	assert.Len(t, catalogue["gemini-4-neon"], 3)
 }
 
+// TestMergeOfficialPriceSourcesRejectsForeignBasisTokenRatios reproduces the
+// glm-5.1 plaza defect: the resolved input came from the bigmodel ¥8 basis
+// (0.5988) while a lower-priority z.ai-USD source (input $1.4 -> 0.7) carried
+// cache_ratio 0.1857 = $0.26/$1.4. Key-granular filling grafted that ratio
+// onto the wrong basis, pricing the cache read against a different input than
+// the one shown. Relative token dimensions must only be filled when the
+// source's own input matches the resolved basis within tolerance, and a
+// source without its own model_ratio can never prove compatibility.
+func TestMergeOfficialPriceSourcesRejectsForeignBasisTokenRatios(t *testing.T) {
+	catalogue := map[string]map[string]float64{
+		// bigmodel ¥8/¥28 basis, cache dimension missing.
+		"glm-5.1": {"model_ratio": 0.5988023952095809, "completion_ratio": 3.5},
+		// Same basis within snapshot-precision tolerance: fill must succeed.
+		"glm-5.4": {"model_ratio": 0.5988023952095809},
+		// Only the higher-priority source knows this model.
+		"glm-5.5": {"model_ratio": 0.5988023952095809, "completion_ratio": 3.5},
+	}
+	fallback := map[string]map[string]float64{
+		// z.ai $1.4/$0.26 basis: the cache ratio is foreign to glm-5.1.
+		"glm-5.1": {"model_ratio": 0.7, "completion_ratio": 3.14, "cache_ratio": 0.1857142857142857, "create_cache_ratio": 3.14},
+		// Channel snapshot of the same quote, precision-drifted (<1%).
+		"glm-5.4": {"model_ratio": 0.595, "cache_ratio": 0.25, "create_cache_ratio": 1},
+		// A ratio without its own input basis is unknowable -> fail closed.
+		"glm-5.5": {"cache_ratio": 0.1857142857142857},
+	}
+	channel := map[string]map[string]float64{}
+
+	merged := mergeOfficialPriceSources(catalogue, channel, fallback)
+
+	glm51 := merged["glm-5.1"]
+	assert.Equal(t, 0.5988023952095809, glm51["model_ratio"])
+	assert.Equal(t, 3.5, glm51["completion_ratio"], "resolved dimensions must win")
+	assert.NotContains(t, glm51, "cache_ratio", "foreign-basis cache ratio must not be grafted")
+	assert.NotContains(t, glm51, "create_cache_ratio")
+
+	glm54 := merged["glm-5.4"]
+	assert.Equal(t, 0.5988023952095809, glm54["model_ratio"])
+	assert.InDelta(t, 0.25, glm54["cache_ratio"], 1e-12, "matching basis must still fill")
+	assert.InDelta(t, 1.0, glm54["create_cache_ratio"], 1e-12)
+
+	assert.NotContains(t, merged["glm-5.5"], "cache_ratio",
+		"a source without its own model_ratio must not contribute relative dimensions")
+	// Inputs stay unmutated (shared preset cache safety).
+	assert.Len(t, catalogue["glm-5.1"], 2)
+	assert.Len(t, fallback["glm-5.4"], 3)
+}
+
+// TestMergeOfficialPriceSourcesKeepsWholeEntryFromSingleBasisSource locks the
+// fresh-entry path: when no higher-priority source knows the model, the whole
+// coherent entry of the lower-priority source is published as before.
+func TestMergeOfficialPriceSourcesKeepsWholeEntryFromSingleBasisSource(t *testing.T) {
+	fallback := map[string]map[string]float64{
+		"deepseek-v4-pro": {"model_ratio": 0.66, "completion_ratio": 3, "cache_ratio": 0.0333},
+	}
+	merged := mergeOfficialPriceSources(nil, nil, fallback)
+	assert.Equal(t, 0.66, merged["deepseek-v4-pro"]["model_ratio"])
+	assert.Equal(t, 3.0, merged["deepseek-v4-pro"]["completion_ratio"])
+	assert.Equal(t, 0.0333, merged["deepseek-v4-pro"]["cache_ratio"])
+}
+
 func TestOverlayChannelOfficialPricesKeepsOfficialPriority(t *testing.T) {
 	pricing := []model.Pricing{
 		{
@@ -311,19 +371,19 @@ func TestOverlayChannelOfficialPricesKeepsOfficialPriority(t *testing.T) {
 	require.Equal(t, 6.0, merged["gpt-6-astra"]["completion_ratio"])
 	require.NotContains(t, merged["gpt-6-astra"], "create_cache_ratio")
 
-	require.Equal(t, 7.0, merged["tiered-only"]["model_ratio"], "tiered rows must still fill a missing reference")
-	require.Equal(t, 1.25, merged["tiered-only"]["create_cache_ratio"])
-	require.Equal(t, 9.0, merged["channel-only"]["model_ratio"], "channel basis fills the remaining gap")
+	// A channel quote is never an official price: no gap-fill for its basis.
+	require.NotContains(t, merged, "tiered-only", "channel row must not create an official price")
+	require.NotContains(t, merged, "channel-only", "channel quote must not create an official price")
 	require.Equal(t, 2.0, merged["global-only"]["model_ratio"])
 }
 
-func TestOverlayChannelOfficialPricesInitializesMissingMap(t *testing.T) {
+func TestOverlayChannelOfficialPricesNeverBuildsOfficialPrice(t *testing.T) {
 	merged := overlayChannelOfficialPrices([]model.Pricing{{
 		ModelName:                 "channel-only",
 		ChannelPriceName:          "优特渠道",
 		ChannelOfficialModelRatio: 9,
 	}}, nil)
-	require.Equal(t, 9.0, merged["channel-only"]["model_ratio"])
+	require.Empty(t, merged, "a channel quote must never become the global official price")
 }
 
 // TestOverlayChannelOfficialPricesFillsVisualDimensions locks two invariants
@@ -345,12 +405,10 @@ func TestOverlayChannelOfficialPricesFillsVisualDimensions(t *testing.T) {
 		ChannelOfficialCreateCache1hRatio: &create1h,
 	}
 
-	// No higher-priority source: the channel basis (including visual ratios)
-	// is published as one coherent group.
+	// No higher-priority source: the channel contributes NOTHING. A model with
+	// no official price shows "-" and no badge.
 	onlyChannel := overlayChannelOfficialPrices([]model.Pricing{channelRow}, nil)
-	require.Equal(t, 0.75, onlyChannel["gemini-nano-banana-2.1"]["model_ratio"])
-	require.Equal(t, 20.0, onlyChannel["gemini-nano-banana-2.1"]["image_output_ratio"])
-	require.Equal(t, 3.0, onlyChannel["gemini-nano-banana-2.1"]["create_cache_1h_ratio"])
+	require.Empty(t, onlyChannel, "channel rows must not create an official price")
 
 	// Catalogue already resolved this model: never mix its input basis with a
 	// channel-relative visual ratio.

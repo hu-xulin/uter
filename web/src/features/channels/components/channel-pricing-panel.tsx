@@ -38,6 +38,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { handleServerError } from '@/lib/handle-server-error'
 
+import { useAutoSave } from '../../system-settings/hooks/use-auto-save'
 import {
   batchChannelModelPricing,
   approveChannelPricingReviews,
@@ -61,7 +62,6 @@ import {
   type ChannelBatchPricingResult,
   type UpstreamInvoiceImportResult,
 } from '../api'
-import { useAutoSave } from '../../system-settings/hooks/use-auto-save'
 import { invalidatePricingQueries } from '../lib/channel-actions'
 import { PRICING_MODES } from '../lib/pricing-schedule'
 import {
@@ -384,6 +384,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   }, [saved, savedConfigQuery.isSuccess])
   // Hydration 每个 channel id 只做一次：reset 后查询缓存已经代表已保存基线，
   // 让后面的 refetch 不会覆盖操作员正在输入的值。
+  // 订阅 isDirty：查询可能在操作员已经开始选择/输入之后才返回。此时无条件
+  // reset 会把 basis/mode/value 全部打回服务端旧值（用户看到「选了却不回显」），
+  // 并可能在 auto-save 之前丢失整次编辑。脏表单必须保留，随后由 auto-save
+  // 把当前规则写入并把 query cache 同步为新基线。
+  const formIsDirty = form.formState.isDirty
   useEffect(() => {
     if (
       props.channelId == null ||
@@ -392,14 +397,16 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
       return
     }
     if (saved) {
-      form.reset(normalizeConfig(saved))
+      if (!formIsDirty) {
+        form.reset(normalizeConfig(saved))
+      }
       lastHydratedChannelRef.current = props.channelId
     } else if (savedConfigQuery.isSuccess) {
       // A channel with no saved rule starts from the same defaults. 这里不
       // reset：沿用原实现，保留操作员在回显之前可能已经输入的值。
       lastHydratedChannelRef.current = props.channelId
     }
-  }, [props.channelId, saved, savedConfigQuery.isSuccess, form])
+  }, [props.channelId, saved, savedConfigQuery.isSuccess, form, formIsDirty])
 
   // Persist every manual rule edit, not only an explicit Apply: the operator
   // expects each configured control to survive a reload. Debounced so typing

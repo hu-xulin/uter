@@ -583,9 +583,8 @@ export function ChannelModelPricingSection(
           const itemKey = `${item.model_name}|${item.provider}|${item.region}|${item.deployment_id}`
           // 默认只展开第一个模型的价格明细；其余收起为可点击标题行，
           // 外层容器仍可下拉滚动查看全部模型。
-          const isExpanded = expandedModel === null
-            ? index === 0
-            : expandedModel === itemKey
+          const isExpanded =
+            expandedModel === null ? index === 0 : expandedModel === itemKey
           return (
             <div
               key={itemKey}
@@ -596,14 +595,18 @@ export function ChannelModelPricingSection(
                 className='flex w-full flex-wrap items-center gap-2 text-left'
                 aria-expanded={isExpanded}
                 aria-label={`${item.model_name} · ${t(item.pricing_status)}`}
-                onClick={() =>
-                  setExpandedModel(isExpanded ? null : itemKey)
-                }
+                onClick={() => setExpandedModel(isExpanded ? null : itemKey)}
               >
                 {isExpanded ? (
-                  <ChevronDown className='text-muted-foreground size-4 shrink-0' aria-hidden='true' />
+                  <ChevronDown
+                    className='text-muted-foreground size-4 shrink-0'
+                    aria-hidden='true'
+                  />
                 ) : (
-                  <ChevronRight className='text-muted-foreground size-4 shrink-0' aria-hidden='true' />
+                  <ChevronRight
+                    className='text-muted-foreground size-4 shrink-0'
+                    aria-hidden='true'
+                  />
                 )}
                 <span className='font-mono font-medium break-words'>
                   {item.model_name}
@@ -634,227 +637,240 @@ export function ChannelModelPricingSection(
 
               {isExpanded ? (
                 <>
-              <div className='text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
-                <span>
-                  {t('Upstream official price')}: {officialPriceLabel(item)}
-                </span>
-                {raw ? (
-                  <span className='inline-flex flex-wrap items-center gap-1'>
-                    <Badge variant='outline' className='font-normal'>
-                      {raw.raw_currency} {raw.raw_amount} {raw.raw_unit}
-                    </Badge>
-                    {raw.currency_inferred ? (
-                      <Badge variant='warning'>{t('Inferred currency')}</Badge>
-                    ) : null}
-                    {raw.fx_rate ? (
-                      <Badge
-                        variant='outline'
-                        title={raw.fx_source}
-                        className='font-normal'
-                      >
-                        {t('FX')} {raw.fx_rate}
-                      </Badge>
-                    ) : null}
-                  </span>
-                ) : null}
-                {item.official?.review_reasons?.length ? (
-                  <span className='text-destructive w-full text-sm'>
-                    {t('Review reasons')}:{' '}
-                    {item.official.review_reasons.join(' · ')}
-                  </span>
-                ) : null}
-                {item.official?.tiers?.length ? (
-                  <details className='w-full'>
-                    <summary className='text-muted-foreground cursor-pointer text-sm'>
-                      {t('All price tiers ({{count}})', {
-                        count: item.official.tiers.length,
-                      })}
-                    </summary>
-                    <ul className='mt-1 space-y-0.5'>
-                      {item.official.tiers.map((tier) => (
-                        <li
-                          key={`${tier.range_name}|${tier.time_band ?? ''}|${tier.unit}|${tier.min_input_tokens ?? 0}-${tier.max_input_tokens ?? 0}|${tier.input_per_million_usd ?? ''}-${tier.output_per_million_usd ?? ''}-${tier.per_unit_usd ?? ''}`}
-                          className='text-muted-foreground font-mono text-sm'
-                        >
-                          {tier.range_name || t('Default')}
-                          {tier.time_band ? ` · ${tier.time_band}` : ''} ·{' '}
-                          {formatTierPrice(tier)}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ) : null}
-                {item.official?.channel_price_tiers?.length ? (
-                  <details className='w-full'>
-                    <summary className='text-muted-foreground cursor-pointer text-sm'>
-                      {t('Upstream channel price tiers ({{count}})', {
-                        count: item.official.channel_price_tiers.length,
-                      })}
-                    </summary>
-                    <ul className='mt-1 space-y-0.5'>
-                      {item.official.channel_price_tiers.map((tier) => (
-                        <li
-                          key={`channel|${tier.range_name}|${tier.time_band ?? ''}|${tier.unit}|${tier.min_input_tokens ?? 0}-${tier.max_input_tokens ?? 0}|${tier.input_per_million_usd ?? ''}-${tier.output_per_million_usd ?? ''}-${tier.per_unit_usd ?? ''}`}
-                          className='text-muted-foreground font-mono text-sm'
-                        >
-                          {tier.range_name || t('Default')}
-                          {tier.time_band ? ` · ${tier.time_band}` : ''} ·{' '}
-                          {formatTierPrice(tier)}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ) : null}
-                {item.official?.component_prices?.length ? (
-                  <span>
-                    {t('Additional service price')}:{' '}
-                    {item.official.component_prices
-                      .map(
-                        (component) =>
-                          `${component.name || component.type || '—'} ${formatUsd(component.usd)} · ${unitLabel(component.unit)}`
-                      )
-                      .join(' | ')}
-                  </span>
-                ) : null}
-                <span>
-                  {t('Upstream channel price')}: {upstreamQuoteLabel(item)}
-                  {canDisplayChannelPrice(item) && item.upstream_quote ? (
-                    <Badge variant='outline' className='ml-1 font-normal'>
-                      {t(item.upstream_quote.price_basis)}
-                    </Badge>
-                  ) : null}
-                  {canDisplayChannelPrice(item) &&
-                  item.upstream_quote?.discount_ratio ? (
-                    <Badge
-                      variant='secondary'
-                      className='ml-1 font-normal'
-                      aria-label={t('Discount group')}
-                    >
-                      {item.upstream_quote.discount_group}: ×
-                      {item.upstream_quote.discount_ratio}
-                    </Badge>
-                  ) : null}
-                </span>
-                {canDisplayChannelPrice(item) &&
-                (item.upstream_quote?.tiers?.length ?? 0) > 1 ? (
-                  <details className='w-full'>
-                    <summary className='text-muted-foreground cursor-pointer text-sm'>
-                      {t('Upstream channel price tiers ({{count}})', {
-                        count: item.upstream_quote?.tiers?.length ?? 0,
-                      })}
-                    </summary>
-                    <ul className='mt-1 space-y-0.5'>
-                      {item.upstream_quote?.tiers?.map((tier) => (
-                        <li
-                          key={`quote|${tier.range_name}|${tier.time_band ?? ''}|${tier.unit}|${tier.min_input_tokens ?? 0}-${tier.max_input_tokens ?? 0}`}
-                          className='text-muted-foreground font-mono text-sm'
-                        >
-                          {tier.range_name || t('Default')}
-                          {tier.time_band ? ` · ${tier.time_band}` : ''} ·{' '}
-                          {formatTierPrice(tier)}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ) : null}
-              </div>
-
-              <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-                <span>
-                  {t('Uter sale price')}: {internalPriceLabel(item)}
-                  {item.internal?.audio_input_per_million_usd != null ? (
-                    <span className='text-muted-foreground block text-sm'>
-                      {t('Audio input')}:{' '}
-                      {formatUsd(item.internal.audio_input_per_million_usd)}
-                      {item.internal.audio_output_per_million_usd != null
-                        ? ` · ${t('Audio output')}: ${formatUsd(item.internal.audio_output_per_million_usd)}`
-                        : ''}
+                  <div className='text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
+                    <span>
+                      {t('Upstream official price')}: {officialPriceLabel(item)}
                     </span>
-                  ) : null}
-                </span>
-                <span className='text-muted-foreground'>
-                  {t('Contract cost')}:{' '}
-                  {item.purchase
-                    ? `${formatUsd(
-                        item.purchase.pricing.input_per_million_usd ??
-                          item.purchase.pricing.per_call_usd ??
-                          item.purchase.pricing.per_second_usd ??
-                          item.purchase.pricing.per_minute_usd
-                      )} ${item.purchase.verified ? t('Verified') : t('Not verified')}`
-                    : t('Not configured')}
-                </span>
-                <span className='text-muted-foreground'>
-                  {t('Pricing rule')}:{' '}
-                  {item.internal
-                    ? pricingRuleLabel(item.internal, t)
-                    : t('No rule')}
-                </span>
-                {item.internal?.tiers?.length ? (
-                  <details>
-                    <summary className='text-muted-foreground cursor-pointer text-sm'>
-                      {t('Sale tiers ({{count}})', {
-                        count: item.internal.tiers.length,
-                      })}
-                    </summary>
-                    <ul className='mt-1 space-y-0.5'>
-                      {item.internal.tiers.map((tier) => (
-                        <li
-                          key={`sale|${tier.range_name}|${tier.time_band ?? ''}|${tier.unit}|${tier.min_input_tokens ?? 0}-${tier.max_input_tokens ?? 0}`}
-                          className='text-muted-foreground font-mono text-sm'
-                        >
-                          {tier.range_name || t('Default')}
-                          {tier.time_band ? ` · ${tier.time_band}` : ''} ·{' '}
-                          {formatTierPrice({
-                            range_name: tier.range_name,
-                            time_band: tier.time_band,
-                            min_input_tokens: tier.min_input_tokens,
-                            max_input_tokens: tier.max_input_tokens,
-                            input_per_million_usd: tier.input_per_million_usd,
-                            output_per_million_usd: tier.output_per_million_usd,
-                            cache_per_million_usd: tier.cache_per_million_usd,
-                            create_cache_per_million_usd:
-                              tier.create_cache_per_million_usd,
-                            per_unit_usd: tier.per_unit_usd,
-                            unit: tier.unit,
+                    {raw ? (
+                      <span className='inline-flex flex-wrap items-center gap-1'>
+                        <Badge variant='outline' className='font-normal'>
+                          {raw.raw_currency} {raw.raw_amount} {raw.raw_unit}
+                        </Badge>
+                        {raw.currency_inferred ? (
+                          <Badge variant='warning'>
+                            {t('Inferred currency')}
+                          </Badge>
+                        ) : null}
+                        {raw.fx_rate ? (
+                          <Badge
+                            variant='outline'
+                            title={raw.fx_source}
+                            className='font-normal'
+                          >
+                            {t('FX')} {raw.fx_rate}
+                          </Badge>
+                        ) : null}
+                      </span>
+                    ) : null}
+                    {item.official?.review_reasons?.length ? (
+                      <span className='text-destructive w-full text-sm'>
+                        {t('Review reasons')}:{' '}
+                        {item.official.review_reasons.join(' · ')}
+                      </span>
+                    ) : null}
+                    {item.official?.tiers?.length ? (
+                      <details className='w-full'>
+                        <summary className='text-muted-foreground cursor-pointer text-sm'>
+                          {t('All price tiers ({{count}})', {
+                            count: item.official.tiers.length,
                           })}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ) : null}
-                <span className='text-muted-foreground'>
-                  {t('Provider')}: {item.provider || '—'}
-                </span>
-                <span className='text-muted-foreground'>
-                  {t('Region')}: {item.region || '—'}
-                </span>
-                {item.deployment_id ? (
-                  <span className='text-muted-foreground'>
-                    {t('Deployment')}: {item.deployment_id}
-                  </span>
-                ) : null}
-                <span className='text-muted-foreground'>
-                  {t('Updated')}:{' '}
-                  {item.updated_at
-                    ? new Date(item.updated_at * 1000).toLocaleString(
-                        intlLocale
-                      )
-                    : '—'}
-                </span>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='outline'
-                  className='ml-auto'
-                  onClick={() => {
-                    setEditing(item)
-                    setDraft(draftFrom(item))
-                  }}
-                >
-                  <Pencil className='size-4' aria-hidden='true' />
-                  {t('Edit')}
-                </Button>
-              </div>
+                        </summary>
+                        <ul className='mt-1 space-y-0.5'>
+                          {item.official.tiers.map((tier) => (
+                            <li
+                              key={`${tier.range_name}|${tier.time_band ?? ''}|${tier.unit}|${tier.min_input_tokens ?? 0}-${tier.max_input_tokens ?? 0}|${tier.input_per_million_usd ?? ''}-${tier.output_per_million_usd ?? ''}-${tier.per_unit_usd ?? ''}`}
+                              className='text-muted-foreground font-mono text-sm'
+                            >
+                              {tier.range_name || t('Default')}
+                              {tier.time_band
+                                ? ` · ${tier.time_band}`
+                                : ''} ·{' '}
+                              {formatTierPrice(tier)}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+                    {item.official?.channel_price_tiers?.length ? (
+                      <details className='w-full'>
+                        <summary className='text-muted-foreground cursor-pointer text-sm'>
+                          {t('Upstream channel price tiers ({{count}})', {
+                            count: item.official.channel_price_tiers.length,
+                          })}
+                        </summary>
+                        <ul className='mt-1 space-y-0.5'>
+                          {item.official.channel_price_tiers.map((tier) => (
+                            <li
+                              key={`channel|${tier.range_name}|${tier.time_band ?? ''}|${tier.unit}|${tier.min_input_tokens ?? 0}-${tier.max_input_tokens ?? 0}|${tier.input_per_million_usd ?? ''}-${tier.output_per_million_usd ?? ''}-${tier.per_unit_usd ?? ''}`}
+                              className='text-muted-foreground font-mono text-sm'
+                            >
+                              {tier.range_name || t('Default')}
+                              {tier.time_band
+                                ? ` · ${tier.time_band}`
+                                : ''} ·{' '}
+                              {formatTierPrice(tier)}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+                    {item.official?.component_prices?.length ? (
+                      <span>
+                        {t('Additional service price')}:{' '}
+                        {item.official.component_prices
+                          .map(
+                            (component) =>
+                              `${component.name || component.type || '—'} ${formatUsd(component.usd)} · ${unitLabel(component.unit)}`
+                          )
+                          .join(' | ')}
+                      </span>
+                    ) : null}
+                    <span>
+                      {t('Upstream channel price')}: {upstreamQuoteLabel(item)}
+                      {canDisplayChannelPrice(item) && item.upstream_quote ? (
+                        <Badge variant='outline' className='ml-1 font-normal'>
+                          {t(item.upstream_quote.price_basis)}
+                        </Badge>
+                      ) : null}
+                      {canDisplayChannelPrice(item) &&
+                      item.upstream_quote?.discount_ratio ? (
+                        <Badge
+                          variant='secondary'
+                          className='ml-1 font-normal'
+                          aria-label={t('Discount group')}
+                        >
+                          {item.upstream_quote.discount_group}: ×
+                          {item.upstream_quote.discount_ratio}
+                        </Badge>
+                      ) : null}
+                    </span>
+                    {canDisplayChannelPrice(item) &&
+                    (item.upstream_quote?.tiers?.length ?? 0) > 1 ? (
+                      <details className='w-full'>
+                        <summary className='text-muted-foreground cursor-pointer text-sm'>
+                          {t('Upstream channel price tiers ({{count}})', {
+                            count: item.upstream_quote?.tiers?.length ?? 0,
+                          })}
+                        </summary>
+                        <ul className='mt-1 space-y-0.5'>
+                          {item.upstream_quote?.tiers?.map((tier) => (
+                            <li
+                              key={`quote|${tier.range_name}|${tier.time_band ?? ''}|${tier.unit}|${tier.min_input_tokens ?? 0}-${tier.max_input_tokens ?? 0}`}
+                              className='text-muted-foreground font-mono text-sm'
+                            >
+                              {tier.range_name || t('Default')}
+                              {tier.time_band
+                                ? ` · ${tier.time_band}`
+                                : ''} ·{' '}
+                              {formatTierPrice(tier)}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+                  </div>
+
+                  <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+                    <span>
+                      {t('Uter sale price')}: {internalPriceLabel(item)}
+                      {item.internal?.audio_input_per_million_usd != null ? (
+                        <span className='text-muted-foreground block text-sm'>
+                          {t('Audio input')}:{' '}
+                          {formatUsd(item.internal.audio_input_per_million_usd)}
+                          {item.internal.audio_output_per_million_usd != null
+                            ? ` · ${t('Audio output')}: ${formatUsd(item.internal.audio_output_per_million_usd)}`
+                            : ''}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className='text-muted-foreground'>
+                      {t('Contract cost')}:{' '}
+                      {item.purchase
+                        ? `${formatUsd(
+                            item.purchase.pricing.input_per_million_usd ??
+                              item.purchase.pricing.per_call_usd ??
+                              item.purchase.pricing.per_second_usd ??
+                              item.purchase.pricing.per_minute_usd
+                          )} ${item.purchase.verified ? t('Verified') : t('Not verified')}`
+                        : t('Not configured')}
+                    </span>
+                    <span className='text-muted-foreground'>
+                      {t('Pricing rule')}:{' '}
+                      {item.internal
+                        ? pricingRuleLabel(item.internal, t)
+                        : t('No rule')}
+                    </span>
+                    {item.internal?.tiers?.length ? (
+                      <details>
+                        <summary className='text-muted-foreground cursor-pointer text-sm'>
+                          {t('Sale tiers ({{count}})', {
+                            count: item.internal.tiers.length,
+                          })}
+                        </summary>
+                        <ul className='mt-1 space-y-0.5'>
+                          {item.internal.tiers.map((tier) => (
+                            <li
+                              key={`sale|${tier.range_name}|${tier.time_band ?? ''}|${tier.unit}|${tier.min_input_tokens ?? 0}-${tier.max_input_tokens ?? 0}`}
+                              className='text-muted-foreground font-mono text-sm'
+                            >
+                              {tier.range_name || t('Default')}
+                              {tier.time_band
+                                ? ` · ${tier.time_band}`
+                                : ''} ·{' '}
+                              {formatTierPrice({
+                                range_name: tier.range_name,
+                                time_band: tier.time_band,
+                                min_input_tokens: tier.min_input_tokens,
+                                max_input_tokens: tier.max_input_tokens,
+                                input_per_million_usd:
+                                  tier.input_per_million_usd,
+                                output_per_million_usd:
+                                  tier.output_per_million_usd,
+                                cache_per_million_usd:
+                                  tier.cache_per_million_usd,
+                                create_cache_per_million_usd:
+                                  tier.create_cache_per_million_usd,
+                                per_unit_usd: tier.per_unit_usd,
+                                unit: tier.unit,
+                              })}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+                    <span className='text-muted-foreground'>
+                      {t('Provider')}: {item.provider || '—'}
+                    </span>
+                    <span className='text-muted-foreground'>
+                      {t('Region')}: {item.region || '—'}
+                    </span>
+                    {item.deployment_id ? (
+                      <span className='text-muted-foreground'>
+                        {t('Deployment')}: {item.deployment_id}
+                      </span>
+                    ) : null}
+                    <span className='text-muted-foreground'>
+                      {t('Updated')}:{' '}
+                      {item.updated_at
+                        ? new Date(item.updated_at * 1000).toLocaleString(
+                            intlLocale
+                          )
+                        : '—'}
+                    </span>
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='outline'
+                      className='ml-auto'
+                      onClick={() => {
+                        setEditing(item)
+                        setDraft(draftFrom(item))
+                      }}
+                    >
+                      <Pencil className='size-4' aria-hidden='true' />
+                      {t('Edit')}
+                    </Button>
+                  </div>
                 </>
               ) : null}
             </div>

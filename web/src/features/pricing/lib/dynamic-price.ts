@@ -176,13 +176,15 @@ const INFERABLE_USAGE_FIELDS = new Set([
 /**
  * 部分上游（uterroute）用 tiered_expr + 用量计费，却不下发 billing_usage_schema。
  * 条件 tier 表达式落到简化解析器会返回空档位，卡片因此把整条公式直接展示出来。
- * 从 `tier("label", <field> * <number>)` 推断用量字段并补齐 schema，让 task
- * 解析器还原可读价格档位（如 MiniMax-H3 的 duration 秒价）。
+ * 从 `tier("label", <field> * <number>)` 与 `tier("label", u("<field>") * <number>)`
+ * 推断用量字段并补齐 schema，让 task 解析器还原可读价格档位（如 MiniMax-H3 的
+ * duration 秒价、wanx-v1 / qwen-image-2.1-pro 的 u("image_count") 单图价）。
  *
  * 两种情形生效：① 完全没有 schema；② 已有 schema 但没有任何 second 用量
  * 字段、而表达式用 duration/second 乘数。若 schema 已声明 second 字段则保持
- * 原样（额外补第二个会让 secondsField 产生歧义）。普通 token/请求计费表达式
- * 原样返回。
+ * 原样（额外补第二个会让 secondsField 产生歧义）。已声明的用量字段一律不
+ * 覆盖（z-image-turbo 自带 image_count 的 unitLabel/description）。普通
+ * token/请求计费表达式原样返回。
  */
 export function withInferredUsageSchema(model: PricingModel): PricingModel {
   if (model.billing_mode !== 'tiered_expr' || !model.billing_expr) {
@@ -190,12 +192,13 @@ export function withInferredUsageSchema(model: PricingModel): PricingModel {
   }
   const fields = new Set<string>()
   const tierUsage =
-    /\btier\(\s*(?:"[^"]*"|'[^']*')\s*,\s*([A-Za-z_$][\w$]*)\s*\*/g
+    /\btier\(\s*(?:"[^"]*"|'[^']*')\s*,\s*(?:u\(\s*["']([A-Za-z_$][\w$]*)["']\s*\)|([A-Za-z_$][\w$]*))\s*\*/g
   for (const match of model.billing_expr.matchAll(tierUsage)) {
     // Only unmistakable task-usage dimensions qualify. Token expressions use
     // short aliases such as `p` / `c` and must stay on the token parser.
-    if (INFERABLE_USAGE_FIELDS.has(match[1].toLowerCase())) {
-      fields.add(match[1])
+    const name = (match[1] ?? match[2]).toLowerCase()
+    if (INFERABLE_USAGE_FIELDS.has(name)) {
+      fields.add(match[1] ?? match[2])
     }
   }
   if (fields.size === 0) return model
@@ -210,14 +213,38 @@ export function withInferredUsageSchema(model: PricingModel): PricingModel {
   const hasSecondField = Object.values(existing).some(
     (definition) => definition.type === 'number' && definition.unit === 'second'
   )
-  const secondFields = [...fields].filter((field) =>
-    /second|duration|time/i.test(field)
-  )
-  if (hasSecondField || secondFields.length === 0) return model
+  const secondFields = hasSecondField
+    ? []
+    : [...fields].filter((field) => /second|duration|time/i.test(field))
+  const countFields = [...fields].filter((field) => /image/i.test(field))
   const schema: BillingUsageSchema = { ...existing }
+  let inferred = false
   for (const field of secondFields) {
+    if (schema[field]) continue
     schema[field] = { type: 'number', unit: 'second' }
+    inferred = true
   }
+  for (const field of countFields) {
+    if (schema[field]) continue
+    // 与 alibaba 插件真实下发的 image_count schema 同口径（见 z-image-turbo），
+    // 保证推断出的按张维度渲染「张/image」而非泛化「unit」回退。
+    schema[field] = {
+      type: 'number',
+      unit: 'count',
+      unitLabel: {
+        en: 'image',
+        fr: 'image',
+        ja: '枚',
+        ru: 'изображение',
+        vi: 'ảnh',
+        zh: '张',
+        'zh-TW': '張',
+      },
+      description: { en: 'Image generation unit price', zh: '图片生成单价' },
+    }
+    inferred = true
+  }
+  if (!inferred) return model
   return { ...model, billing_usage_schema: schema }
 }
 
@@ -527,21 +554,23 @@ export function getDynamicPricingSummary(
         })
       }
     }
-    const entries = [...ranges.values()].map(({ entry, min, max, tierPrices }) => {
-      const distinctTiers = tierPrices.length > 1
-      return {
-        ...entry,
-        value: min,
-        minValue: min,
-        maxValue: max,
-        tierPrices: distinctTiers ? tierPrices : undefined,
-        formatted: formatTaskUsageUnitPrice(min, options),
-        formattedRange:
-          min === max
-            ? undefined
-            : `${formatTaskUsageUnitPrice(min, options)} – ${formatTaskUsageUnitPrice(max, options)}`,
+    const entries = [...ranges.values()].map(
+      ({ entry, min, max, tierPrices }) => {
+        const distinctTiers = tierPrices.length > 1
+        return {
+          ...entry,
+          value: min,
+          minValue: min,
+          maxValue: max,
+          tierPrices: distinctTiers ? tierPrices : undefined,
+          formatted: formatTaskUsageUnitPrice(min, options),
+          formattedRange:
+            min === max
+              ? undefined
+              : `${formatTaskUsageUnitPrice(min, options)} – ${formatTaskUsageUnitPrice(max, options)}`,
+        }
       }
-    })
+    )
     const primaryKeys = new Set(
       summaries.flatMap((summary) =>
         summary.primaryEntries
@@ -621,12 +650,20 @@ export function getDynamicPricingSummary(
   if (isTaskUsage) {
     const priceRanges = new Map<
       string,
-      { min: number; max: number; tierPrices: Array<{ label: string; formatted: string; value: number }> }
+      {
+        min: number
+        max: number
+        tierPrices: Array<{ label: string; formatted: string; value: number }>
+      }
     >()
     for (const [field] of getTaskNumberFields(model.billing_usage_schema)) {
       let min = Number.POSITIVE_INFINITY
       let max = Number.NEGATIVE_INFINITY
-      const tierPrices: Array<{ label: string; formatted: string; value: number }> = []
+      const tierPrices: Array<{
+        label: string
+        formatted: string
+        value: number
+      }> = []
       for (const taskTier of tiers) {
         if (!isTaskPricingTier(taskTier)) continue
         const value = Number(taskTier.unitPrices[field])

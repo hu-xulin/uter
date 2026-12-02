@@ -511,22 +511,23 @@ describe('pricing controls', () => {
     ).toBeVisible()
   })
 
-  // 工具栏一行里的按钮、分段控件、视图切换必须等高：分段控件原本是写死的
-  // h-7（28px），比 32px 的按钮矮一截，一行里出现三种高度。
-  it('keeps every control in the toolbar row on the same height token', () => {
+  // 工具栏一行里的按钮、分段控件、视图切换必须等高，且按 UDS 8.0.0 规范
+  // 取 Small 档 32px（--ds-control-sm）：分段控件原本写死 h-7（28px），
+  // 其余走 --ds-button-height-sm（默认档 40px），一行出现三种高度。
+  it('keeps every control in the toolbar row on the UDS Small 32px token', () => {
     cleanup()
     render(<PricingToolbar {...toolbarProps()} />)
 
     for (const name of ['Standard', 'Recharge', '/1M', '/1K']) {
       expect(screen.getByRole('button', { name })).toHaveClass(
-        'h-(--ds-button-height-sm)'
+        'h-(--ds-control-sm)'
       )
     }
     expect(screen.getByRole('button', { name: 'Name A to Z' })).toHaveClass(
-      'h-(--ds-button-height-sm)'
+      'h-(--ds-control-sm)'
     )
     expect(screen.getByRole('group', { name: 'View mode' })).toHaveClass(
-      'h-(--ds-button-height-sm)'
+      'h-(--ds-control-sm)'
     )
   })
   it('shows a mark on every channel chip, including vendor-derived and fallback ones', () => {

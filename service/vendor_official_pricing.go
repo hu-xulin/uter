@@ -98,27 +98,35 @@ const (
 	alibabaIntlPricingURL  = "https://www.alibabacloud.com/help/en/model-studio/model-pricing"
 	alibabaIntlQwenURL     = "https://www.alibabacloud.com/help/en/model-studio/use-qwen-by-calling-api"
 
-	deepseekDocsURL      = "https://api-docs.deepseek.com/"
-	deepseekModelsURL    = "https://api-docs.deepseek.com/api/list-models"
-	deepseekPricingURL   = "https://api-docs.deepseek.com/quick_start/pricing.md"
-	anthropicDocsURL     = "https://docs.anthropic.com/en/docs/get-started"
-	anthropicModelsURL   = "https://docs.anthropic.com/en/docs/about-claude/models/overview"
-	anthropicPricingURL  = "https://docs.anthropic.com/en/docs/about-claude/pricing.md"
-	geminiDocsURL        = "https://ai.google.dev/gemini-api/docs/quickstart"
-	geminiModelsURL      = "https://ai.google.dev/gemini-api/docs/models"
-	geminiPricingURL     = "https://ai.google.dev/gemini-api/docs/pricing.md"
-	openAIDocsURL        = "https://developers.openai.com/api/docs/quickstart"
-	openAIModelsURL      = "https://developers.openai.com/api/docs/models"
-	openAIPricingURL     = "https://developers.openai.com/api/docs/pricing"
-	moonshotDocsURL      = "https://platform.moonshot.cn/docs"
-	kimiDocsURL          = "https://platform.kimi.com/docs"
-	kimiPricingURL       = "https://platform.kimi.com/docs/pricing/chat"
-	kimiPricingHTMLURL   = kimiPricingURL
-	minimaxCnURL         = "https://platform.minimaxi.com/"
-	minimaxDocsURL       = "https://platform.minimax.io/docs"
-	minimaxPricingURL    = "https://platform.minimax.io/docs/pricing/overview.md"
-	zaiDocsURL           = "https://docs.bigmodel.cn/"
-	zaiCnPricingURL      = "https://bigmodel.cn/pricing"
+	deepseekDocsURL     = "https://api-docs.deepseek.com/"
+	deepseekModelsURL   = "https://api-docs.deepseek.com/api/list-models"
+	deepseekPricingURL  = "https://api-docs.deepseek.com/quick_start/pricing.md"
+	anthropicDocsURL    = "https://docs.anthropic.com/en/docs/get-started"
+	anthropicModelsURL  = "https://docs.anthropic.com/en/docs/about-claude/models/overview"
+	anthropicPricingURL = "https://docs.anthropic.com/en/docs/about-claude/pricing.md"
+	geminiDocsURL       = "https://ai.google.dev/gemini-api/docs/quickstart"
+	geminiModelsURL     = "https://ai.google.dev/gemini-api/docs/models"
+	geminiPricingURL    = "https://ai.google.dev/gemini-api/docs/pricing.md"
+	openAIDocsURL       = "https://developers.openai.com/api/docs/quickstart"
+	openAIModelsURL     = "https://developers.openai.com/api/docs/models"
+	openAIPricingURL    = "https://developers.openai.com/api/docs/pricing"
+	moonshotDocsURL     = "https://platform.moonshot.cn/docs"
+	kimiDocsURL         = "https://platform.kimi.com/docs"
+	kimiPricingURL      = "https://platform.kimi.com/docs/pricing/chat"
+	kimiPricingHTMLURL  = kimiPricingURL
+	minimaxCnURL        = "https://platform.minimaxi.com/"
+	minimaxDocsURL      = "https://platform.minimax.io/docs"
+	minimaxPricingURL   = "https://platform.minimax.io/docs/pricing/overview.md"
+	zaiDocsURL          = "https://docs.bigmodel.cn/"
+	zaiCnPricingURL     = "https://bigmodel.cn/pricing"
+	// bigmodelCnPricingURL is Zhipu's authoritative mainland price page. It is
+	// the only GLM reference that publishes the cache-hit price (¥2 per million
+	// for GLM-5.2/5.3 = 0.25 of the ¥8 input), so it must be fetched before the
+	// z.ai international table. Otherwise a GLM row resolved from the Alibaba
+	// reseller (input/output only) gets its cache_ratio spliced from z.ai's
+	// USD prices by the downstream dimension fill — a mixed-currency price no
+	// single source publishes. See TestZaiSourcePrefersMainlandCacheDimension.
+	bigmodelCnPricingURL = "https://docs.bigmodel.cn/cn/guide/start/pricing.md"
 	zaiDocsRootURL       = "https://docs.z.ai/"
 	zaiPricingURL        = "https://docs.z.ai/guides/overview/pricing.md"
 	volcenginePricingURL = "https://www.volcengine.com/docs/82379/1263482"
@@ -178,16 +186,24 @@ type officialPricingSource struct {
 	detailVendor string
 }
 
+// vendorOfficialSources is ordered by authority: a model's own vendor page
+// outranks a marketplace that merely resells it. DeepSeek's own pricing page
+// and Zhipu's own bigmodel.cn page therefore precede Alibaba Cloud's model
+// studio, which resells both GLM and DeepSeek models but publishes no cache
+// price for them. Keeping the reseller first produced mixed-source rows: the
+// reseller's input/output (no cache) spliced with the international vendor's
+// cache ratio in a different currency (glm-5 cache_ratio 0.1857 instead of
+// bigmodel.cn's 0.25, deepseek-v4-pro cache ratio grafted from Models.dev).
 var vendorOfficialSources = []officialPricingSource{
+	{id: "deepseek", urls: []string{deepseekPricingURL, deepseekModelsURL + ".md", deepseekDocsURL}, fetch: fetchDeepSeekOfficialReference},
+	{id: "zai", urls: []string{bigmodelCnPricingURL, zaiPricingURL, zaiCnPricingURL, zaiDocsRootURL, zaiDocsURL}, fetch: fetchZaiOfficialReference},
 	{id: "alibaba-cn", urls: []string{alibabaChinaPricingURL + ".md", alibabaChinaModelsURL + ".md", alibabaChinaQwenURL + ".md"}, fetch: fetchAlibabaOfficialReference},
 	{id: "alibaba-intl", urls: []string{alibabaIntlPricingURL + ".md", alibabaIntlQwenURL + ".md"}, fetch: fetchAlibabaOfficialReference},
-	{id: "deepseek", urls: []string{deepseekPricingURL, deepseekModelsURL + ".md", deepseekDocsURL}, fetch: fetchDeepSeekOfficialReference},
 	{id: "anthropic", urls: []string{anthropicPricingURL, anthropicModelsURL + ".md", anthropicDocsURL}, fetch: fetchMarkdownTableOfficialReference, detailVendor: vendorDetailAnthropic},
 	{id: "google-gemini", urls: []string{geminiPricingURL, geminiModelsURL + ".md", geminiDocsURL}, fetch: fetchGeminiOfficialReference, detailVendor: vendorDetailGemini},
 	{id: "openai", urls: []string{openAIPricingURL + ".md", openAIPricingURL, openAIModelsURL, openAIDocsURL}, fetch: fetchMarkdownTableOfficialReference, detailVendor: vendorDetailOpenAI},
 	{id: "moonshot-kimi", urls: []string{kimiPricingHTMLURL, kimiDocsURL + ".md", moonshotDocsURL}, fetch: fetchKimiOfficialReference},
 	{id: "minimax", urls: []string{minimaxPricingURL, minimaxDocsURL + ".md", minimaxCnURL}, fetch: fetchMinimaxOfficialReference},
-	{id: "zai", urls: []string{zaiPricingURL, zaiCnPricingURL, zaiDocsRootURL, zaiDocsURL}, fetch: fetchZaiOfficialReference},
 	{id: "bytedance", urls: []string{byteplusPricingURL, volcenginePricingURL, volcengineModelsURL, volcengineIntroURL, byteplusDocsURL}, fetch: fetchMarkdownTableOfficialReference},
 	{id: "meta", urls: []string{metaPricingURL, metaDocsURL, metaLlamaURL}, fetch: fetchMarkdownTableOfficialReference},
 	{id: "stepfun", urls: []string{stepfunPricingURL, stepfunWelcomeURL, stepfunIntlDocsURL}, fetch: fetchStepFunOfficialReference},

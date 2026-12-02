@@ -155,12 +155,14 @@ test('only the first model price detail is expanded by default', async () => {
 
   // 点击第二个模型可切换展开，第一个自动收起。
   await user.click(secondToggle)
-  expect(
-    screen.getByRole('button', { name: /model-first/ })
-  ).toHaveAttribute('aria-expanded', 'false')
-  expect(
-    screen.getByRole('button', { name: /model-second/ })
-  ).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('button', { name: /model-first/ })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  )
+  expect(screen.getByRole('button', { name: /model-second/ })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  )
 })
 
 test('shows only published aliases when the channel uses redirects', async () => {

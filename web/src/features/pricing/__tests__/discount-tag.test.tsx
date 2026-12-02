@@ -200,6 +200,39 @@ describe('DiscountTag', () => {
   })
 
   /**
+   * 回归背景（2026-12-02 定价页审计缺陷E）：wan3.0-video 的预设秒价是 480p 档
+   * （¥0.3 → $0.0449），渠道官方基准是 720p 档（¥0.6 → $0.0896）。角标过去只认
+   * 预设，官方行走渠道基准，同一张卡片出现「x1.4 溢价」与「-30% 折扣」互相
+   * 矛盾。修复后角标与官方行同源：优先 channel_official_per_second_usd。
+   */
+  it('uses the channel official basis for the badge when it differs from the preset', () => {
+    const perSecondModel = pricingModel({
+      model_ratio: 0,
+      model_price: 0,
+      billing_mode: 'tiered_expr',
+      billing_expr:
+        'u("resolution") == "1080P" ? tier("1080p", (duration > 0 ? duration : 5) * 0.12537315) : (u("resolution") == "480P" ? tier("480p", (duration > 0 ? duration : 5) * 0.03134327) : tier("720p", (duration > 0 ? duration : 5) * 0.06268654))',
+      billing_usage_schema: {
+        seconds: { type: 'number', unit: 'second' },
+        resolution: { type: 'string', enum: ['480P', '720P', '1080P'] },
+      },
+      channel_official_per_second_usd: 0.0895522,
+    })
+    render(
+      <DiscountTag
+        model={perSecondModel}
+        officialPrices={{
+          'example-model': { official_price_per_second: 0.04491017964071856 },
+        }}
+      />
+    )
+    // 兜底档 0.06268654 ÷ 渠道基准 0.0895522 = 0.7 → x0.7，与官方行 -30% 同源；
+    // 若误用预设 0.0449 会得到跨档错比的 x1.4。
+    expect(screen.getByText('x0.7')).toBeVisible()
+    expect(screen.queryByText('x1.4')).not.toBeInTheDocument()
+  })
+
+  /**
    * 回归背景（2026-11-28 用户反馈）：MiniMax-H3 / MiniMax-H3-Max 卡片价格行有
    * -45%，但模型名后没有角标。上游 2026-11 起把按秒表达式写成裸
    * `duration * <单价>`（省略括号），后端解析器已同时支持两种写法，前端

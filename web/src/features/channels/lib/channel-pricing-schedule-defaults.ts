@@ -17,15 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { ChannelPricingSchedule } from '../api'
-import {
-  CHANNEL_TYPE_UTER_API,
-  CHANNEL_TYPE_UTER_ROUTE,
-} from '../constants'
+import { CHANNEL_TYPE_UTER_API, CHANNEL_TYPE_UTER_ROUTE } from '../constants'
 
-// Product defaults for automatic updates: both price cadences run every 10
-// minutes. Uter-owned relay channels (Uter.api / Uter Route) mirror the
-// upstream model list by default; every other channel (including Alibaba
-// Bailian) keeps the operator's manual selection as the absolute boundary.
+// Product defaults for automatic updates: model-list, official-price and
+// channel-price cadences all run every 10 minutes. These refreshes do NOT call
+// a metered upstream API key, so they must be fast enough to follow upstream
+// changes. The 30-day default belongs exclusively to 管理-监测 (probe calls
+// consume tokens) and must never be reused here.
+export const DEFAULT_MODEL_SYNC_INTERVAL_MINUTES = 10
 export const DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES = 10
 export const DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES = 10
 
@@ -50,7 +49,7 @@ export function defaultScheduleForType(
     interval_minutes: 5,
     review_mode: 'auto',
     threshold_percent: 20,
-    model_sync_interval_minutes: 360,
+    model_sync_interval_minutes: DEFAULT_MODEL_SYNC_INTERVAL_MINUTES,
     official_sync_interval_minutes: DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES,
     channel_sync_interval_minutes: DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES,
     model_list_mode: defaultModelListModeForType(channelType),

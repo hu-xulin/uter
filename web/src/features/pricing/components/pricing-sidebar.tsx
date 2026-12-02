@@ -130,7 +130,7 @@ function FilterChip(props: FilterChipProps) {
       aria-pressed={props.active}
       className={cn(
         // 固定 32px 高：定高后同一列 chip 高度完全一致。
-        'h-8 max-w-full gap-1.5 px-2 text-sm',
+        'h-(--ds-control-sm) max-w-full gap-1.5 px-2 text-sm',
         // 一行一个，宽度占行宽的 2/3：长名（「SiliconFlow 硅基流动」）不再
         // 被两列布局挤成省略号，右侧留出的 1/3 是固定的呼吸位，不用铺满整行。
         'w-2/3 justify-start',
@@ -326,12 +326,7 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
     })
   }
   const channelCounts = knownChannelCounts.sort((a, b) =>
-    comparePinnedChannelOrder(
-      a.channel.name,
-      a.count,
-      b.channel.name,
-      b.count
-    )
+    comparePinnedChannelOrder(a.channel.name, a.count, b.channel.name, b.count)
   )
   // 每个渠道都带一枚标识：优特/内部渠道用品牌 Logo，聚合渠道用合并图标；
   // 其余渠道按它承载模型的供应商图标推断（同名渠道取出现最多的供应商），

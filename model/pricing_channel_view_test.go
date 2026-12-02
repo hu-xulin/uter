@@ -180,7 +180,9 @@ func TestApplyChannelPriceDisplayCarriesOfficialTiers(t *testing.T) {
 	assert.InDelta(t, 0.24024024024024024, pricing.ChannelOfficialTiers[1].USD, 1e-12)
 }
 
-func TestPricingTopLevelUsesBestConfiguredChannelPriceView(t *testing.T) {
+// Channels are isolated: the top-level fields are a compatibility default chosen
+// by channel ID, while each channel keeps its own view in ChannelPrices.
+func TestPricingTopLevelUsesDeterministicChannelPriceView(t *testing.T) {
 	resetPricingEndpointTestTables(t)
 	require.NoError(t, DB.AutoMigrate(&ChannelModelPricing{}))
 	for _, channel := range []struct {
@@ -224,8 +226,8 @@ func TestPricingTopLevelUsesBestConfiguredChannelPriceView(t *testing.T) {
 	pricing, ok := byName["best-channel-price-model"]
 	require.True(t, ok)
 	require.Len(t, pricing.ChannelPrices, 2)
-	assert.Equal(t, "渠道 B", pricing.ChannelPriceName)
-	assert.Equal(t, 0.5, pricing.ModelRatio)
+	assert.Equal(t, "渠道 A", pricing.ChannelPriceName)
+	assert.Equal(t, 1.0, pricing.ModelRatio)
 	assert.Equal(t, 0.5, pricing.ChannelPrices["渠道 B"].ModelRatio)
 	assert.Equal(t, 1.0, pricing.ChannelPrices["渠道 A"].ModelRatio)
 }
@@ -322,6 +324,62 @@ func TestChannelPricingOfficialViewLiftsTiersFromBillingExpr(t *testing.T) {
 	assert.InDelta(t, 0.0746268657, view.official[1].USD, 1e-9)
 }
 
+// Regression: Bailian/Uter Route video models (wan3.0-video, wan3.0-video-prime)
+// wrap the duration in a default-fallback ternary — `(duration > 0 ? duration : 5)
+// * <usd>` — instead of a bare `duration * <usd>`. Their normalized_pricing
+// tiers[] only carries the single `base` (720P) row, so the first lifting regex
+// missed all three official resolutions and the card advertised three Uter
+// tiers against one official price. Every branch must be lifted with its own
+// label and USD, independent of the fallback seconds constant.
+func TestChannelPricingOfficialViewLiftsParenthesizedDurationTiers(t *testing.T) {
+	raw := `{"currency":"USD","unit":"expression","price_kind":"BILLING_EXPRESSION",` +
+		`"tiers":[{"range_name":"base","per_unit_usd":0.0895522,"unit":"per_second"}],` +
+		`"billing_mode":"tiered_expr",` +
+		`"billing_expr":"has(lower(param(\"size\")), \"1080\") ? tier(\"1080p\", (duration > 0 ? duration : 5) * 0.1791045) : has(lower(param(\"size\")), \"480\") ? tier(\"480p\", (duration > 0 ? duration : 5) * 0.0447761) : tier(\"720p\", (duration > 0 ? duration : 5) * 0.0895522)",` +
+		`"source":"uterroute-expression"}`
+	view, err := channelPricingOfficialView(raw)
+	require.NoError(t, err)
+	require.Len(t, view.official, 3, "all three official resolution tiers must be lifted from billing_expr")
+	assert.Equal(t, "1080p", view.official[0].Label)
+	assert.InDelta(t, 0.1791045, view.official[0].USD, 1e-9)
+	assert.Equal(t, "480p", view.official[1].Label)
+	assert.InDelta(t, 0.0447761, view.official[1].USD, 1e-9)
+	assert.Equal(t, "720p", view.official[2].Label)
+	assert.InDelta(t, 0.0895522, view.official[2].USD, 1e-9)
+
+	// The lifted tiers must reach the exact display contract the card reads
+	// (channel_official_tiers), otherwise the backend fix never surfaces.
+	entry := channelPriceDisplayView("E2E-百炼", channelInternalPrice{
+		quotaType:     2,
+		officialTier:  view.tier,
+		officialUnit:  view.unit,
+		officialTiers: view.official,
+	})
+	require.Len(t, entry.OfficialTiers, 3)
+	assert.Equal(t, "1080p", entry.OfficialTiers[0].Label)
+	assert.InDelta(t, 0.1791045, entry.OfficialTiers[0].USD, 1e-9)
+	assert.Equal(t, "480p", entry.OfficialTiers[1].Label)
+	assert.InDelta(t, 0.0447761, entry.OfficialTiers[1].USD, 1e-9)
+	assert.Equal(t, "720p", entry.OfficialTiers[2].Label)
+	assert.InDelta(t, 0.0895522, entry.OfficialTiers[2].USD, 1e-9)
+}
+
+// Same fail-closed contract as the bare-duration case: a different fallback
+// seconds value is still a valid tier, while a non-positive coefficient and a
+// repeated label must never advertise a wrong official price.
+func TestChannelPricingOfficialViewParenthesizedDurationFailClosed(t *testing.T) {
+	raw := `{"currency":"USD","unit":"expression","tiers":[{"range_name":"base","per_unit_usd":0.1,"unit":"per_second"}],` +
+		`"billing_expr":"tier(\"a\", (duration > 0 ? duration : 10) * 0.2) : tier(\"skip\", (duration > 0 ? duration : 5) * -1) : tier(\"a\", (duration > 0 ? duration : 5) * 0.3) : tier(\"b\", (duration > 0 ? duration : 5) * 0.4)",` +
+		`"source":"x"}`
+	view, err := channelPricingOfficialView(raw)
+	require.NoError(t, err)
+	require.Len(t, view.official, 2, "negative coefficient and duplicate label are dropped")
+	assert.Equal(t, "a", view.official[0].Label)
+	assert.InDelta(t, 0.2, view.official[0].USD, 1e-9)
+	assert.Equal(t, "b", view.official[1].Label)
+	assert.InDelta(t, 0.4, view.official[1].USD, 1e-9)
+}
+
 // An expression with a single tier must not fabricate extra tiers, and a
 // non-positive / unparseable coefficient must be rejected (fail-closed) so a
 // malformed upstream rule never advertises a wrong official price.
@@ -376,6 +434,35 @@ func TestChannelPriceDisplayViewLiftsNormalizedUSDFromRawComponents(t *testing.T
 	assert.InDelta(t, 0.13513513513513514, entry.OfficialTiers[0].USD, 1e-12)
 	assert.Equal(t, "1080P", entry.OfficialTiers[1].Label)
 	assert.InDelta(t, 0.24024024024024024, entry.OfficialTiers[1].USD, 1e-12)
+}
+
+// Regression: Bailian image models (qwen-image-3.0/pro) publish two raw
+// components in one per_image tier — `input_token` (the per-input-image
+// charge, ¥0.02) and `image_standard` (the actual generation price, ¥0.25/¥0.5).
+// The tier's per_unit_usd was written from whichever component came first
+// (input_token), so the official list advertised $0.002994 instead of the
+// $0.037425/$0.074850 generation price — ~12-25x too low. The generation
+// component is authoritative for a per_image tier and must win, and each
+// range (1k/2k) must keep its own price. This is the display-side counterpart
+// of the fetchAlibabaOfficialReference fix.
+func TestChannelPricingOfficialViewPerImagePrefersGenerationComponent(t *testing.T) {
+	raw := `{"currency":"CNY","source_currency":"CNY","normalized_currency":"USD",` +
+		`"fx_rate_to_usd":6.68,"unit":"per_image","price_kind":"OFFICIAL_LIST",` +
+		`"tiers":[` +
+		`{"range_name":"Default|1k","unit":"per_image","per_unit_usd":0.0029940119760479044,` +
+		`"raw_components":[{"type":"input_token","raw_amount":0.02,"normalized_usd":0.0029940119760479044},` +
+		`{"type":"image_standard","raw_amount":0.25,"normalized_usd":0.037425149700598806}]},` +
+		`{"range_name":"Default|2k","unit":"per_image","per_unit_usd":0.0029940119760479044,` +
+		`"raw_components":[{"type":"input_token","raw_amount":0.02,"normalized_usd":0.0029940119760479044},` +
+		`{"type":"image_standard","raw_amount":0.5,"normalized_usd":0.07485029940119761}]}]}`
+	view, err := channelPricingOfficialView(raw)
+	require.NoError(t, err)
+	require.Len(t, view.official, 2, "both 1k and 2k image tiers must be published")
+	assert.Equal(t, "1k", view.official[0].Label)
+	assert.InDelta(t, 0.037425149700598806, view.official[0].USD, 1e-12,
+		"generation price must win over the per-input-image charge")
+	assert.Equal(t, "2k", view.official[1].Label)
+	assert.InDelta(t, 0.07485029940119761, view.official[1].USD, 1e-12)
 }
 
 // TestChannelPriceDisplayViewKeepsVisualOfficialRatios locks the image-output

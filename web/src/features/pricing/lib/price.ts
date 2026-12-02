@@ -407,6 +407,28 @@ export function getOfficialPerSecondUSD(
   return value
 }
 
+/**
+ * `official_prices` 里「美元/张」官方价的键名，与后端
+ * `service/vendor_official_pricing_parsers.go` 的写入键逐字一致。
+ * 按张计费图片模型（wanx-v1、qwen-image-2.1-pro、z-image-turbo 等）的
+ * 官方参照用它承载，语义与 `official_price_per_second` 同构。
+ */
+export const OFFICIAL_PRICE_PER_IMAGE_FIELD = 'official_price_per_image'
+
+/**
+ * 官方价（美元/张），仅按张计费的图片模型才有。缺失时返回 null。
+ */
+export function getOfficialPerImageUSD(
+  entry: Record<string, number> | undefined
+): number | null {
+  if (!entry) return null
+  const value = entry[OFFICIAL_PRICE_PER_IMAGE_FIELD]
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    return null
+  }
+  return value
+}
+
 // ----------------------------------------------------------------------------
 // Official preset (官方价格) helpers
 //
@@ -569,6 +591,25 @@ function getTaskPerSecondUSD(model: PricingModel): number | null {
   return perSecond
 }
 
+/**
+ * 按张计费图片模型（wanx-v1 / qwen-image-2.1-pro 等）的美元/张单价，取
+ * `u("image_count") * <单价>` 的**最后一个**匹配，与 getTaskPerSecondUSD
+ * 的兜底档语义一致。这类上游行不下发 billing_usage_schema，表达式只有一档，
+ * 系数即售价（含渠道折扣）。无该乘数形态时返回 null。
+ */
+function getTaskPerImageUSD(model: PricingModel): number | null {
+  const expression = model.billing_expr
+  if (!expression) return null
+  const imageTerm =
+    /u\(\s*["']image_count["']\s*\)\s*\*\s*([0-9]+(?:\.[0-9]+)?)/g
+  let perImage: number | null = null
+  for (const match of expression.matchAll(imageTerm)) {
+    const value = Number(match[1])
+    if (Number.isFinite(value) && value > 0) perImage = value
+  }
+  return perImage
+}
+
 export type DiscountInfo = {
   hasDiscount: boolean
   /** Percentage saved vs official, e.g. 10 for "省 10%". */
@@ -703,9 +744,18 @@ export function getDiscountInfo(
   // 分支，且必须排在下面所有 token 路径之前：它们的 `model_ratio`（26.25）
   // 只是一个名义兜底值，真实计价在 billing_expr 的「每秒多少美元」里。
   // 拿它去和按秒的官方价比，历史上算出了 ×586.25 / ×390.83 的荒谬溢价。
-  const officialPerSecond = getOfficialPerSecondUSD(
-    officialPrices?.[model.model_name]
-  )
+  //
+  // 参照价必须与卡片官方行同源（model-card 的 presetOfficialUSDFor 先取
+  // channel_official_per_second_usd 再退预设）：wan3.0-video 的预设秒价是
+  // 480p 档（¥0.3），渠道基准是 720p 档（¥0.6），相差 2 倍。过去角标只认
+  // 预设，同一张卡片上出现「x1.4 溢价」与官方行「-30% 折扣」互相矛盾。
+  const channelPerSecond = model.channel_official_per_second_usd
+  const officialPerSecond =
+    typeof channelPerSecond === 'number' &&
+    Number.isFinite(channelPerSecond) &&
+    channelPerSecond > 0
+      ? channelPerSecond
+      : getOfficialPerSecondUSD(officialPrices?.[model.model_name])
   const uterPerSecond = getTaskPerSecondUSD(model)
   if (officialPerSecond != null && uterPerSecond != null && uterPerSecond > 0) {
     return badgeFromRatio((uterPerSecond * displayRatio) / officialPerSecond)
@@ -715,6 +765,28 @@ export function getDiscountInfo(
   // 倍率字段，凭空造出 ×586 这种溢价。无从比价就不显示角标，而不是给一个
   // 错误的天价溢价。
   if (uterPerSecond != null) {
+    return {
+      hasDiscount: false,
+      percent: 0,
+      zhe: 10,
+      markup: null,
+      ratio: null,
+    }
+  }
+
+  // 按张计费的图片模型（wanx-v1 / qwen-image-2.1-pro 等，表达式为
+  // `tier("official-image", u("image_count") * <美元/张>)` 且无
+  // billing_usage_schema）与按秒路径同构：真实计价在表达式系数里，
+  // model_ratio 只是名义兜底，必须与官方行的 `official_price_per_image`
+  // 同单位直接相比。过去这里拿不到参照，图片卡角标静默消失。
+  const uterPerImage = getTaskPerImageUSD(model)
+  if (uterPerImage != null) {
+    const officialPerImage = getOfficialPerImageUSD(
+      officialPrices?.[model.model_name]
+    )
+    if (officialPerImage != null && officialPerImage > 0) {
+      return badgeFromRatio((uterPerImage * displayRatio) / officialPerImage)
+    }
     return {
       hasDiscount: false,
       percent: 0,

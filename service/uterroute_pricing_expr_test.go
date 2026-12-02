@@ -561,3 +561,37 @@ func TestUterRoutePerImagePrice(t *testing.T) {
 		})
 	}
 }
+
+// TestUterRouteOfficialUnitPricesTimeGatedPromo 锁定限时促销三元表达式的官方目录价：
+// 促销档（gemini-4-argon 的 discount p*2）写在前面只是当前窗口分支，官方价必须
+// 取时间门控之外的默认档（peak p*4，与 Google 页面 $4 标准价一致）。
+func TestUterRouteOfficialUnitPricesTimeGatedPromo(t *testing.T) {
+	promo, ok := uterRouteOfficialUnitPrices(`((month("UTC") == 10 && day("UTC") >= 14) || month("UTC") == 11) ? tier("discount", p * 2 + c * 10 + cr * 0.1) : tier("peak", p * 4 + c * 20 + cr * 0.2)`)
+	if !ok {
+		t.Fatal("time-gated promo expression must resolve official unit prices")
+	}
+	if promo.Input != 4 || promo.Output != 20 || promo.Cache != 0.2 {
+		t.Fatalf("promo official = %v/%v/%v, want 4/20/0.2 (default tier, not expired discount)",
+			promo.Input, promo.Output, promo.Cache)
+	}
+
+	// weekday 折扣乘子：顶层是乘法而非三元，仍走原「首次出现 = 基准层」路径。
+	multiplier, ok := uterRouteOfficialUnitPrices(`(tier("base", p * 0.3 + c * 1.2 + cr * 0.02)) * (weekday("Asia/Shanghai") == 0 ? 0.5 : 1)`)
+	if !ok {
+		t.Fatal("weekday multiplier expression must resolve official unit prices")
+	}
+	if multiplier.Input != 0.3 || multiplier.Output != 1.2 || multiplier.Cache != 0.02 {
+		t.Fatalf("multiplier official = %v/%v/%v, want 0.3/1.2/0.02 (base tier untouched)",
+			multiplier.Input, multiplier.Output, multiplier.Cache)
+	}
+
+	// 结构分层（长度阈值条件，非时间）保持「首次出现 = 基准层」约定不变。
+	structural, ok := uterRouteOfficialUnitPrices(`len <= 200000 ? tier("standard", p * 1.25 + c * 10 + cr * 0.13) : tier("long_context", p * 2.5 + c * 15 + cr * 0.25)`)
+	if !ok {
+		t.Fatal("structural tier expression must resolve official unit prices")
+	}
+	if structural.Input != 1.25 || structural.Output != 10 || structural.Cache != 0.13 {
+		t.Fatalf("structural official = %v/%v/%v, want 1.25/10/0.13 (first tier)",
+			structural.Input, structural.Output, structural.Cache)
+	}
+}

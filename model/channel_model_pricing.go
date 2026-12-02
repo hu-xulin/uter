@@ -371,21 +371,26 @@ func validatePurchaseCost(pricing *ChannelInternalPricing) error {
 			return err
 		}
 	}
+	// Zero is a legitimate confirmed purchase cost: an operator-owned channel
+	// may serve a genuinely free model. Requiring a positive price made it
+	// impossible to record "free" anywhere, which in turn forced monitor probes
+	// into the unknown-price 4-token path. Keep nil (unconfigured) and negative
+	// values rejected; only an explicitly configured zero is accepted.
 	switch pricing.Mode {
 	case ChannelPricingModePerMillionTokens:
-		if !moneyPositive(pricing.InputUSDPerMillion) {
-			return errors.New("token contract cost requires a positive input price")
+		if pricing.InputUSDPerMillion == nil {
+			return errors.New("token contract cost requires a configured input price")
 		}
 	case ChannelPricingModePerCall:
-		if !moneyPositive(pricing.PerCallUSD) {
+		if pricing.PerCallUSD == nil {
 			return errors.New("per-call contract cost is required")
 		}
 	case ChannelPricingModePerSecond:
-		if !moneyPositive(pricing.PerSecondUSD) {
+		if pricing.PerSecondUSD == nil {
 			return errors.New("per-second contract cost is required")
 		}
 	case ChannelPricingModePerMinute:
-		if !moneyPositive(pricing.PerMinuteUSD) {
+		if pricing.PerMinuteUSD == nil {
 			return errors.New("per-minute contract cost is required")
 		}
 	case ChannelPricingModeTieredTable:

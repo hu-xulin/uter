@@ -562,7 +562,10 @@ func TestNormalizeChannelInternalPricingPerSecond(t *testing.T) {
 	require.InDelta(t, 0.08, normalized.PerSecondPrice, 1e-9)
 }
 
-func TestLoadChannelInternalPricesPrefersLowestConfiguredChannel(t *testing.T) {
+// Channels are isolated: a model served by two channels keeps BOTH prices, and
+// the compatibility representative is chosen by channel ID — never by which
+// channel is cheaper, because cross-channel prices are not comparable.
+func TestLoadChannelInternalPricesKeepsChannelsIndependent(t *testing.T) {
 	setupChannelModelPricingDB(t)
 	internal := func(input, output float64) string {
 		encoded, err := common.Marshal(ChannelInternalPricing{
@@ -579,15 +582,22 @@ func TestLoadChannelInternalPricesPrefersLowestConfiguredChannel(t *testing.T) {
 		{ChannelId: 2, Provider: "uterroute", ModelName: "m", Currency: "USD", InternalPricing: internal(0.2, 0.8), Source: "uterroute-official"},
 	})
 	require.NoError(t, err)
-	prices, _, _, _ := loadChannelInternalPrices([]AbilityWithChannel{
+	prices, _, byChannelID, _ := loadChannelInternalPrices([]AbilityWithChannel{
 		{Ability: Ability{ChannelId: 1, Model: "m", Enabled: true}, ChannelName: "渠道一", ChannelStatus: common.ChannelStatusEnabled},
 		{Ability: Ability{ChannelId: 2, Model: "m", Enabled: true}, ChannelName: "渠道二", ChannelStatus: common.ChannelStatusEnabled},
 		{Ability: Ability{ChannelId: 3, Model: "m", Enabled: true}, ChannelName: "停用渠道", ChannelStatus: common.ChannelStatusManuallyDisabled},
 	})
+	// Every enabled channel keeps its own amount untouched.
+	perChannel := byChannelID["m"]
+	require.Len(t, perChannel, 2)
+	require.InDelta(t, 0.3, perChannel[1].inputUSD, 0.0001)
+	require.InDelta(t, 0.2, perChannel[2].inputUSD, 0.0001)
+
+	// Compatibility representative: deterministic by channel ID.
 	price, ok := prices["m"]
 	require.True(t, ok)
-	require.Equal(t, "渠道二", price.channelName)
-	require.InDelta(t, 0.1, price.modelRatio, 0.0001)
+	require.Equal(t, "渠道一", price.channelName)
+	require.InDelta(t, 0.15, price.modelRatio, 0.0001)
 	require.InDelta(t, 4, price.completionRatio, 0.0001)
 }
 
@@ -1175,7 +1185,9 @@ func TestLoadChannelInternalPricesKeepsPerChannelAndReviewEntries(t *testing.T) 
 		{Ability: Ability{ChannelId: 2, Model: "shared", Enabled: true}, ChannelName: "优特渠道", ChannelStatus: common.ChannelStatusEnabled},
 		{Ability: Ability{ChannelId: 3, Model: "review-only", Enabled: true}, ChannelName: "阿里百炼", ChannelStatus: common.ChannelStatusEnabled},
 	})
-	require.InDelta(t, 0.4, best["shared"].modelRatio, 1e-9, "best view keeps the lowest channel price")
+	// Channels stay isolated: the representative is the lowest channel ID, and
+	// both channels keep their own ratio untouched.
+	require.InDelta(t, 0.5, best["shared"].modelRatio, 1e-9, "representative follows channel ID, not price")
 	require.Len(t, byChannel["shared"], 2)
 	require.InDelta(t, 0.5, byChannel["shared"]["阿里百炼"].modelRatio, 1e-9)
 	require.InDelta(t, 0.4, byChannel["shared"]["优特渠道"].modelRatio, 1e-9)
@@ -1755,4 +1767,52 @@ func TestCanonicalModelCategoryUsesApiReferenceGroups(t *testing.T) {
 			require.Equal(t, tc.want, canonicalModelCategory(tc.name, tc.model, tc.endpoints))
 		})
 	}
+}
+
+// 采购价允许运营确认的零价：免费模型必须能被记录，否则监测探针只能把它
+// 当「未知价」压到 4 token。nil（未配置）与负价仍必须被拒绝。
+func TestPurchaseCostAcceptsConfirmedZeroAndRejectsInvalid(t *testing.T) {
+	db := setupChannelModelPricingDB(t)
+	zero := 0.0
+	negative := -0.1
+	input, output := 2.0, 4.0
+	normalized := ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_1m_token",
+		Tiers: []ChannelPricingTier{{RangeName: "base",
+			InputPerMillionUSD: MoneyFromFloatPtr(&input), OutputPerMillionUSD: MoneyFromFloatPtr(&output), Unit: "per_1m_token"}},
+	}
+	encoded, err := common.Marshal(normalized)
+	require.NoError(t, err)
+	_, err = UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{{
+		ChannelId: 7, Provider: "test", ModelName: "free-model", Currency: "USD",
+		OfficialPricing: `{}`, NormalizedPricing: string(encoded), Source: "test", FetchedAt: 1,
+	}})
+	require.NoError(t, err)
+
+	identity := ChannelPricingIdentity{ChannelId: 7, Provider: "test", ModelName: "free-model"}
+	require.NoError(t, SetChannelInternalPricingFor(identity, ChannelInternalPricing{
+		Mode: ChannelPricingModePerMillionTokens, InputUSDPerMillion: MoneyFromFloatPtr(&input),
+		OutputUSDPerMillion: MoneyFromFloatPtr(&output), Source: "manual", UpdatedAt: 2,
+	}))
+	require.NoError(t, SetChannelPurchaseCostFor(identity, ChannelPurchaseCost{
+		Pricing: ChannelInternalPricing{
+			Mode:               ChannelPricingModePerMillionTokens,
+			InputUSDPerMillion: MoneyFromFloatPtr(&zero), OutputUSDPerMillion: MoneyFromFloatPtr(&zero),
+		},
+		Verified: true, Source: "operator-confirmed-free",
+	}))
+
+	effective := ResolveEffectiveChannelPricingFor(identity)
+	require.NotNil(t, effective.Pricing.PurchaseUSD)
+	assert.InDelta(t, 0, *effective.Pricing.PurchaseUSD, 1e-9)
+	assert.True(t, effective.Pricing.PurchaseVerified)
+
+	require.Error(t, validatePurchaseCost(&ChannelInternalPricing{
+		Mode: ChannelPricingModePerMillionTokens,
+	}))
+	require.Error(t, validatePurchaseCost(&ChannelInternalPricing{
+		Mode:               ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion: MoneyFromFloatPtr(&negative), OutputUSDPerMillion: MoneyFromFloatPtr(&zero),
+	}))
+	_ = db
 }

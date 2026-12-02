@@ -39,8 +39,16 @@ import (
 // converted: the official reference tiers stay exactly as published, so the
 // plaza still compares against the public list price.
 //
+// The displayed channel price additionally carries the real recharge cost:
+// the operator pays ¥51.52 for $50 of credit (¥1.0304 per credit dollar), so
+// ChannelPrice is scaled by UterAPICreditPurchaseCostRate on top of the FX
+// factor. InternalPricing (the billable price) is scaled by FX only — the
+// recharge surcharge is a display/contract figure and must never leak into
+// settlement. PurchaseUSD snapshots read the independent purchase_pricing
+// contract, so they stay on the pre-surcharge basis.
+//
 // The conversion runs on freshly generated records on every sync and preview,
-// so repeating a sync never compounds it. An invalid rate fails closed —
+// so repeating a sync never compounds it. Invalid inputs fail closed —
 // keeping the previous rows is safer than publishing prices divided by zero
 // or a stale placeholder.
 func applyUterAPICreditExchangeRate(records []model.ChannelOfficialPricingRecord) error {
@@ -48,18 +56,34 @@ func applyUterAPICreditExchangeRate(records []model.ChannelOfficialPricingRecord
 	if math.IsNaN(rate) || math.IsInf(rate, 0) || rate <= 0 {
 		return fmt.Errorf("invalid USD exchange rate %v; refuse to convert Uter.api channel prices", rate)
 	}
+	costRate := operation_setting.GetUterAPICreditPurchaseCostRate()
+	if math.IsNaN(costRate) || math.IsInf(costRate, 0) || costRate <= 0 {
+		return fmt.Errorf("invalid Uter.api credit purchase cost rate %v; refuse to convert channel prices", costRate)
+	}
 	factor := decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))
+	channelFactor := factor.Mul(decimal.NewFromFloat(costRate))
 	for i := range records {
-		if err := applyUterAPICreditFXToRecord(&records[i], factor); err != nil {
+		if err := applyUterAPICreditFXToRecordWithChannelFactor(&records[i], factor, channelFactor); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+// applyUterAPICreditFXToRecord keeps the original FX-only behavior for callers
+// (and tests) that need the pure currency conversion without the recharge
+// surcharge.
 func applyUterAPICreditFXToRecord(
 	record *model.ChannelOfficialPricingRecord,
 	factor decimal.Decimal,
+) error {
+	return applyUterAPICreditFXToRecordWithChannelFactor(record, factor, factor)
+}
+
+func applyUterAPICreditFXToRecordWithChannelFactor(
+	record *model.ChannelOfficialPricingRecord,
+	factor decimal.Decimal,
+	channelFactor decimal.Decimal,
 ) error {
 	if record == nil {
 		return nil
@@ -96,10 +120,12 @@ func applyUterAPICreditFXToRecord(
 		}
 		// official.Tiers is the public reference price and must stay untouched.
 		// ChannelPrice is the upstream quote under the selected group — that is
-		// the one written in credit dollars, so it needs the same conversion.
-		scaleChannelPricingTier(official.ChannelPrice, factor)
+		// the one written in credit dollars, so it needs the FX conversion plus
+		// the real recharge cost rate to become the true channel price shown in
+		// the create/edit channel forms.
+		scaleChannelPricingTier(official.ChannelPrice, channelFactor)
 		for i := range official.ChannelPriceTiers {
-			scaleChannelPricingTier(&official.ChannelPriceTiers[i], factor)
+			scaleChannelPricingTier(&official.ChannelPriceTiers[i], channelFactor)
 		}
 		encoded, err := common.Marshal(official)
 		if err != nil {

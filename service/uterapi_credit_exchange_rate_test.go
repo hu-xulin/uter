@@ -58,8 +58,16 @@ func withFXRate(t *testing.T, rate float64) {
 	t.Cleanup(func() { operation_setting.USDExchangeRate = previous })
 }
 
+func withCreditCostRate(t *testing.T, rate float64) {
+	t.Helper()
+	previous := operation_setting.GetUterAPICreditPurchaseCostRate()
+	operation_setting.SetUterAPICreditPurchaseCostRate(rate)
+	t.Cleanup(func() { operation_setting.SetUterAPICreditPurchaseCostRate(previous) })
+}
+
 func TestApplyUterAPICreditExchangeRateScalesChannelPriceOnly(t *testing.T) {
 	withFXRate(t, 5)
+	withCreditCostRate(t, 1.0304)
 
 	record := fxTestRecord(t,
 		model.ChannelInternalPricing{
@@ -92,7 +100,38 @@ func TestApplyUterAPICreditExchangeRateScalesChannelPriceOnly(t *testing.T) {
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
 	require.InDelta(t, 2, official.Tiers[0].InputPerMillionUSD.Float64(), 1e-12,
 		"official reference price must stay as published")
-	require.InDelta(t, 0.16, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
+	// Real channel price = credit-dollar quote ÷ FX × recharge cost rate.
+	// internal_pricing carries FX only; the surcharge never reaches billing.
+	require.InDelta(t, 0.164864, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
+}
+
+func TestApplyUterAPICreditExchangeRateRejectsInvalidCostRate(t *testing.T) {
+	previous := operation_setting.GetUterAPICreditPurchaseCostRate()
+	t.Cleanup(func() { operation_setting.SetUterAPICreditPurchaseCostRate(previous) })
+	withFXRate(t, 6.68)
+
+	record := fxTestRecord(t,
+		model.ChannelInternalPricing{
+			Mode:               model.ChannelPricingModePerMillionTokens,
+			InputUSDPerMillion: model.MoneyFromFloatPtr(fxTestFloat(10)),
+		},
+		model.ChannelOfficialPricing{
+			Currency: "USD", Unit: "per_1m_token",
+			ChannelPrice: &model.ChannelPricingTier{
+				InputPerMillionUSD: model.MoneyFromFloatPtr(fxTestFloat(1)),
+			},
+		},
+	)
+	before := record.InternalPricing
+
+	for _, rate := range []float64{0, -1, math.NaN(), math.Inf(1)} {
+		operation_setting.SetUterAPICreditPurchaseCostRate(rate)
+		require.Error(t, applyUterAPICreditExchangeRate(
+			[]model.ChannelOfficialPricingRecord{record},
+		), "cost rate %v must be rejected", rate)
+		require.Equal(t, before, record.InternalPricing,
+			"invalid cost rate must leave prices untouched")
+	}
 }
 
 func TestApplyUterAPICreditExchangeRateKeepsFixedExpressionsExecutable(t *testing.T) {
@@ -168,4 +207,56 @@ func TestPreviewUterAPIPriceCatalogFXIsIdempotent(t *testing.T) {
 		findXXAPIRecord(t, second.Records, "gpt-6-astra"),
 	).ChannelPrice.InputPerMillionUSD.Float64()
 	require.InDelta(t, firstPrice, secondPrice, 1e-12)
+}
+
+// 创建渠道前的价格预览必须与保存后的真实渠道价同源：只放大
+// ChannelPrice，内部计费价保持纯汇率换算。
+func TestPreviewUterAPIPriceCatalogAppliesCreditPurchaseCostRate(t *testing.T) {
+	raw, _ := loadXXAPIPricingFixture(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/pricing" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(raw)
+	}))
+	t.Cleanup(server.Close)
+
+	previousOptions := common.OptionMap
+	common.OptionMap = map[string]string{UterAPIUpstreamURLOption: server.URL}
+	t.Cleanup(func() { common.OptionMap = previousOptions })
+	withFXRate(t, 6.68)
+	previousCostRate := operation_setting.GetUterAPICreditPurchaseCostRate()
+	t.Cleanup(func() {
+		operation_setting.SetUterAPICreditPurchaseCostRate(previousCostRate)
+	})
+
+	operation_setting.SetUterAPICreditPurchaseCostRate(1)
+	baseline, err := PreviewUterAPIPriceCatalog(context.Background(), "Codex Pro")
+	require.NoError(t, err)
+	operation_setting.SetUterAPICreditPurchaseCostRate(1.0304)
+	actual, err := PreviewUterAPIPriceCatalog(context.Background(), "Codex Pro")
+	require.NoError(t, err)
+
+	baseRecord := findXXAPIRecord(t, baseline.Records, "gpt-6-astra")
+	actualRecord := findXXAPIRecord(t, actual.Records, "gpt-6-astra")
+	baseOfficial := decodeXXAPIOfficial(t, baseRecord)
+	actualOfficial := decodeXXAPIOfficial(t, actualRecord)
+	require.NotNil(t, baseOfficial.ChannelPrice)
+	require.NotNil(t, actualOfficial.ChannelPrice)
+	require.InDelta(
+		t,
+		baseOfficial.ChannelPrice.InputPerMillionUSD.Float64()*1.0304,
+		actualOfficial.ChannelPrice.InputPerMillionUSD.Float64(),
+		1e-12,
+		"preview channel price must include the real recharge cost rate",
+	)
+
+	require.Equal(
+		t,
+		baseRecord.InternalPricing,
+		actualRecord.InternalPricing,
+		"billing price must stay on the FX-only basis",
+	)
 }

@@ -110,6 +110,32 @@ func TestRunChannelPricingUpdateNowHandler(t *testing.T) {
 	assert.Equal(t, model.ChannelPricingStatusConfigured, row.PricingStatus)
 }
 
+// 创建/编辑渠道展示的 upstream_quote 必须直接复用保存后的真实渠道价，
+// 不得退回官方价或纯汇率换算价。
+func TestChannelUpstreamQuoteUsesTrueChannelPriceForUterAPI(t *testing.T) {
+	value := 0.164864
+	official := model.ChannelOfficialPricing{
+		Currency: "USD",
+		Unit:     "per_1m_token",
+		Source:   "uterapi:/api/pricing",
+		ChannelPrice: &model.ChannelPricingTier{
+			Unit:               "per_1m_token",
+			InputPerMillionUSD: model.MoneyFromFloatPtr(&value),
+		},
+	}
+	encoded, err := common.Marshal(official)
+	require.NoError(t, err)
+
+	quote := channelUpstreamQuote(model.ChannelModelPricing{
+		OfficialPricing: string(encoded),
+	}, &official)
+	require.NotNil(t, quote)
+	assert.Equal(t, "CHANNEL_DISCOUNT", quote.PriceBasis)
+	assert.Equal(t, "uterapi:/api/pricing", quote.Source)
+	require.NotNil(t, quote.InputPerMillionUSD)
+	assert.InDelta(t, value, quote.InputPerMillionUSD.Float64(), 1e-12)
+}
+
 // 上游分组可设置/清除，用于把供应商分组倍率折算成采购成本。
 func TestGenericUpstreamBillingGroupHandlers(t *testing.T) {
 	db := setupModelListControllerTestDB(t)

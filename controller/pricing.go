@@ -351,6 +351,43 @@ func mergeOfficialPriceSourcesForSource(
 	return mergeOfficialPriceSources(catalogue, channel, fallback)
 }
 
+// officialTokenDimensionKeys are ratios expressed against the model_ratio
+// (input price) of the SAME source: completion_ratio = output/input,
+// cache_ratio and create_cache_ratio = cache/input. A ratio carried over from a
+// source whose input basis differs prices the dimension against the wrong
+// price, which is exactly how the glm-5.1 card ended up with a bigmodel-¥
+// input (0.5988) and a z.ai-USD cache ratio (0.1857). Audio/image/1h/12h
+// dimensions are deliberately NOT gated: models.dev and the admin preset
+// publish them as vendor-confirmed coverage gaps over deliberately different
+// input bases, and TestMergeOfficialPriceSourcesFillsDimensionsByModel locks
+// that contract.
+var officialTokenDimensionKeys = map[string]bool{
+	"completion_ratio":   true,
+	"cache_ratio":        true,
+	"create_cache_ratio": true,
+}
+
+// officialDimensionFillAllowed reports whether a lower-priority source may fill
+// a relative token dimension into an already-started entry. The source must
+// carry its own positive model_ratio (otherwise the ratio's basis is unknowable
+// and the fill is rejected), and any input already resolved by a
+// higher-priority source must match that basis within the shared tolerance.
+// When no input has been resolved yet the source's own model_ratio will land
+// in the same pass, so the fill stays consistent with the entry basis.
+func officialDimensionFillAllowed(entry, sourceRatios map[string]float64) bool {
+	sourceBase := sourceRatios["model_ratio"]
+	if sourceBase <= 0 {
+		return false
+	}
+	if resolved, defined := entry["model_ratio"]; defined {
+		if resolved <= 0 {
+			return false
+		}
+		return math.Abs(resolved-sourceBase)/resolved <= officialBasisTolerance
+	}
+	return true
+}
+
 // mergeOfficialPriceSources applies the primary/fallback priority without
 // mutating any input map. It is kept separate from resolveOfficialPrices so the
 // "catalogue wins over channel" rule can be tested without a live snapshot.
@@ -364,6 +401,8 @@ func mergeOfficialPriceSources(catalogue, channel, fallback map[string]map[strin
 	// dropped those dimensions, so the plaza showed a "-" official price for
 	// audio/image/long-cache columns. Fill only genuinely undefined dimensions
 	// and never overwrite a value already resolved by a higher-priority source.
+	// Relative token dimensions additionally require a matching input basis,
+	// so a missing cache price shows as "-" instead of a foreign-source value.
 	// Clone each entry before writing: these maps come from the shared preset
 	// cache, and mutating them would graft one preset's dimensions into another
 	// and corrupt concurrent requests.
@@ -375,20 +414,34 @@ func mergeOfficialPriceSources(catalogue, channel, fallback map[string]map[strin
 				merged[modelName] = entry
 			}
 			for key, value := range ratios {
-				if _, defined := entry[key]; !defined {
-					entry[key] = value
+				if _, defined := entry[key]; defined {
+					continue
 				}
+				if officialTokenDimensionKeys[key] && !officialDimensionFillAllowed(entry, ratios) {
+					continue
+				}
+				entry[key] = value
 			}
 		}
 	}
 	return merged
 }
 
-// overlayChannelOfficialPrices fills the reference-price gap left by the
-// higher-priority official/aggregate sources. A channel's own official basis
-// is a last-resort fallback; it must never replace a price already resolved
-// from the model vendor, Models.dev, LiteLLM, or the preset catalogue. Tiered
-// channel rows still take part in the gap fill, so they are not skipped here.
+// overlayChannelOfficialPrices publishes the SINGLE global official price.
+//
+// Product rule (2026-12-02): 官方价全局唯一，渠道价跟着渠道走. A channel row's
+// quote is a CHANNEL price, never an official price — even when the upstream
+// called it `ChannelOfficial*`. The old code used those fields as a last-resort
+// fallback to BUILD an official price for models the catalogue did not cover.
+// That made the same model's official price depend on which channel happened to
+// be selected (glm-5, deepseek-v4-flash, MiniMax-M2.5) and gave CHANNEL_QUOTE /
+// RATIO_ONLY rows an official basis they do not legitimately have.
+//
+// The only remaining job here is dimension completion: when the catalogue has
+// already resolved the input basis and the channel row describes the SAME basis
+// within tolerance, publish the dimensions the catalogue omitted (e.g. an
+// authoritative cache price). A row with no global official price contributes
+// nothing — the plaza shows "-" and computes no badge, fail-closed.
 func overlayChannelOfficialPrices(
 	pricing []model.Pricing,
 	official map[string]map[string]float64,
@@ -400,69 +453,33 @@ func overlayChannelOfficialPrices(
 		if item.ChannelPriceName == "" {
 			continue
 		}
-		// The channel basis is last-resort for the INPUT basis: a
-		// catalogue-resolved entry keeps its own model_ratio/completion_ratio.
-		// Presets frequently carry only input/output while the channel row's
-		// normalized_pricing holds the authoritative cache price for the same
-		// model (e.g. glm-5.3 / glm-5.2). When both sources describe the same
-		// input basis within rounding tolerance, publish only the dimensions
-		// the preset omitted. If the inputs disagree, never graft a
-		// channel-relative ratio onto another basis (fail-closed), which keeps
-		// the "catalogue wins" priority regression behaviour intact.
-		if existing, ok := official[item.ModelName]; ok && len(existing) > 0 {
-			official[item.ModelName] = fillMissingOfficialDimensionsFromChannel(existing, item)
+		existing, ok := official[item.ModelName]
+		if !ok || len(existing) == 0 {
+			// A channel quote must never become the global official price.
 			continue
 		}
-		entry := map[string]float64{}
-		switch {
-		case item.ChannelOfficialPerSecondUSD > 0:
-			entry["official_price_per_second"] = item.ChannelOfficialPerSecondUSD
-		case item.ChannelOfficialModelPrice > 0:
-			entry["model_price"] = item.ChannelOfficialModelPrice
-		case item.ChannelOfficialModelRatio > 0:
-			entry["model_ratio"] = item.ChannelOfficialModelRatio
-			if item.ChannelOfficialCompletionRatio > 0 {
-				entry["completion_ratio"] = item.ChannelOfficialCompletionRatio
-			}
-			if item.ChannelOfficialCacheRatio > 0 {
-				entry["cache_ratio"] = item.ChannelOfficialCacheRatio
-			}
-			if item.ChannelOfficialCreateCacheRatio > 0 {
-				entry["create_cache_ratio"] = item.ChannelOfficialCreateCacheRatio
-			}
-			// Visual/long-cache/audio dimensions share this channel's input
-			// basis (model_ratio), so they are safe to publish alongside it.
-			// The preset catalogues never carry them; without them a model whose
-			// only official source is the channel showed a full Uter price but
-			// a "-" official price and no discount badge for img_o/cc1h/audio.
-			addOfficialRatioFill(entry, "image_ratio", item.ChannelOfficialImageRatio)
-			addOfficialRatioFill(entry, "image_output_ratio", item.ChannelOfficialImageOutputRatio)
-			addOfficialRatioFill(entry, "image_cache_ratio", item.ChannelOfficialImageCacheRatio)
-			addOfficialRatioFill(entry, "create_cache_1h_ratio", item.ChannelOfficialCreateCache1hRatio)
-			addOfficialRatioFill(entry, "create_cache_12h_ratio", item.ChannelOfficialCreateCache12hRatio)
-			addOfficialRatioFill(entry, "audio_ratio", item.ChannelOfficialAudioRatio)
-			addOfficialRatioFill(entry, "audio_completion_ratio", item.ChannelOfficialAudioCompletionRatio)
-		}
-		if len(entry) == 0 {
-			continue
-		}
-		official[item.ModelName] = entry
+		official[item.ModelName] = fillMissingOfficialDimensionsFromChannel(existing, item)
 	}
 	return official
 }
 
+// officialBasisTolerance is the shared window for deciding that two official
+// quotes describe the same input price. It absorbs snapshot precision
+// differences (glm-5.3 preset 0.5997001 vs channel 0.595) while rejecting
+// genuinely different official sources.
+const officialBasisTolerance = 0.01
+
 // officialBasisWithinTolerance reports whether a resolved official entry and a
 // channel row describe the same input price. Every dimension ratio is relative
 // to its own source's model_ratio (input), so grafting ratios across different
-// inputs would price the dimension against the wrong basis. The 1% window
-// absorbs snapshot precision differences (glm-5.3 preset 0.5997001 vs channel
-// 0.595) while rejecting genuinely different official quotes.
+// inputs would price the dimension against the wrong basis. The tolerance
+// window keeps the fill fail-closed against cross-source contamination.
 func officialBasisWithinTolerance(entry map[string]float64, channelModelRatio float64) bool {
 	base, ok := entry["model_ratio"]
 	if !ok || base <= 0 || channelModelRatio <= 0 {
 		return false
 	}
-	return math.Abs(base-channelModelRatio)/base <= 0.01
+	return math.Abs(base-channelModelRatio)/base <= officialBasisTolerance
 }
 
 // fillMissingOfficialDimensionsFromChannel publishes cache/visual dimensions

@@ -79,9 +79,9 @@ test('enabling a never-saved schedule submits valid defaults instead of empty ba
       screen.getByLabelText('Official price interval (minutes)')
     ).toHaveValue('10')
   )
-  expect(
-    screen.getByLabelText('Channel price interval (minutes)')
-  ).toHaveValue('10')
+  expect(screen.getByLabelText('Channel price interval (minutes)')).toHaveValue(
+    '10'
+  )
 
   await user.click(screen.getByRole('switch'))
   await user.click(screen.getByRole('button', { name: 'Save schedule' }))
@@ -371,7 +371,10 @@ test.each([
       data: { success: true, data: {} },
     })
     const client = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     })
     const user = userEvent.setup()
     render(
@@ -450,9 +453,27 @@ async function renderSavedSchedule() {
 // 输入空间矩阵：来源（逐字符/一次性粘贴/清空重填）、值形态（正常、空格、空串、
 // 负数、小数、科学计数法、分隔符、边界值）都必须精确影响保存按钮和 payload。
 test.each([
-  { name: '逐字符输入正常值', value: '15', source: 'type', valid: true, expected: 15 },
-  { name: '一次性粘贴带空格', value: ' 20 ', source: 'paste', valid: true, expected: 20 },
-  { name: '清空后重填', value: '30', source: 'clear-refill', valid: true, expected: 30 },
+  {
+    name: '逐字符输入正常值',
+    value: '15',
+    source: 'type',
+    valid: true,
+    expected: 15,
+  },
+  {
+    name: '一次性粘贴带空格',
+    value: ' 20 ',
+    source: 'paste',
+    valid: true,
+    expected: 20,
+  },
+  {
+    name: '清空后重填',
+    value: '30',
+    source: 'clear-refill',
+    valid: true,
+    expected: 30,
+  },
   { name: '空串', value: '', source: 'paste', valid: false },
   { name: '纯空格', value: '   ', source: 'paste', valid: false },
   { name: '负数', value: '-1', source: 'type', valid: false },
@@ -460,7 +481,13 @@ test.each([
   { name: '科学计数法', value: '1e3', source: 'paste', valid: false },
   { name: '加号前缀', value: '+5', source: 'paste', valid: false },
   { name: '超过一年', value: '525601', source: 'paste', valid: false },
-  { name: '一年边界', value: '525600', source: 'paste', valid: true, expected: 525600 },
+  {
+    name: '一年边界',
+    value: '525600',
+    source: 'paste',
+    valid: true,
+    expected: 525600,
+  },
   { name: '非数字', value: 'abc', source: 'paste', valid: false },
 ])(
   '官方价同步间隔 $name -> $value',
@@ -537,4 +564,64 @@ test('保存失败后保留输入值，重试仍提交同一份 payload', async 
     expect(body.official_sync_interval_minutes).toBe(15)
     expect(body.channel_sync_interval_minutes).toBe(12)
   }
+})
+
+test('模型同步在服务端查询晚于用户选择返回时保留用户选择', async () => {
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const schedulePayload = {
+    channel_id: 7,
+    enabled: true,
+    schedule: {
+      enabled: true,
+      basis: 'official',
+      mode: 'multiply',
+      value: 0.6,
+      apply_on_sync: false,
+      interval_minutes: 5,
+      review_mode: 'auto',
+      threshold_percent: 20,
+      model_sync_interval_minutes: 10,
+      official_sync_interval_minutes: 10,
+      channel_sync_interval_minutes: 10,
+      model_list_mode: 'upstream',
+    },
+  }
+  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    if (String(url).endsWith('/model_pricing/schedule')) {
+      await gate
+      return { data: { success: true, data: schedulePayload } }
+    }
+    return { data: { success: true, data: { channel_id: 7, price_changes: [] } } }
+  })
+  const user = userEvent.setup({ delay: null })
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({
+          defaultOptions: {
+            queries: { retry: false },
+            mutations: { retry: false },
+          },
+        })
+      }
+    >
+      <ChannelPricingScheduleSection channelId={7} channelType={64} />
+    </QueryClientProvider>
+  )
+
+  const combo = screen.getByRole('combobox', { name: 'Model sync' })
+  expect(combo).toHaveTextContent('Keep in sync with upstream')
+  await user.click(combo)
+  await user.click(
+    await screen.findByRole('option', { name: 'Keep manually selected models' })
+  )
+  expect(combo).toHaveTextContent('Keep manually selected models')
+
+  release()
+  await waitFor(() =>
+    expect(combo).toHaveTextContent('Keep manually selected models')
+  )
 })

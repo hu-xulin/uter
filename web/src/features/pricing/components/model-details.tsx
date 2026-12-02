@@ -650,7 +650,7 @@ function ModelHeader(props: {
         </Heading>
         <CopyButton
           value={model.model_name || ''}
-          className='size-6'
+          className='size-(--ds-icon-md)'
           iconClassName='size-3'
           tooltip={t('Copy model name')}
           successTooltip={t('Copied!')}
@@ -1608,7 +1608,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
               <TabsTrigger
                 key={value}
                 value={value}
-                className='h-8 min-w-0 gap-1.5 rounded-md px-3 text-sm sm:text-sm'
+                className='h-(--ds-control-sm) min-w-0 gap-1.5 rounded-md px-3 text-sm sm:text-sm'
               >
                 <Icon className='size-4' />
                 <span className='truncate'>{t(TAB_META[value].labelKey)}</span>

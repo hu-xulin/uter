@@ -21,6 +21,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/uter-ai/uter/common"
@@ -41,7 +42,7 @@ type PricingVersionCatalogBinding struct {
 }
 
 func uterRouteCatalogBindingKey(channelID int) string {
-	return fmt.Sprintf("UterRouteCatalogBinding:%d", channelID)
+	return model.UterRouteCatalogBindingOptionPrefix + strconv.Itoa(channelID)
 }
 
 // LoadPricingVersionCatalogBinding returns the catalogue binding for the

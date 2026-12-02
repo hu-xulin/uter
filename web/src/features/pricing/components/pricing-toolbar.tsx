@@ -54,14 +54,13 @@ import { PricingSidebar } from './pricing-sidebar'
 const primarySelectedToggleClass =
   'aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-none aria-pressed:hover:bg-primary-hover aria-pressed:hover:text-primary-foreground'
 
-// 行高一致：同一行里的按钮、分段控件、视图切换必须等高。
-//
-// Toggle 的尺寸档是写死的 h-7（28px），而这一行其余控件都是 Button sm
-// （--ds-button-height-sm，默认密度 32px）和 h-8 的视图切换 —— 分段控件因此比
-// 邻居矮 4px，一行里出现三种高度。这里不用 `size='default'`（h-8 同样是写死
-// 值，密度切换时会再次错位），而是直接钉到按钮的高度 Token 上，三种控件跟随
-// 同一档密度。
-const toolbarSegmentClass = 'h-(--ds-button-height-sm)'
+// 行高一致：同一行里的按钮、分段控件、视图切换必须等高，且按 UDS 8.0.0
+// 规范取 Small 档 32px —— 用规范 token `--ds-control-sm`（TOKEN-MANIFEST /
+// 18-BUTTON-STANDARD 定义 Small = 32px，themeIndependent，见 spacing.css），
+// 不硬编码 h-8，也不用随密度变的 --ds-button-height-sm（默认档 40px）。
+// Toggle 的 size=sm 是 h-7（28px）、Button sm 走 --ds-button-height-sm，
+// 均被 className 最后的 h-(--ds-control-sm) 覆盖（cn 里 className 在末尾）。
+const toolbarSegmentClass = 'h-(--ds-control-sm)'
 
 type SortDirectionButtonProps = {
   /** 可见文案（随界面语言）。 */
@@ -316,7 +315,7 @@ export function PricingToolbar(props: PricingToolbarProps) {
           <DataTableViewModeToggle
             value={props.viewMode}
             onChange={props.onViewModeChange}
-            className='h-(--ds-button-height-sm)'
+            className='h-(--ds-control-sm)'
           />
         </div>
       </div>

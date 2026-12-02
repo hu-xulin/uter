@@ -18,8 +18,8 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, test } from 'vitest'
 
-import { formatPricingNumber } from '../pricing-format'
 import { hasPricingValue } from '../model-pricing-snapshots'
+import { formatPricingNumber } from '../pricing-format'
 
 // Input-space matrix for the display formatter and the snapshot presence gate:
 // a whitespace-only or boolean value must never produce a "0" price string or

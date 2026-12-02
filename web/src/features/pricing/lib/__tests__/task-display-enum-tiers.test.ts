@@ -111,3 +111,33 @@ describe('多档任务定价展示：优特价维度与官方价对齐', () => {
     expect(labels).not.toContain('480P')
   })
 })
+
+// 修复前 F6-1：wan2.6-i2v-flash 的表达式把三元嵌在乘积里，且音频档用裸
+// u("audio") 真值判断（而非 u("audio") == true），展示层解析直接失败返回
+// 空数组，卡片退化为原始表达式文本。
+describe('嵌套三元 + 布尔真值条件的任务价解析', () => {
+  const WAN_EXPR =
+    'tier("bailian-video", u("seconds") * (u("resolution") == "720P" ? (u("audio") ? 0.0359281437 : 0.0179640719) : (u("audio") ? 0.0598802395 : 0.0299401198)))'
+  const WAN_SCHEMA: BillingUsageSchema = {
+    audio: { type: 'boolean' },
+    resolution: { enum: ['720P', '1080P'] },
+    seconds: { type: 'number', unit: 'second' },
+  }
+
+  test('解析出 4 档，价格与表达式各分支一一对应', () => {
+    const tiers = getTaskPricingDisplayTiers(WAN_EXPR, WAN_SCHEMA)
+    const matrix: Record<string, number> = {}
+    for (const tier of tiers) {
+      const label = tier.conditions
+        .map((condition) => `${condition.field}=${condition.value}`)
+        .join('&')
+      matrix[label] = tier.unitPrices.seconds
+    }
+    expect(matrix).toEqual({
+      'resolution=720P&audio=false': 0.0179640719,
+      'resolution=720P&audio=true': 0.0359281437,
+      'resolution=1080P&audio=false': 0.0299401198,
+      'resolution=1080P&audio=true': 0.0598802395,
+    })
+  })
+})

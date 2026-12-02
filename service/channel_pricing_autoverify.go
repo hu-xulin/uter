@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	ChannelPricingAutoVerifyPrefix     = "ChannelPricingAutoVerify:"
-	ChannelPricingCatalogVerifyPrefix  = "ChannelPricingCatalogVerify:"
+	ChannelPricingAutoVerifyPrefix     = model.ChannelPricingAutoVerifyOptionPrefix
+	ChannelPricingCatalogVerifyPrefix  = model.ChannelPricingCatalogVerifyPrefix
 	channelPricingCatalogVerifyTimeout = 20 * time.Second
 	// channelPricingCatalogVerifyMaxAttempts bounds transient upstream retries
 	// during catalog parity. All attempts share the verification deadline, so

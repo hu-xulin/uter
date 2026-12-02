@@ -70,7 +70,6 @@ describe('per-image dynamic pricing badge', () => {
   })
 })
 
-
 describe('non-configured channel price badge', () => {
   it.each(['needs_review', 'official_only'])(
     'does not derive markup from the global fallback ratio when status=%s',

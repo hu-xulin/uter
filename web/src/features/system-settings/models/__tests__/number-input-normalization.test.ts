@@ -24,7 +24,11 @@ import { toNumberOrNull } from '../model-pricing-core'
 // These values are used directly in billing expressions, so "invalid input"
 // must collapse to null (never NaN, never 0, never a partial parse).
 describe('toNumberOrNull', () => {
-  const cases: Array<{ label: string; input: unknown; expected: number | null }> = [
+  const cases: Array<{
+    label: string
+    input: unknown
+    expected: number | null
+  }> = [
     { label: '正常整数字符串', input: '15', expected: 15 },
     { label: '正常小数字符串', input: '0.3', expected: 0.3 },
     { label: '数字 0 保留而非当作空', input: 0, expected: 0 },
@@ -41,7 +45,11 @@ describe('toNumberOrNull', () => {
     { label: '半解析文本归 null 而非取前缀', input: '12abc', expected: null },
     { label: 'Infinity 文本归 null', input: 'Infinity', expected: null },
     { label: 'NaN 归 null', input: Number.NaN, expected: null },
-    { label: '正 Infinity 归 null', input: Number.POSITIVE_INFINITY, expected: null },
+    {
+      label: '正 Infinity 归 null',
+      input: Number.POSITIVE_INFINITY,
+      expected: null,
+    },
     { label: '科学计数法保留', input: '1e-3', expected: 0.001 },
   ]
 
