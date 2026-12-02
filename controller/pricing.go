@@ -81,6 +81,11 @@ func GetPricing(c *gin.Context) {
 	pricingSource := normalizePricingSource(common.GetOption("PricingSource"))
 	officialPrices := cachedResolveOfficialPrices(pricingSource)
 	officialPrices = overlayChannelOfficialPrices(pricing, officialPrices)
+	// The synced pricing tables (admin Models page) are the authoritative
+	// official basis for media dimensions the external catalogues never carry
+	// (audio / image). Fill only undefined dimensions so a resolved official
+	// price is never overwritten. See overlaySyncedOfficialRatios.
+	officialPrices = overlaySyncedOfficialRatios(pricing, officialPrices)
 	// The plaza looks up reference prices only by a rendered model name. The
 	// presets cover thousands of names this installation cannot serve, so
 	// shipping them all is pure request cost. Admin editors may opt into the
@@ -508,6 +513,89 @@ func fillMissingOfficialDimensionsFromChannel(entry map[string]float64, item mod
 func addOfficialRatioFill(entry map[string]float64, key string, ratio *float64) {
 	if ratio != nil && *ratio > 0 {
 		entry[key] = *ratio
+	}
+}
+
+// overlaySyncedOfficialRatios fills official reference dimensions that the
+// external preset catalogues and the upstream channel price never carry from
+// the synced pricing tables maintained on the admin Models page (AudioRatio /
+// AudioCompletionRatio / ImageRatio).
+//
+// gemini-4-neon is the motivating case: the catalogue resolves input/output/
+// cache but carries no audio price, and DreamRouter's upstream ratio has no
+// `ai` term either, so neither source can produce an official audio price.
+// The synced table holds audio_ratio=1, which is the authoritative official
+// basis the operator configured. Without this fill the plaza shows a full Uter
+// audio price and a "-" official price with no discount badge.
+//
+// Contract:
+//   - only genuinely undefined dimensions are added; a value already resolved
+//     by a higher-priority source (vendor / aggregate / preset / channel) is
+//     never overwritten;
+//   - only strictly positive, finite ratios are trusted;
+//   - a model with no resolved official entry at all is left alone — a lone
+//     audio ratio cannot establish an input basis, so fail closed;
+//   - entries are cloned before mutation because preset entries live in a
+//     shared cache read by concurrent requests and the admin editor.
+func overlaySyncedOfficialRatios(
+	pricing []model.Pricing,
+	official map[string]map[string]float64,
+) map[string]map[string]float64 {
+	return overlaySyncedOfficialRatiosWithTables(
+		pricing, official,
+		ratio_setting.GetAudioRatioCopy(),
+		ratio_setting.GetAudioCompletionRatioCopy(),
+		ratio_setting.GetImageRatioCopy(),
+	)
+}
+
+// overlaySyncedOfficialRatiosWithTables is the pure part, kept separate so the
+// dimension-fill contract can be tested without touching global pricing tables.
+func overlaySyncedOfficialRatiosWithTables(
+	pricing []model.Pricing,
+	official map[string]map[string]float64,
+	audio, audioCompletion, image map[string]float64,
+) map[string]map[string]float64 {
+	if official == nil {
+		official = map[string]map[string]float64{}
+	}
+
+	for _, item := range pricing {
+		modelName := item.ModelName
+		if modelName == "" {
+			continue
+		}
+		fill := make(map[string]float64, 3)
+		addSyncedOfficialRatio(fill, "audio_ratio", audio[modelName])
+		addSyncedOfficialRatio(fill, "audio_completion_ratio", audioCompletion[modelName])
+		addSyncedOfficialRatio(fill, "image_ratio", image[modelName])
+		if len(fill) == 0 {
+			continue
+		}
+		entry, exists := official[modelName]
+		if !exists || len(entry) == 0 {
+			continue
+		}
+		cloned := make(map[string]float64, len(entry)+len(fill))
+		for key, value := range entry {
+			cloned[key] = value
+		}
+		for key, value := range fill {
+			if _, defined := cloned[key]; !defined {
+				cloned[key] = value
+			}
+		}
+		official[modelName] = cloned
+	}
+	return official
+}
+
+func addSyncedOfficialRatio(entry map[string]float64, key string, value float64) {
+	if value <= 0 || math.IsNaN(value) || math.IsInf(value, 0) {
+		return
+	}
+	if _, exists := entry[key]; !exists {
+		entry[key] = value
 	}
 }
 
