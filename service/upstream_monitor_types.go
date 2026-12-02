@@ -74,6 +74,28 @@ type UpstreamProbeConfig struct {
 	ChannelID    int
 	ChannelGroup string
 	KeyIndex     int
+	// CostAuthorization is the explicit budget envelope for PAID probes. A nil
+	// value means no authorization: any probe whose price cannot be resolved
+	// from a verified channel purchase contract is refused (fail-closed). The
+	// operating caller fills this only after computing the per-run ceilings.
+	CostAuthorization *ProbeCostAuthorization
+}
+
+// ProbeCostAuthorization bounds what a single monitor run may spend on paid
+// probes. Budgets are cumulative ceilings already reduced by spend so far; a
+// zero value on any applicable ceiling means that ceiling is exhausted. Paid
+// generation is allowed only when the caller explicitly supplies this grant.
+type ProbeCostAuthorization struct {
+	AllowUnknownPrice   bool    `json:"allow_unknown_price"`
+	PerRequestBudgetUSD float64 `json:"per_request_budget_usd"`
+	PerModelBudgetUSD   float64 `json:"per_model_budget_usd"`
+	ModelBudgetUSD      float64 `json:"model_budget_usd"`
+	ChannelBudgetUSD    float64 `json:"channel_budget_usd"`
+	TaskBudgetUSD       float64 `json:"task_budget_usd"`
+	DailyBudgetUSD      float64 `json:"daily_budget_usd"`
+	MaxConcurrency      int     `json:"max_concurrency"`
+	ActualUsageUSD      float64 `json:"actual_usage_usd"`
+	ActualPurchaseUSD   float64 `json:"actual_purchase_usd"`
 }
 
 type UpstreamDimension struct {

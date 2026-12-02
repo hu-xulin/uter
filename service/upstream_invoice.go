@@ -1,6 +1,8 @@
 package service
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -11,16 +13,48 @@ import (
 	"github.com/uter-ai/uter/model"
 )
 
+// supplierInvoiceFingerprint derives the stable identity of one supplier
+// document. It binds provider, channel, period, currency, source and a hash of
+// the RAW rows (before any FX conversion). It deliberately excludes the
+// database auto-increment id and the FX rate: re-importing the same file with a
+// re-supplied rate is the SAME invoice and must not book money twice.
+func supplierInvoiceFingerprint(provider string, channelID int, req UpstreamInvoiceImportRequest, rawRows []UpstreamBillingSample) string {
+	material := fmt.Sprintf("%s|%d|%s|%s|%s|%s|%s|%s",
+		provider, channelID,
+		strings.ToUpper(strings.TrimSpace(req.Currency)),
+		strings.TrimSpace(req.Period),
+		strings.TrimSpace(req.SupplierAccount),
+		strings.TrimSpace(req.InvoiceNumber),
+		strings.TrimSpace(req.Source),
+		hashRawInvoiceRows(rawRows),
+	)
+	sum := sha256.Sum256([]byte(material))
+	return hex.EncodeToString(sum[:])
+}
+
+// hashRawInvoiceRows hashes the canonical encoding of the rows as supplied,
+// before any mutation. JSON encoding of a fixed struct field order is stable.
+func hashRawInvoiceRows(rows []UpstreamBillingSample) string {
+	encoded, err := common.Marshal(rows)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:])
+}
+
 // UpstreamInvoiceImportRequest is one supplier invoice import. Rows carry the
 // supplier's own currency; FXRate converts them to USD. A non-USD invoice
 // without a rate is rejected instead of being stored as if it were USD.
 type UpstreamInvoiceImportRequest struct {
-	Period   string                  `json:"period"`
-	Currency string                  `json:"currency"`
-	FXRate   float64                 `json:"fx_rate,omitempty"`
-	Source   string                  `json:"source"`
-	Note     string                  `json:"note"`
-	Rows     []UpstreamBillingSample `json:"rows"`
+	Period          string                  `json:"period"`
+	Currency        string                  `json:"currency"`
+	FXRate          float64                 `json:"fx_rate,omitempty"`
+	Source          string                  `json:"source"`
+	Note            string                  `json:"note"`
+	SupplierAccount string                  `json:"supplier_account,omitempty"`
+	InvoiceNumber   string                  `json:"invoice_number,omitempty"`
+	Rows            []UpstreamBillingSample `json:"rows"`
 }
 
 // UpstreamInvoiceRow keeps the supplier usage next to Uter's computed charge so
@@ -40,6 +74,18 @@ type UpstreamInvoiceImportResult struct {
 	Invoice model.UpstreamBillingInvoice `json:"invoice"`
 	Rows    []UpstreamInvoiceRow         `json:"rows"`
 	Summary map[string]int               `json:"summary"`
+}
+
+// rowsFromStoredInvoice rebuilds the audit rows of a previously imported
+// invoice so an idempotent re-import returns the same evidence, not an empty
+// result.
+func rowsFromStoredInvoice(invoice *model.UpstreamBillingInvoice) []UpstreamInvoiceRow {
+	var rows []UpstreamInvoiceRow
+	if invoice == nil || invoice.Rows == "" {
+		return rows
+	}
+	_ = common.UnmarshalJsonStr(invoice.Rows, &rows)
+	return rows
 }
 
 // ImportUpstreamBillingInvoice validates, reconciles and persists one supplier
@@ -77,6 +123,10 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 		}
 	}
 
+	// Immutable pre-FX copy: the identity hash must not change when the caller
+	// re-supplies a rate on a re-import of the same document.
+	rawRows := append([]UpstreamBillingSample(nil), req.Rows...)
+
 	currency := strings.ToUpper(strings.TrimSpace(req.Currency))
 	if currency == "" {
 		currency = "USD"
@@ -94,6 +144,19 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 			common.SysError(common.LogText("save invoice exchange rate failed: %v", saveErr))
 		}
 	}
+	provider := UpstreamProviderForChannel(channel.Type, channel.GetBaseURL()).ID
+	fingerprint := supplierInvoiceFingerprint(provider, channel.Id, req, rawRows)
+	if existing, lookupErr := model.GetUpstreamBillingInvoiceByFingerprint(channel.Id, fingerprint); lookupErr != nil {
+		return result, lookupErr
+	} else if existing != nil {
+		// Same supplier document imported again: return the original, never
+		// book a second ledger entry.
+		result.Invoice = *existing
+		result.Rows = rowsFromStoredInvoice(existing)
+		result.Summary = map[string]int{"DUPLICATE": 1}
+		return result, nil
+	}
+
 	var originalTotal float64
 	for i := range req.Rows {
 		originalTotal += req.Rows[i].UpstreamCostUSD
@@ -133,9 +196,9 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 	if err != nil {
 		return result, err
 	}
-	provider := UpstreamProviderForChannel(channel.Type, channel.GetBaseURL()).ID
+	fingerprintValue := fingerprint
 	invoice := model.UpstreamBillingInvoice{
-		ChannelId: channel.Id, Provider: provider,
+		ChannelId: channel.Id, Provider: provider, Fingerprint: &fingerprintValue,
 		Period: strings.TrimSpace(req.Period), Currency: currency, FXRate: fxRate,
 		FXSource: fxSource, FXVersion: fxVersion,
 		OriginalTotal: originalTotal, TotalUpstreamUSD: totalUpstream,
@@ -146,19 +209,20 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 		Unsupported: counts[UpstreamSampleUnsupported],
 		Rows:        string(encoded),
 	}
-	if err := model.SaveUpstreamBillingInvoice(&invoice); err != nil {
-		return result, err
-	}
-	if err := model.SaveBillingLedgerEntry(model.BillingFinancialLedger{
-		EntryKey:       fmt.Sprintf("supplier_invoice|%d", invoice.Id),
+	ledgerEntry := model.BillingFinancialLedger{
+		EntryKey:       "supplier_invoice|" + fingerprint,
 		EntryType:      model.BillingLedgerEntrySupplierInvoice,
 		ChannelId:      channel.Id,
 		OriginalAmount: model.MoneyFromFloat(originalTotal), Currency: currency, FXRate: fxRate,
 		AmountUSD: model.MoneyFromFloat(totalUpstream),
 		Status:    model.BillingLedgerStatusRecorded,
-		Source:    invoice.Source, Reference: fmt.Sprintf("%d", invoice.Id),
-	}); err != nil {
-		common.SysError(common.LogText("supplier invoice ledger entry failed: channel=%d invoice=%d: %s", channel.Id, invoice.Id, err.Error()))
+		Source:    invoice.Source, Reference: fingerprint,
+	}
+	// Invoice + ledger are one atomic unit. A ledger failure rolls back the
+	// invoice and is returned to the caller; it is never downgraded to a log.
+	if err := model.SaveUpstreamBillingInvoiceWithLedger(&invoice, ledgerEntry); err != nil {
+		common.SysError(common.LogText("supplier invoice import failed atomically: channel=%d: %s", channel.Id, err.Error()))
+		return result, err
 	}
 	result.Invoice = invoice
 	result.Rows = rows

@@ -16,6 +16,47 @@ import (
 
 const upstreamMonitorModelConcurrency = 4
 
+// probeAuthorizationForTask builds the paid-probe budget envelope from the
+// persisted task budgets. A task with no configured budgets gets nil, which
+// makes unknown-price paid probes fail closed rather than run unmetered.
+func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthorization {
+	// 未配置预算的老任务仍可执行监测，但只授予硬上限内的最小化授权：
+	// 未知价允许探测（用于识别非 chat 模型），预算压缩由 modality cap 决定。
+	// 这既保护已有功能，又让所有真实探针都在显式预算信封内运行。
+	if task == nil {
+		return nil
+	}
+	if task.ProbePerRequestBudgetUSD <= 0 {
+		return &ProbeCostAuthorization{
+			AllowUnknownPrice:   true,
+			PerRequestBudgetUSD: probeCostCapVideoUSD,
+			ModelBudgetUSD:      probeCostCapVideoUSD,
+			ChannelBudgetUSD:    probeCostCapVideoUSD,
+			TaskBudgetUSD:       probeCostCapVideoUSD,
+			DailyBudgetUSD:      probeCostCapVideoUSD,
+			MaxConcurrency:      task.ProbeMaxConcurrency,
+		}
+	}
+	return &ProbeCostAuthorization{
+		AllowUnknownPrice:   task.AllowUnknownPricePaidProbe,
+		PerRequestBudgetUSD: task.ProbePerRequestBudgetUSD,
+		ModelBudgetUSD:      task.ProbePerModelBudgetUSD,
+		ChannelBudgetUSD:    task.ProbeChannelBudgetUSD,
+		TaskBudgetUSD:       task.ProbeTaskBudgetUSD,
+		DailyBudgetUSD:      task.ProbeDailyBudgetUSD,
+		MaxConcurrency:      task.ProbeMaxConcurrency,
+	}
+}
+
+// probeConcurrencyForTask applies the task's configured concurrency ceiling
+// without ever exceeding the hard platform limit.
+func probeConcurrencyForTask(task *model.UpstreamMonitorTask) int {
+	if task == nil || task.ProbeMaxConcurrency <= 0 {
+		return upstreamMonitorModelConcurrency
+	}
+	return min(task.ProbeMaxConcurrency, upstreamMonitorModelConcurrency)
+}
+
 // RunAndPersistUpstreamMonitor resolves the task's target (from the referenced
 // channel when present), probes every configured model, persists one immutable
 // report per model, and refreshes the task with the worst model result. The
@@ -44,23 +85,24 @@ func RunAndPersistUpstreamMonitor(ctx context.Context, task *model.UpstreamMonit
 	// configured probe token the report is static-only and says so explicitly.
 	uterBase, uterToken := UpstreamBillingProbeCredentials()
 	baseCfg := UpstreamProbeConfig{
-		BaseURL:      endpoint.BaseURL,
-		APIKey:       endpoint.APIKey,
-		Protocol:     task.Protocol,
-		Depth:        task.ProbeDepth,
-		Timeout:      60 * time.Second,
-		UterBaseURL:  uterBase,
-		UterToken:    uterToken,
-		ChannelID:    task.ChannelId,
-		ChannelGroup: task.ChannelGroup,
-		KeyIndex:     task.ChannelKeyIndex,
+		BaseURL:           endpoint.BaseURL,
+		APIKey:            endpoint.APIKey,
+		Protocol:          task.Protocol,
+		Depth:             task.ProbeDepth,
+		Timeout:           60 * time.Second,
+		UterBaseURL:       uterBase,
+		UterToken:         uterToken,
+		ChannelID:         task.ChannelId,
+		ChannelGroup:      task.ChannelGroup,
+		KeyIndex:          task.ChannelKeyIndex,
+		CostAuthorization: probeAuthorizationForTask(task),
 	}
 	type modelProbe struct {
 		model  string
 		result *UpstreamMonitorResult
 	}
 	probes := make([]modelProbe, len(models))
-	sem := make(chan struct{}, upstreamMonitorModelConcurrency)
+	sem := make(chan struct{}, probeConcurrencyForTask(task))
 	var wg sync.WaitGroup
 	for i, modelName := range models {
 		wg.Add(1)

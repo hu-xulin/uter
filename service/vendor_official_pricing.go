@@ -33,6 +33,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
@@ -42,6 +44,51 @@ import (
 
 	"github.com/uter-ai/uter/setting/operation_setting"
 )
+
+// OfficialFetchEvidence is the auditable record of one official-price fetch.
+// It is intentionally independent of the price payload: a rejected page must
+// still leave evidence so the operator can see WHY a source went stale.
+type OfficialFetchEvidence struct {
+	URL              string `json:"url"`
+	HTTPStatus       int    `json:"http_status"`
+	ContentType      string `json:"content_type"`
+	ResponseHash     string `json:"response_hash"` // SHA256 of the raw body
+	FetchedAt        int64  `json:"fetched_at"`
+	ParsedModelCount int    `json:"parsed_model_count"`
+	Reason           string `json:"reason,omitempty"` // non-empty means rejected
+}
+
+const officialFetchEvidenceLimit = 128
+
+var (
+	officialFetchEvidenceMu sync.Mutex
+	officialFetchEvidence   []OfficialFetchEvidence
+)
+
+// recordOfficialFetchEvidence appends one immutable fetch record, keeping only
+// the most recent entries so the registry cannot grow without bound.
+func recordOfficialFetchEvidence(e OfficialFetchEvidence) {
+	officialFetchEvidenceMu.Lock()
+	defer officialFetchEvidenceMu.Unlock()
+	officialFetchEvidence = append(officialFetchEvidence, e)
+	if len(officialFetchEvidence) > officialFetchEvidenceLimit {
+		officialFetchEvidence = append([]OfficialFetchEvidence(nil), officialFetchEvidence[len(officialFetchEvidence)-officialFetchEvidenceLimit:]...)
+	}
+}
+
+// RecentOfficialFetchEvidence returns a snapshot of the most recent fetch
+// evidence for the management/audit API. It never exposes credentials.
+func RecentOfficialFetchEvidence() []OfficialFetchEvidence {
+	officialFetchEvidenceMu.Lock()
+	defer officialFetchEvidenceMu.Unlock()
+	return append([]OfficialFetchEvidence(nil), officialFetchEvidence...)
+}
+
+func resetOfficialFetchEvidenceForTest() {
+	officialFetchEvidenceMu.Lock()
+	defer officialFetchEvidenceMu.Unlock()
+	officialFetchEvidence = nil
+}
 
 const (
 	// OFFICIAL PROVIDERS — operator-authorized pricing/model pages.
@@ -101,6 +148,20 @@ const (
 
 const vendorOfficialPricingCacheTTL = 15 * time.Minute
 
+// 官方价缓存新鲜度。STALE 是刷新失败后保留的 last-known-good，可展示但
+// 不得作为最新价；超过硬过期后一律拒绝自动定价。
+type officialPriceFreshness string
+
+const (
+	officialPriceFresh   officialPriceFreshness = "FRESH"
+	officialPriceStale   officialPriceFreshness = "STALE"
+	officialPriceExpired officialPriceFreshness = "EXPIRED"
+)
+
+// officialPricingHardExpiry 是 STALE 宽限上限：超过此时长即使刷新失败也
+// 不再提供官方价，避免旧快照无限期冒充最新价。
+const officialPricingHardExpiry = 24 * time.Hour
+
 // officialPricingSource is one independently cached source. `urls` is ordered:
 // the first page that yields prices wins, later pages only fill gaps. Docs pages
 // without price tables are kept in the list for traceability and as fallbacks.
@@ -158,6 +219,11 @@ var aggregatedPricingSources = []officialPricingSource{
 type officialReferenceCacheEntry struct {
 	fetchedAt time.Time
 	prices    map[string]map[string]float64
+	// freshness 在读取时按 fetchedAt 计算；此字段保留最近一次刷新结果的
+	// 可审计状态，供管理端展示 STALE 回退与最近一次刷新错误。
+	freshness   officialPriceFreshness
+	lastError   string
+	parsedCount int
 }
 
 type officialReferenceCache struct {
@@ -233,8 +299,16 @@ func cachedOfficialReferences(
 	out := map[string]map[string]float64{}
 	for _, source := range sources {
 		key := officialSourceKey(source)
-		if prices, ok := cache.snapshot(key); ok {
+		// 展示路径允许 STALE 的 last-known-good：刷新失败时官方价不能
+		// 凭空消失。STALE 记录在缓存条目上可见；真正自动定价走更严格的
+		// FRESH-only 路径（theoreticalQuota/采样校验），不受此回退影响。
+		prices, freshness := cache.snapshotWithFreshness(key)
+		if freshness != officialPriceExpired {
 			mergeOfficialReferences(out, prices)
+			if freshness == officialPriceStale {
+				go refreshOfficialSource(context.Background(), source, cache)
+				continue
+			}
 			continue
 		}
 		go refreshOfficialSource(context.Background(), source, cache)
@@ -319,14 +393,33 @@ func refreshOfficialSource(
 	return cloneOfficialReferences(prices)
 }
 
-func (c *officialReferenceCache) snapshot(key string) (map[string]map[string]float64, bool) {
+// snapshotWithFreshness returns a cached price together with its freshness.
+// TTL 以内的条目是 FRESH；TTL 之外、硬过期以内仍返回 last-known-good 并标
+// STALE（刷新失败时官方价不得凭空消失）；超过硬过期返回 EXPIRED 且不可用。
+func (c *officialReferenceCache) snapshotWithFreshness(key string) (map[string]map[string]float64, officialPriceFreshness) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.entries[key]
-	if !ok || time.Since(entry.fetchedAt) >= vendorOfficialPricingCacheTTL {
-		return nil, false
+	if !ok {
+		return nil, officialPriceExpired
 	}
-	return cloneOfficialReferences(entry.prices), true
+	age := time.Since(entry.fetchedAt)
+	if age < 0 {
+		age = 0
+	}
+	switch {
+	case age < vendorOfficialPricingCacheTTL:
+		return cloneOfficialReferences(entry.prices), officialPriceFresh
+	case age < officialPricingHardExpiry:
+		return cloneOfficialReferences(entry.prices), officialPriceStale
+	default:
+		return nil, officialPriceExpired
+	}
+}
+
+func (c *officialReferenceCache) snapshot(key string) (map[string]map[string]float64, bool) {
+	prices, freshness := c.snapshotWithFreshness(key)
+	return prices, freshness == officialPriceFresh
 }
 
 func (c *officialReferenceCache) beginRefresh(key string) bool {
@@ -342,19 +435,103 @@ func (c *officialReferenceCache) beginRefresh(key string) bool {
 	return true
 }
 
+// officialCoverageVerdict 是官方来源覆盖率门禁的判定结果。异常候选不激活，
+// 只保留 last-known-good 并把原因写进缓存条目供管理端审查。
+type officialCoverageVerdict struct {
+	Publishable bool
+	Reason      string
+}
+
+// checkOfficialCoverage 对照上次已发布快照检查本次解析结果。相对上次模型数
+// 跌破 60%、或关键 price 维度缺失超过一半时，判定为不完整候选，禁止发布。
+// 来源在解析非空后被当成新快照是页面结构变化最常见的中毒路径。
+func checkOfficialCoverage(previous, candidate map[string]map[string]float64) officialCoverageVerdict {
+	if len(candidate) == 0 {
+		return officialCoverageVerdict{Reason: "COVERAGE_DROP: no models parsed"}
+	}
+	if len(previous) > 0 && len(candidate)*10 < len(previous)*6 {
+		return officialCoverageVerdict{Reason: "COVERAGE_DROP: parsed model count collapsed"}
+	}
+	// 关键维度以「上次快照中多数模型都发布的维度」为准：不同来源发布的
+	// 维度不同，硬编码一份白名单会误杀合法来源，也会漏掉新增维度骤降。
+	frequency := map[string]int{}
+	for _, entry := range previous {
+		for key, value := range entry {
+			if value > 0 {
+				frequency[key]++
+			}
+		}
+	}
+	critical := make([]string, 0, len(frequency))
+	for key, count := range frequency {
+		if count*2 >= len(previous) {
+			critical = append(critical, key)
+		}
+	}
+	if len(critical) == 0 {
+		critical = []string{"model_ratio"}
+	}
+	missing := 0
+	for _, entry := range candidate {
+		lost := false
+		for _, key := range critical {
+			if value, ok := entry[key]; !ok || value <= 0 {
+				lost = true
+				break
+			}
+		}
+		if lost {
+			missing++
+		}
+	}
+	if len(candidate) > 0 && missing*2 >= len(candidate) {
+		return officialCoverageVerdict{Reason: "DIMENSION_INCOMPLETE: key price dimension missing in most models"}
+	}
+	return officialCoverageVerdict{Publishable: true}
+}
+
 func (c *officialReferenceCache) finishRefresh(key string, prices map[string]map[string]float64, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.refreshing, key)
 	// A stale, timestamped price is preferable to dropping a known official
 	// price during a transient fetch failure. A first failure stays a miss.
+	// 刷新失败时保留原条目（含其 fetchedAt 与价格），并记录失败原因供管理端
+	// 展示；读取侧据 fetchedAt 自动计算 FRESH/STALE/EXPIRED。
 	if err != nil || len(prices) == 0 {
+		if existing, ok := c.entries[key]; ok {
+			if err != nil {
+				existing.lastError = err.Error()
+			} else {
+				existing.lastError = "no prices parsed"
+			}
+			existing.freshness = officialPriceStale
+			c.entries[key] = existing
+		}
 		return
 	}
 	if c.entries == nil {
 		c.entries = map[string]officialReferenceCacheEntry{}
 	}
-	c.entries[key] = officialReferenceCacheEntry{fetchedAt: time.Now(), prices: cloneOfficialReferences(prices)}
+	// 覆盖率门禁：解析非空仍需与上次快照比较。异常只保留候选与拒绝原因，
+	// 不覆盖 ACTIVE 快照，避免页面结构变化后把残缺数据当新官方价发布。
+	var previous map[string]map[string]float64
+	if existing, ok := c.entries[key]; ok {
+		previous = existing.prices
+	}
+	verdict := checkOfficialCoverage(previous, prices)
+	if !verdict.Publishable {
+		if existing, ok := c.entries[key]; ok {
+			existing.lastError = verdict.Reason
+			existing.freshness = officialPriceStale
+			c.entries[key] = existing
+		}
+		return
+	}
+	c.entries[key] = officialReferenceCacheEntry{
+		fetchedAt: time.Now(), prices: cloneOfficialReferences(prices),
+		freshness: officialPriceFresh, lastError: "", parsedCount: len(prices),
+	}
 }
 
 func officialSourceKey(source officialPricingSource) string {
@@ -461,17 +638,61 @@ func fetchOfficialPricingDocumentOnce(ctx context.Context, url string) (string, 
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
+		recordOfficialFetchEvidence(OfficialFetchEvidence{
+			URL: url, FetchedAt: time.Now().Unix(), Reason: "fetch error: " + err.Error(),
+		})
 		return "", fmt.Errorf("fetch pricing page: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return "", fmt.Errorf("pricing page returned HTTP %d", resp.StatusCode)
-	}
+	contentType := resp.Header.Get("Content-Type")
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
+		recordOfficialFetchEvidence(OfficialFetchEvidence{
+			URL: url, HTTPStatus: resp.StatusCode, ContentType: contentType,
+			FetchedAt: time.Now().Unix(), Reason: "read error: " + err.Error(),
+		})
 		return "", fmt.Errorf("read pricing page: %w", err)
 	}
+	sum := sha256.Sum256(body)
+	evidence := OfficialFetchEvidence{
+		URL: url, HTTPStatus: resp.StatusCode, ContentType: contentType,
+		ResponseHash: hex.EncodeToString(sum[:]), FetchedAt: time.Now().Unix(),
+	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		evidence.Reason = fmt.Sprintf("HTTP %d", resp.StatusCode)
+		recordOfficialFetchEvidence(evidence)
+		return "", fmt.Errorf("pricing page returned HTTP %d", resp.StatusCode)
+	}
+	// HTTP 200 也可能是登录页/错误页。HTML 响应若带明显登录/错误特征且
+	// 不含价格表结构，必须拒绝，不能把错误页喂给解析器产出残缺价格。
+	if reason := looksLikeNonPricingErrorPage(contentType, string(body)); reason != "" {
+		evidence.Reason = reason
+		recordOfficialFetchEvidence(evidence)
+		return "", fmt.Errorf("pricing page rejected: %s", reason)
+	}
+	recordOfficialFetchEvidence(evidence)
 	return string(body), nil
+}
+
+// looksLikeNonPricingErrorPage detects a 200-OK page that is actually a login,
+// challenge or error page rather than a price document. It is deliberately
+// conservative: only explicit auth/error markers in an HTML body trigger it,
+// and any table marker keeps the page eligible for parsing.
+func looksLikeNonPricingErrorPage(contentType, body string) string {
+	lower := strings.ToLower(body)
+	if !strings.Contains(strings.ToLower(contentType), "html") && !strings.HasPrefix(strings.TrimSpace(lower), "<!doctype") && !strings.Contains(lower, "<html") {
+		return "" // JSON / Markdown are parsed by their own rules
+	}
+	// A real price table is present; do not reject it on incidental wording.
+	if strings.Contains(lower, "<table") || strings.Contains(lower, "| input") || strings.Contains(lower, "price") {
+		return ""
+	}
+	for _, marker := range []string{"sign in", "log in", "password", "captcha", "access denied", "404", "not found", "verify you are human"} {
+		if strings.Contains(lower, marker) {
+			return "error/login page: contains " + marker
+		}
+	}
+	return ""
 }
 
 // toUSDAmount converts a page amount into USD with the system exchange rate.

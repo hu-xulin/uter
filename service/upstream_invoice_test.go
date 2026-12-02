@@ -9,13 +9,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
 
 func TestImportUpstreamBillingInvoicePersistsReconciliation(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.UpstreamBillingInvoice{}, &model.Channel{}))
+	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.UpstreamBillingInvoice{}, &model.BillingFinancialLedger{}, &model.Channel{}))
 	previous := model.DB
 	model.DB = db
 	t.Cleanup(func() { model.DB = previous })
@@ -35,6 +36,18 @@ func TestImportUpstreamBillingInvoicePersistsReconciliation(t *testing.T) {
 		Mode: model.ChannelPricingModePerMillionTokens, InputUSDPerMillion: model.MoneyFromFloatPtr(&input),
 		OutputUSDPerMillion: model.MoneyFromFloatPtr(&output), Source: "manual", UpdatedAt: 2,
 	}))
+	// 供应商账单对账使用已验证采购价；Uter 售价只用于用户扣费。
+	purchase, err := common.Marshal(model.ChannelPurchaseCost{
+		Pricing: model.ChannelInternalPricing{
+			Mode:               model.ChannelPricingModePerMillionTokens,
+			InputUSDPerMillion: model.MoneyFromFloatPtr(&input), OutputUSDPerMillion: model.MoneyFromFloatPtr(&output),
+		},
+		Verified: true, Source: "contract",
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.Model(&model.ChannelModelPricing{}).
+		Where("channel_id = ? AND model_name = ?", channel.Id, "gpt-a").
+		Update("purchase_pricing", string(purchase)).Error)
 
 	result, err := ImportUpstreamBillingInvoice(&channel, UpstreamInvoiceImportRequest{
 		Period: "2026-11", Source: "supplier.csv",
@@ -193,12 +206,24 @@ func TestReconcileUpstreamBillingMatchesRequestSnapshotCost(t *testing.T) {
 	assert.Equal(t, UpstreamSampleMismatched, report.Results[0].Status)
 	assert.Contains(t, report.Results[0].Reason, "input tokens differs")
 
-	// A voucher without frozen purchase cost cannot be marked matched.
+	// 没有冻结 usage 证据的凭证不得对账成功，必须显式标 UNVERIFIED。
 	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
 		RequestId: "req-line-3", ModelName: "gpt-c", ChannelId: channel.Id,
 	}))
 	report, err = ReconcileUpstreamBillingSamples(&channel, []UpstreamBillingSample{{
 		ModelName: "gpt-c", RequestId: "req-line-3", UpstreamCostUSD: 0.001,
+	}})
+	require.NoError(t, err)
+	assert.Equal(t, UpstreamSampleUnverified, report.Results[0].Status)
+	assert.Contains(t, report.Results[0].Reason, "MISSING_UTER_USAGE")
+
+	// usage 完整但缺少冻结采购成本，仍是独立的 NO_COST 失败。
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId: "req-line-4", ModelName: "gpt-d", ChannelId: channel.Id,
+		UsageBreakdown: `{"prompt_tokens":1000}`,
+	}))
+	report, err = ReconcileUpstreamBillingSamples(&channel, []UpstreamBillingSample{{
+		ModelName: "gpt-d", RequestId: "req-line-4", InputTokens: 1000, UpstreamCostUSD: 0.001,
 	}})
 	require.NoError(t, err)
 	assert.Equal(t, UpstreamSampleNoCost, report.Results[0].Status)

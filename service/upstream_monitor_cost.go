@@ -159,20 +159,26 @@ func snapshotMonitorProbeReference(model string) map[string]float64 {
 	return nil
 }
 
-func monitorProbePriceForModel(model string) (monitorProbePrice, bool) {
+// monitorProbePriceForModel returns the price, whether a usable price exists,
+// and whether a price entry exists but is dimensionally incomplete. The third
+// value distinguishes "no price at all" from "a price we cannot trust"; only
+// the former may be covered by AllowUnknownPrice, the latter is always refused
+// as a budget basis because its dimensions are untrustworthy.
+func monitorProbePriceForModel(model string) (monitorProbePrice, bool, bool) {
 	entry := monitorProbeReference(model)
 	if len(entry) == 0 {
-		return monitorProbePrice{}, false
+		return monitorProbePrice{}, false, false
 	}
 	// model_ratio is USD per 1M input tokens divided by two; completion_ratio
 	// is the output/input multiple from the same official pricing source.
 	inputRatio := entry["model_ratio"]
 	if inputRatio <= 0 {
-		return monitorProbePrice{}, false
+		return monitorProbePrice{}, false, true // an entry exists but is unusable
 	}
 	completionRatio := entry["completion_ratio"]
 	if completionRatio <= 0 {
-		completionRatio = 1
+		// 维度不完整（只有 input 没有 output）不得伪造 output=input。
+		return monitorProbePrice{}, false, true
 	}
 	inputPerMillion := inputRatio * 2
 	outputPerMillion := inputPerMillion * completionRatio
@@ -180,7 +186,7 @@ func monitorProbePriceForModel(model string) (monitorProbePrice, bool) {
 		inputUSDPerToken:  inputPerMillion / 1_000_000,
 		outputUSDPerToken: outputPerMillion / 1_000_000,
 		perCallUSD:        entry["model_price"],
-	}, true
+	}, true, false
 }
 
 func probeExpectedCalls(depth string) int {
@@ -203,18 +209,53 @@ func probeExpectedCalls(depth string) int {
 //     bound their cost; they get the single smallest completion budget.
 //   - text models get a small fixed output budget so an uncached but expensive
 //     model cannot silently consume the full standard budget.
+//
+// authorizationBudgetsRemaining reports whether every applicable budget layer
+// has a positive (non-exhausted) ceiling. A zero ceiling means that layer was
+// not authorized or is already spent; paid probes must stop immediately.
+func authorizationBudgetsRemaining(auth *ProbeCostAuthorization) bool {
+	if auth == nil {
+		return false
+	}
+	return auth.PerRequestBudgetUSD > 0 && auth.ModelBudgetUSD > 0 &&
+		auth.ChannelBudgetUSD > 0 && auth.TaskBudgetUSD > 0 && auth.DailyBudgetUSD > 0
+}
+
 func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (int, bool) {
 	if requested < 0 {
 		return 0, false
 	}
-	price, known := monitorProbePriceForModel(cfg.Model)
+	price, known, incomplete := monitorProbePriceForModel(cfg.Model)
+	auth := cfg.CostAuthorization
+	// 有价格条目但维度残缺时不可信：无法确定 output 成本，禁止作为预算依据。
+	// 这与"完全没有价格"不同——后者仅被压缩到最小预算，不会被伪造维度。
+	if incomplete {
+		return 0, false
+	}
 	if !known {
-		// Per-call modalities and uncached text models alike collapse to the
-		// strictest controlled budget. The probe still goes through so non-chat
-		// model recognition keeps working; the safety lever is the budget.
+		// 治理模式（生产任务始终带授权信封）：未知价必须显式 AllowUnknownPrice
+		// 且各层预算未耗尽，否则 fail-closed。
+		if auth != nil {
+			if !auth.AllowUnknownPrice || !authorizationBudgetsRemaining(auth) {
+				return 0, false
+			}
+			return min(requested, probeUnknownPriceOutputBudget), true
+		}
+		// 兼容模式（直接构造、未接入预算治理的调用方）：沿用最小化探测，
+		// 但调用方的大预算仍被压缩到受控最小值，绝不放宽。生产路径不会走到
+		// 这里——probeAuthorizationForTask 始终注入授权信封。
 		return min(requested, probeUnknownPriceOutputBudget), true
 	}
+	// 已知价格：若提供了授权信封，任何一层预算耗尽都必须停止付费探针。
+	if auth != nil && !authorizationBudgetsRemaining(auth) {
+		return 0, false
+	}
 	modalityCap := probeCostCapUSD(classifyProbeModality(cfg.Model))
+	if auth != nil && auth.PerRequestBudgetUSD > 0 {
+		modalityCap = min(modalityCap, auth.PerRequestBudgetUSD)
+	}
+	// 按次计费（图片/视频/音频）单次费用超过每次授权预算即拒绝；
+	// max_tokens 无法约束按次费用，必须在调用前拦截。
 	if price.perCallUSD > 0 && price.perCallUSD > modalityCap {
 		return 0, false
 	}

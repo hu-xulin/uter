@@ -19,7 +19,12 @@ For commercial licensing, please contact support@uter.ai
 package model
 
 import (
+	"errors"
+	"strings"
 	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // UpstreamBillingInvoice is one imported supplier invoice period. Rows holds
@@ -31,6 +36,12 @@ type UpstreamBillingInvoice struct {
 	Provider  string `gorm:"size:64"`
 	Period    string `gorm:"size:64"`
 	Currency  string `gorm:"size:16"`
+	// Fingerprint is the stable identity of the supplier document. It is derived
+	// from provider/channel/supplier account/invoice number/period/currency and
+	// a hash of the raw rows, NEVER from the database auto-increment id, so a
+	// re-import of the same invoice cannot book the same money twice. Pointer
+	// keeps historical rows (NULL) backward compatible with the unique index.
+	Fingerprint *string `gorm:"size:64;uniqueIndex:idx_supplier_invoice_identity"`
 	// FXRate converts OriginalTotal (supplier currency) into TotalUpstreamUSD.
 	// FXSource/FXVersion record where the rate came from and its historical
 	// entry, so the conversion can be reproduced later.
@@ -59,6 +70,49 @@ func SaveUpstreamBillingInvoice(invoice *UpstreamBillingInvoice) error {
 		invoice.CreatedAt = time.Now().Unix()
 	}
 	return DB.Create(invoice).Error
+}
+
+// GetUpstreamBillingInvoiceByFingerprint finds an already imported supplier
+// document by its stable identity. A NULL fingerprint (historical rows) never
+// matches, so legacy data cannot collide with a newly keyed import.
+func GetUpstreamBillingInvoiceByFingerprint(channelID int, fingerprint string) (*UpstreamBillingInvoice, error) {
+	if DB == nil || strings.TrimSpace(fingerprint) == "" {
+		return nil, nil
+	}
+	var invoice UpstreamBillingInvoice
+	err := DB.Where("channel_id = ? AND fingerprint = ?", channelID, fingerprint).
+		First(&invoice).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &invoice, nil
+}
+
+// SaveUpstreamBillingInvoiceWithLedger persists the imported invoice and its
+// financial ledger entry in ONE transaction. The ledger insert uses a
+// redundant OnConflict(DoNothing) on the stable EntryKey as a second, racing
+// import guard; a real write failure rolls the invoice back so the caller can
+// never observe "import succeeded" with no money booked.
+func SaveUpstreamBillingInvoiceWithLedger(invoice *UpstreamBillingInvoice, entry BillingFinancialLedger) error {
+	if DB == nil {
+		return errors.New("database unavailable")
+	}
+	now := time.Now().Unix()
+	if invoice.CreatedAt == 0 {
+		invoice.CreatedAt = now
+	}
+	if entry.CreatedAt == 0 {
+		entry.CreatedAt = now
+	}
+	return DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(invoice).Error; err != nil {
+			return err
+		}
+		return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&entry).Error
+	})
 }
 
 func ListUpstreamBillingInvoices(channelId, limit int) ([]UpstreamBillingInvoice, error) {

@@ -179,26 +179,37 @@ func TestUpstreamChatEnforcesDynamicBudgetBeforeSending(t *testing.T) {
 	assert.LessOrEqual(t, budgets[0], 2)
 }
 
-// Unknown price must never be treated as cheap. Text models fall back to a
-// strict minimal budget, and per-call modalities are rejected because a token
-// budget cannot bound their cost.
+// Unknown price must never be treated as cheap, and paid probes must be
+// fail-closed without an explicit cost authorization. With an authorization,
+// the budget collapses to the strict minimum.
 func TestProbePromptBudgetFailsClosedOnUnknownPrice(t *testing.T) {
 	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{})
 
-	text, ok := probePromptBudget(UpstreamProbeConfig{Model: "never-seen-text", Depth: UpstreamDepthStandard}, "hi", 256)
-	require.True(t, ok, "a text model must stay probeable")
+	// Governance mode: an authorization envelope that does not allow unknown
+	// prices refuses every paid probe regardless of modality.
+	noUnknown := &ProbeCostAuthorization{
+		AllowUnknownPrice: false, PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
+		ChannelBudgetUSD: 1, TaskBudgetUSD: 1, DailyBudgetUSD: 1,
+	}
+	for _, model := range []string{"never-seen-text", "mystery-image", "mystery-video", "mystery-tts"} {
+		budget, ok := probePromptBudget(UpstreamProbeConfig{Model: model, Depth: UpstreamDepthStandard, CostAuthorization: noUnknown}, "hi", 256)
+		require.False(t, ok, "governed probe without unknown-price grant must be refused: %s", model)
+		require.Zero(t, budget)
+	}
+
+	// Explicit authorization permits only the strict minimal budget.
+	auth := &ProbeCostAuthorization{
+		AllowUnknownPrice: true, PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
+		ChannelBudgetUSD: 1, TaskBudgetUSD: 1, DailyBudgetUSD: 1,
+	}
+	text, ok := probePromptBudget(UpstreamProbeConfig{Model: "never-seen-text", Depth: UpstreamDepthStandard, CostAuthorization: auth}, "hi", 256)
+	require.True(t, ok, "authorized text probe stays possible")
 	assert.Equal(t, probeUnknownPriceOutputBudget, text, "unknown price must collapse to the strict budget")
 	assert.Less(t, text, 256, "the caller's large budget must not survive an unknown price")
 
-	image, ok := probePromptBudget(UpstreamProbeConfig{Model: "mystery-image", Depth: UpstreamDepthStandard}, "hi", 16)
-	require.True(t, ok, "probe must still go through so non-chat models can be recognized")
-	assert.Equal(t, probeUnknownPriceOutputBudget, image, "unknown-price image collapses to the strict budget")
-	video, ok := probePromptBudget(UpstreamProbeConfig{Model: "mystery-video", Depth: UpstreamDepthFull}, "hi", 16)
-	require.True(t, ok)
-	assert.Equal(t, probeUnknownPriceOutputBudget, video, "unknown-price video collapses to the strict budget")
-	tts, ok := probePromptBudget(UpstreamProbeConfig{Model: "mystery-tts", Depth: UpstreamDepthStandard}, "hi", 16)
-	require.True(t, ok)
-	assert.Equal(t, probeUnknownPriceOutputBudget, tts, "unknown-price audio collapses to the strict budget")
+	image, ok := probePromptBudget(UpstreamProbeConfig{Model: "mystery-image", Depth: UpstreamDepthStandard, CostAuthorization: auth}, "hi", 16)
+	require.True(t, ok, "authorized non-chat model can still be recognized")
+	assert.Equal(t, probeUnknownPriceOutputBudget, image)
 }
 
 func TestMonitorProbeReferenceCandidatesNormalizeAliases(t *testing.T) {

@@ -390,9 +390,29 @@ const officialReferencePricingSource = "uter-official-reference"
 // their documented priority: vendor pages first, then Models.dev / LiteLLM.
 // Dimensions are never mixed across sources; mergeOfficialReferences keeps one
 // complete source per model.
+//
+// AUTO PRICING ONLY: this is consumed by initial-price generation and the batch
+// pricing kernel, so it must be FRESH-only. STALE last-known-good is allowed on
+// the DISPLAY path (Cached*OfficialReference) but must never become an input to
+// a sale price. Uses cache.snapshot(), which returns a source only while it is
+// inside the freshness TTL.
 func authoritativeOfficialReferences() map[string]map[string]float64 {
-	out := cloneOfficialReferences(CachedVendorOfficialReference())
-	mergeOfficialReferences(out, CachedAggregatedOfficialReference())
+	out := authoritativeFreshOfficialReferences(vendorOfficialSources, vendorOfficialCache)
+	mergeOfficialReferences(out, authoritativeFreshOfficialReferences(aggregatedPricingSources, aggregatedOfficialCache))
+	return out
+}
+
+// authoritativeFreshOfficialReferences merges only FRESH entries from the
+// given sources. STALE/EXPIRED entries are skipped entirely so an auto-pricing
+// run can never price a model from a stale supplier snapshot.
+func authoritativeFreshOfficialReferences(sources []officialPricingSource, cache *officialReferenceCache) map[string]map[string]float64 {
+	out := map[string]map[string]float64{}
+	for _, source := range sources {
+		// cache.snapshot returns prices only when freshness == FRESH.
+		if prices, ok := cache.snapshot(officialSourceKey(source)); ok {
+			mergeOfficialReferences(out, prices)
+		}
+	}
 	return out
 }
 

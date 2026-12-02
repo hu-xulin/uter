@@ -38,6 +38,17 @@ type UpstreamMonitorTask struct {
 	LastRunAt           int64  `json:"last_run_at" gorm:"bigint;not null;default:0"`
 	CreatedAt           int64  `json:"created_at" gorm:"bigint;not null;index"`
 	UpdatedAt           int64  `json:"updated_at" gorm:"bigint;not null;index"`
+
+	// Paid-probe cost authorization. All budgets are remaining ceilings for the
+	// run; zero means "not configured". Historical tasks keep zero and therefore
+	// only ever run free/unknown-price probes are refused, never silently billed.
+	AllowUnknownPricePaidProbe bool    `json:"allow_unknown_price_paid_probe" gorm:"not null;default:false"`
+	ProbePerRequestBudgetUSD   float64 `json:"probe_per_request_budget_usd" gorm:"not null;default:0"`
+	ProbePerModelBudgetUSD     float64 `json:"probe_per_model_budget_usd" gorm:"not null;default:0"`
+	ProbeChannelBudgetUSD      float64 `json:"probe_channel_budget_usd" gorm:"not null;default:0"`
+	ProbeTaskBudgetUSD         float64 `json:"probe_task_budget_usd" gorm:"not null;default:0"`
+	ProbeDailyBudgetUSD        float64 `json:"probe_daily_budget_usd" gorm:"not null;default:0"`
+	ProbeMaxConcurrency        int     `json:"probe_max_concurrency" gorm:"not null;default:0"`
 }
 
 // MonitorModels returns the model list for a task. Older rows only have the
