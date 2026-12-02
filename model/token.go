@@ -11,24 +11,30 @@ import (
 )
 
 type Token struct {
-	Id                 int            `json:"id"`
-	UserId             int            `json:"user_id" gorm:"index"`
-	Key                string         `json:"key" gorm:"type:varchar(128);uniqueIndex"`
-	Status             int            `json:"status" gorm:"default:1"`
-	Name               string         `json:"name" gorm:"index" `
-	CreatedTime        int64          `json:"created_time" gorm:"bigint"`
-	AccessedTime       int64          `json:"accessed_time" gorm:"bigint"`
-	ExpiredTime        int64          `json:"expired_time" gorm:"bigint;default:-1"` // -1 means never expired
-	RemainQuota        int            `json:"remain_quota" gorm:"default:0"`
-	UnlimitedQuota     bool           `json:"unlimited_quota"`
-	ModelLimitsEnabled bool           `json:"model_limits_enabled"`
-	ModelLimits        string         `json:"model_limits" gorm:"type:text"`
-	AllowIps           *string        `json:"allow_ips" gorm:"default:''"`
-	UsedQuota          int            `json:"used_quota" gorm:"default:0"` // used quota
-	Group              string         `json:"group" gorm:"default:''"`
-	CrossGroupRetry    bool           `json:"cross_group_retry"` // 跨分组重试，仅auto分组有效
-	AutoGroups         string         `json:"-" gorm:"type:text"`
-	DeletedAt          gorm.DeletedAt `gorm:"index"`
+	Id                 int     `json:"id"`
+	UserId             int     `json:"user_id" gorm:"index"`
+	Key                string  `json:"key" gorm:"type:varchar(128);uniqueIndex"`
+	Status             int     `json:"status" gorm:"default:1"`
+	Name               string  `json:"name" gorm:"index" `
+	CreatedTime        int64   `json:"created_time" gorm:"bigint"`
+	AccessedTime       int64   `json:"accessed_time" gorm:"bigint"`
+	ExpiredTime        int64   `json:"expired_time" gorm:"bigint;default:-1"` // -1 means never expired
+	RemainQuota        int     `json:"remain_quota" gorm:"default:0"`
+	UnlimitedQuota     bool    `json:"unlimited_quota"`
+	ModelLimitsEnabled bool    `json:"model_limits_enabled"`
+	ModelLimits        string  `json:"model_limits" gorm:"type:text"`
+	AllowIps           *string `json:"allow_ips" gorm:"default:''"`
+	UsedQuota          int     `json:"used_quota" gorm:"default:0"` // used quota
+	Group              string  `json:"group" gorm:"default:''"`
+	CrossGroupRetry    bool    `json:"cross_group_retry"` // 跨分组重试，仅auto分组有效
+	AutoGroups         string  `json:"-" gorm:"type:text"`
+	// ChannelLimits 是该令牌允许命中的渠道名白名单（JSON 数组）。为空表示不
+	// 限制，沿用分组/模型的原有选路；非空时选路只会落在名单内且支持请求模型
+	// 的渠道。用渠道名而非 ID，是为了与用户态 /api/user/self/channels 及
+	// /api/user/models?channel= 的可见性口径一致，普通用户无法借此探测其它
+	// 分组的渠道。渠道改名后名单会失配，此时按 fail-closed 无可用渠道。
+	ChannelLimits string         `json:"-" gorm:"type:text"`
+	DeletedAt     gorm.DeletedAt `gorm:"index"`
 	// 允许用此令牌查询所属用户的额度；新建令牌默认开启，已有令牌升级后保持关闭
 	AllowUserQuotaQuery bool   `json:"allow_user_quota_query"`
 	CacheExpiresAt      int64  `json:"-" gorm:"-"`
@@ -44,6 +50,65 @@ func (token *Token) GetAutoGroups() ([]string, error) {
 		return nil, err
 	}
 	return groups, nil
+}
+
+// GetChannelLimits 返回令牌绑定的渠道白名单，供管理接口展示。为空字符串
+// 表示未绑定；解析失败时返回空切片，调用方不能把它当作“未限制”。
+func (token *Token) GetChannelLimits() []string {
+	names, _ := token.GetChannelLimitsFilter()
+	return names
+}
+
+// GetChannelLimitsFilter returns the routing allow-list and whether the token
+// is restricted at all. Malformed or explicitly empty JSON is a restriction
+// with zero allowed channels: corrupting one token row must never widen that
+// token to every channel.
+func (token *Token) GetChannelLimitsFilter() ([]string, bool) {
+	if token.ChannelLimits == "" {
+		return nil, false
+	}
+	var names []string
+	if err := common.UnmarshalJsonStr(token.ChannelLimits, &names); err != nil {
+		return []string{}, true
+	}
+	cleaned := make([]string, 0, len(names))
+	seen := make(map[string]bool, len(names))
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		cleaned = append(cleaned, name)
+	}
+	if len(cleaned) == 0 {
+		return []string{}, true
+	}
+	return cleaned, true
+}
+
+// SetChannelLimits 规范化并保存渠道白名单；空名单清空字段表示不限制。
+func (token *Token) SetChannelLimits(names []string) error {
+	cleaned := make([]string, 0, len(names))
+	seen := make(map[string]bool, len(names))
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		cleaned = append(cleaned, name)
+	}
+	if len(cleaned) == 0 {
+		token.ChannelLimits = ""
+		return nil
+	}
+	data, err := common.Marshal(cleaned)
+	if err != nil {
+		return err
+	}
+	token.ChannelLimits = string(data)
+	return nil
 }
 
 func (token *Token) SetAutoGroups(groups []string) error {
@@ -363,7 +428,7 @@ func (token *Token) Update() (err error) {
 	}
 	return DB.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota",
 		"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups",
-		"allow_user_quota_query").Updates(token).Error
+		"allow_user_quota_query", "channel_limits").Updates(token).Error
 }
 
 func (token *Token) SelectUpdate() (err error) {

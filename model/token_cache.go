@@ -18,11 +18,17 @@ func (token Token) cacheMAC() (string, error) {
 	if token.AllowIps != nil && *token.AllowIps == "" {
 		token.AllowIps = nil
 	}
+	// AutoGroups and ChannelLimits are json:"-" on Token, so common.Marshal
+	// omits them from the embedded Token. Both decide which channels a request
+	// may reach, so both must be signed explicitly. Otherwise a cached snapshot
+	// lacking the allow-list (or carrying a different one) keeps a valid MAC and
+	// is served with widened routing -- the cross-channel bypass this binds.
 	return authCacheMAC(key, struct {
 		Token          Token
 		AutoGroups     string
+		ChannelLimits  string
 		CacheExpiresAt int64
-	}{token, token.AutoGroups, token.CacheExpiresAt})
+	}{token, token.AutoGroups, token.ChannelLimits, token.CacheExpiresAt})
 }
 
 func getTokenCacheKey(key string) string {
@@ -107,6 +113,7 @@ redis.call('HSET', KEYS[1],
   'UnlimitedQuota', ARGV[8], 'ModelLimitsEnabled', ARGV[9], 'ModelLimits', ARGV[10],
   'AllowIps', ARGV[11], 'Group', ARGV[12], 'CrossGroupRetry', ARGV[13],
   'AutoGroups', ARGV[14], 'AllowUserQuotaQuery', ARGV[17],
+  'ChannelLimits', ARGV[23],
   'CacheExpiresAt', ARGV[19], 'CacheMAC', ARGV[20])
 for _, counter in ipairs({{'AccessedTime', ARGV[6]}, {'RemainQuota', ARGV[15]}, {'UsedQuota', ARGV[16]}}) do
   if not string.match(redis.call('HGET', KEYS[1], counter[1]) or '', '^-?%d+$') then
@@ -130,6 +137,7 @@ return 1`
 		strconv.FormatBool(token.AllowUserQuotaQuery),
 		tokenCacheTTLSeconds(),
 		token.CacheExpiresAt, mac, strconv.FormatBool(repair), existing.CacheMAC,
+		token.ChannelLimits,
 	).Int()
 }
 

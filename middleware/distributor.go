@@ -64,6 +64,18 @@ func Distribute() func(c *gin.Context) {
 				})
 			}
 		}
+		// A token may be bound to an explicit channel allow-list. Inject it as
+		// a constraint filter so every selection path (pin, affinity, random)
+		// honours it. This is evaluated after the token is authenticated and
+		// never widens the group/model scope already enforced for the token.
+		if allowed, ok := common.GetContextKey(c, constant.ContextKeyTokenChannelLimits); ok {
+			if names, valid := allowed.([]string); valid {
+				constraints.AddFilter(taskdto.ChannelFilter{
+					Kind:                taskdto.FilterTokenChannel,
+					AllowedChannelNames: names,
+				})
+			}
+		}
 		modelRequest, shouldSelectChannel, err := getModelRequest(c)
 		if err != nil {
 			abortDistributorRequestError(c, err)

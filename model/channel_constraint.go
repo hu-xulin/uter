@@ -13,6 +13,7 @@ var filterEvalOrder = []dto.ChannelFilterKind{
 	dto.FilterTaskPluginIdentity,
 	dto.FilterResponsesWebSocket,
 	dto.FilterSubscriptionPlan,
+	dto.FilterTokenChannel,
 }
 
 // ChannelSatisfiesFilters reports whether ch passes every filter.
@@ -127,6 +128,16 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 			return false
 		}
 		return slices.Contains(models, modelName)
+	case dto.FilterTokenChannel:
+		// A token's channel binding is a pure allow-list on the channel name.
+		// Model support is already checked by the selector for the requested
+		// model, so a bound token can only serve models that its allowed
+		// channels actually provide. An empty list is a fail-closed restriction
+		// with no usable channel; an unbound token injects no filter at all.
+		if len(filter.AllowedChannelNames) == 0 {
+			return false
+		}
+		return slices.Contains(filter.AllowedChannelNames, ch.Name)
 	case dto.FilterResponsesWebSocket:
 		if !ch.GetSetting().ResponsesWebSocketEnabled {
 			return false

@@ -38,11 +38,15 @@ type tokenRequest struct {
 	AutoGroups tokenAutoGroupsInput `json:"auto_groups"`
 	// 指针区分“未传”和显式 false：新建时未传即开启，更新时未传则保留原值。
 	AllowUserQuotaQuery *bool `json:"allow_user_quota_query"`
+	// ChannelLimits 采用独立字段接收，nil 表示"本次未提交该字段"（更新时保留
+	// 原绑定），空数组表示"显式清除绑定"。这样前端不会因漏传而误清绑定。
+	ChannelLimits *[]string `json:"channel_limits"`
 }
 
 type tokenResponse struct {
 	*model.Token
-	AutoGroups []string `json:"auto_groups"`
+	AutoGroups    []string `json:"auto_groups"`
+	ChannelLimits []string `json:"channel_limits"`
 }
 
 func maxTokenQuota() int {
@@ -69,7 +73,11 @@ func buildMaskedTokenResponse(token *model.Token) *tokenResponse {
 	if len(autoGroups) == 0 {
 		autoGroups = nil
 	}
-	return &tokenResponse{Token: &maskedToken, AutoGroups: autoGroups}
+	return &tokenResponse{
+		Token:         &maskedToken,
+		AutoGroups:    autoGroups,
+		ChannelLimits: token.GetChannelLimits(),
+	}
 }
 
 func buildMaskedTokenResponses(tokens []*model.Token) []*tokenResponse {
@@ -124,6 +132,41 @@ func setTokenAutoGroups(c *gin.Context, token *model.Token, groups []string) boo
 	}
 
 	if err := token.SetAutoGroups(groups); err != nil {
+		common.ApiError(c, err)
+		return false
+	}
+	return true
+}
+
+// setTokenChannelLimits validates and persists a token's channel allow-list.
+// Only channels visible to the requesting user (enabled channels within their
+// usable groups) may be bound, so a token cannot be used to probe channels in
+// other groups. An empty input clears the binding (no restriction).
+func setTokenChannelLimits(c *gin.Context, token *model.Token, names []string) bool {
+	if len(names) == 0 {
+		if err := token.SetChannelLimits(nil); err != nil {
+			common.ApiError(c, err)
+			return false
+		}
+		return true
+	}
+	user, err := model.GetUserCache(c.GetInt("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return false
+	}
+	groups := service.GetUserUsableGroups(user.Group)
+	visible := make(map[string]bool)
+	for _, name := range model.GetEnabledChannelNamesForGroups(usableGroupNames(groups)) {
+		visible[name] = true
+	}
+	for _, name := range names {
+		if !visible[strings.TrimSpace(name)] {
+			common.ApiErrorT(c, "Channel {{channel}} is unavailable or unauthorized", map[string]any{"channel": name})
+			return false
+		}
+	}
+	if err := token.SetChannelLimits(names); err != nil {
 		common.ApiError(c, err)
 		return false
 	}
@@ -390,6 +433,12 @@ func AddToken(c *gin.Context) {
 		AutoGroups:         token.AutoGroups,
 	}
 	cleanToken.AllowUserQuotaQuery = request.AllowUserQuotaQuery == nil || *request.AllowUserQuotaQuery
+	// 渠道白名单：仅在显式提交时设置；非法/越权渠道直接拒绝创建。
+	if request.ChannelLimits != nil {
+		if !setTokenChannelLimits(c, &cleanToken, *request.ChannelLimits) {
+			return
+		}
+	}
 	// TOK-003: 上面的 COUNT 只是快速路径，真正的上限由 InsertWithinLimit 的
 	// 单事务保证——插入与复核计数共享同一事务，并发创建无法双双越过上限。
 	// 复核计数失败时必须拒绝：把查询异常当成"未超限"放行，等于让一次数据库
@@ -514,6 +563,11 @@ func UpdateToken(c *gin.Context) {
 				return
 			}
 		}
+		if request.ChannelLimits != nil {
+			if !setTokenChannelLimits(c, cleanToken, *request.ChannelLimits) {
+				return
+			}
+		}
 	}
 	err = cleanToken.Update()
 	if err != nil {
@@ -541,6 +595,7 @@ func UpdateToken(c *gin.Context) {
 			{"group", previous.Group != cleanToken.Group},
 			{"cross_group_retry", previous.CrossGroupRetry != cleanToken.CrossGroupRetry},
 			{"auto_groups", previous.AutoGroups != cleanToken.AutoGroups},
+			{"channel_limits", previous.ChannelLimits != cleanToken.ChannelLimits},
 		} {
 			if field.changed {
 				changedFields = append(changedFields, field.name)

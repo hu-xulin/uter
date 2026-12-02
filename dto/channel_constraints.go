@@ -40,6 +40,7 @@ const (
 	FilterTaskPluginIdentity ChannelFilterKind = "task_plugin_identity"
 	FilterResponsesWebSocket ChannelFilterKind = "responses_websocket"
 	FilterSubscriptionPlan   ChannelFilterKind = "subscription_plan"
+	FilterTokenChannel       ChannelFilterKind = "token_channel"
 )
 
 type ChannelFilter struct {
@@ -52,6 +53,10 @@ type ChannelFilter struct {
 	// restriction for FilterSubscriptionPlan. A candidate channel passes only
 	// when its id is a key and the requested model is in that key's list.
 	AllowedChannelModels map[int][]string
+	// AllowedChannelNames carries a token's channel allow-list for
+	// FilterTokenChannel. A candidate channel passes only when its name is in
+	// this list. An empty list is a no-op.
+	AllowedChannelNames []string
 }
 
 type ChannelConstraints struct {

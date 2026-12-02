@@ -751,6 +751,13 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 			common.SetContextKey(c, constant.ContextKeyTokenAutoGroups, autoGroups)
 		}
 	}
+	// Channel binding is an allow-list: when present the request may only be
+	// routed to one of these channels. It never widens the group/model scope
+	// already enforced below, and an unresolvable (renamed) name simply leaves
+	// no candidate channel instead of silently falling back to all channels.
+	if names, restricted := token.GetChannelLimitsFilter(); restricted {
+		common.SetContextKey(c, constant.ContextKeyTokenChannelLimits, names)
+	}
 	if len(parts) > 1 {
 		if model.IsAdmin(token.UserId) {
 			id, err := strconv.Atoi(parts[1])

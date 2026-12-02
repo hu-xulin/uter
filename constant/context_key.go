@@ -21,6 +21,7 @@ const (
 	ContextKeyTokenModelLimit        ContextKey = "token_model_limit"
 	ContextKeyTokenCrossGroupRetry   ContextKey = "token_cross_group_retry"
 	ContextKeyTokenAutoGroups        ContextKey = "token_auto_groups"
+	ContextKeyTokenChannelLimits     ContextKey = "token_channel_limits"
 
 	/* channel related keys */
 	ContextKeyChannelId         ContextKey = "channel_id"
