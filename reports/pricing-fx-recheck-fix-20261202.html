@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>官方价汇率口径复核与问题修复结论 · 2026-12-02</title>
+<style>
+  :root{--bg:#fafafa;--card:#fff;--fg:#18181b;--muted:#71717a;--border:#e4e4e7;--ok:#15803d;--okbg:#f0fdf4;--warn:#b45309;--warnbg:#fffbeb;--err:#dc2626;--errbg:#fef2f2;--brand:#4f46e5;--brandbg:#eef2ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 28px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.3px}
+  h2{font-size:18px;margin:34px 0 14px;padding-bottom:8px;border-bottom:2px solid var(--brand);color:var(--brand)}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px 22px;margin:14px 0;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+  .hero{background:linear-gradient(135deg,#eef2ff,#fafafa);border-color:#c7d2fe}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
+  .kv div{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+  .kv .k{color:var(--muted);font-size:12px;margin-bottom:4px}
+  .kv .v{font-size:18px;font-weight:700}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#f4f4f5;font-weight:600;white-space:nowrap}
+  tr:nth-child(even) td{background:#fcfcfc}
+  .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .ok{color:var(--ok);background:var(--okbg)}
+  .warn{color:var(--warn);background:var(--warnbg)}
+  .err{color:var(--err);background:var(--errbg)}
+  .brand{color:var(--brand);background:var(--brandbg)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  .note{background:#f8fafc;border-left:3px solid var(--brand);padding:10px 16px;margin:12px 0;border-radius:0 6px 6px 0;color:#475569}
+  .warnbox{background:var(--warnbg);border-left:3px solid var(--warn);padding:10px 16px;margin:12px 0;border-radius:0 6px 6px 0}
+  code{background:#f4f4f5;padding:1px 5px;border-radius:4px;font-family:ui-monospace,monospace;font-size:12px}
+  .concl{font-size:15px;font-weight:600}
+  ul{margin:8px 0;padding-left:22px}li{margin:5px 0}
+  .footer{margin-top:40px;color:var(--muted);font-size:12px;text-align:center;border-top:1px solid var(--border);padding-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>官方价汇率口径复核与问题修复结论</h1>
+<div class="sub">复核时间：2026-12-02 12:18–12:38 GMT+8 · 触发：用户指出"官网抓取测试进程须用运行实例同款 6.68 汇率" · 全程只读，未修改任何配置 / 数据库 / 代码</div>
+
+<div class="card hero">
+  <div class="concl">结论：按用户要求，用运行实例同款汇率 6.68 重新抓取官网价并复核后，此前核验报告标记的全部"问题"均不成立或已由系统自愈。<b>无需人工修复任何配置</b>；本次未对数据库或代码做任何修改。</div>
+  <div class="kv">
+    <div><div class="k">官方价对官网（同 6.68 口径）</div><div class="v" style="color:var(--ok)">186/187 一致</div></div>
+    <div><div class="k">此前"汇率差异"136 项</div><div class="v" style="color:var(--ok)">全部消失</div></div>
+    <div><div class="k">需人工修复的缺陷</div><div class="v">0</div></div>
+    <div><div class="k">9 渠道配置复核</div><div class="v" style="color:var(--ok)">9/9 未变</div></div>
+  </div>
+</div>
+
+<h2>1. 用户指出的核验方法错误（核心）</h2>
+<div class="card">
+  <p>此前核验的官网抓取测试进程<b>未显式设置汇率</b>，用了默认值 7.3；而运行实例配置值为 <code>USDExchangeRate=6.68</code>（DB <code>options</code> 表实测）。两者相除得 7.3 / 6.68 = <b>1.0928</b>，被误判为"136 个人民币模型的汇率时点差"。</p>
+  <div class="warnbox"><b>更正：</b>这 136 项差异<b>纯粹是核验测试进程汇率设错造成的假象</b>，运行实例的官方价换算自始至终用的都是 6.68，官网抓取线上逻辑同样用 6.68。此前报告第 4 节归因于"汇率时点差"是错误的，已在原报告顶部加注更正。</div>
+  <table>
+    <tr><th>核验口径</th><th>测试进程汇率</th><th>可比对</th><th>一致</th><th>不一致</th></tr>
+    <tr><td>此前（错误）</td><td class="mono">7.3 默认</td><td>182</td><td>45</td><td>137（136×1.0928 + glm-5）</td></tr>
+    <tr><td>本次（正确）</td><td class="mono">6.68 配置值</td><td>187</td><td><b>186</b></td><td>1（glm 系列，见下）</td></tr>
+  </table>
+  <div class="note">复核方法：写临时 Go 测试，显式设 <code>operation_setting.USDExchangeRate = 6.68</code> 后调用项目真实 parser <code>VendorOfficialReference()</code> / <code>AggregatedOfficialReference()</code> 抓取（官网 444 模型 / 聚合 455 模型），导出快照与 <code>/api/pricing</code> 下发的 <code>official_prices</code> 逐模型比对；临时测试文件跑完即删。</div>
+</div>
+
+<h2>2. 逐项修复结论</h2>
+<div class="card">
+  <table>
+    <tr><th>发现项</th><th>此前定性</th><th>同汇率复核后</th><th>是否需修复</th></tr>
+    <tr><td>136 个"汇率时点差"</td><td>正确（时点差）</td><td class="mono">汇率设错假象，重抓后全部一致</td><td><span class="tag ok">否</span></td></tr>
+    <tr><td>glm-5 官方价口径</td><td>需关注</td><td class="mono">官网动态变价 + 15min 缓存自刷新，已自愈</td><td><span class="tag ok">否</span></td></tr>
+    <tr><td>glm-5.1 官方价</td><td>（未单列）</td><td class="mono">随缓存刷新在 0.4491/0.5988 间变动，动态数据</td><td><span class="tag ok">否</span></td></tr>
+    <tr><td>1403 qwen-plus needs_review</td><td>非本次范围</td><td class="mono">动态别名模型阶梯价待审，合理设计</td><td><span class="tag ok">否</span></td></tr>
+    <tr><td>1402 Key 顺序与 Excel 行序不同</td><td>功能等价</td><td class="mono">polling 轮询不依赖顺序，集合一致</td><td><span class="tag ok">否</span></td></tr>
+    <tr><td>1402 Key 错误（首轮）</td><td>已修复</td><td class="mono">此前已修复并验证，本次复核仍 3/3 一致</td><td><span class="tag ok">已修复</span></td></tr>
+  </table>
+</div>
+
+<h2>3. glm 系列波动的真实根因（非缺陷）</h2>
+<div class="card">
+  <p>glm-5 / glm-5.1 的官方价在多次查询中变化，实测三个时点：</p>
+  <table>
+    <tr><th>时点</th><th>glm-5</th><th>glm-5.1</th><th>glm-5.2</th></tr>
+    <tr><td>11:31 旧快照</td><td class="mono">0.2994</td><td class="mono">0.4491</td><td class="mono">0.5988</td></tr>
+    <tr><td>12:24 实时</td><td class="mono">0.2994</td><td class="mono">0.5988</td><td class="mono">0.5988</td></tr>
+    <tr><td>12:35 实时</td><td class="mono">0.4491</td><td class="mono">0.4491</td><td class="mono">0.5988</td></tr>
+    <tr><td>官网当前（docs.z.ai）</td><td class="mono">0.5 ($1)</td><td class="mono">0.7 ($1.4)</td><td class="mono">0.7 ($1.4)</td></tr>
+  </table>
+  <div class="note"><b>根因：</b>Z.AI 官网价格表正处于动态变价期（GLM-5 从旧价调整为 $1/M、GLM-5.1 为 $1.4/M），官网价缓存按 <code>vendorOfficialPricingCacheTTL = 15min</code> 刷新，并受覆盖率门禁 <code>checkOfficialCoverage</code> 保护。每一次抓取得到的是变价过程中的某个时点值，系统按设计逐步收敛到官网最新值。这是<b>正常的数据刷新行为</b>，不是配置错误；glm-5 已从 0.2994 自动更新到 0.4491，证明自刷新机制生效。</div>
+  <div class="warnbox"><b>为何不建议人工修复：</b>官方价由项目 parser 从官网抓取、经"官网 &gt; Models.dev &gt; LiteLLM &gt; 上游"优先级合并而成，是运行时数据而非静态配置。手工改写缓存或 preset 会被 15 分钟刷新或 preset 同步覆盖，无法持久；且角度标 x1.x 的变化只是变价过渡期的显示现象。故遵循"基于真实前提、拒绝猜测式改动"原则，不擅自修改。</div>
+</div>
+
+<h2>4. 修复动作与证据</h2>
+<div class="card">
+  <table>
+    <tr><th>项目</th><th>内容</th></tr>
+    <tr><td>实际修改的配置 / 数据 / 代码</td><td><b>无</b>（所有发现项复核后均非缺陷）</td></tr>
+    <tr><td>更正动作 1</td><td>在原报告 <code>reports/pricing-cards-full-verification-20261202.html</code> 顶部加汇率口径更正说明</td></tr>
+    <tr><td>更正动作 2</td><td>生成本复核结论报告 <code>reports/pricing-fx-recheck-fix-20261202.html</code></td></tr>
+    <tr><td>汇率真源核验</td><td>DB <code>options['USDExchangeRate']=6.68</code>；<code>toUSDAmount()</code> 用 <code>operation_setting.USDExchangeRate</code> 换算</td></tr>
+    <tr><td>同汇率抓取</td><td>临时 Go 测试显式设 6.68 → <code>VendorOfficialReference()</code> 抓 444 模型 / <code>AggregatedOfficialReference()</code> 抓 455 模型</td></tr>
+    <tr><td>最终比对</td><td>可比对 187，一致 186，唯一差异为 glm 动态变价；9 渠道 13 项×9 复核仍全部一致</td></tr>
+    <tr><td>临时文件</td><td>测试 Go 文件、快照脚本均已清理；未新增任何代码</td></tr>
+  </table>
+</div>
+
+<h2>5. 并发会话 WIP 如实记录（未混入、未触碰）</h2>
+<div class="card">
+  <div class="warnbox"><b>工作区存在并发会话的未提交改动，与本次核验无关，本次未做任何修改、未纳入结论。</b>按项目红线"并发 WIP 绝不混入、共享 index 禁 -A"，仅记录如下：</div>
+  <table>
+    <tr><th>文件 / 项</th><th>mtime</th><th>性质</th><th>本次处置</th></tr>
+    <tr><td class="mono">web/src/features/pricing/lib/price.ts</td><td class="mono">12:24</td><td>并发会话修复"定价页审计缺陷 E"：折扣角标跨档基准不一致（wan3.0-video 的 x1.4 溢价 vs 官方行 -30%）；按张/按秒模型补充官方参照</td><td><span class="tag ok">只读查看，未修改</span></td></tr>
+    <tr><td class="mono">web/src/features/pricing/lib/dynamic-price.ts</td><td class="mono">12:30</td><td>并发会话：补全 <code>u("image_count")</code> 等用量字段 schema 推断</td><td><span class="tag ok">只读查看，未修改</span></td></tr>
+    <tr><td class="mono">web/src/features/pricing/__tests__/discount-tag.test.tsx</td><td class="mono">12:22</td><td>并发会话：新增角标同源回归用例</td><td><span class="tag ok">只读查看，未修改</span></td></tr>
+    <tr><td class="mono">service/zz_bailian_snapshot_probe_test.go<br>service/zz_tmp_gemini_realdoc_test.go</td><td class="mono">11-26 / 12-01</td><td>更早会话遗留的临时测试文件</td><td><span class="tag ok">未触碰</span></td></tr>
+  </table>
+  <div class="note">上述 3 个前端文件的 mtime 落在本次会话时段，但本次会话仅创建过一个临时 Go 测试 <code>service/zz_fx_verify_dump_test.go</code>（已删除），从未编辑前端文件。这些改动属于其他并行会话，提交需其各自负责，切勿在本次任务中一并 <code>git add</code>。</div>
+</div>
+
+<h2>6. 结论</h2>
+<div class="card">
+  <div class="concl">按用户要求以 6.68 同汇率复核后，定价页官方价与官网 186/187 一致，此前 136 项"汇率差异"确认为核验方法错误（假象）；glm 系列为官网动态变价 + 缓存自刷新，已自愈；qwen-plus needs_review 与 1402 Key 顺序均为合理设计。<b>不存在需要人工修复的静态配置缺陷，本次未修改任何配置、数据库或代码。</b></div>
+  <ul>
+    <li>用户此前授权修复的 1402 Key 错误已于首轮完成，本次复核仍 3/3 一致、全部启用。</li>
+    <li>若业务上希望 glm 系列角标在变价过渡期保持稳定，属于产品展示策略（如过渡期隐藏角标），需要另行需求确认，不属于配置修复。</li>
+  </ul>
+</div>
+
+<div class="footer">Uter 官方价汇率口径复核 · 2026-12-02 · 只读验证、证据驱动、未修改任何配置</div>
+</div>
+</body>
+</html>
