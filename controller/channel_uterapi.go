@@ -66,7 +66,10 @@ func uterapiBrandingForGroup(group string) *dto.ChannelBranding {
 		return nil
 	}
 	isClaude := strings.Contains(normalized, "claude")
-	isCodex := strings.Contains(normalized, "codex")
+	// GPT and Codex groups both serve the OpenAI model family. Treat them as
+	// the same family so a channel created with a GPT-named upstream group (for
+	// example "GPT-Max") still gets the built-in OpenAI logo.
+	isCodex := strings.Contains(normalized, "codex") || strings.Contains(normalized, "gpt")
 	if isClaude == isCodex {
 		return nil
 	}
@@ -80,6 +83,47 @@ func uterapiBrandingForGroup(group string) *dto.ChannelBranding {
 		Logo:     dto.ChannelBrandingLogoOpenAILight,
 		LogoDark: dto.ChannelBrandingLogoOpenAIDark,
 	}
+}
+
+// builtinUterapiBrandingPair reports whether the two stored logo values are
+// exactly one of the built-in group pairs. Only such values are considered
+// "owned" by the group-to-logo automation: an operator-supplied custom logo is
+// a different value and must never be replaced by a group change.
+func builtinUterapiBrandingPair(branding *dto.ChannelBranding) bool {
+	if branding == nil {
+		return false
+	}
+	pairs := [][2]string{
+		{dto.ChannelBrandingLogoClaudeLight, dto.ChannelBrandingLogoClaudeDark},
+		{dto.ChannelBrandingLogoOpenAILight, dto.ChannelBrandingLogoOpenAIDark},
+	}
+	for _, pair := range pairs {
+		if strings.TrimSpace(branding.Logo) == pair[0] &&
+			strings.TrimSpace(branding.LogoDark) == pair[1] {
+			return true
+		}
+	}
+	return false
+}
+
+// applyUterapiGroupBrandingIfOwned fills the built-in logo pair for an upstream
+// group when the channel has no branding yet, or when its current pair is a
+// built-in one (i.e. still owned by this automation). A custom operator logo is
+// left untouched. This is the backend safety net for the generic create/edit
+// paths, which do not go through the dedicated Uter.api create endpoint.
+func applyUterapiGroupBrandingIfOwned(settings *dto.ChannelOtherSettings, group string) bool {
+	if settings == nil {
+		return false
+	}
+	if settings.Branding != nil && !builtinUterapiBrandingPair(settings.Branding) {
+		return false
+	}
+	branding := uterapiBrandingForGroup(group)
+	if branding == nil {
+		return false
+	}
+	settings.Branding = branding
+	return true
 }
 
 // findUterAPIIdempotentChannels returns channels previously created by the same
@@ -525,6 +569,10 @@ func syncUterAPIPricingAfterGenericCreate(parent context.Context, channelIDs []i
 			continue
 		}
 		settings := channel.GetOtherSettings()
+		// Generic create bypasses the dedicated Uter.api endpoint, so no logo
+		// was derived from the upstream group. Fill it here before activation;
+		// a custom operator logo is preserved by the ownership guard.
+		applyUterapiGroupBrandingIfOwned(&settings, group)
 		settings.PricingMode = dto.ChannelPricingModeScopedActive
 		raw, marshalErr := common.Marshal(settings)
 		if marshalErr != nil {

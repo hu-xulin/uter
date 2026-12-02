@@ -442,9 +442,48 @@ func TestUterapiBrandingForGroup(t *testing.T) {
 	for _, group := range []string{"Codex Pro", "codex-企业稳定", "CODEX · 标准"} {
 		assert.Equal(t, openai, uterapiBrandingForGroup(group), group)
 	}
+	// GPT-named upstream groups serve the same OpenAI model family as Codex.
+	for _, group := range []string{"GPT-Max", "GPT-Pro", "GPT-Ultra", "gpt-4o 分组"} {
+		assert.Equal(t, openai, uterapiBrandingForGroup(group), group)
+	}
 	for _, group := range []string{"", "  ", "Grok", "Gemini", "Claude-Codex 混合", "生图"} {
 		assert.Nil(t, uterapiBrandingForGroup(group), group)
 	}
+}
+
+func TestApplyUterapiGroupBrandingIfOwned(t *testing.T) {
+	claude := &dto.ChannelBranding{
+		Logo:     dto.ChannelBrandingLogoClaudeLight,
+		LogoDark: dto.ChannelBrandingLogoClaudeDark,
+	}
+	openai := &dto.ChannelBranding{
+		Logo:     dto.ChannelBrandingLogoOpenAILight,
+		LogoDark: dto.ChannelBrandingLogoOpenAIDark,
+	}
+	custom := &dto.ChannelBranding{
+		Logo:     "https://cdn.example/custom-light.png",
+		LogoDark: "https://cdn.example/custom-dark.png",
+	}
+
+	// No branding yet: fill from the group.
+	empty := &dto.ChannelOtherSettings{}
+	assert.True(t, applyUterapiGroupBrandingIfOwned(empty, "Claude-稳定"))
+	assert.Equal(t, claude, empty.Branding)
+
+	// Existing built-in pair: switch family with the group.
+	existing := &dto.ChannelOtherSettings{Branding: claude}
+	assert.True(t, applyUterapiGroupBrandingIfOwned(existing, "GPT-Max"))
+	assert.Equal(t, openai, existing.Branding)
+
+	// Operator-supplied logo: never overwritten.
+	manual := &dto.ChannelOtherSettings{Branding: custom}
+	assert.False(t, applyUterapiGroupBrandingIfOwned(manual, "Claude-稳定"))
+	assert.Equal(t, custom, manual.Branding)
+
+	// Unrecognised group: keep whatever is there.
+	unknown := &dto.ChannelOtherSettings{}
+	assert.False(t, applyUterapiGroupBrandingIfOwned(unknown, "Grok"))
+	assert.Nil(t, unknown.Branding)
 }
 
 func TestCreateUterAPIChannelsPersistsGroupBranding(t *testing.T) {
