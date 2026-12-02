@@ -88,6 +88,43 @@ func TestResponseModelSubstitutedMatrix(t *testing.T) {
 	}
 }
 
+// TestSubstitutionAnnotationSubjectContract locks the three-part annotation
+// contract: the annotated subject is always the model the caller ASKED for,
+// never the model the upstream actually served. Facts A->B and C->B therefore
+// annotate A and C respectively; a direct B->B call annotates nothing even
+// though B is the target of the other two observations.
+func TestSubstitutionAnnotationSubjectContract(t *testing.T) {
+	const (
+		A = "gpt-6-luna"
+		B = "gpt-6-sol"
+		C = "gpt-6.1-terra"
+	)
+	// A->B, C->B and B->B observed together on one channel. Only A and C are
+	// annotation subjects; B must stay clean because calling B served B.
+	facts := []struct {
+		name    string
+		fact    ResponseModelFact
+		subject bool
+	}{
+		{"A called served B -> annotate A", ResponseModelFact{RequestedModel: A, UpstreamModel: A, ReturnedModel: B}, true},
+		{"C called served B -> annotate C", ResponseModelFact{RequestedModel: C, UpstreamModel: C, ReturnedModel: B}, true},
+		{"B called served B -> annotate nobody", ResponseModelFact{RequestedModel: B, UpstreamModel: B, ReturnedModel: B}, false},
+	}
+	for _, tc := range facts {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.subject, ResponseModelSubstituted(tc.fact),
+				"annotation subject must be the requested model, not the returned target")
+		})
+	}
+
+	// A->B via a channel mapping (requested alias A, upstream target B) still
+	// annotates A: the caller asked for A but B was served. B itself remains
+	// clean when it is called directly.
+	mapped := ResponseModelFact{RequestedModel: "alias-a", UpstreamModel: B, ReturnedModel: B}
+	assert.False(t, ResponseModelSubstituted(mapped),
+		"a configured mapping A->B that served B is expected behaviour, not a substitution")
+}
+
 func TestResponseModelFromLogOther(t *testing.T) {
 	cases := []struct {
 		name string
