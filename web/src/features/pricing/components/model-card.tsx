@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { ChevronRight } from 'lucide-react'
-import { memo, useMemo, type ReactNode } from 'react'
+import { Fragment, memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -608,7 +608,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                     key={`o-${entry.key}`}
                     className='text-muted-foreground text-sm tabular-nums'
                   >
-                    <span className='inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5'>
+                    <span
+                      data-testid='official-multi-tier-row'
+                      className='inline-grid grid-flow-col grid-rows-2 items-baseline gap-x-3 gap-y-0.5'
+                    >
                       {backendOfficialTiers.map((tier) => {
                         // Match the Uter tier strictly by label. A positional
                         // fallback used to pair official 480P ($0.0676) with
@@ -644,24 +647,31 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                           tierUterUSD < tier.usd - 1e-9
                             ? Math.round((1 - tierUterUSD / tier.usd) * 100)
                             : 0
+                        // 列优先网格：每档占一列，价格在上、倍率在下，档位横向
+                        // 一排且各列的百分比与自己的价格对齐。过去 flex-wrap
+                        // 会把两档挤成上下两行，与参考卡片的一排布局不一致。
                         return (
-                          <span key={tier.label} className='whitespace-nowrap'>
-                            {formatDynamicUnitPrice(
-                              tier.usd,
-                              officialFormatOptions
-                            )}
-                            （{uterTier?.label ?? tier.label}）
-                            {tierDiscountPercent > 0 && (
-                              <span className='text-success-soft-foreground ml-1 font-semibold'>
-                                -{tierDiscountPercent}%
-                              </span>
-                            )}
-                            {tierMarkup != null && (
-                              <span className='text-warning-soft-foreground ml-1 font-semibold'>
-                                x{tierMarkup}
-                              </span>
-                            )}
-                          </span>
+                          <Fragment key={tier.label}>
+                            <span className='whitespace-nowrap'>
+                              {formatDynamicUnitPrice(
+                                tier.usd,
+                                officialFormatOptions
+                              )}
+                              （{uterTier?.label ?? tier.label}）
+                            </span>
+                            <span className='whitespace-nowrap'>
+                              {tierDiscountPercent > 0 && (
+                                <span className='text-success-soft-foreground font-semibold'>
+                                  -{tierDiscountPercent}%
+                                </span>
+                              )}
+                              {tierMarkup != null && (
+                                <span className='text-warning-soft-foreground font-semibold'>
+                                  x{tierMarkup}
+                                </span>
+                              )}
+                            </span>
+                          </Fragment>
                         )
                       })}
                     </span>

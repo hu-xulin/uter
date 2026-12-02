@@ -290,25 +290,25 @@ describe('渠道官方秒价优先于远程 preset', () => {
 })
 
 describe('MiniMax-H3-Max 按秒任务模型逐档官方价与倍率', () => {
+  // 真实数据（channel_model_pricing）：官方 normalized_pricing.billing_expr
+  // 有 480p=0.0492537313、768p=0.0746268657 两档，优特 internal_pricing
+  // 对应 0.0295522388 / 0.0447761195，恰为官方 ×0.6。
+  const minimaxH3Max: PricingModel = {
+    ...wanVideo,
+    model_name: 'MiniMax-H3-Max',
+    channel_internal_per_second_usd: undefined,
+    channel_official_per_second_usd: undefined,
+    channel_official_tiers: [
+      { label: '480p', usd: 0.0492537313 },
+      { label: '768p', usd: 0.0746268657 },
+    ],
+    billing_mode: 'tiered_expr',
+    billing_expr:
+      'has(lower(param("metadata.parameters.resolution")), "480") || has(lower(param("size")), "480") ? tier("480p", duration * 0.0295522388) : tier("768p", duration * 0.0447761195)',
+  }
+
   it('两档官方价逐档展示且每档都显示各自的折扣倍率 x0.6 / -40%', () => {
-    // 真实数据（channel_model_pricing）：官方 normalized_pricing.billing_expr
-    // 有 480p=0.0492537313、768p=0.0746268657 两档，优特 internal_pricing
-    // 对应 0.0295522388 / 0.0447761195，恰为官方 ×0.6。过去后端只下发单档
-    // base(768p)，前端也只在单档 preset 分支显示一个 -40%，480p 无价无倍率。
-    const model: PricingModel = {
-      ...wanVideo,
-      model_name: 'MiniMax-H3-Max',
-      channel_internal_per_second_usd: undefined,
-      channel_official_per_second_usd: undefined,
-      channel_official_tiers: [
-        { label: '480p', usd: 0.0492537313 },
-        { label: '768p', usd: 0.0746268657 },
-      ],
-      billing_mode: 'tiered_expr',
-      billing_expr:
-        'has(lower(param("metadata.parameters.resolution")), "480") || has(lower(param("size")), "480") ? tier("480p", duration * 0.0295522388) : tier("768p", duration * 0.0447761195)',
-    }
-    renderCard(model, { official_price_per_second: 0.0746268657 })
+    renderCard(minimaxH3Max, { official_price_per_second: 0.0746268657 })
     // 优特两档
     expect(screen.getAllByText('$0.029552（480p）').length).toBeGreaterThan(0)
     expect(screen.getAllByText('$0.044776（768p）').length).toBeGreaterThan(0)
@@ -318,6 +318,23 @@ describe('MiniMax-H3-Max 按秒任务模型逐档官方价与倍率', () => {
     // 倍率对每一档都生效：两档各有一个 -40%，不再是全局一个 -40%。
     expect(screen.getAllByText('-40%').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText('$0.074627 / second')).toBeNull()
+  })
+
+  it('多档官方价横向一排展示，降价百分比在价格下方单独一行', () => {
+    // 参考样式：多档价位一排（如 $0.049254（480p） $0.074627（768p）），
+    // 百分比放到价格的下一行并与各档对齐。过去容器用 flex-wrap，两个档位
+    // 被挤成上下两行且百分比紧跟价格同行，布局与参考卡片不一致。
+    renderCard(minimaxH3Max, { official_price_per_second: 0.0746268657 })
+    const row = screen.getByTestId('official-multi-tier-row')
+    expect(row).toHaveClass('grid-flow-col')
+    expect(row).toHaveClass('grid-rows-2')
+    // 列优先网格：每档产出两个直接子节点（价格、百分比），两档共四个，
+    // 横向分列、纵向分行。过去每档是一个 flex 子项，只有两个直接子节点。
+    expect(row.children).toHaveLength(4)
+    expect(row.children[0]).toHaveTextContent('$0.049254')
+    expect(row.children[1]).toHaveTextContent('-40%')
+    expect(row.children[2]).toHaveTextContent('$0.074627')
+    expect(row.children[3]).toHaveTextContent('-40%')
   })
 })
 
