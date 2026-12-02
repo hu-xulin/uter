@@ -87,7 +87,7 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 	addProbe(result, "connectivity.http", "HTTP 可达", chat.HTTPStatus >= 200 && chat.HTTPStatus < 300,
 		fmt.Sprintf("HTTP %d", chat.HTTPStatus))
 
-	scoreConnectivity(result, chat)
+	scoreConnectivity(result, chat, false)
 	scoreAvailability(result)
 	scoreBasicChat(result, chat)
 	scoreStreaming(result, chat)
@@ -122,13 +122,14 @@ func handleNonChatModel(ctx context.Context, cfg UpstreamProbeConfig, result *Up
 	result.Probes[len(result.Probes)-1].Skipped = true
 	result.Metrics.HTTPStatus = chat.HTTPStatus
 
-	baseScore := 0
-	if result.Metrics.ModelsEndpointOK {
-		baseScore = 70
-	}
-	addDimension(result, DimensionAvailability, "模型列表与可用性", baseScore, upstreamDimensionWeights[DimensionAvailability],
-		"模型未提供 chat 端点；按模型列表可用性评估", []string{detail})
-	scoreConnectivity(result, chat)
+	// Reuse the same availability scorer as chat models. A separate hard-coded
+	// 70 here used to cap a model that is explicitly advertised in /v1/models,
+	// so a healthy non-chat model could never reach a passing score.
+	scoreAvailability(result)
+	// 只有「非 chat 模型被类型拒绝」且 /v1/models 已成功返回时，400/404 才
+	// 被视为鉴权成功。错误密钥在部分上游也会返回 400，若模型列表同时失败，
+	// 必须保留鉴权失败判定，不能靠模型名标记把健康分抬高。
+	scoreConnectivity(result, chat, result.Metrics.ModelsEndpointOK)
 	scoreObservability(result)
 
 	scoreAsyncTask(ctx, cfg, result, cfg.Depth == UpstreamDepthFull)
@@ -179,7 +180,7 @@ func dimensionLabel(key string) string {
 	}[key]
 }
 
-func scoreConnectivity(result *UpstreamMonitorResult, chat *upstreamChatResponse) {
+func scoreConnectivity(result *UpstreamMonitorResult, chat *upstreamChatResponse, nonChatRejection bool) {
 	score := 0
 	signals := []string{}
 	if result.Metrics.ModelsEndpointOK {
@@ -188,7 +189,12 @@ func scoreConnectivity(result *UpstreamMonitorResult, chat *upstreamChatResponse
 	} else {
 		signals = append(signals, "模型列表端点不可达")
 	}
-	if chat.HTTPStatus >= 200 && chat.HTTPStatus < 300 {
+	// A 4xx proves authentication only when the authenticated model-list probe
+	// already succeeded and the caller identified a non-chat rejection. Some
+	// upstreams answer a wrong key with 400, so accepting 400/404 without that
+	// proof would mislabel an auth failure as a healthy channel.
+	if chat.HTTPStatus >= 200 && chat.HTTPStatus < 300 ||
+		(nonChatRejection && (chat.HTTPStatus == http.StatusBadRequest || chat.HTTPStatus == http.StatusNotFound)) {
 		score += 60
 		signals = append(signals, fmt.Sprintf("鉴权通过（HTTP %d）", chat.HTTPStatus))
 	} else if chat.HTTPStatus == http.StatusUnauthorized || chat.HTTPStatus == http.StatusForbidden {

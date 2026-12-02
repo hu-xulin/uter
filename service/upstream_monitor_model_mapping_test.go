@@ -79,10 +79,11 @@ func TestRunUpstreamMonitor_UsesUpstreamModelNameForDirectProbe(t *testing.T) {
 	assert.NotEqual(t, UpstreamVerdictFail, result.Verdict)
 }
 
-// 非 chat 模型（embedding/image/video/audio）被正确识别后，仅因 chat 探针
-// 跳过而拿 51 分并判 fail，会让整个健康渠道在监控页显示红色「失败」。
-// 这类「模型列表可达、无硬门禁」的非 chat 模型只能判 marginal。
-func TestNonChatModelWithoutHardGateIsMarginal(t *testing.T) {
+// 非 chat 模型（embedding/image/video/audio）被正确识别后，旧的连通性评分
+// 把「模型类型不匹配 400」当成鉴权失败、可用性固定给 70，导致健康模型只有
+// 51 分并判临界。修复后：鉴权成功的 400 计满分、可用性复用 chat 模型同一
+// 评分入口，健康非 chat 模型应达到通过线。
+func TestNonChatModelWithoutHardGateReachesPass(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/models":
@@ -105,8 +106,50 @@ func TestNonChatModelWithoutHardGateIsMarginal(t *testing.T) {
 	})
 	assert.Empty(t, result.HardGates)
 	assert.True(t, result.Metrics.ModelsEndpointOK)
-	assert.Equal(t, UpstreamVerdictMarginal, result.Verdict,
-		"a reachable non-chat model must not turn the whole channel red")
+	assert.GreaterOrEqual(t, result.Score, 80,
+		"a reachable, advertised non-chat model must reach the pass band")
+	assert.Equal(t, UpstreamVerdictPass, result.Verdict,
+		"a healthy non-chat model must not be held back by a chat-only scorer")
+	dimensions := map[string]UpstreamDimension{}
+	for _, dim := range result.Dimensions {
+		dimensions[dim.Key] = dim
+	}
+	assert.Equal(t, 100, dimensions[DimensionConnectivity].Score,
+		"a model-type 400 proves authentication succeeded, not failed")
+	assert.Equal(t, 100, dimensions[DimensionAvailability].Score,
+		"advertised non-chat models must use the same availability scorer as chat models")
+}
+
+// 非 chat 模型名不能替代鉴权证据：模型列表 401、chat 400 时，错误密钥也
+// 可能返回 400。此时连通性不得按“鉴权通过”给分，健康 verdict 必须保持失败。
+func TestNonChatModelWithoutModelListProofDoesNotPassAuth(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/models":
+			w.WriteHeader(http.StatusUnauthorized)
+		case "/v1/chat/completions":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"code":20012,"message":"Model does not exist."}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	result := RunUpstreamMonitor(context.Background(), UpstreamProbeConfig{
+		BaseURL: server.URL, APIKey: "bad-key", Model: "sf-bge-m3",
+		Protocol: UpstreamProtocolOpenAI, Depth: UpstreamDepthStandard,
+		Timeout: 5 * time.Second,
+	})
+	assert.False(t, result.Metrics.ModelsEndpointOK)
+	dimensions := map[string]UpstreamDimension{}
+	for _, dim := range result.Dimensions {
+		dimensions[dim.Key] = dim
+	}
+	assert.Equal(t, 0, dimensions[DimensionConnectivity].Score,
+		"400 without model-list proof must not be counted as successful authentication")
+	assert.NotEqual(t, UpstreamVerdictPass, result.Verdict)
 }
 
 // 「模型不存在」既不是渠道故障，也不等于「模型不支持 chat」。它说明
