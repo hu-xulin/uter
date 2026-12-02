@@ -500,3 +500,20 @@ compilation.
 
 **Pull Requests:** Disabled by the current local main-only governance policy. Agents MUST NOT create, update, review or merge Pull Requests. The repository templates remain historical reference material only and do not grant execution permission.
 
+
+
+---
+
+## 9. Git Submission and Artifact Hygiene (P0)
+
+Before any `git add`, `git commit`, `git push`, GitHub API write, or automated sync, every AI agent MUST read and follow `.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md`.
+
+- This policy is mandatory for all AI tools and all repository paths; it supplements (does not replace) the existing Change Protection rules.
+- Never assume `.gitignore` protects already-tracked files. Inspect tracked files and the complete staged diff.
+- Stage only explicit paths. Do not use `git add .`, `git add -A`, or `git add --all` as a default.
+- Run secret scanning against both the working tree and staged diff; if the scanner is missing, incomplete, or fails, block commit/push and report NOT_VERIFIED.
+- Never commit real credentials, private keys, production/user databases, logs, local state, caches, build outputs, or temporary AI-agent artefacts.
+- Preserve UAP/UDS specifications, source code, tests, dependency lockfiles, CI workflows, curated evidence, and registered visual regression baselines; do not apply blanket ignore rules to source directories.
+- A clean `.gitignore` result is not proof of safety. Review every staged path and content before committing.
+- Do not bypass hooks, CI, secret scanners, or this policy using `--no-verify`, forced pushes, or modified ignore rules.
+- If any file is ambiguous, stop and report it instead of guessing.
