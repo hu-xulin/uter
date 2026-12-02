@@ -23,12 +23,14 @@ import (
 // CustomOAuthProviderResponse is the response structure for custom OAuth providers
 // It excludes sensitive fields like client_secret
 type CustomOAuthProviderResponse struct {
-	Id                    int    `json:"id"`
-	Name                  string `json:"name"`
-	Slug                  string `json:"slug"`
-	Icon                  string `json:"icon"`
-	Enabled               bool   `json:"enabled"`
-	ClientId              string `json:"client_id"`
+	Id       int    `json:"id"`
+	Name     string `json:"name"`
+	Slug     string `json:"slug"`
+	Icon     string `json:"icon"`
+	Enabled  bool   `json:"enabled"`
+	ClientId string `json:"client_id"`
+	// ClientSecretMasked 只输出掩码，供编辑态回显「已保存凭据」；明文永不外发。
+	ClientSecretMasked    string `json:"client_secret_masked"`
 	AuthorizationEndpoint string `json:"authorization_endpoint"`
 	TokenEndpoint         string `json:"token_endpoint"`
 	UserInfoEndpoint      string `json:"user_info_endpoint"`
@@ -59,6 +61,7 @@ func toCustomOAuthProviderResponse(p *model.CustomOAuthProvider) *CustomOAuthPro
 		Icon:                  p.Icon,
 		Enabled:               p.Enabled,
 		ClientId:              p.ClientId,
+		ClientSecretMasked:    common.MaskSecretValue(p.ClientSecret),
 		AuthorizationEndpoint: p.AuthorizationEndpoint,
 		TokenEndpoint:         p.TokenEndpoint,
 		UserInfoEndpoint:      p.UserInfoEndpoint,

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/uter-ai/uter/common"
@@ -233,4 +234,139 @@ func TestUpdateChannelPreservesSavedBatchPricingConfig(t *testing.T) {
 			require.Equal(t, "0.1", savedConfig["value"])
 		})
 	}
+}
+
+// The Bailian edit guard parks a channel in CHANNEL_SCOPED_PENDING by rewriting
+// its settings block. A create-wizard save carries no settings at all, so that
+// rewrite has to start from the stored settings: starting from the empty payload
+// cleared the draft marker, which left the carrier draft unpublishable
+// ("Only draft channels can be published") and forced a second channel.
+func TestUpdateChannelBailianReverifyKeepsDraftMarker(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	setupUterRouteFlowTestDB(t)
+
+	baseURL := "https://ws-verify.cn-beijing.maas.aliyuncs.com"
+	channel := model.Channel{
+		Type:    constant.ChannelTypeAli,
+		Name:    "bailian-draft-carrier",
+		BaseURL: &baseURL,
+		Key:     "sk-stored-key",
+		Models:  "qwen-max",
+		Group:   "default",
+		Status:  0,
+		OtherSettings: marshalSettingsMap(map[string]any{
+			"draft":                               true,
+			"draft_idempotency_key":               "idem-bailian",
+			"pricing_mode":                        "CHANNEL_SCOPED_PENDING",
+			"upstream_model_update_check_enabled": true,
+			batchPricingConfigKey: map[string]any{
+				"basis": "official",
+				"mode":  "multiply",
+				"value": "0.8",
+			},
+		}),
+	}
+	require.NoError(t, model.DB.Create(&channel).Error)
+
+	body, err := json.Marshal(map[string]any{
+		"id":       channel.Id,
+		"name":     "优特-百炼",
+		"type":     constant.ChannelTypeAli,
+		"base_url": baseURL,
+		"models":   "qwen-max",
+		"group":    "default",
+		"key":      "sk-rotated-key",
+	})
+	require.NoError(t, err)
+
+	recorder := putUpdateChannel(t, 1, common.RoleRootUser, string(body))
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+
+	var stored model.Channel
+	require.NoError(t, model.DB.First(&stored, channel.Id).Error)
+	var settings map[string]any
+	require.NoError(t, json.Unmarshal([]byte(stored.OtherSettings), &settings))
+	require.Equal(t, true, settings["draft"], "Bailian re-verify must not clear the draft marker")
+	require.Equal(t, "idem-bailian", settings["draft_idempotency_key"])
+	require.Equal(t, true, settings["upstream_model_update_check_enabled"])
+	require.Equal(t, "CHANNEL_SCOPED_PENDING", settings["pricing_mode"])
+	require.NotNil(t, settings[batchPricingConfigKey], "saved batch rule must survive")
+
+	publishRec := httptest.NewRecorder()
+	publishCtx, _ := gin.CreateTestContext(publishRec)
+	publishID := strconv.Itoa(stored.Id)
+	publishCtx.Params = gin.Params{{Key: "id", Value: publishID}}
+	publishCtx.Request = httptest.NewRequest(
+		http.MethodPost, "/api/channel/draft/"+publishID+"/publish", bytes.NewReader([]byte(`{}`)))
+	PublishChannelDraft(publishCtx)
+	require.NotContains(t, publishRec.Body.String(), "Only draft channels can be published",
+		"draft marker must survive the Bailian re-verify write")
+}
+
+// Publishing rewrites the settings column to clear the draft marker and promote
+// the pricing mode. It must not rebuild the whole column from the settings DTO,
+// because the saved batch-pricing rule is not a DTO field: recreating it by hand
+// after every publish was the old behaviour.
+func TestPublishChannelDraftKeepsBatchPricingConfig(t *testing.T) {
+	setupModelListControllerTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.ChannelModelPricing{}))
+
+	createRec := httptest.NewRecorder()
+	createCtx, _ := gin.CreateTestContext(createRec)
+	createCtx.Request = httptest.NewRequest(
+		http.MethodPost, "/api/channel/draft",
+		bytes.NewReader([]byte(`{"type":1,"name":"rule carrier","base_url":"https://example.com","key":"sk-test","models":"priced-a"}`)))
+	createCtx.Request.Header.Set("Content-Type", "application/json")
+	CreateChannelDraft(createCtx)
+	require.Equal(t, http.StatusOK, createRec.Code, createRec.Body.String())
+
+	var created struct {
+		Data struct {
+			ID int `json:"id"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(createRec.Body.Bytes(), &created))
+	require.Positive(t, created.Data.ID)
+
+	row := billableDraftPricingRow(t, "priced-a")
+	row.ChannelId = created.Data.ID
+	require.NoError(t, model.DB.Create(&row).Error)
+
+	id := strconv.Itoa(created.Data.ID)
+	saveRec := httptest.NewRecorder()
+	saveCtx, _ := gin.CreateTestContext(saveRec)
+	saveCtx.Params = gin.Params{{Key: "id", Value: id}}
+	saveCtx.Request = httptest.NewRequest(
+		http.MethodPut, "/api/channel/"+id+"/model_pricing/batch_config",
+		bytes.NewReader([]byte(`{"basis":"official","mode":"multiply","value":"0.8","scope":"all"}`)))
+	saveCtx.Request.Header.Set("Content-Type", "application/json")
+	saveCtx.Set("id", 1)
+	saveCtx.Set("role", int(common.RoleRootUser))
+	SaveChannelBatchPricingConfig(saveCtx)
+	require.Equal(t, http.StatusOK, saveRec.Code, saveRec.Body.String())
+
+	publishRec := httptest.NewRecorder()
+	publishCtx, _ := gin.CreateTestContext(publishRec)
+	publishCtx.Params = gin.Params{{Key: "id", Value: id}}
+	publishCtx.Request = httptest.NewRequest(
+		http.MethodPost, "/api/channel/draft/"+id+"/publish", bytes.NewReader([]byte(`{}`)))
+	PublishChannelDraft(publishCtx)
+	require.Equal(t, http.StatusOK, publishRec.Code, publishRec.Body.String())
+	var payload struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, common.Unmarshal(publishRec.Body.Bytes(), &payload))
+	require.True(t, payload.Success, payload.Message)
+
+	channel, err := model.GetChannelById(created.Data.ID, true)
+	require.NoError(t, err)
+	require.NotNil(t, channel)
+	var settings map[string]any
+	require.NoError(t, json.Unmarshal([]byte(channel.OtherSettings), &settings))
+	assert.NotContains(t, settings, "draft", "publish must clear the draft marker")
+	assert.Equal(t, "CHANNEL_SCOPED_ACTIVE", settings["pricing_mode"])
+	savedConfig, ok := settings[batchPricingConfigKey].(map[string]any)
+	require.True(t, ok, "the saved batch rule must survive publishing")
+	assert.Equal(t, "0.8", savedConfig["value"])
 }

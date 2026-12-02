@@ -27,6 +27,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+
+	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/relaykit/dto"
 )
 
 func round2DraftGovDB(t *testing.T) *gorm.DB {
@@ -129,4 +132,61 @@ func TestRound2DraftCleanupRemovesAbandonedDraft(t *testing.T) {
 	require.NoError(t, err)
 	assert.Positive(t, deleted)
 	assert.False(t, round2DraftStillExists(t, db, ch.Id))
+}
+
+// An activation payload is built from a channel snapshot taken before the
+// operator's last save, so it may only overwrite the settings it owns. Writing
+// the whole payload used to resurrect the draft marker a concurrent publish had
+// just cleared, and to erase the saved batch-pricing rule.
+func TestMergeActivationSettingsAppliesOnlyOwnedKeys(t *testing.T) {
+	merged := mergeActivationSettings(
+		`{"draft":false,"pricing_mode":"CHANNEL_SCOPED_PENDING","batch_pricing_config":{"value":"0.8"}}`,
+		`{"draft":true,"pricing_mode":"CHANNEL_SCOPED_ACTIVE","bailian_verification":{"generation":7,"status":"active"}}`,
+	)
+	var settings map[string]any
+	require.NoError(t, common.Unmarshal([]byte(merged), &settings))
+	assert.Equal(t, dto.ChannelPricingModeScopedActive, settings["pricing_mode"])
+	assert.Equal(t, false, settings["draft"], "activation must not resurrect the draft marker")
+	assert.Equal(t, map[string]any{"value": "0.8"}, settings["batch_pricing_config"])
+	require.NotNil(t, settings["bailian_verification"])
+}
+
+// Unparseable stored settings must not lose the activation payload.
+func TestMergeActivationSettingsFallsBackToIncoming(t *testing.T) {
+	incoming := `{"pricing_mode":"CHANNEL_SCOPED_ACTIVE"}`
+	assert.Equal(t, incoming, mergeActivationSettings(`{`, incoming))
+}
+
+// The draft marker may only be preserved while the channel is still pending.
+// Once it is enabled, re-applying a stale marker would make the live channel
+// unde-draftable and reusable as a create-wizard draft carrier.
+func TestPreserveDraftSettingIgnoresEnabledOrigin(t *testing.T) {
+	pending := &Channel{Status: common.ChannelStatusUnknown, OtherSettings: `{"draft":true}`}
+	target := &Channel{OtherSettings: `{"pricing_mode":"CHANNEL_SCOPED_PENDING"}`}
+	target.PreserveDraftSetting(pending, true)
+	assert.Contains(t, target.OtherSettings, `"draft":true`)
+
+	published := &Channel{Status: common.ChannelStatusEnabled, OtherSettings: `{"draft":true}`}
+	live := &Channel{OtherSettings: `{"pricing_mode":"CHANNEL_SCOPED_ACTIVE"}`}
+	live.PreserveDraftSetting(published, true)
+	assert.NotContains(t, live.OtherSettings, `"draft":true`,
+		"an enabled channel must not be turned back into a draft")
+}
+
+// Every settings writer parses the whole struct and re-marshals it, so a key
+// the struct does not model disappears from the row on an unrelated edit.
+// The batch-pricing rule is the only automatic sale-price authority and must
+// survive such a round-trip.
+func TestOtherSettingsRoundTripKeepsBatchPricingRule(t *testing.T) {
+	channel := Channel{OtherSettings: `{"pricing_mode":"CHANNEL_SCOPED_PENDING","batch_pricing_config":{"basis":"official","mode":"multiply","value":"0.8"}}`}
+	settings := channel.GetOtherSettings()
+	settings.PricingMode = dto.ChannelPricingModeScopedActive
+	channel.SetOtherSettings(settings)
+
+	var raw map[string]any
+	require.NoError(t, common.Unmarshal([]byte(channel.OtherSettings), &raw))
+	assert.Equal(t, dto.ChannelPricingModeScopedActive, raw["pricing_mode"])
+	assert.Equal(t, map[string]any{
+		"basis": "official", "mode": "multiply", "value": "0.8",
+	}, raw["batch_pricing_config"])
 }

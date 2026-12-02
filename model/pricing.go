@@ -83,6 +83,16 @@ type Pricing struct {
 	ChannelOfficialCreateCacheRatio float64 `json:"channel_official_create_cache_ratio,omitempty"`
 	ChannelOfficialModelPrice       float64 `json:"channel_official_model_price,omitempty"`
 	ChannelOfficialPerSecondUSD     float64 `json:"channel_official_per_second_usd,omitempty"`
+	// ChannelOfficial visual dimensions mirror PricingChannelPrice. They feed
+	// the top-level "all channels" card and overlayChannelOfficialPrices so the
+	// image-output/long-cache official price is never dropped at either scope.
+	ChannelOfficialImageRatio           *float64 `json:"channel_official_image_ratio,omitempty"`
+	ChannelOfficialImageOutputRatio     *float64 `json:"channel_official_image_output_ratio,omitempty"`
+	ChannelOfficialImageCacheRatio      *float64 `json:"channel_official_image_cache_ratio,omitempty"`
+	ChannelOfficialCreateCache1hRatio   *float64 `json:"channel_official_create_cache_1h_ratio,omitempty"`
+	ChannelOfficialCreateCache12hRatio  *float64 `json:"channel_official_create_cache_12h_ratio,omitempty"`
+	ChannelOfficialAudioRatio           *float64 `json:"channel_official_audio_ratio,omitempty"`
+	ChannelOfficialAudioCompletionRatio *float64 `json:"channel_official_audio_completion_ratio,omitempty"`
 	// ChannelOfficialTiers carries every official price tier of the selected
 	// channel (e.g. 720P/1080P). The plaza card renders each tier with its own
 	// amount and computes the markup against the matching tier, instead of
@@ -155,6 +165,18 @@ type PricingChannelPrice struct {
 	OfficialCreateCacheRatio float64 `json:"official_create_cache_ratio,omitempty"`
 	OfficialModelPrice       float64 `json:"official_model_price,omitempty"`
 	OfficialPerSecondUSD     float64 `json:"official_per_second_usd,omitempty"`
+	// Official*Ratio for the visual/long-cache dimensions priced by tiered
+	// expressions (img / img_o / img_cr, cc1h / cc12h, ai / ao). They are the
+	// per-1M-token amount divided by the tier's input amount, matching the
+	// preset ratio vocabulary consumed by officialTierVariablePriceUSD. A
+	// channel row only carries the dimensions its upstream actually prices.
+	OfficialImageRatio           *float64 `json:"official_image_ratio,omitempty"`
+	OfficialImageOutputRatio     *float64 `json:"official_image_output_ratio,omitempty"`
+	OfficialImageCacheRatio      *float64 `json:"official_image_cache_ratio,omitempty"`
+	OfficialCreateCache1hRatio   *float64 `json:"official_create_cache_1h_ratio,omitempty"`
+	OfficialCreateCache12hRatio  *float64 `json:"official_create_cache_12h_ratio,omitempty"`
+	OfficialAudioRatio           *float64 `json:"official_audio_ratio,omitempty"`
+	OfficialAudioCompletionRatio *float64 `json:"official_audio_completion_ratio,omitempty"`
 	// OfficialTiers carries every official price tier (e.g. 720P/1080P) so the
 	// plaza card can show each tier with its own amount and markup.
 	OfficialTiers        []PricingOfficialTier `json:"official_tiers,omitempty"`
@@ -465,6 +487,41 @@ func officialTierLabel(rangeName string) string {
 	return strings.TrimSpace(rangeName)
 }
 
+// officialExprTier matches one `tier("label", ... duration * <usd>)` branch of
+// an upstream tiered_expr. Uter Route per-second task models (e.g.
+// MiniMax-H3-Max) carry only a single `base` row in tiers[] while the real
+// per-resolution official prices live in billing_expr; lifting every branch
+// keeps each video tier's own official price instead of collapsing to one.
+var officialExprTier = regexp.MustCompile(
+	`tier\s*\(\s*"([^"]+)"\s*,\s*[^()]*?\bduration\b\s*\*\s*([0-9]+(?:\.[0-9]+)?)\s*\)`,
+)
+
+// officialTiersFromExpr extracts every labelled per-second price from an
+// upstream official billing_expr. Only positive finite literals are accepted
+// and duplicate labels keep the first occurrence, so a malformed or repeated
+// branch can never advertise a wrong official price (fail-closed).
+func officialTiersFromExpr(expr string) []PricingOfficialTier {
+	matches := officialExprTier.FindAllStringSubmatch(expr, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+	tiers := make([]PricingOfficialTier, 0, len(matches))
+	seen := make(map[string]bool, len(matches))
+	for _, match := range matches {
+		label := strings.TrimSpace(match[1])
+		if label == "" || seen[label] {
+			continue
+		}
+		usd, err := strconv.ParseFloat(match[2], 64)
+		if err != nil || math.IsInf(usd, 0) || math.IsNaN(usd) || usd <= 0 {
+			continue
+		}
+		seen[label] = true
+		tiers = append(tiers, PricingOfficialTier{Label: label, USD: usd})
+	}
+	return tiers
+}
+
 type channelOfficialView struct {
 	tier     *ChannelPricingTier
 	unit     string
@@ -530,6 +587,15 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 			Label: officialTierLabel(t.RangeName),
 			USD:   usd,
 		})
+	}
+	// Some upstream rows (Uter Route tiered_expr video models) publish only a
+	// single `base` row in tiers[] while the authoritative per-resolution
+	// official prices live in billing_expr. When the expression exposes more
+	// tiers than the row list, prefer the expression's complete list so the
+	// plaza shows every tier with its own official price and markup. The single
+	// base row is the default (last) tier and would otherwise drop the others.
+	if exprTiers := officialTiersFromExpr(view.BillingExpr); len(exprTiers) > len(official) {
+		official = exprTiers
 	}
 	return channelOfficialView{tier: &tier, unit: unit, official: official}, nil
 }
@@ -618,6 +684,31 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 			}
 		}
 		switch internal.Mode {
+		case ChannelPricingModeTieredTable:
+			// A tiered_table row stores one sale price per context range. The
+			// plaza card shows a single amount next to the official first-tier
+			// amount, so use the first (lowest) range as the comparable display
+			// basis. Billing still uses the complete table; only this view
+			// collapses it. Without this case the whole row was dropped by the
+			// default branch and the card fell back to the placeholder 37.5
+			// ratio (advertising $75/M and a bogus x400+ markup badge).
+			if len(internal.Tiers) == 0 {
+				continue
+			}
+			base := internal.Tiers[0]
+			if !moneyPositive(base.InputUSDPerMillion) || base.OutputUSDPerMillion == nil {
+				continue
+			}
+			candidate.quotaType = 0
+			candidate.inputUSD = base.InputUSDPerMillion.Float64()
+			candidate.modelRatio = candidate.inputUSD / 2
+			candidate.completionRatio = base.OutputUSDPerMillion.Float64() / candidate.inputUSD
+			if moneyPositive(base.CacheUSDPerMillion) && candidate.inputUSD > 0 {
+				candidate.cacheRatio = base.CacheUSDPerMillion.Float64() / candidate.inputUSD
+			}
+			if moneyPositive(base.CreateCacheUSDPerMillion) && candidate.inputUSD > 0 {
+				candidate.createCacheRatio = base.CreateCacheUSDPerMillion.Float64() / candidate.inputUSD
+			}
 		case ChannelPricingModePerMillionTokens:
 			if !moneyPositive(internal.InputUSDPerMillion) || internal.OutputUSDPerMillion == nil {
 				continue
@@ -913,6 +1004,18 @@ func channelPriceComparisonScope(price channelInternalPrice) string {
 	return scope
 }
 
+// officialRatioPtr converts one tier dimension's absolute USD amount into the
+// preset-style ratio (dimension USD / input USD) used by the plaza's
+// officialTierVariablePriceUSD. nil means the upstream never priced that
+// dimension, so the field is omitted rather than defaulted to another value.
+func officialRatioPtr(amount *Money, input float64) *float64 {
+	if !moneyPositive(amount) || input <= 0 {
+		return nil
+	}
+	ratio := amount.Float64() / input
+	return &ratio
+}
+
 // channelPriceDisplayView is the single display contract for one configured
 // channel price. Both the top-level "all channels" card and the channel-filtered
 // card are built from this function, so they can never disagree about the
@@ -989,6 +1092,17 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 				if tier.CreateCachePerMillionUSD != nil {
 					entry.OfficialCreateCacheRatio = tier.CreateCachePerMillionUSD.Float64() / input
 				}
+				// Visual/long-cache dimensions of a tiered expression must travel
+				// with the same channel basis as the token dimensions. Without
+				// these, the plaza shows a full Uter price but a "-" official
+				// price (and no discount badge) for img_o/cc1h/audio models.
+				entry.OfficialImageRatio = officialRatioPtr(tier.ImageInputPerMillionUSD, input)
+				entry.OfficialImageOutputRatio = officialRatioPtr(tier.ImageOutputPerMillionUSD, input)
+				entry.OfficialImageCacheRatio = officialRatioPtr(tier.ImageCachePerMillionUSD, input)
+				entry.OfficialCreateCache1hRatio = officialRatioPtr(tier.CreateCache1hPerMillionUSD, input)
+				entry.OfficialCreateCache12hRatio = officialRatioPtr(tier.CreateCache12hPerMillionUSD, input)
+				entry.OfficialAudioRatio = officialRatioPtr(tier.AudioInputPerMillionUSD, input)
+				entry.OfficialAudioCompletionRatio = officialRatioPtr(tier.AudioOutputPerMillionUSD, input)
 			}
 		}
 	}
@@ -1012,6 +1126,13 @@ func applyChannelPriceDisplay(pricing *Pricing, entry PricingChannelPrice) bool 
 	pricing.ChannelOfficialCreateCacheRatio = entry.OfficialCreateCacheRatio
 	pricing.ChannelOfficialModelPrice = entry.OfficialModelPrice
 	pricing.ChannelOfficialPerSecondUSD = entry.OfficialPerSecondUSD
+	pricing.ChannelOfficialImageRatio = entry.OfficialImageRatio
+	pricing.ChannelOfficialImageOutputRatio = entry.OfficialImageOutputRatio
+	pricing.ChannelOfficialImageCacheRatio = entry.OfficialImageCacheRatio
+	pricing.ChannelOfficialCreateCache1hRatio = entry.OfficialCreateCache1hRatio
+	pricing.ChannelOfficialCreateCache12hRatio = entry.OfficialCreateCache12hRatio
+	pricing.ChannelOfficialAudioRatio = entry.OfficialAudioRatio
+	pricing.ChannelOfficialAudioCompletionRatio = entry.OfficialAudioCompletionRatio
 	pricing.ChannelOfficialTiers = entry.OfficialTiers
 
 	if entry.QuotaType < 0 {

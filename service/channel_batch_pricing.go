@@ -1338,6 +1338,25 @@ func scaleBatchExpression(expr string, factor float64) (string, bool) {
 	return scaleBillingExprByFactor(expr, factor)
 }
 
+// officialTaskExprFromComponents rebuilds the executable expression of a
+// per-second (video) or per-image (image) quote from the raw official price
+// components. Deriving it from the official amounts instead of scaling the
+// current sale expression keeps the basis exact and idempotent, and it keeps the
+// usage dimensions (seconds/resolution, image_count) that a flat amount loses.
+func officialTaskExprFromComponents(official model.ChannelOfficialPricing) (string, bool) {
+	if len(official.ComponentPrices) == 0 {
+		return "", false
+	}
+	expr := bailianVideoTaskExpression(official.ComponentPrices)
+	if expr == "" {
+		expr = bailianImageTaskExpression(official.ComponentPrices)
+	}
+	if expr == "" || !NormalizeUpstreamExpression(expr).Executable {
+		return "", false
+	}
+	return expr, true
+}
+
 // officialBasisExprFromAutoDerivedSale rebuilds a multi-tier official price as
 // an executable expression from the authoritative official component prices.
 // It is only used when the current sale price is an auto-derived tiered_expr:
@@ -1356,15 +1375,10 @@ func officialBasisExprFromAutoDerivedSale(row model.ChannelModelPricing) (string
 		return "", false
 	}
 	var official model.ChannelOfficialPricing
-	if err := common.UnmarshalJsonStr(row.NormalizedPricing, &official); err != nil ||
-		len(official.ComponentPrices) == 0 {
+	if err := common.UnmarshalJsonStr(row.NormalizedPricing, &official); err != nil {
 		return "", false
 	}
-	expr := bailianVideoTaskExpression(official.ComponentPrices)
-	if expr == "" || !NormalizeUpstreamExpression(expr).Executable {
-		return "", false
-	}
-	return expr, true
+	return officialTaskExprFromComponents(official)
 }
 
 func resolveBatchBasePrice(row model.ChannelModelPricing, basis string) (batchBasePrice, string) {
@@ -1435,7 +1449,18 @@ func resolveBatchBasePriceWithReferences(
 			}
 			return batchBasePrice{}, "multiple official price tiers require review"
 		}
-		return batchBaseFromTier(official.Tiers[0])
+		base, reason := batchBaseFromTier(official.Tiers[0])
+		if reason == "" {
+			return base, ""
+		}
+		// A per-image quote keeps its amount in price components instead of a
+		// scalar tier field, so the tier looks empty here and the model has no
+		// sale price yet. Rebuild that quote as an expression rather than leaving
+		// the model on an unscaled official price.
+		if expr, ok := officialTaskExprFromComponents(official); ok {
+			return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
+		}
+		return batchBasePrice{}, reason
 	}
 	// A model priced by an executable upstream rule (image/audio/cache
 	// dimensions) cannot be flattened to a single amount without losing those

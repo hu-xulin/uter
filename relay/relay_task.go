@@ -324,6 +324,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		info.ChannelPricingPurchaseVerified = channelPricing.Pricing.PurchaseVerified
 		info.ChannelPricingPurchaseSource = channelPricing.Pricing.PurchaseSource
 		info.ChannelPricingPurchaseVersion = channelPricing.Pricing.PurchaseVersion
+		info.ChannelPricingPurchaseContract = channelPricing.Pricing.PurchaseContract
 		info.ChannelPricingCurrency = channelPricing.Pricing.Currency
 		info.ChannelPricingFXRate = channelPricing.Pricing.FXRate
 		info.ChannelPricingVersion = channelPricing.Pricing.Version
@@ -379,6 +380,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		info.ChannelPricingPurchaseVerified = channelPricing.Pricing.PurchaseVerified
 		info.ChannelPricingPurchaseSource = channelPricing.Pricing.PurchaseSource
 		info.ChannelPricingPurchaseVersion = channelPricing.Pricing.PurchaseVersion
+		info.ChannelPricingPurchaseContract = channelPricing.Pricing.PurchaseContract
 		info.ChannelPricingCurrency = channelPricing.Pricing.Currency
 		info.ChannelPricingFXRate = channelPricing.Pricing.FXRate
 		info.ChannelPricingVersion = channelPricing.Pricing.Version
@@ -433,6 +435,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		info.ChannelPricingPurchaseVerified = channelPricing.Pricing.PurchaseVerified
 		info.ChannelPricingPurchaseSource = channelPricing.Pricing.PurchaseSource
 		info.ChannelPricingPurchaseVersion = channelPricing.Pricing.PurchaseVersion
+		info.ChannelPricingPurchaseContract = channelPricing.Pricing.PurchaseContract
 		info.ChannelPricingCurrency = channelPricing.Pricing.Currency
 		info.ChannelPricingFXRate = channelPricing.Pricing.FXRate
 		info.ChannelPricingVersion = channelPricing.Pricing.Version
@@ -751,6 +754,7 @@ func tryRealtimeFetch(task *model.Task, isOpenAIVideoAPI bool) []byte {
 		baseURL = channelModel.GetBaseURL()
 	}
 	proxy := channelModel.GetSetting().Proxy
+	key := service.TaskPollKey(channelModel, &task.PrivateData)
 	adaptor := GetTaskAdaptor(constant.TaskPlatform(strconv.Itoa(channelModel.Type)))
 	if adaptor == nil {
 		return nil
@@ -759,12 +763,12 @@ func tryRealtimeFetch(task *model.Task, isOpenAIVideoAPI bool) []byte {
 		ChannelType:     channelModel.Type,
 		ChannelId:       channelModel.Id,
 		ChannelBaseUrl:  baseURL,
-		ApiKey:          channelModel.Key,
+		ApiKey:          key,
 		ChannelSetting:  channelModel.GetSetting(),
 		HeadersOverride: channelModel.GetHeaderOverride(),
 	}})
 
-	resp, err := adaptor.FetchTask(baseURL, channelModel.Key, task, proxy)
+	resp, err := adaptor.FetchTask(baseURL, key, task, proxy)
 	if err != nil || resp == nil {
 		return nil
 	}

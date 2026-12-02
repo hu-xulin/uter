@@ -687,6 +687,36 @@ func ActivateVerifiedBailianChannel(channelID int, settings string, guard Channe
 	return activateVerifiedChannel(channelID, settings, &guard)
 }
 
+// activationSettingsKeys are the settings the verification pipeline owns: the
+// pricing contract and the verification envelope it just produced. An activation
+// payload is built from a channel snapshot taken before the operator's last
+// save, so only these keys are applied onto the stored JSON. Replacing the whole
+// column would roll back a concurrent publish (its draft marker and pricing
+// mode) and would drop settings nobody here owns, such as the saved batch-pricing
+// rule.
+var activationSettingsKeys = []string{"pricing_mode", "bailian_verification"}
+
+func mergeActivationSettings(stored string, incoming string) string {
+	var base map[string]any
+	if err := common.Unmarshal([]byte(stored), &base); err != nil || base == nil {
+		return incoming
+	}
+	var patch map[string]any
+	if err := common.Unmarshal([]byte(incoming), &patch); err != nil {
+		return incoming
+	}
+	for _, key := range activationSettingsKeys {
+		if value, ok := patch[key]; ok {
+			base[key] = value
+		}
+	}
+	merged, err := common.Marshal(base)
+	if err != nil {
+		return incoming
+	}
+	return string(merged)
+}
+
 func activateVerifiedChannel(channelID int, settings string, guard *ChannelActivationGuard) error {
 	if channelID <= 0 {
 		return fmt.Errorf("channel id is required")
@@ -739,6 +769,11 @@ func activateVerifiedChannel(channelID int, settings string, guard *ChannelActiv
 	}
 	updates := map[string]any{"status": common.ChannelStatusEnabled}
 	if strings.TrimSpace(settings) != "" {
+		// The row was just read under a write lock, so it is authoritative for
+		// everything except the two keys this activation owns. Writing the caller's
+		// whole payload would roll back a concurrent publish or a rule saved while
+		// verification was in flight.
+		settings = mergeActivationSettings(channel.OtherSettings, settings)
 		updates["settings"] = settings
 	}
 	if err := tx.Model(&Channel{}).Where("id = ?", channelID).Updates(updates).Error; err != nil {
@@ -1516,7 +1551,16 @@ func (channel *Channel) SetOtherSettings(setting dto.ChannelOtherSettings) {
 // marker; otherwise the final save would make the following publish fail with
 // "Only draft channels can be published".
 func (channel *Channel) PreserveDraftSetting(origin *Channel, settingsProvided bool) {
-	if !settingsProvided || origin == nil || !origin.GetOtherSettings().Draft {
+	if origin == nil {
+		return
+	}
+	// An enabled channel is not a draft, even when an asynchronous settings
+	// write left the marker behind. Re-applying it would make the live channel
+	// permanently unde-draftable here and eligible for reuse as a draft carrier.
+	if origin.Status != common.ChannelStatusUnknown {
+		return
+	}
+	if !settingsProvided || !origin.GetOtherSettings().Draft {
 		return
 	}
 	settings := channel.GetOtherSettings()

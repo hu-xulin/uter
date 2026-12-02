@@ -31,6 +31,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/service"
@@ -450,6 +451,63 @@ func TestUpdateDraftChannelAppliesSelectedKeyMode(t *testing.T) {
 	assert.False(t, channel.ChannelInfo.IsMultiKey)
 	assert.Zero(t, channel.ChannelInfo.MultiKeySize)
 	assert.Equal(t, "key-a", channel.Key)
+
+	// The heartbeat must survive the settings snapshot the update writes; a
+	// draft written to a column the struct does not use leaves it stale, and
+	// cleanup would then date the draft from its creation time.
+	require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", created.Data.ID).
+		Update("settings", `{"draft":true,"draft_last_active_at":1}`).Error)
+	recorder = update(`{"id":` + strconv.Itoa(created.Data.ID) + `,"name":"heartbeat draft"}`)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	channel, err = model.GetChannelById(created.Data.ID, true)
+	require.NoError(t, err)
+	assert.True(t, channel.GetOtherSettings().Draft)
+	assert.Greater(t, channel.GetOtherSettings().DraftLastActiveAt, time.Now().Add(-time.Minute).Unix())
+}
+
+// A published channel is the common case for the extra upstream keys an
+// operator saves after go-live (the Uter Route credential slot holds three).
+// Channel.Update recalculates MultiKeySize only when IsMultiKey is already set,
+// so without re-applying the add mode on update the keys stay stored
+// newline-joined behind a single-key flag and every request sends them as one
+// malformed Authorization header.
+func TestUpdatePublishedChannelAppliesSelectedKeyMode(t *testing.T) {
+	setupModelListControllerTestDB(t)
+
+	channel := model.Channel{
+		Type: constant.ChannelTypeUterRoute, Name: "published key mode",
+		Key: "key-a", BaseURL: ptrStr("https://dreamrouter.ai"), Group: "default",
+		Status: common.ChannelStatusEnabled, Models: "m-a",
+	}
+	require.NoError(t, model.DB.Create(&channel).Error)
+	require.False(t, channel.ChannelInfo.IsMultiKey)
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Set("id", 1)
+	ctx.Set("role", int(common.RoleRootUser))
+	ctx.Request = httptest.NewRequest(
+		http.MethodPut,
+		"/api/channel/",
+		bytes.NewBufferString(`{"id":`+strconv.Itoa(channel.Id)+
+			`,"key":"key-a\nkey-b\nkey-c","mode":"multi_to_single","multi_key_mode":"polling"}`),
+	)
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	UpdateChannel(ctx)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	var response struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success, response.Message)
+
+	stored, err := model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	assert.True(t, stored.ChannelInfo.IsMultiKey)
+	assert.Equal(t, 3, stored.ChannelInfo.MultiKeySize)
+	assert.Equal(t, "polling", string(stored.ChannelInfo.MultiKeyMode))
+	assert.Equal(t, []string{"key-a", "key-b", "key-c"}, stored.GetKeys())
 }
 
 // Abandoned drafts used to be hidden from the management list by a hard

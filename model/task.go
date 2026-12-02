@@ -320,10 +320,12 @@ func InitTask(platform constant.TaskPlatform, relayInfo *commonRelay.RelayInfo) 
 	properties := Properties{}
 	privateData := TaskPrivateData{}
 	if relayInfo != nil && relayInfo.ChannelMeta != nil {
-		// An Uter relay gateway may rotate between several gateway tokens, so the
-		// task keeps the key that submitted it and polls with the same identity.
+		// A gateway that rotates between several keys, or a multi-key channel whose
+		// column holds one credential per line, must poll with the very line that
+		// submitted the task — otherwise the identity behind the task is unknown.
 		if relayInfo.ChannelMeta.ChannelType == constant.ChannelTypeGemini ||
 			relayInfo.ChannelMeta.ChannelType == constant.ChannelTypeVertexAi ||
+			relayInfo.ChannelMeta.ChannelIsMultiKey ||
 			constant.IsUterRelayProtocolChannelType(relayInfo.ChannelMeta.ChannelType) {
 			privateData.Key = relayInfo.ChannelMeta.ApiKey
 		}

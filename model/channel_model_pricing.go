@@ -574,7 +574,113 @@ func channelPurchasePrimaryUSD(raw string) *float64 {
 		value := quote.PerUnitUSD.Float64()
 		return &value
 	}
-	return nil
+	// A per-image or per-second quote stores its amount in price components, so the
+	// tier carries no scalar field. One component states the channel price
+	// unambiguously; several different amounts stay unattributed rather than
+	// silently picking a resolution.
+	var primary *float64
+	for _, component := range quote.RawComponents {
+		if !component.NormalizedUSD.Decimal().IsPositive() {
+			continue
+		}
+		value := component.NormalizedUSD.Float64()
+		if primary != nil && *primary != value {
+			return nil
+		}
+		primary = &value
+	}
+	return primary
+}
+
+// isTokenPricingUnit reports the two spellings a per-million-token quote uses:
+// the billing mode and the unit label upstream catalogs publish.
+func isTokenPricingUnit(unit string) bool {
+	unit = strings.TrimSpace(unit)
+	return unit == "" || unit == ChannelPricingModePerMillionTokens || unit == "per_1m_tokens"
+}
+
+// channelPurchaseEstimateCost reduces a token-model channel quote to a
+// per-dimension cost estimate. Settlement needs every metered dimension: a
+// snapshot that only carries the primary input number books no cost for the
+// output tokens the same request consumed, so the recorded procurement cost is
+// systematically understated. The estimate is never marked verified and an
+// operator-confirmed contract (SetChannelPurchaseCostFor) always takes
+// precedence — this only describes what the upstream published.
+func channelPurchaseEstimateCost(raw string) *ChannelPurchaseCost {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var view ChannelOfficialPricing
+	if err := common.UnmarshalJsonStr(raw, &view); err != nil {
+		return nil
+	}
+	// An expression quote can only be priced by re-running the upstream rule,
+	// which is what a stored contract is for; it keeps the primary-quote
+	// fallback instead of being guessed from display scalars.
+	if view.BillingMode == ChannelPricingModeTieredExpr || strings.TrimSpace(view.BillingExpr) != "" {
+		return nil
+	}
+	bands := view.ChannelPriceTiers
+	if len(bands) == 0 && view.ChannelPrice != nil {
+		bands = []ChannelPricingTier{*view.ChannelPrice}
+	}
+	// Only token-unit quotes reduce to the per-dimension cost shape. A per-image
+	// or per-second quote publishes one amount for the whole request, which the
+	// primary-quote fallback already prices exactly.
+	if !isTokenPricingUnit(view.Unit) || len(bands) == 0 {
+		return nil
+	}
+	for _, band := range bands {
+		if !isTokenPricingUnit(band.Unit) {
+			return nil
+		}
+	}
+	if !moneyPositive(bands[0].InputPerMillionUSD) {
+		return nil
+	}
+	pricing := ChannelInternalPricing{
+		Mode:  ChannelPricingModePerMillionTokens,
+		Tiers: make([]ChannelInternalPricingTier, 0, len(bands)),
+		Note:  "estimated from the upstream channel quote, not a confirmed contract",
+	}
+	for _, band := range bands {
+		pricing.Tiers = append(pricing.Tiers, ChannelInternalPricingTier{
+			RangeName:                             band.RangeName,
+			TimeBand:                              band.TimeBand,
+			MinInputTokens:                        band.MinInputTokens,
+			MaxInputTokens:                        band.MaxInputTokens,
+			InputUSDPerMillion:                    band.InputPerMillionUSD,
+			OutputUSDPerMillion:                   band.OutputPerMillionUSD,
+			CacheUSDPerMillion:                    band.CachePerMillionUSD,
+			CreateCacheUSDPerMillion:              band.CreateCachePerMillionUSD,
+			AudioInputUSDPerMillion:               band.AudioInputPerMillionUSD,
+			AudioOutputUSDPerMillion:              band.AudioOutputPerMillionUSD,
+			ImageInputUSDPerMillion:               band.ImageInputPerMillionUSD,
+			ThinkingInputUSDPerMillion:            band.ThinkingInputPerMillionUSD,
+			ThinkingOutputUSDPerMillion:           band.ThinkingOutputPerMillionUSD,
+			ThinkingCacheUSDPerMillion:            band.ThinkingCachePerMillionUSD,
+			ThinkingCreateCacheUSDPerMillion:      band.ThinkingCreateCachePerMillionUSD,
+			ThinkingImageInputUSDPerMillion:       band.ThinkingImageInputPerMillionUSD,
+			MultiInputOutputUSDPerMillion:         band.MultiInputOutputPerMillionUSD,
+			ThinkingMultiInputOutputUSDPerMillion: band.ThinkingMultiInputOutputPerMillionUSD,
+			PerUnitUSD:                            band.PerUnitUSD,
+			Unit:                                  band.Unit,
+		})
+	}
+	first := pricing.Tiers[0]
+	pricing.InputUSDPerMillion = first.InputUSDPerMillion
+	pricing.OutputUSDPerMillion = first.OutputUSDPerMillion
+	pricing.CacheUSDPerMillion = first.CacheUSDPerMillion
+	pricing.CreateCacheUSDPerMillion = first.CreateCacheUSDPerMillion
+	if err := validatePurchaseCost(&pricing); err != nil {
+		return nil
+	}
+	return &ChannelPurchaseCost{
+		Pricing:   pricing,
+		Verified:  false,
+		Source:    view.Source,
+		UpdatedAt: view.FetchedAt,
+	}
 }
 
 func normalizePricingIdentity(identity ChannelPricingIdentity) ChannelPricingIdentity {
@@ -2022,6 +2128,14 @@ func loadChannelPricingFor(identity ChannelPricingIdentity) (*ChannelBillingPric
 				pricing.PurchaseSource = cost.Source
 				pricing.PurchaseVersion = fmt.Sprintf("%x", sha256.Sum256([]byte(strings.TrimSpace(row.PurchasePricing))))
 				pricing.PurchaseContract = strings.TrimSpace(row.PurchasePricing)
+			} else if estimate := channelPurchaseEstimateCost(row.NormalizedPricing); estimate != nil {
+				// Without a contract the channel quote is the only cost evidence
+				// there is. Freeze it per dimension so settlement prices output and
+				// cache usage too; PurchaseVersion and PurchaseVerified stay empty
+				// and false, which is what marks this row as an estimate.
+				if encoded, err := common.Marshal(estimate); err == nil {
+					pricing.PurchaseContract = string(encoded)
+				}
 			}
 			if strings.TrimSpace(row.NormalizedPricing) != "" {
 				var view ChannelOfficialPricing

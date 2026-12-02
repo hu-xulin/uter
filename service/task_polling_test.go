@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -1179,4 +1180,24 @@ func TestRunTaskPollingOnceFailsNullUpstreamTaskWithoutAdapter(t *testing.T) {
 	assert.Equal(t, initialQuota+preConsumed, getUserQuota(t, userID))
 	assert.Equal(t, tokenRemain+preConsumed, getTokenRemainQuota(t, tokenID))
 	t.Logf("null-upstream refund result: task=%s status=%s quota=%d billing_state=%s billing_error=%q retries=%d", persisted.TaskID, persisted.Status, persisted.Quota, persisted.BillingState, persisted.BillingLastError, persisted.BillingRetryCount)
+}
+
+func TestTaskPollKeySendsOneCredentialLine(t *testing.T) {
+	multi := &model.Channel{Key: "sk-a\nsk-b\nsk-c"}
+	multi.ChannelInfo = model.ChannelInfo{IsMultiKey: true, MultiKeyMode: constant.MultiKeyModePolling}
+	static := &model.Channel{Key: "sk-static"}
+
+	submitInfo := &relaycommon.RelayInfo{
+		ChannelMeta: &relaycommon.ChannelMeta{
+			ChannelType:       constant.ChannelTypeAli,
+			ChannelIsMultiKey: true,
+			ApiKey:            "sk-b",
+		},
+		TaskRelayInfo: &relaycommon.TaskRelayInfo{PublicTaskID: "task_poll_key"},
+	}
+	task := model.InitTask(constant.TaskPlatform(strconv.Itoa(constant.ChannelTypeAli)), submitInfo)
+
+	assert.Equal(t, "sk-a", TaskPollKey(multi, nil), "the whole multi-key column is never a credential")
+	assert.Equal(t, "sk-b", TaskPollKey(multi, &task.PrivateData), "the poll must reuse the line that submitted the task")
+	assert.Equal(t, "sk-static", TaskPollKey(static, nil))
 }

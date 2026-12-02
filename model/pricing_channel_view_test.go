@@ -43,7 +43,10 @@ func TestPricingChannelViewsShareOnePriceContract(t *testing.T) {
 		Source:      "uterroute-discount",
 	})
 	require.NoError(t, err)
-	normalized := `{"currency":"USD","unit":"expression","tiers":[{"range_name":"base","input_per_million_usd":10,"output_per_million_usd":50,"cache_per_million_usd":1,"create_cache_per_million_usd":12.5,"unit":"per_1m_token"}]}`
+	// image_output_per_million_usd exercises the visual-dimension official
+	// price that tiered image models (gemini-nano-banana / 3.1-flash-image)
+	// publish. It must reach the channel entry as a preset-style ratio.
+	normalized := `{"currency":"USD","unit":"expression","tiers":[{"range_name":"base","input_per_million_usd":10,"output_per_million_usd":50,"cache_per_million_usd":1,"create_cache_per_million_usd":12.5,"image_output_per_million_usd":250,"unit":"per_1m_token"}]}`
 	require.NoError(t, DB.Create(&ChannelModelPricing{
 		ChannelId:         1234,
 		Provider:          "uterroute",
@@ -122,6 +125,12 @@ func TestPricingChannelViewsShareOnePriceContract(t *testing.T) {
 	assert.Equal(t, 0.1, entry.OfficialCacheRatio)
 	assert.Equal(t, 1.25, expression.ChannelOfficialCreateCacheRatio)
 	assert.Equal(t, 1.25, entry.OfficialCreateCacheRatio)
+	// Visual-dimension official ratio must travel the same GetPricing() path so
+	// the plaza can show an official image-output price and a discount badge.
+	require.NotNil(t, entry.OfficialImageOutputRatio)
+	assert.InDelta(t, 25.0, *entry.OfficialImageOutputRatio, 1e-12, "250 / 10")
+	require.NotNil(t, expression.ChannelOfficialImageOutputRatio)
+	assert.InDelta(t, 25.0, *expression.ChannelOfficialImageOutputRatio, 1e-12)
 
 	token := byName["token-model"]
 	tokenEntry, ok := token.ChannelPrices["优特精选"]
@@ -290,6 +299,48 @@ func TestChannelPricingOfficialViewIgnoresChannelPriceTiers(t *testing.T) {
 	assert.Empty(t, view.unit)
 }
 
+// Regression: Uter Route per-second task models (e.g. MiniMax-H3-Max) publish
+// the authoritative official price as a tiered_expr with one price per video
+// resolution, but only carry a single `base` row in tiers[]. The base row is
+// the default (768p) tier, so reading tiers[] alone drops the 480p official
+// price and the card shows one official tier against two sale tiers — producing
+// a misleading single "-40%" instead of a per-tier comparison. The full tier
+// list must be lifted from billing_expr so every tier keeps its own official
+// price and markup.
+func TestChannelPricingOfficialViewLiftsTiersFromBillingExpr(t *testing.T) {
+	raw := `{"currency":"USD","unit":"expression","price_kind":"BILLING_EXPRESSION",` +
+		`"tiers":[{"range_name":"base","per_unit_usd":0.0746268657,"unit":"per_second"}],` +
+		`"billing_mode":"tiered_expr",` +
+		`"billing_expr":"has(lower(param(\"metadata.parameters.resolution\")), \"480\") || has(lower(param(\"metadata.resolution\")), \"480\") || has(lower(param(\"size\")), \"480\") ? tier(\"480p\", duration * 0.0492537313) : tier(\"768p\", duration * 0.0746268657)",` +
+		`"source":"uterroute-expression"}`
+	view, err := channelPricingOfficialView(raw)
+	require.NoError(t, err)
+	require.Len(t, view.official, 2, "both official tiers must be lifted from billing_expr")
+	assert.Equal(t, "480p", view.official[0].Label)
+	assert.InDelta(t, 0.0492537313, view.official[0].USD, 1e-9)
+	assert.Equal(t, "768p", view.official[1].Label)
+	assert.InDelta(t, 0.0746268657, view.official[1].USD, 1e-9)
+}
+
+// An expression with a single tier must not fabricate extra tiers, and a
+// non-positive / unparseable coefficient must be rejected (fail-closed) so a
+// malformed upstream rule never advertises a wrong official price.
+func TestChannelPricingOfficialViewBillingExprTiersFailClosed(t *testing.T) {
+	raw := `{"currency":"USD","unit":"expression","tiers":[{"range_name":"base","per_unit_usd":0.1,"unit":"per_second"}],` +
+		`"billing_expr":"tier(\"only\", duration * 0.1)", "source":"x"}`
+	view, err := channelPricingOfficialView(raw)
+	require.NoError(t, err)
+	assert.Len(t, view.official, 1, "a single-tier expression keeps one tier")
+
+	badRaw := `{"currency":"USD","unit":"expression","tiers":[{"range_name":"base","per_unit_usd":0.1,"unit":"per_second"}],` +
+		`"billing_expr":"tier(\"a\", duration * 0.2) : tier(\"b\", duration * -1)", "source":"x"}`
+	badView, err := channelPricingOfficialView(badRaw)
+	require.NoError(t, err)
+	for _, tier := range badView.official {
+		assert.Greater(t, tier.USD, 0.0, "non-positive coefficients must be dropped")
+	}
+}
+
 // Regression: Bailian multi-tier per-second models (e.g. happyhorse-1.0-i2v)
 // store the converted official amount in raw_components[].normalized_usd, not
 // in tier.per_unit_usd. Without lifting that value the plaza falls back to an
@@ -325,4 +376,77 @@ func TestChannelPriceDisplayViewLiftsNormalizedUSDFromRawComponents(t *testing.T
 	assert.InDelta(t, 0.13513513513513514, entry.OfficialTiers[0].USD, 1e-12)
 	assert.Equal(t, "1080P", entry.OfficialTiers[1].Label)
 	assert.InDelta(t, 0.24024024024024024, entry.OfficialTiers[1].USD, 1e-12)
+}
+
+// TestChannelPriceDisplayViewKeepsVisualOfficialRatios locks the image-output
+// official-price chain for tiered-expression image models (gemini-nano-banana,
+// gemini-3.1-flash-image). The normalized_pricing tier publishes every absolute
+// USD dimension; the display view must convert each visual/long-cache dimension
+// into the preset-style ratio (dimension / input) so the plaza can reconstruct
+// the official price and render a discount badge. Before the fix only the token
+// dimensions were carried, so the card showed "$15 / -" with no -50% badge.
+func TestChannelPriceDisplayViewKeepsVisualOfficialRatios(t *testing.T) {
+	cases := []struct {
+		name           string
+		normalized     string
+		wantImageOut   float64
+		wantCreate1h   float64
+		wantAudioOut   float64
+		nilImageOutput bool
+	}{
+		{
+			name: "gemini-nano-banana-2.1",
+			normalized: `{"currency":"USD","unit":"expression","tiers":[{"range_name":"base",` +
+				`"input_per_million_usd":1.5,"output_per_million_usd":7.5,` +
+				`"image_output_per_million_usd":30,"unit":"per_1m_token"}]}`,
+			wantImageOut: 20, // 30 / 1.5
+		},
+		{
+			name: "gemini-3.1-flash-image",
+			normalized: `{"currency":"USD","unit":"expression","tiers":[{"range_name":"base",` +
+				`"input_per_million_usd":0.5,"output_per_million_usd":0.75,` +
+				`"cache_per_million_usd":0.5,"create_cache_per_million_usd":0.75,` +
+				`"create_cache_1h_per_million_usd":1.5,` +
+				`"image_output_per_million_usd":120,` +
+				`"audio_input_per_million_usd":0.25,"audio_output_per_million_usd":0.5,` +
+				`"unit":"per_1m_token"}]}`,
+			wantImageOut: 240, // 120 / 0.5
+			wantCreate1h: 3,   // 1.5 / 0.5
+			wantAudioOut: 1,   // 0.5 / 0.5
+		},
+		{
+			name: "unpriced dimension stays nil",
+			normalized: `{"currency":"USD","unit":"expression","tiers":[{"range_name":"base",` +
+				`"input_per_million_usd":2,"output_per_million_usd":8,"unit":"per_1m_token"}]}`,
+			nilImageOutput: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			view, err := channelPricingOfficialView(tc.normalized)
+			require.NoError(t, err)
+			entry := channelPriceDisplayView("优特-精选", channelInternalPrice{
+				quotaType:     0,
+				officialTier:  view.tier,
+				officialUnit:  view.unit,
+				officialTiers: view.official,
+			})
+			if tc.nilImageOutput {
+				assert.Nil(t, entry.OfficialImageOutputRatio,
+					"a dimension the upstream never priced must stay nil, not fall back")
+				return
+			}
+			require.NotNil(t, entry.OfficialImageOutputRatio)
+			assert.InDelta(t, tc.wantImageOut, *entry.OfficialImageOutputRatio, 1e-12)
+			if tc.wantCreate1h > 0 {
+				require.NotNil(t, entry.OfficialCreateCache1hRatio)
+				assert.InDelta(t, tc.wantCreate1h, *entry.OfficialCreateCache1hRatio, 1e-12)
+			}
+			if tc.wantAudioOut > 0 {
+				require.NotNil(t, entry.OfficialAudioCompletionRatio)
+				assert.InDelta(t, tc.wantAudioOut, *entry.OfficialAudioCompletionRatio, 1e-12)
+			}
+		})
+	}
 }

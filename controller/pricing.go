@@ -3,6 +3,7 @@ package controller
 import (
 	"github.com/uter-ai/uter/i18n"
 	"maps"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -350,17 +351,29 @@ func mergeOfficialPriceSourcesForSource(
 // "catalogue wins over channel" rule can be tested without a live snapshot.
 func mergeOfficialPriceSources(catalogue, channel, fallback map[string]map[string]float64) map[string]map[string]float64 {
 	merged := make(map[string]map[string]float64, len(catalogue)+len(channel)+len(fallback))
-	for modelName, ratios := range catalogue {
-		merged[modelName] = ratios
-	}
-	for modelName, ratios := range channel {
-		if _, ok := merged[modelName]; !ok {
-			merged[modelName] = ratios
-		}
-	}
-	for modelName, ratios := range fallback {
-		if _, ok := merged[modelName]; !ok {
-			merged[modelName] = ratios
+	// Official sources have complementary coverage by DIMENSION, not just by
+	// model name. models.dev may resolve gemini-4-neon's input/output/cache
+	// while carrying no audio price, and the sibling local official preset
+	// (synced from the admin pricing tables) holds audio_ratio. Skipping the
+	// whole lower-priority source as soon as the model name exists silently
+	// dropped those dimensions, so the plaza showed a "-" official price for
+	// audio/image/long-cache columns. Fill only genuinely undefined dimensions
+	// and never overwrite a value already resolved by a higher-priority source.
+	// Clone each entry before writing: these maps come from the shared preset
+	// cache, and mutating them would graft one preset's dimensions into another
+	// and corrupt concurrent requests.
+	for _, source := range []map[string]map[string]float64{catalogue, channel, fallback} {
+		for modelName, ratios := range source {
+			entry, exists := merged[modelName]
+			if !exists {
+				entry = make(map[string]float64, len(ratios))
+				merged[modelName] = entry
+			}
+			for key, value := range ratios {
+				if _, defined := entry[key]; !defined {
+					entry[key] = value
+				}
+			}
 		}
 	}
 	return merged
@@ -382,7 +395,17 @@ func overlayChannelOfficialPrices(
 		if item.ChannelPriceName == "" {
 			continue
 		}
+		// The channel basis is last-resort for the INPUT basis: a
+		// catalogue-resolved entry keeps its own model_ratio/completion_ratio.
+		// Presets frequently carry only input/output while the channel row's
+		// normalized_pricing holds the authoritative cache price for the same
+		// model (e.g. glm-5.3 / glm-5.2). When both sources describe the same
+		// input basis within rounding tolerance, publish only the dimensions
+		// the preset omitted. If the inputs disagree, never graft a
+		// channel-relative ratio onto another basis (fail-closed), which keeps
+		// the "catalogue wins" priority regression behaviour intact.
 		if existing, ok := official[item.ModelName]; ok && len(existing) > 0 {
+			official[item.ModelName] = fillMissingOfficialDimensionsFromChannel(existing, item)
 			continue
 		}
 		entry := map[string]float64{}
@@ -402,12 +425,90 @@ func overlayChannelOfficialPrices(
 			if item.ChannelOfficialCreateCacheRatio > 0 {
 				entry["create_cache_ratio"] = item.ChannelOfficialCreateCacheRatio
 			}
-		default:
+			// Visual/long-cache/audio dimensions share this channel's input
+			// basis (model_ratio), so they are safe to publish alongside it.
+			// The preset catalogues never carry them; without them a model whose
+			// only official source is the channel showed a full Uter price but
+			// a "-" official price and no discount badge for img_o/cc1h/audio.
+			addOfficialRatioFill(entry, "image_ratio", item.ChannelOfficialImageRatio)
+			addOfficialRatioFill(entry, "image_output_ratio", item.ChannelOfficialImageOutputRatio)
+			addOfficialRatioFill(entry, "image_cache_ratio", item.ChannelOfficialImageCacheRatio)
+			addOfficialRatioFill(entry, "create_cache_1h_ratio", item.ChannelOfficialCreateCache1hRatio)
+			addOfficialRatioFill(entry, "create_cache_12h_ratio", item.ChannelOfficialCreateCache12hRatio)
+			addOfficialRatioFill(entry, "audio_ratio", item.ChannelOfficialAudioRatio)
+			addOfficialRatioFill(entry, "audio_completion_ratio", item.ChannelOfficialAudioCompletionRatio)
+		}
+		if len(entry) == 0 {
 			continue
 		}
 		official[item.ModelName] = entry
 	}
 	return official
+}
+
+// officialBasisWithinTolerance reports whether a resolved official entry and a
+// channel row describe the same input price. Every dimension ratio is relative
+// to its own source's model_ratio (input), so grafting ratios across different
+// inputs would price the dimension against the wrong basis. The 1% window
+// absorbs snapshot precision differences (glm-5.3 preset 0.5997001 vs channel
+// 0.595) while rejecting genuinely different official quotes.
+func officialBasisWithinTolerance(entry map[string]float64, channelModelRatio float64) bool {
+	base, ok := entry["model_ratio"]
+	if !ok || base <= 0 || channelModelRatio <= 0 {
+		return false
+	}
+	return math.Abs(base-channelModelRatio)/base <= 0.01
+}
+
+// fillMissingOfficialDimensionsFromChannel publishes cache/visual dimensions
+// that a higher-priority preset omitted, but only when the input basis agrees.
+// It returns the original map unchanged when nothing can be safely added and
+// never mutates it in place: preset entries live in a shared cache, so an
+// in-place write would leak one model's fallback into concurrent requests.
+func fillMissingOfficialDimensionsFromChannel(entry map[string]float64, item model.Pricing) map[string]float64 {
+	if !officialBasisWithinTolerance(entry, item.ChannelOfficialModelRatio) {
+		return entry
+	}
+	fills := make(map[string]float64)
+	add := func(key string, value float64) {
+		if value > 0 {
+			if _, exists := entry[key]; !exists {
+				fills[key] = value
+			}
+		}
+	}
+	addPtr := func(key string, value *float64) {
+		if value != nil {
+			add(key, *value)
+		}
+	}
+	add("completion_ratio", item.ChannelOfficialCompletionRatio)
+	add("cache_ratio", item.ChannelOfficialCacheRatio)
+	add("create_cache_ratio", item.ChannelOfficialCreateCacheRatio)
+	addPtr("image_ratio", item.ChannelOfficialImageRatio)
+	addPtr("image_output_ratio", item.ChannelOfficialImageOutputRatio)
+	addPtr("image_cache_ratio", item.ChannelOfficialImageCacheRatio)
+	addPtr("create_cache_1h_ratio", item.ChannelOfficialCreateCache1hRatio)
+	addPtr("create_cache_12h_ratio", item.ChannelOfficialCreateCache12hRatio)
+	addPtr("audio_ratio", item.ChannelOfficialAudioRatio)
+	addPtr("audio_completion_ratio", item.ChannelOfficialAudioCompletionRatio)
+	if len(fills) == 0 {
+		return entry
+	}
+	merged := make(map[string]float64, len(entry)+len(fills))
+	for key, value := range entry {
+		merged[key] = value
+	}
+	for key, value := range fills {
+		merged[key] = value
+	}
+	return merged
+}
+
+func addOfficialRatioFill(entry map[string]float64, key string, ratio *float64) {
+	if ratio != nil && *ratio > 0 {
+		entry[key] = *ratio
+	}
 }
 
 func ResetModelRatio(c *gin.Context) {

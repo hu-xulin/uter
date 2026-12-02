@@ -244,6 +244,29 @@ func TestResolveBatchBasePriceSupportsPerImageAsPerCall(t *testing.T) {
 	require.Equal(t, 0.04, *base.perCallUSD)
 }
 
+func TestResolveBatchBasePriceComponentOnlyImageUsesExpression(t *testing.T) {
+	// wan2.2-t2i-flash publishes its per-image quote only as a price component, so
+	// the official tier looks empty. The rule must still scale that quote instead
+	// of leaving the model on an unscaled official price.
+	row := model.ChannelModelPricing{
+		ModelName: "image-component-only",
+		NormalizedPricing: `{"currency":"USD","unit":"per_image","price_kind":"OFFICIAL_LIST",
+			"tiers":[{"range_name":"image","unit":"per_image"}],
+			"component_prices":[{"type":"image_standard","unit":"per_image","usd":0.04}]}`,
+	}
+	base, reason := resolveBatchBasePrice(row, BatchPricingBasisOfficial)
+	require.Empty(t, reason)
+	require.Equal(t, model.ChannelPricingModeTieredExpr, base.mode)
+	assert.Contains(t, base.expr, `u("image_count") * 0.04`)
+
+	// A component list that cannot form an executable rule stays blocked.
+	row.NormalizedPricing = `{"currency":"USD","unit":"per_image","price_kind":"OFFICIAL_LIST",
+		"tiers":[{"range_name":"image","unit":"per_image"}],
+		"component_prices":[{"type":"image_thinking","unit":"per_image","usd":0.04}]}`
+	_, reason = resolveBatchBasePrice(row, BatchPricingBasisOfficial)
+	require.Contains(t, reason, "price tier has no usable amount")
+}
+
 func TestResolveBatchBasePriceRejectsChannelRatioAsOfficial(t *testing.T) {
 	row := model.ChannelModelPricing{
 		ModelName: "ratio-only",

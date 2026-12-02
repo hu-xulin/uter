@@ -26,6 +26,10 @@ import (
 // synchronizedOfficialPrice is one comparable price line reconstructed from
 // the synchronized pricing options. Token amounts are USD per 1M tokens;
 // PerCall/PerSecond are USD per request/second.
+//
+// Expression marks the line as derived from a built-in billing expression
+// rather than the legacy ratio tables. It is resolution metadata only: it
+// never takes part in a price equality test.
 type synchronizedOfficialPrice struct {
 	Input       float64 `json:"input"`
 	Output      float64 `json:"output"`
@@ -33,6 +37,7 @@ type synchronizedOfficialPrice struct {
 	CreateCache float64 `json:"create_cache"`
 	PerCall     float64 `json:"per_call"`
 	PerSecond   float64 `json:"per_second"`
+	Expression  bool    `json:"expression,omitempty"`
 }
 
 var (
@@ -52,6 +57,7 @@ func officialFromSynchronizedEffective(effective PricingValues) synchronizedOffi
 	var price synchronizedOfficialPrice
 	mode, _ := effective["billing_setting.billing_mode"].(string)
 	if mode == "tiered_expr" {
+		price.Expression = true
 		expr, _ := effective["billing_setting.billing_expr"].(string)
 		for _, match := range tieredTokenPricePattern.FindAllStringSubmatch(expr, -1) {
 			value, err := strconv.ParseFloat(match[2], 64)

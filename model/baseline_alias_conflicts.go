@@ -4,11 +4,18 @@ import "strings"
 
 // BaselineAliasCandidate is one operator pricing row that normalized to a
 // contested baseline key. It carries the exact model ID and its derived price
-// so an operator can decide which identity is authoritative.
+// so an operator can decide which identity is authoritative. Every comparable
+// field is carried, because an alias group can agree on input/output and still
+// disagree on the cache prices.
 type BaselineAliasCandidate struct {
-	ModelName string  `json:"model_name"`
-	Input     float64 `json:"input"`
-	Output    float64 `json:"output"`
+	ModelName   string  `json:"model_name"`
+	Input       float64 `json:"input"`
+	Output      float64 `json:"output"`
+	Cache       float64 `json:"cache"`
+	CreateCache float64 `json:"create_cache"`
+	PerCall     float64 `json:"per_call"`
+	PerSecond   float64 `json:"per_second"`
+	Expression  bool    `json:"expression,omitempty"`
 }
 
 // BaselineAliasConflict is an exportable record of a normalized-name clash
@@ -49,7 +56,9 @@ func BuildBaselineAliasConflicts(entries []ModelPricingEntry) []BaselineAliasCon
 //     alias guess and is authoritative;
 //  2. whitelist — the operator explicitly mapped the normalized key to one
 //     exact model name;
-//  3. skip — no trustworthy identity, so the group stays out of the baseline.
+//  3. built-in billing expression — a single expression-derived row wins over
+//     the legacy ratio tables, which carry approximated cache prices;
+//  4. skip — no trustworthy identity, so the group stays out of the baseline.
 //
 // Uncontested entries are always kept. A whitelist that points at a name
 // outside the conflicting group has no effect (fail-closed).
@@ -76,36 +85,54 @@ func BuildBaselineWithAliasResolution(
 		}
 		conflicts = append(conflicts, BaselineAliasConflict{NormalizedName: key, Candidates: candidates})
 
-		if chosen, ok := chooseExactBaselineName(candidates, key); ok {
-			baseline[key] = prices[chosen]
-			restorations = append(restorations, BaselineAliasRestoration{
-				NormalizedName: key, ModelName: chosen, Resolution: "exact_id", Input: prices[chosen].Input,
-			})
-			continue
-		}
-		if configured := strings.TrimSpace(whitelist[key]); configured != "" {
-			matched := false
+		var chosen, resolution string
+		if name, ok := chooseExactBaselineName(candidates, key); ok {
+			chosen, resolution = name, "exact_id"
+		} else if configured := strings.TrimSpace(whitelist[key]); configured != "" {
+			// A whitelist pointing at a name outside the conflict group is a
+			// broken mapping: record the skip rather than silently losing it.
 			for _, candidate := range candidates {
 				if candidate.ModelName == configured {
-					baseline[key] = prices[configured]
-					restorations = append(restorations, BaselineAliasRestoration{
-						NormalizedName: key, ModelName: configured, Resolution: "whitelist", Input: prices[configured].Input,
-					})
-					matched = true
+					chosen, resolution = configured, "whitelist"
 					break
 				}
 			}
-			if matched {
+			if chosen == "" {
+				restorations = append(restorations, BaselineAliasRestoration{NormalizedName: key, Resolution: "skipped"})
 				continue
 			}
-			// A whitelist pointing at a name outside the conflict group is a
-			// broken mapping: record the skip rather than silently losing it.
+		} else if name, ok := uniqueExpressionCandidate(candidates); ok {
+			chosen, resolution = name, "builtin_expression"
+		}
+		if chosen == "" {
 			restorations = append(restorations, BaselineAliasRestoration{NormalizedName: key, Resolution: "skipped"})
 			continue
 		}
-		restorations = append(restorations, BaselineAliasRestoration{NormalizedName: key, Resolution: "skipped"})
+		baseline[key] = prices[chosen]
+		restorations = append(restorations, BaselineAliasRestoration{
+			NormalizedName: key, ModelName: chosen, Resolution: resolution, Input: prices[chosen].Input,
+		})
 	}
 	return baseline, sortedBaselineConflicts(conflicts), restorations
+}
+
+// uniqueExpressionCandidate returns the only candidate whose price came from a
+// built-in billing expression. Legacy ratio rows are approximations — an alias
+// without CacheRatio silently falls back to a cache price equal to the input
+// price — so one expression row is the authoritative line for the whole alias
+// group. Two disagreeing expression rows leave no trustworthy identity.
+func uniqueExpressionCandidate(candidates []BaselineAliasCandidate) (string, bool) {
+	name := ""
+	for _, candidate := range candidates {
+		if !candidate.Expression {
+			continue
+		}
+		if name != "" {
+			return "", false
+		}
+		name = candidate.ModelName
+	}
+	return name, name != ""
 }
 
 // groupBaselineCandidates buckets priced entries by normalized name.
@@ -122,6 +149,9 @@ func groupBaselineCandidates(entries []ModelPricingEntry) map[string][]BaselineA
 		}
 		groups[key] = append(groups[key], BaselineAliasCandidate{
 			ModelName: entry.ModelName, Input: price.Input, Output: price.Output,
+			Cache: price.Cache, CreateCache: price.CreateCache,
+			PerCall: price.PerCall, PerSecond: price.PerSecond,
+			Expression: price.Expression,
 		})
 	}
 	return groups
@@ -135,20 +165,32 @@ func baselineEntriesByEffectiveName(entries []ModelPricingEntry) map[string]Mode
 	return out
 }
 
+// baselineCandidatesDisagree compares every field the cross-check consumes.
+// Comparing only input/output let an alias group that disagreed on cache prices
+// keep an arbitrary representative, so a legacy ratio alias could become the
+// baseline and flag a correct official price for review.
 func baselineCandidatesDisagree(candidates []BaselineAliasCandidate) bool {
 	if len(candidates) < 2 {
 		return false
 	}
-	first := candidates[0]
+	first := candidates[0].officialPrice()
 	for _, candidate := range candidates[1:] {
-		if !synchronizedOfficialPricesEqual(
-			synchronizedOfficialPrice{Input: first.Input, Output: first.Output},
-			synchronizedOfficialPrice{Input: candidate.Input, Output: candidate.Output},
-		) {
+		if !synchronizedOfficialPricesEqual(first, candidate.officialPrice()) {
 			return true
 		}
 	}
 	return false
+}
+
+func (candidate BaselineAliasCandidate) officialPrice() synchronizedOfficialPrice {
+	return synchronizedOfficialPrice{
+		Input:       candidate.Input,
+		Output:      candidate.Output,
+		Cache:       candidate.Cache,
+		CreateCache: candidate.CreateCache,
+		PerCall:     candidate.PerCall,
+		PerSecond:   candidate.PerSecond,
+	}
 }
 
 func chooseExactBaselineName(candidates []BaselineAliasCandidate, normalized string) (string, bool) {

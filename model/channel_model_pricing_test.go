@@ -873,13 +873,14 @@ func TestResolveChannelPricingIdentityConcurrentIsolation(t *testing.T) {
 
 func TestResolveSnapshotsPurchasePrice(t *testing.T) {
 	setupChannelModelPricingDB(t)
-	purchase := 0.5
+	purchase, purchaseOutput := 0.5, 1.5
 	normalized, _ := common.Marshal(ChannelOfficialPricing{
 		Currency:    "CNY",
 		FXRateToUSD: 7.3,
 		Unit:        "per_1m_token",
 		ChannelPrice: &ChannelPricingTier{
 			RangeName: "Default", Unit: "per_1m_token", InputPerMillionUSD: MoneyFromFloatPtr(&purchase),
+			OutputPerMillionUSD: MoneyFromFloatPtr(&purchaseOutput),
 		},
 		Tiers: []ChannelPricingTier{{RangeName: "Default", Unit: "per_1m_token", InputPerMillionUSD: MoneyFromFloatPtr(&purchase)}},
 	})
@@ -902,6 +903,92 @@ func TestResolveSnapshotsPurchasePrice(t *testing.T) {
 	assert.InDelta(t, 0.5, *effective.Pricing.PurchaseUSD, 1e-9)
 	assert.Equal(t, "CNY", effective.Pricing.Currency)
 	assert.InDelta(t, 7.3, effective.Pricing.FXRate, 1e-9)
+
+	// No operator contract exists, so the quote is frozen as an unverified
+	// per-dimension estimate: the output price must be present and the contract
+	// version must stay empty, which is what separates an estimate from a deal.
+	require.Contains(t, effective.Pricing.PurchaseContract, `"output_per_million_usd":1.5`)
+	assert.Empty(t, effective.Pricing.PurchaseVersion)
+	assert.False(t, effective.Pricing.PurchaseVerified)
+}
+
+func TestChannelPurchasePrimaryUSDFromUniqueComponent(t *testing.T) {
+	component := func(amount float64) ChannelPricingRawComponent {
+		return ChannelPricingRawComponent{Type: "per_image", NormalizedUSD: MoneyFromFloat(amount)}
+	}
+	perUnit, single, repeated := 0.04, 0.017, 0.09
+	for _, tc := range []struct {
+		name     string
+		tier     ChannelPricingTier
+		expected *float64
+	}{
+		{name: "per unit wins", tier: ChannelPricingTier{Unit: "per_image", PerUnitUSD: MoneyFromFloatPtr(&perUnit)}, expected: &perUnit},
+		{name: "single component", tier: ChannelPricingTier{Unit: "per_image", RawComponents: []ChannelPricingRawComponent{component(single)}}, expected: &single},
+		{name: "repeated component", tier: ChannelPricingTier{Unit: "per_second", RawComponents: []ChannelPricingRawComponent{component(repeated), component(repeated)}}, expected: &repeated},
+		{name: "conflicting resolutions", tier: ChannelPricingTier{Unit: "per_second", RawComponents: []ChannelPricingRawComponent{component(0.09), component(0.18)}}},
+		{name: "no positive amount", tier: ChannelPricingTier{Unit: "per_image", RawComponents: []ChannelPricingRawComponent{component(0)}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := common.Marshal(ChannelOfficialPricing{Unit: tc.tier.Unit, ChannelPrice: &tc.tier})
+			require.NoError(t, err)
+			got := channelPurchasePrimaryUSD(string(raw))
+			if tc.expected == nil {
+				assert.Nil(t, got)
+				return
+			}
+			require.NotNil(t, got)
+			assert.InDelta(t, *tc.expected, *got, 1e-9)
+		})
+	}
+}
+
+func TestChannelPurchaseEstimatePricesEveryTokenDimension(t *testing.T) {
+	input, output, cache := 1.7964071856287427, 5.389221556886228, 0.3592814371257485
+	perImage := 0.020989505247376312
+	tokenQuote, err := common.Marshal(ChannelOfficialPricing{
+		Unit:   ChannelPricingModePerMillionTokens,
+		Source: "https://help.aliyun.com/zh/model-studio/model-pricing",
+		ChannelPrice: &ChannelPricingTier{
+			RangeName: "0-1M", Unit: "per_1m_tokens",
+			InputPerMillionUSD:  MoneyFromFloatPtr(&input),
+			OutputPerMillionUSD: MoneyFromFloatPtr(&output),
+			CachePerMillionUSD:  MoneyFromFloatPtr(&cache),
+		},
+	})
+	require.NoError(t, err)
+	expressionQuote, err := common.Marshal(ChannelOfficialPricing{
+		Unit:        ChannelPricingModePerMillionTokens,
+		BillingExpr: `tier("base", p * 1)`,
+		ChannelPrice: &ChannelPricingTier{
+			RangeName: "base", InputPerMillionUSD: MoneyFromFloatPtr(&input),
+		},
+	})
+	require.NoError(t, err)
+	imageQuote, err := common.Marshal(ChannelOfficialPricing{
+		Unit: "per_image",
+		ChannelPrice: &ChannelPricingTier{
+			RangeName: "standard", Unit: "per_image",
+			RawComponents: []ChannelPricingRawComponent{{Type: "image_standard", NormalizedUSD: MoneyFromFloat(perImage)}},
+		},
+	})
+	require.NoError(t, err)
+
+	cost := channelPurchaseEstimateCost(string(tokenQuote))
+	require.NotNil(t, cost)
+	assert.False(t, cost.Verified, "a public quote is never a confirmed contract")
+	assert.Equal(t, ChannelPricingModePerMillionTokens, cost.Pricing.Mode)
+	require.Len(t, cost.Pricing.Tiers, 1)
+	tier := cost.Pricing.Tiers[0]
+	require.NotNil(t, tier.OutputUSDPerMillion)
+	assert.InDelta(t, output, tier.OutputUSDPerMillion.Float64(), 1e-12)
+	require.NotNil(t, tier.CacheUSDPerMillion)
+	assert.InDelta(t, cache, tier.CacheUSDPerMillion.Float64(), 1e-12)
+	assert.Equal(t, "https://help.aliyun.com/zh/model-studio/model-pricing", cost.Source)
+
+	// An expression quote cannot be reduced to scalars, and a single-unit image
+	// quote already is its whole cost, so neither becomes an estimate.
+	assert.Nil(t, channelPurchaseEstimateCost(string(expressionQuote)))
+	assert.Nil(t, channelPurchaseEstimateCost(string(imageQuote)))
 }
 
 func TestNormalizeTieredTablePricingBuildsExecutableExpression(t *testing.T) {

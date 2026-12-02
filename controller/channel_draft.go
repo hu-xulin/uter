@@ -50,30 +50,24 @@ func findReusableDraft(idempotencyKey string) *model.Channel {
 	return nil
 }
 
-// touchDraftLastActive records that the wizard is still working on a draft.
-// It is best effort: cleanup failing to see a heartbeat is safer than a write
-// failure aborting an otherwise valid channel edit.
-func touchDraftLastActive(channelID int) {
-	if channelID <= 0 {
+// touchDraftLastActive marks that the create wizard is still working on this
+// draft, so cleanup measures its age from the last edit instead of its creation
+// time. The heartbeat rides on the settings snapshot the caller is about to
+// save: a second row write would be overwritten by that same update.
+func touchDraftLastActive(channel *model.Channel, origin *model.Channel) {
+	if channel == nil || channel.Id <= 0 || origin == nil {
 		return
 	}
-	channel, err := model.GetChannelById(channelID, true)
-	if err != nil || channel == nil {
+	// An enabled channel is no longer a draft; never re-add the marker to it.
+	if origin.Status != common.ChannelStatusUnknown || !origin.GetOtherSettings().Draft {
 		return
 	}
 	settings := channel.GetOtherSettings()
 	if !settings.Draft {
-		return
+		settings = origin.GetOtherSettings()
 	}
 	settings.DraftLastActiveAt = time.Now().Unix()
-	raw, err := common.Marshal(settings)
-	if err != nil {
-		return
-	}
-	if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
-		Update("other_settings", string(raw)).Error; err != nil {
-		common.SysError(common.LogText("touch draft last activity failed: channel_id=%d, error=%v", channelID, err))
-	}
+	channel.SetOtherSettings(settings)
 }
 
 // normalizeDraftCredentialMode keeps a create-wizard draft's key shape and
@@ -392,7 +386,7 @@ func PublishChannelDraft(c *gin.Context) {
 	// Leaving it pending would block every request; promoting it here keeps the
 	// DRAFT -> ... -> ACTIVE transition atomic with status=1.
 	other.PricingMode = dto.ChannelPricingModeScopedActive
-	raw, err := common.Marshal(other)
+	raw, err := publishSettingsPayload(channel.OtherSettings, other)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -415,6 +409,22 @@ func PublishChannelDraft(c *gin.Context) {
 	// it is an internal channel.
 	syncUpstreamMonitorForChannels([]int{id})
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"id": id}})
+}
+
+// publishSettingsPayload promotes a draft inside the stored settings JSON rather
+// than rewriting the column from dto.ChannelOtherSettings. Keys the DTO does not
+// model — the saved batch-pricing rule, for example — would otherwise vanish the
+// moment the channel is published. Malformed stored JSON falls back to the DTO.
+func publishSettingsPayload(stored string, other dto.ChannelOtherSettings) (string, error) {
+	var settings map[string]any
+	if err := common.Unmarshal([]byte(stored), &settings); err == nil && settings != nil {
+		delete(settings, "draft")
+		settings["pricing_mode"] = other.PricingMode
+		raw, err := common.Marshal(settings)
+		return string(raw), err
+	}
+	raw, err := common.Marshal(other)
+	return string(raw), err
 }
 
 // draftPublishBlockers validates every selected model against its channel price

@@ -471,6 +471,31 @@ func TestBillingFinancialsPriceExpressionPurchaseContract(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, summary.CostVerified)
 	assert.Equal(t, model.BillingLedgerStatusPendingPurchase, summary.GrossProfitState)
+
+	// 上游只公布主维度报价（无采购合同）时，成本按该报价与真实用量估算：token
+	// 按百万、图片按张、视频按秒，且估算行始终标记未验证。
+	perSecond := model.MoneyFromFloat(0.09)
+	recordRequestFinancials(&model.BillingPriceSnapshot{
+		RequestId: "req-quote-video", ModelName: "wan-video", PurchaseUSD: &perSecond,
+	}, `{"seconds":5}`, 100_000, 0)
+	rows, err = model.ListBillingCostBreakdowns("req-quote-video", "", "wan-video")
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "duration", rows[0].Dimension)
+	assert.Equal(t, "second", rows[0].Unit)
+	assert.InDelta(t, 0.45, rows[0].AmountUSD.Float64(), 1e-9)
+	assert.Equal(t, "purchase_unverified", rows[0].Issue)
+	assert.False(t, rows[0].Verified)
+
+	perImage := model.MoneyFromFloat(0.02)
+	recordRequestFinancials(&model.BillingPriceSnapshot{
+		RequestId: "req-quote-image", ModelName: "wan-image", PurchaseUSD: &perImage,
+	}, `{"image_count":2}`, 40_000, 0)
+	rows, err = model.ListBillingCostBreakdowns("req-quote-image", "", "wan-image")
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "image", rows[0].Dimension)
+	assert.InDelta(t, 0.04, rows[0].AmountUSD.Float64(), 1e-9)
 }
 
 func TestBillingFinancialSummaryUsesDecimalAccumulation(t *testing.T) {

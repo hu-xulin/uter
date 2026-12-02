@@ -235,6 +235,35 @@ func TestResolveOfficialPricesConcurrentCalls(t *testing.T) {
 	assert.NotContains(t, official, "extra")
 }
 
+// TestMergeOfficialPriceSourcesFillsDimensionsByModel documents the
+// gemini-4-neon regression: the high-priority catalogue resolved the model but
+// carried no audio_ratio, while the sibling official preset (synced from the
+// admin pricing tables) did. A model-granular merge discarded the whole
+// sibling entry, so the plaza showed a "-" official price for Audio Input even
+// though a synced official basis existed. Dimensions must be filled by key,
+// never by whole model, without overwriting the higher-priority winner.
+func TestMergeOfficialPriceSourcesFillsDimensionsByModel(t *testing.T) {
+	catalogue := map[string]map[string]float64{
+		"gemini-4-neon": {"model_ratio": 2.7, "completion_ratio": 5, "cache_ratio": 0.05},
+	}
+	fallback := map[string]map[string]float64{
+		"gemini-4-neon": {"model_ratio": 1.5, "audio_ratio": 1, "create_cache_1h_ratio": 3},
+	}
+	channel := map[string]map[string]float64{}
+
+	merged := mergeOfficialPriceSources(catalogue, channel, fallback)
+	entry := merged["gemini-4-neon"]
+	// Higher-priority values must survive unchanged.
+	assert.Equal(t, 2.7, entry["model_ratio"])
+	assert.Equal(t, 5.0, entry["completion_ratio"])
+	// Genuinely missing dimensions come from the complementary preset.
+	assert.Equal(t, 1.0, entry["audio_ratio"])
+	assert.Equal(t, 3.0, entry["create_cache_1h_ratio"])
+	// The sources themselves must stay untouched (shared cache safety).
+	assert.NotContains(t, catalogue["gemini-4-neon"], "audio_ratio")
+	assert.Len(t, catalogue["gemini-4-neon"], 3)
+}
+
 func TestOverlayChannelOfficialPricesKeepsOfficialPriority(t *testing.T) {
 	pricing := []model.Pricing{
 		{
@@ -295,4 +324,114 @@ func TestOverlayChannelOfficialPricesInitializesMissingMap(t *testing.T) {
 		ChannelOfficialModelRatio: 9,
 	}}, nil)
 	require.Equal(t, 9.0, merged["channel-only"]["model_ratio"])
+}
+
+// TestOverlayChannelOfficialPricesFillsVisualDimensions locks two invariants
+// for visual dimensions the preset catalogues never carry:
+//   - a model whose only official source is the channel gets the whole basis,
+//     including img_o / cc1h ratios, so the plaza can show an official price
+//     and a discount badge for those columns;
+//   - a catalogue-resolved model keeps its basis untouched. Grafting a channel
+//     img_o ratio (relative to the channel input) onto a preset model_ratio
+//     (a different input) would price the dimension against the wrong basis.
+func TestOverlayChannelOfficialPricesFillsVisualDimensions(t *testing.T) {
+	imageOut := 20.0
+	create1h := 3.0
+	channelRow := model.Pricing{
+		ModelName:                         "gemini-nano-banana-2.1",
+		ChannelPriceName:                  "优特-精选",
+		ChannelOfficialModelRatio:         0.75,
+		ChannelOfficialImageOutputRatio:   &imageOut,
+		ChannelOfficialCreateCache1hRatio: &create1h,
+	}
+
+	// No higher-priority source: the channel basis (including visual ratios)
+	// is published as one coherent group.
+	onlyChannel := overlayChannelOfficialPrices([]model.Pricing{channelRow}, nil)
+	require.Equal(t, 0.75, onlyChannel["gemini-nano-banana-2.1"]["model_ratio"])
+	require.Equal(t, 20.0, onlyChannel["gemini-nano-banana-2.1"]["image_output_ratio"])
+	require.Equal(t, 3.0, onlyChannel["gemini-nano-banana-2.1"]["create_cache_1h_ratio"])
+
+	// Catalogue already resolved this model: never mix its input basis with a
+	// channel-relative visual ratio.
+	catalogue := map[string]map[string]float64{
+		"gemini-nano-banana-2.1": {"model_ratio": 0.375, "completion_ratio": 5},
+	}
+	merged := overlayChannelOfficialPrices([]model.Pricing{channelRow}, catalogue)
+	require.Equal(t, map[string]float64{"model_ratio": 0.375, "completion_ratio": 5},
+		merged["gemini-nano-banana-2.1"],
+		"a catalogue-resolved entry must not be polluted by channel-relative ratios")
+}
+
+// TestOverlayChannelOfficialPricesFillsCacheWhenBasisMatches reproduces the
+// glm-5.3 / glm-5.2 plaza regression: the preset resolved only input/output,
+// while the same channel row's normalized_pricing carried authoritative cache
+// read/write prices. The inputs differ only by snapshot precision, so the
+// omitted cache dimensions must be published. Higher-priority values stay
+// untouched and the shared preset entry must never be mutated in place.
+func TestOverlayChannelOfficialPricesFillsCacheWhenBasisMatches(t *testing.T) {
+	channelRows := []model.Pricing{
+		{
+			ModelName:                       "glm-5.3",
+			ChannelPriceName:                "优特-精选",
+			ChannelOfficialModelRatio:       0.595,
+			ChannelOfficialCompletionRatio:  4.1916 / 1.19,
+			ChannelOfficialCacheRatio:       0.12 / 1.19,
+			ChannelOfficialCreateCacheRatio: 1.49 / 1.19,
+		},
+		{
+			ModelName:                       "glm-5.2",
+			ChannelPriceName:                "优特-精选",
+			ChannelOfficialModelRatio:       0.595,
+			ChannelOfficialCacheRatio:       0.12 / 1.19,
+			ChannelOfficialCreateCacheRatio: 1.49 / 1.19,
+		},
+	}
+	catalogue := map[string]map[string]float64{
+		"glm-5.3": {
+			"model_ratio":      0.5997001499250375,
+			"completion_ratio": 3.4999999999999996,
+		},
+		"glm-5.2": {
+			"model_ratio":      0.5997001499250375,
+			"completion_ratio": 3.4999999999999996,
+			"cache_ratio":      0.2,
+		},
+	}
+	originalGlm53 := catalogue["glm-5.3"]
+	originalGlm52 := catalogue["glm-5.2"]
+	merged := overlayChannelOfficialPrices(channelRows, catalogue)
+	glm53 := merged["glm-5.3"]
+	assert.InDelta(t, 0.5997001499250375, glm53["model_ratio"], 1e-12)
+	assert.InDelta(t, 3.4999999999999996, glm53["completion_ratio"], 1e-12)
+	assert.InDelta(t, 0.12/1.19, glm53["cache_ratio"], 1e-12)
+	assert.InDelta(t, 1.49/1.19, glm53["create_cache_ratio"], 1e-12)
+
+	glm52 := merged["glm-5.2"]
+	assert.Equal(t, 0.2, glm52["cache_ratio"], "an already resolved dimension must win")
+	assert.InDelta(t, 1.49/1.19, glm52["create_cache_ratio"], 1e-12)
+	// overlay replaces entries in the outer map by design, but the original
+	// per-model preset entries are shared cache objects and must stay intact.
+	assert.Len(t, originalGlm53, 2, "shared preset entry must not be mutated")
+	assert.NotContains(t, originalGlm53, "cache_ratio")
+	assert.Len(t, originalGlm52, 3)
+	assert.NotContains(t, originalGlm52, "create_cache_ratio")
+}
+
+// TestOverlayChannelOfficialPricesRejectsCacheFromDifferentBasis keeps the
+// fail-closed side of the dimension fill: a channel quote for a genuinely
+// different input price must not contribute its cache ratio to a preset.
+func TestOverlayChannelOfficialPricesRejectsCacheFromDifferentBasis(t *testing.T) {
+	channelRow := model.Pricing{
+		ModelName:                 "claude-fable-5",
+		ChannelPriceName:          "优特渠道",
+		ChannelOfficialModelRatio: 5,
+		ChannelOfficialCacheRatio: 0.1,
+	}
+	catalogue := map[string]map[string]float64{
+		"claude-fable-5": {"model_ratio": 1.5, "completion_ratio": 6},
+	}
+	merged := overlayChannelOfficialPrices([]model.Pricing{channelRow}, catalogue)
+	assert.NotContains(t, merged["claude-fable-5"], "cache_ratio")
+	assert.Equal(t, 1.5, merged["claude-fable-5"]["model_ratio"])
 }

@@ -257,6 +257,12 @@ type ChannelOtherSettings struct {
 	// cleanup job measures inactivity from this value instead of creation time
 	// so an actively configured draft is never reclaimed as abandoned.
 	DraftLastActiveAt int64 `json:"draft_last_active_at,omitempty"`
+	// BatchPricingConfig is the rule the Configure prices panel saves. It is
+	// kept as a raw block because every settings writer reads the whole struct
+	// before saving: an unmodeled key would be erased by an unrelated update
+	// (model sync, pricing mode change), and the panel rule is the only
+	// automatic sale-price authority.
+	BatchPricingConfig json.RawMessage `json:"batch_pricing_config,omitempty"`
 	// PricingMode is the explicit channel pricing contract. It replaces the old
 	// "does the price table have rows" inference:
 	//   CHANNEL_SCOPED_PENDING - never bill, prices not verified yet

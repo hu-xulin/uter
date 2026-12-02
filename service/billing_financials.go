@@ -319,19 +319,30 @@ func recordRequestFinancials(snapshot *model.BillingPriceSnapshot, usageJSON str
 	rows, verified := buildPurchaseCostRows(snapshot.PurchaseContract, usage)
 	if len(rows) == 0 && snapshot.PurchaseUSD != nil && !snapshot.PurchaseUSD.IsZero() {
 		// 没有合同成本时只能按上游公布的主维度报价估算，且永远不算已验证。
-		if inputTokens := usageQuantity(usage, "prompt_tokens", "input_tokens"); inputTokens > 0 {
-			amount := financialDecimal(inputTokens).
-				Div(decimal.NewFromInt(1_000_000)).
-				Mul(snapshot.PurchaseUSD.Decimal())
-			rows = append(rows, model.BillingCostBreakdown{
-				Dimension: "input", Quantity: inputTokens, Unit: purchaseUnitMillionTokens,
-				UnitPriceUSD: *snapshot.PurchaseUSD,
-				AmountUSD:    model.MoneyFromDecimal(amount),
-				Currency:     "USD", FXRate: 1,
-				Source: snapshot.PurchaseSource, Verified: false, Issue: "purchase_unverified",
-			})
-			verified = false
+		// A token quote is per million tokens while an image or video quote is per
+		// unit, so each dimension keeps its own unit and the divisor follows from it.
+		purchase := *snapshot.PurchaseUSD
+		dimensions := []purchaseCostDimension{
+			{"input", usageQuantity(usage, "prompt_tokens", "input_tokens"), purchaseUnitMillionTokens, &purchase},
+			{"image", usageQuantity(usage, "image_count"), purchaseUnitImage, &purchase},
+			{"duration", usageQuantity(usage, "seconds", "duration_seconds", "duration"), purchaseUnitSecond, &purchase},
 		}
+		for _, dimension := range dimensions {
+			if dimension.quantity <= 0 {
+				continue
+			}
+			amount := financialDecimal(dimension.quantity).Mul(purchase.Decimal())
+			if dimension.unit == purchaseUnitMillionTokens {
+				amount = amount.Div(decimal.NewFromInt(1_000_000))
+			}
+			rows = append(rows, model.BillingCostBreakdown{
+				Dimension: dimension.name, Quantity: dimension.quantity, Unit: dimension.unit,
+				UnitPriceUSD: purchase, AmountUSD: model.MoneyFromDecimal(amount),
+				Currency: "USD", FXRate: 1, Source: snapshot.PurchaseSource,
+				Verified: false, Issue: "purchase_unverified",
+			})
+		}
+		verified = false
 	}
 	if len(rows) == 0 {
 		return

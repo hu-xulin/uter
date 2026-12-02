@@ -1514,9 +1514,14 @@ func UpdateChannel(c *gin.Context) {
 
 	// The create wizard creates its draft before the operator has finished
 	// choosing credentials, then keeps updating the same row. Re-apply the
-	// selected Add Mode on every draft update so switching from single key to
-	// multi-key (or back) is persisted before PublishChannelDraft runs.
-	if originChannel.GetOtherSettings().Draft && channel.Mode != "" {
+	// selected Add Mode on every update that states one so switching from single
+	// key to multi-key (or back) is persisted — before PublishChannelDraft for a
+	// draft, and afterwards for a published channel whose extra upstream keys
+	// arrive later. Channel.Update only recomputes MultiKeySize when IsMultiKey
+	// is already set, so a stored multi-key channel without this normalization
+	// would send every key joined by newline as one Authorization header.
+	// Callers that omit mode keep the previous behaviour untouched.
+	if channel.Mode != "" {
 		rawKey := channel.Key
 		if strings.TrimSpace(rawKey) == "" {
 			rawKey = originChannel.Key
@@ -1666,7 +1671,12 @@ func UpdateChannel(c *gin.Context) {
 	if keptType == constant.ChannelTypeAli && channel.Id > 0 && service.IsBailianBaseURL(channel.GetBaseURL()) &&
 		bailianPricingInputsChanged(&channel.Channel, originChannel, requestData) {
 		bailianEditPending = true
-		settings := channel.GetOtherSettings()
+		// The edit payload often carries no settings block: starting from the
+		// stored settings keeps the draft marker that publish requires.
+		settings := originChannel.GetOtherSettings()
+		if settingsProvided {
+			settings = channel.GetOtherSettings()
+		}
 		settings.PricingMode = dto.ChannelPricingModeScopedPending
 		previous := model.ChannelVerificationStateOf(originChannel)
 		generation := time.Now().UnixMilli()
@@ -1698,7 +1708,7 @@ func UpdateChannel(c *gin.Context) {
 	// let the snapshot rewrite the stored rule.
 	preserveBatchPricingConfigOnUpdate(&channel.Channel, originChannel, settingsProvided)
 	// Keep the draft heartbeat fresh while the operator is still editing it.
-	touchDraftLastActive(channel.Id)
+	touchDraftLastActive(&channel.Channel, originChannel)
 	err = channel.Update()
 	if err != nil {
 		common.ApiError(c, err)
