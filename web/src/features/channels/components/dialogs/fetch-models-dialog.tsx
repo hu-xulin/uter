@@ -31,6 +31,7 @@ import {
   getChannelModelPricing,
   updateChannel,
 } from '../../api'
+import { useChannelModelSubstitutions } from '../../hooks/use-channel-model-substitutions'
 import {
   channelsQueryKeys,
   modelPriceAnomalies,
@@ -78,6 +79,10 @@ export function FetchModelsDialog({
   const { t } = useTranslation()
   const { currentRow } = useChannels()
   const activeChannel = customFetcher ? null : currentRow
+  const { substitutionMap } = useChannelModelSubstitutions(
+    activeChannel?.id,
+    open
+  )
   const queryClient = useQueryClient()
   const [isFetching, setIsFetching] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -260,6 +265,7 @@ export function FetchModelsDialog({
         redirectModels={redirectModels}
         redirectSourceModels={redirectSourceModels}
         priceAnomalies={priceAnomalies}
+        substitutedModels={substitutionMap}
       />
     )
   }

@@ -32,6 +32,7 @@ type ConfigureModelsDialogProps = {
   models: string[]
   plugins?: TaskPluginOption[]
   initialPluginKey?: string
+  substitutedModels?: Record<string, string>
   onOpenChange: (open: boolean) => void
   onApply: (models: string[]) => void
   /** Called after the selection is applied when the user starts a redirect for a model. */
@@ -77,6 +78,7 @@ export function ConfigureModelsDialog(props: ConfigureModelsDialogProps) {
       onChange={setSelected}
       onRedirectModel={handleRedirect}
       showChanges={false}
+      substitutedModels={props.substitutedModels}
       summaryText={
         plugins.length > 0
           ? t('Selected {{selected}} / {{total}}', {
