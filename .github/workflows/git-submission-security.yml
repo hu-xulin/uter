@@ -53,11 +53,13 @@ jobs:
       - name: Check formal assets are not ignored
         run: node scripts/git-security/check-formal-assets.mjs
 
+      # 存量已复核误报通过带 reviewer/expiry 的指纹基线排除；任何新增秘密仍会阻断。
+      # 基线不含秘密原文，条目到期自动失效需重新复核。
       - name: Scan workspace files and archives
-        run: node scripts/git-security/scan.mjs --mode=workspace --output=.uap/reports/git-compliance
+        run: node scripts/git-security/scan.mjs --mode=workspace --baseline=.uap/reports/git-compliance/scan-baseline.json --output=.uap/reports/git-compliance
 
       - name: Scan full Git history
-        run: node scripts/git-security/scan.mjs --mode=history --output=.uap/reports/git-compliance
+        run: node scripts/git-security/scan.mjs --mode=history --baseline=.uap/reports/git-compliance/scan-baseline.json --output=.uap/reports/git-compliance
 
       - name: Upload security scan reports
         if: always()

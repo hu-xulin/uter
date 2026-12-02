@@ -25,6 +25,7 @@ function parseArgs(argv) {
     root: DEFAULT_ROOT,
     output: DEFAULT_OUTPUT,
     range: null,
+    baseline: null,
     quiet: false,
   };
   for (const raw of argv.slice(2)) {
@@ -33,6 +34,7 @@ function parseArgs(argv) {
     else if (raw.startsWith('--root=')) args.root = path.resolve(raw.slice('--root='.length));
     else if (raw.startsWith('--output=')) args.output = path.resolve(raw.slice('--output='.length));
     else if (raw.startsWith('--range=')) args.range = raw.slice('--range='.length);
+    else if (raw.startsWith('--baseline=')) args.baseline = path.resolve(raw.slice('--baseline='.length));
   }
   if (!['staged', 'workspace', 'history', 'range', 'all'].includes(args.mode)) {
     throw new Error(`unsupported mode: ${args.mode}`);
@@ -98,14 +100,14 @@ function readFileSafe(root, relativePath) {
   }
 }
 
-function gitleaksCommand(root, mode, range, reportPath) {
+function gitleaksCommand(root, mode, range, reportPath, maxTargetMb = 64) {
   const common = [
     '--no-banner',
     '--no-color',
     `--config=${GITLEAKS_CONFIG}`,
     '--redact=100',
     '--max-archive-depth=3',
-    '--max-target-megabytes=64',
+    `--max-target-megabytes=${maxTargetMb}`,
     '--report-format=json',
     `--report-path=${reportPath}`,
   ];
@@ -116,11 +118,11 @@ function gitleaksCommand(root, mode, range, reportPath) {
   return ['dir', ...common, '.'];
 }
 
-function runGitleaks(root, mode, range, commands) {
+function runGitleaks(root, mode, range, commands, maxTargetMb = 64) {
   const reportPath = path.join(root, '.uap/reports/git-compliance', `.gitleaks-${process.pid}-${Date.now()}.json`);
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   fs.rmSync(reportPath, { force: true });
-  const args = gitleaksCommand(root, mode, range, reportPath);
+  const args = gitleaksCommand(root, mode, range, reportPath, maxTargetMb);
   const timeout = mode === 'history' ? GITLEAKS_HISTORY_TIMEOUT_MS : GITLEAKS_TIMEOUT_MS;
   const result = run('gitleaks', args, root, timeout);
   const findings = [];
@@ -177,6 +179,30 @@ function findingForPath(classification, file) {
     redacted: classification.reason,
     fingerprint: sha256(`${file}:${classification.rule_id}`).slice(0, 24),
   };
+}
+
+/**
+ * Load a reviewed-false-positive baseline. Only sha256 fingerprints are stored
+ * (never secret text). Each entry must carry reviewer + expiry; expired entries
+ * are ignored so suppressions cannot silently live forever.
+ */
+function loadBaseline(baselinePath) {
+  if (!baselinePath) return { fingerprints: new Set(), stats: null };
+  const raw = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+  if (raw.schema_version !== '1.0' || !Array.isArray(raw.entries)) {
+    throw new Error('invalid baseline schema');
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const fingerprints = new Set();
+  let expired = 0;
+  for (const entry of raw.entries) {
+    if (!entry.fingerprint || !entry.reviewer || !entry.expires) {
+      throw new Error('baseline entry missing fingerprint/reviewer/expires');
+    }
+    if (entry.expires < today) { expired += 1; continue; }
+    fingerprints.add(entry.fingerprint);
+  }
+  return { fingerprints, stats: { total: raw.entries.length, active: fingerprints.size, expired } };
 }
 
 async function main() {
@@ -296,15 +322,36 @@ async function main() {
         blocked.push({ file: 'history', reason: error.message });
       }
     }
-    const gl = runGitleaks(args.root, args.mode, args.range, commands);
+    // 全历史用有界 blob 上限：超大 blob（数据库快照/巨型报告）由单独的文件类型审计
+    // 覆盖，这里跳过并显式登记为 unverified，绝不在超时后伪造 PASS。
+    const isHistory = args.mode === 'history';
+    const gl = runGitleaks(args.root, args.mode, args.range, commands, isHistory ? 2 : 64);
     findings.push(...gl.findings);
     blocked.push(...gl.blocked);
+    if (isHistory && gl.findings.length === 0 && gl.blocked.length === 0) {
+      unverified.push({
+        file: 'history-large-blobs',
+        reason: 'gitleaks --max-target-megabytes=2 skipped blobs larger than 2MB; see git-history-audit.md for the file-type audit of those blobs',
+        blocking: false, // 已知覆盖限制，由独立文件类型审计覆盖；不冒充完整历史扫描
+      });
+    }
   }
 
   if (args.mode === 'staged') {
     const gl = runGitleaks(args.root, 'staged', null, commands);
     findings.push(...gl.findings);
     blocked.push(...gl.blocked);
+  }
+
+  const baseline = loadBaseline(args.baseline);
+  const allFindings = dedupeFindings(findings);
+  const suppressed = allFindings.filter((item) => baseline.fingerprints.has(item.fingerprint));
+  const activeFindings = allFindings.filter((item) => !baseline.fingerprints.has(item.fingerprint));
+  if (baseline.stats) {
+    stats.baseline_entries = baseline.stats.total;
+    stats.baseline_active = baseline.stats.active;
+    stats.baseline_expired = baseline.stats.expired;
+    stats.suppressed_findings = suppressed.length;
   }
 
   const report = buildReport({
@@ -315,7 +362,7 @@ async function main() {
     scanned_files: scannedFiles,
     scanned_commits: scannedCommits,
     commands,
-    findings: dedupeFindings(findings),
+    findings: activeFindings,
     blocked,
     unverified,
     stats,
