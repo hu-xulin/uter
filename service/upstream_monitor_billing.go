@@ -86,6 +86,14 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		recon.Notes = fmt.Sprintf("Uter request %s reported no billable usage", requestID)
 		return recon
 	}
+	// 同一请求的响应 usage 必须与冻结凭证的 usage 逐维一致。只比较金额会让
+	// 两份不同 usage 碰巧算出同一个理论值时被误判为 MATCH。
+	if mismatch := responseUsageMismatch(snapshot.UsageBreakdown, prompt, completion); mismatch != "" {
+		recon.Status = BillingReconMismatched
+		recon.Match = false
+		recon.Notes = "USAGE_MISMATCH: " + mismatch
+		return recon
+	}
 	recon.QuotaDelta = recon.UterActualQuota - recon.TheoreticalQuota
 	recon.Match = withinTolerance(recon.UterActualQuota, recon.TheoreticalQuota)
 	if recon.Match {
@@ -173,6 +181,29 @@ func tokenParamsFromUsage(usage map[string]any) billingexpr.TokenParams {
 		P: p, C: c, Len: length, CR: cr, CC: cc, CC1h: cc1h, CC12h: cc12h,
 		Img: img, AI: ai, AO: ao, RT: rt,
 	}
+}
+
+// responseUsageMismatch compares the Uter response's prompt/completion with
+// the same request's frozen UsageBreakdown. Applies to the token dimensions
+// available on the probe response; a missing or invalid voucher dimension is
+// a mismatch, never an assumed agreement.
+func responseUsageMismatch(usageBreakdown string, prompt, completion int) string {
+	usage := map[string]any{}
+	if common.UnmarshalJsonStr(usageBreakdown, &usage) != nil || len(usage) == 0 {
+		return "frozen usage is missing or unreadable"
+	}
+	frozenPrompt, okP := usageAmount(usage, "prompt_tokens", "input_tokens")
+	frozenCompletion, okC := usageAmount(usage, "completion_tokens", "output_tokens")
+	if !okP || !okC {
+		return "frozen usage lacks prompt/completion dimensions"
+	}
+	if math.Abs(frozenPrompt-float64(prompt)) > 1 {
+		return fmt.Sprintf("prompt tokens: response %d, frozen %.0f", prompt, frozenPrompt)
+	}
+	if math.Abs(frozenCompletion-float64(completion)) > 1 {
+		return fmt.Sprintf("completion tokens: response %d, frozen %.0f", completion, frozenCompletion)
+	}
+	return ""
 }
 
 // withinTolerance allows a 5% rounding/buffer variance between the real

@@ -47,6 +47,12 @@ const (
 	UpstreamReconcilePartial     = "PARTIALLY_VERIFIED"
 )
 
+// upstreamReconcileNeedsReview marks a billable model whose price evidence is
+// incomplete (official-only, needs-review, unavailable expression). It is a
+// first-class denominator outcome: a report containing it can never claim all
+// billable models were verified.
+const upstreamReconcileNeedsReview = "NEEDS_REVIEW"
+
 // ReconcileChannelUpstreamBilling executes every configured expression with
 // deterministic usage samples. It verifies that the rule can be executed and
 // produces finite, non-negative charges. Provider invoice reconciliation is
@@ -70,6 +76,26 @@ func ReconcileChannelUpstreamBilling(channelID int) (UpstreamReconciliationRepor
 			ModelName: row.ModelName, PricingStatus: row.PricingStatus,
 			Status: UpstreamReconcileNoRule,
 		}
+		// Disabled models keep their historical result for audit, but are not
+		// part of the CURRENT billable denominator. A stale disabled row must
+		// never block or inflate a live verification.
+		if row.LifecycleStatus == model.ChannelModelLifecycleDisabled {
+			item.Status = ChannelPricingVerifyStatusSkipped
+			item.Error = "disabled historical model; excluded from current denominator"
+			report.Summary[item.Status]++
+			report.Models = append(report.Models, item)
+			continue
+		}
+		// A row explicitly marked official-only / needs-review carries no
+		// verified executable sale rule. It is a first-class REVIEW outcome,
+		// never a silently passing model.
+		if row.PricingStatus == model.ChannelPricingStatusOfficialOnly ||
+			row.PricingStatus == model.ChannelPricingStatusNeedsReview {
+			item.Status = upstreamReconcileNeedsReview
+			report.Summary[item.Status]++
+			report.Models = append(report.Models, item)
+			continue
+		}
 		var internal model.ChannelInternalPricing
 		if strings.TrimSpace(row.InternalPricing) == "" {
 			report.Summary[item.Status]++
@@ -87,13 +113,15 @@ func ReconcileChannelUpstreamBilling(channelID int) (UpstreamReconciliationRepor
 			item.ExpressionHash = billingexpr.ExprHashString(internal.BillingExpr)
 			item.Status, item.Scenarios, item.Error = reconcileExpression(internal.BillingExpr)
 		}
-		if item.Status == UpstreamReconcileRuleFailed {
-			report.Status = UpstreamReconcilePartial
-		}
 		report.Summary[item.Status]++
 		report.Models = append(report.Models, item)
 	}
-	if report.Summary[UpstreamReconcileRuleFailed] > 0 {
+	// Every current model must be fully verified before the report can claim
+	// RULES_PASSED. FAILED, NO_RULE and NEEDS_REVIEW are all denials; SKIPPED
+	// (disabled history) is excluded from the denominator entirely.
+	if report.Summary[UpstreamReconcileRuleFailed] > 0 ||
+		report.Summary[UpstreamReconcileNoRule] > 0 ||
+		report.Summary[upstreamReconcileNeedsReview] > 0 {
 		report.Status = UpstreamReconcilePartial
 	}
 	return report, nil

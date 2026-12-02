@@ -158,6 +158,10 @@ func (r ChannelPricingVerificationResult) DeriveOverallStatus() string {
 		return ChannelPricingVerifyStatusPartial
 	case !r.ReportPersisted:
 		return ChannelPricingVerifyStatusPartial
+	case r.ReviewModels > 0:
+		// A current billable model without an executable verified rule is an
+		// unverified model. All other checks passing does not license SUCCESS.
+		return ChannelPricingVerifyStatusPartial
 	case r.ContractStatus == UpstreamReconcileRulesPassed &&
 		r.CatalogStatus == ChannelPricingVerifyCatalogPassed:
 		return ChannelPricingVerifyStatusSuccess
@@ -261,7 +265,8 @@ func AutoVerifyChannelPricingWithContext(ctx context.Context, channelID int) (Ch
 	result.ContractStatus = report.Status
 	result.VerifiedModels = report.Summary[UpstreamReconcileRulesPassed]
 	result.FailedModels = report.Summary[UpstreamReconcileRuleFailed]
-	result.ReviewModels = report.Summary[UpstreamReconcileNoRule]
+	result.ReviewModels = report.Summary[UpstreamReconcileNoRule] +
+		report.Summary[upstreamReconcileNeedsReview]
 
 	encoded, err := common.Marshal(report)
 	if err != nil {

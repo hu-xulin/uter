@@ -885,25 +885,41 @@ func isMoneyLogType(logType int) bool {
 	}
 }
 
-// FindNearestConsumeRequestID resolves a supplier invoice line to the closest
-// Uter consume log for the same channel and model. It is used when the invoice
-// carries a timestamp but no Uter request id.
-func FindNearestConsumeRequestID(channelID int, modelName string, occurredAt, toleranceSeconds int64) (string, error) {
+// FindConsumeRequestIDCandidates returns EVERY consume log in the time window
+// for the same channel and model. The caller must decide whether the invoice
+// line can be associated: time proximity alone is NOT identity, and silently
+// picking the nearest row can bind an invoice to a different concurrent
+// request. A bounded limit keeps a noisy window from exhausting memory; a
+// truncated result is itself a reason to refuse automatic association.
+func FindConsumeRequestIDCandidates(channelID int, modelName string, occurredAt, toleranceSeconds int64) ([]Log, error) {
 	if DB == nil || channelID <= 0 || strings.TrimSpace(modelName) == "" || occurredAt <= 0 {
-		return "", nil
+		return nil, nil
 	}
 	if toleranceSeconds <= 0 {
 		toleranceSeconds = 60
 	}
-	var row Log
+	const maxCandidates = 32
+	var rows []Log
 	err := DB.Model(&Log{}).
 		Where("type = ? AND channel_id = ? AND model_name = ?", LogTypeConsume, channelID, modelName).
 		Where("created_at BETWEEN ? AND ?", occurredAt-toleranceSeconds, occurredAt+toleranceSeconds).
 		Order(gorm.Expr("ABS(created_at - ?)", occurredAt)).
-		Limit(1).
-		Find(&row).Error
+		Limit(maxCandidates + 1).
+		Find(&rows).Error
 	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// FindNearestConsumeRequestID is the legacy proximity lookup. It is retained
+// only for callers that explicitly accept a proximity heuristic; financial
+// reconciliation must use FindConsumeRequestIDCandidates and refuse ambiguous
+// matches instead of taking the nearest row.
+func FindNearestConsumeRequestID(channelID int, modelName string, occurredAt, toleranceSeconds int64) (string, error) {
+	rows, err := FindConsumeRequestIDCandidates(channelID, modelName, occurredAt, toleranceSeconds)
+	if err != nil || len(rows) == 0 {
 		return "", err
 	}
-	return strings.TrimSpace(row.RequestId), nil
+	return strings.TrimSpace(rows[0].RequestId), nil
 }

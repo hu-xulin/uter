@@ -18,11 +18,23 @@ func TestReconcileUpstreamBillingSamplesComparesConfiguredPrice(t *testing.T) {
 		InputUSDPerMillion: model.MoneyFromFloatPtr(&input), OutputUSDPerMillion: model.MoneyFromFloatPtr(&output), Source: "manual",
 	})
 	require.NoError(t, err)
+	// 供应商账单对账只能用已验证的采购价，Uter 售价只用于用户扣费。
+	purchase, err := common.Marshal(model.ChannelPurchaseCost{
+		Pricing: model.ChannelInternalPricing{
+			Mode:               model.ChannelPricingModePerMillionTokens,
+			InputUSDPerMillion: model.MoneyFromFloatPtr(&input), OutputUSDPerMillion: model.MoneyFromFloatPtr(&output),
+		},
+		Verified: true, Source: "contract",
+	})
+	require.NoError(t, err)
 	_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
 		ChannelId: 97, Provider: "uter", ModelName: "m", Currency: "USD",
 		NormalizedPricing: `{}`, InternalPricing: string(pricing), Source: "manual",
 	}})
 	require.NoError(t, err)
+	require.NoError(t, model.DB.Model(&model.ChannelModelPricing{}).
+		Where("channel_id = ? AND model_name = ?", 97, "m").
+		Update("purchase_pricing", string(purchase)).Error)
 
 	report, err := ReconcileUpstreamBillingSamples(channel, []UpstreamBillingSample{
 		{ModelName: "m", InputTokens: 1_000_000, OutputTokens: 1_000_000, UpstreamCostUSD: 6},
