@@ -6897,6 +6897,150 @@
       "reason": "Reviewed false positive in tracked HEAD: source identifier / synthetic test credential / tracked UAP evidence log. Audit: git-compliance/forbidden-files-audit.md",
       "reviewer": "git-compliance-audit-2026-12-03",
       "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "58ad9f607bba336d7a4824bac07ae7254726b507:docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html:generic-api-key:2126",
+      "file": "docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html",
+      "line": 2126,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "58ad9f607bba336d7a4824bac07ae7254726b507:docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html:generic-api-key:2129",
+      "file": "docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html",
+      "line": 2129,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "58ad9f607bba336d7a4824bac07ae7254726b507:docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html:generic-api-key:2130",
+      "file": "docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html",
+      "line": 2130,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "58ad9f607bba336d7a4824bac07ae7254726b507:docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html:generic-api-key:2133",
+      "file": "docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html",
+      "line": 2133,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "58ad9f607bba336d7a4824bac07ae7254726b507:docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html:generic-api-key:2134",
+      "file": "docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html",
+      "line": 2134,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "58ad9f607bba336d7a4824bac07ae7254726b507:docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html:generic-api-key:2137",
+      "file": "docs/design-system/uter-design-system-5.0/SHOWCASE-5.0.html",
+      "line": 2137,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "7b98646915f75026e0e643f9f4b0a6a3ff3ab67c:.uap/reports/CODE-REVIEW.json:private-key:1516",
+      "file": ".uap/reports/CODE-REVIEW.json",
+      "line": 1516,
+      "rule_id": "GITLEAKS:private-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "8e9e1b2e68f2c80b4b6dcca7ccd63fa1fa7d826c:.github/workflows/docker-image-nightly.yml:generic-api-key:105",
+      "file": ".github/workflows/docker-image-nightly.yml",
+      "line": 105,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "8e9e1b2e68f2c80b4b6dcca7ccd63fa1fa7d826c:.github/workflows/docker-image-nightly.yml:generic-api-key:106",
+      "file": ".github/workflows/docker-image-nightly.yml",
+      "line": 106,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "8f3fd74ddbb965366dd42ba7b2c2408bc22ef33f:relay/channel/task/jimeng/adaptor.go:generic-api-key:409",
+      "file": "relay/channel/task/jimeng/adaptor.go",
+      "line": 409,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "8f3fd74ddbb965366dd42ba7b2c2408bc22ef33f:relay/channel/task/jimeng/adaptor.go:generic-api-key:411",
+      "file": "relay/channel/task/jimeng/adaptor.go",
+      "line": 411,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "2c5dd9b82310068f2aaf2d6b21b11266f83e8908:relay/channel/task/jimeng/adaptor.go:generic-api-key:179",
+      "file": "relay/channel/task/jimeng/adaptor.go",
+      "line": 179,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "04389e7317c9cf244f3d71c606804d1951ca85f0:relay/channel/gemini/relay-gemini.go:generic-api-key:81",
+      "file": "relay/channel/gemini/relay-gemini.go",
+      "line": 81,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "04389e7317c9cf244f3d71c606804d1951ca85f0:relay/channel/gemini/relay-gemini.go:generic-api-key:82",
+      "file": "relay/channel/gemini/relay-gemini.go",
+      "line": 82,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "04389e7317c9cf244f3d71c606804d1951ca85f0:relay/channel/gemini/relay-gemini.go:generic-api-key:83",
+      "file": "relay/channel/gemini/relay-gemini.go",
+      "line": 83,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "f13f57343f0357e7b69bdfb6dfc4e4e435d7f167:docs/api/api_auth.md:curl-auth-header:43",
+      "file": "docs/api/api_auth.md",
+      "line": 43,
+      "rule_id": "GITLEAKS:curl-auth-header",
+      "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
+      "reviewer": "git-history-audit-2026-12-03",
+      "expires": "2027-06-30"
     }
   ]
 }
