@@ -5,7 +5,7 @@
   "data": {
     "started": true,
     "health_check_passed": true,
-    "evidence_ref": "UAP-EV-20261201050757-70d13fd2",
+    "evidence_ref": "UAP-EV-20261201235922-a01dbfc9",
     "registry": {
       "ok": true,
       "checks_passed": 40,
@@ -76,14 +76,14 @@
         "completed_steps_not_repeated": true,
         "recovery_evidence_written": true
       },
-      "probe_task_id": "UAP-TASK-INTERRUPT-20261201050757-17222434",
+      "probe_task_id": "UAP-TASK-INTERRUPT-20261201235922-15f1cff0",
       "final_state": "SUCCEEDED",
-      "checked_at": "2026-12-01T05:08:04.278Z"
+      "checked_at": "2026-12-01T23:59:28.184Z"
     },
-    "generated_at": "2026-12-01T05:07:57.111Z"
+    "generated_at": "2026-12-01T23:59:22.107Z"
   },
   "command": "doctor",
-  "duration_ms": 23517,
-  "generated_at": "2026-12-01T05:08:04.649Z",
-  "evidence_ref": "UAP-EV-20261201050804-acea141f"
+  "duration_ms": 16731,
+  "generated_at": "2026-12-01T23:59:28.521Z",
+  "evidence_ref": "UAP-EV-20261201235928-9ac86b61"
 }

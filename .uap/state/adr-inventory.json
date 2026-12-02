@@ -1,13 +1,13 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-30T20:30:11.534Z",
-  "generated_for_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+  "generated_at": "2026-12-01T17:11:18.449Z",
+  "generated_for_head": "1059ab72c37382c08d0fab42333451614fde1906",
   "executor_ids": [
     "architecture.adr"
   ],
-  "document_count": 262,
+  "document_count": 266,
   "formal_adr_count": 1,
-  "candidate_count": 261,
+  "candidate_count": 265,
   "historical_document_count": 102,
   "historical_roots_excluded": [
     ".uap/reports/",
@@ -56,6 +56,30 @@
       "size": 690
     },
     {
+      "id": "ADR-CANDIDATE-ffa6255c",
+      "path": "docs/audit/pricing-page-full-audit.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter 定价页生产级全量审计报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "web/dist",
+        "docs/audit/pricing-card-audit.json",
+        "docs/audit/pricing-dimension-audit.json",
+        "docs/audit/evidence/pricing/",
+        "web/package.json",
+        "docs/audit/evidence/pricing/browser-audit.mjs",
+        "docs/audit/evidence/pricing/RED-BADGE-ANALYSIS.json",
+        "docs/pricing.md",
+        "docs/audit/evidence/pricing/OFFICIAL-PRICE-PRIORITY-VERIFY.json"
+      ],
+      "updated_at": "2026-12-01T10:14:43.840Z",
+      "hash": "75cc7422ab5c1a5c57f1b2920afcc2a107a8bf8e65998fff357ac195e3bbdd8b",
+      "size": 15745
+    },
+    {
       "id": "ADR-CANDIDATE-ef985778",
       "path": "docs/audits/BAILIAN-CREATE-EDIT-MONITOR-FINAL-AUDIT.md",
       "scope": "docs",
@@ -68,6 +92,22 @@
       "updated_at": "2026-11-30T09:22:25.812Z",
       "hash": "7959a180b7949c1ed1c8f2142c6fa04d286a0a8df8dde080f78c1da88e55aa5c",
       "size": 2624
+    },
+    {
+      "id": "ADR-CANDIDATE-9d86658f",
+      "path": "docs/audits/BATCH-PRICING-RULE-RECOVERY-REVIEW.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "批量定价规则回显缺失 — 根因与恢复审核清单",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "web/src/features/channels/components/channel-pricing-panel.tsx"
+      ],
+      "updated_at": "2026-12-01T10:15:48.932Z",
+      "hash": "ce9797ec392bb34679eadfdeaff5ebc3069c24347e4b7f6e8dd42b88eeadb24e",
+      "size": 3285
     },
     {
       "id": "ADR-CANDIDATE-1cabdf46",
@@ -111,6 +151,20 @@
       "updated_at": "2026-11-30T07:50:58.165Z",
       "hash": "f272fc9051b4c78c253177db62aaf64d2752f93364090be83df710b9eb6f7237",
       "size": 9557
+    },
+    {
+      "id": "ADR-CANDIDATE-7043630a",
+      "path": "docs/audits/PRICING-AUTO-UPDATE-DISCOUNT-ROOT-CAUSE-20261201.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "自动更新导致定价页价格/折扣偶发错误 —— 根因排查报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-12-01T08:06:11.862Z",
+      "hash": "eed9d18bdea71bc6e399e1adf093478136698063d8da3c8e5837ed0f18996058",
+      "size": 5268
     },
     {
       "id": "ADR-CANDIDATE-df5192f1",
@@ -324,6 +378,29 @@
       "updated_at": "2026-11-23T06:07:06.692Z",
       "hash": "e7658b6d13bd1b28fedfaeaaccb354c15df9269dcc7a1146a199174a596a9567",
       "size": 11334
+    },
+    {
+      "id": "ADR-CANDIDATE-37f3af0c",
+      "path": "docs/audits/UTER-PRICING-GOVERNANCE-INTEGRATION-ACCEPTANCE.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter 统一价格治理架构升级与全链路改造 — 审计与验收报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "web/src/features/channels/components/channel-pricing-schedule-section.tsx",
+        "web/.../channels/types.ts",
+        "web/src/features/channels/components/channel-pricing-panel.tsx",
+        "web/src/features/channels/components/drawers/channel-mutate-drawer.tsx",
+        "web/src/i18n/locales/",
+        "web/src/features/channels/api.ts",
+        "docs/audit/evidence/pricing/OFFICIAL-PRICE-PRIORITY-VERIFY.json",
+        "web/src/features/"
+      ],
+      "updated_at": "2026-12-01T13:04:33.940Z",
+      "hash": "41d8042b6b7c55d481384c16e54c7e723208cbc7e1963098b64677d72ddc428e",
+      "size": 22854
     },
     {
       "id": "ADR-CANDIDATE-6589ecb1",
@@ -4104,9 +4181,9 @@
         ".uap/state/",
         ".uap/reports/"
       ],
-      "updated_at": "2026-11-30T17:03:09.481Z",
-      "hash": "61deb0849386f196254f7f3d6510993bc67aaede2a30ee03d07fe419b02d23c7",
-      "size": 3968
+      "updated_at": "2026-12-01T05:07:34.824Z",
+      "hash": "b05a25d7794ace2495058f2ecb2ace2b3ae62e6aabd325c01358ae154958db1d",
+      "size": 4318
     },
     {
       "id": "ADR-CANDIDATE-98f8832d",
@@ -4131,9 +4208,9 @@
         ".uap/architecture/UAP-02-003-TECHNICAL-DECISIONS.md",
         ".uap/agents/UAP-03-001-AGENT-ARCHITECTURE.md"
       ],
-      "updated_at": "2026-11-30T19:53:50.256Z",
-      "hash": "bcbd93868f52fbfffec3d518e632efd3fce2e9b29ef2d589fefa621f7a11cb39",
-      "size": 15553
+      "updated_at": "2026-11-30T20:41:26.818Z",
+      "hash": "1217c19592afb405190b10ea322a0ec8656eaf998960c2dc485a67e3c0050485",
+      "size": 15657
     },
     {
       "id": "ADR-CANDIDATE-a58a3483",
@@ -4887,9 +4964,9 @@
         ".uap/runtime/state-machine/index.mjs",
         ".uap/runtime/evidence-engine/index.mjs"
       ],
-      "updated_at": "2026-11-12T11:00:42.791Z",
-      "hash": "44aea2275e0e6383130bfef7bc42178aa1ed694b82acfb036c080dbbc37c9c94",
-      "size": 11487
+      "updated_at": "2026-12-01T05:07:22.996Z",
+      "hash": "73281d5a881a7b79b9e030f6bb707b520111af89320919ee9c7bf4314ac1f744",
+      "size": 11998
     },
     {
       "id": "ADR-CANDIDATE-78cf3767",

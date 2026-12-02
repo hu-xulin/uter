@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-30T20:30:12.121Z",
-  "generated_for_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+  "generated_at": "2026-12-01T17:11:19.217Z",
+  "generated_for_head": "1059ab72c37382c08d0fab42333451614fde1906",
   "executor_ids": [
     "evolution.knowledge",
     "evolution.continuous"
@@ -29,19 +29,19 @@
         ".uap/runtime/policy-engine/index.mjs",
         "docs/ai-specs"
       ],
-      "updated_at": "2026-11-30T17:03:09.481Z",
-      "hash": "61deb0849386f196254f7f3d6510993bc67aaede2a30ee03d07fe419b02d23c7",
-      "size": 3968,
+      "updated_at": "2026-12-01T05:07:34.824Z",
+      "hash": "b05a25d7794ace2495058f2ecb2ace2b3ae62e6aabd325c01358ae154958db1d",
+      "size": 4318,
       "title": "UAP 1.0 — Uter Autonomous Engineering Platform",
       "section_hints": [
         "1. 分层",
         "2. 快速开始",
+        "2.4 修复缺陷的铁律（用户 2026-12-01 明确要求，全平台强制）",
         "2.5 编排器使用纪律（强制，见 AGENTS.md §5）",
         "3. 三个必须分开的验收结论",
         "4. 安全边界",
         "5. 独立性",
-        "6. 当前设计系统",
-        "7. 状态口径"
+        "6. 当前设计系统"
       ]
     },
     {
@@ -65,9 +65,9 @@
         ".uap/agents/UAP-03-003-AGENT-COLLABORATION.md",
         ".uap/agents/UAP-03-004-AGENT-RECOVERY.md"
       ],
-      "updated_at": "2026-11-30T19:53:50.256Z",
-      "hash": "bcbd93868f52fbfffec3d518e632efd3fce2e9b29ef2d589fefa621f7a11cb39",
-      "size": 15553,
+      "updated_at": "2026-11-30T20:41:26.818Z",
+      "hash": "1217c19592afb405190b10ea322a0ec8656eaf998960c2dc485a67e3c0050485",
+      "size": 15657,
       "title": "UAP 1.0 — 规范索引",
       "section_hints": [
         "统一最终状态（与 FINAL-STATUS.json、uap status 同源）",
@@ -1070,9 +1070,9 @@
         ".uap/runtime/agent-runtime/index.mjs",
         ".uap/evidence/"
       ],
-      "updated_at": "2026-11-12T11:00:42.791Z",
-      "hash": "44aea2275e0e6383130bfef7bc42178aa1ed694b82acfb036c080dbbc37c9c94",
-      "size": 11487,
+      "updated_at": "2026-12-01T05:07:22.996Z",
+      "hash": "73281d5a881a7b79b9e030f6bb707b520111af89320919ee9c7bf4314ac1f744",
+      "size": 11998,
       "title": "UAP-05-003 — 自动修复规范",
       "section_hints": [
         "规范目标",
@@ -1601,14 +1601,14 @@
     "docs/design-system/SHOWCASE-8.0.0.html"
   ],
   "retired_runtime_dependency_scan": {
-    "scanned_file_count": 399,
+    "scanned_file_count": 219,
     "runtime_dependency_count": 0,
     "runtime_dependencies": [],
     "retirement_notes_ignored": 14,
     "ignored_note_samples": [
       {
         "file": ".uap/README.md",
-        "line": 87,
+        "line": 101,
         "snippet": "UAP 不依赖 AES / UAES / `docs/ai-specs` / `uaes/standards`（该体系已于 2026-11-12 退役）。"
       },
       {
