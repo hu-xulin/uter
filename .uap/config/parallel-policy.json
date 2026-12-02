@@ -1,0 +1,243 @@
+{
+  "version": "1.0.0",
+  "description": "多 AI 会话并行开发隔离与测试调度策略。所有数值均来自实测或保守估计，不得用未经验证的固定并发数。",
+  "worktrees_dir": ".ai-worktrees",
+  "shared_dir": ".ai-shared",
+  "test_runs_dir": ".ai-test-runs",
+  "port_range": {
+    "start": 4100,
+    "end": 4999
+  },
+  "protected_ports": [
+    3000,
+    3001,
+    3003,
+    3100,
+    3101,
+    3102,
+    3200,
+    6379,
+    6380
+  ],
+  "resource_limits": {
+    "max_test_concurrency": 4,
+    "min_free_mem_mb": 2048,
+    "min_free_disk_mb": 4096,
+    "max_load_ratio": 0.85,
+    "heavy_task_cores": 4
+  },
+  "test_levels": {
+    "L0": {
+      "name": "unit",
+      "reusable": true,
+      "description": "单元测试，修改后优先执行"
+    },
+    "L1": {
+      "name": "module",
+      "reusable": true,
+      "description": "模块测试，模块完成后执行"
+    },
+    "L2": {
+      "name": "integration",
+      "reusable": false,
+      "description": "集成/E2E/视觉，提交前执行"
+    },
+    "L3": {
+      "name": "full",
+      "reusable": false,
+      "description": "全量回归，集成基线与发布验收执行"
+    }
+  },
+  "never_reuse_tags": [
+    "security",
+    "billing",
+    "payment",
+    "refund",
+    "race",
+    "concurrency"
+  ],
+  "ignore_paths": [
+    ".uap/evidence/**",
+    ".uap/state/**",
+    ".uap/reports/**",
+    "docs/**",
+    "docs-dev/**",
+    "reports/**",
+    "**/*.md"
+  ],
+  "ignore_exceptions": [
+    "AGENTS.md",
+    "web/AGENTS.md"
+  ],
+  "shared_surfaces": [
+    "model/pricing.go",
+    "model/channel_model_pricing.go",
+    "model/money.go",
+    "model/billing_price_snapshot.go",
+    "constant/channel.go",
+    "router/api-router.go",
+    "middleware/access_token_routes.go",
+    "service/authz/**",
+    "web/src/components/ui/**",
+    "web/src/i18n/locales/*.json",
+    "web/src/features/pricing/types.ts",
+    "web/src/lib/brand-colors.ts",
+    "web/src/styles/typography.css",
+    ".uap/bin/uap.mjs",
+    ".uap/config/**",
+    "go.mod",
+    "go.sum",
+    "web/package.json",
+    "web/bun.lock",
+    "web/bun.lockb",
+    "web/vitest.config.ts",
+    "scripts/verify-all.sh",
+    "pkg/testdb/**"
+  ],
+  "impact_map": [
+    {
+      "glob": "model/**",
+      "commands": ["GOWORK=off go test ./model/ -count=1"],
+      "level": "L1",
+      "tags": []
+    },
+    {
+      "glob": "service/**",
+      "commands": ["GOWORK=off go test ./service/ -count=1"],
+      "level": "L1",
+      "tags": []
+    },
+    {
+      "glob": "controller/**",
+      "commands": ["GOWORK=off go test ./controller/ -count=1"],
+      "level": "L1",
+      "tags": []
+    },
+    {
+      "glob": "middleware/**",
+      "commands": ["GOWORK=off go test ./middleware/ -count=1"],
+      "level": "L1",
+      "tags": []
+    },
+    {
+      "glob": "relay/**",
+      "commands": ["GOWORK=off go test ./relay/... -count=1"],
+      "level": "L1",
+      "tags": []
+    },
+    {
+      "glob": "pkg/**",
+      "commands": ["GOWORK=off go test ./pkg/... -count=1"],
+      "level": "L1",
+      "tags": []
+    },
+    {
+      "glob": "web/src/features/pricing/**",
+      "commands": ["bun x vitest run src/features/pricing"],
+      "level": "L1",
+      "tags": ["billing"],
+      "cwd": "web"
+    },
+    {
+      "glob": "web/src/features/channels/**",
+      "commands": ["bun x vitest run src/features/channels"],
+      "level": "L1",
+      "tags": [],
+      "cwd": "web"
+    },
+    {
+      "glob": "web/src/**",
+      "commands": ["bun run typecheck", "bun x vitest run src/features/pricing"],
+      "level": "L1",
+      "tags": [],
+      "cwd": "web"
+    },
+    {
+      "glob": "web/scripts/**",
+      "commands": ["bun run typecheck"],
+      "level": "L1",
+      "tags": [],
+      "cwd": "web"
+    },
+    {
+      "glob": "web/AGENTS.md",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": "web/.gitignore",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": "VERSION",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": ".dockerignore",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": ".quality/**",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": ".uap/**",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": "scripts/**",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": ".github/**",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": ".githooks/**",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": ".gitignore",
+      "commands": ["node --test --test-reporter=tap .uap/tests/*.test.mjs"],
+      "level": "L2",
+      "tags": []
+    },
+    {
+      "glob": "**",
+      "commands": ["GOWORK=off go test ./model/ ./service/ ./controller/ -count=1"],
+      "level": "L3",
+      "tags": [],
+      "fallback": true
+    }
+  ],
+  "scheduler": {
+    "queue_dir": ".ai-shared/test-queue",
+    "cache_dir": ".ai-shared/test-cache",
+    "ports_file": ".ai-shared/ports.json",
+    "lock_dir": ".ai-shared/locks",
+    "default_timeout_ms": 1800000,
+    "priority_weights": {
+      "P0": 0,
+      "P1": 1,
+      "P2": 2,
+      "P3": 3
+    }
+  }
+}
