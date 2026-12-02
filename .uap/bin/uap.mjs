@@ -112,6 +112,9 @@ function parseArgv(argv) {
     if (raw === '--all') { flags.add('all'); continue; }
     if (raw === '--full') { flags.add('full'); continue; }
     if (raw === '--final') { flags.add('final'); continue; }
+    // File-hygiene flags: `--prune` applies the retention policy, `--baseline`
+    // re-captures the permanent-file baseline used for the growth gate.
+    if (raw === '--prune' || raw === '--baseline') { flags.add(raw.slice(2)); continue; }
     // Real-repair routing flags. Kept explicit (instead of a generic flag
     // parser) so an unknown flag still lands in positional and is reported
     // as a usage error rather than silently ignored.
@@ -667,7 +670,12 @@ async function cmdTest({ flags, positional }) {
   const prev = readJSON(testRunsPath, null);
   const prevRuns = Array.isArray(prev?.runs) ? prev.runs : (Array.isArray(prev) ? prev : []);
   const prevMeta = (prev && typeof prev === 'object' && !Array.isArray(prev)) ? prev : {};
-  const allRuns = [...prevRuns, runRecord];
+  // Bounded history: TEST-RUNS.json is a rolling window, not an append-only
+  // log. Keeping every run since the beginning made this single JSON grow
+  // without limit; the last 100 runs are enough to audit current provenance
+  // and every run's full record still exists in its evidence entry.
+  const MAX_TEST_RUNS = 100;
+  const allRuns = [...prevRuns, runRecord].slice(-MAX_TEST_RUNS);
   // Keep the ONE documented TEST-RUNS.json schema. `artifactOk()` in
   // engines/testing checks runs + summary + test_plan + gate_plan, and insists
   // every PASS run has exit_code 0 with a real TAP count. Writing only `runs`
@@ -2161,6 +2169,35 @@ async function cmdWorkflow({ flags, positional }) {
   return usage(`unknown workflow subcommand: ${sub}`, { available: ['list', 'run <id>', 'run --all'] });
 }
 
+// ---------------------------------------------------------------- hygiene ---
+async function cmdHygiene({ flags, options }) {
+  const tool = await optionalTool('file-hygiene');
+  if (!tool.module) return blocked(`hygiene: ${tool.error}`);
+  if (flags.has('baseline')) {
+    const baseline = tool.module.captureBaseline();
+    return ok(`hygiene: baseline captured (${baseline.tracked.length} tracked files)`, {
+      baseline: { captured_at: baseline.captured_at, tracked: baseline.tracked.length, counts: baseline.counts },
+    });
+  }
+  const report = tool.module.run({
+    pruneRuntime: flags.has('prune'),
+    keepDays: Number(options['keep-days']) || 7,
+    keepLedgers: Number(options['keep-ledgers']) || 10,
+    keepBackups: Number(options['keep-backups']) || 5,
+  });
+  const data = {
+    gate: report.gate,
+    inventory: report.inventory,
+    growth: report.growth,
+    duplicates: report.duplicates.groups,
+    prune: report.prune,
+    findings: report.findings,
+    report: relToRoot(path.join(REPORTS, 'uap-report.json')),
+  };
+  if (report.gate.status === 'FAIL') return fail(`hygiene: ${report.gate.blocking} blocking finding(s)`, data);
+  return ok(`hygiene: ${report.inventory.total_files} files, gate=${report.gate.status}`, data);
+}
+
 // ---------------------------------------------------------------- schemas ---
 async function cmdSchemas() {
   const files = listFiles(uapPath('schemas'), { filter: (f) => f.endsWith('.json') });
@@ -2185,7 +2222,7 @@ Commands:
   doctor                     Start runtime, probe all 10 components + interruption recovery
   audit                      Full Uter audit, financial simulation, build DEFECT-REGISTRY.json
   validate [id]              Run core governance validators (or one validator id)
-  validate --all             Run all 35 registered validators
+  validate --all             Run all 36 registered validators
   test [name]                Run selected UAP tests (real node --test)
   test --all                 Run all .uap/tests/*.test.mjs
   task list [--state=X]      List persisted tasks
@@ -2215,14 +2252,178 @@ Commands:
   verify-e2e                 Real browser E2E + accessibility card
   verify-visual              Visual regression card (per-item classification)
   verify-security            Negative tests + secret scan card
-  workflow list              List 11 registered workflows
+  workflow list              List 12 registered workflows
   workflow run <id> | --all  Execute workflows end-to-end
   schemas                    Validate the 7 machine-readable JSON Schemas
+  hygiene [--prune]          File inventory, duplicate + growth gate, retention prune
+          [--baseline]       Re-capture the permanent-file baseline
+  parallel <sub>             Multi-AI session isolation + test scheduling (see "parallel help")
   help                       This text
 
 Exit codes: 0 PASS/OK, 1 FAIL, 2 BLOCKED/NOT_EXECUTED, 3 usage error.
-Evidence: every command writes an immutable record to .uap/evidence/.
+Evidence: formal evidence (acceptance/release/security) is written to .uap/evidence/;
+          ordinary command evidence is execution-scoped runtime data under
+          .uap/state/runtime-evidence/ and is pruned by "uap hygiene --prune".
 Safety: production, real payment/refund, secret export and destructive git are denied.`;
+}
+
+// ---------------------------------------------------- parallel development ----
+/**
+ * `uap parallel ...` — 多 AI 会话隔离与测试调度。
+ * 参数在这里二次解析：全局 parseArgv 只认少量已知开关，其余 `--x=y` 进 options、
+ * 裸 `--x` 会落到 positional，所以本命令自行拆分，避免污染其他命令的语义。
+ */
+async function cmdParallel(parsed) {
+  const mod = await import('../runtime/parallel/index.mjs');
+  const { session, testenv, impact } = mod;
+
+  const argv = [...parsed.positional];
+  const sub = argv.shift();
+  const flags = new Set();
+  const opts = { ...parsed.options };
+  const rest = [];
+  for (const raw of argv) {
+    if (raw.startsWith('--') && raw.includes('=')) {
+      const [k, ...v] = raw.slice(2).split('=');
+      opts[k] = v.join('=');
+    } else if (raw.startsWith('--')) {
+      flags.add(raw.slice(2));
+    } else {
+      rest.push(raw);
+    }
+  }
+
+  try {
+    switch (sub) {
+      case undefined:
+      case 'help':
+        return ok('parallel: help', {
+          usage: [
+            'uap parallel health',
+            'uap parallel session create <id> [--base=REF] [--client=X] [--window=X] [--task=X]',
+            'uap parallel session list',
+            'uap parallel session status <id>',
+            'uap parallel session resume <id>',
+            'uap parallel session release <id> [--force]',
+            'uap parallel conflict scan',
+            'uap parallel impact [--files=a,b] [--level=L1]',
+            'uap parallel test submit --commands="cmd1;;cmd2" [--level=L1] [--priority=P2] [--tags=a,b] [--session=id]',
+            'uap parallel test run [--limit=N] [--dry-run]',
+            'uap parallel test status',
+            'uap parallel test cancel <task-id>',
+            'uap parallel integrate check',
+            'uap parallel integrate plan <session> [--confirm]',
+            'uap parallel ports',
+            'uap parallel resources',
+          ],
+        });
+
+      case 'health': {
+        const h = mod.health();
+        return h.ok ? ok(`parallel: ${Object.keys(h.checks).length} checks pass`, h) : fail('parallel: health check failed', h);
+      }
+
+      case 'session': {
+        const action = rest.shift();
+        if (action === 'create') {
+          const id = rest[0];
+          const entry = session.createSession({
+            id,
+            base: opts.base,
+            client: opts.client,
+            window: opts.window,
+            task: opts.task,
+            wantBranch: flags.has('branch'),
+          });
+          return ok(`session ${id} created`, entry);
+        }
+        if (action === 'list') {
+          // 全局 parseArgv 会消费 --all，二次解析看不到它，两者都要认。
+          const includeReleased = flags.has('all') || parsed.flags.has('all');
+          return ok('session list', { sessions: session.listSessions({ includeReleased }) });
+        }
+        if (action === 'status') return ok(`session ${rest[0]}`, session.sessionStatus(rest[0]));
+        if (action === 'resume') return ok(`session ${rest[0]} resumed`, session.resumeSession(rest[0]));
+        if (action === 'release') {
+          const out = session.releaseSession(rest[0], { force: flags.has('force') });
+          return out.released ? ok(`session ${rest[0]} released`, out) : blocked(`session ${rest[0]} not released: ${out.reason}`, out);
+        }
+        return usage(`unknown parallel session action: ${action}`);
+      }
+
+      case 'conflict': {
+        const report = session.scanConflicts();
+        if (report.verdict === 'CONFLICT_BLOCKING') return fail(`conflict: ${report.blocking_conflicts} blocking`, report);
+        if (report.verdict === 'REVIEW_SHARED_SURFACE') return ok(`conflict: ${report.shared_surface_hits.length} shared-surface hit(s) need review`, report);
+        return ok('conflict: clean', report);
+      }
+
+      case 'impact': {
+        const files = opts.files ? opts.files.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
+        const out = impact.analyzeImpact({ files });
+        return ok(`impact: ${out.level}, ${out.commands.length} command(s)`, out);
+      }
+
+      case 'test': {
+        const action = rest.shift();
+        if (action === 'submit') {
+          const raw = opts.commands || opts.command;
+          if (!raw) return usage('parallel test submit requires --commands="cmd1;;cmd2"');
+          const commands = raw.split(';;').map((s) => s.trim()).filter(Boolean);
+          const out = impact.submitTest({
+            commands,
+            level: opts.level || 'L1',
+            priority: opts.priority || 'P2',
+            tags: opts.tags ? opts.tags.split(',').map((s) => s.trim()).filter(Boolean) : [],
+            sessionId: opts.session || 'local',
+          });
+          return ok(`test ${out.decision.toLowerCase()}`, out);
+        }
+        if (action === 'run') {
+          const out = await impact.runQueue({
+            limit: opts.limit ? Number(opts.limit) : undefined,
+            dryRun: flags.has('dry-run'),
+          });
+          if (out.dry_run) return ok(`test run plan: ${out.plan.length} task(s), concurrency ${out.concurrency}`, out);
+          if (out.failed > 0) return fail(`test run: ${out.failed} failed / ${out.executed}`, out);
+          return ok(`test run: ${out.passed} passed / ${out.executed}`, out);
+        }
+        if (action === 'status') {
+          const dir = path.join(session.paths().queue);
+          const tasks = fs.existsSync(dir)
+            ? fs.readdirSync(dir).filter((n) => n.endsWith('.json')).map((n) => readJSON(path.join(dir, n), null)).filter(Boolean)
+            : [];
+          return ok(`test status: ${tasks.length} task(s)`, { tasks });
+        }
+        if (action === 'cancel') return ok(`test cancel ${rest[0]}`, impact.cancelTask(rest[0]));
+        return usage(`unknown parallel test action: ${action}`);
+      }
+
+      case 'integrate': {
+        const action = rest.shift();
+        if (action === 'check') {
+          const out = impact.integrationCheck();
+          return out.verdict === 'READY' ? ok('integrate: READY', out) : blocked('integrate: BLOCKED', out);
+        }
+        if (action === 'plan') {
+          const out = impact.integrationPlan({ sessionId: rest[0], confirm: flags.has('confirm') });
+          return ok(out.applied ? `integrate applied: ${out.applied_shas.length} commit(s)` : 'integrate plan (dry-run)', out);
+        }
+        return usage(`unknown parallel integrate action: ${action}`);
+      }
+
+      case 'ports':
+        return ok('ports', { allocations: testenv.activePorts() });
+
+      case 'resources':
+        return ok('resources', { resources: testenv.sampleResources(), concurrency: testenv.computeConcurrency() });
+
+      default:
+        return usage(`unknown parallel command: ${sub}`);
+    }
+  } catch (error) {
+    return fail(`parallel ${sub || ''}: ${error.message}`, { stack: String(error.stack || '').split('\n').slice(0, 6) });
+  }
 }
 
 // ------------------------------------------------------------------ main -----
@@ -2253,6 +2454,8 @@ async function dispatch(parsed) {
     case 'verify-capabilities': return cmdVerifyCapabilities();
     case 'workflow': return cmdWorkflow(parsed);
     case 'schemas': return cmdSchemas(parsed);
+    case 'hygiene': return cmdHygiene(parsed);
+    case 'parallel': return cmdParallel(parsed);
     case 'help': case '--help': case '-h': case undefined: return { status: 'OK', exit_code: EXIT.OK, summary: 'help', data: { help: helpText() } };
     default: return usage(`unknown command: ${command}`, { help: helpText() });
   }

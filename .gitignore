@@ -152,3 +152,7 @@ Thumbs.db
 .ai-worktrees/
 .ai-shared/
 .ai-test-runs/
+# 编排器运行日志（final-remediation-run.mjs 每次覆盖写入，绝不入库）。
+.uap/reports/UAP-FINAL-REMEDIATION-LOGS/
+# QE 覆盖率原始产物（每次覆盖生成，可重建）。
+.uap/state/qe-cover.out

@@ -14,12 +14,12 @@ UAP 是 Uter 仓库内部**唯一**的自主 AI 工程治理与执行系统。�
 
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
-| 规范层 | `.uap/{core,product,architecture,agents,development,quality,security,cross-platform,delivery,evolution}/` | 35 份独立规范，定义工程规则 |
+| 规范层 | `.uap/{core,product,architecture,agents,development,quality,security,cross-platform,delivery,evolution}/` | 36 份独立规范，定义工程规则 |
 | 配置层 | `.uap/config/` | 把规则映射到机器可解析的执行器 / 验证器 / Agent / 权限 / 工作流 |
 | 运行时层 | `.uap/runtime/` | 10 个可测试组件：调度、任务、状态机、事件、资源、恢复、Agent、证据、策略、编排 |
 | 执行引擎层 | `.uap/engines/` | 10 个真实工程引擎（产品、架构、开发、审查、测试、修复、安全、跨平台、交付、知识） |
-| 验证层 | `.uap/validators/` | 35 个注册验证器，独立于执行器判定结果 |
-| 证据层 | `.uap/evidence/` `.uap/state/` `.uap/reports/` | 不可覆盖的证据、可恢复状态、可追溯报告 |
+| 验证层 | `.uap/validators/` | 36 个注册验证器，独立于执行器判定结果 |
+| 证据层 | `.uap/evidence/` `.uap/state/` `.uap/reports/` | 正式证据不可覆盖；运行时证据滚动存放；统一报告 `uap-report.json` |
 
 ## 2. 快速开始
 
@@ -38,9 +38,34 @@ UAP 是 Uter 仓库内部**唯一**的自主 AI 工程治理与执行系统。�
 ./uap build               # 全量门禁与产物验证
 ./uap release check       # 发布前检查（生产操作一律 BLOCKED）
 ./uap report              # 生成全部规定报告
+./uap hygiene             # 文件清单 / 重复 / 净增长门禁，写入 uap-report.json
+./uap hygiene --prune     # 按保留策略清理运行时证据、修复账本与沙箱备份
+./uap parallel health     # 多 AI 并行开发隔离 + 测试调度自检（16 项真实检查）
+./uap parallel session create <id>   # 为当前 AI 窗口创建独立 worktree
+./uap parallel conflict scan         # 文件级 + 共享面冲突扫描
+./uap parallel impact                # 按变更计算应执行的测试范围
+./uap parallel test submit/run       # 隔离测试任务的排队、去重与资源感知执行
+./uap parallel integrate check       # 集成门禁（只读，不做合并）
 ```
 
 所有命令返回真实退出码：`0` 成功，`1` 存在失败，`2` 环境不满足或被阻断。
+
+### 2.1 证据与文件生命周期（强制）
+
+UAP 的证据分两类，**普通执行不再增加永久文件**：
+
+| 类别 | 位置 | 是否入 Git | 生命周期 |
+| --- | --- | --- | --- |
+| 正式证据 | `.uap/evidence/` | 是 | 只由 `record({ retain: true })` 或 `final_acceptance` / `acceptance_batch` / `release_evidence` / `security_event` / `defect_repair_attestation` 写入；不可覆盖、不自动清理 |
+| 运行时证据 | `.uap/state/runtime-evidence/<execution_id>.jsonl` | 否 | 每次执行一个滚动文件，由 `uap hygiene --prune` 按保留天数清理 |
+
+其他约束：
+
+- `events.jsonl`、`policy-audit.jsonl` 达到 2 MB 自动轮转，仅保留最近 2000 条。
+- `tasks.json` 只保留非终态任务与最近 500 个终态任务；`TEST-RUNS.json` 保留最近 100 次运行。
+- 编排日志 `.uap/reports/UAP-FINAL-REMEDIATION-LOGS/`、修复账本、沙箱备份、运行证据全部在 `.gitignore` 中。
+- 正式报告统一为 `uap-report.json`（结构化）与可选的 `uap-summary.md`；不再为每个 Phase / Requirement / 检查器生成独立永久报告。
+- 门禁：普通执行的永久文件净增长目标为 0；重复文件、被跟踪的临时文件由 `uap hygiene` 判 FAIL。
 命令执行会写入 `.uap/evidence/` 证据与 `.uap/state/events.jsonl` 事件流。
 
 ## 2.4 修复缺陷的铁律（用户 2026-12-01 明确要求，全平台强制）
