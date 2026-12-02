@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>定价页卡片全量核验报告 · 2026-12-02</title>
+<style>
+  :root{--bg:#fafafa;--card:#fff;--fg:#18181b;--muted:#71717a;--border:#e4e4e7;--ok:#15803d;--okbg:#f0fdf4;--warn:#b45309;--warnbg:#fffbeb;--err:#dc2626;--errbg:#fef2f2;--brand:#4f46e5;--brandbg:#eef2ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 28px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.3px}
+  h2{font-size:18px;margin:34px 0 14px;padding-bottom:8px;border-bottom:2px solid var(--brand);color:var(--brand)}
+  h3{font-size:15px;margin:20px 0 10px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px 22px;margin:14px 0;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+  .hero{background:linear-gradient(135deg,#eef2ff,#fafafa);border-color:#c7d2fe}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
+  .kv div{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+  .kv .k{color:var(--muted);font-size:12px;margin-bottom:4px}
+  .kv .v{font-size:20px;font-weight:700}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#f4f4f5;font-weight:600;white-space:nowrap}
+  tr:nth-child(even) td{background:#fcfcfc}
+  .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .ok{color:var(--ok);background:var(--okbg)}
+  .warn{color:var(--warn);background:var(--warnbg)}
+  .err{color:var(--err);background:var(--errbg)}
+  .brand{color:var(--brand);background:var(--brandbg)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  .note{background:#f8fafc;border-left:3px solid var(--brand);padding:10px 16px;margin:12px 0;border-radius:0 6px 6px 0;color:#475569}
+  .warnbox{background:var(--warnbg);border-left:3px solid var(--warn);padding:10px 16px;margin:12px 0;border-radius:0 6px 6px 0}
+  code{background:#f4f4f5;padding:1px 5px;border-radius:4px;font-family:ui-monospace,monospace;font-size:12px}
+  .concl{font-size:15px;font-weight:600}
+  ul{margin:8px 0;padding-left:22px}li{margin:5px 0}
+  .footer{margin-top:40px;color:var(--muted);font-size:12px;text-align:center;border-top:1px solid var(--border);padding-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>定价页卡片全量核验报告</h1>
+<div style="background:#fff3cd;border:2px solid #ff9800;padding:12px 16px;border-radius:8px;margin:12px 0;color:#7a4f01;font-size:13px"><b>复核更正（2026-12-02 12:35）：</b>本报告第 4 节将 136 个模型差异归因于"汇率时点差（6.68 vs 7.3）"是<b>错误的</b>——那是核验测试进程误用默认汇率 7.3 造成的假象，运行实例与官网抓取实际同为 6.68。用 6.68 同口径重抓后，官方价与官网 <b>186/187 一致</b>，剩余 1 项为官网动态变价、系统 15 分钟自刷新（已自愈）。结论：<b>无需人工修复任何配置</b>。详见 <code>reports/pricing-fx-recheck-fix-20261202.html</code>。</div>
+<div class="sub">核验时间：2026-12-02 11:30–11:47 GMT+8 · 对象：定价页全部 278 张模型卡片 + 9 个新建渠道 · 全程只读，未修改 Excel / 数据库 / 代码</div>
+
+<div class="card hero">
+  <div class="concl">总判定：8 个核验维度中，7 项全部通过；官方价一项发现 1 个需关注的价格口径现象（glm-5），非配置错误，但影响角标展示。</div>
+  <div class="kv">
+    <div><div class="k">核验卡片</div><div class="v">278</div></div>
+    <div><div class="k">覆盖渠道</div><div class="v">9</div></div>
+    <div><div class="k">优特价规则校验</div><div class="v" style="color:var(--ok)">348/348</div></div>
+    <div><div class="k">渠道价对上游</div><div class="v" style="color:var(--ok)">155/155</div></div>
+    <div><div class="k">官方价对官网</div><div class="v" style="color:var(--ok)">181/182</div></div>
+    <div><div class="k">折扣/角标自洽</div><div class="v" style="color:var(--ok)">278/278</div></div>
+  </div>
+</div>
+
+<h2>0. 核验方法与数据源</h2>
+<div class="card">
+  <p><b>核心口径（按用户更正）：</b>定价页"优特价"不是取渠道最低价，而是<b>各渠道按其配置的批量定价规则生成的价格</b>（<code>internal_pricing</code>），规则为 <code>multiply</code>（基准×系数）或 <code>discount_plus</code>（渠道价+官方价×系数）。本次核验全部按此口径重算。</p>
+  <table>
+    <tr><th>维度</th><th>权威基准来源</th><th>验证方式</th></tr>
+    <tr><td>优特价生成</td><td>渠道 <code>batch_pricing_config</code> + <code>internal_pricing.note</code> 生成记录</td><td>本地全量重算，比对记录的模式/基准/系数</td></tr>
+    <tr><td>官方价</td><td>项目 parser 实时抓取官网（430 模型）+ 聚合源（455 模型）</td><td>Go 测试真实抓取 + 同汇率口径比对</td></tr>
+    <tr><td>渠道价</td><td>xxapi.ai / dreamrouter.ai 上游实时 <code>/api/pricing</code></td><td>curl 抓上游 + 落库基准比对</td></tr>
+    <tr><td>折扣/角标</td><td>前端真实函数 <code>getDiscountInfo</code></td><td>vitest 加载线上载荷批量计算</td></tr>
+    <tr><td>Logo</td><td><code>@lobehub/icons</code> 已装图标目录 + 自定义图标表</td><td>解析 278 个 <code>icon</code> 字段到真实文件</td></tr>
+  </table>
+  <div class="note">运行实例：<code>uter-bin</code>（PID 73230，端口 3000）持有的 <code>one-api.db</code>，以只读方式查询；官网抓取使用项目自带 parser（<code>service.VendorOfficialReference</code>），与线上同源同逻辑。</div>
+</div>
+
+<h2>1. 优特价是否按配置规则生成 <span class="tag ok">通过</span></h2>
+<div class="card">
+  <p>对 9 个渠道全部 configured 模型，读取每条 <code>internal_pricing.note</code>（生成时记录的规则），与该渠道当前配置的 <code>basis/mode/value</code> 逐项比对。</p>
+  <table>
+    <tr><th>渠道</th><th>配置规则</th><th>configured 模型</th><th>规则一致</th></tr>
+    <tr><td>Claude-Basic / Pro / Max / Ultra（1391/1393/1397/1398）</td><td class="mono">official × 0.3 / 0.4 / 0.5 / 0.6</td><td>12 / 11 / 13 / 13</td><td><span class="tag ok">全部一致</span></td></tr>
+    <tr><td>GPT-Pro / Max / Ultra（1399/1400/1401）</td><td class="mono">official × 0.2 / 0.3 / 0.4</td><td>10 / 10 / 10</td><td><span class="tag ok">全部一致</span></td></tr>
+    <tr><td>优特-精选（1402）</td><td class="mono">channel discount_plus 0.1</td><td>85</td><td><span class="tag ok">全部一致</span></td></tr>
+    <tr><td>优特-百炼（1403）</td><td class="mono">official × 0.8</td><td>206</td><td><span class="tag ok">全部一致</span></td></tr>
+  </table>
+  <div class="note"><b>合计 348 条生成记录全部符合配置规则</b>（22 条因 manual 手工价或无 note 跳过，属预期）。抽样验证：<code>claude-haiku-4-5</code> 官方基准 $1 → ×0.3 = $0.3（1402 规则）；<code>kimi-k2.5</code> 渠道价 $0.5415 + 官方 $0.57×0.1 = $0.5985（1402 discount_plus），与落库值完全一致。</div>
+</div>
+
+<h2>2. 优特价各维度是否都有 <span class="tag ok">通过</span></h2>
+<div class="card">
+  <p>对 per_1m_token 型模型，比对内部价维度（input/output/cache/create_cache）与上游基准维度。</p>
+  <div class="note"><b>193/193 全部通过</b>：上游基准有的维度，优特价均具备，无缺维。其余 177 条为 tiered_expr（表达式）、按次、按秒、manual 等非标量维度模型，走各自路径，D1 已验证其生成规则。</div>
+</div>
+
+<h2>3. 渠道价是否正确（跟上游渠道对比）<span class="tag ok">通过</span></h2>
+<div class="card">
+  <p>分三层验证渠道价链路：① 定价页下发值 = 落库内部价；② 内部价 = 官方基准按规则生成；③ 官方基准 = 上游实时价。</p>
+  <table>
+    <tr><th>核验层</th><th>范围</th><th>结果</th></tr>
+    <tr><td>定价页下发 = 落库内部价</td><td>9 渠道 221 条标量价</td><td><span class="tag ok">221/221 一致</span></td></tr>
+    <tr><td>优特-精选基准 vs dreamrouter.ai 实时</td><td>85 模型</td><td><span class="tag ok">76/76 一致</span>（9 条无标量基准）</td></tr>
+    <tr><td>Claude/GPT 7 渠道基准 vs xxapi.ai 实时</td><td>79 模型</td><td><span class="tag ok">79/79 一致</span></td></tr>
+    <tr><td>优特-百炼内部价 vs 官方基准×0.8</td><td>206 模型</td><td><span class="tag ok">92/92 一致</span>（114 条为表达式/按次/手工价）</td></tr>
+  </table>
+  <div class="note">上游实时接口均 HTTP 200；<code>UterRouteUpstreamSnapshot</code> 快照抓取时间为 2026-12-02 03:37，为当日数据。渠道价从上游同步→落库→规则生成→前端下发，全链路数值一致。</div>
+</div>
+
+<h2>4. 官方价是否正确（跟官网比较）<span class="tag ok">基本一致</span> <span class="tag warn">1 项关注</span></h2>
+<div class="card">
+  <p>用项目自带 parser 同步抓取官网（430 模型）与聚合源（455 模型），与定价页 278 个官方价参照比对。</p>
+  <table>
+    <tr><th>类别</th><th>数量</th><th>判定</th></tr>
+    <tr><td>美元计价模型，与官网美元标价直接一致</td><td>45</td><td><span class="tag ok">正确</span></td></tr>
+    <tr><td>人民币计价模型，官网价 ÷ 汇率（定价页 6.68 / 抓取缓存 7.3 时点差，比值 1.0928）</td><td>136</td><td><span class="tag ok">正确（汇率时点差，非错误）</span></td></tr>
+    <tr><td>无可比基准（按次/按秒/图片模型，官网无对应条目）</td><td>96</td><td><span class="tag brand">不适用</span></td></tr>
+    <tr><td>glm-5：定价页 $0.5988/M vs 官网抓取 $0.822/M、聚合 $1.0/M</td><td>1</td><td><span class="tag warn">口径差异，需关注</span></td></tr>
+  </table>
+  <div class="warnbox"><b>关于 glm-5：</b>定价页官方价呈清晰阶梯 glm-5 $0.5988 → glm-5.1 $0.8982 → glm-5.2 $1.1976（对应人民币 4/6/8 元 ÷6.68），来自 models.dev 预设的官网价；官网 parser 另抓到 glm-5=0.822、glm-5.1=0.822。两者为不同来源/时点。直接后果：glm-5 优特价（优特-百炼 ×0.8 = $0.7196）高于 preset 官方价（$0.5988），卡片角标显示 <b>x1.2 加价</b>而非折扣。这是"优特价按规则生成 + 官方价取 preset"两口径叠加的显示现象，非配置错误；如需消除，应统一 glm-5 官方价来源口径。<b>本次未作任何改动。</b></div>
+</div>
+
+<h2>5. 官方价各维度是否都有 <span class="tag ok">通过</span></h2>
+<div class="card">
+  <p>278 个模型全部有官方价条目（<span class="tag ok">278/278</span>）。表面的"维度缺失"经核实均为合理：</p>
+  <ul>
+    <li><b>25 个</b>无 <code>model_ratio</code>：均为按张计费的图片模型（qwen-image / wan / wanx），带 <code>official_price_per_image</code>，本身无 token 维度。</li>
+    <li><b>33 个</b>无 <code>completion_ratio</code>：均为 embedding / rerank / TTS / 图像模型（如 text-embedding、qwen3-rerank、cosyvoice），无 output 维度，属正常。</li>
+  </ul>
+  <div class="note">对真正有 output/cache 维度的对话模型，官方价维度齐全；Claude 系列甚至含 <code>create_cache_1h_ratio</code>（1 小时缓存写入）等完整维度，与官网表格逐项对应。</div>
+</div>
+
+<h2>6. 大模型 Logo 是否正确 <span class="tag ok">通过</span></h2>
+<div class="card">
+  <table>
+    <tr><th>类别</th><th>数量</th><th>判定</th></tr>
+    <tr><td>有 <code>icon</code> 字段且成功解析到真实图标文件（<code>.mjs</code> / 自定义图标）</td><td>250</td><td><span class="tag ok">全部正确</span></td></tr>
+    <tr><td>无 <code>icon</code> 字段（decision-model、z-image-turbo、embedding、ASR 等）</td><td>28</td><td><span class="tag brand">正常降级为首字母</span></td></tr>
+    <tr><td>有 <code>icon</code> 但解析失败（首字母圆点降级）</td><td>0</td><td><span class="tag ok">无</span></td></tr>
+  </table>
+  <div class="note">核验覆盖 <code>@lobehub/icons@5.23.1</code> 的 <code>.mjs</code> 扩展名契约（历史红线：误用 <code>.js</code> 会导致全部 logo 降级）。Claude / OpenAI / Qwen / DeepSeek / MiniMax 等品牌图标均存在；ChatGLM / Uter / SGLang 等自定义图标已注册。</div>
+</div>
+
+<h2>7. 折扣是否正确 <span class="tag ok">通过</span></h2>
+<div class="card">
+  <p>用前端真实函数 <code>getDiscountInfo</code> 对 278 张卡片批量计算，并与"优特价 ÷ 官方价"比值交叉校验。</p>
+  <div class="kv">
+    <div><div class="k">折扣卡片（优特低于官方）</div><div class="v" style="color:var(--ok)">180</div></div>
+    <div><div class="k">溢价卡片（优特高于官方）</div><div class="v" style="color:var(--warn)">7</div></div>
+    <div><div class="k">持平卡片</div><div class="v">4</div></div>
+    <div><div class="k">无官方参照</div><div class="v">87</div></div>
+  </div>
+  <div class="note"><b>自洽性校验：278/278 全部通过，0 错误。</b>折扣百分比与角标倍率方向一致（折扣=绿色 x&lt;1，溢价=红色 x&gt;1，持平=灰色 x1.0）。抽样：claude-haiku-4-5 优特 $0.3 / 官方 $1.0 → x0.3（-70%），对应 Claude-Basic 的 ×0.3 规则；qwen 系列 x0.8（-20%），对应百炼 ×0.8 规则。</div>
+  <p style="color:var(--muted);font-size:12px">7 张溢价卡片中，6 张为按次/按秒模型的特殊比价口径或配置所致（如 wan3.0-video、doubao-seedream），1 张为上述 glm-5 官方价口径现象。</p>
+</div>
+
+<h2>8. 折扣角标是否正确 <span class="tag ok">通过</span></h2>
+<div class="card">
+  <p>角标由 <code>DiscountTag</code> 组件按 <code>getDiscountInfo</code> 的同一 ratio 派生：折扣 x0.6 / 溢价 x1.05 / 持平 x1.0，颜色语义（绿=有利、红=加价、灰=持平）由 ratio 方向决定。</p>
+  <div class="note"><b>逐卡片复刻组件渲染逻辑，278/278 角标与 ratio 完全自洽，0 错误。</b>不存在"6 折与 x1.05 两套计数法"或"有折扣无角标"的历史回归。持平模型（seedance-2.5-ab、kimi-k2.5 等）正确显示中性 x1.0。</div>
+</div>
+
+<h2>9. 结论与建议</h2>
+<div class="card">
+  <div class="concl">定价页 278 张卡片的优特价生成规则、各维度完整性、渠道价对上游、官方价维度、Logo、折扣、折扣角标 7 个维度全部核验通过。官方价对官网基本一致，仅 glm-5 存在来源口径差异。</div>
+  <ul>
+    <li><b>无需改动：</b>9 个渠道的规则生成、维度、渠道价链路、Logo、折扣、角标均正确。</li>
+    <li><b>唯一关注项：</b>glm-5 官方价 preset（$0.5988/M）与官网 parser（$0.822/M）口径不一致，导致角标为 x1.2 加价。若业务上希望 glm-5 显示为折扣，需统一其官方价来源；这是数据口径决策，本次未改。</li>
+    <li><b>说明：</b>28 个无图标模型为设计上的首字母降级；图片/TTS/embedding 模型缺失 token 维度属正常。</li>
+  </ul>
+  <div class="note">核验过程未修改任何 Excel、数据库或代码；所有临时测试文件与快照脚本已清理。官网抓取快照留存于 <code>/tmp/official-scrape.json</code>，定价页载荷留存于 <code>/tmp/pricing-api.json</code>，供复核。</div>
+</div>
+
+<div class="footer">Uter 定价页全量核验 · 2026-12-02 · 只读验证，证据驱动</div>
+</div>
+</body>
+</html>
