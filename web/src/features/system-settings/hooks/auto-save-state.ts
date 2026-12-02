@@ -25,6 +25,23 @@ For commercial licensing, please contact support@uter.ai
  */
 
 let depth = 0
+let pausedDepth = 0
+
+/**
+ * 对话框局部草稿编辑期间暂停自动保存。用计数器而非布尔值，避免多个
+ * 对话框/嵌套面板同时打开时，先关闭的一个提前恢复落库。
+ */
+export function pauseAutoSave() {
+  pausedDepth += 1
+}
+
+export function resumeAutoSave() {
+  pausedDepth = Math.max(0, pausedDepth - 1)
+}
+
+export function isAutoSavePaused() {
+  return pausedDepth > 0
+}
 
 export function beginAutoSave() {
   depth += 1

@@ -21,7 +21,12 @@ import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form'
 
 import { isSecretOptionKey } from '@/lib/secret-option-keys'
 
-import { beginAutoSave, endAutoSave, isAutoSaving } from './auto-save-state'
+import {
+  beginAutoSave,
+  endAutoSave,
+  isAutoSavePaused,
+  isAutoSaving,
+} from './auto-save-state'
 
 type AutoSaveBaseOptions = {
   /** 默认开启；有额外确认/副作用的表单可显式关闭。 */
@@ -160,7 +165,7 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
       retryTimerRef.current = null
     }
 
-    if (inFlightRef.current || isAutoSaving()) {
+    if (isAutoSavePaused() || inFlightRef.current || isAutoSaving()) {
       // 全局自动保存互斥时保留待保存修订，稍后重试，不能静默丢编辑。
       retryTimerRef.current = window.setTimeout(flush, 80)
       return

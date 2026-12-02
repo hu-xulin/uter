@@ -20,6 +20,7 @@ import { act, renderHook } from '@testing-library/react'
 import { useForm } from 'react-hook-form'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { isAutoSavePaused, pauseAutoSave, resumeAutoSave } from '../auto-save-state'
 import { useAutoSave } from '../use-auto-save'
 
 type Values = {
@@ -56,6 +57,7 @@ describe('useAutoSave', () => {
   })
 
   afterEach(() => {
+    while (isAutoSavePaused()) resumeAutoSave()
     vi.useRealTimers()
   })
 
@@ -202,5 +204,26 @@ describe('useAutoSave', () => {
     expect(onSubmit.mock.calls[0]?.[0].GitHubClientSecret).not.toBe(
       'plaintext-credential'
     )
+  })
+
+  it('对话框草稿编辑期间暂停落库，恢复后只补存最新修订', async () => {
+    const onSubmit = vi.fn(async (_data: Values) => {})
+    const { result } = renderHook(() => useTestForm(onSubmit))
+
+    pauseAutoSave()
+    act(() => {
+      result.current.setValue('Notice', 'dialog draft', { shouldDirty: true })
+    })
+    await flushDebounce()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    resumeAutoSave()
+    await act(async () => {
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0]?.[0].Notice).toBe('dialog draft')
   })
 })

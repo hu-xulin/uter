@@ -48,6 +48,8 @@ import { formatNumber } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
+import { pauseAutoSave, resumeAutoSave } from '../../hooks/auto-save-state'
+
 import { getCacheStats, clearAllCache, clearRuleCache } from './api'
 import { RULE_TEMPLATES, cloneTemplate, makeUniqueName } from './constants'
 import { RuleEditorDialog } from './rule-editor-dialog'
@@ -93,6 +95,20 @@ export function ChannelAffinitySection(props: Props) {
   const [clearAllDialogOpen, setClearAllDialogOpen] = useState(false)
   const [clearRuleName, setClearRuleName] = useState<string | null>(null)
   const [fillTemplateDialogOpen, setFillTemplateDialogOpen] = useState(false)
+
+  // 对话框里的规则是本地草稿；只有点击页面 Save Changes 才落库。
+  // 暂停自动保存而不是延长防抖，避免高负载下定时器先于用户确认触发。
+  const dialogOpen =
+    ruleEditorOpen ||
+    deletingRule !== null ||
+    clearAllDialogOpen ||
+    clearRuleName !== null ||
+    fillTemplateDialogOpen
+  useEffect(() => {
+    if (!dialogOpen) return
+    pauseAutoSave()
+    return () => resumeAutoSave()
+  }, [dialogOpen])
 
   const fetchCacheStats = useCallback(async () => {
     try {
