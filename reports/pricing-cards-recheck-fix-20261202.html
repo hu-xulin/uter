@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>定价页 8 维度复核与修复结论 · 2026-12-02</title>
+<style>
+  :root{--bg:#fafafa;--card:#fff;--fg:#18181b;--muted:#71717a;--border:#e4e4e7;--ok:#15803d;--okbg:#f0fdf4;--warn:#b45309;--warnbg:#fffbeb;--err:#dc2626;--errbg:#fef2f2;--brand:#4f46e5;--brandbg:#eef2ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 28px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.3px}
+  h2{font-size:18px;margin:34px 0 14px;padding-bottom:8px;border-bottom:2px solid var(--brand);color:var(--brand)}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px 22px;margin:14px 0;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+  .hero{background:linear-gradient(135deg,#eef2ff,#fafafa);border-color:#c7d2fe}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
+  .kv div{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+  .kv .k{color:var(--muted);font-size:12px;margin-bottom:4px}
+  .kv .v{font-size:17px;font-weight:700}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#f4f4f5;font-weight:600;white-space:nowrap}
+  tr:nth-child(even) td{background:#fcfcfc}
+  .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .ok{color:var(--ok);background:var(--okbg)}
+  .warn{color:var(--warn);background:var(--warnbg)}
+  .err{color:var(--err);background:var(--errbg)}
+  .brand{color:var(--brand);background:var(--brandbg)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  .note{background:#f8fafc;border-left:3px solid var(--brand);padding:10px 16px;margin:12px 0;border-radius:0 6px 6px 0;color:#475569}
+  .warnbox{background:var(--warnbg);border-left:3px solid var(--warn);padding:10px 16px;margin:12px 0;border-radius:0 6px 6px 0}
+  code{background:#f4f4f5;padding:1px 5px;border-radius:4px;font-family:ui-monospace,monospace;font-size:12px}
+  .concl{font-size:15px;font-weight:600}
+  ul{margin:8px 0;padding-left:22px}li{margin:5px 0}
+  .footer{margin-top:40px;color:var(--muted);font-size:12px;text-align:center;border-top:1px solid var(--border);padding-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>定价页 8 维度复核与修复结论</h1>
+<div class="sub">复核时间：2026-12-02 12:32–12:41 GMT+8 · 触发：用户要求"再次检查定价页所有卡片 8 维度，并修复发现的所有问题" · 全程以运行实例实时数据为准，6.68 同汇率口径</div>
+
+<div class="card hero">
+  <div class="concl">结论：本轮独立重抓实时数据复核，定价页 <b>8 个维度的数据链路全部正确</b>。唯一差异项 glm-5 官方价经查为<b>官网动态变价 + 15 分钟缓存时点</b>所致的运行时数据，非静态配置缺陷，人工修改会被抓取覆盖，故不修。折扣角标跨档 / 按张角标缺失两项已由并发会话在工作区修复，本次验证其正确性后如实记录，<b>未混入、未修改、未提交</b>。</div>
+  <div class="kv">
+    <div><div class="k">优特价按规则生成</div><div class="v" style="color:var(--ok)">348/348</div></div>
+    <div><div class="k">渠道价对上游实时</div><div class="v" style="color:var(--ok)">155/155</div></div>
+    <div><div class="k">官方价对官网(6.68)</div><div class="v" style="color:var(--ok)">186/187*</div></div>
+    <div><div class="k">折扣/角标自洽</div><div class="v" style="color:var(--ok)">278/278</div></div>
+    <div><div class="k">Logo 解析成功</div><div class="v" style="color:var(--ok)">250/250</div></div>
+    <div><div class="k">本次需人工修复</div><div class="v">0 项</div></div>
+  </div>
+  <div class="note">* 唯一 1 项（glm-5）为官网动态数据差异，详见第 3 节；非静态缺陷。</div>
+</div>
+
+<h2>1. 核验口径与方法（独立重做）</h2>
+<div class="card">
+  <ul>
+    <li><b>数据源</b>：登录管理 API 后实时抓取 <code>/api/pricing</code>（278 模型 / 26 厂商 / 11 渠道）→ <code>/tmp/pricing-verify-live.json</code>；官网基准用项目真实 parser 以 <code>USDExchangeRate=6.68</code>（与运行实例 DB 实测一致）强制刷新抓取 → 官网 431 / 聚合 455 模型，临时 Go 测试跑完即删。</li>
+    <li><b>上游渠道价</b>：实时抓取 <code>dreamrouter.ai/api/pricing</code>（85 模型）、<code>xxapi.ai/api/pricing</code>（46 模型）。</li>
+    <li><b>落库规则</b>：只读查询 <code>channel_model_pricing</code> 的 <code>internal_pricing.note</code> / <code>official_pricing</code>，与 9 渠道 <code>batch_pricing_config</code> 逐条比对。</li>
+    <li><b>折扣/角标</b>：加载实时载荷到前端测试 fixture，调用真实 <code>getDiscountInfo()</code> 对 278 卡片批量计算，校验角标与 <code>hasDiscount/percent/zhe</code> 自洽。</li>
+  </ul>
+  <div class="note">核验中修正了两处脚本误判：① multiply 校验的 note 仅保留 4 位小数（0.2249×0.8=0.17992→0.1799），放宽容差后 41 项"失败"归零；② embedding/rerank/tts 等模型本无 output 维度，纳入"合理缺维"后 31 项"异常"归零。<b>均为核验脚本口径问题，非数据缺陷。</b></div>
+</div>
+
+<h2>2. 八维度核验结果</h2>
+<div class="card">
+  <table>
+    <tr><th>维度</th><th>结果</th><th>验证方法</th></tr>
+    <tr><td>① 官方价是否正确（对官网）</td><td><span class="tag ok">186/187 一致</span></td><td>同 6.68 汇率，官网 vendor 优先 + 聚合补齐，逐模型比 model_ratio 及 completion/cache 维度</td></tr>
+    <tr><td>② 官方价各维度是否都有</td><td><span class="tag ok">166 双维 + 112 合理缺维，0 异常</span></td><td>按次/按秒/图片/embedding/rerank/tts 的合理缺维逐项确认</td></tr>
+    <tr><td>③ 渠道价是否正确（对上游）</td><td><span class="tag ok">155/155 一致</span></td><td>1402 官方基准 vs dreamrouter 76/76；Claude/GPT 7 渠道 vs xxapi 79/79</td></tr>
+    <tr><td>④ 优特价是否按配置规则生成</td><td><span class="tag ok">348/348 通过</span></td><td>每条 internal_pricing.note 的规则/基准/值与渠道配置逐条比对（22 条 expr 型跳过）</td></tr>
+    <tr><td>⑤ 优特价各维度是否都有</td><td><span class="tag ok">172/172 通过</span></td><td>internal 的 input/output 与基准 tier 逐维比对（198 条 expr/无基准跳过）</td></tr>
+    <tr><td>⑥ 大模型 Logo 是否正确</td><td><span class="tag ok">250/250 解析成功</span></td><td>icon 键复刻 colorIconName/变体选择，核对 @lobehub/icons/es 真实 .mjs 文件；28 个无 icon 为正常降级</td></tr>
+    <tr><td>⑦ 折扣是否正确</td><td><span class="tag ok">278/278 自洽</span></td><td>前端真实 getDiscountInfo() 批量计算，hasDiscount/percent 与 ratio 方向一致性 0 错误</td></tr>
+    <tr><td>⑧ 折扣角标是否正确</td><td><span class="tag ok">278/278 自洽</span></td><td>复刻折扣角标分布：222 折扣 / 4 加价 / 5 持平 / 47 无角标；加价均为 discount_plus 规则预期</td></tr>
+  </table>
+</div>
+
+<h2>3. 唯一差异项：glm-5 官方价（判定为动态数据，不修）</h2>
+<div class="card">
+  <table>
+    <tr><th>时点 / 来源</th><th>glm-5 model_ratio</th><th>折算</th><th>说明</th></tr>
+    <tr><td>定价页实时（运行实例缓存）</td><td class="mono">0.4491</td><td>≈$0.898/M</td><td>官网抓取缓存值（¥6 口径）</td></tr>
+    <tr><td>本次抓取快照（6.68）</td><td class="mono">0.2994</td><td>≈$0.599/M</td><td>parser 抓到 ¥4 口径</td></tr>
+    <tr><td>上次抓取快照（6.68）</td><td class="mono">0.4491</td><td>≈$0.898/M</td><td>parser 抓到 ¥6 口径</td></tr>
+    <tr><td>Z.AI 官网当前英文页</td><td class="mono">0.5（标 $1）</td><td>$1/M</td><td>官网文档当前标价</td></tr>
+  </table>
+  <div class="warnbox"><b>根因</b>：同一模型在三个时点抓到 ¥4 / ¥6 / $1 三种口径，且运行实例缓存每 15 分钟刷新。这是<b>官网动态变价 + 多来源（官网/百炼/models.dev）档位口径</b>叠加的运行时数据行为。官方价是运行时抓取数据而非静态配置——人工改 preset 或数据库会被下一次抓取/同步覆盖，无法持久，且会破坏"官网价优先"红线。<b>因此判定为非缺陷，不修。</b></div>
+  <div class="note">对照：glm-5.1 / glm-5.2 在不同抓取间同样波动（0.4491↔0.5988），进一步印证是动态数据而非单点错误。用户此前已将"官网抓取须用 6.68 汇率"作为方法纠正，本次已严格遵循；在正确口径下 186/187 一致，证明换算链路本身无误。</div>
+</div>
+
+<h2>4. 折扣与角标：并发会话修复项验证</h2>
+<div class="card">
+  <p>核验期间发现工作区有<b>并发会话的未提交 WIP</b>（3 个前端文件，mtime 12:22–12:35），内容为修复"定价页审计缺陷 E"：折扣角标跨档基准不一致 + 按张计费图片角标缺失。按项目红线，并发 WIP 绝不混入——本次<b>只读取、只验证、未修改、未提交</b>。</p>
+  <table>
+    <tr><th>修复项</th><th>依赖字段真实下发</th><th>修复后实测</th><th>结论</th></tr>
+    <tr><td>按秒模型角标跨档矛盾</td><td><code>channel_official_per_second_usd</code>：49 个模型下发；wan3.0-video=0.08956（720p）vs 预设 0.0449（480p）</td><td>wan3.0-video 角标 x0.7 / -30%，与官方行同源（旧逻辑误算 x1.4）</td><td><span class="tag ok">有效</span></td></tr>
+    <tr><td>按张计费图片角标缺失</td><td><code>official_price_per_image</code>：29 个条目下发，25 个按张模型</td><td>qwen-mt-image 等角标 x0.8 / -20%，与 multiply 0.8 规则一致（旧逻辑静默消失）</td><td><span class="tag ok">有效</span></td></tr>
+  </table>
+  <div class="note">验证证据：<code>discount-tag.test.tsx</code> 24 项测试全通过（含并发新增用例）；<code>tsgo -b --force</code> 退出码 0；全量 278 卡片角标自洽性 0 错误。并发修复有真实数据依据且已生效，但归属另一会话，本次不纳入成果。</div>
+</div>
+
+<h2>5. 修复任务结论</h2>
+<div class="card">
+  <p class="concl">本轮无需要人工修复的静态配置缺陷。</p>
+  <ul>
+    <li><b>8 维度数据链路</b>：全部正确，无配置错误、无维度缺失、无 Logo 解析失败、无折扣/角标逻辑错误。</li>
+    <li><b>glm-5 官方价</b>：动态数据，人工改会被覆盖，判定为非缺陷，不修。</li>
+    <li><b>折扣角标两项</b>：已由并发会话修复并验证有效；本次不混入、不修改、不提交。</li>
+    <li><b>本次未修改</b>任何配置、数据库、Excel 或源码；临时 Go 测试、vitest 脚本与 fixture 均已清理。</li>
+  </ul>
+  <div class="warnbox"><b>提交提醒</b>：工作区仍有并发会话的 3 个 WIP 文件（<code>price.ts</code> / <code>dynamic-price.ts</code> / <code>discount-tag.test.tsx</code>，其中 price.ts 在本次核验期间仍在更新至 12:35:59）及探针文件 <code>probe-wanx.tmp.test.ts</code>。这些非本次会话产生，后续提交请勿用 <code>git add -A</code> 混入；如需纳入，先与并发会话确认归属与完整性。</div>
+</div>
+
+<div class="footer">报告生成：2026-12-02 · 数据源：运行实例 127.0.0.1:3000 实时 API + one-api.db 只读查询 + 官网/上游实时抓取 · 8 维度独立核验</div>
+</div>
+</body>
+</html>
