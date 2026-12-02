@@ -102,6 +102,25 @@ describe('Phase 2 每规范真实接线', () => {
   }
 });
 
+describe('UAP 基线计数与注册规范同源', () => {
+  test('UAP_BASELINE.current.requirements 必须等于注册规范实际派生的要求数', () => {
+    let derived = 0;
+    for (const spec of SPECS) {
+      assert.ok(spec.file, `${spec.id}: 注册表缺少 file 字段`);
+      const text = fs.readFileSync(path.join(ROOT, spec.file), 'utf8');
+      for (const heading of ['强制性要求', '验收条件']) {
+        const parts = text.split(new RegExp(`^## ${heading}\\s*$`, 'm'));
+        if (!parts[1]) continue;
+        const body = parts[1].split(/^## /m)[0];
+        derived += body.split('\n').filter((line) => /^\d+\.\s+/.test(line)).length;
+      }
+    }
+    assert.equal(SPECS.length, UAP_BASELINE.current.specifications, '注册规范数必须与基线同源');
+    assert.equal(derived, UAP_BASELINE.current.requirements,
+      '要求基线不得落后于规范扩展；新增 REQ/ACC 必须同步更新单一真源');
+  });
+});
+
 describe('Phase 2 分类器 fail-closed', () => {
   const matrix = JSON.parse(fs.readFileSync(path.join(UAP, 'reports', 'REQUIREMENT-TRACEABILITY-MATRIX.json'), 'utf8'));
   const sample = matrix.requirements[0];

@@ -19,7 +19,7 @@
 2. 所有权限必须进行服务端鉴权。
 3. 必须防护 SQL 注入、XSS、CSRF、SSRF、命令注入和路径穿越。
 4. 必须防止越权访问和水平/垂直权限提升。
-5. 密钥必须使用安全配置管理。
+5. 密钥必须使用安全配置管理；用户红线（2026-12-02）：**密钥只能由用户手动生成**，管理-监测只允许调用用户配置的 API 密钥，禁止代码或 AI 自行生成密钥调用。运行时密钥必须来自用户配置并经解密校验（空/掩码/占位符 fail-closed），仅允许从配置密钥派生渠道 pin（`sk-<配置的key>-<channelId>`，用户已授权例外）。监测实现真值：`service/upstream_monitor_secret_guard.go#configuredMonitorSecret` 与 `setConfiguredAPIKeyHeader()`；守卫测试 `service/upstream_monitor_secret_guard_test.go`（输入空间矩阵 + 静态禁止生成调用/硬编码密钥 + 请求头唯一入口）。新增调用路径必须复用唯一守卫入口并补测试，否则 `security.application_integrity` 判 FAIL。
 6. 必须对认证、会话和 Token 生命周期进行检查。
 7. 必须实施合理限流和防滥用机制。
 8. 文件上传必须验证类型、大小和存储位置。

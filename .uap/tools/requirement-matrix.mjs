@@ -326,11 +326,24 @@ function assembleMatrix(requirements, specs, tests, overlay) {
  *
  * UAP 1.1.0 (UAP-QE) adds three quality specs, so the requirement set grows
  * legitimately. That growth is only allowed through an EXPLICIT, audited
- * baseline upgrade with `--upgrade-baseline <reason>`; the previous ID set must
- * remain an ordered prefix of the new one (append-only), never reordered,
- * renamed or removed. This preserves the original anti-renumber guarantee.
+ * baseline upgrade with `--upgrade-baseline <reason>`; every previous ID must
+ * still exist in the same relative order, never renamed or removed. New IDs
+ * may be inserted anywhere the spec declares them: a spec adding REQ rows
+ * after its ACC rows legitimately places them before the existing ACC IDs,
+ * so a strict tail-only prefix rule rejects valid append-only growth.
  */
 const BASELINE_LEDGER = path.join(UAP, 'reports', 'REQUIREMENT-ID-BASELINE.jsonl');
+
+/** Pure stability check: old IDs survive with their relative order unchanged. */
+export function isStableIdExtension(previousIds, nextIds) {
+  if (nextIds.length <= previousIds.length) return false;
+  const previous = new Set(previousIds);
+  const current = new Set(nextIds);
+  const retained = nextIds.filter((id) => previous.has(id));
+  return retained.length === previousIds.length &&
+    previousIds.every((id) => current.has(id)) &&
+    retained.every((id, i) => id === previousIds[i]);
+}
 
 function assertStableIds(rows, opts = {}) {
   const ids = rows.map((r) => r.requirement_id);
@@ -341,9 +354,12 @@ function assertStableIds(rows, opts = {}) {
   if (!prevIds.length) return;
   const identical = prevIds.length === ids.length && prevIds.every((x, i) => x === ids[i]);
   if (identical) return;
-  // Append-only extension is the ONLY legitimate change.
-  const isAppendOnly = ids.length > prevIds.length && prevIds.every((x, i) => x === ids[i]);
-  if (!isAppendOnly) throw new Error('requirement ID set changed — refusing to silently renumber');
+  // Extension is the ONLY legitimate change: all old IDs survive, keep their
+  // relative order, and only brand-new IDs are inserted. Inserting a new REQ
+  // before an existing ACC is still extension, not renumbering.
+  const previous = new Set(prevIds);
+  const isExtension = isStableIdExtension(prevIds, ids);
+  if (!isExtension) throw new Error('requirement ID set changed — refusing to silently renumber');
   const reason = typeof opts.upgradeBaseline === 'string' ? opts.upgradeBaseline.trim() : '';
   if (!reason) {
     throw new Error('requirement set grew; pass --upgrade-baseline <reason> with an audited justification');
@@ -353,7 +369,7 @@ function assertStableIds(rows, opts = {}) {
     reason,
     previous_count: prevIds.length,
     new_count: ids.length,
-    added_ids: ids.slice(prevIds.length),
+    added_ids: ids.filter((id) => !previous.has(id)),
   })}\n`, 'utf8');
 }
 

@@ -26,8 +26,14 @@ export const UAP_BASELINE = Object.freeze({
   added_spec_ids: ['UAP-05-005', 'UAP-05-006', 'UAP-05-007'],
   /** original counts carried over from UAP 1.0.0 */
   original: Object.freeze({ specifications: 32, agents: 11, workflows: 7, validators: 32, requirements: 538 }),
-  /** derived counts after UAP-QE registration */
-  current: Object.freeze({ specifications: 35, agents: 16, workflows: 11, validators: 35, requirements: 594, configs: 7 }),
+  /**
+   * Derived counts after UAP-QE registration.
+   * 2026-12-02: UAP-05-003 added REQ-015/016 and ACC-005/006, so the
+   * registered specification catalog now derives 598 requirements (594 + 4).
+   * This value MUST equal the requirement count derived from the registered
+   * spec files; phase2-requirement-verification.test.mjs locks that invariant.
+   */
+  current: Object.freeze({ specifications: 35, agents: 16, workflows: 11, validators: 35, requirements: 598, configs: 7 }),
 });
 
 export const REQUIRED_SPEC_SECTIONS = Object.freeze([

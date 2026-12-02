@@ -159,7 +159,7 @@ This is an AI API gateway/proxy built with Go. It aggregates 40+ upstream AI pro
 
 ## AI Agent Operating Discipline (Mandatory)
 
-These five rules govern every AI-assisted change in this repository. They bind
+These six rules govern every AI-assisted change in this repository. They bind
 any agent or assistant editing code here, regardless of which tool drives the
 session, and they take precedence over convenience. Violating any one of them
 makes the work invalid even if the code itself compiles.
@@ -268,6 +268,25 @@ never be inserted into the commit loop.
 - **A consistent evidence batch is not a PASS.** Treat orchestrator verdicts as
   advisory (BLOCKED / NOT_VERIFIED are honest states); authoritative per-change
   results are the lightweight gates and targeted tests actually executed.
+
+### 6. Root Cause and Repository-Wide Sweep (Mandatory)
+
+**6.1 Every bug must be traced to its root cause and fixed completely.** Never
+stop at the symptom, add a special-case workaround, or patch only the reported
+instance. Establish the root cause with evidence (reproduce → locate → fix →
+regression-verify), then fix the source so the same problem cannot recur. Add a
+targeted test or guard that fails on the original defect. A fix that merely
+makes the visible case pass without addressing the shared source is rejected.
+
+**6.2 One reported problem triggers a repository-wide sweep.** When the user
+reports a defect — especially by screenshot of a single card/component — treat
+it as one instance of a class, not the only instance. Before reporting done,
+enumerate every analogous component, card, page, channel, model, and rule path
+across the whole Uter codebase and check them all against the same criterion.
+Fix every matching occurrence in the same pass; do not wait for the user to
+report each one individually (they cannot screenshot every case). The completion
+report must list the sweep scope, the analogous objects checked, and the result
+for each — "fixed the one shown" is incomplete work.
 
 ## Rules
 

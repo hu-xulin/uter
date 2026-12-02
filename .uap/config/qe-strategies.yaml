@@ -3,10 +3,10 @@
 # NO scenario here is marked PASS; execution evidence lives in QE-DEEP-TEST.json.
 schema_version: "1.0"
 registry_id: "UAP-QE-STRATEGIES"
-generated_at: "2026-11-30T20:01:36.190Z"
+generated_at: "2026-12-02T14:35:04.821Z"
 generator: ".uap/tools/qe-strategy-generator.mjs"
 source_matrix: ".uap/reports/REQUIREMENT-TRACEABILITY-MATRIX.json"
-requirement_count: 594
+requirement_count: 598
 baseline_original: 538
 strategies:
   - requirement_id: "UAP-00-001-REQ-001"
@@ -21309,6 +21309,130 @@ strategies:
         risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
         approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
         basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  - requirement_id: "UAP-05-003-REQ-015"
+    specification_id: "UAP-05-003"
+    risk_level: "Medium"
+    statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    test_strategy:
+      functional:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-REQ-015-FUNCTIONAL"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      equivalence:
+        not_applicable: true
+        reason: "该要求未定义可枚举的输入域（非参数/配置/值域类要求），无等价类可划分"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      boundary:
+        not_applicable: true
+        reason: "该要求不含数值/长度/数量等连续或可排序边界，机械套边界值无意义"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      exception:
+        not_applicable: true
+        reason: "该要求为正向结构/定义性陈述，未声明异常或失败分支"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      state_transition:
+        not_applicable: true
+        reason: "该要求不涉及实体生命周期或状态流转"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      combination:
+        not_applicable: true
+        reason: "该要求不依赖多参数组合，无参数依赖/互斥关系"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      integration:
+        not_applicable: true
+        reason: "该要求为单模块内自洽规则，无跨模块/外部接口边界"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      regression:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-REQ-015-REGRESSION"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      acceptance_criteria:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-REQ-015-ACCEPTANCE_CRITERIA"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      combination_3way:
+        not_applicable: true
+        reason: "该要求参数维度不足三项，无 3-way 组合空间"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  - requirement_id: "UAP-05-003-REQ-016"
+    specification_id: "UAP-05-003"
+    risk_level: "Medium"
+    statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    test_strategy:
+      functional:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-REQ-016-FUNCTIONAL"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      equivalence:
+        not_applicable: true
+        reason: "该要求未定义可枚举的输入域（非参数/配置/值域类要求），无等价类可划分"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      boundary:
+        not_applicable: true
+        reason: "该要求不含数值/长度/数量等连续或可排序边界，机械套边界值无意义"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      exception:
+        not_applicable: true
+        reason: "该要求为正向结构/定义性陈述，未声明异常或失败分支"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      state_transition:
+        not_applicable: true
+        reason: "该要求不涉及实体生命周期或状态流转"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      combination:
+        not_applicable: true
+        reason: "该要求不依赖多参数组合，无参数依赖/互斥关系"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      integration:
+        not_applicable: true
+        reason: "该要求为单模块内自洽规则，无跨模块/外部接口边界"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      regression:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-REQ-016-REGRESSION"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      acceptance_criteria:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-REQ-016-ACCEPTANCE_CRITERIA"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      combination_3way:
+        not_applicable: true
+        reason: "该要求参数维度不足三项，无 3-way 组合空间"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   - requirement_id: "UAP-05-003-ACC-001"
     specification_id: "UAP-05-003"
     risk_level: "Medium"
@@ -21549,6 +21673,130 @@ strategies:
       acceptance_criteria:
         not_applicable: false
         scenario_id: "QE-SC-UAP-05-003-ACC-004-ACCEPTANCE_CRITERIA"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      combination_3way:
+        not_applicable: true
+        reason: "该要求参数维度不足三项，无 3-way 组合空间"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  - requirement_id: "UAP-05-003-ACC-005"
+    specification_id: "UAP-05-003"
+    risk_level: "Medium"
+    statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    test_strategy:
+      functional:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-ACC-005-FUNCTIONAL"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      equivalence:
+        not_applicable: true
+        reason: "该要求未定义可枚举的输入域（非参数/配置/值域类要求），无等价类可划分"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      boundary:
+        not_applicable: true
+        reason: "该要求不含数值/长度/数量等连续或可排序边界，机械套边界值无意义"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      exception:
+        not_applicable: true
+        reason: "该要求为正向结构/定义性陈述，未声明异常或失败分支"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      state_transition:
+        not_applicable: true
+        reason: "该要求不涉及实体生命周期或状态流转"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      combination:
+        not_applicable: true
+        reason: "该要求不依赖多参数组合，无参数依赖/互斥关系"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      integration:
+        not_applicable: true
+        reason: "该要求为单模块内自洽规则，无跨模块/外部接口边界"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      regression:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-ACC-005-REGRESSION"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      acceptance_criteria:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-ACC-005-ACCEPTANCE_CRITERIA"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      combination_3way:
+        not_applicable: true
+        reason: "该要求参数维度不足三项，无 3-way 组合空间"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  - requirement_id: "UAP-05-003-ACC-006"
+    specification_id: "UAP-05-003"
+    risk_level: "Medium"
+    statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    test_strategy:
+      functional:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-ACC-006-FUNCTIONAL"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      equivalence:
+        not_applicable: true
+        reason: "该要求未定义可枚举的输入域（非参数/配置/值域类要求），无等价类可划分"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      boundary:
+        not_applicable: true
+        reason: "该要求不含数值/长度/数量等连续或可排序边界，机械套边界值无意义"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      exception:
+        not_applicable: true
+        reason: "该要求为正向结构/定义性陈述，未声明异常或失败分支"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      state_transition:
+        not_applicable: true
+        reason: "该要求不涉及实体生命周期或状态流转"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      combination:
+        not_applicable: true
+        reason: "该要求不依赖多参数组合，无参数依赖/互斥关系"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      integration:
+        not_applicable: true
+        reason: "该要求为单模块内自洽规则，无跨模块/外部接口边界"
+        risk_assessment: "Low：该测试类型缺失不会掩盖该要求的核心契约违反"
+        approved_by_validator: "uap-qe-validator-agent:pending-independent-review"
+        basis_statement_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      regression:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-ACC-006-REGRESSION"
+        status: "NOT_TESTED"
+        note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
+      acceptance_criteria:
+        not_applicable: false
+        scenario_id: "QE-SC-UAP-05-003-ACC-006-ACCEPTANCE_CRITERIA"
         status: "NOT_TESTED"
         note: "设计层策略；执行状态以 qe-scenarios.yaml 实际执行证据为准"
       combination_3way:
