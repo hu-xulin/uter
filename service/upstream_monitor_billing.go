@@ -2,14 +2,89 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
+	"gorm.io/gorm"
 )
+
+// 网关在 HTTP 响应写给客户端之后才同步落结算快照（compatible_handler.go
+// DoResponse → PostTextConsumeQuota → RecordBillingPriceSnapshot）。因此监测
+// 收到 200 立刻查券必然竞态：真实事故报告 5301 明明 4 秒后快照已 settled，
+// 却记成 "no billing snapshot ... record not found" 的假阴性。这里对查询做
+// 有界退避，直到查到已结算凭证或用尽预算；单次查询与等待都可注入以便测试。
+var (
+	billingSnapshotLookup = func(requestID, modelName string) (*model.BillingPriceSnapshot, error) {
+		return model.GetBillingPriceSnapshotByRequest(requestID, modelName)
+	}
+	billingSnapshotLookupWait = func(d time.Duration) { time.Sleep(d) }
+)
+
+const (
+	billingSnapshotLookupAttempts = 10
+	billingSnapshotLookupInitial  = 100 * time.Millisecond
+	billingSnapshotLookupMaxWait  = 2 * time.Second
+)
+
+// lookupSettledBillingSnapshot 有界重试地查找结算凭证。
+//
+// 竞态只发生在"凭证尚未落库"：网关响应后才写快照，立即查会 record not found。
+// 而一旦凭证存在，其状态就是明确的终态判定——settled 直接采用，pending/failed
+// 是真实的未结算事实，必须立刻返回交给调用方判 unverified，绝不能等待把它
+// 伪装成成功。因此只在"未找到"时重试，查到任何行都立即返回。
+//
+// context 取消即停；数据库错误也立即返回（不把故障伪装成等待）。
+func lookupSettledBillingSnapshot(ctx context.Context, requestID, modelName string) (*model.BillingPriceSnapshot, error) {
+	var lastErr error
+	wait := billingSnapshotLookupInitial
+	for attempt := 0; attempt < billingSnapshotLookupAttempts; attempt++ {
+		if ctx != nil && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		snapshot, err := billingSnapshotLookup(requestID, modelName)
+		if err == nil && snapshot != nil {
+			// 行已存在：状态是终态判定，立即交给调用方，不重试。
+			return snapshot, nil
+		}
+		if err != nil {
+			// 区分"未找到"（竞态，重试）与其它数据库错误（立即返回）。
+			if !isBillingSnapshotNotFound(err) {
+				return nil, err
+			}
+			lastErr = err
+		}
+		if attempt == billingSnapshotLookupAttempts-1 {
+			break
+		}
+		// 统一走可注入的等待函数（生产实现是 sleep，测试可瞬时完成）；
+		// ctx 取消时缩短为 0 等待，下一轮循环开头会立即返回。
+		waitFor := wait
+		if ctx != nil && ctx.Err() != nil {
+			waitFor = 0
+		}
+		billingSnapshotLookupWait(waitFor)
+		wait *= 2
+		if wait > billingSnapshotLookupMaxWait {
+			wait = billingSnapshotLookupMaxWait
+		}
+	}
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, fmt.Errorf("billing snapshot not found after %d attempts (request=%s model=%s)",
+		billingSnapshotLookupAttempts, requestID, modelName)
+}
+
+// isBillingSnapshotNotFound 只把 gorm 的 record not found 判为可重试竞态。
+func isBillingSnapshotNotFound(err error) bool {
+	return errors.Is(err, gorm.ErrRecordNotFound)
+}
 
 // reconcileBilling builds the charge audit for one probe.
 //
@@ -71,7 +146,10 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 
 	// Load the immutable voucher written by THIS request's settlement. Without
 	// it there is no real deduction to compare and no price basis to recompute.
-	snapshot, err = model.GetBillingPriceSnapshotByRequest(requestID, cfg.Model)
+	// The gateway writes the voucher only AFTER the HTTP response reaches us,
+	// so a single immediate lookup races that write; retry with a bounded
+	// backoff until the voucher is settled (or the budget is exhausted).
+	snapshot, err = lookupSettledBillingSnapshot(ctx, requestID, cfg.Model)
 	if err != nil || snapshot == nil {
 		recon.Notes = fmt.Sprintf("no billing snapshot for request %s: %v", requestID, err)
 		return recon

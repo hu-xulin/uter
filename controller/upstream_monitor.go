@@ -1,7 +1,9 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -452,10 +454,25 @@ func DeleteUpstreamMonitorTask(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
+// upstreamMonitorRunRequest carries an optional one-off model scope. It is
+// deliberately single-run: models here restrict THIS probe only and are never
+// written to the task, so scheduled runs keep the operator's full selection.
+type upstreamMonitorRunRequest struct {
+	Models []string `json:"models" binding:"omitempty,max=256,dive,max=256"`
+}
+
 // RunUpstreamMonitorNow triggers a one-off probe run for a single task.
+// An optional body {models:[...]} narrows this run to the named models; the
+// scope can only intersect the task's configured set and never persists.
 func RunUpstreamMonitorNow(c *gin.Context) {
 	id, ok := parseUpstreamMonitorID(c)
 	if !ok {
+		return
+	}
+	var req upstreamMonitorRunRequest
+	// Absent/empty body is valid and means "run the full configured set".
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		common.ApiError(c, err)
 		return
 	}
 	task, err := model.GetUpstreamMonitorTask(id)
@@ -467,7 +484,7 @@ func RunUpstreamMonitorNow(c *gin.Context) {
 		common.ApiErrorT(c, "Monitor task not found")
 		return
 	}
-	result, err := service.RunAndPersistUpstreamMonitor(c.Request.Context(), task)
+	result, err := service.RunAndPersistUpstreamMonitorScoped(c.Request.Context(), task, req.Models)
 	if err != nil {
 		common.ApiError(c, err)
 		return

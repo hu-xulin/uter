@@ -57,11 +57,56 @@ func probeConcurrencyForTask(task *model.UpstreamMonitorTask) int {
 	return min(task.ProbeMaxConcurrency, upstreamMonitorModelConcurrency)
 }
 
-// RunAndPersistUpstreamMonitor resolves the task's target (from the referenced
-// channel when present), probes every configured model, persists one immutable
-// report per model, and refreshes the task with the worst model result. The
-// plaintext key exists only for the duration of this function.
+// RunAndPersistUpstreamMonitor runs a task over its full configured model set.
+// Scheduled runs have no operator scope and must never narrow themselves.
 func RunAndPersistUpstreamMonitor(ctx context.Context, task *model.UpstreamMonitorTask) (*UpstreamMonitorRunSummary, error) {
+	return RunAndPersistUpstreamMonitorScoped(ctx, task, nil)
+}
+
+// restrictProbeModelsByScope applies a one-off operator authorization to the
+// models already allowed by the task/channel. Scope can ONLY narrow: any
+// requested model outside the allowed set is refused (fail-closed), never
+// added. Empty scope means unrestricted. The result follows the allowed order
+// and is deduplicated. This never writes back to the task: an authorization is
+// single-run and must not pollute the shared configuration that scheduled runs
+// read, otherwise restoring the configuration re-opens unauthorized models.
+func restrictProbeModelsByScope(allowed, scope []string) ([]string, error) {
+	trimmed := make([]string, 0, len(scope))
+	for _, raw := range scope {
+		name := strings.TrimSpace(raw)
+		if name == "" {
+			continue
+		}
+		trimmed = append(trimmed, name)
+	}
+	if len(trimmed) == 0 {
+		return allowed, nil
+	}
+	allowedSet := make(map[string]struct{}, len(allowed))
+	for _, name := range allowed {
+		allowedSet[strings.TrimSpace(name)] = struct{}{}
+	}
+	requested := make(map[string]struct{}, len(trimmed))
+	for _, name := range trimmed {
+		if _, ok := allowedSet[name]; !ok {
+			return nil, fmt.Errorf("probe model %q is outside the task's authorized model set", name)
+		}
+		requested[name] = struct{}{}
+	}
+	result := make([]string, 0, len(allowed))
+	for _, name := range allowed {
+		if _, ok := requested[strings.TrimSpace(name)]; ok {
+			result = append(result, name)
+		}
+	}
+	return result, nil
+}
+
+// RunAndPersistUpstreamMonitorScoped runs a task with an optional one-off model
+// scope. The scope is applied AFTER the task∩channel reconciliation so it can
+// only narrow the models that were already admissible, never authorize a model
+// the task/channel does not sell. No task field is persisted.
+func RunAndPersistUpstreamMonitorScoped(ctx context.Context, task *model.UpstreamMonitorTask, scope []string) (*UpstreamMonitorRunSummary, error) {
 	if task == nil {
 		return nil, fmt.Errorf("nil monitor task")
 	}
@@ -72,6 +117,13 @@ func RunAndPersistUpstreamMonitor(ctx context.Context, task *model.UpstreamMonit
 	models := endpoint.Models
 	if len(models) == 0 {
 		return nil, fmt.Errorf("no models configured for monitor task %d", task.Id)
+	}
+	models, err = restrictProbeModelsByScope(models, scope)
+	if err != nil {
+		return nil, err
+	}
+	if len(models) == 0 {
+		return nil, fmt.Errorf("no models authorized for this run of monitor task %d", task.Id)
 	}
 	// Cost policy: keep every text model but collapse image/video models to
 	// one probe per vendor/version, so a single run never pays repeatedly for
