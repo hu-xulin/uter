@@ -23,7 +23,6 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -56,7 +55,17 @@ type ApiKeyGroupComboboxProps = {
   onValueChange: (value: string) => void
   placeholder?: string
   disabled?: boolean
+  /**
+   * 允许清空选择。开启后下拉顶部固定出现一个清除项，选中会回调空字符串。
+   * 分组字段永远有值，默认关闭；渠道限制需要「留空 = 不限制」时开启。
+   */
+  allowClear?: boolean
+  clearLabel?: string
+  /** 下拉无匹配项时的文案，默认沿用分组的 `No group found.`。 */
+  emptyText?: string
 }
+
+const CLEAR_OPTION_VALUE = '__clear__'
 
 export function ApiKeyGroupCombobox({
   options,
@@ -64,6 +73,9 @@ export function ApiKeyGroupCombobox({
   onValueChange,
   placeholder,
   disabled,
+  allowClear = false,
+  clearLabel,
+  emptyText,
 }: ApiKeyGroupComboboxProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -159,8 +171,27 @@ export function ApiKeyGroupCombobox({
             onValueChange={setSearchValue}
           />
           <CommandList className='max-h-[360px]'>
-            <CommandEmpty>{t('No group found.')}</CommandEmpty>
             <CommandGroup>
+              {allowClear && (
+                <CommandItem
+                  value={CLEAR_OPTION_VALUE}
+                  onSelect={() => handleSelect('')}
+                  className='data-[selected=true]:bg-muted items-start gap-3 rounded-lg px-3 py-3 transition-colors'
+                >
+                  <Check
+                    aria-hidden='true'
+                    className={cn(
+                      'mt-0.5 size-4',
+                      !value ? 'opacity-100' : 'opacity-0'
+                    )}
+                  />
+                  <span className='min-w-0 flex-1'>
+                    <span className='block truncate font-medium'>
+                      {clearLabel ?? t('No restriction')}
+                    </span>
+                  </span>
+                </CommandItem>
+              )}
               {filteredOptions.map((option) => {
                 const isAutoOption = option.value === 'auto'
 
@@ -209,6 +240,11 @@ export function ApiKeyGroupCombobox({
                   </CommandItem>
                 )
               })}
+              {filteredOptions.length === 0 && (
+                <div className='text-muted-foreground px-3 py-2 text-center text-sm'>
+                  {emptyText ?? t('No group found.')}
+                </div>
+              )}
             </CommandGroup>
           </CommandList>
         </Command>

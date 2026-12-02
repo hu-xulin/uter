@@ -449,7 +449,7 @@ export function CheckinCalendarCard({
                         variant={isToday ? 'default' : 'ghost'}
                         disabled={!dayObj.isCurrentMonth}
                         className={cn(
-                          'relative flex w-full flex-col items-center justify-center rounded-lg px-0 text-xs font-medium sm:h-10 sm:text-sm',
+                          'relative flex w-full flex-col items-center justify-center rounded-lg px-0 text-xs font-medium sm:h-(--ds-control-lg) sm:text-sm',
                           !dayObj.isCurrentMonth &&
                             'text-muted-foreground cursor-default',
                           !isToday && isCheckedIn && 'font-semibold'

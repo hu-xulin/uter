@@ -106,10 +106,12 @@ export async function syncStatusNow(queryClient: QueryClient) {
   }
 }
 
-export function useUpdateOption() {
+export function useUpdateOption(mutationKey?: readonly unknown[]) {
   const queryClient = useQueryClient()
 
   return useMutation({
+    // 可选 key：默认不标注，调用方需要跨组件观察保存中状态时才传。
+    ...(mutationKey ? { mutationKey } : {}),
     mutationFn: async (request: UpdateOptionRequest) =>
       requireServerSuccess(await updateSystemOption(request)),
     onSuccess: (data, variables) => {

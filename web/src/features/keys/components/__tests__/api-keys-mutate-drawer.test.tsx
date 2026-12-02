@@ -72,6 +72,8 @@ function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
             data: { groups: ['vip', 'default'], max_count: 3 },
           },
         }
+      case '/api/user/self/channels':
+        return { data: { success: true, data: ['Claude-Max', 'GPT-Pro'] } }
       default:
         throw new Error(`Unexpected GET ${url}`)
     }

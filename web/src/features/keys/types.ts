@@ -47,6 +47,7 @@ export const apiKeySchema = z.object({
   model_limits: z.string().nullish().default(''),
   allow_ips: z.string().nullish().default(''),
   allow_user_quota_query: z.boolean().optional().default(false),
+  channel_limits: z.array(z.string()).nullish().default(null),
 })
 
 export type ApiKey = z.infer<typeof apiKeySchema>
@@ -96,6 +97,8 @@ export interface ApiKeyFormData {
   group: string
   auto_groups: string[]
   cross_group_retry: boolean
+  /** 空数组表示不限制；非空时该令牌只能命中这些渠道下的模型 */
+  channel_limits: string[]
 }
 
 export interface TokenAutoGroupsConfig {

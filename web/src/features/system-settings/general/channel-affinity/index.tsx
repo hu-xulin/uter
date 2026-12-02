@@ -49,7 +49,6 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
 import { pauseAutoSave, resumeAutoSave } from '../../hooks/auto-save-state'
-
 import { getCacheStats, clearAllCache, clearRuleCache } from './api'
 import { RULE_TEMPLATES, cloneTemplate, makeUniqueName } from './constants'
 import { RuleEditorDialog } from './rule-editor-dialog'
@@ -76,6 +75,8 @@ function serializeRules(rules: AffinityRule[]): string {
 interface Props {
   rulesJson: string
   onRulesChange: (rules: string) => void
+  /** 对话框草稿已并入页面草稿：放弃自动保存待处理修订，改由页面显式保存。 */
+  onDialogClosed?: () => void
   enabled?: boolean
   globalSessionMode?: SessionMode | ''
 }
@@ -104,11 +105,17 @@ export function ChannelAffinitySection(props: Props) {
     clearAllDialogOpen ||
     clearRuleName !== null ||
     fillTemplateDialogOpen
+  const onDialogClosed = props.onDialogClosed
   useEffect(() => {
     if (!dialogOpen) return
     pauseAutoSave()
-    return () => resumeAutoSave()
-  }, [dialogOpen])
+    return () => {
+      // 对话框的本地草稿已经写入页面表单；这批修订由 Save Changes 统一落库，
+      // 恢复自动保存时不能把它当成待补存的新编辑。
+      onDialogClosed?.()
+      resumeAutoSave()
+    }
+  }, [dialogOpen, onDialogClosed])
 
   const fetchCacheStats = useCallback(async () => {
     try {

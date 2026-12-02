@@ -56,9 +56,10 @@ describe('provider 图标键可渲染', () => {
       const provider = resolveModelProvider(name)
       if (!provider?.icon) continue
       const base = provider.icon.split('.')[0]
-      expect(renderable.has(base), `${name} 的图标键 ${provider.icon} 不可渲染`).toBe(
-        true
-      )
+      expect(
+        renderable.has(base),
+        `${name} 的图标键 ${provider.icon} 不可渲染`
+      ).toBe(true)
     }
   })
 })

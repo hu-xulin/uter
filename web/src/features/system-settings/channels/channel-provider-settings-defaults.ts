@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { ChannelProviderSettings } from '../types'
+import { DEFAULT_CREDIT_PURCHASE_COST_RATE } from './channel-provider-settings-form'
 
 // getOptionValue only keeps keys declared here. Every provider field that must
 // survive a page reload has to be listed, including the independent API address.
@@ -39,4 +40,7 @@ export const defaultChannelProviderSettings: ChannelProviderSettings = {
   'channel_provider.subscription.password': '',
   'channel_provider.subscription.api_key': '',
   'channel_provider.subscription.api_url': '',
+  // Uter.api 充值成本率：真实渠道价 = 官方价 × 分组倍率 × 该系数 ÷ 实时汇率。
+  // 默认值与后端 operation_setting.DefaultUterAPICreditPurchaseCostRate 一致。
+  UterAPICreditPurchaseCostRate: DEFAULT_CREDIT_PURCHASE_COST_RATE,
 }

@@ -118,7 +118,7 @@ export function ApiInfoItemComponent(props: ApiInfoItemProps) {
             value={item.url}
             variant='ghost'
             size='sm'
-            className='size-7 p-0'
+            className='size-(--ds-control-sm) p-0'
             iconClassName='size-4'
             tooltip={t('Copy URL')}
             aria-label={t('Copy URL')}

@@ -33,7 +33,12 @@ describe('buildQueryParams', () => {
     { label: 'true 保留', value: true, present: true, as: 'true' },
     { label: '空格串保留为真实值', value: '  ', present: true, as: '  ' },
     { label: '普通文本保留', value: 'abc', present: true, as: 'abc' },
-    { label: '数组按 String 展开', value: ['a', 'b'], present: true, as: 'a,b' },
+    {
+      label: '数组按 String 展开',
+      value: ['a', 'b'],
+      present: true,
+      as: 'a,b',
+    },
   ])('$label', ({ value, present, ...rest }) => {
     const params = buildQueryParams({ key: value })
     expect(params.has('key')).toBe(present)

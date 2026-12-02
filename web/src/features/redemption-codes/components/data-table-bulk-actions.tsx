@@ -94,7 +94,7 @@ export function DataTableBulkActions(props: DataTableBulkActionsProps) {
           value={contentToCopy}
           variant='outline'
           size='icon'
-          className='size-8'
+          className='size-(--ds-control-sm)'
           tooltip={t('Copy selected codes')}
           successTooltip={t('Codes copied!')}
           aria-label={t('Copy selected codes')}

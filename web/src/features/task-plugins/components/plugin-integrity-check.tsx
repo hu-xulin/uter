@@ -131,7 +131,7 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
               </code>
               <CopyButton
                 value={props.expected}
-                className='size-6'
+                className='size-(--ds-icon-md)'
                 iconClassName='size-4'
               />
             </div>

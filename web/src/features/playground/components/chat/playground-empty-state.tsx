@@ -70,7 +70,7 @@ export function PlaygroundEmptyState({
             return (
               <Button
                 size='wrap'
-                className='min-h-11 justify-start gap-2 py-2.5 text-left'
+                className='min-h-(--ds-control-touch) justify-start gap-2 py-2.5 text-left'
                 key={text}
                 onClick={() => onSelectPrompt(prompt)}
                 variant='outline'

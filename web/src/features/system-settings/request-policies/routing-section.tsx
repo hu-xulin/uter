@@ -142,7 +142,7 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
   }
   const submit = form.handleSubmit((submitted) => save(submitted))
 
-  useAutoSave({
+  const autoSave = useAutoSave({
     form,
     // 规则编辑通过对话框修改本地草稿；给较长防抖，避免用户在对话框里
     // 连续编辑时被中途自动保存打断（只有 Save Changes 才应落库）。
@@ -171,6 +171,7 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
                 <ChannelAffinitySection
                   rulesJson={field.value}
                   onRulesChange={field.onChange}
+                  onDialogClosed={autoSave.discardPending}
                   enabled={values.channel_affinity_setting.enabled}
                   globalSessionMode={
                     values.channel_affinity_setting.session_mode

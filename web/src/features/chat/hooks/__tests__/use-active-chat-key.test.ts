@@ -149,6 +149,7 @@ describe('createDefaultChatKey', () => {
           group: '',
           auto_groups: [],
           cross_group_retry: false,
+          channel_limits: [],
         },
       },
       { url: '/api/token/12/key', data: undefined },

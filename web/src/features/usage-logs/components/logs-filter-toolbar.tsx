@@ -195,7 +195,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
           {props.compactMobile ? (
             <div className='flex min-w-0 flex-col gap-2.5'>
               {props.stats}
-              <div className='w-full min-w-0 [&_button]:min-h-9'>
+              <div className='w-full min-w-0 [&_button]:min-h-(--ds-control-md)'>
                 {props.mobilePinnedFilters}
               </div>
             </div>

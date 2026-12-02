@@ -25,11 +25,36 @@ import { makeUniqueName } from '../constants'
 // must always be unique and never collide with an existing entry.
 describe('makeUniqueName', () => {
   test.each([
-    { label: '空名降级 rule', existing: new Set<string>(), base: '', expected: 'rule' },
-    { label: '纯空格降级 rule', existing: new Set<string>(), base: '   ', expected: 'rule' },
-    { label: '前后空格被 trim', existing: new Set<string>(), base: '  VIP  ', expected: 'VIP' },
-    { label: '不重名时原样', existing: new Set(['other']), base: 'VIP', expected: 'VIP' },
-    { label: '重名加 -2', existing: new Set(['VIP']), base: 'VIP', expected: 'VIP-2' },
+    {
+      label: '空名降级 rule',
+      existing: new Set<string>(),
+      base: '',
+      expected: 'rule',
+    },
+    {
+      label: '纯空格降级 rule',
+      existing: new Set<string>(),
+      base: '   ',
+      expected: 'rule',
+    },
+    {
+      label: '前后空格被 trim',
+      existing: new Set<string>(),
+      base: '  VIP  ',
+      expected: 'VIP',
+    },
+    {
+      label: '不重名时原样',
+      existing: new Set(['other']),
+      base: 'VIP',
+      expected: 'VIP',
+    },
+    {
+      label: '重名加 -2',
+      existing: new Set(['VIP']),
+      base: 'VIP',
+      expected: 'VIP-2',
+    },
     {
       label: '连续重名选下一个空位',
       existing: new Set(['VIP', 'VIP-2', 'VIP-3']),

@@ -170,7 +170,7 @@ function OAuthSetupGuide(props: OAuthSetupGuideProps) {
                 <CopyButton
                   value={row.value}
                   size='icon'
-                  className='size-7'
+                  className='size-(--ds-control-sm)'
                   tooltip={row.copyLabel}
                   aria-label={row.copyLabel}
                 />

@@ -32,7 +32,11 @@ describe('normalizeJsonString', () => {
     { label: '合法 JSON 被压缩', value: '{ "a": 1 }', expected: '{"a":1}' },
     { label: '数组保留', value: '[1, 2]', expected: '[1,2]' },
     { label: '带空格的合法 JSON 被压缩', value: '  [ 1 ]  ', expected: '[1]' },
-    { label: '非法 JSON 保留去空格原文', value: '  { bad  ', expected: '{ bad' },
+    {
+      label: '非法 JSON 保留去空格原文',
+      value: '  { bad  ',
+      expected: '{ bad',
+    },
     { label: '纯文本保留', value: '  hello  ', expected: 'hello' },
     { label: '数字字面量规范化', value: '  42  ', expected: '42' },
     { label: 'null 字面量规范化', value: 'null', expected: 'null' },

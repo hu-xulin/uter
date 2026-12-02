@@ -73,6 +73,13 @@ export async function getTokenAutoGroups(): Promise<
   return res.data
 }
 
+// 当前用户可用分组内、已上线启用渠道的展示名。用于「分渠道」绑定，与后端
+// setTokenChannelLimits 的可见性口径一致，普通用户无法借此探测其它分组渠道。
+export async function getUserChannels(): Promise<ApiResponse<string[]>> {
+  const res = await api.get('/api/user/self/channels')
+  return res.data
+}
+
 // Create a uter key
 export async function createApiKey(
   data: ApiKeyFormData

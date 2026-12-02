@@ -51,6 +51,10 @@ await i18n.use(initReactI18next).init({
         'Search...': 'Search...',
         'No group found.': 'No group found.',
         'Select a group': 'Select a group',
+        'Select a channel': 'Select a channel',
+        'All channels': 'All channels',
+        'No matching channel': 'No matching channel',
+        'No restriction': 'No restriction',
       },
     },
   },
@@ -78,6 +82,30 @@ function Harness(props: { initialValue: string }) {
         onValueChange={setValue}
       />
       <output data-testid='selected-group'>{value}</output>
+    </I18nextProvider>
+  )
+}
+
+const channelOptions = [
+  { value: 'GPT-Ultra', label: 'GPT-Ultra' },
+  { value: 'Claude-Max', label: 'Claude-Max' },
+]
+
+function ChannelHarness(props: { initialValue: string }) {
+  const [value, setValue] = useState(props.initialValue)
+
+  return (
+    <I18nextProvider i18n={i18n}>
+      <ApiKeyGroupCombobox
+        options={channelOptions}
+        value={value}
+        onValueChange={setValue}
+        placeholder='Select a channel'
+        allowClear
+        clearLabel='All channels'
+        emptyText='No matching channel'
+      />
+      <output data-testid='selected-channel'>{value}</output>
     </I18nextProvider>
   )
 }
@@ -220,5 +248,44 @@ describe('API key group combobox Auto effect', () => {
     expect(autoOption.querySelector('[data-auto-group-flow-border]')).toBe(null)
     expect(within(autoOption).getByText('Auto')).toBeInTheDocument()
     setReducedMotion(false)
+  })
+})
+
+describe('API key channel combobox clear option', () => {
+  test('channel options render without ratio badges inside the shared group shell', () => {
+    setReducedMotion(false)
+    render(<ChannelHarness initialValue='GPT-Ultra' />)
+
+    const trigger = getTrigger()
+    expect(trigger).toHaveTextContent('GPT-Ultra')
+    expect(trigger.querySelector('[data-slot="badge"]')).toBe(null)
+
+    fireEvent.click(trigger)
+    const channelItem = getCommandItem('GPT-Ultra')
+    expect(channelItem.querySelector('svg')).toHaveClass('opacity-100')
+    expect(channelItem.querySelector('[data-slot="badge"]')).toBe(null)
+  })
+
+  test('selecting the clear item reports an empty value and closes the popup', () => {
+    render(<ChannelHarness initialValue='GPT-Ultra' />)
+
+    const trigger = getTrigger()
+    fireEvent.click(trigger)
+    const clearItem = getCommandItem('All channels')
+    expect(clearItem.querySelector('svg')).toHaveClass('opacity-0')
+
+    fireEvent.click(clearItem)
+
+    expect(screen.getByTestId('selected-channel')).toHaveTextContent('')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).toHaveTextContent('Select a channel')
+  })
+
+  test('shows the clear item as selected when no channel is bound', () => {
+    render(<ChannelHarness initialValue='' />)
+
+    fireEvent.click(getTrigger())
+    const clearItem = getCommandItem('All channels')
+    expect(clearItem.querySelector('svg')).toHaveClass('opacity-100')
   })
 })

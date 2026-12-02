@@ -237,7 +237,9 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
 
   const confirmDelete = () => {
     if (deleteTarget === 'single' && editingApiInfo) {
-      const index = apiInfoList.findIndex((item) => item.id === editingApiInfo.id)
+      const index = apiInfoList.findIndex(
+        (item) => item.id === editingApiInfo.id
+      )
       if (index !== -1) remove(index)
       toast.success(t('API info deleted. Click "Save Settings" to apply.'))
     } else if (deleteTarget === 'batch') {
@@ -255,7 +257,9 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
 
   const handleSubmitForm = (values: ApiInfoFormValues) => {
     if (editingApiInfo) {
-      const index = apiInfoList.findIndex((item) => item.id === editingApiInfo.id)
+      const index = apiInfoList.findIndex(
+        (item) => item.id === editingApiInfo.id
+      )
       if (index !== -1) update(index, { ...editingApiInfo, ...values })
       toast.success(t('API info updated. Click "Save Settings" to apply.'))
     } else {

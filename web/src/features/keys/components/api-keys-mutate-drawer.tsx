@@ -78,6 +78,7 @@ import {
   updateApiKey,
   getApiKey,
   getTokenAutoGroups,
+  getUserChannels,
 } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
@@ -138,6 +139,16 @@ export function ApiKeysMutateDrawer({
     staleTime: 0,
   })
 
+  // Fetch channels the current user may bind (enabled channels in their
+  // usable groups). Mirrors the backend validation for channel_limits.
+  const { data: channelsData } = useQuery({
+    queryKey: ['api-key-channel-options'],
+    queryFn: async () => requireServerSuccess(await getUserChannels()),
+    enabled: open,
+    staleTime: 0,
+    retry: false,
+  })
+
   const {
     data: apiKeyData,
     isFetched: apiKeyFetched,
@@ -171,6 +182,16 @@ export function ApiKeysMutateDrawer({
         ratio: info.ratio,
       })),
     [groupsData, t]
+  )
+  const channelOptions = useMemo(
+    () =>
+      (channelsData?.data ?? [])
+        .map((name) => ({ value: name, label: name }))
+        .filter(
+          (option, index, list) =>
+            list.findIndex((item) => item.value === option.value) === index
+        ),
+    [channelsData]
   )
   const backendHasAuto = groups.some((g) => g.value === 'auto')
   const availableAutoGroupNames = useMemo(
@@ -404,6 +425,42 @@ export function ApiKeysMutateDrawer({
                     <FormControl>
                       <Input {...field} placeholder={t('Enter a name')} />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='channel_limits'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Channels')}</FormLabel>
+                    <FormDescription>
+                      {t(
+                        'Restrict this key to one channel and its models. Leave empty to allow all.'
+                      )}
+                    </FormDescription>
+                    <FormControl>
+                      <ApiKeyGroupCombobox
+                        options={channelOptions}
+                        value={field.value?.[0] ?? ''}
+                        onValueChange={(channel) =>
+                          field.onChange(channel ? [channel] : [])
+                        }
+                        placeholder={t('Select a channel')}
+                        allowClear
+                        clearLabel={t('All channels')}
+                        emptyText={t('No matching channel')}
+                      />
+                    </FormControl>
+                    {field.value.length > 1 && (
+                      <p className='text-muted-foreground text-sm'>
+                        {t(
+                          'This key is currently bound to multiple channels. Saving keeps only the selected one.'
+                        )}
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}

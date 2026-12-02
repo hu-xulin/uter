@@ -16,7 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -39,6 +41,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FormItem } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -50,6 +53,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  SettingsForm,
+  SettingsFormGrid,
+  SettingsFormGridItem,
+} from '@/features/system-settings/components/settings-form-layout'
+import { SettingsSection } from '@/features/system-settings/components/settings-section'
 import {
   formatBillingCurrencyFromUSD,
   getCurrencyDisplay,
@@ -90,16 +99,6 @@ const ROLE_LABEL_KEY: Record<OrgRole, string> = {
 }
 
 const PAGE_SIZE = 20
-
-/**
- * 组织表单的字段标签：16/600。
- *
- * `Label` 的公共默认是 14/500（表单控件标签档），但组织页的表单是
- * 「标题 18 → 字段名 16 → 输入值 14」的三层结构，字段名若沿用 14/500
- * 就会和输入框里的值（14px）同号同重，扫描表单时找不到分段边界。
- * 16/600 对应设计系统的 `group-title` 档，是这一层的唯一正确选择。
- */
-const FORM_FIELD_LABEL_CLASS = 'text-base font-semibold'
 
 /**
  * 组织额度一律按**金额**展示，不用 token 数。
@@ -202,6 +201,11 @@ export function OrganizationPage() {
   const authUser = useAuthStore((s) => s.auth.user)
   const myUserId = authUser?.id ?? 0
   const isSuperAdmin = (authUser?.role ?? 0) >= ROLE.SUPER_ADMIN
+  // 页面标题栏右侧的操作插槽，与系统设置页的 SettingsPageActionsPortal 同构：
+  // 表单状态留在卡片组件内，按钮通过 Portal 提升到标题栏，避免把 20+ 个
+  // 表单 state 全部提到页面顶层。
+  const [actionsContainer, setActionsContainer] =
+    useState<HTMLDivElement | null>(null)
   const [loading, setLoading] = useState(true)
   const [org, setOrg] = useState<Organization | null>(null)
   const [myRole, setMyRole] = useState<OrgRole>('')
@@ -351,9 +355,14 @@ export function OrganizationPage() {
   if (loading) {
     return (
       <SectionPageLayout>
+        <SectionPageLayout.Title>
+          {t('Organization Management')}
+        </SectionPageLayout.Title>
         <SectionPageLayout.Content>
-          <div className='text-muted-foreground p-8 text-center'>
-            {t('Loading...')}
+          <div className='mx-auto flex w-full max-w-7xl flex-col gap-4'>
+            <div className='text-muted-foreground p-8 text-center'>
+              {t('Loading...')}
+            </div>
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>
@@ -363,24 +372,36 @@ export function OrganizationPage() {
   if (!org) {
     // 组织是受控租户（预算 0 = 不限量），创建权限仅限超管：
     // 普通用户不得自助开通，否则等于绕过个人钱包计费。
+    // 页面框架与系统设置-系统信息一致：标题在左、操作按钮在右，
+    // 创建表单留在内容区，按钮通过 Portal 提升到标题栏 Actions。
     return (
-      <>
-        {initError && (
-          <SectionPageLayout>
-            <SectionPageLayout.Content>
+      <SectionPageLayout>
+        <SectionPageLayout.Title>{t('Organization')}</SectionPageLayout.Title>
+        <SectionPageLayout.Actions>
+          <div
+            ref={setActionsContainer}
+            className='flex flex-wrap items-center justify-end gap-2'
+          />
+        </SectionPageLayout.Actions>
+        <SectionPageLayout.Content>
+          <div className='mx-auto flex w-full max-w-7xl flex-col gap-4'>
+            {initError && (
               <LoadErrorCard
                 message={initError}
                 onRetry={() => window.location.reload()}
               />
-            </SectionPageLayout.Content>
-          </SectionPageLayout>
-        )}
-        {isSuperAdmin ? (
-          <CreateOrganizationCard onCreated={() => location.reload()} />
-        ) : (
-          <NoOrganizationCard />
-        )}
-      </>
+            )}
+            {isSuperAdmin ? (
+              <CreateOrganizationCard
+                actionsContainer={actionsContainer}
+                onCreated={() => location.reload()}
+              />
+            ) : (
+              <NoOrganizationCard />
+            )}
+          </div>
+        </SectionPageLayout.Content>
+      </SectionPageLayout>
     )
   }
 
@@ -392,7 +413,7 @@ export function OrganizationPage() {
       <SectionPageLayout.Content>
         {/* 内容宽度与钱包页对齐：PersonalPageLayout 用 mx-auto w-full max-w-7xl
             约束内容，组织页此前缺少该约束，宽屏下会比钱包页更宽。 */}
-        <div className='mx-auto flex w-full max-w-7xl flex-col gap-6'>
+        <div className='mx-auto flex w-full max-w-7xl flex-col gap-4'>
           {canViewBudget && (
             <LoadErrorCard
               message={dataError}
@@ -484,7 +505,13 @@ export function OrganizationPage() {
 
 // ----------------------------------------------------------------------------
 
-function CreateOrganizationCard({ onCreated }: { onCreated: () => void }) {
+function CreateOrganizationCard({
+  actionsContainer,
+  onCreated,
+}: {
+  actionsContainer: HTMLDivElement | null
+  onCreated: () => void
+}) {
   const { t } = useTranslation()
   const { config } = getCurrencyDisplay()
   const currencyLabel = getCurrencyLabel()
@@ -552,109 +579,130 @@ function CreateOrganizationCard({ onCreated }: { onCreated: () => void }) {
     }
   }
 
+  // 创建按钮与表单状态同处一个组件，但渲染到页面标题栏右侧的操作插槽，
+  // 与系统设置页的 SettingsPageFormActions 保持同一视觉与位置契约。
+  const createButton = (
+    <Button type='button' size='sm' onClick={submit} disabled={submitting}>
+      <Plus data-icon='inline-start' className='size-4' />
+      {t('Create')}
+    </Button>
+  )
+
+  // 表单本体与系统设置-系统信息页同构：SettingsSection 提供 18/600 区块标题，
+  // SettingsFormGrid 单列纵向排列（移动端到桌面端同一断点策略），字段标签走
+  // field 档 16/600、说明走 text-sm 14/400。旧实现用 max-w-xl 居中 Card +
+  // 硬编码 text-base 类名，窄屏靠挤、宽屏留白失衡，且与设置页是两套排版。
   return (
-    <SectionPageLayout>
-      <SectionPageLayout.Title>{t('Organization')}</SectionPageLayout.Title>
-      <SectionPageLayout.Content>
-        <Card className='mx-auto max-w-xl'>
-          <CardHeader>
-            <CardTitle>{t('Create Organization')}</CardTitle>
-            <CardDescription>
+    <>
+      {actionsContainer && createPortal(createButton, actionsContainer)}
+      <SettingsSection title={t('Create Organization')}>
+        <SettingsForm
+          onSubmit={(event) => {
+            event.preventDefault()
+            void submit()
+          }}
+        >
+          <SettingsFormGrid>
+            <p className='text-muted-foreground text-sm'>
               {t(
                 'Create your organization to supervise your team’s token consumption'
               )}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className='flex flex-col gap-4'>
-            <div className='flex flex-col gap-2'>
-              <Label className={FORM_FIELD_LABEL_CLASS}>
-                {t('Organization Name')}
-              </Label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t('Organization Name')}
-              />
-            </div>
-            <div className='flex flex-col gap-2'>
-              <Label className={FORM_FIELD_LABEL_CLASS}>
-                {t('Organization Owner Username')}
-              </Label>
-              <Input
-                value={ownerUsername}
-                onChange={(e) => setOwnerUsername(e.target.value)}
-                placeholder={t('Existing unassigned ordinary user')}
-                autoComplete='off'
-              />
-              <p className='text-muted-foreground text-sm'>
-                {t(
-                  'The owner must be an enabled ordinary user who is not already in an organization.'
-                )}
-              </p>
-            </div>
-            <div className='flex flex-col gap-2'>
-              <Label className={FORM_FIELD_LABEL_CLASS}>
-                {t('Budget ({{currency}})', { currency: currencyLabel })}
-              </Label>
-              <Input
-                type='number'
-                min='0'
-                step='0.01'
-                value={quota}
-                onChange={(e) => {
-                  setQuota(e.target.value)
-                  setQuotaBadInput(e.target.validity.badInput)
-                }}
-                placeholder='0.00'
-              />
-              <p className='text-muted-foreground text-sm'>
-                {t(
-                  'Enter the budget in {{currency}}. Leave it empty or set 0 for unlimited.',
-                  { currency: currencyLabel }
-                )}
-              </p>
-            </div>
-            <div className='flex flex-col gap-2'>
-              <Label className={FORM_FIELD_LABEL_CLASS}>
-                {t('Member Limit')}
-              </Label>
-              <Input
-                type='number'
-                min='0'
-                step='1'
-                value={memberLimit}
-                onChange={(e) => {
-                  setMemberLimit(e.target.value)
-                  setMemberLimitBadInput(e.target.validity.badInput)
-                }}
-                placeholder='0'
-              />
-            </div>
-            {/* 按钮高度跟随输入框（同一 `--ds-control-height-md` token），
-                此前用 Button 默认档，在紧凑密度下比输入框矮 4px，末行按钮
-                与上面四个输入框的右边缘对不齐。 */}
-            <Button
-              className='h-(--ds-control-height-md)'
-              onClick={submit}
-              disabled={submitting}
-            >
-              {t('Create')}
-            </Button>
-          </CardContent>
-        </Card>
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+            </p>
+
+            <SettingsFormGridItem>
+              <FormItem>
+                <Label htmlFor='create-org-name' tier='field'>
+                  {t('Organization Name')}
+                </Label>
+                <Input
+                  id='create-org-name'
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t('Organization Name')}
+                />
+              </FormItem>
+            </SettingsFormGridItem>
+
+            <SettingsFormGridItem>
+              <FormItem>
+                <Label htmlFor='create-org-owner' tier='field'>
+                  {t('Organization Owner Username')}
+                </Label>
+                <Input
+                  id='create-org-owner'
+                  value={ownerUsername}
+                  onChange={(e) => setOwnerUsername(e.target.value)}
+                  placeholder={t('Existing unassigned ordinary user')}
+                  autoComplete='off'
+                  aria-describedby='create-org-owner-description'
+                />
+                <p
+                  id='create-org-owner-description'
+                  className='text-muted-foreground text-sm'
+                >
+                  {t(
+                    'The owner must be an enabled ordinary user who is not already in an organization.'
+                  )}
+                </p>
+              </FormItem>
+            </SettingsFormGridItem>
+
+            <SettingsFormGridItem>
+              <FormItem>
+                <Label htmlFor='create-org-budget' tier='field'>
+                  {t('Budget ({{currency}})', { currency: currencyLabel })}
+                </Label>
+                <Input
+                  id='create-org-budget'
+                  type='number'
+                  min='0'
+                  step='0.01'
+                  value={quota}
+                  onChange={(e) => {
+                    setQuota(e.target.value)
+                    setQuotaBadInput(e.target.validity.badInput)
+                  }}
+                  placeholder='0.00'
+                  aria-describedby='create-org-budget-description'
+                />
+                <p
+                  id='create-org-budget-description'
+                  className='text-muted-foreground text-sm'
+                >
+                  {t(
+                    'Enter the budget in {{currency}}. Leave it empty or set 0 for unlimited.',
+                    { currency: currencyLabel }
+                  )}
+                </p>
+              </FormItem>
+            </SettingsFormGridItem>
+
+            <SettingsFormGridItem>
+              <FormItem>
+                <Label htmlFor='create-org-member-limit' tier='field'>
+                  {t('Member Limit')}
+                </Label>
+                <Input
+                  id='create-org-member-limit'
+                  type='number'
+                  min='0'
+                  step='1'
+                  value={memberLimit}
+                  onChange={(e) => {
+                    setMemberLimit(e.target.value)
+                    setMemberLimitBadInput(e.target.validity.badInput)
+                  }}
+                  placeholder='0'
+                />
+              </FormItem>
+            </SettingsFormGridItem>
+          </SettingsFormGrid>
+        </SettingsForm>
+      </SettingsSection>
+    </>
   )
 }
 
-// ----------------------------------------------------------------------------
-
-/**
- * 未归属组织的非超管账号看到的占位页。
- *
- * 组织由平台侧开通并指定负责人，普通用户不能自助创建，因此这里只给出说明，
- * 不提供任何创建入口。
- */
 // ----------------------------------------------------------------------------
 
 /**
@@ -683,24 +731,25 @@ function LoadErrorCard({
   )
 }
 
+// ----------------------------------------------------------------------------
+
+/**
+ * 未归属组织的非超管账号看到的占位页。
+ *
+ * 组织由平台侧开通并指定负责人，普通用户不能自助创建，因此这里只给出说明，
+ * 不提供任何创建入口。
+ */
 function NoOrganizationCard() {
   const { t } = useTranslation()
   return (
-    <SectionPageLayout>
-      <SectionPageLayout.Title>{t('Organization')}</SectionPageLayout.Title>
-      <SectionPageLayout.Content>
-        <Card className='mx-auto max-w-xl'>
-          <CardHeader>
-            <CardTitle>{t('No organization yet')}</CardTitle>
-            <CardDescription>
-              {t(
-                'Organization creation is handled by the platform administrator.'
-              )}
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+    <Card className='mx-auto max-w-xl'>
+      <CardHeader>
+        <CardTitle>{t('No organization yet')}</CardTitle>
+        <CardDescription>
+          {t('Organization creation is handled by the platform administrator.')}
+        </CardDescription>
+      </CardHeader>
+    </Card>
   )
 }
 

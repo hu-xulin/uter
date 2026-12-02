@@ -20,7 +20,11 @@ import { act, renderHook } from '@testing-library/react'
 import { useForm } from 'react-hook-form'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { isAutoSavePaused, pauseAutoSave, resumeAutoSave } from '../auto-save-state'
+import {
+  isAutoSavePaused,
+  pauseAutoSave,
+  resumeAutoSave,
+} from '../auto-save-state'
 import { useAutoSave } from '../use-auto-save'
 
 type Values = {
@@ -42,6 +46,12 @@ function useTestForm(
   const form = useForm<Values>({ defaultValues: DEFAULTS })
   useAutoSave({ form, onSubmit, delay: 50, enabled })
   return form
+}
+
+function useTestFormWithAutoSave(onSubmit: (data: Values) => Promise<void>) {
+  const form = useForm<Values>({ defaultValues: DEFAULTS })
+  const autoSave = useAutoSave({ form, onSubmit, delay: 50 })
+  return { form, autoSave }
 }
 
 async function flushDebounce() {
@@ -225,5 +235,30 @@ describe('useAutoSave', () => {
 
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit.mock.calls[0]?.[0].Notice).toBe('dialog draft')
+  })
+
+  it('对话框草稿并入页面草稿后丢弃待保存修订，恢复时不会提前落库', async () => {
+    const onSubmit = vi.fn(async (_data: Values) => {})
+    const { result } = renderHook(() => useTestFormWithAutoSave(onSubmit))
+
+    pauseAutoSave()
+    act(() => {
+      result.current.form.setValue('Notice', 'page draft', {
+        shouldDirty: true,
+      })
+    })
+    await flushDebounce()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    act(() => {
+      result.current.autoSave.discardPending()
+    })
+    resumeAutoSave()
+    await act(async () => {
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })

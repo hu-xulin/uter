@@ -46,6 +46,7 @@ export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
       auto_groups: z.array(z.string()),
       cross_group_retry: z.boolean().optional(),
       tokenCount: z.number().min(1).optional(),
+      channel_limits: z.array(z.string()),
     })
     .superRefine((data, ctx) => {
       if (data.group === 'auto') {
@@ -117,6 +118,7 @@ export const API_KEY_FORM_DEFAULT_VALUES: ApiKeyFormValues = {
   auto_groups: [],
   cross_group_retry: true,
   tokenCount: 1,
+  channel_limits: [],
 }
 
 export function getApiKeyFormDefaultValues(
@@ -160,6 +162,9 @@ export function transformFormDataToPayload(
         ? data.auto_groups
         : [],
     cross_group_retry: data.group === 'auto' ? !!data.cross_group_retry : false,
+    // 渠道限制为单选：历史多值数据在保存时收敛为所选的一个，避免界面只显示
+    // 一个渠道、后端却仍保留多个的错位。
+    channel_limits: data.channel_limits.slice(0, 1),
   }
 }
 
@@ -198,5 +203,6 @@ export function transformApiKeyToFormDefaults(
     auto_groups: autoGroups,
     cross_group_retry: !!apiKey.cross_group_retry,
     tokenCount: 1,
+    channel_limits: apiKey.channel_limits ?? [],
   }
 }

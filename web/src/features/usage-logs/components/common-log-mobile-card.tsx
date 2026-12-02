@@ -180,7 +180,7 @@ export function CommonLogMobileCard<TData>(props: {
               aria-haspopup='dialog'
               onClick={() => setSelectedField('time')}
               size='inline'
-              className='text-muted-foreground min-h-6 font-normal whitespace-normal tabular-nums'
+              className='text-muted-foreground min-h-(--ds-icon-md) font-normal whitespace-normal tabular-nums'
             >
               {dayjs.unix(log.created_at).format('MM-DD HH:mm:ss')}
             </Button>
@@ -270,7 +270,7 @@ export function CommonLogMobileCard<TData>(props: {
                     aria-haspopup='dialog'
                     onClick={() => setSelectedField(id)}
                     size='inline'
-                    className='text-foreground min-h-8 min-w-0 flex-1 shrink justify-start py-1 text-left font-normal'
+                    className='text-foreground min-h-(--ds-control-sm) min-w-0 flex-1 shrink justify-start py-1 text-left font-normal'
                   >
                     {fieldContent}
                   </Button>
@@ -317,7 +317,7 @@ export function CommonLogMobileCard<TData>(props: {
         </div>
       )}
       {contentCell && (
-        <div className='relative min-w-0 border-t pt-2 [&_button]:min-h-8 [&_button]:w-full [&_button]:max-w-full [&_button]:pr-5 [&_button]:text-sm [&_button>span]:line-clamp-2 [&_button>span]:[overflow-wrap:anywhere] [&_button>span]:whitespace-normal'>
+        <div className='relative min-w-0 border-t pt-2 [&_button]:min-h-(--ds-control-sm) [&_button]:w-full [&_button]:max-w-full [&_button]:pr-5 [&_button]:text-sm [&_button>span]:line-clamp-2 [&_button>span]:[overflow-wrap:anywhere] [&_button>span]:whitespace-normal'>
           {flexRender(
             contentCell.column.columnDef.cell,
             contentCell.getContext()
@@ -341,7 +341,7 @@ export function CommonLogMobileCard<TData>(props: {
               value={activeField.value}
               variant='default'
               size='default'
-              className='min-h-11 w-full'
+              className='min-h-(--ds-control-touch) w-full'
             >
               {t('Copy')}
             </CopyButton>

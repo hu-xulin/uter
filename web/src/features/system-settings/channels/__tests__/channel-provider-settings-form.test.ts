@@ -22,10 +22,14 @@ import { isMaskedSecret } from '@/lib/secret'
 
 import type { ChannelProviderSettings } from '../../types'
 import { readChannelProviderCredentialSlots } from '../channel-provider-credential-slots'
+import { defaultChannelProviderSettings } from '../channel-provider-settings-defaults'
 import {
   applyChannelProviderMaskView,
   buildChannelProviderUpdates,
+  buildCreditPurchaseCostRateUpdates,
   channelProviderOptionKey,
+  DEFAULT_CREDIT_PURCHASE_COST_RATE,
+  parseCreditPurchaseCostRate,
   type ChannelProviderFormValues,
 } from '../channel-provider-settings-form'
 
@@ -312,5 +316,105 @@ describe('buildChannelProviderUpdates', () => {
     expect(channelProviderOptionKey('subscription', 'apiKey')).toBe(
       'channel_provider.subscription.api_key'
     )
+  })
+})
+
+describe('Uter.api credit purchase cost rate', () => {
+  it('ships the same default value as the backend constant', () => {
+    expect(defaultChannelProviderSettings.UterAPICreditPurchaseCostRate).toBe(
+      DEFAULT_CREDIT_PURCHASE_COST_RATE
+    )
+    expect(DEFAULT_CREDIT_PURCHASE_COST_RATE).toBe('1.0304')
+  })
+
+  const validCases: Array<{ name: string; raw: string; expected: number }> = [
+    { name: '正常小数', raw: '1.0304', expected: 1.0304 },
+    { name: '前后空格', raw: '  1.0304  ', expected: 1.0304 },
+    { name: '整数', raw: '2', expected: 2 },
+    { name: '科学计数法', raw: '1e-3', expected: 0.001 },
+    { name: '带正号', raw: '+1.0304', expected: 1.0304 },
+  ]
+
+  it.each(validCases)('接受$name', ({ raw, expected }) => {
+    expect(parseCreditPurchaseCostRate(raw)).toBe(expected)
+  })
+
+  const invalidCases: Array<{ name: string; raw: string }> = [
+    { name: '空串', raw: '' },
+    { name: '纯空格', raw: '   ' },
+    { name: '零', raw: '0' },
+    { name: '负数', raw: '-1' },
+    { name: '非数字', raw: 'abc' },
+    { name: '千分位分隔符', raw: '1,0304' },
+    { name: '全角数字', raw: '１.０３０４' },
+    { name: '无穷大', raw: 'Infinity' },
+    { name: 'NaN', raw: 'NaN' },
+    { name: '超长数值', raw: '9'.repeat(400) },
+  ]
+
+  it.each(invalidCases)('拒绝$name', ({ raw }) => {
+    expect(parseCreditPurchaseCostRate(raw)).toBeNull()
+  })
+
+  it('只给优特订阅写入成本率，并保存去空格后的精确值', () => {
+    const defaults: ChannelProviderFormValues = {
+      ...masked,
+      creditPurchaseCostRate: DEFAULT_CREDIT_PURCHASE_COST_RATE,
+    }
+    const values: ChannelProviderFormValues = {
+      ...defaults,
+      creditPurchaseCostRate: '  1.0500  ',
+    }
+
+    for (const prefix of ['featured', 'bailian'] as const) {
+      expect(
+        buildCreditPurchaseCostRateUpdates(prefix, values, defaults)
+      ).toEqual([])
+    }
+    expect(
+      buildCreditPurchaseCostRateUpdates('subscription', values, defaults)
+    ).toEqual([{ key: 'UterAPICreditPurchaseCostRate', value: '1.0500' }])
+  })
+
+  it('编辑态未修改时不写入，清空后重填写入新值', () => {
+    const defaults: ChannelProviderFormValues = {
+      ...masked,
+      creditPurchaseCostRate: '1.0304',
+    }
+    expect(
+      buildCreditPurchaseCostRateUpdates(
+        'subscription',
+        { ...defaults, creditPurchaseCostRate: ' 1.0304 ' },
+        defaults
+      )
+    ).toEqual([])
+    expect(
+      buildCreditPurchaseCostRateUpdates(
+        'subscription',
+        { ...defaults, creditPurchaseCostRate: '' },
+        defaults
+      )
+    ).toEqual([])
+    expect(
+      buildCreditPurchaseCostRateUpdates(
+        'subscription',
+        { ...defaults, creditPurchaseCostRate: '1.0712' },
+        defaults
+      )
+    ).toEqual([{ key: 'UterAPICreditPurchaseCostRate', value: '1.0712' }])
+  })
+
+  it('即使绕过组件校验，非法值也不会写入 option', () => {
+    const defaults: ChannelProviderFormValues = {
+      ...masked,
+      creditPurchaseCostRate: '1.0304',
+    }
+    expect(
+      buildCreditPurchaseCostRateUpdates(
+        'subscription',
+        { ...defaults, creditPurchaseCostRate: '0' },
+        defaults
+      )
+    ).toEqual([])
   })
 })

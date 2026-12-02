@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import type { ChannelProviderSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 import { readChannelProviderCredentialSlots } from './channel-provider-credential-slots'
+import { DEFAULT_CREDIT_PURCHASE_COST_RATE } from './channel-provider-settings-form'
 import { ChannelProviderSettingsSection } from './channel-provider-settings-section'
 import type { ChannelCredentialDisclosure } from './use-channel-credential-disclosure'
 
@@ -35,6 +36,9 @@ function readValues(
     accessKeyId: settings[`channel_provider.${prefix}.access_key_id`] ?? '',
     accessKeySecret:
       settings[`channel_provider.${prefix}.access_key_secret`] ?? '',
+    creditPurchaseCostRate:
+      settings.UterAPICreditPurchaseCostRate?.trim() ||
+      DEFAULT_CREDIT_PURCHASE_COST_RATE,
     slots: readChannelProviderCredentialSlots(settings, prefix),
   }
 }

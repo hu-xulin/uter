@@ -53,6 +53,9 @@ export function isSecretOptionKey(key: string): boolean {
   if (!key) return false
   if (publicKeys.has(key)) return false
   if (explicitSecretKeys.has(key)) return true
+  // 按渠道探针令牌以渠道 ID 结尾，不会命中 "token" 后缀兜底；键名本身
+  // 必须被识别为密钥，否则自动保存会绕过显式保存/揭示链路。
+  if (/^monitor_setting\.billing_probe_token\.[0-9]+$/.test(key)) return true
 
   const normalized = key.toLowerCase()
   return secretSuffixes.some((suffix) => normalized.endsWith(suffix))

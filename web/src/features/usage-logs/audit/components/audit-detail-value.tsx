@@ -41,7 +41,7 @@ export function AuditDetailValue(props: {
       {(props.copyable || props.value.length > 48) && (
         <CopyButton
           value={props.value}
-          className='size-5'
+          className='size-(--ds-icon-sm)'
           iconClassName='size-3'
           aria-label={t('Copy {{field}}', { field: props.label })}
         />

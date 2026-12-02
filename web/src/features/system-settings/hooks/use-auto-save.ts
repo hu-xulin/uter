@@ -60,6 +60,11 @@ type AutoSaveFormOptions<
 type AutoSaveHandle = {
   /** 手动保存成功后推进基线，避免下一批编辑被误判成旧修订。 */
   markSaved: (revision: number | string) => void
+  /**
+   * 对话框局部草稿并入页面草稿后，放弃自动保存待处理修订。
+   * 这类草稿由页面显式保存，恢复自动保存时不得把局部草稿补存为旧修订。
+   */
+  discardPending: () => void
 }
 
 type AnyForm = UseFormReturn<FieldValues, unknown, unknown>
@@ -248,5 +253,20 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
     }
   }, [])
 
-  return { markSaved }
+  const discardPending = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
+    }
+    savedRevisionRef.current = form
+      ? formRevisionRef.current
+      : (pendingRevisionRef.current ?? savedRevisionRef.current)
+    pendingRevisionRef.current = null
+  }, [form])
+
+  return { markSaved, discardPending }
 }

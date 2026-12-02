@@ -54,7 +54,8 @@ describe('normalizeUserSettings', () => {
     '合法通知方式 %s 被保留',
     (method) => {
       expect(
-        normalizeUserSettings(JSON.stringify({ notify_type: method })).notify_type
+        normalizeUserSettings(JSON.stringify({ notify_type: method }))
+          .notify_type
       ).toBe(method)
     }
   )
@@ -63,7 +64,8 @@ describe('normalizeUserSettings', () => {
     '非法通知方式 %s 降级为 email',
     (method) => {
       expect(
-        normalizeUserSettings(JSON.stringify({ notify_type: method })).notify_type
+        normalizeUserSettings(JSON.stringify({ notify_type: method }))
+          .notify_type
       ).toBe('email')
     }
   )

@@ -112,7 +112,7 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
                 // 与同排三个 TabsList 同高（40px）：工具栏里「下拉 + 分段控件」
                 // 混排时高度不齐会读成锯齿。Button 的高度来自 size 变体，
                 // 同名工具类后写生效。
-                className='h-10'
+                className='h-(--ds-control-lg)'
                 aria-label={t('Filter by node')}
               />
             }

@@ -71,7 +71,9 @@ import {
 } from './channel-provider-credential-slots'
 import {
   buildChannelProviderUpdates,
+  buildCreditPurchaseCostRateUpdates,
   channelProviderOptionKey,
+  parseCreditPurchaseCostRate,
   type ChannelProviderFormValues,
   type ChannelProviderPrefix,
 } from './channel-provider-settings-form'
@@ -94,6 +96,7 @@ const schema = z.object({
   apiUrl: z.string(),
   accessKeyId: z.string().optional(),
   accessKeySecret: z.string().optional(),
+  creditPurchaseCostRate: z.string().optional(),
   slots: z.array(credentialSlotSchema),
 })
 
@@ -173,6 +176,22 @@ export function ChannelProviderSettingsSection(
         values,
         props.values.slots?.length > 0 ? props.values : initialValues
       )
+      if (isSubscription) {
+        // Uter.api 充值成本率决定「真实渠道价」换算，必须是正数有限值。
+        // 非法值直接中止保存，避免把渠道价算成 0/负数。
+        if (
+          parseCreditPurchaseCostRate(values.creditPurchaseCostRate) === null
+        ) {
+          throw new Error('Credit purchase cost rate must be a positive number')
+        }
+        updates.push(
+          ...buildCreditPurchaseCostRateUpdates(
+            props.prefix,
+            values,
+            initialValues
+          )
+        )
+      }
       for (const update of updates) {
         await updateOption.mutateAsync(update)
       }
@@ -414,6 +433,45 @@ export function ChannelProviderSettingsSection(
                   'Leave blank to keep the existing Access Key Secret. Stored encrypted.'
                 )
               )}
+            </div>
+          ) : null}
+
+          {isSubscription ? (
+            <div className='space-y-4 rounded-lg border p-4'>
+              <div className='space-y-1'>
+                <h3 className='font-medium'>
+                  {t('Credit purchase cost rate')}
+                </h3>
+                <p className='text-muted-foreground text-sm'>
+                  {t(
+                    'Real channel price = official price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.'
+                  )}
+                </p>
+              </div>
+              <FormField
+                control={form.control}
+                name='creditPurchaseCostRate'
+                render={({ field: formField }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {t('Credit purchase cost rate (CNY per credit dollar)')}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        {...formField}
+                        inputMode='decimal'
+                        placeholder='1.0304'
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Must be a positive number. Applies to the displayed channel price of all Uter.api channels; billing and purchase snapshots are unaffected.'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
           ) : null}
 

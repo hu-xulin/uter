@@ -120,7 +120,7 @@ export function ModelBadge(props: ModelBadgeProps) {
           aria-label={modelLabel}
           size='inline'
           iconClassName='hidden'
-          className='min-h-8 max-w-full min-w-0 justify-start text-left font-normal whitespace-normal'
+          className='min-h-(--ds-control-sm) max-w-full min-w-0 justify-start text-left font-normal whitespace-normal'
         >
           <ModelBadgeContent {...props} copyable={false} />
         </CopyButton>
@@ -157,7 +157,7 @@ export function ModelBadge(props: ModelBadgeProps) {
         aria-haspopup='dialog'
         onClick={props.onInspect}
         size='inline'
-        className='min-h-8 max-w-full min-w-0 flex-wrap justify-start text-left font-normal whitespace-normal'
+        className='min-h-(--ds-control-sm) max-w-full min-w-0 flex-wrap justify-start text-left font-normal whitespace-normal'
       >
         {content}
       </Button>

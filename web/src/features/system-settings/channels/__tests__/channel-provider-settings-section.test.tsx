@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance, type i18n } from 'i18next'
 import { useState } from 'react'
@@ -27,13 +27,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '@/i18n/locales/en.json'
 
 import { SettingsPageProvider } from '../../components/settings-page-context'
-import type { ChannelProviderPrefix } from '../channel-provider-settings-form'
+import {
+  DEFAULT_CREDIT_PURCHASE_COST_RATE,
+  type ChannelProviderPrefix,
+} from '../channel-provider-settings-form'
 import { ChannelProviderSettingsSection } from '../channel-provider-settings-section'
 import type { ChannelCredentialDisclosure } from '../use-channel-credential-disclosure'
 
+const updateOptionMock = vi.fn()
+
 vi.mock('../../hooks/use-update-option', () => ({
   useUpdateOption: () => ({
-    mutateAsync: vi.fn().mockResolvedValue(undefined),
+    mutateAsync: (update: unknown) => updateOptionMock(update),
     isPending: false,
   }),
 }))
@@ -52,7 +57,10 @@ vi.mock('../../../channels/api', () => ({
 
 let testI18n: i18n
 
-function Fixture(props: { prefix: ChannelProviderPrefix }) {
+function Fixture(props: {
+  prefix: ChannelProviderPrefix
+  creditPurchaseCostRate?: string
+}) {
   const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { mutations: { retry: false } } })
@@ -81,6 +89,9 @@ function Fixture(props: { prefix: ChannelProviderPrefix }) {
               password: 'abcd****wxyz',
               apiKey: 'key1****aaaa\nkey2****bbbb',
               apiUrl: '',
+              creditPurchaseCostRate:
+                props.creditPurchaseCostRate ??
+                DEFAULT_CREDIT_PURCHASE_COST_RATE,
               slots: [],
             }}
             disclosure={disclosure}
@@ -92,6 +103,8 @@ function Fixture(props: { prefix: ChannelProviderPrefix }) {
 }
 
 beforeEach(async () => {
+  updateOptionMock.mockReset()
+  updateOptionMock.mockResolvedValue(undefined)
   testI18n = createInstance()
   await testI18n.init({
     lng: 'en',
@@ -185,5 +198,137 @@ describe('ChannelProviderSettingsSection credential inputs', () => {
     expect(
       await screen.findByLabelText('Rotation strategy 1')
     ).toBeInTheDocument()
+  })
+})
+
+describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
+  const rateLabel = 'Credit purchase cost rate (CNY per credit dollar)'
+
+  function setNativeInputValue(input: HTMLInputElement, value: string) {
+    const nativeSetter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value'
+    )?.set
+    nativeSetter?.call(input, value)
+    fireEvent.input(input, { target: { value } })
+  }
+
+  it('only Uter Subscription renders the rate field', async () => {
+    render(<Fixture prefix='subscription' />)
+    expect(await screen.findByLabelText(rateLabel)).toBeInTheDocument()
+  })
+
+  it.each(['featured', 'bailian'] as const)(
+    '%s does not render the rate field',
+    async (prefix) => {
+      render(<Fixture prefix={prefix} />)
+      await screen.findByLabelText('Password')
+      expect(screen.queryByLabelText(rateLabel)).toBeNull()
+    }
+  )
+
+  type InputSourceCase = {
+    name: string
+    target: string
+    apply: (
+      user: ReturnType<typeof userEvent.setup>,
+      input: HTMLInputElement
+    ) => Promise<void> | void
+  }
+
+  const inputSources: InputSourceCase[] = [
+    {
+      name: '逐字符输入',
+      target: '1.0400',
+      apply: async (user, input) => {
+        await user.clear(input)
+        await user.type(input, '1.0400')
+      },
+    },
+    {
+      name: '浏览器 autofill 一次性 change',
+      target: '1.0500',
+      apply: (_user, input) => {
+        fireEvent.change(input, { target: { value: '1.0500' } })
+      },
+    },
+    {
+      name: '粘贴',
+      target: '1.0600',
+      apply: async (user, input) => {
+        await user.clear(input)
+        await user.click(input)
+        await user.paste('1.0600')
+      },
+    },
+    {
+      name: '程序 setValue',
+      target: '1.0700',
+      apply: (_user, input) => {
+        setNativeInputValue(input, '1.0700')
+      },
+    },
+    {
+      name: '清空后重填',
+      target: '1.0800',
+      apply: async (user, input) => {
+        await user.type(input, '9.9999')
+        await user.clear(input)
+        await user.type(input, '1.0800')
+      },
+    },
+  ]
+
+  it.each(inputSources.map((source) => [source.name, source] as const))(
+    '保存来自%s的成本率',
+    async (_name, { target, apply }) => {
+      const user = userEvent.setup()
+      render(<Fixture prefix='subscription' />)
+      const input = (await screen.findByLabelText(
+        rateLabel
+      )) as HTMLInputElement
+      await apply(user, input)
+
+      await waitFor(
+        () =>
+          expect(updateOptionMock).toHaveBeenCalledWith({
+            key: 'UterAPICreditPurchaseCostRate',
+            value: target,
+          }),
+        { timeout: 3000 }
+      )
+      // 保存后前端继续展示刚保存的值，不被自动保存的 refetch 清空。
+      expect(input).toHaveValue(target)
+    }
+  )
+
+  const invalidValues = [
+    '',
+    '   ',
+    '0',
+    '-1',
+    'abc',
+    '1,0304',
+    '９.９９９９',
+    '9'.repeat(400),
+  ]
+
+  it.each(invalidValues)('拒绝非法成本率 %#', async (raw) => {
+    const user = userEvent.setup()
+    render(<Fixture prefix='subscription' />)
+    const input = await screen.findByLabelText(rateLabel)
+    await user.clear(input)
+    if (raw.trim()) {
+      await user.paste(raw)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(updateOptionMock).not.toHaveBeenCalled()
+  })
+
+  it('编辑态未修改时不写 option', async () => {
+    render(<Fixture prefix='subscription' creditPurchaseCostRate='1.0304' />)
+    await screen.findByLabelText(rateLabel)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(updateOptionMock).not.toHaveBeenCalled()
   })
 })

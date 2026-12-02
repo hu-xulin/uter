@@ -269,7 +269,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
                   <CopyButton
                     value={callbackUrl}
                     size='icon'
-                    className='size-7'
+                    className='size-(--ds-control-sm)'
                     tooltip={t('Copy callback URL')}
                     aria-label={t('Copy callback URL')}
                   />

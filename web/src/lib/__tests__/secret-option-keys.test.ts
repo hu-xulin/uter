@@ -33,6 +33,15 @@ describe('isSecretOptionKey', () => {
     }
   })
 
+  it('keeps channel-scoped probe tokens secret despite the numeric suffix', () => {
+    expect(isSecretOptionKey('monitor_setting.billing_probe_token.1391')).toBe(
+      true
+    )
+    expect(isSecretOptionKey('monitor_setting.billing_probe_token.abc')).toBe(
+      false
+    )
+  })
+
   it('keeps explicit irregular keys secret', () => {
     expect(isSecretOptionKey('WaffoPublicCert')).toBe(true)
     expect(isSecretOptionKey('WechatPayPublicKey')).toBe(true)

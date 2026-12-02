@@ -37,6 +37,40 @@ import {
 
 export type ChannelProviderPrefix = 'featured' | 'bailian' | 'subscription'
 
+// 与后端 operation_setting.DefaultUterAPICreditPurchaseCostRate 保持一致。
+export const DEFAULT_CREDIT_PURCHASE_COST_RATE = '1.0304'
+
+/**
+ * 充值成本率只接受正数有限值。空白、0、负数、NaN、Infinity、超长数值和
+ * 带分隔符的文本一律拒绝，避免把真实渠道价算成 0/负数。
+ */
+export function parseCreditPurchaseCostRate(
+  raw: string | undefined
+): number | null {
+  const trimmed = (raw ?? '').trim()
+  if (!trimmed) return null
+  const parsed = Number(trimmed)
+  if (!Number.isFinite(parsed) || parsed <= 0) return null
+  return parsed
+}
+
+/**
+ * 只有优特订阅（Uter.api）保存充值成本率；其它渠道即使表单残留该字段也
+ * 不写 option。值未变化时不写，避免自动保存反复触发无意义更新。
+ */
+export function buildCreditPurchaseCostRateUpdates(
+  prefix: ChannelProviderPrefix,
+  values: ChannelProviderFormValues,
+  defaults: ChannelProviderFormValues
+): UpdateOptionRequest[] {
+  if (prefix !== 'subscription') return []
+  const raw = (values.creditPurchaseCostRate ?? '').trim()
+  const previous = (defaults.creditPurchaseCostRate ?? '').trim()
+  if (!raw || raw === previous) return []
+  if (parseCreditPurchaseCostRate(raw) === null) return []
+  return [{ key: 'UterAPICreditPurchaseCostRate', value: raw }]
+}
+
 export type ChannelProviderFormValues = {
   // Console sign-in page for WorkBuddy's secondary cross-check only.
   loginUrl: string
@@ -49,6 +83,8 @@ export type ChannelProviderFormValues = {
   // Alibaba Bailian only: RAM AccessKey pair for Model Studio OpenAPI.
   accessKeyId?: string
   accessKeySecret?: string
+  // Uter.api（优特订阅）only: real recharge cost per credit dollar (¥51.52 / $50).
+  creditPurchaseCostRate?: string
   slots: ChannelProviderCredentialSlot[]
 }
 

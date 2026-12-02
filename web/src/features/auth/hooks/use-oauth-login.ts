@@ -22,10 +22,6 @@ import { toast } from 'sonner'
 
 import { clearAuthentication } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
-import { AuthOperationError } from '@/lib/secure-verification'
-import { createServerError } from '@/lib/server-error-message'
-import type { SystemStatus, CustomOAuthProviderInfo } from '@/types/system'
-
 import {
   buildGitHubOAuthUrl,
   buildDiscordOAuthUrl,
@@ -33,6 +29,10 @@ import {
   buildLinuxDOOAuthUrl,
   buildWeChatWebOAuthUrl,
 } from '@/lib/oauth'
+import { AuthOperationError } from '@/lib/secure-verification'
+import { createServerError } from '@/lib/server-error-message'
+import type { SystemStatus, CustomOAuthProviderInfo } from '@/types/system'
+
 import {
   createOAuthAuthorization,
   createOAuthFlow,

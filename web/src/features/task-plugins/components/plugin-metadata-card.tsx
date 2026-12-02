@@ -92,7 +92,7 @@ export function PluginMetadataCard(props: PluginMetadataCardProps) {
               {canCopyBaseUrl && (
                 <CopyButton
                   value={props.meta.baseUrl ?? ''}
-                  className='size-7'
+                  className='size-(--ds-control-sm)'
                   iconClassName='size-4'
                   aria-label={t('Copy base URL')}
                 />
@@ -108,7 +108,7 @@ export function PluginMetadataCard(props: PluginMetadataCardProps) {
           {models.length > 0 && (
             <CopyButton
               value={models.join('\n')}
-              className='ml-auto size-7'
+              className='ml-auto size-(--ds-control-sm)'
               iconClassName='size-4'
               aria-label={t('Copy all models')}
             />

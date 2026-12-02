@@ -214,7 +214,7 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
           </span>
           <CopyButton
             value={key}
-            className='size-7'
+            className='size-(--ds-control-sm)'
             iconClassName='size-4'
             aria-label={t('Copy plugin key')}
           />

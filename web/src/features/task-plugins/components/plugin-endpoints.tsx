@@ -55,7 +55,7 @@ function EndpointRow(props: {
       </div>
       <CopyButton
         value={props.path}
-        className='size-7'
+        className='size-(--ds-control-sm)'
         iconClassName='size-4'
         aria-label={t('Copy endpoint path')}
       />

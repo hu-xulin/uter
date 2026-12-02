@@ -41,14 +41,18 @@ describe('organization page content width matches wallet', () => {
     for (const cls of WIDTH_CLASSES) expect(wallet).toContain(cls)
   })
 
-  it('organization main content container uses the same width classes', () => {
-    // 锚定 'Organization Management' 标题之后的主内容容器，避开
-    // loading / 创建组织卡 / 无组织卡等其他 SectionPageLayout.Content 分支。
-    const match = org.match(
-      /Organization Management'\)[\s\S]*?<SectionPageLayout\.Content>[\s\S]*?<div className='([^']*)'>/m
-    )
-    if (!match) throw new Error('main content container not found')
-    const classes = match[1].split(/\s+/)
-    for (const cls of WIDTH_CLASSES) expect(classes).toContain(cls)
+  it('every organization page content container uses the same width classes', () => {
+    // 页面有三个标题分支（loading / 无组织 / 主内容），全部要守住宽度契约。
+    // 逐个 Content 插槽检查，避免新增分支时悄悄退化成更宽或更窄的容器。
+    const containers = [
+      ...org.matchAll(
+        /<SectionPageLayout\.Content>[\s\S]*?<div className='([^']*)'>/g
+      ),
+    ]
+    expect(containers.length).toBeGreaterThanOrEqual(3)
+    for (const container of containers) {
+      const classes = container[1].split(/\s+/)
+      for (const cls of WIDTH_CLASSES) expect(classes).toContain(cls)
+    }
   })
 })

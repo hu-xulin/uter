@@ -93,7 +93,7 @@ export function CustomOAuthSection(props: CustomOAuthSectionProps) {
               <CopyButton
                 value={callbackFormat}
                 size='icon'
-                className='size-7'
+                className='size-(--ds-control-sm)'
                 tooltip={t('Copy callback URL')}
                 aria-label={t('Copy callback URL')}
               />
