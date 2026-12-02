@@ -2215,7 +2215,7 @@ Commands:
   verify-e2e                 Real browser E2E + accessibility card
   verify-visual              Visual regression card (per-item classification)
   verify-security            Negative tests + secret scan card
-  workflow list              List 7 registered workflows
+  workflow list              List 11 registered workflows
   workflow run <id> | --all  Execute workflows end-to-end
   schemas                    Validate the 7 machine-readable JSON Schemas
   help                       This text
