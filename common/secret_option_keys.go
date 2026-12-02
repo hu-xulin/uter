@@ -104,6 +104,8 @@ var secretOptionKeys = map[string]struct{}{
 
 	// 上游监测的扣费对账探针令牌：经 Uter 链路产生真实小额扣费，
 	// 明文绝不下发浏览器，读取时掩码、验证后才可揭示。
+	// 全局令牌已删除、无 UI 入口、运行时不读取；此登记仅为历史落库数据
+	// 继续按密钥保护。实际使用的是按渠道键 billing_probe_token.<id>。
 	"monitor_setting.billing_probe_token": {},
 }
 
@@ -156,11 +158,48 @@ var modelDescriptionSecretOptionKeys = map[string]struct{}{
 	"ModelDescriptionTranslateApiKey": {},
 }
 
+// billingProbeChannelTokenKeyPrefix 是按渠道探针令牌 option 键前缀。
+// 监测按渠道调用不同密钥：每个渠道一个用户手动配置的令牌，静态键名形如
+// monitor_setting.billing_probe_token.1391。键名以渠道 ID 结尾，不会被
+// secretOptionKeySuffixes 的 "token" 后缀命中，必须显式登记为密钥，否则
+// GET /api/option/ 会把明文下发浏览器。
+const billingProbeChannelTokenKeyPrefix = "monitor_setting.billing_probe_token."
+
+// IsBillingProbeChannelTokenKey 判断是否为按渠道探针令牌键。
+// 渠道 ID 只允许十进制正整数，防止构造出伪装成其它凭据键的键名。
+func IsBillingProbeChannelTokenKey(key string) bool {
+	if !strings.HasPrefix(key, billingProbeChannelTokenKeyPrefix) {
+		return false
+	}
+	id := strings.TrimPrefix(key, billingProbeChannelTokenKeyPrefix)
+	if id == "" {
+		return false
+	}
+	for _, char := range id {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// BillingProbeChannelTokenOptionKey 返回指定渠道探针令牌的 option 键。
+// 非法渠道 ID 返回空串，调用方必须 fail-closed，不得构造猜测键。
+func BillingProbeChannelTokenOptionKey(channelID int) string {
+	if channelID <= 0 {
+		return ""
+	}
+	return billingProbeChannelTokenKeyPrefix + strconv.Itoa(channelID)
+}
+
 // IsSecretOptionKey 判断某个 option key 是否需要按密钥掩码处理。
 //
 // 注意：只影响「读取时的展示形态」。写入时由 IsMaskedSecret 兜底判断
 // 前端是否回传了掩码串，从而避免掩码覆盖真实密钥。
 func IsSecretOptionKey(key string) bool {
+	if IsBillingProbeChannelTokenKey(key) {
+		return true
+	}
 	if _, ok := secretOptionKeys[key]; ok {
 		return true
 	}

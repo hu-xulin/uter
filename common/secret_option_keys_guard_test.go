@@ -4,6 +4,49 @@ import (
 	"testing"
 )
 
+// 按渠道探针令牌键以渠道 ID 结尾，不会被 "token" 后缀兜底命中。必须显式
+// 登记为密钥，否则 GET /api/option/ 会把用户配置的明文令牌下发浏览器。
+func TestBillingProbeChannelTokenKeysAreSecret(t *testing.T) {
+	for _, key := range []string{
+		"monitor_setting.billing_probe_token.1",
+		"monitor_setting.billing_probe_token.1391",
+		"monitor_setting.billing_probe_token.999999",
+	} {
+		if !IsBillingProbeChannelTokenKey(key) {
+			t.Fatalf("expected valid channel probe token key: %s", key)
+		}
+		if !IsSecretOptionKey(key) {
+			t.Fatalf("channel probe token key must be masked: %s", key)
+		}
+		if !IsRevealableSecretOptionKey(key) {
+			t.Fatalf("channel probe token key must be revealable after verification: %s", key)
+		}
+	}
+
+	for _, key := range []string{
+		"monitor_setting.billing_probe_token",
+		"monitor_setting.billing_probe_token.",
+		"monitor_setting.billing_probe_token.abc",
+		"monitor_setting.billing_probe_token.1.2",
+		"monitor_setting.billing_probe_token.-1",
+		"monitor_setting.billing_probe_token.1x",
+		"other_setting.billing_probe_token.1",
+	} {
+		if IsBillingProbeChannelTokenKey(key) {
+			t.Fatalf("invalid channel probe token key accepted: %s", key)
+		}
+	}
+
+	if got := BillingProbeChannelTokenOptionKey(1391); got != "monitor_setting.billing_probe_token.1391" {
+		t.Fatalf("unexpected option key: %q", got)
+	}
+	for _, invalidID := range []int{0, -1} {
+		if got := BillingProbeChannelTokenOptionKey(invalidID); got != "" {
+			t.Fatalf("invalid channel id %d must not build a key, got %q", invalidID, got)
+		}
+	}
+}
+
 // TestSecretOptionKeySuffixFallbackExhaustive 是审查报告
 // 「建议补充的回归测试 #5」的守卫实现：遍历全部已知 option 键，凡名以
 // secret/password/private/api_key/token 结尾、且不在 publicOptionKeys 的，
