@@ -12,7 +12,8 @@ const CRITICAL_ASSETS = [
   'web/bun.lock',
   'web/package.json',
   'Dockerfile',
-  'Makefile',
+  // 仓库中实际文件名是小写 makefile；Linux 大小写敏感，不能写成 Makefile。
+  'makefile',
   '.github/workflows/ci.yml',
   '.uap/README.md',
   '.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md',
