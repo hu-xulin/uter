@@ -2983,7 +2983,7 @@ export function ChannelMutateDrawer({
         from,
         to,
         focus,
-        token: mappingDraftTokenRef.current,
+        token: mappingDraftTokenRef.current, // git-sec-allow: React ref counter not credential, owner=uter-ai, expires=2027-12-03
       })
     },
     []
@@ -8140,6 +8140,7 @@ export function ChannelMutateDrawer({
           plugins={pluginExtensions}
           initialPluginKey={modelConfiguration.pluginKey}
           substitutedModels={substitutionMap}
+          priceAnomalies={upstreamPriceAnomalies}
           onOpenChange={(nextOpen) => {
             if (!nextOpen) setModelConfiguration(null)
           }}

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { ArrowRightLeft, ChevronDown, Info } from 'lucide-react'
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -75,13 +75,13 @@ function ModelCategory(props: ModelCategoryProps) {
   const categoryName = props.name === 'Other' ? t('Other') : props.name
   const id = useId()
   const selected = new Set(props.selected)
-  // An annotated model may already be configured on the channel: keep it
-  // visible and counted, and allow the operator to uncheck it (remediation).
-  // It can never be freshly selected by the per-row or select-all controls.
+  // 三类标注模型（被替换/无官方价/无渠道价）恒禁选：既不能被新勾选，也不能
+  // 保持选中。上层 UpstreamModelSelection 会在渲染时把已选中的标注模型剔除，
+  // 这里再做一层防御，确保任何入口都不会让标注模型进入选中集合。
   const selectable = props.annotations
     ? selectableModels(props.models, props.annotations)
     : props.models
-  const selectedCount = props.models.filter((model) =>
+  const selectedCount = selectable.filter((model) =>
     selected.has(model)
   ).length
   const allSelected =
@@ -127,13 +127,9 @@ function ModelCategory(props: ModelCategoryProps) {
       <CollapsibleContent className='border-t px-3 py-2'>
         <div className='grid gap-2 @lg:grid-cols-2'>
           {props.models.map((model) => {
-            // A fresh selection of an annotated model is forbidden; a
-            // pre-existing selection stays removable so operators can clean
-            // up already-configured bad models.
+            // 标注模型恒禁选：不允许新勾选，也不允许保持选中。
             const annotationLocked =
-              !selected.has(model) &&
-              !!props.annotations &&
-              isModelAnnotated(model, props.annotations)
+              !!props.annotations && isModelAnnotated(model, props.annotations)
             return (
             <div key={model} className='flex min-w-0 items-start gap-2'>
               <Checkbox
@@ -354,11 +350,23 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
     () => collectModelAnnotations(props.priceAnomalies, substitutionMap),
     [props.priceAnomalies, substitutionMap]
   )
+  // 标准：带任一标注（被替换/无官方价/无渠道价）的模型必须自动取消选中。
+  // 这里计算净化后的选中集合供展示与计数；并通过 effect 把剔除结果上报给
+  // 受控父组件，使标注模型真正从选中集合移除（而非仅视觉隐藏）。effect 幂等：
+  // 剔除后 props.selected 不再含标注模型，不会再次触发。
+  const effectiveSelected = useMemo(
+    () => selectableModels(props.selected, annotations),
+    [props.selected, annotations]
+  )
+  useEffect(() => {
+    if (effectiveSelected.length === props.selected.length) return
+    props.onChange(effectiveSelected)
+  }, [effectiveSelected, props.selected, props.onChange])
   // Keep models seen in this picker session available even after deselection.
-  const [candidateModels, setCandidateModels] = useState(props.selected)
+  const [candidateModels, setCandidateModels] = useState(effectiveSelected)
   const candidateSet = new Set(candidateModels)
-  if (props.selected.some((model) => !candidateSet.has(model))) {
-    setCandidateModels([...new Set([...candidateModels, ...props.selected])])
+  if (effectiveSelected.some((model) => !candidateSet.has(model))) {
+    setCandidateModels([...new Set([...candidateModels, ...effectiveSelected])])
   }
   const categorized = useMemo(() => {
     const classification = categorizeModelsWithRedirect(
@@ -410,7 +418,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
   ])
 
   const showChanges = props.showChanges ?? true
-  const selectedSet = new Set(props.selected)
+  const selectedSet = new Set(effectiveSelected)
   const selectableAll = selectableModels(categorized.models, annotations)
   const allSelected =
     selectableAll.length > 0 &&
@@ -462,7 +470,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
                 onClick={() =>
                   props.onChange([
                     ...new Set([
-                      ...props.selected,
+                      ...effectiveSelected,
                       ...selectableModels(categorized.filtered, annotations),
                     ]),
                   ])
@@ -480,7 +488,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
                 props.onChange(
                   allSelected
                     ? []
-                    : [...new Set([...props.selected, ...selectableAll])]
+                    : [...new Set([...effectiveSelected, ...selectableAll])]
                 )
               }
             >
@@ -525,7 +533,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
           <TabsContent value='new' className={MODEL_LIST_SCROLL_CLASS}>
             <ModelGroups
               models={categorized.added}
-              selected={props.selected}
+              selected={effectiveSelected}
               redirectOnly={categorized.redirectOnly}
               onChange={props.onChange}
               onRedirectModel={props.onRedirectModel}
@@ -539,7 +547,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
           <TabsContent value='existing' className={MODEL_LIST_SCROLL_CLASS}>
             <ModelGroups
               models={categorized.existing}
-              selected={props.selected}
+              selected={effectiveSelected}
               redirectOnly={categorized.redirectOnly}
               onChange={props.onChange}
               onRedirectModel={props.onRedirectModel}
@@ -560,7 +568,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
               <ModelCategory
                 name={t('Removed')}
                 models={categorized.removed}
-                selected={props.selected}
+                selected={effectiveSelected}
                 redirectOnly={categorized.redirectOnly}
                 onChange={props.onChange}
                 onRedirectModel={props.onRedirectModel}
@@ -576,7 +584,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
         <div className={MODEL_LIST_SCROLL_CLASS}>
           <ModelGroups
             models={categorized.filtered}
-            selected={props.selected}
+            selected={effectiveSelected}
             redirectOnly={categorized.redirectOnly}
             onChange={props.onChange}
             onRedirectModel={props.onRedirectModel}
@@ -594,7 +602,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
         </div>
       )}
       <p className='text-muted-foreground text-sm'>
-        {t('{{n}} model(s) selected', { n: props.selected.length })}
+        {t('{{n}} model(s) selected', { n: effectiveSelected.length })}
       </p>
     </div>
   )

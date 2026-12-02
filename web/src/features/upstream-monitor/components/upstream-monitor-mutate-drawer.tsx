@@ -59,6 +59,7 @@ import {
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { UpstreamModelSelection } from '@/features/channels/components/upstream-model-selection'
+import { useChannelPriceAnomalies } from '@/features/channels/hooks/use-channel-price-anomalies'
 import { useChannelModelSubstitutions } from '@/features/channels/hooks/use-channel-model-substitutions'
 import { normalizeModelName } from '@/features/channels/lib'
 import { sortByPinnedChannelOrder } from '@/lib/channel-order'
@@ -167,12 +168,19 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
     channelId,
     endpointSource === 'channel'
   )
+  const priceAnomalies = useChannelPriceAnomalies(
+    channelId,
+    endpointSource === 'channel'
+  )
+  // 三类标注（被替换/无官方价/无渠道价）任一命中即禁止保存。
   const blockedSubstitutedModels = useMemo(
     () =>
       (selectedModels ?? []).filter(
-        (model) => substitutionMap[normalizeModelName(model)]
+        (model) =>
+          !!substitutionMap[normalizeModelName(model)] ||
+          (priceAnomalies[normalizeModelName(model)]?.length ?? 0) > 0
       ),
-    [selectedModels, substitutionMap]
+    [selectedModels, substitutionMap, priceAnomalies]
   )
   const availableModels =
     endpointSource === 'manual'
@@ -558,6 +566,7 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                           existingModels={[]}
                           showChanges={false}
                           substitutedModels={substitutionMap}
+                          priceAnomalies={priceAnomalies}
                         />
                       </FormControl>
                       <FormDescription>

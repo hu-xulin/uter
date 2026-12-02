@@ -99,18 +99,55 @@ test('三类批量选择只纳入未标注模型，标注模型保留展示', as
   expect(screen.getByLabelText('Upstream returned claude-haiku-4-5')).toBeVisible()
 })
 
-test('已配置的标注模型保持选中且允许取消勾选以完成清理', async () => {
-  const user = userEvent.setup()
+// 标准：三类标注模型必须自动取消选中，且不允许手动选中。
+// 输入来源（被替换/无官方价/无渠道价）× 值形态（前后空白）× 状态流（初始已选）
+// 统一在此矩阵精确断言：净化后选中集合为空，复选框禁选且未勾选。
+test.each([
+  ['被替换', { substitutedModels: { 'claude-haiku-5-5': 'claude-haiku-4-5' } }, ' claude-haiku-5-5 '],
+  ['无官方价', { priceAnomalies: { 'gpt-no-official': [PRICE_ANOMALY_OFFICIAL_UNAVAILABLE] } }, 'gpt-no-official'],
+  ['无渠道价', { priceAnomalies: { 'gpt-no-channel': [PRICE_ANOMALY_CHANNEL_UNAVAILABLE] } }, 'gpt-no-channel'],
+])('已选中的%s模型被自动取消选中且恒禁选', async (_, annotationProps, savedModel) => {
   function Harness() {
-    const [selected, setSelected] = useState<string[]>(['claude-haiku-5-5'])
+    const [selected, setSelected] = useState<string[]>([savedModel])
     return (
       <>
         <UpstreamModelSelection
-          models={['claude-haiku-5-5']}
+          models={[savedModel]}
           selected={selected}
-          existingModels={['claude-haiku-5-5']}
+          existingModels={[savedModel]}
           showChanges={false}
           onChange={setSelected}
+          {...annotationProps}
+        />
+        <output aria-label='picked'>{selected.join(',')}</output>
+      </>
+    )
+  }
+  render(<Harness />)
+  // 自动取消选中：受控父状态里的标注模型被剔除。
+  expect(screen.getByLabelText('picked')).toHaveTextContent('')
+  // 不允许手动选中：复选框恒禁选且未勾选（列表渲染用归一化名）。
+  const checkbox = screen.getByRole('checkbox', { name: savedModel.trim() })
+  expect(checkbox).toHaveAttribute('aria-disabled', 'true')
+  expect(checkbox).not.toBeChecked()
+})
+
+test('标注模型不允许手动勾选（含被替换/无官方价/无渠道价）', async () => {
+  const user = userEvent.setup()
+  function Harness() {
+    const [selected, setSelected] = useState<string[]>([])
+    return (
+      <>
+        <UpstreamModelSelection
+          models={['gpt-healthy', 'claude-haiku-5-5', 'gpt-no-official', 'gpt-no-channel']}
+          selected={selected}
+          existingModels={[]}
+          showChanges={false}
+          onChange={setSelected}
+          priceAnomalies={{
+            'gpt-no-official': [PRICE_ANOMALY_OFFICIAL_UNAVAILABLE],
+            'gpt-no-channel': [PRICE_ANOMALY_CHANNEL_UNAVAILABLE],
+          }}
           substitutedModels={{ 'claude-haiku-5-5': 'claude-haiku-4-5' }}
         />
         <output aria-label='picked'>{selected.join(',')}</output>
@@ -118,11 +155,15 @@ test('已配置的标注模型保持选中且允许取消勾选以完成清理',
     )
   }
   render(<Harness />)
-  const checkbox = screen.getByRole('checkbox', { name: 'claude-haiku-5-5' })
-  expect(checkbox).toBeChecked()
-  expect(checkbox).not.toHaveAttribute('aria-disabled', 'true')
-  await user.click(checkbox)
-  expect(screen.getByLabelText('picked')).toHaveTextContent('')
+  for (const model of ['claude-haiku-5-5', 'gpt-no-official', 'gpt-no-channel']) {
+    const checkbox = screen.getByRole('checkbox', { name: model })
+    expect(checkbox).toHaveAttribute('aria-disabled', 'true')
+    await user.click(checkbox)
+    expect(screen.getByLabelText('picked')).not.toHaveTextContent(model)
+  }
+  // 健康模型仍可正常勾选。
+  await user.click(screen.getByRole('checkbox', { name: 'gpt-healthy' }))
+  expect(screen.getByLabelText('picked')).toHaveTextContent('gpt-healthy')
 })
 
 test('collectModelAnnotations 仅接受三类确认标注且 key 归一化', () => {
