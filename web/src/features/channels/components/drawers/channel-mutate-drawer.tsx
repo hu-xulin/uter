@@ -143,6 +143,7 @@ import {
   batchChannelModelPricing,
   createChannelDraft,
   createUterAPIChannels,
+  deleteChannel,
   fetchModels,
   getAllModels,
   getChannel,
@@ -675,7 +676,9 @@ export function ChannelMutateDrawer({
   )
   // 定价面板把当前规则快照交给抽屉：主保存时兜底落库，避免用户改完立刻
   // 点保存时 600ms 防抖尚未触发、规则从未写入后端（重开显示默认 0.6）。
-  const pricingConfigSnapshotRef = useRef<ChannelBatchPricingConfig | null>(null)
+  const pricingConfigSnapshotRef = useRef<ChannelBatchPricingConfig | null>(
+    null
+  )
   const handlePricingConfigSnapshot = useCallback(
     (config: ChannelBatchPricingConfig) => {
       pricingConfigSnapshotRef.current = config
@@ -1009,6 +1012,23 @@ export function ChannelMutateDrawer({
     if (editingBillingGroupTouched.current) return
     setEditingBillingGroup(editingBillingGroupQuery.data ?? '')
   }, [editingBillingGroupQuery.data])
+  // 编辑态已绑定的上游分组可能已从当前 upstream 目录移除。若它不在选项列表
+  // 里，Base UI 会直接显示原始 value（Uter.api-<key>）而非分组名。参照 Uter
+  // Route 面板：把当前分组补进选项，保证存量渠道永远能回显可读名称。
+  const editGroupSlots = useMemo(() => {
+    if (!editingBillingGroup) return uterapiGroupSlots
+    if (uterapiGroupSlots.some((slot) => slot.group === editingBillingGroup)) {
+      return uterapiGroupSlots
+    }
+    return [
+      ...uterapiGroupSlots,
+      {
+        name: `Uter.api-${editingBillingGroup}`,
+        label: editingBillingGroup,
+        group: editingBillingGroup,
+      },
+    ]
+  }, [uterapiGroupSlots, editingBillingGroup])
   const isUterRouteTarget = providerTarget?.kind === 'uterroute'
   const isBailianProvider = currentType === 17
   const uterRouteEndpointQuery = useQuery({
@@ -3001,24 +3021,47 @@ export function ChannelMutateDrawer({
     [requestMappingDraft, openRedirectPanel, raiseMappingDraft]
   )
 
-  // Handle successful submission
-  const handleSuccess = useCallback(() => {
-    setDraftChannelId(null)
-    queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
-    if (channelId) {
-      queryClient.invalidateQueries({
-        queryKey: channelsQueryKeys.detail(channelId),
-      })
+  // A create needs a row to hang pricing on before the real channel exists, so
+  // the wizard opens a draft and the final step either promotes it (publish) or
+  // writes new rows through a dedicated endpoint (Uter.api batch create). Only
+  // the first leaves nothing behind: a draft the submit never promoted stays in
+  // the channel list as a phantom second channel until the hourly expiry sweep
+  // reclaims it. Retire it right after the channels exist, and only on the
+  // success path — a failed submit keeps the draft so a retry reuses it.
+  const discardUnusedDraft = useCallback(async (promotedDraftId?: number) => {
+    const draftId = draftChannelIdRef.current
+    if (draftId == null || draftId === promotedDraftId) return
+    draftChannelIdRef.current = null
+    try {
+      await deleteChannel(draftId)
+    } catch {
+      // The expiry sweep is the backstop; a failed cleanup must not turn a
+      // successful creation into an error.
     }
-    // Creation returns before the async price gate writes rows. Drop both the
-    // aggregate pricing cache and every channel-model-pricing entry so an
-    // edit immediately reflects the re-verification result instead of a
-    // stale snapshot from before the save.
-    invalidatePricingQueries(queryClient)
-    queryClient.invalidateQueries({ queryKey: ['channel-model-pricing'] })
-    onOpenChange(false)
-    setOpen(null)
-  }, [channelId, queryClient, onOpenChange, setOpen])
+  }, [])
+
+  // Handle successful submission
+  const handleSuccess = useCallback(
+    async (promotedDraftId?: number) => {
+      await discardUnusedDraft(promotedDraftId)
+      setDraftChannelId(null)
+      queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+      if (channelId) {
+        queryClient.invalidateQueries({
+          queryKey: channelsQueryKeys.detail(channelId),
+        })
+      }
+      // Creation returns before the async price gate writes rows. Drop both the
+      // aggregate pricing cache and every channel-model-pricing entry so an
+      // edit immediately reflects the re-verification result instead of a
+      // stale snapshot from before the save.
+      invalidatePricingQueries(queryClient)
+      queryClient.invalidateQueries({ queryKey: ['channel-model-pricing'] })
+      onOpenChange(false)
+      setOpen(null)
+    },
+    [channelId, discardUnusedDraft, queryClient, onOpenChange, setOpen]
+  )
 
   const confirmStatusCodeRisk = useCallback(
     (detailItems: string[]): Promise<boolean> =>
@@ -3245,7 +3288,9 @@ export function ChannelMutateDrawer({
               .map((channel) => channel.channel_id)
               .filter((id): id is number => typeof id === 'number' && id > 0)
             await copyDraftPricingToChannels(createdIds, effectiveChannelId)
-            handleSuccess()
+            // No promoted draft: the batch endpoint wrote new rows, so the
+            // wizard draft is retired here instead of lingering in the list.
+            await handleSuccess()
           }
         } catch (error) {
           handleServerError(error, t('Failed to create the Uter.api channel'))
@@ -5591,7 +5636,6 @@ export function ChannelMutateDrawer({
                 )}
               </div>
             )}
-
           </div>
 
           <div className='border-border/60 rounded-lg border p-4'>
@@ -6716,39 +6760,43 @@ export function ChannelMutateDrawer({
                 <div className='space-y-2'>
                   <Label>{t('Group')}</Label>
                   {/* 等分组列表就绪再挂载受控 Select：Base UI 在 items 为空时
-                      挂载、随后异步补 items 的外部 value 不会回显 label。 */}
+                      挂载、随后异步补 items 的外部 value 不会回显 label。
+                      key 必须同时包含「列表数量」与「当前选中的分组」：保存后
+                      重新打开时列表数量不变但选中值变了，Base UI 不会重新派生
+                      SelectValue 的 label，会停留在旧分组名。 */}
                   <Select
-                    key={`edit-group-${uterapiGroupSlots.length}`}
+                    key={`edit-group-${editGroupSlots.length}-${editingBillingGroup}`}
                     value={
                       editingBillingGroup
                         ? `Uter.api-${editingBillingGroup}`
                         : undefined
                     }
                     onValueChange={(value) => {
-                      editingBillingGroupTouched.current = true
-                      // 下拉用 slot.name（Uter.api-<key>）做 value，与创建态
-                      // 一致；后端分组值是纯 key，这里去掉前缀再保存。
                       const name = String(value ?? '')
-                      const slot = uterapiGroupSlots.find(
+                      const slot = editGroupSlots.find(
                         (candidate) => candidate.name === name
                       )
-                      setEditingBillingGroup(slot?.group ?? '')
+                      // 未知分组绝不能静默清空 state：保存逻辑只看 touched，
+                      // 置空会把已绑定的上游分组覆盖成空串。
+                      if (!slot) return
+                      editingBillingGroupTouched.current = true
+                      setEditingBillingGroup(slot.group)
                       // 编辑态改分组同样按家族同步内置 logo，与创建态一致。
                       // 手填的自定义 logo 由 applyUterapiGroupBranding 自动保护。
-                      applyUterapiGroupBranding(slot?.group ?? '')
+                      applyUterapiGroupBranding(slot.group)
                     }}
-                    items={uterapiGroupSlots.map((candidate) => ({
+                    items={editGroupSlots.map((candidate) => ({
                       value: candidate.name,
                       label: candidate.label,
                     }))}
-                    disabled={uterapiGroupSlots.length === 0}
+                    disabled={editGroupSlots.length === 0}
                   >
                     <SelectTrigger aria-label={t('Group')}>
                       <SelectValue placeholder={t('Choose a group')} />
                     </SelectTrigger>
                     <SelectContent alignItemWithTrigger={false}>
                       <SelectGroup>
-                        {uterapiGroupSlots.map((candidate) => (
+                        {editGroupSlots.map((candidate) => (
                           <SelectItem
                             key={candidate.name}
                             value={candidate.name}
@@ -7216,12 +7264,26 @@ export function ChannelMutateDrawer({
     )
   }
 
+  // 编辑态：模型选择只存在于表单、尚未落库，所以已落库价格表看不到新勾选
+  // 的模型。目录预览按当前选中的模型集合裁剪，让新模型的官方价/渠道价立即
+  // 可见；不写任何价格行，模型范围仍由用户手动选择。创建态保持整目录预览。
+  let uterApiPreview: ReactNode = null
+  if (isUterApiTarget) {
+    uterApiPreview = isEditing ? (
+      <UterApiPricePreview
+        group={editingBillingGroup}
+        models={currentModelsArray}
+        enabled={open}
+      />
+    ) : (
+      <UterApiPricePreview group={selectedUterapiGroupKey} enabled={open} />
+    )
+  }
+
   const pricingFetchSection = (
     <div className='space-y-4'>
       {pricingFetchBase}
-      {isUterApiTarget && !isEditing ? (
-        <UterApiPricePreview group={selectedUterapiGroupKey} enabled={open} />
-      ) : null}
+      {uterApiPreview}
       {requiresDraftForPricing || effectiveChannelId ? (
         <FetchedPricePreview
           channelId={effectiveChannelId ?? 0}

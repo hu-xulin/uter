@@ -413,6 +413,33 @@ describe('email delivery settings', () => {
     )
   })
 
+  it('保存后 SMTP token 输入框回显掩码而不是被清空（存量凭据可回显）', async () => {
+    vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
+    const user = renderEmail({
+      SMTPAccountsView: JSON.stringify([
+        {
+          account: 'info@uter.ai',
+          from: 'info@uter.ai',
+          daily_limit: 400,
+          token: 'info****a1b2',
+          today_sent: 0,
+        },
+      ]),
+    })
+    const limits = screen.getAllByRole('spinbutton', {
+      name: 'Daily send limit',
+    })
+    await user.clear(limits[0])
+    await user.type(limits[0], '500')
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => {
+      expect(
+        screen.getAllByLabelText('Password / Access Token')[0]
+      ).toHaveValue('info****a1b2')
+    })
+  })
+
   it('sends a new token only for the row where it was typed', async () => {
     const request = vi
       .spyOn(api, 'put')

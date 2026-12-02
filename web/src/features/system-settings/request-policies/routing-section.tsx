@@ -144,6 +144,9 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
 
   useAutoSave({
     form,
+    // 规则编辑通过对话框修改本地草稿；给较长防抖，避免用户在对话框里
+    // 连续编辑时被中途自动保存打断（只有 Save Changes 才应落库）。
+    delay: 1500,
     onSubmit: async (submitted) => {
       await saveValues(submitted)
     },

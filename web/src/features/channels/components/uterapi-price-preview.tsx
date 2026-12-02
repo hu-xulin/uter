@@ -17,27 +17,41 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Label } from '@/components/ui/label'
 
 import { getUterAPIPricePreview } from '../api'
+import { filterPricingRowsToSelectedModels } from '../lib/model-mapping-validation'
 import { PricePreviewTable } from './fetched-price-preview'
 
 type UterApiPricePreviewProps = {
   /** Upstream billing group key; empty until the operator picks one. */
   group: string
   enabled?: boolean
+  /**
+   * Models the operator currently serves. When provided, the catalogue view
+   * is restricted to these names so a freshly selected model that has not been
+   * persisted yet still shows its preview price. Omit to show the whole group.
+   */
+  models?: string[]
 }
 
 /**
- * Creation-wizard preview of the official and channel prices a Uter.api group
- * publishes. The data is derived from the public catalogue and is read-only;
- * the create flow still performs its own authoritative sync and verification.
+ * Preview of the official and channel prices a Uter.api group publishes. The
+ * data is derived from the public catalogue and is read-only; the channel's
+ * authoritative sync and verification still happen when the operator saves.
+ *
+ * Used both by the creation wizard and by the edit drawer: in edit mode a
+ * newly selected model has no persisted price row yet, so the saved-channel
+ * preview alone would hide it. Restricting the catalogue view to the current
+ * selection keeps that model's price visible without writing any row.
  */
 export function UterApiPricePreview({
   group,
   enabled = true,
+  models,
 }: UterApiPricePreviewProps) {
   const { t } = useTranslation()
   const active = enabled && group.trim() !== ''
@@ -48,7 +62,19 @@ export function UterApiPricePreview({
     retry: false,
     meta: { errorToast: false },
   })
-  const items = query.data?.data?.items ?? []
+  const items = useMemo(() => {
+    const rows = query.data?.data?.items ?? []
+    // 只有显式传入 models 时才按选中集合裁剪；缺省时保持旧的整目录行为。
+    // 这里不能直接用 filterPricingRowsToSelectedModels：那个helper在选中集合
+    // 为空时返回全部行（供创建向导的「尚未选择」态使用），而编辑态一旦显式
+    // 传入空集合，就意味着用户清空了模型，必须显示空，不能回退到整目录。
+    if (models === undefined) return rows
+    const selected = new Set(
+      models.map((name) => String(name).trim()).filter(Boolean)
+    )
+    if (selected.size === 0) return []
+    return filterPricingRowsToSelectedModels(rows, models)
+  }, [query.data?.data?.items, models])
 
   let body: React.ReactNode
   if (!active) {

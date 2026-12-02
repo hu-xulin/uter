@@ -8826,6 +8826,8 @@
     "Hide password": "Скрыть пароль",
     "Show password": "Показать пароль",
     "Leave empty to keep the stored password": "Оставьте пустым, чтобы сохранить текущий пароль",
+    "Password saved": "Пароль сохранён",
+    "Enter a new password to replace": "Введите новый пароль для замены",
     "Fetch & cross-check": "Получить и проверить",
     "Console login not configured. Using API Key + Base URL as the source of truth.": "Вход в консоль не настроен. В качестве источника используются API Key + Base URL.",
     "Console login failed. Using API Key + Base URL as the source of truth.": "Не удалось войти в консоль. В качестве источника используются API Key + Base URL.",

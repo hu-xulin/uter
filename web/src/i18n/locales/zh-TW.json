@@ -8826,6 +8826,8 @@
     "Hide password": "隱藏密碼",
     "Show password": "顯示密碼",
     "Leave empty to keep the stored password": "留空則保留已儲存的密碼",
+    "Password saved": "已儲存密碼",
+    "Enter a new password to replace": "輸入新密碼以取代",
     "Fetch & cross-check": "取得並交叉核對",
     "Console login not configured. Using API Key + Base URL as the source of truth.": "未設定控制台登入。使用 API Key + Base URL 作為判斷依據。",
     "Console login failed. Using API Key + Base URL as the source of truth.": "控制台登入失敗。使用 API Key + Base URL 作為判斷依據。",

@@ -94,6 +94,14 @@ export type PricingChannelPrice = {
   official_create_cache_ratio?: number
   official_model_price?: number
   official_per_second_usd?: number
+  /** Official visual/long-cache ratios from the channel's own basis. */
+  official_image_ratio?: number
+  official_image_output_ratio?: number
+  official_image_cache_ratio?: number
+  official_create_cache_1h_ratio?: number
+  official_create_cache_12h_ratio?: number
+  official_audio_ratio?: number
+  official_audio_completion_ratio?: number
   /** Every official tier with its own label and USD, for per-tier rendering. */
   official_tiers?: PricingOfficialTier[]
   /** Upstream identity of this price row; required for same-ID multi-region channels. */

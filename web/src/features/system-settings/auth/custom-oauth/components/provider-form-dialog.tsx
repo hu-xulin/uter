@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { type Resolver, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
@@ -47,6 +47,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { VerifiedSecretInput as SecretInput } from '@/features/system-settings/components/verified-secret-input'
+import { isMaskedSecret } from '@/lib/secret'
 
 import {
   SettingsForm,
@@ -83,6 +84,10 @@ const PROVIDER_FORM_ID = 'custom-oauth-provider-form'
 export function ProviderFormDialog(props: ProviderFormDialogProps) {
   const { t } = useTranslation()
   const isEditing = !!props.provider
+  // 快捷设置助手状态由弹窗父级持有：关闭再打开时仍回显用户上次的选择，
+  // 不被 Dialog 内容卸载清空。
+  const [presetSelection, setPresetSelection] = useState('')
+  const [presetBaseUrl, setPresetBaseUrl] = useState('')
   const createProvider = useCreateProvider()
   const updateProvider = useUpdateProvider()
 
@@ -127,7 +132,8 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
         icon: props.provider.icon || '',
         enabled: props.provider.enabled,
         client_id: props.provider.client_id,
-        client_secret: props.provider.client_secret || '',
+        // 后端只返回掩码；用它回显「已保存凭据」，空串会让用户误以为未保存。
+        client_secret: props.provider.client_secret_masked || '',
         authorization_endpoint: props.provider.authorization_endpoint,
         token_endpoint: props.provider.token_endpoint,
         user_info_endpoint: props.provider.user_info_endpoint,
@@ -166,17 +172,24 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
   }, [props.open, props.provider, form])
 
   const onSubmit = async (values: CustomOAuthFormValues) => {
+    // 掩码值表示「沿用已保存凭据」，不能原样写回后端；转空串触发后端保留语义。
+    const payload: CustomOAuthFormValues = {
+      ...values,
+      client_secret: isMaskedSecret(values.client_secret ?? '')
+        ? ''
+        : values.client_secret,
+    }
     if (isEditing && props.provider) {
       const res = await updateProvider.mutateAsync({
         id: props.provider.id,
-        data: values,
+        data: payload,
       })
       if (res.success) {
         props.onOpenChange(false)
       }
     } else {
       const res = await createProvider.mutateAsync(
-        values as Omit<CustomOAuthProvider, 'id'>
+        payload as Omit<CustomOAuthProvider, 'id'>
       )
       if (res.success) {
         props.onOpenChange(false)
@@ -227,7 +240,15 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
           onSubmit={form.handleSubmit(onSubmit)}
         >
           {/* Preset Selector (only for creating) */}
-          {!isEditing && <PresetSelector form={form} />}
+          {!isEditing && (
+            <PresetSelector
+              form={form}
+              selectedPreset={presetSelection}
+              onPresetChange={setPresetSelection}
+              baseUrl={presetBaseUrl}
+              onBaseUrlChange={setPresetBaseUrl}
+            />
+          )}
 
           <Alert>
             <AlertTitle>{t('OAuth callback URL')}</AlertTitle>

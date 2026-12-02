@@ -281,14 +281,19 @@ export function EmailSettingsSection({
           form.setValue('ResendKeyConfigured', true)
         }
       }
-      // 保存后密码字段回到留空态：留空 = 沿用库中原凭据。
+      // 保存后密码字段回到掩码展示态，而不是清空：留空 = 沿用库中原凭据，
+      // 但界面必须持续回显已保存的掩码（与 ResendApiKey / SecretInput 一致）。
+      // 新录入的明文立刻转成掩码；未输入的行沿用后端 SMTPAccountsView 的掩码。
       form.setValue(
         'SMTPAccounts',
-        values.SMTPAccounts.map((row) => ({
+        values.SMTPAccounts.map((row, index) => ({
           account: row.account.trim(),
           from: row.from.trim(),
           dailyLimit: row.dailyLimit.trim(),
-          token: '',
+          token:
+            row.token.trim() && !isMaskedSecret(row.token.trim())
+              ? maskSecret(row.token.trim())
+              : (initialAccounts[index]?.token ?? ''),
         }))
       )
       // 保存后密钥字段回到掩码展示态：与 SecretInput 的约定一致

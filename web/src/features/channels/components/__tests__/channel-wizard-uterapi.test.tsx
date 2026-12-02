@@ -687,13 +687,7 @@ test('Uter.api 编辑态展示并可修改分组，PUT 保存分组绑定，保�
   })
   mocks = setupWizardApiMocks({
     editingRow: row,
-    extraGet: (url) => {
-      // 编辑态读当前渠道已绑定的上游分组。
-      if (url === '/api/channel/4242/upstream_billing_group') {
-        return { channel_id: 4242, group: 'Claude-kiro' }
-      }
-      return undefined
-    },
+    billingGroups: [{ channelId: 4242, group: 'Claude-kiro' }],
   })
   render(<WizardHarness client={mocks.client} currentRow={row} />)
   await user.click(
@@ -730,6 +724,21 @@ test('Uter.api 编辑态展示并可修改分组，PUT 保存分组绑定，保�
   // 保存的是纯分组 key（Claude-max），不是下拉 value 的 Uter.api- 前缀形式。
   expect(groupPut?.[1]).toEqual({ group: 'Claude-max' })
   expect(mocks.postSpy).not.toHaveBeenCalled()
+
+  // 保存后重新打开编辑抽屉：下拉框必须回显刚保存的分组 label，
+  // 不能停留在旧值或退化成原始 value（Uter.api-Claude-max）。
+  mocks.client.clear()
+  cleanup()
+  render(<WizardHarness client={mocks.client} currentRow={row} />)
+  await user.click(
+    await screen.findByRole('button', { name: 'Back to configuration' })
+  )
+  const reopenedCombo = await screen.findByRole('combobox', { name: 'Group' })
+  await waitFor(() =>
+    expect(reopenedCombo).toHaveTextContent('Claude Standard')
+  )
+  expect(reopenedCombo).not.toHaveTextContent('Claude Economy')
+  expect(reopenedCombo).not.toHaveTextContent('Uter.api-')
 })
 
 test('Uter.api 创建态密钥留空时，获取模型步骤可同步模型信息且不跳回连接步骤', async () => {

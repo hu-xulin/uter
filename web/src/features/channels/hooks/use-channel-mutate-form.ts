@@ -45,7 +45,7 @@ type UseChannelMutateFormParams = {
   isEditing: boolean
   isMultiKeyChannel: boolean
   draftChannelId?: number | null
-  onSuccess: () => void
+  onSuccess: (promotedDraftId?: number) => void
 }
 
 const SENSITIVE_UPDATE_FIELDS = [
@@ -71,7 +71,9 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
   )
 
   return useMutation({
-    mutationFn: async (data: ChannelFormValues): Promise<string> => {
+    mutationFn: async (
+      data: ChannelFormValues
+    ): Promise<{ messageKey: string; promotedDraftId?: number }> => {
       if (props.isEditing && props.currentRow) {
         const payload = transformFormDataToUpdatePayload(
           data,
@@ -105,7 +107,7 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
         if (!response.success) {
           throw createServerError(response, t(ERROR_MESSAGES.UPDATE_FAILED))
         }
-        return SUCCESS_MESSAGES.UPDATED
+        return { messageKey: SUCCESS_MESSAGES.UPDATED }
       }
 
       if (props.draftChannelId) {
@@ -134,7 +136,12 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
         if (!published.success) {
           throw createServerError(published, t(ERROR_MESSAGES.CREATE_FAILED))
         }
-        return SUCCESS_MESSAGES.CREATED
+        // Publishing promotes the draft row in place: that id is the channel,
+        // so the caller must not treat it as an abandoned draft.
+        return {
+          messageKey: SUCCESS_MESSAGES.CREATED,
+          promotedDraftId: draftID,
+        }
       }
 
       const payload = transformFormDataToCreatePayload(data)
@@ -142,12 +149,12 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
       if (!response.success) {
         throw createServerError(response, t(ERROR_MESSAGES.CREATE_FAILED))
       }
-      return SUCCESS_MESSAGES.CREATED
+      return { messageKey: SUCCESS_MESSAGES.CREATED }
     },
-    onSuccess: (messageKey) => {
-      toast.success(t(messageKey))
+    onSuccess: (result) => {
+      toast.success(t(result.messageKey))
       invalidatePricingQueries(queryClient)
-      props.onSuccess()
+      props.onSuccess(result.promotedDraftId)
     },
     onError: (error: unknown) => {
       handleServerError(error, t(ERROR_MESSAGES.CREATE_FAILED))

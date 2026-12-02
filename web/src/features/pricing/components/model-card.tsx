@@ -624,14 +624,26 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                             candidate.label.toUpperCase() ===
                             tier.label.toUpperCase()
                         )
+                        const tierUterUSD =
+                          uterTier != null
+                            ? uterTier.value *
+                              (dynamicPriceOptions.groupRatioMultiplier ?? 1)
+                            : Number.NaN
                         const tierMarkup =
-                          !noBillableSale && uterTier != null && tier.usd > 0
-                            ? getMarkupMultiplier(
-                                uterTier.value *
-                                  (dynamicPriceOptions.groupRatioMultiplier ?? 1),
-                                tier.usd
-                              )
+                          !noBillableSale && tier.usd > 0
+                            ? getMarkupMultiplier(tierUterUSD, tier.usd)
                             : null
+                        // 折扣档（Uter 低于官方）过去什么都不显示，只有溢价档
+                        // 有 x1.05 角标 —— ""倍率对多档位生效" 要求每档都显示
+                        // 自己的倍率：折扣显示 -40%，与单档 preset 分支同口径。
+                        const tierDiscountPercent =
+                          !noBillableSale &&
+                          Number.isFinite(tierUterUSD) &&
+                          tierUterUSD > 0 &&
+                          tier.usd > 0 &&
+                          tierUterUSD < tier.usd - 1e-9
+                            ? Math.round((1 - tierUterUSD / tier.usd) * 100)
+                            : 0
                         return (
                           <span key={tier.label} className='whitespace-nowrap'>
                             {formatDynamicUnitPrice(
@@ -639,6 +651,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                               officialFormatOptions
                             )}
                             （{uterTier?.label ?? tier.label}）
+                            {tierDiscountPercent > 0 && (
+                              <span className='text-success-soft-foreground ml-1 font-semibold'>
+                                -{tierDiscountPercent}%
+                              </span>
+                            )}
                             {tierMarkup != null && (
                               <span className='text-warning-soft-foreground ml-1 font-semibold'>
                                 x{tierMarkup}

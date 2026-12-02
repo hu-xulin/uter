@@ -8826,6 +8826,8 @@
     "Hide password": "Ẩn mật khẩu",
     "Show password": "Hiện mật khẩu",
     "Leave empty to keep the stored password": "Để trống để giữ mật khẩu đã lưu",
+    "Password saved": "Mật khẩu đã lưu",
+    "Enter a new password to replace": "Nhập mật khẩu mới để thay thế",
     "Fetch & cross-check": "Lấy và đối chiếu",
     "Console login not configured. Using API Key + Base URL as the source of truth.": "Chưa cấu hình đăng nhập bảng điều khiển. Dùng API Key + Base URL làm nguồn xác thực.",
     "Console login failed. Using API Key + Base URL as the source of truth.": "Đăng nhập bảng điều khiển thất bại. Dùng API Key + Base URL làm nguồn xác thực.",

@@ -17,11 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type {
-  FieldPath,
-  FieldValues,
-  UseFormReturn,
-} from 'react-hook-form'
+import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form'
 
 import { isSecretOptionKey } from '@/lib/secret-option-keys'
 
@@ -85,9 +81,7 @@ export function useAutoSave<
   options: AutoSaveFormOptions<TFieldValues, TTransformedValues>
 ): AutoSaveHandle
 export function useAutoSave(options: AutoSaveRevisionOptions): AutoSaveHandle
-export function useAutoSave(
-  options: AutoSavePublicOptions
-): AutoSaveHandle {
+export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
   const { enabled = true, delay = 700 } = options
   const isFormMode = 'form' in options
   const form = (isFormMode ? options.form : undefined) as AnyForm | undefined
@@ -97,18 +91,23 @@ export function useAutoSave(
 
   const [formRevision, setFormRevision] = useState(0)
   const formRevisionRef = useRef(0)
+  const inFlightRef = useRef(false)
 
   useEffect(() => {
     if (!enabled || !form) return
 
     const subscription = form.watch((_values, meta) => {
       if (!meta.name) return
-      if (form.formState.isSubmitting || isAutoSaving()) return
 
       const name = meta.name as string
       if (isSecretOptionKey(name)) return
       if (!form.getFieldState(name as FieldPath<FieldValues>).isDirty) return
 
+      // 保存请求在途时用户继续输入，也必须推进修订号。过去这里用
+      // isAutoSaving() / formState.isSubmitting 直接 return，导致在途输入
+      // 不产生新修订；保存完成后页面 form.reset 用保存开始时的快照覆盖表单，
+      // 用户刚输入的内容被清空。flushPending 已有全局互斥 + 80ms 重试，
+      // 重复触发不会并发落库；这里不再吞掉任何一次在途编辑。
       formRevisionRef.current += 1
       setFormRevision(formRevisionRef.current)
     })
@@ -154,7 +153,6 @@ export function useAutoSave(
   const pendingRevisionRef = useRef<number | string | null>(null)
   const timerRef = useRef<number | null>(null)
   const retryTimerRef = useRef<number | null>(null)
-  const inFlightRef = useRef(false)
 
   const flushPending = useCallback(function flush() {
     if (retryTimerRef.current !== null) {
@@ -178,6 +176,14 @@ export function useAutoSave(
         savedRevisionRef.current = pending
         if (pendingRevisionRef.current === pending) {
           pendingRevisionRef.current = null
+          return
+        }
+        // 保存期间产生了新修订：补存只需一条路径。effect 已为这次编辑
+        // 排了防抖 timer，先清掉它，再由 flush 的收尾统一补存，避免
+        // 80ms retry 与 700ms 防抖各触发一次造成重复 patch。
+        if (timerRef.current !== null) {
+          window.clearTimeout(timerRef.current)
+          timerRef.current = null
         }
       })
       .catch(() => {
@@ -186,6 +192,14 @@ export function useAutoSave(
       .finally(() => {
         endAutoSave()
         inFlightRef.current = false
+        // 只有确实存在未保存的新修订时才补存；保存期间没有新编辑则结束。
+        if (
+          pendingRevisionRef.current !== null &&
+          pendingRevisionRef.current !== savedRevisionRef.current &&
+          retryTimerRef.current === null
+        ) {
+          retryTimerRef.current = window.setTimeout(flush, 80)
+        }
       })
   }, [])
 

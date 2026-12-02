@@ -433,6 +433,13 @@ export function ChannelProviderSettingsSection(
                 props.prefix,
                 slot.slotId
               )
+              // 存量渠道绑定的分组可能已从上游目录移除；并入当前值保证选择框
+              // 永远回显已保存的分组名，而不是空白或裸 key。
+              const slotGroupOptions =
+                slot.group &&
+                !groupOptions.some((option) => option.value === slot.group)
+                  ? [...groupOptions, { value: slot.group, label: slot.group }]
+                  : groupOptions
               return (
                 <section
                   key={field.id}
@@ -463,7 +470,7 @@ export function ChannelProviderSettingsSection(
                         onValueChange={(value) =>
                           updateSlot(index, { group: value ?? '' })
                         }
-                        items={groupOptions}
+                        items={slotGroupOptions}
                       >
                         <SelectTrigger
                           aria-label={t('Key group {{index}}', {
@@ -474,7 +481,7 @@ export function ChannelProviderSettingsSection(
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
-                            {groupOptions.map((group) => (
+                            {slotGroupOptions.map((group) => (
                               <SelectItem key={group.value} value={group.value}>
                                 {group.label}
                               </SelectItem>

@@ -21,6 +21,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import {
   type Dispatch,
   type SetStateAction,
+  useEffect,
   useMemo,
   useState,
 } from 'react'
@@ -437,7 +438,9 @@ export function ChannelModelWeightSection({
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
 
-  const [saved, setSaved] = useState(() => serialize(deserialize(defaultSetting)))
+  const [saved, setSaved] = useState(() =>
+    serialize(deserialize(defaultSetting))
+  )
   const form = useForm<Draft>({
     defaultValues: deserialize(defaultSetting),
   })
@@ -518,6 +521,17 @@ export function ChannelModelWeightSection({
 
   const serialized = serialize(draft)
   const isDirty = serialized !== saved
+
+  // 外部（其他管理员 / 后台同步）改变存储值时回填；有未保存编辑时不覆盖。
+  useEffect(() => {
+    const incoming = serialize(deserialize(defaultSetting))
+    if (incoming === saved) return
+    if (serialized !== saved) return
+    form.reset(deserialize(defaultSetting))
+    // 基线推进放到微任务，避免在 effect 中同步 setState（React Compiler 规则）。
+    queueMicrotask(() => setSaved(incoming))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultSetting])
 
   async function onSave() {
     if (!validate()) return

@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -109,6 +110,11 @@ export function PricingSourceSection({
   })
 
   const { isDirty, isSubmitting } = form.formState
+  // 外部（其他管理员 / 后台同步）改变存储值时回填；有未保存编辑时不覆盖。
+  useEffect(() => {
+    if (form.formState.isDirty) return
+    form.reset({ pricingSource: initialSource })
+  }, [initialSource, form])
 
   async function onSubmit(values: Values) {
     if (values.pricingSource === initialSource) {

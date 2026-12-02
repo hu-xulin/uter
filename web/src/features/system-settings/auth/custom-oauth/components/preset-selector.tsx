@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
@@ -30,15 +29,20 @@ import { OAUTH_PRESETS, type CustomOAuthFormValues } from '../types'
 
 type PresetSelectorProps = {
   form: UseFormReturn<CustomOAuthFormValues>
+  /** 助手状态由弹窗父级持有：关闭再打开时不丢失用户输入。 */
+  selectedPreset: string
+  onPresetChange: (value: string) => void
+  baseUrl: string
+  onBaseUrlChange: (value: string) => void
 }
 
 export function PresetSelector(props: PresetSelectorProps) {
   const { t } = useTranslation()
-  const [selectedPreset, setSelectedPreset] = useState<string>('')
-  const [baseUrl, setBaseUrl] = useState<string>('')
+  const selectedPreset = props.selectedPreset
+  const baseUrl = props.baseUrl
 
   const handlePresetChange = (presetKey: string) => {
-    setSelectedPreset(presetKey)
+    props.onPresetChange(presetKey)
     const preset = OAUTH_PRESETS.find((p) => p.key === presetKey)
     if (!preset) return
 
@@ -73,7 +77,7 @@ export function PresetSelector(props: PresetSelectorProps) {
   }
 
   const handleBaseUrlChange = (url: string) => {
-    setBaseUrl(url)
+    props.onBaseUrlChange(url)
     if (!selectedPreset) return
 
     const preset = OAUTH_PRESETS.find((p) => p.key === selectedPreset)

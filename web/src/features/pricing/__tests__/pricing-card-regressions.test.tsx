@@ -289,6 +289,38 @@ describe('渠道官方秒价优先于远程 preset', () => {
   })
 })
 
+describe('MiniMax-H3-Max 按秒任务模型逐档官方价与倍率', () => {
+  it('两档官方价逐档展示且每档都显示各自的折扣倍率 x0.6 / -40%', () => {
+    // 真实数据（channel_model_pricing）：官方 normalized_pricing.billing_expr
+    // 有 480p=0.0492537313、768p=0.0746268657 两档，优特 internal_pricing
+    // 对应 0.0295522388 / 0.0447761195，恰为官方 ×0.6。过去后端只下发单档
+    // base(768p)，前端也只在单档 preset 分支显示一个 -40%，480p 无价无倍率。
+    const model: PricingModel = {
+      ...wanVideo,
+      model_name: 'MiniMax-H3-Max',
+      channel_internal_per_second_usd: undefined,
+      channel_official_per_second_usd: undefined,
+      channel_official_tiers: [
+        { label: '480p', usd: 0.0492537313 },
+        { label: '768p', usd: 0.0746268657 },
+      ],
+      billing_mode: 'tiered_expr',
+      billing_expr:
+        'has(lower(param("metadata.parameters.resolution")), "480") || has(lower(param("size")), "480") ? tier("480p", duration * 0.0295522388) : tier("768p", duration * 0.0447761195)',
+    }
+    renderCard(model, { official_price_per_second: 0.0746268657 })
+    // 优特两档
+    expect(screen.getAllByText('$0.029552（480p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.044776（768p）').length).toBeGreaterThan(0)
+    // 官方两档逐档展示，不再折叠成单档 / second
+    expect(screen.getAllByText('$0.049254（480p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.074627（768p）').length).toBeGreaterThan(0)
+    // 倍率对每一档都生效：两档各有一个 -40%，不再是全局一个 -40%。
+    expect(screen.getAllByText('-40%').length).toBeGreaterThanOrEqual(2)
+    expect(screen.queryByText('$0.074627 / second')).toBeNull()
+  })
+})
+
 describe('backend multi-tier official prices with fewer Uter tiers', () => {
   it('does not mislabel or cross-compare an official tier that has no same-label Uter tier', () => {
     // happyhorse-1.1-i2v: official has 480P/720P/1080P but the Uter side only

@@ -74,6 +74,45 @@ describe('useAutoSave', () => {
     expect(onSubmit.mock.calls[0]?.[0].Notice).toBe('maintenance window')
   })
 
+  it('保存请求在途时继续输入：新修订不会被吞掉，保存完成后自动补存', async () => {
+    let resolveFirst: (() => void) | undefined
+    const firstSave = new Promise<void>((resolve) => {
+      resolveFirst = resolve
+    })
+    const onSubmit = vi
+      .fn<(data: Values) => Promise<void>>()
+      .mockImplementationOnce(() => firstSave)
+      .mockResolvedValue(undefined)
+    const { result } = renderHook(() => useTestForm(onSubmit))
+
+    act(() => {
+      result.current.setValue('Notice', 'first edit', { shouldDirty: true })
+    })
+    await flushDebounce()
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0]?.[0].Notice).toBe('first edit')
+
+    // 第一次保存仍未返回时用户继续输入；过去 watch 直接 return，
+    // 这个编辑不会产生新修订，保存完成后 form.reset 会把它覆盖掉。
+    act(() => {
+      result.current.setValue('Notice', 'second edit', { shouldDirty: true })
+    })
+
+    await act(async () => {
+      resolveFirst?.()
+      await Promise.resolve()
+    })
+    await flushDebounce()
+    // 等待内置 80ms 重试定时器（互斥解除后重排）。
+    await act(async () => {
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    expect(onSubmit.mock.calls[1]?.[0].Notice).toBe('second edit')
+  })
+
   it('never auto-saves a secret field', async () => {
     const onSubmit = vi.fn(async (_data: Values) => {})
     const { result } = renderHook(() => useTestForm(onSubmit))
@@ -157,7 +196,9 @@ describe('useAutoSave', () => {
 
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit.mock.calls[0]?.[0].Notice).toBe('plain change')
-    expect(onSubmit.mock.calls[0]?.[0].GitHubClientSecret).toBe(DEFAULTS.GitHubClientSecret)
+    expect(onSubmit.mock.calls[0]?.[0].GitHubClientSecret).toBe(
+      DEFAULTS.GitHubClientSecret
+    )
     expect(onSubmit.mock.calls[0]?.[0].GitHubClientSecret).not.toBe(
       'plaintext-credential'
     )

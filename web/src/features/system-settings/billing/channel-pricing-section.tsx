@@ -21,6 +21,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import {
   type Dispatch,
   type SetStateAction,
+  useEffect,
   useMemo,
   useState,
 } from 'react'
@@ -470,9 +471,7 @@ function ChannelModelsEditor({
         <Plus data-icon='inline-start' />
         <span>{t('Add model rule')}</span>
       </Button>
-      <p className='text-muted-foreground text-sm'>
-        {t('Pricing mode hint')}
-      </p>
+      <p className='text-muted-foreground text-sm'>{t('Pricing mode hint')}</p>
     </SettingsControlChildren>
   )
 }
@@ -494,7 +493,9 @@ export function ChannelPricingSection({
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
 
-  const [saved, setSaved] = useState(() => serialize(deserialize(defaultSetting)))
+  const [saved, setSaved] = useState(() =>
+    serialize(deserialize(defaultSetting))
+  )
   const form = useForm<Draft>({
     defaultValues: deserialize(defaultSetting),
   })
@@ -577,6 +578,19 @@ export function ChannelPricingSection({
 
   const serialized = serialize(draft)
   const isDirty = serialized !== saved
+
+  // 外部（其他管理员 / 后台同步）改变存储值时回填；有未保存编辑时不覆盖。
+  useEffect(() => {
+    const incoming = serialize(deserialize(defaultSetting))
+    if (incoming === saved) return
+    if (serialized !== saved) return // 本地有未保存编辑，保留用户草稿
+    form.reset(deserialize(defaultSetting))
+    // 基线推进放到微任务：避免在 effect 中同步 setState（React Compiler 规则），
+    // 同时保证下一次渲染前 saved 已与新 props 对齐。
+    queueMicrotask(() => setSaved(incoming))
+    // serialized 随 form 变化，此处只应在 props 变化时触发。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultSetting])
 
   async function onSave() {
     if (!validate()) return

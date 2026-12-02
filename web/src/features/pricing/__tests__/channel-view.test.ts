@@ -254,3 +254,64 @@ it('keeps the catalogue official price when a channel row has no official basis'
   const result = applyChannelView(input, '阿里百炼', preset, ALL)
   expect(result.officialPrices['text-model']).toEqual(preset['text-model'])
 })
+
+it('carries the channel official visual dimensions into the filtered official price', () => {
+  // gemini-nano-banana-2.1 / gemini-3.1-flash-image publish img_o in the tiered
+  // expression. The preset catalogue has no image_output_ratio, so the only way
+  // the plaza card can show an official image-output price is through the
+  // channel row's own official basis. Missing this made the card render "Uter
+  // $15 / Official -" with no discount badge.
+  const input = [
+    model({
+      model_name: 'gemini-nano-banana-2.1',
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("base", p * 0.75 + c * 3.75 + img_o * 15)',
+      channel_prices: {
+        优特精选: {
+          name: '优特精选',
+          quota_type: 0,
+          billing_mode: 'tiered_expr',
+          billing_expr: 'tier("base", p * 0.75 + c * 3.75 + img_o * 15)',
+          official_model_ratio: 0.75,
+          official_completion_ratio: 5,
+          official_image_output_ratio: 20,
+        },
+      },
+    }),
+  ]
+  const preset = {
+    'gemini-nano-banana-2.1': { model_ratio: 0.375, completion_ratio: 5 },
+  }
+  const result = applyChannelView(input, '优特精选', preset, ALL)
+  expect(result.officialPrices['gemini-nano-banana-2.1']).toMatchObject({
+    model_ratio: 0.75,
+    completion_ratio: 5,
+    image_output_ratio: 20,
+  })
+})
+
+it('lets the selected channel visual ratio override the global preset basis', () => {
+  // In the channel-filtered view the channel's own official basis is
+  // authoritative for every dimension (token dimensions already behave this
+  // way). Visual dimensions must follow the same rule so the discount badge
+  // compares the sale price against this channel's official price, not an
+  // unrelated catalogue value.
+  const input = [
+    model({
+      channel_prices: {
+        阿里百炼: {
+          name: '阿里百炼',
+          quota_type: 0,
+          official_model_ratio: 0.25,
+          official_image_output_ratio: 8,
+        },
+      },
+    }),
+  ]
+  const preset = {
+    'text-model': { model_ratio: 1.5, image_output_ratio: 40 },
+  }
+  const result = applyChannelView(input, '阿里百炼', preset, ALL)
+  expect(result.officialPrices['text-model'].model_ratio).toBe(0.25)
+  expect(result.officialPrices['text-model'].image_output_ratio).toBe(8)
+})

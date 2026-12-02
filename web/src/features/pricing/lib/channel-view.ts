@@ -216,6 +216,31 @@ function officialEntry(
     if (finiteRatio(price.official_create_cache_ratio)) {
       entry.create_cache_ratio = price.official_create_cache_ratio
     }
+    // Visual/long-cache/audio dimensions of the tiered expression must travel
+    // with the same channel basis. The preset catalogues do not carry these
+    // ratios, so without this overlay the card showed a complete Uter price
+    // but a "-" official price and no discount badge for img_o/cc1h/audio.
+    if (finiteRatio(price.official_image_ratio)) {
+      entry.image_ratio = price.official_image_ratio
+    }
+    if (finiteRatio(price.official_image_output_ratio)) {
+      entry.image_output_ratio = price.official_image_output_ratio
+    }
+    if (finiteRatio(price.official_image_cache_ratio)) {
+      entry.image_cache_ratio = price.official_image_cache_ratio
+    }
+    if (finiteRatio(price.official_create_cache_1h_ratio)) {
+      entry.create_cache_1h_ratio = price.official_create_cache_1h_ratio
+    }
+    if (finiteRatio(price.official_create_cache_12h_ratio)) {
+      entry.create_cache_12h_ratio = price.official_create_cache_12h_ratio
+    }
+    if (finiteRatio(price.official_audio_ratio)) {
+      entry.audio_ratio = price.official_audio_ratio
+    }
+    if (finiteRatio(price.official_audio_completion_ratio)) {
+      entry.audio_completion_ratio = price.official_audio_completion_ratio
+    }
   }
   if (positiveRatio(price.official_model_price)) {
     entry.model_price = price.official_model_price

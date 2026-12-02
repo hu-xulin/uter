@@ -50,13 +50,19 @@ export type WizardMockOverrides = {
   >
   /** Extra GET URLs handled by the caller, or an error to throw. */
   extraGet?: (url: string, config?: unknown) => unknown | undefined
+  /** 编辑态上游分组绑定初值，供 GET /upstream_billing_group 回显。 */
+  billingGroups?: Array<{ channelId: number; group: string }>
 }
 
 export type WizardMockState = {
   client: QueryClient
   postSpy: ReturnType<typeof vi.spyOn>
   putSpy: ReturnType<typeof vi.spyOn>
+  /** DELETE is how the wizard retires an abandoned draft channel. */
+  deleteSpy: ReturnType<typeof vi.spyOn>
   originalAuth: ReturnType<typeof useAuthStore.getState>['auth']
+  /** 编辑态上游分组的可变后端状态：PUT 保存后更新，GET 反映最新值。 */
+  billingGroupByChannel: Map<number, string>
 }
 
 export const wizardOriginalAuth = useAuthStore.getState().auth
@@ -144,7 +150,28 @@ export function setupWizardApiMocks(
     },
   })
 
+  const billingGroupByChannel = new Map<number, string>()
+  for (const channel of overrides.billingGroups ?? []) {
+    billingGroupByChannel.set(channel.channelId, channel.group)
+  }
+
   vi.spyOn(api, 'get').mockImplementation(async (url, config) => {
+    const billingGroupMatch =
+      /^\/api\/channel\/(\d+)\/upstream_billing_group$/.exec(
+        typeof url === 'string' ? url : ''
+      )
+    if (billingGroupMatch) {
+      const channelId = Number(billingGroupMatch[1])
+      return {
+        data: {
+          success: true,
+          data: {
+            channel_id: channelId,
+            group: billingGroupByChannel.get(channelId) ?? '',
+          },
+        },
+      }
+    }
     const extra = overrides.extraGet?.(url, config)
     if (extra !== undefined) return { data: { success: true, data: extra } }
 
@@ -283,9 +310,29 @@ export function setupWizardApiMocks(
     .mockResolvedValue({ data: { success: true, data: { created: 1 } } })
   const putSpy = vi
     .spyOn(api, 'put')
-    .mockResolvedValue({ data: { success: true } })
+    .mockImplementation(async (url, payload) => {
+      const billingGroupMatch =
+        /^\/api\/channel\/(\d+)\/upstream_billing_group$/.exec(
+          typeof url === 'string' ? url : ''
+        )
+      if (billingGroupMatch) {
+        const group = (payload as { group?: string } | undefined)?.group ?? ''
+        billingGroupByChannel.set(Number(billingGroupMatch[1]), group)
+      }
+      return { data: { success: true } }
+    })
+  const deleteSpy = vi
+    .spyOn(api, 'delete')
+    .mockResolvedValue({ data: { success: true } } as never)
 
-  return { client, postSpy, putSpy, originalAuth: wizardOriginalAuth }
+  return {
+    client,
+    postSpy,
+    putSpy,
+    deleteSpy,
+    originalAuth: wizardOriginalAuth,
+    billingGroupByChannel,
+  }
 }
 
 export function makeEditingChannel(overrides: Partial<Channel> = {}): Channel {

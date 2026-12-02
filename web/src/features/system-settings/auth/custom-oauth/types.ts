@@ -30,6 +30,8 @@ export interface CustomOAuthProvider {
   enabled: boolean
   client_id: string
   client_secret: string
+  /** 后端只读返回的掩码，用于编辑态回显「已保存凭据」；明文永不外发。 */
+  client_secret_masked?: string
   authorization_endpoint: string
   token_endpoint: string
   user_info_endpoint: string

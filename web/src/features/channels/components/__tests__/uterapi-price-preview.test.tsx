@@ -18,6 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -65,15 +66,36 @@ function previewItem() {
   }
 }
 
-function renderPreview(group: string) {
+function renderPreview(
+  group: string,
+  props: Partial<ComponentProps<typeof UterApiPricePreview>> = {}
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <UterApiPricePreview group={group} />
+      <UterApiPricePreview group={group} {...props} />
     </QueryClientProvider>
   )
+}
+
+function catalogItem(modelName: string, input: number, output: number) {
+  return {
+    ...previewItem(),
+    model_name: modelName,
+    official: {
+      ...previewItem().official,
+      tiers: [
+        {
+          range_name: 'base',
+          input_per_million_usd: input,
+          output_per_million_usd: output,
+          unit: 'per_1m_token',
+        },
+      ],
+    },
+  }
 }
 
 beforeEach(() => {
@@ -153,4 +175,122 @@ test('Uter.api preview surfaces a failure without crashing', async () => {
   expect(
     await screen.findByText('Could not preview prices for this group.')
   ).toBeVisible()
+})
+
+// 编辑态新增模型的价格可见性：用户在「获取模型」里新勾选模型、尚未保存时，
+// 落库价格表仍只有旧模型。catalog 预览必须按当前表单选中的模型集合展示，
+// 让新模型的价格立即出现；这里按「输入空间矩阵」枚举各种选择形态。
+type PreviewSelectionCase = {
+  name: string
+  selected: string[]
+  expectedVisible: string[]
+  expectedHidden: string[]
+}
+
+const catalogModels = [
+  catalogItem('claude-sonnet-4-6', 3, 15),
+  catalogItem('claude-haiku-4-5-20251001', 1, 5),
+  catalogItem('claude-opus-4-6', 15, 75),
+]
+
+const previewSelectionCases: PreviewSelectionCase[] = [
+  {
+    name: '已选 9 个中新增 2 个：目录里 3 个模型里选中 2 个只显示 2 个',
+    selected: ['claude-sonnet-4-6', 'claude-haiku-4-5-20251001'],
+    expectedVisible: ['claude-sonnet-4-6', 'claude-haiku-4-5-20251001'],
+    expectedHidden: ['claude-opus-4-6'],
+  },
+  {
+    name: '全选：显示目录全部模型',
+    selected: [
+      'claude-sonnet-4-6',
+      'claude-haiku-4-5-20251001',
+      'claude-opus-4-6',
+    ],
+    expectedVisible: [
+      'claude-sonnet-4-6',
+      'claude-haiku-4-5-20251001',
+      'claude-opus-4-6',
+    ],
+    expectedHidden: [],
+  },
+  {
+    name: '空选择：不显示任何模型价格（不回退到整个目录）',
+    selected: [],
+    expectedVisible: [],
+    expectedHidden: [
+      'claude-sonnet-4-6',
+      'claude-haiku-4-5-20251001',
+      'claude-opus-4-6',
+    ],
+  },
+  {
+    name: '选择的模型不在目录：显示空价格，不展示目录其它模型',
+    selected: ['not-in-catalog'],
+    expectedVisible: [],
+    expectedHidden: [
+      'claude-sonnet-4-6',
+      'claude-haiku-4-5-20251001',
+      'claude-opus-4-6',
+    ],
+  },
+  {
+    name: '前后空格与重复值：规范化后仍能匹配到选中模型',
+    selected: ['  claude-sonnet-4-6  ', 'claude-sonnet-4-6', ''],
+    expectedVisible: ['claude-sonnet-4-6'],
+    expectedHidden: ['claude-haiku-4-5-20251001', 'claude-opus-4-6'],
+  },
+]
+
+test.each(previewSelectionCases)(
+  'Uter.api 目录预览按当前选中模型过滤：$name',
+  async (caseItem) => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          group: 'Codex',
+          group_name: 'Codex · Standard',
+          ratio: 0.5,
+          currency: 'USD',
+          fetched_at: 1,
+          authenticated: true,
+          items: catalogModels,
+        },
+      },
+    })
+
+    renderPreview('Codex', { models: caseItem.selected })
+
+    for (const model of caseItem.expectedVisible) {
+      expect(await screen.findByText(model)).toBeVisible()
+    }
+    for (const model of caseItem.expectedHidden) {
+      expect(screen.queryByText(model)).not.toBeInTheDocument()
+    }
+  }
+)
+
+test('Uter.api 目录预览在传空 models 时保持旧行为：展示整个目录', async () => {
+  // models 属性缺省的调用方（创建向导以外）不应因新参数而改变行为。
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        group: 'Codex',
+        group_name: 'Codex · Standard',
+        ratio: 0.5,
+        currency: 'USD',
+        fetched_at: 1,
+        authenticated: true,
+        items: catalogModels,
+      },
+    },
+  })
+
+  renderPreview('Codex')
+
+  expect(await screen.findByText('claude-sonnet-4-6')).toBeVisible()
+  expect(screen.getByText('claude-haiku-4-5-20251001')).toBeVisible()
+  expect(screen.getByText('claude-opus-4-6')).toBeVisible()
 })

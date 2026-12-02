@@ -8826,6 +8826,8 @@
     "Hide password": "Masquer le mot de passe",
     "Show password": "Afficher le mot de passe",
     "Leave empty to keep the stored password": "Laissez vide pour conserver le mot de passe enregistré",
+    "Password saved": "Mot de passe enregistré",
+    "Enter a new password to replace": "Saisissez un nouveau mot de passe pour le remplacer",
     "Fetch & cross-check": "Récupérer et vérifier",
     "Console login not configured. Using API Key + Base URL as the source of truth.": "Connexion à la console non configurée. API Key + Base URL servent de source de vérité.",
     "Console login failed. Using API Key + Base URL as the source of truth.": "Échec de la connexion à la console. API Key + Base URL servent de source de vérité.",

@@ -8826,6 +8826,8 @@
     "Hide password": "パスワードを隠す",
     "Show password": "パスワードを表示",
     "Leave empty to keep the stored password": "空欄にすると保存済みのパスワードを保持します",
+    "Password saved": "パスワードを保存済み",
+    "Enter a new password to replace": "新しいパスワードを入力して置き換える",
     "Fetch & cross-check": "取得してクロスチェック",
     "Console login not configured. Using API Key + Base URL as the source of truth.": "コンソールログインが未設定です。API Key + Base URL を情報源として使用します。",
     "Console login failed. Using API Key + Base URL as the source of truth.": "コンソールログインに失敗しました。API Key + Base URL を情報源として使用します。",

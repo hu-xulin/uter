@@ -26,7 +26,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -40,6 +39,12 @@ import {
   type UpstreamConsoleCatalog,
 } from '../api'
 import type { ChannelFormValues } from '../lib'
+
+/**
+ * 已存控制台密码的展示掩码。固定长度，不泄露真实密码长度；只作为输入框的
+ * 展示值，绝不进入表单状态或提交载荷（否则会覆盖后端的真实密码）。
+ */
+export const STORED_PASSWORD_MASK = '••••••••'
 
 type Props = {
   form: import('react-hook-form').UseFormReturn<ChannelFormValues>
@@ -70,6 +75,8 @@ type Props = {
 export function ChannelConsoleCredentialsSection(props: Props) {
   const { t } = useTranslation()
   const [showPassword, setShowPassword] = useState(false)
+  // 用户聚焦密码框并准备输入新密码时进入编辑态；此时展示值让位给真实输入。
+  const [passwordEditing, setPasswordEditing] = useState(false)
   const [showPrices, setShowPrices] = useState(false)
   const [catalog, setCatalog] = useState<UpstreamConsoleCatalog | null>(null)
 
@@ -179,45 +186,76 @@ export function ChannelConsoleCredentialsSection(props: Props) {
         <FormField
           control={props.form.control}
           name='console_password'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Console password')}</FormLabel>
-              <div className='relative'>
-                <FormControl>
-                  <Input
-                    mono
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete='new-password'
-                    // 后端永不回传密码原文；用星号占位表明"已有密码"，
-                    // value 保持为空，留空提交即保留已存密码。
-                    placeholder={
-                      props.hasStoredPassword && !field.value
-                        ? '••••••••••••'
-                        : undefined
+          render={({ field }) => {
+            // 后端只返回 has_password 标记（明文/密文都不外发）。展示态显示固定
+            // 长度掩码，让用户看到"这里有已存密码"；但掩码只是展示值，表单值始终
+            // 为空，留空提交即保留已存密码。聚焦进入编辑态后才让位给真实输入。
+            const hasStored =
+              props.hasStoredPassword === true &&
+              !field.value &&
+              !passwordEditing
+            // 展示态用 text 呈现掩码串；否则跟随明文切换按钮。
+            const inputType = hasStored || showPassword ? 'text' : 'password'
+            return (
+              <FormItem>
+                <FormLabel>{t('Console password')}</FormLabel>
+                {props.hasStoredPassword && !field.value && (
+                  <div className='flex items-center gap-2'>
+                    <Badge variant='secondary'>{t('Password saved')}</Badge>
+                    <span className='text-muted-foreground text-sm'>
+                      {t('Leave empty to keep the stored password')}
+                    </span>
+                  </div>
+                )}
+                <div className='relative'>
+                  <FormControl>
+                    <Input
+                      mono
+                      type={inputType}
+                      autoComplete='new-password'
+                      readOnly={hasStored}
+                      placeholder={
+                        props.hasStoredPassword && !field.value && !hasStored
+                          ? t('Enter a new password to replace')
+                          : undefined
+                      }
+                      className='pr-10'
+                      {...field}
+                      value={hasStored ? STORED_PASSWORD_MASK : field.value ?? ''}
+                      onFocus={() => {
+                        if (props.hasStoredPassword && !field.value) {
+                          setPasswordEditing(true)
+                        }
+                      }}
+                      onBlur={() => {
+                        setPasswordEditing(false)
+                        field.onBlur()
+                      }}
+                      onChange={(event) => {
+                        // 展示态（掩码）的任何输入都不写入表单，避免把掩码
+                        // 当成新密码提交、覆盖后端真实密码。
+                        if (hasStored) return
+                        field.onChange(event)
+                      }}
+                    />
+                  </FormControl>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon'
+                    aria-label={
+                      showPassword ? t('Hide password') : t('Show password')
                     }
-                    className='pr-10'
-                    {...field}
-                  />
-                </FormControl>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon'
-                  aria-label={
-                    showPassword ? t('Hide password') : t('Show password')
-                  }
-                  onClick={() => setShowPassword((value) => !value)}
-                  className='absolute top-0 right-0 h-full px-3'
-                >
-                  <Eye className='h-4.5 w-4.5' aria-hidden='true' />
-                </Button>
-              </div>
-              <FormDescription>
-                {t('Leave empty to keep the stored password')}
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
+                    onClick={() => setShowPassword((value) => !value)}
+                    className='absolute top-0 right-0 h-full px-3'
+                  >
+                    <Eye className='h-4.5 w-4.5' aria-hidden='true' />
+                  </Button>
+                </div>
+                <FormMessage />
+              </FormItem>
+            )
+          }}
         />
 
         {configured && (

@@ -16,8 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { useAuthStore } from '@/stores/auth-store'
@@ -223,7 +230,9 @@ test('Uter.api 草稿选定分组和模型后落库预览价格，使批量定�
   })
 
   await user.click(screen.getByRole('combobox', { name: 'Group' }))
-  await user.click(await screen.findByRole('option', { name: 'Claude Standard' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Claude Standard' })
+  )
 
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
   const modelsInput = screen.getByRole('combobox', {
@@ -256,4 +265,94 @@ test('Uter.api 自动更新步骤显示完整定时控件且可编辑', async ()
     name: 'Save schedule',
   })
   expect((saveSchedule as HTMLButtonElement).disabled).toBe(false)
+})
+
+// Uter.api 的正式渠道由专用批量接口新插行，草稿不会被原地升级；若不回收，
+// 每次成功创建都在渠道列表里留下一个残留行，直到 24h 过期清理才消失。
+test('Uter.api 创建成功后回收向导草稿，渠道列表只剩正式渠道', async () => {
+  const user = userEvent.setup()
+  // 共享调用序列：草稿必须等新渠道的定价规则落库后才被删除。
+  const order: string[] = []
+  mocks.postSpy.mockImplementation(async (url: string) => {
+    if (url === '/api/channel/draft') {
+      return { data: { success: true, data: { id: 99 } } }
+    }
+    if (url === '/api/channel/uterapi') {
+      return {
+        data: {
+          success: true,
+          data: {
+            created: 1,
+            channels: [
+              {
+                channel_id: 9100,
+                name: 'Uter.api-Claude-kiro',
+                group: 'Claude-kiro',
+              },
+            ],
+          },
+        },
+      }
+    }
+    if (url === '/api/channel/9100/model_pricing/batch') order.push('pricing')
+    return { data: { success: true, data: { created: 1 } } }
+  })
+  mocks.deleteSpy.mockImplementation(async () => {
+    order.push('draft-delete')
+    return { data: { success: true } } as never
+  })
+
+  await openUterApiWizard(user)
+  await waitFor(() => expectOneDraftCall())
+  await user.click(screen.getByRole('combobox', { name: 'Group' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Claude Standard' })
+  )
+  fireEvent.change(screen.getByLabelText('API keys'), {
+    target: { value: 'sk-ok' },
+  })
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('Uter.api channel created')
+  )
+  // 草稿是批量定价规则的载体，必须先把它复制到新渠道再删除。
+  await waitFor(() => expect(order).toEqual(['pricing', 'draft-delete']))
+  expect(mocks.deleteSpy).toHaveBeenCalledWith(
+    '/api/channel/99',
+    expect.anything()
+  )
+})
+
+// 常规创建走 publish：草稿行原地升级为正式渠道，id 就是新渠道，删除会毁掉刚
+// 建好的渠道。回收逻辑必须只针对没有被升级的草稿。
+test('publish 原地升级草稿后不得删除该渠道', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user)
+  await waitFor(() => expectOneDraftCall())
+  fireEvent.change(screen.getByLabelText('API Key *'), {
+    target: { value: 'sk-ok' },
+  })
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  const modelsInput = screen.getByRole('combobox', {
+    name: 'Select models or add custom ones',
+  })
+  await user.type(modelsInput, 'gpt-test{enter}')
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  await waitFor(() =>
+    expect(mocks.postSpy).toHaveBeenCalledWith(
+      '/api/channel/draft/99/publish',
+      expect.anything(),
+      expect.anything()
+    )
+  )
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('Channel created successfully')
+  )
+  expect(mocks.deleteSpy).not.toHaveBeenCalled()
 })

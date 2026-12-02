@@ -20,7 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { describe, expect, test, vi } from 'vitest'
 
 import { Form } from '@/components/ui/form'
@@ -30,7 +30,10 @@ import {
   CHANNEL_FORM_DEFAULT_VALUES,
   type ChannelFormValues,
 } from '../../lib/channel-form'
-import { ChannelConsoleCredentialsSection } from '../channel-console-credentials-section'
+import {
+  ChannelConsoleCredentialsSection,
+  STORED_PASSWORD_MASK,
+} from '../channel-console-credentials-section'
 
 type HarnessProps = {
   channelId?: number | null
@@ -38,6 +41,7 @@ type HarnessProps = {
   values?: Partial<ChannelFormValues>
   onSaveCredentials?: () => Promise<void> | void
   savingCredentials?: boolean
+  hasStoredPassword?: boolean
 }
 
 function Harness(props: HarnessProps) {
@@ -53,6 +57,10 @@ function Harness(props: HarnessProps) {
   const form = useForm<ChannelFormValues>({
     defaultValues: { ...CHANNEL_FORM_DEFAULT_VALUES, ...props.values },
   })
+  const consolePassword = useWatch({
+    control: form.control,
+    name: 'console_password',
+  })
   return (
     <QueryClientProvider client={client}>
       <Form {...form}>
@@ -64,7 +72,11 @@ function Harness(props: HarnessProps) {
             primaryModels={props.primaryModels ?? []}
             onSaveCredentials={props.onSaveCredentials}
             savingCredentials={props.savingCredentials}
+            hasStoredPassword={props.hasStoredPassword}
           />
+          <output data-testid='console-password-value'>
+            {consolePassword}
+          </output>
         </form>
       </Form>
     </QueryClientProvider>
@@ -95,6 +107,51 @@ describe('channel console credentials section', () => {
     expect(password).toHaveAttribute('type', 'text')
     await user.click(screen.getByRole('button', { name: 'Hide password' }))
     expect(password).toHaveAttribute('type', 'password')
+  })
+
+  test('masks a stored password without writing the mask into form state', () => {
+    render(<Harness hasStoredPassword />)
+    const password = screen.getByLabelText('Console password')
+    expect(password).toHaveValue(STORED_PASSWORD_MASK)
+    expect(screen.getByTestId('console-password-value')).toHaveTextContent('')
+  })
+
+  test('clears the mask on focus so a new password can be typed', async () => {
+    const user = userEvent.setup()
+    render(<Harness hasStoredPassword />)
+    const password = screen.getByLabelText('Console password')
+    await user.click(password)
+    expect(password).toHaveValue('')
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
+  test('keeps the typed new password in form state and shows it masked', async () => {
+    const user = userEvent.setup()
+    render(<Harness hasStoredPassword />)
+    const password = screen.getByLabelText('Console password')
+    await user.click(password)
+    await user.type(password, 'fresh-secret')
+    expect(screen.getByTestId('console-password-value')).toHaveTextContent(
+      'fresh-secret'
+    )
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
+  test('restores the mask on blur when no new password was typed', async () => {
+    const user = userEvent.setup()
+    render(<Harness hasStoredPassword />)
+    const password = screen.getByLabelText('Console password')
+    await user.click(password)
+    await user.tab()
+    expect(password).toHaveValue(STORED_PASSWORD_MASK)
+    expect(screen.getByTestId('console-password-value')).toHaveTextContent('')
+  })
+
+  test('does not show a mask when no password is stored', () => {
+    render(<Harness />)
+    const password = screen.getByLabelText('Console password')
+    expect(password).not.toHaveValue(STORED_PASSWORD_MASK)
+    expect(password).toHaveValue('')
   })
 
   test('cross-check button hidden when credentials incomplete', () => {
