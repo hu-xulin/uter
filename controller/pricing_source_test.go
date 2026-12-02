@@ -435,3 +435,47 @@ func TestOverlayChannelOfficialPricesRejectsCacheFromDifferentBasis(t *testing.T
 	assert.NotContains(t, merged["claude-fable-5"], "cache_ratio")
 	assert.Equal(t, 1.5, merged["claude-fable-5"]["model_ratio"])
 }
+
+// TestOverlaySyncedOfficialRatiosFillsAudio locks the gemini-4-neon regression:
+// neither the preset catalogue nor the upstream channel ratio carries an audio
+// dimension, but the synced admin pricing tables hold audio_ratio. The official
+// reference must gain that dimension so the plaza shows an official price and
+// a discount badge instead of "-" for Audio Input.
+func TestOverlaySyncedOfficialRatiosFillsAudio(t *testing.T) {
+	pricing := []model.Pricing{
+		{ModelName: "gemini-4-neon"},
+		{ModelName: "no-official-entry"},
+		{ModelName: "already-has-audio"},
+	}
+	official := map[string]map[string]float64{
+		"gemini-4-neon":     {"model_ratio": 2.7, "completion_ratio": 5, "cache_ratio": 0.05},
+		"already-has-audio": {"model_ratio": 1, "audio_ratio": 8},
+	}
+	originalNeon := official["gemini-4-neon"]
+	originalAudio := official["already-has-audio"]
+
+	audio := map[string]float64{"gemini-4-neon": 1, "no-official-entry": 2, "already-has-audio": 9}
+	audioCompletion := map[string]float64{"gemini-4-neon": 0}
+	image := map[string]float64{"gemini-4-neon": 3}
+
+	merged := overlaySyncedOfficialRatiosWithTables(pricing, official, audio, audioCompletion, image)
+
+	neon := merged["gemini-4-neon"]
+	assert.Equal(t, 1.0, neon["audio_ratio"], "synced audio_ratio must fill the missing dimension")
+	assert.Equal(t, 3.0, neon["image_ratio"], "synced image_ratio must fill the missing dimension")
+	assert.Equal(t, 2.7, neon["model_ratio"], "resolved input basis must be untouched")
+	assert.NotContains(t, neon, "audio_completion_ratio", "zero synced ratio must be ignored")
+
+	// A value already resolved by a higher-priority source wins.
+	assert.Equal(t, 8.0, merged["already-has-audio"]["audio_ratio"], "never overwrite a resolved dimension")
+
+	// No resolved official entry: fail closed, do not fabricate one from a
+	// partial audio ratio.
+	_, exists := merged["no-official-entry"]
+	assert.False(t, exists)
+
+	// Shared preset entries must stay intact (concurrent requests / admin editor).
+	assert.Len(t, originalNeon, 3)
+	assert.NotContains(t, originalNeon, "audio_ratio")
+	assert.Len(t, originalAudio, 2)
+}
