@@ -3,6 +3,7 @@ package model
 import (
 	"fmt"
 	"maps"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -144,6 +145,10 @@ func InitOptionMap() {
 	common.OptionMap["Price"] = strconv.FormatFloat(operation_setting.Price, 'f', -1, 64)
 	common.OptionMap["USDExchangeRate"] = strconv.FormatFloat(operation_setting.USDExchangeRate, 'f', -1, 64)
 	common.OptionMap["USDExchangeRateUpdatedAt"] = strconv.FormatInt(operation_setting.USDExchangeRateUpdatedAt, 10)
+	common.OptionMap["UterAPICreditPurchaseCostRate"] = strconv.FormatFloat(operation_setting.GetUterAPICreditPurchaseCostRate(), 'f', -1, 64)
+	for key, value := range operation_setting.RuntimeProfitGuardOptionDefaults() {
+		common.OptionMap[key] = value
+	}
 	common.OptionMap["MinTopUp"] = strconv.FormatFloat(operation_setting.MinTopUp, 'f', -1, 64)
 	common.OptionMap["StripeMinTopUp"] = strconv.FormatFloat(setting.StripeMinTopUp, 'f', -1, 64)
 	common.OptionMap["StripeApiSecret"] = setting.StripeApiSecret
@@ -309,6 +314,15 @@ func SyncOptions(frequency int) {
 func validateOptionValue(key string, value string) error {
 	if key == legacyAccessTokenRetireAtKey {
 		return errLegacyRetireAtReadOnly
+	}
+	if key == "UterAPICreditPurchaseCostRate" {
+		rate, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err != nil || rate <= 0 || math.IsInf(rate, 0) || math.IsNaN(rate) {
+			return fmt.Errorf("UterAPICreditPurchaseCostRate must be a positive finite number")
+		}
+	}
+	if err := operation_setting.ValidateRuntimeProfitGuardOption(key, value); err != nil {
+		return err
 	}
 	if err := operation_setting.ValidateQuotaOption(key, value); err != nil {
 		return err
@@ -564,6 +578,10 @@ func updateOptionMap(key string, value string) (err error) {
 	}
 	common.OptionMap[key] = value
 
+	if operation_setting.IsRuntimeProfitGuardOption(key) {
+		return operation_setting.ApplyRuntimeProfitGuardOption(key, value)
+	}
+
 	// 智能客服管理员令牌：必须回填到全局变量。
 	//
 	// 此前该键只写进 OptionMap，`common.CustomerServiceAdminToken` 从声明起就没有
@@ -776,6 +794,13 @@ func updateOptionMap(key string, value string) (err error) {
 		operation_setting.USDExchangeRate, _ = strconv.ParseFloat(value, 64)
 	case "USDExchangeRateUpdatedAt":
 		operation_setting.USDExchangeRateUpdatedAt, _ = strconv.ParseInt(value, 10, 64)
+	case "UterAPICreditPurchaseCostRate":
+		// 非法值回退默认值，避免把 Uter.api 渠道价算成 0/负数。
+		if parsed, parseErr := strconv.ParseFloat(value, 64); parseErr == nil && parsed > 0 && !math.IsInf(parsed, 0) && !math.IsNaN(parsed) {
+			operation_setting.SetUterAPICreditPurchaseCostRate(parsed)
+		} else {
+			operation_setting.SetUterAPICreditPurchaseCostRate(operation_setting.DefaultUterAPICreditPurchaseCostRate)
+		}
 	case "MinTopUp", "StripeMinTopUp", "WaffoMinTopUp", "WaffoPancakeMinTopUp":
 		err = applyMinTopUpOption(key, value)
 	case "StripeApiSecret":

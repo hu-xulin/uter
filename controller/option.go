@@ -45,9 +45,17 @@ func prepareOptionValueForStorage(key, value string) (string, error) {
 	// double-encrypt (and corrupt) the stored secret.
 	encryptKeys := map[string]struct{}{
 		service.ChannelProviderBailianAccessKeySecretOption: {},
-		service.UterBillingProbeTokenOption:                 {},
+		// 全局探针令牌已删除，运行时不再读取它；此登记仅为历史落库数据继续
+		// 按密文信封保护，避免一次性脚本把旧值以明文回写，不构成可用功能。
+		service.UterBillingProbeTokenOption: {},
 	}
-	if _, ok := encryptKeys[key]; !ok || value == "" || common.IsSecretEnvelope(value) {
+	_, encrypt := encryptKeys[key]
+	// 按渠道探针令牌（monitor_setting.billing_probe_token.<channelId>）是
+	// 用户手动配置的长期凭据，必须加密落库；运行时只使用该渠道专属令牌。
+	if !encrypt && common.IsBillingProbeChannelTokenKey(key) {
+		encrypt = true
+	}
+	if !encrypt || value == "" || common.IsSecretEnvelope(value) {
 		return value, nil
 	}
 	return common.EncryptSecret(value)
@@ -55,11 +63,12 @@ func prepareOptionValueForStorage(key, value string) (string, error) {
 
 // maskSecretOptionForDisplay 生成密钥 option 的前端展示掩码。
 //
-// billing_probe_token 与 bailian access_key_secret 在写入时经
+// 按渠道 billing_probe_token.<id> 与 bailian access_key_secret 在写入时经
 // prepareOptionValueForStorage 加密落库（信封以 "v2:" 开头）。若仍按普通
 // 规则直接对密文掩码，管理员看到的前 4 位会是信封前缀 "v2:c"、后 4 位会是
 // base64 尾部，与本人输入的明文毫无关系、无法核对——这正是「保存后展示值
-// 与输入不一致」的根因。因此这两个键必须先解密再掩码。
+// 与输入不一致」的根因。因此这两个键必须先解密再掩码。全局令牌仅保留对
+// 历史落库数据的同款保护，已无 UI 入口、运行时也不读取。
 //
 // fail-closed：信封损坏或密钥轮换导致解密失败时返回空串，绝不把密文当成
 // 明文掩码下发；历史明文（非信封）仍按普通规则掩码，不泄露原文。
@@ -67,15 +76,15 @@ func maskSecretOptionForDisplay(key, value string) string {
 	if value == "" {
 		return ""
 	}
-	switch key {
-	case service.UterBillingProbeTokenOption,
-		service.ChannelProviderBailianAccessKeySecretOption:
+	if key == service.UterBillingProbeTokenOption ||
+		key == service.ChannelProviderBailianAccessKeySecretOption ||
+		common.IsBillingProbeChannelTokenKey(key) {
 		// 复用与派生视图、揭示接口同源的 fail-closed 解密器：信封损坏或
-		// 密钥轮换时返回空串，绝不把密文当明文掩码下发。
+		// 密钥轮换时返回空串，绝不把密文当明文掩码下发。按渠道令牌同样先
+		// 解密再掩码，否则管理员看到的是信封前缀和 base64 尾部。
 		return common.MaskSecretValue(service.DecryptStoredChannelProviderSecret(value))
-	default:
-		return common.MaskSecretValue(value)
 	}
+	return common.MaskSecretValue(value)
 }
 
 func isPaymentComplianceOptionKey(key string) bool {
@@ -254,8 +263,11 @@ func RevealSystemSecret(c *gin.Context) {
 	}
 	if optionKey == service.ChannelProviderBailianAccessKeySecretOption {
 		value = service.DecryptStoredChannelProviderSecret(value)
-	} else if optionKey == service.UterBillingProbeTokenOption {
+	} else if optionKey == service.UterBillingProbeTokenOption ||
+		common.IsBillingProbeChannelTokenKey(optionKey) {
 		// Probe token is stored encrypted; fail-closed if the envelope is bad.
+		// Global token kept only for historical stored data; UI and runtime
+		// no longer use it.
 		if decrypted, err := common.DecryptSecret(value); err == nil {
 			value = decrypted
 		} else {

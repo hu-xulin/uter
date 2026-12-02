@@ -72,3 +72,34 @@ func TestValidateMinTopUpRejectsSubCent(t *testing.T) {
 		t.Fatal("expected negative amount to be rejected, got nil")
 	}
 }
+
+// Uter.api 充值成本率参与真实渠道价换算；非法值必须在保存前被拒绝，
+// 启动加载时也必须回退默认值，不能让渠道价变成 0 或负数。
+func TestUterAPICreditPurchaseCostRateValidation(t *testing.T) {
+	const key = "UterAPICreditPurchaseCostRate"
+	for _, value := range []string{"1.0304", "0.001", "2", "  1.2  "} {
+		if err := validateOptionValue(key, value); err != nil {
+			t.Fatalf("%q should be accepted, got %v", value, err)
+		}
+	}
+	for _, value := range []string{"", " ", "0", "-1", "abc", "NaN", "Inf", "1e309", "1,0304"} {
+		if err := validateOptionValue(key, value); err == nil {
+			t.Fatalf("%q should be rejected, got nil", value)
+		}
+	}
+
+	previous := operation_setting.GetUterAPICreditPurchaseCostRate()
+	t.Cleanup(func() { operation_setting.SetUterAPICreditPurchaseCostRate(previous) })
+	if err := updateOptionMap(key, "1.0712"); err != nil {
+		t.Fatalf("updateOptionMap(%s) error: %v", key, err)
+	}
+	if got := operation_setting.GetUterAPICreditPurchaseCostRate(); got != 1.0712 {
+		t.Fatalf("cost rate = %v, want 1.0712", got)
+	}
+	if err := updateOptionMap(key, "not-a-number"); err != nil {
+		t.Fatalf("updateOptionMap(%s) should fail closed without error: %v", key, err)
+	}
+	if got := operation_setting.GetUterAPICreditPurchaseCostRate(); got != operation_setting.DefaultUterAPICreditPurchaseCostRate {
+		t.Fatalf("invalid cost rate = %v, want default %v", got, operation_setting.DefaultUterAPICreditPurchaseCostRate)
+	}
+}
