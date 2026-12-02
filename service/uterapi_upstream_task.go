@@ -30,8 +30,8 @@ import (
 )
 
 const (
-	uterAPIUpstreamSyncStateKey = "UterAPISyncState"
-	uterAPIUpstreamBackoffKey   = "UterAPISyncBackoff"
+	uterAPIUpstreamSyncStateKey = model.UterAPISyncStateOptionKey
+	uterAPIUpstreamBackoffKey   = model.UterAPISyncBackoffOptionKey
 )
 
 func uterAPISyncStateFor(channelID int) int64 {

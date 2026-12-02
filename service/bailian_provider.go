@@ -1313,11 +1313,11 @@ func parseBailianVideoPriceKey(priceType string) (bailianVideoPriceKey, bool) {
 		return bailianVideoPriceKey{resolution: "720P"}, true
 	case "1080p_batch", "batch_1080p":
 		return bailianVideoPriceKey{resolution: "1080P"}, true
-	case "480p_no_audio":
+	case "480p_no_audio", "video_ratio_480p_no_audio":
 		return bailianVideoPriceKey{resolution: "480P", noAudio: true}, true
-	case "720p_no_audio":
+	case "720p_no_audio", "video_ratio_720p_no_audio":
 		return bailianVideoPriceKey{resolution: "720P", noAudio: true}, true
-	case "1080p_no_audio":
+	case "1080p_no_audio", "video_ratio_1080p_no_audio":
 		return bailianVideoPriceKey{resolution: "1080P", noAudio: true}, true
 	default:
 		return bailianVideoPriceKey{}, false
@@ -2262,7 +2262,7 @@ func uniqueSortedStrings(items []string) []string {
 // BailianSyncStatusKey stores the last per-step result of the automatic
 // post-create synchronization. Each step is independent so a failed catalog
 // pull never hides a successful model discovery (or the reverse).
-const BailianSyncStatusKey = "BailianSyncStatus"
+const BailianSyncStatusKey = model.BailianSyncStatusOptionKey
 
 // Explicit sync lifecycle states. A finished_at timestamp alone is not a
 // success signal: the frontend derives its label from State and FailureStep.

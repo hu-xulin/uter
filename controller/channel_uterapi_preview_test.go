@@ -27,6 +27,41 @@ import (
 	"github.com/uter-ai/uter/common"
 )
 
+func TestUterAPISeedModelsUsesFormSelectionWhenProvided(t *testing.T) {
+	channelModels := []string{"saved-a", "saved-b"}
+	cases := []struct {
+		name      string
+		requested []string
+		want      []string
+	}{
+		{
+			name:      "omitted models keeps saved channel models",
+			requested: nil,
+			want:      channelModels,
+		},
+		{
+			name:      "empty array seeds nothing",
+			requested: []string{},
+			want:      []string{},
+		},
+		{
+			name:      "form selection replaces saved models",
+			requested: []string{"new-a", "saved-b"},
+			want:      []string{"new-a", "saved-b"},
+		},
+		{
+			name:      "form selection is trimmed and deduplicated",
+			requested: []string{"  new-a  ", "new-a", "", "   ", "new-b"},
+			want:      []string{"new-a", "new-b"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, uterAPISeedModels(channelModels, tc.requested))
+		})
+	}
+}
+
 func TestEnrichUterAPIPricePreviewOfficialUsesGlobalPriorityChain(t *testing.T) {
 	previousOptions := common.OptionMap
 	common.OptionMap = map[string]string{"PricingSource": "models.dev"}

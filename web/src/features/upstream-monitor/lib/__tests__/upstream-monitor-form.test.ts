@@ -24,6 +24,7 @@ import {
   transformUpstreamFormToPayload,
   upstreamTaskToFormDefaults,
   UPSTREAM_MONITOR_FORM_DEFAULTS,
+  UPSTREAM_MONITOR_MAX_CHECK_INTERVAL_MINUTES,
 } from '../upstream-monitor-form'
 
 const task: UpstreamMonitorTask = {
@@ -117,6 +118,54 @@ describe('upstream monitor form helpers', () => {
       models: ['m1'],
     }
     expect(schema.safeParse(channelBacked).success).toBe(true)
+  })
+
+  it('默认间隔为 30 天，且表单可正常保存', () => {
+    expect(UPSTREAM_MONITOR_FORM_DEFAULTS.check_interval_minute).toBe(
+      30 * 24 * 60
+    )
+    const schema = createUpstreamMonitorFormSchema((key) => key)
+    const values = {
+      ...UPSTREAM_MONITOR_FORM_DEFAULTS,
+      name: 'Default cadence',
+      channel_id: 7,
+      models: ['m1'],
+    }
+    expect(schema.safeParse(values).success).toBe(true)
+    const payload = transformUpstreamFormToPayload(
+      schema.parse(values) as typeof UPSTREAM_MONITOR_FORM_DEFAULTS,
+      false
+    )
+    expect(payload.check_interval_minute).toBe(43200)
+  })
+
+  it('间隔上限放宽到 365 天，超限和零值均被拒绝', () => {
+    const schema = createUpstreamMonitorFormSchema((key) => key)
+    const base = {
+      ...UPSTREAM_MONITOR_FORM_DEFAULTS,
+      name: 'Cadence bounds',
+      channel_id: 7,
+      models: ['m1'],
+    }
+    expect(
+      schema.safeParse({
+        ...base,
+        check_interval_minute: UPSTREAM_MONITOR_MAX_CHECK_INTERVAL_MINUTES,
+      }).success
+    ).toBe(true)
+    expect(
+      schema.safeParse({
+        ...base,
+        check_interval_minute: UPSTREAM_MONITOR_MAX_CHECK_INTERVAL_MINUTES + 1,
+      }).success
+    ).toBe(false)
+    expect(
+      schema.safeParse({ ...base, check_interval_minute: 0 }).success
+    ).toBe(false)
+  })
+
+  it('编辑旧任务时保留其原间隔，不被 30 天默认值覆盖', () => {
+    expect(upstreamTaskToFormDefaults(task).check_interval_minute).toBe(30)
   })
 
   it('keeps a manual endpoint embedded in the update payload', () => {

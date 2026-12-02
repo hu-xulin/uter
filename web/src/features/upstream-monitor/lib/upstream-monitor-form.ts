@@ -29,6 +29,12 @@ type UpstreamMonitorTranslate = (
   options?: Record<string, unknown>
 ) => string
 
+/** 默认间隔 30 天；即使自动监测的 opt-in 守卫失效，也不会高频探测消耗 token。 */
+export const UPSTREAM_MONITOR_DEFAULT_CHECK_INTERVAL_MINUTES = 30 * 24 * 60
+
+/** 允许人工设置的最长间隔 365 天；下限仍为 1 分钟。 */
+export const UPSTREAM_MONITOR_MAX_CHECK_INTERVAL_MINUTES = 365 * 24 * 60
+
 export function createUpstreamMonitorFormSchema(t: UpstreamMonitorTranslate) {
   return z
     .object({
@@ -44,7 +50,11 @@ export function createUpstreamMonitorFormSchema(t: UpstreamMonitorTranslate) {
         .array(z.string().trim().min(1).max(256))
         .min(1, t('Please select at least one model')),
       protocol: z.enum(['openai', 'anthropic']),
-      check_interval_minute: z.number().int().min(1).max(10080),
+      check_interval_minute: z
+        .number()
+        .int()
+        .min(1)
+        .max(UPSTREAM_MONITOR_MAX_CHECK_INTERVAL_MINUTES),
       probe_depth: z.enum(['quick', 'standard', 'full']),
       enabled: z.boolean(),
     })
@@ -71,7 +81,7 @@ export const UPSTREAM_MONITOR_FORM_DEFAULTS: UpstreamMonitorFormValues = {
   api_key: '',
   models: [],
   protocol: 'openai',
-  check_interval_minute: 30,
+  check_interval_minute: UPSTREAM_MONITOR_DEFAULT_CHECK_INTERVAL_MINUTES,
   probe_depth: 'standard',
   // Monitoring is opt-in; an operator enables the schedule explicitly.
   enabled: false,

@@ -1201,3 +1201,20 @@ func TestTaskPollKeySendsOneCredentialLine(t *testing.T) {
 	assert.Equal(t, "sk-b", TaskPollKey(multi, &task.PrivateData), "the poll must reuse the line that submitted the task")
 	assert.Equal(t, "sk-static", TaskPollKey(static, nil))
 }
+
+func TestTaskPollKeySelectsCredentialByAccount(t *testing.T) {
+	line1 := `{"type":"plugin_credential","plugin":"task-cred","data":{},"account_id":"acct-1"}`
+	line2 := `{"type":"plugin_credential","plugin":"task-cred","data":{},"account_id":"acct-2"}`
+	line3 := `{"type":"plugin_credential","plugin":"task-cred","data":{},"account_id":"acct-3"}`
+	multi := &model.Channel{Key: strings.Join([]string{line1, line2, line3}, "\n")}
+	multi.ChannelInfo = model.ChannelInfo{IsMultiKey: true, MultiKeyMode: constant.MultiKeyModePolling}
+
+	assert.Equal(t, line1, TaskPollKey(multi, nil))
+	assert.Equal(t, line2, TaskPollKey(multi, &model.TaskPrivateData{CredentialAccount: "acct-2"}),
+		"each account batch must carry its own credential line")
+	assert.Equal(t, line3, TaskPollKey(multi, &model.TaskPrivateData{CredentialAccount: "acct-3"}))
+	assert.Equal(t, "sk-b", TaskPollKey(multi, &model.TaskPrivateData{Key: "sk-b", CredentialAccount: "acct-2"}),
+		"an explicitly recorded submit key still wins")
+	assert.Equal(t, line1, TaskPollKey(multi, &model.TaskPrivateData{CredentialAccount: "gone"}),
+		"an account no longer on the channel falls back to the first line and is rejected by the adaptor")
+}

@@ -19,7 +19,7 @@ import (
 // BailianCatalogSnapshotKey stores the last successfully fetched official
 // Alibaba Bailian model catalog. It is a reference snapshot, not a billing
 // configuration: pulling the catalog never changes a model's price.
-const BailianCatalogSnapshotKey = "BailianCatalogSnapshot"
+const BailianCatalogSnapshotKey = model.BailianCatalogSnapshotOptionKey
 
 const (
 	bailianModelsPath      = "/api/v1/models"

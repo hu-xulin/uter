@@ -41,9 +41,32 @@ func enrichUterAPIPricePreviewOfficial(views []channelModelPricingView) {
 }
 
 // GetUterAPIPricePreview returns the official and channel prices a billing
-// group would receive, derived from the public catalogue before a channel is
-// created. It never writes pricing rows: the create flow performs its own
-// authoritative sync and verification.
+// group would receive, derived from the public catalogue. It never writes
+// pricing rows: both creation and editing use it as a read-only preview.
+//
+// uterAPISeedModels chooses the models materialized by the seed endpoint.
+// Creation passes the current form selection because the draft channel may
+// not have been refreshed yet. A nil request list means "not provided" and
+// keeps the saved channel models; an explicit empty list writes nothing.
+// This endpoint never deletes existing rows and must not be called by the
+// edit flow before the operator saves the channel.
+func uterAPISeedModels(channelModels, requested []string) []string {
+	if requested == nil {
+		return channelModels
+	}
+	seen := make(map[string]bool, len(requested))
+	result := make([]string, 0, len(requested))
+	for _, raw := range requested {
+		model := strings.TrimSpace(raw)
+		if model == "" || seen[model] {
+			continue
+		}
+		seen[model] = true
+		result = append(result, model)
+	}
+	return result
+}
+
 func GetUterAPIPricePreview(c *gin.Context) {
 	group := strings.TrimSpace(c.Query("group"))
 	// The create wizard must preview the authenticated catalogue the saved
@@ -83,7 +106,9 @@ func GetUterAPIPricePreview(c *gin.Context) {
 // SeedUterAPIPricePreview writes the wizard's read-only price preview into the
 // draft channel. Batch pricing operates on persisted channel rows; without
 // this bridge, applying a rule in the create wizard updates zero models while
-// the same rule works after the authoritative create-time sync.
+// the same rule works after the authoritative create-time sync. Editing a
+// saved channel must use the read-only preview instead: the form selection
+// and billing group are not committed until the operator presses Save.
 func SeedUterAPIPricePreview(c *gin.Context) {
 	channelID, err := strconv.Atoi(c.Param("id"))
 	if err != nil || channelID <= 0 {
@@ -91,7 +116,8 @@ func SeedUterAPIPricePreview(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Group string `json:"group"`
+		Group  string   `json:"group"`
+		Models []string `json:"models"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.ApiError(c, err)
@@ -119,8 +145,9 @@ func SeedUterAPIPricePreview(c *gin.Context) {
 		keys = append(keys, credentials.APIKey)
 	}
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
+	models := uterAPISeedModels(channel.GetModels(), req.Models)
 	written, err := service.SeedUterAPIPreviewPricing(
-		ctx, channelID, uterapiBaseURL(), group, channel.GetModels(), keys...,
+		ctx, channelID, uterapiBaseURL(), group, models, keys...,
 	)
 	if err != nil {
 		common.ApiError(c, err)

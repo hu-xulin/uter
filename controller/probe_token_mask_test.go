@@ -107,3 +107,63 @@ func TestGetOptionsProbeTokenMaskMatchesPlaintext(t *testing.T) {
 	assert.True(t, strings.HasPrefix(value, "uter"))
 	assert.False(t, strings.HasPrefix(value, "v2:"))
 }
+
+// 同类实例清单：全局令牌与每个渠道的专属令牌是同一种加密凭据，必须共用
+// 「先解密再掩码」规则；只修全局那一处会让按渠道令牌回显成密文信封。
+func TestMaskSecretOptionForDisplayAllProbeTokenVariants(t *testing.T) {
+	withBailianCryptoSecret(t)
+	const plain = "uter-channel-probe-abcdefgh"
+	encrypted, err := common.EncryptSecret(plain)
+	require.NoError(t, err)
+
+	keys := []string{
+		service.UterBillingProbeTokenOption,
+		common.BillingProbeChannelTokenOptionKey(1391),
+		common.BillingProbeChannelTokenOptionKey(9999),
+	}
+	for _, key := range keys {
+		t.Run(key, func(t *testing.T) {
+			assert.True(t, common.IsSecretOptionKey(key), "key must be registered as secret")
+			mask := maskSecretOptionForDisplay(key, encrypted)
+			assert.Equal(t, common.MaskSecretValue(plain), mask)
+			assert.True(t, strings.HasPrefix(mask, "uter"))
+			assert.True(t, strings.HasSuffix(mask, "efgh"))
+			assert.False(t, strings.HasPrefix(mask, "v2:"))
+		})
+	}
+}
+
+// 按渠道令牌同样加密落库，且已保存的信封不会被二次加密。
+func TestPrepareOptionValueForStorageChannelProbeToken(t *testing.T) {
+	withBailianCryptoSecret(t)
+	key := common.BillingProbeChannelTokenOptionKey(1391)
+	stored, err := prepareOptionValueForStorage(key, "sk-channel-secret")
+	require.NoError(t, err)
+	assert.True(t, common.IsSecretEnvelope(stored))
+
+	again, err := prepareOptionValueForStorage(key, stored)
+	require.NoError(t, err)
+	assert.Equal(t, stored, again)
+}
+
+// GetOptions 端到端：按渠道令牌必须掩码下发，不能明文回显给浏览器。
+func TestGetOptionsChannelProbeTokenMaskMatchesPlaintext(t *testing.T) {
+	withBailianCryptoSecret(t)
+	const plain = "uter-channel-probe-abcdefgh"
+	encrypted, err := common.EncryptSecret(plain)
+	require.NoError(t, err)
+	key := common.BillingProbeChannelTokenOptionKey(1391)
+	withOptionMap(t, map[string]string{key: encrypted})
+
+	response := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(response)
+	context.Request = httptest.NewRequest(http.MethodGet, "/api/option/", nil)
+	GetOptions(context)
+
+	require.Equal(t, http.StatusOK, response.Code)
+	options := decodedOptions(t, response.Body.Bytes())
+	value, ok := options[key]
+	require.True(t, ok, "channel probe token option must be returned")
+	assert.Equal(t, common.MaskSecretValue(plain), value)
+	assert.False(t, strings.HasPrefix(value, "v2:"))
+}

@@ -59,6 +59,8 @@ import {
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { UpstreamModelSelection } from '@/features/channels/components/upstream-model-selection'
+import { useChannelModelSubstitutions } from '@/features/channels/hooks/use-channel-model-substitutions'
+import { normalizeModelName } from '@/features/channels/lib'
 import { sortByPinnedChannelOrder } from '@/lib/channel-order'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 
@@ -74,6 +76,7 @@ import {
   transformUpstreamFormToPayload,
   type UpstreamMonitorFormInput,
   UPSTREAM_MONITOR_FORM_DEFAULTS,
+  UPSTREAM_MONITOR_MAX_CHECK_INTERVAL_MINUTES,
   upstreamTaskToFormDefaults,
 } from '../lib/upstream-monitor-form'
 import type { UpstreamMonitorFormValues, UpstreamMonitorTask } from '../types'
@@ -152,9 +155,24 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
   )
 
   const channelId = useWatch({ control: form.control, name: 'channel_id' })
+  const selectedModels = useWatch({ control: form.control, name: 'models' })
   const selectedChannel = useMemo(
     () => channels.find((channel) => channel.id === channelId) ?? null,
     [channels, channelId]
+  )
+  // A monitor task must never settle on a model the upstream has already been
+  // proven to substitute. The proof comes from the channel's real gateway
+  // charges, so reading it costs no extra tokens.
+  const { substitutionMap } = useChannelModelSubstitutions(
+    channelId,
+    endpointSource === 'channel'
+  )
+  const blockedSubstitutedModels = useMemo(
+    () =>
+      (selectedModels ?? []).filter(
+        (model) => substitutionMap[normalizeModelName(model)]
+      ),
+    [selectedModels, substitutionMap]
   )
   const availableModels =
     endpointSource === 'manual'
@@ -260,8 +278,20 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
     },
   })
 
-  const onSubmit = (values: UpstreamMonitorFormValues) =>
+  const onSubmit = (values: UpstreamMonitorFormValues) => {
+    const substituted = (values.models ?? []).filter(
+      (model) => substitutionMap[normalizeModelName(model)]
+    )
+    if (substituted.length > 0) {
+      toast.error(
+        t('Remove substituted models before saving: {{models}}', {
+          models: substituted.join(', '),
+        })
+      )
+      return
+    }
     mutation.mutate(values)
+  }
 
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
@@ -299,6 +329,9 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                         placeholder={t('e.g. Primary Claude relay')}
                       />
                     </FormControl>
+                    <FormDescription>
+                      {t('A label to identify this monitor task in the list.')}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -480,6 +513,7 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                             {...field}
                             type='password'
                             autoComplete='off'
+                            placeholder={t('Enter API key')}
                           />
                         </FormControl>
                         <FormDescription>
@@ -523,6 +557,7 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                           onChange={field.onChange}
                           existingModels={[]}
                           showChanges={false}
+                          substitutedModels={substitutionMap}
                         />
                       </FormControl>
                       <FormDescription>
@@ -534,6 +569,14 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                               'Models are read from the selected channel; choose which ones to monitor.'
                             )}
                       </FormDescription>
+                      {blockedSubstitutedModels.length > 0 && (
+                        <FormDescription className='text-warning'>
+                          {t(
+                            'Remove substituted models before saving: {{models}}',
+                            { models: blockedSubstitutedModels.join(', ') }
+                          )}
+                        </FormDescription>
+                      )}
                     </div>
                     <FormMessage />
                   </FormItem>
@@ -564,6 +607,11 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                         </SelectItem>
                       </SelectContent>
                     </Select>
+                    <FormDescription>
+                      {t(
+                        'Matches the upstream API format. Choose from the channel when the endpoint is read from channel management.'
+                      )}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -588,6 +636,11 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                         <SelectItem value='full'>{t('Full')}</SelectItem>
                       </SelectContent>
                     </Select>
+                    <FormDescription>
+                      {t(
+                        'Deeper probes check more dimensions and use more tokens per run.'
+                      )}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -607,9 +660,15 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                         }
                         type='number'
                         min={1}
-                        max={10080}
+                        max={UPSTREAM_MONITOR_MAX_CHECK_INTERVAL_MINUTES}
+                        placeholder={t('e.g. 43200 (30 days)')}
                       />
                     </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Minutes between scheduled runs. Defaults to 30 days to avoid frequent token usage; set 1 or more.'
+                      )}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -637,7 +696,7 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
             type='submit'
             form='upstream-monitor-form'
             className='rounded-(--ds-radius-lg)'
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || blockedSubstitutedModels.length > 0}
           >
             {mutation.isPending ? t('Saving...') : t('Save')}
           </Button>

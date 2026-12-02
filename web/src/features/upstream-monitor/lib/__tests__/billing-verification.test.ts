@@ -78,8 +78,8 @@ describe('billing four-level verification contract', () => {
 
     const allRows = billingVerificationRows(verifiedChain)
     expect(allRows.every((row) => row.verified)).toBe(true)
-    expect(allRows.find((row) => row.key === 'supplier_invoice')?.evidence).toBe(
-      'invoice:9'
-    )
+    expect(
+      allRows.find((row) => row.key === 'supplier_invoice')?.evidence
+    ).toBe('invoice:9')
   })
 })

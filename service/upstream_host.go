@@ -284,6 +284,14 @@ func effectiveUpstreamPort(parsed *url.URL) string {
 	return ""
 }
 
+// ValidateProbeBaseURL guards operator-supplied probe endpoints. It reuses the
+// project's upstream URL contract so an unsaved draft cannot send a paid probe
+// to an opaque URL, an embedded-credential URL, or a metadata endpoint.
+func ValidateProbeBaseURL(raw string) error {
+	_, err := validateUpstreamEndpoint(raw)
+	return err
+}
+
 func validateUpstreamEndpoint(raw string) (*url.URL, error) {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {

@@ -98,7 +98,9 @@ export function UpstreamMonitorScopedRunDialog({
             {t('Cancel')}
           </Button>
           <Button
-            disabled={pending || activeModels.length === 0 || models.length === 0}
+            disabled={
+              pending || activeModels.length === 0 || models.length === 0
+            }
             onClick={() => {
               if (task && activeModels.length > 0) onRun(task.id, activeModels)
             }}
@@ -130,7 +132,10 @@ export function UpstreamMonitorScopedRunDialog({
                 checked={activeModels.includes(model)}
                 onCheckedChange={(checked) => toggle(model, checked === true)}
               />
-              <Label htmlFor={`scope-model-${model}`} className='cursor-pointer'>
+              <Label
+                htmlFor={`scope-model-${model}`}
+                className='cursor-pointer'
+              >
                 {model}
               </Label>
             </div>

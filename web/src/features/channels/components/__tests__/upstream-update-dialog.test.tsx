@@ -360,4 +360,48 @@ describe('upstream update preview', () => {
     ).toBeEnabled()
     expect(post).toHaveBeenCalledTimes(3)
   })
+
+  test('annotated models are auto-excluded from the add selection and cannot be re-selected', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api, 'post').mockResolvedValue(detectionResponse)
+    function AnnotatedHarness() {
+      const upstream = useChannelUpstreamUpdates(() => Promise.resolve())
+      return (
+        <>
+          <Button
+            onClick={() =>
+              upstream.openModal(
+                { id: 44, name: 'annotated' },
+                ['claude-haiku-5-5', 'gpt-no-official', 'gpt-healthy'],
+                [],
+                'add'
+              )
+            }
+          >
+            Open annotated
+          </Button>
+          <UpstreamUpdateDialog
+            upstream={upstream}
+            substitutedModels={{ 'claude-haiku-5-5': 'claude-haiku-4-5' }}
+            priceAnomalies={{ 'gpt-no-official': ['OFFICIAL_PRICE_UNAVAILABLE'] }}
+          />
+        </>
+      )
+    }
+    render(<AnnotatedHarness />)
+    await user.click(screen.getByRole('button', { name: 'Open annotated' }))
+    const substituted = await screen.findByRole('checkbox', {
+      name: 'claude-haiku-5-5',
+    })
+    expect(substituted).not.toBeChecked()
+    expect(substituted).toHaveAttribute('aria-disabled', 'true')
+    const unpriced = screen.getByRole('checkbox', { name: 'gpt-no-official' })
+    expect(unpriced).not.toBeChecked()
+    expect(unpriced).toHaveAttribute('aria-disabled', 'true')
+    const healthy = screen.getByRole('checkbox', { name: 'gpt-healthy' })
+    expect(healthy).toBeChecked()
+    expect(healthy).not.toHaveAttribute('aria-disabled', 'true')
+    // Summary counts only the healthy model: annotated ones are excluded.
+    expect(screen.getByText('Add 1 models and remove 0 models')).toBeVisible()
+  })
 })

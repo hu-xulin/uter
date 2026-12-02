@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { UpstreamMonitorTask } from '../../types'
 import {
+  formatMonitorInterval,
   formatMonitorScore,
   orderMonitorTasksByChannel,
 } from '../upstream-monitor-actions'
@@ -50,6 +51,30 @@ describe('formatMonitorScore', () => {
   it('shows the score for a normal completed run', () => {
     expect(formatMonitorScore(92, 1795736430)).toBe('92/100')
   })
+})
+
+const INTERVAL_CASES: Array<{ minutes: number; expected: string }> = [
+  { minutes: 1, expected: '1m' },
+  { minutes: 30, expected: '30m' },
+  { minutes: 59, expected: '59m' },
+  { minutes: 60, expected: '1h' },
+  { minutes: 90, expected: '90m' },
+  { minutes: 120, expected: '2h' },
+  { minutes: 1439, expected: '1439m' },
+  { minutes: 1440, expected: '1d' },
+  { minutes: 43200, expected: '30d' },
+  { minutes: 525600, expected: '365d' },
+  { minutes: 0, expected: '—' },
+  { minutes: -30, expected: '—' },
+]
+
+describe('formatMonitorInterval', () => {
+  it.each(INTERVAL_CASES)(
+    '$minutes 分钟显示为 $expected',
+    ({ minutes, expected }) => {
+      expect(formatMonitorInterval(minutes)).toBe(expected)
+    }
+  )
 })
 
 describe('orderMonitorTasksByChannel', () => {

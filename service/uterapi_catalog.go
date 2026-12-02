@@ -604,22 +604,21 @@ func applyGroupRatioToRecord(record *model.ChannelOfficialPricingRecord, group s
 		// never the operator sale price. Use the official upstream expression
 		// as the base; the internal expression already carries Uter's markup
 		// and would contaminate the quote (e.g. 10 -> 11 before the discount).
-		if official.Source == officialReferencePricingSource && len(official.Tiers) > 0 {
+		quoteExpr := official.BillingExpr
+		if strings.TrimSpace(quoteExpr) == "" {
+			quoteExpr = originalExpr
+		}
+		if official.Source == officialReferencePricingSource && len(official.Tiers) > 0 &&
+			uterAPIExpressionIsAliasQuote(quoteExpr, official.Tiers[0]) {
 			// The upstream catalogue may publish an alias under another model's
-			// expression. When the official side came from the gated reference
-			// chain, derive the discounted channel quote from that same model
-			// identity instead of parsing the upstream expression text.
+			// expression (GPT-luna carries the sol p*5 coefficients while the
+			// gated reference says 0.2). For such placeholders the discounted
+			// quote comes from the reference tier, not the borrowed expression.
 			tier := scaledOfficialReferenceTier(official.Tiers[0], ratio)
 			tier.RangeName = "channel"
 			official.ChannelPrice = &tier
-		} else {
-			quoteExpr := official.BillingExpr
-			if strings.TrimSpace(quoteExpr) == "" {
-				quoteExpr = originalExpr
-			}
-			if quoteExpr != "" {
-				setChannelPriceFromExpression(&official, quoteExpr, ratio)
-			}
+		} else if quoteExpr != "" {
+			setChannelPriceFromExpression(&official, quoteExpr, ratio)
 		}
 		official.DiscountGroup = group
 		official.DiscountRatio = &ratio
@@ -627,4 +626,27 @@ func applyGroupRatioToRecord(record *model.ChannelOfficialPricingRecord, group s
 			record.NormalizedPricing = string(encoded)
 		}
 	}
+}
+
+// uterAPIExpressionIsAliasQuote reports whether the row's billing expression is
+// a placeholder borrowed from another model instead of the model's own upstream
+// quote. The gated official reference and the expression describe the same
+// native price basis, so their input coefficients stay within 2x of each other;
+// a wider gap (GPT-luna: sol's p*5 against a 0.2 reference, 25x) means the
+// expression text belongs to the alias's base model and must not drive the
+// channel quote.
+func uterAPIExpressionIsAliasQuote(expr string, reference model.ChannelPricingTier) bool {
+	units, ok := uterRouteOfficialUnitPrices(expr)
+	if !ok || units.Input <= 0 {
+		return true
+	}
+	officialInput := 0.0
+	if reference.InputPerMillionUSD != nil {
+		officialInput = reference.InputPerMillionUSD.Float64()
+	}
+	if officialInput <= 0 {
+		return true
+	}
+	ratio := units.Input / officialInput
+	return ratio < 0.5 || ratio > 2
 }

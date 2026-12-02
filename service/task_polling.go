@@ -15,6 +15,7 @@ import (
 	taskdto "github.com/uter-ai/uter/dto"
 	"github.com/uter-ai/uter/logger"
 	"github.com/uter-ai/uter/model"
+	pluginruntime "github.com/uter-ai/uter/pkg/jsplugin"
 	perfmetrics "github.com/uter-ai/uter/pkg/perf_metrics"
 	"github.com/uter-ai/uter/relay/channel/task/taskcommon"
 	relaycommon "github.com/uter-ai/uter/relay/common"
@@ -265,10 +266,25 @@ func TaskPollKey(ch *model.Channel, privateData *model.TaskPrivateData) string {
 	if privateData != nil && privateData.Key != "" {
 		return privateData.Key
 	}
+	// A plugin task records the account that submitted it. When the channel's
+	// multi-key column holds one credential line per account, polling with the
+	// first line cannot authenticate the other accounts: the upstream rejects
+	// the batch and the tasks are refunded. Select by account before falling
+	// back to the historical first-line behaviour.
+	keys := []string{ch.Key}
 	if ch.ChannelInfo.IsMultiKey {
-		if keys := ch.GetKeys(); len(keys) > 0 {
-			return keys[0]
+		keys = ch.GetKeys()
+	}
+	if privateData != nil && privateData.CredentialAccount != "" {
+		for _, line := range keys {
+			credential, ok := pluginruntime.ParseCredential(line)
+			if ok && credential.AccountID == privateData.CredentialAccount {
+				return line
+			}
 		}
+	}
+	if len(keys) > 0 {
+		return keys[0]
 	}
 	return ch.Key
 }

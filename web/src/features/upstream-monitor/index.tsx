@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { useIsMutating } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,6 +27,10 @@ import { Button } from '@/components/ui/button'
 import { BillingProbeSettingsCard } from './components/billing-probe-settings-card'
 import { UpstreamMonitorMutateDrawer } from './components/upstream-monitor-mutate-drawer'
 import { UpstreamMonitorTable } from './components/upstream-monitor-table'
+import {
+  BILLING_PROBE_SAVE_MUTATION_KEY,
+  BILLING_PROBE_SETTINGS_FORM_ID,
+} from './lib/upstream-monitor-actions'
 import type { UpstreamMonitorTask } from './types'
 
 export function UpstreamMonitor() {
@@ -35,6 +40,11 @@ export function UpstreamMonitor() {
     UpstreamMonitorTask | undefined
   >()
   const [refreshTrigger, setRefreshTrigger] = useState(0)
+  // 保存按钮移到页头后仍须反映卡片里真实的保存中状态。
+  const pendingSaves = useIsMutating({
+    mutationKey: BILLING_PROBE_SAVE_MUTATION_KEY,
+  })
+  const isSavingSettings = pendingSaves > 0
 
   const handleCreate = () => {
     setCurrentRow(undefined)
@@ -62,9 +72,19 @@ export function UpstreamMonitor() {
             <Plus className='size-4' />
             {t('Add monitor')}
           </Button>
+          <Button
+            type='submit'
+            form={BILLING_PROBE_SETTINGS_FORM_ID}
+            className='rounded-(--ds-radius-lg)'
+            disabled={isSavingSettings}
+          >
+            {isSavingSettings ? t('Saving...') : t('Save')}
+          </Button>
         </SectionPageLayout.Actions>
+        {/* 内容容器的 overflow-y-auto 会把水平方向也计算为 auto；下方 div 的
+            px-1 让紧贴边缘的 2px 焦点环完整落在滚动内容区内，不被裁掉竖边。 */}
         <SectionPageLayout.Content>
-          <div className='h-full min-h-0 space-y-4 overflow-y-auto'>
+          <div className='mx-auto h-full min-h-0 w-full max-w-7xl space-y-4 overflow-y-auto px-1'>
             <BillingProbeSettingsCard />
             <div key={refreshTrigger}>
               <UpstreamMonitorTable

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -31,11 +31,18 @@ import { Heading } from '@/design-system'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
+import {
+  collectModelAnnotations,
+  isModelAnnotated,
+} from '../../lib/model-annotation'
 import type { ChannelUpstreamUpdateState } from '../../hooks/use-channel-upstream-updates'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 
 type UpstreamUpdateDialogProps = {
   upstream: ChannelUpstreamUpdateState
+  substitutedModels?: Record<string, string>
+  /** 已确认的价格缺失标注（无官方价/无渠道价）。 */
+  priceAnomalies?: Record<string, string[]>
 }
 
 function ModelChangeList(props: { title: string; models: string[] }) {
@@ -67,14 +74,31 @@ export function UpstreamUpdateDialog(props: UpstreamUpdateDialogProps) {
     <UpstreamUpdateSession
       key={`${props.upstream.previewVersion}-${props.upstream.result ? 'result' : 'preview'}`}
       upstream={props.upstream}
+      substitutedModels={props.substitutedModels}
+      priceAnomalies={props.priceAnomalies}
     />
   )
 }
 
 function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
   const { t } = useTranslation()
+  const annotations = useMemo(
+    () =>
+      collectModelAnnotations(props.priceAnomalies, props.substitutedModels),
+    [props.priceAnomalies, props.substitutedModels]
+  )
+  // 自动更新必须自动排除带标注的模型（被替换/无官方价/无渠道价）：它们
+  // 既不能进入初始勾选，也无法被重新勾选（UpstreamModelSelection 禁选）。
   const [activeTab, setActiveTab] = useState(props.upstream.preferredTab)
-  const [selectedAdd, setSelectedAdd] = useState(props.upstream.addModels)
+  const [selectedAdd, setSelectedAdd] = useState<string[]>(
+    props.upstream.addModels
+  )
+  // 标注是异步查询，挂载时可能尚未到达。把"剔除标注"实现为渲染期派生值，
+  // 而不是 effect 里的 setState：标注何时到达都能自动生效，且不依赖加载顺序。
+  const effectiveSelectedAdd = useMemo(
+    () => selectedAdd.filter((model) => !isModelAnnotated(model, annotations)),
+    [selectedAdd, annotations]
+  )
   const [selectedRemove, setSelectedRemove] = useState<string[]>([])
   const [confirmOpen, setConfirmOpen] = useState(false)
   const result = props.upstream.result
@@ -85,7 +109,7 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
     !props.upstream.detectLoading && !props.upstream.detectError && !result
   const channelLabel = `#${props.upstream.channel?.id} ${props.upstream.channel?.name ?? ''}`
   const summary = t('Add {{added}} models and remove {{removed}} models', {
-    added: selectedAdd.length,
+    added: effectiveSelectedAdd.length,
     removed: selectedRemove.length,
   })
 
@@ -131,7 +155,7 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
                   disabled={
                     props.upstream.applyLoading ||
                     !!props.upstream.applyError ||
-                    (!selectedAdd.length && !selectedRemove.length)
+                    (!effectiveSelectedAdd.length && !selectedRemove.length)
                   }
                 >
                   {t('Review selected changes')}
@@ -224,13 +248,13 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
                 <TabsList className='grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto'>
                   <TabsTrigger
                     value='add'
-                    className='h-auto min-h-8 whitespace-normal'
+                    className='h-auto min-h-(--ds-control-sm) whitespace-normal'
                   >
                     {t('Add Models')} ({props.upstream.addModels.length})
                   </TabsTrigger>
                   <TabsTrigger
                     value='remove'
-                    className='h-auto min-h-8 whitespace-normal'
+                    className='h-auto min-h-(--ds-control-sm) whitespace-normal'
                   >
                     {t('Remove Models')} ({props.upstream.removeModels.length})
                   </TabsTrigger>
@@ -238,13 +262,15 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
                 <TabsContent value='add'>
                   <UpstreamModelSelection
                     models={props.upstream.addModels}
-                    selected={selectedAdd}
+                    selected={effectiveSelectedAdd}
                     onChange={(models) =>
                       !props.upstream.applyLoading && setSelectedAdd(models)
                     }
                     existingModels={[]}
                     summaryText={t('Add Models')}
                     showChanges={false}
+                    priceAnomalies={props.priceAnomalies}
+                    substitutedModels={props.substitutedModels}
                   />
                 </TabsContent>
                 <TabsContent value='remove' className='space-y-3'>
@@ -264,6 +290,7 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
                     existingModels={[]}
                     summaryText={t('Remove Models')}
                     showChanges={false}
+                    substitutedModels={props.substitutedModels}
                   />
                 </TabsContent>
               </Tabs>
@@ -296,16 +323,16 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
         }
         destructive={selectedRemove.length > 0}
         isLoading={props.upstream.applyLoading}
-        className='max-h-(--dialog-available-height) overflow-y-auto [&_button]:h-auto [&_button]:min-h-8 [&_button]:whitespace-normal'
+        className='max-h-(--dialog-available-height) overflow-y-auto [&_button]:h-auto [&_button]:min-h-(--ds-control-sm) [&_button]:whitespace-normal'
         handleConfirm={async () => {
           await props.upstream.applyUpdates({
-            addModels: selectedAdd,
+            addModels: effectiveSelectedAdd,
             removeModels: selectedRemove,
           })
           setConfirmOpen(false)
         }}
       >
-        <ModelChangeList title={t('Add Models')} models={selectedAdd} />
+        <ModelChangeList title={t('Add Models')} models={effectiveSelectedAdd} />
         <ModelChangeList title={t('Remove Models')} models={selectedRemove} />
       </ConfirmDialog>
     </>

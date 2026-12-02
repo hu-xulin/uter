@@ -243,6 +243,67 @@ func collectPendingUpstreamModelChangesFromModels(
 	return normalizeModelNames(pendingAdd), normalizeModelNames(pendingRemove)
 }
 
+// annotatedModelNamesFrom collects the normalized names that carry any of the
+// three operator-facing annotations auto-update must exclude:
+//   - 被替换：真实网关计费证明上游返回了不同的 model ID；
+//   - 无官方价：价格同步已确认官网没有标价；
+//   - 无渠道价：价格同步已确认渠道没有可用报价。
+//
+// It is a pure helper so the exclusion contract is testable without live DB or
+// log state. Names are trimmed and de-duplicated; a broken price payload never
+// manufactures an annotation.
+func annotatedModelNamesFrom(
+	substitutions []model.ModelSubstitution,
+	pricingRows []model.ChannelModelPricing,
+) []string {
+	annotated := make([]string, 0)
+	seen := make(map[string]struct{})
+	add := func(raw string) {
+		name := strings.TrimSpace(raw)
+		if name == "" {
+			return
+		}
+		if _, ok := seen[name]; ok {
+			return
+		}
+		seen[name] = struct{}{}
+		annotated = append(annotated, name)
+	}
+	for _, sub := range substitutions {
+		add(sub.RequestedModel)
+	}
+	for _, row := range pricingRows {
+		if strings.TrimSpace(row.NormalizedPricing) == "" {
+			continue
+		}
+		var official model.ChannelOfficialPricing
+		if err := common.UnmarshalJsonStr(row.NormalizedPricing, &official); err != nil {
+			continue
+		}
+		if len(channelPricingAnomalies(row, &official)) > 0 {
+			add(row.ModelName)
+		}
+	}
+	return annotated
+}
+
+// annotatedModelNames reads the three annotation sources for a saved channel.
+// Missing log DB or a pricing lookup failure degrades to "no annotation" so a
+// transient storage error can never block normal auto-update detection.
+func annotatedModelNames(channelID int) []string {
+	if channelID <= 0 {
+		return nil
+	}
+	rows, err := model.ListChannelModelPricing(channelID)
+	if err != nil {
+		rows = nil
+	}
+	return annotatedModelNamesFrom(
+		model.ListChannelModelSubstitutions(channelID, 500),
+		rows,
+	)
+}
+
 func collectPendingUpstreamModelChanges(channel *model.Channel, settings dto.ChannelOtherSettings) (pendingAddModels []string, pendingRemoveModels []string, err error) {
 	return collectPendingUpstreamModelChangesWithContext(context.Background(), channel, settings)
 }
@@ -280,6 +341,14 @@ func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel 
 		settings.UpstreamModelUpdateIgnoredModels,
 		normalizeChannelModelMapping(channel),
 	)
+	// 自动排除三类标注模型（被替换/无官方价/无渠道价）：它们仍可展示，
+	// 但绝不能被自动更新加入渠道。这里只收窄待新增列表，不动待移除列表，
+	// 也不写回 settings 的用户显式忽略列表（标注是动态的，不固化）。
+	// 所有自动更新入口（单渠道 detect、detect_all、定时任务、apply_all）
+	// 都经过此函数，因此一处收窄即覆盖全部路径。
+	if len(pendingAddModels) > 0 {
+		pendingAddModels = subtractModelNames(pendingAddModels, annotatedModelNames(channel.Id))
+	}
 	return pendingAddModels, pendingRemoveModels, nil
 }
 

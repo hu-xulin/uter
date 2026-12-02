@@ -95,7 +95,7 @@ type uterRouteChannelSyncStateSetting struct {
 	Channels map[string]uterRouteChannelSyncState `json:"channels"`
 }
 
-const uterRouteChannelSyncStateKey = "UterRouteChannelSyncState"
+const uterRouteChannelSyncStateKey = model.UterRouteChannelSyncStateOptionKey
 
 type uterRouteDueChannel struct {
 	channel     *model.Channel

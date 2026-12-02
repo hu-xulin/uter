@@ -49,6 +49,22 @@ func TestBailianHostMatching(t *testing.T) {
 	assert.False(t, IsBailianHost("https://dashscope.aliyuncs.com.evil.example"))
 }
 
+func TestValidateProbeBaseURLRejectsUnsafeForms(t *testing.T) {
+	for _, raw := range []string{
+		"", "ftp://example.test", "https://user:pass@example.test",
+		"http://169.254.169.254/latest/meta-data", "http://metadata.google.internal",
+		"https://",
+	} {
+		assert.Error(t, ValidateProbeBaseURL(raw), raw)
+	}
+	for _, raw := range []string{
+		"https://api.openai.com/v1", "http://127.0.0.1:3001/v1",
+		"https://gateway.internal.example/v1",
+	} {
+		assert.NoError(t, ValidateProbeBaseURL(raw), raw)
+	}
+}
+
 func TestManualUpstreamProviderForHost(t *testing.T) {
 	testCases := map[string]string{
 		"https://api.openai.com/v1":                              "openai",

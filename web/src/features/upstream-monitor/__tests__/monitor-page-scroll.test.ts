@@ -50,4 +50,16 @@ describe('monitor page scroll container', () => {
       expect(classes).toContain(cls)
     }
   })
+
+  it('keeps horizontal padding so overflow-y-auto does not clip focus rings', () => {
+    // 根因回归：overflow-y-auto 按 CSS 规范把水平方向也计算为 auto，紧贴
+    // 内容边缘的 2px 焦点环（渠道探针令牌输入框等）左右竖边被裁掉，只剩
+    // 上下横线。px-1 让环完整落在滚动内容区内，不牺牲垂直滚动能力。
+    const match = page.match(
+      /<SectionPageLayout\.Content>\s*<div className='([^']*)'>/
+    )
+    if (!match) throw new Error('monitor content container not found')
+    const classes = match[1].split(/\s+/)
+    expect(classes).toContain('px-1')
+  })
 })

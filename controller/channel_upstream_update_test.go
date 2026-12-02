@@ -928,3 +928,72 @@ func TestSyncChannelPricingFromUpstreamRejectsBailian(t *testing.T) {
 	assert.False(t, response.Success)
 	assert.Contains(t, response.Message, "Bailian")
 }
+
+func TestAnnotatedModelNamesFromAllThreeSources(t *testing.T) {
+	officialNoPrice := model.ChannelOfficialPricing{
+		Source:        "models.dev",
+		FetchedAt:     100,
+		ReviewReasons: []string{"catalog lists no price"},
+	}
+	officialChannelNoPrice := model.ChannelOfficialPricing{
+		Source:        "bailian",
+		FetchedAt:     100,
+		ReviewReasons: []string{"NO_UPSTREAM_DISCOUNT"},
+	}
+	officialPriced := model.ChannelOfficialPricing{
+		Source:    "models.dev",
+		FetchedAt: 100,
+		Tiers: []model.ChannelPricingTier{{
+			Unit:               "per_1m_token",
+			InputPerMillionUSD: func() *model.Money { m := model.MoneyFromFloat(1); return &m }(),
+		}},
+	}
+	mustJSON := func(t *testing.T, value any) string {
+		t.Helper()
+		raw, err := common.Marshal(value)
+		require.NoError(t, err)
+		return string(raw)
+	}
+
+	substitutions := []model.ModelSubstitution{
+		{RequestedModel: "claude-haiku-5-5", ReturnedModel: "claude-haiku-4-5-20251001"},
+		{RequestedModel: " gpt-6-luna ", ReturnedModel: "gpt-6-sol"},
+	}
+	rows := []model.ChannelModelPricing{
+		{ModelName: "model-official-absent", FetchedAt: 100, NormalizedPricing: mustJSON(t, officialNoPrice)},
+		{ModelName: "model-channel-absent", FetchedAt: 100, PricingSource: "bailian-channel", NormalizedPricing: mustJSON(t, officialChannelNoPrice)},
+		{ModelName: "model-priced", FetchedAt: 100, NormalizedPricing: mustJSON(t, officialPriced)},
+		{ModelName: "model-broken-payload", FetchedAt: 100, NormalizedPricing: "{not json"},
+		{ModelName: "model-placeholder", FetchedAt: 100},
+		{ModelName: " claude-haiku-5-5 ", FetchedAt: 100, NormalizedPricing: mustJSON(t, officialNoPrice)},
+	}
+
+	got := annotatedModelNamesFrom(substitutions, rows)
+	assert.Equal(t, []string{
+		"claude-haiku-5-5",
+		"gpt-6-luna",
+		"model-official-absent",
+		"model-channel-absent",
+	}, got)
+}
+
+func TestAnnotatedModelNamesFromIgnoresUnconfirmedAbsence(t *testing.T) {
+	// 一个未 fetched 的官方条目不能被当作"确认无价"——失败查询绝不能标注。
+	rows := []model.ChannelModelPricing{{
+		ModelName:         "model-unknown",
+		NormalizedPricing: `{"source":"models.dev","review_reasons":["catalog lists no price"]}`,
+	}}
+	assert.Empty(t, annotatedModelNamesFrom(nil, rows))
+}
+
+func TestSubtractModelNamesRemovesAnnotatedAdditionsOnly(t *testing.T) {
+	pendingAdd := []string{"gpt-new", "claude-haiku-5-5", "model-official-absent"}
+	pendingRemove := []string{"gpt-old"}
+	annotated := annotatedModelNamesFrom(
+		[]model.ModelSubstitution{{RequestedModel: "claude-haiku-5-5", ReturnedModel: "claude-haiku-4-5"}},
+		nil,
+	)
+	assert.Equal(t, []string{"gpt-new", "model-official-absent"}, subtractModelNames(pendingAdd, annotated))
+	// 移除路径不受标注影响：已配置的坏模型仍可被自动移除。
+	assert.Equal(t, []string{"gpt-old"}, pendingRemove)
+}

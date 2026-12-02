@@ -42,8 +42,12 @@ import {
   PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
   categorizeModelsBySection,
   categorizeModelsWithRedirect,
+  collectModelAnnotations,
+  isModelAnnotated,
+  type ModelAnnotations,
   type ModelSectionGroup,
   normalizeModelName,
+  selectableModels,
 } from '../lib'
 
 // 模型列表固定展示约 10 行，其余内容在列表内滚动，避免一次展开几十个
@@ -60,6 +64,10 @@ type ModelCategoryProps = {
   onRedirectModel?: (model: string) => void
   aliases?: Record<string, string>
   priceAnomalies?: Record<string, string[]>
+  /** 请求模型 -> 上游实际返回模型，来自真实计费流量的 response_model 证据。 */
+  substitutedModels?: Record<string, string>
+  /** 三类标注（被替换/无官方价/无渠道价）的统一视图，标注模型只允许取消勾选。 */
+  annotations?: ModelAnnotations
 }
 
 function ModelCategory(props: ModelCategoryProps) {
@@ -67,10 +75,17 @@ function ModelCategory(props: ModelCategoryProps) {
   const categoryName = props.name === 'Other' ? t('Other') : props.name
   const id = useId()
   const selected = new Set(props.selected)
+  // An annotated model may already be configured on the channel: keep it
+  // visible and counted, and allow the operator to uncheck it (remediation).
+  // It can never be freshly selected by the per-row or select-all controls.
+  const selectable = props.annotations
+    ? selectableModels(props.models, props.annotations)
+    : props.models
   const selectedCount = props.models.filter((model) =>
     selected.has(model)
   ).length
-  const allSelected = selectedCount === props.models.length
+  const allSelected =
+    selectable.length > 0 && selectable.every((model) => selected.has(model))
 
   return (
     <Collapsible defaultOpen className='@container rounded-lg border'>
@@ -83,7 +98,7 @@ function ModelCategory(props: ModelCategoryProps) {
           indeterminate={selectedCount > 0 && !allSelected}
           onCheckedChange={(checked) => {
             if (checked) {
-              props.onChange([...new Set([...props.selected, ...props.models])])
+              props.onChange([...new Set([...props.selected, ...selectable])])
             } else {
               props.onChange(
                 props.selected.filter((model) => !props.models.includes(model))
@@ -111,12 +126,21 @@ function ModelCategory(props: ModelCategoryProps) {
       </div>
       <CollapsibleContent className='border-t px-3 py-2'>
         <div className='grid gap-2 @lg:grid-cols-2'>
-          {props.models.map((model) => (
+          {props.models.map((model) => {
+            // A fresh selection of an annotated model is forbidden; a
+            // pre-existing selection stays removable so operators can clean
+            // up already-configured bad models.
+            const annotationLocked =
+              !selected.has(model) &&
+              !!props.annotations &&
+              isModelAnnotated(model, props.annotations)
+            return (
             <div key={model} className='flex min-w-0 items-start gap-2'>
               <Checkbox
                 id={`${id}-${model}`}
                 className='mt-0.5 shrink-0'
                 checked={selected.has(model)}
+                disabled={annotationLocked}
                 onCheckedChange={(checked) =>
                   props.onChange(
                     checked
@@ -127,7 +151,9 @@ function ModelCategory(props: ModelCategoryProps) {
               />
               <Label
                 htmlFor={`${id}-${model}`}
-                className='min-w-0 cursor-pointer text-sm font-normal break-all'
+                className={`min-w-0 text-sm font-normal break-all ${
+                  annotationLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                }`}
               >
                 {model}
               </Label>
@@ -167,6 +193,29 @@ function ModelCategory(props: ModelCategoryProps) {
                   )
                 }
               )}
+              {props.substitutedModels?.[normalizeModelName(model)] && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Badge
+                        variant='outline'
+                        aria-label={t('Upstream returned {{model}}', {
+                          model:
+                            props.substitutedModels[normalizeModelName(model)],
+                        })}
+                        className='max-w-40 shrink-0 truncate font-normal'
+                      >
+                        {t('Substituted')}
+                      </Badge>
+                    }
+                  />
+                  <TooltipContent>
+                    {t('Upstream returned {{model}}', {
+                      model: props.substitutedModels[model],
+                    })}
+                  </TooltipContent>
+                </Tooltip>
+              )}
               {props.redirectOnly.has(normalizeModelName(model)) && (
                 <Tooltip>
                   <TooltipTrigger
@@ -191,7 +240,8 @@ function ModelCategory(props: ModelCategoryProps) {
                 </Button>
               )}
             </div>
-          ))}
+            )
+          })}
         </div>
       </CollapsibleContent>
     </Collapsible>
@@ -207,6 +257,8 @@ type ModelGroupsProps = {
   aliases?: Record<string, string>
   priceAnomalies?: Record<string, string[]>
   providerByModel?: Record<string, string>
+  substitutedModels?: Record<string, string>
+  annotations?: ModelAnnotations
 }
 
 function ModelGroups(props: ModelGroupsProps) {
@@ -225,6 +277,8 @@ function ModelGroups(props: ModelGroupsProps) {
         onRedirectModel={props.onRedirectModel}
         aliases={props.aliases}
         priceAnomalies={props.priceAnomalies}
+        substitutedModels={props.substitutedModels}
+        annotations={props.annotations}
       />
     ))
   }
@@ -251,6 +305,8 @@ function ModelGroups(props: ModelGroupsProps) {
             onRedirectModel={props.onRedirectModel}
             aliases={props.aliases}
             priceAnomalies={props.priceAnomalies}
+            substitutedModels={props.substitutedModels}
+            annotations={props.annotations}
           />
         ))}
       </div>
@@ -277,11 +333,27 @@ type UpstreamModelSelectionProps = {
   priceAnomalies?: Record<string, string[]>
   /** Upstream model family from the catalog, keyed by normalized model name. */
   providerByModel?: Record<string, string>
+  /** Request model -> returned upstream model, from charge logs or explicit probe. */
+  substitutedModels?: Record<string, string>
 }
 
 export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
+  const substitutionMap = useMemo(() => {
+    const result: Record<string, string> = {}
+    for (const [requested, returned] of Object.entries(
+      props.substitutedModels ?? {}
+    )) {
+      const key = normalizeModelName(requested)
+      if (key && returned) result[key] = returned
+    }
+    return result
+  }, [props.substitutedModels])
+  const annotations = useMemo(
+    () => collectModelAnnotations(props.priceAnomalies, substitutionMap),
+    [props.priceAnomalies, substitutionMap]
+  )
   // Keep models seen in this picker session available even after deselection.
   const [candidateModels, setCandidateModels] = useState(props.selected)
   const candidateSet = new Set(candidateModels)
@@ -339,9 +411,10 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
 
   const showChanges = props.showChanges ?? true
   const selectedSet = new Set(props.selected)
+  const selectableAll = selectableModels(categorized.models, annotations)
   const allSelected =
-    categorized.models.length > 0 &&
-    categorized.models.every((model) => selectedSet.has(model))
+    selectableAll.length > 0 &&
+    selectableAll.every((model) => selectedSet.has(model))
   const counts = {
     new: categorized.added.length,
     existing: categorized.existing.length,
@@ -388,7 +461,10 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
                 disabled={!categorized.filtered.length}
                 onClick={() =>
                   props.onChange([
-                    ...new Set([...props.selected, ...categorized.filtered]),
+                    ...new Set([
+                      ...props.selected,
+                      ...selectableModels(categorized.filtered, annotations),
+                    ]),
                   ])
                 }
               >
@@ -404,7 +480,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
                 props.onChange(
                   allSelected
                     ? []
-                    : [...new Set([...props.selected, ...categorized.models])]
+                    : [...new Set([...props.selected, ...selectableAll])]
                 )
               }
             >
@@ -456,6 +532,8 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
               aliases={props.aliases}
               priceAnomalies={props.priceAnomalies}
               providerByModel={props.providerByModel}
+              substitutedModels={substitutionMap}
+              annotations={annotations}
             />
           </TabsContent>
           <TabsContent value='existing' className={MODEL_LIST_SCROLL_CLASS}>
@@ -468,6 +546,8 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
               aliases={props.aliases}
               priceAnomalies={props.priceAnomalies}
               providerByModel={props.providerByModel}
+              substitutedModels={substitutionMap}
+              annotations={annotations}
             />
           </TabsContent>
           {categorized.removed.length > 0 && (
@@ -486,6 +566,8 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
                 onRedirectModel={props.onRedirectModel}
                 aliases={props.aliases}
                 priceAnomalies={props.priceAnomalies}
+                substitutedModels={substitutionMap}
+                annotations={annotations}
               />
             </TabsContent>
           )}
@@ -501,6 +583,8 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
             aliases={props.aliases}
             priceAnomalies={props.priceAnomalies}
             providerByModel={props.providerByModel}
+            substitutedModels={substitutionMap}
+            annotations={annotations}
           />
           {!categorized.filtered.length && (
             <p className='text-muted-foreground py-3 text-sm'>

@@ -38,7 +38,11 @@ describe('runUpstreamMonitorNow 一次性模型范围', () => {
     models: string[] | undefined
     expectedBody: unknown
   }> = [
-    { name: '不传scope时body为undefined', models: undefined, expectedBody: undefined },
+    {
+      name: '不传scope时body为undefined',
+      models: undefined,
+      expectedBody: undefined,
+    },
     { name: '空数组仍传空models', models: [], expectedBody: { models: [] } },
     {
       name: '单模型精确传该模型',

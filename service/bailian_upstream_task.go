@@ -15,7 +15,7 @@ import (
 
 const (
 	BailianUpstreamSyncStatusKey = "BailianUpstreamSyncStatus"
-	bailianChannelSyncStateKey   = "BailianChannelSyncState"
+	bailianChannelSyncStateKey   = model.BailianChannelSyncStateOptionKey
 )
 
 type BailianUpstreamSyncStatus struct {

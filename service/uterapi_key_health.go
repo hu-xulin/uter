@@ -33,10 +33,10 @@ import (
 const (
 	// UterAPIKeyHealthOption stores per-channel key health under a short key
 	// fingerprint. Raw API keys are never persisted in health records.
-	UterAPIKeyHealthOption = "UterAPIKeyHealth"
+	UterAPIKeyHealthOption = model.UterAPIKeyHealthOptionKey
 	// UterAPIKeyHealthEventPrefix stores the last refresh health event for a
 	// channel so a degraded sync is auditable instead of silent.
-	UterAPIKeyHealthEventPrefix = "UterAPIKeyHealthEvent:"
+	UterAPIKeyHealthEventPrefix = model.UterAPIKeyHealthEventOptionPrefix
 
 	uterAPIKeyHealthy   = "healthy"
 	uterAPIKeyUnhealthy = "unhealthy"

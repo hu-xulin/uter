@@ -394,3 +394,25 @@ test('confirmed price absences are labelled next to the model name', () => {
     1
   )
 })
+
+test('proven upstream substitutions are labelled next to the normalized model name', () => {
+  render(
+    <UpstreamModelSelection
+      models={['gpt-one', 'gpt-two']}
+      selected={[]}
+      existingModels={[]}
+      showChanges={false}
+      onChange={() => {}}
+      substitutedModels={{
+        'gpt-one': 'gpt-one-upstream',
+      }}
+    />
+  )
+
+  const badges = screen.getAllByText('Substituted')
+  expect(badges).toHaveLength(1)
+  expect(
+    screen.getByLabelText('Upstream returned gpt-one-upstream')
+  ).toBeInTheDocument()
+  expect(screen.queryByText('gpt-two Substituted')).not.toBeInTheDocument()
+})

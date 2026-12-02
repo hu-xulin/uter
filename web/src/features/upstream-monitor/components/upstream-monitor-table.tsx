@@ -47,12 +47,13 @@ import {
   runUpstreamMonitorNow,
 } from '../api'
 import {
+  formatMonitorInterval,
   formatMonitorScore,
   orderMonitorTasksByChannel,
   upstreamMonitorQueryKeys,
 } from '../lib/upstream-monitor-actions'
-import { UpstreamMonitorScopedRunDialog } from './upstream-monitor-scoped-run-dialog'
 import type { UpstreamMonitorTask, UpstreamVerdict } from '../types'
+import { UpstreamMonitorScopedRunDialog } from './upstream-monitor-scoped-run-dialog'
 
 type RunVariables = { id: number; models?: string[] }
 
@@ -75,9 +76,8 @@ export function UpstreamMonitorTable(props: UpstreamMonitorTableProps) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [pendingDelete, setPendingDelete] = useState<number | null>(null)
-  const [scopedRunTask, setScopedRunTask] = useState<UpstreamMonitorTask | null>(
-    null
-  )
+  const [scopedRunTask, setScopedRunTask] =
+    useState<UpstreamMonitorTask | null>(null)
 
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: upstreamMonitorQueryKeys.tasks(),
@@ -185,7 +185,7 @@ export function UpstreamMonitorTable(props: UpstreamMonitorTableProps) {
     {
       id: 'interval',
       header: t('Interval'),
-      cell: (task) => `${task.check_interval_minute}m`,
+      cell: (task) => formatMonitorInterval(task.check_interval_minute),
     },
     {
       id: 'last_run_at',

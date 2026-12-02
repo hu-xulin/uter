@@ -20,6 +20,32 @@ import { sortByPinnedChannelOrder } from '@/lib/channel-order'
 
 import type { UpstreamMonitorTask } from '../types'
 
+const BILLING_PROBE_TOKEN_PREFIX = 'monitor_setting.billing_probe_token.'
+
+/**
+ * 账单探针设置表单 ID：页头「保存」按钮在表单之外，通过 form 属性提交这张
+ * 表单；两侧必须引用同一个 ID，否则按钮点了不会保存。
+ */
+export const BILLING_PROBE_SETTINGS_FORM_ID = 'billing-probe-settings-form'
+
+/**
+ * 账单探针保存的 mutationKey：页头按钮据此观察卡片里真实的保存中状态，
+ * 避免另起 mutation 实例导致「已保存完但页头按钮仍显示保存中」。
+ */
+export const BILLING_PROBE_SAVE_MUTATION_KEY = [
+  'billing-probe-settings-save',
+] as const
+
+/**
+ * 按渠道探针令牌的 option 键。非法 ID 返回空串，调用方不得构造猜测键
+ * （fail-closed）。放在 lib 中而不是组件文件，避免破坏组件 Fast Refresh。
+ */
+export function billingProbeChannelTokenKey(channelID: number): string {
+  return Number.isInteger(channelID) && channelID > 0
+    ? `${BILLING_PROBE_TOKEN_PREFIX}${channelID}`
+    : ''
+}
+
 export const upstreamMonitorQueryKeys = {
   all: ['upstream-monitor'] as const,
   channels: () => [...upstreamMonitorQueryKeys.all, 'channels'] as const,
@@ -49,6 +75,17 @@ export function formatMonitorScore(
   lastRunAt: number
 ): string {
   return lastRunAt > 0 ? `${lastScore}/100` : '—'
+}
+
+/**
+ * 监测间隔以分钟存储，但超过一天时显示成分钟会让 30 天看起来像 43200m。
+ * 只在整小时/整天时缩写，其余保持分钟，避免四舍五入造成误导。
+ */
+export function formatMonitorInterval(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) return '—'
+  if (minutes % 1440 === 0) return `${minutes / 1440}d`
+  if (minutes % 60 === 0) return `${minutes / 60}h`
+  return `${minutes}m`
 }
 
 /**
