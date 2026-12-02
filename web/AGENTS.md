@@ -113,6 +113,7 @@
 | 表格、分页、工具栏及列表布局     | `@/components/data-table`，先读该目录的 `README.md` 和公开导出                       |
 | 按钮、输入、选择、提示等基础控件 | `@/components/ui/`，以 `components.json` 和本地实现为准                              |
 
+- **新增组件的样式与字号必须先对齐已有组件（强制）**：新建或大幅重写任何组件前，先在同一页面 / 同一层级找到用途相近的既有组件，逐项比对其字号档位（`text-2xs` / `text-xs` / `text-sm` / `text-base` / `text-lg` …）、行高、颜色与间距，新组件沿用同一档，禁止凭个人观感另起一套；尤其禁止把"说明文字 / 帮助文字"当成随意降档的理由。字号真源只有 `src/design-system/foundations/typography.css` 与 `src/design-system/tokens/typography.css` 的 `@theme`，组件内不得写死 px。用户明确指定某处字号时，只改该明确范围，并优先与同页面既有说明文字保持同档（如页面说明普遍为 14px `text-sm`，新增说明不得单独降到 12px `text-2xs`）。对应设计规范见 `docs/design-system/04-TYPOGRAPHY-STANDARD.md` §2 第 12 条。
 - 使用函数式组件与 Hooks，单一职责；组件 props 须有明确类型（接口或类型别名）。
 - **Props 使用**：组件 props 非必要不要解构，直接使用 `props.xxx` 访问属性，保持代码清晰（详见 [3.2 代码风格与类型](#32-代码风格与类型)）。
 - 单文件超过约 200 行时考虑拆分子组件或将逻辑抽到自定义 Hooks；类型定义可与组件同文件或放在同模块的 `types` 中。

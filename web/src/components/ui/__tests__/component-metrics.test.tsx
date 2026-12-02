@@ -100,7 +100,9 @@ describe('规范 §2.1 组件度量', () => {
     const list = container.querySelector('[data-slot="tabs-list"]')
     const trigger = container.querySelector('[data-slot="tabs-trigger"]')
 
-    expect(has(list, 'group-data-horizontal/tabs:h-10')).toBe(true)
+    expect(has(list, 'group-data-horizontal/tabs:h-(--ds-control-lg)')).toBe(
+      true
+    )
     expect(has(list, 'p-1')).toBe(true)
     // 规范：容器 Surface/secondary；激活触发器才是 background。
     // 提交 875581015 曾把容器改成 bg-background，与规范相反。

@@ -154,7 +154,7 @@ export function SecretTextarea({
           }
           // §19 规则 8：揭示态必须可读，true = 明文当前可见。
           aria-pressed={isUncovered}
-          className='text-muted-foreground hover:text-foreground absolute top-3 right-2 size-5 disabled:opacity-60'
+          className='text-muted-foreground hover:text-foreground absolute top-3 right-2 size-(--ds-icon-sm) disabled:opacity-60'
         >
           {isRevealing ? (
             <Loader2 className='size-4 animate-spin' />

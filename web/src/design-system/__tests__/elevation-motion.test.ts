@@ -218,3 +218,42 @@ describe('内联胶囊高度（chip）', () => {
     }
   })
 })
+
+describe('UDS 控件高度四档', () => {
+  const spacingCss = read('design-system/tokens/spacing.css')
+
+  it('按规范落地为 32/36/40/44px，且不受密度档覆盖', () => {
+    // TOKEN-MANIFEST.json / 18-BUTTON-STANDARD.md：Small / Medium / Large /
+    // Touch = 32 / 36 / 40 / 44px，themeIndependent。此前应用 CSS 只落地
+    // 了 Small，业务只能拿随密度变的 --ds-button-height-*。这里锁住真源。
+    for (const declaration of [
+      '--ds-control-sm: 2rem',
+      '--ds-control-md: 2.25rem',
+      '--ds-control-lg: 2.5rem',
+      '--ds-control-touch: 2.75rem',
+    ]) {
+      expect(spacingCss).toContain(declaration)
+    }
+    // 必须只在独立 :root 块声明一次，且三个密度档里都不得覆盖，
+    // 否则密度切换会改变规范档高度，违反 themeIndependent。
+    for (const token of [
+      '--ds-control-sm',
+      '--ds-control-md',
+      '--ds-control-lg',
+      '--ds-control-touch',
+    ]) {
+      expect(
+        spacingCss.match(new RegExp(`${token}\\s*:`, 'g')) ?? []
+      ).toHaveLength(1)
+    }
+  })
+
+  it('定价页工具栏用规范 token，不硬编码高度类', () => {
+    const toolbar = read('features/pricing/components/pricing-toolbar.tsx')
+    expect(toolbar).toContain(
+      "const toolbarSegmentClass = 'h-(--ds-control-sm)'"
+    )
+    expect(toolbar).toContain("className='h-(--ds-control-sm)'")
+    expect(toolbar).not.toContain("'h-8'")
+  })
+})

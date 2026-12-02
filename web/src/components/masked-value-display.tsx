@@ -81,7 +81,7 @@ export function MaskedValueDisplay(props: MaskedValueDisplayProps) {
       </Popover>
       <CopyButton
         value={props.fullValue}
-        className='size-7'
+        className='size-(--ds-control-sm)'
         iconClassName='size-4'
         tooltip={props.copyTooltip}
         aria-label={props.copyAriaLabel}

@@ -221,7 +221,7 @@ function PermissionResourceRow(props: PermissionResourceRowProps) {
                 })
               }}
               className={cn(
-                'h-auto min-h-7 max-w-full font-normal whitespace-normal',
+                'h-auto min-h-(--ds-nav-height-sm) max-w-full font-normal whitespace-normal',
                 pressed &&
                   'border-primary bg-primary-subtle! text-primary-subtle-foreground hover:bg-primary-subtle-hover'
               )}

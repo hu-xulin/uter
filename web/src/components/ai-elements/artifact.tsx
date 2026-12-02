@@ -71,7 +71,7 @@ export const ArtifactClose = ({
   return (
     <Button
       className={cn(
-        'text-muted-foreground hover:text-foreground size-8 p-0',
+        'text-muted-foreground hover:text-foreground size-(--ds-control-sm) p-0',
         className
       )}
       size={size}
@@ -131,7 +131,7 @@ export const ArtifactAction = ({
   const button = (
     <Button
       className={cn(
-        'text-muted-foreground hover:text-foreground size-8 p-0',
+        'text-muted-foreground hover:text-foreground size-(--ds-control-sm) p-0',
         className
       )}
       size={size}

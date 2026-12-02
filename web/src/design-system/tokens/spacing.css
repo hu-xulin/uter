@@ -26,6 +26,22 @@ For commercial licensing, please contact support@uter.ai
  * 属性去和它打架。
  */
 
+/* ── UDS 8.0.0 规范控件档（themeIndependent，不随密度变）─────────────
+ * --ds-control-sm 是 TOKEN-MANIFEST.json / 18-BUTTON-STANDARD.md 定义的
+ * Small 按钮 / 输入高度 = 32px。此前只在规范与 Showcase 里存在，应用 CSS
+ * 从未落地，业务只能用随密度变的 --ds-button-height-sm（默认档 40px）。
+ * 这里按规范真源补齐固定 32px 档，供需要严格 32px 的控件引用；不放进
+ * 下面的密度档，保证 lg/sm/xl 三档下都恒为 32px。
+ */
+:root {
+  /* UDS 8.0.0 §18：Small / Medium / Large / Touch 四档控件高度。
+   * 全部是 density-independent 的规范值，不随 data-theme-scale 改变。 */
+  --ds-control-sm: 2rem; /* 32px */
+  --ds-control-md: 2.25rem; /* 36px */
+  --ds-control-lg: 2.5rem; /* 40px */
+  --ds-control-touch: 2.75rem; /* 44px */
+}
+
 :root,
 [data-theme-scale='lg'] {
   /* 默认（comfortable） */

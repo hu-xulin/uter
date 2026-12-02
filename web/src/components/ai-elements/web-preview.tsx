@@ -134,7 +134,7 @@ export const WebPreviewNavigationButton = ({
       <TooltipTrigger
         render={
           <Button
-            className='hover:text-foreground h-8 w-8 p-0'
+            className='hover:text-foreground h-(--ds-control-sm) w-(--ds-control-sm) p-0'
             disabled={disabled}
             onClick={onClick}
             size='sm'
@@ -180,7 +180,7 @@ export const WebPreviewUrl = ({
 
   return (
     <Input
-      className='h-8 flex-1 text-sm'
+      className='h-(--ds-control-sm) flex-1 text-sm'
       onChange={onChange ?? handleChange}
       onKeyDown={handleKeyDown}
       placeholder={t('Enter URL...')}

@@ -69,7 +69,7 @@ const buttonVariants = cva(
         lg: 'h-(--ds-button-height-lg) gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
         icon: 'size-(--ds-button-height-md) rounded-(--ds-radius-lg)',
         'icon-xs':
-          "size-6 rounded-(--ds-radius-lg) in-data-[slot=button-group]:rounded-(--ds-radius-lg) [&_svg:not([class*='size-'])]:size-4 [&>[data-slot=button-spinner]]:size-3",
+          "size-(--ds-icon-md) rounded-(--ds-radius-lg) in-data-[slot=button-group]:rounded-(--ds-radius-lg) [&_svg:not([class*='size-'])]:size-4 [&>[data-slot=button-spinner]]:size-3",
         'icon-sm':
           'size-(--ds-button-height-sm) rounded-(--ds-radius-lg) in-data-[slot=button-group]:rounded-(--ds-radius-lg)',
         'icon-lg': 'size-(--ds-button-height-lg) rounded-(--ds-radius-lg)',

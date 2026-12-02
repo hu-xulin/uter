@@ -643,6 +643,59 @@ describe('icon geometry', () => {
     ).toEqual([])
   })
 
+  /**
+   * 控件高度不得在调用点写死成 `h-8` / `size-7` / `min-h-9` 这类魔法数字：
+   * 高度一改就要全仓搜类名，遗漏的地方会出现同一行按钮高低不齐。
+   * 这里只看开标签上的高度工具类；`size='sm'` 这类语义档、图标选择器
+   * （`[&>svg]:size-4`）和布局容器不在范围内。
+   */
+  it('keeps interactive control heights on design tokens', () => {
+    const CONTROL_TAGS = [
+      'Button',
+      'CopyButton',
+      'TabsList',
+      'TabsTrigger',
+      'Toggle',
+      'Input',
+      'NativeSelect',
+      'SelectTrigger',
+      'Combobox',
+    ]
+    // 只看 className 的值，不扫 `iconClassName` / `size='sm'` 等其他属性。
+    // 只抓 5–11px 的控件档魔法数字；内容卡片的 14/16/18/20/72px 是布局高度，
+    // 由卡片内容决定，不属于 18 Button Standard 的控件高度档。
+    const RAW_HEIGHT =
+      /(?:^|['"\s])(?:[\w/-]+:)*(?:h|min-h|size|max-h)-(?:[5-9]|1[01])(?:\.[0-9]+)?\b/
+    const hits: Hit[] = []
+    for (const f of FILES) {
+      const src = f.lines.join('\n')
+      for (const tagName of CONTROL_TAGS) {
+        for (const m of src.matchAll(new RegExp(`<${tagName}\\b`, 'g'))) {
+          const end = elementEnd(src, m.index)
+          if (end < 0) continue
+          const tag = src.slice(m.index, end + 1)
+          const classValue = tag.match(
+            /className=(?:"([^"]*)"|'([^']*)'|\{([\s\S]*?)\})/
+          )
+          const value =
+            classValue?.[1] ?? classValue?.[2] ?? classValue?.[3] ?? ''
+          if (!RAW_HEIGHT.test(value)) continue
+          hits.push({
+            file: f.rel,
+            line: src.slice(0, m.index).split('\n').length,
+            text: tag.replaceAll(/\s+/g, ' ').slice(0, 140),
+          })
+        }
+      }
+    }
+    expect(
+      hits,
+      `交互控件高度必须引用 token（--ds-control-* / --ds-icon-* / --ds-nav-height-*），不能在开标签写死 h-8 / size-7 / min-h-9：\n${fmt(
+        hits
+      )}`
+    ).toEqual([])
+  })
+
   it('lets the icon color follow the parent text color', () => {
     const PALETTE =
       /\btext-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}\b/

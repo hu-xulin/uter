@@ -74,7 +74,7 @@ function Input({
         // 中性的 border-input，2px 满色焦点环贴着边框外沿，二者颜色不同即可
         // 清楚区分。若边框也跟着变成 ring 色，会和同色同位的焦点环融成一条
         // 更粗的线，焦点环反而「消失」（PR #31 focus-ring 修复）。
-        'border-input hover:border-border-strong file:text-foreground placeholder:text-muted-foreground placeholder:text-sm focus-visible:ring-ring disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 h-(--ds-control-height-md) w-full min-w-0 rounded-lg border bg-background px-3 py-2.5 transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium focus-visible:ring-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2',
+        'border-input hover:border-border-strong file:text-foreground placeholder:text-muted-foreground placeholder:text-sm focus-visible:ring-ring disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 h-(--ds-control-height-md) w-full min-w-0 rounded-lg border bg-background px-3 py-2.5 transition-colors outline-none file:inline-flex file:h-(--ds-icon-md) file:border-0 file:bg-transparent file:text-sm file:font-medium focus-visible:ring-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2',
         // 输入文字与 placeholder 统一走设计默认正文 `--ds-text-sm`（14px）。
         // H5（≤767px）的 ≥16px 防缩放由 `src/styles/index.css` 的全局
         // input/textarea/select 兜底规则承担，组件层不再常驻 16px。

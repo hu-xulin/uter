@@ -52,7 +52,7 @@ const tabsListVariants = cva(
   // 「内容高度」参与求解，实测得到上间距 5.5px、下间距 1.5px —— 也就是
   // 「按钮上下不居中」。改为拉伸轨道、触发器吃满轨道高度，上下间距恒等于
   // 容器的 p-1（4px），激活块与容器同心。
-  'group/tabs-list inline-flex w-fit items-stretch justify-center rounded-lg p-1 text-muted-foreground group-data-horizontal/tabs:h-10 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none',
+  'group/tabs-list inline-flex w-fit items-stretch justify-center rounded-lg p-1 text-muted-foreground group-data-horizontal/tabs:h-(--ds-control-lg) group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none',
   {
     variants: {
       variant: {

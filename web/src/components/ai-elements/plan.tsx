@@ -156,7 +156,7 @@ export const PlanTrigger = ({ className, ...props }: PlanTriggerProps) => {
     <CollapsibleTrigger
       render={
         <Button
-          className={cn('size-8', className)}
+          className={cn('size-(--ds-control-sm)', className)}
           data-slot='plan-trigger'
           size='icon'
           variant='ghost'
