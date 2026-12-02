@@ -39,6 +39,36 @@ func TestBailianTaskPluginModelListMatchesPluginDeclaration(t *testing.T) {
 	assert.Equal(t, want, got, "service price allowlist drifted from the Alibaba task plugin")
 }
 
+// HappyHorse 1.1 官方价目表声明 480P/720P/1080P 三档；plugin 的协议
+// resolutions 必须与之一致，否则 480P 请求被协议层拒绝、展示层也丢档。
+func TestHappyHorse11ResolutionsMatchOfficialCatalog(t *testing.T) {
+	raw, err := os.ReadFile("../plugins/tasks/alibaba/plugin.js")
+	require.NoError(t, err)
+
+	constDeclaration := regexp.MustCompile(`(?s)const HAPPYHORSE_RESOLUTIONS_1_1 = \[(.*?)\]`).FindSubmatch(raw)
+	require.NotNil(t, constDeclaration, "HAPPYHORSE_RESOLUTIONS_1_1 constant is missing")
+	namePattern := regexp.MustCompile(`"([^"]+)"`)
+	declared := map[string]bool{}
+	for _, match := range namePattern.FindAllSubmatch(constDeclaration[1], -1) {
+		declared[string(match[1])] = true
+	}
+	require.Equal(t, map[string]bool{"480P": true, "720P": true, "1080P": true}, declared)
+
+	// 1.1 三个模型都必须引用该常量，不得各自漏声明 480P。
+	for _, model := range []string{"happyhorse-1.1-t2v", "happyhorse-1.1-i2v", "happyhorse-1.1-r2v"} {
+		modelLine := regexp.MustCompile(`(?m)"` + model + `":\s*\{[^\n]*\}`).Find(raw)
+		require.NotNil(t, modelLine, "model %s not declared", model)
+		require.Contains(t, string(modelLine), "HAPPYHORSE_RESOLUTIONS_1_1",
+			"model %s must use the full 480P/720P/1080P resolution set", model)
+	}
+
+	// 官方目录 fixture 确认 480P 是真实定价档位，防止有人以“官方无此档”为由回退。
+	catalogRaw, err := os.ReadFile("testdata/bailian-catalog-full-1302.json")
+	require.NoError(t, err)
+	require.Contains(t, string(catalogRaw), `"range_name": "Default|480P"`)
+	require.Contains(t, string(catalogRaw), `"type": "video_ratio_480p"`)
+}
+
 func TestAugmentBailianCatalogWithTaskPluginModels(t *testing.T) {
 	catalog := &BailianCatalog{
 		Models: []BailianModel{

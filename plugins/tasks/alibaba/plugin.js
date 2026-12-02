@@ -2,17 +2,20 @@
 // native requests, compatibility protocols, and submission billing facts.
 // HappyHorse shares the DashScope video-generation wire format with Wan but
 // has its own modality rules: t2v (text), i2v (first frame), r2v (1-9 reference
-// images), and video-edit (one input video + 0-5 reference images). Resolution
-// is 720P/1080P and duration 3-15s; video-edit follows the input length.
+// images), and video-edit (one input video + 0-5 reference images). HappyHorse
+// 1.0 supports 720P/1080P; 1.1 adds 480P (all three are priced on the Bailian
+// official catalog). Duration is 3-15s; video-edit follows the input length.
 // These are protocols only; prices come from the Bailian official catalog.
+const HAPPYHORSE_RESOLUTIONS_1_0 = ["720P", "1080P"];
+const HAPPYHORSE_RESOLUTIONS_1_1 = ["480P", "720P", "1080P"];
 const HAPPYHORSE_MODELS = {
-  "happyhorse-1.0-t2v": { kind: "t2v", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
-  "happyhorse-1.0-i2v": { kind: "image", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
-  "happyhorse-1.0-r2v": { kind: "reference", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
-  "happyhorse-1.0-video-edit": { kind: "videoedit", resolutions: ["720P", "1080P"], defaultResolution: "1080P" },
-  "happyhorse-1.1-t2v": { kind: "t2v", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
-  "happyhorse-1.1-i2v": { kind: "image", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
-  "happyhorse-1.1-r2v": { kind: "reference", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
+  "happyhorse-1.0-t2v": { kind: "t2v", resolutions: HAPPYHORSE_RESOLUTIONS_1_0, defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
+  "happyhorse-1.0-i2v": { kind: "image", resolutions: HAPPYHORSE_RESOLUTIONS_1_0, defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
+  "happyhorse-1.0-r2v": { kind: "reference", resolutions: HAPPYHORSE_RESOLUTIONS_1_0, defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
+  "happyhorse-1.0-video-edit": { kind: "videoedit", resolutions: HAPPYHORSE_RESOLUTIONS_1_0, defaultResolution: "1080P" },
+  "happyhorse-1.1-t2v": { kind: "t2v", resolutions: HAPPYHORSE_RESOLUTIONS_1_1, defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
+  "happyhorse-1.1-i2v": { kind: "image", resolutions: HAPPYHORSE_RESOLUTIONS_1_1, defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
+  "happyhorse-1.1-r2v": { kind: "reference", resolutions: HAPPYHORSE_RESOLUTIONS_1_1, defaultResolution: "1080P", maxDuration: 15, minDuration: 3 },
 };
 
 const WAN_MODELS = {

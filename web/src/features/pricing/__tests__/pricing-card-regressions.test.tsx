@@ -263,7 +263,9 @@ describe('渠道官方秒价优先于远程 preset', () => {
     expect(screen.getByText('$0.144144（1080p）')).toBeTruthy()
     // 官方价逐档展示，且用后端的权威 USD 值，不是单档也不是 preset 的 0.9。
     // 档位 label 复用优特行的同档 label，保证两行档位名对齐。
-    expect(screen.getAllByText('$0.135135（720P）').length).toBeGreaterThanOrEqual(1)
+    expect(
+      screen.getAllByText('$0.135135（720P）').length
+    ).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('$0.24024（1080p）')).toBeTruthy()
     // 每档倍率 0.081081/0.135135 = 0.6（折扣），不再出现错误的 x1.07。
     expect(screen.queryByText('x1.07')).toBeNull()
@@ -338,6 +340,42 @@ describe('MiniMax-H3-Max 按秒任务模型逐档官方价与倍率', () => {
   })
 })
 
+describe('wan3.0-video 括号三元三档官方价（Uter Route）', () => {
+  // 真实数据（channel 1402）：官方 normalized_pricing.billing_expr 三档
+  // 1080p=0.1791045 / 480p=0.0447761 / 720p=0.0895522，优特 internal 三档
+  // 0.12537315 / 0.03134327 / 0.06268654，逐档均为官方 ×0.7（-30%）。
+  // 后端曾因正则只认裸 `duration * N` 漏掉 `(duration > 0 ? duration : 5) * N`
+  // 形态，把三档压成单档 base=720p，卡片出现三档优特对一档官方。
+  const wan3Video: PricingModel = {
+    ...wanVideo,
+    model_name: 'wan3.0-video',
+    channel_internal_per_second_usd: undefined,
+    channel_official_per_second_usd: undefined,
+    channel_official_tiers: [
+      { label: '1080p', usd: 0.1791045 },
+      { label: '480p', usd: 0.0447761 },
+      { label: '720p', usd: 0.0895522 },
+    ],
+    billing_mode: 'tiered_expr',
+    // 真实整串（含多路 param 判定与换行）；简化成单 param 会让 task 解析器
+    // 的 tier 分支识别失败而退回 "Special billing expression"，与线上不符。
+    billing_expr:
+      'has(lower(param("size")), "1080") || has(lower(param("metadata.size")), "1080") || lower(param("metadata.resolution")) == "1080p" || lower(param("parameters.resolution")) == "1080p" || has(lower(param("parameters.size")), "1080")\n  ? tier("1080p", (duration > 0 ? duration : 5) * 0.12537315)\n  : has(lower(param("size")), "480") || has(lower(param("metadata.size")), "480") || lower(param("metadata.resolution")) == "480p" || lower(param("parameters.resolution")) == "480p" || has(lower(param("parameters.size")), "480")\n  ? tier("480p", (duration > 0 ? duration : 5) * 0.03134327)\n  : tier("720p", (duration > 0 ? duration : 5) * 0.06268654)',
+  }
+
+  it('三档官方价逐档展示，每档 -30%，不再折叠成单档 / second', () => {
+    renderCard(wan3Video, { official_price_per_second: 0.0895522 })
+    expect(screen.getAllByText('$0.125373（1080p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.031343（480p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.062687（720p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.179105（1080p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.044776（480p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.089552（720p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('-30%').length).toBeGreaterThanOrEqual(3)
+    expect(screen.queryByText('$0.089552 / second')).toBeNull()
+  })
+})
+
 describe('backend multi-tier official prices with fewer Uter tiers', () => {
   it('does not mislabel or cross-compare an official tier that has no same-label Uter tier', () => {
     // happyhorse-1.1-i2v: official has 480P/720P/1080P but the Uter side only
@@ -362,5 +400,84 @@ describe('backend multi-tier official prices with fewer Uter tiers', () => {
     // 480P official value keeps its own label and carries no cross-tier markup.
     expect(screen.getByText('$0.067568（480P）')).toBeTruthy()
     expect(screen.queryByText('x1.6')).toBeNull()
+  })
+
+  it('happyhorse-1.1 plugin schema 漏 480P 时，优特价仍逐档展示并与官方价三档对齐', () => {
+    // 回归：插件 resolutions 只声明 720P/1080P，但 billing_expr 与官方价目表
+    // 都有 480P/720P/1080P 三档。展示层过去枚举 schema enum，漏掉 480P，导致
+    // 优特价两档、官方价三档，维度不一致。修复后优特价必须补出 480P 档。
+    const model: PricingModel = {
+      ...wanVideo,
+      model_name: 'happyhorse-1.1-i2v',
+      channel_internal_per_second_usd: undefined,
+      channel_official_per_second_usd: undefined,
+      // 真实 stale schema：只有 720P/1080P（插件漏声明 480P）。
+      billing_usage_schema: {
+        seconds: { type: 'number', unit: 'second' },
+        resolution: { enum: ['720P', '1080P'] },
+      },
+      channel_official_tiers: [
+        { label: '480P', usd: 0.067365 },
+        { label: '720P', usd: 0.134731 },
+        { label: '1080P', usd: 0.179641 },
+      ],
+      billing_mode: 'tiered_expr',
+      billing_expr:
+        'tier("bailian-video", u("seconds") * (u("resolution") == "480P" ? 0.0539730135 : u("resolution") == "720P" ? 0.107946027 : 0.143928036))',
+    }
+    renderCard(model, { official_price_per_second: 0.9 })
+    // 优特价三档齐全（此前缺 480P）。
+    expect(screen.getByText('$0.053973（480P）')).toBeTruthy()
+    expect(screen.getByText('$0.107946（720P）')).toBeTruthy()
+    expect(screen.getByText('$0.143928（1080P）')).toBeTruthy()
+    // 官方价三档仍逐档展示，维度与优特价一致。
+    expect(screen.getByText('$0.067365（480P）')).toBeTruthy()
+    expect(screen.getByText('$0.134731（720P）')).toBeTruthy()
+    expect(screen.getByText('$0.179641（1080P）')).toBeTruthy()
+    // 每档按同档计算折扣，不出现跨档错误倍率。
+    expect(screen.queryByText('x1.6')).toBeNull()
+    expect(screen.queryByText('x1.07')).toBeNull()
+  })
+})
+
+/**
+ * 回归背景（2026-12-02 定价页审计缺陷F）：wanx-v1 等 25 个
+ * `tier("official-image", u("image_count") * coef)` 图片模型里，上游行的
+ * billing_usage_schema 为 null，而 schema 推断只认「裸标识符 * 数字」写法，
+ * 于是档位解析失败，卡片直出原始表达式且单位误标成「/ 1M Tokens」。
+ * 修复后按张维度应正常渲染单价，官方行与折扣角标同取
+ * official_price_per_image。
+ */
+describe('按张图片模型 schema 缺失时的卡片展示', () => {
+  const wanx: PricingModel = {
+    id: 301,
+    model_name: 'wanx-v1',
+    icon: 'Wan.Color',
+    quota_type: 0,
+    model_ratio: 0,
+    completion_ratio: 0,
+    model_price: 0,
+    enable_groups: ['default'],
+    channels: ['优特-百炼'],
+    billing_mode: 'tiered_expr',
+    billing_expr: 'tier("official-image", u("image_count") * 0.0191904048)',
+  }
+
+  it('renders per-image prices instead of the raw expression', () => {
+    const { container } = renderCard(wanx, {
+      official_price_per_image: 0.023952095808383235,
+    })
+    const text = container.textContent ?? ''
+    expect(text).not.toMatch(/u\("image_count"\)/)
+    expect(text).not.toMatch(/1M token/i)
+    // 「$0.01919 / 张」与「$0.023952 / 张」分属相邻节点，按整卡文本断言。
+    expect(text).toContain('$0.01919')
+    expect(text).toContain('$0.023952')
+    expect(text).toMatch(/\/\s*image/)
+  })
+
+  it('shows an x0.8 discount badge from the same per-image source', () => {
+    renderCard(wanx, { official_price_per_image: 0.023952095808383235 })
+    expect(screen.getByText('x0.8')).toBeTruthy()
   })
 })

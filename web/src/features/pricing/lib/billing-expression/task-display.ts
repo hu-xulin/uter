@@ -412,6 +412,44 @@ function taskPriceBranches(
   return branches
 }
 
+/**
+ * Enum values the billable expression prices explicitly but the plugin schema
+ * forgot to declare. The display enumerates schema enums to evaluate each
+ * branch; a value missing there is never tried and silently disappears from the
+ * Uter price row (e.g. happyhorse-1.1 prices 480P/720P/1080P while its plugin
+ * resolutions only listed 720P/1080P, so the Uter row lost 480P while the
+ * official row kept it). Only values literally named in `u(field)==value`
+ * are added, so a retired plugin value can never be resurrected here.
+ */
+function expressionEnumValues(
+  ast: ExpressionNode,
+  schema: BillingUsageSchema
+): Record<string, string[]> {
+  const extras: Record<string, string[]> = {}
+  visitExpression(ast, (node) => {
+    if (
+      node.kind !== 'binary' ||
+      node.operator !== '==' ||
+      node.left.kind !== 'call' ||
+      node.left.name !== 'u' ||
+      node.left.args[0]?.kind !== 'literal' ||
+      typeof node.left.args[0].value !== 'string' ||
+      node.right.kind !== 'literal' ||
+      typeof node.right.value !== 'string'
+    ) {
+      return
+    }
+    const field = node.left.args[0].value
+    const definition = schema[field]
+    if (definition?.type === 'boolean' || !definition?.enum) return
+    const value = node.right.value
+    if (definition.enum.includes(value)) return
+    const values = (extras[field] ??= [])
+    if (!values.includes(value)) values.push(value)
+  })
+  return extras
+}
+
 /** Display-only adapter. Keep the visual editor's canonical grammar unchanged. */
 export function readConditionalTaskPricing(
   source: string,
@@ -419,6 +457,19 @@ export function readConditionalTaskPricing(
 ): TaskTier[] | null {
   const compiled = compileBillingExpression(source)
   if (compiled.status !== 'ready') return null
+  const enumExtras = expressionEnumValues(compiled.ast, schema)
+  const displaySchema: BillingUsageSchema = Object.keys(enumExtras).length
+    ? Object.fromEntries(
+        Object.entries(schema).map(([field, definition]) => {
+          const extras = enumExtras[field]
+          if (!extras) return [field, definition]
+          return [
+            field,
+            { ...definition, enum: [...(definition.enum ?? []), ...extras] },
+          ]
+        })
+      )
+    : schema
   const fields = new Set<string>()
   let valid = true
   visitExpression(compiled.ast, (node) => {
@@ -437,7 +488,7 @@ export function readConditionalTaskPricing(
   if (!valid) return null
   let combinations: TaskDisplayContext['facts'][] = [{}]
   for (const field of fields) {
-    const definition = schema[field]
+    const definition = displaySchema[field]
     if (definition.type === 'number') continue
     const values =
       definition.type === 'boolean' ? [false, true] : definition.enum
@@ -453,7 +504,9 @@ export function readConditionalTaskPricing(
   }
   const context: TaskDisplayContext = {
     source,
-    schema,
+    // 求值也必须看到补全后的 enum：否则 u("resolution")=="480P" 在求值阶段
+    // 因 schema 未声明该值而失败，480P 组合落到 fallback 价格。
+    schema: displaySchema,
     facts: {},
     remaining: 20000,
   }
