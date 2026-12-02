@@ -9018,6 +9018,7 @@
     "Run selected": "Run selected",
     "Deselect all": "Deselect all",
     "{{count}} models configured": "{{count}} models configured",
-    "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models.": "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models."
+    "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models.": "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models.",
+    "Full chain verification": "フルチェーン検証"
   }
 }

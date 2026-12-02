@@ -9018,6 +9018,7 @@
     "Run selected": "运行选中项",
     "Deselect all": "取消全选",
     "{{count}} models configured": "已配置 {{count}} 个模型",
-    "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models.": "本次运行仅探测你选中的模型，不会修改监测任务配置，定时运行仍按全部已配置模型执行。"
+    "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models.": "本次运行仅探测你选中的模型，不会修改监测任务配置，定时运行仍按全部已配置模型执行。",
+    "Full chain verification": "全链路验证"
   }
 }
