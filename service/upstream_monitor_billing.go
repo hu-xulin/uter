@@ -36,6 +36,20 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		UpstreamComplete: upstreamComplete,
 		Notes:            "Uter deduction not verified: no probe token configured (static upstream usage check only)",
 	}
+	var (
+		snapshot       *model.BillingPriceSnapshot
+		costRows       []model.BillingCostBreakdown
+		invoiceMatched bool
+		invoiceID      int64
+	)
+	// 单一收口：无论对账在哪一步 fail-closed，四级状态都必须随结果返回，
+	// 不能让早期 return 留下空对象被前端当成“无异常即通过”。
+	defer func() {
+		recon.Verification = buildBillingVerificationChain(recon, snapshot, costRows, invoiceMatched)
+		if invoiceMatched {
+			recon.Verification.SupplierInvoice.EvidenceID = fmt.Sprintf("invoice:%d", invoiceID)
+		}
+	}()
 	if upstreamComplete > 0 && estimate > 0 {
 		recon.InflationRatio = math.Round((float64(upstreamComplete)/float64(estimate))*100) / 100
 	}
@@ -57,12 +71,20 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 
 	// Load the immutable voucher written by THIS request's settlement. Without
 	// it there is no real deduction to compare and no price basis to recompute.
-	snapshot, err := model.GetBillingPriceSnapshotByRequest(requestID, cfg.Model)
+	snapshot, err = model.GetBillingPriceSnapshotByRequest(requestID, cfg.Model)
 	if err != nil || snapshot == nil {
 		recon.Notes = fmt.Sprintf("no billing snapshot for request %s: %v", requestID, err)
 		return recon
 	}
 	recon.PricingVersion = snapshot.PricingVersion
+	if model.DB != nil {
+		costRows, _ = model.ListBillingCostBreakdowns(requestID, "", cfg.Model)
+		invoiceChannelID := snapshot.ChannelId
+		if invoiceChannelID <= 0 {
+			invoiceChannelID = cfg.ChannelID
+		}
+		invoiceMatched, invoiceID = supplierInvoiceReconciledForRequest(invoiceChannelID, requestID)
+	}
 	// A pending / failed snapshot did not settle a real charge. Comparing it
 	// would turn a non-event into a false MATCH.
 	if snapshot.SettleStatus != model.BillingSnapshotStatusSettled {
@@ -223,4 +245,120 @@ func withinTolerance(actual, theoretical int) bool {
 		diff = -diff
 	}
 	return diff <= theoretical/20+1
+}
+
+// newBillingVerificationChain returns the explicit fail-closed four-level state.
+// Every level starts unverified with a reason; there is no implicit success.
+func newBillingVerificationChain() BillingVerificationChain {
+	return BillingVerificationChain{
+		UpstreamUsage: BillingVerificationLevel{
+			Status: BillingVerifyUpstreamUsageUnverified,
+			Reason: "no same-request Uter settlement voucher",
+		},
+		UterSettlement: BillingVerificationLevel{
+			Status: BillingVerifyUterSettlementUnverified,
+			Reason: "no settled Uter deduction voucher",
+		},
+		PurchaseCost: BillingVerificationLevel{
+			Status: BillingVerifyPurchaseCostUnverified,
+			Reason: "no verified frozen purchase cost for this request",
+		},
+		SupplierInvoice: BillingVerificationLevel{
+			Status: BillingVerifySupplierInvoiceUnreconciled,
+			Reason: "no matched supplier invoice line for this request",
+		},
+	}
+}
+
+// buildBillingVerificationChain derives the four public verification levels from
+// immutable vouchers only. It is intentionally pure so every failure mode can be
+// tested without network or database fixtures.
+func buildBillingVerificationChain(
+	recon BillingReconciliation,
+	snapshot *model.BillingPriceSnapshot,
+	costRows []model.BillingCostBreakdown,
+	invoiceMatched bool,
+) BillingVerificationChain {
+	chain := newBillingVerificationChain()
+	if snapshot != nil {
+		chain.PricingVersion = snapshot.PricingVersion
+		chain.PurchaseVersion = snapshot.PurchaseVersion
+	}
+	if recon.Mode != "full_chain" || snapshot == nil {
+		return chain
+	}
+
+	if recon.UpstreamPrompt <= 0 || recon.UpstreamComplete <= 0 {
+		chain.UpstreamUsage.Reason = "upstream usage lacks positive prompt/completion evidence"
+	} else if !recon.Match || recon.Status != BillingReconMatched {
+		chain.UpstreamUsage.Reason = "upstream usage was not reconciled with the settled Uter request"
+	} else if math.Abs(float64(recon.UpstreamPrompt-recon.UterPrompt)) > 1 ||
+		math.Abs(float64(recon.UpstreamComplete-recon.UterComplete)) > 1 {
+		chain.UpstreamUsage.Reason = "upstream usage differs from the settled Uter request usage"
+	} else {
+		chain.UpstreamUsage = BillingVerificationLevel{
+			Status:     BillingVerifyUpstreamUsageVerified,
+			EvidenceID: recon.UterRequestID,
+		}
+	}
+
+	if snapshot.SettleStatus == model.BillingSnapshotStatusSettled &&
+		recon.Match && recon.Status == BillingReconMatched {
+		chain.UterSettlement = BillingVerificationLevel{
+			Status:     BillingVerifyUterSettlementVerified,
+			EvidenceID: recon.UterRequestID,
+		}
+	}
+
+	if snapshot.PurchaseVerified && len(costRows) > 0 {
+		total := 0.0
+		usable := true
+		for _, row := range costRows {
+			amount, _ := row.AmountUSD.Decimal().Float64()
+			if !row.Verified || row.Issue != "" || math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 {
+				usable = false
+				break
+			}
+			total += amount
+		}
+		if usable && total > 0 {
+			chain.PurchaseCost = BillingVerificationLevel{
+				Status:     BillingVerifyPurchaseCostVerified,
+				EvidenceID: snapshot.PurchaseVersion,
+			}
+		}
+	}
+
+	if invoiceMatched {
+		chain.SupplierInvoice = BillingVerificationLevel{
+			Status: BillingVerifySupplierInvoiceReconciled,
+		}
+	}
+
+	chain.FullyVerified =
+		chain.UpstreamUsage.Status == BillingVerifyUpstreamUsageVerified &&
+			chain.UterSettlement.Status == BillingVerifyUterSettlementVerified &&
+			chain.PurchaseCost.Status == BillingVerifyPurchaseCostVerified &&
+			chain.SupplierInvoice.Status == BillingVerifySupplierInvoiceReconciled
+	return chain
+}
+
+// supplierInvoiceReconciledForRequest looks up an imported supplier invoice row
+// tied to the SAME request id. A MISMATCHED / UNVERIFIED row is not evidence.
+func supplierInvoiceReconciledForRequest(channelID int, requestID string) (bool, int64) {
+	if model.DB == nil || channelID <= 0 || strings.TrimSpace(requestID) == "" {
+		return false, 0
+	}
+	invoices, err := model.ListUpstreamBillingInvoices(channelID, 100)
+	if err != nil {
+		return false, 0
+	}
+	for _, invoice := range invoices {
+		for _, row := range rowsFromStoredInvoice(&invoice) {
+			if row.RequestId == requestID && row.Status == UpstreamSampleMatched {
+				return true, invoice.Id
+			}
+		}
+	}
+	return false, 0
 }

@@ -132,6 +132,38 @@ const (
 	BillingReconMismatched = "mismatched"
 )
 
+// 四级账单验证状态。字符串直接作为对外契约，前端禁止自行猜测层级是否成立：
+// 只有精确命中 *_VERIFIED / *_RECONCILED 才算该层通过，任何其它值一律未验证。
+const (
+	BillingVerifyUpstreamUsageVerified       = "UPSTREAM_USAGE_VERIFIED"
+	BillingVerifyUpstreamUsageUnverified     = "UPSTREAM_USAGE_UNVERIFIED"
+	BillingVerifyUterSettlementVerified      = "UTER_SETTLEMENT_VERIFIED"
+	BillingVerifyUterSettlementUnverified    = "UTER_SETTLEMENT_UNVERIFIED"
+	BillingVerifyPurchaseCostVerified        = "PURCHASE_COST_VERIFIED"
+	BillingVerifyPurchaseCostUnverified      = "PURCHASE_COST_UNVERIFIED"
+	BillingVerifySupplierInvoiceReconciled   = "SUPPLIER_INVOICE_RECONCILED"
+	BillingVerifySupplierInvoiceUnreconciled = "SUPPLIER_INVOICE_UNRECONCILED"
+)
+
+type BillingVerificationLevel struct {
+	Status     string `json:"status"`
+	Reason     string `json:"reason,omitempty"`
+	EvidenceID string `json:"evidence_id,omitempty"`
+}
+
+// BillingVerificationChain is the four-level settlement evidence chain.
+// FullyVerified is true only when every level is backed by the SAME request's
+// immutable vouchers; a missing level can never be inferred from a higher score.
+type BillingVerificationChain struct {
+	UpstreamUsage   BillingVerificationLevel `json:"upstream_usage"`
+	UterSettlement  BillingVerificationLevel `json:"uter_settlement"`
+	PurchaseCost    BillingVerificationLevel `json:"purchase_cost"`
+	SupplierInvoice BillingVerificationLevel `json:"supplier_invoice"`
+	PricingVersion  string                   `json:"pricing_version,omitempty"`
+	PurchaseVersion string                   `json:"purchase_version,omitempty"`
+	FullyVerified   bool                     `json:"fully_verified"`
+}
+
 type BillingReconciliation struct {
 	Mode             string `json:"mode"` // static | full_chain
 	Status           string `json:"status"`
@@ -150,6 +182,9 @@ type BillingReconciliation struct {
 	Match            bool    `json:"match"`
 	Notes            string  `json:"notes"`
 	InflationRatio   float64 `json:"inflation_ratio"`
+	// Verification is the explicit four-level evidence chain. It is always
+	// emitted so an old client cannot interpret a missing block as success.
+	Verification BillingVerificationChain `json:"verification"`
 }
 
 type UpstreamMetrics struct {
