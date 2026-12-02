@@ -63,6 +63,10 @@ func GetPricing(c *gin.Context) {
 
 	usableGroup = service.GetUserUsableGroups(group)
 	pricing = filterPricingByUsableGroups(pricing, usableGroup)
+	// 标准：被替换/无官方价/无渠道价标注的模型，在标注它的渠道上不展示到
+	// 定价页；只要还有一个未标注渠道在卖该模型，就正常展示。按渠道精确过滤，
+	// 避免一个渠道的标注误伤其他渠道的同名模型。
+	pricing = filterPricingByAnnotations(pricing, loadPricingAnnotations(collectPricingChannelIDs(pricing)))
 	// 按访客语言解析多语描述。放在过滤之后，只对真正要返回的条目做解析。
 	pricing = localizePricingDescriptions(pricing, i18n.StatedLang(c))
 	// 首屏只带访客当前语言的单值。全语种副本由 /api/pricing/descriptions
