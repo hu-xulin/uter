@@ -69,4 +69,11 @@ describe('monitor report detail layout matches wallet page', () => {
   it('does not keep the loose bare spacing root', () => {
     expect(detail).not.toContain("className='space-y-6'")
   })
+
+  it('renders the four-level chain from exact statuses, not the backend boolean', () => {
+    expect(detail).toContain('billingChainFullyVerified(verification)')
+    expect(detail).toContain('billingVerificationRows(verification)')
+    expect(detail).not.toContain('verification.fully_verified')
+    expect(detail).toContain("t('Full chain verification')")
+  })
 })

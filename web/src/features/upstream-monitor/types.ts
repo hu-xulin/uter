@@ -53,6 +53,26 @@ export type UpstreamDimension = {
   skipped?: boolean
 }
 
+export type BillingVerificationLevel = {
+  status: string
+  reason?: string
+  evidence_id?: string
+}
+
+/**
+ * 四级账单证据链。status 字符串是唯一真值；fully_verified 只作为后端提示，
+ * 前端必须逐层核对精确状态，避免旧报告或错误布尔值显示完整验证成功。
+ */
+export type BillingVerificationChain = {
+  upstream_usage: BillingVerificationLevel
+  uter_settlement: BillingVerificationLevel
+  purchase_cost: BillingVerificationLevel
+  supplier_invoice: BillingVerificationLevel
+  pricing_version?: string
+  purchase_version?: string
+  fully_verified?: boolean
+}
+
 export type BillingReconciliation = {
   mode: 'static' | 'full_chain'
   /** unverified | matched | mismatched — only matched is a validated charge check. */
@@ -70,6 +90,7 @@ export type BillingReconciliation = {
   match: boolean
   notes: string
   inflation_ratio: number
+  verification?: BillingVerificationChain
 }
 
 export type AsyncTaskProbeResult = {

@@ -46,6 +46,10 @@ import {
   getUpstreamMonitorTask,
   listUpstreamMonitorReports,
 } from '../api'
+import {
+  billingChainFullyVerified,
+  billingVerificationRows,
+} from '../lib/billing-verification'
 import { upstreamMonitorQueryKeys } from '../lib/upstream-monitor-actions'
 import type {
   BillingReconciliation,
@@ -121,6 +125,9 @@ export function UpstreamMonitorReportDetail(props: Props) {
     if (status === 'mismatched') return `${t('Verified')} · ≠`
     return t('Not verified')
   }
+  const verification = report.billing?.verification
+  const verificationRows = billingVerificationRows(verification)
+  const chainFullyVerified = billingChainFullyVerified(verification)
   const models = taskQuery.data?.models ?? []
   const changeModelFilter = (nextModel?: string) => {
     void navigate({
@@ -305,6 +312,24 @@ export function UpstreamMonitorReportDetail(props: Props) {
               <span className='text-muted-foreground'>{t('Status')}: </span>
               {billingStatusLabel(report.billing.status)}
             </p>
+            <p>
+              <span className='text-muted-foreground'>
+                {t('Full chain verification')}:{' '}
+              </span>
+              {chainFullyVerified ? t('Verified') : t('Not verified')}
+            </p>
+            <div className='space-y-1'>
+              {verificationRows.map((row) => (
+                <p key={row.key}>
+                  <span className='text-muted-foreground'>
+                    {t(row.labelKey)}:{' '}
+                  </span>
+                  {row.verified ? t('Verified') : t('Not verified')}
+                  {row.reason ? ` · ${row.reason}` : null}
+                  {row.evidence ? ` · ${row.evidence}` : null}
+                </p>
+              ))}
+            </div>
             <p>
               <span className='text-muted-foreground'>
                 {t('Upstream tokens')}:{' '}
