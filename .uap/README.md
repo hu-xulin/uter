@@ -1,4 +1,4 @@
-# UAP 1.0 — Uter Autonomous Engineering Platform
+# UAP 1.1.0 — Uter Autonomous Engineering Platform
 
 UAP 是 Uter 仓库内部**唯一**的自主 AI 工程治理与执行系统。它不是一个文档集合：规范层、
 配置层、运行时层、执行引擎层、验证层、证据层都是真实存在、可以启动、可以执行任务、
@@ -6,7 +6,7 @@ UAP 是 Uter 仓库内部**唯一**的自主 AI 工程治理与执行系统。�
 
 - 版本：见 `.uap/VERSION`
 - 规范索引：`.uap/SPECIFICATION-INDEX.md`
-- 机器配置：`.uap/config/*.yaml`（6 份）
+- 机器配置：`.uap/config/*.yaml`（7 份）
 - 系统入口：仓库根 `AGENTS.md` / `CLAUDE.md`（顶部 UAP Entry Point，原有项目约定完整保留）
 - 命令入口：`./uap <command>` 或 `node .uap/bin/uap.mjs <command>`
 
@@ -14,11 +14,11 @@ UAP 是 Uter 仓库内部**唯一**的自主 AI 工程治理与执行系统。�
 
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
-| 规范层 | `.uap/{core,product,architecture,agents,development,quality,security,cross-platform,delivery,evolution}/` | 32 份独立规范，定义工程规则 |
+| 规范层 | `.uap/{core,product,architecture,agents,development,quality,security,cross-platform,delivery,evolution}/` | 35 份独立规范，定义工程规则 |
 | 配置层 | `.uap/config/` | 把规则映射到机器可解析的执行器 / 验证器 / Agent / 权限 / 工作流 |
 | 运行时层 | `.uap/runtime/` | 10 个可测试组件：调度、任务、状态机、事件、资源、恢复、Agent、证据、策略、编排 |
 | 执行引擎层 | `.uap/engines/` | 10 个真实工程引擎（产品、架构、开发、审查、测试、修复、安全、跨平台、交付、知识） |
-| 验证层 | `.uap/validators/` | 32 个注册验证器，独立于执行器判定结果 |
+| 验证层 | `.uap/validators/` | 35 个注册验证器，独立于执行器判定结果 |
 | 证据层 | `.uap/evidence/` `.uap/state/` `.uap/reports/` | 不可覆盖的证据、可恢复状态、可追溯报告 |
 
 ## 2. 快速开始
@@ -28,7 +28,7 @@ UAP 是 Uter 仓库内部**唯一**的自主 AI 工程治理与执行系统。�
 ./uap doctor              # 启动 Runtime 并对 10 个组件做真实健康检查
 ./uap audit               # 对 Uter 全项目扫描，生成 DEFECT-REGISTRY.json
 ./uap validate            # 执行全部 35 个验证器
-./uap validate --all      # 验证器 + 6 份配置 + 2 份入口 + 执行器覆盖率
+./uap validate --all      # 验证器 + 7 份配置 + 2 份入口 + 执行器覆盖率
 ./uap test                # 运行 UAP 自身测试
 ./uap test --all          # UAP 测试 + Uter 真实门禁（Go / Bun / 构建）
 ./uap task list           # 列出持久化任务
@@ -100,7 +100,7 @@ UAP 明确拒绝用一层的证据替代另一层：
 
 UAP 不依赖 AES / UAES / `docs/ai-specs` / `uaes/standards`（该体系已于 2026-11-12 退役）。
 运行时不读取任何外部治理平台的注册表、执行器或审批结果。
-`registryIntegrity()` 有一项专门检查：6 份配置中不得出现对已退役体系的运行时引用。
+`registryIntegrity()` 有一项专门检查：7 份配置中不得出现对已退役体系的运行时引用。
 
 ## 6. 当前设计系统
 
