@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9 个渠道与 Excel 配置一致性 · 二次复核报告 · 2026-12-02</title>
+<style>
+  :root{--bg:#f7f8fa;--card:#fff;--ink:#1a1d24;--sub:#5b6472;--line:#e4e7ec;--ok:#0a7d43;--okbg:#e8f6ee;--warn:#a15c00;--warnbg:#fff5e2;--brand:#4c35d6}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+  .wrap{max-width:1120px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:30px 0 12px;padding-left:10px;border-left:4px solid var(--brand)}
+  .meta{color:var(--sub);font-size:13px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:#f2f4f8;font-weight:600}
+  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap}.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}
+  code{background:#f0f2f6;padding:1px 6px;border-radius:4px;font-size:12px;color:#b1285b}.kv{font-size:13px;color:var(--sub)}.lead{font-size:14px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  ul{margin:8px 0 8px 20px;padding:0}li{margin:5px 0}.note{background:#f4f6fb;border-left:3px solid var(--brand);padding:10px 14px;font-size:13px;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>9 个渠道与 Excel 配置一致性 · 二次复核报告</h1>
+  <div class="meta">
+    复核时间：2026-12-02 11:28–11:31（GMT+8） · 期望值：<code>/Users/lincolnhu/Desktop/大模型渠道配置信息.xlsx</code>（本次重新读取，Sheet1 A1:O14，内容未变）<br>
+    实际值：运行实例 <code>uter-bin</code>（PID 73230，端口 3000）持有的 <code>one-api.db</code>（只读 URI），并以管理 API 回读运行实例缓存<br>
+    结论：<span class="tag ok">9 / 9 全部一致</span>（117 项断言全部通过）
+  </div>
+
+  <h2>1. 复核结论</h2>
+  <div class="card lead">
+    本次为<b>独立重新核验</b>：重新读取 Excel、重新查询数据库、重新登录 API 回读运行实例，未沿用上次结论。
+    对 9 个渠道的 <b>13 项参数 × 9 = 117 项断言</b>全部通过：<b>9/9 与 Excel 一致</b>。
+    上次发现的 1402「优特-精选」Key 错误已确认修复到位——3 个 Key 与 Excel 集合完全一致、全部处于启用状态，无禁用残留。
+  </div>
+
+  <h2>2. 逐渠道结果</h2>
+  <div class="card">
+    <table>
+      <tr><th>ID</th><th>名称</th><th>类型</th><th>Key 数量</th><th>价格基准 / 规则 / 值</th><th>自动更新 / 模型模式 / 间隔</th><th>结论</th></tr>
+      <tr><td>1391</td><td>Claude-Basic</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1393</td><td>Claude-Pro</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1397</td><td>Claude-Max</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.5</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1398</td><td>Claude-Ultra</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.6</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1399</td><td>GPT-Pro</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.2</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1400</td><td>GPT-Max</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1401</td><td>GPT-Ultra</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1402</td><td>优特-精选</td><td>65 Uter Route</td><td>3/3 ✓（集合一致）</td><td class="mono">channel / discount_plus / 0.1</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1403</td><td>优特-百炼</td><td>17 阿里百炼</td><td>3/3 ✓</td><td class="mono">official / multiply / 0.8</td><td class="mono">启用 / manual / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+    </table>
+    <div class="kv">全部 9 个渠道 <code>group=default</code>、<code>status=1</code>，无重名渠道，且无禁用 Key 残留（<code>multi_key_status_list</code> 均为空）。</div>
+  </div>
+
+  <h2>3. 关于 1402 的 Key 顺序</h2>
+  <div class="card">
+    <p>3 个 Key 与 Excel <b>集合完全一致</b>，但数据库存储顺序与 Excel 行序不同：</p>
+    <table>
+      <tr><th>口径</th><th>顺序（脱敏）</th></tr>
+      <tr><td>Excel 行序（第 9/10/11 行）</td><td class="mono">2iYjgS7HD…fxzk → pW5yfcFcM…HLtO → WOjbX2IYy…yr1o</td></tr>
+      <tr><td>系统存储顺序</td><td class="mono">pW5yfcFcM…HLtO → WOjbX2IYy…yr1o → 2iYjgS7HD…fxzk</td></tr>
+    </table>
+    <div class="note">
+      该渠道为 <code>multi_key_mode=polling</code>（轮询）模式，轮询不依赖 Key 排列顺序，功能上等价；上次修复采用“替换第 3 位”的最小改动，故保留了原顺序。
+      本次按<b>集合一致</b>判定通过。若要求与 Excel 行序<b>逐位一致</b>，需另行授权后调整（会改变轮询起始 Key，但不影响可用性）。
+    </div>
+    <div class="kv">API 回读运行实例：<code>enabled_count=3, auto_disabled_count=0, manual_disabled_count=0</code>，3 个 Key 全部启用。</div>
+  </div>
+
+  <h2>4. 核对口径与字段映射</h2>
+  <div class="card">
+    <table>
+      <tr><th>Excel 列</th><th>系统字段</th><th>映射说明</th></tr>
+      <tr><td>A 渠道种类</td><td><code>channels.type</code></td><td>Uter.api=64、Uter Route=65、阿里百炼=17</td></tr>
+      <tr><td>C 用户组</td><td><code>channels.group</code></td><td>default</td></tr>
+      <tr><td>D 名称</td><td><code>channels.name</code></td><td>逐字匹配</td></tr>
+      <tr><td>F API 密钥</td><td><code>channels.key</code></td><td>换行分隔；按集合比对（顺序不影响轮询）</td></tr>
+      <tr><td>I 价格基准</td><td><code>batch_pricing_config.basis</code></td><td>官方价格=official、渠道价格=channel</td></tr>
+      <tr><td>J 定价规则</td><td><code>batch_pricing_config.mode</code></td><td>固定倍率=multiply、折扣加点=discount_plus</td></tr>
+      <tr><td>K 值</td><td><code>batch_pricing_config.value</code></td><td>小数原值（0.1–0.8），非百分比</td></tr>
+      <tr><td>L 自动更新</td><td><code>ChannelPricingSchedule.enabled</code></td><td>启用=true</td></tr>
+      <tr><td>M 大模型数量</td><td><code>model_list_mode</code></td><td>跟上游渠道=upstream、跟手动选择=manual</td></tr>
+      <tr><td>N / O 间隔</td><td><code>official/channel_sync_interval_minutes</code></td><td>10 / 10 分钟</td></tr>
+      <tr><td>B 渠道ID、E 分组、G/H 描述</td><td>—</td><td>B 全空；E/G/H 为描述性标签，DB 无对应持久化字段</td></tr>
+    </table>
+  </div>
+
+  <h2>5. 核验证据</h2>
+  <div class="card">
+    <table>
+      <tr><th>项目</th><th>内容</th></tr>
+      <tr><td>运行实例</td><td><code>lsof -nP -iTCP:3000 -sTCP:LISTEN</code> → <code>uter-bin</code> PID 73230</td></tr>
+      <tr><td>读取表</td><td><code>channels</code>、<code>options[ChannelPricingSchedule]</code>；只读 URI <code>file:...?mode=ro</code></td></tr>
+      <tr><td>比对方法</td><td>Python 逐渠道 13 项断言（含完整 Key 值），共 117 项；另做 9×1 项 Key 顺序核对</td></tr>
+      <tr><td>API 复核</td><td>重新登录后调用 <code>POST /api/channel/multi_key/manage</code>（get_key_status）回读运行实例内存缓存</td></tr>
+      <tr><td>断言结果</td><td>13 项 × 9 渠道 = 117 项全部通过；Key 顺序 1 项差异（不影响功能，见第 3 节）</td></tr>
+      <tr><td>文件改动</td><td>仅新增本报告；Excel 与数据库均未修改</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>
