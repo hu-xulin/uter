@@ -18,7 +18,15 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Activity, Eye, Loader2, Pencil, Play, Trash2 } from 'lucide-react'
+import {
+  Activity,
+  Eye,
+  ListFilter,
+  Loader2,
+  Pencil,
+  Play,
+  Trash2,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -43,7 +51,10 @@ import {
   orderMonitorTasksByChannel,
   upstreamMonitorQueryKeys,
 } from '../lib/upstream-monitor-actions'
+import { UpstreamMonitorScopedRunDialog } from './upstream-monitor-scoped-run-dialog'
 import type { UpstreamMonitorTask, UpstreamVerdict } from '../types'
+
+type RunVariables = { id: number; models?: string[] }
 
 type UpstreamMonitorTableProps = {
   onEdit: (task: UpstreamMonitorTask) => void
@@ -64,6 +75,9 @@ export function UpstreamMonitorTable(props: UpstreamMonitorTableProps) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [pendingDelete, setPendingDelete] = useState<number | null>(null)
+  const [scopedRunTask, setScopedRunTask] = useState<UpstreamMonitorTask | null>(
+    null
+  )
 
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: upstreamMonitorQueryKeys.tasks(),
@@ -75,14 +89,17 @@ export function UpstreamMonitorTable(props: UpstreamMonitorTableProps) {
   const orderedTasks = useMemo(() => orderMonitorTasksByChannel(tasks), [tasks])
 
   const runMutation = useMutation({
-    mutationFn: (id: number) => runUpstreamMonitorNow(id),
-    onMutate: () => {
-      // A full monitor run probes every model and can take several minutes.
+    mutationFn: (vars: RunVariables) =>
+      runUpstreamMonitorNow(vars.id, vars.models),
+    onMutate: (vars) => {
+      // A monitor run probes one or more models and can take several minutes.
       // Show an upfront, persistent hint so the click is never mistaken for
       // a no-op while the request is in flight.
       toast.loading(t('Monitor run started; this may take several minutes.'), {
         id: 'upstream-monitor-run',
       })
+      // 带 scope 的运行从对话框发起，确认后立即关闭对话框；API 仍在进行。
+      if (vars.models) setScopedRunTask(null)
     },
     onSuccess: (result) => {
       toast.success(
@@ -188,13 +205,24 @@ export function UpstreamMonitorTable(props: UpstreamMonitorTableProps) {
             size='icon'
             aria-label={t('Run monitor now')}
             disabled={runMutation.isPending}
-            onClick={() => runMutation.mutate(task.id)}
+            onClick={() => runMutation.mutate({ id: task.id })}
           >
-            {runMutation.isPending && runMutation.variables === task.id ? (
+            {runMutation.isPending &&
+            runMutation.variables?.id === task.id &&
+            !runMutation.variables.models ? (
               <Loader2 className='size-4 animate-spin' />
             ) : (
               <Play className='size-4' />
             )}
+          </Button>
+          <Button
+            variant='ghost'
+            size='icon'
+            aria-label={t('Run selected models only')}
+            disabled={runMutation.isPending || (task.models?.length ?? 0) === 0}
+            onClick={() => setScopedRunTask(task)}
+          >
+            <ListFilter className='size-4' />
           </Button>
           <Button
             variant='ghost'
@@ -261,6 +289,13 @@ export function UpstreamMonitorTable(props: UpstreamMonitorTableProps) {
           if (pendingDelete !== null) deleteMutation.mutate(pendingDelete)
           setPendingDelete(null)
         }}
+      />
+      <UpstreamMonitorScopedRunDialog
+        task={scopedRunTask}
+        open={scopedRunTask !== null}
+        onOpenChange={(open) => !open && setScopedRunTask(null)}
+        pending={runMutation.isPending}
+        onRun={(id, models) => runMutation.mutate({ id, models })}
       />
     </>
   )

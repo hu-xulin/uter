@@ -9013,6 +9013,11 @@
     "No price changes recorded": "暫無價格變更記錄",
     "No sync records yet": "暫無同步記錄",
     "Pricing version": "價格版本",
-    "Update settings": "更新設定"
+    "Update settings": "更新設定",
+    "Run selected models only": "僅測選取的模型",
+    "Run selected": "執行選取項目",
+    "Deselect all": "取消全選",
+    "{{count}} models configured": "已設定 {{count}} 個模型",
+    "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models.": "本次執行僅探測你選取的模型，不會修改監測任務設定，定期執行仍按全部已設定模型執行。"
   }
 }

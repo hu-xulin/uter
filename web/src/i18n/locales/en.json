@@ -9013,6 +9013,11 @@
     "No price changes recorded": "No price changes recorded",
     "No sync records yet": "No sync records yet",
     "Pricing version": "Pricing version",
-    "Update settings": "Update settings"
+    "Update settings": "Update settings",
+    "Run selected models only": "Run selected models only",
+    "Run selected": "Run selected",
+    "Deselect all": "Deselect all",
+    "{{count}} models configured": "{{count}} models configured",
+    "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models.": "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models."
   }
 }

@@ -93,11 +93,18 @@ export async function deleteUpstreamMonitorTask(id: number): Promise<void> {
   requireServerSuccess(res.data)
 }
 
+/**
+ * Run a monitor task. When `models` is provided, the run is scoped to exactly
+ * those models for this call only — the backend intersects it with the task's
+ * configured set and never persists it, so scheduled runs stay unaffected.
+ */
 export async function runUpstreamMonitorNow(
-  id: number
+  id: number,
+  models?: string[]
 ): Promise<UpstreamMonitorRunSummary> {
   const res = await api.post<ApiResponse<UpstreamMonitorRunSummary>>(
-    `/api/upstream-monitor/${id}/run`
+    `/api/upstream-monitor/${id}/run`,
+    models ? { models } : undefined
   )
   return requireServerSuccess(res.data).data
 }
