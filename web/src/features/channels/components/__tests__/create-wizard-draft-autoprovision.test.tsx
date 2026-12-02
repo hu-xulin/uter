@@ -81,11 +81,30 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-async function openOpenAiWizard(user: ReturnType<typeof userEvent.setup>) {
+async function openOpenAiWizard(
+  user: ReturnType<typeof userEvent.setup>,
+  options: { enterModels?: boolean } = {}
+) {
   render(<WizardHarness client={mocks.client} />)
   await user.click(
     await screen.findByRole('option', { name: 'OpenAI Type #1' })
   )
+  if (options.enterModels !== false) {
+    await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  }
+}
+
+async function openUterApiWizard(
+  user: ReturnType<typeof userEvent.setup>,
+  options: { enterModels?: boolean } = {}
+) {
+  render(<WizardHarness client={mocks.client} />)
+  await user.click(
+    await screen.findByRole('option', { name: /Uter\.api.*#64/i })
+  )
+  if (options.enterModels !== false) {
+    await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  }
 }
 
 function expectOneDraftCall() {
@@ -95,10 +114,18 @@ function expectOneDraftCall() {
   expect(draftCalls).toHaveLength(1)
 }
 
-test('选定渠道类型后自动创建草稿渠道，仅创建一次', async () => {
+test('仅进入模型步骤后创建草稿，连接步骤选类型不落库', async () => {
   const user = userEvent.setup()
-  await openOpenAiWizard(user)
+  await openOpenAiWizard(user, { enterModels: false })
+  // 草稿是渠道级定价的载体。停留在连接步骤时落库只会产生无 key / 无模型 /
+  // 无 base_url 的空草稿，取消向导后要等 24h 过期清理才消失。
+  expect(
+    mocks.postSpy.mock.calls.filter(
+      (call: unknown[]) => call[0] === '/api/channel/draft'
+    )
+  ).toHaveLength(0)
 
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
   await waitFor(() => {
     expectOneDraftCall()
   })
@@ -167,13 +194,6 @@ test('草稿就绪后配置价格步骤的批量定价控件可编辑', async ()
   ).toBe(false)
 })
 
-async function openUterApiWizard(user: ReturnType<typeof userEvent.setup>) {
-  render(<WizardHarness client={mocks.client} />)
-  await user.click(
-    await screen.findByRole('option', { name: /Uter\.api.*#64/i })
-  )
-}
-
 test('Uter.api 选类型后自动建草稿，配置价格步骤显示完整批量定价控件', async () => {
   const user = userEvent.setup()
   await openUterApiWizard(user)
@@ -225,9 +245,6 @@ test('Uter.api 草稿选定分组和模型后落库预览价格，使批量定�
   await user.click(
     await screen.findByRole('option', { name: /Uter\.api.*#64/i })
   )
-  await waitFor(() => {
-    expectOneDraftCall()
-  })
 
   await user.click(screen.getByRole('combobox', { name: 'Group' }))
   await user.click(
@@ -235,6 +252,9 @@ test('Uter.api 草稿选定分组和模型后落库预览价格，使批量定�
   )
 
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await waitFor(() => {
+    expectOneDraftCall()
+  })
   const modelsInput = screen.getByRole('combobox', {
     name: 'Select models or add custom ones',
   })
@@ -302,8 +322,7 @@ test('Uter.api 创建成功后回收向导草稿，渠道列表只剩正式渠�
     return { data: { success: true } } as never
   })
 
-  await openUterApiWizard(user)
-  await waitFor(() => expectOneDraftCall())
+  await openUterApiWizard(user, { enterModels: false })
   await user.click(screen.getByRole('combobox', { name: 'Group' }))
   await user.click(
     await screen.findByRole('option', { name: 'Claude Standard' })
@@ -311,6 +330,8 @@ test('Uter.api 创建成功后回收向导草稿，渠道列表只剩正式渠�
   fireEvent.change(screen.getByLabelText('API keys'), {
     target: { value: 'sk-ok' },
   })
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await waitFor(() => expectOneDraftCall())
 
   await user.click(screen.getByRole('tab', { name: /Other settings/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
@@ -330,12 +351,12 @@ test('Uter.api 创建成功后回收向导草稿，渠道列表只剩正式渠�
 // 建好的渠道。回收逻辑必须只针对没有被升级的草稿。
 test('publish 原地升级草稿后不得删除该渠道', async () => {
   const user = userEvent.setup()
-  await openOpenAiWizard(user)
-  await waitFor(() => expectOneDraftCall())
+  await openOpenAiWizard(user, { enterModels: false })
   fireEvent.change(screen.getByLabelText('API Key *'), {
     target: { value: 'sk-ok' },
   })
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await waitFor(() => expectOneDraftCall())
   const modelsInput = screen.getByRole('combobox', {
     name: 'Select models or add custom ones',
   })

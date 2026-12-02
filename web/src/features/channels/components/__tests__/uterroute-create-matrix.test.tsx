@@ -16,7 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -87,14 +93,18 @@ async function prepareDraft(user: ReturnType<typeof userEvent.setup>) {
 
 type NameCase = {
   label: string
-  apply: (el: HTMLElement, user: ReturnType<typeof userEvent.setup>) => void | Promise<void>
+  apply: (
+    el: HTMLElement,
+    user: ReturnType<typeof userEvent.setup>
+  ) => void | Promise<void>
   expected: string
 }
 
 const nameCases: NameCase[] = [
   {
     label: 'autofill 一次性写入历史名称',
-    apply: (el) => void fireEvent.change(el, { target: { value: 'Uter-Select-Basic' } }),
+    apply: (el) =>
+      void fireEvent.change(el, { target: { value: 'Uter-Select-Basic' } }),
     expected: 'Uter-Select-Basic',
   },
   {
@@ -107,64 +117,92 @@ const nameCases: NameCase[] = [
   },
   {
     label: '前后空格原样保留',
-    apply: (el) => void fireEvent.change(el, { target: { value: '  Padded  ' } }),
+    apply: (el) =>
+      void fireEvent.change(el, { target: { value: '  Padded  ' } }),
     expected: '  Padded  ',
   },
   {
     label: '特殊字符原样提交',
-    apply: (el) => void fireEvent.change(el, { target: { value: '精选/Claude · Pro' } }),
+    apply: (el) =>
+      void fireEvent.change(el, { target: { value: '精选/Claude · Pro' } }),
     expected: '精选/Claude · Pro',
   },
 ]
 
-test.each(nameCases)('Uter Route 名称矩阵：$label', async ({ apply, expected }) => {
-  const user = userEvent.setup()
-  await openUterRoute(user)
+test.each(nameCases)(
+  'Uter Route 名称矩阵：$label',
+  async ({ apply, expected }) => {
+    const user = userEvent.setup()
+    await openUterRoute(user)
 
-  await apply(screen.getByRole('textbox', { name: /^Name/i }), user)
-  await user.click(screen.getByRole('tab', { name: /Connect channel/ }))
-  await user.click(screen.getByRole('combobox', { name: 'Add Mode' }))
-  await user.click(
-    await screen.findByRole('option', {
-      name: 'Multi-Key Mode (multiple keys, one channel)',
-    })
-  )
-  fireEvent.change(
-    await screen.findByPlaceholderText('Enter one key per line for batch creation'),
-    { target: { value: 'route-key-a' } }
-  )
+    await apply(screen.getByRole('textbox', { name: /^Name/i }), user)
+    await user.click(screen.getByRole('tab', { name: /Connect channel/ }))
+    await user.click(screen.getByRole('combobox', { name: 'Add Mode' }))
+    await user.click(
+      await screen.findByRole('option', {
+        name: 'Multi-Key Mode (multiple keys, one channel)',
+      })
+    )
+    fireEvent.change(
+      await screen.findByPlaceholderText(
+        'Enter one key per line for batch creation'
+      ),
+      { target: { value: 'route-key-a' } }
+    )
 
-  const payload = await prepareDraft(user)
-  expect(payload.name).toBe(expected)
-  expect(payload.type).toBe(CHANNEL_TYPE_UTER_ROUTE)
-})
+    const payload = await prepareDraft(user)
+    expect(payload.name).toBe(expected)
+    expect(payload.type).toBe(CHANNEL_TYPE_UTER_ROUTE)
+  }
+)
 
 type KeyCase = { label: string; value: string; expected: string }
 
 const keyCases: KeyCase[] = [
   { label: '单密钥', value: 'route-key-a', expected: 'route-key-a' },
-  { label: '多行密钥逐行保留', value: 'route-a\nroute-b', expected: 'route-a\nroute-b' },
-  { label: '尾部换行原样提交由后端清洗', value: 'route-a\n', expected: 'route-a\n' },
-  { label: 'autofill 单值', value: 'route-autofilled', expected: 'route-autofilled' },
-  { label: '密钥含空格原样提交', value: '  route-padded  ', expected: '  route-padded  ' },
+  {
+    label: '多行密钥逐行保留',
+    value: 'route-a\nroute-b',
+    expected: 'route-a\nroute-b',
+  },
+  {
+    label: '尾部换行原样提交由后端清洗',
+    value: 'route-a\n',
+    expected: 'route-a\n',
+  },
+  {
+    label: 'autofill 单值',
+    value: 'route-autofilled',
+    expected: 'route-autofilled',
+  },
+  {
+    label: '密钥含空格原样提交',
+    value: '  route-padded  ',
+    expected: '  route-padded  ',
+  },
 ]
 
-test.each(keyCases)('Uter Route 密钥矩阵：$label', async ({ value, expected }) => {
-  const user = userEvent.setup()
-  await openUterRoute(user)
+test.each(keyCases)(
+  'Uter Route 密钥矩阵：$label',
+  async ({ value, expected }) => {
+    const user = userEvent.setup()
+    await openUterRoute(user)
 
-  await user.click(screen.getByRole('tab', { name: /Connect channel/ }))
-  await user.click(screen.getByRole('combobox', { name: 'Add Mode' }))
-  await user.click(
-    await screen.findByRole('option', {
-      name: 'Multi-Key Mode (multiple keys, one channel)',
-    })
-  )
-  fireEvent.change(
-    await screen.findByPlaceholderText('Enter one key per line for batch creation'),
-    { target: { value } }
-  )
+    await user.click(screen.getByRole('tab', { name: /Connect channel/ }))
+    await user.click(screen.getByRole('combobox', { name: 'Add Mode' }))
+    await user.click(
+      await screen.findByRole('option', {
+        name: 'Multi-Key Mode (multiple keys, one channel)',
+      })
+    )
+    fireEvent.change(
+      await screen.findByPlaceholderText(
+        'Enter one key per line for batch creation'
+      ),
+      { target: { value } }
+    )
 
-  const payload = await prepareDraft(user)
-  expect(payload.key).toBe(expected)
-})
+    const payload = await prepareDraft(user)
+    expect(payload.key).toBe(expected)
+  }
+)

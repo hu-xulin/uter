@@ -316,9 +316,7 @@ test('Uter Route endpoint 查询失败时仍可进入向导', async () => {
   mocks = setupWizardApiMocks({ uterRouteEndpoint: null })
   await pickUterRoute(user)
 
-  expect(
-    screen.queryByRole('button', { name: 'Change provider' })
-  ).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Change provider' })).toBeNull()
   expect(
     document.querySelector('[data-slot="channel-provider-display"]')
   ).toHaveTextContent('Uter Route')

@@ -362,7 +362,9 @@ test.each([
     render(<ConfigurationHarness />)
     await user.click(await screen.findByRole('option', { name: provider }))
     const address = screen.getByRole('textbox', { name: 'Base URL' })
-    await waitFor(() => expect(address).toHaveAttribute('placeholder', placeholder))
+    await waitFor(() =>
+      expect(address).toHaveAttribute('placeholder', placeholder)
+    )
     expect(address).toHaveValue('')
     await user.type(address, 'https://custom.example')
     expect(address).toHaveAttribute('placeholder', placeholder)
@@ -1343,9 +1345,7 @@ test.each([
     const quick = await openCreateQuickOptions(user)
     expect(quick.getAllByRole('switch')).toHaveLength(count)
     for (const name of absent) {
-      expect(
-        quick.queryByRole('switch', { name })
-      ).not.toBeInTheDocument()
+      expect(quick.queryByRole('switch', { name })).not.toBeInTheDocument()
     }
   }
 )
@@ -3272,7 +3272,9 @@ test('the Models step shows model sync status, fields, and a scrollable routing 
   )
   expect(expandButton).toBeDefined()
   await user.click(expandButton as HTMLElement)
-  expect(screen.getAllByLabelText('Priority - model-1').length).toBeGreaterThan(0)
+  expect(screen.getAllByLabelText('Priority - model-1').length).toBeGreaterThan(
+    0
+  )
 })
 
 test('the review step labels the channel type, status, and group count', async () => {

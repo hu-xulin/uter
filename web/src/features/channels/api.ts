@@ -334,7 +334,8 @@ export async function getUterAPIPricePreview(
  */
 export async function seedUterAPIPricePreview(
   channelId: number,
-  group: string
+  group: string,
+  models?: string[]
 ): Promise<{
   success: boolean
   message?: string
@@ -342,7 +343,7 @@ export async function seedUterAPIPricePreview(
 }> {
   const res = await api.post(
     `/api/channel/${channelId}/uterapi/price-preview/seed`,
-    { group },
+    { group, ...(models === undefined ? {} : { models }) },
     channelActionConfig()
   )
   return res.data
@@ -471,6 +472,61 @@ export async function fetchUpstreamModels(
   return withNewestModelsFirst(res.data)
 }
 
+/** 某渠道的模型替换事实，来源可以是真实计费日志，也可以是操作员显式探测。 */
+export type ModelSubstitution = {
+  channel_id: number
+  requested_model: string
+  returned_model: string
+  source_request_id?: string
+}
+
+export async function fetchChannelModelSubstitutions(
+  id: number
+): Promise<ModelSubstitution[]> {
+  const res = await api.get<{
+    success: boolean
+    data: { channel_id: number; substitutions: ModelSubstitution[] }
+  }>(`/api/channel/${id}/model_substitutions`, channelActionConfig())
+  return requireServerSuccess(res.data).data.substitutions ?? []
+}
+
+/** 显式探测结果：上游响应声明的模型与请求模型不一致时才算被替换。 */
+export type ModelSubstitutionProbeResult = {
+  requested_model: string
+  upstream_model?: string
+  returned_model?: string
+  status?: number
+  substituted: boolean
+  error?: string
+}
+
+export type ModelSubstitutionProbeReport = {
+  checked: number
+  substitutions: ModelSubstitution[]
+  results: ModelSubstitutionProbeResult[]
+}
+
+/**
+ * 用户主动点击时才调用：每个模型一次极小上游请求，服务端限制并发与 token。
+ * 草稿渠道传 base_url/key/channel_type；已保存渠道传 channel_id，密钥由服务端读取。
+ */
+export async function probeChannelModelSubstitutions(payload: {
+  channel_id?: number
+  key_index?: number
+  base_url?: string
+  key?: string
+  protocol?: string
+  channel_type?: number
+  model_mapping?: string
+  models: string[]
+}): Promise<ModelSubstitutionProbeReport> {
+  const res = await api.post<{
+    success: boolean
+    data: ModelSubstitutionProbeReport
+  }>('/api/channel/model_substitutions/probe', payload, channelActionConfig())
+  return requireServerSuccess(res.data).data
+}
+
 export async function getChannelModelPricing(
   id: number
 ): Promise<ChannelModelPricingListResponse> {
@@ -500,9 +556,7 @@ export async function seedChannelModelPricing(
  * Read the upstream billing group bound to a channel (Uter.api / generic
  * upstream). Empty group means the channel was never assigned one.
  */
-export async function getChannelUpstreamBillingGroup(
-  id: number
-): Promise<{
+export async function getChannelUpstreamBillingGroup(id: number): Promise<{
   success: boolean
   message?: string
   data?: { channel_id: number; group: string }

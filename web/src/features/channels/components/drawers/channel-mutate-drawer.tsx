@@ -155,6 +155,8 @@ import {
   getChannelUpstreamReconciliation,
   getGroups,
   getPrefillGroups,
+  probeChannelModelSubstitutions,
+  type ModelSubstitution,
   getUterAPIPricePreview,
   getUterAPIPricingGroups,
   seedUterAPIPricePreview,
@@ -199,6 +201,7 @@ import {
   useChannelModelDiscovery,
   type ChannelModelDiscoveryRequest,
 } from '../../hooks/use-channel-model-discovery'
+import { useChannelModelSubstitutions } from '../../hooks/use-channel-model-substitutions'
 import { useChannelMutateForm } from '../../hooks/use-channel-mutate-form'
 import {
   REDIRECT_PANEL_MIN_VIEWPORT,
@@ -227,6 +230,7 @@ import {
   hasModelConfigChanged,
   findMissingModelsInMapping,
   validateModelMappingJson,
+  prepareUterAPIPriceSeed,
 } from '../../lib'
 import { bailianAutoPriceKey } from '../../lib/bailian-auto-price'
 import { invalidatePricingQueries } from '../../lib/channel-actions'
@@ -1009,6 +1013,12 @@ export function ChannelMutateDrawer({
   const [editingBillingGroup, setEditingBillingGroup] = useState('')
   const editingBillingGroupTouched = useRef(false)
   useEffect(() => {
+    if (!open) {
+      editingBillingGroupTouched.current = false
+      setEditingBillingGroup('')
+    }
+  }, [open, channelId])
+  useEffect(() => {
     if (editingBillingGroupTouched.current) return
     setEditingBillingGroup(editingBillingGroupQuery.data ?? '')
   }, [editingBillingGroupQuery.data])
@@ -1263,6 +1273,27 @@ export function ChannelMutateDrawer({
     () => parseModelsString(currentModels),
     [currentModels]
   )
+
+  // 模型替换证据有两条来源：已保存渠道读取真实计费日志（零额外 token），
+  // 草稿或需要复核时由操作员显式点击探测（每次都会产生极小上游调用）。
+  const [probedSubstitutions, setProbedSubstitutions] = useState<
+    ModelSubstitution[]
+  >([])
+  const [isProbingSubstitutions, setIsProbingSubstitutions] = useState(false)
+  useEffect(() => {
+    setProbedSubstitutions([])
+  }, [open, effectiveChannelId])
+  const { substitutionMap: loggedSubstitutionMap } =
+    useChannelModelSubstitutions(effectiveChannelId, open)
+  const substitutionMap = useMemo(() => {
+    const map: Record<string, string> = { ...loggedSubstitutionMap }
+    for (const item of probedSubstitutions) {
+      const key = normalizeModelName(item.requested_model)
+      if (key && item.returned_model) map[key] = item.returned_model
+    }
+    return map
+  }, [loggedSubstitutionMap, probedSubstitutions])
+
   // Shares the panel's cache key so the readiness summary and the inline
   // preview table see the same rows the operator just fetched.
   const pricingReadinessQuery = useQuery({
@@ -2349,6 +2380,43 @@ export function ChannelMutateDrawer({
     fetchDiscoveredModels,
   ])
 
+  const handleProbeSubstitutions = useCallback(async () => {
+    const models = upstreamModelList.slice(0, 200)
+    if (!models.length) {
+      toast.error(t('Fetch upstream models first'))
+      return
+    }
+    const values = form.getValues()
+    setIsProbingSubstitutions(true)
+    try {
+      const report = await probeChannelModelSubstitutions({
+        channel_id: effectiveChannelId ?? undefined,
+        key_index: 0,
+        base_url: values.base_url,
+        key: values.key,
+        channel_type: values.type,
+        model_mapping: values.model_mapping || '',
+        models,
+      })
+      setProbedSubstitutions(report.substitutions)
+      toast.success(
+        t(
+          'Substitution probe complete: {{substitutions}} of {{checked}} models replaced',
+          {
+            substitutions: report.substitutions.length,
+            checked: report.checked,
+          }
+        )
+      )
+    } catch (error) {
+      toast.error(
+        getServerErrorMessage(error, t('Failed to probe substitutions'))
+      )
+    } finally {
+      setIsProbingSubstitutions(false)
+    }
+  }, [effectiveChannelId, form, t, upstreamModelList])
+
   // Editing a Uter Route channel used to keep reading the saved Base URL, so a
   // changed gateway address never refreshed the model list. Offer an explicit
   // refresh that sends the form's current address with the saved channel id
@@ -2573,15 +2641,22 @@ export function ChannelMutateDrawer({
       })
   }, [createDraftChannel, t])
 
-  // Create the draft immediately after the provider is selected. This gives the
-  // create wizard a real channelId from the start, so pricing and schedule
-  // controls are enabled exactly as in edit mode. Skipped in tests (which drive
-  // each step explicitly) and for providers that do not need a draft. The ref
-  // makes it one-shot per provider so switching providers refreshes (PUT) the
-  // same draft instead of creating duplicates.
+  // 草稿渠道是渠道级定价 / 自动更新控件的落库载体，只有进入这些步骤才需要
+  // channelId。此前这里仅凭选中供应商就落库：用户在「连接」步骤刚点完类型、
+  // 还没填任何凭证时就创建一条无 key / 无 models / 无 base_url 的空草稿，
+  // 取消向导后要等 24h 过期清理才消失。步骤守卫把创建推迟到真正需要它的
+  // 时刻，创建 / 编辑与定价能力不变；ref 仍保证每个供应商只建一次，切换
+  // 供应商走 PUT 刷新同一行而不是叠加草稿。
+  const needsDraftChannelId =
+    configurationSection === 'models' ||
+    configurationSection === 'pricing' ||
+    configurationSection === 'pricing_fetch' ||
+    configurationSection === 'pricing_config' ||
+    configurationSection === 'auto_update'
   useEffect(() => {
     if (!autoProvisionRuntime) return
     if (!requiresDraftForPricing || !providerTarget) return
+    if (!needsDraftChannelId) return
     const draftAlreadyReady =
       effectiveChannelId != null || draftProviderRef.current === providerTarget
     if (draftAlreadyReady) return
@@ -2591,6 +2666,7 @@ export function ChannelMutateDrawer({
     autoProvisionRuntime,
     requiresDraftForPricing,
     providerTarget,
+    needsDraftChannelId,
     effectiveChannelId,
     prepareDraftChannel,
   ])
@@ -2715,27 +2791,31 @@ export function ChannelMutateDrawer({
   const uterApiPricingSeedRef = useRef<string | null>(null)
   useEffect(() => {
     if (!autoProvisionRuntime || isEditing || !isUterApiTarget) return
-    if (effectiveChannelId == null) return
-    if (!selectedUterapiGroupKey || currentModelsArray.length === 0) return
-    const signature = [
+    if (effectiveChannelId == null || effectiveChannelId <= 0) return
+    const seed = prepareUterAPIPriceSeed(
       effectiveChannelId,
       selectedUterapiGroupKey,
-      ...currentModelsArray,
-    ].join('|')
-    if (uterApiPricingSeedRef.current === signature) return
+      currentModelsArray
+    )
+    if (!seed) {
+      uterApiPricingSeedRef.current = null
+      return
+    }
+    if (uterApiPricingSeedRef.current === seed.signature) return
     // Selecting a dozen models fires one form update per model; debounce so
     // the catalogue is materialized once the selection settles.
     const timer = window.setTimeout(() => {
-      if (uterApiPricingSeedRef.current === signature) return
-      uterApiPricingSeedRef.current = signature
+      if (uterApiPricingSeedRef.current === seed.signature) return
+      uterApiPricingSeedRef.current = seed.signature
       void (async () => {
         try {
           // The selected models only live in the form until the draft is
-          // refreshed; the seed endpoint reads them from the saved channel.
+          // refreshed; the seed endpoint now receives them explicitly.
           await createDraftChannel()
           const result = await seedUterAPIPricePreview(
             effectiveChannelId,
-            selectedUterapiGroupKey
+            selectedUterapiGroupKey,
+            seed.models
           )
           if (result.success === false) {
             throw new Error(
@@ -2765,6 +2845,12 @@ export function ChannelMutateDrawer({
     queryClient,
     t,
   ])
+
+  // Edit-mode Uter.api prices follow the form model selection through the
+  // read-only catalogue preview rendered below. Never seed persisted price
+  // rows here: the saved channel and its billing group are not committed until
+  // the operator presses Save, so writing now would silently rewrite a live
+  // channel even if the operator cancels or the save fails.
 
   // Handle model operations
   const handleFillRelatedModels = useCallback(() => {
@@ -5562,6 +5648,27 @@ export function ChannelMutateDrawer({
                 {discovery.status === 'success' &&
                   upstreamModelList.length > 0 && (
                     <div className='space-y-3'>
+                      <div className='flex flex-wrap items-center justify-between gap-2'>
+                        <p className='text-muted-foreground min-w-0 text-sm'>
+                          {t(
+                            'Probe substitutes only when clicked; each model makes one minimal upstream call.'
+                          )}
+                        </p>
+                        <Button
+                          type='button'
+                          variant='outline'
+                          size='sm'
+                          disabled={
+                            isProbingSubstitutions ||
+                            upstreamModelList.length > 200
+                          }
+                          onClick={() => void handleProbeSubstitutions()}
+                        >
+                          {isProbingSubstitutions
+                            ? t('Probing...')
+                            : t('Probe model substitutions')}
+                        </Button>
+                      </div>
                       <UpstreamModelSelection
                         models={upstreamModelList}
                         selected={currentModelsArray}
@@ -5578,6 +5685,7 @@ export function ChannelMutateDrawer({
                         aliases={upstreamAliases}
                         priceAnomalies={upstreamPriceAnomalies}
                         providerByModel={modelProviderByModel}
+                        substitutedModels={substitutionMap}
                       />
                       <div className='flex flex-wrap items-center justify-between gap-2'>
                         <p className='text-muted-foreground text-sm'>
@@ -8031,6 +8139,7 @@ export function ChannelMutateDrawer({
           models={currentModelsArray}
           plugins={pluginExtensions}
           initialPluginKey={modelConfiguration.pluginKey}
+          substitutedModels={substitutionMap}
           onOpenChange={(nextOpen) => {
             if (!nextOpen) setModelConfiguration(null)
           }}
@@ -8045,6 +8154,7 @@ export function ChannelMutateDrawer({
           upstreamModels={upstreamModelList}
           channelModels={currentModelsArray}
           initialSource={batchMapping.source}
+          substitutedModels={substitutionMap}
           onOpenChange={(nextOpen) => {
             if (!nextOpen) setBatchMapping(null)
           }}

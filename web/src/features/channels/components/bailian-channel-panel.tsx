@@ -161,7 +161,7 @@ function StatItem(props: StatItemProps) {
               type='button'
               variant='ghost'
               size='icon-xs'
-              className='text-muted-foreground -my-1 size-5 shrink-0 p-0'
+              className='text-muted-foreground -my-1 size-(--ds-icon-sm) shrink-0 p-0'
               aria-label={t('About {{label}}', { label: props.label })}
             >
               <Info className='size-4' aria-hidden='true' />

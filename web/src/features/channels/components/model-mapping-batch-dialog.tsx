@@ -83,6 +83,7 @@ type ModelMappingBatchDialogProps = {
   upstreamModels?: string[]
   channelModels: string[]
   initialSource?: ModelMappingBatchSource
+  substitutedModels?: Record<string, string>
   onApply: (result: ModelMappingBatchResult) => void
 }
 
@@ -252,7 +253,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
               >
                 <TabsTrigger
                   value='upstream'
-                  className='h-auto min-h-8 whitespace-normal'
+                  className='h-auto min-h-(--ds-control-sm) whitespace-normal'
                 >
                   <span>
                     {t('Upstream model list')} ({upstreamModels.length})
@@ -260,7 +261,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
                 </TabsTrigger>
                 <TabsTrigger
                   value='channel'
-                  className='h-auto min-h-8 whitespace-normal'
+                  className='h-auto min-h-(--ds-control-sm) whitespace-normal'
                 >
                   <span>
                     {t('Channel models')} ({props.channelModels.length})
@@ -276,6 +277,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
             existingModels={candidates}
             onChange={setSelected}
             showChanges={false}
+            substitutedModels={props.substitutedModels}
             summaryText={
               source === 'channel'
                 ? t('Current models: {{count}}', { count: candidates.length })

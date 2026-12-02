@@ -29,10 +29,18 @@ describe('normalizeModelList', () => {
     { label: '空数组', input: [], expected: [] },
     { label: '基本去重', input: ['a', 'b', 'a'], expected: ['a', 'b'] },
     { label: '前后空格被 trim', input: ['  a  ', 'b'], expected: ['a', 'b'] },
-    { label: '空白项被丢弃', input: ['a', '', '   ', 'b'], expected: ['a', 'b'] },
+    {
+      label: '空白项被丢弃',
+      input: ['a', '', '   ', 'b'],
+      expected: ['a', 'b'],
+    },
     { label: '数字转字符串', input: [1, 2], expected: ['1', '2'] },
     { label: '0 转字符串保留', input: [0], expected: ['0'] },
-    { label: 'null/undefined 被丢弃', input: [null, undefined, 'a'], expected: ['a'] },
+    {
+      label: 'null/undefined 被丢弃',
+      input: [null, undefined, 'a'],
+      expected: ['a'],
+    },
     { label: 'false 被丢弃', input: [false, 'a'], expected: ['a'] },
     { label: 'trim 后重复被合并', input: ['a', ' a '], expected: ['a'] },
   ])('$label', ({ input, expected }) => {

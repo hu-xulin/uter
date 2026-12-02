@@ -77,7 +77,11 @@ describe('normalizeOllamaModels', () => {
       input: [
         {
           id: 'gemma',
-          metadata: { size: 2048, digest: 'sha256:abc', modified_at: '2026-01-01' },
+          metadata: {
+            size: 2048,
+            digest: 'sha256:abc',
+            modified_at: '2026-01-01',
+          },
         },
       ],
       expected: [

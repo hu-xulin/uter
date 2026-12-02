@@ -51,9 +51,9 @@ describe('editing Uter.api shows catalog prices for newly selected models', () =
     expect(contract).not.toMatch(/isUterApiTarget && !isEditing/)
     // 预览节点必须真正进入获取价格区块，而不是算了却被丢弃。
     const section = source.slice(source.indexOf('const pricingFetchSection'))
-    expect(section.slice(0, section.indexOf('const autoUpdateSection'))).toContain(
-      '{uterApiPreview}'
-    )
+    expect(
+      section.slice(0, section.indexOf('const autoUpdateSection'))
+    ).toContain('{uterApiPreview}')
   })
 
   it('passes the current form selection to the edit-mode catalog preview', () => {

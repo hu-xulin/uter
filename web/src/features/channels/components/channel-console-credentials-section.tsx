@@ -221,7 +221,9 @@ export function ChannelConsoleCredentialsSection(props: Props) {
                       }
                       className='pr-10'
                       {...field}
-                      value={hasStored ? STORED_PASSWORD_MASK : field.value ?? ''}
+                      value={
+                        hasStored ? STORED_PASSWORD_MASK : (field.value ?? '')
+                      }
                       onFocus={() => {
                         if (props.hasStoredPassword && !field.value) {
                           setPasswordEditing(true)

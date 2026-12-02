@@ -482,9 +482,7 @@ test('百炼自动拉价 key 随模型集合变化，顺序无关', async () => 
   expect(grown).not.toBe(small)
 
   // Order and duplicates must not create a new key (no needless re-apply).
-  expect(
-    bailianAutoPriceKey(42, ['model-b', 'model-a', 'model-b'])
-  ).toBe(small)
+  expect(bailianAutoPriceKey(42, ['model-b', 'model-a', 'model-b'])).toBe(small)
   // A different channel never shares the key.
   expect(bailianAutoPriceKey(43, ['model-a', 'model-b'])).not.toBe(small)
 })

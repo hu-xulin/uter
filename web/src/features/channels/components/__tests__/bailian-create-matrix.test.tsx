@@ -16,7 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -92,14 +98,18 @@ async function createDraft(user: ReturnType<typeof userEvent.setup>) {
 // ── 百炼名称输入框：输入空间矩阵 ─────────────────────────────────
 type NameCase = {
   label: string
-  apply: (el: HTMLElement, user: ReturnType<typeof userEvent.setup>) => void | Promise<void>
+  apply: (
+    el: HTMLElement,
+    user: ReturnType<typeof userEvent.setup>
+  ) => void | Promise<void>
   expected: string
 }
 
 const nameCases: NameCase[] = [
   {
     label: 'autofill 一次性写入历史名称',
-    apply: (el) => void fireEvent.change(el, { target: { value: 'Claude-Basic' } }),
+    apply: (el) =>
+      void fireEvent.change(el, { target: { value: 'Claude-Basic' } }),
     expected: 'Claude-Basic',
   },
   {
@@ -112,12 +122,14 @@ const nameCases: NameCase[] = [
   },
   {
     label: '前后空格被保留到 payload（草稿层不 trim）',
-    apply: (el) => void fireEvent.change(el, { target: { value: '  Padded  ' } }),
+    apply: (el) =>
+      void fireEvent.change(el, { target: { value: '  Padded  ' } }),
     expected: '  Padded  ',
   },
   {
     label: '特殊字符原样提交',
-    apply: (el) => void fireEvent.change(el, { target: { value: '通义/千问 · Pro' } }),
+    apply: (el) =>
+      void fireEvent.change(el, { target: { value: '通义/千问 · Pro' } }),
     expected: '通义/千问 · Pro',
   },
 ]
@@ -137,7 +149,9 @@ test.each(nameCases)('百炼名称矩阵：$label', async ({ apply, expected }) 
     })
   )
   fireEvent.change(
-    await screen.findByPlaceholderText('Enter one key per line for batch creation'),
+    await screen.findByPlaceholderText(
+      'Enter one key per line for batch creation'
+    ),
     { target: { value: 'sk-bailian-a' } }
   )
   const payload = await createDraft(user)
@@ -154,13 +168,25 @@ type KeyCase = {
 
 const keyCases: KeyCase[] = [
   { label: '单密钥', value: 'sk-one', expected: 'sk-one' },
-  { label: '多行密钥逐行保留', value: 'sk-a\nsk-b\nsk-c', expected: 'sk-a\nsk-b\nsk-c' },
+  {
+    label: '多行密钥逐行保留',
+    value: 'sk-a\nsk-b\nsk-c',
+    expected: 'sk-a\nsk-b\nsk-c',
+  },
   // The draft payload preserves the raw textarea value; the backend trims and
   // drops blank lines when it splits keys, so the front-end must not silently
   // rewrite what the operator typed.
-  { label: '尾部换行原样提交由后端清洗', value: 'sk-a\nsk-b\n', expected: 'sk-a\nsk-b\n' },
+  {
+    label: '尾部换行原样提交由后端清洗',
+    value: 'sk-a\nsk-b\n',
+    expected: 'sk-a\nsk-b\n',
+  },
   { label: 'autofill 单值', value: 'sk-autofilled', expected: 'sk-autofilled' },
-  { label: '密钥含空格原样提交', value: '  sk-padded  ', expected: '  sk-padded  ' },
+  {
+    label: '密钥含空格原样提交',
+    value: '  sk-padded  ',
+    expected: '  sk-padded  ',
+  },
 ]
 
 test.each(keyCases)('百炼密钥矩阵：$label', async ({ value, expected }) => {
@@ -175,7 +201,9 @@ test.each(keyCases)('百炼密钥矩阵：$label', async ({ value, expected }) =
     })
   )
   fireEvent.change(
-    await screen.findByPlaceholderText('Enter one key per line for batch creation'),
+    await screen.findByPlaceholderText(
+      'Enter one key per line for batch creation'
+    ),
     { target: { value } }
   )
   const payload = await createDraft(user)
