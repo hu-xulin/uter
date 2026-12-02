@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9 个渠道与 Excel 配置一致性验证报告 · 2026-12-02</title>
+<style>
+  :root{--bg:#f7f8fa;--card:#fff;--ink:#1a1d24;--sub:#5b6472;--line:#e4e7ec;--ok:#0a7d43;--okbg:#e8f6ee;--warn:#a15c00;--warnbg:#fff5e2;--err:#b42318;--errbg:#fee4e2;--brand:#4c35d6}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+  .wrap{max-width:1120px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:30px 0 12px;padding-left:10px;border-left:4px solid var(--brand)}
+  .meta{color:var(--sub);font-size:13px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:#f2f4f8;font-weight:600}
+  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap}.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.err{background:var(--errbg);color:var(--err)}
+  code{background:#f0f2f6;padding:1px 6px;border-radius:4px;font-size:12px;color:#b1285b}.kv{font-size:13px;color:var(--sub)}.lead{font-size:14px}
+  .big{font-size:15px;font-weight:600}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  ul{margin:8px 0 8px 20px;padding:0}li{margin:5px 0}.note{background:#f4f6fb;border-left:3px solid var(--brand);padding:10px 14px;font-size:13px;margin:10px 0}
+  .failrow{background:#fff8f7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>9 个渠道与 Excel 配置一致性验证报告</h1>
+  <div class="meta">
+    核验时间：2026-12-02 11:15–11:20（GMT+8） · 期望值来源：<code>/Users/lincolnhu/Desktop/大模型渠道配置信息.xlsx</code>（Sheet1，A1:O14）<br>
+    实际值来源：运行实例 <code>uter-bin</code>（PID 73230，监听 3000）持有的 <code>/Users/lincolnhu/uter/one-api.db</code>，以只读模式 <code>file:...?mode=ro</code> 查询<br>
+    初验结论：8 / 9 一致，1 个差异（1402 API Key） · <b>修复后终验结论：<span class="tag ok">9 / 9 全部一致</span></b>（见第 8 节）
+  </div>
+
+  <h2>1. 核验结论</h2>
+  <div class="card lead">
+    对 Excel 中 9 个逻辑渠道的 <b>13 项可核对参数</b>（名称、类型、用户组、状态、API Key 集合、价格基准、定价规则、规则值、自动更新开关、模型列表模式、官方价格间隔、渠道价格间隔）逐项比对真实数据库：
+    <b>8 个渠道全部通过</b>；<b>1 个渠道（1402「优特-精选」）API Key 集合不符</b>——缺少 Excel 中第 1 个 Key，多出 1 个属于「优特-百炼」的 Key，且该多余 Key 已被上游以 <code>401 Invalid token</code> 自动禁用。
+    其余参数（含 3 处特殊口径：优特-精选的渠道价/折扣加点、优特-百炼的手动模型选择）均与 Excel 一致。
+    <div class="note">本次为<b>只读核验</b>，未修改 Excel、数据库或任何系统配置。</div>
+  </div>
+
+  <h2>2. 逐渠道核对总表</h2>
+  <div class="card">
+    <table>
+      <tr><th>ID</th><th>渠道名称</th><th>类型</th><th>API Key 集合</th><th>价格基准 / 规则 / 值</th><th>自动更新 / 模型模式 / 间隔</th><th>结论</th></tr>
+      <tr><td>1391</td><td>Claude-Basic</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1393</td><td>Claude-Pro</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1397</td><td>Claude-Max</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.5</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1398</td><td>Claude-Ultra</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.6</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1399</td><td>GPT-Pro</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.2</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1400</td><td>GPT-Max</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1401</td><td>GPT-Ultra</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr class="failrow"><td>1402</td><td>优特-精选</td><td>65 Uter Route</td><td class="mono"><span class="tag err">2/3 一致</span></td><td class="mono">channel / discount_plus / 0.1</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag err">差异</span></td></tr>
+      <tr><td>1403</td><td>优特-百炼</td><td>17 阿里百炼</td><td class="mono">3/3 一致</td><td class="mono">official / multiply / 0.8</td><td class="mono">启用 / manual / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+    </table>
+    <div class="kv">全部 9 个渠道均为 <code>group=default</code>、<code>status=1</code>（启用），无重名渠道，无范围外同名渠道。Excel 的「渠道ID」列为空，故按名称匹配，未核对 ID。</div>
+  </div>
+
+  <h2>3. 差异详情：1402「优特-精选」API Key 集合</h2>
+  <div class="card">
+    <table>
+      <tr><th>位置</th><th>Excel 期望（脱敏）</th><th>数据库实际（脱敏）</th><th>判定</th></tr>
+      <tr><td>Key 1</td><td class="mono">sk-2iYjgS7HD…fxzk</td><td class="mono">sk-pW5yfcFcM…HLtO</td><td><span class="tag err">缺失</span></td></tr>
+      <tr><td>Key 2</td><td class="mono">sk-pW5yfcFcM…HLtO</td><td class="mono">sk-WOjbX2IYy…yr1o</td><td><span class="tag ok">存在（位置偏移）</span></td></tr>
+      <tr><td>Key 3</td><td class="mono">sk-WOjbX2IYy…yr1o</td><td class="mono">sk-ws-H.XDLR…cE0A</td><td><span class="tag err">多余</span></td></tr>
+    </table>
+    <p class="big">集合差异（按集合比对，与顺序无关）：</p>
+    <ul>
+      <li><b>缺失：</b>Excel 第 9 行 F 列的 <code>sk-2iYjgS7HD…fxzk</code> 未配置到该渠道。</li>
+      <li><b>多余：</b><code>sk-ws-H.XDLR…cE0A</code> 实际是 Excel 第 12 行「优特-百炼」的第 1 个 Key，被误加入「优特-精选」（<code>https://dreamrouter.ai</code> 上游）。</li>
+      <li><b>运行影响：</b>系统已将该多余 Key 自动禁用：<code>multi_key_status_list={"2":3}</code>，原因 <code>status_code=401, Invalid token</code>，禁用时间 <code>1796172335</code>。索引为 0 基，对应第 3 个 Key，与多余 Key 吻合。当前渠道 3 个 Key 中 2 个可用、1 个被禁用，轮询模式仍在运行。</li>
+    </ul>
+    <div class="note">排查提示：多余 Key 与「优特-百炼」Key 1 完全相同，符合跨渠道误粘贴特征；缺失 Key 疑为被该次粘贴覆盖。</div>
+  </div>
+
+  <h2>4. Excel 字段与系统字段映射</h2>
+  <div class="card">
+    <table>
+      <tr><th>Excel 列</th><th>期望值写法</th><th>系统实际字段</th><th>核对结果</th></tr>
+      <tr><td>A 渠道种类</td><td>Uter.api / Uter&nbsp;&nbsp;Route / 阿里百炼</td><td><code>channels.type</code> = 64 / 65 / 17</td><td>9/9 一致</td></tr>
+      <tr><td>C 用户组</td><td>default</td><td><code>channels.group</code></td><td>9/9 一致</td></tr>
+      <tr><td>D 名称</td><td>渠道名称</td><td><code>channels.name</code></td><td>9/9 一致</td></tr>
+      <tr><td>F API密钥</td><td>1～3 个 Key（多行）</td><td><code>channels.key</code>（换行分隔多 Key）</td><td>8/9 一致，1402 不符</td></tr>
+      <tr><td>I 价格基准</td><td>官方价格 / 渠道价格</td><td><code>settings.batch_pricing_config.basis</code> = official / channel</td><td>9/9 一致</td></tr>
+      <tr><td>J 定价规则</td><td>固定倍率 / 折扣加点</td><td><code>settings.batch_pricing_config.mode</code> = multiply / discount_plus</td><td>9/9 一致</td></tr>
+      <tr><td>K 值</td><td>0.2 / 0.3 / 0.4 / 0.5 / 0.6 / 0.8 / 0.1（纯小数）</td><td><code>settings.batch_pricing_config.value</code>（字符串小数）</td><td>9/9 一致</td></tr>
+      <tr><td>L 自动更新</td><td>启用</td><td><code>options.ChannelPricingSchedule.channels[id].enabled</code> = true</td><td>9/9 一致</td></tr>
+      <tr><td>M 大模型数量</td><td>跟上游渠道保持一致 / 跟手动选择保持一致</td><td><code>model_list_mode</code> = upstream / manual</td><td>9/9 一致（仅 1403 为 manual）</td></tr>
+      <tr><td>N / O 间隔</td><td>10 / 10（分钟）</td><td><code>official_sync_interval_minutes</code> / <code>channel_sync_interval_minutes</code></td><td>9/9 一致</td></tr>
+      <tr><td>B 渠道ID</td><td>全部为空</td><td>—</td><td>无可核对期望值</td></tr>
+      <tr><td>E 分组、G/H 描述</td><td>如「Claude Code · 经济（不稳定）」「跟官网比较」</td><td>数据库中未检索到对应持久化字段</td><td>属描述性标签，非系统参数</td></tr>
+    </table>
+    <div class="kv">映射依据：前端 <code>web/src/features/channels/components/channel-pricing-schedule-section.tsx</code> 中「Enabled / Model sync / Official price interval / Channel price interval」控件，及 <code>api.ts</code> 中 <code>basis / mode / model_list_mode</code> 类型定义。</div>
+  </div>
+
+  <h2>5. 附带观察（非 Excel 参数，仅供参考）</h2>
+  <div class="card">
+    <ul>
+      <li><b>规则已实际生效：</b>抽样 <code>channel_model_pricing</code> 可见规则落库痕迹——1391 <code>claude-haiku-4-5</code> 的 <code>internal_pricing.note</code> 为「batch: official multiply 0.3000（base 1.0000 → 0.3000）」；1402 同模型为「batch: channel discount_plus 0.1000 (expression)」。说明规则不只是配置保存，已被定价管道应用。</li>
+      <li><b>1403 价格状态：</b><code>qwen-plus</code> 的 <code>pricing_status=needs_review</code>、<code>internal_pricing</code> 为空，原因「multiple output token prices」（官网价格表多档输出价）。这是价格解析状态，不影响本次参数一致性判定，但会影响该模型实际计费准确性，建议单独处理。</li>
+      <li><b>Base URL：</b>7 个 Uter.api 渠道均为 <code>https://xxapi.ai</code>，1402 为 <code>https://dreamrouter.ai</code>，1403 为阿里云百炼地址。Excel 未提供该列期望值，仅记录、不判定。</li>
+      <li><b>后台同步状态：</b><code>BailianChannelSyncState</code> 显示 1403 有 6 次失败、<code>BailianSyncStatus:1403</code> 为 <code>PARTIAL_SUCCESS</code>（failure_step=pricing_refresh，reason=no enabled API key），与上述价格状态相互印证。</li>
+    </ul>
+  </div>
+
+  <h2>6. 建议处置</h2>
+  <div class="card">
+    <ol>
+      <li><b>仅需修复一项：</b>将 1402「优特-精选」的第 3 个 Key（百炼 Key，已被 401 禁用）替换为 Excel 中缺失的 <code>sk-2iYjgS7HD…fxzk</code>，使 3 个 Key 与 Excel 完全一致。</li>
+      <li>替换后确认多 Key 禁用状态被清除、轮询恢复正常；其余 8 个渠道无需改动。</li>
+      <li>上述修复属于配置变更，<b>本次未执行</b>；如需代为修改，请先备份数据库并明确授权。</li>
+    </ol>
+  </div>
+
+  <h2>8. 修复记录（2026-12-02 11:24–11:29）</h2>
+  <div class="card lead">
+    经用户授权，<b>仅修复 1402「优特-精选」的第 3 个 Key</b>，替换为 Excel 中缺失的 <code>sk-2iYjgS7HD…fxzk</code>，并清除该索引遗留的 401 禁用状态。修复后 <b>9/9 渠道全部符合 Excel</b>。
+    <ul>
+      <li><b>备份：</b><code>/tmp/one-api.db.pre-keyfix-1402-20261202-112409</code>（SQLite 在线备份，55 MB）。</li>
+      <li><b>方式：</b>通过运行实例（端口 3000）管理 API 修改，避免内存渠道缓存覆盖；两步：① <code>PUT /api/channel/</code> 以 <code>key_mode=replace</code> 提交 3 个 Key；② <code>POST /api/channel/multi_key/manage</code> 的 <code>enable_key</code>（key_index=2）清除禁用状态。</li>
+      <li><b>为何需第二步：</b><code>Channel.Update()</code> 在 Key 数量不变时不会清除索引 2 的禁用状态，且更新请求会保留原 <code>ChannelInfo</code>；若不清除，新 Key 仍会被轮询跳过。</li>
+      <li><b>验证结果：</b>数据库 Key 集合与 Excel 3/3 一致；<code>multi_key_status_list={}</code>，禁用原因/时间字段已移除；名称/类型/用户组/状态/价格规则/自动更新/模型模式/间隔/BaseURL 全部未变；API 回读 <code>enabled_count=3, auto_disabled_count=0</code>，运行实例缓存已生效。</li>
+      <li><b>清理：</b>临时登录令牌文件已删除；备份文件保留以便回滚。</li>
+    </ul>
+  </div>
+
+  <h2>7. 核验证据</h2>
+  <div class="card">
+    <table>
+      <tr><th>项目</th><th>内容</th></tr>
+      <tr><td>数据库定位</td><td><code>lsof -p 73230</code> 显示进程持有 <code>/Users/lincolnhu/uter/one-api.db</code>（WAL 模式）；端口 3000 仅该进程监听</td></tr>
+      <tr><td>查询方式</td><td>SQLite 只读 URI <code>file:/Users/lincolnhu/uter/one-api.db?mode=ro</code>，未写入、未加锁冲突</td></tr>
+      <tr><td>读取表</td><td><code>channels</code>、<code>options[ChannelPricingSchedule]</code>、<code>channel_model_pricing</code>、<code>BailianSyncStatus</code></td></tr>
+      <tr><td>比对方法</td><td>Python 按 Excel 期望值逐渠道构造断言（名称、类型、group、status、Key 集合、basis、mode、value、enabled、model_list_mode、两个 interval），输出 PASS/FAIL 明细</td></tr>
+      <tr><td>比对结果</td><td>8 行 PASS；1402 FAIL（仅 <code>keys</code> 项），无重名渠道、无范围外同名渠道</td></tr>
+      <tr><td>文件改动</td><td>仅新增本报告；Excel 与数据库均未修改</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>
