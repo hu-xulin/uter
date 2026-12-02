@@ -59,12 +59,20 @@ var upstreamDimensionWeights = map[string]int{
 // in memory; it is decrypted from the task's secret envelope immediately before
 // a run and never persisted or logged.
 type UpstreamProbeConfig struct {
-	BaseURL  string
-	APIKey   string
-	Model    string
-	Protocol string
-	Depth    string
-	Timeout  time.Duration
+	BaseURL string
+	APIKey  string
+	// Model is the platform-side selling name (alias). It is used for the
+	// through-Uter billing leg, price classification and reports.
+	Model string
+	// UpstreamModel is the real model id accepted by the upstream. It is used
+	// only for direct upstream probes (chat/models) and falls back to Model
+	// when a channel has no alias mapping. The two names must stay distinct:
+	// sending the alias upstream yields 400/404, sending the real name through
+	// Uter yields "model not found".
+	UpstreamModel string
+	Protocol      string
+	Depth         string
+	Timeout       time.Duration
 	// UterBaseURL / UterToken enable the "through Uter" leg of billing
 	// reconciliation. Both empty means static-only reconciliation.
 	UterBaseURL string

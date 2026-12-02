@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -19,9 +20,47 @@ type ResolvedUpstreamEndpoint struct {
 	Models       []string
 	ChannelName  string
 	ChannelGroup string
+	// ModelMapping maps a platform selling name (alias) to the real model id
+	// accepted by the upstream. Direct probes must use the mapped name; the
+	// through-Uter leg keeps the alias. Empty for channels without aliases.
+	ModelMapping map[string]string
 	// FromChannel reports whether the live channel supplied the target. When
 	// false the caller should reuse the task's encrypted snapshot.
 	FromChannel bool
+}
+
+// parseChannelModelMapping decodes a channel's model_mapping JSON into an
+// alias -> upstream model id table. Malformed or non-object JSON yields an
+// empty table so monitoring fails closed to the alias behaviour rather than
+// sending an arbitrary model name upstream.
+func parseChannelModelMapping(raw string) map[string]string {
+	mapping := map[string]string{}
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "{}" {
+		return mapping
+	}
+	var parsed map[string]string
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		return mapping
+	}
+	for alias, real := range parsed {
+		alias = strings.TrimSpace(alias)
+		real = strings.TrimSpace(real)
+		if alias != "" && real != "" {
+			mapping[alias] = real
+		}
+	}
+	return mapping
+}
+
+// upstreamModelName resolves the model id a direct upstream probe must send.
+// It never widens an explicit mapping and falls back to the alias when none
+// exists, preserving legacy channels where alias == upstream model id.
+func upstreamModelName(mapping map[string]string, model string) string {
+	if real, ok := mapping[strings.TrimSpace(model)]; ok && real != "" {
+		return real
+	}
+	return model
 }
 
 // selectUpstreamKey picks a key by index, falling back to the first key for
@@ -64,6 +103,7 @@ func ChannelEndpoint(channelID, keyIndex int) (*ResolvedUpstreamEndpoint, error)
 		Models:       channel.GetModels(),
 		ChannelName:  channel.Name,
 		ChannelGroup: channel.Group,
+		ModelMapping: parseChannelModelMapping(channel.GetModelMapping()),
 		FromChannel:  true,
 	}, nil
 }
@@ -361,31 +401,47 @@ func upstreamInjectionLeaked(content string) bool {
 	return false
 }
 
+// nonChatModelMarkers identifies models that serve task/embedding endpoints
+// instead of plain chat/completions. Kept in one place so the alias name and
+// the mapped upstream name (e.g. sf-bge-m3 / BAAI/bge-m3) are judged alike.
+var nonChatModelMarkers = []string{
+	"image", "audio", "asr", "tts", "video", "seedance", "wan2", "wan3",
+	"embed", "bge", "rerank",
+}
+
 // isNonChatModelRejection reports whether an upstream rejection means the
 // model simply does not serve plain chat/completions, rather than a real
-// outage. 404 and a 400 InvalidParameter about the message content shape are
-// definitive; a bare 400 is additionally gated on the model name so genuine
-// parameter errors on chat models stay hard failures.
+// outage. A 400 InvalidParameter about the message content shape is definitive;
+// a bare 400 is additionally gated on the model name so genuine parameter
+// errors on chat models stay hard failures.
+//
+// A 404 is NOT automatically a non-chat model: providers also use 404 for a
+// wrong model id (Groq: "The model does not exist") and for a missing base URL
+// path. Treating those as non-chat silently skipped every chat probe and made
+// a broken channel look "partially healthy" (score 51) instead of failed.
+// Only an explicit endpoint/path rejection (or a known non-chat model name)
+// qualifies; model-not-found stays a hard failure so a broken alias mapping
+// is surfaced instead of hidden.
 func isNonChatModelRejection(model string, status int, errText string) bool {
-	if status == http.StatusNotFound {
-		return true
-	}
-	if status != http.StatusBadRequest {
-		return false
-	}
 	lower := strings.ToLower(errText)
-	if strings.Contains(lower, "invalidparameter") ||
-		strings.Contains(lower, "input should be a valid list") ||
-		strings.Contains(lower, "input.messages") {
-		return true
-	}
 	loweredModel := strings.ToLower(model)
-	for _, marker := range []string{"image", "audio", "asr", "tts", "video", "seedance", "wan2", "wan3"} {
+	for _, marker := range nonChatModelMarkers {
 		if strings.Contains(loweredModel, marker) {
 			return true
 		}
 	}
-	return false
+	if status == http.StatusNotFound {
+		return strings.Contains(lower, "unknown request url") ||
+			strings.Contains(lower, "no endpoint") ||
+			strings.Contains(lower, "endpoint not found") ||
+			strings.Contains(lower, "not found: post /v1/chat/completions")
+	}
+	if status != http.StatusBadRequest {
+		return false
+	}
+	return strings.Contains(lower, "invalidparameter") ||
+		strings.Contains(lower, "input should be a valid list") ||
+		strings.Contains(lower, "input.messages")
 }
 
 // UpstreamRunSummary is persisted into the system task result payload.

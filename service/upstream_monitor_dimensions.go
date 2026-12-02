@@ -33,7 +33,7 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 	// Dimensions 1/2: models endpoint, advertisement, connectivity.
 	modelIDs, modelsErr := upstreamFetchModels(ctx, cfg)
 	result.Metrics.ModelsEndpointOK = modelsErr == nil
-	result.Metrics.ModelAdvertised = upstreamModelAdvertised(modelIDs, cfg.Model)
+	result.Metrics.ModelAdvertised = upstreamModelAdvertised(modelIDs, probeUpstreamModel(cfg))
 	addProbe(result, "availability.models", "模型列表可达", modelsErr == nil,
 		upstreamAvailabilityDetail(modelsErr, len(modelIDs)))
 	if modelsErr != nil {
@@ -49,7 +49,11 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 	// Minimal chat feeds dimensions 1/3/4/5/6.
 	chat, chatErr := upstreamChat(ctx, cfg, upstreamProbePromptChat, probeMax, true)
 	if chatErr != nil {
-		if chat != nil && isNonChatModelRejection(cfg.Model, chat.HTTPStatus, chatErr.Error()) {
+		// An alias and its mapped upstream id may each carry a different
+		// non-chat marker (sf-bge-m3 -> BAAI/bge-m3), so judge both names.
+		if chat != nil && (isNonChatModelRejection(cfg.Model, chat.HTTPStatus, chatErr.Error()) ||
+			(probeUpstreamModel(cfg) != cfg.Model &&
+				isNonChatModelRejection(probeUpstreamModel(cfg), chat.HTTPStatus, chatErr.Error()))) {
 			handleNonChatModel(ctx, cfg, result, chat)
 			return result
 		}
@@ -134,6 +138,15 @@ func handleNonChatModel(ctx context.Context, cfg UpstreamProbeConfig, result *Up
 		addSkippedDimension(result, key, dimensionLabel(key), "model does not serve chat/completions")
 	}
 	scoreAndFinalize(result)
+	// A reachable non-chat model (embedding/image/video/audio) is a healthy
+	// channel capability, not an outage. Chat dimensions are legitimately
+	// skipped, so the weighted score lands near 51 and would otherwise be
+	// labelled fail, turning the whole channel red. With no hard gate and a
+	// reachable model list the honest verdict is marginal (partially covered).
+	if len(result.HardGates) == 0 && result.Metrics.ModelsEndpointOK &&
+		result.Verdict == UpstreamVerdictFail {
+		result.Verdict = UpstreamVerdictMarginal
+	}
 }
 
 func scoreUnreachableDimensions(result *UpstreamMonitorResult) {

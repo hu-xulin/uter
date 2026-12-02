@@ -127,6 +127,17 @@ type upstreamMsg struct {
 	Content string `json:"content"`
 }
 
+// probeUpstreamModel returns the model id a direct upstream probe must send.
+// Channels with an alias mapping (e.g. sf-qwen3-8b -> Qwen/Qwen3-8B) would be
+// rejected by the provider with 400/404 if the selling alias were sent. The
+// through-Uter leg keeps cfg.Model and never uses this helper.
+func probeUpstreamModel(cfg UpstreamProbeConfig) string {
+	if strings.TrimSpace(cfg.UpstreamModel) != "" {
+		return cfg.UpstreamModel
+	}
+	return cfg.Model
+}
+
 // upstreamChat performs one chat completion against the upstream and returns
 // normalized timing/usage data. It deliberately uses the general HTTP client
 // (not the SSRF-protected one): these endpoints are operator-registered testing
@@ -148,12 +159,13 @@ func upstreamChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string, m
 
 	msg := upstreamMsg{Role: "user", Content: prompt}
 	var reqBody any
+	probeModel := probeUpstreamModel(cfg)
 	if cfg.Protocol == UpstreamProtocolAnthropic {
-		body := anthropicChatRequest{Model: cfg.Model, Messages: []upstreamMsg{msg}, MaxTokens: maxTokens, Temperature: 0}
+		body := anthropicChatRequest{Model: probeModel, Messages: []upstreamMsg{msg}, MaxTokens: maxTokens, Temperature: 0}
 		body.Stream = stream
 		reqBody = body
 	} else {
-		body := openAIChatRequest{Model: cfg.Model, Messages: []upstreamMsg{msg}, MaxTokens: maxTokens, Temperature: 0}
+		body := openAIChatRequest{Model: probeModel, Messages: []upstreamMsg{msg}, MaxTokens: maxTokens, Temperature: 0}
 		body.Stream = stream
 		if stream {
 			body.StreamOpts = &struct {

@@ -112,6 +112,10 @@ func RunAndPersistUpstreamMonitor(ctx context.Context, task *model.UpstreamMonit
 			defer func() { <-sem }()
 			cfg := baseCfg
 			cfg.Model = name
+			// Direct probes must use the upstream model id; the through-Uter
+			// billing leg keeps the platform alias. Legacy channels without a
+			// mapping fall back to the alias unchanged.
+			cfg.UpstreamModel = upstreamModelName(endpoint.ModelMapping, name)
 			probes[index] = modelProbe{model: name, result: RunUpstreamMonitor(ctx, cfg)}
 		}(i, modelName)
 	}

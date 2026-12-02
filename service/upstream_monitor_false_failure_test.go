@@ -34,7 +34,12 @@ import (
 // HTTP 400 InvalidParameter（content 必须是多模态数组），不是 404。旧逻辑
 // 只跳过 404，导致这些模型被判硬失败并把整个渠道拖成 fail。
 func TestNonChatModelRejection(t *testing.T) {
-	assert.True(t, isNonChatModelRejection("m", http.StatusNotFound, ""))
+	// 裸 404 不再无条件当作「非 chat 模型」：模型名错误也会返回 404，
+	// 必须作为硬失败暴露（2026-12-02 Groq 误判根因）。
+	assert.False(t, isNonChatModelRejection("groq-gpt-oss-120b", http.StatusNotFound,
+		`upstream returned HTTP 404: {"error":{"message":"The model does not exist"}}`))
+	assert.True(t, isNonChatModelRejection("m", http.StatusNotFound,
+		`upstream returned HTTP 404: {"error":{"message":"Unknown request URL: POST /v1/chat/completions"}}`))
 	assert.True(t, isNonChatModelRejection("m", http.StatusBadRequest,
 		`upstream returned HTTP 400: {"code":"InvalidParameter","message":"Input should be a valid list: input.messages.0.content"}`))
 	assert.True(t, isNonChatModelRejection("qwen-audio-3.0-asr-flash", http.StatusBadRequest,
