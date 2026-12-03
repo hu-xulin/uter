@@ -124,6 +124,7 @@ function renderPanel(
     showSchedule?: boolean
     configureOnly?: boolean
     baseUrl?: string
+    selectedModels?: string[]
   } = {}
 ) {
   const client = new QueryClient({
@@ -136,6 +137,7 @@ function renderPanel(
         baseUrl={options.baseUrl ?? 'https://example.com'}
         showSchedule={options.showSchedule}
         configureOnly={options.configureOnly}
+        selectedModels={options.selectedModels}
       />
     </QueryClientProvider>
   )
@@ -354,6 +356,80 @@ test('batch pricing preview keeps every table header sticky in the scroll contai
   for (const header of headers) {
     expect(header).toHaveClass('sticky', 'top-0', 'bg-muted')
   }
+})
+
+test('batch pricing preview only lists selected models and pins pending ones first', async () => {
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        basis: 'official',
+        mode: 'multiply',
+        value: 0.8,
+        dry_run: true,
+        updated: 159,
+        items: [
+          {
+            model_name: 'not-selected',
+            mode: 'per_1m_token',
+            input_per_million_usd: 1,
+          },
+          {
+            model_name: 'qwen-image-3.0',
+            mode: 'per_image',
+            input_per_million_usd: 0.03,
+          },
+          {
+            model_name: 'qwen-plus',
+            mode: 'per_1m_token',
+            input_per_million_usd: 0.5,
+          },
+          {
+            model_name: 'qwen-image-3.0-pro',
+            mode: 'per_image',
+            input_per_million_usd: 0.03,
+            dimension_margins: [
+              { dimension: 'image', issue: 'purchase_missing' },
+            ],
+          },
+        ],
+        skipped: [
+          { model_name: 'not-selected', reason: 'some directory-only reason' },
+        ],
+      },
+    },
+  })
+
+  renderPanel({
+    configureOnly: true,
+    selectedModels: [
+      'qwen-image-3.0',
+      'qwen-plus',
+      'qwen-image-3.0-pro',
+    ],
+  })
+  const previewButton = await screen.findByRole('button', { name: 'Preview' })
+  await waitFor(() => expect(previewButton).toBeEnabled())
+  await previewButton.click()
+
+  const rows = await waitFor(() => {
+    const found = screen
+      .getAllByRole('row')
+      .filter((row) => row.querySelectorAll('td').length > 0)
+    expect(found).toHaveLength(3)
+    return found
+  })
+  const names = rows.map((row) => row.querySelector('td')?.textContent ?? '')
+  expect(names.some((name) => name.includes('qwen-image-3.0-pro'))).toBe(true)
+  expect(names.some((name) => name.includes('qwen-image-3.0') && !name.includes('pro'))).toBe(true)
+  expect(names.some((name) => name.includes('qwen-plus'))).toBe(true)
+  expect(names.some((name) => name.includes('not-selected'))).toBe(false)
+  expect(screen.getByText('3 models')).toBeVisible()
+  expect(screen.queryByText('159 models')).not.toBeInTheDocument()
+  expect(screen.queryByText(/skipped/i)).not.toBeInTheDocument()
+  expect(names[0]).toContain('qwen-image-3.0-pro')
+  expect(names[1]).toContain('qwen-image-3.0')
+  expect(screen.getByText('Purchase price missing')).toBeVisible()
 })
 
 test('batch pricing preview shows the scaled expression for expression-priced models', async () => {

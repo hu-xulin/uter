@@ -258,6 +258,40 @@ export function selectPricingRowsForReadiness(
   return preferPreview && previewRows.length > 0 ? previewRows : savedRows
 }
 
+/**
+ * 批量定价预览只展示渠道真正选择的模型。草稿同步会把整份上游目录写进
+ * 价格表，直接渲染 preview.items 会把 27 个已选模型淹没在 159 条目录行里
+ * （截图所见）。重定向别名与上游原名共用计费身份，因此两边都要能匹配。
+ *
+ * 待配置价格（毛利异常或缺采购价）的行排在最前面，让操作员一打开预览
+ * 就先看到阻断发布的项目。没有传已选模型时保持原样，避免草稿尚未确定
+ * 模型范围时误隐藏全部预览。
+ */
+export function selectPreviewItemsForSelectedModels<
+  T extends {
+    model_name: string
+    dimension_margins?: Array<{ issue?: string }>
+    protection_state?: string
+  },
+>(items: T[], selectedModels: string[] | undefined, modelMapping?: string): T[] {
+  const selected = (selectedModels ?? [])
+    .map((name) => name.trim())
+    .filter(Boolean)
+  if (selected.length === 0) return items
+  const mapping = parseReadinessMapping(modelMapping)
+  const identities = new Set(selected.map((name) => billingIdentity(name, mapping)))
+  const visible = items.filter((item) =>
+    identities.has(billingIdentity(item.model_name, mapping))
+  )
+  const needsAttention = (item: T): boolean =>
+    item.protection_state === 'blocked' ||
+    Boolean(item.dimension_margins?.some((margin) => Boolean(margin.issue)))
+  return [
+    ...visible.filter(needsAttention),
+    ...visible.filter((item) => !needsAttention(item)),
+  ]
+}
+
 export function summarizeSelectedPricingReadiness(
   records: ChannelModelPricingRecord[],
   selectedModels: string[],

@@ -7614,6 +7614,11 @@ export function ChannelMutateDrawer({
               ? reviewModels
               : parseModelsString(reviewModels || '')
           }
+          selectedModels={
+            Array.isArray(reviewModels)
+              ? reviewModels
+              : parseModelsString(reviewModels || '')
+          }
         />
       </div>
     )
@@ -7641,6 +7646,11 @@ export function ChannelMutateDrawer({
           modelMapping={reviewMapping}
           onConfigSnapshot={handlePricingConfigSnapshot}
           publishedModels={
+            Array.isArray(reviewModels)
+              ? reviewModels
+              : parseModelsString(reviewModels || '')
+          }
+          selectedModels={
             Array.isArray(reviewModels)
               ? reviewModels
               : parseModelsString(reviewModels || '')

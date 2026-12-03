@@ -63,6 +63,7 @@ import {
   type UpstreamInvoiceImportResult,
 } from '../api'
 import { invalidatePricingQueries } from '../lib/channel-actions'
+import { selectPreviewItemsForSelectedModels } from '../lib/pricing-readiness'
 import { PRICING_MODES } from '../lib/pricing-schedule'
 import {
   isUterRouteBaseUrl,
@@ -152,6 +153,8 @@ type ChannelPricingPanelProps = {
   modelMapping?: string
   /** Models currently published by the channel, used to resolve active aliases. */
   publishedModels?: string[]
+  /** 用户在获取模型步骤勾选的模型；批量定价预览只展示这些模型。 */
+  selectedModels?: string[]
   /**
    * 面板把当前定价规则快照交给父级（渠道抽屉），供主保存一并落库。
    * 面板自身的 600ms 防抖自动保存仍然保留；这个回调解决的是"用户改完
@@ -352,6 +355,27 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   >('all')
   const [confirmZeroFixed, setConfirmZeroFixed] = useState(false)
   const [preview, setPreview] = useState<ChannelBatchPricingResult | null>(null)
+  // 预览表格只看当前渠道勾选的模型；草稿目录里的其余模型不应在这里刷屏。
+  // 待配置价格（毛利异常/缺采购价）排最前，避免阻断项藏在长列表里。
+  const previewItems = useMemo(
+    () =>
+      selectPreviewItemsForSelectedModels(
+        preview?.items ?? [],
+        props.selectedModels ?? props.publishedModels,
+        props.modelMapping
+      ),
+    [preview, props.selectedModels, props.publishedModels, props.modelMapping]
+  )
+  const previewSkipped = useMemo(() => {
+    const selected = (props.selectedModels ?? props.publishedModels ?? [])
+      .map((name) => name.trim())
+      .filter(Boolean)
+    if (selected.length === 0) return preview?.skipped ?? []
+    const selectedSet = new Set(selected)
+    return (preview?.skipped ?? []).filter((item) =>
+      selectedSet.has(item.model_name.trim())
+    )
+  }, [preview, props.selectedModels, props.publishedModels])
   const [invoiceText, setInvoiceText] = useState('')
   const [invoiceResult, setInvoiceResult] =
     useState<UpstreamInvoiceImportResult | null>(null)
@@ -1500,11 +1524,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
           <div className='bg-muted/20 space-y-2 rounded-md border px-3 py-2 text-sm'>
             <div className='flex flex-wrap items-center gap-2'>
               <Badge variant='secondary'>
-                {t('{{count}} models', { count: preview.updated })}
+                {t('{{count}} models', { count: previewItems.length })}
               </Badge>
-              {preview.skipped.length > 0 ? (
+              {previewSkipped.length > 0 ? (
                 <Badge variant='warning'>
-                  {t('{{count}} skipped', { count: preview.skipped.length })}
+                  {t('{{count}} skipped', { count: previewSkipped.length })}
                 </Badge>
               ) : null}
               {preview.blocked != null && preview.blocked > 0 ? (
@@ -1524,7 +1548,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                 {pricingModeLabel(preview.mode)} {preview.value}
               </span>
             </div>
-            {preview.items.length > 0 ? (
+            {previewItems.length > 0 ? (
               <div className='max-h-72 overflow-auto rounded border'>
                 <table className='w-full text-left text-xs'>
                   <thead>
@@ -1550,7 +1574,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {preview.items.map((item) => {
+                    {previewItems.map((item) => {
                       const parts: string[] = []
                       if (item.input_per_million_usd != null) {
                         parts.push(
@@ -1698,9 +1722,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                 </table>
               </div>
             ) : null}
-            {preview.skipped.length > 0 ? (
+            {previewSkipped.length > 0 ? (
               <ul className='text-muted-foreground max-h-48 space-y-0.5 overflow-y-auto'>
-                {preview.skipped.map((item) => (
+                {previewSkipped.map((item) => (
                   <li key={item.model_name}>
                     {item.model_name}: {item.reason}
                   </li>

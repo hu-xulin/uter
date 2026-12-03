@@ -24,6 +24,7 @@ import {
   PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
   filterModelsWithBillablePrice,
   modelPriceAnomalies,
+  selectPreviewItemsForSelectedModels,
   selectPricingRowsForReadiness,
   summarizeSelectedPricingReadiness,
 } from '../pricing-readiness'
@@ -558,4 +559,157 @@ test('a duplicate row without a channel quote removes that model from the count'
   )
 
   expect(summary.channelQuoteFetched).toBe(0)
+})
+
+// --- batch pricing preview scope -------------------------------------------
+
+interface PreviewItem {
+  model_name: string
+  protection_state?: string
+  dimension_margins?: Array<{ issue?: string; reason?: string }>
+}
+
+function previewItem(
+  modelName: string,
+  flags: Partial<Omit<PreviewItem, 'model_name'>> = {}
+): PreviewItem {
+  return { model_name: modelName, ...flags }
+}
+
+test.each([
+  ['undefined selection', undefined],
+  ['empty selection', []],
+  ['blank-only selection', ['  ', '']],
+])(
+  'batch preview keeps every item when the selection is %s',
+  (_label, selectedModels) => {
+    const items = [
+      previewItem('normal'),
+      previewItem('pending', { protection_state: 'blocked' }),
+    ]
+
+    expect(selectPreviewItemsForSelectedModels(items, selectedModels)).toBe(items)
+  }
+)
+
+test('batch preview only lists selected models and ignores blank selection names', () => {
+  const selected = previewItem('qwen-image-3.0')
+  const normal = previewItem('qwen-plus')
+  const unselected = previewItem('not-selected')
+  const items = [unselected, selected, normal]
+
+  const result = selectPreviewItemsForSelectedModels(items, [
+    '  qwen-image-3.0  ',
+    '',
+    'qwen-plus',
+  ])
+
+  expect(result.map((item) => item.model_name)).toEqual([
+    'qwen-image-3.0',
+    'qwen-plus',
+  ])
+})
+
+test.each([
+  [
+    'alias selected with upstream-keyed preview',
+    'upstream-model',
+    'alias-model',
+  ],
+  [
+    'upstream selected with alias-keyed preview',
+    'alias-model',
+    'upstream-model',
+  ],
+])(
+  'batch preview matches one billing identity when %s',
+  (_label, previewName, selectedName) => {
+    const item = previewItem(previewName)
+    const mapping = JSON.stringify({ 'alias-model': 'upstream-model' })
+
+    expect(
+      selectPreviewItemsForSelectedModels(
+        [item, previewItem('other-model')],
+        [selectedName],
+        mapping
+      )
+    ).toEqual([item])
+  }
+)
+
+test('batch preview falls back to exact names when mapping is malformed', () => {
+  const item = previewItem('alias-model')
+
+  expect(
+    selectPreviewItemsForSelectedModels(
+      [item],
+      ['upstream-model'],
+      '{not valid json'
+    )
+  ).toEqual([])
+})
+
+test.each([
+  ['blocked protection state', { protection_state: 'blocked' }],
+  [
+    'dimension margin issue',
+    { dimension_margins: [{ issue: 'Purchase price missing' }] },
+  ],
+])('batch preview pins an item marked by %s', (_label, flags) => {
+  const pending = previewItem('pending', flags)
+  const normal = previewItem('normal')
+
+  expect(
+    selectPreviewItemsForSelectedModels(
+      [normal, pending],
+      ['normal', 'pending']
+    )
+  ).toEqual([pending, normal])
+})
+
+test.each([
+  ['no attention flags', {}],
+  ['non-blocking protection state', { protection_state: 'allowed' }],
+  ['empty margin issue', { dimension_margins: [{ issue: '' }] }],
+  ['no margin issue', { dimension_margins: [{ reason: 'info' }] }],
+])('batch preview does not pin an item with %s', (_label, flags) => {
+  const normal = previewItem('normal', flags)
+  const pending = previewItem('pending', { protection_state: 'blocked' })
+
+  expect(
+    selectPreviewItemsForSelectedModels(
+      [normal, pending],
+      ['normal', 'pending']
+    )
+  ).toEqual([pending, normal])
+})
+
+test('batch preview keeps the relative order of pinned items and normal items', () => {
+  const firstPending = previewItem('first-pending', {
+    protection_state: 'blocked',
+  })
+  const secondPending = previewItem('second-pending', {
+    dimension_margins: [{ issue: 'Purchase price missing' }],
+  })
+  const thirdPending = previewItem('third-pending', {
+    dimension_margins: [{ reason: 'info' }, { issue: 'Margin too low' }],
+  })
+  const firstNormal = previewItem('first-normal')
+  const secondNormal = previewItem('second-normal')
+  const items = [
+    firstNormal,
+    secondPending,
+    secondNormal,
+    firstPending,
+    thirdPending,
+  ]
+  const selected = items.map((item) => item.model_name)
+
+  expect(selectPreviewItemsForSelectedModels(items, selected)).toEqual([
+    secondPending,
+    firstPending,
+    thirdPending,
+    firstNormal,
+    secondNormal,
+  ])
 })
