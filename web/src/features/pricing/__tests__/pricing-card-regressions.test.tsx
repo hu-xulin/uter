@@ -28,6 +28,7 @@ import {
 } from '@/stores/system-config-store'
 
 import { ModelCard } from '../components/model-card'
+import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
 import type { PricingModel } from '../types'
 
 vi.mock('@/hooks/use-admin', () => ({ useIsSuperAdmin: () => false }))
@@ -364,15 +365,17 @@ describe('wan3.0-video 括号三元三档官方价（Uter Route）', () => {
       'has(lower(param("size")), "1080") || has(lower(param("metadata.size")), "1080") || lower(param("metadata.resolution")) == "1080p" || lower(param("parameters.resolution")) == "1080p" || has(lower(param("parameters.size")), "1080")\n  ? tier("1080p", (duration > 0 ? duration : 5) * 0.12537315)\n  : has(lower(param("size")), "480") || has(lower(param("metadata.size")), "480") || lower(param("metadata.resolution")) == "480p" || lower(param("parameters.resolution")) == "480p" || has(lower(param("parameters.size")), "480")\n  ? tier("480p", (duration > 0 ? duration : 5) * 0.03134327)\n  : tier("720p", (duration > 0 ? duration : 5) * 0.06268654)',
   }
 
-  it('三档官方价逐档展示，每档 -30%，不再折叠成单档 / second', () => {
+  it('三档时只展示较高两档，480P 不展示，两档各自 -30%', () => {
     renderCard(wan3Video, { official_price_per_second: 0.0895522 })
-    expect(screen.getAllByText('$0.125373（1080p）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$0.031343（480p）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$0.062687（720p）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$0.179105（1080p）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$0.044776（480p）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$0.089552（720p）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('-30%').length).toBeGreaterThanOrEqual(3)
+    // 三档（480p/720p/1080p）在卡片里会挤成两行，最低档 480p 不再展示。
+    expect(screen.queryByText('$0.031343（480p）')).toBeNull()
+    expect(screen.queryByText('$0.044776（480p）')).toBeNull()
+    expect(screen.getByText('$0.062687（720p）')).toBeTruthy()
+    expect(screen.getByText('$0.125373（1080p）')).toBeTruthy()
+    expect(screen.getByText('$0.089552（720p）')).toBeTruthy()
+    expect(screen.getByText('$0.179105（1080p）')).toBeTruthy()
+    // 剩余两档仍按同档计算折扣。
+    expect(screen.getAllByText('-30%').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText('$0.089552 / second')).toBeNull()
   })
 })
@@ -398,12 +401,15 @@ describe('backend multi-tier official prices with fewer Uter tiers', () => {
         'u("resolution") == "720P" ? tier("720P", u("seconds") * 0.108108) : tier("1080P", u("seconds") * 0.144144)',
     }
     renderCard(model, { official_price_per_second: 0.9 })
-    // 480P official value keeps its own label and carries no cross-tier markup.
-    expect(screen.getByText('$0.067568（480P）')).toBeTruthy()
+    // 480P 是官方最低档，三档时隐藏；剩余两档必须与同档优特价配对，
+    // 不能把官方 720P 配到优特 1080P 上（旧实现会显示 x1.6）。
+    expect(screen.queryByText('$0.067568（480P）')).toBeNull()
+    expect(screen.getByText('$0.135135（720P）')).toBeTruthy()
+    expect(screen.getByText('$0.24024（1080P）')).toBeTruthy()
     expect(screen.queryByText('x1.6')).toBeNull()
   })
 
-  it('happyhorse-1.1 plugin schema 漏 480P 时，优特价仍逐档展示并与官方价三档对齐', () => {
+  it('happyhorse-1.1 plugin schema 漏 480P 时仍解析三档，卡片只展示较高两档', () => {
     // 回归：插件 resolutions 只声明 720P/1080P，但 billing_expr 与官方价目表
     // 都有 480P/720P/1080P 三档。展示层过去枚举 schema enum，漏掉 480P，导致
     // 优特价两档、官方价三档，维度不一致。修复后优特价必须补出 480P 档。
@@ -426,13 +432,25 @@ describe('backend multi-tier official prices with fewer Uter tiers', () => {
       billing_expr:
         'tier("bailian-video", u("seconds") * (u("resolution") == "480P" ? 0.0539730135 : u("resolution") == "720P" ? 0.107946027 : 0.143928036))',
     }
+    // 数据层：补档修复仍然生效——表达式展开出三档（含 480P），不会因为
+    // 插件 schema 漏声明而只剩两档。
+    const tiers = getTaskPricingDisplayTiers(
+      model.billing_expr,
+      model.billing_usage_schema
+    )
+    expect(tiers).toHaveLength(3)
+    expect(
+      tiers.some((tier) =>
+        tier.conditions.some((condition) => condition.value === '480P')
+      )
+    ).toBe(true)
+
     renderCard(model, { official_price_per_second: 0.9 })
-    // 优特价三档齐全（此前缺 480P）。
-    expect(screen.getByText('$0.053973（480P）')).toBeTruthy()
+    // 展示层：三档时最低档 480P 不展示，优特与官方仍是逐档对齐的两档。
+    expect(screen.queryByText('$0.053973（480P）')).toBeNull()
+    expect(screen.queryByText('$0.067365（480P）')).toBeNull()
     expect(screen.getByText('$0.107946（720P）')).toBeTruthy()
     expect(screen.getByText('$0.143928（1080P）')).toBeTruthy()
-    // 官方价三档仍逐档展示，维度与优特价一致。
-    expect(screen.getByText('$0.067365（480P）')).toBeTruthy()
     expect(screen.getByText('$0.134731（720P）')).toBeTruthy()
     expect(screen.getByText('$0.179641（1080P）')).toBeTruthy()
     // 每档按同档计算折扣，不出现跨档错误倍率。
@@ -471,6 +489,8 @@ describe('按张图片模型 schema 缺失时的卡片展示', () => {
     const text = container.textContent ?? ''
     expect(text).not.toMatch(/u\("image_count"\)/)
     expect(text).not.toMatch(/1M token/i)
+    // 内部档位名（official-image）不是给用户看的标签，卡片不再展示它。
+    expect(text).not.toContain('official-image')
     // 「$0.01919 / 张」与「$0.023952 / 张」分属相邻节点，按整卡文本断言。
     expect(text).toContain('$0.01919')
     expect(text).toContain('$0.023952')

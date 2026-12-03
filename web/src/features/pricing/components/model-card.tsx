@@ -104,6 +104,40 @@ function tierKey(value: string): string {
 }
 
 /**
+ * 档位名里的尺寸数值（480P → 480、1080P → 1080、1k → 1000、2k → 2000），
+ * 用于识别最低档；无法解析时返回 null。
+ */
+function tierSizeRank(label: string): number | null {
+  const match = /(\d+(?:\.\d+)?)\s*([KkMmPp])?/.exec(
+    compactTierDisplayLabel(label)
+  )
+  if (!match) return null
+  const value = Number(match[1])
+  if (!Number.isFinite(value)) return null
+  switch (match[2]?.toUpperCase()) {
+    case 'K':
+      return value * 1000
+    case 'M':
+      return value * 1_000_000
+    default:
+      return value
+  }
+}
+
+/**
+ * 三档价格（480P / 720P / 1080P 这类）在卡片里会挤成两行，最低档又是最少
+ * 使用的参考价，所以三档时只展示较高两档。按档位名的尺寸数值定位最低档，
+ * 不依赖表达式条件的书写顺序；任一档名无法解析时保守地全部保留。
+ */
+function visibleTierSlice<T extends { label: string }>(tiers: T[]): T[] {
+  if (tiers.length !== 3) return tiers
+  const ranks = tiers.map((tier) => tierSizeRank(tier.label))
+  if (ranks.some((rank) => rank == null)) return tiers
+  const lowestIndex = ranks.indexOf(Math.min(...(ranks as number[])))
+  return tiers.filter((_, index) => index !== lowestIndex)
+}
+
+/**
  * Compact price matrix shown on a model card for video-generation models with a
  * resolution × video-input usage schema. Mirrors the upstream uterroute
  * layout: one row per resolution, one column per video-input option, cells hold
@@ -290,9 +324,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   /**
    * 计费徽标的单位后缀，跟「按量计费 (/ 1M Tokens)」同一套逻辑：单位只在
    * 徽标里写一次，官方价单元格不再重复。任务/动态计费按价格行的真实计费
-   * 维度取单位（image_count → 张图片，seconds → s 视频），不像过去那样按
-   * 表达式能否识别成 Task billing 来猜——wan2.2-s2v-detect 的表达式被判为
-   * Dynamic Pricing，却同样是每张图片计价（2026-12-03 用户反馈）。
+   * 维度取单位（image_count → /1张 图片，seconds → /1秒 视频），不像过去
+   * 那样按表达式能否识别成 Task billing 来猜——wan2.2-s2v-detect 的表达式
+   * 被判为 Dynamic Pricing，却同样是每张图片计价（2026-12-03 用户反馈）。
    */
   const taskEntryUnits = new Set(
     (dynamicSummary?.primaryEntries ?? []).map((entry) => entry.unit)
@@ -300,10 +334,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const isChinese = Boolean(i18n.language?.startsWith('zh'))
   const taskUnitSuffix = (() => {
     if (taskEntryUnits.has('second')) {
-      return isChinese ? '（/s 视频）' : '（/s video）'
+      return isChinese ? '（/1秒 视频）' : '（/s video）'
     }
     if (taskEntryUnits.has('count') || taskEntryUnits.has('image')) {
-      return isChinese ? '（/张图片）' : '（/ image）'
+      return isChinese ? '（/1张 图片）' : '（/ image）'
     }
     return null
   })()
@@ -580,6 +614,16 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         : 0
       const uterLabel = i18n.language?.startsWith('zh') ? '优特' : 'Uter'
       const officialEntries = officialSummary?.entries ?? []
+      // 单维度的任务计费（image_count / seconds）单位已由计费徽标给出，
+      // 表头只会重复同一个单位，所以不渲染。token 计费的维度名
+      // （Input / Output / Cache Read）与多维度分列仍必须保留。
+      const showEntryHeader =
+        dims.length > 1 ||
+        !(
+          dims.length === 1 &&
+          dims[0].labelKind === 'schema' &&
+          taskUnitSuffix != null
+        )
       const getLabel = (e: DynamicPriceEntry): ReactNode =>
         e.labelKind !== 'schema'
           ? t(e.shortLabel)
@@ -613,15 +657,26 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               gridTemplateColumns: `max-content repeat(${dims.length}, minmax(64px, 1fr))`,
             }}
           >
-            <span aria-hidden />
-            {dims.map((entry) => (
-              <span
-                key={`h-${entry.key}`}
-                className='text-muted-foreground text-sm'
-              >
-                {getLabel(entry)}
-              </span>
-            ))}
+            {/*
+             * 列标题只在「多维度」或「单位没写在徽标里」时需要：多维度用来
+             * 区分并排的计价列，token 计费用它标明 Input / Output / Cache
+             * Read 这类维度。任务计费的单维度（image_count / seconds）则只是
+             * 把徽标已经写过的单位再重复一遍（「图片生成单价」对「（/1张 图片）」），
+             * 因此整行不渲染。
+             */}
+            {showEntryHeader && (
+              <>
+                <span aria-hidden />
+                {dims.map((entry) => (
+                  <span
+                    key={`h-${entry.key}`}
+                    className='text-muted-foreground text-sm'
+                  >
+                    {getLabel(entry)}
+                  </span>
+                ))}
+              </>
+            )}
             <span className='text-sm font-semibold whitespace-nowrap'>
               {uterLabel}
             </span>
@@ -632,7 +687,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               >
                 {entry.tierPrices && entry.tierPrices.length > 1 ? (
                   <span className='inline-flex flex-wrap gap-x-2 gap-y-0.5'>
-                    {entry.tierPrices.map((tier) => (
+                    {visibleTierSlice(entry.tierPrices).map((tier) => (
                       <span key={tier.label} className='whitespace-nowrap'>
                         {tier.formatted}（{tierDisplayLabel(tier)}）
                       </span>
@@ -668,7 +723,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                       data-testid='official-multi-tier-row'
                       className='inline-grid grid-flow-col grid-rows-2 items-baseline gap-x-3 gap-y-0.5'
                     >
-                      {backendOfficialTiers.map((tier) => {
+                      {visibleTierSlice(backendOfficialTiers).map((tier) => {
                         // Match the Uter tier strictly by label. A positional
                         // fallback used to pair official 480P ($0.0676) with
                         // Uter 720P ($0.1081) whenever the Uter side had fewer
@@ -786,7 +841,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                     className='text-muted-foreground text-sm tabular-nums'
                   >
                     <span className='inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5'>
-                      {officialEntry.tierPrices.map((tier) => {
+                      {visibleTierSlice(officialEntry.tierPrices).map((tier) => {
                         const uterTier = entry.tierPrices?.find(
                           (candidate) => candidate.label === tier.label
                         )
@@ -946,15 +1001,6 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               {cardExamplePrice.label} ≈ {cardExamplePrice.formatted}
             </span>
           )}
-          {dynamicSummary.isTaskUsage &&
-            dynamicSummary.tier?.label &&
-            !dynamicSummary.primaryEntries.some(
-              (entry) => entry.formattedRange
-            ) && (
-              <span className='text-muted-foreground col-span-full text-sm break-words'>
-                ({dynamicSummary.tier.label})
-              </span>
-            )}
         </>
       )
     } else {

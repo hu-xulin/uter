@@ -29,8 +29,8 @@ import type { PricingModel } from '../types'
  *
  * 跟「按量计费 (/ 1M Tokens)」同一套逻辑：单位只写在计费徽标后面，官方价
  * 单元格不再重复。任务/动态计费按价格行真实计费维度取单位：
- *   image_count / count → （/张图片）
- *   seconds / second   → （/s 视频）
+ *   image_count / count → （/1张 图片）
+ *   seconds / second   → （/1秒 视频）
  * 过去只按表达式能否识别成 Task billing 猜单位，wan2.2-s2v-detect 被判成
  * Dynamic Pricing 后徽标没有任何单位，官方价却又重复写「/ 张」。
  */
@@ -80,7 +80,7 @@ type UnitCase = {
 
 const cases: UnitCase[] = [
   {
-    name: '任务计费 + 图片单位 → （/张图片），官方价不重复 / 张',
+    name: '任务计费 + 图片单位 → （/1张 图片），官方价不重复 / 张',
     model: {
       id: 1,
       model_name: 'wan2.7-image-pro',
@@ -96,11 +96,11 @@ const cases: UnitCase[] = [
       },
     } as unknown as PricingModel,
     official: { official_price_per_image: 0.0625 },
-    expectedSuffix: '（/张图片）',
+    expectedSuffix: '（/1张 图片）',
     forbiddenOfficialUnit: '/ 张',
   },
   {
-    name: '动态计费 + 图片单位 → （/张图片），不得再挂 token 后缀',
+    name: '动态计费 + 图片单位 → （/1张 图片），不得再挂 token 后缀',
     model: {
       id: 2,
       model_name: 'wan2.2-s2v-detect',
@@ -114,11 +114,11 @@ const cases: UnitCase[] = [
       // 没有 schema：withInferredUsageSchema 推断出 count，计费徽标为 Dynamic Pricing
     } as unknown as PricingModel,
     official: { official_price_per_image: 0.0625 },
-    expectedSuffix: '（/张图片）',
+    expectedSuffix: '（/1张 图片）',
     forbiddenOfficialUnit: '/ 张',
   },
   {
-    name: '任务计费 + 视频秒单位 → （/s 视频）',
+    name: '任务计费 + 视频秒单位 → （/1秒 视频）',
     model: {
       id: 3,
       model_name: 'wan2.7-t2v-2026-06-12',
@@ -135,7 +135,7 @@ const cases: UnitCase[] = [
       },
     } as unknown as PricingModel,
     official: {},
-    expectedSuffix: '（/s 视频）',
+    expectedSuffix: '（/1秒 视频）',
     forbiddenOfficialUnit: '/ 秒',
   },
 ]
@@ -166,7 +166,7 @@ describe('计费徽标单位后缀', () => {
     })
     const text = container.textContent ?? ''
     expect(text).toContain('（/ 1M Tokens）')
-    expect(text).not.toContain('（/张图片）')
-    expect(text).not.toContain('（/s 视频）')
+    expect(text).not.toContain('（/1张 图片）')
+    expect(text).not.toContain('（/1秒 视频）')
   })
 })

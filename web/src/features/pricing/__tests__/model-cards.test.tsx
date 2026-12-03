@@ -484,7 +484,9 @@ describe('model cards', () => {
     expect(screen.queryByText('$0.4 – $0.8')).not.toBeInTheDocument()
     expect(screen.getAllByText('$0.8（pro）')).toHaveLength(2)
     expect(screen.getAllByText('$0.4（std）')).toHaveLength(2)
-    expect(screen.getByText('seconds')).toBeVisible()
+    // 单维度任务计费：单位只写在计费徽标里，不再重复一列「seconds」表头。
+    expect(screen.queryByText('seconds')).not.toBeInTheDocument()
+    expect(screen.getByText(/（\/s video）|（\/1秒 视频）/)).toBeVisible()
     expect(screen.queryByText(/1K|1M/)).not.toBeInTheDocument()
   })
 

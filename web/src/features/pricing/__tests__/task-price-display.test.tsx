@@ -263,17 +263,17 @@ it('updates count unit labels across cards, table cells and breakdowns with loca
     </>
   )
   // The price cell and the breakdown append the localized count unit to the
-  // amount (`0.2/张`). The card renders the price in the Uter/Official grid
-  // where the dimension header is the localized description, so it is asserted
-  // through that label instead of a unit suffix.
-  for (const [language, unit, cardLabel] of [
-    ['en', 'image', 'Image generation unit price'],
-    ['zhTW', '張', '图片生成单价'],
-    ['zhCN', '张', '图片生成单价'],
-    ['fr', 'image', 'Image generation unit price'],
+  // amount (`0.2/张`). A single-dimension card has no column header any more:
+  // the unit is stated once in the badge, so the card is asserted through that
+  // badge suffix instead of a duplicated dimension label.
+  for (const [language, unit, badgeSuffix] of [
+    ['en', 'image', '（/ image）'],
+    ['zhTW', '張', '（/1张 图片）'],
+    ['zhCN', '张', '（/1张 图片）'],
+    ['fr', 'image', '（/ image）'],
   ]) {
     await act(() => i18next.changeLanguage(language))
-    expect(screen.getByTestId('card')).toHaveTextContent(cardLabel)
+    expect(screen.getByTestId('card')).toHaveTextContent(badgeSuffix)
     for (const surface of ['cell', 'breakdown']) {
       expect(screen.getByTestId(surface)).toHaveTextContent(
         new RegExp(`/\\s*${unit}`)
@@ -368,11 +368,40 @@ it('shows one standard task price and a localized group price without duplicate 
   ).toHaveLength(2)
 })
 
-it('labels even a single task price on model cards', async () => {
-  render(<ModelCard model={model} onClick={() => {}} />)
-  expect(screen.getByText('Song generation unit price')).toBeVisible()
+it('states the unit once on single-dimension cards and keeps headers only for multiple dimensions', async () => {
+  const multiDimensionModel: PricingModel = {
+    ...model,
+    model_name: 'multi_dimension',
+    billing_expr:
+      'tier("images", u("image_count") * 0.2 + u("input_image_count") * 0.1)',
+    billing_usage_schema: {
+      image_count: {
+        type: 'number',
+        unit: 'count',
+        description: { en: 'Output image unit price', zh: '输出图片单价' },
+      },
+      input_image_count: {
+        type: 'number',
+        unit: 'count',
+        description: { en: 'Input image unit price', zh: '输入图片单价' },
+      },
+    },
+  }
+  const single = render(<ModelCard model={imageModel} onClick={() => {}} />)
+  // 单维度：徽标已写「（/ image）」，不再重复「Image generation unit price」。
+  expect(screen.getByText('（/ image）')).toBeVisible()
+  expect(
+    screen.queryByText('Image generation unit price')
+  ).not.toBeInTheDocument()
   await act(() => i18next.changeLanguage('zhCN'))
-  expect(screen.getByText('生成歌曲单价')).toBeVisible()
+  expect(screen.getByText('（/1张 图片）')).toBeVisible()
+  expect(screen.queryByText('图片生成单价')).not.toBeInTheDocument()
+  single.unmount()
+
+  // 多维度：并排的计价列必须保留标题，否则无法区分输入/输出图片。
+  render(<ModelCard model={multiDimensionModel} onClick={() => {}} />)
+  expect(screen.getByText('输出图片单价')).toBeVisible()
+  expect(screen.getByText('输入图片单价')).toBeVisible()
 })
 
 it('preserves condition tables, boolean states and additional charges', () => {
