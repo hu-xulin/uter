@@ -107,7 +107,9 @@ jobs:
         run: go install github.com/zricethezav/gitleaks/v8@v8.30.1
 
       - name: Scan current tree
+        shell: bash
         run: |
+          set -o pipefail
           gitleaks dir . --no-banner --config .quality/gitleaks.toml \
             | tee "$GITHUB_STEP_SUMMARY"
 
