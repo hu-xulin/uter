@@ -401,11 +401,12 @@ func CreateUterAPIChannels(c *gin.Context) {
 			// 新建渠道从落库第一刻起就声明为渠道独立定价待验证状态，
 			// 即使价格表为空也绝不回退到旧版全局价格。
 			PricingMode: dto.ChannelPricingModeScopedPending,
-			// Group keys keep changing their catalogue upstream; follow additions
-			// automatically. collectPendingUpstreamModelChanges filters the answer
+			// Model detection and auto-apply are opt-in per channel. New channels
+			// start with both off so an operator must consciously enable them;
+			// collectPendingUpstreamModelChanges still filters any later check
 			// to this group's family, so the whole-account catalogue cannot leak in.
-			UpstreamModelUpdateCheckEnabled:    true,
-			UpstreamModelUpdateAutoSyncEnabled: true,
+			UpstreamModelUpdateCheckEnabled:    false,
+			UpstreamModelUpdateAutoSyncEnabled: false,
 		}
 		channel.SetOtherSettings(channelSettings)
 		// Uter.api 专用创建端点必须和通用 AddChannel 一样继承系统设置

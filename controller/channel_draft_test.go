@@ -173,8 +173,8 @@ func TestCreateChannelDraftEnablesAutomaticUpstreamUpdates(t *testing.T) {
 	settings := channel.GetOtherSettings()
 	assert.True(t, settings.Draft)
 	assert.Equal(t, dto.ChannelPricingModeScopedPending, settings.PricingMode)
-	assert.True(t, settings.UpstreamModelUpdateCheckEnabled)
-	assert.True(t, settings.UpstreamModelUpdateAutoSyncEnabled)
+	assert.False(t, settings.UpstreamModelUpdateCheckEnabled)
+	assert.False(t, settings.UpstreamModelUpdateAutoSyncEnabled)
 	assert.Equal(t, 0, channel.Status)
 }
 

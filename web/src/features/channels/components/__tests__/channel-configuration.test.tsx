@@ -1994,10 +1994,10 @@ test('create runs six fixed steps and keeps advanced settings on the last step',
   expect(screen.getByText('Upstream Model Update Check')).toBeVisible()
   expect(
     screen.getByRole('switch', { name: 'Upstream Model Update Check' })
-  ).toBeChecked()
+  ).not.toBeChecked()
   expect(
     screen.getByRole('switch', { name: 'Auto Sync Upstream Models' })
-  ).toBeChecked()
+  ).not.toBeChecked()
 
   await user.click(screen.getByRole('tab', { name: /Other settings/ }))
   expect(await screen.findByText('Auto-disable channel')).toBeVisible()

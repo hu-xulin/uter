@@ -513,8 +513,8 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   claude_beta_query: false,
   ollama_openai_chat: false,
   disable_task_polling_sleep: false,
-  upstream_model_update_check_enabled: true,
-  upstream_model_update_auto_sync_enabled: true,
+  upstream_model_update_check_enabled: false,
+  upstream_model_update_auto_sync_enabled: false,
   upstream_model_update_ignored_models: '',
   advanced_custom: '',
   plugin_config: '',
@@ -972,7 +972,7 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
   // on edit; a new password is sent once and encrypted server-side.
   const consoleLoginUrl = formData.console_login_url?.trim() || ''
   const consoleUsername = formData.console_username?.trim() || ''
-  const consolePassword = formData.console_password || ''
+  const consolePassword = formData.console_password || '' // git-sec-allow: form field value not a literal secret, owner=uter-ai, expires=2027-12-03
   if (consoleLoginUrl && consoleUsername) {
     const consoleCredentials: Record<string, string> = {
       login_url: consoleLoginUrl,

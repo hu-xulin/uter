@@ -234,10 +234,11 @@ func CreateChannelDraft(c *gin.Context) {
 		// never reach the global legacy price path, even while its price rows
 		// are empty.
 		PricingMode: dto.ChannelPricingModeScopedPending,
-		// The unified create flow keeps the channel in sync without a second
-		// manual step: follow upstream model additions and apply them.
-		UpstreamModelUpdateCheckEnabled:    true,
-		UpstreamModelUpdateAutoSyncEnabled: true,
+		// Upstream model detection and auto-apply are explicit per-channel
+		// opt-ins. New drafts start with both off; enabling them is a separate
+		// operator decision made in the configuration panel.
+		UpstreamModelUpdateCheckEnabled:    false,
+		UpstreamModelUpdateAutoSyncEnabled: false,
 	}
 	if req.Type == constant.ChannelTypeAli && service.IsBailianBaseURL(baseURL) {
 		probe := model.Channel{

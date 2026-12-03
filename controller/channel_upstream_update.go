@@ -899,9 +899,12 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 	// upstream discoveries to the channel (that silently expanded a 31-model
 	// selection to the whole 278-model catalogue) nor remove a chosen model.
 	// New names are staged for explicit approval via applyChannelUpstreamModelUpdates.
-	// The one exception is an explicit per-channel opt-in saved in the
-	// Automatic updates panel ("mirror upstream model list"): only that mode
-	// may apply the detected additions/removals without another confirmation.
+	// The one exception requires TWO independent explicit per-channel opt-ins:
+	//  1. "mirror upstream model list" in the Automatic updates panel
+	//     (ChannelAutoModelListSyncEnabled), and
+	//  2. "Auto Sync Upstream Models" in the upstream detection panel
+	//     (UpstreamModelUpdateAutoSyncEnabled).
+	// Both must be on; either one off keeps the staged-review boundary.
 	settings.UpstreamModelUpdateLastDetectedModels = pendingAddModels
 	settings.UpstreamModelUpdateLastRemovedModels = pendingRemoveModels
 
@@ -909,7 +912,8 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 		return false, autoAdded, err
 	}
 
-	if allowAutoApply && service.ChannelAutoModelListSyncEnabled(channel.Id) &&
+	if allowAutoApply && settings.UpstreamModelUpdateAutoSyncEnabled &&
+		service.ChannelAutoModelListSyncEnabled(channel.Id) &&
 		(len(pendingAddModels) > 0 || len(pendingRemoveModels) > 0) {
 		added, _, _, _, changed, applyErr := applyChannelUpstreamModelUpdates(
 			channel, pendingAddModels, nil, pendingRemoveModels,

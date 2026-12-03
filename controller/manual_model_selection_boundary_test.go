@@ -142,6 +142,56 @@ func TestMirrorUpstreamModelListModeAppliesDetectedChanges(t *testing.T) {
 	assert.ElementsMatch(t, []string{"manual-a", "upstream-x"}, reloaded.GetModels())
 }
 
+// TestAutoSyncOffKeepsMirrorUpstreamStaged locks the fix for the previously
+// dangling auto-sync switch. Even with "mirror upstream" enabled and a scheduled
+// run allowed to auto-apply, turning "Auto Sync Upstream Models" off must keep
+// detected changes staged instead of writing them into the channel model list.
+func TestAutoSyncOffKeepsMirrorUpstreamStaged(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	previousOptions := common.OptionMap
+	t.Cleanup(func() { common.OptionMap = previousOptions })
+	common.OptionMap = map[string]string{}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[{"id":"manual-a"},{"id":"upstream-x"}]}`))
+	}))
+	defer server.Close()
+
+	channel := newAdvancedCustomModelListChannel(server.URL, "secret-key", "/v1/models", nil)
+	channel.Name = "auto sync off keeps staged"
+	channel.Models = "manual-a,stale-model"
+	settings := channel.GetOtherSettings()
+	settings.UpstreamModelUpdateCheckEnabled = true
+	settings.UpstreamModelUpdateAutoSyncEnabled = false
+	channel.SetOtherSettings(settings)
+	require.NoError(t, db.Create(channel).Error)
+
+	rawSchedule, err := common.Marshal(service.ChannelPricingScheduleSetting{
+		Channels: map[string]service.ChannelPricingSchedule{
+			fmt.Sprintf("%d", channel.Id): {
+				Enabled: true, ApplyOnSync: true,
+				Basis: service.BatchPricingBasisOfficial,
+				Mode:  service.BatchPricingModeMultiply, Value: 0.6,
+				ModelListMode: service.ChannelModelListModeUpstream,
+			},
+		},
+	})
+	require.NoError(t, err)
+	common.OptionMap = map[string]string{service.ChannelPricingScheduleKey: string(rawSchedule)}
+
+	modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, true, true)
+	require.NoError(t, err)
+	assert.False(t, modelsChanged, "auto-sync off must block automatic model writes")
+	assert.Zero(t, autoAdded)
+	assert.ElementsMatch(t, []string{"upstream-x"}, settings.UpstreamModelUpdateLastDetectedModels,
+		"detected models stay staged for explicit approval")
+
+	reloaded, err := model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"manual-a", "stale-model"}, reloaded.GetModels(),
+		"channel model list must remain unchanged")
+}
+
 // TestUserInitiatedApplyStillExpandsSelection guards the allowed path: only an
 // explicit operator approval of detected models may change the model list.
 func TestUserInitiatedApplyStillExpandsSelection(t *testing.T) {
