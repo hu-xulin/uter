@@ -1447,6 +1447,17 @@ func resolveBatchBasePriceWithReferences(
 			if expr, ok := officialBasisExprFromAutoDerivedSale(row); ok {
 				return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
 			}
+			// A multi-tier task price is not automatically ambiguous: Bailian
+			// publishes image/audio/video quotes as one tier per resolution or
+			// image-size range, and the official component prices already carry
+			// every dimension needed to build an executable rule. Reuse the
+			// same component-backed expression the single-tier branch uses so
+			// an unscaled official_only row can be priced by the batch rule.
+			// Rows whose components cannot form an executable expression still
+			// fall through to review — never guess a flat price here.
+			if expr, ok := officialTaskExprFromComponents(official); ok {
+				return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
+			}
 			return batchBasePrice{}, "multiple official price tiers require review"
 		}
 		base, reason := batchBaseFromTier(official.Tiers[0])

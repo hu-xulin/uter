@@ -160,6 +160,76 @@ func TestClassifyModelCategory(t *testing.T) {
 	}
 }
 
+func TestResolveBatchBasePriceMultiTierTaskExpressions(t *testing.T) {
+	// 输入来源：百炼官方价目录为每个分辨率档位写一条 tier；值形态：两档同价、
+	// 两档不同价、无法组成可执行表达式；字段联动：official basis；状态流：
+	// official_only 行在应用批量规则前必须能被定价；端到端：断言返回表达式。
+	cases := []struct {
+		name           string
+		normalized     string
+		wantReason     string
+		wantExprPart   string
+		wantMode       string
+		wantNotFlatten bool
+	}{
+		{
+			name: "two equal image tiers become executable expression",
+			normalized: `{"currency":"USD","unit":"per_image","price_kind":"OFFICIAL_LIST",
+				"tiers":[
+					{"range_name":"Default|1k","unit":"per_image","per_unit_usd":0.027027027027027025},
+					{"range_name":"Default|2k","unit":"per_image","per_unit_usd":0.027027027027027025}
+				],
+				"component_prices":[
+					{"type":"image_standard","unit":"per_image","usd":0.027027027027027025},
+					{"type":"image_standard","unit":"per_image","usd":0.027027027027027025}
+				]}`,
+			wantExprPart:   `0.027027027027027025 : 0.027027027027027025`,
+			wantMode:       model.ChannelPricingModeTieredExpr,
+			wantNotFlatten: true,
+		},
+		{
+			name: "two distinct image tiers keep both amounts",
+			normalized: `{"currency":"USD","unit":"per_image","price_kind":"OFFICIAL_LIST",
+				"tiers":[
+					{"range_name":"Default|1k","unit":"per_image","per_unit_usd":0.03753753753753754},
+					{"range_name":"Default|2k","unit":"per_image","per_unit_usd":0.07507507507507508}
+				],
+				"component_prices":[
+					{"type":"image_standard","unit":"per_image","usd":0.03753753753753754},
+					{"type":"image_standard","unit":"per_image","usd":0.07507507507507508}
+				]}`,
+			wantExprPart:   `u("output_image_type") == "qima_output_2k" ? 0.07507507507507508 : 0.03753753753753754`,
+			wantMode:       model.ChannelPricingModeTieredExpr,
+			wantNotFlatten: true,
+		},
+		{
+			name: "multi tier without usable components stays in review",
+			normalized: `{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST",
+				"tiers":[
+					{"range_name":"short","input_per_million_usd":1,"output_per_million_usd":2,"unit":"per_1m_token"},
+					{"range_name":"long","input_per_million_usd":2,"output_per_million_usd":4,"unit":"per_1m_token"}
+				]}`,
+			wantReason: "multiple official price tiers require review",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			base, reason := resolveBatchBasePrice(model.ChannelModelPricing{
+				ModelName:         "qwen-image-3.0",
+				NormalizedPricing: tc.normalized,
+			}, BatchPricingBasisOfficial)
+			if tc.wantReason != "" {
+				require.Contains(t, reason, tc.wantReason)
+				return
+			}
+			require.Empty(t, reason)
+			require.Equal(t, tc.wantMode, base.mode)
+			require.Contains(t, base.expr, tc.wantExprPart)
+			require.False(t, base.inputUSD != nil, "multi-tier task price must not be flattened to a scalar")
+		})
+	}
+}
+
 func TestResolveBatchBasePriceRejectsLossyShapes(t *testing.T) {
 	cases := []struct {
 		name       string
