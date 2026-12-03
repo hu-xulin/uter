@@ -73,6 +73,7 @@ import {
 import { getTaskEnumFields, getTaskNumberFields } from '../lib/task-expr'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
 import {
+  compactTierDisplayLabel,
   taskEnumLabel,
   taskPriceLabel,
   taskUsageUnitLabel,
@@ -551,13 +552,15 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         e.labelKind !== 'schema'
           ? t(e.shortLabel)
           : taskPriceLabel(e.description, e.shortLabel, i18n.language)
-      // 档位括号里显示 schema.enumLabels 提供的权威短名，而不是
-      // qima_output_1k 这类技术枚举值（长串会把两列价格挤出卡片）。
+      // 档位括号只显示紧凑档位名（1K/2K），不显示 qima_output_1k 这类
+      // 技术枚举值，也不显示「1K 输出」这类带描述的长标签，避免溢出。
       // 只改展示：tier.label 仍是原始匹配键，优特/官方按同档对齐不受影响。
       const tierDisplayLabel = (
         tier: NonNullable<DynamicPriceEntry['tierPrices']>[number]
       ): string =>
-        resolveLocalizedText(tier.labelText, i18n.language) || tier.label
+        compactTierDisplayLabel(
+          resolveLocalizedText(tier.labelText, i18n.language) || tier.label
+        )
       const officialFor = (key: string) =>
         officialEntries.find((e) => e.key === key)
       // 每个价格维度自带计费单位（1K/1M token、request、usage 单位…），

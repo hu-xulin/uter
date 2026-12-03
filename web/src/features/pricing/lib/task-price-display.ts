@@ -56,6 +56,18 @@ export function taskEnumLabel(
   return taskPriceLabel(definition?.enumLabels?.[value], value, language)
 }
 
+/**
+ * 定价卡片的档位括号是紧凑展示位：enumLabel 形如「1K output」「1K 输出」
+ * 时只保留开头的尺寸档位 token（「1K」），避免长描述把两列价格挤出卡片。
+ * 纯档位值（「4k」「1080P」）与描述性标签（「有参考视频」
+ * 「No reference video」）保持原样，不改变其他模型的既有展示。
+ */
+export function compactTierDisplayLabel(label: string): string {
+  const match = /^(\d+\s*[KkMmPp])\s+\S/.exec(label.trim())
+  if (!match) return label
+  return match[1].replaceAll(/\s+/g, '')
+}
+
 export function taskUsageUnitLabel(
   definition: { unit?: string; unitLabel?: LocalizedTextValue } | undefined,
   language: string,

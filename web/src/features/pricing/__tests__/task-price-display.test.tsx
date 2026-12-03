@@ -34,6 +34,7 @@ import { ModelDetailsContent } from '../components/model-details'
 import { ModelPriceCell } from '../components/model-price-cell'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
 import {
+  compactTierDisplayLabel,
   hasSimpleTaskPricing,
   taskPriceLabel,
   taskEnumLabel,
@@ -166,6 +167,21 @@ it('explains missing task metadata while retaining the original expression', () 
     )
   ).toBeVisible()
   expect(screen.getByText(expression)).toBeVisible()
+})
+
+it.each([
+  ['1K output', '1K'],
+  ['2K output', '2K'],
+  ['1K 输出', '1K'],
+  ['2K 输出', '2K'],
+  // 纯档位与描述性标签保持原样，避免改动其他模型的既有展示
+  ['4k', '4k'],
+  ['1080P', '1080P'],
+  ['720p', '720p'],
+  ['有参考视频', '有参考视频'],
+  ['No reference video', 'No reference video'],
+])('compactTierDisplayLabel(%s) → %s', (input, expected) => {
+  expect(compactTierDisplayLabel(input)).toBe(expected)
 })
 
 it('falls back for omitted count labels and preserves canonical units for other quantities', () => {

@@ -606,16 +606,17 @@ describe('任务档位标签使用 schema 的 enumLabels', () => {
     ],
   }
 
-  it('卡片档位显示友好名，不再把技术枚举值挤到两列溢出', () => {
+  it('卡片档位只显示纯 1K / 2K，不再把技术枚举值或描述挤到两列溢出', () => {
     const { container } = renderCard(qwenImage3Pro, {})
     const text = container.textContent ?? ''
     expect(text).not.toContain('qima_output_1k')
     expect(text).not.toContain('qima_output_2k')
-    expect(text).toContain('1K output')
-    expect(text).toContain('2K output')
+    expect(text).not.toContain('output')
+    expect(text).toContain('（1K）')
+    expect(text).toContain('（2K）')
   })
 
-  it('中文界面显示 1K 输出 / 2K 输出，档位匹配仍用原始枚举值', async () => {
+  it('中文界面同样只显示 1K / 2K，档位匹配仍用原始枚举值', async () => {
     const previous = i18next.language
     try {
       await act(() => i18next.changeLanguage('zhCN'))
@@ -623,8 +624,9 @@ describe('任务档位标签使用 schema 的 enumLabels', () => {
       const text = container.textContent ?? ''
       expect(text).not.toContain('qima_output_1k')
       expect(text).not.toContain('qima_output_2k')
-      expect(text).toContain('1K 输出')
-      expect(text).toContain('2K 输出')
+      expect(text).not.toContain('输出')
+      expect(text).toContain('（1K）')
+      expect(text).toContain('（2K）')
     } finally {
       await act(() => i18next.changeLanguage(previous))
     }
