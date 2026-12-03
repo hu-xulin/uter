@@ -110,6 +110,22 @@ function tryOpenLock(lockFile, staleMs) {
     let stale = false;
     try {
       stale = Date.now() - fs.statSync(lockFile).mtimeMs > staleMs;
+      // PID-liveness check: a crashed owner must NOT block the next run for
+      // the full staleMs window. If the recorded PID is gone, reclaim now.
+      // Unknown/malformed lock content is NOT trusted as dead — fall back to
+      // the time-based rule so a foreign lock is never removed prematurely.
+      if (!stale) {
+        let ownerPid = null;
+        try {
+          const parsed = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
+          if (Number.isInteger(parsed?.pid) && parsed.pid > 0) ownerPid = parsed.pid;
+        } catch { /* unreadable -> do not treat as dead */ }
+        if (ownerPid && ownerPid !== process.pid) {
+          let alive = true;
+          try { process.kill(ownerPid, 0); } catch { alive = false; }
+          if (!alive) stale = true;
+        }
+      }
     } catch {
       stale = true;
     }

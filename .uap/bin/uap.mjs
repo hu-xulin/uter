@@ -26,6 +26,10 @@ import { statusVerdict } from '../runtime/status-engine/snapshot.mjs';
 import { currentExecution, startExecution, bindExecution, executionHistory, gitHead, worktreeFingerprint, reconcileExecutions, completeExecution, cancelExecution, health as executionHealth } from '../runtime/status-engine/execution.mjs';
 import { verifyStatusConsistency } from '../tools/verify-status-consistency.mjs';
 import { filterSelfTestFiles } from '../runtime/_lib/test-collector.mjs';
+// Unified test orchestrator: strict cache, DAG scheduling, global lock,
+// process-tree timeout and precise retry. Opt-in via --orchestrated so the
+// legacy path stays byte-for-byte stable; see cmdTest.
+import { runOrchestratedTests, TEST_STATUS as ORCH_STATUS, isPassStatus as orchIsPass } from '../runtime/parallel/test-orchestrator.mjs';
 // Phase-2 remediation: one strict test-status model for EVERY capability card.
 import {
   TEST_STATUS, TEST_STATUSES, summarize, makeCard,
@@ -103,34 +107,9 @@ try {
   }
 } catch { /* agent registry may be mid-construction; commands report this honestly */ }
 
-function parseArgv(argv) {
-  const flags = new Set();
-  const options = {};
-  const positional = [];
-  for (const raw of argv) {
-    if (raw === '--json') { flags.add('json'); continue; }
-    if (raw === '--all') { flags.add('all'); continue; }
-    if (raw === '--full') { flags.add('full'); continue; }
-    if (raw === '--final') { flags.add('final'); continue; }
-    // File-hygiene flags: `--prune` applies the retention policy, `--baseline`
-    // re-captures the permanent-file baseline used for the growth gate.
-    if (raw === '--prune' || raw === '--baseline') { flags.add(raw.slice(2)); continue; }
-    // Real-repair routing flags. Kept explicit (instead of a generic flag
-    // parser) so an unknown flag still lands in positional and is reported
-    // as a usage error rather than silently ignored.
-    if (raw === '--real' || raw === '--verify' || raw === '--dry-run' || raw === '--apply') {
-      flags.add(raw.slice(2));
-      continue;
-    }
-    if (raw.startsWith('--') && raw.includes('=')) {
-      const [k, ...rest] = raw.slice(2).split('=');
-      options[k] = rest.join('=');
-      continue;
-    }
-    positional.push(raw);
-  }
-  return { flags, options, positional };
-}
+// CLI flag parsing lives in one testable module (runtime/_lib/argv.mjs).
+// `parseArgv` is re-exported here so all historical call sites stay unchanged.
+import { parseArgv } from '../runtime/_lib/argv.mjs';
 
 function ok(summary, data = {}, extra = {}) {
   return { status: 'PASS', exit_code: EXIT.OK, summary, data, ...extra };
@@ -574,6 +553,38 @@ async function cmdTest({ flags, positional }) {
     files = wanted ? all.filter((f) => path.basename(f).includes(wanted)) : all.filter((f) => /smoke|runtime/i.test(path.basename(f)));
     if (!files.length) files = all;
   }
+
+  // ---- orchestrated path (opt-in): strict cache + DAG + global lock ----
+  // The legacy runner below is untouched. This branch is enabled only with
+  // --orchestrated; it composes the existing runtime capabilities and maps
+  // the honest status back onto the same RUNTIME-TEST-RESULTS.json contract.
+  if (flags.has('orchestrated')) {
+    const head = gitHead();
+    const orch = await runOrchestratedTests({
+      files,
+      cwd: ROOT,
+      noCache: flags.has('no-cache'),
+      noParallel: flags.has('serial'),
+      currentHead: head,
+    });
+    const isPass = orchIsPass(orch.status);
+    const data = bindExecution({
+      generated_at: nowISO(),
+      mode: flags.has('all') ? 'all' : 'selected',
+      orchestrated: true,
+      test_files: files.map((f) => relToRoot(f)),
+      status: orch.status,
+      fingerprint: orch.fingerprint,
+      cache_decision: orch.cache_decision,
+      tap: orch.tap,
+      results: orch.results,
+      performance: orch.performance,
+    });
+    writeJSON(reportPath('RUNTIME-TEST-RESULTS.json'), data);
+    if (isPass) return ok(`test --orchestrated: ${orch.status} (${files.length} files, ${orch.performance.duration_ms}ms)`, data);
+    return fail(`test --orchestrated: ${orch.status} (${files.length} files)`, data);
+  }
+
   // Several suites intentionally create and then restore an uncommitted change
   // to a tracked business file (the WIP-protection negative test). Running
   // those files in parallel makes the worktree fingerprint change underneath

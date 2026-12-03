@@ -13,6 +13,12 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 
 import { git, mainRepoRoot, paths, readJSON, writeJSON, withLockAsync } from './session.mjs';
+// Reuse the AUTHORITATIVE volatile-path rules from execution.mjs so a report
+// written by a test run does not invalidate that same run's cache fingerprint.
+// Maintaining a second exclusion list here caused self-invalidation: every
+// `uap test` writes .uap/reports/*, which changed the worktree diff and made
+// the next run's fingerprint differ -> cache never hit.
+import { fingerprintBasis, isVolatileWorktreePath } from '../status-engine/execution.mjs';
 
 export const COMPONENT = 'parallel-testenv';
 export const VERSION = '1.0.0';
@@ -227,13 +233,18 @@ export function computeFingerprint({ cwd = process.cwd(), commands = [], testFil
   const commit = git(['rev-parse', 'HEAD'], { cwd, allowFailure: true }) || 'no-git';
 
   // 工作区变更：git diff + 未跟踪文件内容，避免"commit 相同但工作区不同"复用。
-  const diff = git(['diff', 'HEAD', '--binary'], { cwd, allowFailure: true }) || '';
-  const untrackedRaw = git(['ls-files', '--others', '--exclude-standard'], { cwd, allowFailure: true }) || '';
+  // Generated runtime artefacts (.uap/reports|evidence|state, tsgo-cache,
+  // generated build/audit outputs) are excluded via the SAME pathspec used by
+  // execution.mjs. Otherwise a test run's own report invalidates its cache.
+  const diffExcludes = fingerprintBasis().diff_excludes || [];
+  const diff = git(['diff', 'HEAD', '--binary', ...diffExcludes], { cwd: root, allowFailure: true }) || '';
+  const untrackedRaw = git(['ls-files', '--others', '--exclude-standard'], { cwd: root, allowFailure: true }) || '';
   const untracked = untrackedRaw
     .split('\n')
     .filter(Boolean)
+    .filter((file) => !isVolatileWorktreePath(file))
     .sort()
-    .map((file) => `${file}:${hashFileOrNull(path.join(cwd, file)) || 'unreadable'}`)
+    .map((file) => `${file}:${hashFileOrNull(path.join(root, file)) || 'unreadable'}`)
     .join('\n');
 
   const lockFiles = ['go.sum', 'go.mod', 'web/bun.lock', 'web/bun.lockb', 'web/package.json']
