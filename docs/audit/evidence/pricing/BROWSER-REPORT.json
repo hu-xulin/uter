@@ -1,15 +1,15 @@
 {
-  "audit_time": "2026-12-01T09:42:46.782Z",
+  "audit_time": "2026-12-02T14:01:38.565Z",
   "base_url": "http://localhost:3001",
   "page_info": {
     "current": 1,
-    "totalPages": 1,
-    "totalModels": 0,
-    "domCardCount": 0,
-    "pageTextSample": ""
+    "totalPages": 14,
+    "totalModels": 278,
+    "domCardCount": 20,
+    "pageTextSample": "i-response\n+4\n状态\n—\n—\n延迟\n—s\n吞吐\n—t/s\n详情\nclaude-sonnet-4-6x0.3\n\nAnthropic\n\nClaude 主力模型，适合编程智能体、细致分析与生产环境成本控制\n\n标签\n文本\n按量计费\n（/ 1M Tokens）\n输入\n输出\n缓存读\n缓存写\n优特\n$0.9\n$4.5\n$0.09\n$1.125\n官方\n$3\n-70%\n$15\n-70%\n$0.3\n-70%\n$3.75\n-70%\n分组\ndefault\n端点\nopenai, openai-response\n+4\n状态\n—\n—\n延迟\n—s\n吞吐\n—t/s\n详情\n\n第 1 页，共 14 页\n\n上一页\n下一页"
   },
-  "collected_cards": 0,
-  "unique_names": 0,
+  "collected_cards": 278,
+  "unique_names": 278,
   "duplicated_names": 0,
   "overflow": {
     "scrollWidth": 1440,
@@ -17,6 +17,7 @@
     "overflow": false
   },
   "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
     "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
   ],
   "page_errors": [],

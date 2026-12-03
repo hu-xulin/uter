@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>监测页面宽度对齐验证报告</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 960px; margin: 40px auto; padding: 0 24px; color: #1a1a1a; line-height: 1.7; }
+  h1 { border-bottom: 2px solid #2563eb; padding-bottom: 12px; }
+  h2 { margin-top: 32px; border-left: 4px solid #2563eb; padding-left: 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+  th, td { border: 1px solid #d4d4d4; padding: 8px 12px; text-align: left; font-size: 14px; }
+  th { background: #f3f4f6; }
+  code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+  .ok { color: #15803d; font-weight: 600; }
+  .warn { color: #b45309; }
+  .tag { display: inline-block; background: #dbeafe; color: #1e40af; padding: 2px 10px; border-radius: 12px; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>监测页面宽度对齐验证报告</h1>
+<p><span class="tag">2026-12-02</span> 需求：监测页面（Upstream Monitor）的内容宽度按"系统管理 - 系统信息"页面执行。</p>
+
+<h2>一、结论</h2>
+<p class="ok">已修复。监测主页内容容器补齐 <code>mx-auto w-full max-w-7xl</code>，与系统信息页及同模块报告详情页宽度真源一致；全-height 滚动容器完整保留。</p>
+
+<h2>二、根因与修复范围</h2>
+<p>项目既定"宽度真源"为 <code>mx-auto w-full max-w-7xl</code>，已被系统信息页、钱包页、安全页、组织页、设置页、监测报告详情页共 6 个信息展示型页面采用。监测主页是同模块内唯一未限宽的页面，内容被拉伸至整个视口，与其余页面宽度不一致。</p>
+<table>
+  <tr><th>文件</th><th>改动</th><th>说明</th></tr>
+  <tr><td><code>web/src/features/upstream-monitor/index.tsx</code></td><td>内容容器 <code>className</code> 增加 <code>mx-auto</code>、<code>w-full</code>、<code>max-w-7xl</code></td><td>保留原有 <code>h-full min-h-0 space-y-4 overflow-y-auto</code>；并发会话的"保存按钮移到页头"改动完整保留，未混入覆盖</td></tr>
+  <tr><td><code>web/src/features/upstream-monitor/__tests__/monitor-page-width.test.ts</code></td><td>新增（3 项测试）</td><td>验证系统信息页基准、监测页宽度复用、fixedContent 滚动容器不回退</td></tr>
+</table>
+
+<h2>三、全库横向排查（§6.2）</h2>
+<p>排查范围：全部 18 个使用 <code>SectionPageLayout</code> 的页面，逐项判定是否属同类"信息展示型页面"。</p>
+<table>
+  <tr><th>分类</th><th>页面</th><th>判定</th></tr>
+  <tr><td>已限宽（宽度真源）</td><td>system-info、personal-page-layout（钱包）、security、organization、system-settings、upstream-monitor-report-detail</td><td class="ok">已是 max-w-7xl，无需改动</td></tr>
+  <tr><td>本次目标</td><td>upstream-monitor/index.tsx</td><td class="ok">已修复</td></tr>
+  <tr><td>表格全宽型（有意设计）</td><td>channels、keys、users、redemption-codes、models、subscriptions、task-plugins、usage-logs、usage-logs/audit</td><td>fixedContent 数据表 / 仪表盘，横向需完整空间，非同类，保持不动</td></tr>
+  <tr><td>概览仪表盘</td><td>dashboard、overview-dashboard</td><td>全宽布局为设计意图，非同类</td></tr>
+</table>
+
+<h2>四、门禁验证（实际命令与退出码）</h2>
+<table>
+  <tr><th>门禁</th><th>命令</th><th>结果</th></tr>
+  <tr><td>布局定向测试</td><td><code>bunx vitest run monitor-page-width / monitor-page-scroll / report-detail-layout</code></td><td class="ok">3 文件 / 11 项 PASS</td></tr>
+  <tr><td>类型检查</td><td><code>bun run typecheck</code></td><td class="ok">exit 0</td></tr>
+  <tr><td>Lint</td><td><code>bun run lint</code></td><td class="ok">exit 0（0 warnings / 0 errors）</td></tr>
+  <tr><td>设计严格门禁</td><td><code>bun run lint:design:strict</code></td><td class="ok">exit 0</td></tr>
+  <tr><td>版权头检查</td><td><code>bun run copyright:check</code></td><td class="warn">exit 1 — 唯一失败项为并发会话未跟踪文件 <code>src/features/channels/lib/uterapi-price-seed.ts</code> 缺头部，与本次改动无关，未触碰</td></tr>
+  <tr><td>构建检查</td><td><code>bun run build:check</code></td><td class="ok">exit 0</td></tr>
+  <tr><td>全量测试</td><td><code>bun run test</code></td><td class="warn">5 项失败 / 4455 项，均为 471 workers 并发资源竞争；单 worker 重跑 4 个失败文件 <span class="ok">138/138 PASS</span></td></tr>
+</table>
+
+<h2>五、全量测试失败项复核</h2>
+<p>全量 5 项失败分布于 4 个文件，均不引用监测页：routing.test.tsx（mock 计数）、visual-billing-editor.test.tsx（30s 超时）、usage-logs/audit/viewer.test.tsx（单元格渲染）、channel-wizard-uterapi.test.tsx（超时）。以 <code>--maxWorkers=1</code> 重跑：<strong>4 文件 / 138 项全部通过</strong>，确认为并发抖动，非本次改动引入。</p>
+
+<h2>六、改动文件与未提交状态</h2>
+<ul>
+  <li><code>web/src/features/upstream-monitor/index.tsx</code>（M，含并发会话既存改动）</li>
+  <li><code>web/src/features/upstream-monitor/__tests__/monitor-page-width.test.ts</code>（新增）</li>
+</ul>
+<p>另：前一任务链（缺陷 A/B/C）的 3 个 service 文件与 <code>reports/pricing-official-price-abc-fix-20261202.html</code> 仍未提交，等待授权。</p>
+</body>
+</html>

@@ -1,0 +1,121 @@
+{
+  "total": 278,
+  "resolvedCount": 250,
+  "noIconCount": 28,
+  "noIcon": [
+    {
+      "model": "text-embedding-v2",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "gui-plus",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "fun-asr-flash-8k-realtime-2026-01-28",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "multimodal-embedding-v1",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "cosyvoice-v3-plus",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "fun-asr-realtime",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "paraformer-realtime-8k-v2",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "text-embedding-v3",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "z-image-turbo",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "text-embedding-v4",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "text-embedding-v1",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "decision-model",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "videoretalk",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "paraformer-8k-v2",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "fun-asr",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "text-embedding-async-v2",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "fun-asr-flash-8k-realtime",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "paraformer-realtime-v2",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "gte-rerank-v2",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "cosyvoice-v2",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "text-embedding-async-v1",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "fun-asr-realtime-2026-02-28",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "cosyvoice-v3.5-flash",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "paraformer-v2",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "cosyvoice-v3.5-plus",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "fun-asr-flash-2026-06-15",
+      "vendor": "Alibaba"
+    },
+    {
+      "model": "gui-plus-2026-02-26",
+      "vendor": "Alibaba"
+    }
+  ],
+  "unresolvedCount": 0,
+  "unresolved": []
+}

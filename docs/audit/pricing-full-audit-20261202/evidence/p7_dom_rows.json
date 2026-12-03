@@ -1,0 +1,4549 @@
+[
+ {
+  "title": "gpt-6-lunax0.2",
+  "uter": [
+   0.02,
+   0.1,
+   0.002,
+   0.025
+  ],
+  "official": [
+   0.1,
+   0.5,
+   0.01,
+   0.125
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "gpt-5.6-lunax0.2",
+  "uter": [
+   0.04,
+   0.24,
+   0.004,
+   0.05
+  ],
+  "official": [
+   0.2,
+   1.2,
+   0.02,
+   0.25
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "gpt-6.2-astrax0.2",
+  "uter": [
+   1.6,
+   8,
+   0.08,
+   2
+  ],
+  "official": [
+   8,
+   40,
+   0.4,
+   10
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "gpt-6.2-solx0.2",
+  "uter": [
+   0.4,
+   2,
+   0.02,
+   0.5
+  ],
+  "official": [
+   2,
+   10,
+   0.1,
+   2.5
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "gpt-6.1-terrax0.2",
+  "uter": [
+   0.2,
+   1,
+   0.01,
+   0.25
+  ],
+  "official": [
+   1,
+   5,
+   0.05,
+   1.25
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "gpt-6-astrax0.2",
+  "uter": [
+   2,
+   10,
+   0.2,
+   2.5
+  ],
+  "official": [
+   10,
+   50,
+   1,
+   12.5
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "gpt-6-solx0.2",
+  "uter": [
+   0.4,
+   2,
+   0.04,
+   0.5
+  ],
+  "official": [
+   2,
+   10,
+   0.2,
+   2.5
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "gpt-6.1-solx0.2",
+  "uter": [
+   0.4,
+   2,
+   0.02,
+   0.5
+  ],
+  "official": [
+   2,
+   10,
+   0.1,
+   2.5
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "gpt-5.6-solx0.2",
+  "uter": [
+   1,
+   6,
+   0.1,
+   1.25
+  ],
+  "official": [
+   5,
+   30,
+   0.5,
+   6.25
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "gpt-5.6-terrax0.2",
+  "uter": [
+   0.4,
+   2.4,
+   0.04,
+   0.5
+  ],
+  "official": [
+   2,
+   12,
+   0.2,
+   2.5
+  ],
+  "pct": [
+   "-80%",
+   "-80%",
+   "-80%",
+   "-80%"
+  ],
+  "badge": "x0.2",
+  "expr": null
+ },
+ {
+  "title": "claude-haiku-5-5x0.3",
+  "uter": [
+   0.03,
+   0.15,
+   0.003,
+   0.0375
+  ],
+  "official": [
+   0.1,
+   0.5,
+   0.01,
+   0.125
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-opus-5-5x0.3",
+  "uter": [
+   1.2,
+   6,
+   0.06,
+   1.5
+  ],
+  "official": [
+   4,
+   20,
+   0.2,
+   5
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-sonnet-5-5x0.3",
+  "uter": [
+   0.6,
+   3,
+   0.03,
+   0.75
+  ],
+  "official": [
+   2,
+   10,
+   0.1,
+   2.5
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-opus-5x0.3",
+  "uter": [
+   1.5,
+   7.5,
+   0.15,
+   1.875
+  ],
+  "official": [
+   5,
+   25,
+   0.5,
+   6.25
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-sonnet-5x0.3",
+  "uter": [
+   0.6,
+   3,
+   0.06,
+   0.75
+  ],
+  "official": [
+   2,
+   10,
+   0.2,
+   2.5
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-opus-4-8x0.3",
+  "uter": [
+   1.5,
+   7.5,
+   0.15,
+   1.875
+  ],
+  "official": [
+   5,
+   25,
+   0.5,
+   6.25
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-opus-4-7x0.3",
+  "uter": [
+   1.5,
+   7.5,
+   0.15,
+   1.875
+  ],
+  "official": [
+   5,
+   25,
+   0.5,
+   6.25
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-opus-4-6x0.3",
+  "uter": [
+   1.5,
+   7.5,
+   0.15,
+   1.875
+  ],
+  "official": [
+   5,
+   25,
+   0.5,
+   6.25
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-sonnet-4-6x0.3",
+  "uter": [
+   0.9,
+   4.5,
+   0.09,
+   1.125
+  ],
+  "official": [
+   3,
+   15,
+   0.3,
+   3.75
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-opus-4-5x0.3",
+  "uter": [
+   1.5,
+   7.5,
+   0.15,
+   1.875
+  ],
+  "official": [
+   5,
+   25,
+   0.5,
+   6.25
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-haiku-4-5-20251001x0.3",
+  "uter": [
+   0.3,
+   1.5,
+   0.03,
+   0.375
+  ],
+  "official": [
+   1,
+   5,
+   0.1,
+   1.25
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "claude-haiku-4-5x0.3",
+  "uter": [
+   0.3,
+   1.5,
+   0.03,
+   0.375
+  ],
+  "official": [
+   1,
+   5,
+   0.1,
+   1.25
+  ],
+  "pct": [
+   "-70%",
+   "-70%",
+   "-70%",
+   "-70%"
+  ],
+  "badge": "x0.3",
+  "expr": null
+ },
+ {
+  "title": "gemini-4-carbonx0.35",
+  "uter": [
+   2.8,
+   14,
+   0.14
+  ],
+  "official": [
+   8,
+   40,
+   0.4
+  ],
+  "pct": [
+   "-65%",
+   "-65%",
+   "-65%"
+  ],
+  "badge": "x0.35",
+  "expr": null
+ },
+ {
+  "title": "gemini-4-argonx0.35",
+  "uter": [
+   2.8,
+   14,
+   0.14
+  ],
+  "official": [
+   8,
+   40,
+   0.4
+  ],
+  "pct": [
+   "-65%",
+   "-65%",
+   "-65%"
+  ],
+  "badge": "x0.35",
+  "expr": null
+ },
+ {
+  "title": "claude-fable-5-2x0.5",
+  "uter": [
+   4,
+   20,
+   0.1,
+   5
+  ],
+  "official": [
+   8,
+   40,
+   0.2,
+   10
+  ],
+  "pct": [
+   "-50%",
+   "-50%",
+   "-50%",
+   "-50%"
+  ],
+  "badge": "x0.5",
+  "expr": null
+ },
+ {
+  "title": "gemini-nano-banana-2.1x0.5",
+  "uter": [
+   0.75,
+   3.75,
+   15
+  ],
+  "official": [
+   1.5,
+   7.5,
+   30
+  ],
+  "pct": [
+   "-50%",
+   "-50%",
+   "-50%"
+  ],
+  "badge": "x0.5",
+  "expr": null
+ },
+ {
+  "title": "claude-fable-5-1x0.5",
+  "uter": [
+   5,
+   25,
+   0.125,
+   6.25
+  ],
+  "official": [
+   10,
+   50,
+   0.25,
+   12.5
+  ],
+  "pct": [
+   "-50%",
+   "-50%",
+   "-50%",
+   "-50%"
+  ],
+  "badge": "x0.5",
+  "expr": null
+ },
+ {
+  "title": "claude-fable-5x0.5",
+  "uter": [
+   5,
+   25,
+   0.5,
+   6.25
+  ],
+  "official": [
+   10,
+   50,
+   1,
+   12.5
+  ],
+  "pct": [
+   "-50%",
+   "-50%",
+   "-50%",
+   "-50%"
+  ],
+  "badge": "x0.5",
+  "expr": null
+ },
+ {
+  "title": "gemini-3.1-flash-imagex0.5",
+  "uter": [
+   0.25,
+   0.375,
+   60
+  ],
+  "official": [
+   0.5,
+   3,
+   0.75,
+   120
+  ],
+  "pct": [
+   "-50%",
+   "-88%",
+   "-50%",
+   "-50%"
+  ],
+  "badge": "x0.5",
+  "expr": null
+ },
+ {
+  "title": "gemini-3.1-flash-image-previewx0.5",
+  "uter": [
+   0.0755
+  ],
+  "official": [
+   0.151
+  ],
+  "pct": [
+   "-50%"
+  ],
+  "badge": "x0.5",
+  "expr": null
+ },
+ {
+  "title": "gemini-3-pro-image-previewx0.5",
+  "uter": [
+   0.12
+  ],
+  "official": [
+   0.24
+  ],
+  "pct": [
+   "-50%"
+  ],
+  "badge": "x0.5",
+  "expr": null
+ },
+ {
+  "title": "gemini-2.5-flash-imagex0.5",
+  "uter": [
+   0.0195
+  ],
+  "official": [
+   0.039
+  ],
+  "pct": [
+   "-50%"
+  ],
+  "badge": "x0.5",
+  "expr": null
+ },
+ {
+  "title": "MiniMax-H3-Maxx0.6",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-40%",
+   "-40%"
+  ],
+  "badge": "x0.6",
+  "expr": null
+ },
+ {
+  "title": "MiniMax-H3x0.6",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-40%",
+   "-40%"
+  ],
+  "badge": "x0.6",
+  "expr": null
+ },
+ {
+  "title": "glm-5.3x0.65",
+  "uter": [
+   0.7735,
+   2.717,
+   0.078,
+   0.9685
+  ],
+  "official": [
+   1.1976,
+   4.1916,
+   0.299401,
+   1.4995
+  ],
+  "pct": [
+   "-35%",
+   "-35%",
+   "-74%",
+   "-35%"
+  ],
+  "badge": "x0.65",
+  "expr": null
+ },
+ {
+  "title": "glm-5.2x0.65",
+  "uter": [
+   0.7735,
+   2.717,
+   0.078,
+   0.9685
+  ],
+  "official": [
+   1.1976,
+   4.1916,
+   0.299401,
+   1.4995
+  ],
+  "pct": [
+   "-35%",
+   "-35%",
+   "-74%",
+   "-35%"
+  ],
+  "badge": "x0.65",
+  "expr": null
+ },
+ {
+  "title": "gemini-4-hydrogenx0.7",
+  "uter": [
+   1.05,
+   5.25,
+   0.0525,
+   1.3125
+  ],
+  "official": [
+   1.5,
+   7.5,
+   0.075,
+   1.875
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gemini-3.8-flashx0.7",
+  "uter": [
+   0.525,
+   2.625,
+   0.0525
+  ],
+  "official": [
+   0.75,
+   3.75,
+   0.075
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gemini-3.7-flashx0.7",
+  "uter": [
+   0.525,
+   2.625,
+   0.0525
+  ],
+  "official": [
+   0.75,
+   3.75,
+   0.075
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gemini-3.6-flashx0.7",
+  "uter": [
+   0.525,
+   2.625,
+   0.0525
+  ],
+  "official": [
+   0.75,
+   3.75,
+   0.075
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gemini-3.5-flashx0.7",
+  "uter": [
+   1.05,
+   6.3,
+   0.105
+  ],
+  "official": [
+   1.5,
+   9,
+   0.15
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gemini-4-neonx0.7",
+  "uter": [
+   2.1,
+   10.5,
+   0.105,
+   2.625
+  ],
+  "official": [
+   3,
+   15,
+   0.15,
+   3.75
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "muse-wonder-1.0x0.7",
+  "uter": [
+   2.8,
+   14,
+   0.14
+  ],
+  "official": [
+   4,
+   20,
+   0.2
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "muse-spark-1.3x0.7",
+  "uter": [
+   0.875,
+   2.975,
+   0.105
+  ],
+  "official": [
+   1.25,
+   4.25,
+   0.15
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "wan3.0-videox0.7",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "muse-spark-1.2x0.7",
+  "uter": [
+   0.875,
+   2.975,
+   0.105
+  ],
+  "official": [
+   1.25,
+   4.25,
+   0.15
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gemini-3.5-flash-litex0.7",
+  "uter": [
+   0.21,
+   1.75,
+   0.021
+  ],
+  "official": [
+   0.3,
+   2.5,
+   0.03
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gemini-3.1-flash-litex0.7",
+  "uter": [
+   0.175,
+   1.05,
+   0.0175
+  ],
+  "official": [
+   0.25,
+   1.5,
+   0.025,
+   0.5
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gpt-5.5x0.7",
+  "uter": [
+   3.5,
+   21,
+   0.35
+  ],
+  "official": [
+   5,
+   30,
+   0.5
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "muse-spark-1.1x0.7",
+  "uter": [
+   0.875,
+   2.975,
+   0.105
+  ],
+  "official": [
+   1.25,
+   4.25,
+   0.15
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gemini-3.1-pro-previewx0.7",
+  "uter": [
+   1.4,
+   8.4,
+   0.14
+  ],
+  "official": [
+   2,
+   12,
+   0.2
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "gemini-3-flash-previewx0.7",
+  "uter": [
+   0.35,
+   2.1,
+   0.035
+  ],
+  "official": [
+   0.5,
+   3,
+   0.05,
+   1
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "claude-opus-4-5-20251101x0.7",
+  "uter": [
+   3.5,
+   17.5,
+   0.35,
+   4.375,
+   7
+  ],
+  "official": [
+   5,
+   25,
+   0.5,
+   6.25,
+   10
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "wan3.0-video-primex0.7",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "claude-sonnet-4-5-20250929x0.7",
+  "uter": [
+   2.1,
+   10.5,
+   0.21,
+   2.625,
+   4.2
+  ],
+  "official": [
+   3,
+   15,
+   0.3,
+   3.75,
+   6
+  ],
+  "pct": [
+   "-30%",
+   "-30%",
+   "-30%",
+   "-30%",
+   "-30%"
+  ],
+  "badge": "x0.7",
+  "expr": null
+ },
+ {
+  "title": "deepseek-v4-pro-0813x0.76",
+  "uter": [
+   0.99975,
+   3,
+   0.20025
+  ],
+  "official": [
+   1.32,
+   3.96,
+   0.044
+  ],
+  "pct": [
+   "-24%",
+   "-24%",
+   "-24%"
+  ],
+  "badge": "x0.76",
+  "expr": null
+ },
+ {
+  "title": "deepseek-v4-prox0.76",
+  "uter": [
+   0.99975,
+   3,
+   0.20025
+  ],
+  "official": [
+   1.32,
+   3.96,
+   0.044
+  ],
+  "pct": [
+   "-24%",
+   "-24%",
+   "-24%"
+  ],
+  "badge": "x0.76",
+  "expr": null
+ },
+ {
+  "title": "deepseek-v4.1-flash-1017x0.8",
+  "uter": [
+   0.239521,
+   0.958084,
+   0.047904
+  ],
+  "official": [
+   0.3,
+   1.2,
+   0.006
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "deepseek-v4.1-flashx0.8",
+  "uter": [
+   0.239521,
+   0.958084,
+   0.047904
+  ],
+  "official": [
+   0.3,
+   1.2,
+   0.006
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-mt-imagex0.8",
+  "uter": [
+   0.000359
+  ],
+  "official": [
+   0.000449
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-mt-image-2.0x0.8",
+  "uter": [
+   0.000479
+  ],
+  "official": [
+   0.000599
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wan2.2-s2v-detectx0.8",
+  "uter": [
+   0.000479
+  ],
+  "official": [
+   0.000599
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wanx-sketch-to-image-litex0.8",
+  "uter": [
+   0.007186
+  ],
+  "official": [
+   0.008982
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wanx-v1x0.8",
+  "uter": [
+   0.019162
+  ],
+  "official": [
+   0.023952
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-flash-character-2026-02-26x0.8",
+  "uter": [
+   0.021557,
+   0.179641
+  ],
+  "official": [
+   0.026946,
+   0.224551
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "decision-modelx0.8",
+  "uter": [
+   0.035928,
+   0
+  ],
+  "official": [
+   0.04491
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.1-captionerx0.8",
+  "uter": [
+   0.095808,
+   0.323353
+  ],
+  "official": [
+   0.11976,
+   0.404192
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-image-2.1-turbox0.8",
+  "uter": [
+   0.011976
+  ],
+  "official": [
+   0.01497
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.1-asr-flashx0.8",
+  "uter": [
+   0.095808,
+   0.323353
+  ],
+  "official": [
+   0.11976,
+   0.404192
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.1-asr-flash-filetransx0.8",
+  "uter": [
+   0.095808,
+   0.323353
+  ],
+  "official": [
+   0.11976,
+   0.404192
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.8-omni-flashx0.8",
+  "uter": [
+   0.095808,
+   0.323353,
+   0.011976
+  ],
+  "official": [
+   0.11976,
+   0.404192,
+   0.01497
+  ],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.8-flashx0.8",
+  "uter": [
+   0.095808,
+   0.323353
+  ],
+  "official": [
+   0.11976,
+   0.404192
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-text-rerankx0.8",
+  "uter": [
+   0.05988,
+   0
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-text-embeddingx0.8",
+  "uter": [
+   0.05988,
+   0
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-image-2.0-pro-2026-06-22x0.8",
+  "uter": [
+   0.05988
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-ocrx0.8",
+  "uter": [
+   0.05988,
+   0.239521
+  ],
+  "official": [
+   0.07485,
+   0.299401
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-image-2.0-pro-2026-04-22x0.8",
+  "uter": [
+   0.05988
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wan2.7-imagex0.8",
+  "uter": [
+   0.023952
+  ],
+  "official": [
+   0.02994
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "tongyi-embedding-vision-plus-2026-03-06x0.8",
+  "uter": [
+   0.05988,
+   0
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-image-2.0-2026-03-03x0.8",
+  "uter": [
+   0.023952
+  ],
+  "official": [
+   0.02994
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-image-2.0-pro-2026-03-03x0.8",
+  "uter": [
+   0.05988
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-image-2.0x0.8",
+  "uter": [
+   0.023952
+  ],
+  "official": [
+   0.02994
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-vl-rerankx0.8",
+  "uter": [
+   0.05988,
+   0
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "tongyi-xiaomi-analysis-flashx0.8",
+  "uter": [
+   0.023952,
+   0.047904
+  ],
+  "official": [
+   0.02994,
+   0.05988
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "tongyi-xiaomi-analysis-prox0.8",
+  "uter": [
+   0.11976,
+   0.323353
+  ],
+  "official": [
+   0.149701,
+   0.404192
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "z-image-turbox0.8",
+  "uter": [
+   0.011976
+  ],
+  "official": [
+   0.01497
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wan2.6-imagex0.8",
+  "uter": [
+   0.023952
+  ],
+  "official": [
+   0.02994
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wan2.6-t2ix0.8",
+  "uter": [
+   0.023952
+  ],
+  "official": [
+   0.02994
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-vl-ocrx0.8",
+  "uter": [
+   0.035928,
+   0.05988
+  ],
+  "official": [
+   0.04491,
+   0.07485
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-vl-ocr-2025-11-20x0.8",
+  "uter": [
+   0.035928,
+   0.05988
+  ],
+  "official": [
+   0.04491,
+   0.07485
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-mt-litex0.8",
+  "uter": [
+   0.071856,
+   0.191617
+  ],
+  "official": [
+   0.08982,
+   0.239521
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-rerankx0.8",
+  "uter": [
+   0.05988,
+   0
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "tongyi-embedding-vision-plusx0.8",
+  "uter": [
+   0.05988,
+   0
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wan2.5-i2i-previewx0.8",
+  "uter": [
+   0.023952
+  ],
+  "official": [
+   0.02994
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wan2.5-t2i-previewx0.8",
+  "uter": [
+   0.023952
+  ],
+  "official": [
+   0.02994
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wan2.2-t2i-plusx0.8",
+  "uter": [
+   0.023952
+  ],
+  "official": [
+   0.02994
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-doc-turbox0.8",
+  "uter": [
+   0.071856,
+   0.11976
+  ],
+  "official": [
+   0.08982,
+   0.149701
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-plus-2025-07-14x0.8",
+  "uter": [
+   0.095808,
+   0.239521
+  ],
+  "official": [
+   0.11976,
+   0.299401
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "text-embedding-v4x0.8",
+  "uter": [
+   0.05988,
+   0
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-plus-2025-04-28x0.8",
+  "uter": [
+   0.095808,
+   0.239521
+  ],
+  "official": [
+   0.11976,
+   0.299401
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "gte-rerank-v2x0.8",
+  "uter": [
+   0.095808,
+   0
+  ],
+  "official": [
+   0.11976
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-plus-characterx0.8",
+  "uter": [
+   0.095808,
+   0.239521
+  ],
+  "official": [
+   0.11976,
+   0.299401
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-plus-2025-01-25x0.8",
+  "uter": [
+   0.095808,
+   0.239521
+  ],
+  "official": [
+   0.11976,
+   0.299401
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wanx2.1-t2i-plusx0.8",
+  "uter": [
+   0.023952
+  ],
+  "official": [
+   0.02994
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "tongyi-intent-detect-v3x0.8",
+  "uter": [
+   0.047904,
+   0.11976
+  ],
+  "official": [
+   0.05988,
+   0.149701
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "text-embedding-v3x0.8",
+  "uter": [
+   0.05988,
+   0
+  ],
+  "official": [
+   0.07485
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-longx0.8",
+  "uter": [
+   0.05988,
+   0.239521
+  ],
+  "official": [
+   0.07485,
+   0.299401
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-vl-embeddingx0.8",
+  "uter": [
+   0.083832,
+   0
+  ],
+  "official": [
+   0.10479
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-mt-flashx0.8",
+  "uter": [
+   0.083832,
+   0.233533
+  ],
+  "official": [
+   0.10479,
+   0.291916
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen2.5-vl-embeddingx0.8",
+  "uter": [
+   0.083832,
+   0
+  ],
+  "official": [
+   0.10479
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "multimodal-embedding-v1x0.8",
+  "uter": [
+   0.083832,
+   0
+  ],
+  "official": [
+   0.10479
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "text-embedding-async-v2x0.8",
+  "uter": [
+   0.083832,
+   0
+  ],
+  "official": [
+   0.10479
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "text-embedding-async-v1x0.8",
+  "uter": [
+   0.083832,
+   0
+  ],
+  "official": [
+   0.10479
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "text-embedding-v2x0.8",
+  "uter": [
+   0.083832,
+   0
+  ],
+  "official": [
+   0.10479
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "text-embedding-v1x0.8",
+  "uter": [
+   0.083832,
+   0
+  ],
+  "official": [
+   0.10479
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-omni-flash-realtimex0.8",
+  "uter": [
+   0.39521,
+   2.3952
+  ],
+  "official": [
+   0.494012,
+   2.994
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-omni-flash-realtime-2026-03-15x0.8",
+  "uter": [
+   0.39521,
+   2.3952
+  ],
+  "official": [
+   0.494012,
+   2.994
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.8-27bx0.8",
+  "uter": [
+   0.359281,
+   1.4371
+  ],
+  "official": [
+   0.449102,
+   1.7964
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.6-27bx0.8",
+  "uter": [
+   0.359281,
+   2.1557
+  ],
+  "official": [
+   0.449102,
+   2.6946
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "kimi-k3.1-prox0.8",
+  "uter": [
+   1.5569,
+   8.1437
+  ],
+  "official": [
+   1.9461,
+   10.1796
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen4-maxx0.8",
+  "uter": [
+   1.1976,
+   3.5928,
+   0.059467,
+   1.5486
+  ],
+  "official": [
+   1.497,
+   4.491,
+   0.07485,
+   1.8713
+  ],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-21%",
+   "-17%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.1-realtime-plusx0.8",
+  "uter": [
+   0.598802,
+   4.7904
+  ],
+  "official": [
+   0.748503,
+   5.988
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "kimi-k3x0.8",
+  "uter": [
+   2.3952,
+   11.976
+  ],
+  "official": [
+   2.994,
+   14.9701,
+   0.299401
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.0-realtime-plusx0.8",
+  "uter": [
+   0.598802,
+   4.7904
+  ],
+  "official": [
+   0.748503,
+   5.988
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-omni-plus-realtimex0.8",
+  "uter": [
+   1.1976,
+   7.1856
+  ],
+  "official": [
+   1.497,
+   8.982
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-omni-plus-realtime-2026-03-15x0.8",
+  "uter": [
+   1.1976,
+   7.1856
+  ],
+  "official": [
+   1.497,
+   8.982
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-livetranslate-flashx0.8",
+  "uter": [
+   1.1976
+  ],
+  "official": [
+   1.497
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-livetranslate-flash-2025-12-01x0.8",
+  "uter": [
+   1.1976
+  ],
+  "official": [
+   1.497
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-mt-unix0.8",
+  "uter": [
+   7.7844,
+   0
+  ],
+  "official": [
+   9.7305
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.8-max-0902x0.8",
+  "uter": [
+   1.4371,
+   4.3114,
+   0.179641
+  ],
+  "official": [
+   1.7964,
+   5.3892
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.8-2.4t-a95bx0.8",
+  "uter": [
+   1.4371,
+   4.3114,
+   0.179641
+  ],
+  "official": [
+   1.7964,
+   5.3892
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.8-maxx0.8",
+  "uter": [
+   1.4371,
+   4.3114
+  ],
+  "official": [
+   1.7964,
+   5.3892
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-max-2026-06-08x0.8",
+  "uter": [
+   1.4371,
+   4.3114
+  ],
+  "official": [
+   1.7964,
+   5.3892
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-max-2026-05-20x0.8",
+  "uter": [
+   1.4371,
+   4.3114
+  ],
+  "official": [
+   1.7964,
+   5.3892
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-max-2026-05-17x0.8",
+  "uter": [
+   1.4371,
+   4.3114
+  ],
+  "official": [
+   1.7964,
+   5.3892
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-max-previewx0.8",
+  "uter": [
+   1.4371,
+   4.3114
+  ],
+  "official": [
+   1.7964,
+   5.3892
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-maxx0.8",
+  "uter": [
+   0.287425,
+   1.1497
+  ],
+  "official": [
+   0.359281,
+   1.4371
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-deep-research-2025-12-15x0.8",
+  "uter": [
+   9.4611,
+   28.2635
+  ],
+  "official": [
+   11.8263,
+   35.3293
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "deepseek-v4-flash-ga-260731x0.8",
+  "uter": [
+   0.356,
+   1.0672,
+   0.012
+  ],
+  "official": [
+   0.445,
+   1.334,
+   0.015
+  ],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.6-flash-2026-04-16x0.8",
+  "uter": [
+   0.143713,
+   0.862275
+  ],
+  "official": [
+   0.179641,
+   1.0778
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.6-flashx0.8",
+  "uter": [
+   0.143713,
+   0.862275
+  ],
+  "official": [
+   0.179641,
+   1.0778
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-27bx0.8",
+  "uter": [
+   0.071856,
+   0.57485
+  ],
+  "official": [
+   0.08982,
+   0.718563
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-397b-a17bx0.8",
+  "uter": [
+   0.143713,
+   0.862275
+  ],
+  "official": [
+   0.179641,
+   1.0778
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-flashx0.8",
+  "uter": [
+   0.017964,
+   0.179641
+  ],
+  "official": [
+   0.022455,
+   0.224551
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-flash-2025-07-28x0.8",
+  "uter": [
+   0.017964,
+   0.179641
+  ],
+  "official": [
+   0.022455,
+   0.224551
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "deepseek-v4-1-flash-261017x0.8",
+  "uter": [
+   0.24,
+   0.96,
+   0.008
+  ],
+  "official": [
+   0.3,
+   1.2,
+   0.01
+  ],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "deepseek-v4-1-flash-260910x0.8",
+  "uter": [
+   0.24,
+   0.96,
+   0.016
+  ],
+  "official": [
+   0.3,
+   1.2,
+   0.02
+  ],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-flashx0.8",
+  "uter": [
+   0.023952,
+   0.095808
+  ],
+  "official": [
+   0.02994,
+   0.11976,
+   0.005988,
+   0.037425
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-flash-2026-07-15x0.8",
+  "uter": [
+   0.023952,
+   0.095808
+  ],
+  "official": [
+   0.02994,
+   0.11976
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-plusx0.8",
+  "uter": [
+   0.239521,
+   0.95952
+  ],
+  "official": [
+   0.299401,
+   1.1976
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-plus-2026-05-26x0.8",
+  "uter": [
+   0.239521,
+   0.95952
+  ],
+  "official": [
+   0.299401,
+   1.1976
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-plus-2026-04-20x0.8",
+  "uter": [
+   0.095808,
+   0.57485
+  ],
+  "official": [
+   0.11976,
+   0.718563
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.6-plusx0.8",
+  "uter": [
+   0.239521,
+   1.4393
+  ],
+  "official": [
+   0.299401,
+   1.7964
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.6-plus-2026-04-02x0.8",
+  "uter": [
+   0.239521,
+   1.4393
+  ],
+  "official": [
+   0.299401,
+   1.7964
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-122b-a10bx0.8",
+  "uter": [
+   0.095808,
+   0.766467
+  ],
+  "official": [
+   0.11976,
+   0.958084
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-35b-a3bx0.8",
+  "uter": [
+   0.047904,
+   0.383234
+  ],
+  "official": [
+   0.05988,
+   0.479042
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-flashx0.8",
+  "uter": [
+   0.023952,
+   0.239521
+  ],
+  "official": [
+   0.02994,
+   0.299401
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-flash-2026-02-23x0.8",
+  "uter": [
+   0.023952,
+   0.239521
+  ],
+  "official": [
+   0.02994,
+   0.299401
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-plusx0.8",
+  "uter": [
+   0.095808,
+   0.57485
+  ],
+  "official": [
+   0.11976,
+   0.718563
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-plus-2026-02-15x0.8",
+  "uter": [
+   0.095808,
+   0.57485
+  ],
+  "official": [
+   0.11976,
+   0.718563
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-vl-plusx0.8",
+  "uter": [
+   0.11976,
+   1.1976
+  ],
+  "official": [
+   0.149701,
+   1.497
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-coder-flashx0.8",
+  "uter": [
+   0.11976,
+   0.47976
+  ],
+  "official": [
+   0.149701,
+   0.598802
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-coder-flash-2025-07-28x0.8",
+  "uter": [
+   0.11976,
+   0.47976
+  ],
+  "official": [
+   0.149701,
+   0.598802
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.0-tts-flashx0.8",
+  "uter": [
+   11.976,
+   0
+  ],
+  "official": [
+   14.9701
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "cosyvoice-v3.5-plusx0.8",
+  "uter": [
+   17.9641,
+   0
+  ],
+  "official": [
+   22.4551
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-tts-flash-realtimex0.8",
+  "uter": [
+   11.976,
+   0
+  ],
+  "official": [
+   14.9701
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "cosyvoice-v3-flashx0.8",
+  "uter": [
+   11.976,
+   0
+  ],
+  "official": [
+   14.9701
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "cosyvoice-v3-plusx0.8",
+  "uter": [
+   23.9521,
+   0
+  ],
+  "official": [
+   29.9401
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "cosyvoice-v2x0.8",
+  "uter": [
+   23.9521,
+   0
+  ],
+  "official": [
+   29.9401
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.1-tts-plusx0.8",
+  "uter": [
+   16.7665,
+   0
+  ],
+  "official": [
+   20.9581
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.0-tts-plusx0.8",
+  "uter": [
+   16.7665,
+   0
+  ],
+  "official": [
+   20.9581
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "kimi-k3.1-pro-primex0.8",
+  "uter": [
+   3.1138,
+   16.2874
+  ],
+  "official": [
+   3.8922,
+   20.3593
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "cosyvoice-v3.5-flashx0.8",
+  "uter": [
+   9.5808,
+   0
+  ],
+  "official": [
+   11.976
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-tts-flashx0.8",
+  "uter": [
+   9.5808,
+   0
+  ],
+  "official": [
+   11.976
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.8-livetranslate-flash-realtimex0.8",
+  "uter": [
+   4.7904,
+   11.976
+  ],
+  "official": [
+   5.988,
+   14.9701
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-livetranslate-flash-realtimex0.8",
+  "uter": [
+   4.7904,
+   11.976
+  ],
+  "official": [
+   5.988,
+   14.9701
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-livetranslate-flash-realtime-2026-05-19x0.8",
+  "uter": [
+   4.7904,
+   11.976
+  ],
+  "official": [
+   5.988,
+   14.9701
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-deep-researchx0.8",
+  "uter": [
+   6.4671,
+   19.521
+  ],
+  "official": [
+   8.0838,
+   24.4012
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-omni-plusx0.8",
+  "uter": [
+   0.838323,
+   4.7904
+  ],
+  "official": [
+   1.0479,
+   5.988
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-omni-plus-2026-03-15x0.8",
+  "uter": [
+   0.838323,
+   4.7904
+  ],
+  "official": [
+   1.0479,
+   5.988
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "glm-5.3-primex0.8",
+  "uter": [
+   1.9162,
+   6.7066,
+   0.383234
+  ],
+  "official": [
+   2.3952,
+   8.3832
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "glm-5.2-fast-previewx0.8",
+  "uter": [
+   1.9162,
+   6.7066
+  ],
+  "official": [
+   2.3952,
+   8.3832
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-omni-flashx0.8",
+  "uter": [
+   0.263473,
+   1.5928
+  ],
+  "official": [
+   0.329341,
+   1.991
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.5-omni-flash-2026-03-15x0.8",
+  "uter": [
+   0.263473,
+   1.5928
+  ],
+  "official": [
+   0.329341,
+   1.991
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-omni-flash-realtime-2025-09-15x0.8",
+  "uter": [
+   0.263473,
+   0.994012
+  ],
+  "official": [
+   0.329341,
+   1.2425
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "kimi-k2.7-codex0.8",
+  "uter": [
+   0.778443,
+   3.2335
+  ],
+  "official": [
+   0.973054,
+   4.0419
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "glm-5x0.8",
+  "uter": [
+   0.479042,
+   2.1557
+  ],
+  "official": [
+   0.598802,
+   2.6946,
+   0.149701
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.1-asr-flash-messagex0.8",
+  "uter": [
+   0.718563,
+   0.538922
+  ],
+  "official": [
+   0.898204,
+   0.673653
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.1-asr-flash-streamingx0.8",
+  "uter": [
+   0.718563,
+   0.538922
+  ],
+  "official": [
+   0.898204,
+   0.673653
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.6-35b-a3bx0.8",
+  "uter": [
+   0.215569,
+   1.2934
+  ],
+  "official": [
+   0.269461,
+   1.6168
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3-omni-flashx0.8",
+  "uter": [
+   0.215569,
+   0.826347
+  ],
+  "official": [
+   0.269461,
+   1.0329,
+   2.3876,
+   9.4687
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-mt-plusx0.8",
+  "uter": [
+   0.215569,
+   0.646707
+  ],
+  "official": [
+   0.269461,
+   0.808383
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.1-realtime-flashx0.8",
+  "uter": [
+   0.179641,
+   0.538922
+  ],
+  "official": [
+   0.224551,
+   0.673653
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.1-tts-flashx0.8",
+  "uter": [
+   0.179641,
+   1.4371
+  ],
+  "official": [
+   0.224551,
+   1.7964
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.0-realtime-flashx0.8",
+  "uter": [
+   0.179641,
+   0.538922
+  ],
+  "official": [
+   0.224551,
+   0.673653
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "gui-plus-2026-02-26x0.8",
+  "uter": [
+   0.179641,
+   0.538922
+  ],
+  "official": [
+   0.224551,
+   0.673653
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "gui-plusx0.8",
+  "uter": [
+   0.179641,
+   0.538922
+  ],
+  "official": [
+   0.224551,
+   0.673653
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wanx-style-repaint-v1x0.8",
+  "uter": [
+   0.014371
+  ],
+  "official": [
+   0.017964
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-image-2.1-prox0.8",
+  "uter": [
+   0.02994
+  ],
+  "official": [
+   0.037425
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-text-embedding-flashx0.8",
+  "uter": [
+   0.01497,
+   0
+  ],
+  "official": [
+   0.018713
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "qwen-flash-characterx0.8",
+  "uter": [
+   0.02994,
+   0.179641
+  ],
+  "official": [
+   0.037425,
+   0.224551
+  ],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wan2.2-t2i-flashx0.8",
+  "uter": [
+   0.016766
+  ],
+  "official": [
+   0.020958
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wanx2.1-imageeditx0.8",
+  "uter": [
+   0.016766
+  ],
+  "official": [
+   0.020958
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wanx2.1-t2i-turbox0.8",
+  "uter": [
+   0.016766
+  ],
+  "official": [
+   0.020958
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "tongyi-embedding-vision-flash-2026-03-06x0.8",
+  "uter": [
+   0.017964,
+   0
+  ],
+  "official": [
+   0.022455
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "tongyi-embedding-vision-flashx0.8",
+  "uter": [
+   0.017964,
+   0
+  ],
+  "official": [
+   0.022455
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "wanx2.0-t2i-turbox0.8",
+  "uter": [
+   0.00479
+  ],
+  "official": [
+   0.005988
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": "x0.8",
+  "expr": null
+ },
+ {
+  "title": "glm-5.1x0.82",
+  "uter": [
+   0.741,
+   2.6
+  ],
+  "official": [
+   0.898204,
+   3.5928,
+   0.194611
+  ],
+  "pct": [
+   "-18%",
+   "-28%"
+  ],
+  "badge": "x0.82",
+  "expr": null
+ },
+ {
+  "title": "gpt-image-2.5-flarex0.85",
+  "uter": [
+   4.25,
+   0,
+   1.0625,
+   6.8,
+   25.5
+  ],
+  "official": [
+   5,
+   1.25,
+   8,
+   30
+  ],
+  "pct": [
+   "-15%",
+   "-15%",
+   "-15%",
+   "-15%"
+  ],
+  "badge": "x0.85",
+  "expr": null
+ },
+ {
+  "title": "gpt-image-2.5-sunburstx0.85",
+  "uter": [
+   4.25,
+   0,
+   1.0625,
+   6.8,
+   25.5
+  ],
+  "official": [
+   5,
+   1.25,
+   8,
+   30
+  ],
+  "pct": [
+   "-15%",
+   "-15%",
+   "-15%",
+   "-15%"
+  ],
+  "badge": "x0.85",
+  "expr": null
+ },
+ {
+  "title": "gpt-image-2.6-flarex0.85",
+  "uter": [
+   4.25,
+   0,
+   1.0625,
+   6.8,
+   25.5
+  ],
+  "official": [
+   5,
+   1.25,
+   8,
+   30
+  ],
+  "pct": [
+   "-15%",
+   "-15%",
+   "-15%",
+   "-15%"
+  ],
+  "badge": "x0.85",
+  "expr": null
+ },
+ {
+  "title": "gpt-image-2.6-sunburstx0.85",
+  "uter": [
+   4.25,
+   1.0625,
+   6.8,
+   25.5
+  ],
+  "official": [
+   5,
+   1.25,
+   8,
+   30
+  ],
+  "pct": [
+   "-15%",
+   "-15%",
+   "-15%",
+   "-15%"
+  ],
+  "badge": "x0.85",
+  "expr": null
+ },
+ {
+  "title": "gpt-image-2x0.85",
+  "uter": [
+   4.25,
+   0,
+   1.0625,
+   6.8,
+   25.5
+  ],
+  "official": [
+   5,
+   1.25,
+   8,
+   30
+  ],
+  "pct": [
+   "-15%",
+   "-15%",
+   "-15%",
+   "-15%"
+  ],
+  "badge": "x0.85",
+  "expr": null
+ },
+ {
+  "title": "wan2.7-image-prox0.9",
+  "uter": [
+   0.0648
+  ],
+  "official": [
+   0.072
+  ],
+  "pct": [
+   "-10%"
+  ],
+  "badge": "x0.9",
+  "expr": null
+ },
+ {
+  "title": "qwen-image-2.0-prox0.9",
+  "uter": [
+   0.0648
+  ],
+  "official": [
+   0.072
+  ],
+  "pct": [
+   "-10%"
+  ],
+  "badge": "x0.9",
+  "expr": null
+ },
+ {
+  "title": "seedance-2.0-fastx0.95",
+  "uter": [
+   5.2725
+  ],
+  "official": [
+   5.55
+  ],
+  "pct": [
+   "-5%",
+   "-5%"
+  ],
+  "badge": "x0.95",
+  "expr": null
+ },
+ {
+  "title": "doubao-seedance-2-5-260628x0.95",
+  "uter": [
+   9.975
+  ],
+  "official": [
+   10.5
+  ],
+  "pct": [
+   "-5%",
+   "-5%"
+  ],
+  "badge": "x0.95",
+  "expr": null
+ },
+ {
+  "title": "seedance-2.5x0.95",
+  "uter": [
+   9.975
+  ],
+  "official": [
+   10.5
+  ],
+  "pct": [
+   "-5%",
+   "-5%"
+  ],
+  "badge": "x0.95",
+  "expr": null
+ },
+ {
+  "title": "doubao-seedance-2-0-260128x0.95",
+  "uter": [
+   6.9255
+  ],
+  "official": [
+   7.29
+  ],
+  "pct": [
+   "-5%",
+   "-5%"
+  ],
+  "badge": "x0.95",
+  "expr": null
+ },
+ {
+  "title": "doubao-seedream-4-0-250828x0.95",
+  "uter": [
+   0.0276
+  ],
+  "official": [
+   0.029
+  ],
+  "pct": [
+   "-5%"
+  ],
+  "badge": "x0.95",
+  "expr": null
+ },
+ {
+  "title": "seedance-2.0-minix0.95",
+  "uter": [
+   3.2775
+  ],
+  "official": [
+   3.45
+  ],
+  "pct": [
+   "-5%",
+   "-5%"
+  ],
+  "badge": "x0.95",
+  "expr": null
+ },
+ {
+  "title": "seedance-2.0x0.95",
+  "uter": [
+   6.555
+  ],
+  "official": [
+   6.9
+  ],
+  "pct": [
+   "-5%",
+   "-5%"
+  ],
+  "badge": "x0.95",
+  "expr": null
+ },
+ {
+  "title": "qwen3.7-maxx0.99",
+  "uter": [
+   1.778,
+   5.333,
+   0.357,
+   2.133
+  ],
+  "official": [
+   1.7964,
+   5.3892
+  ],
+  "pct": [
+   "-1%",
+   "-1%"
+  ],
+  "badge": "x0.99",
+  "expr": null
+ },
+ {
+  "title": "kimi-k2.5x1.0",
+  "uter": [
+   0.5985,
+   3.3516,
+   0.1155,
+   0.7455
+  ],
+  "official": [
+   0.598802,
+   3.1437
+  ],
+  "pct": [
+   "-0%"
+  ],
+  "badge": "x1.0",
+  "expr": null
+ },
+ {
+  "title": "seedance-2.5-abx1.0",
+  "uter": [
+   10.5
+  ],
+  "official": [
+   10.5
+  ],
+  "pct": [],
+  "badge": "x1.0",
+  "expr": null
+ },
+ {
+  "title": "seedance-2.0-abx1.0",
+  "uter": [
+   6.9
+  ],
+  "official": [
+   6.9
+  ],
+  "pct": [],
+  "badge": "x1.0",
+  "expr": null
+ },
+ {
+  "title": "kimi-k2.6x1.0",
+  "uter": [
+   0.9765,
+   4.053,
+   0.241112,
+   1.218
+  ],
+  "official": [
+   0.973054,
+   4.0419
+  ],
+  "pct": [],
+  "badge": "x1.0",
+  "expr": null
+ },
+ {
+  "title": "MiniMax-M2.5x1.05",
+  "uter": [
+   0.315,
+   1.26,
+   0.0315,
+   0.39375
+  ],
+  "official": [
+   0.3,
+   1.2,
+   0.03,
+   0.375
+  ],
+  "pct": [],
+  "badge": "x1.05",
+  "expr": null
+ },
+ {
+  "title": "doubao-seedream-5-0-260128x1.05",
+  "uter": [
+   0.0336
+  ],
+  "official": [
+   0.032
+  ],
+  "pct": [],
+  "badge": "x1.05",
+  "expr": null
+ },
+ {
+  "title": "doubao-seedream-4-5-251128x1.05",
+  "uter": [
+   0.0378
+  ],
+  "official": [
+   0.036
+  ],
+  "pct": [],
+  "badge": "x1.05",
+  "expr": null
+ },
+ {
+  "title": "deepseek-v4-flash-0731x1.19",
+  "uter": [
+   0.356,
+   1.0672,
+   0.012
+  ],
+  "official": [
+   0.3,
+   1.2,
+   0.006
+  ],
+  "pct": [
+   "-11%"
+  ],
+  "badge": "x1.19",
+  "expr": null
+ },
+ {
+  "title": "qwen-image-3.0",
+  "uter": [
+   0.026987,
+   0.002999
+  ],
+  "official": [
+   0.026946
+  ],
+  "pct": [
+   "-89%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.0-asr-flash",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.0-asr-flash-filetrans",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "qwen-audio-3.0-asr-flash-streaming",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "qwen-image-3.0-pro",
+  "uter": [],
+  "official": [],
+  "pct": [],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.7-t2v-2026-06-12",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "fun-asr-flash-2026-06-15",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "happyhorse-1.1-i2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "happyhorse-1.1-r2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "happyhorse-1.1-t2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "happyhorse-1.0-r2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "happyhorse-1.0-video-edit",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.7-i2v-2026-04-25",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.7-t2v-2026-04-25",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "happyhorse-1.0-i2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "happyhorse-1.0-t2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.7-i2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.7-t2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "fun-asr-realtime-2026-02-28",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "fun-asr-flash-8k-realtime",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "fun-asr-flash-8k-realtime-2026-01-28",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.6-i2v-flash",
+  "uter": [],
+  "official": [],
+  "pct": [],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.6-i2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.6-t2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "fun-asr",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "qwen3-asr-flash-filetrans",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "qwen3-asr-flash-realtime",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "fun-asr-realtime",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.5-i2v-preview",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.5-t2v-preview",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.2-kf2v-flash",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "qwen3-asr-flash",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.2-s2v",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.2-i2v-flash",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.2-i2v-plus",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wan2.2-t2v-plus",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wanx2.1-vace-plus",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wanx2.1-kf2v-plus",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wanx2.1-i2v-turbo",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wanx2.1-i2v-plus",
+  "uter": [
+   0.083832
+  ],
+  "official": [
+   0.10479
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wanx2.1-t2v-plus",
+  "uter": [
+   0.083832
+  ],
+  "official": [
+   0.10479
+  ],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "wanx2.1-t2v-turbo",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%",
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "paraformer-realtime-8k-v2",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "paraformer-8k-v2",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "videoretalk",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "paraformer-realtime-v2",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ },
+ {
+  "title": "paraformer-v2",
+  "uter": [],
+  "official": [],
+  "pct": [
+   "-20%"
+  ],
+  "badge": null,
+  "expr": null
+ }
+]

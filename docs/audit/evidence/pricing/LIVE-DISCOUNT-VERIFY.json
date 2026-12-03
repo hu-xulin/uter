@@ -1,0 +1,4180 @@
+{
+  "total": 278,
+  "discount": 222,
+  "markup": 5,
+  "neutral": 4,
+  "none": 47,
+  "anomalies": [],
+  "rows": [
+    {
+      "model_name": "qwen3-omni-flash-realtime-2025-09-15",
+      "quota_type": 0,
+      "model_ratio": 0.131934033,
+      "completion_ratio": 3.7727272723482956,
+      "model_price": 0,
+      "official": 0.16467065868263475,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.8-27b",
+      "quota_type": 0,
+      "model_ratio": 0.179910045,
+      "completion_ratio": 3.999999999444167,
+      "model_price": 0,
+      "official": 0.22455089820359284,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-image-2.0-pro-2026-06-22",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-mt-image-2.0",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880063299999996,
+        "zhe": 8.01199367,
+        "markup": null,
+        "ratio": 0.801199367
+      }
+    },
+    {
+      "model_name": "happyhorse-1.1-t2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "claude-opus-4-6",
+      "quota_type": 0,
+      "model_ratio": 0.75,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 2.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "deepseek-v4-pro",
+      "quota_type": 0,
+      "model_ratio": 0.499875,
+      "completion_ratio": 3.0007501875468865,
+      "model_price": 0,
+      "official": 0.8982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 44.34725,
+        "zhe": 5.565275,
+        "markup": null,
+        "ratio": 0.5565275
+      }
+    },
+    {
+      "model_name": "qwen-long",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 4,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-mt-lite",
+      "quota_type": 0,
+      "model_ratio": 0.035982009,
+      "completion_ratio": 2.6666666666666665,
+      "model_price": 0,
+      "official": 0.04491017964071856,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "doubao-seedream-4-5-251128",
+      "quota_type": 1,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0.03779999999999999,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": 1.05,
+        "ratio": 1.0499999999999998
+      }
+    },
+    {
+      "model_name": "seedance-2.5-ab",
+      "quota_type": 0,
+      "model_ratio": 5.25,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 5.25,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": 1
+      }
+    },
+    {
+      "model_name": "claude-opus-5",
+      "quota_type": 0,
+      "model_ratio": 0.75,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 2.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "qwen3.5-122b-a10b",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 7.999999998957812,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "kimi-k3",
+      "quota_type": 0,
+      "model_ratio": 1.19940029985,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 1.4970059880239521,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020003,
+        "zhe": 8.011994002998,
+        "markup": null,
+        "ratio": 0.8011994002998
+      }
+    },
+    {
+      "model_name": "kimi-k2.5",
+      "quota_type": 0,
+      "model_ratio": 0.29925,
+      "completion_ratio": 5.599999999999999,
+      "model_price": 0,
+      "official": 0.29940119760479045,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 0.05050000000000887,
+        "zhe": 9.99495,
+        "markup": null,
+        "ratio": 0.9994949999999999
+      }
+    },
+    {
+      "model_name": "gemini-3.1-flash-image-preview",
+      "quota_type": 1,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0.0755,
+      "official": 0.25,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 50,
+        "zhe": 5,
+        "markup": null,
+        "ratio": 0.5
+      }
+    },
+    {
+      "model_name": "muse-spark-1.2",
+      "quota_type": 0,
+      "model_ratio": 0.4375,
+      "completion_ratio": 3.3999999999999995,
+      "model_price": 0,
+      "official": 0.625,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000004,
+        "zhe": 7,
+        "markup": null,
+        "ratio": 0.7
+      }
+    },
+    {
+      "model_name": "kimi-k2.7-code",
+      "quota_type": 0,
+      "model_ratio": 0.38980509745,
+      "completion_ratio": 4.153846153865888,
+      "model_price": 0,
+      "official": 0.48652694610778446,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.88005997027692,
+        "zhe": 8.011994002972308,
+        "markup": null,
+        "ratio": 0.8011994002972308
+      }
+    },
+    {
+      "model_name": "wan2.5-i2i-preview",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.2-t2i-plus",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.0-asr-flash-streaming",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000024700598802395212,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "text-embedding-v2",
+      "quota_type": 0,
+      "model_ratio": 0.0419790105,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.05239520958083832,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "gemini-3.1-flash-image",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.25,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 50,
+        "zhe": 5,
+        "markup": null,
+        "ratio": 0.5
+      }
+    },
+    {
+      "model_name": "qwen3.6-plus",
+      "quota_type": 0,
+      "model_ratio": 0.11994003,
+      "completion_ratio": 5.999999999166249,
+      "model_price": 0,
+      "official": 0.14970059880239522,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "happyhorse-1.0-i2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "gui-plus",
+      "quota_type": 0,
+      "model_ratio": 0.0899550225,
+      "completion_ratio": 2.999999999444167,
+      "model_price": 0,
+      "official": 0.11227544910179642,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-doc-turbo",
+      "quota_type": 0,
+      "model_ratio": 0.035982009,
+      "completion_ratio": 1.6666666666666665,
+      "model_price": 0,
+      "official": 0.04491017964071856,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "qwen-mt-uni",
+      "quota_type": 0,
+      "model_ratio": 3.8980509745,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 4.865269461077845,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970276932,
+        "zhe": 8.011994002972306,
+        "markup": null,
+        "ratio": 0.8011994002972307
+      }
+    },
+    {
+      "model_name": "doubao-seedream-5-0-260128",
+      "quota_type": 1,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0.0336,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": 1.05,
+        "ratio": 1.0499999999999998
+      }
+    },
+    {
+      "model_name": "qwen3.5-livetranslate-flash-realtime",
+      "quota_type": 0,
+      "model_ratio": 2.3988005997,
+      "completion_ratio": 2.5,
+      "model_price": 0,
+      "official": 2.9940119760479043,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020003,
+        "zhe": 8.011994002998,
+        "markup": null,
+        "ratio": 0.8011994002998
+      }
+    },
+    {
+      "model_name": "muse-spark-1.3",
+      "quota_type": 0,
+      "model_ratio": 0.4375,
+      "completion_ratio": 3.3999999999999995,
+      "model_price": 0,
+      "official": 0.625,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000004,
+        "zhe": 7,
+        "markup": null,
+        "ratio": 0.7
+      }
+    },
+    {
+      "model_name": "deepseek-v4-flash-0731",
+      "quota_type": 0,
+      "model_ratio": 0.178,
+      "completion_ratio": 2.9977528089890004,
+      "model_price": 0,
+      "official": 0.22455089820359284,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 20.730666666666675,
+        "zhe": 7.9269333333333325,
+        "markup": null,
+        "ratio": 0.7926933333333332
+      }
+    },
+    {
+      "model_name": "gpt-6-luna",
+      "quota_type": 0,
+      "model_ratio": 0.01,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 0.05,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 1.9999999999999998,
+        "markup": null,
+        "ratio": 0.19999999999999998
+      }
+    },
+    {
+      "model_name": "gpt-5.6-sol",
+      "quota_type": 0,
+      "model_ratio": 0.5,
+      "completion_ratio": 6,
+      "model_price": 0,
+      "official": 2.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 2,
+        "markup": null,
+        "ratio": 0.2
+      }
+    },
+    {
+      "model_name": "qwen-vl-ocr-2025-11-20",
+      "quota_type": 0,
+      "model_ratio": 0.0179910045,
+      "completion_ratio": 1.6666666666666665,
+      "model_price": 0,
+      "official": 0.02245508982035928,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "qwen3.6-plus-2026-04-02",
+      "quota_type": 0,
+      "model_ratio": 0.11994003,
+      "completion_ratio": 5.999999999166249,
+      "model_price": 0,
+      "official": 0.14970059880239522,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "tongyi-intent-detect-v3",
+      "quota_type": 0,
+      "model_ratio": 0.023988006,
+      "completion_ratio": 2.5,
+      "model_price": 0,
+      "official": 0.029940119760479045,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.7-t2v-2026-06-12",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen-plus-2025-01-25",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 2.5,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "fun-asr-flash-8k-realtime-2026-01-28",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000016467065868263474,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen3.5-plus-2026-04-20",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 5.999999998957813,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.0-realtime-flash",
+      "quota_type": 0,
+      "model_ratio": 0.0899550225,
+      "completion_ratio": 2.999999999444167,
+      "model_price": 0,
+      "official": 0.11227544910179642,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-image-2.0",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.5-omni-flash-2026-03-15",
+      "quota_type": 0,
+      "model_ratio": 0.131934033,
+      "completion_ratio": 6.04545454469659,
+      "model_price": 0,
+      "official": 0.16467065868263475,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-image-2.0-pro-2026-04-22",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "gemini-3-flash-preview",
+      "quota_type": 0,
+      "model_ratio": 0.175,
+      "completion_ratio": 5.999999999999999,
+      "model_price": 0,
+      "official": 0.45,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 61.111111111111114,
+        "zhe": 3.8888888888888884,
+        "markup": null,
+        "ratio": 0.38888888888888884
+      }
+    },
+    {
+      "model_name": "seedance-2.0-fast",
+      "quota_type": 0,
+      "model_ratio": 2.6362499999999995,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 2.775,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 5.000000000000016,
+        "zhe": 9.499999999999998,
+        "markup": null,
+        "ratio": 0.9499999999999998
+      }
+    },
+    {
+      "model_name": "qwen-plus-2025-04-28",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 2.5,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.8-max-0902",
+      "quota_type": 0,
+      "model_ratio": 0.7196401799,
+      "completion_ratio": 3.0000000000694795,
+      "model_price": 0,
+      "official": 0.8982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059971133345,
+        "zhe": 8.011994002886665,
+        "markup": null,
+        "ratio": 0.8011994002886665
+      }
+    },
+    {
+      "model_name": "qwen3.7-flash",
+      "quota_type": 0,
+      "model_ratio": 0.011994003,
+      "completion_ratio": 4,
+      "model_price": 0,
+      "official": 0.014970059880239523,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.5-27b",
+      "quota_type": 0,
+      "model_ratio": 0.035982009,
+      "completion_ratio": 7.999999998610416,
+      "model_price": 0,
+      "official": 0.04491017964071856,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "wan2.2-i2v-flash",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "deepseek-v4.1-flash",
+      "quota_type": 0,
+      "model_ratio": 0.11994003,
+      "completion_ratio": 3.999999999583125,
+      "model_price": 0,
+      "official": 0.14970059880239522,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.1-asr-flash",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 3.375,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan3.0-video",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000004,
+        "zhe": 7,
+        "markup": null,
+        "ratio": 0.7
+      }
+    },
+    {
+      "model_name": "wan2.7-i2v-2026-04-25",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "happyhorse-1.0-t2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "claude-fable-5-2",
+      "quota_type": 0,
+      "model_ratio": 2,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 4,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 50,
+        "zhe": 5,
+        "markup": null,
+        "ratio": 0.5
+      }
+    },
+    {
+      "model_name": "glm-5.2-fast-preview",
+      "quota_type": 0,
+      "model_ratio": 0.9595202399,
+      "completion_ratio": 3.4999999999478906,
+      "model_price": 0,
+      "official": 1.1976047904191618,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059968350004,
+        "zhe": 8.011994003165,
+        "markup": null,
+        "ratio": 0.8011994003164999
+      }
+    },
+    {
+      "model_name": "qwen3.7-text-rerank",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "muse-wonder-1.0",
+      "quota_type": 0,
+      "model_ratio": 1.4,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 2,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000004,
+        "zhe": 7,
+        "markup": null,
+        "ratio": 0.7
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.0-asr-flash-filetrans",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000016467065868263474,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "kimi-k2.6",
+      "quota_type": 0,
+      "model_ratio": 0.48824999999999996,
+      "completion_ratio": 4.150537634409001,
+      "model_price": 0,
+      "official": 0.48652694610778446,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": 1.0035415384615383
+      }
+    },
+    {
+      "model_name": "wan2.2-t2i-flash",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "happyhorse-1.0-r2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "multimodal-embedding-v1",
+      "quota_type": 0,
+      "model_ratio": 0.0419790105,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.05239520958083832,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "gemini-4-neon",
+      "quota_type": 0,
+      "model_ratio": 1.0499999999999998,
+      "completion_ratio": 5.000000000000001,
+      "model_price": 0,
+      "official": 2.7,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 61.111111111111114,
+        "zhe": 3.888888888888888,
+        "markup": null,
+        "ratio": 0.3888888888888888
+      }
+    },
+    {
+      "model_name": "claude-sonnet-5",
+      "quota_type": 0,
+      "model_ratio": 0.3,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 1,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "gpt-6.2-astra",
+      "quota_type": 0,
+      "model_ratio": 0.8,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 4,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 2,
+        "markup": null,
+        "ratio": 0.2
+      }
+    },
+    {
+      "model_name": "qwen4-max",
+      "quota_type": 0,
+      "model_ratio": 0.59970014995,
+      "completion_ratio": 2.9999999999166254,
+      "model_price": 0,
+      "official": 0.7485029940119761,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059966680008,
+        "zhe": 8.011994003332,
+        "markup": null,
+        "ratio": 0.8011994003331999
+      }
+    },
+    {
+      "model_name": "qwen3-rerank",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wanx2.1-imageedit",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "happyhorse-1.0-video-edit",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen-flash-character",
+      "quota_type": 0,
+      "model_ratio": 0.01499250375,
+      "completion_ratio": 5.999999999999999,
+      "model_price": 0,
+      "official": 0.018712574850299403,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "gemini-3.1-flash-lite",
+      "quota_type": 0,
+      "model_ratio": 0.0875,
+      "completion_ratio": 5.999999999999999,
+      "model_price": 0,
+      "official": 0.225,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 61.111111111111114,
+        "zhe": 3.8888888888888884,
+        "markup": null,
+        "ratio": 0.38888888888888884
+      }
+    },
+    {
+      "model_name": "glm-5",
+      "quota_type": 0,
+      "model_ratio": 0.35982008995,
+      "completion_ratio": 3.6666666667593057,
+      "model_price": 0,
+      "official": 0.29940119760479045,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": 1.2,
+        "ratio": 1.2017991004329998
+      }
+    },
+    {
+      "model_name": "qwen3-livetranslate-flash-2025-12-01",
+      "quota_type": 0,
+      "model_ratio": 0.59970014995,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.7485029940119761,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059966680008,
+        "zhe": 8.011994003332,
+        "markup": null,
+        "ratio": 0.8011994003331999
+      }
+    },
+    {
+      "model_name": "qwen3.7-max-2026-05-20",
+      "quota_type": 0,
+      "model_ratio": 0.7196401799,
+      "completion_ratio": 3.0000000000694795,
+      "model_price": 0,
+      "official": 0.8982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059971133345,
+        "zhe": 8.011994002886665,
+        "markup": null,
+        "ratio": 0.8011994002886665
+      }
+    },
+    {
+      "model_name": "qwen3.5-omni-plus-realtime-2026-03-15",
+      "quota_type": 0,
+      "model_ratio": 0.59970014995,
+      "completion_ratio": 5.999999999749876,
+      "model_price": 0,
+      "official": 0.7485029940119761,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059966680008,
+        "zhe": 8.011994003332,
+        "markup": null,
+        "ratio": 0.8011994003331999
+      }
+    },
+    {
+      "model_name": "wan2.7-t2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen3.5-omni-flash-realtime",
+      "quota_type": 0,
+      "model_ratio": 0.1979010495,
+      "completion_ratio": 6.060606059848106,
+      "model_price": 0,
+      "official": 0.2470059880239521,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "wanx-v1",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "qwen-flash-2025-07-28",
+      "quota_type": 0,
+      "model_ratio": 0.00899550225,
+      "completion_ratio": 9.999999999999998,
+      "model_price": 0,
+      "official": 0.01122754491017964,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "qwen3.7-plus-2026-05-26",
+      "quota_type": 0,
+      "model_ratio": 0.11994003,
+      "completion_ratio": 3.999999999583125,
+      "model_price": 0,
+      "official": 0.14970059880239522,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.5-t2v-preview",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "wanx2.1-i2v-plus",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "happyhorse-1.1-r2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "gemini-nano-banana-2.1",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.375,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": 1
+      }
+    },
+    {
+      "model_name": "claude-sonnet-4-6",
+      "quota_type": 0,
+      "model_ratio": 0.45,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 1.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "qwen-image-2.1-turbo",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "seedance-2.0-ab",
+      "quota_type": 0,
+      "model_ratio": 3.4500000000000006,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 3.45,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": 1.0000000000000002
+      }
+    },
+    {
+      "model_name": "muse-spark-1.1",
+      "quota_type": 0,
+      "model_ratio": 0.4375,
+      "completion_ratio": 3.3999999999999995,
+      "model_price": 0,
+      "official": 0.625,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000004,
+        "zhe": 7,
+        "markup": null,
+        "ratio": 0.7
+      }
+    },
+    {
+      "model_name": "gpt-6-astra",
+      "quota_type": 0,
+      "model_ratio": 1,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 2,
+        "markup": null,
+        "ratio": 0.2
+      }
+    },
+    {
+      "model_name": "cosyvoice-v3-flash",
+      "quota_type": 0,
+      "model_ratio": 5.99700149925,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 7.4850299401197615,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020014,
+        "zhe": 8.011994002997998,
+        "markup": null,
+        "ratio": 0.8011994002997999
+      }
+    },
+    {
+      "model_name": "cosyvoice-v3-plus",
+      "quota_type": 0,
+      "model_ratio": 11.9940029985,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 14.970059880239523,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020014,
+        "zhe": 8.011994002997998,
+        "markup": null,
+        "ratio": 0.8011994002997999
+      }
+    },
+    {
+      "model_name": "wan2.6-image",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-image-2.0-pro",
+      "quota_type": 1,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0.0648,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 9.999999999999998,
+        "zhe": 9,
+        "markup": null,
+        "ratio": 0.9
+      }
+    },
+    {
+      "model_name": "fun-asr-realtime",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000024700598802395212,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "gemini-3.5-flash",
+      "quota_type": 0,
+      "model_ratio": 0.5249999999999999,
+      "completion_ratio": 6.000000000000001,
+      "model_price": 0,
+      "official": 0.75,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000014,
+        "zhe": 6.999999999999998,
+        "markup": null,
+        "ratio": 0.6999999999999998
+      }
+    },
+    {
+      "model_name": "claude-fable-5",
+      "quota_type": 0,
+      "model_ratio": 2.5,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 50,
+        "zhe": 5,
+        "markup": null,
+        "ratio": 0.5
+      }
+    },
+    {
+      "model_name": "claude-opus-4-5",
+      "quota_type": 0,
+      "model_ratio": 0.75,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 2.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "qwen-image-3.0-pro",
+      "quota_type": 0,
+      "model_ratio": 37.5,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.0014970059880239522,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen3-livetranslate-flash",
+      "quota_type": 0,
+      "model_ratio": 0.59970014995,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.7485029940119761,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059966680008,
+        "zhe": 8.011994003332,
+        "markup": null,
+        "ratio": 0.8011994003331999
+      }
+    },
+    {
+      "model_name": "qwen-plus-2025-07-14",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 2.5,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.8-max",
+      "quota_type": 0,
+      "model_ratio": 0.7196401799,
+      "completion_ratio": 3.0000000000694795,
+      "model_price": 0,
+      "official": 0.8982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059971133345,
+        "zhe": 8.011994002886665,
+        "markup": null,
+        "ratio": 0.8011994002886665
+      }
+    },
+    {
+      "model_name": "wan2.7-image",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wanx2.1-t2i-plus",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-max",
+      "quota_type": 0,
+      "model_ratio": 0.143928036,
+      "completion_ratio": 3.999999999652604,
+      "model_price": 0,
+      "official": 0.17964071856287425,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "gemini-3.6-flash",
+      "quota_type": 0,
+      "model_ratio": 0.26249999999999996,
+      "completion_ratio": 5.000000000000001,
+      "model_price": 0,
+      "official": 0.675,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 61.111111111111114,
+        "zhe": 3.888888888888888,
+        "markup": null,
+        "ratio": 0.3888888888888888
+      }
+    },
+    {
+      "model_name": "claude-haiku-5-5",
+      "quota_type": 0,
+      "model_ratio": 0.015,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 0.05,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "claude-opus-4-5-20251101",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 2.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000004,
+        "zhe": 7,
+        "markup": null,
+        "ratio": 0.7
+      }
+    },
+    {
+      "model_name": "qwen3.7-text-embedding-flash",
+      "quota_type": 0,
+      "model_ratio": 0.00749625185,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.009356287425149701,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880060227200012,
+        "zhe": 8.01199397728,
+        "markup": null,
+        "ratio": 0.8011993977279999
+      }
+    },
+    {
+      "model_name": "qwen3.5-omni-plus-realtime",
+      "quota_type": 0,
+      "model_ratio": 0.59970014995,
+      "completion_ratio": 5.999999999749876,
+      "model_price": 0,
+      "official": 0.7485029940119761,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059966680008,
+        "zhe": 8.011994003332,
+        "markup": null,
+        "ratio": 0.8011994003331999
+      }
+    },
+    {
+      "model_name": "qwen-deep-research",
+      "quota_type": 0,
+      "model_ratio": 3.2383808096,
+      "completion_ratio": 3.0185185185208057,
+      "model_price": 0,
+      "official": 4.041916167664671,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.8800599698963,
+        "zhe": 8.01199400301037,
+        "markup": null,
+        "ratio": 0.801199400301037
+      }
+    },
+    {
+      "model_name": "gemini-3.1-pro-preview",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 1.8,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 61.111111111111114,
+        "zhe": 3.8888888888888884,
+        "markup": null,
+        "ratio": 0.38888888888888884
+      }
+    },
+    {
+      "model_name": "qwen3.5-397b-a17b",
+      "quota_type": 0,
+      "model_ratio": 0.071964018,
+      "completion_ratio": 5.999999999305208,
+      "model_price": 0,
+      "official": 0.08982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "gemini-4-argon",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 1,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000004,
+        "zhe": 7,
+        "markup": null,
+        "ratio": 0.7
+      }
+    },
+    {
+      "model_name": "gemini-3-pro-image-preview",
+      "quota_type": 1,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0.12,
+      "official": 1,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 50,
+        "zhe": 5,
+        "markup": null,
+        "ratio": 0.5
+      }
+    },
+    {
+      "model_name": "qwen-flash-character-2026-02-26",
+      "quota_type": 0,
+      "model_ratio": 0.0107946027,
+      "completion_ratio": 8.333333333333334,
+      "model_price": 0,
+      "official": 0.01347305389221557,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-mt-flash",
+      "quota_type": 0,
+      "model_ratio": 0.0419790105,
+      "completion_ratio": 2.7857142857142856,
+      "model_price": 0,
+      "official": 0.05239520958083832,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "claude-sonnet-4-5-20250929",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 1.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 29.999999999999993,
+        "zhe": 7.000000000000001,
+        "markup": null,
+        "ratio": 0.7000000000000001
+      }
+    },
+    {
+      "model_name": "seedance-2.0",
+      "quota_type": 0,
+      "model_ratio": 3.2775000000000003,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 3.45,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 4.999999999999993,
+        "zhe": 9.5,
+        "markup": null,
+        "ratio": 0.9500000000000001
+      }
+    },
+    {
+      "model_name": "glm-5.2",
+      "quota_type": 0,
+      "model_ratio": 0.38675,
+      "completion_ratio": 3.5126050420170003,
+      "model_price": 0,
+      "official": 0.5988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 35.41275,
+        "zhe": 6.458724999999999,
+        "markup": null,
+        "ratio": 0.6458725
+      }
+    },
+    {
+      "model_name": "qwen3.8-livetranslate-flash-realtime",
+      "quota_type": 0,
+      "model_ratio": 2.3988005997,
+      "completion_ratio": 2.5,
+      "model_price": 0,
+      "official": 2.9940119760479043,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020003,
+        "zhe": 8.011994002998,
+        "markup": null,
+        "ratio": 0.8011994002998
+      }
+    },
+    {
+      "model_name": "qwen3.7-plus",
+      "quota_type": 0,
+      "model_ratio": 0.11994003,
+      "completion_ratio": 3.999999999583125,
+      "model_price": 0,
+      "official": 0.14970059880239522,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.6-t2i",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "happyhorse-1.1-i2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "paraformer-realtime-8k-v2",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000017964071856287426,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen3.5-livetranslate-flash-realtime-2026-05-19",
+      "quota_type": 0,
+      "model_ratio": 2.3988005997,
+      "completion_ratio": 2.5,
+      "model_price": 0,
+      "official": 2.9940119760479043,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020003,
+        "zhe": 8.011994002998,
+        "markup": null,
+        "ratio": 0.8011994002998
+      }
+    },
+    {
+      "model_name": "text-embedding-v3",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "z-image-turbo",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.7-max",
+      "quota_type": 0,
+      "model_ratio": 0.889,
+      "completion_ratio": 2.999437570304,
+      "model_price": 0,
+      "official": 0.8982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 1.0246666666666737,
+        "zhe": 9.897533333333332,
+        "markup": null,
+        "ratio": 0.9897533333333333
+      }
+    },
+    {
+      "model_name": "wanx2.1-i2v-turbo",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "wan2.5-t2i-preview",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-mt-plus",
+      "quota_type": 0,
+      "model_ratio": 0.107946027,
+      "completion_ratio": 2.9999999995368056,
+      "model_price": 0,
+      "official": 0.1347305389221557,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "tongyi-embedding-vision-plus",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "gemini-2.5-flash-image",
+      "quota_type": 1,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0.0195,
+      "official": 0.27,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 50,
+        "zhe": 5,
+        "markup": null,
+        "ratio": 0.5
+      }
+    },
+    {
+      "model_name": "claude-opus-4-7",
+      "quota_type": 0,
+      "model_ratio": 0.75,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 2.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "deepseek-v4.1-flash-1017",
+      "quota_type": 0,
+      "model_ratio": 0.11994003,
+      "completion_ratio": 3.999999999583125,
+      "model_price": 0,
+      "official": 0.14970059880239522,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.5-plus",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 5.999999998957813,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3-vl-rerank",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.2-s2v",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "claude-fable-5-1",
+      "quota_type": 0,
+      "model_ratio": 2.5,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 50,
+        "zhe": 5,
+        "markup": null,
+        "ratio": 0.5
+      }
+    },
+    {
+      "model_name": "qwen3.7-text-embedding",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.2-i2v-plus",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "gpt-image-2.6-flare",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 4,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 46.875,
+        "zhe": 5.3125,
+        "markup": null,
+        "ratio": 0.53125
+      }
+    },
+    {
+      "model_name": "doubao-seedance-2-0-260128",
+      "quota_type": 0,
+      "model_ratio": 3.4627499999999998,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 3.645,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 5.000000000000004,
+        "zhe": 9.5,
+        "markup": null,
+        "ratio": 0.95
+      }
+    },
+    {
+      "model_name": "qwen3.5-flash",
+      "quota_type": 0,
+      "model_ratio": 0.011994003,
+      "completion_ratio": 10,
+      "model_price": 0,
+      "official": 0.014970059880239523,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.1-realtime-plus",
+      "quota_type": 0,
+      "model_ratio": 0.29985007495,
+      "completion_ratio": 8.0000000003335,
+      "model_price": 0,
+      "official": 0.37425149700598803,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.88005997336001,
+        "zhe": 8.011994002663998,
+        "markup": null,
+        "ratio": 0.8011994002663999
+      }
+    },
+    {
+      "model_name": "qwen-image-2.1-pro",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wanx-sketch-to-image-lite",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "doubao-seedance-2-5-260628",
+      "quota_type": 0,
+      "model_ratio": 4.9875,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 5.25,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 5.000000000000004,
+        "zhe": 9.5,
+        "markup": null,
+        "ratio": 0.95
+      }
+    },
+    {
+      "model_name": "gpt-5.6-terra",
+      "quota_type": 0,
+      "model_ratio": 0.2,
+      "completion_ratio": 5.999999999999999,
+      "model_price": 0,
+      "official": 1,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 2,
+        "markup": null,
+        "ratio": 0.2
+      }
+    },
+    {
+      "model_name": "qwen2.5-vl-embedding",
+      "quota_type": 0,
+      "model_ratio": 0.0419790105,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.05239520958083832,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "gemini-4-hydrogen",
+      "quota_type": 0,
+      "model_ratio": 0.5249999999999999,
+      "completion_ratio": 5.000000000000001,
+      "model_price": 0,
+      "official": 0.375,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": 1.4,
+        "ratio": 1.3999999999999997
+      }
+    },
+    {
+      "model_name": "claude-haiku-4-5-20251001",
+      "quota_type": 0,
+      "model_ratio": 0.15,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 0.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "gpt-6.2-sol",
+      "quota_type": 0,
+      "model_ratio": 0.2,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 1,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 2,
+        "markup": null,
+        "ratio": 0.2
+      }
+    },
+    {
+      "model_name": "text-embedding-v4",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.7-max-2026-06-08",
+      "quota_type": 0,
+      "model_ratio": 0.7196401799,
+      "completion_ratio": 3.0000000000694795,
+      "model_price": 0,
+      "official": 0.8982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059971133345,
+        "zhe": 8.011994002886665,
+        "markup": null,
+        "ratio": 0.8011994002886665
+      }
+    },
+    {
+      "model_name": "qwen3.7-max-preview",
+      "quota_type": 0,
+      "model_ratio": 0.7196401799,
+      "completion_ratio": 3.0000000000694795,
+      "model_price": 0,
+      "official": 0.8982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059971133345,
+        "zhe": 8.011994002886665,
+        "markup": null,
+        "ratio": 0.8011994002886665
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.1-asr-flash-filetrans",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 3.375,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.5-i2v-preview",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "tongyi-embedding-vision-plus-2026-03-06",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.7-flash-2026-07-15",
+      "quota_type": 0,
+      "model_ratio": 0.011994003,
+      "completion_ratio": 4,
+      "model_price": 0,
+      "official": 0.014970059880239523,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.0-tts-plus",
+      "quota_type": 0,
+      "model_ratio": 8.39580209895,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 10.479041916167663,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970019992,
+        "zhe": 8.011994002998001,
+        "markup": null,
+        "ratio": 0.8011994002998001
+      }
+    },
+    {
+      "model_name": "qwen3-tts-flash",
+      "quota_type": 0,
+      "model_ratio": 4.7976011994,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 5.988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020014,
+        "zhe": 8.011994002997998,
+        "markup": null,
+        "ratio": 0.8011994002997999
+      }
+    },
+    {
+      "model_name": "wanx2.0-t2i-turbo",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "text-embedding-v1",
+      "quota_type": 0,
+      "model_ratio": 0.0419790105,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.05239520958083832,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "decision-model",
+      "quota_type": 0,
+      "model_ratio": 0.0179910045,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.02245508982035928,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "tongyi-xiaomi-analysis-pro",
+      "quota_type": 0,
+      "model_ratio": 0.059970015,
+      "completion_ratio": 2.6999999999999997,
+      "model_price": 0,
+      "official": 0.07485029940119761,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "gpt-image-2.6-sunburst",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 4,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 46.875,
+        "zhe": 5.3125,
+        "markup": null,
+        "ratio": 0.53125
+      }
+    },
+    {
+      "model_name": "qwen3.5-omni-plus",
+      "quota_type": 0,
+      "model_ratio": 0.41979010495,
+      "completion_ratio": 5.714285714251683,
+      "model_price": 0,
+      "official": 0.5239520958083833,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059969542863,
+        "zhe": 8.011994003045714,
+        "markup": null,
+        "ratio": 0.8011994003045714
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.0-asr-flash",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000016467065868263474,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen3-vl-embedding",
+      "quota_type": 0,
+      "model_ratio": 0.0419790105,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.05239520958083832,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "wan2.6-i2v-flash",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "videoretalk",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "gemini-3.7-flash",
+      "quota_type": 0,
+      "model_ratio": 0.26249999999999996,
+      "completion_ratio": 5.000000000000001,
+      "model_price": 0,
+      "official": 0.375,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000014,
+        "zhe": 6.999999999999998,
+        "markup": null,
+        "ratio": 0.6999999999999998
+      }
+    },
+    {
+      "model_name": "kimi-k3.1-pro",
+      "quota_type": 0,
+      "model_ratio": 0.7796101949,
+      "completion_ratio": 5.230769230798831,
+      "model_price": 0,
+      "official": 0.9730538922155689,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.88005997027692,
+        "zhe": 8.011994002972308,
+        "markup": null,
+        "ratio": 0.8011994002972308
+      }
+    },
+    {
+      "model_name": "claude-opus-4-8",
+      "quota_type": 0,
+      "model_ratio": 0.75,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 2.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "paraformer-8k-v2",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000005988023952095809,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen3.5-flash-2026-02-23",
+      "quota_type": 0,
+      "model_ratio": 0.011994003,
+      "completion_ratio": 10,
+      "model_price": 0,
+      "official": 0.014970059880239523,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "claude-sonnet-5-5",
+      "quota_type": 0,
+      "model_ratio": 0.3,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 1,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "gemini-3.5-flash-lite",
+      "quota_type": 0,
+      "model_ratio": 0.105,
+      "completion_ratio": 8.333333333333334,
+      "model_price": 0,
+      "official": 0.27,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 61.111111111111114,
+        "zhe": 3.8888888888888884,
+        "markup": null,
+        "ratio": 0.38888888888888884
+      }
+    },
+    {
+      "model_name": "qwen3.5-omni-plus-2026-03-15",
+      "quota_type": 0,
+      "model_ratio": 0.41979010495,
+      "completion_ratio": 5.714285714251683,
+      "model_price": 0,
+      "official": 0.5239520958083833,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059969542863,
+        "zhe": 8.011994003045714,
+        "markup": null,
+        "ratio": 0.8011994003045714
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.1-asr-flash-streaming",
+      "quota_type": 0,
+      "model_ratio": 0.35982008995,
+      "completion_ratio": 0.7499999999652605,
+      "model_price": 0,
+      "official": 0.44910179640718567,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059971133345,
+        "zhe": 8.011994002886665,
+        "markup": null,
+        "ratio": 0.8011994002886665
+      }
+    },
+    {
+      "model_name": "qwen3-asr-flash",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000016467065868263474,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "deepseek-v4-flash-ga-260731",
+      "quota_type": 0,
+      "model_ratio": 0.178,
+      "completion_ratio": 2.9977528089890004,
+      "model_price": 0,
+      "official": 0.2225,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 20.000000000000007,
+        "zhe": 7.999999999999999,
+        "markup": null,
+        "ratio": 0.7999999999999999
+      }
+    },
+    {
+      "model_name": "deepseek-v4-pro-0813",
+      "quota_type": 0,
+      "model_ratio": 0.499875,
+      "completion_ratio": 3.0007501875468865,
+      "model_price": 0,
+      "official": 0.6736526946107785,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 25.796333333333333,
+        "zhe": 7.420366666666666,
+        "markup": null,
+        "ratio": 0.7420366666666667
+      }
+    },
+    {
+      "model_name": "qwen3.8-2.4t-a95b",
+      "quota_type": 0,
+      "model_ratio": 0.7196401799,
+      "completion_ratio": 3.0000000000694795,
+      "model_price": 0,
+      "official": 0.8982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059971133345,
+        "zhe": 8.011994002886665,
+        "markup": null,
+        "ratio": 0.8011994002886665
+      }
+    },
+    {
+      "model_name": "qwen-image-2.0-pro-2026-03-03",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "fun-asr",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000016467065868263474,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "gpt-image-2",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 4,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 46.875,
+        "zhe": 5.3125,
+        "markup": null,
+        "ratio": 0.53125
+      }
+    },
+    {
+      "model_name": "claude-opus-5-5",
+      "quota_type": 0,
+      "model_ratio": 0.6,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 2,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "qwen-image-3.0",
+      "quota_type": 0,
+      "model_ratio": 37.5,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.0014970059880239522,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "MiniMax-M2.5",
+      "quota_type": 0,
+      "model_ratio": 0.15749999999999997,
+      "completion_ratio": 4,
+      "model_price": 0,
+      "official": 0.15,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": 1.05,
+        "ratio": 1.0499999999999998
+      }
+    },
+    {
+      "model_name": "gemini-3.8-flash",
+      "quota_type": 0,
+      "model_ratio": 0.26249999999999996,
+      "completion_ratio": 5.000000000000001,
+      "model_price": 0,
+      "official": 0.675,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 61.111111111111114,
+        "zhe": 3.888888888888888,
+        "markup": null,
+        "ratio": 0.3888888888888888
+      }
+    },
+    {
+      "model_name": "gpt-6.1-terra",
+      "quota_type": 0,
+      "model_ratio": 0.1,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 0.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 2,
+        "markup": null,
+        "ratio": 0.2
+      }
+    },
+    {
+      "model_name": "qwen3-vl-plus",
+      "quota_type": 0,
+      "model_ratio": 0.059970015,
+      "completion_ratio": 9.99999999916625,
+      "model_price": 0,
+      "official": 0.07485029940119761,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wanx2.1-t2v-turbo",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen3.6-35b-a3b",
+      "quota_type": 0,
+      "model_ratio": 0.107946027,
+      "completion_ratio": 5.999999999073611,
+      "model_price": 0,
+      "official": 0.1347305389221557,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3-coder-flash",
+      "quota_type": 0,
+      "model_ratio": 0.059970015,
+      "completion_ratio": 3.99999999916625,
+      "model_price": 0,
+      "official": 0.07485029940119761,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "text-embedding-async-v2",
+      "quota_type": 0,
+      "model_ratio": 0.0419790105,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.05239520958083832,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.1-tts-flash",
+      "quota_type": 0,
+      "model_ratio": 0.0899550225,
+      "completion_ratio": 7.999999998888334,
+      "model_price": 0,
+      "official": 0.11227544910179642,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "fun-asr-flash-8k-realtime",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000016467065868263474,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen3-coder-flash-2025-07-28",
+      "quota_type": 0,
+      "model_ratio": 0.059970015,
+      "completion_ratio": 3.99999999916625,
+      "model_price": 0,
+      "official": 0.07485029940119761,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "doubao-seedream-4-0-250828",
+      "quota_type": 1,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0.02755,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 5.000000000000004,
+        "zhe": 9.5,
+        "markup": null,
+        "ratio": 0.95
+      }
+    },
+    {
+      "model_name": "qwen3-asr-flash-filetrans",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000016467065868263474,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "gemini-4-carbon",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 3.6,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80.55555555555556,
+        "zhe": 1.9444444444444442,
+        "markup": null,
+        "ratio": 0.19444444444444442
+      }
+    },
+    {
+      "model_name": "gpt-image-2.5-flare",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 4,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 46.875,
+        "zhe": 5.3125,
+        "markup": null,
+        "ratio": 0.53125
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.1-captioner",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 3.375,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.7-t2v-2026-04-25",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "wan2.2-kf2v-flash",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "paraformer-realtime-v2",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000017964071856287426,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen-vl-ocr",
+      "quota_type": 0,
+      "model_ratio": 0.0179910045,
+      "completion_ratio": 1.6666666666666665,
+      "model_price": 0,
+      "official": 0.02245508982035928,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "MiniMax-H3-Max",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 39.9999998928,
+        "zhe": 6.00000001072,
+        "markup": null,
+        "ratio": 0.600000001072
+      }
+    },
+    {
+      "model_name": "seedance-2.0-mini",
+      "quota_type": 0,
+      "model_ratio": 1.6387500000000002,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 1.725,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 4.999999999999993,
+        "zhe": 9.5,
+        "markup": null,
+        "ratio": 0.9500000000000001
+      }
+    },
+    {
+      "model_name": "qwen-deep-research-2025-12-15",
+      "quota_type": 0,
+      "model_ratio": 4.7376311844,
+      "completion_ratio": 2.9873417721608497,
+      "model_price": 0,
+      "official": 5.913173652694611,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970146846,
+        "zhe": 8.011994002985315,
+        "markup": null,
+        "ratio": 0.8011994002985315
+      }
+    },
+    {
+      "model_name": "gte-rerank-v2",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "gpt-image-2.5-sunburst",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 4,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 46.875,
+        "zhe": 5.3125,
+        "markup": null,
+        "ratio": 0.53125
+      }
+    },
+    {
+      "model_name": "qwen3.6-flash",
+      "quota_type": 0,
+      "model_ratio": 0.071964018,
+      "completion_ratio": 5.999999999305208,
+      "model_price": 0,
+      "official": 0.08982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "kimi-k3.1-pro-prime",
+      "quota_type": 0,
+      "model_ratio": 1.5592203898,
+      "completion_ratio": 5.230769230798831,
+      "model_price": 0,
+      "official": 1.9461077844311379,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.88005997027692,
+        "zhe": 8.011994002972308,
+        "markup": null,
+        "ratio": 0.8011994002972308
+      }
+    },
+    {
+      "model_name": "deepseek-v4-1-flash-260910",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.15,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.999999999999996,
+        "zhe": 8,
+        "markup": null,
+        "ratio": 0.8
+      }
+    },
+    {
+      "model_name": "qwen3.5-35b-a3b",
+      "quota_type": 0,
+      "model_ratio": 0.023988006,
+      "completion_ratio": 8,
+      "model_price": 0,
+      "official": 0.029940119760479045,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.5-omni-flash",
+      "quota_type": 0,
+      "model_ratio": 0.131934033,
+      "completion_ratio": 6.04545454469659,
+      "model_price": 0,
+      "official": 0.16467065868263475,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.2-t2v-plus",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "cosyvoice-v2",
+      "quota_type": 0,
+      "model_ratio": 11.9940029985,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 14.970059880239523,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020014,
+        "zhe": 8.011994002997998,
+        "markup": null,
+        "ratio": 0.8011994002997999
+      }
+    },
+    {
+      "model_name": "qwen3.8-omni-flash",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 3.375,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen3.5-plus-2026-02-15",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 5.999999998957813,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.1-asr-flash-message",
+      "quota_type": 0,
+      "model_ratio": 0.35982008995,
+      "completion_ratio": 0.7499999999652605,
+      "model_price": 0,
+      "official": 0.44910179640718567,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059971133345,
+        "zhe": 8.011994002886665,
+        "markup": null,
+        "ratio": 0.8011994002886665
+      }
+    },
+    {
+      "model_name": "wanx2.1-kf2v-plus",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "text-embedding-async-v1",
+      "quota_type": 0,
+      "model_ratio": 0.0419790105,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.05239520958083832,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "gpt-5.5",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 2.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 30.000000000000004,
+        "zhe": 7,
+        "markup": null,
+        "ratio": 0.7
+      }
+    },
+    {
+      "model_name": "fun-asr-realtime-2026-02-28",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000024700598802395212,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "glm-5.3",
+      "quota_type": 0,
+      "model_ratio": 0.38675,
+      "completion_ratio": 3.5126050420170003,
+      "model_price": 0,
+      "official": 0.5988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 35.41275,
+        "zhe": 6.458724999999999,
+        "markup": null,
+        "ratio": 0.6458725
+      }
+    },
+    {
+      "model_name": "qwen3.6-27b",
+      "quota_type": 0,
+      "model_ratio": 0.179910045,
+      "completion_ratio": 5.99999999916625,
+      "model_price": 0,
+      "official": 0.22455089820359284,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "tongyi-embedding-vision-flash",
+      "quota_type": 0,
+      "model_ratio": 0.00899550225,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.01122754491017964,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "tongyi-xiaomi-analysis-flash",
+      "quota_type": 0,
+      "model_ratio": 0.011994003,
+      "completion_ratio": 2,
+      "model_price": 0,
+      "official": 0.014970059880239523,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "cosyvoice-v3.5-flash",
+      "quota_type": 0,
+      "model_ratio": 4.7976011994,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 5.988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020014,
+        "zhe": 8.011994002997998,
+        "markup": null,
+        "ratio": 0.8011994002997999
+      }
+    },
+    {
+      "model_name": "qwen3-asr-flash-realtime",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000024700598802395212,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "wan3.0-video-prime",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 29.999999999999993,
+        "zhe": 7.000000000000001,
+        "markup": null,
+        "ratio": 0.7000000000000001
+      }
+    },
+    {
+      "model_name": "paraformer-v2",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000005988023952095809,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen-mt-image",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880057733333345,
+        "zhe": 8.011994226666665,
+        "markup": null,
+        "ratio": 0.8011994226666665
+      }
+    },
+    {
+      "model_name": "seedance-2.5",
+      "quota_type": 0,
+      "model_ratio": 4.9875,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 5.25,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 5.000000000000004,
+        "zhe": 9.5,
+        "markup": null,
+        "ratio": 0.95
+      }
+    },
+    {
+      "model_name": "qwen-flash",
+      "quota_type": 0,
+      "model_ratio": 0.00899550225,
+      "completion_ratio": 9.999999999999998,
+      "model_price": 0,
+      "official": 0.01122754491017964,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "gpt-6-sol",
+      "quota_type": 0,
+      "model_ratio": 0.2,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 1,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 2,
+        "markup": null,
+        "ratio": 0.2
+      }
+    },
+    {
+      "model_name": "glm-5.3-prime",
+      "quota_type": 0,
+      "model_ratio": 0.9595202399,
+      "completion_ratio": 3.4999999999478906,
+      "model_price": 0,
+      "official": 1.1976047904191618,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059968350004,
+        "zhe": 8.011994003165,
+        "markup": null,
+        "ratio": 0.8011994003164999
+      }
+    },
+    {
+      "model_name": "glm-5.1",
+      "quota_type": 0,
+      "model_ratio": 0.3705,
+      "completion_ratio": 3.5087719298250004,
+      "model_price": 0,
+      "official": 0.5988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 38.12650000000001,
+        "zhe": 6.1873499999999995,
+        "markup": null,
+        "ratio": 0.6187349999999999
+      }
+    },
+    {
+      "model_name": "qwen3.6-flash-2026-04-16",
+      "quota_type": 0,
+      "model_ratio": 0.071964018,
+      "completion_ratio": 5.999999999305208,
+      "model_price": 0,
+      "official": 0.08982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "qwen3-omni-flash",
+      "quota_type": 0,
+      "model_ratio": 0.107946027,
+      "completion_ratio": 3.8333333328701387,
+      "model_price": 0,
+      "official": 0.1347305389221557,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "wan2.6-t2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "wanx2.1-t2i-turbo",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "gpt-5.6-luna",
+      "quota_type": 0,
+      "model_ratio": 0.02,
+      "completion_ratio": 6,
+      "model_price": 0,
+      "official": 0.1,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 1.9999999999999998,
+        "markup": null,
+        "ratio": 0.19999999999999998
+      }
+    },
+    {
+      "model_name": "qwen3.8-flash",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 3.375,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.1-tts-plus",
+      "quota_type": 0,
+      "model_ratio": 8.39580209895,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 10.479041916167663,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970019992,
+        "zhe": 8.011994002998001,
+        "markup": null,
+        "ratio": 0.8011994002998001
+      }
+    },
+    {
+      "model_name": "wanx2.1-vace-plus",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen-plus-character",
+      "quota_type": 0,
+      "model_ratio": 0.047976012,
+      "completion_ratio": 2.5,
+      "model_price": 0,
+      "official": 0.05988023952095809,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "gpt-6.1-sol",
+      "quota_type": 0,
+      "model_ratio": 0.2,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 1,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 80,
+        "zhe": 2,
+        "markup": null,
+        "ratio": 0.2
+      }
+    },
+    {
+      "model_name": "qwen3.7-max-2026-05-17",
+      "quota_type": 0,
+      "model_ratio": 0.7196401799,
+      "completion_ratio": 3.0000000000694795,
+      "model_price": 0,
+      "official": 0.8982035928143713,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059971133345,
+        "zhe": 8.011994002886665,
+        "markup": null,
+        "ratio": 0.8011994002886665
+      }
+    },
+    {
+      "model_name": "qwen3-tts-flash-realtime",
+      "quota_type": 0,
+      "model_ratio": 5.99700149925,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 7.4850299401197615,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020014,
+        "zhe": 8.011994002997998,
+        "markup": null,
+        "ratio": 0.8011994002997999
+      }
+    },
+    {
+      "model_name": "wanx2.1-t2v-plus",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "deepseek-v4-1-flash-261017",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.15,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.999999999999996,
+        "zhe": 8,
+        "markup": null,
+        "ratio": 0.8
+      }
+    },
+    {
+      "model_name": "MiniMax-H3",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 39.9999998928,
+        "zhe": 6.00000001072,
+        "markup": null,
+        "ratio": 0.600000001072
+      }
+    },
+    {
+      "model_name": "qwen-image-2.0-2026-03-03",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "tongyi-embedding-vision-flash-2026-03-06",
+      "quota_type": 0,
+      "model_ratio": 0.00899550225,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 0.01122754491017964,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "qwen3.5-omni-flash-realtime-2026-03-15",
+      "quota_type": 0,
+      "model_ratio": 0.1979010495,
+      "completion_ratio": 6.060606059848106,
+      "model_price": 0,
+      "official": 0.2470059880239521,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "cosyvoice-v3.5-plus",
+      "quota_type": 0,
+      "model_ratio": 8.9955022489,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 11.227544910179642,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059969797347,
+        "zhe": 8.011994003020265,
+        "markup": null,
+        "ratio": 0.8011994003020265
+      }
+    },
+    {
+      "model_name": "qwen3.5-ocr",
+      "quota_type": 0,
+      "model_ratio": 0.0299850075,
+      "completion_ratio": 4,
+      "model_price": 0,
+      "official": 0.037425149700598806,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.0-tts-flash",
+      "quota_type": 0,
+      "model_ratio": 5.99700149925,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": 7.4850299401197615,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059970020014,
+        "zhe": 8.011994002997998,
+        "markup": null,
+        "ratio": 0.8011994002997999
+      }
+    },
+    {
+      "model_name": "wan2.2-s2v-detect",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880063299999996,
+        "zhe": 8.01199367,
+        "markup": null,
+        "ratio": 0.801199367
+      }
+    },
+    {
+      "model_name": "wanx-style-repaint-v1",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059959999997,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994004
+      }
+    },
+    {
+      "model_name": "claude-haiku-4-5",
+      "quota_type": 0,
+      "model_ratio": 0.15,
+      "completion_ratio": 5,
+      "model_price": 0,
+      "official": 0.5,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 70,
+        "zhe": 3,
+        "markup": null,
+        "ratio": 0.3
+      }
+    },
+    {
+      "model_name": "fun-asr-flash-2026-06-15",
+      "quota_type": 2,
+      "model_ratio": 0,
+      "completion_ratio": 1,
+      "model_price": 0,
+      "official": 0.000016467065868263474,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.1-realtime-flash",
+      "quota_type": 0,
+      "model_ratio": 0.0899550225,
+      "completion_ratio": 2.999999999444167,
+      "model_price": 0,
+      "official": 0.11227544910179642,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    },
+    {
+      "model_name": "qwen-audio-3.0-realtime-plus",
+      "quota_type": 0,
+      "model_ratio": 0.29985007495,
+      "completion_ratio": 8.0000000003335,
+      "model_price": 0,
+      "official": 0.37425149700598803,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.88005997336001,
+        "zhe": 8.011994002663998,
+        "markup": null,
+        "ratio": 0.8011994002663999
+      }
+    },
+    {
+      "model_name": "wan2.7-i2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "wan2.7-image-pro",
+      "quota_type": 1,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0.0648,
+      "official": null,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 9.999999999999998,
+        "zhe": 9,
+        "markup": null,
+        "ratio": 0.9
+      }
+    },
+    {
+      "model_name": "wan2.6-i2v",
+      "quota_type": 0,
+      "model_ratio": 0,
+      "completion_ratio": 0,
+      "model_price": 0,
+      "official": null,
+      "discount": {
+        "hasDiscount": false,
+        "percent": 0,
+        "zhe": 10,
+        "markup": null,
+        "ratio": null
+      }
+    },
+    {
+      "model_name": "gui-plus-2026-02-26",
+      "quota_type": 0,
+      "model_ratio": 0.0899550225,
+      "completion_ratio": 2.999999999444167,
+      "model_price": 0,
+      "official": 0.11227544910179642,
+      "discount": {
+        "hasDiscount": true,
+        "percent": 19.880059960000008,
+        "zhe": 8.011994004,
+        "markup": null,
+        "ratio": 0.8011994003999999
+      }
+    }
+  ]
+}

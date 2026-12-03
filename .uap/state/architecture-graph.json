@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-01T17:11:18.449Z",
-  "generated_for_head": "1059ab72c37382c08d0fab42333451614fde1906",
+  "generated_at": "2026-12-03T02:21:38.289Z",
+  "generated_for_head": "21b73fcd03d4df7ed99e476016b6804bfa211d82",
   "executor_ids": [
     "architecture.analyzer",
     "architecture.api_database"
@@ -2745,7 +2745,7 @@
       "gorm.io/driver/postgres",
       "gorm.io/gorm"
     ],
-    "model_file_count": 129,
+    "model_file_count": 130,
     "model_sample": [
       "model/ability.go",
       "model/account_security.go",

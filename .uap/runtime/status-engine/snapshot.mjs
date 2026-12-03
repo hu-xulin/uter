@@ -54,16 +54,37 @@ export function renderStatusBlock(verdict, specVer) {
   return `<!-- UAP-STATUS-BLOCK ${JSON.stringify(payload)} -->`;
 }
 
-/** Per-specification verification derived from the requirement matrix. */
+/**
+ * Per-specification verification derived from the requirement matrix.
+ *
+ * The DENOMINATOR is the registered specification catalog (the single source
+ * of truth), NOT merely the set of spec ids that happen to appear in the
+ * matrix. A registered spec whose controls are written as bullet items (e.g.
+ * UAP-10-001, which deliberately adds no numbered REQ/ACC so the 598-requirement
+ * baseline stays stable) must still count toward `total_specs`. Counting only
+ * matrix-visible ids made the denominator 35 while the registry holds 36.
+ * Such a spec has zero requirement rows and is therefore conservatively
+ * IMPLEMENTED_NOT_VERIFIED — never fabricated as VERIFIED.
+ */
 export function specificationVerification(matrix) {
   const bySpec = new Map();
   for (const r of (matrix?.requirements || [])) {
     if (!bySpec.has(r.specification_id)) bySpec.set(r.specification_id, []);
     bySpec.get(r.specification_id).push(r);
   }
+  const registeredIds = registeredSpecificationIds();
+  // Registered specs absent from the matrix are included with zero rows so the
+  // denominator reflects the catalogue; ids present only in a stale matrix are
+  // still audited (they cannot inflate VERIFIED because they carry rows of
+  // their own, but they must not silently disappear).
+  const allIds = registeredIds.size > 0
+    ? new Set([...registeredIds, ...bySpec.keys()])
+    : new Set(bySpec.keys());
+
   let verified_specs = 0;
   const per_spec = {};
-  for (const [id, rows] of bySpec) {
+  for (const id of allIds) {
+    const rows = bySpec.get(id) || [];
     const verified = rows.filter((r) => r.verification_status === 'VERIFIED'
       && (r.test_cases || []).length > 0 && (r.evidence || []).length > 0
       && (r.blockers || []).length === 0).length;
@@ -72,7 +93,21 @@ export function specificationVerification(matrix) {
     if (status === 'VERIFIED') verified_specs += 1;
     per_spec[id] = { total: rows.length, verified, status };
   }
-  return { verified_specs, total_specs: bySpec.size, per_spec };
+  return { verified_specs, total_specs: allIds.size, per_spec };
+}
+
+/** Specification ids from the registered catalogue — the status denominator. */
+function registeredSpecificationIds() {
+  try {
+    const text = readText(rootPath('.uap/config/specification-registry.yaml'));
+    const ids = new Set();
+    const re = /^\s*-\s*id:\s*(UAP-\d{2}-\d{3})\s*$/gm;
+    let m;
+    while ((m = re.exec(text)) !== null) ids.add(m[1]);
+    return ids;
+  } catch {
+    return new Set();
+  }
 }
 
 function tapCounts(card) {

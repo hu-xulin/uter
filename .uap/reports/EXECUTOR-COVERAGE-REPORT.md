@@ -1,6 +1,6 @@
 # Executor Coverage Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T20:41:19.679Z · UAP 1.1.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-12-02T18:55:28.087Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 逐项映射（真实动态 import）
@@ -9,7 +9,7 @@
 | --- | --- | --- | --- | --- | --- |
 | core.architecture | .uap/runtime/orchestrator/index.mjs | YES | YES | aggregate,dispatch,execute,health,plan,start | — |
 | core.autonomous_execution | .uap/runtime/task-engine/index.mjs | YES | YES | cancelTask,createTask,defaultValidator,execute,getTask,hasStepHandler,health,listStepHandlers,listTasks,markInterrupted,pauseTask,registerStepHandler,resumeTask,runTask,updateTask | — |
-| core.evidence | .uap/runtime/evidence-engine/index.mjs | YES | YES | currentEvidence,execute,get,health,list,record,resolveAll,verify | — |
+| core.evidence | .uap/runtime/evidence-engine/index.mjs | YES | YES | currentEvidence,execute,get,health,list,pruneRuntimeEvidence,record,resolveAll,verify | — |
 | product.requirements | .uap/engines/product/index.mjs | YES | YES | execute,health | — |
 | product.prototype_sync | .uap/engines/product/index.mjs | YES | YES | execute,health | — |
 | product.business_rules | .uap/engines/product/index.mjs | YES | YES | execute,health | — |
@@ -34,6 +34,7 @@
 | security.application | .uap/engines/security/index.mjs | YES | YES | execute,health | — |
 | security.financial_integrity | .uap/engines/security/index.mjs | YES | YES | execute,health | — |
 | security.reliability | .uap/engines/security/index.mjs | YES | YES | execute,health | — |
+| security.git_submission | .uap/engines/security/index.mjs | YES | YES | execute,health | — |
 | cross_platform.web | .uap/engines/cross-platform/index.mjs | YES | YES | execute,health | — |
 | cross_platform.h5 | .uap/engines/cross-platform/index.mjs | YES | YES | execute,health | — |
 | cross_platform.consistency | .uap/engines/cross-platform/index.mjs | YES | YES | execute,health | — |
@@ -46,4 +47,4 @@
 
 ## 汇总
 
-注册 35 项；唯一实现文件 17 个；可 import 17 个；缺失 0 个。
+注册 36 项；唯一实现文件 17 个；可 import 17 个；缺失 0 个。

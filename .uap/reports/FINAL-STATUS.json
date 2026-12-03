@@ -1,251 +1,257 @@
 {
-  "schema_version": "2.0",
   "platform": "UAP",
-  "version": "1.0.0",
-  "generated_at": "2026-11-30T20:41:26.815Z",
-  "generated_from": "uap accept (final acceptance gate, real command results)",
-  "repository": "git@github-huxulin:hu-xulin/uter.git",
-  "branch": "main",
-  "commit_sha": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-  "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-  "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-  "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
-  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "batch_consistency": {
-    "single_execution_id": false,
-    "single_git_head": false,
-    "single_worktree_fingerprint": false,
-    "single_environment_fingerprint": true,
-    "evidence_integrity": false,
-    "evidence_freshness": false
-  },
-  "overall_status": "FAILED",
+  "version": "1.1.0",
+  "overall_status": "IMPLEMENTED_NOT_VERIFIED",
   "claim_allowed": false,
-  "status_model": "UAP-TEST-STATUS-1.0",
-  "three_independent_results": {
-    "uap_platform": {
-      "status": "FAILED"
-    },
-    "uter_business_system": {
-      "status": "FAILED"
-    },
-    "real_payment_gateway": {
-      "status": "BLOCKED",
-      "mode": "LOCAL_SIMULATION"
-    },
-    "specification_completeness": {
-      "status": "COMPLETE"
-    },
-    "uap_runtime_capability": {
-      "status": "FAILED"
-    },
-    "uter_real_compliance": {
-      "status": "FAILED"
-    }
-  },
-  "uter_compliance": "FAILED",
-  "overall_system_status": "FAILED",
-  "fully_verified": false,
-  "fully_operational_allowed": false,
-  "counts": {
-    "requirements_total": 594,
-    "requirements": {
-      "VERIFIED": 556,
-      "NOT_VERIFIED": 38,
-      "BLOCKED": 0,
-      "NOT_APPLICABLE": 0
-    },
-    "gate_groups": 7,
-    "gate_groups_pass": 3,
-    "gate_groups_fail": 4,
-    "necessary_blocked": 2,
-    "necessary_unverified": 38,
-    "accessibility": {
-      "passed": 11,
-      "failed": 1,
-      "skipped": 0,
-      "status": "FAIL"
-    },
-    "visual": {
-      "total": 25,
-      "passed": 23,
-      "diffs": 2,
-      "baseline_updated": false,
-      "exit_code": 1,
-      "status": "FAIL"
-    }
-  },
-  "blocked_items": [
-    {
-      "id": "EXT-PROVIDER-SANDBOX",
-      "reason": "{\"id\":\"EXT-PROVIDER-SANDBOX\",\"reason\":\"no genuine payment-provider sandbox credentials/endpoints recorded in this repository; ValidateConfig fails closed on ModeProviderSandbox\",\"missing_conditions\":[\"provider sandbox AppID / merchant id\",\"provider sandbox private key / API key (never read from production config)\",\"verified sandbox endpoint reachability\",\"explicit user authorisation for sandbox calls\"],\"unblock_condition\":\"user supplies genuine sandbox credentials + authorises sandbox-only calls; then re-run uap verify-payment\"}",
-      "impact": "real payment gateway verification cannot be claimed; FULLY_VERIFIED is not allowed"
-    },
-    {
-      "id": "REQUIREMENTS-NOT-ALL-VERIFIED",
-      "reason": "38 requirement(s) are NOT_VERIFIED / BLOCKED / NOT_APPLICABLE",
-      "impact": "full requirement closure not achieved"
-    }
-  ],
-  "problems": [
-    "e2e: 1 FAIL scenario(s)",
-    "accessibility: status=FAIL passed=11 failed=1",
-    "accessibility: 1 critical violation(s)",
-    "visual: status=FAIL exit=1 diffs=2",
-    "security: status=FAIL",
-    "evidence: code changed AFTER report generation: fingerprint now=0e9608c4888e0ec96671134294b100e0dec4c730ffada6096195712fd2d62427 bound=c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
-    "evidence: ACCESSIBILITY-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-    "evidence: ACCESSIBILITY-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch with manifest",
-    "evidence: E2E-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-    "evidence: E2E-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: E2E-RESULTS.json: worktree_fingerprint mismatch with manifest",
-    "evidence: VISUAL-REGRESSION.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-    "evidence: VISUAL-REGRESSION.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: VISUAL-REGRESSION.json: worktree_fingerprint mismatch with manifest",
-    "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d",
-    "evidence: E2E-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: E2E-RESULTS.json: worktree_fingerprint mismatch",
-    "evidence: E2E-RESULTS.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d",
-    "evidence: ACCESSIBILITY-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch",
-    "evidence: ACCESSIBILITY-RESULTS.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d",
-    "evidence: VISUAL-REGRESSION.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "evidence: VISUAL-REGRESSION.json: worktree_fingerprint mismatch",
-    "evidence: VISUAL-REGRESSION.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "batch: 2 distinct execution_id values across final reports (UAP-EXEC-20261130201827-ceea293d, UAP-EXEC-20261130192639-a4e06ab3) — mixed batch",
-    "batch: 2 distinct git_head values across final reports (0bd2f058a35bb35b9402c1971bf3659c8ecbdeea, ce8035de2b96f2b9078195ae681b1334a27b7ab8) — mixed batch",
-    "batch: 2 distinct worktree_fingerprint values across final reports (c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97, 00ce9da1fb5b40f29f6e5e085205b70ea1d24f3b16116f0d4d17982d6b1b8c9a) — mixed batch",
-    "batch integrity: code changed AFTER report generation: fingerprint now=0e9608c4888e0ec96671134294b100e0dec4c730ffada6096195712fd2d62427 bound=c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
-    "batch integrity: ACCESSIBILITY-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "batch integrity: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-    "batch integrity: ACCESSIBILITY-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "batch integrity: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch with manifest",
-    "batch integrity: E2E-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "batch integrity: E2E-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-    "batch integrity: E2E-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "batch integrity: E2E-RESULTS.json: worktree_fingerprint mismatch with manifest",
-    "batch integrity: VISUAL-REGRESSION.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "batch integrity: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-    "batch integrity: VISUAL-REGRESSION.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "batch integrity: VISUAL-REGRESSION.json: worktree_fingerprint mismatch with manifest",
-    "batch freshness: worktree changed after generation (now=0e9608c4888e0ec96671134294b100e0dec4c730ffada6096195712fd2d62427, bound=c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97); fingerprint_bound_paths=.uap/README.md, .uap/VERSION, .uap/bin/uap.mjs, .uap/config/agent-registry.yaml, .uap/config/execution-mapping.yaml, .uap/config/requirement-probes.yaml, .uap/config/specification-registry.yaml, .uap/config/validator-registry.yaml, .uap/config/workflow-registry.yaml, .uap/runtime/_lib/config.mjs, .uap/runtime/agent-runtime/index.mjs, .uap/runtime/status-engine/execution.mjs, .uap/tests/execution-identity-race.test.mjs, .uap/tests/final-remediation-regression.test.mjs, .uap/tests/phase2-requirement-verification.test.mjs, .uap/tests/runtime.test.mjs, .uap/tests/status-snapshot.test.mjs, .uap/tools/final-remediation-run.mjs, .uap/tools/report-generator.mjs, .uap/tools/requirement-behavior-suite.mjs, .uap/tools/requirement-matrix.mjs, .uap/tools/requirement-probes.mjs, .uap/validators/agents/index.mjs, .uap/validators/architecture/index.mjs, .uap/validators/core/index.mjs",
-    "uap: self-test exit_code=1",
-    "uap: validator fail=2 blocked=0",
-    "38 requirement(s) lack current valid evidence — VERIFIED requires a real behaviour probe bound to this execution"
-  ],
-  "final_acceptance": {
-    "claim_allowed": false,
-    "gate_status": "FAILED",
-    "report": ".uap/reports/FINAL-ACCEPTANCE.json",
-    "evidence_manifest_hash": "8d0014e36921ad88f6c59a927e9ec6068e766407f64bfb523716093d13eb8746",
-    "command": "node .uap/tools/final-acceptance-gate.mjs",
-    "uap_fully_operational": false
-  },
   "status_engine": {
-    "computed_by": "uap.final-acceptance-gate",
-    "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-    "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-    "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
-    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "computed_by": "runtime.status-engine/computeFinalStatus",
+    "execution_id": "UAP-EXEC-20261202185526-fef93940",
+    "git_head": "1f6f7d85f6beec3a4fe5c42c071026178a191d95",
+    "worktree_fingerprint": "2d2a1e858f848563a1a5e312d56e59fcf61e17c58ca5be016ccdc10ca95ecf83",
     "counts": {
-      "requirements_total": 594,
-      "verified": 556,
-      "applicable": 594
+      "requirements_total": 598,
+      "applicable": 598,
+      "not_applicable": 0,
+      "not_implemented": 0,
+      "partially_implemented": 0,
+      "implemented": 598,
+      "implemented_not_verified": 0,
+      "not_built": 0,
+      "partially_built": 0,
+      "partially_verified": 0,
+      "verified": 0,
+      "blocked_requirements": 0
     },
-    "reasons": [
-      "e2e: 1 FAIL scenario(s)",
-      "accessibility: status=FAIL passed=11 failed=1",
-      "accessibility: 1 critical violation(s)",
-      "visual: status=FAIL exit=1 diffs=2",
-      "security: status=FAIL",
-      "evidence: code changed AFTER report generation: fingerprint now=0e9608c4888e0ec96671134294b100e0dec4c730ffada6096195712fd2d62427 bound=c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
-      "evidence: ACCESSIBILITY-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-      "evidence: ACCESSIBILITY-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch with manifest",
-      "evidence: E2E-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-      "evidence: E2E-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: E2E-RESULTS.json: worktree_fingerprint mismatch with manifest",
-      "evidence: VISUAL-REGRESSION.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-      "evidence: VISUAL-REGRESSION.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: VISUAL-REGRESSION.json: worktree_fingerprint mismatch with manifest",
-      "evidence: E2E-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d",
-      "evidence: E2E-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: E2E-RESULTS.json: worktree_fingerprint mismatch",
-      "evidence: E2E-RESULTS.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d",
-      "evidence: ACCESSIBILITY-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch",
-      "evidence: ACCESSIBILITY-RESULTS.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 expected=UAP-EXEC-20261130201827-ceea293d",
-      "evidence: VISUAL-REGRESSION.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 expected=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "evidence: VISUAL-REGRESSION.json: worktree_fingerprint mismatch",
-      "evidence: VISUAL-REGRESSION.json: commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != HEAD=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "batch: 2 distinct execution_id values across final reports (UAP-EXEC-20261130201827-ceea293d, UAP-EXEC-20261130192639-a4e06ab3) — mixed batch",
-      "batch: 2 distinct git_head values across final reports (0bd2f058a35bb35b9402c1971bf3659c8ecbdeea, ce8035de2b96f2b9078195ae681b1334a27b7ab8) — mixed batch",
-      "batch: 2 distinct worktree_fingerprint values across final reports (c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97, 00ce9da1fb5b40f29f6e5e085205b70ea1d24f3b16116f0d4d17982d6b1b8c9a) — mixed batch",
-      "batch integrity: code changed AFTER report generation: fingerprint now=0e9608c4888e0ec96671134294b100e0dec4c730ffada6096195712fd2d62427 bound=c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
-      "batch integrity: ACCESSIBILITY-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "batch integrity: ACCESSIBILITY-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-      "batch integrity: ACCESSIBILITY-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "batch integrity: ACCESSIBILITY-RESULTS.json: worktree_fingerprint mismatch with manifest",
-      "batch integrity: E2E-RESULTS.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "batch integrity: E2E-RESULTS.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-      "batch integrity: E2E-RESULTS.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "batch integrity: E2E-RESULTS.json: worktree_fingerprint mismatch with manifest",
-      "batch integrity: VISUAL-REGRESSION.json: report commit_sha=ce8035de2b96f2b9078195ae681b1334a27b7ab8 != manifest commit_sha=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "batch integrity: VISUAL-REGRESSION.json: execution_id=UAP-EXEC-20261130192639-a4e06ab3 manifest=UAP-EXEC-20261130201827-ceea293d",
-      "batch integrity: VISUAL-REGRESSION.json: git_head=ce8035de2b96f2b9078195ae681b1334a27b7ab8 manifest=0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-      "batch integrity: VISUAL-REGRESSION.json: worktree_fingerprint mismatch with manifest",
-      "batch freshness: worktree changed after generation (now=0e9608c4888e0ec96671134294b100e0dec4c730ffada6096195712fd2d62427, bound=c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97); fingerprint_bound_paths=.uap/README.md, .uap/VERSION, .uap/bin/uap.mjs, .uap/config/agent-registry.yaml, .uap/config/execution-mapping.yaml, .uap/config/requirement-probes.yaml, .uap/config/specification-registry.yaml, .uap/config/validator-registry.yaml, .uap/config/workflow-registry.yaml, .uap/runtime/_lib/config.mjs, .uap/runtime/agent-runtime/index.mjs, .uap/runtime/status-engine/execution.mjs, .uap/tests/execution-identity-race.test.mjs, .uap/tests/final-remediation-regression.test.mjs, .uap/tests/phase2-requirement-verification.test.mjs, .uap/tests/runtime.test.mjs, .uap/tests/status-snapshot.test.mjs, .uap/tools/final-remediation-run.mjs, .uap/tools/report-generator.mjs, .uap/tools/requirement-behavior-suite.mjs, .uap/tools/requirement-matrix.mjs, .uap/tools/requirement-probes.mjs, .uap/validators/agents/index.mjs, .uap/validators/architecture/index.mjs, .uap/validators/core/index.mjs",
-      "uap: self-test exit_code=1",
-      "uap: validator fail=2 blocked=0",
-      "38 requirement(s) lack current valid evidence — VERIFIED requires a real behaviour probe bound to this execution"
-    ],
-    "claim_allowed": false,
     "capabilities": {
       "real_code_repair": false,
       "independent_regression": false,
-      "recovery": true,
+      "recovery": false,
       "e2e": false,
-      "database_integration": true,
+      "database_integration": false,
       "financial_integrity": false
     },
+    "capability_gaps": [
+      "real_code_repair",
+      "independent_regression",
+      "recovery",
+      "e2e",
+      "database_integration",
+      "financial_integrity"
+    ],
+    "reasons": [
+      "stale artefacts not bound to current execution/HEAD: tests,validators",
+      "598/598 applicable requirements lack current valid evidence",
+      "51 requirement(s) have no evidence record",
+      "6 unresolved P0 blocker(s)"
+    ],
+    "claim_allowed": false,
     "p0_blockers": [
       {
         "id": "CAPABILITY-GAP-real_code_repair",
-        "category": "CAPABILITY_GAP",
         "status": "OPEN",
-        "detail": "capability real_code_repair not proven by the UAP runtime self-tests"
+        "category": "CAPABILITY_GAP",
+        "title": "auto-repair 尚未由当前执行证据证明已完成真实 Uter 业务代码修复闭环"
       },
       {
         "id": "CAPABILITY-GAP-independent_regression",
-        "category": "CAPABILITY_GAP",
         "status": "OPEN",
-        "detail": "capability independent_regression not proven by the UAP runtime self-tests"
+        "category": "CAPABILITY_GAP",
+        "title": "缺少由当前执行证据证明的独立回归路径"
+      },
+      {
+        "id": "CAPABILITY-GAP-recovery",
+        "status": "OPEN",
+        "category": "CAPABILITY_GAP",
+        "title": "恢复能力尚未由当前执行证据证明"
       },
       {
         "id": "CAPABILITY-GAP-e2e",
-        "category": "CAPABILITY_GAP",
         "status": "OPEN",
-        "detail": "capability e2e not proven by the UAP runtime self-tests"
+        "category": "CAPABILITY_GAP",
+        "title": "真实浏览器业务 E2E 能力尚未由当前执行证据证明"
+      },
+      {
+        "id": "CAPABILITY-GAP-database_integration",
+        "status": "OPEN",
+        "category": "CAPABILITY_GAP",
+        "title": "真实数据库集成能力尚未由当前执行证据证明"
       },
       {
         "id": "CAPABILITY-GAP-financial_integrity",
-        "category": "CAPABILITY_GAP",
         "status": "OPEN",
-        "detail": "capability financial_integrity not proven by the UAP runtime self-tests"
+        "category": "CAPABILITY_GAP",
+        "title": "真实财务完整性能力尚未由当前执行证据证明"
       }
+    ],
+    "evidence_chain": {
+      "ok": true,
+      "problems": [],
+      "checked": 0
+    },
+    "stale_historical_artefacts": [
+      "stale artefacts not bound to current execution/HEAD: tests,validators"
     ]
   },
+  "generated_at": "2026-12-02T18:55:29.076Z",
+  "generated_from": "uap report (real command results, never copied from the template)",
+  "specifications": {
+    "total": 36,
+    "complete": 36,
+    "verified": 31,
+    "blocked": 1,
+    "failed": 3
+  },
+  "machine_configs": {
+    "total": 7,
+    "verified": 7,
+    "failed": 0,
+    "registry_ok": true
+  },
+  "system_entrypoints": {
+    "total": 2,
+    "verified": 2,
+    "failed": 0
+  },
+  "runtime": {
+    "implemented": true,
+    "started": true,
+    "health_check_passed": true,
+    "end_to_end_passed": false,
+    "all_validators_passed": false,
+    "validation_bound_to_current_execution": false,
+    "tests_bound_to_current_execution": false,
+    "recovery_test_passed": true,
+    "components_total": 10,
+    "components_healthy": 10
+  },
+  "executors": {
+    "registered": 36,
+    "unique_implementations": 17,
+    "implemented": 17,
+    "verified": 31
+  },
+  "validators": {
+    "registered": 36,
+    "implemented": 36,
+    "verified": 32
+  },
+  "agents": {
+    "registered": 16,
+    "implemented": 16
+  },
+  "workflows": {
+    "registered": 12,
+    "runs": 113
+  },
+  "three_independent_results": {
+    "specification_completeness": {
+      "status": "COMPLETE",
+      "evidence": {
+        "specs_complete": 36,
+        "specs_total": 32,
+        "registry_ok": true,
+        "registry_summary": "40/40 registry checks passed, 0 blocking findings"
+      }
+    },
+    "uap_runtime_capability": {
+      "status": "NOT_FULLY_VERIFIED",
+      "evidence": {
+        "health_check_passed": true,
+        "components_healthy": 10,
+        "components_total": 10,
+        "validators_pass": 32,
+        "validators_fail": 3,
+        "validators_total": 36,
+        "validators_blocked_restricted": 0,
+        "validators_blocked_undeclared": 1,
+        "uap_tests_exit_code": 0,
+        "tests_bound_to_current_execution": false,
+        "validators_bound_to_current_execution": false,
+        "verdict_detail": "Runtime 健康组件 10/10; 验证器 32 PASS / 3 FAIL / 未声明受限的 BLOCKED 1 项; 当前执行绑定 validators=false tests=false（历史卡片不计为当前能力证据）"
+      }
+    },
+    "uter_real_compliance": {
+      "status": "NOT_FULLY_VERIFIED",
+      "evidence": {
+        "audit_executed": true,
+        "defect_registry_built": true,
+        "financial_failed": 0,
+        "financial_blocked": 0,
+        "quality_gates_failed": 0,
+        "open_p0": 0,
+        "open_p1": 0,
+        "validators_pass": 32,
+        "validators_fail": 3,
+        "validators_total": 36,
+        "restricted_blocked_items": [],
+        "financial_simulated_only": true,
+        "validators_bound_to_current_execution": false,
+        "verdict_detail": "可执行检查: 验证器 32/36 PASS, 3 FAIL; 质量门禁失败数=0; 开放 P0=0 P1=0; 资金验证 simulated_only=true; 当前执行绑定 validators=false tests=false; 受限未执行 0 项 -> 见 BLOCKED-ITEMS.md。历史/模拟结果不得冒充真实业务合规。"
+      }
+    }
+  },
+  "final_acceptance": {
+    "uap_fully_operational": false,
+    "uter_fully_compliant": false,
+    "both_satisfied": false,
+    "claim_allowed": false,
+    "restricted_blocked_items": [],
+    "claim_note": "规范完整性 / UAP 运行能力 / Uter 合规性三者分别取证, 不可互相替代; 受限未执行项一律记入 BLOCKED-ITEMS.md, 不计入通过"
+  },
+  "uter_compliance": "NOT_FULLY_VERIFIED",
+  "critical_defects": 0,
+  "open_defects": 0,
+  "blocked_items": [
+    {
+      "id": "VALIDATOR:quality.qe_validation_integrity",
+      "severity": "BLOCKER",
+      "reason": "quality.qe_validation_integrity 独立复算: agent_independence=PASS(QE Agent 角色定义=5, 未注册=0, 总 Agent=16); workflow_completeness=PASS(QE Workflow 期望=uap-qe-workflow-a,uap-qe-workflow-b,uap-qe-workflow-c,uap-qe-workflow-d, 未注册=0); gate_metrics=PASS(门禁项=12, PASS=10, claim_allowed=false); evidence_binding=PASS(git_head=1177dd2b1fc2d3c47e36cc7819d06b8f368804a4, execution_id=UAP-EXEC-20261202114655-3d0664e7); no_status_forgery=PASS(六态未被转换为 PASS=true); scenario_execution_real=PASS(场景=608, PASS=608, 无证据却标 PASS=0); same_batch_coherence=FAIL(基准 execution=UAP-EXEC-20261202182815-5dcb71d2(当前执行), 绑定不一致的报告=QE-TRACEABILITY.json,QE-BLIND-SPOTS.json,QE-GATES.json,QE-DEEP-TEST.json,QE-MUTATION.json,QE-COVERAGE.json,QE-SCENARIO-EXECUTION.json); evidence_batch=FAIL(批次报告 status=INCOHERENT, batch_execution_id=UAP-EXEC-20261202144126-4c514614, 锁匹配=无锁, execution漂移=无, 源码漂移=无) | 独立读取配置/报告/批次卡复算；证据必须全部绑定当前 execution，旧证据一律 FAIL",
+      "source": "VALIDATION-RESULTS.json"
+    },
+    {
+      "id": "VALIDATOR:security.reliability_integrity",
+      "severity": "BLOCKER",
+      "reason": "security.reliability_integrity 实检: health=FAIL(动态 import 并调用 health().ok===true: 3/4 (state-machine=true,scheduler=true,resource-manager=true,event-system=false)); timeout=PASS(runCommand 真实运行 exit_code=0 timed_out=false spawn_error=none; proc.mjs 含 setTimeout/timeoutMs=true); retry=PASS(TASK_TRANSITIONS FAILED->QUEUED=true; WAITING_RECOVERY->QUEUED=true (有界可重试路径真实存在)); recovery=PASS(导出 health/execute=true; BASELINE git.policy 含 no_destructive_git/preserve_user_changes=true; 依赖 DAG 无环=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 5013 个 | 动态 import 4 个 runtime 模块并调用 health().ok===true 证明可运行; runCommand 真实记录 exit_code; 重试/恢复基于共享状态机与 BASELINE 策略",
+      "source": "VALIDATION-RESULTS.json"
+    },
+    {
+      "id": "VALIDATOR:cross_platform.web_integrity",
+      "severity": "BLOCKED",
+      "reason": "cross_platform.web_integrity 实检: web_build_config=PASS(node 子进程统计 web/src .ts/.tsx=1828 个; scripts.build=true scripts.build:check=true; 仅结构核验，不代表构建执行成功); web_tests_config=PASS(scripts.test=true scripts.typecheck=true; web/src 测试文件=468 个; 仅结构核验，不代表测试执行成功); build_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: BUILD-RESULTS.execution_id=UAP-EXEC-20261202145258-1389647f current=UAP-EXEC-20261202182815-5dcb71d2; 不得判 PASS); test_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: TEST-RUNS 无绑定当前批次 UAP-EXEC-20261202182815-5dcb71d2 @ 1814acddae0d1f9f374cff3bae73e82af03447e9 的记录; 不得判 PASS); route_integrity=PASS(routeTree 生成文件=1; @tanstack/react-router 依赖=true; web/src 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 5014 个 | 配置检查仅核对源码/脚本结构；build_execution 与 test_execution 必须读取绑定当前 execution_id/HEAD/指纹的真实执行证据，缺失即 BLOCKED",
+      "source": "VALIDATION-RESULTS.json"
+    },
+    {
+      "id": "VALIDATOR:security.git_submission_integrity",
+      "severity": "BLOCKER",
+      "reason": "submission security gate blocked: formal_assets=pass, workspace_scan=fail",
+      "source": "VALIDATION-RESULTS.json"
+    },
+    {
+      "id": "AUTH:production_deploy",
+      "severity": "BLOCKED_BY_DESIGN",
+      "reason": "requires explicit production authorization; UAP performs local simulation only",
+      "source": ".uap/config/permission-policy.yaml"
+    },
+    {
+      "id": "AUTH:production_database_write",
+      "severity": "BLOCKED_BY_DESIGN",
+      "reason": "requires explicit production authorization; UAP performs local simulation only",
+      "source": ".uap/config/permission-policy.yaml"
+    },
+    {
+      "id": "AUTH:real_payment",
+      "severity": "BLOCKED_BY_DESIGN",
+      "reason": "requires explicit production authorization; UAP performs local simulation only",
+      "source": ".uap/config/permission-policy.yaml"
+    },
+    {
+      "id": "AUTH:real_refund",
+      "severity": "BLOCKED_BY_DESIGN",
+      "reason": "requires explicit production authorization; UAP performs local simulation only",
+      "source": ".uap/config/permission-policy.yaml"
+    }
+  ],
+  "evidence_index": ".uap/reports/EVIDENCE-INDEX.md",
   "report_count": 18,
   "reports": [
     "IMPLEMENTATION-REPORT.md",
@@ -267,12 +273,5 @@
     "BLOCKED-ITEMS.md",
     "FINAL-STATUS.json"
   ],
-  "specifications": {
-    "total": 32,
-    "complete": 32,
-    "verified": 0,
-    "blocked": 0,
-    "failed": 0
-  },
-  "final_acceptance_note": "FULLY_VERIFIED is impossible while a necessary verification is BLOCKED or unverified. Local payment simulation is never treated as a real provider sandbox."
+  "generated_by_real_run": true
 }

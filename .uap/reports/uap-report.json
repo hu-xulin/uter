@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-02T23:48:01.832Z",
+  "uap_version": "1.1.0",
+  "git_head": "da06bc7d505e19d61a6b4fe73a5c83873a868107",
+  "inventory": {
+    "total_files": 1093,
+    "total_bytes": 37961641,
+    "by_class": {
+      "spec": {
+        "files": 39,
+        "bytes": 633135
+      },
+      "tool": {
+        "files": 45,
+        "bytes": 816404
+      },
+      "config": {
+        "files": 12,
+        "bytes": 3239395
+      },
+      "engine": {
+        "files": 13,
+        "bytes": 162762
+      },
+      "evidence_permanent": {
+        "files": 570,
+        "bytes": 1526196
+      },
+      "report": {
+        "files": 217,
+        "bytes": 24835089
+      },
+      "runtime": {
+        "files": 27,
+        "bytes": 256379
+      },
+      "schema": {
+        "files": 7,
+        "bytes": 13337
+      },
+      "state": {
+        "files": 38,
+        "bytes": 4964942
+      },
+      "temp_repair_ledger": {
+        "files": 14,
+        "bytes": 25214
+      },
+      "temp_repair_sandbox": {
+        "files": 8,
+        "bytes": 8108
+      },
+      "temp_repair_tasks": {
+        "files": 9,
+        "bytes": 84064
+      },
+      "evidence_runtime": {
+        "files": 47,
+        "bytes": 926689
+      },
+      "test": {
+        "files": 33,
+        "bytes": 261548
+      },
+      "validator": {
+        "files": 13,
+        "bytes": 184145
+      },
+      "workflow": {
+        "files": 1,
+        "bytes": 24234
+      }
+    },
+    "permanent_tracked": 4121,
+    "temporary": 78
+  },
+  "duplicates": {
+    "groups": 1,
+    "detail": [
+      {
+        "class": "report",
+        "bytes_each": 7954,
+        "count": 2,
+        "paths": [
+          ".uap/reports/git-compliance/drafts/github-actions-audit.md",
+          ".uap/reports/git-compliance/github-actions-audit.md"
+        ]
+      }
+    ]
+  },
+  "growth": {
+    "status": "NOT_EXECUTED",
+    "reason": "no hygiene baseline",
+    "added": [],
+    "removed": [],
+    "net": null
+  },
+  "prune": null,
+  "findings": [
+    {
+      "severity": "WARN",
+      "code": "duplicate_files",
+      "message": "1 duplicate group(s) (>=2 KB)",
+      "groups": [
+        {
+          "class": "report",
+          "bytes_each": 7954,
+          "count": 2,
+          "paths": [
+            ".uap/reports/git-compliance/drafts/github-actions-audit.md",
+            ".uap/reports/git-compliance/github-actions-audit.md"
+          ]
+        }
+      ]
+    }
+  ],
+  "gate": {
+    "status": "NOT_EXECUTED",
+    "blocking": 0,
+    "warnings": 1
+  },
+  "claim_allowed": false
+}

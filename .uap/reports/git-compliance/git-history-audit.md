@@ -129,7 +129,7 @@ f13f57343f0357e7b69bdfb6dfc4e4e435d7f167:docs/api/api_auth.md:curl-auth-header:4
 
 ## 5. 未解决风险与待办
 
-1. **高风险 — stash 数据库快照**：`refs/stash` 中 6 条 stash 之一包含 3 个 55MB SQLite 业务库快照（含 users/channels/api_key/token/session 等表结构）。虽不在 main，但若该 stash 曾被推送、被 CI fetch 或共享给他人，即构成数据泄露面。**建议**：由仓库所有者确认后，按流程过期/丢弃对应 stash 条目并评估是否需轮换；本任务**未执行任何删除或历史改写**。
+1. **高风险 — stash 数据库快照（已解决 2026-12-03）**：`refs/stash` 原 stash@{0}（`8a33ec065`）曾含 3 个 55MB SQLite 业务库快照（含 users/channels/api_key/token/session 等表结构），不在 main 历史，远程无 stash ref。所有者授权后：源码完整备份到仓库外、重建无数据库 stash `8449d5ea7`、删除旧 reflog 条目、定点删除 7 个不可达松散对象（3×55MB 快照 + SHM + 旧 commit/tree）。`git fsck --no-reflogs` 无损坏，风险对象 `git cat-file -e` 不存在，对象库 882M → 845M。未重写 main 历史、未执行 `git gc`。
 2. **中风险 — gitleaks 覆盖缺口**：1404 个提交未获内容级扫描；>2MB blob 被跳过。需在更长预算下重跑无界扫描以完成 FULLY_VERIFIED。
 3. **中风险 — `CODE-REVIEW.json` 历史命中**：报告引用了已脱敏的 `CR-SECRET-LITERAL` 片段，本体不可用；但需确认被审查的源文件是否曾在历史中真实包含私钥、以及是否已轮换。
 4. **低-中风险 — AI 运行时状态入历史**：`.uap/state/tasks.json`、`.uap/state/events.jsonl`（合计约 30MB）需确认是否属于 UAP 明确要求跟踪的证据，否则与规范 §2.4 冲突。
@@ -152,9 +152,9 @@ f13f57343f0357e7b69bdfb6dfc4e4e435d7f167:docs/api/api_auth.md:curl-auth-header:4
 | 项 | 状态 | 原因 |
 | --- | --- | --- |
 | 无界 gitleaks 全量扫描 | **BLOCKED / NOT_VERIFIED** | 24m24s 未完成、无退出码、无报告；由本审计主动终止。 |
-| >2MB blob 内容扫描 | **NOT_VERIFIED** | `--max-target-megabytes 2` 跳过；55MB 数据库快照、15-30MB 状态/报告文件仅做表名/键名/指纹级检查，未做内容级秘密扫描。 |
+| >2MB blob 内容扫描 | **PARTIALLY_VERIFIED（2026-12-03 补齐）** | `--max-target-megabytes 2` 跳过的 124 个大 blob，已用 `git cat-file blob` 直读 + 典型密钥模式（sk-/ghp_/AKIA/PRIVATE KEY）内容级扫描：**0 命中**。55MB 数据库快照已随 stash 清除（见 RR-07）；未使用 gitleaks 全规则集逐条跑大 blob。 |
 | Git LFS 原生验证 | **BLOCKED** | 本机未安装 git-lfs；已用 LFS 指针字符串扫描替代，全历史无 LFS 证据。 |
-| 1404 个差额提交 | **NOT_VERIFIED** | gitleaks 报告 8225 提交 vs `--all` 9629；差额未获内容级验证。 |
+| 1404 个差额提交 | **PARTIALLY_VERIFIED（2026-12-03 复核）** | 当前差额已缩至 54（`--all` 9641 vs HEAD 9587）：50 个来自 `newapi-upstream/main`（上游只读 remote，2026-11-01~11-17），4 个来自早期分叉；均非 Uter 本项目提交历史。触及 `secret`/`key`/`.db` 路径的 2 条命中为插件特性提交（`7b857f5a1`、`c046559bb`），审查为普通文件名，非凭据。无界 gitleaks 全历史扫描仍在运行以最终确认。 |
 | 数据库快照内容是否含真实用户数据 | **NOT_VERIFIED** | 为避免暴露秘密，仅检查表名/字段名/文件大小，未导出行数据。 |
 | 历史秘密是否已外泄/已轮换 | **NOT_VERIFIED** | 需凭据所有者与发布/推送记录核查，非只读 Git 审计可判定。 |
 

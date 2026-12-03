@@ -24,15 +24,28 @@ export function getStagedEntries(root) {
 
   const parts = result.stdout.split('\0').filter(Boolean);
   const entries = [];
-  for (let i = 0; i < parts.length; i += 1) {
+  // git diff --name-status -z 的输出严格按 <status>\0<path>\0 排列，
+  // R/C 为 <status>\0<origin>\0<path>\0。必须「顺序消费」字段：
+  // 旧实现用 for + continue 跳过非状态字段，导致以 A/M/D/R/T/C/U 开头的
+  // 路径（如 CLAUDE.md、README.md）被误判为状态，后续字段整体错位，
+  // git show :<path> 随之中断并使验证器 BLOCKED。状态必须完整匹配，
+  // 不接受「路径首字母恰好是状态字母」的伪匹配。
+  const STATUS_RE = /^[AMDRTCU]\d{0,3}$/;
+  let i = 0;
+  while (i < parts.length) {
     const status = parts[i];
-    if (!/^[AMDRTCU]/.test(status)) continue;
-    // git diff --name-status -z 对 R/C 的字段顺序为：状态\0旧路径\0新路径\0。
-    // 必须先把 parts[i+1] 当 originPath、parts[i+2] 当新路径，方向不能颠倒。
-    const originPath = /^[RC]/.test(status) ? parts[i + 1] : null;
-    const filePath = /^[RC]/.test(status) ? parts[i + 2] : parts[i + 1];
-    if (!filePath) break;
-    if (originPath) i += 2;
+    i += 1;
+    if (!STATUS_RE.test(status)) {
+      throw new Error(`git diff --cached --name-status -z: field ${i - 1} is not a valid status: ${status}`);
+    }
+    const isRenameOrCopy = /^[RC]/.test(status);
+    const originPath = isRenameOrCopy ? parts[i] : null;
+    if (isRenameOrCopy) i += 1;
+    const filePath = parts[i];
+    i += 1;
+    if (!filePath) {
+      throw new Error(`git diff --cached --name-status -z: missing path for status ${status}`);
+    }
     entries.push({ status, path: filePath, originPath });
   }
   return entries;

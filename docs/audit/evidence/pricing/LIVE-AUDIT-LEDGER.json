@@ -1,0 +1,6417 @@
+{
+ "audit_time": "2026-12-02 13:10-13:25 GMT+8",
+ "method": "运行实例127.0.0.1:3000实时API + SQLite只读 + Playwright真实浏览器278卡遍历 + 真实getDiscountInfo批量计算 + 6档分辨率x2主题响应式",
+ "pricing_version": "a42d372ccf0b5dd13ecf71203521f9d2",
+ "usd_exchange_rate": "6.68",
+ "totals": {
+  "cards": 278,
+  "official_prices_entries": 278,
+  "badge_discount": 222,
+  "badge_markup": 5,
+  "badge_neutral": 4,
+  "badge_none": 47,
+  "logo_resolved_static": 250,
+  "logo_no_icon_alibaba": 28,
+  "logo_dom_svg": 233,
+  "logo_dom_initial": 0,
+  "browser_cards": 278,
+  "browser_unique": 278,
+  "responsive_pass": 12
+ },
+ "cards": [
+  {
+   "model_name": "qwen3-omni-flash-realtime-2025-09-15",
+   "vendor_id": 13,
+   "official_model_ratio": 0.16467065868263475,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.131934033,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "qwen3.8-27b",
+   "vendor_id": 13,
+   "official_model_ratio": 0.22455089820359284,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.179910045,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen-image-2.0-pro-2026-06-22",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "qwen-mt-image-2.0",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "happyhorse-1.1-t2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "HappyHorse.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "claude-opus-4-6",
+   "vendor_id": 6,
+   "official_model_ratio": 2.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.75,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "deepseek-v4-pro",
+   "vendor_id": 7,
+   "official_model_ratio": 0.8982035928143713,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.499875,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.6",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "DeepSeek.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.56"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "qwen-long",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "qwen-mt-lite",
+   "vendor_id": 13,
+   "official_model_ratio": 0.04491017964071856,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.035982009,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "doubao-seedream-4-5-251128",
+   "vendor_id": 15,
+   "official_model_ratio": null,
+   "official_dims": [
+    "model_price"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x1.05",
+   "has_discount": false,
+   "markup": 1.05,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.05"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "seedance-2.5-ab",
+   "vendor_id": 15,
+   "official_model_ratio": 5.25,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 5.25,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x1.0",
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.0"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "claude-opus-5",
+   "vendor_id": 6,
+   "official_model_ratio": 2.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.75,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "qwen3.5-122b-a10b",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "kimi-k3",
+   "vendor_id": 12,
+   "official_model_ratio": 1.4970059880239521,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 1.19940029985,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Kimi.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "kimi-k2.5",
+   "vendor_id": 12,
+   "official_model_ratio": 0.29940119760479045,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.29925,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x1.0",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Moonshot.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.0"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "gemini-3.1-flash-image-preview",
+   "vendor_id": 8,
+   "official_model_ratio": 0.25,
+   "official_dims": [
+    "completion_ratio",
+    "model_price",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.5"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "muse-spark-1.2",
+   "vendor_id": 27,
+   "official_model_ratio": 0.625,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.4375,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Meta.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "kimi-k2.7-code",
+   "vendor_id": 12,
+   "official_model_ratio": 0.48652694610778446,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.38980509745,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Kimi.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "wan2.5-i2i-preview",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "wan2.2-t2i-plus",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "qwen-audio-3.0-asr-flash-streaming",
+   "vendor_id": 13,
+   "official_model_ratio": 2.4700598802395212e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 12
+  },
+  {
+   "model_name": "text-embedding-v2",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05239520958083832,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0419790105,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "gemini-3.1-flash-image",
+   "vendor_id": 8,
+   "official_model_ratio": 0.25,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "image_output_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.5"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "qwen3.6-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.14970059880239522,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.11994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "happyhorse-1.0-i2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "HappyHorse.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "gui-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.11227544910179642,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0899550225,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "qwen-doc-turbo",
+   "vendor_id": 13,
+   "official_model_ratio": 0.04491017964071856,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.035982009,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "qwen-mt-uni",
+   "vendor_id": 13,
+   "official_model_ratio": 4.865269461077845,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 3.8980509745,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "doubao-seedream-5-0-260128",
+   "vendor_id": 15,
+   "official_model_ratio": null,
+   "official_dims": [
+    "model_price"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x1.05",
+   "has_discount": false,
+   "markup": 1.05,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.05"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "qwen3.5-livetranslate-flash-realtime",
+   "vendor_id": 13,
+   "official_model_ratio": 2.9940119760479043,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 2.3988005997,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "muse-spark-1.3",
+   "vendor_id": 27,
+   "official_model_ratio": 0.625,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.4375,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Meta.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "deepseek-v4-flash-0731",
+   "vendor_id": 7,
+   "official_model_ratio": 0.22455089820359284,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.178,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "DeepSeek.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.79"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "gpt-6-luna",
+   "vendor_id": 10,
+   "official_model_ratio": 0.05,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.01,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "gpt-5.6-sol",
+   "vendor_id": 10,
+   "official_model_ratio": 2.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.5,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "qwen-vl-ocr-2025-11-20",
+   "vendor_id": 13,
+   "official_model_ratio": 0.02245508982035928,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0179910045,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "qwen3.6-plus-2026-04-02",
+   "vendor_id": 13,
+   "official_model_ratio": 0.14970059880239522,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.11994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "tongyi-intent-detect-v3",
+   "vendor_id": 13,
+   "official_model_ratio": 0.029940119760479045,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.023988006,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "wan2.7-t2v-2026-06-12",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 12
+  },
+  {
+   "model_name": "qwen-plus-2025-01-25",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "fun-asr-flash-8k-realtime-2026-01-28",
+   "vendor_id": 13,
+   "official_model_ratio": 1.6467065868263474e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "qwen3.5-plus-2026-04-20",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "qwen-audio-3.0-realtime-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.11227544910179642,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0899550225,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "qwen-image-2.0",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "qwen3.5-omni-flash-2026-03-15",
+   "vendor_id": 13,
+   "official_model_ratio": 0.16467065868263475,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.131934033,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "qwen-image-2.0-pro-2026-04-22",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "gemini-3-flash-preview",
+   "vendor_id": 8,
+   "official_model_ratio": 0.45,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.175,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.4",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.39"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "seedance-2.0-fast",
+   "vendor_id": 15,
+   "official_model_ratio": 2.775,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 2.6362499999999995,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.9",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.95"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "qwen-plus-2025-04-28",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "qwen3.8-max-0902",
+   "vendor_id": 13,
+   "official_model_ratio": 0.8982035928143713,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.7196401799,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen3.7-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.014970059880239523,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.011994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "qwen3.5-27b",
+   "vendor_id": 13,
+   "official_model_ratio": 0.04491017964071856,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.035982009,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "wan2.2-i2v-flash",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "deepseek-v4.1-flash",
+   "vendor_id": 7,
+   "official_model_ratio": 0.14970059880239522,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.11994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "DeepSeek.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen-audio-3.1-asr-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "wan3.0-video",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "wan2.7-i2v-2026-04-25",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "happyhorse-1.0-t2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "HappyHorse.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "claude-fable-5-2",
+   "vendor_id": 6,
+   "official_model_ratio": 4,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 2,
+   "selected_channel": "Claude-Max",
+   "channel_count": 3,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.5"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "glm-5.2-fast-preview",
+   "vendor_id": 28,
+   "official_model_ratio": 1.1976047904191618,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.9595202399,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "ChatGLM",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen3.7-text-rerank",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "muse-wonder-1.0",
+   "vendor_id": 27,
+   "official_model_ratio": 2,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 1.4,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Meta.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "qwen-audio-3.0-asr-flash-filetrans",
+   "vendor_id": 13,
+   "official_model_ratio": 1.6467065868263474e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 12
+  },
+  {
+   "model_name": "kimi-k2.6",
+   "vendor_id": 12,
+   "official_model_ratio": 0.48652694610778446,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.48824999999999996,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x1.0",
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Moonshot.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.0"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "wan2.2-t2i-flash",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "happyhorse-1.0-r2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "HappyHorse.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "multimodal-embedding-v1",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05239520958083832,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0419790105,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "gemini-4-neon",
+   "vendor_id": 8,
+   "official_model_ratio": 2.7,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 1.0499999999999998,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.4",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.39"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "claude-sonnet-5",
+   "vendor_id": 6,
+   "official_model_ratio": 1,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.3,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "gpt-6.2-astra",
+   "vendor_id": 10,
+   "official_model_ratio": 4,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.8,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "qwen4-max",
+   "vendor_id": 13,
+   "official_model_ratio": 0.7485029940119761,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.59970014995,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen3-rerank",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "wanx2.1-imageedit",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "happyhorse-1.0-video-edit",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "HappyHorse.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "qwen-flash-character",
+   "vendor_id": 13,
+   "official_model_ratio": 0.018712574850299403,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.01499250375,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "gemini-3.1-flash-lite",
+   "vendor_id": 8,
+   "official_model_ratio": 0.225,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0875,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.4",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.39"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "glm-5",
+   "vendor_id": 28,
+   "official_model_ratio": 0.29940119760479045,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.35982008995,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x1.2",
+   "has_discount": false,
+   "markup": 1.2,
+   "api_icon": "ChatGLM",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.2"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "qwen3-livetranslate-flash-2025-12-01",
+   "vendor_id": 13,
+   "official_model_ratio": 0.7485029940119761,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.59970014995,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen3.7-max-2026-05-20",
+   "vendor_id": 13,
+   "official_model_ratio": 0.8982035928143713,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.7196401799,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen3.5-omni-plus-realtime-2026-03-15",
+   "vendor_id": 13,
+   "official_model_ratio": 0.7485029940119761,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.59970014995,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "wan2.7-t2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "qwen3.5-omni-flash-realtime",
+   "vendor_id": 13,
+   "official_model_ratio": 0.2470059880239521,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.1979010495,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "wanx-v1",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "qwen-flash-2025-07-28",
+   "vendor_id": 13,
+   "official_model_ratio": 0.01122754491017964,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.00899550225,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "qwen3.7-plus-2026-05-26",
+   "vendor_id": 13,
+   "official_model_ratio": 0.14970059880239522,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.11994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "wan2.5-t2v-preview",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "wanx2.1-i2v-plus",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "happyhorse-1.1-r2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "HappyHorse.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 12
+  },
+  {
+   "model_name": "gemini-nano-banana-2.1",
+   "vendor_id": 8,
+   "official_model_ratio": 0.375,
+   "official_dims": [
+    "completion_ratio",
+    "image_output_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x1.0",
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.0"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "claude-sonnet-4-6",
+   "vendor_id": 6,
+   "official_model_ratio": 1.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.45,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 3,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "qwen-image-2.1-turbo",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "seedance-2.0-ab",
+   "vendor_id": 15,
+   "official_model_ratio": 3.45,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 3.4500000000000006,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x1.0",
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.0"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "muse-spark-1.1",
+   "vendor_id": 27,
+   "official_model_ratio": 0.625,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.4375,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Meta.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "gpt-6-astra",
+   "vendor_id": 10,
+   "official_model_ratio": 5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 1,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "cosyvoice-v3-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 7.4850299401197615,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 5.99700149925,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "cosyvoice-v3-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 14.970059880239523,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 11.9940029985,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "wan2.6-image",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "qwen-image-2.0-pro",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "model_price",
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.9",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.9"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "fun-asr-realtime",
+   "vendor_id": 13,
+   "official_model_ratio": 2.4700598802395212e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "gemini-3.5-flash",
+   "vendor_id": 8,
+   "official_model_ratio": 0.75,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.5249999999999999,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "claude-fable-5",
+   "vendor_id": 6,
+   "official_model_ratio": 5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 2.5,
+   "selected_channel": "Claude-Max",
+   "channel_count": 3,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.5"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "claude-opus-4-5",
+   "vendor_id": 6,
+   "official_model_ratio": 2.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.75,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "qwen-image-3.0-pro",
+   "vendor_id": 13,
+   "official_model_ratio": 0.0014970059880239522,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 37.5,
+   "selected_channel": null,
+   "channel_count": 1,
+   "pricing_status": null,
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 12
+  },
+  {
+   "model_name": "qwen3-livetranslate-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.7485029940119761,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.59970014995,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen-plus-2025-07-14",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "qwen3.8-max",
+   "vendor_id": 13,
+   "official_model_ratio": 0.8982035928143713,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.7196401799,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "wan2.7-image",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "wanx2.1-t2i-plus",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "qwen-max",
+   "vendor_id": 13,
+   "official_model_ratio": 0.17964071856287425,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.143928036,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "gemini-3.6-flash",
+   "vendor_id": 8,
+   "official_model_ratio": 0.675,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.26249999999999996,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.4",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.39"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "claude-haiku-5-5",
+   "vendor_id": 6,
+   "official_model_ratio": 0.05,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.015,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "claude-opus-4-5-20251101",
+   "vendor_id": 6,
+   "official_model_ratio": 2.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "qwen3.7-text-embedding-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.009356287425149701,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.00749625185,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen3.5-omni-plus-realtime",
+   "vendor_id": 13,
+   "official_model_ratio": 0.7485029940119761,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.59970014995,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen-deep-research",
+   "vendor_id": 13,
+   "official_model_ratio": 4.041916167664671,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 3.2383808096,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "gemini-3.1-pro-preview",
+   "vendor_id": 8,
+   "official_model_ratio": 1.8,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.4",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.39"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "qwen3.5-397b-a17b",
+   "vendor_id": 13,
+   "official_model_ratio": 0.08982035928143713,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.071964018,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "gemini-4-argon",
+   "vendor_id": 8,
+   "official_model_ratio": 1,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "gemini-3-pro-image-preview",
+   "vendor_id": 8,
+   "official_model_ratio": 1,
+   "official_dims": [
+    "completion_ratio",
+    "model_price",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.5"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "qwen-flash-character-2026-02-26",
+   "vendor_id": 13,
+   "official_model_ratio": 0.01347305389221557,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0107946027,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "qwen-mt-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05239520958083832,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0419790105,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "claude-sonnet-4-5-20250929",
+   "vendor_id": 6,
+   "official_model_ratio": 1.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "seedance-2.0",
+   "vendor_id": 15,
+   "official_model_ratio": 3.45,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 3.2775000000000003,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.9",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.95"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "glm-5.2",
+   "vendor_id": 28,
+   "official_model_ratio": 0.5988023952095809,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.38675,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.6",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "ChatGLM",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.65"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "qwen3.8-livetranslate-flash-realtime",
+   "vendor_id": 13,
+   "official_model_ratio": 2.9940119760479043,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 2.3988005997,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "qwen3.7-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.14970059880239522,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.11994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "wan2.6-t2i",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "happyhorse-1.1-i2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "HappyHorse.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 12
+  },
+  {
+   "model_name": "paraformer-realtime-8k-v2",
+   "vendor_id": 13,
+   "official_model_ratio": 1.7964071856287426e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "qwen3.5-livetranslate-flash-realtime-2026-05-19",
+   "vendor_id": 13,
+   "official_model_ratio": 2.9940119760479043,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 2.3988005997,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "text-embedding-v3",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "z-image-turbo",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "qwen3.7-max",
+   "vendor_id": 13,
+   "official_model_ratio": 0.8982035928143713,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.889,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x1.0",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.99"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "wanx2.1-i2v-turbo",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "wan2.5-t2i-preview",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "qwen-mt-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.1347305389221557,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.107946027,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "tongyi-embedding-vision-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "gemini-2.5-flash-image",
+   "vendor_id": 8,
+   "official_model_ratio": 0.27,
+   "official_dims": [
+    "completion_ratio",
+    "model_price",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.5"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "claude-opus-4-7",
+   "vendor_id": 6,
+   "official_model_ratio": 2.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.75,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "deepseek-v4.1-flash-1017",
+   "vendor_id": 7,
+   "official_model_ratio": 0.14970059880239522,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.11994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "DeepSeek.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen3.5-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "qwen3-vl-rerank",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "wan2.2-s2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "claude-fable-5-1",
+   "vendor_id": 6,
+   "official_model_ratio": 5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 2.5,
+   "selected_channel": "Claude-Max",
+   "channel_count": 3,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.5"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "qwen3.7-text-embedding",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "wan2.2-i2v-plus",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "gpt-image-2.6-flare",
+   "vendor_id": 10,
+   "official_model_ratio": 4,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "image_output_ratio",
+    "image_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.53"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "doubao-seedance-2-0-260128",
+   "vendor_id": 15,
+   "official_model_ratio": 3.645,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 3.4627499999999998,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.9",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.95"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "qwen3.5-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.014970059880239523,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.011994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "qwen-audio-3.1-realtime-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.37425149700598803,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.29985007495,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen-image-2.1-pro",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "wanx-sketch-to-image-lite",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "doubao-seedance-2-5-260628",
+   "vendor_id": 15,
+   "official_model_ratio": 5.25,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 4.9875,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.9",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.95"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "gpt-5.6-terra",
+   "vendor_id": 10,
+   "official_model_ratio": 1,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.2,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "qwen2.5-vl-embedding",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05239520958083832,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0419790105,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "gemini-4-hydrogen",
+   "vendor_id": 8,
+   "official_model_ratio": 0.375,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.5249999999999999,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x1.4",
+   "has_discount": false,
+   "markup": 1.4,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.4"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "claude-haiku-4-5-20251001",
+   "vendor_id": 6,
+   "official_model_ratio": 0.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.15,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "gpt-6.2-sol",
+   "vendor_id": 10,
+   "official_model_ratio": 1,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.2,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "text-embedding-v4",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "qwen3.7-max-2026-06-08",
+   "vendor_id": 13,
+   "official_model_ratio": 0.8982035928143713,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.7196401799,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen3.7-max-preview",
+   "vendor_id": 13,
+   "official_model_ratio": 0.8982035928143713,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.7196401799,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen-audio-3.1-asr-flash-filetrans",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "wan2.5-i2v-preview",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "tongyi-embedding-vision-plus-2026-03-06",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "qwen3.7-flash-2026-07-15",
+   "vendor_id": 13,
+   "official_model_ratio": 0.014970059880239523,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.011994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "qwen-audio-3.0-tts-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 10.479041916167663,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 8.39580209895,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "qwen3-tts-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 5.988023952095809,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 4.7976011994,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "wanx2.0-t2i-turbo",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "text-embedding-v1",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05239520958083832,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0419790105,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "decision-model",
+   "vendor_id": 13,
+   "official_model_ratio": 0.02245508982035928,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0179910045,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "tongyi-xiaomi-analysis-pro",
+   "vendor_id": 13,
+   "official_model_ratio": 0.07485029940119761,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.059970015,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "gpt-image-2.6-sunburst",
+   "vendor_id": 10,
+   "official_model_ratio": 4,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "image_output_ratio",
+    "image_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.53"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "qwen3.5-omni-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.5239520958083833,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.41979010495,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "qwen-audio-3.0-asr-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 1.6467065868263474e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 12
+  },
+  {
+   "model_name": "qwen3-vl-embedding",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05239520958083832,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0419790105,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "wan2.6-i2v-flash",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "videoretalk",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "gemini-3.7-flash",
+   "vendor_id": 8,
+   "official_model_ratio": 0.375,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.26249999999999996,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "kimi-k3.1-pro",
+   "vendor_id": 12,
+   "official_model_ratio": 0.9730538922155689,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.7796101949,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Kimi.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "claude-opus-4-8",
+   "vendor_id": 6,
+   "official_model_ratio": 2.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.75,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "paraformer-8k-v2",
+   "vendor_id": 13,
+   "official_model_ratio": 5.988023952095809e-06,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "qwen3.5-flash-2026-02-23",
+   "vendor_id": 13,
+   "official_model_ratio": 0.014970059880239523,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.011994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "claude-sonnet-5-5",
+   "vendor_id": 6,
+   "official_model_ratio": 1,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.3,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "gemini-3.5-flash-lite",
+   "vendor_id": 8,
+   "official_model_ratio": 0.27,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.105,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.4",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.39"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "qwen3.5-omni-plus-2026-03-15",
+   "vendor_id": 13,
+   "official_model_ratio": 0.5239520958083833,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.41979010495,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen-audio-3.1-asr-flash-streaming",
+   "vendor_id": 13,
+   "official_model_ratio": 0.44910179640718567,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.35982008995,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen3-asr-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 1.6467065868263474e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "deepseek-v4-flash-ga-260731",
+   "vendor_id": 7,
+   "official_model_ratio": 0.2225,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.178,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "DeepSeek.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "deepseek-v4-pro-0813",
+   "vendor_id": 7,
+   "official_model_ratio": 0.6736526946107785,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.499875,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "DeepSeek.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.74"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen3.8-2.4t-a95b",
+   "vendor_id": 13,
+   "official_model_ratio": 0.8982035928143713,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.7196401799,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen-image-2.0-pro-2026-03-03",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "fun-asr",
+   "vendor_id": 13,
+   "official_model_ratio": 1.6467065868263474e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "gpt-image-2",
+   "vendor_id": 10,
+   "official_model_ratio": 4,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "image_output_ratio",
+    "image_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.53"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "claude-opus-5-5",
+   "vendor_id": 6,
+   "official_model_ratio": 2,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.6,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "qwen-image-3.0",
+   "vendor_id": 13,
+   "official_model_ratio": 0.0014970059880239522,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 37.5,
+   "selected_channel": null,
+   "channel_count": 1,
+   "pricing_status": null,
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 12
+  },
+  {
+   "model_name": "MiniMax-M2.5",
+   "vendor_id": 5,
+   "official_model_ratio": 0.15,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.15749999999999997,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x1.05",
+   "has_discount": false,
+   "markup": 1.05,
+   "api_icon": "Minimax.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x1.05"
+   ],
+   "ui_page": 12
+  },
+  {
+   "model_name": "gemini-3.8-flash",
+   "vendor_id": 8,
+   "official_model_ratio": 0.675,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.26249999999999996,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.4",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.39"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "gpt-6.1-terra",
+   "vendor_id": 10,
+   "official_model_ratio": 0.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.1,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "qwen3-vl-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.07485029940119761,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.059970015,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "wanx2.1-t2v-turbo",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "qwen3.6-35b-a3b",
+   "vendor_id": 13,
+   "official_model_ratio": 0.1347305389221557,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.107946027,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "qwen3-coder-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.07485029940119761,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.059970015,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "text-embedding-async-v2",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05239520958083832,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0419790105,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "qwen-audio-3.1-tts-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.11227544910179642,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0899550225,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "fun-asr-flash-8k-realtime",
+   "vendor_id": 13,
+   "official_model_ratio": 1.6467065868263474e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "qwen3-coder-flash-2025-07-28",
+   "vendor_id": 13,
+   "official_model_ratio": 0.07485029940119761,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.059970015,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "doubao-seedream-4-0-250828",
+   "vendor_id": 15,
+   "official_model_ratio": null,
+   "official_dims": [
+    "model_price"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.9",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.95"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "qwen3-asr-flash-filetrans",
+   "vendor_id": 13,
+   "official_model_ratio": 1.6467065868263474e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "gemini-4-carbon",
+   "vendor_id": 8,
+   "official_model_ratio": 3.6,
+   "official_dims": [
+    "audio_ratio",
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Gemini.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.19"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "gpt-image-2.5-flare",
+   "vendor_id": 10,
+   "official_model_ratio": 4,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "image_output_ratio",
+    "image_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.53"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "qwen-audio-3.1-captioner",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "wan2.7-t2v-2026-04-25",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "wan2.2-kf2v-flash",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "paraformer-realtime-v2",
+   "vendor_id": 13,
+   "official_model_ratio": 1.7964071856287426e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "qwen-vl-ocr",
+   "vendor_id": 13,
+   "official_model_ratio": 0.02245508982035928,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0179910045,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "MiniMax-H3-Max",
+   "vendor_id": 5,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.6",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Minimax.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.6"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "seedance-2.0-mini",
+   "vendor_id": 15,
+   "official_model_ratio": 1.725,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 1.6387500000000002,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.9",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.95"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "qwen-deep-research-2025-12-15",
+   "vendor_id": 13,
+   "official_model_ratio": 5.913173652694611,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 4.7376311844,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "gte-rerank-v2",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "gpt-image-2.5-sunburst",
+   "vendor_id": 10,
+   "official_model_ratio": 4,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "image_output_ratio",
+    "image_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.5",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.53"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "qwen3.6-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.08982035928143713,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.071964018,
+   "selected_channel": "优特-百炼",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "kimi-k3.1-pro-prime",
+   "vendor_id": 12,
+   "official_model_ratio": 1.9461077844311379,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 1.5592203898,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Kimi.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "deepseek-v4-1-flash-260910",
+   "vendor_id": 7,
+   "official_model_ratio": 0.15,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "DeepSeek.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen3.5-35b-a3b",
+   "vendor_id": 13,
+   "official_model_ratio": 0.029940119760479045,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.023988006,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "qwen3.5-omni-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.16467065868263475,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.131934033,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "wan2.2-t2v-plus",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "cosyvoice-v2",
+   "vendor_id": 13,
+   "official_model_ratio": 14.970059880239523,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 11.9940029985,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "qwen3.8-omni-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen3.5-plus-2026-02-15",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "qwen-audio-3.1-asr-flash-message",
+   "vendor_id": 13,
+   "official_model_ratio": 0.44910179640718567,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.35982008995,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "wanx2.1-kf2v-plus",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "text-embedding-async-v1",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05239520958083832,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0419790105,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "gpt-5.5",
+   "vendor_id": 10,
+   "official_model_ratio": 2.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "fun-asr-realtime-2026-02-28",
+   "vendor_id": 13,
+   "official_model_ratio": 2.4700598802395212e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "glm-5.3",
+   "vendor_id": 28,
+   "official_model_ratio": 0.5988023952095809,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.38675,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.6",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "ChatGLM",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.65"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "qwen3.6-27b",
+   "vendor_id": 13,
+   "official_model_ratio": 0.22455089820359284,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.179910045,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "tongyi-embedding-vision-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.01122754491017964,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.00899550225,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "tongyi-xiaomi-analysis-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.014970059880239523,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.011994003,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "cosyvoice-v3.5-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 5.988023952095809,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 4.7976011994,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "qwen3-asr-flash-realtime",
+   "vendor_id": 13,
+   "official_model_ratio": 2.4700598802395212e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "wan3.0-video-prime",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.7",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.7"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "paraformer-v2",
+   "vendor_id": 13,
+   "official_model_ratio": 5.988023952095809e-06,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "qwen-mt-image",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "seedance-2.5",
+   "vendor_id": 15,
+   "official_model_ratio": 5.25,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 4.9875,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.9",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Doubao.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.95"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "qwen-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.01122754491017964,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.00899550225,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "gpt-6-sol",
+   "vendor_id": 10,
+   "official_model_ratio": 1,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.2,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "glm-5.3-prime",
+   "vendor_id": 28,
+   "official_model_ratio": 1.1976047904191618,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.9595202399,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "ChatGLM",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "glm-5.1",
+   "vendor_id": 28,
+   "official_model_ratio": 0.5988023952095809,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.3705,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.6",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "ChatGLM",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.62"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "qwen3.6-flash-2026-04-16",
+   "vendor_id": 13,
+   "official_model_ratio": 0.08982035928143713,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.071964018,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "qwen3-omni-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.1347305389221557,
+   "official_dims": [
+    "audio_completion_ratio",
+    "audio_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.107946027,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "wan2.6-t2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "wanx2.1-t2i-turbo",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "gpt-5.6-luna",
+   "vendor_id": 10,
+   "official_model_ratio": 0.1,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.02,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "qwen3.8-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen-audio-3.1-tts-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 10.479041916167663,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 8.39580209895,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "wanx2.1-vace-plus",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "qwen-plus-character",
+   "vendor_id": 13,
+   "official_model_ratio": 0.05988023952095809,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.047976012,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 9
+  },
+  {
+   "model_name": "gpt-6.1-sol",
+   "vendor_id": 10,
+   "official_model_ratio": 1,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.2,
+   "selected_channel": "GPT-Pro",
+   "channel_count": 4,
+   "pricing_status": "configured",
+   "badge": "x0.2",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "OpenAI.Avatar",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.2"
+   ],
+   "ui_page": 1
+  },
+  {
+   "model_name": "qwen3.7-max-2026-05-17",
+   "vendor_id": 13,
+   "official_model_ratio": 0.8982035928143713,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.7196401799,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "qwen3-tts-flash-realtime",
+   "vendor_id": 13,
+   "official_model_ratio": 7.4850299401197615,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 5.99700149925,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "wanx2.1-t2v-plus",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 14
+  },
+  {
+   "model_name": "deepseek-v4-1-flash-261017",
+   "vendor_id": 7,
+   "official_model_ratio": 0.15,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "DeepSeek.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "MiniMax-H3",
+   "vendor_id": 5,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.6",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Minimax.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.6"
+   ],
+   "ui_page": 3
+  },
+  {
+   "model_name": "qwen-image-2.0-2026-03-03",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 8
+  },
+  {
+   "model_name": "tongyi-embedding-vision-flash-2026-03-06",
+   "vendor_id": 13,
+   "official_model_ratio": 0.01122754491017964,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.00899550225,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "qwen3.5-omni-flash-realtime-2026-03-15",
+   "vendor_id": 13,
+   "official_model_ratio": 0.2470059880239521,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.1979010495,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 10
+  },
+  {
+   "model_name": "cosyvoice-v3.5-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 11.227544910179642,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 8.9955022489,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "qwen3.5-ocr",
+   "vendor_id": 13,
+   "official_model_ratio": 0.037425149700598806,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0299850075,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  },
+  {
+   "model_name": "qwen-audio-3.0-tts-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 7.4850299401197615,
+   "official_dims": [
+    "model_ratio"
+   ],
+   "display_model_ratio": 5.99700149925,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 5
+  },
+  {
+   "model_name": "wan2.2-s2v-detect",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "wanx-style-repaint-v1",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "claude-haiku-4-5",
+   "vendor_id": 6,
+   "official_model_ratio": 0.5,
+   "official_dims": [
+    "cache_ratio",
+    "completion_ratio",
+    "create_cache_1h_ratio",
+    "create_cache_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.15,
+   "selected_channel": "Claude-Basic",
+   "channel_count": 5,
+   "pricing_status": "configured",
+   "badge": "x0.3",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Claude.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.3"
+   ],
+   "ui_page": 2
+  },
+  {
+   "model_name": "fun-asr-flash-2026-06-15",
+   "vendor_id": 13,
+   "official_model_ratio": 1.6467065868263474e-05,
+   "official_dims": [
+    "model_ratio",
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 12
+  },
+  {
+   "model_name": "qwen-audio-3.1-realtime-flash",
+   "vendor_id": 13,
+   "official_model_ratio": 0.11227544910179642,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0899550225,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 6
+  },
+  {
+   "model_name": "qwen-audio-3.0-realtime-plus",
+   "vendor_id": 13,
+   "official_model_ratio": 0.37425149700598803,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.29985007495,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Qwen.Color",
+   "logo_source": "svg",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 4
+  },
+  {
+   "model_name": "wan2.7-i2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "wan2.7-image-pro",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "model_price",
+    "official_price_per_image"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-精选",
+   "channel_count": 2,
+   "pricing_status": "configured",
+   "badge": "x0.9",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.9"
+   ],
+   "ui_page": 11
+  },
+  {
+   "model_name": "wan2.6-i2v",
+   "vendor_id": 13,
+   "official_model_ratio": null,
+   "official_dims": [
+    "official_price_per_second"
+   ],
+   "display_model_ratio": 0,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": null,
+   "has_discount": false,
+   "markup": null,
+   "api_icon": "Wan.Color",
+   "logo_source": "unknown",
+   "logo_dom_initial": false,
+   "dom_badge": [],
+   "ui_page": 13
+  },
+  {
+   "model_name": "gui-plus-2026-02-26",
+   "vendor_id": 13,
+   "official_model_ratio": 0.11227544910179642,
+   "official_dims": [
+    "completion_ratio",
+    "model_ratio"
+   ],
+   "display_model_ratio": 0.0899550225,
+   "selected_channel": "优特-百炼",
+   "channel_count": 1,
+   "pricing_status": "configured",
+   "badge": "x0.8",
+   "has_discount": true,
+   "markup": null,
+   "api_icon": null,
+   "logo_source": "custom_img",
+   "logo_dom_initial": false,
+   "dom_badge": [
+    "x0.8"
+   ],
+   "ui_page": 7
+  }
+ ]
+}

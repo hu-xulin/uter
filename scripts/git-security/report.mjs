@@ -88,6 +88,11 @@ export function writeReports(report, outputDir) {
   const jsonPath = path.join(outputDir, 'scan-results.json');
   const mdPath = path.join(outputDir, 'secret-scan-report.md');
   fs.writeFileSync(jsonPath, `${JSON.stringify(report, null, 2)}\n`);
-  fs.writeFileSync(mdPath, `${renderMarkdown(report)}\n`);
+  // renderMarkdown() already ends with a trailing empty segment joined by '\n',
+  // so the rendered text already terminates with exactly one newline. Appending
+  // another '\n' produces a blank line at EOF, which `git diff --check` (and the
+  // pre-commit scanner's staged-diff gate) rejects. Keep a single trailing \n.
+  const rendered = renderMarkdown(report);
+  fs.writeFileSync(mdPath, rendered.endsWith('\n') ? rendered : `${rendered}\n`);
   return { jsonPath, mdPath };
 }

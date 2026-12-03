@@ -1,13 +1,13 @@
 {
   "schema_version": "1.0",
   "component": "runtime.evidence-engine.manifest",
-  "generated_at": "2026-11-30T20:41:27.130Z",
+  "generated_at": "2026-12-02T14:42:14.485Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-  "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-  "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-  "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+  "commit_sha": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+  "execution_id": "UAP-EXEC-20261202144126-4c514614",
+  "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+  "worktree_fingerprint": "bdbd8307e03fa433627e8976f362399282686f36516b25eff7f8805e5dc2338c",
   "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
   "fingerprint_basis": {
     "algorithm": "sha256(sorted( head + status-lines + sha256(git diff --binary) + sha256(git diff --cached --binary) + sha256(untracked file bytes base64) ))",
@@ -227,20 +227,20 @@
     {
       "path": ".uap/reports/BUILD-RESULTS.json",
       "name": "BUILD-RESULTS.json",
-      "bytes": 4423,
-      "sha256": "15748eba6a138b789f2e25a88b6876903e69375237aa4fcfbe4054bb98c2a369",
+      "bytes": 4932,
+      "sha256": "b02f37c247496f7011776fd2a86f68975fece3c018cdf11ca19a9c5246f530f7",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202144126-4c514614",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bdbd8307e03fa433627e8976f362399282686f36516b25eff7f8805e5dc2338c",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:30:09.422Z",
+        "generated_at": "2026-12-02T14:42:13.299Z",
         "status_model": "UAP-TEST-STATUS-1.0",
-        "status": "PASS",
+        "status": "FAIL",
         "counts": {
           "total": 6,
-          "PASS": 6,
-          "FAIL": 0,
+          "PASS": 1,
+          "FAIL": 5,
           "BLOCKED": 0,
           "SKIPPED": 0,
           "NOT_RUN": 0,
@@ -260,13 +260,13 @@
       "path": ".uap/reports/DATABASE-INTEGRATION.json",
       "name": "DATABASE-INTEGRATION.json",
       "bytes": 78159,
-      "sha256": "2e90da153a60dc6647d1080fc52fecff638afcae48cfa3d045ce7824eb7eebcb",
+      "sha256": "08b87e9cda44fb531eb841bc47186ed884b12a3935281bb8b660620c231b9de7",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:38:08.910Z",
+        "generated_at": "2026-12-02T14:36:18.675Z",
         "status_model": "UAP-TEST-STATUS-1.0",
         "status": "PASS",
         "counts": {
@@ -286,13 +286,13 @@
       "path": ".uap/reports/DATABASE-MIGRATIONS.json",
       "name": "DATABASE-MIGRATIONS.json",
       "bytes": 3106,
-      "sha256": "dd94ba3934552ac379615ffdaa1db14d1c2f2c6fe61471583b1512ac67a1e001",
+      "sha256": "6851bce7a93441e5df60933cf8cee4aeef85fe998b16f24b796117e20195e912",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:38:09.009Z",
+        "generated_at": "2026-12-02T14:36:18.760Z",
         "status_model": "UAP-TEST-STATUS-1.0",
         "status": "PASS",
         "counts": {
@@ -337,14 +337,14 @@
     {
       "path": ".uap/reports/FINAL-ACCEPTANCE.json",
       "name": "FINAL-ACCEPTANCE.json",
-      "bytes": 54924,
-      "sha256": "5802a05de63c7c2b2384355891b907e2c327e2d5e284f2cf0f417e4d4a143d91",
+      "bytes": 57956,
+      "sha256": "bd744787165c95ef420fc7b3870b9625296b76ea45174513538f7bd8eb9b64ba",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:41:26.568Z",
+        "generated_at": "2026-12-02T14:38:28.071Z",
         "status_model": "UAP-TEST-STATUS-1.0",
         "status": "FAILED",
         "counts": null,
@@ -360,14 +360,14 @@
     {
       "path": ".uap/reports/FINAL-STATUS.json",
       "name": "FINAL-STATUS.json",
-      "bytes": 20278,
-      "sha256": "312696876432ae2ac5e213697fbc217e76b5bf87f8294da53c6da4e81ffa2b43",
+      "bytes": 21092,
+      "sha256": "6254c57e35fc77ac46ba3fd24d4a271fd66f729950e4ebf67f154aac7e1bd8d4",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:41:26.815Z",
+        "generated_at": "2026-12-02T14:38:28.238Z",
         "status_model": "UAP-TEST-STATUS-1.0",
         "status": null,
         "counts": null,
@@ -380,13 +380,13 @@
       "path": ".uap/reports/PAYMENT-SANDBOX.json",
       "name": "PAYMENT-SANDBOX.json",
       "bytes": 34884,
-      "sha256": "f205a805ed956ceb0fb9069ab099b56cf2002f52b4087ab7e08164d03197fdd0",
+      "sha256": "016629ef72806e4417c7e33e83898107640626e6dcb39ac1e8d9538882154ea3",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:38:14.380Z",
+        "generated_at": "2026-12-02T14:36:23.458Z",
         "status_model": "UAP-TEST-STATUS-1.0",
         "status": "PASS",
         "counts": {
@@ -413,14 +413,14 @@
     {
       "path": ".uap/reports/REQUIREMENT-TRACEABILITY-MATRIX.json",
       "name": "REQUIREMENT-TRACEABILITY-MATRIX.json",
-      "bytes": 2921182,
-      "sha256": "589abfc1c48e46706c4c40534725b97c840201d7c3df7df2649bc30a4fa27179",
+      "bytes": 2920801,
+      "sha256": "73d10d02153aefef8d80a6b305d8632e41726de1744ec3c50b79c7cdb31e5f6f",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:41:14.665Z",
+        "generated_at": "2026-12-02T14:38:14.982Z",
         "status_model": "RequirementStatus = VERIFIED | NOT_VERIFIED | BLOCKED | NOT_APPLICABLE",
         "status": null,
         "counts": null,
@@ -432,14 +432,14 @@
     {
       "path": ".uap/reports/REQUIREMENT-VERIFICATION-RESULTS.json",
       "name": "REQUIREMENT-VERIFICATION-RESULTS.json",
-      "bytes": 3419998,
-      "sha256": "d78faa0b83d54c26aabd04b57ca6521940679a679d7ffb622985f878065a48da",
+      "bytes": 3417120,
+      "sha256": "13240f2dcc67f912a0c1c43b5e3f9ac1e5c80b9d1f05d11c99764deee631bb95",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:41:14.611Z",
+        "generated_at": "2026-12-02T14:38:14.874Z",
         "status_model": "RequirementStatus = VERIFIED | NOT_VERIFIED | BLOCKED | NOT_APPLICABLE",
         "status": null,
         "counts": null,
@@ -451,18 +451,18 @@
     {
       "path": ".uap/reports/RUNTIME-TEST-RESULTS.json",
       "name": "RUNTIME-TEST-RESULTS.json",
-      "bytes": 19421,
-      "sha256": "8b88dd42efb0ac0ec320df7c197bfdd804344517a93f268c5f193153fb6d2bad",
+      "bytes": 18120,
+      "sha256": "f588e2a81906309a0d32ce9baf7ecef349bc43b6c13ae5ed2943f95bbc46650b",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:35:22.003Z",
+        "generated_at": "2026-12-02T14:35:04.029Z",
         "status_model": null,
         "status": null,
         "counts": null,
-        "test_command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/architecture-adr-traceability.test.mjs .uap/tests/ci-workflow-evidence.test.mjs .uap/tests/deployment-drill-classification.test.mjs .uap/tests/execution-identity-race.test.mjs .uap/tests/execution-lifecycle.test.mjs .uap/tests/final-acceptance-capabilities.test.mjs .uap/tests/final-acceptance-negative.test.mjs .uap/tests/final-remediation-regression.test.mjs .uap/tests/independent-repair-review.test.mjs .uap/tests/phase2-requirement-verification.test.mjs .uap/tests/phase2-security-negative.test.mjs .uap/tests/qe-blindspot-async-regression.test.mjs .uap/tests/real-code-repair-boundaries.test.mjs .uap/tests/real-repair-e2e.test.mjs .uap/tests/requirement-behavior-suite.test.mjs .uap/tests/requirement-honesty.test.mjs .uap/tests/runtime.test.mjs .uap/tests/status-consistency.test.mjs .uap/tests/status-snapshot.test.mjs .uap/tests/test-collector.test.mjs .uap/tests/worktree-fingerprint-exclusions.test.mjs",
+        "test_command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/architecture-adr-traceability.test.mjs .uap/tests/ci-workflow-evidence.test.mjs .uap/tests/deployment-drill-classification.test.mjs .uap/tests/execution-identity-race.test.mjs .uap/tests/execution-lifecycle.test.mjs .uap/tests/final-acceptance-capabilities.test.mjs .uap/tests/final-acceptance-negative.test.mjs .uap/tests/final-remediation-regression.test.mjs .uap/tests/independent-repair-review.test.mjs .uap/tests/phase2-requirement-verification.test.mjs .uap/tests/phase2-security-negative.test.mjs .uap/tests/qe-blindspot-async-regression.test.mjs .uap/tests/real-code-repair-boundaries.test.mjs .uap/tests/real-repair-e2e.test.mjs .uap/tests/requirement-behavior-suite.test.mjs .uap/tests/requirement-honesty.test.mjs .uap/tests/requirement-matrix-stable-id.test.mjs .uap/tests/runtime.test.mjs .uap/tests/status-consistency.test.mjs .uap/tests/status-snapshot.test.mjs .uap/tests/test-collector.test.mjs .uap/tests/worktree-fingerprint-exclusions.test.mjs",
         "environment": null
       },
       "is_json": true
@@ -471,13 +471,13 @@
       "path": ".uap/reports/SECURITY-VERIFICATION.json",
       "name": "SECURITY-VERIFICATION.json",
       "bytes": 21795,
-      "sha256": "1372bd77a17502ac68bdaf575f9cd2795bf39cbdc708b42c2f5e9fe01bd6df52",
+      "sha256": "4ab6aeb91a914e61a7978607d932efaa0e7d2aebdb8f0792f8367c895e2f1ee0",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:38:53.856Z",
+        "generated_at": "2026-12-02T14:37:17.443Z",
         "status_model": "UAP-TEST-STATUS-1.0",
         "status": "FAIL",
         "counts": {
@@ -496,14 +496,14 @@
     {
       "path": ".uap/reports/VALIDATION-RESULTS.json",
       "name": "VALIDATION-RESULTS.json",
-      "bytes": 5451946,
-      "sha256": "1791382bd237952cf69827f5d291aaaca43282ac43323b33bd37a47a4c132e3b",
+      "bytes": 7074568,
+      "sha256": "eb45fb712bcbecdfdb11b3de3c918fcf25e22bc046cf5e7a937d2f284f82e923",
       "binding": {
-        "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-        "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-        "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+        "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+        "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+        "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
         "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-        "generated_at": "2026-11-30T20:37:52.660Z",
+        "generated_at": "2026-12-02T14:36:05.569Z",
         "status_model": null,
         "status": null,
         "counts": null,
@@ -650,8 +650,8 @@
     },
     {
       "name": "QE-BLIND-SPOTS.json",
-      "execution_id": "UAP-EXEC-20261130195531-9a2d03fa",
-      "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+      "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
@@ -662,43 +662,43 @@
     },
     {
       "name": "QE-COVERAGE.json",
-      "execution_id": "UAP-EXEC-20261130195531-9a2d03fa",
-      "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+      "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
       "name": "QE-DEEP-TEST.json",
-      "execution_id": "UAP-EXEC-20261130195531-9a2d03fa",
-      "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+      "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
       "name": "QE-EVIDENCE-BATCH.json",
-      "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-      "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+      "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
       "name": "QE-GATES.json",
-      "execution_id": "UAP-EXEC-20261130195531-9a2d03fa",
-      "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+      "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
       "name": "QE-MUTATION.json",
-      "execution_id": "UAP-EXEC-20261130195531-9a2d03fa",
-      "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+      "execution_id": "UAP-EXEC-20261202144031-450b3efa",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
       "name": "QE-SCENARIO-EXECUTION.json",
-      "execution_id": "UAP-EXEC-20261130195531-9a2d03fa",
-      "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+      "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
       "name": "QE-TRACEABILITY.json",
-      "execution_id": "UAP-EXEC-20261130195531-9a2d03fa",
+      "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
       "git_head": null,
       "classification": "HISTORICAL"
     },
@@ -728,8 +728,8 @@
     },
     {
       "name": "REQUIREMENT-INDEPENDENT-VALIDATION.json",
-      "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-      "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+      "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
@@ -752,8 +752,8 @@
     },
     {
       "name": "STATUS-CONSISTENCY.json",
-      "execution_id": "UAP-EXEC-20261130192639-a4e06ab3",
-      "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+      "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
@@ -782,14 +782,14 @@
     },
     {
       "name": "UAP-INDEPENDENT-REGRESSION-RESULTS.json",
-      "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-      "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+      "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
       "name": "UAP-REAL-CODE-REPAIR-RESULTS.json",
-      "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-      "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+      "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
       "classification": "HISTORICAL"
     },
     {
@@ -800,5 +800,5 @@
     }
   ],
   "manifest_scope": "all FINAL_REPORTS except EVIDENCE-MANIFEST.json; FINAL-ACCEPTANCE.json pins manifest_integrity_hash",
-  "manifest_integrity_hash": "c43026562ecaee1fa834dcc8e61f7cf3340d080780906c9a52da568804d646ad"
+  "manifest_integrity_hash": "101fac02a0322ba030d51293b5f99ee250187472fdcec63d95d6421596f0db92"
 }

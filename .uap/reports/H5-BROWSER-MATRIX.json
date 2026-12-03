@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T17:17:34.842Z",
+  "generated_at": "2026-12-03T02:26:18.833Z",
   "target": "http://localhost:3000",
   "blocked": false,
   "browser": "playwright bundled chromium (headless, real render)",

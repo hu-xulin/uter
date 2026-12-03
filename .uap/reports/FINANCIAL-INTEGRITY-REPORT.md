@@ -1,6 +1,6 @@
 # Financial Integrity Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-11-30T20:41:20.644Z · UAP 1.1.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-12-02T18:55:28.799Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 红线声明

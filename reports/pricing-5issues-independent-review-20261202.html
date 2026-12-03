@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>定价页 5 项问题独立复核报告 · 2026-12-02</title>
+<style>
+  :root{--bg:#fafafa;--card:#fff;--fg:#18181b;--muted:#71717a;--border:#e4e4e7;--ok:#15803d;--okbg:#f0fdf4;--warn:#b45309;--warnbg:#fffbeb;--err:#dc2626;--errbg:#fef2f2;--brand:#4f46e5;--brandbg:#eef2ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 28px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.3px}
+  h2{font-size:18px;margin:34px 0 14px;padding-bottom:8px;border-bottom:2px solid var(--brand);color:var(--brand)}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px 22px;margin:14px 0;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+  th,td{border:1px solid var(--border);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#f4f4f5;font-weight:600;white-space:nowrap}
+  .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .ok{color:var(--ok);background:var(--okbg)}
+  .warn{color:var(--warn);background:var(--warnbg)}
+  .err{color:var(--err);background:var(--errbg)}
+  .brand{color:var(--brand);background:var(--brandbg)}
+  code{background:#f4f4f5;padding:1px 5px;border-radius:4px;font-family:ui-monospace,monospace;font-size:12px}
+  .note{background:#f8fafc;border-left:3px solid var(--brand);padding:10px 16px;margin:12px 0;border-radius:0 6px 6px 0;color:#475569}
+  .warnbox{background:var(--warnbg);border-left:3px solid var(--warn);padding:10px 16px;margin:12px 0;border-radius:0 6px 6px 0}
+  ul{margin:8px 0;padding-left:22px}li{margin:5px 0}
+  .concl{font-size:15px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>定价页 5 项问题 · 独立复核报告</h1>
+<div class="sub">复核时间：2026-12-02 13:16–13:58 GMT+8 · 性质：只读复核，本会话未修改任何源码/数据 · 数据源：线上 <code>/api/pricing</code> 真实载荷、项目 parser 实测抓取、Z.AI 官方文档</div>
+
+<div class="card" style="border-color:#c7d2fe;background:linear-gradient(135deg,#eef2ff,#fafafa)">
+  <div class="concl">结论：用户提出的 5 项质疑全部成立。其中 GLM 价格偏差为确定的源头缺陷（已由并发会话按「国内价换算」方向修复源码，待重建发布生效）；其余 4 项为报告验收口径覆盖不足，需修正结论表述与补验证。</div>
+  <div class="note"><b>协作说明：</b>复核期间检测到另一会话正在活跃修改同一批 Go 源码（13:37–13:53 仍在跑图像多维度测试并将 GLM 源改为国内价页优先）。为避免互相覆盖，本会话按用户指令暂停所有源码写入，仅产出本复核报告。</div>
+</div>
+
+<h2>1. GLM 官方价偏差 <span class="tag err">确定缺陷 · 源码已修待发布</span></h2>
+<div class="card">
+  <p><b>用户口径（已澄清）：</b>GLM 官方价按国内价换算 = bigmodel.cn 人民币价 ÷ 系统汇率，不是用国际官网 $1/$1.4 覆盖。</p>
+  <table>
+    <tr><th>证据</th><th>结果</th></tr>
+    <tr><td>Z.AI 官方文档 docs.z.ai/guides/overview/pricing.md 实测</td><td>GLM-5 $1/$0.2/$3.2；5.1/5.2 $1.4/$0.26/$4.4（用户给的数字属实）</td></tr>
+    <tr><td>国内价页 docs.bigmodel.cn/cn/guide/start/pricing.md 实测</td><td>GLM-5 ¥4/¥18 input/output、cache_ratio 0.25；5.1 ¥6；5.2/5.3 ¥8</td></tr>
+    <tr><td>线上载荷（复核时）</td><td>glm-5 model_ratio 0.4491、5.1/5.2 0.5988（源来自 models.dev 聚合的人民币÷汇率，非国内价原厂页）</td></tr>
+    <tr><td>运行时 VENDOR 聚合实测（修复前）</td><td><code>alibaba-cn</code>（index 0）用人民币转售价 first-wins 覆盖了 GLM-5/5.1/5.2/5.3</td></tr>
+  </table>
+  <div class="warnbox"><b>根因：</b><code>vendorOfficialSources</code> 中 <code>alibaba-cn</code>（转售平台）排在 <code>zai</code>（原厂）之前，first-wins 合并让百炼人民币价覆盖原厂价。同类受影响：zai 6 个 GLM、deepseek 6 个、minimax 2 个（实测重叠清单）。<br><b>修复方向（并发会话已做）：</b>deepseek/zai 前移到 alibaba-cn 之前，zai 首选国内价页 → GLM 按国内价换算且维度完整（cache_ratio 0.25 来自国内价，不混用国际价 0.1857）。<b>待办：</b>重建发布 3000 后线上才会生效。</div>
+</div>
+
+<h2>2. 图像价格维度 <span class="tag warn">结构性问题 · 另会话处理中</span></h2>
+<div class="card">
+  <ul>
+    <li>线上 41 个图像类模型中，官方价全部是单标量 <code>official_price_per_image</code>，无 resolution / billing_dimension / region 维度。</li>
+    <li>渠道价层 <code>bailian_provider.go</code> 已有 1K/2K 分辨率与输入/输出图维度（<code>qima_input_1k/2k</code>、<code>qima_output_1k/2k</code>），但官方参考价层压成单值。</li>
+    <li>并发会话已修「输入价占位覆盖生成价」bug（generation 优先），并在做多维度编码（实测在跑 <code>TestBailianPageVideoPriceTypeEncodesSilentMatrix</code> / <code>ImageOfficial</code>）。</li>
+  </ul>
+  <div class="note"><b>复核结论：</b>用户指出的结构性风险成立。需确认并发会话的结构化字段能被前端消费并展示全部适用维度（resolution + billing_dimension + unit + currency + region）。</div>
+</div>
+
+<h2>3. 渠道价 155/155 覆盖口径 <span class="tag err">结论不成立</span></h2>
+<div class="card">
+  <table>
+    <tr><th>报告项</th><th>数量</th><th>实质</th></tr>
+    <tr><td>优特-精选基准 vs dreamrouter.ai</td><td>76/76</td><td>真实外部上游核对</td></tr>
+    <tr><td>Claude/GPT 7 渠道基准 vs xxapi.ai</td><td>79/79</td><td>xxapi.ai 是 Uter.api 历史上游域名（<code>service/uterapi_credit_exchange_rate.go</code> 佐证），非独立渠道</td></tr>
+    <tr><td>优特-百炼内部价 vs 官方×0.8</td><td>92/92</td><td>内部销售价规则核验，非实际采购价核对</td></tr>
+  </table>
+  <div class="warnbox"><b>结论：</b>155 = 76 + 79，两个都是同一类上游（dreamrouter / xxapi-uterapi），且百炼 92/92 只是规则自洽。不能据此认定「全部有效渠道采购价已与上游逐项核对」。报告应改述为「已核对 2 类上游共 155 条基准一致性；百炼为规则核验，采购价未独立核对」。</div>
+</div>
+
+<h2>4. 表达式/非标量优特价维度验证 <span class="tag err">验收缺口成立</span></h2>
+<div class="card">
+  <p>线上 278 模型计费形态实测：<code>scalar</code> 181、<code>tiered_expr</code> 69、<code>scalar+tiered_expr</code> 28 —— 含表达式的模型共 <b>97</b> 个。</p>
+  <table>
+    <tr><th>报告指标</th><th>实际覆盖</th><th>缺口</th></tr>
+    <tr><td>348/348 规则校验</td><td>只校验生成记录符合配置规则</td><td>不验证表达式各变量取值</td></tr>
+    <tr><td>193/193 维度通过</td><td>仅标量 per_1m_token 模型</td><td>表达式/按次/按秒/图像/音频模型未做同等维度验证</td></tr>
+  </table>
+  <div class="warnbox"><b>需补验证维度：</b>Token 输入/输出/缓存读写、长上下文各档位、视频分辨率/时长/帧率、图像输入/输出/尺寸、音频输入/输出/时长、混合计费变量与组合公式。当前报告不足以证明这些全部正确。</div>
+</div>
+
+<h2>5. Logo 28 张无真实产品 Logo <span class="tag warn">需分级验收</span></h2>
+<div class="card">
+  <p>线上 278 模型实测：有 icon 250、无 icon 28（全部为阿里百炼 vendor_id=13）。<code>docs/audit/pricing-card-audit.json</code> 的 78 是旧 348 模型集口径，与当前不同，报告用 28 正确。</p>
+  <table>
+    <tr><th>四级分类</th><th>数量</th><th>模型</th></tr>
+    <tr><td>正确的产品 Logo</td><td>250</td><td>已有 icon 且解析成功</td></tr>
+    <tr><td>经确认的厂商产品线 Logo（Qwen）</td><td>23</td><td>cosyvoice-*、fun-asr-*、paraformer-*、gte-rerank-v2、text-embedding-*、multimodal-embedding-v1</td></tr>
+    <tr><td>尚无对应资源</td><td>5</td><td>decision-model、gui-plus、gui-plus-2026-02-26、videoretalk、z-image-turbo</td></tr>
+    <tr><td>错误厂商 Logo</td><td>0</td><td>本次未见</td></tr>
+  </table>
+  <div class="note"><b>复核结论：</b>23 个可按后端既有 <code>isAlibabaQwenFamilyModelName</code> 口径归入 Qwen 产品线（应标「经确认的厂商产品线 Logo」，不是「正确」）；5 个独立产品线在 @lobehub/icons 无对应资源，保持首字母占位合理。</div>
+</div>
+
+<h2>6. 复核方法与环境</h2>
+<div class="card">
+  <ul>
+    <li>线上载荷：登录 admin 后读取 <code>/api/pricing</code>（837KB，278 模型）。</li>
+    <li>parser 实测：临时 Go 单测调用 <code>fetchZaiOfficialReference</code> / <code>fetchAlibabaOfficialReference</code> / <code>VendorOfficialReference</code>，跑完即删除，未留在仓库。</li>
+    <li>官方文档：WebFetch 抓取 docs.z.ai/guides/overview/pricing.md 与 curl 原始 markdown 双重核对。</li>
+    <li>本会话未修改任何代码/数据库/配置；所有临时测试文件已清理。</li>
+  </ul>
+</div>
+
+<div class="footer" style="margin-top:40px;color:var(--muted);font-size:12px;text-align:center;border-top:1px solid var(--border);padding-top:18px">
+独立复核报告 · 2026-12-02 · 只读取证，未写源码
+</div>
+
+</div>
+</body>
+</html>

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { classifyFile } from '../file-classifier.mjs';
+import { getStagedEntries, readStagedFile } from '../staged-diff.mjs';
 
 const SECURITY_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = path.resolve(SECURITY_DIR, '../..');
@@ -141,6 +142,40 @@ test('E05 良性文件重命名后正常放行', () => {
     assert.equal(run.report.status, 'PASS', `期望 PASS，实际 ${run.report.status}`);
     assert.equal(run.result.status, 0);
     record('E05', '文件重命名（良性）', run.command, run.result.status, run.report);
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+// 回归：getStagedEntries 旧实现用 /^[AMDRTCU]/ 匹配状态，路径首字母为
+// A/M/D/R/T/C/U（如 CLAUDE.md、README.md）时被误判为状态，导致字段错位、
+// git show :<path> 失败、验证器 BLOCKED。状态必须完整匹配，顺序消费字段。
+test('E05b 以状态字母开头的路径不得被误判为 git 状态', async () => {
+  const { temp, scan } = setup();
+  try {
+    fs.writeFileSync(path.join(temp, 'CLAUDE.md'), '# agent instructions\n');
+    fs.writeFileSync(path.join(temp, 'README.md'), '# docs\n');
+    fs.writeFileSync(path.join(temp, 'to-delete.txt'), 'will be removed\n');
+    git(temp, ['add', 'CLAUDE.md', 'README.md', 'to-delete.txt']);
+    git(temp, ['commit', '-q', '-m', 'seed files']);
+    fs.writeFileSync(path.join(temp, 'CLAUDE.md'), '# updated\n');
+    git(temp, ['add', 'CLAUDE.md']);
+    git(temp, ['rm', '-q', 'to-delete.txt']);
+    const entries = getStagedEntries(temp);
+    for (const entry of entries) {
+      assert.match(entry.status, /^[AMDRTCU]\d{0,3}$/,
+        `状态字段必须是完整状态码，不得是路径: ${entry.status}`);
+    }
+    assert.ok(entries.some((e) => e.path === 'CLAUDE.md' && e.status === 'M'),
+      'CLAUDE.md 应解析为 M + 路径，不得把 CLAUDE.md 当状态');
+    assert.ok(entries.some((e) => e.path === 'to-delete.txt' && e.status === 'D'));
+    for (const entry of entries.filter((e) => !e.status.startsWith('D'))) {
+      assert.doesNotThrow(() => readStagedFile(temp, entry.path),
+        `所有非删除条目都应能从索引读取: ${entry.path}`);
+    }
+    const run = scan();
+    assert.equal(run.report.status, 'PASS', `期望 PASS，实际 ${run.report.status}`);
+    record('E05b', '状态字母开头路径不误判', run.command, run.result.status, run.report);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }

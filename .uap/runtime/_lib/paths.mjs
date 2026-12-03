@@ -24,7 +24,15 @@ export const ROOT = process.env.UAP_ROOT
 export const UAP = path.join(ROOT, '.uap');
 export const CONFIG = path.join(UAP, 'config');
 export const STATE = path.join(UAP, 'state');
+/**
+ * Permanent, Git-tracked evidence. Only records explicitly retained as formal
+ * acceptance / release / security evidence are written here. Everything else
+ * goes to RUNTIME_EVIDENCE below so ordinary executions do not grow the
+ * repository by one file per command.
+ */
 export const EVIDENCE = path.join(UAP, 'evidence');
+/** Ephemeral per-execution evidence (gitignored, pruned by retention policy). */
+export const RUNTIME_EVIDENCE = path.join(STATE, 'runtime-evidence');
 export const REPORTS = path.join(UAP, 'reports');
 export const RUNTIME = path.join(UAP, 'runtime');
 export const ENGINES = path.join(UAP, 'engines');

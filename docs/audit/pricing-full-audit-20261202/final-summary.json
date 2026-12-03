@@ -1,0 +1,129 @@
+{
+  "audit": "Uter 定价页全量审计（指令版 12 阶段）",
+  "date": "2026-12-02",
+  "workspace": {
+    "branch": "main",
+    "head_at_start": "f4b0b30f7",
+    "repo": "/Users/lincolnhu/uter",
+    "parallel_session_wip": "全部保留，未混入、未提交"
+  },
+  "scope": {
+    "model_cards": 278,
+    "live_pricing_channels": 11,
+    "price_dimensions": ["official", "channel", "uter(优特价)", "badge(角标)", "discount", "logo", "card-UI"],
+    "purchase_pricing_rows": 79
+  },
+  "final_status": "PARTIALLY_VERIFIED",
+  "final_status_reason": "本指令范围内全部代码级/数据级/浏览器级验证通过（矩阵 0 FAIL、四类真实请求闭环证据、全部门禁绿）；但 glm/kimi 等厂商官网一手价未在本轮重复抓取（沿用 12-01 前序结论），且 F4-1/F8-1 属产品口径裁定项而非缺陷，故不宣称 PASS。",
+  "phases": {
+    "phase0_inventory": {"status": "PASS", "note": "278 模型 × 11 渠道全量清单与差异分析", "evidence": "docs/audit/pricing-full-audit-20261202/evidence/p11_body_v3.json"},
+    "phase1_official_prices": {"status": "PARTIALLY_VERIFIED", "note": "models.dev + xxapi(docs.xxapi.ai/pricing) 交叉核验；xxapi 全部对齐；glm/kimi 官网一手页 UNVERIFIED（沿用前序 12-01 结论）"},
+    "phase2_channel_prices": {"status": "PASS", "note": "含前端未展示维度（normalized/internal JSON 全字段）"},
+    "phase3_uter_price_recompute": {"status": "PASS", "note": "优特价独立 Decimal 重算与 DB 一致"},
+    "phase4_discount_badge": {"status": "PASS", "note": "M7 badge 227 PASS / 0 FAIL / 51 NA"},
+    "phase5_logo": {"status": "PASS", "evidence": "docs/audit/evidence/pricing/LIVE-LOGO-VERIFY.json（本会话前段产物）"},
+    "phase6_browser_cards": {"status": "PASS", "note": "真实浏览器 14 分页全卡片 + 响应式矩阵", "evidence": "docs/audit/evidence/pricing/BROWSER-CARDS.json, LIVE-RESPONSIVE-MATRIX.json"},
+    "phase7_e2e_matrix": {"status": "PASS", "note": "修复后新鲜快照重跑：278 模型、6 检查项、0 FAIL", "evidence": "docs/audit/pricing-full-audit-20261202/evidence/phase7_matrix.json, p7_dom_rows.json (18:59 快照)"},
+    "phase8_edge_cases": {"status": "PASS", "note": "异常流与边界（零价、缺失价、NaN 防护、越权写）"},
+    "phase9_sync_chain": {"status": "PASS", "note": "节点同步/自动更新链路验证；发现 SyncExchangeRateOnce 无 reprice 钩子（记录为缺口，非本轮修复范围）"},
+    "phase10_root_cause_fix": {"status": "PASS", "note": "F11-1 渠道删除级联遗漏 channel-ID 键控 options 状态，已根因修复并全库清扫"},
+    "phase11_reports": {"status": "PASS", "note": "本报告 + FINAL-REPORT.md"}
+  },
+  "defects": [
+    {
+      "id": "F11-1",
+      "title": "渠道删除不清理 channel-ID 键控 options 状态",
+      "severity": "medium",
+      "root_cause": "DELETE /api/channel/:id 级联只删表行，遗漏 9 个前缀键 families 与 13 处 JSON map 成员（含嵌套 channels/identities），产生孤儿状态污染聚合检查与后续复用 ID",
+      "fix": "model/channel_cascade_delete.go 新增 channelKeyedOptionPrefixes/channelKeyedKeyedMapOptions 单一权威注册表；cleanupChannelKeyedOptions 在删除事务内原子删行+剪枝 map+SyncTopicOptions bump；13 个 service 文件键名收敛引用 model 常量；循环依赖处以 service/channel_keyed_option_names_test.go 钉死字面量",
+      "status": "FIXED_VERIFIED",
+      "verification": {
+        "unit": "go test ./model/ -run 'TestDeleteChannelCascade|TestCascadeTableList' -count=1 → ok 3.605s; go test ./service/ -run TestChannelKeyedOptionNamesMatchCascadeRegistry -count=1 → ok 4.459s",
+        "e2e": "隔离栈创建探测渠道 1408 → 注入 5 类孤儿状态 → DELETE → 全部清除，对照渠道 1232/1391/22 无损（真实 HTTP，:3100）",
+        "data_purge": "隔离 DB 历史孤儿清扫：删除 246 条前缀 option 行，剪枝 6 个 map 选项（折扣组 9 个死 ID 等），abilities 2 / channel_model_pricing 95 / channel_sync_states 9 行",
+        "full_regression": "go test ./model/ ./service/ ./controller/ -count=1 → exit 0 全部 ok"
+      }
+    },
+    {
+      "id": "ENV-1",
+      "title": "隔离栈手工重启丢失 CORS_ALLOWED_ORIGINS 导致 :3101 Origin 403",
+      "severity": "environment-contract",
+      "root_cause": "phase2 栈原启动脚本注入 CORS_ALLOWED_ORIGINS=http://localhost:3101 等白名单；手动重启仅传 PORT/SQLITE_PATH/REDIS_CONN_STRING，middleware/cors.go 白名单为空即拒绝跨源（403 由 gin-contrib/cors 返回，非 SessionCookieOriginGuard——后者仅注册于 refresh/logout 且要求 https）",
+      "fix": "恢复环境后重启（另需 SESSION_SECRET，缺失时进程拒绝启动）",
+      "status": "RESOLVED_ENV_ONLY",
+      "note": "安全代码未做任何弱化"
+    },
+    {
+      "id": "SCRIPT-1",
+      "title": "p7 矩阵脚本两处判定缺陷导致 15 个假 FAIL",
+      "severity": "audit-tooling",
+      "detail": "M1 未解析 tiered_table 模式的 tiers 数组系数；M3 取首行 normalized tier 受渠道行序影响。修复后（tiers 解析 + 任意行匹配）配合新鲜 DOM 快照 0 FAIL",
+      "status": "FIXED_VERIFIED"
+    }
+  ],
+  "adjudications": [
+    {
+      "id": "ADJ-1",
+      "item": "official_prices 预置在审计期间 v2→v3 漂移（如 gemini-3-flash-preview model_ratio 0.45→0.25 ⇒ official 0.9→0.5）",
+      "verdict": "v3 正确：reports/uterroute-pricing-card-verification.html 一手基线 official input $0.50 与 v3 一致；旧 18:12 DOM 快照过期是 M2 假 FAIL 根因"
+    },
+    {
+      "id": "ADJ-2",
+      "item": "qwen3.6-flash 跨渠道官方基准差异（1402 normalized 0.27 vs 1403 0.1796）",
+      "verdict": "Uter Route 快照刷新节奏不同的 pending-drift 类，非定价引擎缺陷"
+    },
+    {
+      "id": "ADJ-3",
+      "item": "subscription_plans.AllowedChannelModels（DB 列 JSON，渠道 ID 键控）不随渠道删除清理",
+      "verdict": "属订阅数据而非 options 状态，本轮记录为已知缺口，未纳入 F11-1 修复范围"
+    },
+    {
+      "id": "ADJ-4",
+      "item": "F4-1 双官方来源 21 模型 / F8-1 零价展示语义",
+      "verdict": "产品口径裁定项：官方价以 models.dev+一手页为准、零价≔未定价不得折算 0；已在人工报告记录，代码行为符合口径"
+    },
+    {
+      "id": "ADJ-5",
+      "item": "测试期间登录 403/429 突发",
+      "verdict": "CriticalRateLimit（20 req/20min/IP）窗口产物，redis rateLimit:v2 命名空间可证；非缺陷"
+    }
+  ],
+  "gates": {
+    "go_gofmt_changed_files": {"cmd": "gofmt -l <16 个改动文件>", "exit": 0},
+    "go_vet": {"cmd": "go vet ./model/ ./service/", "exit": 0},
+    "go_test": {"cmd": "go test ./model/ ./service/ ./controller/ -count=1", "exit": 0, "detail": "model 18.6s / service 46.8s / controller 140.3s 全部 ok"},
+    "web_typecheck": {"cmd": "bun run typecheck", "exit": 0, "note": "本轮早前执行"},
+    "web_lint": {"cmd": "bun run lint", "exit": 0, "note": "本轮早前执行"},
+    "web_vitest": {"cmd": "bun run test", "exit": 1, "detail": "全量 466 文件：4404 passed / 6 failed（4 文件均非 pricing：channels 向导×2 超时、system-settings×2 超时+mock 竞争）", "isolated_rerun": "bunx vitest run <4 失败文件 + pricing 全量> → 38 files / 537 tests 全 passed (exit 0)，判定为并发负载超时而非回归", "evidence": "evidence/p11_webtest2.log"},
+    "web_design_strict": {"cmd": "bun run lint:design:strict", "exit": 0},
+    "web_copyright": {"cmd": "bun run copyright:check", "exit": 0, "detail": "checked 1869, added 0"},
+    "web_build_check": {"cmd": "bun run build:check", "exit": 0},
+    "e2e_matrix": {"cmd": "python3 /tmp/uter-audit/p7_matrix.py", "result": "278 models, 6 checks, fail_count=0"}
+  },
+  "changed_files_by_this_audit": [
+    "model/channel_cascade_delete.go",
+    "model/channel_cascade_delete_test.go",
+    "service/channel_keyed_option_names_test.go (新增)",
+    "service/uterroute_pricing_version.go",
+    "service/uterroute_pricing_version_commit.go",
+    "service/channel_pricing_autoverify.go",
+    "service/channel_pricing_write_verify.go",
+    "service/channel_pricing_identity.go",
+    "service/uterapi_key_health.go",
+    "service/generic_upstream_pricing.go",
+    "service/uterapi_upstream_task.go",
+    "service/uterroute_upstream_task.go",
+    "service/bailian_upstream_task.go",
+    "service/bailian_catalog.go",
+    "service/bailian_provider.go",
+    "service/channel_batch_pricing.go",
+    "docs/audit/pricing-full-audit-20261202/** (报告与证据)"
+  ],
+  "known_failures_and_skips": [
+    "web 全量 vitest 在并发负载下 6 用例超时（隔离重跑全绿，见 gates.web_vitest）",
+    "glm/kimi 厂商官网一手价本轮未重复抓取（沿用 12-01 前序取证）",
+    "service/profit_guard.go gofmt 基线问题属并行会话 WIP，未触碰",
+    "visual-regression 两条 track 属本地-only，本轮未重跑",
+    "未提交任何 git commit；工作区并行改动完整保留"
+  ]
+}

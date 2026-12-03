@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "scanner": "uter-git-security",
+  "rule_version": "1.0.0",
+  "status": "PASS",
+  "mode": "staged",
+  "started_at": "2026-12-03T00:28:19.698Z",
+  "ended_at": "2026-12-03T00:28:21.494Z",
+  "git_head": "ec9da3216008c2d565a9160578d73c98d9f63f91",
+  "branch": "main",
+  "scanned_files": 17,
+  "scanned_commits": null,
+  "commands": [
+    {
+      "command": "git diff --cached --check",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "passed": true
+    },
+    {
+      "command": "gitleaks git --staged --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-13154-1796257700265.json .",
+      "exit_code": 0,
+      "result": "no findings"
+    }
+  ],
+  "findings": [],
+  "blocked": [],
+  "unverified": [],
+  "stats": {
+    "categories": {
+      "A": 6,
+      "C": 11
+    },
+    "archive_entries": 0,
+    "staged_files": 302,
+    "workspace_files": 0
+  }
+}

@@ -65,9 +65,23 @@ export function writeEvidence(file, value) {
   return file;
 }
 
-export function appendJSONL(file, record) {
+/**
+ * Append a JSONL record, rotating the file when it exceeds `maxBytes`.
+ *
+ * `events.jsonl` and `policy-audit.jsonl` are append-only operational logs.
+ * Without rotation they grew to 16 MB / 7.6 MB and were committed as-is on
+ * every change. Rotation keeps the most recent `keepLines` records — enough to
+ * audit the current execution and recent policy decisions — and never touches
+ * `.uap/evidence/` (formal evidence is not a log).
+ */
+export function appendJSONL(file, record, { maxBytes = 2 * 1024 * 1024, keepLines = 2000 } = {}) {
   ensureDir(path.dirname(file));
   fs.appendFileSync(file, `${JSON.stringify(record)}\n`, 'utf8');
+  try {
+    if (fs.statSync(file).size <= maxBytes) return;
+    const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    fs.writeFileSync(file, `${lines.slice(-keepLines).join('\n')}\n`, 'utf8');
+  } catch { /* rotation is best-effort; the append already succeeded */ }
 }
 
 export function readJSONL(file) {

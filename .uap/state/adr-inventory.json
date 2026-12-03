@@ -1,14 +1,14 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-01T17:11:18.449Z",
-  "generated_for_head": "1059ab72c37382c08d0fab42333451614fde1906",
+  "generated_at": "2026-12-03T02:21:38.289Z",
+  "generated_for_head": "21b73fcd03d4df7ed99e476016b6804bfa211d82",
   "executor_ids": [
     "architecture.adr"
   ],
-  "document_count": 266,
+  "document_count": 270,
   "formal_adr_count": 1,
-  "candidate_count": 265,
-  "historical_document_count": 102,
+  "candidate_count": 269,
+  "historical_document_count": 117,
   "historical_roots_excluded": [
     ".uap/reports/",
     ".uap/evidence/",
@@ -54,6 +54,39 @@
       "updated_at": "2026-11-30T07:56:32.863Z",
       "hash": "48d397c23a7947ab9e95f488bd53223db0edf100476c40127c6bdc257bbd283d",
       "size": 690
+    },
+    {
+      "id": "ADR-CANDIDATE-ed0dc19a",
+      "path": "docs/audit/evidence/upstream-monitor/XXAPI-MODEL-SUBSTITUTION-REPORT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "xxapi.ai 上游模型替换实测报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [],
+      "updated_at": "2026-12-03T02:20:31.663Z",
+      "hash": "0706fb16e3636dc861fc9cf0279df22a93bfa8e2c7aa418245e7518577a5cda4",
+      "size": 2288
+    },
+    {
+      "id": "ADR-CANDIDATE-0ce7b7f1",
+      "path": "docs/audit/pricing-full-audit-20261202/FINAL-REPORT.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter 定价页全量审计 · 最终报告（2026-12-02，指令版 12 阶段）",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "docs/audit/pricing-full-audit-20261202/final-summary.json",
+        "AGENTS.md",
+        "docs/audit/pricing-full-audit-20261202/",
+        "web/channels"
+      ],
+      "updated_at": "2026-12-03T02:20:31.664Z",
+      "hash": "80b8df19ccca8e354951f5fe60e5e491d803239ca59d5873d6ebe8390f046ab7",
+      "size": 5146
     },
     {
       "id": "ADR-CANDIDATE-ffa6255c",
@@ -233,6 +266,33 @@
       "updated_at": "2026-11-29T17:55:07.046Z",
       "hash": "efb68d05abb0f36d07ab96d30e8ba99ba55c2ec5699b4480e35848b8a214bf83",
       "size": 6332
+    },
+    {
+      "id": "ADR-CANDIDATE-ba313499",
+      "path": "docs/audits/UTER-PARALLEL-DEVELOPMENT-ISOLATION-ACCEPTANCE.md",
+      "scope": "docs",
+      "formal_adr": false,
+      "title": "Uter 多 AI 并行开发隔离与测试调度 — 实施与验收报告",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "scripts/phase2-test-stack.sh",
+        "web/vitest.config.ts",
+        ".uap/state/locks.json",
+        ".uap/runtime/resource-manager/index.mjs",
+        "scripts/verify-all.sh",
+        ".uap/runtime/parallel/session.mjs",
+        ".uap/runtime/parallel/testenv.mjs",
+        ".uap/runtime/parallel/impact.mjs",
+        ".uap/runtime/parallel/index.mjs",
+        ".uap/config/parallel-policy.json",
+        ".uap/bin/uap.mjs",
+        ".uap/tests/parallel-isolation.test.mjs"
+      ],
+      "updated_at": "2026-12-02T19:22:47.673Z",
+      "hash": "1dbce13d11a49d6061f7b66c2377b898053ac038fa2758f5e3dc0a7cef46e870",
+      "size": 8674
     },
     {
       "id": "ADR-CANDIDATE-e98236fa",
@@ -868,11 +928,12 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [
+        "web/src/design-system/foundations/typography.css",
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.832Z",
-      "hash": "8b72da6f65020a40b78ac4f6b667fed6a206d1ea026bf0a3b7e559798993bf5b",
-      "size": 6488
+      "updated_at": "2026-12-02T11:07:32.795Z",
+      "hash": "24a3837a8c4f68d35ee9dbc38a298971afa1986b3b938b865c6a07ac68138f3d",
+      "size": 6871
     },
     {
       "id": "ADR-CANDIDATE-d9330089",
@@ -4163,7 +4224,7 @@
       "path": ".uap/README.md",
       "scope": "uap-doc",
       "formal_adr": false,
-      "title": "UAP 1.0 — Uter Autonomous Engineering Platform",
+      "title": "UAP 1.1.0 — Uter Autonomous Engineering Platform",
       "status": null,
       "date": null,
       "has_frontmatter": false,
@@ -4181,9 +4242,9 @@
         ".uap/state/",
         ".uap/reports/"
       ],
-      "updated_at": "2026-12-01T05:07:34.824Z",
-      "hash": "b05a25d7794ace2495058f2ecb2ace2b3ae62e6aabd325c01358ae154958db1d",
-      "size": 4318
+      "updated_at": "2026-12-02T19:00:42.928Z",
+      "hash": "a35c7c810421a5a9b4c92cd9cb236e256b8f04e4aad6ec87c7f7464128461962",
+      "size": 5820
     },
     {
       "id": "ADR-CANDIDATE-98f8832d",
@@ -4208,9 +4269,9 @@
         ".uap/architecture/UAP-02-003-TECHNICAL-DECISIONS.md",
         ".uap/agents/UAP-03-001-AGENT-ARCHITECTURE.md"
       ],
-      "updated_at": "2026-11-30T20:41:26.818Z",
-      "hash": "1217c19592afb405190b10ea322a0ec8656eaf998960c2dc485a67e3c0050485",
-      "size": 15657
+      "updated_at": "2026-12-03T02:20:30.937Z",
+      "hash": "85e8936b5e501281ee12f820d1336487d3bb29dfd6e08a2856271d107410c28d",
+      "size": 15984
     },
     {
       "id": "ADR-CANDIDATE-a58a3483",
@@ -4964,9 +5025,9 @@
         ".uap/runtime/state-machine/index.mjs",
         ".uap/runtime/evidence-engine/index.mjs"
       ],
-      "updated_at": "2026-12-01T05:07:22.996Z",
-      "hash": "73281d5a881a7b79b9e030f6bb707b520111af89320919ee9c7bf4314ac1f744",
-      "size": 11998
+      "updated_at": "2026-12-02T05:01:01.924Z",
+      "hash": "0b0898e02f837209606bb6929f855cb30ae0ec4eab1652ec81f9d9aea51f51cc",
+      "size": 12495
     },
     {
       "id": "ADR-CANDIDATE-78cf3767",
@@ -5066,6 +5127,33 @@
       "size": 4789
     },
     {
+      "id": "ADR-CANDIDATE-0680f81d",
+      "path": ".uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md",
+      "scope": "uap-doc",
+      "formal_adr": false,
+      "title": "Git 提交安全与文件纳入规范",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "AGENTS.md",
+        "web/bun.lock",
+        "web/e2e/visual/",
+        "web/.gitignore",
+        "scripts/git-sync.sh",
+        ".uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md",
+        "CLAUDE.md",
+        "web/AGENTS.md",
+        ".uap/config/agent-registry.yaml",
+        "scripts/git-security/check-formal-assets.mjs",
+        "scripts/git-security/scan.mjs",
+        ".uap/evidence/"
+      ],
+      "updated_at": "2026-12-03T02:20:30.997Z",
+      "hash": "0c999e6857c7bbc6eb40d94790a71bc2ca5bce4b9cfc44660ff604023e614330",
+      "size": 10835
+    },
+    {
       "id": "ADR-CANDIDATE-1882ce94",
       "path": ".uap/security/UAP-06-001-APPLICATION-SECURITY.md",
       "scope": "uap-doc",
@@ -5088,9 +5176,9 @@
         ".uap/engines/security/index.mjs",
         ".uap/config/workflow-registry.yaml"
       ],
-      "updated_at": "2026-11-30T08:10:46.174Z",
-      "hash": "528fb2204c0577e6cc69bd289215c245990d1f91e675c8f275861fa0f52f2dfd",
-      "size": 13877
+      "updated_at": "2026-12-02T10:57:48.868Z",
+      "hash": "abaa08ccf9ebd231067c4617588d79fd7553a33099eebbc33cae1f82b4db565c",
+      "size": 14303
     },
     {
       "id": "ADR-CANDIDATE-691ccb02",

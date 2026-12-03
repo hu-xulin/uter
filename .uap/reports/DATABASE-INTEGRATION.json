@@ -35,7 +35,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestIsolatedDBConcurrentWritersRespectUniqueConstraint",
-        "--- PASS: TestIsolatedDBConcurrentWritersRespectUniqueConstraint (0.03s)"
+        "--- PASS: TestIsolatedDBConcurrentWritersRespectUniqueConstraint (0.05s)"
       ]
     },
     {
@@ -68,7 +68,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions",
-        "--- PASS: TestPhase2BusinessFunctions (0.88s)"
+        "--- PASS: TestPhase2BusinessFunctions (0.83s)"
       ]
     },
     {
@@ -79,8 +79,8 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/record_topup_log_writes_row",
-        "    phase2_business_functions_test.go:194: RecordTopupLog persisted one topup ledger row: id=1 request_id=2026113020380677105400026a4fa6bHHzxjSBJ",
-        "--- PASS: TestPhase2BusinessFunctions/record_topup_log_writes_row (0.03s)"
+        "    phase2_business_functions_test.go:194: RecordTopupLog persisted one topup ledger row: id=1 request_id=2026120214361685687800026a4fa6bVvftmwcp",
+        "--- PASS: TestPhase2BusinessFunctions/record_topup_log_writes_row (0.02s)"
       ]
     },
     {
@@ -135,9 +135,9 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_applies_once",
-        "[SYS] 2026/12/01 - 04:38:06 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:16 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "    phase2_business_functions_test.go:335: ExecuteRefundIntent: quota 100->130, token remain 50->70 used 20->0, status done",
-        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_applies_once (0.02s)"
+        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_applies_once (0.03s)"
       ]
     },
     {
@@ -148,7 +148,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_replay_is_noop",
-        "[SYS] 2026/12/01 - 04:38:06 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_replay_is_noop (0.03s)"
       ]
     },
@@ -160,7 +160,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_transaction_rollback",
-        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_transaction_rollback (0.03s)"
+        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_transaction_rollback (0.02s)"
       ]
     },
     {
@@ -171,7 +171,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once",
-        "[SYS] 2026/12/01 - 04:38:06 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "    phase2_business_functions_test.go:411: 8 concurrent ExecuteRefundIntent calls -> one effective refund",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once (0.03s)"
       ]
@@ -184,7 +184,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress",
-        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress (0.60s)"
+        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress (0.56s)"
       ]
     },
     {
@@ -195,7 +195,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_00",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_00 (0.03s)"
       ]
     },
@@ -207,7 +207,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_01",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_01 (0.03s)"
       ]
     },
@@ -219,7 +219,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_02",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_02 (0.03s)"
       ]
     },
@@ -231,7 +231,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_03",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_03 (0.03s)"
       ]
     },
@@ -243,7 +243,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_04",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_04 (0.03s)"
       ]
     },
@@ -255,7 +255,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_05",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_05 (0.03s)"
       ]
     },
@@ -267,7 +267,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_06",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_06 (0.03s)"
       ]
     },
@@ -279,7 +279,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_07",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_07 (0.03s)"
       ]
     },
@@ -291,7 +291,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_08",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_08 (0.03s)"
       ]
     },
@@ -303,7 +303,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_09",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_09 (0.03s)"
       ]
     },
@@ -315,7 +315,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_10",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_10 (0.03s)"
       ]
     },
@@ -327,7 +327,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_11",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_11 (0.03s)"
       ]
     },
@@ -339,7 +339,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_12",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_12 (0.03s)"
       ]
     },
@@ -351,7 +351,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_13",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_13 (0.03s)"
       ]
     },
@@ -363,7 +363,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_14",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_14 (0.03s)"
       ]
     },
@@ -375,7 +375,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_15",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_15 (0.03s)"
       ]
     },
@@ -387,7 +387,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_16",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_16 (0.03s)"
       ]
     },
@@ -399,7 +399,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_17",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_17 (0.03s)"
       ]
     },
@@ -411,7 +411,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_18",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_18 (0.03s)"
       ]
     },
@@ -423,7 +423,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_19",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_19 (0.03s)"
       ]
     },
@@ -448,7 +448,7 @@
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/balance_and_ledger_consistency",
         "    phase2_business_functions_test.go:524: balance=350 equals settled balance + one credential(50); topup ledger intact",
-        "--- PASS: TestPhase2BusinessFunctions/balance_and_ledger_consistency (0.03s)"
+        "--- PASS: TestPhase2BusinessFunctions/balance_and_ledger_consistency (0.02s)"
       ]
     },
     {
@@ -459,7 +459,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2DBIntegration",
-        "--- PASS: TestPhase2DBIntegration (0.70s)"
+        "--- PASS: TestPhase2DBIntegration (0.55s)"
       ]
     },
     {
@@ -538,7 +538,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_07_concurrent_writes",
-        "--- PASS: TestPhase2DBIntegration/db_07_concurrent_writes (0.06s)"
+        "--- PASS: TestPhase2DBIntegration/db_07_concurrent_writes (0.02s)"
       ]
     },
     {
@@ -574,7 +574,7 @@
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_10_data_consistency",
         "    phase2_db_integration_test.go:492: balance=850 ledgerSum=850 expected=850",
-        "--- PASS: TestPhase2DBIntegration/db_10_data_consistency (0.03s)"
+        "--- PASS: TestPhase2DBIntegration/db_10_data_consistency (0.02s)"
       ]
     },
     {
@@ -596,7 +596,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_12_duplicate_request",
-        "--- PASS: TestPhase2DBIntegration/db_12_duplicate_request (0.04s)"
+        "--- PASS: TestPhase2DBIntegration/db_12_duplicate_request (0.03s)"
       ]
     },
     {
@@ -607,7 +607,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_13_lock_contention",
-        "--- PASS: TestPhase2DBIntegration/db_13_lock_contention (0.08s)"
+        "--- PASS: TestPhase2DBIntegration/db_13_lock_contention (0.04s)"
       ]
     },
     {
@@ -642,7 +642,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_18_connection_pool",
-        "    phase2_db_integration_test.go:630: pool stats: maxOpen=4 open=2 inUse=0 idle=2 waitCount=2",
+        "    phase2_db_integration_test.go:630: pool stats: maxOpen=4 open=2 inUse=0 idle=2 waitCount=4",
         "--- PASS: TestPhase2DBIntegration/db_18_connection_pool (0.02s)"
       ]
     },
@@ -721,7 +721,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2DBIntegration/fault_03_same_request_concurrently",
-        "--- PASS: TestPhase2DBIntegration/fault_03_same_request_concurrently (0.04s)"
+        "--- PASS: TestPhase2DBIntegration/fault_03_same_request_concurrently (0.03s)"
       ]
     },
     {
@@ -821,7 +821,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestPhase2FKBusinessWritePathProtected",
-        "--- PASS: TestPhase2FKBusinessWritePathProtected (0.03s)"
+        "--- PASS: TestPhase2FKBusinessWritePathProtected (0.02s)"
       ]
     },
     {
@@ -836,7 +836,7 @@
         "    phase2_fk_integration_test.go:344: PHASE2_MIGRATION idempotent=PASS",
         "    phase2_fk_integration_test.go:345: PHASE2_MIGRATION version_consistency=PASS",
         "    phase2_fk_integration_test.go:346: PHASE2_MIGRATION business_data_integrity=PASS",
-        "--- PASS: TestPhase2EvidenceMarkers (0.04s)"
+        "--- PASS: TestPhase2EvidenceMarkers (0.03s)"
       ]
     },
     {
@@ -847,7 +847,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSchemaMigrationUpgradeAppliesV1",
-        "--- PASS: TestSchemaMigrationUpgradeAppliesV1 (0.02s)"
+        "--- PASS: TestSchemaMigrationUpgradeAppliesV1 (0.01s)"
       ]
     },
     {
@@ -858,7 +858,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSchemaMigrationUpIsIdempotent",
-        "--- PASS: TestSchemaMigrationUpIsIdempotent (0.02s)"
+        "--- PASS: TestSchemaMigrationUpIsIdempotent (0.01s)"
       ]
     },
     {
@@ -869,7 +869,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSchemaMigrationVersionMatchesSchema",
-        "--- PASS: TestSchemaMigrationVersionMatchesSchema (0.02s)"
+        "--- PASS: TestSchemaMigrationVersionMatchesSchema (0.01s)"
       ]
     },
     {
@@ -880,7 +880,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSchemaMigrationFailureRollsBackDDL",
-        "--- PASS: TestSchemaMigrationFailureRollsBackDDL (0.02s)"
+        "--- PASS: TestSchemaMigrationFailureRollsBackDDL (0.01s)"
       ]
     },
     {
@@ -891,7 +891,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSchemaMigrationRollbackRestoresSchema",
-        "--- PASS: TestSchemaMigrationRollbackRestoresSchema (0.02s)"
+        "--- PASS: TestSchemaMigrationRollbackRestoresSchema (0.01s)"
       ]
     },
     {
@@ -913,7 +913,7 @@
       "runner_ok": true,
       "output": [
         "=== RUN   TestSchemaMigrationVerifyDetectsTampering",
-        "--- PASS: TestSchemaMigrationVerifyDetectsTampering (0.02s)"
+        "--- PASS: TestSchemaMigrationVerifyDetectsTampering (0.01s)"
       ]
     },
     {
@@ -968,7 +968,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestIsolatedDBConcurrentWritersRespectUniqueConstraint",
-        "--- PASS: TestIsolatedDBConcurrentWritersRespectUniqueConstraint (0.03s)"
+        "--- PASS: TestIsolatedDBConcurrentWritersRespectUniqueConstraint (0.05s)"
       ]
     },
     {
@@ -992,7 +992,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions",
-        "--- PASS: TestPhase2BusinessFunctions (0.88s)"
+        "--- PASS: TestPhase2BusinessFunctions (0.83s)"
       ]
     },
     {
@@ -1000,8 +1000,8 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/record_topup_log_writes_row",
-        "    phase2_business_functions_test.go:194: RecordTopupLog persisted one topup ledger row: id=1 request_id=2026113020380677105400026a4fa6bHHzxjSBJ",
-        "--- PASS: TestPhase2BusinessFunctions/record_topup_log_writes_row (0.03s)"
+        "    phase2_business_functions_test.go:194: RecordTopupLog persisted one topup ledger row: id=1 request_id=2026120214361685687800026a4fa6bVvftmwcp",
+        "--- PASS: TestPhase2BusinessFunctions/record_topup_log_writes_row (0.02s)"
       ]
     },
     {
@@ -1041,9 +1041,9 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_applies_once",
-        "[SYS] 2026/12/01 - 04:38:06 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:16 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "    phase2_business_functions_test.go:335: ExecuteRefundIntent: quota 100->130, token remain 50->70 used 20->0, status done",
-        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_applies_once (0.02s)"
+        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_applies_once (0.03s)"
       ]
     },
     {
@@ -1051,7 +1051,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_replay_is_noop",
-        "[SYS] 2026/12/01 - 04:38:06 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_replay_is_noop (0.03s)"
       ]
     },
@@ -1060,7 +1060,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_transaction_rollback",
-        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_transaction_rollback (0.03s)"
+        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_transaction_rollback (0.02s)"
       ]
     },
     {
@@ -1068,7 +1068,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once",
-        "[SYS] 2026/12/01 - 04:38:06 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "    phase2_business_functions_test.go:411: 8 concurrent ExecuteRefundIntent calls -> one effective refund",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once (0.03s)"
       ]
@@ -1078,7 +1078,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress",
-        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress (0.60s)"
+        "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress (0.56s)"
       ]
     },
     {
@@ -1086,7 +1086,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_00",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_00 (0.03s)"
       ]
     },
@@ -1095,7 +1095,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_01",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_01 (0.03s)"
       ]
     },
@@ -1104,7 +1104,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_02",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_02 (0.03s)"
       ]
     },
@@ -1113,7 +1113,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_03",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_03 (0.03s)"
       ]
     },
@@ -1122,7 +1122,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_04",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_04 (0.03s)"
       ]
     },
@@ -1131,7 +1131,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_05",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_05 (0.03s)"
       ]
     },
@@ -1140,7 +1140,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_06",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_06 (0.03s)"
       ]
     },
@@ -1149,7 +1149,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_07",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_07 (0.03s)"
       ]
     },
@@ -1158,7 +1158,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_08",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_08 (0.03s)"
       ]
     },
@@ -1167,7 +1167,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_09",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_09 (0.03s)"
       ]
     },
@@ -1176,7 +1176,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_10",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_10 (0.03s)"
       ]
     },
@@ -1185,7 +1185,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_11",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_11 (0.03s)"
       ]
     },
@@ -1194,7 +1194,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_12",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_12 (0.03s)"
       ]
     },
@@ -1203,7 +1203,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_13",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_13 (0.03s)"
       ]
     },
@@ -1212,7 +1212,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_14",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_14 (0.03s)"
       ]
     },
@@ -1221,7 +1221,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_15",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_15 (0.03s)"
       ]
     },
@@ -1230,7 +1230,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_16",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_16 (0.03s)"
       ]
     },
@@ -1239,7 +1239,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_17",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_17 (0.03s)"
       ]
     },
@@ -1248,7 +1248,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_18",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_18 (0.03s)"
       ]
     },
@@ -1257,7 +1257,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_19",
-        "[SYS] 2026/12/01 - 04:38:07 | failed to sync token quota cache after refund intent 1: redis client is nil",
+        "[SYS] 2026/12/02 - 22:36:17 | failed to sync token quota cache after refund intent 1: redis client is nil",
         "--- PASS: TestPhase2BusinessFunctions/execute_refund_intent_concurrent_once_stress/round_19 (0.03s)"
       ]
     },
@@ -1276,7 +1276,7 @@
       "output": [
         "=== RUN   TestPhase2BusinessFunctions/balance_and_ledger_consistency",
         "    phase2_business_functions_test.go:524: balance=350 equals settled balance + one credential(50); topup ledger intact",
-        "--- PASS: TestPhase2BusinessFunctions/balance_and_ledger_consistency (0.03s)"
+        "--- PASS: TestPhase2BusinessFunctions/balance_and_ledger_consistency (0.02s)"
       ]
     },
     {
@@ -1284,7 +1284,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2DBIntegration",
-        "--- PASS: TestPhase2DBIntegration (0.70s)"
+        "--- PASS: TestPhase2DBIntegration (0.55s)"
       ]
     },
     {
@@ -1342,7 +1342,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_07_concurrent_writes",
-        "--- PASS: TestPhase2DBIntegration/db_07_concurrent_writes (0.06s)"
+        "--- PASS: TestPhase2DBIntegration/db_07_concurrent_writes (0.02s)"
       ]
     },
     {
@@ -1369,7 +1369,7 @@
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_10_data_consistency",
         "    phase2_db_integration_test.go:492: balance=850 ledgerSum=850 expected=850",
-        "--- PASS: TestPhase2DBIntegration/db_10_data_consistency (0.03s)"
+        "--- PASS: TestPhase2DBIntegration/db_10_data_consistency (0.02s)"
       ]
     },
     {
@@ -1385,7 +1385,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_12_duplicate_request",
-        "--- PASS: TestPhase2DBIntegration/db_12_duplicate_request (0.04s)"
+        "--- PASS: TestPhase2DBIntegration/db_12_duplicate_request (0.03s)"
       ]
     },
     {
@@ -1393,7 +1393,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_13_lock_contention",
-        "--- PASS: TestPhase2DBIntegration/db_13_lock_contention (0.08s)"
+        "--- PASS: TestPhase2DBIntegration/db_13_lock_contention (0.04s)"
       ]
     },
     {
@@ -1419,7 +1419,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2DBIntegration/db_18_connection_pool",
-        "    phase2_db_integration_test.go:630: pool stats: maxOpen=4 open=2 inUse=0 idle=2 waitCount=2",
+        "    phase2_db_integration_test.go:630: pool stats: maxOpen=4 open=2 inUse=0 idle=2 waitCount=4",
         "--- PASS: TestPhase2DBIntegration/db_18_connection_pool (0.02s)"
       ]
     },
@@ -1477,7 +1477,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2DBIntegration/fault_03_same_request_concurrently",
-        "--- PASS: TestPhase2DBIntegration/fault_03_same_request_concurrently (0.04s)"
+        "--- PASS: TestPhase2DBIntegration/fault_03_same_request_concurrently (0.03s)"
       ]
     },
     {
@@ -1550,7 +1550,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestPhase2FKBusinessWritePathProtected",
-        "--- PASS: TestPhase2FKBusinessWritePathProtected (0.03s)"
+        "--- PASS: TestPhase2FKBusinessWritePathProtected (0.02s)"
       ]
     },
     {
@@ -1570,7 +1570,7 @@
         "    phase2_fk_integration_test.go:344: PHASE2_MIGRATION idempotent=PASS",
         "    phase2_fk_integration_test.go:345: PHASE2_MIGRATION version_consistency=PASS",
         "    phase2_fk_integration_test.go:346: PHASE2_MIGRATION business_data_integrity=PASS",
-        "--- PASS: TestPhase2EvidenceMarkers (0.04s)"
+        "--- PASS: TestPhase2EvidenceMarkers (0.03s)"
       ]
     },
     {
@@ -1578,7 +1578,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestSchemaMigrationUpgradeAppliesV1",
-        "--- PASS: TestSchemaMigrationUpgradeAppliesV1 (0.02s)"
+        "--- PASS: TestSchemaMigrationUpgradeAppliesV1 (0.01s)"
       ]
     },
     {
@@ -1586,7 +1586,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestSchemaMigrationUpIsIdempotent",
-        "--- PASS: TestSchemaMigrationUpIsIdempotent (0.02s)"
+        "--- PASS: TestSchemaMigrationUpIsIdempotent (0.01s)"
       ]
     },
     {
@@ -1594,7 +1594,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestSchemaMigrationVersionMatchesSchema",
-        "--- PASS: TestSchemaMigrationVersionMatchesSchema (0.02s)"
+        "--- PASS: TestSchemaMigrationVersionMatchesSchema (0.01s)"
       ]
     },
     {
@@ -1602,7 +1602,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestSchemaMigrationFailureRollsBackDDL",
-        "--- PASS: TestSchemaMigrationFailureRollsBackDDL (0.02s)"
+        "--- PASS: TestSchemaMigrationFailureRollsBackDDL (0.01s)"
       ]
     },
     {
@@ -1610,7 +1610,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestSchemaMigrationRollbackRestoresSchema",
-        "--- PASS: TestSchemaMigrationRollbackRestoresSchema (0.02s)"
+        "--- PASS: TestSchemaMigrationRollbackRestoresSchema (0.01s)"
       ]
     },
     {
@@ -1626,7 +1626,7 @@
       "action": "pass",
       "output": [
         "=== RUN   TestSchemaMigrationVerifyDetectsTampering",
-        "--- PASS: TestSchemaMigrationVerifyDetectsTampering (0.02s)"
+        "--- PASS: TestSchemaMigrationVerifyDetectsTampering (0.01s)"
       ]
     }
   ],
@@ -1959,10 +1959,10 @@
     "version_consistency": "PASS",
     "business_data_integrity": "PASS"
   },
-  "generated_at": "2026-11-30T20:38:08.910Z",
+  "generated_at": "2026-12-02T14:36:18.675Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
+  "commit_sha": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
   "test_environment": {
     "platform": "darwin",
     "node": "v22.22.2",
@@ -1970,9 +1970,9 @@
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261130201827-ceea293d",
-  "git_head": "0bd2f058a35bb35b9402c1971bf3659c8ecbdeea",
-  "worktree_fingerprint": "c5904b975c31d4702d5d7d8a279ef752fd138ac0bcde5d19c80f53fce2a6dd97",
+  "execution_id": "UAP-EXEC-20261202141842-fc19e433",
+  "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+  "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
   "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "evidence_ref": "UAP-EV-20261130203809-548b7986"
+  "evidence_ref": "UAP-EV-20261202143618-6f2776cd"
 }

@@ -1,5 +1,15 @@
 # Git 提交安全与文件纳入规范
 
+**编号：** UAP-10-001
+**状态：** IMPLEMENTED_NOT_VERIFIED
+**版本：** 1.1.0
+**领域：** security
+**关键级别：** P0
+
+> 本文件是 Git 提交安全与文件纳入的**唯一权威正文**，同时承担 UAP-10-001 的注册规范职责。
+> 历史上另有一份只做注册接入、不重述细则的注册壳文件，已合并入本文件第 9 节，
+> 不再单独维护——同一规则只保留一处定义。
+
 **规范级别：P0（提交安全门禁）**  
 **适用对象：** 所有开发者、WorkBuddy、Qoder、Codex 及其他 AI Agent  
 **适用范围：** Uter 仓库所有分支、提交、推送、自动化发布和代码生成任务  
@@ -218,3 +228,70 @@ git diff --cached
 - CI 与本地提交入口的规则一致，且不能通过跳过 hook 绕过远端 CI 安全门禁。
 
 **仅创建本文档、仅修改 .gitignore 或仅添加 Git Hook 均不代表本规范已全面落地。未完成执行器、验证器、CI 和负向测试时，必须如实标记 IMPLEMENTED_NOT_VERIFIED 或 PARTIALLY_VERIFIED。**
+
+## UAP 注册接入（原 UAP-10-001 注册壳，已合并）
+
+以下小节是 UAP-10-001 的注册接入定义，使用注册表要求的标准章节名（因此与第 1–8 节同级）。第 1–8 节是权威细则；这些小节只说明如何把细则接入 UAP 的注册表、执行器、验证器、工作流与 Agent 入口，不重复安全条款。
+
+## 标准编号
+
+UAP-10-001（Git 提交安全治理）。规范正文为本文件；注册文件路径为 `.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md`。
+
+## 规范目标
+
+把「任何 `git add` / `git commit` / `git push`、GitHub API 写入、自动同步脚本执行前必须做提交安全审查」从仓库级文档约束升级为 UAP 注册规范：可发现、可执行、可验证、有证据、fail-closed。防止本机状态、真实凭据、数据库快照、日志与构建产物借 AI Agent 或自动同步入口进入 Git 历史，同时防止正式资产（UAP/UDS、锁文件、CI、测试与视觉基线）被宽泛忽略规则误伤。
+
+## 强制性要求
+
+- 所有 AI 与自动提交入口在执行 `git add` / `git commit` / `git push`、GitHub API 写入或自动同步前，必须先读取并遵循本文件；该引用必须存在于 `AGENTS.md`、`CLAUDE.md`、`web/AGENTS.md` 及 `.uap/config/agent-registry.yaml` 的相应入口。
+- 只允许显式路径暂存（`git add -- <path>`），禁止把 `git add -A` / `git add .` / `git add --all` 作为默认方式；`scripts/git-sync.sh` 的 `--all` 属于高风险入口，必须受同一扫描门禁约束。
+- 禁止以 `--no-verify`、`--force`、强制推送、修改 ignore 规则或关闭扫描器的方式绕过门禁；本地钩子可被跳过，远端工作流 `.github/workflows/git-submission-security.yml` 是权威兜底层。
+- 必须区分「本机状态 / 敏感产物」与「正式工程资产」：`.uap/`、`.claude/skills`、`docs/`、`scripts/`、`web/`、`.github/` 不得整体忽略；视觉回归基线、UAP/UDS 规范、CI 工作流和权威锁文件必须保持可跟踪。
+- 验证器 `security.git_submission_integrity` 必须真实调用 `scripts/git-security/check-formal-assets.mjs` 与 `scripts/git-security/scan.mjs --mode=workspace`，任一非零退出即 FAIL；扫描工具缺失、配置错误或覆盖不全时按 NOT_VERIFIED / BLOCKED 处理，不得声称 PASS。
+- 验证结果必须按 UAP-00-004 的证据分级落盘：正式验证结果用 `record({ retain: true })` 写入 `.uap/evidence/`，普通命令证据写入运行时证据；均通过 `evidence_refs` 可反查。报告不得输出任何秘密原文，只允许路径、类型、行号与脱敏指纹。
+
+## 执行流程
+
+- 执行器：`security.git_submission`（映射到已有 `.uap/engines/security/index.mjs`，不新增平行实现）。
+- 治理链：`.uap/config/specification-registry.yaml` 注册 UAP-10-001 → `.uap/config/execution-mapping.yaml` 映射 executor → `.uap/config/validator-registry.yaml` 注册 `security.git_submission_integrity` → `.uap/validators/security/git-submission.mjs` 真实执行检查 → `.uap/config/workflow-registry.yaml` 的 `uap-git-submission-security` 编排 → `.github/workflows/git-submission-security.yml` 在远端独立复验。
+- 提交前必经步骤：工作区基线记录 → ignore 边界检查 → 已跟踪文件与 staged diff 审查 → 秘密/敏感文件扫描 → 显式暂存 → 提交 → 推送前复验。任一失败即停止，不自动补救。
+
+## 对应执行器
+
+`security.git_submission`：复用 `.uap/engines/security/index.mjs`（该模块已导出 `health()` / `execute()`，满足 executor 契约），不新建执行器实现，不修改既有安全引擎行为。
+
+## 对应验证器
+
+`security.git_submission_integrity`：实现文件 `.uap/validators/security/git-submission.mjs`，检查项为 `formal_assets_not_ignored`、`workspace_secret_scan_real_exit`。结果由 `.uap/runtime/_lib/contract.mjs` 的 `validatorResult()` 归一化；`PASS` 仅在两个外部命令均真实执行且退出码为 0、无 BLOCKER findings 时成立。
+
+## 输入和输出
+
+- 输入：`ctx`（UAP runtime 上下文、仓库根目录与配置集合）、`task_id`、显式声明的提交范围；验证器不读取秘密值本身。
+- 输出：`validatorResult`（`status` / `executed` / `exit_code` / `checks_run` / `commands` / `findings` / `evidence_refs` / `summary`）、`command_exit_codes`（两个外部命令的真实退出码）、`blocked_reasons`、`audit_report`（指向 `.uap/reports/git-compliance/` 下报告的路径）。
+
+## 失败处理
+
+- `formal_assets_not_ignored` 失败：说明正式资产被 ignore，立即阻断提交，修复忽略规则后重新验证；不得通过 `git add -f` 规避。
+- `workspace_secret_scan_real_exit` 非零：按扫描器退出码区分「发现阻断项（1）」与「执行失败（>1）」，两者均判 FAIL；工具缺失或无法执行判 NOT_VERIFIED / BLOCKED。
+- 发现疑似真实凭据：停止 commit/push，不输出原文，按本规范第 7 节上报并走轮换/撤销流程；不得删除证据或清理工作区掩盖事实。
+- 验证器异常：`runValidator` 会置 FAIL 并保留真实错误；禁止捕获异常后改写为 PASS。
+
+## 验收条件
+
+- UAP-10-001 已在规范注册表注册，注册路径指向本文件，且本文件包含注册表要求的全部标准章节与状态声明。
+- `security.git_submission_integrity` 已注册、实现文件存在，且真实执行两个外部命令；`checks_run` 与注册表声明一致。
+- 工作流注册表含 `uap-git-submission-security`，步骤覆盖正式资产检查与工作区秘密扫描；远端 `.github/workflows/git-submission-security.yml` 不可被本地 `--no-verify` 替代。
+- 所有 Agent 入口均引用本规范；状态口径为 `IMPLEMENTED_NOT_VERIFIED`，除非有真实 UAP 验证证据支撑，否则不得升级为 FULLY_VERIFIED。
+
+## 证据要求
+
+- 正式验证结果按 UAP-00-004 写入 `.uap/evidence/`（`retain: true`），由 `record()` 生成唯一 ID；每个验证结果含命令原文、真实 `exit_code`、开始时间、命令输出摘要与 findings。
+- 必须保留失败与 BLOCKED 证据，禁止覆盖或删除；状态迁移遵循 `.uap/runtime/_lib/contract.mjs` 的 `TASK_TRANSITIONS`。
+- 报告中的敏感信息必须脱敏；扫描报告与草稿仅记录路径、命中类型与计数，不复现任何凭据、数据库内容或请求正文原文。
+
+## 依赖标准
+
+- UAP-00-003（安全边界）：fail-closed、最小权限与敏感操作审计。
+- UAP-00-004（证据与状态）：证据不可覆盖、失败证据保留与可追溯。
+- UAP-06-001（应用安全）：密钥扫描口径与 `.quality/gitleaks.toml` 配置。
+- UAP-08-001（CI/CD）：远端门禁与本地检查一致性，防止本地绕过。

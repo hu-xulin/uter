@@ -1,9 +1,9 @@
 # UAP 1.0 — 规范索引
 
-<!-- UAP-STATUS-BLOCK {"computed_by":"uap.final-acceptance-gate","execution_id":"UAP-EXEC-20261202141842-fc19e433","git_head":"1177dd2b1fc2d3c47e36cc7819d06b8f368804a4","overall_status":"FAILED","claim_allowed":false,"requirements_total":598,"requirements_verified":547,"specifications_verified":0,"specifications_total":32,"generated_at":"2026-12-02T14:38:28.238Z"} -->
+<!-- UAP-STATUS-BLOCK {"computed_by":"runtime.status-engine/computeFinalStatus","execution_id":"UAP-EXEC-20261202185526-fef93940","git_head":"1f6f7d85f6beec3a4fe5c42c071026178a191d95","overall_status":"IMPLEMENTED_NOT_VERIFIED","claim_allowed":false,"requirements_total":598,"requirements_verified":0,"specifications_verified":31,"specifications_total":35,"generated_at":"2026-12-02T18:55:29.094Z"} -->
 
-- 生成时间：2026-12-02T14:38:22.137Z（由 `node .uap/tools/generate-index.mjs` 依据真实注册表生成）
-- 规范总数：**35**
+- 生成时间：2026-12-02T18:55:29.094Z（由 `node .uap/tools/generate-index.mjs` 依据真实注册表生成）
+- 规范总数：**36**
 - 注册表完整性：**PASS**（40/40 项检查，0 条阻断发现）
 
 ## 统一最终状态（与 FINAL-STATUS.json、uap status 同源）
@@ -11,17 +11,17 @@
 | 字段 | 值 |
 | --- | --- |
 | 计算函数 | `runtime.status-engine/computeFinalStatus` |
-| execution_id | `UAP-EXEC-20261202141842-fc19e433` |
-| git_head | `1177dd2b1fc2d3c47e36cc7819d06b8f368804a4` |
-| **overall_status** | **PARTIALLY_VERIFIED** |
+| execution_id | `UAP-EXEC-20261202185526-fef93940` |
+| git_head | `1f6f7d85f6beec3a4fe5c42c071026178a191d95` |
+| **overall_status** | **IMPLEMENTED_NOT_VERIFIED** |
 | claim_allowed | false |
-| 适用要求 / 已验证 | 598 / 547 |
+| 适用要求 / 已验证 | 598 / 0 |
 | 规范已验证 / 总数 | 31 / 35 |
-| 能力缺口 | real_code_repair, independent_regression, e2e, financial_integrity |
+| 能力缺口 | real_code_repair, independent_regression, recovery, e2e, database_integration, financial_integrity |
 
 > 状态口径由状态机给出：`NOT_BUILT` / `PARTIALLY_BUILT` / `IMPLEMENTED_NOT_VERIFIED` / `PARTIALLY_VERIFIED` / `FULLY_VERIFIED` / `FULLY_OPERATIONAL` / `BLOCKED` / `FAILED`。
 > 规范文件头的 `ACTIVE` 只表示「规范已建成」，不表示「已验证」；`IMPLEMENTED_NOT_VERIFIED` 不得自动改成 PASS。
-> 判定原因：`stale artefacts not bound to current execution/HEAD: validators`；`51/598 applicable requirements lack current valid evidence`；`51 requirement(s) have no evidence record`；`4 unresolved P0 blocker(s)`
+> 判定原因：`stale artefacts not bound to current execution/HEAD: tests,validators`；`598/598 applicable requirements lack current valid evidence`；`51 requirement(s) have no evidence record`；`6 unresolved P0 blocker(s)`
 
 ## 统一章节要求
 
@@ -90,6 +90,7 @@
 | UAP-06-001 | 应用安全规范 | [`.uap/security/UAP-06-001-APPLICATION-SECURITY.md`](../.uap/security/UAP-06-001-APPLICATION-SECURITY.md) (20985B) | P0 | VERIFIED (17/17) | ACTIVE | `security.application` | `security.application_integrity` | UAP-00-003 |
 | UAP-06-002 | 资金与数据完整性规范 | [`.uap/security/UAP-06-002-FINANCIAL-AND-DATA-INTEGRITY.md`](../.uap/security/UAP-06-002-FINANCIAL-AND-DATA-INTEGRITY.md) (25893B) | P0 | VERIFIED (25/25) | ACTIVE | `security.financial_integrity` | `security.financial_integrity_validator` | UAP-01-003, UAP-02-002, UAP-06-001 |
 | UAP-06-003 | 可靠性与恢复规范 | [`.uap/security/UAP-06-003-RELIABILITY-AND-RECOVERY.md`](../.uap/security/UAP-06-003-RELIABILITY-AND-RECOVERY.md) (20345B) | P0 | VERIFIED (16/16) | ACTIVE | `security.reliability` | `security.reliability_integrity` | UAP-00-004 |
+| UAP-10-001 | UAP-10-001 | [`.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md`](../.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md) (21259B) | P0 | MISSING | IMPLEMENTED_NOT_VERIFIED | `security.git_submission` | `security.git_submission_integrity` | UAP-00-003, UAP-00-004, UAP-06-001, UAP-08-001 |
 
 ### cross-platform
 
@@ -129,23 +130,23 @@
 
 | 检查 ID | 结果 | 说明 |
 | --- | --- | --- |
-| `config.present.specification-registry` | PASS | specification-registry.yaml size=8699 bytes |
+| `config.present.specification-registry` | PASS | specification-registry.yaml size=9191 bytes |
 | `config.parsed.specification-registry` | PASS | specification-registry.yaml parsed to object |
-| `config.present.execution-mapping` | PASS | execution-mapping.yaml size=4617 bytes |
+| `config.present.execution-mapping` | PASS | execution-mapping.yaml size=4718 bytes |
 | `config.parsed.execution-mapping` | PASS | execution-mapping.yaml parsed to object |
-| `config.present.agent-registry` | PASS | agent-registry.yaml size=5301 bytes |
+| `config.present.agent-registry` | PASS | agent-registry.yaml size=6517 bytes |
 | `config.parsed.agent-registry` | PASS | agent-registry.yaml parsed to object |
 | `config.present.permission-policy` | PASS | permission-policy.yaml size=1795 bytes |
 | `config.parsed.permission-policy` | PASS | permission-policy.yaml parsed to object |
-| `config.present.workflow-registry` | PASS | workflow-registry.yaml size=5241 bytes |
+| `config.present.workflow-registry` | PASS | workflow-registry.yaml size=5743 bytes |
 | `config.parsed.workflow-registry` | PASS | workflow-registry.yaml parsed to object |
-| `config.present.validator-registry` | PASS | validator-registry.yaml size=6709 bytes |
+| `config.present.validator-registry` | PASS | validator-registry.yaml size=6966 bytes |
 | `config.parsed.validator-registry` | PASS | validator-registry.yaml parsed to object |
 | `config.present.qe-registry` | PASS | qe-registry.yaml size=8763 bytes |
 | `config.parsed.qe-registry` | PASS | qe-registry.yaml parsed to object |
 | `registry.config_count` | PASS | machine configs = 7 (expected 7) |
-| `registry.spec_count` | PASS | specification count = 35 (expected 35) |
-| `registry.unique_ids` | PASS | unique IDs = 35/35 |
+| `registry.spec_count` | PASS | specification count = 36 (expected 36) |
+| `registry.unique_ids` | PASS | unique IDs = 36/36 |
 | `registry.status_values` | PASS | status_values = 8 values, equality=true |
 | `registry.spec_files_nonempty` | PASS | spec files under 2000 bytes = 0 |
 | `registry.spec_sections` | PASS | spec files with missing sections / bad header / bad status = 0 |
@@ -156,7 +157,7 @@
 | `registry.validator_mapping` | PASS | specs without a registered validator = 0 |
 | `registry.validator_files` | PASS | validator implementation files missing = 0 |
 | `registry.validator_targets` | PASS | validators with wrong target = 0 |
-| `registry.validator_unique` | PASS | unique validator IDs = 35/35 |
+| `registry.validator_unique` | PASS | unique validator IDs = 36/36 |
 | `registry.validator_checks` | PASS | validators without checks = 0 |
 | `registry.validator_orphans` | PASS | orphan validators = 0 |
 | `registry.agent_unique` | PASS | unique agent IDs = 16/16 |
@@ -165,8 +166,8 @@
 | `registry.agent_implementation` | PASS | agents without real implementation = 0 |
 | `policy.fail_closed` | PASS | default_effect=deny, missing denies=0 |
 | `policy.enforcement` | PASS | enforcement.fail_closed=true |
-| `registry.workflow_count` | PASS | workflows = 11 (expected 11) |
-| `registry.workflow_unique` | PASS | unique workflow IDs = 11 |
+| `registry.workflow_count` | PASS | workflows = 12 (expected 12) |
+| `registry.workflow_unique` | PASS | unique workflow IDs = 12 |
 | `registry.workflow_implementation` | PASS | workflows with missing steps/implementation = 0 |
 | `independence.no_retired_governance_refs` | PASS | AES/UAES references in configs = 0 |
 

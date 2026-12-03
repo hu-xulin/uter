@@ -76,3 +76,5 @@
 - 第三、四次 CI（`.../46950620336`、`.../46952488024`）：前者 FAIL（history 基线缺 16 条误报指纹——基线条目在同步时被旧版覆盖），后者被 workflow concurrency 取消。
 - 修复：重建含 766 条 workspace + 16 条 history 的完整基线（共 782 条），提交 `aaa2370e4`。
 - **最终 CI（`https://github.com/hu-xulin/uter/actions/runs/46952888580`）SUCCESS**：日志实测 `PASS mode=workspace files=10770 findings=0 blocked=0` 与 `PASS mode=history findings=0 blocked=0`。所有失败均为真实失败并逐条修复，未使用 `continue-on-error`。
+
+- **最终 HEAD `da06bc7d5` 上 push 触发的 CI run `46954350965` 同样 SUCCESS**，确认报告提交后门禁仍持续有效。

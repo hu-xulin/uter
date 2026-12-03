@@ -93,7 +93,9 @@ describe('执行身份绑定', () => {
     fs.unlinkSync(volatileProbe);
 
     // 新增一个非易失的未跟踪业务文件必须使指纹变化（内容被绑定）。
-    const codeProbe = path.join(ROOT, `uap-fingerprint-content-probe-${process.pid}.tmp`);
+    // 后缀不得用 .tmp：仓库 *.tmp 忽略规则会让探针不进入 git status，
+    // 那样「未跟踪业务文件」前提不成立，测试会假失败。用未被忽略的 .probe。
+    const codeProbe = path.join(ROOT, `uap-fingerprint-content-probe-${process.pid}.probe`);
     fs.writeFileSync(codeProbe, 'version-A');
     const withNewFile = worktreeFingerprint();
     fs.writeFileSync(codeProbe, 'version-B');

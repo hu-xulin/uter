@@ -1,9 +1,9 @@
 {
-  "execution_id": "UAP-RREPAIR-1796145242247-d40901",
+  "execution_id": "UAP-RREPAIR-1796264619914-a8a1cd",
   "task_id": "UAP-BOUNDARY-TMP",
-  "started_at": "2026-12-01T17:14:02.247Z",
-  "finished_at": "2026-12-01T17:14:21.934Z",
-  "git_head": "1059ab72c37382c08d0fab42333451614fde1906",
+  "started_at": "2026-12-03T02:23:39.914Z",
+  "finished_at": "2026-12-03T02:23:45.497Z",
+  "git_head": "21b73fcd03d4df7ed99e476016b6804bfa211d82",
   "status": "BLOCKED",
   "attempts": 0,
   "max_attempts": 5,
@@ -20,28 +20,28 @@
       "agent_id": "uap-orchestrator",
       "status": "PASS",
       "detail": "git status --short -- common/request_path.go 为空",
-      "at": "2026-12-01T17:14:02.402Z"
+      "at": "2026-12-03T02:23:39.976Z"
     },
     {
       "stage": "发现问题",
       "agent_id": "uap-orchestrator",
       "status": "PASS",
       "detail": "common.CanonicalUpstreamPath 归一化站内 /pg/* 别名时未剥离尾斜杠，/pg/chat/completions/ 产出 /v1/chat/completions/，而下游 AdvancedCustom 路由匹配 (relaykit/dto/channel_settings.go:437) 使用 configuredPath == requestPath 精确相等比对，导致按 /v1/chat/completions 登记的渠道被误判为不支持。",
-      "at": "2026-12-01T17:14:02.421Z"
+      "at": "2026-12-03T02:23:39.982Z"
     },
     {
       "stage": "定位业务模块",
       "agent_id": "uap-development-agent",
       "status": "PASS",
       "detail": "common/request_path.go",
-      "at": "2026-12-01T17:14:02.421Z"
+      "at": "2026-12-03T02:23:39.982Z"
     },
     {
       "stage": "阻断",
       "agent_id": "uap-orchestrator",
       "status": "BLOCKED",
       "detail": "复现测试在修复前已通过，缺陷不成立或已被修复，终止以免制造假闭环",
-      "at": "2026-12-01T17:14:21.934Z"
+      "at": "2026-12-03T02:23:45.497Z"
     }
   ],
   "commands": [
@@ -53,8 +53,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "duration_ms": 56,
-      "stdout": "1059ab72c37382c08d0fab42333451614fde1906\n",
+      "duration_ms": 14,
+      "stdout": "21b73fcd03d4df7ed99e476016b6804bfa211d82\n",
       "stderr": "",
       "phase": "baseline"
     },
@@ -68,7 +68,7 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "duration_ms": 98,
+      "duration_ms": 47,
       "stdout": "",
       "stderr": "",
       "phase": "baseline"
@@ -84,8 +84,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "duration_ms": 19513,
-      "stdout": "ok  \tgithub.com/uter-ai/uter/model\t8.991s\n",
+      "duration_ms": 5515,
+      "stdout": "ok  \tgithub.com/uter-ai/uter/model\t1.418s\n",
       "stderr": "",
       "phase": "reproduction_before"
     }
@@ -116,8 +116,8 @@
     ],
     "exit_code": 0,
     "timed_out": false,
-    "duration_ms": 19513,
-    "stdout": "ok  \tgithub.com/uter-ai/uter/model\t8.991s\n",
+    "duration_ms": 5515,
+    "stdout": "ok  \tgithub.com/uter-ai/uter/model\t1.418s\n",
     "stderr": ""
   },
   "root_cause": null,

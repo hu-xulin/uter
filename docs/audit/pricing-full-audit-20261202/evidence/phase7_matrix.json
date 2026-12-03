@@ -1,0 +1,31 @@
+{
+ "summary": {
+  "M1_uter_vs_db_internal": {
+   "NA": 84,
+   "PASS": 194
+  },
+  "M2_official_vs_preset": {
+   "NA": 48,
+   "PASS": 230
+  },
+  "M3_tier_vs_api_official_ratio": {
+   "NA": 118,
+   "PASS": 160
+  },
+  "M4_api_expr_in_db": {
+   "PASS": 97,
+   "NA": 181
+  },
+  "M5_fx": {
+   "NA": 70,
+   "PASS": 208
+  },
+  "M7_badge": {
+   "NA": 51,
+   "PASS": 227
+  }
+ },
+ "fail_count": 0,
+ "fails": [],
+ "purchase_rows_total": 79
+}

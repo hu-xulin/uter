@@ -1,0 +1,134 @@
+[
+  {
+    "theme": "light",
+    "viewport": "w1440",
+    "width": 1440,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "w1280",
+    "width": 1280,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "w1024",
+    "width": 1024,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 1024,
+    "clientWidth": 1024,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "w768",
+    "width": 768,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "w390",
+    "width": 390,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "w375",
+    "width": 375,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "w1440",
+    "width": 1440,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "w1280",
+    "width": 1280,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "w1024",
+    "width": 1024,
+    "cards": 0,
+    "total": 0,
+    "scrollWidth": 1024,
+    "clientWidth": 1024,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "w768",
+    "width": 768,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "w390",
+    "width": 390,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflow": false,
+    "clippedCards": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "w375",
+    "width": 375,
+    "cards": 20,
+    "total": 278,
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "overflow": false,
+    "clippedCards": 0
+  }
+]

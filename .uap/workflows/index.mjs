@@ -348,6 +348,10 @@ export async function runWorkflow(id, { persist = true } = {}) {
   if (persist) {
     const runs = readJSON(FILES.runs, { runs: [] });
     runs.runs.push(run);
+    // Bounded history: the run list is a rolling window (last 50 runs), not an
+    // append-only log. The per-workflow `*-last-run.json` snapshot and the
+    // run's own evidence entry preserve the details of any single run.
+    if (runs.runs.length > 50) runs.runs = runs.runs.slice(-50);
     writeJSON(FILES.runs, runs);
     writeJSON(path.join(STATE, `workflow-${id}-last-run.json`), run);
   }

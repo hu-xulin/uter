@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>内部渠道分组与定价置零验证报告</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 980px; margin: 40px auto; padding: 0 24px; color: #1a1a1a; line-height: 1.7; }
+  h1 { border-bottom: 2px solid #2563eb; padding-bottom: 12px; }
+  h2 { margin-top: 32px; border-left: 4px solid #2563eb; padding-left: 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+  th, td { border: 1px solid #d4d4d4; padding: 8px 12px; text-align: left; font-size: 14px; }
+  th { background: #f3f4f6; }
+  code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+  .ok { color: #15803d; font-weight: 600; }
+  .warn { color: #b45309; }
+  .tag { display: inline-block; background: #dbeafe; color: #1e40af; padding: 2px 10px; border-radius: 12px; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>内部渠道分组与定价置零验证报告</h1>
+<p><span class="tag">2026-12-02 23:42–23:52</span> 需求：① 渠道 ID022、ID033 的用户分组从 default 改为 internal；② 这两个渠道所含模型的官方价、渠道价、优特价全部设为 0。</p>
+
+<h2>一、前提澄清（已获用户确认）</h2>
+<ul>
+  <li><strong>ID033 在数据库中不存在</strong>。全部 13 个渠道 ID 为 22、23、1391–1403、1418、1419。经确认 ID033 指 <strong>id 23「内部渠道 · Groq」</strong>（ID023 笔误）。</li>
+  <li>核查发现 id 22/23 的渠道级定价记录中，官方价/渠道价/优特价原本为空或 <code>{}</code>，采购价已是 0。经确认，把三个字段<strong>显式写成 input/output=0 的结构</strong>。</li>
+</ul>
+
+<h2>二、执行结果</h2>
+<h3>2.1 用户分组</h3>
+<table>
+  <tr><th>渠道</th><th>名称</th><th>改前</th><th>改后</th><th>方式</th></tr>
+  <tr><td>id 22</td><td>内部渠道（siliconflow）</td><td>default</td><td class="ok">internal</td><td>管理 API <code>PUT /api/channel</code></td></tr>
+  <tr><td>id 23</td><td>内部渠道 · Groq</td><td>default</td><td class="ok">internal</td><td>管理 API <code>PUT /api/channel</code></td></tr>
+</table>
+<p>逐字段对比备份确认：<strong>仅 group 字段变化</strong>，name/type/status/key/models/base_url/setting/settings/channel_info 等全部未变。</p>
+<p><code>internal</code> 为系统内置分组：<code>GroupRatio</code> 含 <code>"internal":1</code>，<code>service/upstream_monitor_sync.go:34</code> 定义 <code>internalChannelGroup = "internal"</code>。合法且符合监测系统设计。</p>
+
+<h3>2.2 三类价格置零（7 个模型）</h3>
+<table>
+  <tr><th>渠道</th><th>模型</th><th>官方价</th><th>渠道价</th><th>优特价</th><th>采购价</th><th>状态</th></tr>
+  <tr><td>22</td><td>sf-qwen3-8b</td><td class="ok">0</td><td class="ok">0</td><td class="ok">0</td><td>0（未动）</td><td>needs_review</td></tr>
+  <tr><td>22</td><td>sf-qwen2.5-7b-instruct</td><td class="ok">0</td><td class="ok">0</td><td class="ok">0</td><td>0（未动）</td><td>needs_review</td></tr>
+  <tr><td>22</td><td>sf-bge-m3</td><td class="ok">0</td><td class="ok">0</td><td class="ok">0</td><td>0（未动）</td><td>needs_review</td></tr>
+  <tr><td>22</td><td>sf-qwen3-32b</td><td class="ok">0</td><td class="ok">0</td><td class="ok">0</td><td>0（未动）</td><td>needs_review</td></tr>
+  <tr><td>23</td><td>groq-gpt-oss-120b</td><td class="ok">0</td><td class="ok">0</td><td class="ok">0</td><td>0（未动）</td><td>needs_review</td></tr>
+  <tr><td>23</td><td>groq-gpt-oss-20b</td><td class="ok">0</td><td class="ok">0</td><td class="ok">0</td><td>0（未动）</td><td>needs_review</td></tr>
+  <tr><td>23</td><td>groq-qwen3.8-27b</td><td class="ok">0</td><td class="ok">0</td><td class="ok">0</td><td>0（未动）</td><td>needs_review</td></tr>
+</table>
+<p>写入的 JSON 结构符合 <code>ChannelOfficialPricing</code> / <code>ChannelInternalPricing</code> 契约，<code>source=manual-zero</code>，<code>pricing_version=manual-zero-1796226601</code>。运行实例 API 已实时见到新值。</p>
+
+<h2>三、安全性验证</h2>
+<ul>
+  <li>0 价 JSON 可被读取端正确解析（input=0），但 <code>NormalizeChannelInternalPricing</code> 按设计拒绝 0 售价。</li>
+  <li>计费门 <code>ChannelPricingBillableReason</code> 返回 <code>STATUS_NOT_CONFIGURED</code>——这 7 个模型改动前后均不可计费，<strong>未误开启任何计费</strong>，符合"内部渠道仅供监测探针"的设计。</li>
+  <li><code>purchase_pricing</code> 与 <code>pricing_status=needs_review</code> 逐条对比备份完全一致，未被误改。</li>
+</ul>
+
+<h2>四、备份与可回滚性</h2>
+<p>改动前已备份完整数据库（含 WAL）：<code>/tmp/uter-db-backups/one-api.db.pre-group-zero-20261202-234627</code>（61,251,584 bytes）。如需回滚，可用该备份恢复。</p>
+
+<h2>五、临时文件与门禁</h2>
+<p>验证用的临时 Go 测试（<code>model/zz_zero_verify_test.go</code>）已删除，无残留。本次仅改动运行数据，未修改任何源码文件，无需跑代码门禁。管理 API 调用均返回 success=true。</p>
+</body>
+</html>

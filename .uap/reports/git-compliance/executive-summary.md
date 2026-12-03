@@ -3,7 +3,7 @@
 - 基线 HEAD：`1814acddae0d1f9f374cff3bae73e82af03447e9`（分支 `main`，与 `origin/main` 同步）
 - 执行时间：2026-12-03
 - 依据规范：`.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md`、`.uap/README.md`
-- **整体状态：`PARTIALLY_VERIFIED`**（未达到 FULLY_VERIFIED：存在 P0 需授权的 stash 数据库快照、历史扫描覆盖缺口、分支保护/远程 Actions 待验证）
+- **整体状态：`PARTIALLY_VERIFIED`**（未达到 FULLY_VERIFIED：无界历史扫描仍在进行；P0 stash 数据库快照与分支保护已于 2026-12-03 复核后闭环）
 
 ## 1. 文件治理
 
@@ -28,7 +28,7 @@
 | 已撤销/轮换凭据 | 0（无真实凭据需轮换） |
 | 历史重写 | 未执行（无证据支持，且需授权） |
 
-**P0 风险**：`refs/stash` 的提交 `8a33ec065` 含 3 个 55MB SQLite 业务库快照（含 users/api_key/token/session 表结构），不在 main 历史。需所有者确认后过期/丢弃该 stash，本次未执行任何 stash 删除。见 `residual-risk-register.md` RR-07。
+**P0 风险（已解决 2026-12-03）**：`refs/stash` 旧提交 `8a33ec065` 曾含 3 个 55MB SQLite 业务库快照（含 users/api_key/token/session 表结构），不在 main 历史，远程无 stash ref。所有者授权后，已备份源码、重建无数据库 stash `8449d5ea7`、移除旧 reflog 条目并定点删除 7 个不可达对象；`git fsck` 无损坏，风险对象不可读。见 `residual-risk-register.md` RR-07。
 
 **覆盖缺口（BLOCKED/NOT_VERIFIED）**：无界历史扫描 24 分钟未完成；1404 个提交差额与 >2MB blob 未内容级验证；git-lfs 未安装（已用 LFS 指针字符串替代验证，全历史无 LFS 证据）。见 `git-history-audit.md` §7。
 
@@ -41,7 +41,7 @@
 | GitHub Actions 安全门禁 | 已实现且 CI 实测 SUCCESS | `.github/workflows/git-submission-security.yml`，最小权限 `contents: read`；run `46952888580`，workspace/history 两步均 PASS |
 | AI 自动提交入口 | 已改造 | `scripts/git-sync.sh` 强制显式路径、禁用 `--all/--force`；16/16 agent 引用统一安全规范 |
 | UAP 整合 | 已实现 | `UAP-10-001` 注册；验证器 `security.git_submission_integrity` 真实退出码 0 |
-| main 分支保护 | 待 Phase 11 验证 | 权限不足将标 `BLOCKED` |
+| main 分支保护 | 已启用（2026-12-03 复核 HTTP 200，必需检查含门禁作业名，禁 force push/删分支） | `gh api repos/hu-xulin/uter/branches/main/protection` |
 
 ## 4. 测试结果
 
@@ -55,10 +55,11 @@
 ## 5. GitHub 结果
 
 - 治理提交链：`b498f5c44` → `c2bd0818e` → `3f70c084d` → `aaa2370e4`，4 个提交均已在远程 main 历史中。任务收尾时远程 HEAD 为 `b122d19de`（并发会话在其上追加了 4 个 UAP 并行开发提交，非本次治理内容，未覆盖或改写）。
+- 2026-12-03 残余项修复提交：`ec9da3216`（fix(security): fail nightly/weekly gitleaks steps on detection，2 文件 +4 行），经隔离 worktree 从 `da06bc7d5` 检出、显式路径暂存、门禁预跑 exit 0、pre-push range 扫描后推送；远程 main HEAD 现为 `ec9da3216`，本地 main 引用同步更新（工作区并发改动未触碰）。该提交上安全门禁 run `47001523827` SUCCESS。
 - 治理提交链：`b498f5c44`（主体治理）→ `c2bd0818e`（Makefile 大小写修复）→ `3f70c084d`（CI 基线门禁修复）。
 - 推送结果：三次推送均 EXIT=0，无 force push。
-- Actions 运行链接：`https://github.com/hu-xulin/uter/actions/runs/46945774453`（FAIL，正式资产 Makefile 大小写）、`.../46946368030`（FAIL，workspace 存量误报）、`.../46950620336`（FAIL，history 基线缺 16 条）、`.../46952888580`（**SUCCESS**，workspace/history 均 PASS）。每次失败均已定位根因并真实修复，未用 `continue-on-error` 掩盖。
-- 分支保护状态：`gh api repos/hu-xulin/uter/branches/main/protection` → HTTP 404 `Branch not protected`，**未启用**；仅存在 active ruleset `BLOCK-UNAUTHORIZED-BRANCH-CREATION`（限制分支创建，非提交门禁）。需仓库所有者按下方要求手动启用。
+- Actions 运行链接：`https://github.com/hu-xulin/uter/actions/runs/46945774453`（FAIL，正式资产 Makefile 大小写）、`.../46946368030`（FAIL，workspace 存量误报）、`.../46950620336`（FAIL，history 基线缺 16 条）、`.../46952888580`、`.../46954350965`（最终 HEAD `da06bc7d5` 上 **SUCCESS**，workspace/history 均 PASS）。每次失败均已定位根因并真实修复，未用 `continue-on-error` 掩盖。
+- 分支保护状态（2026-12-03 复核）：`gh api repos/hu-xulin/uter/branches/main/protection` → HTTP 200，**已启用**；`required_status_checks.strict=true`、contexts 含 `Workspace, staged-equivalent, history and artifact hygiene`，`allow_force_pushes=false`、`allow_deletions=false`。原 HTTP 404 记录已过期。ruleset `BLOCK-UNAUTHORIZED-BRANCH-CREATION` 仍在 active。
 - 历史清理状态：未执行（见上文 P0 风险与覆盖缺口）。
 - 扫描基线：`scan-baseline.json` 含 782 条已复核误报指纹（仅 sha256 + reviewer + expiry，无秘密原文），到期自动失效。
 
@@ -80,9 +81,9 @@
 | 禁止提交反向测试 | PASS（13/13） |
 | 正式资产正向测试 | PASS（15/15） |
 | 验证不能跳过 Hook 绕过远端 CI | PASS（本地 hook 实测阻断；远端 CI 在 main push/PR 真实运行且 SUCCESS） |
-| 验证 main 分支保护 | BLOCKED（待远程权限） |
-| 验证最终远程代码 | 待 Phase 11 |
-| 无未解决 P0/P1 安全问题 | FAIL（RR-07 stash 数据库快照为 P0，需所有者授权） |
+| 验证 main 分支保护 | PASS（2026-12-03 复核 HTTP 200，必需检查已配置） |
+| 验证最终远程代码 | PASS（本地 HEAD 与 origin/main 均为 `da06bc7d5`） |
+| 无未解决 P0/P1 安全问题 | PARTIAL（RR-07 P0 已解决；RR-03 无界历史扫描仍在补齐；RR-08 CI 主流程 2 个 job 因并行会话既有代码失败，非本次引入） |
 
 ## 7. 结论
 

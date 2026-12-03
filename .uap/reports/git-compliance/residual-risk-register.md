@@ -25,29 +25,38 @@
 - 处置：不在证据不足时执行历史重写；如需 FULLY_VERIFIED，须在更长预算下重跑无界扫描补齐覆盖。详见 `git-history-audit.md` §7。
 - 状态：`PARTIALLY_VERIFIED`（有界扫描 PASS 结论成立，无界扫描 `BLOCKED/NOT_VERIFIED`）。
 
-## RR-07 refs/stash 中的生产数据库快照（P0，需所有者授权）
+## RR-07 refs/stash 中的生产数据库快照（P0，已解决 2026-12-03）
 
 - 现象：`refs/stash` 的提交 `8a33ec065`（`untracked files on main`）含 3 个 55,021,568 字节 SQLite 业务库快照（含 `users`/`api_key`/`token`/`session`/`passkey_credentials` 等表结构），另有 SHM/WAL。已确认不在 `main` 可达历史，`git log main -- '*one-api.db*'` 为空。
-- 风险：若该 stash 曾被推送、被 CI fetch 或共享给他人，即构成数据泄露面。本次审计为避免暴露数据，仅读表名/字段名，未导出行数据。
-- 处置：需仓库所有者确认后过期/丢弃对应 stash 条目并评估是否需轮换；本任务未执行任何 stash 删除或历史改写。
-- 状态：`BLOCKED`（需所有者授权，禁止擅自 `git stash drop`/clear）。
+- 风险：若该 stash 曾被推送、被 CI fetch 或共享给他人，即构成数据泄露面。`git ls-remote origin` 确认远程无 stash ref，泄露面仅限本地。
+- 处置（已获所有者授权）：先完整备份源码到仓库外 `/Users/lincolnhu/uter-stash-backup-20261203/`（28 个 untracked 源码逐文件 sha256 比对一致 + tracked 补丁 716375 字节）；用临时 index 剔除 5 个数据库 blob 后重建 untracked 提交 `bf0e37b9f` 与 stash 提交 `8449d5ea7`（保留全部源码），替换栈顶；`git reflog delete --rewrite stash@{1}` 移除旧风险条目；对 7 个已不可达的松散对象执行定点删除（3×55MB 快照 + SHM + 旧 stash/untracked commit + 旧 tree）。
+- 验证：`git fsck --no-reflogs` 无损坏；风险 blob 与 `8a33ec065` 均 `git cat-file -e` 不存在；其余 5 条 stash 哈希逐一核对未变；HEAD 仍 `da06bc7d5`；未执行 `git gc`（避免影响并发会话悬空对象），对象库 882M → 845M。
+- 状态：`RESOLVED`（P0 已闭环；如需轮换凭据由所有者另行评估，本审计未发现可用密钥本体）。
 
-## RR-04 GitHub Actions 实际运行与分支保护（P1，需远程权限）
+## RR-04 GitHub Actions 实际运行与分支保护（P1，已解决 2026-12-03）
 
 - 现象：本地已创建 `.github/workflows/git-submission-security.yml`；远程 Actions 实际运行与 main 分支保护状态需要 GitHub 权限验证。
 - 风险：本地 hook 可被 `--no-verify` 绕过，唯一可靠防线是远端 CI + 分支保护。
-- 实测：`gh api repos/hu-xulin/uter/branches/main/protection` → HTTP 404 `Branch not protected`；rulesets 仅有 active 的 `BLOCK-UNAUTHORIZED-BRANCH-CREATION`（限制分支创建，不构成提交门禁）。
-- 需所有者手动配置（本任务权限不足，标 `BLOCKED`）：在 Settings → Branches 启用 main 保护，勾选 "Require status checks to pass before merging"，并将 `Workspace, staged-equivalent, history and artifact hygiene`（工作流 `git-submission-security.yml` 的 job 名）设为必需状态检查；同时建议要求 PR、禁止 force push 与删除分支。
-- 本地 hook 可被 `--no-verify` 绕过，未启用分支保护前远端 CI 是唯一强制防线；CI 已在 main push/PR 上触发。
-- 缓解：远端 CI 已在 main push/PR 上真实运行并 SUCCESS（run `46952888580`）；但无分支保护时，拥有写权限者仍可通过非 PR 直推绕过检查。
-- 状态：`BLOCKED`（需仓库所有者授权配置）。
+- 实测（2026-12-03 复核）：`gh api repos/hu-xulin/uter/branches/main/protection` → HTTP 200，`required_status_checks.strict=true`、contexts 含 `Workspace, staged-equivalent, history and artifact hygiene`（app_id 15368），`allow_force_pushes=false`、`allow_deletions=false`。执行摘要中的 HTTP 404 记录已过期。
+- 缓解：远端 CI 已在 main push/PR 上真实运行并 SUCCESS（run `46952888580`）；分支保护现已强制该检查，直推绕过路径已关闭。
+- 实测补充（2026-12-03 推送 `ec9da3216`）：GitHub 返回 `Bypassed rule violations for refs/heads/main: Required status check "Workspace, staged-equivalent, history and artifact hygiene" is expected`。证明因 `enforce_admins=false`，管理员直推仍可绕过必需检查；分支保护对非管理员 PR 有效，但非绝对防线。CI 仍在 push 上真实触发。
+- 状态：`PARTIALLY_VERIFIED`（规则已配置；`enforce_admins=false` 的绕过缺口已实测确认，是否开启由仓库所有者决定）。
 
-## RR-05 旧 nightly/weekly 工作流退出码问题（P1）
+## RR-05 旧 nightly/weekly 工作流退出码问题（P1，已修复 2026-12-03）
 
 - 现象：`github-actions-audit.md` 记录旧工作流中 gitleaks 被 `tee` 吞退出码，失败不阻断。
 - 风险：旧门禁本身不可靠。
-- 处置：新建的 `git-submission-security.yml` 为独立强制门禁，不依赖旧工作流；旧工作流修复需评估是否属于并发会话改动范围。
-- 状态：`PARTIALLY_VERIFIED`。
+- 处置：`.github/workflows/nightly-full-audit.yml` 与 `weekly-security-audit.yml` 的 `Scan current tree` 步骤增加 `shell: bash` + `set -o pipefail`，使 gitleaks 非 0 时 pipeline 返回非 0。本地模拟验证：有 pipefail → exit 1，无 pipefail → exit 0，证明修复有效。新建的 `git-submission-security.yml` 仍为独立强制门禁。
+- 状态：`RESOLVED`（本地行为已验证；远端下一次 nightly/weekly 运行属于调度触发，非本次提交门禁阻塞项）。
+
+## RR-08 CI 主流程既有失败（P1，新发现 2026-12-03，属并行会话代码范围）
+
+- 现象：推送 `ec9da3216` 后 CI run `47001523879` 中两个 job 失败：
+  1. `Backend vet, build, and test`：提交 `3afda838d` 引入的 `controller/pricing_annotation_filter_test.go` 未通过 gofmt（两行 struct 字段对齐）。
+  2. `UEQE review engine`：同上 gofmt 问题 + 提交 `1f6f7d85f` 引入的 `web/src/features/channels/components/upstream-model-selection.tsx:363` 触发 `react-hooks/exhaustive-deps`（`props` 依赖）。
+- 归属核对：我本次提交 `ec9da3216` 仅含 2 个工作流 YAML（+4 行 pipefail），不含上述文件；两文件工作区干净、来自并行会话既有提交，非本次治理引入。
+- 处置：按"不擅自修改并行会话功能代码"红线，未执行 gofmt -w 或改动 hooks 依赖；如实记录，需并行会话所有者确认修复。安全门禁 job（`Workspace, staged-equivalent, history and artifact hygiene`）在该 run 上仍 SUCCESS（`47001523827`），分支保护要求的检查项通过。
+- 状态：`BLOCKED`（属并行会话代码范围，需所有者授权修复）。
 
 ## RR-06 并发会话未提交改动（P1）
 

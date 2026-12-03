@@ -1,0 +1,24 @@
+{
+  "audit_time": "2026-12-01T09:42:46.782Z",
+  "base_url": "http://localhost:3001",
+  "page_info": {
+    "current": 1,
+    "totalPages": 1,
+    "totalModels": 0,
+    "domCardCount": 0,
+    "pageTextSample": ""
+  },
+  "collected_cards": 0,
+  "unique_names": 0,
+  "duplicated_names": 0,
+  "overflow": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflow": false
+  },
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "page_errors": [],
+  "failed_requests": []
+}

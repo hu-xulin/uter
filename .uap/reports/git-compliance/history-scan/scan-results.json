@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "scanner": "uter-git-security",
+  "rule_version": "1.0.0",
+  "status": "BLOCKED",
+  "mode": "history",
+  "started_at": "2026-12-02T18:38:33.855Z",
+  "ended_at": "2026-12-02T19:08:34.694Z",
+  "git_head": "1814acddae0d1f9f374cff3bae73e82af03447e9",
+  "branch": "main",
+  "scanned_files": 0,
+  "scanned_commits": 9629,
+  "commands": [
+    {
+      "command": "gitleaks git --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-66777-1796236714519.json .",
+      "exit_code": -1,
+      "result": "blocked"
+    }
+  ],
+  "findings": [],
+  "blocked": [
+    {
+      "file": "gitleaks",
+      "reason": "scanner unavailable: spawnSync gitleaks ETIMEDOUT"
+    }
+  ],
+  "unverified": [],
+  "stats": {
+    "categories": {},
+    "archive_entries": 0,
+    "staged_files": 0,
+    "workspace_files": 0
+  }
+}

@@ -1,15 +1,72 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { EVIDENCE, ROOT } from '../_lib/paths.mjs';
-import { newId, nowISO, hash, writeEvidence, readJSON, readText, redact } from '../_lib/util.mjs';
+import { EVIDENCE, RUNTIME_EVIDENCE, ROOT } from '../_lib/paths.mjs';
+import { newId, nowISO, hash, writeEvidence, readJSON, readText, redact, appendJSONL } from '../_lib/util.mjs';
 import { currentExecution } from '../status-engine/execution.mjs';
 
 export const component = 'evidence-engine';
 export const version = '1.0.0';
 
 /**
+ * Evidence retention classes.
+ *
+ * Permanent evidence is Git-tracked, append-only and never pruned: it is the
+ * only class allowed to substantiate a formal acceptance, release or security
+ * event. Every other record is execution-scoped runtime evidence written to
+ * `.uap/state/runtime-evidence/<execution_id>.jsonl` — one rolling file per
+ * execution, pruned by retention — so an ordinary command never adds a
+ * permanent file to the repository.
+ */
+export const PERMANENT_EVIDENCE_KINDS = Object.freeze([
+  'final_acceptance',
+  'acceptance_batch',
+  'release_evidence',
+  'security_event',
+  'defect_repair_attestation',
+]);
+
+const PERMANENT_KIND_SET = new Set(PERMANENT_EVIDENCE_KINDS);
+
+function isPermanent(input, kind) {
+  return input.retain === true || PERMANENT_KIND_SET.has(kind);
+}
+
+function runtimeFile() {
+  let executionId = 'unbound';
+  try {
+    executionId = currentExecution().execution_id || 'unbound';
+  } catch { /* unbound execution still gets a rolling file */ }
+  return path.join(RUNTIME_EVIDENCE, `${executionId}.jsonl`);
+}
+
+function runtimeFiles() {
+  if (!fs.existsSync(RUNTIME_EVIDENCE)) return [];
+  return fs.readdirSync(RUNTIME_EVIDENCE).filter((f) => f.endsWith('.jsonl')).sort();
+}
+
+function readRuntimeFile(file) {
+  let text;
+  try { text = readText(file); } catch { return []; }
+  const out = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try { out.push(JSON.parse(line)); } catch { /* torn final line after a crash */ }
+  }
+  return out;
+}
+
+function findRuntime(evidenceId) {
+  for (const f of runtimeFiles()) {
+    for (const rec of readRuntimeFile(path.join(RUNTIME_EVIDENCE, f))) {
+      if (rec.evidence_id === evidenceId) return rec;
+    }
+  }
+  return null;
+}
+
+/**
  * Evidence is immutable and append-only. A second write with the same ID
- * throws rather than silently overwriting history.
+ * throws rather than silently overwriting history — in either retention class.
  */
 export function record(input = {}) {
   const evidence_id = input.evidence_id || newId('UAP-EV');
@@ -74,15 +131,31 @@ export function record(input = {}) {
     summary: input.summary || '',
     content_hash: null,
   };
+  record.retention = isPermanent(input, record.kind) ? 'PERMANENT' : 'RUNTIME';
   record.content_hash = hash(JSON.stringify({ ...record, content_hash: null }));
-  writeEvidence(file, record);
-  return { evidence_id, file: path.relative(ROOT, file), content_hash: record.content_hash };
+  if (record.retention === 'PERMANENT') {
+    writeEvidence(file, record);
+  } else {
+    // Runtime evidence must stay append-only too: refuse a duplicate ID rather
+    // than appending a second row that would make `get()` ambiguous.
+    if (fs.existsSync(file) || findRuntime(evidence_id)) {
+      throw new Error(`evidence already exists and must not be overwritten: ${evidence_id}`);
+    }
+    appendJSONL(runtimeFile(), record);
+  }
+  const written = record.retention === 'PERMANENT' ? file : runtimeFile();
+  return {
+    evidence_id,
+    file: path.relative(ROOT, written),
+    retention: record.retention,
+    content_hash: record.content_hash,
+  };
 }
 
 export function get(evidence_id) {
   const file = path.join(EVIDENCE, `${evidence_id}.json`);
-  if (!fs.existsSync(file)) return null;
-  return readJSON(file);
+  if (fs.existsSync(file)) return readJSON(file);
+  return findRuntime(evidence_id);
 }
 
 export function verify(evidence_id) {
@@ -109,19 +182,27 @@ export function verify(evidence_id) {
 export function currentEvidence() {
   let e;
   try { e = currentExecution(); } catch { return []; }
-  if (!fs.existsSync(EVIDENCE)) return [];
-  const out = [];
-  for (const f of fs.readdirSync(EVIDENCE).filter((x) => x.endsWith('.json'))) {
-    let rec;
-    try { rec = JSON.parse(readText(path.join(EVIDENCE, f))); } catch { continue; }
-    if (rec.execution_id !== e.execution_id) continue;
+  const records = [];
+  if (fs.existsSync(EVIDENCE)) {
+    for (const f of fs.readdirSync(EVIDENCE).filter((x) => x.endsWith('.json'))) {
+      try {
+        const rec = JSON.parse(readText(path.join(EVIDENCE, f)));
+        if (rec.execution_id === e.execution_id) records.push(rec);
+      } catch { /* ignore unreadable historical record */ }
+    }
+  }
+  for (const rec of readRuntimeFile(runtimeFile())) {
+    if (rec.execution_id === e.execution_id) records.push(rec);
+  }
+  return records.map((rec) => {
     const v = verify(rec.evidence_id);
-    out.push({
+    return {
       evidence_id: rec.evidence_id,
       execution_id: rec.execution_id,
       git_head: rec.git_head,
       worktree_fingerprint: rec.worktree_fingerprint,
       recorded_at: rec.recorded_at,
+      retention: rec.retention || 'LEGACY_PERMANENT',
       hash_valid: v.hash_valid,
       binding_valid: v.binding_valid,
       exit_code: rec.exit_code,
@@ -129,14 +210,52 @@ export function currentEvidence() {
       specification_ids: rec.specification_ids || [],
       requirement_ids: rec.requirement_ids || [],
       modified_files: rec.modified_files || [],
-    });
-  }
-  return out;
+    };
+  });
 }
 
+/** All evidence IDs across both retention classes, de-duplicated. */
 export function list() {
-  if (!fs.existsSync(EVIDENCE)) return [];
-  return fs.readdirSync(EVIDENCE).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
+  const ids = new Set();
+  if (fs.existsSync(EVIDENCE)) {
+    for (const f of fs.readdirSync(EVIDENCE)) {
+      if (f.endsWith('.json')) ids.add(f.replace(/\.json$/, ''));
+    }
+  }
+  for (const f of runtimeFiles()) {
+    for (const rec of readRuntimeFile(path.join(RUNTIME_EVIDENCE, f))) {
+      if (rec.evidence_id) ids.add(rec.evidence_id);
+    }
+  }
+  return [...ids];
+}
+
+/**
+ * Delete execution-scoped runtime evidence older than `keepDays`, always
+ * keeping the current execution. Permanent evidence is never touched: this
+ * function only ever operates inside RUNTIME_EVIDENCE.
+ */
+export function pruneRuntimeEvidence({ keepDays = 7, now = Date.now() } = {}) {
+  if (!fs.existsSync(RUNTIME_EVIDENCE)) return { removed: [], kept: [], freed_bytes: 0 };
+  let currentId = null;
+  try { currentId = currentExecution().execution_id; } catch { /* no execution */ }
+  const cutoff = now - keepDays * 24 * 60 * 60 * 1000;
+  const removed = [];
+  const kept = [];
+  let freed = 0;
+  for (const f of runtimeFiles()) {
+    const file = path.join(RUNTIME_EVIDENCE, f);
+    const executionId = f.replace(/\.jsonl$/, '');
+    const stat = fs.statSync(file);
+    if (executionId === currentId || stat.mtimeMs >= cutoff) {
+      kept.push(f);
+      continue;
+    }
+    freed += stat.size;
+    fs.rmSync(file, { force: true });
+    removed.push(f);
+  }
+  return { removed, kept, freed_bytes: freed };
 }
 
 export function resolveAll(refs) {
