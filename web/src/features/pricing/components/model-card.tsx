@@ -95,6 +95,15 @@ export type ResolutionVideoMatrix = {
 }
 
 /**
+ * 档位标签归一化，与 `price.ts#normalizeTierKey` 同口径。百炼图片档在
+ * 表达式条件里叫 `qima_output_1k`，官方档位 label 却是 `1k`；严格相等匹配
+ * 会让这张卡片既没有 -20% 也没有划线（qwen-image-3.0 / -pro）。
+ */
+function tierKey(value: string): string {
+  return value.toLowerCase().replaceAll(/[^a-z0-9]/g, '')
+}
+
+/**
  * Compact price matrix shown on a model card for video-generation models with a
  * resolution × video-input usage schema. Mirrors the upstream uterroute
  * layout: one row per resolution, one column per video-input option, cells hold
@@ -646,11 +655,21 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                         // exists (both rows must read the same tier name), but
                         // never fall back by index and never compute a cross-
                         // tier markup.
-                        const uterTier = entry.tierPrices?.find(
-                          (candidate) =>
-                            candidate.label.toUpperCase() ===
-                            tier.label.toUpperCase()
-                        )
+                        const officialKey = tierKey(tier.label)
+                        const uterTier =
+                          entry.tierPrices?.find(
+                            (candidate) =>
+                              candidate.label.toUpperCase() ===
+                              tier.label.toUpperCase()
+                          ) ??
+                          // 条件值是带前缀的技术枚举（qima_output_1k），官方
+                          // label 是裸档位（1k）。只做后缀匹配，不按下标回退，
+                          // 保持 happyhorse 三档不串档的既有保护。
+                          (officialKey.length >= 2
+                            ? entry.tierPrices?.find((candidate) =>
+                                tierKey(candidate.label).endsWith(officialKey)
+                              )
+                            : undefined)
                         const tierUterUSD =
                           uterTier != null
                             ? uterTier.value *
@@ -676,7 +695,16 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                         // 会把两档挤成上下两行，与参考卡片的一排布局不一致。
                         return (
                           <Fragment key={tier.label}>
-                            <span className='whitespace-nowrap'>
+                            {/* 划线与单档 preset 分支同口径：本档优特价低于
+                                同档官方价就划掉官方价（含档位标签，保持
+                                「$0.8（pro）」同一个文本节点，既有价格断言
+                                不能因为拆 span 而失效）。 */}
+                            <span
+                              className={cn(
+                                'whitespace-nowrap',
+                                tierDiscountPercent > 0 && 'line-through'
+                              )}
+                            >
                               {formatDynamicUnitPrice(
                                 tier.usd,
                                 officialFormatOptions
@@ -739,20 +767,43 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                         const uterTier = entry.tierPrices?.find(
                           (candidate) => candidate.label === tier.label
                         )
+                        // 与 backendOfficialTiers 分支、单档 preset 分支同一
+                        // 口径：按 label 取同档优特价，便宜就划线并显示 -N%。
+                        // 过去这一分支只渲染溢价 x1.05，折扣档连 -20% 都没有，
+                        // qwen-image-3.0(-pro) 因此看不到任何折扣标记。
+                        const tierUterUSD =
+                          uterTier != null
+                            ? uterTier.value *
+                              (dynamicPriceOptions.groupRatioMultiplier ?? 1)
+                            : Number.NaN
                         const tierMarkup =
-                          !noBillableSale && uterTier != null && tier.value > 0
-                            ? getMarkupMultiplier(
-                                uterTier.value *
-                                  (dynamicPriceOptions.groupRatioMultiplier ??
-                                    1),
-                                tier.value
-                              )
+                          !noBillableSale && tier.value > 0
+                            ? getMarkupMultiplier(tierUterUSD, tier.value)
                             : null
+                        const tierDiscountPercent =
+                          !noBillableSale &&
+                          Number.isFinite(tierUterUSD) &&
+                          tierUterUSD > 0 &&
+                          tier.value > 0 &&
+                          tierUterUSD < tier.value - 1e-9
+                            ? Math.round((1 - tierUterUSD / tier.value) * 100)
+                            : 0
                         return (
-                          <span key={tier.label} className='whitespace-nowrap'>
+                          <span
+                            key={tier.label}
+                            className={cn(
+                              'whitespace-nowrap',
+                              tierDiscountPercent > 0 && 'line-through'
+                            )}
+                          >
                             {tier.formatted}（{tierDisplayLabel(tier)}）
+                            {tierDiscountPercent > 0 && (
+                              <span className='text-success-soft-foreground no-underline ml-1 font-semibold'>
+                                -{tierDiscountPercent}%
+                              </span>
+                            )}
                             {tierMarkup != null && (
-                              <span className='text-warning-soft-foreground ml-1 font-semibold'>
+                              <span className='text-warning-soft-foreground no-underline ml-1 font-semibold'>
                                 x{tierMarkup}
                               </span>
                             )}
