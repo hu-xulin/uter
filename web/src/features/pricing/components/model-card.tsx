@@ -209,10 +209,6 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     withInferredUsageSchema(props.model)
   )
   const tokenUnitSuffix = `${tokenUnitLabel} Tokens`
-  // Only token-priced modes (dynamic & token-based) append the
-  // "/ 1M Tokens" unit suffix to the billing-mode badge.
-  const showTokenSuffix =
-    billingMode === 'Dynamic Pricing' || billingMode === 'Token-based'
   const tags = parseTags(props.model.tags)
   const tagLabels = tags.map((tag) => t(tag))
   // 描述优先取全语种副本按当前界面语言本地解析，这样切换语言立即生效，
@@ -291,6 +287,33 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [props.model, dynamicPriceOptions, currency]
   )
+  /**
+   * 计费徽标的单位后缀，跟「按量计费 (/ 1M Tokens)」同一套逻辑：单位只在
+   * 徽标里写一次，官方价单元格不再重复。任务/动态计费按价格行的真实计费
+   * 维度取单位（image_count → 张图片，seconds → s 视频），不像过去那样按
+   * 表达式能否识别成 Task billing 来猜——wan2.2-s2v-detect 的表达式被判为
+   * Dynamic Pricing，却同样是每张图片计价（2026-12-03 用户反馈）。
+   */
+  const taskEntryUnits = new Set(
+    (dynamicSummary?.primaryEntries ?? []).map((entry) => entry.unit)
+  )
+  const isChinese = Boolean(i18n.language?.startsWith('zh'))
+  const taskUnitSuffix = (() => {
+    if (taskEntryUnits.has('second')) {
+      return isChinese ? '（/s 视频）' : '（/s video）'
+    }
+    if (taskEntryUnits.has('count') || taskEntryUnits.has('image')) {
+      return isChinese ? '（/张图片）' : '（/ image）'
+    }
+    return null
+  })()
+  // 有了任务单位就不能再挂 token 单位后缀，否则「动态计费」会同时显示
+  // 「/ 1M Tokens」「/张图片」两个互相矛盾的单位。
+  const showTokenSuffix =
+    taskUnitSuffix == null &&
+    (billingMode === 'Dynamic Pricing' || billingMode === 'Token-based')
+  // 徽标已经带单位时，官方价单元格不再重复写「/ 张」「/ 秒」。
+  const unitShownInBadge = showTokenSuffix || taskUnitSuffix != null
   /**
    * 分时表达式模型的「当前时段价 ÷ 最低时段价」比例。
    *
@@ -840,7 +863,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                         <span className={cn(dimDiscount && 'line-through')}>
                           {offText}
                         </span>
-                        {dimUnit !== tokenUnitLabel && (
+                        {!unitShownInBadge && dimUnit !== tokenUnitLabel && (
                           <span className='font-normal'> / {dimUnit}</span>
                         )}
                       </span>
@@ -889,12 +912,14 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                       >
                         {offText}
                       </span>
-                      {off && unitLabelFor(entry) !== tokenUnitLabel && (
-                        <span className='font-normal'>
-                          {' '}
-                          / {unitLabelFor(entry)}
-                        </span>
-                      )}
+                      {off &&
+                        !unitShownInBadge &&
+                        unitLabelFor(entry) !== tokenUnitLabel && (
+                          <span className='font-normal'>
+                            {' '}
+                            / {unitLabelFor(entry)}
+                          </span>
+                        )}
                     </span>
                     {isDiscount && (
                       <span className='text-success-soft-foreground font-semibold'>
@@ -1293,6 +1318,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             {showTokenSuffix && (
               <span className='text-muted-foreground text-sm whitespace-nowrap'>
                 （/ {tokenUnitSuffix}）
+              </span>
+            )}
+            {taskUnitSuffix && (
+              <span className='text-muted-foreground text-sm whitespace-nowrap'>
+                {taskUnitSuffix}
               </span>
             )}
           </div>
