@@ -19,9 +19,16 @@ For commercial licensing, please contact support@uter.ai
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 
 import { QUOTA_TYPE_VALUES, TOKEN_UNIT_DIVISORS } from '../constants'
-import type { PricingModel, TokenUnit, PriceType } from '../types'
+import type {
+  PricingModel,
+  PricingOfficialTier,
+  TokenUnit,
+  PriceType,
+} from '../types'
+import type { ParsedTaskTier } from './billing-expr'
 import { getDynamicPricingTiers } from './dynamic-price'
 import { getConfiguredGroupRatio, getDisplayGroupRatio } from './model-helpers'
+import { getTaskPricingDisplayTiers } from './task-matrix-display'
 
 // ----------------------------------------------------------------------------
 // Price Calculation Utilities
@@ -610,6 +617,114 @@ function getTaskPerImageUSD(model: PricingModel): number | null {
   return perImage
 }
 
+/**
+ * 档位键归一化：小写并去掉分隔符，把表达式的条件值
+ * （`qima_output_1k` / `720P`）与官方档位 label（`1k` / `720P`）对齐。
+ */
+function normalizeTierKey(value: string): string {
+  return value.toLowerCase().replaceAll(/[^a-z0-9]/g, '')
+}
+
+/**
+ * 在官方档位里找出与某个表达式档位同档的那一档。
+ *
+ * 先按归一化后完全相等匹配（`720P` ↔ `720P`），再按「条件值以 label 结尾」
+ * 匹配（`qima_output_1k` ↔ `1k`），多个候选时取最长的 label（避免 `k` 这类
+ * 过短前缀误配）。匹配不到返回 null，由调用方静默。
+ */
+function matchOfficialTier(
+  tier: ParsedTaskTier,
+  officialTiers: PricingOfficialTier[]
+): PricingOfficialTier | null {
+  const keys = tier.conditions
+    .map((condition) => normalizeTierKey(condition.value))
+    .filter((key) => key.length > 0)
+  if (keys.length === 0) return null
+  for (const key of keys) {
+    const exact = officialTiers.find(
+      (official) => normalizeTierKey(official.label) === key
+    )
+    if (exact) return exact
+  }
+  let best: { tier: PricingOfficialTier; length: number } | null = null
+  for (const key of keys) {
+    for (const official of officialTiers) {
+      const label = normalizeTierKey(official.label)
+      if (label.length === 0 || !key.endsWith(label)) continue
+      if (!best || label.length > best.length) {
+        best = { tier: official, length: label.length }
+      }
+    }
+  }
+  return best?.tier ?? null
+}
+
+/**
+ * 多档任务计费按**第一个档位**出角标（渠道售价 ÷ 同档官方基准）。
+ *
+ * `getTaskPerSecondUSD` / `getTaskPerImageUSD` 只认「乘数后直接跟数字」的
+ * 单档写法，而百炼渠道价是多档三元表达式：
+ *
+ *   tier("official-image-2tier", u("image_count") *
+ *     (u("output_image_type") == "qima_output_2k" ? 0.0600600601 : 0.03003003))
+ *   tier("bailian-video", u("seconds") *
+ *     (u("resolution") == "720P" ? 0.0720720721 : 0.1201201201))
+ *
+ * 这两类模型的真实售价在各档 `unitPrices` 里，官方基准在同渠道行的
+ * `channel_official_tiers`。过去取不到单价，卡片标题静默丢掉角标，而行内
+ * 价格走另一条路径仍算出 -20%，同一张卡片「有 -20% 却没角标」自相矛盾
+ * （qwen-image-3.0 / wan2.7-i2v / happyhorse-*，2026-12-03）。
+ *
+ * 取第一个档位而不是逐档比对：用户要求角标跟随价格表首行（2026-12-03）。
+ * 但**不能直接拿官方档位的下标 0** 去比——`getTaskPricingDisplayTiers`
+ * 会重排档位（happyhorse-1.1-i2v 实测顺序是 720P/1080P/480P），而官方
+ * `channel_official_tiers` 是 480P/720P/1080P，同下标对齐会拿 720P 售价
+ * 除 480P 官方价，得出 ×1.6 的假溢价。因此按条件值匹配同档官方价。
+ *
+ * 第一个档位匹配不到官方档位（例如条件为空、或官方缺该档）时返回 null，
+ * 交给后续单档路径；仍无参照就不出角标，不猜档。
+ */
+function getTaskFirstTierRatio(model: PricingModel): number | null {
+  const tiers = getTaskPricingDisplayTiers(
+    model.billing_expr,
+    model.billing_usage_schema
+  )
+  const first = tiers[0]
+  if (!first) return null
+  // 固定费用档（constant）不是纯单价，无法与官方单价直接相比。
+  if (Number(first.constant) !== 0) return null
+  const saleValues = Object.values(first.unitPrices).filter(
+    (value) => Number.isFinite(value) && value > 0
+  )
+  // 一档只应有一个计价单位（seconds / image_count）；出现多单位说明表达式
+  // 结构超出本路径语义，交给其它分支，避免猜错维度。
+  if (saleValues.length !== 1) return null
+  const salePrice = saleValues[0]
+
+  const officialTiers = model.channel_official_tiers ?? []
+  const outputImageTiers = officialTiers.filter(
+    (tier) => tier.dimension === 'output_image'
+  )
+  // 图片模型按 output_image 维度取档；视频/按秒档位没有 dimension（通用档），
+  // 此时只排除明确属于输入侧的 input_image 档，避免把提示图单价混进比价。
+  const comparableTiers =
+    outputImageTiers.length > 0
+      ? outputImageTiers
+      : officialTiers.filter((tier) => tier.dimension !== 'input_image')
+  const usableTiers = comparableTiers.filter(
+    (tier) => Number.isFinite(tier.usd) && tier.usd > 0
+  )
+  if (usableTiers.length === 0) return null
+
+  // 单档模型没有条件可匹配，官方也只有一档时直接比价。
+  const matched =
+    tiers.length === 1 && usableTiers.length === 1
+      ? usableTiers[0]
+      : matchOfficialTier(first, usableTiers)
+  if (!matched) return null
+  return salePrice / matched.usd
+}
+
 export type DiscountInfo = {
   hasDiscount: boolean
   /** Percentage saved vs official, e.g. 10 for "省 10%". */
@@ -756,7 +871,18 @@ export function getDiscountInfo(
     channelPerSecond > 0
       ? channelPerSecond
       : getOfficialPerSecondUSD(officialPrices?.[model.model_name])
-  const uterPerSecond = getTaskPerSecondUSD(model)
+  // 渠道按秒售价：优先取 billing_expr 里的系数；`quota_type=2` 且没有
+  // billing_expr 的模型（wan2.2-s2v，官方目录价与渠道价都直接以「美元/秒」
+  // 落库）只能取 channel_internal_per_second_usd。过去这里只认表达式，
+  // 这类模型两边都有秒价却算不出比例，卡片静默无角标。
+  const channelInternalPerSecond = model.channel_internal_per_second_usd
+  const uterPerSecond =
+    getTaskPerSecondUSD(model) ??
+    (typeof channelInternalPerSecond === 'number' &&
+    Number.isFinite(channelInternalPerSecond) &&
+    channelInternalPerSecond > 0
+      ? channelInternalPerSecond
+      : null)
   if (officialPerSecond != null && uterPerSecond != null && uterPerSecond > 0) {
     return badgeFromRatio((uterPerSecond * displayRatio) / officialPerSecond)
   }
@@ -772,6 +898,15 @@ export function getDiscountInfo(
       markup: null,
       ratio: null,
     }
+  }
+
+  // 多档任务计费（百炼 official-image-2tier / bailian-video）：真实售价在
+  // 表达式各档的 unitPrices 里，官方基准在同渠道行的 channel_official_tiers。
+  // 按价格表第一个档位比价，必须排在按张单档路径与「有 dynamic tiers 但无
+  // token 输入价」的静默分支之前，否则多档模型会在拿到单价前就被判为无从比价。
+  const taskFirstTierRatio = getTaskFirstTierRatio(model)
+  if (taskFirstTierRatio != null) {
+    return badgeFromRatio(taskFirstTierRatio * displayRatio)
   }
 
   // 按张计费的图片模型（wanx-v1 / qwen-image-2.1-pro 等，表达式为
