@@ -551,6 +551,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         e.labelKind !== 'schema'
           ? t(e.shortLabel)
           : taskPriceLabel(e.description, e.shortLabel, i18n.language)
+      // 档位括号里显示 schema.enumLabels 提供的权威短名，而不是
+      // qima_output_1k 这类技术枚举值（长串会把两列价格挤出卡片）。
+      // 只改展示：tier.label 仍是原始匹配键，优特/官方按同档对齐不受影响。
+      const tierDisplayLabel = (
+        tier: NonNullable<DynamicPriceEntry['tierPrices']>[number]
+      ): string =>
+        resolveLocalizedText(tier.labelText, i18n.language) || tier.label
       const officialFor = (key: string) =>
         officialEntries.find((e) => e.key === key)
       // 每个价格维度自带计费单位（1K/1M token、request、usage 单位…），
@@ -592,7 +599,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                   <span className='inline-flex flex-wrap gap-x-2 gap-y-0.5'>
                     {entry.tierPrices.map((tier) => (
                       <span key={tier.label} className='whitespace-nowrap'>
-                        {tier.formatted}（{tier.label}）
+                        {tier.formatted}（{tierDisplayLabel(tier)}）
                       </span>
                     ))}
                   </span>
@@ -671,7 +678,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                                 tier.usd,
                                 officialFormatOptions
                               )}
-                              （{uterTier?.label ?? tier.label}）
+                              （
+                              {uterTier
+                                ? tierDisplayLabel(uterTier)
+                                : tier.label}
+                              ）
                             </span>
                             <span className='whitespace-nowrap'>
                               {tierDiscountPercent > 0 && (
@@ -736,7 +747,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                             : null
                         return (
                           <span key={tier.label} className='whitespace-nowrap'>
-                            {tier.formatted}（{tier.label}）
+                            {tier.formatted}（{tierDisplayLabel(tier)}）
                             {tierMarkup != null && (
                               <span className='text-warning-soft-foreground ml-1 font-semibold'>
                                 x{tierMarkup}

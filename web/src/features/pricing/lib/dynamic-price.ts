@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
+import type { LocalizedTextValue } from '@/lib/localized-text'
 
 import { TOKEN_UNIT_DIVISORS } from '../constants'
 import type {
@@ -73,7 +74,15 @@ export type DynamicPriceEntry = {
   /** Per-tier display for multi-tier prices (e.g. 720P/1080P video). When
    * present with more than one entry the UI must show every tier instead of a
    * min-max range so the operator can see each resolution's price. */
-  tierPrices?: Array<{ label: string; formatted: string; value: number }>
+  tierPrices?: Array<{
+    label: string
+    /** 档位条件枚举值的权威显示名（schema.enumLabels）。仅用于展示；
+     * `label` 始终保留原始枚举值，供优特/官方两行按同一档位匹配，避免
+     * 显示名本地化后错档或倍率串档。 */
+    labelText?: LocalizedTextValue
+    formatted: string
+    value: number
+  }>
   minValue?: number
   maxValue?: number
   unit: 'token' | BillingUsageUnit | 'request' | 'image'
@@ -524,7 +533,7 @@ export function getDynamicPricingSummary(
         entry: DynamicPriceEntry
         min: number
         max: number
-        tierPrices: Array<{ label: string; formatted: string; value: number }>
+        tierPrices: NonNullable<DynamicPriceEntry['tierPrices']>
       }
     >()
     for (const providerEntries of [
@@ -653,17 +662,13 @@ export function getDynamicPricingSummary(
       {
         min: number
         max: number
-        tierPrices: Array<{ label: string; formatted: string; value: number }>
+        tierPrices: NonNullable<DynamicPriceEntry['tierPrices']>
       }
     >()
     for (const [field] of getTaskNumberFields(model.billing_usage_schema)) {
       let min = Number.POSITIVE_INFINITY
       let max = Number.NEGATIVE_INFINITY
-      const tierPrices: Array<{
-        label: string
-        formatted: string
-        value: number
-      }> = []
+      const tierPrices: NonNullable<DynamicPriceEntry['tierPrices']> = []
       for (const taskTier of tiers) {
         if (!isTaskPricingTier(taskTier)) continue
         const value = Number(taskTier.unitPrices[field])
@@ -679,8 +684,18 @@ export function getDynamicPricingSummary(
           .join('·')
         const label = (conditionLabel || taskTier.label || '').trim()
         if (label && label !== 'base') {
+          // 条件枚举值的技术 ID（如 qima_output_1k）由 schema.enumLabels
+          // 提供权威短名（1K output / 1K 输出）。只作为展示文本：label
+          // 仍是原始值，优特/官方两行按同一 label 匹配，避免错档。
+          const enumLabels = taskTier.conditions
+            .map((condition) => {
+              const definition = model.billing_usage_schema?.[condition.field]
+              return definition?.enumLabels?.[condition.value]
+            })
+            .filter((text): text is LocalizedTextValue => Boolean(text))
           tierPrices.push({
             label,
+            ...(enumLabels.length === 1 ? { labelText: enumLabels[0] } : {}),
             formatted: formatTaskUsageUnitPrice(value, options),
             value,
           })

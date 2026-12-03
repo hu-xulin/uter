@@ -17,7 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import i18next from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createJSONStorage } from 'zustand/middleware'
 
@@ -547,5 +548,85 @@ describe('图像模型多档官方价使用生成价维度', () => {
     expect(
       tiers.some((t) => Math.abs(t.usd - 0.0029940119760479044) < 1e-9)
     ).toBe(false)
+  })
+})
+
+/**
+ * 回归背景（2026-12-03 用户反馈）：qwen-image-3.0-pro 定价卡片把
+ * output_image_type 的技术枚举值 qima_output_1k / qima_output_2k 直接
+ * 显示在括号标签里，长串把两列价格挤到溢出。schema 已经带权威
+ * enumLabels（1K output / 2K output），卡片应显示友好名；档位匹配键
+ * 仍保留原始枚举值，避免优特/官方两行错档。
+ */
+describe('任务档位标签使用 schema 的 enumLabels', () => {
+  const qwenImage3Pro: PricingModel = {
+    id: 303,
+    model_name: 'qwen-image-3.0-pro',
+    icon: 'Qwen.Color',
+    quota_type: 0,
+    model_ratio: 0,
+    completion_ratio: 0,
+    model_price: 0,
+    enable_groups: ['default'],
+    channels: ['优特-百炼'],
+    billing_plugin_variants: [
+      {
+        plugin_key: 'alibaba',
+        plugin_name: 'Alibaba Bailian',
+        billing_mode: 'tiered_expr',
+        billing_expr:
+          'tier("qwen-image-3-pro", u("image_count") * (u("output_image_type") == "qima_output_2k" ? 0.074962518741 : 0.03748125937) + u("input_image_count") * 0.00299850075)',
+        billing_usage_schema: {
+          image_count: {
+            type: 'number',
+            unit: 'count',
+            unitLabel: { en: 'image', zh: '张' },
+            description: {
+              en: 'Image generation unit price',
+              zh: '图片生成单价',
+            },
+          },
+          input_image_count: {
+            type: 'number',
+            unit: 'count',
+            description: {
+              en: 'Input image unit price',
+              zh: '输入图片单价',
+            },
+          },
+          output_image_type: {
+            enum: ['qima_output_1k', 'qima_output_2k'],
+            enumLabels: {
+              qima_output_1k: { en: '1K output', zh: '1K 输出' },
+              qima_output_2k: { en: '2K output', zh: '2K 输出' },
+            },
+          },
+        },
+      },
+    ],
+  }
+
+  it('卡片档位显示友好名，不再把技术枚举值挤到两列溢出', () => {
+    const { container } = renderCard(qwenImage3Pro, {})
+    const text = container.textContent ?? ''
+    expect(text).not.toContain('qima_output_1k')
+    expect(text).not.toContain('qima_output_2k')
+    expect(text).toContain('1K output')
+    expect(text).toContain('2K output')
+  })
+
+  it('中文界面显示 1K 输出 / 2K 输出，档位匹配仍用原始枚举值', async () => {
+    const previous = i18next.language
+    try {
+      await act(() => i18next.changeLanguage('zhCN'))
+      const { container } = renderCard(qwenImage3Pro, {})
+      const text = container.textContent ?? ''
+      expect(text).not.toContain('qima_output_1k')
+      expect(text).not.toContain('qima_output_2k')
+      expect(text).toContain('1K 输出')
+      expect(text).toContain('2K 输出')
+    } finally {
+      await act(() => i18next.changeLanguage(previous))
+    }
   })
 })
