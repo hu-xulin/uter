@@ -322,7 +322,7 @@ func TestGenericSyncFreezesGroupPurchaseCost(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(
 		&model.Channel{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.ChannelSyncState{},
 		&model.Option{}, &model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{}, &model.BillingFinancialLedger{},
-		&model.SystemTask{}, &model.SystemTaskLock{},
+		&model.SystemTask{}, &model.SystemTaskLock{}, &model.PricingRelease{},
 	))
 	previousDB := model.DB
 	model.DB = db
@@ -425,7 +425,7 @@ func TestGenericSyncDoesNotExpandExistingChannelModels(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(
 		&model.Channel{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.ChannelSyncState{},
 		&model.Option{}, &model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{}, &model.BillingFinancialLedger{},
-		&model.SystemTask{}, &model.SystemTaskLock{},
+		&model.SystemTask{}, &model.SystemTaskLock{}, &model.PricingRelease{},
 	))
 	previousDB := model.DB
 	model.DB = db
@@ -530,7 +530,7 @@ func TestGenericSyncPrunesUterRouteModelsWithoutVendor(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(
 		&model.Channel{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.ChannelSyncState{},
 		&model.Option{}, &model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{}, &model.BillingFinancialLedger{},
-		&model.SystemTask{}, &model.SystemTaskLock{},
+		&model.SystemTask{}, &model.SystemTaskLock{}, &model.PricingRelease{},
 	))
 	previousDB := model.DB
 	model.DB = db
@@ -592,7 +592,7 @@ func TestUterRouteChannelTypeReroutesGenericSyncToCatalog(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(
 		&model.Channel{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.ChannelSyncState{},
 		&model.Option{}, &model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{}, &model.BillingFinancialLedger{},
-		&model.SystemTask{}, &model.SystemTaskLock{},
+		&model.SystemTask{}, &model.SystemTaskLock{}, &model.PricingRelease{},
 	))
 	previousDB := model.DB
 	model.DB = db
@@ -665,7 +665,7 @@ func TestUterAITypeNeverWritesGenericPricingRows(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(
 		&model.Channel{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.ChannelSyncState{},
 		&model.Option{}, &model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{}, &model.BillingFinancialLedger{},
-		&model.SystemTask{}, &model.SystemTaskLock{},
+		&model.SystemTask{}, &model.SystemTaskLock{}, &model.PricingRelease{},
 	))
 	previousDB := model.DB
 	model.DB = db

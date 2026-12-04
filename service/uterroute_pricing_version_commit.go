@@ -101,23 +101,31 @@ func buildVersionChecks(
 	for _, record := range records {
 		if strings.TrimSpace(record.NormalizedPricing) == "" {
 			officialOK = false
-		}
-		var view model.ChannelOfficialPricing
-		if common.UnmarshalJsonStr(record.NormalizedPricing, &view) != nil || len(view.Tiers) == 0 {
-			officialOK = false
-			discountOK = false
-		} else if view.ChannelPrice == nil {
 			discountOK = false
 			channelOK = false
+		} else {
+			var view model.ChannelOfficialPricing
+			if common.UnmarshalJsonStr(record.NormalizedPricing, &view) != nil {
+				officialOK = false
+				discountOK = false
+				channelOK = false
+			} else {
+				evidence := pricingVersionRowContract(view, record.InternalPricing)
+				officialOK = officialOK && evidence.official
+				discountOK = discountOK && evidence.upstream
+				channelOK = channelOK && evidence.channel
+				if !view.NeedsReview && strings.TrimSpace(record.InternalPricing) == "" {
+					saleOK = false
+				}
+				if strings.TrimSpace(record.InternalPricing) != "" && !evidence.saleContract {
+					exprOK = false
+				}
+			}
 		}
-		if !view.NeedsReview && strings.TrimSpace(record.InternalPricing) == "" {
-			saleOK = false
-		}
-		if strings.TrimSpace(record.InternalPricing) != "" {
-			var internal model.ChannelInternalPricing
-			if common.UnmarshalJsonStr(record.InternalPricing, &internal) != nil {
-				exprOK = false
-			} else if _, err := model.NormalizeChannelInternalPricing(&internal); err != nil {
+		if strings.TrimSpace(record.PurchasePricing) != "" {
+			var cost model.ChannelPurchaseCost
+			if common.UnmarshalJsonStr(record.PurchasePricing, &cost) != nil ||
+				model.ValidateChannelPurchaseCost(&cost) != nil {
 				exprOK = false
 			}
 		}
@@ -130,9 +138,9 @@ func buildVersionChecks(
 	}
 
 	return []PricingVersionCheck{
-		check("official_price", officialOK, "every row must carry a parsed official tier"),
-		check("upstream_discount", discountOK, "every row must resolve an upstream discount tier"),
-		check("channel_price", channelOK, "every row must carry a channel price tier"),
+		check("official_price", officialOK, "every row must carry a parsed official/reference or upstream quote contract"),
+		check("upstream_discount", discountOK, "every billable row must resolve an upstream quote/discount basis; review rows may defer"),
+		check("channel_price", channelOK, "every billable row must carry a channel quote or compiled sale contract; review rows may defer"),
 		check("sale_price", saleOK, "billable rows must carry an internal sale price"),
 		// These two gates are evidence-based, not hardcoded true. The owner
 		// rule is probed with representative operator/batch/approved/AUTO rows

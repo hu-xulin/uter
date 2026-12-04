@@ -18,9 +18,14 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, test } from 'vitest'
 
-import { SORT_OPTIONS } from '../constants'
+import { FILTER_ALL, SORT_OPTIONS } from '../constants'
+import { pricingComparisonKey } from '../lib/backend-comparison'
 import { sortModels } from '../lib/filters'
-import type { PricingModel } from '../types'
+import type {
+  PricingComparisonResult,
+  PricingComparisonResults,
+  PricingModel,
+} from '../types'
 
 function pricingModel(
   modelName: string,
@@ -65,14 +70,33 @@ const models = [
   }),
 ]
 
-// 折扣/时间排序的官方价基准：model_ratio 是平台价倍率，official_prices 给出
-// 官方基准，getDiscountInfo 的 ratio = 平台/官方。0.2 = 2 折，0.3 = 3 折。
 function discountModel(
   name: string,
   ratio: number,
   releaseDate?: string
 ): PricingModel {
   return pricingModel(name, { model_ratio: ratio, release_date: releaseDate })
+}
+
+/** 折扣排序只消费后端统一比较结果；0.2 = 2 折，0.3 = 3 折。 */
+function comparisonResults(
+  models: PricingModel[],
+  ratios: Record<string, number | undefined>
+): PricingComparisonResults {
+  const results: PricingComparisonResults = {}
+  for (const model of models) {
+    const ratio = ratios[model.model_name]
+    if (ratio === undefined) continue
+    const result: PricingComparisonResult = {
+      model: model.model_name,
+      dimensions: {},
+      badge: { visible: true, ratio: String(ratio), basis: 'TOKEN_RATIO' },
+      verification_status: 'VERIFIED',
+      freshness_status: 'CURRENT_VERIFIED',
+    }
+    results[pricingComparisonKey(model, FILTER_ALL)] = result
+  }
+  return results
 }
 
 describe('discount & time composite sorting', () => {
@@ -83,17 +107,20 @@ describe('discount & time composite sorting', () => {
     discountModel('beta-5', 0.2, '2026-09'), // 2 折，新，字母靠后，小版本
     discountModel('no-official', 1, '2026-10'), // 无官方参照，折算不出折扣
   ]
-  const officialWithoutF = Object.fromEntries(
-    pool
-      .filter((m) => m.model_name !== 'no-official')
-      .map((m) => [m.model_name, { model_ratio: 1 }])
-  )
+  const backend = comparisonResults(pool, {
+    'claude-3': 0.2,
+    'claude-5-5': 0.2,
+    'alpha-9': 0.3,
+    'beta-5': 0.2,
+  })
 
   test('默认折扣从低到高：2 折在 3 折之前，无折扣参照排最后', () => {
     const names = sortModels(
       pool,
       SORT_OPTIONS.DISCOUNT_LOW_TO_HIGH,
-      officialWithoutF
+      undefined,
+      FILTER_ALL,
+      backend
     ).map((m) => m.model_name)
     // 2 折组内部按「发布新→旧 → 字母 → 版本大→小」：claude-5-5(09) 与
     // beta-5(09) 同年，按字母 alpha<beta，但 claude-3 是 01 更早。
@@ -107,7 +134,9 @@ describe('discount & time composite sorting', () => {
     const names = sortModels(
       pool,
       SORT_OPTIONS.DISCOUNT_HIGH_TO_LOW,
-      officialWithoutF
+      undefined,
+      FILTER_ALL,
+      backend
     ).map((m) => m.model_name)
     expect(names[0]).toBe('alpha-9')
     expect(names.slice(1, 4)).toEqual(['beta-5', 'claude-5-5', 'claude-3'])
@@ -121,14 +150,21 @@ describe('discount & time composite sorting', () => {
       discountModel('gpt-4-8', 0.5, '2026-05'),
       discountModel('zeta-7', 0.5, '2026-03'),
     ]
-    const official = Object.fromEntries(
-      tied.map((m) => [m.model_name, { model_ratio: 1 }])
-    )
+    const tiedBackend = comparisonResults(tied, {
+      'gpt-5': 0.5,
+      'gpt-5-5': 0.5,
+      'gpt-4-8': 0.5,
+      'zeta-7': 0.5,
+    })
     // 同日期 2026-05：按字母 gpt<zeta；gpt 组内版本号 5-5>5>4-8。
     expect(
-      sortModels(tied, SORT_OPTIONS.DISCOUNT_LOW_TO_HIGH, official).map(
-        (m) => m.model_name
-      )
+      sortModels(
+        tied,
+        SORT_OPTIONS.DISCOUNT_LOW_TO_HIGH,
+        undefined,
+        FILTER_ALL,
+        tiedBackend
+      ).map((m) => m.model_name)
     ).toEqual(['gpt-5-5', 'gpt-5', 'gpt-4-8', 'zeta-7'])
   })
 

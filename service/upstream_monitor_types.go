@@ -222,6 +222,9 @@ type BillingReconciliation struct {
 	// Verification is the explicit four-level evidence chain. It is always
 	// emitted so an old client cannot interpret a missing block as success.
 	Verification BillingVerificationChain `json:"verification"`
+	// CostVerification 是 §4.6 三对账关系的生产结论。它与四级证据链正交：
+	// 发票行命中只能证明账单行存在，余额变化缺失时这里仍是 BLOCKED。
+	CostVerification CostVerificationResult `json:"cost_verification"`
 }
 
 type UpstreamMetrics struct {

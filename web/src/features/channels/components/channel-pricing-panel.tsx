@@ -137,6 +137,10 @@ const DEFAULT_BATCH_CONFIG: ChannelBatchPricingConfig = {
   approval_note: '',
 }
 
+function optionalRatio(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
 /** Normalize a saved (possibly partial/legacy) config into the full shape the
  * panel renders, so saved-value signatures match state-value signatures. */
 function normalizeConfig(
@@ -177,6 +181,10 @@ function normalizeConfig(
             )
           )
         : {},
+    upstream_group_ratio: optionalRatio(saved.upstream_group_ratio),
+    user_group_ratio: optionalRatio(saved.user_group_ratio),
+    account_discount_ratio: optionalRatio(saved.account_discount_ratio),
+    uter_sale_multiplier: optionalRatio(saved.uter_sale_multiplier),
     tier_rules_text: saved.tier_rules_text ?? '',
     overwrite_manual: saved.overwrite_manual === true,
     min_margin_percent: saved.min_margin_percent ?? '',

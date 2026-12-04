@@ -206,8 +206,11 @@ type ChannelOfficialPricing struct {
 	DiscountGroup      string                    `json:"discount_group,omitempty"`
 	DiscountModelGroup string                    `json:"discount_model_group,omitempty"`
 	DiscountRatio      *float64                  `json:"discount_ratio,omitempty"`
-	Source             string                    `json:"source"`
-	FetchedAt          int64                     `json:"fetched_at"`
+	// UpstreamGroupRatio 是 §4.3 上游分组/账户报价层的显式声明。旧记录只有
+	// DiscountRatio 时由 RatioLayersFromPricing 回填，nil 表示历史未声明。
+	UpstreamGroupRatio *float64 `json:"upstream_group_ratio,omitempty"`
+	Source             string   `json:"source"`
+	FetchedAt          int64    `json:"fetched_at"`
 	// EffectiveUntil 是官方价来源明示的失效时间（Unix 秒）。0 表示来源未声明
 	// 失效期（无限期），由证据层按 0 处理；有值时由 §3.3 证据链透传，不臆造。
 	EffectiveUntil int64 `json:"effective_until,omitempty"`
@@ -330,11 +333,21 @@ type ChannelInternalPricing struct {
 	// Source records who last wrote the internal price. Automatic syncs tag
 	// their writes so a later sync may refresh them, while an operator-saved
 	// price is never overwritten.
-	Source             string  `json:"source,omitempty"`
-	DiscountGroup      string  `json:"discount_group,omitempty"`
-	DiscountModelGroup string  `json:"discount_model_group,omitempty"`
-	DiscountRatio      float64 `json:"discount_ratio,omitempty"`
-	UpdatedAt          int64   `json:"updated_at"`
+	Source             string `json:"source,omitempty"`
+	DiscountGroup      string `json:"discount_group,omitempty"`
+	DiscountModelGroup string `json:"discount_model_group,omitempty"`
+	// DiscountRatio 是历史裸倍率字段，继续兼容读写；四层声明使用下面的
+	// 可空字段。NormalizePricingRatioLayers 会把旧值回填到对应层。
+	DiscountRatio float64 `json:"discount_ratio,omitempty"`
+	// UpstreamGroupRatio 是上游分组报价层，作用于渠道报价，不直接作用于销售价。
+	UpstreamGroupRatio *float64 `json:"upstream_group_ratio,omitempty"`
+	// UserGroupRatio 是面向用户的分组倍率，只作用于销售层。
+	UserGroupRatio *float64 `json:"user_group_ratio,omitempty"`
+	// AccountDiscountRatio 是真实账户折扣，只作用于采购成本与任务计费。
+	AccountDiscountRatio *float64 `json:"account_discount_ratio,omitempty"`
+	// UterSaleMultiplier 是运营保存的 Uter 销售倍率，只作用于销售规则。
+	UterSaleMultiplier *float64 `json:"uter_sale_multiplier,omitempty"`
+	UpdatedAt          int64    `json:"updated_at"`
 }
 
 // ChannelPurchaseCost is the operator-confirmed contract cost for one channel
@@ -449,6 +462,22 @@ func validatePurchaseCost(pricing *ChannelInternalPricing) error {
 	return nil
 }
 
+// ValidateChannelPurchaseCost exposes the purchase-contract validator so a
+// versioned publish can prove a prepared cost before opening its write
+// transaction. The rules stay identical to the standalone setter: no separate
+// validation dialect is allowed to drift from the stored contract.
+func ValidateChannelPurchaseCost(cost *ChannelPurchaseCost) error {
+	if cost == nil {
+		return errors.New("purchase cost is required")
+	}
+	if cost.Pricing.Mode == ChannelPricingModeTieredExpr {
+		if _, err := NormalizeChannelInternalPricing(&cost.Pricing); err != nil {
+			return err
+		}
+	}
+	return validatePurchaseCost(&cost.Pricing)
+}
+
 // SetChannelPurchaseCostFor stores the contract cost on one identity. The
 // purchase payload is validated with the same rules as the sale price.
 func SetChannelPurchaseCostFor(identity ChannelPricingIdentity, cost ChannelPurchaseCost) error {
@@ -531,6 +560,9 @@ type ChannelBillingPricing struct {
 	PerSecondPrice       float64
 	Version              string
 	Source               string
+	// RatioLayers 是生成该售价结算形态时冻结的四层倍率声明。它只供审计和
+	// 作用域校验，不参与二次乘法；渠道售价金额已经包含上游折扣。
+	RatioLayers RatioLayers
 	// PurchaseUSD is the upstream channel quote for the primary dimension at
 	// resolution time, so the consume log can snapshot procurement next to the
 	// sale price.
@@ -567,6 +599,11 @@ type ChannelOfficialPricingRecord struct {
 	// only written when the row has no operator price, or when the existing
 	// internal price was itself derived by a previous sync.
 	InternalPricing string
+	// PurchasePricing is the procurement contract derived from the same
+	// verified upstream snapshot. When set, the versioned commit writes it in
+	// the same transaction as the price row; a failed publish must never leave
+	// a price row with a mismatched cost contract.
+	PurchasePricing string
 	Source          string
 	FetchedAt       int64
 	// SourceURL 是这条官方价的原始发布页，用于证据链复现。历史同步器不填，
@@ -816,11 +853,25 @@ func moneyPositive(value *Money) bool {
 }
 
 // NormalizeChannelInternalPricing validates an operator-saved flat price and
-// returns the multiplier form used by billing.
+// returns the multiplier form used by billing. The four ratio layers are
+// normalized once and attached to the resolved contract; they are declarations
+// for audit and scope gates, never a second multiplication of the sale price.
 func NormalizeChannelInternalPricing(pricing *ChannelInternalPricing) (*ChannelBillingPricing, error) {
 	if pricing == nil {
 		return nil, errors.New("internal pricing is required")
 	}
+	layers := NormalizePricingRatioLayers(nil, pricing)
+	if _, err := ResolveRatioLayers(layers); err != nil {
+		return nil, err
+	}
+	result, err := normalizeChannelInternalPricingRaw(pricing)
+	if result != nil {
+		result.RatioLayers = layers
+	}
+	return result, err
+}
+
+func normalizeChannelInternalPricingRaw(pricing *ChannelInternalPricing) (*ChannelBillingPricing, error) {
 	for _, value := range []*Money{
 		pricing.InputUSDPerMillion, pricing.OutputUSDPerMillion,
 		pricing.CacheUSDPerMillion, pricing.CreateCacheUSDPerMillion,
@@ -1502,6 +1553,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 					OfficialPricing:    record.OfficialPricing,
 					NormalizedPricing:  record.NormalizedPricing,
 					InternalPricing:    incomingSaleRaw,
+					PurchasePricing:    record.PurchasePricing,
 					PricingSource:      record.Source,
 					PricingOwner:       PricingOwnerForSource(internalPricingSource(incomingSaleRaw)),
 					PricingStatus:      ChannelPricingStatusOfficialOnly,
@@ -1536,6 +1588,11 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			existing.Currency = record.Currency
 			existing.OfficialPricing = record.OfficialPricing
 			existing.NormalizedPricing = record.NormalizedPricing
+			// A sync without a verified procurement contract must not erase an
+			// operator-confirmed cost; only a prepared contract replaces it.
+			if strings.TrimSpace(record.PurchasePricing) != "" {
+				existing.PurchasePricing = record.PurchasePricing
+			}
 			existing.PricingSource = record.Source
 			existing.FetchedAt = record.FetchedAt
 			existing.UpdatedAt = now

@@ -20,74 +20,45 @@ import { memo } from 'react'
 
 import { DiscountBadge } from '@/components/ui/discount-badge'
 
-import { getDiscountInfo } from '../lib/price'
-import type { PricingModel } from '../types'
+import { usePricingComparisonResult } from '../hooks/use-pricing-comparison'
+import { backendBadgeView } from '../lib/backend-comparison'
+import type { PricingComparisonResult, PricingModel } from '../types'
 
 export type DiscountTagProps = {
   model: PricingModel
+  /** 仅用于测试注入或服务端预取；生产链路统一从后端比较结果上下文读取。 */
+  comparison?: PricingComparisonResult
   officialPrices?: Record<string, Record<string, number>>
   selectedGroup?: string
-  /** 渠道分时定价规则的求值时间；不传时取当前时间。 */
+  /**
+   * 旧调用保留字段。分时档位已由统一比较 API 的 at 参数冻结，组件不再本地求值。
+   */
   now?: Date
   className?: string
 }
 
 /**
- * 模型名后的价格对比角标，两种形态共用同一套「倍率」写法：
+ * 模型名后的价格对比角标，倍率文本与配色都来自后端统一比较 API：
  *
- * - **折扣**：平台价低于官方价 → 绿色 `x0.6`（ratio 0.6 → `x0.6`、0.85 → `x0.85`）。
- * - **溢价**：平台价高于官方价 → 红色 `x1.05`（ratio 1.05 → `x1.05`）。
- * - **持平**：平台价与官方价一致（或价差小到取整回 1）→ 中性灰 `x1.0`。
+ * - **折扣**：平台价低于官方价 → 绿色 `x0.6`。
+ * - **溢价**：平台价高于官方价 → 红色 `x1.05`。
+ * - **持平**：价差两位小数取整回 1 → 中性灰 `x1.0`（用户 2026-11-02 裁定）。
  *
- * 折扣过去写成「6 折」，和溢价角标的 `x1.05` 是两套计数法 —— 同一张卡片上
- * 「6折」与「x1.05」并列时，读者得先在脑子里换算一次才能比较。统一成
- * 「官方价 × 倍率」后两者直接可比。溢价刻意不用绿色 —— 绿色在这套界面里
- * 恒表示「对用户有利」。
+ * 后端未返回 badge、接口失败或明确 NOT_COMPARABLE 时保持静默。这里不存在
+ * 本地算法回退：同一张卡片不能一边显示后端角标、一边用另一套规则造价差。
  */
 export const DiscountTag = memo(function DiscountTag(props: DiscountTagProps) {
-  const info = getDiscountInfo(
-    props.model,
-    props.officialPrices,
-    props.selectedGroup,
-    props.now
-  )
-
-  // 与官方价持平（或价差小到两位小数取整回 1）：渲染中性 x1.0 而不是什么都不
-  // 显示 —— 用户无法区分「与官方同价」和「没算出折扣」（2026-11-02 用户裁定）。
-  // 仅在存在官方参照（info.ratio 非空）时生效；无从比价的模型保持静默。
-  const rounded = info.ratio != null ? Math.round(info.ratio * 100) / 100 : null
-  if (rounded === 1) {
-    return (
-      <DiscountBadge ratio={1} title='0%' className={props.className}>
-        x1.0
-      </DiscountBadge>
-    )
-  }
-
-  if (!info.hasDiscount && info.markup == null) return null
-
-  const isMarkup = !info.hasDiscount
-  // 折扣的 `zhe` 是折数（0.6 折率 → 6），这里还原成倍率，与溢价同一口径。
-  const ratio = isMarkup ? (info.markup ?? 1) : info.zhe / 10
-  // 无官方参照的组倍率折扣兜底路径取整后不可能 ≥ 1，此守卫仅为防御。
-  if (!isMarkup && Math.round(ratio * 100) / 100 >= 1) return null
+  const fetched = usePricingComparisonResult(props.model, props.selectedGroup)
+  const badge = backendBadgeView((props.comparison ?? fetched)?.badge)
+  if (!badge) return null
 
   return (
     <DiscountBadge
-      ratio={ratio}
+      ratio={badge.ratio}
       className={props.className}
-      title={
-        isMarkup
-          ? `+${Math.round(((info.markup ?? 1) - 1) * 100)}%`
-          : `-${Math.round(info.percent)}%`
-      }
+      title={badge.title}
     >
-      x{formatMultiplier(ratio)}
+      x{badge.text}
     </DiscountBadge>
   )
 })
-
-/** `0.6` / `0.85` / `1.05` —— 两位小数取整，去掉无意义的尾零。 */
-function formatMultiplier(ratio: number): string {
-  return String(Math.round(ratio * 100) / 100)
-}

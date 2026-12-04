@@ -24,7 +24,15 @@ import {
   CONTEXT_SIZE_TAG_PATTERN,
   type SortOption,
 } from '../constants'
-import type { PricingFacetModels, PricingModel } from '../types'
+import type {
+  PricingComparisonResults,
+  PricingFacetModels,
+  PricingModel,
+} from '../types'
+import {
+  compareBackendRatios,
+  pricingComparisonKey,
+} from './backend-comparison'
 import { getBillingMetering, type BillingMeteringKind } from './billing-mode'
 import {
   getCardExamplePrice,
@@ -32,7 +40,7 @@ import {
   isUnconfiguredTaskUsageModel,
 } from './dynamic-price'
 import { isTokenBasedModel } from './model-helpers'
-import { calculateTokenPrice, getDiscountInfo } from './price'
+import { calculateTokenPrice } from './price'
 
 // ----------------------------------------------------------------------------
 // Filter Utilities
@@ -325,19 +333,20 @@ export function compareModelsByTime(
 }
 
 /**
- * 折扣倍率（平台价 ÷ 官方价），即角标上的 `x0.2` / `x0.3`。
- * 0.2 = 2 折，0.3 = 3 折；「折扣从低到高」要求 2 折在 3 折之前，
- * 因此按该 ratio 数值升序。没有官方参照（ratio=null）返回 undefined，
- * 排序时两种方向都排最后。
+ * 折扣倍率（平台价 ÷ 官方价）只从后端统一比较结果读取，返回 Decimal 字符串。
+ * 0.2 = 2 折，0.3 = 3 折；「折扣从低到高」要求 2 折在 3 折之前。
+ * 后端不可比或请求失败时返回 undefined，排序时两种方向都排最后。
  */
 export function getDiscountRatio(
   model: PricingModel,
-  officialPrices?: Record<string, Record<string, number>>,
-  selectedGroup?: string
-): number | undefined {
-  return (
-    getDiscountInfo(model, officialPrices, selectedGroup).ratio ?? undefined
-  )
+  comparisonResults?: PricingComparisonResults,
+  selectedGroup?: string,
+  channelId?: number
+): string | undefined {
+  const result =
+    comparisonResults?.[pricingComparisonKey(model, selectedGroup, channelId)]
+  if (!result?.badge.visible || !result.badge.ratio) return undefined
+  return result.badge.ratio
 }
 
 /**
@@ -346,22 +355,23 @@ export function getDiscountRatio(
 export function sortModels(
   models: PricingModel[],
   sortBy: string,
-  officialPrices?: Record<string, Record<string, number>>,
-  selectedGroup?: string
+  _officialPrices?: Record<string, Record<string, number>>,
+  selectedGroup?: string,
+  comparisonResults?: PricingComparisonResults,
+  channelId?: number
 ): PricingModel[] {
   const sorted = [...models]
 
-  // 折扣比较器的主维度需要解析计费表达式，原实现放在 sort 的比较器里会被
-  // 调用 O(n log n) 次。预先为每个模型算一次 ratio，比较时只读 Map。
+  // 折扣比较只读后端统一结果：缓存缺失的模型排最后，绝不用本地算法补一个 ratio。
   if (
     sortBy === SORT_OPTIONS.DISCOUNT_LOW_TO_HIGH ||
     sortBy === SORT_OPTIONS.DISCOUNT_HIGH_TO_LOW
   ) {
     const dir = sortBy === SORT_OPTIONS.DISCOUNT_LOW_TO_HIGH ? 1 : -1
-    const ratio = new Map<PricingModel, number | undefined>(
+    const ratio = new Map<PricingModel, string | undefined>(
       sorted.map((model) => [
         model,
-        getDiscountRatio(model, officialPrices, selectedGroup),
+        getDiscountRatio(model, comparisonResults, selectedGroup, channelId),
       ])
     )
     return sorted.sort((a, b) => {
@@ -372,7 +382,7 @@ export function sortModels(
       }
       if (ratioA === undefined) return 1
       if (ratioB === undefined) return -1
-      if (ratioA !== ratioB) return dir * (ratioA - ratioB)
+      if (ratioA !== ratioB) return dir * compareBackendRatios(ratioA, ratioB)
       return compareModelsForCard(a, b)
     })
   }
@@ -436,7 +446,9 @@ export function filterAndSortModels(
     sortBy: string
   },
   officialPrices?: Record<string, Record<string, number>>,
-  selectedGroup?: string
+  selectedGroup?: string,
+  comparisonResults?: PricingComparisonResults,
+  channelId?: number
 ): PricingModel[] {
   let result = filterBySearch(models, filters.search)
   result = filterByVendor(result, filters.vendor)
@@ -444,7 +456,14 @@ export function filterAndSortModels(
   result = filterByQuotaType(result, filters.quotaType)
   result = filterByEndpointType(result, filters.endpointType)
   result = filterByTag(result, filters.tag)
-  result = sortModels(result, filters.sortBy, officialPrices, selectedGroup)
+  result = sortModels(
+    result,
+    filters.sortBy,
+    officialPrices,
+    selectedGroup,
+    comparisonResults,
+    channelId
+  )
 
   return result
 }

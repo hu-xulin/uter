@@ -342,7 +342,8 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
 		// 渠道售价（PerSecondUSD）已含渠道折扣，不重复乘上游折扣；经唯一入口
 		// 做作用域与数值校验，数值与旧裸乘 groupRatio 完全一致（§4.3/§14）。
-		effectiveGroupRatio, _, ratioErr := model.ComposeChannelPriceQuotaRatio(groupRatioInfo.GroupRatio)
+		effectiveGroupRatio, _, ratioErr := model.ComposeLayeredChannelPriceRatio(
+			channelPriceRatioLayers(channelPricing.Pricing, groupRatioInfo.GroupRatio))
 		if ratioErr != nil {
 			return nil, service.TaskErrorWrapper(fmt.Errorf("invalid channel price group ratio: %w", ratioErr), "model_price_error", http.StatusBadRequest)
 		}
@@ -403,7 +404,8 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		}
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
 		// 渠道按次售价（PerCallUSD）已含折扣；经唯一入口校验，不重复乘上游折扣。
-		effectiveGroupRatio, _, ratioErr := model.ComposeChannelPriceQuotaRatio(groupRatioInfo.GroupRatio)
+		effectiveGroupRatio, _, ratioErr := model.ComposeLayeredChannelPriceRatio(
+			channelPriceRatioLayers(channelPricing.Pricing, groupRatioInfo.GroupRatio))
 		if ratioErr != nil {
 			return nil, service.TaskErrorWrapper(fmt.Errorf("invalid channel price group ratio: %w", ratioErr), "model_price_error", http.StatusBadRequest)
 		}
@@ -463,7 +465,8 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		}
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
 		// 渠道 BillingExpr 按渠道售价表达，已含折扣；经唯一入口校验，不重复乘。
-		effectiveGroupRatio, _, ratioErr := model.ComposeChannelPriceQuotaRatio(groupRatioInfo.GroupRatio)
+		effectiveGroupRatio, _, ratioErr := model.ComposeLayeredChannelPriceRatio(
+			channelPriceRatioLayers(channelPricing.Pricing, groupRatioInfo.GroupRatio))
 		if ratioErr != nil {
 			return nil, service.TaskErrorWrapper(fmt.Errorf("invalid channel price group ratio: %w", ratioErr), "model_price_error", http.StatusBadRequest)
 		}
@@ -523,10 +526,12 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			// 用户分组倍率属销售层，渠道折扣属上游层，同层相乘即重复应用，必须拒绝。
 			usageIdentity := service.ChannelPricingIdentityForRequest(channelType, channelBaseURL, deploymentID, modelName)
 			usageIdentity.ChannelId = info.ChannelId
-			effectiveGroupRatio, ratioErr := model.ComposeSaleQuotaRatio(
-				groupRatioInfo.GroupRatio,
-				model.ResolveChannelUsageDiscountFor(usageIdentity),
-			)
+			userGroupRatio := groupRatioInfo.GroupRatio
+			accountDiscountRatio := model.ResolveChannelUsageDiscountFor(usageIdentity)
+			effectiveGroupRatio, ratioErr := model.ComposeLayeredSaleRatio(model.RatioLayers{
+				UserGroupRatio:       &userGroupRatio,
+				AccountDiscountRatio: &accountDiscountRatio,
+			})
 			if ratioErr != nil {
 				// fail-safe：拒绝组合时退回单一用户分组倍率，绝不用 0 或
 				// 未校验的乘积继续计费。
@@ -949,4 +954,19 @@ func perSecondTaskCost(facts map[string]any, unitPrice float64) (float64, bool) 
 		return 0, false
 	}
 	return *input.Duration * unitPrice, true
+}
+
+// channelPriceRatioLayers merges the stored four-layer declarations with the
+// request's live user-group ratio. Older rows have no stored layer, so the
+// request ratio remains authoritative and the numeric result is unchanged.
+func channelPriceRatioLayers(pricing *model.ChannelBillingPricing, userGroupRatio float64) model.RatioLayers {
+	layers := model.RatioLayers{}
+	if pricing != nil {
+		layers = pricing.RatioLayers
+	}
+	if layers.UserGroupRatio == nil {
+		value := userGroupRatio
+		layers.UserGroupRatio = &value
+	}
+	return layers
 }

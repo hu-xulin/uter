@@ -154,8 +154,10 @@ func TestTaskBillingUsesScopedRatioComposition(t *testing.T) {
 	raw, err := os.ReadFile("../relay/relay_task.go")
 	require.NoError(t, err)
 	text := string(raw)
-	assert.Contains(t, text, "model.ComposeSaleQuotaRatio(",
-		"任务计费必须经带作用域校验的倍率组合入口")
+	assert.Contains(t, text, "model.ComposeLayeredSaleRatio(",
+		"任务计费必须经真实分层数据 + 作用域校验的倍率组合入口")
+	assert.NotContains(t, text, "model.ComposeSaleQuotaRatio(",
+		"任务计费不得绕过 RatioLayers 直接调用裸浮点组合入口")
 	assert.NotContains(t, text, "groupRatioInfo.GroupRatio * model.ResolveChannelUsageDiscountFor",
 		"禁止裸乘用户分组倍率与渠道折扣，绕过作用域声明")
 }
@@ -166,8 +168,10 @@ func TestChannelPricePathsUseScopedRatioEntry(t *testing.T) {
 	raw, err := os.ReadFile("../relay/relay_task.go")
 	require.NoError(t, err)
 	text := string(raw)
-	assert.Contains(t, text, "model.ComposeChannelPriceQuotaRatio(",
-		"渠道售价路径必须经唯一倍率入口")
+	assert.Contains(t, text, "model.ComposeLayeredChannelPriceRatio(",
+		"渠道售价路径必须经真实分层数据 + 作用域校验的唯一倍率入口")
+	assert.NotContains(t, text, "model.ComposeChannelPriceQuotaRatio(",
+		"渠道售价路径不得绕过 RatioLayers 直接传裸浮点倍率")
 	assert.NotContains(t, text, "cost * common.QuotaPerUnit * groupRatioInfo.GroupRatio",
 		"渠道售价路径不得裸乘原始分组倍率绕过作用域校验")
 	assert.NotContains(t, text, "unitPrice * count * common.QuotaPerUnit * groupRatioInfo.GroupRatio",
@@ -191,4 +195,112 @@ func TestComposeChannelPriceQuotaRatioMatrix(t *testing.T) {
 		require.Error(t, err)
 		assert.Equal(t, RatioScopeUnknown, scope.Scope, "非法值必须 fail-closed 为未知作用域")
 	}
+}
+
+func ratioLayerFloatPtr(value float64) *float64 { return &value }
+
+// TestResolveRatioLayersMatrix 覆盖字段来源 × 值形态 × fail-closed。nil 与
+// 显式 1 必须都能解析，但显式 0/负数/NaN/Inf 不能借缺省规则洗白。
+func TestResolveRatioLayersMatrix(t *testing.T) {
+	cases := []struct {
+		name    string
+		layers  RatioLayers
+		want    RatioLayerValues
+		wantErr bool
+	}{
+		{
+			name: "历史配置未声明",
+			want: RatioLayerValues{
+				UpstreamGroupRatio: 1, UserGroupRatio: 1,
+				AccountDiscountRatio: 1, UterSaleMultiplier: 1,
+			},
+		},
+		{
+			name: "四层显式声明",
+			layers: RatioLayers{
+				UpstreamGroupRatio:   ratioLayerFloatPtr(0.6),
+				UserGroupRatio:       ratioLayerFloatPtr(1.2),
+				AccountDiscountRatio: ratioLayerFloatPtr(0.8),
+				UterSaleMultiplier:   ratioLayerFloatPtr(1.1),
+			},
+			want: RatioLayerValues{
+				UpstreamGroupRatio: 0.6, UserGroupRatio: 1.2,
+				AccountDiscountRatio: 0.8, UterSaleMultiplier: 1.1,
+			},
+		},
+		{
+			name:    "上游层为零拒绝",
+			layers:  RatioLayers{UpstreamGroupRatio: ratioLayerFloatPtr(0)},
+			wantErr: true,
+		},
+		{
+			name:    "账户层为负拒绝",
+			layers:  RatioLayers{AccountDiscountRatio: ratioLayerFloatPtr(-1)},
+			wantErr: true,
+		},
+		{
+			name:    "销售层 NaN 拒绝",
+			layers:  RatioLayers{UterSaleMultiplier: ratioLayerFloatPtr(math.NaN())},
+			wantErr: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ResolveRatioLayers(tc.layers)
+			if tc.wantErr {
+				require.Error(t, err)
+				assert.ErrorIs(t, err, ErrRatioScopeInvalid)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want.UpstreamGroupRatio, got.UpstreamGroupRatio)
+			assert.Equal(t, tc.want.UserGroupRatio, got.UserGroupRatio)
+			assert.Equal(t, tc.want.AccountDiscountRatio, got.AccountDiscountRatio)
+			assert.Equal(t, tc.want.UterSaleMultiplier, got.UterSaleMultiplier)
+		})
+	}
+}
+
+// TestLayeredCompositionEquivalentAndNoDoubleApply 锁定三件事：新旧计费
+// 数值等价；旧 DiscountRatio 回填到正确层；渠道售价不重复乘已含折扣的上游层。
+func TestLayeredCompositionEquivalentAndNoDoubleApply(t *testing.T) {
+	user, discount := 1.2, 0.8
+	legacyWant, err := ComposeSaleQuotaRatio(user, discount)
+	require.NoError(t, err)
+	got, err := ComposeLayeredSaleRatio(RatioLayers{
+		UserGroupRatio:       &user,
+		AccountDiscountRatio: &discount,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, legacyWant, got)
+
+	officialDiscount := 0.6
+	official := ChannelOfficialPricing{DiscountRatio: &officialDiscount}
+	internal := ChannelInternalPricing{DiscountRatio: discount}
+	layers := NormalizePricingRatioLayers(&official, &internal)
+	require.NotNil(t, layers.UpstreamGroupRatio)
+	require.NotNil(t, layers.AccountDiscountRatio)
+	assert.Equal(t, officialDiscount, *layers.UpstreamGroupRatio)
+	assert.Equal(t, discount, *layers.AccountDiscountRatio)
+	assert.Equal(t, officialDiscount, *official.UpstreamGroupRatio)
+	assert.Equal(t, discount, *internal.AccountDiscountRatio)
+
+	backfilled, err := ComposeLayeredSaleRatio(RatioLayers{
+		UserGroupRatio:       &user,
+		AccountDiscountRatio: layers.AccountDiscountRatio,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, legacyWant, backfilled)
+
+	sale := 1.1
+	channel, scope, err := ComposeLayeredChannelPriceRatio(RatioLayers{
+		UserGroupRatio:       &user,
+		UpstreamGroupRatio:   layers.UpstreamGroupRatio,
+		AccountDiscountRatio: layers.AccountDiscountRatio,
+		UterSaleMultiplier:   &sale,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, user, channel, "渠道售价已含上游折扣，不得重复应用")
+	assert.Equal(t, RatioScopeUserGroup, scope.Scope)
+	assert.False(t, scope.Repeatable)
 }

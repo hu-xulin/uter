@@ -1,0 +1,83 @@
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import { readFileSync } from 'node:fs'
+
+import { describe, expect, it } from 'vitest'
+
+import { FILTER_ALL } from '../constants'
+import {
+  backendRatioTitle,
+  compareBackendRatios,
+  formatBackendRatio,
+  pricingComparisonKey,
+} from '../lib/backend-comparison'
+import type { PricingModel } from '../types'
+
+function source(path: string): string {
+  return readFileSync(new URL(path, import.meta.url), 'utf8')
+}
+
+describe('backend comparison is the only display source', () => {
+  it('keeps the local discount algorithm out of every production display path', () => {
+    const files = [
+      '../components/discount-tag.tsx',
+      '../index.tsx',
+      '../lib/filters.ts',
+      '../hooks/use-pricing-comparison.tsx',
+    ]
+    for (const file of files) {
+      expect(source(file), file).not.toContain('getDiscountInfo')
+    }
+    expect(source('../index.tsx')).not.toContain('usePricingComparisonShadow')
+    expect(source('../hooks/use-pricing-comparison.tsx')).toContain(
+      'getPricingComparison('
+    )
+  })
+
+  it('formats and compares ratios as decimal strings', () => {
+    expect(formatBackendRatio('1')).toBe('1.0')
+    expect(formatBackendRatio('0.7000000000000001')).toBe('0.7')
+    expect(formatBackendRatio('NaN')).toBeNull()
+    expect(backendRatioTitle('0.998')).toBe('0%')
+    expect(backendRatioTitle('1.05')).toBe('+5%')
+    expect(compareBackendRatios('0.2', '0.3')).toBeLessThan(0)
+    expect(compareBackendRatios('0.10', '0.1')).toBe(0)
+  })
+
+  it('binds the result cache to model, channel, group and price version', () => {
+    const model: PricingModel = {
+      id: 1,
+      model_name: 'example-model',
+      quota_type: 0,
+      model_ratio: 1,
+      completion_ratio: 1,
+      enable_groups: ['default'],
+      channel_ids: [7],
+      pricing_version: 'v1',
+    }
+    const key = pricingComparisonKey(model, FILTER_ALL, 7)
+    expect(key).toContain('example-model')
+    expect(pricingComparisonKey(model, FILTER_ALL, 7)).toBe(key)
+    expect(pricingComparisonKey(model, 'vip', 7)).not.toBe(key)
+    expect(pricingComparisonKey(model, FILTER_ALL, 8)).not.toBe(key)
+    expect(
+      pricingComparisonKey({ ...model, pricing_version: 'v2' }, FILTER_ALL, 7)
+    ).not.toBe(key)
+  })
+})

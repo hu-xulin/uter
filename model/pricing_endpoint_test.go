@@ -18,16 +18,20 @@ func resetPricingEndpointTestTables(t *testing.T) {
 	testdb.RequireDisposable(t, DB, LOG_DB)
 	originalMemoryCacheEnabled := common.MemoryCacheEnabled
 	common.MemoryCacheEnabled = true
-	require.NoError(t, DB.AutoMigrate(&Channel{}, &Ability{}, &Model{}, &Vendor{}))
+	require.NoError(t, DB.AutoMigrate(&Channel{}, &Ability{}, &Model{}, &Vendor{}, &ChannelModelPricing{}))
 	for _, table := range []string{"abilities", "channels", "models", "vendors"} {
 		require.NoError(t, DB.Exec("DELETE FROM "+table).Error)
 	}
+	// channel_model_pricing 有 (channel, provider, region, deployment, model) 唯一键；
+	// 重复运行时若不清理，上一轮夹具会直接让本轮插入失败。
+	require.NoError(t, DB.Where("1=1").Delete(&ChannelModelPricing{}).Error)
 	InitChannelCache()
 	InvalidatePricingCache()
 	t.Cleanup(func() {
 		for _, table := range []string{"abilities", "channels", "models", "vendors"} {
 			require.NoError(t, DB.Exec("DELETE FROM "+table).Error)
 		}
+		require.NoError(t, DB.Where("1=1").Delete(&ChannelModelPricing{}).Error)
 		InitChannelCache()
 		InvalidatePricingCache()
 		common.MemoryCacheEnabled = originalMemoryCacheEnabled

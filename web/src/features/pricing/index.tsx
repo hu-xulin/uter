@@ -35,7 +35,10 @@ import {
 } from './components'
 import { FILTER_ALL, VIEW_MODES } from './constants'
 import { useFilters } from './hooks/use-filters'
-import { usePricingComparisonShadow } from './hooks/use-pricing-comparison-shadow'
+import {
+  PricingComparisonProvider,
+  usePricingComparisonResults,
+} from './hooks/use-pricing-comparison'
 import { usePricingData } from './hooks/use-pricing-data'
 import { applyChannelView } from './lib/channel-view'
 import { sortModels } from './lib/filters'
@@ -100,31 +103,56 @@ export function Pricing() {
     clearSearch,
   } = useFilters(models || [], channelMetadata || [])
 
+  // 后端统一比较 API 用稳定渠道 ID 身份；旧链接的展示名先映射到目录 ID。
+  const selectedComparisonChannelId = useMemo(() => {
+    if (!channelFilter || channelFilter === FILTER_ALL) return undefined
+    if (/^\d+$/.test(channelFilter)) return Number(channelFilter)
+    return (channelMetadata ?? []).find(
+      (channel) => channel.name === channelFilter
+    )?.id
+  }, [channelFilter, channelMetadata])
+
   // 稳定渠道身份：目录的 channel_id/channel_ids 是权威，展示名只做标签。
   // 同名渠道因此可以各自独立筛选；旧 payload 没有 ID 时仍按名称回退。
 
   // When a channel filter is active, show that channel's configured sale
   // price and official basis instead of the cheapest price across channels.
-  // 折扣角标用渠道视图价格计算，因此排序必须在 applyChannelView 之后进行，
-  // 并传入同一份渠道官方价，保证「2 折排在 3 折前」的顺序与角标数值一致。
-  const channelView = useMemo(() => {
-    const view = applyChannelView(
-      filteredModels,
-      channelFilter,
-      officialPrices,
-      FILTER_ALL
-    )
-    return {
-      ...view,
-      models: sortModels(view.models, sortBy, view.officialPrices, FILTER_ALL),
-    }
-  }, [filteredModels, channelFilter, officialPrices, sortBy])
+  // 折扣角标和排序都消费同一份后端比较结果，因此排序在 applyChannelView 之后
+  // 进行，并带上同一个渠道 ID，保证「2 折排在 3 折前」与角标数值一致。
+  const channelView = useMemo(
+    () =>
+      applyChannelView(
+        filteredModels,
+        channelFilter,
+        officialPrices,
+        FILTER_ALL
+      ),
+    [filteredModels, channelFilter, officialPrices]
+  )
 
-  // D4 影子阶段：本地角标仍负责渲染，后端统一比较 API 的结果只做差异留痕。
-  usePricingComparisonShadow(
+  // 角标与折扣排序共用同一份后端结果；请求失败只留空缓存，不回退本地算法。
+  const comparison = usePricingComparisonResults(
     channelView.models,
-    channelView.officialPrices,
-    FILTER_ALL
+    FILTER_ALL,
+    selectedComparisonChannelId
+  )
+
+  const displayModels = useMemo(
+    () =>
+      sortModels(
+        channelView.models,
+        sortBy,
+        undefined,
+        FILTER_ALL,
+        comparison.results,
+        selectedComparisonChannelId
+      ),
+    [
+      channelView.models,
+      sortBy,
+      comparison.results,
+      selectedComparisonChannelId,
+    ]
   )
 
   const handleModelClick = useCallback((modelName: string) => {
@@ -134,11 +162,11 @@ export function Pricing() {
   const selectedModel = useMemo(
     () =>
       selectedModelName
-        ? channelView.models.find(
+        ? displayModels.find(
             (model) => model.model_name === selectedModelName
           ) || null
         : null,
-    [channelView.models, selectedModelName]
+    [displayModels, selectedModelName]
   )
 
   // 渠道筛选的可选值来自目录里每个模型实际承载的启用渠道；value 用 ID，
@@ -183,7 +211,7 @@ export function Pricing() {
   }, [clearFilters, clearSearch])
 
   const renderPricingContent = () => {
-    if (channelView.models.length === 0) {
+    if (displayModels.length === 0) {
       return (
         <EmptyState
           searchQuery={searchInput}
@@ -196,7 +224,7 @@ export function Pricing() {
     if (viewMode === VIEW_MODES.CARD) {
       return (
         <ModelCardGrid
-          models={channelView.models}
+          models={displayModels}
           onModelClick={handleModelClick}
           priceRate={priceRate}
           usdExchangeRate={usdExchangeRate}
@@ -212,7 +240,7 @@ export function Pricing() {
 
     return (
       <PricingTable
-        models={channelView.models}
+        models={displayModels}
         priceRate={priceRate}
         usdExchangeRate={usdExchangeRate}
         tokenUnit={tokenUnit}
@@ -228,85 +256,59 @@ export function Pricing() {
 
   if (isLoading) {
     return (
-      <PublicLayout showMainContainer={false}>
-        <div className='max-w-container-wide mx-auto w-full px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8'>
-          <LoadingSkeleton viewMode={viewMode} />
-        </div>
-      </PublicLayout>
+      <PricingComparisonProvider value={comparison}>
+        <PublicLayout showMainContainer={false}>
+          <div className='max-w-container-wide mx-auto w-full px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8'>
+            <LoadingSkeleton viewMode={viewMode} />
+          </div>
+        </PublicLayout>
+      </PricingComparisonProvider>
     )
   }
 
   return (
-    <PublicLayout showMainContainer={false}>
-      <div className='relative'>
-        <PageTransition
-          entrance='light'
-          className='max-w-container-wide relative mx-auto w-full px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8'
-        >
-          <header className='mx-auto mb-5 max-w-3xl pt-5 text-center sm:mb-10 sm:pt-10'>
-            <Heading variant='display' level={1}>
-              {t('Model Square')}
-            </Heading>
-            <Text as='p' variant='body' className='text-muted-foreground mt-3'>
-              {t('This site currently has {{count}} models enabled', {
-                count: models?.length || 0,
-              })}
-            </Text>
-            <Text
-              as='p'
-              variant='body-sm'
-              className='text-muted-foreground mx-auto mt-2 max-w-2xl'
-            >
-              {t(
-                'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
-              )}
-            </Text>
-            <SearchBar
-              value={searchInput}
-              onChange={setSearchInput}
-              onClear={clearSearch}
-              placeholder={t(
-                'Search model name, provider, endpoint, or tag...'
-              )}
-              className='mx-auto mt-4 max-w-2xl sm:mt-6'
-            />
-          </header>
+    <PricingComparisonProvider value={comparison}>
+      <PublicLayout showMainContainer={false}>
+        <div className='relative'>
+          <PageTransition
+            entrance='light'
+            className='max-w-container-wide relative mx-auto w-full px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8'
+          >
+            <header className='mx-auto mb-5 max-w-3xl pt-5 text-center sm:mb-10 sm:pt-10'>
+              <Heading variant='display' level={1}>
+                {t('Model Square')}
+              </Heading>
+              <Text
+                as='p'
+                variant='body'
+                className='text-muted-foreground mt-3'
+              >
+                {t('This site currently has {{count}} models enabled', {
+                  count: models?.length || 0,
+                })}
+              </Text>
+              <Text
+                as='p'
+                variant='body-sm'
+                className='text-muted-foreground mx-auto mt-2 max-w-2xl'
+              >
+                {t(
+                  'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
+                )}
+              </Text>
+              <SearchBar
+                value={searchInput}
+                onChange={setSearchInput}
+                onClear={clearSearch}
+                placeholder={t(
+                  'Search model name, provider, endpoint, or tag...'
+                )}
+                className='mx-auto mt-4 max-w-2xl sm:mt-6'
+              />
+            </header>
 
-          <div className='grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
-            <PricingSidebar
-              quotaTypeFilter={quotaTypeFilter}
-              endpointTypeFilter={endpointTypeFilter}
-              vendorFilter={vendorFilter}
-              channelFilter={channelFilter}
-              tagFilter={tagFilter}
-              onQuotaTypeChange={setQuotaTypeFilter}
-              onEndpointTypeChange={setEndpointTypeFilter}
-              onVendorChange={setVendorFilter}
-              onChannelChange={setChannelFilter}
-              onTagChange={setTagFilter}
-              vendors={vendors || []}
-              channels={availableChannels}
-              channelTypes={channelTypes}
-              channelBrandings={channelBrandings}
-              models={models || []}
-              facetModels={facetModels}
-              hasActiveFilters={hasActiveFilters}
-              onClearFilters={clearFilters}
-              className='hover-scrollbar sticky top-20 hidden max-h-[calc(100dvh-6rem)] self-start overflow-y-auto xl:block'
-            />
-
-            <main className='min-w-0 space-y-4'>
-              <PricingToolbar
-                filteredCount={filteredModels.length}
-                totalCount={models?.length}
-                sortBy={sortBy}
-                onSortChange={setSortBy}
-                tokenUnit={tokenUnit}
-                onTokenUnitChange={setTokenUnit}
-                showRechargePrice={showRechargePrice}
-                onRechargePriceChange={setShowRechargePrice}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
+            <div className='grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
+              <PricingSidebar
                 quotaTypeFilter={quotaTypeFilter}
                 endpointTypeFilter={endpointTypeFilter}
                 vendorFilter={vendorFilter}
@@ -324,43 +326,77 @@ export function Pricing() {
                 models={models || []}
                 facetModels={facetModels}
                 hasActiveFilters={hasActiveFilters}
-                activeFilterCount={activeFilterCount}
                 onClearFilters={clearFilters}
+                className='hover-scrollbar sticky top-20 hidden max-h-[calc(100dvh-6rem)] self-start overflow-y-auto xl:block'
               />
 
-              {renderPricingContent()}
-            </main>
-          </div>
+              <main className='min-w-0 space-y-4'>
+                <PricingToolbar
+                  filteredCount={filteredModels.length}
+                  totalCount={models?.length}
+                  sortBy={sortBy}
+                  onSortChange={setSortBy}
+                  tokenUnit={tokenUnit}
+                  onTokenUnitChange={setTokenUnit}
+                  showRechargePrice={showRechargePrice}
+                  onRechargePriceChange={setShowRechargePrice}
+                  viewMode={viewMode}
+                  onViewModeChange={setViewMode}
+                  quotaTypeFilter={quotaTypeFilter}
+                  endpointTypeFilter={endpointTypeFilter}
+                  vendorFilter={vendorFilter}
+                  channelFilter={channelFilter}
+                  tagFilter={tagFilter}
+                  onQuotaTypeChange={setQuotaTypeFilter}
+                  onEndpointTypeChange={setEndpointTypeFilter}
+                  onVendorChange={setVendorFilter}
+                  onChannelChange={setChannelFilter}
+                  onTagChange={setTagFilter}
+                  vendors={vendors || []}
+                  channels={availableChannels}
+                  channelTypes={channelTypes}
+                  channelBrandings={channelBrandings}
+                  models={models || []}
+                  facetModels={facetModels}
+                  hasActiveFilters={hasActiveFilters}
+                  activeFilterCount={activeFilterCount}
+                  onClearFilters={clearFilters}
+                />
 
-          {selectedModel && (
-            <Suspense fallback={null}>
-              <ModelDetailsDrawer
-                open={Boolean(selectedModel)}
-                onOpenChange={(open) => {
-                  if (!open) setSelectedModelName(null)
-                }}
-                model={selectedModel}
-                groupRatio={groupRatio || {}}
-                usableGroup={usableGroup || {}}
-                endpointMap={
-                  (endpointMap as Record<
-                    string,
-                    { path?: string; method?: string }
-                  >) || {}
-                }
-                autoGroups={autoGroups || []}
-                priceRate={priceRate ?? 1}
-                usdExchangeRate={usdExchangeRate ?? 1}
-                tokenUnit={tokenUnit}
-                showRechargePrice={showRechargePrice}
-                pricingSource={pricingSource}
-                officialPrices={channelView.officialPrices}
-                isSuperAdmin={isSuperAdmin}
-              />
-            </Suspense>
-          )}
-        </PageTransition>
-      </div>
-    </PublicLayout>
+                {renderPricingContent()}
+              </main>
+            </div>
+
+            {selectedModel && (
+              <Suspense fallback={null}>
+                <ModelDetailsDrawer
+                  open={Boolean(selectedModel)}
+                  onOpenChange={(open) => {
+                    if (!open) setSelectedModelName(null)
+                  }}
+                  model={selectedModel}
+                  groupRatio={groupRatio || {}}
+                  usableGroup={usableGroup || {}}
+                  endpointMap={
+                    (endpointMap as Record<
+                      string,
+                      { path?: string; method?: string }
+                    >) || {}
+                  }
+                  autoGroups={autoGroups || []}
+                  priceRate={priceRate ?? 1}
+                  usdExchangeRate={usdExchangeRate ?? 1}
+                  tokenUnit={tokenUnit}
+                  showRechargePrice={showRechargePrice}
+                  pricingSource={pricingSource}
+                  officialPrices={channelView.officialPrices}
+                  isSuperAdmin={isSuperAdmin}
+                />
+              </Suspense>
+            )}
+          </PageTransition>
+        </div>
+      </PublicLayout>
+    </PricingComparisonProvider>
   )
 }

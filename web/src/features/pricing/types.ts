@@ -285,7 +285,7 @@ export type PricingComparisonBasis = {
   source_versions?: Record<string, string>
 }
 
-/** 后端统一比较结果（方案 §8.1），影子阶段只记录差异、不替代本地角标。 */
+/** 后端统一比较结果（方案 §8.1），是定价页角标与折扣排序的唯一真源。 */
 export type PricingComparisonResult = {
   model: string
   channel_id?: number
@@ -299,6 +299,12 @@ export type PricingComparisonResult = {
   freshness_status: string
   pricing_version?: string
 }
+
+/** 按「模型 + 渠道 + 分组 + 价格版本」索引的后端统一比较结果缓存。 */
+export type PricingComparisonResults = Record<
+  string,
+  PricingComparisonResult | undefined
+>
 
 export type PricingData = {
   success: boolean

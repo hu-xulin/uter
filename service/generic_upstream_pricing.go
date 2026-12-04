@@ -1105,6 +1105,13 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		return 0, nil, ErrPricingSyncInProgress
 	}
 	defer release()
+	// Capture the durable active version BEFORE any network fetch. A slow task
+	// that returns after a newer sync committed must fail its CAS instead of
+	// overwriting that newer price batch.
+	baseVersion, err := CaptureUterRoutePricingBase(channel.Id)
+	if err != nil {
+		return 0, nil, err
+	}
 	// Every Uter-owned channel other than Uter.api (dispatched above) prices
 	// through Uter Route's own catalogue: Uter.ai relays and white-labelled
 	// Uter Route channels alike. The generic New API document has no
@@ -1153,10 +1160,10 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		if len(verified) == 0 && len(records) > 0 {
 			return 0, models, errors.New("all Uter Route price records failed second verification; nothing written")
 		}
-		written, err := model.UpsertChannelOfficialPricing(verified)
-		if err != nil {
-			return written, models, err
+		if err := CommitUterRoutePricingVersion(channel.Id, snapshot, verified, baseVersion); err != nil {
+			return 0, models, err
 		}
+		written := len(verified)
 		pruneHiddenUterRouteModels(channel, snapshot.ExcludedModels)
 		// Remove rows an earlier generic sync left behind for this channel:
 		// they duplicate every model in the fetched-price table with the
@@ -1249,11 +1256,20 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 	if len(verified) == 0 && len(records) > 0 {
 		return 0, models, errors.New("all generic price records failed second verification; nothing written")
 	}
-	written, err := model.UpsertChannelOfficialPricing(verified)
+	// The procurement contract is derived from the same verified snapshot and
+	// must enter the atomic version commit with the price rows, not after it.
+	attachGenericGroupPurchaseCost(channel.Id, GetGenericUpstreamBillingGroup(channel.Id), entries, verified, channel.GetModelMapping(), 1)
+	written, err := CommitAutomaticPricingVersion(
+		channel.Id,
+		"generic-upstream",
+		"",
+		baseVersion,
+		verified,
+		models,
+	)
 	if err != nil {
 		return written, models, err
 	}
-	applyGenericGroupPurchaseCost(channel.Id, entries, verified, channel.GetModelMapping(), 1)
 	// Model existence and price availability are separate: a callable model
 	// without a public price stays in the catalogue and must not be disabled
 	// just because it produced no price record.
@@ -1554,23 +1570,30 @@ func setSyncState(optionKey string, channelID int, at int64) {
 	}
 }
 
-// applyGenericGroupPurchaseCost freezes the provider's group multiplier into a
-// per-model expression purchase contract. It is opt-in: without a selected
-// group the channel keeps no procurement cost and profit stays pending.
+// attachGenericGroupPurchaseCost freezes the provider's group multiplier into a
+// per-model expression purchase contract BEFORE the versioned commit. The
+// contract travels with the record so the price row, release ledger, ACTIVE
+// version and procurement cost are written in one atomic transaction; a
+// post-commit writer could leave a published price with no matching cost.
 //
-// Records are keyed by the name the channel serves (the identity relay bills
-// against), while the catalogue is keyed by the upstream name. modelMapping
-// resolves that gap, and fxFactor is 1 for ordinary New API channels and the
-// credit-to-real-USD factor for Uter.api. Scaling the catalogue expression
-// before applying the group multiplier keeps the multiplier itself exact.
-func applyGenericGroupPurchaseCost(
+// The function is opt-in: without a selected group the channel keeps no
+// procurement cost and profit stays pending. Records are keyed by the name the
+// channel serves (the identity relay bills against), while the catalogue is
+// keyed by the upstream name. modelMapping resolves that gap, and fxFactor is 1
+// for ordinary New API channels and the credit-to-real-USD factor for Uter.api.
+func attachGenericGroupPurchaseCost(
 	channelID int,
+	group string,
 	payload *GenericPricingPayload,
 	records []model.ChannelOfficialPricingRecord,
 	modelMapping string,
 	fxFactor float64,
 ) {
-	group := GetGenericUpstreamBillingGroup(channelID)
+	// The group is passed by the caller that already resolved it from the
+	// authoritative option/slot. Reading the in-memory option here would fail
+	// for Uter.api: its group option is committed together with the price rows
+	// and only published to memory after the transaction.
+	group = strings.TrimSpace(group)
 	if group == "" || payload == nil {
 		return
 	}
@@ -1589,7 +1612,8 @@ func applyGenericGroupPurchaseCost(
 		byName[strings.TrimSpace(entry.ModelName)] = entry
 	}
 	updatedAt := time.Now().Unix()
-	for _, record := range records {
+	for i := range records {
+		record := &records[i]
 		source := fmt.Sprintf("%s#group=%s", genericPricingRecordSource(record.Provider), group)
 		upstreamName := record.ModelName
 		if len(mapping) > 0 {
@@ -1624,13 +1648,20 @@ func applyGenericGroupPurchaseCost(
 			Source:    source,
 			UpdatedAt: updatedAt,
 		}
-		identity := model.ChannelPricingIdentity{
-			ChannelId: channelID, Provider: record.Provider, Region: record.Region,
-			DeploymentId: record.DeploymentId, ModelName: record.ModelName,
+		if err := model.GuardPriceWriteBySource("purchase_pricing", source, model.ChannelPricingOwnerOperator); err != nil {
+			common.SysError(common.LogText("generic group purchase cost rejected: channel_id=%d model=%s, error=%v", channelID, record.ModelName, err))
+			continue
 		}
-		if err := model.SetChannelPurchaseCostFor(identity, cost); err != nil {
-			common.SysError(common.LogText("generic group purchase cost failed: channel_id=%d model=%s, error=%v", channelID, record.ModelName, err))
+		if err := model.ValidateChannelPurchaseCost(&cost); err != nil {
+			common.SysError(common.LogText("generic group purchase cost invalid: channel_id=%d model=%s, error=%v", channelID, record.ModelName, err))
+			continue
 		}
+		encoded, err := common.Marshal(cost)
+		if err != nil {
+			common.SysError(common.LogText("generic group purchase cost encode failed: channel_id=%d model=%s, error=%v", channelID, record.ModelName, err))
+			continue
+		}
+		record.PurchasePricing = string(encoded)
 	}
 }
 

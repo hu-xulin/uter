@@ -50,7 +50,12 @@ func setupModelListControllerTestDB(t *testing.T) *gorm.DB {
 	model.DB = db
 	model.LOG_DB = db
 
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Channel{}, &model.Ability{}, &model.Model{}, &model.Vendor{}, &model.SystemTaskLock{}, &model.ChannelSyncState{}))
+	// 自动价格同步现在通过 ActivatePricingVersion 写发布账本；共享夹具必须
+	// 建 pricing_release，否则同步在提交阶段整笔回滚，看起来像“没有写价格”。
+	require.NoError(t, db.AutoMigrate(
+		&model.User{}, &model.Channel{}, &model.Ability{}, &model.Model{}, &model.Vendor{},
+		&model.SystemTaskLock{}, &model.ChannelSyncState{}, &model.Option{}, &model.PricingRelease{},
+	))
 
 	t.Cleanup(func() {
 		sqlDB, err := db.DB()
@@ -286,17 +291,22 @@ func TestGetUserChannelsListsEnabledChannelsAndFiltersModels(t *testing.T) {
 func TestGetUserModelsExpandsAutoGroupsInConfiguredOrder(t *testing.T) {
 	originalAutoGroups := setting.AutoGroups2JsonString()
 	originalUsableGroups := setting.UserUsableGroups2JSONString()
+	originalRatios := ratio_setting.GroupRatio2JSONString()
 	originalSpecialGroups := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup.ReadAll()
 	t.Cleanup(func() {
 		require.NoError(t, setting.UpdateAutoGroupsByJsonString(originalAutoGroups))
 		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(originalUsableGroups))
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(originalRatios))
 		specialGroups := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup
 		specialGroups.Clear()
 		specialGroups.AddAll(originalSpecialGroups)
 	})
 
 	require.NoError(t, setting.UpdateAutoGroupsByJsonString(`["vip","default","unavailable"]`))
-	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"自动分组","default":"默认分组","unavailable":"不可用分组"}`))
+	// vip 必须同时是可用户选分组且有倍率配置，否则 GetUserAutoGroup 会按权限
+	// 过滤掉它；过去该用例依赖其它测试泄漏的全局状态，单独运行必然失败。
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"自动分组","vip":"VIP 分组","default":"默认分组","unavailable":"不可用分组"}`))
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"vip":1,"unavailable":1}`))
 	specialGroups := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup
 	specialGroups.Clear()
 	specialGroups.Set("default", map[string]string{

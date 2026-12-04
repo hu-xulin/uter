@@ -38,7 +38,7 @@ export type GetPricingComparisonParams = {
   at?: Date
 }
 
-/** 后端唯一比较结果；影子阶段前端仍用本地算法渲染，只消费此结果做比对。 */
+/** 后端唯一比较结果；定价页角标与折扣排序均以此为准。 */
 export async function getPricingComparison(
   params: GetPricingComparisonParams
 ): Promise<PricingComparisonResult> {

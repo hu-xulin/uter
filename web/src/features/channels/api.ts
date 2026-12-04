@@ -1390,6 +1390,11 @@ export type ChannelBatchPricingConfig = {
   dimensions: string[]
   /** §6.4 逐维度倍率：未声明的维度沿用 value。 */
   dimension_values: Record<string, number>
+  /** §4.3 四层倍率声明；缺省表示历史配置，后端按 1 处理。 */
+  upstream_group_ratio?: number
+  user_group_ratio?: number
+  account_discount_ratio?: number
+  uter_sale_multiplier?: number
   tier_rules_text: string
   overwrite_manual: boolean
   min_margin_percent: string

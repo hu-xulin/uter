@@ -208,8 +208,12 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 		Period: strings.TrimSpace(req.Period), Currency: currency, FXRate: fxRate,
 		FXSource: fxSource, FXVersion: fxVersion,
 		OriginalTotal: originalTotal, TotalUpstreamUSD: totalUpstream,
-		TotalUterUSD: totalUter,
-		Source:       strings.TrimSpace(req.Source), Note: strings.TrimSpace(req.Note),
+		TotalUterUSD:               totalUter,
+		SupplierAccount:            strings.TrimSpace(req.SupplierAccount),
+		InvoiceNumber:              strings.TrimSpace(req.InvoiceNumber),
+		CostVerificationAuthorized: req.CostVerificationAuthorized,
+		BalanceDeltaUSD:            req.BalanceDeltaUSD,
+		Source:                     strings.TrimSpace(req.Source), Note: strings.TrimSpace(req.Note),
 		Matched: counts[UpstreamSampleMatched], Mismatched: counts[UpstreamSampleMismatched],
 		Unmatched:   counts[UpstreamSampleNoPrice] + counts[UpstreamSampleNoRequest] + counts[UpstreamSampleNoCost],
 		Unsupported: counts[UpstreamSampleUnsupported],
@@ -268,6 +272,113 @@ func verifyImportedInvoiceCost(
 		BillUsage:          decimal.NewFromFloat(billUsage).String(),
 		Tolerance:          decimal.NewFromFloat(0.05),
 	})
+}
+
+// supplierInvoiceEvidenceForRequest 返回同一 request id 命中的、已通过逐维
+// 对账的供应商账单行及其发票头。只有 MATCHED 行才算真实账单证据；金额相等
+// 但 request id 不一致、或状态为 MISMATCHED 的行一律 fail-closed。
+func supplierInvoiceEvidenceForRequest(channelID int, requestID string) (UpstreamInvoiceRow, model.UpstreamBillingInvoice, bool) {
+	if model.DB == nil || channelID <= 0 || strings.TrimSpace(requestID) == "" {
+		return UpstreamInvoiceRow{}, model.UpstreamBillingInvoice{}, false
+	}
+	invoices, err := model.ListUpstreamBillingInvoices(channelID, 100)
+	if err != nil {
+		return UpstreamInvoiceRow{}, model.UpstreamBillingInvoice{}, false
+	}
+	for _, invoice := range invoices {
+		for _, row := range rowsFromStoredInvoice(&invoice) {
+			if row.RequestId == requestID && row.Status == UpstreamSampleMatched {
+				return row, invoice, true
+			}
+		}
+	}
+	return UpstreamInvoiceRow{}, model.UpstreamBillingInvoice{}, false
+}
+
+// costVerificationFromMonitorEvidence 把监测同一请求已冻结的成本行、发票行和
+// 操作员授权的余额变化交给 §4.6 引擎。余额证据来自发票头里持久化的真实账户
+// 数据；缺失时引擎返回 BLOCKED，绝不用账单金额冒充余额变化。
+func costVerificationFromMonitorEvidence(
+	requestID string,
+	snapshot *model.BillingPriceSnapshot,
+	costRows []model.BillingCostBreakdown,
+	invoiceRow UpstreamInvoiceRow,
+	invoice model.UpstreamBillingInvoice,
+) CostVerificationResult {
+	engine := ChannelCostVerificationEngine{}
+	hasAuthority := invoice.CostVerificationAuthorized &&
+		strings.TrimSpace(invoice.SupplierAccount) != "" &&
+		strings.TrimSpace(invoice.Source) != "" &&
+		invoice.BalanceDeltaUSD > 0 &&
+		!math.IsNaN(invoice.BalanceDeltaUSD) && !math.IsInf(invoice.BalanceDeltaUSD, 0)
+	if snapshot == nil {
+		return engine.Verify(CostVerificationInput{HasAuthority: hasAuthority})
+	}
+
+	theoretical := decimal.Zero
+	usable := true
+	for _, row := range costRows {
+		if strings.TrimSpace(row.RequestId) != "" && row.RequestId != requestID {
+			continue
+		}
+		if !row.Verified || strings.TrimSpace(row.Issue) != "" {
+			usable = false
+			break
+		}
+		amount := row.AmountUSD.Decimal()
+		if amount.LessThanOrEqual(decimal.Zero) {
+			usable = false
+			break
+		}
+		theoretical = theoretical.Add(amount)
+	}
+	if !usable || theoretical.LessThanOrEqual(decimal.Zero) {
+		theoretical = decimal.Zero
+	}
+
+	semantic, _ := model.GetUsageSemanticByRequest(requestID)
+	return engine.Verify(CostVerificationInput{
+		HasAuthority:       hasAuthority,
+		TheoreticalCostUSD: theoretical.String(),
+		BillAmountUSD:      decimal.NewFromFloat(invoiceRow.UpstreamCostUSD).String(),
+		BalanceDeltaUSD:    decimal.NewFromFloat(invoice.BalanceDeltaUSD).String(),
+		SystemUsage:        decimal.NewFromFloat(normalizedUsageTotalFromBreakdown(snapshot.UsageBreakdown, semantic)).String(),
+		BillUsage:          decimal.NewFromFloat(normalizedUsageTotalFromSample(invoiceRow.UpstreamBillingSample, semantic)).String(),
+		Tolerance:          decimal.NewFromFloat(0.05),
+	})
+}
+
+// normalizedUsageTotalFromBreakdown 按冻结 usage 的语义归一化输入维度：
+// Claude 语义的 prompt 是 base，需要显式加缓存维度；其他语义的 prompt 已含
+// 缓存，再加一次会凭空膨胀用量。未知语义按较保守的 base-only 口径处理。
+func normalizedUsageTotalFromBreakdown(raw string, semantic string) float64 {
+	usage := map[string]any{}
+	if common.UnmarshalJsonStr(raw, &usage) != nil || len(usage) == 0 {
+		return 0
+	}
+	prompt, _ := usageAmount(usage, "prompt_tokens", "input_tokens", "text_input_tokens")
+	completion, _ := usageAmount(usage, "completion_tokens", "output_tokens", "text_output_tokens")
+	total := prompt + completion
+	if semantic == model.UsageSemanticAnthropic {
+		cacheRead, _ := usageAmount(usage, "cache_read_tokens", "cache_read_input_tokens")
+		cacheCreation, _ := usageAmount(usage, "cache_creation_tokens", "cache_creation_input_tokens")
+		total += cacheRead + cacheCreation
+	}
+	if seconds, ok := usageAmount(usage, "duration", "duration_seconds", "seconds"); ok {
+		total += seconds
+	}
+	if images, ok := usageAmount(usage, "image_count"); ok {
+		total += images
+	}
+	return total
+}
+
+func normalizedUsageTotalFromSample(sample UpstreamBillingSample, semantic string) float64 {
+	total := sample.InputTokens + sample.OutputTokens
+	if semantic == model.UsageSemanticAnthropic {
+		total += sample.CacheReadTokens + sample.CacheCreationTokens
+	}
+	return total + sample.DurationSeconds + float64(sample.ImageCount)
 }
 
 // invoiceSystemUsageFromSnapshots 从 Uter 自己冻结的结算凭证读取用量，

@@ -285,6 +285,9 @@ func TestImportUpstreamBillingInvoiceRunsCostVerification(t *testing.T) {
 			})
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantOutcome, result.CostVerification.Outcome)
+			assert.Equal(t, tc.authorized, result.Invoice.CostVerificationAuthorized)
+			assert.Equal(t, tc.balanceUSD, result.Invoice.BalanceDeltaUSD)
+			assert.Equal(t, "acct-real", result.Invoice.SupplierAccount)
 			if tc.wantOutcome == CostVerificationVerified {
 				assert.True(t, result.CostVerification.IsVerified())
 				assert.True(t, result.CostVerification.TheoreticalVsBill)

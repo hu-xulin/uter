@@ -50,17 +50,23 @@ type UpstreamBillingInvoice struct {
 	FXVersion string `gorm:"size:64"`
 	// OriginalTotal keeps the supplier's own amount so the conversion can be
 	// re-audited.
-	OriginalTotal    float64
-	Source           string `gorm:"size:255"`
-	Note             string `gorm:"size:255"`
-	TotalUpstreamUSD float64
-	TotalUterUSD     float64
-	Matched          int
-	Mismatched       int
-	Unmatched        int
-	Unsupported      int
-	Rows             string `gorm:"type:text"`
-	CreatedAt        int64  `gorm:"index"`
+	OriginalTotal   float64
+	SupplierAccount string `gorm:"size:128"`
+	InvoiceNumber   string `gorm:"size:128"`
+	Source          string `gorm:"size:255"`
+	Note            string `gorm:"size:255"`
+	// 成本验证证据：只有操作员取得真实账户授权并录入余额变化时才有值。
+	// 它们不参与发票身份指纹，但监测链必须能读回，才能把 BLOCKED 与VERIFIED 区分开。
+	CostVerificationAuthorized bool
+	BalanceDeltaUSD            float64
+	TotalUpstreamUSD           float64
+	TotalUterUSD               float64
+	Matched                    int
+	Mismatched                 int
+	Unmatched                  int
+	Unsupported                int
+	Rows                       string `gorm:"type:text"`
+	CreatedAt                  int64  `gorm:"index"`
 }
 
 func (UpstreamBillingInvoice) TableName() string { return "upstream_billing_invoices" }

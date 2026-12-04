@@ -28,8 +28,14 @@ import {
 } from '@/stores/system-config-store'
 
 import { ModelCard } from '../components/model-card'
+import { FILTER_ALL } from '../constants'
+import {
+  PricingComparisonProvider,
+  type PricingComparisonState,
+} from '../hooks/use-pricing-comparison'
+import { pricingComparisonKey } from '../lib/backend-comparison'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
-import type { PricingModel } from '../types'
+import type { PricingComparisonResult, PricingModel } from '../types'
 
 vi.mock('@/hooks/use-admin', () => ({ useIsSuperAdmin: () => false }))
 
@@ -57,22 +63,36 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderCard(model: PricingModel, official: Record<string, number>) {
+function renderCard(
+  model: PricingModel,
+  official: Record<string, number>,
+  comparison?: PricingComparisonResult
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
+  const comparisonState: PricingComparisonState = {
+    results: comparison
+      ? { [pricingComparisonKey(model, FILTER_ALL)]: comparison }
+      : {},
+    loading: false,
+    failed: !comparison,
+    group: FILTER_ALL,
+  }
   return render(
     <QueryClientProvider client={queryClient}>
-      <ModelCard
-        model={model}
-        onClick={() => {}}
-        priceRate={1}
-        usdExchangeRate={1}
-        tokenUnit='M'
-        selectedGroup='all'
-        pricingSource='models.dev'
-        officialPrices={{ [model.model_name]: official }}
-      />
+      <PricingComparisonProvider value={comparisonState}>
+        <ModelCard
+          model={model}
+          onClick={() => {}}
+          priceRate={1}
+          usdExchangeRate={1}
+          tokenUnit='M'
+          selectedGroup='all'
+          pricingSource='models.dev'
+          officialPrices={{ [model.model_name]: official }}
+        />
+      </PricingComparisonProvider>
     </QueryClientProvider>
   )
 }
@@ -535,7 +555,18 @@ describe('按张图片模型 schema 缺失时的卡片展示', () => {
   })
 
   it('shows an x0.8 discount badge from the same per-image source', () => {
-    renderCard(wanx, { official_price_per_image: 0.023952095808383235 })
+    const comparison: PricingComparisonResult = {
+      model: wanx.model_name,
+      dimensions: {},
+      badge: { visible: true, ratio: '0.8', basis: 'PER_IMAGE' },
+      verification_status: 'VERIFIED',
+      freshness_status: 'CURRENT_VERIFIED',
+    }
+    renderCard(
+      wanx,
+      { official_price_per_image: 0.023952095808383235 },
+      comparison
+    )
     expect(screen.getByText('x0.8')).toBeTruthy()
   })
 })

@@ -351,6 +351,9 @@ type BatchPricingOptions struct {
 	BasePriceKind string
 	Mode          string
 	Value         float64
+	// RatioLayers 是方案 §4.3 四层倍率的已解析声明。它不替代 Value 参与金额
+	// 计算，而是让自动同步和审计能证明每一层来自哪个字段、没有跨层复用。
+	RatioLayers model.RatioLayers
 	// DimensionValues 是方案 §6.4 要求的逐维度倍率覆盖。缺省时该维度沿用
 	// Value；显式声明的维度使用自己的倍率，禁止把 Input 倍率套用到
 	// Output/Cache。历史配置没有该字段，行为与改动前完全一致。
@@ -2315,19 +2318,52 @@ type channelManualBatchPricingConfig struct {
 	FilterModes       string   `json:"filter_modes"`
 	Dimensions        []string `json:"dimensions"`
 	// DimensionValues 是方案 §6.4 的逐维度倍率声明；缺省时各维度沿用 Value。
-	DimensionValues  map[string]float64 `json:"dimension_values,omitempty"`
-	TierRulesText    string             `json:"tier_rules_text"`
-	OverwriteManual  bool               `json:"overwrite_manual"`
-	MinMarginPercent any                `json:"min_margin_percent"`
-	ProtectionMode   string             `json:"protection_mode"`
-	ApprovalNote     string             `json:"approval_note"`
+	DimensionValues map[string]float64 `json:"dimension_values,omitempty"`
+	// 方案 §4.3 四层倍率声明。历史配置无这些键时按 1 处理；显式非法值拒绝，
+	// 不能因为 omitempty 或默认值被洗成合法倍率。
+	UpstreamGroupRatio   *float64 `json:"upstream_group_ratio,omitempty"`
+	UserGroupRatio       *float64 `json:"user_group_ratio,omitempty"`
+	AccountDiscountRatio *float64 `json:"account_discount_ratio,omitempty"`
+	UterSaleMultiplier   *float64 `json:"uter_sale_multiplier,omitempty"`
+	TierRulesText        string   `json:"tier_rules_text"`
+	OverwriteManual      bool     `json:"overwrite_manual"`
+	MinMarginPercent     any      `json:"min_margin_percent"`
+	ProtectionMode       string   `json:"protection_mode"`
+	ApprovalNote         string   `json:"approval_note"`
 }
 
 type channelManualBatchPricingRule struct {
-	basis string
-	mode  string
-	value float64
-	valid bool
+	basis       string
+	mode        string
+	value       float64
+	valid       bool
+	ratioLayers model.RatioLayers
+}
+
+// ratioLayers returns the operator's explicit §4.3 declarations. A missing key
+// stays nil so the model layer can distinguish "not configured" from an
+// explicit 1; legacy configs therefore keep exactly the old numeric behavior.
+func (c channelManualBatchPricingConfig) ratioLayers() model.RatioLayers {
+	return model.RatioLayers{
+		UpstreamGroupRatio:   c.UpstreamGroupRatio,
+		UserGroupRatio:       c.UserGroupRatio,
+		AccountDiscountRatio: c.AccountDiscountRatio,
+		UterSaleMultiplier:   c.UterSaleMultiplier,
+	}
+}
+
+// resolvedSaleMultiplier mirrors the batch rule's effective sale multiplier
+// into the declaration set without changing the amount the engine applies.
+// Add/fixed/discount_plus/none are not pure multipliers and stay at 1.
+func resolvedSaleMultiplier(mode string, value float64) float64 {
+	switch mode {
+	case BatchPricingModeDiscount, BatchPricingModeMultiply:
+		return value
+	case BatchPricingModeMarkup:
+		return 1 + value
+	default:
+		return 1
+	}
 }
 
 func loadChannelManualBatchPricingConfig(channelID int) (channelManualBatchPricingConfig, bool) {
@@ -2430,6 +2466,15 @@ func normalizeManualBatchPricingRule(config channelManualBatchPricingConfig) cha
 	if mode == BatchPricingModeDiscountPlus && basis == BatchPricingBasisCurrent {
 		rule.valid = false
 	}
+	layers := config.ratioLayers()
+	if layers.UterSaleMultiplier == nil {
+		resolved := resolvedSaleMultiplier(mode, value)
+		layers.UterSaleMultiplier = &resolved
+	}
+	if _, err := model.ResolveRatioLayers(layers); err != nil {
+		rule.valid = false
+	}
+	rule.ratioLayers = layers
 	return rule
 }
 
@@ -2489,6 +2534,7 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 		BasePriceKind:   strings.TrimSpace(config.BasePriceKind),
 		Mode:            rule.mode,
 		Value:           rule.value,
+		RatioLayers:     rule.ratioLayers,
 		DimensionValues: copyDimensionValues(config.DimensionValues),
 		Providers:       splitManualBatchPricingList(config.FilterProviders),
 		Regions:         splitManualBatchPricingList(config.FilterRegions),

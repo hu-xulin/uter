@@ -45,6 +45,18 @@ func TestChannelPublishLockIsExclusive(t *testing.T) {
 	assert.False(t, ok, "invalid channel id must never acquire a lock")
 }
 
+func clearPublishIdempotencyTestKey(key string) {
+	channelPublishIdempotencyMu.Lock()
+	defer channelPublishIdempotencyMu.Unlock()
+	if _, exists := channelPublishIdempotency.Load(key); !exists {
+		return
+	}
+	channelPublishIdempotency.Delete(key)
+	if channelPublishIdempotencyCount > 0 {
+		channelPublishIdempotencyCount--
+	}
+}
+
 // TestChannelPublishIdempotency 覆盖幂等键的组成、空键跳过与结果回读。
 func TestChannelPublishIdempotency(t *testing.T) {
 	assert.Empty(t, PublishIdempotencyKey(7, ""))
@@ -52,6 +64,8 @@ func TestChannelPublishIdempotency(t *testing.T) {
 	assert.Empty(t, PublishIdempotencyKey(7, "   "))
 	key := PublishIdempotencyKey(7, " final-save-1 ")
 	assert.Equal(t, "7:final-save-1", key)
+	clearPublishIdempotencyTestKey(key)
+	t.Cleanup(func() { clearPublishIdempotencyTestKey(key) })
 
 	_, ok := GetPublishIdempotencyResult(key)
 	assert.False(t, ok)

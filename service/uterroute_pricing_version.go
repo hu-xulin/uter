@@ -186,6 +186,45 @@ func requiredPricingVersionChecks() []string {
 	return strings.Split(pricingVersionRequiredKeys, ",")
 }
 
+// pricingVersionRowEvidence distinguishes a usable price contract from an
+// official absolute tier. Upstream expressions and ratio-only references are
+// legitimate quote contracts but must never be promoted into Tiers; requiring
+// Tiers on every row would reject those rows and violate the four-class price
+// rule. Review-only rows are parked for an operator: they may defer the
+// upstream/channel quote, but sale_price still refuses to make them billable.
+type pricingVersionRowEvidence struct {
+	official     bool
+	upstream     bool
+	channel      bool
+	saleContract bool
+}
+
+func pricingVersionRowContract(view model.ChannelOfficialPricing, internalRaw string) pricingVersionRowEvidence {
+	hasOfficialTier := len(view.Tiers) > 0
+	hasRatioBasis := view.RatioBasis != nil
+	hasExecutableExpr := strings.TrimSpace(view.BillingExpr) != "" &&
+		view.ExpressionStatus == UpstreamExpressionExecutable
+	hasChannelQuote := view.ChannelPrice != nil ||
+		len(view.ChannelPriceTiers) > 0 || view.DiscountRatio != nil
+
+	saleContractOK := false
+	if strings.TrimSpace(internalRaw) != "" {
+		var internal model.ChannelInternalPricing
+		if common.UnmarshalJsonStr(internalRaw, &internal) == nil {
+			if _, err := model.NormalizeChannelInternalPricing(&internal); err == nil {
+				saleContractOK = true
+			}
+		}
+	}
+
+	return pricingVersionRowEvidence{
+		official:     hasOfficialTier || hasRatioBasis || hasExecutableExpr || hasChannelQuote,
+		upstream:     hasChannelQuote || hasRatioBasis || hasExecutableExpr || saleContractOK || view.NeedsReview,
+		channel:      hasChannelQuote || hasExecutableExpr || saleContractOK || view.NeedsReview,
+		saleContract: saleContractOK,
+	}
+}
+
 // candidateVersionID derives a deterministic version from the prepared rows.
 func candidateVersionID(records []model.ChannelOfficialPricingRecord) string {
 	parts := make([]string, 0, len(records))
@@ -193,6 +232,7 @@ func candidateVersionID(records []model.ChannelOfficialPricingRecord) string {
 		parts = append(parts, strings.Join([]string{
 			record.Provider, record.ModelProvider, record.ModelName,
 			record.Currency, record.NormalizedPricing, record.InternalPricing,
+			record.PurchasePricing,
 		}, "|"))
 	}
 	sort.Strings(parts)

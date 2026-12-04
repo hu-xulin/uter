@@ -116,6 +116,8 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		UpstreamPrompt:   upstreamPrompt,
 		UpstreamComplete: upstreamComplete,
 		Notes:            "Uter deduction not verified: no probe token configured (static upstream usage check only)",
+		// 默认 BLOCKED：没有真实账单与余额授权时，成本验证不能是空对象。
+		CostVerification: (ChannelCostVerificationEngine{}).Verify(CostVerificationInput{}),
 	}
 	var (
 		snapshot       *model.BillingPriceSnapshot
@@ -180,7 +182,15 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		if invoiceChannelID <= 0 {
 			invoiceChannelID = cfg.ChannelID
 		}
-		invoiceMatched, invoiceID = supplierInvoiceReconciledForRequest(invoiceChannelID, requestID)
+		invoiceRow, invoice, matched := supplierInvoiceEvidenceForRequest(invoiceChannelID, requestID)
+		invoiceMatched = matched
+		if matched {
+			invoiceID = invoice.Id
+			// 同一 request id 的真实发票行 → §4.6 三对账关系进入监测报告。
+			recon.CostVerification = costVerificationFromMonitorEvidence(
+				requestID, snapshot, costRows, invoiceRow, invoice,
+			)
+		}
 	}
 	// A pending / failed snapshot did not settle a real charge. Comparing it
 	// would turn a non-event into a false MATCH.
@@ -597,19 +607,9 @@ func buildBillingVerificationChain(
 // supplierInvoiceReconciledForRequest looks up an imported supplier invoice row
 // tied to the SAME request id. A MISMATCHED / UNVERIFIED row is not evidence.
 func supplierInvoiceReconciledForRequest(channelID int, requestID string) (bool, int64) {
-	if model.DB == nil || channelID <= 0 || strings.TrimSpace(requestID) == "" {
+	_, invoice, matched := supplierInvoiceEvidenceForRequest(channelID, requestID)
+	if !matched {
 		return false, 0
 	}
-	invoices, err := model.ListUpstreamBillingInvoices(channelID, 100)
-	if err != nil {
-		return false, 0
-	}
-	for _, invoice := range invoices {
-		for _, row := range rowsFromStoredInvoice(&invoice) {
-			if row.RequestId == requestID && row.Status == UpstreamSampleMatched {
-				return true, invoice.Id
-			}
-		}
-	}
-	return false, 0
+	return true, invoice.Id
 }

@@ -81,7 +81,24 @@ func reapplyBailianCatalogPricing(channel *model.Channel) {
 	}
 	catalog.ChannelID = channel.Id
 	augmentBailianCatalogWithStoredModels(catalog, channel.Id)
-	if _, err := model.UpsertChannelOfficialPricing(BailianPricingRecords(catalog, channel.GetModels())); err != nil {
+	records := BailianPricingRecords(catalog, channel.GetModels())
+	if len(records) == 0 {
+		return
+	}
+	baseVersion, err := CaptureUterRoutePricingBase(channel.Id)
+	if err != nil {
+		common.SysError(common.LogText("bailian catalog reapply base capture failed for channel %d: %s", channel.Id, err.Error()))
+		return
+	}
+	identityModels := BailianSeenChannelModels(catalog, channel.GetModels())
+	if _, err := CommitAutomaticPricingVersion(
+		channel.Id,
+		"bailian-catalog-reapply",
+		automaticPricingVersionLabel("bailian-catalog", catalog.FetchedAt),
+		baseVersion,
+		records,
+		identityModels,
+	); err != nil {
 		common.SysError(common.LogText("bailian catalog reapply failed for channel %d: %s", channel.Id, err.Error()))
 	}
 }
@@ -247,6 +264,13 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
 			states.Channels[channelKey] = state
 		}
+		// Capture before the upstream fetch so a stale task cannot publish
+		// against a newer active version when it finally commits.
+		baseVersion, baseErr := CaptureUterRoutePricingBase(channel.Id)
+		if baseErr != nil {
+			fail(baseErr)
+			continue
+		}
 		if item.officialDue || item.channelDue {
 			key, _, apiErr := channel.GetNextEnabledKey()
 			if apiErr != nil {
@@ -305,7 +329,18 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				fail(fmt.Errorf("all %d Bailian price records failed second verification; nothing written", len(records)))
 				continue
 			}
-			written, recordErr := model.UpsertChannelOfficialPricing(verified)
+			identityModels := seenModels
+			if len(identityModels) == 0 {
+				identityModels = channel.GetModels()
+			}
+			written, recordErr := CommitAutomaticPricingVersion(
+				channel.Id,
+				"bailian-upstream",
+				automaticPricingVersionLabel("bailian-upstream", catalog.FetchedAt),
+				baseVersion,
+				verified,
+				identityModels,
+			)
 			if recordErr != nil {
 				fail(recordErr)
 				continue

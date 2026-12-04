@@ -164,3 +164,136 @@ func isFinitePositiveRatio(value float64) bool {
 	}
 	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
+
+// RatioLayers 是 §4.3 四层倍率的真实数据契约。指针 nil 表示该层未声明，
+// 计算时按 1 处理；显式 0/负数/NaN/Inf 一律 fail-closed，不能借缺省值洗白。
+//
+// 这四层不得互相晋升：upstream_group_ratio / account_discount_ratio 属于
+// 上游层；user_group_ratio / uter_sale_multiplier 属于销售层。进入计费时
+// 只能走 ComposeLayeredSaleRatio 或 ComposeLayeredChannelPriceRatio。
+type RatioLayers struct {
+	UpstreamGroupRatio   *float64 `json:"upstream_group_ratio,omitempty"`
+	UserGroupRatio       *float64 `json:"user_group_ratio,omitempty"`
+	AccountDiscountRatio *float64 `json:"account_discount_ratio,omitempty"`
+	UterSaleMultiplier   *float64 `json:"uter_sale_multiplier,omitempty"`
+}
+
+// RatioLayerValues 是四层倍率的解析结果。未声明层恒为 1，值与声明同时返回，
+// 让冻结快照和审计能区分“显式 1”与“历史配置未声明”。
+type RatioLayerValues struct {
+	UpstreamGroupRatio   float64
+	UserGroupRatio       float64
+	AccountDiscountRatio float64
+	UterSaleMultiplier   float64
+	Declared             RatioLayers
+}
+
+func ResolveRatioLayers(layers RatioLayers) (RatioLayerValues, error) {
+	values := RatioLayerValues{Declared: layers,
+		UpstreamGroupRatio: 1, UserGroupRatio: 1, AccountDiscountRatio: 1, UterSaleMultiplier: 1}
+	for _, item := range []struct {
+		name  string
+		ptr   *float64
+		value *float64
+	}{
+		{"upstream_group_ratio", layers.UpstreamGroupRatio, &values.UpstreamGroupRatio},
+		{"user_group_ratio", layers.UserGroupRatio, &values.UserGroupRatio},
+		{"account_discount_ratio", layers.AccountDiscountRatio, &values.AccountDiscountRatio},
+		{"uter_sale_multiplier", layers.UterSaleMultiplier, &values.UterSaleMultiplier},
+	} {
+		if item.ptr == nil {
+			continue
+		}
+		if !isFinitePositiveRatio(*item.ptr) {
+			return RatioLayerValues{Declared: layers},
+				fmt.Errorf("%w: %s %v is not a finite positive number", ErrRatioScopeInvalid, item.name, *item.ptr)
+		}
+		*item.value = *item.ptr
+	}
+	return values, nil
+}
+
+// ComposeLayeredSaleRatio 把真实分层数据接到任务计费唯一入口。只有销售层
+// user_group_ratio 与上游层 account_discount_ratio 可以相乘；同层字段即使
+// 同时存在也不得再次相乘。
+func ComposeLayeredSaleRatio(layers RatioLayers) (float64, error) {
+	values, err := ResolveRatioLayers(layers)
+	if err != nil {
+		return 1, err
+	}
+	return ComposeSaleQuotaRatio(values.UserGroupRatio, values.AccountDiscountRatio)
+}
+
+// ComposeLayeredChannelPriceRatio 是渠道售价分层入口。渠道售价本身已经含
+// 上游分组折扣，upstream_group_ratio / account_discount_ratio / sale 层只做
+// 声明和合法性校验，绝不再次乘入金额；否则同一折扣会被应用两次。
+func ComposeLayeredChannelPriceRatio(layers RatioLayers) (float64, RatioScopeInfo, error) {
+	values, err := ResolveRatioLayers(layers)
+	if err != nil {
+		return 1, RatioScopeInfo{Scope: RatioScopeUnknown, Layer: "unknown", Direction: "unknown"}, err
+	}
+	return ComposeChannelPriceQuotaRatio(values.UserGroupRatio)
+}
+
+// RatioLayersFromPricing 从官方视图与内部售价结构读取四层声明。历史配置
+// 只写 DiscountRatio：官方视图的 *DiscountRatio 归入上游分组层，内部售价的
+// float64 DiscountRatio 归入账户折扣层；新字段显式声明时优先，兼容旧数据。
+func RatioLayersFromPricing(official *ChannelOfficialPricing, internal *ChannelInternalPricing) RatioLayers {
+	layers := RatioLayers{}
+	if official != nil {
+		if official.UpstreamGroupRatio != nil {
+			layers.UpstreamGroupRatio = official.UpstreamGroupRatio
+		} else if official.DiscountRatio != nil {
+			layers.UpstreamGroupRatio = official.DiscountRatio
+		}
+	}
+	if internal != nil {
+		if internal.UpstreamGroupRatio != nil {
+			layers.UpstreamGroupRatio = internal.UpstreamGroupRatio
+		}
+		if internal.UserGroupRatio != nil {
+			layers.UserGroupRatio = internal.UserGroupRatio
+		}
+		if internal.AccountDiscountRatio != nil {
+			layers.AccountDiscountRatio = internal.AccountDiscountRatio
+		} else if internal.DiscountRatio > 0 {
+			value := internal.DiscountRatio
+			layers.AccountDiscountRatio = &value
+		}
+		if internal.UterSaleMultiplier != nil {
+			layers.UterSaleMultiplier = internal.UterSaleMultiplier
+		}
+	}
+	return layers
+}
+
+// NormalizePricingRatioLayers 把旧字段回填到新增可空字段，供落库与冻结
+// 快照使用。回填只补空缺，不覆盖运营显式填写的值，也不改变任何金额。
+func NormalizePricingRatioLayers(official *ChannelOfficialPricing, internal *ChannelInternalPricing) RatioLayers {
+	layers := RatioLayersFromPricing(official, internal)
+	copyPtr := func(value *float64) *float64 {
+		if value == nil {
+			return nil
+		}
+		copied := *value
+		return &copied
+	}
+	if official != nil && official.UpstreamGroupRatio == nil && layers.UpstreamGroupRatio != nil {
+		official.UpstreamGroupRatio = copyPtr(layers.UpstreamGroupRatio)
+	}
+	if internal != nil {
+		if internal.UpstreamGroupRatio == nil && layers.UpstreamGroupRatio != nil {
+			internal.UpstreamGroupRatio = copyPtr(layers.UpstreamGroupRatio)
+		}
+		if internal.UserGroupRatio == nil && layers.UserGroupRatio != nil {
+			internal.UserGroupRatio = copyPtr(layers.UserGroupRatio)
+		}
+		if internal.AccountDiscountRatio == nil && layers.AccountDiscountRatio != nil {
+			internal.AccountDiscountRatio = copyPtr(layers.AccountDiscountRatio)
+		}
+		if internal.UterSaleMultiplier == nil && layers.UterSaleMultiplier != nil {
+			internal.UterSaleMultiplier = copyPtr(layers.UterSaleMultiplier)
+		}
+	}
+	return layers
+}

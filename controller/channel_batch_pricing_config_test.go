@@ -37,17 +37,21 @@ func TestBatchPricingConfigSaveAndGetPreservesOtherSettings(t *testing.T) {
 	idStr := strconv.Itoa(channel.Id)
 
 	payload := map[string]any{
-		"basis":              "official",
-		"base_price_kind":    "OFFICIAL_PRICE",
-		"mode":               "multiply",
-		"value":              "0.6",
-		"scope":              "models",
-		"selected_models":    []string{"gpt-4o", "claude-sonnet"},
-		"dimensions":         []string{"input", "output"},
-		"dimension_values":   map[string]float64{"input": 0.42, "output": 0.73},
-		"protection_mode":    "partial",
-		"overwrite_manual":   false,
-		"min_margin_percent": "10",
+		"basis":                  "official",
+		"base_price_kind":        "OFFICIAL_PRICE",
+		"mode":                   "multiply",
+		"value":                  "0.6",
+		"scope":                  "models",
+		"selected_models":        []string{"gpt-4o", "claude-sonnet"},
+		"dimensions":             []string{"input", "output"},
+		"dimension_values":       map[string]float64{"input": 0.42, "output": 0.73},
+		"upstream_group_ratio":   0.6,
+		"user_group_ratio":       1.2,
+		"account_discount_ratio": 0.8,
+		"uter_sale_multiplier":   1.1,
+		"protection_mode":        "partial",
+		"overwrite_manual":       false,
+		"min_margin_percent":     "10",
 	}
 	body, err := json.Marshal(payload)
 	require.NoError(t, err)
@@ -82,6 +86,10 @@ func TestBatchPricingConfigSaveAndGetPreservesOtherSettings(t *testing.T) {
 	require.True(t, ok, "dimension-specific ratios must survive dedicated config save")
 	require.Equal(t, 0.42, savedDimensionValues["input"])
 	require.Equal(t, 0.73, savedDimensionValues["output"])
+	require.Equal(t, 0.6, savedConfig["upstream_group_ratio"])
+	require.Equal(t, 1.2, savedConfig["user_group_ratio"])
+	require.Equal(t, 0.8, savedConfig["account_discount_ratio"])
+	require.Equal(t, 1.1, savedConfig["uter_sale_multiplier"])
 
 	getRec := httptest.NewRecorder()
 	getCtx, _ := gin.CreateTestContext(getRec)
@@ -107,6 +115,10 @@ func TestBatchPricingConfigSaveAndGetPreservesOtherSettings(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, 0.42, getDimensionValues["input"])
 	require.Equal(t, 0.73, getDimensionValues["output"])
+	require.Equal(t, 0.6, getResp.Data.Config["upstream_group_ratio"])
+	require.Equal(t, 1.2, getResp.Data.Config["user_group_ratio"])
+	require.Equal(t, 0.8, getResp.Data.Config["account_discount_ratio"])
+	require.Equal(t, 1.1, getResp.Data.Config["uter_sale_multiplier"])
 	selected, ok := getResp.Data.Config["selected_models"].([]any)
 	require.True(t, ok)
 	require.Len(t, selected, 2)

@@ -55,11 +55,17 @@ type ChannelBatchPricingConfig struct {
 	FilterModes       string             `json:"filter_modes"`
 	Dimensions        []string           `json:"dimensions"`
 	DimensionValues   map[string]float64 `json:"dimension_values,omitempty"`
-	TierRulesText     string             `json:"tier_rules_text"`
-	OverwriteManual   bool               `json:"overwrite_manual"`
-	MinMarginPercent  string             `json:"min_margin_percent"`
-	ProtectionMode    string             `json:"protection_mode"`
-	ApprovalNote      string             `json:"approval_note"`
+	// 方案 §4.3 四层倍率声明。nil/缺省表示历史配置未声明，自动定价按 1 处理；
+	// 显式 0/负数/NaN/Inf 由服务层 fail-closed，禁止静默继续使用。
+	UpstreamGroupRatio   *float64 `json:"upstream_group_ratio,omitempty"`
+	UserGroupRatio       *float64 `json:"user_group_ratio,omitempty"`
+	AccountDiscountRatio *float64 `json:"account_discount_ratio,omitempty"`
+	UterSaleMultiplier   *float64 `json:"uter_sale_multiplier,omitempty"`
+	TierRulesText        string   `json:"tier_rules_text"`
+	OverwriteManual      bool     `json:"overwrite_manual"`
+	MinMarginPercent     string   `json:"min_margin_percent"`
+	ProtectionMode       string   `json:"protection_mode"`
+	ApprovalNote         string   `json:"approval_note"`
 }
 
 // GetChannelBatchPricingConfig returns the saved batch-pricing rule for a

@@ -37,17 +37,17 @@ const (
 
 // CostVerificationResult 携带三条对账关系的逐项结果与失败原因。
 type CostVerificationResult struct {
-	Outcome CostVerificationOutcome
-	Reason  string
+	Outcome CostVerificationOutcome `json:"outcome"`
+	Reason  string                  `json:"reason,omitempty"`
 	// TaskStatus 是本次成本验证的执行态，与价格验证态正交（方案 §9.1）。
 	// BLOCKED（缺授权）与 PARTIALLY_COMPLETED（有数据但不一致）分开。
-	TaskStatus TaskExecutionStatus
+	TaskStatus TaskExecutionStatus `json:"task_status"`
 	// TheoreticalVsBill 理论成本 ↔ 上游账单金额
-	TheoreticalVsBill bool
+	TheoreticalVsBill bool `json:"theoretical_vs_bill"`
 	// BillVsBalance 上游账单金额 ↔ 账户余额变化
-	BillVsBalance bool
+	BillVsBalance bool `json:"bill_vs_balance"`
 	// UsageVsBill 系统记录用量 ↔ 上游账单用量
-	UsageVsBill bool
+	UsageVsBill bool `json:"usage_vs_bill"`
 }
 
 // IsVerified 只有当三条对账关系全部成立时才返回 true，且必须是真实数据。
@@ -74,7 +74,13 @@ type ChannelCostVerificationEngine struct{}
 // 与监测模块已有的 int 版 withinTolerance 刻意分开：本函数用 Decimal 处理金额，避免浮点近似。
 func decimalWithinTolerance(a, b decimal.Decimal, tolerance decimal.Decimal) bool {
 	diff := a.Sub(b).Abs()
-	base := decimal.Max(a.Abs(), b.Abs(), decimal.NewFromInt(1))
+	// 采购成本常见在毫美元级；若分母保底 1 美元，0.004 与 0.009 也会被
+	// 判成一致，验证将失去意义。这里按两侧实际金额取相对基准，只有两边
+	// 都为 0 时才要求严格相等。
+	base := decimal.Max(a.Abs(), b.Abs())
+	if base.IsZero() {
+		return a.Equal(b)
+	}
 	return diff.Div(base).LessThanOrEqual(tolerance)
 }
 

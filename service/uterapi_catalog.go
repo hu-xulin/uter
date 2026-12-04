@@ -508,6 +508,10 @@ func syncUterAPIChannelPricing(
 	// Cross-check runs BEFORE the transaction (its baseline lookup needs a
 	// separate connection and would deadlock a held SQLite writer).
 	model.ApplyOfficialCrossCheckForChannelPricing(verified)
+	// The group cost contract is part of the same verified candidate. Attach it
+	// before the single transaction and before the digest so a cost change can
+	// never publish under an identity digest from the previous contract.
+	attachGenericGroupPurchaseCost(channel.Id, group, payload, verified, channel.GetModelMapping(), 1/operation_setting.USDExchangeRate)
 	// P0-03: re-read the channel RIGHT BEFORE the commit so a key rotation or
 	// endpoint change that happened during the fetch is observed by the CAS.
 	// Using the channel loaded before verification would let a task fetched
@@ -555,11 +559,6 @@ func syncUterAPIChannelPricing(
 	if len(catalogModels) > 0 {
 		_, _, _, _ = model.ApplyChannelLifecycleSnapshot(channel.Id, catalogModels, time.Now().Unix(), model.ChannelModelMissingDisableThreshold)
 	}
-	// The purchase contract must use the same real-USD basis as the converted
-	// channel price; otherwise profit would be measured against credit dollars.
-	// Only verified, committed rows may feed cost — a filtered-out row must not
-	// pollute the purchase price.
-	applyGenericGroupPurchaseCost(channel.Id, payload, verified, channel.GetModelMapping(), 1/operation_setting.USDExchangeRate)
 	// Verification belongs to the operation boundary, not the sync kernel.
 	// A scheduled refresh still has to apply its pricing schedule afterwards,
 	// so it verifies once at the end of that cycle instead.

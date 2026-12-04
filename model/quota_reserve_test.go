@@ -63,6 +63,7 @@ func resetBatchUpdateTestState(t *testing.T) {
 	for i := range BatchUpdateTypeCount {
 		batchUpdateLocks[i].Lock()
 		batchUpdateStores[i] = make(map[int]int)
+		batchUpdateRetries[i] = make(map[int]int)
 		batchUpdateLocks[i].Unlock()
 	}
 	t.Cleanup(func() {
@@ -70,6 +71,7 @@ func resetBatchUpdateTestState(t *testing.T) {
 		for i := range BatchUpdateTypeCount {
 			batchUpdateLocks[i].Lock()
 			batchUpdateStores[i] = make(map[int]int)
+			batchUpdateRetries[i] = make(map[int]int)
 			batchUpdateLocks[i].Unlock()
 		}
 	})
