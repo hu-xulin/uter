@@ -1052,7 +1052,31 @@ func errorText(err error) string {
 // Operator, batch and scheduled prices are never overwritten.
 func applyBailianChannelPricing(catalog *service.BailianCatalog, channelModels []string) (int, error) {
 	records := service.BailianPricingRecords(catalog, channelModels)
-	written, err := model.UpsertChannelOfficialPricing(records)
+	if len(records) == 0 {
+		return 0, nil
+	}
+	// P0-1: the controller-driven "apply catalog" path must use the same
+	// versioned release ledger as the scheduled Bailian sync. It previously
+	// called model.UpsertChannelOfficialPricing directly, which wrote price
+	// rows with no release record, no CAS and no rollback. Capture the durable
+	// base immediately before the (synchronous, already-fetched) commit so a
+	// concurrent newer publish is rejected instead of overwritten.
+	base, baseErr := service.CaptureUterRoutePricingBase(catalog.ChannelID)
+	if baseErr != nil {
+		return 0, baseErr
+	}
+	identityModels := service.BailianSeenChannelModels(catalog, channelModels)
+	if len(identityModels) == 0 {
+		identityModels = channelModels
+	}
+	written, err := service.CommitAutomaticPricingVersion(
+		catalog.ChannelID,
+		"bailian-catalog-apply",
+		service.AutomaticPricingVersionLabel("bailian-catalog-apply", catalog.FetchedAt),
+		base,
+		records,
+		identityModels,
+	)
 	if err != nil {
 		return 0, err
 	}

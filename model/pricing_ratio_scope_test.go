@@ -160,6 +160,10 @@ func TestTaskBillingUsesScopedRatioComposition(t *testing.T) {
 		"任务计费不得绕过 RatioLayers 直接调用裸浮点组合入口")
 	assert.NotContains(t, text, "groupRatioInfo.GroupRatio * model.ResolveChannelUsageDiscountFor",
 		"禁止裸乘用户分组倍率与渠道折扣，绕过作用域声明")
+	assert.NotContains(t, text, "falling back to group ratio only",
+		"分层倍率被拒后禁止静默回退到裸 group ratio；必须 fail-closed 拒绝计费")
+	assert.NotContains(t, text, "effectiveGroupRatio = groupRatioInfo.GroupRatio",
+		"分层倍率组合失败后禁止用未校验的裸倍率覆盖有效倍率")
 }
 
 // TestChannelPricePathsUseScopedRatioEntry 锁定审计 §3.3：三条渠道售价预估

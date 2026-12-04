@@ -115,8 +115,12 @@ type UpstreamMonitorReport struct {
 	Probes     string `json:"probes" gorm:"type:text;not null"`
 	Billing    string `json:"billing" gorm:"type:text"`
 	AsyncTask  string `json:"async_task" gorm:"type:text"`
-	Error      string `json:"error" gorm:"type:text"`
-	CreatedAt  int64  `json:"created_at" gorm:"bigint;not null;index"`
+	// DimensionVerdicts persists the per-dimension six-state verdicts so a
+	// stored/reloaded report keeps the same independent conclusions as the run
+	// that produced it. Without it, reload silently drops the six-state output.
+	DimensionVerdicts string `json:"dimension_verdicts" gorm:"type:text"`
+	Error             string `json:"error" gorm:"type:text"`
+	CreatedAt         int64  `json:"created_at" gorm:"bigint;not null;index"`
 }
 
 func (report *UpstreamMonitorReport) BeforeCreate(_ *gorm.DB) error {

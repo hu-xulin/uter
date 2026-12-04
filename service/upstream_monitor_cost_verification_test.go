@@ -59,6 +59,14 @@ func TestMonitorCostVerificationUsesStoredInvoiceEvidence(t *testing.T) {
 		{name: "missing balance evidence", authorized: true, balanceUSD: 0, wantOutcome: CostVerificationBlocked},
 		{name: "balance differs from invoice", authorized: true, balanceUSD: 0.009, wantOutcome: CostVerificationMismatch},
 	}
+	// Independent theoretical cost: 1000 prompt tokens × model_ratio 1 × group 1
+	// = 1000 quota; quota_per_unit 250000 → $0.004. The price contract is
+	// deliberately separate from the stored costRows below, proving VERIFIED is
+	// derived independently rather than from the production settlement engine.
+	contract, contractErr := common.Marshal(model.ChannelBillingPricing{
+		ModelRatio: 1, UsePrice: false,
+	})
+	require.NoError(t, contractErr)
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			requestID := fmt.Sprintf("monitor-cost-%d", i)
@@ -66,7 +74,10 @@ func TestMonitorCostVerificationUsesStoredInvoiceEvidence(t *testing.T) {
 				RequestId:      requestID,
 				ModelName:      "gpt-a",
 				ChannelId:      channel.Id,
-				UsageBreakdown: `{"prompt_tokens":1000,"completion_tokens":500}`,
+				UsageBreakdown: `{"prompt_tokens":1000,"completion_tokens":0}`,
+				PriceContract:  string(contract),
+				GroupRatio:     1,
+				QuotaPerUnit:   250000,
 				SettleStatus:   model.BillingSnapshotStatusSettled,
 			}))
 			require.NoError(t, model.SaveBillingCostBreakdowns([]model.BillingCostBreakdown{
@@ -78,7 +89,7 @@ func TestMonitorCostVerificationUsesStoredInvoiceEvidence(t *testing.T) {
 			rows := []UpstreamInvoiceRow{{
 				UpstreamBillingSample: UpstreamBillingSample{
 					ModelName: "gpt-a", RequestId: requestID,
-					InputTokens: 1000, OutputTokens: 500, UpstreamCostUSD: 0.004,
+					InputTokens: 1000, OutputTokens: 0, UpstreamCostUSD: 0.004,
 				},
 				Status: UpstreamSampleMatched,
 			}}
@@ -122,4 +133,80 @@ func TestMonitorCostVerificationProductionWiring(t *testing.T) {
 	types, err := os.ReadFile("upstream_monitor_types.go")
 	require.NoError(t, err)
 	assert.Contains(t, string(types), "CostVerification CostVerificationResult `json:\"cost_verification\"`")
+}
+
+// 没有独立可重算的价格契约时，即使有账户授权、账单与余额完美吻合，也绝不能
+// 标记 VERIFIED。这是方案 §5.2 的核心护栏：禁止把缺少独立证据的场景当成
+// 真实采购成本验证通过（含测试夹具和旧快照）。
+func TestMonitorCostVerificationWithoutIndependentContractIsUnverified(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(
+		&model.Channel{}, &model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{},
+		&model.UpstreamBillingInvoice{},
+	))
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	channel := model.Channel{Name: "no-independent-contract", Type: 58}
+	require.NoError(t, db.Create(&channel).Error)
+	requestID := "no-contract-req"
+	// Snapshot intentionally has NO PriceContract and NO BillingExpression:
+	// the independent recomputation cannot derive a theoretical cost.
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId: requestID, ModelName: "gpt-a", ChannelId: channel.Id,
+		UsageBreakdown: `{"prompt_tokens":1000,"completion_tokens":0}`,
+		SettleStatus:   model.BillingSnapshotStatusSettled,
+	}))
+	rows := []UpstreamInvoiceRow{{
+		UpstreamBillingSample: UpstreamBillingSample{
+			ModelName: "gpt-a", RequestId: requestID,
+			InputTokens: 1000, OutputTokens: 0, UpstreamCostUSD: 0.004,
+		},
+		Status: UpstreamSampleMatched,
+	}}
+	encoded, err := common.Marshal(rows)
+	require.NoError(t, err)
+	fingerprint := "no-contract-fp"
+	invoice := model.UpstreamBillingInvoice{
+		ChannelId: channel.Id, Fingerprint: &fingerprint,
+		SupplierAccount: "acct-real", Source: "supplier.csv",
+		CostVerificationAuthorized: true, BalanceDeltaUSD: 0.004,
+		Rows: string(encoded),
+	}
+	require.NoError(t, db.Create(&invoice).Error)
+
+	row, storedInvoice, matched := supplierInvoiceEvidenceForRequest(channel.Id, requestID)
+	require.True(t, matched)
+	snapshot, err := model.GetBillingPriceSnapshotByRequest(requestID, "gpt-a")
+	require.NoError(t, err)
+	got := costVerificationFromMonitorEvidence(requestID, snapshot, nil, row, storedInvoice)
+	assert.Equal(t, CostVerificationUnverified, got.Outcome,
+		"without an independent price contract, cost verification must be UNVERIFIED")
+	assert.False(t, got.IsVerified(), "a fixture with no independent contract must never be VERIFIED")
+}
+
+// 逐维六态结论必须随报告落库并可恢复，否则从报告重建的结果会静默丢失
+// 独立验证结论（例如 MISMATCH 变成无判定）。
+func TestMonitorReportPersistsDimensionVerdicts(t *testing.T) {
+	verdicts := []DimensionVerdictDetail{{
+		Dimension: "billing", Verdict: DimensionVerdictMismatch,
+		ExpectedUSD: "0.004", ActualUSD: "0.009", DifferenceRatio: "1.25",
+		PriceStatus: "NEEDS_REVIEW", Reason: "bill exceeds theoretical cost",
+	}}
+	encoded, err := common.Marshal(verdicts)
+	require.NoError(t, err)
+	report := &model.UpstreamMonitorReport{
+		Dimensions:        "[]",
+		Metrics:           "{}",
+		Probes:            "[]",
+		DimensionVerdicts: string(encoded),
+	}
+	restored := monitorResultFromReport(report)
+	require.NotNil(t, restored)
+	require.Len(t, restored.DimensionVerdicts, 1)
+	assert.Equal(t, DimensionVerdictMismatch, restored.DimensionVerdicts[0].Verdict)
+	assert.Equal(t, "0.009", restored.DimensionVerdicts[0].ActualUSD)
+	assert.Equal(t, "NEEDS_REVIEW", restored.DimensionVerdicts[0].PriceStatus)
 }

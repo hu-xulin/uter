@@ -295,9 +295,11 @@ func supplierInvoiceEvidenceForRequest(channelID int, requestID string) (Upstrea
 	return UpstreamInvoiceRow{}, model.UpstreamBillingInvoice{}, false
 }
 
-// costVerificationFromMonitorEvidence 把监测同一请求已冻结的成本行、发票行和
-// 操作员授权的余额变化交给 §4.6 引擎。余额证据来自发票头里持久化的真实账户
-// 数据；缺失时引擎返回 BLOCKED，绝不用账单金额冒充余额变化。
+// costVerificationFromMonitorEvidence 把监测同一请求已冻结的价格快照、发票行
+// 和操作员授权的余额变化交给 §4.6 引擎做独立验证。余额证据来自发票头里持久化
+// 的真实账户数据；缺失时引擎返回 BLOCKED，绝不用账单金额冒充余额变化。
+// costRows 是生产结算落库的成本行，仅作审计旁证保留在签名中，不参与 VERIFIED
+// 判定——理论成本只从冻结快照独立重算，避免自我验证。
 func costVerificationFromMonitorEvidence(
 	requestID string,
 	snapshot *model.BillingPriceSnapshot,
@@ -305,6 +307,7 @@ func costVerificationFromMonitorEvidence(
 	invoiceRow UpstreamInvoiceRow,
 	invoice model.UpstreamBillingInvoice,
 ) CostVerificationResult {
+	_ = costRows // audit-side evidence only; never a source of theoretical cost
 	engine := ChannelCostVerificationEngine{}
 	hasAuthority := invoice.CostVerificationAuthorized &&
 		strings.TrimSpace(invoice.SupplierAccount) != "" &&
@@ -315,31 +318,29 @@ func costVerificationFromMonitorEvidence(
 		return engine.Verify(CostVerificationInput{HasAuthority: hasAuthority})
 	}
 
-	theoretical := decimal.Zero
-	usable := true
-	for _, row := range costRows {
-		if strings.TrimSpace(row.RequestId) != "" && row.RequestId != requestID {
-			continue
+	// §4.6/§5.2 独立验证原则：理论采购成本必须由监测侧独立重算，绝不能读
+	// 生产结算落库的成本行（costRows）——那是用同一个结算函数证明自己正确，
+	// 属于自我验证。这里只从冻结快照的 price_contract/billing_expression 和
+	// usage 独立推导 quota，再换算成 USD；不支持的表达式或缺失契约一律
+	// 走 UNVERIFIED，绝不用共享引擎结果补位。
+	// costRows 仅作为审计旁证保留在监测报告别处，不参与 VERIFIED 判定。
+	independent := theoreticalQuotaDetailed(snapshot)
+	theoreticalCostUSD := ""
+	if independent.ok && independent.derivation == BillingDerivationIndependent && independent.quota > 0 {
+		quotaPerUnit := decimal.NewFromFloat(snapshot.QuotaPerUnit)
+		if snapshot.QuotaPerUnit <= 0 {
+			quotaPerUnit = decimal.NewFromFloat(common.QuotaPerUnit)
 		}
-		if !row.Verified || strings.TrimSpace(row.Issue) != "" {
-			usable = false
-			break
+		cost := decimal.NewFromFloat(float64(independent.quota)).Div(quotaPerUnit)
+		if cost.IsPositive() {
+			theoreticalCostUSD = cost.String()
 		}
-		amount := row.AmountUSD.Decimal()
-		if amount.LessThanOrEqual(decimal.Zero) {
-			usable = false
-			break
-		}
-		theoretical = theoretical.Add(amount)
-	}
-	if !usable || theoretical.LessThanOrEqual(decimal.Zero) {
-		theoretical = decimal.Zero
 	}
 
 	semantic, _ := model.GetUsageSemanticByRequest(requestID)
 	return engine.Verify(CostVerificationInput{
 		HasAuthority:       hasAuthority,
-		TheoreticalCostUSD: theoretical.String(),
+		TheoreticalCostUSD: theoreticalCostUSD,
 		BillAmountUSD:      decimal.NewFromFloat(invoiceRow.UpstreamCostUSD).String(),
 		BalanceDeltaUSD:    decimal.NewFromFloat(invoice.BalanceDeltaUSD).String(),
 		SystemUsage:        decimal.NewFromFloat(normalizedUsageTotalFromBreakdown(snapshot.UsageBreakdown, semantic)).String(),

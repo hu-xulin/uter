@@ -77,6 +77,23 @@ type PricingVersionCandidate struct {
 	// together with the price rows and version it was derived from, so a new
 	// group can never be active against old prices.
 	ExtraOptions map[string]string `json:"extra_options,omitempty"`
+	// IdentityCommit is an optional provider-specific authorization CAS that
+	// runs INSIDE the activation transaction, before any price row is written.
+	// Uter.api uses it to keep its key/endpoint/group identity atomic with the
+	// price rows. It returns option values that must be published to the
+	// in-memory option map only after the transaction commits. A nil hook means
+	// the provider has no independent identity protocol.
+	// It is deliberately excluded from JSON: hooks are process-local code.
+	IdentityCommit func(tx *gorm.DB) (map[string]string, error) `json:"-"`
+	// RolledBackFrom marks a rollback activation and is written to the release
+	// ledger's rolled_back_from column. Empty for a normal publish.
+	RolledBackFrom string `json:"rolled_back_from,omitempty"`
+	// ForceRewrite bypasses the version/fingerprint idempotency short-circuit.
+	// Creation and post-edit re-verification derive a fresh sale price that may
+	// have been cleared from the stored rows; skipping the write would leave
+	// the channel stuck at official-only even though the upstream version is
+	// unchanged. Periodic refreshes leave it false and stay idempotent.
+	ForceRewrite bool `json:"force_rewrite,omitempty"`
 }
 
 // pricingVersionBindingWriteHook is a test-only failure injection point. It
@@ -277,12 +294,15 @@ func pricingReleaseForCandidate(
 	if taskID == "" {
 		taskID = "pricing-version"
 	}
+	modelSetSum := sha256.Sum256([]byte(strings.Join(modelNames, "\n")))
 	return model.PricingRelease{
 		ReleaseID:          fmt.Sprintf("release-%d-%s-%d", candidate.ChannelID, version, time.Now().UnixNano()),
 		ChannelID:          candidate.ChannelID,
 		Version:            baseVersion + 1,
 		TaskID:             taskID,
 		ModelScope:         string(scopeRaw),
+		ModelSetHash:       fmt.Sprintf("%x", modelSetSum[:]),
+		PricingDataHash:    fingerprint,
 		ModelSnapshot:      string(snapshotRaw),
 		SourceVersions:     sourceVersions,
 		RuleVersions:       string(ruleVersionsRaw),
@@ -290,6 +310,8 @@ func pricingReleaseForCandidate(
 		DiffJSON:           string(diffRaw),
 		VerificationResult: string(verificationRaw),
 		Status:             model.PricingReleaseStatusStaged,
+		PublishResult:      "SUCCESS",
+		RolledBackFrom:     candidate.RolledBackFrom,
 		CreatedAt:          time.Now().Unix(),
 	}
 }
@@ -347,7 +369,7 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 	// content fingerprint closes that gap — a stored version without a matching
 	// fingerprint rewrites the rows once (an empty fingerprint from a
 	// pre-upgrade state also forces exactly one self-healing rewrite).
-	if committed == version && fingerprint == contentFingerprint {
+	if committed == version && fingerprint == contentFingerprint && !candidate.ForceRewrite {
 		return nil // idempotent retry of the same logical version and rows
 	}
 	state := PricingVersionState{
@@ -377,6 +399,10 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		extraOptionKeys = append(extraOptionKeys, key)
 	}
 	sort.Strings(extraOptionKeys)
+	// An identity CAS hook (Uter.api) runs inside the same transaction, before
+	// any price row is written. Its option values stay local until commit, so a
+	// rejected CAS rolls back both the identity and the prices together.
+	var committedIdentityOptions map[string]string
 	err = model.DB.Transaction(func(tx *gorm.DB) error {
 		// Compare-and-swap against the durable active version — UNCONDITIONALLY,
 		// including an empty base. An empty BaseVersion means "this task was
@@ -392,6 +418,13 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		durable = strings.TrimSpace(durable)
 		if durable != base {
 			return fmt.Errorf("%w: base=%q durable=%q", ErrPricingVersionConflict, base, durable)
+		}
+		if candidate.IdentityCommit != nil {
+			options, identityErr := candidate.IdentityCommit(tx)
+			if identityErr != nil {
+				return identityErr
+			}
+			committedIdentityOptions = options
 		}
 		if _, err := model.UpsertChannelOfficialPricingInTx(tx, candidate.Records); err != nil {
 			return err
@@ -457,6 +490,12 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 				candidate.ChannelID, key, err))
 		}
 	}
+	for key, value := range committedIdentityOptions {
+		if err := model.ApplyOptionMapValue(key, value); err != nil {
+			common.SysError(common.LogText("publish pricing version identity option: channel_id=%d key=%s error=%v",
+				candidate.ChannelID, key, err))
+		}
+	}
 	model.InvalidateChannelPricingWriteCaches(candidate.Records, candidate.ChannelID)
 	model.InvalidateCacheDimension(model.CacheDimRelease)
 	return nil
@@ -496,4 +535,34 @@ func markPricingVersionFailed(candidate *PricingVersionCandidate, cause error) {
 		common.SysError(common.LogText("publish failed pricing version state: channel_id=%d error=%v",
 			candidate.ChannelID, err))
 	}
+	// Persist a FAILED release row so failed publishes are queryable with their
+	// cause (§P1 §3.3). It never carries a new version and never touches the
+	// ACTIVE release: the previous valid version stays intact and rollbackable.
+	failedRelease := model.PricingRelease{
+		ReleaseID:          fmt.Sprintf("failed-%d-%s-%d", candidate.ChannelID, candidate.Version, time.Now().UnixNano()),
+		ChannelID:          candidate.ChannelID,
+		Version:            -1,
+		TaskID:             strings.TrimSpace(candidate.TaskID),
+		ModelSnapshot:      "[]",
+		VerificationResult: string(mustMarshalJSONString(candidate.Checks)),
+		Status:             model.PricingReleaseStatusFailed,
+		PublishResult:      "FAILED",
+		FailureReason:      cause.Error(),
+		CreatedAt:          time.Now().Unix(),
+	}
+	if err := model.DB.Create(&failedRelease).Error; err != nil {
+		common.SysError(common.LogText("persist failed pricing release: channel_id=%d error=%v",
+			candidate.ChannelID, err))
+	}
+}
+
+// mustMarshalJSONString marshals a value to a JSON string for audit storage.
+// It never fails for the plain check structs used here; on any error it stores
+// an empty object rather than aborting failure accounting.
+func mustMarshalJSONString(v any) string {
+	raw, err := common.Marshal(v)
+	if err != nil {
+		return "{}"
+	}
+	return string(raw)
 }

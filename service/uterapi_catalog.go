@@ -274,6 +274,15 @@ func syncUterAPIChannelPricing(
 	}
 	defer release()
 
+	// P0-1: capture the durable price-version base BEFORE any network fetch, in
+	// the same way as every other auto-sync source. The versioned commit CAS
+	// compares against this value; reading it at commit time would let a slow
+	// task overwrite a newer version. The authorization identity keeps its own,
+	// independent CAS below.
+	durableBase, baseErr := CaptureUterRoutePricingBase(channel.Id)
+	if baseErr != nil {
+		return 0, nil, 0, "", baseErr
+	}
 	now := time.Now().UTC()
 	keys := enabledUterAPIKeys(channel)
 	// P0-1: snapshot the authorization identity at task start from the SAME
@@ -526,30 +535,44 @@ func syncUterAPIChannelPricing(
 		recordDigests = append(recordDigests, recordDigest(record))
 	}
 	catalogModels := append([]string(nil), authorizedServed...)
-	extraOptions := map[string]string{GenericUpstreamBillingGroupKey: groupOptionValue}
-	var committedIdentity PricingSyncIdentity
-	writeErr := model.DB.Transaction(func(tx *gorm.DB) error {
+	// P0-1: Uter.api now commits through the SAME versioned release path as the
+	// other auto-sync sources. The authorization CAS and the billing-group
+	// option are injected as an IdentityCommit hook that runs inside the single
+	// activation transaction, so identity, group option, price rows and the
+	// PricingRelease ledger become visible atomically. A rejected CAS or a
+	// stale base rolls the whole batch back and leaves the previous ACTIVE
+	// version untouched — no more direct UpsertChannelOfficialPricing bypass.
+	identityHook := func(tx *gorm.DB) (map[string]string, error) {
 		identity, err := CommitPricingSyncWithIdentityAndOptions(
 			tx, startScope, commitChannel.GetBaseURL(), enabledUterAPIKeys(commitChannel), group,
-			catalogModels, recordDigests, now.Unix(), extraOptions,
-			func(tx *gorm.DB) error {
-				_, err := model.UpsertChannelOfficialPricingInTx(tx, verified)
-				return err
-			},
+			catalogModels, recordDigests, now.Unix(), nil, nil,
 		)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		committedIdentity = identity
-		return nil
-	})
-	if writeErr != nil {
-		return 0, discovered, ratio, groupName, writeErr
+		return map[string]string{
+			channelPricingIdentityKey(channel.Id): string(mustMarshalIdentity(identity)),
+			GenericUpstreamBillingGroupKey:        groupOptionValue,
+		}, nil
 	}
-	written := len(verified)
-	// Publish the committed options to memory only after the transaction.
-	_ = model.ApplyOptionMapValue(channelPricingIdentityKey(channel.Id), string(mustMarshalIdentity(committedIdentity)))
-	_ = model.ApplyOptionMapValue(GenericUpstreamBillingGroupKey, groupOptionValue)
+	committed, commitErr := CommitAutomaticPricingVersionWithOptions(
+		channel.Id,
+		"uterapi-catalog",
+		automaticPricingVersionLabel("uterapi-catalog", now),
+		durableBase,
+		verified,
+		catalogModels,
+		AutomaticPricingCommitOptions{
+			IdentityCommit: identityHook,
+			ForceRewrite:   deriveSalePrice,
+		},
+	)
+	if commitErr != nil {
+		return 0, discovered, ratio, groupName, commitErr
+	}
+	written := committed
+	// Option values were published by ActivatePricingVersion after commit;
+	// invalidate the derived caches against the now-current option snapshot.
 	model.InvalidateChannelPricingWriteCaches(verified, channel.Id)
 
 	// P1-3.1: the model lifecycle uses the FULL authorized catalogue

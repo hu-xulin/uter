@@ -166,6 +166,11 @@ func monitorResultFromReport(report *model.UpstreamMonitorReport) *UpstreamMonit
 			return nil
 		}
 	}
+	if strings.TrimSpace(report.DimensionVerdicts) != "" {
+		if err := common.UnmarshalJsonStr(report.DimensionVerdicts, &result.DimensionVerdicts); err != nil {
+			return nil
+		}
+	}
 	return result
 }
 
@@ -311,22 +316,27 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 			if err != nil {
 				return nil, err
 			}
+			dimensionVerdictsJSON, err := common.Marshal(result.DimensionVerdicts)
+			if err != nil {
+				return nil, err
+			}
 			runID, err := newUpstreamRunID()
 			if err != nil {
 				return nil, err
 			}
 			report := &model.UpstreamMonitorReport{
-				TaskId:     task.Id,
-				Model:      probe.model,
-				RunId:      runID,
-				Score:      result.Score,
-				Verdict:    result.Verdict,
-				Dimensions: string(dimensionsJSON),
-				Metrics:    string(metricsJSON),
-				Probes:     string(probesJSON),
-				Billing:    string(billingJSON),
-				AsyncTask:  string(asyncTaskJSON),
-				Error:      result.Error,
+				TaskId:            task.Id,
+				Model:             probe.model,
+				RunId:             runID,
+				Score:             result.Score,
+				Verdict:           result.Verdict,
+				Dimensions:        string(dimensionsJSON),
+				Metrics:           string(metricsJSON),
+				Probes:            string(probesJSON),
+				Billing:           string(billingJSON),
+				AsyncTask:         string(asyncTaskJSON),
+				DimensionVerdicts: string(dimensionVerdictsJSON),
+				Error:             result.Error,
 			}
 			if err := model.CreateUpstreamMonitorReport(report); err != nil {
 				return nil, err

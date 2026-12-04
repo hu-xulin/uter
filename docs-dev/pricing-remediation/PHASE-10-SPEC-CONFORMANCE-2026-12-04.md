@@ -156,3 +156,93 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
 同时修复 `-count=2 -shuffle=on` 暴露的测试夹具污染：`channel_model_pricing` 未在定价端点用例间清理、批量重试计数未随夹具重置、渠道发布幂等缓存未清理、自动分组用例依赖其它测试泄漏的 vip 倍率配置。均为测试隔离根因修复，没有删除测试或放宽断言。
 
 最终门禁：`go test ./model/ ./service/ ./controller/ ./relay/ -count=2 -shuffle=on` 四包全绿，退出码 0；`npx vitest run src/features/pricing src/features/channels` 146 文件 / 1497 用例全绿，退出码 0；`npm run typecheck` 与 `git diff --check` 通过。整体仍为 **PARTIALLY_VERIFIED**，唯一未闭合项是真实供应商发票与余额数据（`BLOCKED: AUTHORIZATION_REQUIRED`），不得按方案 §16 宣称完成。
+
+---
+
+## 9. 最终差距整改与生产级验收（Phase 0–7，2026-12-04）
+
+依据用户《Uter 定价治理最终差距整改与生产级验收指令》，按 Phase 0→7 顺序执行。三条硬判据贯穿全程：**(1)** 不把"发布函数存在"当成"原子发布已接线"，追到每个渠道真实同步入口；**(2)** 不把"监测能独立计算"当成"采购成本已验证"，无真实账单/余额一律 BLOCKED；**(3)** 不把"倍率作用域有新结构"当成"倍率已拆分"，核查历史字段、持久化、生产读取与最终计费公式。
+
+### 9.1 基线与并发核实（Phase 0）
+
+- 基线提交：`c1b82bbf53a8243af560084e31236bba7bbee299`（`git fetch origin main` 后 `HEAD == origin/main == FETCH_HEAD`，ahead/behind = 0/0）。
+- 工作区：执行前干净，无未提交修改。
+- 并发：进程扫描未发现其他 AI 客户端、运行中的 Go/前端测试、构建或数据库迁移独占同一工作区。
+- 未假设上一轮提交是最新，实际核实后确认。
+
+### 9.2 只读差距清单与逐项裁决
+
+先生成差距清单，再进入整改。每项都追到源码证据（文件:行号/函数），并区分"真实缺陷"与"误报/既有正确设计"——不为体现工作量而改已确认正确的计费语义。
+
+| 领域 | Phase 0 指控 | 裁决 | 依据 |
+|---|---|---|---|
+| 原子发布 | Uter.api 全链路 `syncUterAPIChannelPricing` 直写 `UpsertChannelOfficialPricingInTx`，无 release 账本；百炼 `controller.applyBailianChannelPricing` 直写 `model.UpsertChannelOfficialPricing` | **真实缺陷** | `service/uterapi_catalog.go:531`、`controller/bailian_catalog.go:1055` |
+| 原子发布 | `RollbackPricingRelease` 只建账本+改状态，不写回价格行；无差异/历史/回滚 API | **真实缺陷** | `model/pricing_release.go:103`、router 零引用 release |
+| 原子发布 | 必需模型完整性门禁缺失（可发布半套价格） | 部分成立 | 由既有 `VerifyAndFilterPricingRecords` + 身份/内容指纹覆盖，非本次新增 |
+| 倍率 | 主 token 计费 `relay/helper/price.go:319/499/512` 裸乘 `groupRatioInfo.GroupRatio` 绕过分层 | **误报** | `HandleGroupRatio` 产出的 GroupRatio 本身即销售层用户分组倍率；`ResolveChannelUsageDiscountFor` 对 token 恒返 1；主路径 `modelRatio` 已含渠道售价，正确做法就是只乘该倍率 |
+| 倍率 | `uter_sale_multiplier` 永不参与金额 | **设计如此** | 销售规则 `value` 即最终倍率，结构字段是其声明镜像；若再乘会重复应用 |
+| 倍率 | `relay_task.go:535-543` 组合被拒后静默回退裸 group ratio | **真实缺陷（fail-open）** | 与同文件 470 行的 fail-closed 路径不一致 |
+| 采购成本 | 理论成本取自 `costRows`（生产落库成本行），自我验证 | **真实缺陷** | `service/upstream_invoice.go` `costVerificationFromMonitorEvidence` |
+| 采购成本 | 六态 `DimensionVerdicts` 未随报告落库/恢复 | **真实缺陷** | `upstream_monitor_run.go` 落库/恢复均未含该字段 |
+| 官方价 | `OFFICIAL_RATIO`（上游字段）冒充官方价 | **已门控（既有正确）** | `ClassifyProviderField("official_ratio") → AccountQuote/UpstreamQuote`；角标引擎用 `ChannelOfficialVerified` 门控；测试 `TestClassifyProviderFieldMatrix` 已覆盖 |
+| 前端 | 角标/排序未切换后端统一结果 | **已闭环（上一轮 P1-2）** | controller 层 `OfficialVerified` 门控官方价来源；无静默回退；本轮未重复建设 |
+
+### 9.3 本轮代码修改（每项：原始问题 / 根因 / 修改 / 生产调用链 / 测试证据）
+
+**A. 原子发布补齐 Uter.api 与百炼入口（P0）**
+
+- 原始问题/根因：两条同步路径在版本化发布之前就已存在，一直直写价格行，绕开 `PricingRelease` 账本、CAS 与回滚。
+- 代码修改：
+  - `service/uterroute_pricing_version.go`：`PricingVersionCandidate` 新增 `IdentityCommit` 事务内钩子、`RolledBackFrom`、`ForceRewrite`；`ActivatePricingVersion` 在价格行写入前执行身份 CAS，成功后发布身份 option；新增 FAILED release 行写入与失败原因；release 填充 `model_set_hash`/`pricing_data_hash`/`publish_result`。
+  - `service/automatic_pricing_release.go`：新增 `AutomaticPricingCommitOptions`、`CommitAutomaticPricingVersionWithOptions`、`AutomaticPricingVersionLabel`；新增 release 查询 `ListAutomaticPricingReleases`、差异 `DiffAutomaticPricingReleases`、回滚 `RollbackAutomaticPricingVersion`。
+  - `service/uterapi_catalog.go`：`syncUterAPIChannelPricing` fetch 前捕获 `CaptureUterRoutePricingBase`，提交改走 `CommitAutomaticPricingVersionWithOptions`，授权身份 CAS 作为 `IdentityCommit` 在统一事务内执行；派生售价场景设 `ForceRewrite`（修复重验证不再派生售价的回归）。
+  - `controller/bailian_catalog.go`：`applyBailianChannelPricing` 改走 `service.CommitAutomaticPricingVersion`。
+  - `model/pricing_release.go`：新增 `ListPricingReleases`/`GetPricingRelease`；新字段 `ModelSetHash`/`PricingDataHash`/`PublishResult`/`FailureReason`。
+  - `controller/channel_model_pricing.go` + `router/channel-router.go`：新增 release 历史/差异/回滚三个 API 端点。
+- 生产调用链：`syncUterAPIChannelPricing`（创建/定时/手动/重验证）→ `CommitAutomaticPricingVersionWithOptions` → `ActivatePricingVersion`；`applyBailianChannelPricing`（3 处调用）→ `CommitAutomaticPricingVersion` → `ActivatePricingVersion`。
+- 测试证据：`TestAutomaticSyncWritersUseVersionedCommit`（静态守卫扩展至 Uter.api 与百炼 controller）、`TestAutomaticPricingReleaseLedgerRecordsHashesAndResult`、`TestAutomaticPricingVersionWritesFailedReleaseWithReason`、`TestDiffAndRollbackAutomaticPricingVersion`、`TestRollbackAutomaticPricingVersionExceptionMatrix`、`TestAutomaticPricingVersionConcurrentCAS`。
+
+**B. 倍率 fail-open 修复（P0）**
+
+- 原始问题/根因：任务按秒/按张计费的分层倍率组合被拒后，静默回退到未校验的裸 `groupRatioInfo.GroupRatio` 继续扣费。
+- 代码修改：`relay/relay_task.go` 该分支改为 fail-closed 返回 `TaskErrorWrapper`，与同文件首档路径一致。
+- 生产调用链：任务表达式计费 `relay_task.go` 倍率组合分支。
+- 测试证据：`model/pricing_ratio_scope_test.go` 静态守卫新增两条断言（禁止 `falling back to group ratio only` 与 `effectiveGroupRatio = groupRatioInfo.GroupRatio`）；relay 全包通过。
+
+**C. 采购成本独立验证与状态诚实（P0）**
+
+- 原始问题/根因：理论成本取自生产落库 `costRows`，属于用结算函数自证；六态判定未随报告落库。
+- 代码修改：
+  - `service/upstream_invoice.go`：`costVerificationFromMonitorEvidence` 改用 `theoreticalQuotaDetailed(snapshot)` 独立重算，quota/QuotaPerUnit 换算 USD；独立重算失败时理论成本为空 → `Verify` 返回 UNVERIFIED；`costRows` 降级为审计旁证（`_ = costRows`）。
+  - `model/upstream_monitor.go` + `service/upstream_monitor_run.go`：报告新增 `dimension_verdicts` 列，落库与恢复均序列化该字段。
+- 生产调用链：监测 `reconcileBilling` → `costVerificationFromMonitorEvidence` → `ChannelCostVerificationEngine.Verify` → `billing.cost_verification`。
+- 测试证据：`TestMonitorCostVerificationUsesStoredInvoiceEvidence`（夹具改用独立 `PriceContract` 驱动）、`TestMonitorCostVerificationWithoutIndependentContractIsUnverified`（无契约必须 UNVERIFIED，夹具拿不到 VERIFIED）、`TestMonitorReportPersistsDimensionVerdicts`。
+
+### 9.4 门禁执行结果（真实执行）
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| Go 四包稳定性 | `go test ./model/ ./service/ ./controller/ ./relay/ -count=2 -shuffle=on` | 全绿，退出码 0（model 26.6s / service 80.5s / controller 154.3s / relay 4.6s） |
+| 前端定价+渠道 | `cd web && npx vitest run src/features/pricing src/features/channels` | 146 文件 / 1497 用例通过，退出码 0 |
+| 前端类型检查 | `cd web && npm run typecheck` | 通过，退出码 0 |
+| 前端生产构建 | `cd web && npm run build` | 成功，退出码 0 |
+| 全量编译 | `go build ./...` | 成功，退出码 0 |
+
+失败用例数 0，跳过数 0（Go 输出无 `-- FAIL`；前端 1497 passed / 0 failed）。
+
+### 9.5 状态裁决（按用户 §14 五态）
+
+- **IMPLEMENTED**：Uter.api/百炼版本化发布接线、release 差异/历史/回滚 API、倍率 fail-closed、理论成本独立重算、六态报告持久化、FAILED release 审计。
+- **TESTED**：上述全部有自动化测试覆盖并通过；四包 `-count=2 -shuffle=on` 稳定；前端全绿。
+- **VERIFIED**：无（代码层可验证项均为自动化测试级，不等同真实数据验证）。
+- **BLOCKED**：
+  - 真实采购成本验证（`BLOCKED: AUTHORIZATION_REQUIRED`）：无真实供应商发票行、账户授权与余额变化。解除条件：运营提供经授权的账单文件导入或真实账户 API 凭据。
+  - 专用渠道公式真实账单核对（Uter.api 汇率/成本率、Uter Route 字段语义、百炼双身份）：代码门控正确且测试通过，但无真实账单，不做 VERIFIED。解除条件同上。
+  - 真实浏览器 E2E（`BLOCKED: ENVIRONMENT_UNAVAILABLE`）：本地 `3000` 为 launchd 托管的旧二进制（不加载本轮代码），`3001` 未启动；按红线不 restart/kill 托管服务。解除条件：用户授权在隔离实例启动新代码后执行浏览器验收。
+- **FAILED**：无。
+
+### 9.6 结论
+
+本轮按 Phase 0–7 完成最后一轮差距整改：真实缺陷（两条直写路径未接版本账本、回滚不写回价格、倍率 fail-open、理论成本自我验证、六态未落库）均已修复并有生产调用链与回归锁；经核实为误报或既有正确设计的指控（主 token 倍率、`uter_sale_multiplier`、官方价冒充、前端比较切换）未做破坏性改动。所有可自动验证的门禁真实通过。
+
+**整体状态：PARTIALLY_VERIFIED，不得宣布 FULLY_VERIFIED。** 未闭合项均为外部条件（真实账单/账户授权、隔离 E2E 环境），已明确 BLOCKED 与解除条件，不以测试夹具或自我验证冒充真实数据。

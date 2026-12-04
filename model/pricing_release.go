@@ -28,22 +28,34 @@ import (
 // PricingRelease 是价格原子发布的版本记录（方案 §10.2）。
 // 原子范围是：单个渠道 + 单次同步任务 + 明确模型选择集合 + 对应规则与来源版本。
 type PricingRelease struct {
-	ID                 int64  `gorm:"primaryKey;autoIncrement"`
-	ReleaseID          string `gorm:"size:64;uniqueIndex:idx_pricing_release_id"`
-	ChannelID          int    `gorm:"index:idx_pricing_release_channel"`
-	Version            int64  `gorm:"index:idx_pricing_release_channel"`
-	TaskID             string `gorm:"size:64;index"`
-	ModelScope         string `gorm:"type:text"`
-	ModelSnapshot      string `gorm:"type:text"`
-	SourceVersions     string `gorm:"type:text"`
-	RuleVersions       string `gorm:"type:text"`
-	FXVersion          string `gorm:"size:64"`
+	ID             int64  `gorm:"primaryKey;autoIncrement"`
+	ReleaseID      string `gorm:"size:64;uniqueIndex:idx_pricing_release_id"`
+	ChannelID      int    `gorm:"index:idx_pricing_release_channel"`
+	Version        int64  `gorm:"index:idx_pricing_release_channel"`
+	TaskID         string `gorm:"size:64;index"`
+	ModelScope     string `gorm:"type:text"`
+	ModelSnapshot  string `gorm:"type:text"`
+	SourceVersions string `gorm:"type:text"`
+	RuleVersions   string `gorm:"type:text"`
+	FXVersion      string `gorm:"size:64"`
+	// ModelSetHash is the stable digest of the ordered model set in this
+	// release (§P1 §3.3). It lets a diff/audit prove exactly which models a
+	// version covered without re-parsing ModelScope.
+	ModelSetHash string `gorm:"size:64;index"`
+	// PricingDataHash is the digest of the price rows themselves (the content
+	// fingerprint). It is the CAS identity used for idempotent retries.
+	PricingDataHash    string `gorm:"size:64;index"`
 	DiffJSON           string `gorm:"type:text"`
 	VerificationResult string `gorm:"type:text"`
 	Status             string `gorm:"size:32;index"`
-	RolledBackFrom     string `gorm:"size:64"`
-	CreatedAt          int64
-	PublishedAt        int64
+	// PublishResult is SUCCESS / FAILED / CONFLICT for this publish attempt.
+	PublishResult string `gorm:"size:32"`
+	// FailureReason carries the human-readable cause when PublishResult is not
+	// SUCCESS. FAILED release rows are retained for audit, never deleted.
+	FailureReason  string `gorm:"type:text"`
+	RolledBackFrom string `gorm:"size:64"`
+	CreatedAt      int64
+	PublishedAt    int64
 }
 
 func (PricingRelease) TableName() string { return "pricing_release" }
@@ -172,6 +184,40 @@ func CurrentActivePricingRelease(channelID int) (*PricingRelease, error) {
 	var release PricingRelease
 	err := DB.Where("channel_id = ? AND status = ?", channelID, PricingReleaseStatusActive).
 		Order("version desc").First(&release).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &release, nil
+}
+
+// ListPricingReleases 返回渠道的发布历史（含 ACTIVE/SUPERSEDED/ROLLED_BACK/
+// FAILED），按版本倒序。limit<=0 时取默认 100，上限 500。
+func ListPricingReleases(channelID int, limit int) ([]PricingRelease, error) {
+	if DB == nil || channelID <= 0 {
+		return nil, errors.New("invalid channel")
+	}
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	var releases []PricingRelease
+	err := DB.Where("channel_id = ?", channelID).
+		Order("version desc, id desc").Limit(limit).Find(&releases).Error
+	return releases, err
+}
+
+// GetPricingRelease 按 release_id 读取单条发布记录（限定渠道）。
+func GetPricingRelease(channelID int, releaseID string) (*PricingRelease, error) {
+	if DB == nil || channelID <= 0 || releaseID == "" {
+		return nil, errors.New("invalid channel or release id")
+	}
+	var release PricingRelease
+	err := DB.Where("channel_id = ? AND release_id = ?", channelID, releaseID).First(&release).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

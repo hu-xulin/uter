@@ -24,6 +24,8 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
@@ -78,6 +80,77 @@ func CommitAutomaticPricingVersion(
 		Records:     records,
 		Checks:      checks,
 		PreparedAt:  time.Now().Unix(),
+	}
+	if err := ActivatePricingVersion(candidate); err != nil {
+		return 0, err
+	}
+	return len(records), nil
+}
+
+// AutomaticPricingCommitOptions carries the provider-specific pieces that must
+// be committed atomically with an automatic price version but are not part of
+// the price rows themselves. It lets Uter.api keep its authorization identity
+// and billing-group option in the SAME transaction as the versioned price rows
+// and PricingRelease ledger, instead of the old direct-write path that bypassed
+// the release ledger entirely.
+type AutomaticPricingCommitOptions struct {
+	// IdentityCommit performs the provider authorization CAS inside the
+	// activation transaction and returns option values to publish after commit.
+	IdentityCommit func(tx *gorm.DB) (map[string]string, error)
+	// ExtraOptions are option rows written inside the activation transaction.
+	ExtraOptions map[string]string
+	// ForceRewrite forces the price rows to be rewritten even when the version
+	// and content fingerprint are unchanged (creation/re-verification that
+	// re-derives a sale price cleared from the store).
+	ForceRewrite bool
+}
+
+// CommitAutomaticPricingVersionWithOptions is the versioned commit used by
+// automatic syncs that must couple non-price state (authorization identity,
+// discount group) to the price version. It is a thin wrapper that forwards the
+// coupling hooks to the single ActivatePricingVersion transaction.
+func CommitAutomaticPricingVersionWithOptions(
+	channelID int,
+	taskID string,
+	version string,
+	expectedBase string,
+	records []model.ChannelOfficialPricingRecord,
+	identityModels []string,
+	options AutomaticPricingCommitOptions,
+) (int, error) {
+	if channelID <= 0 {
+		return 0, errors.New("channel id is required")
+	}
+	if len(records) == 0 {
+		return 0, errors.New("refusing to activate an empty automatic price version")
+	}
+	allowed := make(map[string]bool, len(identityModels))
+	for _, name := range identityModels {
+		if name = strings.TrimSpace(name); name != "" {
+			allowed[name] = true
+		}
+	}
+	if len(allowed) == 0 {
+		return 0, errors.New("automatic price version requires an upstream model identity set")
+	}
+
+	model.ApplyOfficialCrossCheckForChannelPricing(records)
+	checks := buildAutomaticVersionChecks(records, allowed)
+	candidateVersion := strings.TrimSpace(version)
+	if candidateVersion == "" {
+		candidateVersion = candidateVersionID(records)
+	}
+	candidate := &PricingVersionCandidate{
+		ChannelID:      channelID,
+		Version:        candidateVersion,
+		TaskID:         taskID,
+		BaseVersion:    expectedBase,
+		Records:        records,
+		Checks:         checks,
+		PreparedAt:     time.Now().Unix(),
+		ExtraOptions:   options.ExtraOptions,
+		IdentityCommit: options.IdentityCommit,
+		ForceRewrite:   options.ForceRewrite,
 	}
 	if err := ActivatePricingVersion(candidate); err != nil {
 		return 0, err
@@ -157,8 +230,160 @@ func buildAutomaticVersionChecks(
 	}
 }
 
+// AutomaticPricingVersionLabel produces a deterministic version label from a
+// task id and upstream snapshot timestamp without inventing price data.
+func AutomaticPricingVersionLabel(taskID string, fetchedAt time.Time) string {
+	return automaticPricingVersionLabel(taskID, fetchedAt)
+}
+
 // automaticPricingVersionLabel produces a deterministic version label from a
 // task id and upstream snapshot timestamp without inventing price data.
 func automaticPricingVersionLabel(taskID string, fetchedAt time.Time) string {
 	return fmt.Sprintf("%s-%d", strings.TrimSpace(taskID), fetchedAt.Unix())
+}
+
+// PricingReleaseView is the API-facing shape of one release ledger row. It is
+// derived from model.PricingRelease without exposing internal columns.
+type PricingReleaseView struct {
+	ReleaseID       string `json:"release_id"`
+	Version         int64  `json:"version"`
+	TaskID          string `json:"task_id"`
+	Status          string `json:"status"`
+	PublishResult   string `json:"publish_result"`
+	FailureReason   string `json:"failure_reason,omitempty"`
+	ModelSetHash    string `json:"model_set_hash,omitempty"`
+	PricingDataHash string `json:"pricing_data_hash,omitempty"`
+	RolledBackFrom  string `json:"rolled_back_from,omitempty"`
+	DiffJSON        string `json:"diff_json,omitempty"`
+	SourceVersions  string `json:"source_versions,omitempty"`
+	RuleVersions    string `json:"rule_versions,omitempty"`
+	FXVersion       string `json:"fx_version,omitempty"`
+	CreatedAt       int64  `json:"created_at"`
+	PublishedAt     int64  `json:"published_at"`
+}
+
+// pricingReleaseToView converts one ledger row into its API view.
+func pricingReleaseToView(r model.PricingRelease) PricingReleaseView {
+	return PricingReleaseView{
+		ReleaseID:       r.ReleaseID,
+		Version:         r.Version,
+		TaskID:          r.TaskID,
+		Status:          r.Status,
+		PublishResult:   r.PublishResult,
+		FailureReason:   r.FailureReason,
+		ModelSetHash:    r.ModelSetHash,
+		PricingDataHash: r.PricingDataHash,
+		RolledBackFrom:  r.RolledBackFrom,
+		DiffJSON:        r.DiffJSON,
+		SourceVersions:  r.SourceVersions,
+		RuleVersions:    r.RuleVersions,
+		FXVersion:       r.FXVersion,
+		CreatedAt:       r.CreatedAt,
+		PublishedAt:     r.PublishedAt,
+	}
+}
+
+// ListAutomaticPricingReleases returns the release history of a channel as API
+// views (newest first), including failed publishes with their failure reason.
+func ListAutomaticPricingReleases(channelID int, limit int) ([]PricingReleaseView, error) {
+	rows, err := model.ListPricingReleases(channelID, limit)
+	if err != nil {
+		return nil, err
+	}
+	views := make([]PricingReleaseView, 0, len(rows))
+	for _, row := range rows {
+		views = append(views, pricingReleaseToView(row))
+	}
+	return views, nil
+}
+
+// PricingReleaseDiff is a human-readable comparison of two releases. It uses
+// the stored model-set and pricing-data hashes, so it can prove whether the
+// model set or the price rows changed without re-deriving prices.
+type PricingReleaseDiff struct {
+	FromReleaseID    string `json:"from_release_id"`
+	ToReleaseID      string `json:"to_release_id"`
+	ModelSetChanged  bool   `json:"model_set_changed"`
+	PriceDataChanged bool   `json:"price_data_changed"`
+	FromVersion      int64  `json:"from_version"`
+	ToVersion        int64  `json:"to_version"`
+}
+
+// DiffAutomaticPricingReleases compares two release rows by their recorded
+// hashes. Either side may be omitted: an empty from means "before any release".
+func DiffAutomaticPricingReleases(from, to *model.PricingRelease) PricingReleaseDiff {
+	diff := PricingReleaseDiff{}
+	if from != nil {
+		diff.FromReleaseID = from.ReleaseID
+		diff.FromVersion = from.Version
+	}
+	if to != nil {
+		diff.ToReleaseID = to.ReleaseID
+		diff.ToVersion = to.Version
+	}
+	if from == nil || to == nil {
+		diff.ModelSetChanged = true
+		diff.PriceDataChanged = true
+		return diff
+	}
+	diff.ModelSetChanged = from.ModelSetHash != to.ModelSetHash
+	diff.PriceDataChanged = from.PricingDataHash != to.PricingDataHash
+	return diff
+}
+
+// RollbackAutomaticPricingVersion restores the price rows captured in a target
+// release and activates a new release that points back to it. The rollback and
+// the row restore share ONE transaction with a CAS on the durable version, so
+// a concurrent newer publish cannot be silently overwritten. The target's
+// price rows are replayed through the owner-aware upsert: rows now owned by an
+// operator are never clobbered by a rollback.
+func RollbackAutomaticPricingVersion(channelID int, targetReleaseID string, currentBase string) error {
+	if channelID <= 0 || strings.TrimSpace(targetReleaseID) == "" {
+		return errors.New("channel id and target release id are required")
+	}
+	target, err := model.GetPricingRelease(channelID, targetReleaseID)
+	if err != nil {
+		return err
+	}
+	if target == nil {
+		return errors.New("target release not found for this channel")
+	}
+	if target.Status == model.PricingReleaseStatusFailed || target.Version < 0 {
+		return errors.New("cannot roll back to a failed release")
+	}
+	// A rollback target with no row snapshot cannot restore prices; refuse
+	// rather than silently changing only the ledger.
+	var snapshot struct {
+		Records []model.ChannelOfficialPricingRecord `json:"records"`
+	}
+	if strings.TrimSpace(target.ModelSnapshot) == "" ||
+		common.UnmarshalJsonStr(target.ModelSnapshot, &snapshot) != nil || len(snapshot.Records) == 0 {
+		return errors.New("target release has no restorable price snapshot")
+	}
+	version := fmt.Sprintf("rollback-%s-%d", targetReleaseID, time.Now().Unix())
+	checks := buildAutomaticVersionChecks(snapshot.Records, func() map[string]bool {
+		allowed := make(map[string]bool, len(snapshot.Records))
+		for _, r := range snapshot.Records {
+			allowed[r.ModelName] = true
+		}
+		return allowed
+	}())
+	restore := &PricingVersionCandidate{
+		ChannelID:   channelID,
+		Version:     version,
+		TaskID:      "pricing-rollback",
+		BaseVersion: currentBase,
+		Records:     snapshot.Records,
+		Checks:      checks,
+		PreparedAt:  time.Now().Unix(),
+	}
+	// The rollback target must be recorded as such on the new release row.
+	// ActivatePricingVersion writes the ledger; we mark the rolled_back_from
+	// linkage afterwards inside a short transaction via a dedicated hook is
+	// not available, so set it through a candidate field instead.
+	restore.RolledBackFrom = targetReleaseID
+	if err := ActivatePricingVersion(restore); err != nil {
+		return err
+	}
+	return nil
 }

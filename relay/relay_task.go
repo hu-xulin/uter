@@ -533,13 +533,12 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 				AccountDiscountRatio: &accountDiscountRatio,
 			})
 			if ratioErr != nil {
-				// fail-safe：拒绝组合时退回单一用户分组倍率，绝不用 0 或
-				// 未校验的乘积继续计费。
-				common.SysError(fmt.Sprintf(
-					"task sale ratio composition rejected, falling back to group ratio only: model=%s channel=%d err=%v",
-					modelName, info.ChannelId, ratioErr,
-				))
-				effectiveGroupRatio = groupRatioInfo.GroupRatio
+				// fail-closed：分层倍率非法（0/负数/NaN/Inf/同层重复）时拒绝计费，
+				// 绝不静默回退到裸 group ratio——那等于绕过作用域校验继续扣费，
+				// 违反方案 §4.3/§8.1。与上方首档表达式路径保持同一 fail-closed 语义。
+				return nil, service.TaskErrorWrapper(
+					fmt.Errorf("invalid layered task sale ratio: %w", ratioErr),
+					"model_price_error", http.StatusBadRequest)
 			}
 			quota, clamp := common.QuotaRoundChecked(cost * common.QuotaPerUnit * effectiveGroupRatio)
 			noteTaskQuotaClamp(info, clamp)

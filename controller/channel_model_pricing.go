@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -1031,4 +1032,81 @@ func SeedChannelModelPricing(c *gin.Context) {
 		"seeded":     seeded,
 		"skipped":    skipped,
 	})
+}
+
+// GetChannelPricingReleases returns the versioned release history of a
+// channel: every STAGED/ACTIVE/SUPERSEDED/ROLLED_BACK/FAILED publish with its
+// publish result and failure reason. Newest first.
+func GetChannelPricingReleases(c *gin.Context) {
+	channelID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || channelID <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	items, listErr := service.ListAutomaticPricingReleases(channelID, limit)
+	if listErr != nil {
+		common.ApiError(c, listErr)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"channel_id": channelID, "items": items})
+}
+
+// DiffChannelPricingReleases compares two release ledger rows by their stored
+// model-set and price-data hashes. Query params: from, to (release ids).
+func DiffChannelPricingReleases(c *gin.Context) {
+	channelID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || channelID <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	fromID, toID := strings.TrimSpace(c.Query("from")), strings.TrimSpace(c.Query("to"))
+	if fromID == "" || toID == "" {
+		common.ApiErrorT(c, "Both from and to release ids are required")
+		return
+	}
+	from, fromErr := model.GetPricingRelease(channelID, fromID)
+	to, toErr := model.GetPricingRelease(channelID, toID)
+	if fromErr != nil || toErr != nil {
+		common.ApiError(c, errors.Join(fromErr, toErr))
+		return
+	}
+	if from == nil || to == nil {
+		common.ApiErrorMsg(c, "Release not found for this channel")
+		return
+	}
+	common.ApiSuccess(c, service.DiffAutomaticPricingReleases(from, to))
+}
+
+// RollbackChannelPricingRelease restores the price rows of a historical
+// release and activates a new release pointing back to it. The rollback is
+// compare-and-swapped against the durable active version captured at request
+// time, so a concurrent publish cannot be overwritten.
+func RollbackChannelPricingRelease(c *gin.Context) {
+	channelID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || channelID <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	releaseID := strings.TrimSpace(c.Param("release_id"))
+	if releaseID == "" {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	base, baseErr := service.CaptureUterRoutePricingBase(channelID)
+	if baseErr != nil {
+		common.ApiError(c, baseErr)
+		return
+	}
+	if rbErr := service.RollbackAutomaticPricingVersion(channelID, releaseID, base); rbErr != nil {
+		common.ApiErrorMsg(c, rbErr.Error())
+		return
+	}
+	// Re-verify after rollback so a restored version is proven consistent.
+	result, verifyErr := service.AutoVerifyChannelPricingWithContext(c.Request.Context(), channelID)
+	if verifyFailure := service.ChannelPricingVerificationFailure(result, verifyErr); verifyFailure != nil {
+		common.ApiErrorMsg(c, "rollback committed but re-verification failed: "+verifyFailure.Error())
+		return
+	}
+	common.ApiSuccess(c, gin.H{"channel_id": channelID, "rolled_back_to": releaseID, "verified": true})
 }
