@@ -65,8 +65,8 @@ func TestFilterPricingByAnnotationsMatrix(t *testing.T) {
 			wantNameLen: 2,
 		},
 		{
-			name:    "A annotated on channel 1 only: channel 1 pruned, channel 2 kept",
-			pricing: []model.Pricing{pricingWith(1, 2)},
+			name:        "A annotated on channel 1 only: channel 1 pruned, channel 2 kept",
+			pricing:     []model.Pricing{pricingWith(1, 2)},
 			annotations: pricingAnnotations{1: channelAnnotationSet{A: {}}},
 			wantLen:     1,
 			wantIDs:     []int{2},
