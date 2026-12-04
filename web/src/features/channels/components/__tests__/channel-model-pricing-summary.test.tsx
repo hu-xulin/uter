@@ -22,7 +22,10 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { getChannelBillingSnapshots, getChannelModelPricing } from '../../api'
-import { ChannelModelPricingSection } from '../channel-model-pricing-section'
+import {
+  ChannelModelPricingSection,
+  summarizePricingByIdentity,
+} from '../channel-model-pricing-section'
 
 vi.mock('../../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api')>()
@@ -36,7 +39,7 @@ vi.mock('../../api', async (importOriginal) => {
 function record(
   modelName: string,
   provider: string,
-  pricingStatus: 'configured' | 'needs_review'
+  pricingStatus: 'configured' | 'needs_review' | 'official_only'
 ) {
   return {
     channel_id: 1233,
@@ -77,10 +80,10 @@ beforeEach(() => {
   } as never)
 })
 
-test('counts unique models, not provider rows, and surfaces the review filter', async () => {
+test('counts each pricing identity and surfaces the review filter', async () => {
   const user = userEvent.setup()
-  // m-a exists under two providers after the historical double sync: a
-  // duplicate configured row must not inflate the model count.
+  // m-a exists under two providers: those are two independent price records,
+  // not a duplicate row, so both must be counted and shown.
   vi.mocked(getChannelModelPricing).mockResolvedValue({
     success: true,
     data: {
@@ -95,7 +98,7 @@ test('counts unique models, not provider rows, and surfaces the review filter', 
 
   renderSection()
   await waitFor(() =>
-    expect(screen.getByText(/3 models · 2 configured · 1 review/)).toBeVisible()
+    expect(screen.getByText(/4 models · 3 configured · 1 review/)).toBeVisible()
   )
 
   const toggle = screen.getByRole('button', { name: /Needs review/ })
@@ -250,7 +253,7 @@ test('applies the same alias-only rule to a different channel mapping', async ()
   expect(screen.queryByText('claude-upstream-dr')).not.toBeInTheDocument()
 })
 
-test('a duplicate configured row cannot hide a model awaiting review', async () => {
+test('a configured identity cannot hide another identity awaiting review', async () => {
   vi.mocked(getChannelModelPricing).mockResolvedValue({
     success: true,
     data: {
@@ -263,6 +266,33 @@ test('a duplicate configured row cannot hide a model awaiting review', async () 
 
   renderSection()
   await waitFor(() =>
-    expect(screen.getByText(/1 models · 0 configured · 1 review/)).toBeVisible()
+    expect(screen.getByText(/2 models · 1 configured · 1 review/)).toBeVisible()
   )
+})
+
+test('one model name with four identities yields four independent counts', () => {
+  const items = [
+    { ...record('model-a', 'provider-a', 'configured'), region: 'region-a', deployment_id: 'deploy-a' },
+    { ...record('model-a', 'provider-a', 'configured'), region: 'region-a', deployment_id: 'deploy-b', pricing_status: 'configured' as const },
+    { ...record('model-a', 'provider-a', 'needs_review'), region: 'region-b', deployment_id: 'deploy-a', pricing_status: 'needs_review' as const },
+    { ...record('model-a', 'provider-b', 'official_only'), region: 'region-a', deployment_id: 'deploy-a', pricing_status: 'official_only' as const },
+  ]
+  expect(summarizePricingByIdentity(items)).toEqual({
+    total: 4,
+    configured: 2,
+    review: 1,
+    officialOnly: 1,
+  })
+
+  // 同一身份重复出现时，needs_review 优先，不能被 configured 行掩盖。
+  const repeated = [
+    { ...record('model-a', 'provider-a', 'configured'), region: 'region-a', deployment_id: 'deploy-a', pricing_status: 'configured' as const },
+    { ...record('model-a', 'provider-a', 'needs_review'), region: 'region-a', deployment_id: 'deploy-a', pricing_status: 'needs_review' as const },
+  ]
+  expect(summarizePricingByIdentity(repeated)).toEqual({
+    total: 1,
+    configured: 0,
+    review: 1,
+    officialOnly: 0,
+  })
 })

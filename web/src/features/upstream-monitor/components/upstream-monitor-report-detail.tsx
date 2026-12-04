@@ -48,6 +48,7 @@ import {
 } from '../api'
 import {
   billingChainFullyVerified,
+  billingStageRows,
   billingVerificationRows,
 } from '../lib/billing-verification'
 import { upstreamMonitorQueryKeys } from '../lib/upstream-monitor-actions'
@@ -348,6 +349,17 @@ export function UpstreamMonitorReportDetail(props: Props) {
               <span className='text-muted-foreground'>{t('Status')}: </span>
               {billingStatusLabel(report.billing.status)}
             </p>
+            {report.billing.usage_quality ? (
+              <p data-testid='usage-quality'>
+                <span className='text-muted-foreground'>
+                  {t('Usage quality')}:{' '}
+                </span>
+                {report.billing.usage_quality}
+                {report.billing.usage_quality === 'VERIFIED'
+                  ? ''
+                  : ` · ${t('Usage evidence is incomplete, not a full billing check')}`}
+              </p>
+            ) : null}
             {report.billing.derivation && (
               <p>
                 <span className='text-muted-foreground'>
@@ -383,6 +395,31 @@ export function UpstreamMonitorReportDetail(props: Props) {
                   {row.evidence ? ` · ${row.evidence}` : null}
                 </p>
               ))}
+            </div>
+            <div className='space-y-1' data-testid='billing-stages'>
+              <p>
+                <span className='text-muted-foreground'>
+                  {t('Billing stages aggregate')}:{' '}
+                </span>
+                {report.billing.billing_stages?.aggregate ?? 'BLOCKED'}
+              </p>
+              {billingStageRows(report.billing.billing_stages).map((row) => (
+                <p key={row.key}>
+                  <span className='text-muted-foreground'>
+                    {t(row.labelKey)}:{' '}
+                  </span>
+                  {row.status}
+                  {row.reason ? ` · ${row.reason}` : null}
+                </p>
+              ))}
+              {report.billing.settlement_isolation ? (
+                <p>
+                  <span className='text-muted-foreground'>
+                    {t('Settlement isolation')}:{' '}
+                  </span>
+                  {report.billing.settlement_isolation}
+                </p>
+              ) : null}
             </div>
             {costVerification && (
               <div className='space-y-1' data-testid='cost-verification'>

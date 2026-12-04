@@ -65,6 +65,7 @@ import {
 } from '../api'
 import { invalidatePricingQueries } from '../lib/channel-actions'
 import { selectPreviewItemsForSelectedModels } from '../lib/pricing-readiness'
+import { parseTierRules } from '../lib/tier-rules'
 import { PRICING_MODES } from '../lib/pricing-schedule'
 import {
   isUterRouteBaseUrl,
@@ -72,6 +73,8 @@ import {
 } from '../lib/uterroute'
 import { ChannelModelPricingSection } from './channel-model-pricing-section'
 import { ChannelPricingScheduleSection } from './channel-pricing-schedule-section'
+import { PriceUpdateOverviewPanel } from './price-update-overview'
+import { PriceUpdateRunDetailPanel } from './price-update-run-detail'
 
 const SALE_PRICE_BASE_KINDS: SalePriceBaseKind[] = [
   'UNSPECIFIED',
@@ -341,30 +344,6 @@ function splitFilterList(raw: string): string[] | undefined {
     .map((item) => item.trim())
     .filter(Boolean)
   return values.length > 0 ? values : undefined
-}
-
-// parseTierRules accepts the optional per-tier override array. Invalid JSON or
-// a non-array value is rejected before any preview request is sent.
-function parseTierRules(raw: string):
-  | Array<{
-      range_name?: string
-      time_band?: string
-      mode: string
-      value: number
-    }>
-  | undefined {
-  const text = raw.trim()
-  if (!text) return undefined
-  const parsed: unknown = JSON.parse(text)
-  if (!Array.isArray(parsed)) {
-    throw new Error('Tier rules must be a JSON array.')
-  }
-  return parsed as Array<{
-    range_name?: string
-    time_band?: string
-    mode: string
-    value: number
-  }>
 }
 
 export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
@@ -773,6 +752,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         approval_note:
           protectionMode === 'approval' ? approvalNote.trim() : undefined,
         dry_run: dryRun,
+        expected_rule_hash:
+          !dryRun && preview && preview.dry_run
+            ? preview.rule_hash
+            : undefined,
         versions:
           !dryRun && preview && preview.dry_run
             ? Object.fromEntries(
@@ -1269,7 +1252,12 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             />
             <p className='text-muted-foreground text-sm'>
               {t(
-                'A JSON array of range_name/time_band overrides. Unmatched tiers keep the base rule. Invalid JSON blocks the preview.'
+                'A JSON array of range_name/time_band overrides. A rule matching both conditions beats a single-condition rule, which beats an empty-condition global rule. Same-level conflicts block the preview; rule array order never changes the result.'
+              )}
+            </p>
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'Tier dimension_values override the tier value and never inherit batch dimension values. discount_plus is not allowed as a tier override. Invalid JSON or duplicate selectors block the preview.'
               )}
             </p>
           </details>
@@ -1702,6 +1690,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                 {priceBasisLabel(preview.basis)} ·{' '}
                 {pricingModeLabel(preview.mode)} {preview.value}
               </span>
+              {preview.rule_hash ? (
+                <span className='text-muted-foreground font-mono text-xs'>
+                  {t('Rule hash')}: {preview.rule_hash.slice(0, 12)}
+                </span>
+              ) : null}
             </div>
             {previewItems.length > 0 ? (
               <div className='max-h-72 overflow-auto rounded border'>
@@ -1716,6 +1709,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                       </th>
                       <th className='bg-muted sticky top-0 z-10 px-2 py-1 font-medium'>
                         {t('New sale price')}
+                      </th>
+                      <th className='bg-muted sticky top-0 z-10 px-2 py-1 font-medium'>
+                        {t('Matched rule')}
                       </th>
                       <th className='bg-muted sticky top-0 z-10 px-2 py-1 font-medium'>
                         {t('Purchase price')}
@@ -1799,6 +1795,25 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                         parts.length > 0
                           ? parts.join(' · ')
                           : item.billing_expr || '—'
+                      const matchedRules = [
+                        ...new Set(
+                          (item.tiers ?? [])
+                            .map((tier) => tier.matched_rule_selector)
+                            .filter((value): value is string => Boolean(value))
+                        ),
+                      ]
+                      const ruleDetail = (item.tiers ?? [])
+                        .map((tier) =>
+                          [
+                            tier.range_name,
+                            tier.matched_rule_selector,
+                            tier.rule_mode,
+                            tier.rule_value != null ? String(tier.rule_value) : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        )
+                        .join('\n')
                       return (
                         <tr
                           key={`${item.model_name}|${item.provider ?? ''}|${item.region ?? ''}|${item.deployment_id ?? ''}`}
@@ -1824,6 +1839,14 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                             {billingUnitLabel(item.mode)}
                           </td>
                           <td className='px-2 py-1'>{salePriceText}</td>
+                          <td
+                            className='px-2 py-1'
+                            title={ruleDetail || undefined}
+                          >
+                            {matchedRules.length > 0
+                              ? matchedRules.join(', ')
+                              : t('base')}
+                          </td>
                           <td className='px-2 py-1'>
                             {item.purchase_usd != null
                               ? `$${item.purchase_usd}`
@@ -1906,6 +1929,12 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             show={props.showSchedule !== false}
             channelType={props.channelType}
           />
+
+          <PriceUpdateOverviewPanel />
+
+          {props.channelId != null ? (
+            <PriceUpdateRunDetailPanel channelId={props.channelId} />
+          ) : null}
 
           {!disabled && props.channelId != null ? (
             <section className='space-y-2 rounded-lg border p-3'>

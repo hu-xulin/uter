@@ -19,8 +19,9 @@ For commercial licensing, please contact support@uter.ai
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { parseTierRules } from '@/features/channels/lib/tier-rules'
 import { api } from '@/lib/api'
 
 import { ChannelPricingPanel } from '../channel-pricing-panel'
@@ -352,7 +353,7 @@ test('batch pricing preview keeps every table header sticky in the scroll contai
   await previewButton.click()
 
   const headers = await screen.findAllByRole('columnheader')
-  expect(headers).toHaveLength(6)
+  expect(headers).toHaveLength(7)
   for (const header of headers) {
     expect(header).toHaveClass('sticky', 'top-0', 'bg-muted')
   }
@@ -465,4 +466,91 @@ test('batch pricing preview shows the scaled expression for expression-priced mo
   expect(screen.getByText(/img_o \* 24\.75/)).toBeVisible()
   expect(screen.getByText('Expression')).toBeVisible()
   expect(screen.queryByText(/skipped/i)).not.toBeInTheDocument()
+})
+
+describe('parseTierRules', () => {
+  test('rejects non-array input', () => {
+    expect(() => parseTierRules('{}')).toThrow(
+      'Tier rules must be a JSON array.'
+    )
+  })
+
+  test('returns undefined for blank input', () => {
+    expect(parseTierRules('   ')).toBeUndefined()
+  })
+
+  test('rejects null rule entries', () => {
+    expect(() => parseTierRules('[null]')).toThrow(
+      'Tier rule 1 must be an object.'
+    )
+  })
+
+  test('rejects invalid selectors', () => {
+    expect(() =>
+      parseTierRules(
+        '[{"range_name":123,"mode":"multiply","value":0.5}]'
+      )
+    ).toThrow('selectors must be strings')
+  })
+
+  test('rejects empty mode', () => {
+    expect(() =>
+      parseTierRules('[{"mode":"  ","value":0.5}]')
+    ).toThrow('mode is required')
+  })
+
+  test('rejects non-finite values', () => {
+    expect(() =>
+      parseTierRules('[{"mode":"multiply","value":"0.5"}]')
+    ).toThrow('finite number')
+  })
+
+  test('rejects duplicate normalized selectors', () => {
+    expect(() =>
+      parseTierRules(
+        JSON.stringify([
+          {
+            range_name: 'long',
+            mode: 'multiply',
+            value: 0.5,
+          },
+          {
+            range_name: ' LONG ',
+            mode: 'multiply',
+            value: 0.7,
+          },
+        ])
+      )
+    ).toThrow('Duplicate tier rule selector')
+  })
+
+  test('rejects invalid dimension values', () => {
+    expect(() =>
+      parseTierRules(
+        '[{"mode":"multiply","value":0.5,"dimension_values":{"input":"0.4"}}]'
+      )
+    ).toThrow('invalid dimension value')
+  })
+
+  test('keeps dimension values', () => {
+    const result = parseTierRules(
+      JSON.stringify([
+        {
+          range_name: 'long',
+          mode: 'multiply',
+          value: 0.5,
+          dimension_values: {
+            input: 0.4,
+            output: 0.7,
+          },
+        },
+      ])
+    )
+
+    expect(result?.[0].dimension_values).toEqual({
+      input: 0.4,
+      output: 0.7,
+    })
+    expect(result?.[0].range_name).toBe('long')
+  })
 })

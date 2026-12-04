@@ -39,6 +39,19 @@ export const AUTHORITATIVE_CHANNEL_PRICE_BASES = new Set([
 ])
 
 /**
+ * 倍率推导的渠道报价可以展示，但身份必须保持 DERIVED_FROM_RATIOS：
+ * 它既不是厂商官方绝对价，也不是已验证采购成本。
+ * 它不进入 AUTHORITATIVE_CHANNEL_PRICE_BASES，避免被当作真实目录报价。
+ */
+export const DERIVED_CHANNEL_PRICE_BASIS = 'DERIVED_FROM_RATIOS'
+
+export function isDerivedChannelQuote(
+  quote: ChannelUpstreamQuoteView | undefined | null
+): boolean {
+  return quote?.price_basis === DERIVED_CHANNEL_PRICE_BASIS
+}
+
+/**
  * Bailian is both the official seller and the channel: the price published on
  * help.aliyun.com/model-pricing is the real channel quote (for Alibaba-owned
  * models it is simultaneously the list price, for third-party models hosted
@@ -95,13 +108,18 @@ export function isBailianCatalogQuote(
  * 此时 CHANNEL_CATALOG 就是它的真实上游报价，仍然可展示。
  */
 export function canDisplayChannelPrice(
-  item: Pick<ChannelModelPricingRecord, 'pricing_status'> & {
+  item: Pick<ChannelModelPricingRecord, 'pricing_status' | 'official'> & {
     upstream_quote?: ChannelUpstreamQuoteView
   }
 ): boolean {
-  if (!isAuthoritativeChannelQuote(item.upstream_quote)) return false
+  // item.official 刻意不参与判定：官方价缺失或存在都不能替代渠道报价。
+  const quote = item.upstream_quote
+  if (!quote) return false
+  const authoritative = isAuthoritativeChannelQuote(quote)
+  const derived = isDerivedChannelQuote(quote)
+  if (!authoritative && !derived) return false
   if (item.pricing_status === 'needs_review') {
-    return isBailianCatalogQuote(item.upstream_quote)
+    return authoritative && isBailianCatalogQuote(quote)
   }
   return true
 }

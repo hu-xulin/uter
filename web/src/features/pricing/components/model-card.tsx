@@ -699,6 +699,23 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                                 tierKey(candidate.label).endsWith(officialKey)
                               )
                             : undefined)
+                        // §10.7：每档的完整价格身份与来源按证据展示。
+                        // 只展示后端下发的真实字段，缺失条件留空，禁止前端
+                        // 按 label 猜测档位/单位/条件。
+                        const evidenceTitle = [
+                          tier.label,
+                          tier.billing_unit && `unit=${tier.billing_unit}`,
+                          tier.condition_key && `condition=${tier.condition_key}`,
+                          tier.region && `region=${tier.region}`,
+                          tier.deployment && `deployment=${tier.deployment}`,
+                          tier.service_tier && `service_tier=${tier.service_tier}`,
+                          tier.source_type && `source=${tier.source_type}`,
+                          tier.verification_status &&
+                            `status=${tier.verification_status}`,
+                          tier.source_url,
+                        ]
+                          .filter(Boolean)
+                          .join(' | ')
                         const tierUterUSD =
                           uterTier != null
                             ? uterTier.value *
@@ -729,6 +746,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                                 「$0.8（pro）」同一个文本节点，既有价格断言
                                 不能因为拆 span 而失效）。 */}
                             <span
+                              title={evidenceTitle}
                               className={cn(
                                 'whitespace-nowrap',
                                 // 官方档价有效即划线，与折扣方向无关。

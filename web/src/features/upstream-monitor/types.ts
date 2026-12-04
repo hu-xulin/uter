@@ -73,6 +73,40 @@ export type BillingVerificationChain = {
   fully_verified?: boolean
 }
 
+/** 第 6 章：单个账单阶段的独立状态。未知值前端按 BLOCKED 展示，绝不显示为通过。 */
+export type BillingStageStatus =
+  | 'NOT_STARTED'
+  | 'RUNNING'
+  | 'PASS'
+  | 'FAIL'
+  | 'NOT_VERIFIED'
+  | 'BLOCKED'
+  | 'NEEDS_REVIEW'
+  | 'INVALIDATED'
+
+export type BillingStageResult = {
+  /** BILLING_STAGE_1_USAGE 等完整命名，前端只展示不推断。 */
+  stage: string
+  status: BillingStageStatus
+  reason?: string
+  evidence_id?: string
+}
+
+/**
+ * 第 6 章：BILLING_STAGE_1..4 四阶段视图。由后端从四级证据链派生并施加资金
+ * 隔离门禁，前端只消费，不得本地重算聚合状态。
+ */
+export type BillingStageSet = {
+  usage: BillingStageResult
+  cost_calculation: BillingStageResult
+  provider_invoice: BillingStageResult
+  uter_user_bill: BillingStageResult
+  aggregate: BillingStageStatus
+}
+
+/** 监测结算的资金隔离证据等级：未证明时 Stage 4 不得 PASS。 */
+export type SettlementIsolationStatus = 'ISOLATED' | 'NOT_PROVEN' | 'VIOLATED'
+
 export type CostVerificationResult = {
   /** VERIFIED | UNVERIFIED | BLOCKED | FAILED */
   outcome: string
@@ -106,8 +140,17 @@ export type BillingReconciliation = {
   notes: string
   inflation_ratio: number
   verification?: BillingVerificationChain
+  /** 第 6 章四阶段视图；旧报告没有该字段时前端不得据此显示任何 PASS。 */
+  billing_stages?: BillingStageSet
+  /** 资金隔离等级；缺失或 NOT_PROVEN 时 Stage 4 不可视为通过。 */
+  settlement_isolation?: SettlementIsolationStatus
   /** §4.6 三对账结论；缺失时不得被旧客户端解释为 VERIFIED。 */
   cost_verification?: CostVerificationResult
+  /** 表达式引擎固定算例自检；无外部真值时最高 PARTIALLY_VERIFIED，不能升级对账结论。 */
+  expression_golden?: string
+  /** §14.3 冻结 Usage 的证据质量：VERIFIED/PARTIAL/MISSING/ESTIMATED/INVALID。
+   *  非 VERIFIED 不得当作完整计费核验通过；空串表示历史报告未计算。 */
+  usage_quality?: string
 }
 
 export type AsyncTaskProbeResult = {

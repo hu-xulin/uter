@@ -189,7 +189,7 @@ function applyChannelPrice(
     merged.model_price = 0
     merged.completion_ratio = 0
     merged.channel_internal_per_second_usd = undefined
-    applyChannelOfficialBasis(merged, price)
+    applyChannelOfficialBasis(merged, price, model.model_name)
     return merged
   }
 
@@ -200,7 +200,7 @@ function applyChannelPrice(
     merged.model_price = 0
     merged.billing_expr = ''
     merged.billing_mode = ''
-    applyChannelOfficialBasis(merged, price)
+    applyChannelOfficialBasis(merged, price, model.model_name)
     return merged
   }
   if (price.quota_type === 3) {
@@ -209,7 +209,7 @@ function applyChannelPrice(
     merged.model_price = 0
     merged.billing_expr = ''
     merged.billing_mode = ''
-    applyChannelOfficialBasis(merged, price)
+    applyChannelOfficialBasis(merged, price, model.model_name)
     return merged
   }
   if (price.quota_type === 1) {
@@ -220,7 +220,7 @@ function applyChannelPrice(
     merged.channel_internal_per_second_usd = undefined
     merged.billing_expr = ''
     merged.billing_mode = ''
-    applyChannelOfficialBasis(merged, price)
+    applyChannelOfficialBasis(merged, price, model.model_name)
     return merged
   }
   merged.quota_type = 0
@@ -246,7 +246,7 @@ function applyChannelPrice(
   if (finiteRatio(price.audio_completion_ratio)) {
     merged.audio_completion_ratio = price.audio_completion_ratio
   }
-  applyChannelOfficialBasis(merged, price)
+  applyChannelOfficialBasis(merged, price, model.model_name)
   return merged
 }
 
@@ -266,11 +266,14 @@ function applyChannelPrice(
  */
 function applyChannelOfficialBasis(
   merged: PricingModel,
-  price: PricingChannelPrice
+  price: PricingChannelPrice,
+  modelName: string
 ): void {
   // 角标会直接读取 channel_official_tiers / channel_official_per_second_usd。
-  // 普通渠道报价不是官方价：未验证行必须清空，不能沿用顶层或上一渠道的分母。
-  if (price.official_verified !== true) {
+  // 多档/按秒/表达式路径与 token 路径必须共用同一个当前官方价门禁：
+  // 普通渠道报价、STALE 与 LAST_KNOWN_GOOD 均不得提供分母，也不能沿用
+  // 顶层或上一渠道的值。
+  if (!comparisonOfficialVerified(modelName, price)) {
     merged.channel_official_tiers = undefined
     merged.channel_official_per_second_usd = undefined
     return
@@ -417,16 +420,33 @@ function isAlibabaOwnedBailianModel(modelName: string, provider: string): boolea
   return ALIBABA_OWNED_BAILIAN_MODEL_PREFIXES.some((prefix) => name.startsWith(prefix))
 }
 
-// 与后端 comparisonOfficialVerified 同构：百炼帮助中心只对阿里自有模型是
-// 官方价；对第三方模型即使上游误带 verified，也只能是渠道报价。
+// 与后端 model.OfficialPriceCurrentVerified +
+// controller.comparisonOfficialVerified 同构。
+// 缺失状态、未知状态、STALE 和 LAST_KNOWN_GOOD 一律不能作为当前官方价。
 function comparisonOfficialVerified(modelName: string, price: PricingChannelPrice): boolean {
   if (price.official_verified !== true) return false
+
+  if (
+    String(price.official_verification_status ?? '').trim().toUpperCase() !==
+    'VERIFIED'
+  ) {
+    return false
+  }
+
+  if (
+    String(price.official_freshness_state ?? '').trim().toUpperCase() !==
+    'CURRENT_VERIFIED'
+  ) {
+    return false
+  }
+
   if (
     isBailianHelpCenterOfficialSource(price.official_source) &&
     !isAlibabaOwnedBailianModel(modelName, price.name)
   ) {
     return false
   }
+
   return true
 }
 

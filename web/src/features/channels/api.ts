@@ -1264,6 +1264,20 @@ export async function syncUterRouteUpstream(
   return requireServerSuccess(res.data).data
 }
 
+export type ChannelBatchPricingTier = {
+  range_name: string
+  time_band?: string
+  input_per_million_usd?: number
+  output_per_million_usd?: number
+  cache_per_million_usd?: number
+  unit: string
+  /** 命中的档位规则选择器：base / global / range=... time_band=... */
+  matched_rule_selector?: string
+  rule_mode?: string
+  rule_value?: number
+  dimension_values?: Record<string, number>
+}
+
 export type ChannelBatchPricingItem = {
   model_name: string
   provider?: string
@@ -1302,6 +1316,7 @@ export type ChannelBatchPricingItem = {
   }[]
   margin_verified?: boolean
   protection_state?: string
+  tiers?: ChannelBatchPricingTier[]
 }
 
 export type ChannelBatchPricingResult = {
@@ -1316,6 +1331,22 @@ export type ChannelBatchPricingResult = {
   dimensions?: string[]
   blocked?: number
   protection?: string
+  /** 本次结果对应的规则指纹；正式执行时通过 expected_rule_hash 回传。 */
+  rule_hash?: string
+}
+
+/**
+ * 批量档位规则：前端解析函数与批量请求共用同一类型，避免字段不同步。
+ * 结构校验在前端完成，模式/倍率范围/discount_plus 限制及真实档位冲突以
+ * Go 后端为权威。
+ */
+export type BatchTierRuleConfig = {
+  range_name?: string
+  time_band?: string
+  mode: string
+  value: number
+  /** §6.4 逐维度倍率：未声明的维度沿用 value。 */
+  dimension_values?: Record<string, number>
 }
 
 export async function batchChannelModelPricing(
@@ -1329,14 +1360,7 @@ export async function batchChannelModelPricing(
     deployments?: string[]
     pricing_sources?: string[]
     modes?: string[]
-    tier_rules?: Array<{
-      range_name?: string
-      time_band?: string
-      mode: string
-      value: number
-      /** §6.4 逐维度倍率：未声明的维度沿用 value。 */
-      dimension_values?: Record<string, number>
-    }>
+    tier_rules?: BatchTierRuleConfig[]
     basis: 'official' | 'channel' | 'current'
     /** §6.2 显式基准声明；后端对缺失值走 legacy basis 映射。 */
     base_price_kind?: SalePriceBaseKind
@@ -1346,6 +1370,8 @@ export async function batchChannelModelPricing(
     value: number
     dry_run: boolean
     overwrite_manual?: boolean
+    /** 预览返回的规则指纹；正式执行必须原样回传，否则后端拒绝写入。 */
+    expected_rule_hash?: string
     versions?: Record<string, string>
     dimensions?: string[]
     min_margin_rate?: number
@@ -1465,6 +1491,131 @@ export async function getChannelPricingSyncSummary(
   const res = await api.get(
     `/api/channel/${channelId}/model_pricing/sync-summary`
   )
+  return requireServerSuccess(res.data).data
+}
+
+export interface PriceUpdateOverview {
+  last_run_at: number
+  pending_runs: number
+  running_runs: number
+  awaiting_approval: number
+  failed_runs: number
+  blocked_runs: number
+  invalidated_runs: number
+  completed_runs: number
+  status_counts: Record<string, number>
+  cache_invalidation_pending: number
+  generated_at: number
+}
+
+export interface PriceUpdateRun {
+  run_id: string
+  channel_id: number
+  task_id: string
+  status: string
+  triggered_by: string
+  trigger_reason: string
+  config_hash: string
+  failed_stage: string
+  error_code: string
+  error_message: string
+  attempt_count: number
+  created_at: number
+  updated_at: number
+}
+
+export async function getPriceUpdateOverview(): Promise<PriceUpdateOverview> {
+  const res = await api.get('/api/channel/price_update/overview')
+  return requireServerSuccess(res.data).data
+}
+
+export async function getChannelPriceUpdateRuns(
+  channelId: number
+): Promise<{ channel_id: number; items: PriceUpdateRun[] }> {
+  const res = await api.get(`/api/channel/${channelId}/model_pricing/runs`)
+  return requireServerSuccess(res.data).data
+}
+
+export interface PriceUpdateSnapshotView {
+  run_id: string
+  channel_id: number
+  model_scope_version: string
+  channel_account_version: string
+  official_price_policy_version: string
+  channel_price_policy_version: string
+  pricing_rule_version: string
+  exchange_rate_version: string
+  model_selection_mode: string
+  billing_dimensions_version: string
+  started_at: number
+  config_hash: string
+}
+
+export interface PriceUpdateChange {
+  run_id?: string
+  model_id: string
+  dimension: string
+  condition_key?: string
+  old_value?: string
+  new_value?: string
+  change_type: string
+  change_ratio?: string
+  requires_approval?: boolean
+}
+
+export interface PriceUpdateEvidenceView {
+  model_id: string
+  dimension_key: string
+  official_evidence_id?: string
+  official_dimension?: string
+  official_tier_key?: string
+  official_source_type?: string
+  official_source_url?: string
+  official_raw_hash?: string
+  official_fetched_at?: number
+  official_status?: string
+  has_official_evidence: boolean
+  purchase_evidence_id?: string
+  purchase_evidence_hash?: string
+  purchase_status?: string
+  purchase_source?: string
+  purchase_verified_at?: number
+  has_purchase_evidence: boolean
+  official_verification_status?: string
+}
+
+export interface PriceUpdateCalculationView {
+  model_id: string
+  dimension_key: string
+  currency?: string
+  unit?: string
+  official_input_usd?: string
+  official_output_usd?: string
+  channel_input_usd?: string
+  channel_output_usd?: string
+  sale_input_usd?: string
+  sale_output_usd?: string
+  purchase_input_usd?: string
+  purchase_output_usd?: string
+  rule_version?: string
+  pricing_version?: string
+  sale_source?: string
+}
+
+export interface PriceUpdateRunDetail {
+  run: PriceUpdateRun
+  snapshot?: PriceUpdateSnapshotView
+  changes: PriceUpdateChange[]
+  evidence: PriceUpdateEvidenceView[]
+  calculation: PriceUpdateCalculationView[]
+  impacted_models: string[]
+  risks: string[]
+}
+
+export async function getPriceUpdateRunDetail(
+  runId: string
+): Promise<PriceUpdateRunDetail> {
+  const res = await api.get(`/api/channel/price_update/runs/${encodeURIComponent(runId)}`)
   return requireServerSuccess(res.data).data
 }
 

@@ -90,4 +90,44 @@ describe('backend comparison is the only display source', () => {
       pricingComparisonKey({ ...model, pricing_version: 'v2' }, FILTER_ALL, 7)
     ).not.toBe(key)
   })
+
+  it('isolates keys by the backend price-condition scope', () => {
+    const model: PricingModel = {
+      id: 2,
+      model_name: 'scoped-model',
+      quota_type: 0,
+      model_ratio: 1,
+      completion_ratio: 1,
+      enable_groups: ['default'],
+      channel_ids: [9],
+      pricing_version: 'v1',
+      price_comparison_scope: 'USD per_1m_tokens tier=standard region=us-east-1',
+    }
+    const base = pricingComparisonKey(model, FILTER_ALL, 9)
+    expect(base).not.toBe(
+      pricingComparisonKey(
+        { ...model, price_comparison_scope: 'USD per_1m_tokens tier=standard region=eu-west-1' },
+        FILTER_ALL,
+        9
+      )
+    )
+    expect(base).not.toBe(
+      pricingComparisonKey(
+        { ...model, price_comparison_scope: 'USD per_1m_tokens tier=batch region=us-east-1' },
+        FILTER_ALL,
+        9
+      )
+    )
+    expect(base).not.toBe(
+      pricingComparisonKey(
+        {
+          ...model,
+          price_comparison_scope:
+            'USD per_1m_tokens tier=standard region=us-east-1 deployment=deployment-b',
+        },
+        FILTER_ALL,
+        9
+      )
+    )
+  })
 })

@@ -20,7 +20,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { PriceMetricOfficial } from '../components/price-with-official'
-import type { PricingModel } from '../types'
+import type { PricingComparisonResult, PricingModel } from '../types'
 
 // 方案 §13.3：每张定价卡片必须显示官方价来源状态与生效时间。
 // 这两项事实来自同一条官方价证据链，不能按展示需要自行推导；
@@ -45,6 +45,23 @@ function renderMetric(pricingModel: PricingModel, officialPreset?: Record<string
       label='Input'
       unit='/1M tokens'
       officialPreset={officialPreset}
+    />
+  )
+}
+
+function renderWithComparison(
+  pricingModel: PricingModel,
+  comparison: PricingComparisonResult,
+  officialPreset?: Record<string, number>
+) {
+  return render(
+    <PriceMetricOfficial
+      model={pricingModel}
+      type='input'
+      label='Input'
+      unit='/1M tokens'
+      officialPreset={officialPreset}
+      comparison={comparison}
     />
   )
 }
@@ -107,5 +124,71 @@ describe('官方价卡片来源状态与生效时间', () => {
       { completion_ratio: 5 }
     )
     expect(screen.queryByTestId('official-price-meta')).toBeNull()
+  })
+
+  // 状态展示与比较资格分离：历史金额可以继续展示并标注来源，
+  // 但折扣/溢价只能来自后端统一比较结果，过期证据没有可用 ratio。
+  it('LAST_KNOWN_GOOD 保留历史标签，后端无当前有效 ratio 时不得显示折扣', () => {
+    const staleComparison: PricingComparisonResult = {
+      model: 'official-meta-model',
+      dimensions: {
+        input: { official: '2', utter: '1', ratio: '0.5', status: 'STALE' },
+      },
+      badge: { visible: false, basis: 'NOT_COMPARABLE' },
+      verification_status: 'STALE',
+      freshness_status: 'LAST_KNOWN_GOOD',
+    }
+    renderWithComparison(
+      model({
+        channel_official_verification_status: 'STALE',
+        channel_official_freshness_state: 'LAST_KNOWN_GOOD',
+      }),
+      staleComparison,
+      { model_ratio: 1 }
+    )
+
+    const meta = screen.getByTestId('official-price-meta')
+    expect(meta.textContent).toContain('Stale')
+    expect(meta.textContent).toContain('Last known good')
+    expect(meta.textContent).not.toContain('Verified')
+    expect(document.body.textContent).not.toMatch(/-\d+%/)
+    expect(document.body.textContent).not.toMatch(/x\d/)
+  })
+
+  it('折扣角标只读取后端 VERIFIED 维度结果，前端不本地重算', () => {
+    const verifiedComparison: PricingComparisonResult = {
+      model: 'official-meta-model',
+      dimensions: {
+        input: { official: '2', utter: '1', ratio: '0.5', status: 'VERIFIED' },
+      },
+      badge: { visible: true, ratio: '0.5' },
+      verification_status: 'VERIFIED',
+      freshness_status: 'CURRENT_VERIFIED',
+    }
+    renderWithComparison(
+      model({
+        channel_official_verification_status: 'VERIFIED',
+        channel_official_freshness_state: 'CURRENT_VERIFIED',
+      }),
+      verifiedComparison,
+      { model_ratio: 1 }
+    )
+    expect(document.body.textContent).toContain('-50%')
+  })
+
+  it.each([
+    ['UNVERIFIED', 'Unverified'],
+    ['NEEDS_REVIEW', 'Needs review'],
+  ])('%s 状态必须如实显示，不得显示为 Verified', (status, label) => {
+    renderMetric(
+      model({
+        channel_official_verification_status: status,
+        channel_official_freshness_state: 'STALE',
+      }),
+      { model_ratio: 1 }
+    )
+    const meta = screen.getByTestId('official-price-meta')
+    expect(meta.textContent).toContain(label)
+    expect(meta.textContent).not.toContain('Official price status: Verified')
   })
 })

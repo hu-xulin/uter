@@ -78,6 +78,16 @@ export type PricingOfficialTier = {
   source?: string
   /** Deployment region of the published price. */
   region?: string
+  /** §10.7: stable evidence identity; never infer conditions from the label. */
+  evidence_key?: string
+  tier_key?: string
+  deployment?: string
+  service_tier?: string
+  billing_unit?: string
+  condition_key?: string
+  source_url?: string
+  source_type?: string
+  verification_status?: string
 }
 
 export type PricingChannelPrice = {
@@ -107,6 +117,10 @@ export type PricingChannelPrice = {
   official_verified?: boolean
   /** 第一手官方价证据来源；百炼帮助中心对第三方模型只是渠道报价。 */
   official_source?: string
+  /** 官方价证据验证状态：VERIFIED / STALE / NEEDS_REVIEW / UNVERIFIED。 */
+  official_verification_status?: string
+  /** 官方价新鲜度：CURRENT_VERIFIED / LAST_KNOWN_GOOD / STALE。 */
+  official_freshness_state?: string
   /** Official visual/long-cache ratios from the channel's own basis. */
   official_image_ratio?: number
   official_image_output_ratio?: number
@@ -123,6 +137,20 @@ export type PricingChannelPrice = {
   /** Currency/unit/dimension/tier/region/deployment of the displayed amount. */
   comparison_scope?: string
   quota_type: number
+}
+
+export type PricingExpressionSummary = {
+  status: string
+  expression_hash?: string
+  billing_unit?: string
+  tier_labels?: string[]
+  variables?: string[]
+  usage_keys?: string[]
+  has_request_rules: boolean
+  has_fixed_price: boolean
+  has_task_usage: boolean
+  comparable: boolean
+  comparison_reason?: string
 }
 
 export type PricingModel = {
@@ -180,6 +208,10 @@ export type PricingModel = {
   billing_mode?: string
   /** Raw expression describing dynamic / tiered billing */
   billing_expr?: string
+  /** Backend compile status of the expression: EXECUTABLE / UNSUPPORTED / MISSING. */
+  expression_status?: string
+  /** AST-derived summary; the frontend must render from this, not a regex-extracted coefficient. */
+  expression_summary?: PricingExpressionSummary
   /** Channel-configured per-second sale price (media/task models). */
   channel_internal_per_second_usd?: number
   /** Same channel's official per-second list price for comparison. */
@@ -280,6 +312,33 @@ export type PricingComparisonBadge = {
   basis?: string
 }
 
+/**
+ * 后端返回的规范化价格条件身份（施工单 §4.9/§4.11）。前端缓存键必须使用
+ * identity_key，禁止只用模型名+渠道 ID 拼装，否则不同 Region/Deployment/
+ * ServiceTier/Batch/LongContext 的价格会共用同一份比较结果。
+ * 未声明的维度由后端留空表示 UNKNOWN，前端不得补默认值。
+ */
+export type PricingComparisonIdentity = {
+  model_name: string
+  channel_id: number
+  provider?: string
+  region?: string
+  deployment_id?: string
+  service_tier?: string
+  condition_key?: string
+  batch?: boolean
+  long_context?: boolean
+  unit?: string
+  currency?: string
+  price_dimension?: string
+  min_input_tokens?: number
+  max_input_tokens?: number
+  time_band?: string
+  identity_key: string
+  dimension_status?: string
+  dimension_mismatch?: string
+}
+
 export type PricingComparisonBasis = {
   tier_label?: string
   timezone?: string
@@ -300,6 +359,8 @@ export type PricingComparisonResult = {
   verification_status: string
   freshness_status: string
   pricing_version?: string
+  /** P0 完整价格条件身份；缓存键与适用范围展示的唯一真源。 */
+  identity?: PricingComparisonIdentity
 }
 
 /** 按「模型 + 渠道 + 分组 + 价格版本」索引的后端统一比较结果缓存。 */

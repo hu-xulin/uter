@@ -195,3 +195,53 @@ describe('多档官方价划线：条件值后缀匹配官方 label（图片）'
     assertOfficialRow(item, suffixLabelTiers)
   })
 })
+
+/**
+ * §10.7：每个官方档位必须展示自己的证据条件与来源；条件不同的档位
+ * 不能共用同一份身份，也不能由前端按 label 猜测。
+ */
+it('多档官方价逐档展示证据条件与来源', () => {
+  const model = strictLabelTiers('discount')
+  model.channel_official_tiers = [
+    {
+      label: '480p',
+      usd: 0.1,
+      billing_unit: 'per_second',
+      condition_key: 'time_band=offpeak',
+      region: 'us',
+      source_type: 'official',
+      source_url: 'https://vendor.example/480p',
+      verification_status: 'VERIFIED',
+    },
+    {
+      label: '720p',
+      usd: 0.15,
+      billing_unit: 'per_second',
+      condition_key: 'time_band=peak',
+      region: 'us',
+      source_type: 'official',
+      source_url: 'https://vendor.example/720p',
+      verification_status: 'VERIFIED',
+    },
+  ]
+  renderCard(model)
+  const row = screen.getByTestId('official-multi-tier-row')
+  const titles = Array.from(row.querySelectorAll('[title]'))
+    .map((element) => element.getAttribute('title') ?? '')
+    .filter((title) => title.includes('condition='))
+  expect(titles).toHaveLength(2)
+  expect(
+    titles.some(
+      (title) =>
+        title.includes('condition=time_band=offpeak') &&
+        title.includes('https://vendor.example/480p')
+    )
+  ).toBe(true)
+  expect(
+    titles.some(
+      (title) =>
+        title.includes('condition=time_band=peak') &&
+        title.includes('https://vendor.example/720p')
+    )
+  ).toBe(true)
+})

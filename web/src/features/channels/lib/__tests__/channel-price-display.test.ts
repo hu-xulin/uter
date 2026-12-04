@@ -18,13 +18,17 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, test } from 'vitest'
 
-import type { ChannelUpstreamQuoteView } from '../../types'
+import type {
+  ChannelOfficialPricingView,
+  ChannelUpstreamQuoteView,
+} from '../../types'
 import {
   AUTHORITATIVE_CHANNEL_PRICE_BASES,
   BAILIAN_CATALOG_QUOTE_SOURCE,
   canDisplayChannelPrice,
   isAuthoritativeChannelQuote,
   isBailianCatalogQuote,
+  isDerivedChannelQuote,
 } from '../channel-price-display'
 
 function quote(
@@ -38,6 +42,21 @@ function quote(
     input_per_million_usd: 10,
     output_per_million_usd: 50,
     source,
+  }
+}
+
+function officialPrice(input: number, output: number): ChannelOfficialPricingView {
+  return {
+    currency: 'USD',
+    unit: 'per_1m_token',
+    tiers: [{
+      range_name: 'default',
+      unit: 'per_1m_token',
+      input_per_million_usd: input,
+      output_per_million_usd: output,
+    }],
+    source: 'https://vendor.example/pricing',
+    fetched_at: 1730000000,
   }
 }
 
@@ -167,6 +186,37 @@ describe('canDisplayChannelPrice', () => {
     expect(
       canDisplayChannelPrice({
         pricing_status: 'configured',
+        upstream_quote: undefined,
+      })
+    ).toBe(false)
+  })
+
+  test('official reference is never displayed as channel quote', () => {
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'configured',
+        upstream_quote: quote('OFFICIAL_REFERENCE'),
+      })
+    ).toBe(false)
+  })
+
+  test('derived ratio quote remains explicitly classified', () => {
+    const derived = quote('DERIVED_FROM_RATIOS')
+    expect(isDerivedChannelQuote(derived)).toBe(true)
+    expect(isAuthoritativeChannelQuote(derived)).toBe(false)
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'configured',
+        upstream_quote: derived,
+      })
+    ).toBe(true)
+  })
+
+  test('missing channel quote never falls back to official price', () => {
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'configured',
+        official: officialPrice(10, 50),
         upstream_quote: undefined,
       })
     ).toBe(false)

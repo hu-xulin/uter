@@ -357,9 +357,36 @@ export function formatTaskUsageUnitPrice(
   })
 }
 
+/**
+ * 后端表达式状态门禁：后端已给出状态时，只有 EXECUTABLE 的动态价格才可展示。
+ * 前端解析成功不能覆盖后端的 UNSUPPORTED / MISSING / 空表达式判定，否则会
+ * 用一个从复杂表达式里抠出的系数冒充可售单价。缺失状态仅用于兼容旧后端。
+ */
+export function canDisplayDynamicPrice(model: PricingModel): boolean {
+  if (!isDynamicPricingModel(model)) return false
+  // 插件计费模型的 billing_expr / usage_schema 存放在每个 variant 上，
+  // 顶层 billing_expr 为空。若这里只看顶层字段，variant 模型会被判为
+  // 不可动态展示 → getDynamicPricingTiers 返回 0 → 角标守卫失效并掉进
+  // token 路径，拿名义 model_ratio(37.5) 除官方 token ratio(0.0015)
+  // 算出 ×24975 的荒谬溢价（qwen-image-3.0-pro 真实事故）。
+  // 与 isDynamicPricingModel / getDynamicPricingTiers 的 variant 语义同构：
+  // 任一 variant 可动态展示即为真，且沿用同一 withPluginPricing 投影。
+  if (model.billing_plugin_variants?.length) {
+    return model.billing_plugin_variants.some((variant) =>
+      canDisplayDynamicPrice(withPluginPricing(model, variant))
+    )
+  }
+  const status = model.expression_status
+  if (status !== undefined && status !== '') {
+    return status === 'EXECUTABLE' && Boolean(model.billing_expr?.trim())
+  }
+  return Boolean(model.billing_expr?.trim())
+}
+
 export function getDynamicPricingTiers(
   model: PricingModel
 ): DynamicPricingTier[] {
+  if (!canDisplayDynamicPrice(model)) return []
   model = withInferredUsageSchema(model)
   if (model.billing_plugin_variants?.length) {
     return model.billing_plugin_variants.flatMap((variant) =>

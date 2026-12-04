@@ -23,6 +23,7 @@ import { describe, expect, test } from 'vitest'
 import { parseTiersFromExpr } from '../lib/billing-expr'
 import { getBillingModeLabelKey } from '../lib/billing-mode'
 import {
+  canDisplayDynamicPrice,
   getCardExamplePrice,
   getDynamicPriceUnitLabelKey,
   getDynamicPricingSummary,
@@ -799,5 +800,43 @@ describe('shared plugin price summaries', () => {
       total: 3,
       formatted: '$3',
     })
+  })
+})
+
+describe('canDisplayDynamicPrice (backend expression status gate)', () => {
+  test('EXECUTABLE expression can be displayed', () => {
+    const model = pricingModel({
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("base", p * 2)',
+      expression_status: 'EXECUTABLE',
+    })
+    expect(canDisplayDynamicPrice(model)).toBe(true)
+    expect(getDynamicPricingTiers(model).length).toBeGreaterThan(0)
+  })
+
+  test('backend UNSUPPORTED cannot be overridden by client parsing', () => {
+    const model = pricingModel({
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("base", p * 2 + c * 10)',
+      expression_status: 'UNSUPPORTED',
+    })
+    expect(canDisplayDynamicPrice(model)).toBe(false)
+    expect(getDynamicPricingTiers(model)).toEqual([])
+  })
+
+  test('MISSING and empty expressions are hidden', () => {
+    expect(
+      canDisplayDynamicPrice(
+        pricingModel({ billing_mode: 'tiered_expr', billing_expr: '', expression_status: 'MISSING' })
+      )
+    ).toBe(false)
+  })
+
+  test('legacy models without status keep working', () => {
+    const model = pricingModel({
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("base", p * 2)',
+    })
+    expect(canDisplayDynamicPrice(model)).toBe(true)
   })
 })

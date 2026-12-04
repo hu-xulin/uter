@@ -141,7 +141,14 @@ export function compareBackendRatios(a: string, b: string): number {
   return leftFraction < rightFraction ? -1 : 1
 }
 
-/** 唯一比较结果缓存键：模型身份 + 渠道身份 + 分组。 */
+/**
+ * 唯一比较结果缓存键。
+ *
+ * 施工单 §4.9/§4.11：不同价格条件不得共用同一份比较结果。key 始终包含
+ * 后端下发的适用范围（币种/单位/tier/region/deployment，来自唯一显示契约
+ * 的 price_comparison_scope）与 pricing_version；缺失维度保持为空，不伪造
+ * standard/batch 等默认值。后端比较 API 的完整身份见 identity_key。
+ */
 export function pricingComparisonKey(
   model: PricingModel,
   group: string = FILTER_ALL,
@@ -149,7 +156,14 @@ export function pricingComparisonKey(
 ): string {
   const resolved =
     channelId && channelId > 0 ? channelId : (comparisonChannelID(model) ?? 0)
-  return `${model.model_name}\u0000${resolved}\u0000${group}\u0000${model.pricing_version ?? ''}`
+  const scope = model.price_comparison_scope ?? ''
+  return [
+    model.model_name,
+    resolved,
+    group,
+    model.pricing_version ?? '',
+    scope,
+  ].join('\u0000')
 }
 
 /** 只有后端明确返回可展示 badge 时才产出角标数据。 */

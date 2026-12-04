@@ -421,6 +421,29 @@ export interface ChannelPurchaseCostView {
   source?: string
   note?: string
   updated_at?: number
+  status?: string
+  evidence_id?: string
+  evidence_hash?: string
+  source_reference?: string
+  verified_at?: number
+  effective_from?: number
+  effective_until?: number
+}
+
+/** 第 11 章采购成本真实性展示契约（后端 purchase_truth 投影，只读）。 */
+export interface ChannelPurchaseTruthView {
+  status: string
+  status_label: string
+  eligible_for_profit: boolean
+  can_auto_update: boolean
+  legacy_unverified: boolean
+  evidence_id?: string
+  evidence_hash?: string
+  source_reference?: string
+  verified_at?: number
+  effective_from?: number
+  effective_until?: number
+  reason?: string
 }
 
 export interface ChannelModelPricingRecord {
@@ -455,6 +478,7 @@ export interface ChannelModelPricingRecord {
   upstream_quote?: ChannelUpstreamQuoteView
   internal?: ChannelInternalPricingView
   purchase?: ChannelPurchaseCostView
+  purchase_truth?: ChannelPurchaseTruthView
   price_anomalies?: string[]
 }
 

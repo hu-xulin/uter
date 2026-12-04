@@ -16,7 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import type { BillingVerificationChain } from '../types'
+import type {
+  BillingStageSet,
+  BillingStageStatus,
+  BillingVerificationChain,
+} from '../types'
 
 export const BILLING_VERIFICATION_STATUS = {
   upstreamUsageVerified: 'UPSTREAM_USAGE_VERIFIED',
@@ -96,4 +100,61 @@ export function billingVerificationRows(
       evidence: entry?.evidence_id || '',
     }
   })
+}
+
+/** 第 6 章：四阶段固定展示顺序，与后端命名一一对应。 */
+export const BILLING_STAGE_ORDER = [
+  { key: 'usage', stage: 'BILLING_STAGE_1_USAGE', labelKey: 'Usage evidence' },
+  { key: 'cost_calculation', stage: 'BILLING_STAGE_2_COST_CALCULATION', labelKey: 'Cost calculation' },
+  { key: 'provider_invoice', stage: 'BILLING_STAGE_3_PROVIDER_INVOICE', labelKey: 'Provider invoice' },
+  { key: 'uter_user_bill', stage: 'BILLING_STAGE_4_UTER_USER_BILL', labelKey: 'Uter user bill' },
+] as const
+
+const KNOWN_STAGE_STATUS = new Set([
+  'NOT_STARTED',
+  'RUNNING',
+  'PASS',
+  'FAIL',
+  'NOT_VERIFIED',
+  'BLOCKED',
+  'NEEDS_REVIEW',
+  'INVALIDATED',
+])
+
+/**
+ * 第 6/8 章：四阶段只消费后端结论，不在前端重算或补零。
+ * 缺失阶段或未知状态一律展示为 BLOCKED，避免旧报告被读成通过。
+ */
+export function billingStageRows(set: BillingStageSet | undefined): Array<{
+  key: string
+  stage: string
+  labelKey: string
+  status: BillingStageStatus
+  passed: boolean
+  reason: string
+  evidence: string
+}> {
+  return BILLING_STAGE_ORDER.map((entry) => {
+    const result = set?.[entry.key]
+    const rawStatus = result?.status
+    const status: BillingStageStatus =
+      rawStatus && KNOWN_STAGE_STATUS.has(rawStatus) ? rawStatus : 'BLOCKED'
+    return {
+      key: entry.key,
+      stage: result?.stage || entry.stage,
+      labelKey: entry.labelKey,
+      status,
+      passed: status === 'PASS',
+      reason: result?.reason || (rawStatus ? '' : 'Stage evidence is missing'),
+      evidence: result?.evidence_id || '',
+    }
+  })
+}
+
+/**
+ * 聚合状态只认后端返回的 aggregate === 'PASS'；缺失即未通过。
+ * 不得用四个阶段在前端自行推导聚合结果。
+ */
+export function billingStagesPass(set: BillingStageSet | undefined): boolean {
+  return set?.aggregate === 'PASS'
 }

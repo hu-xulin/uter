@@ -59,6 +59,8 @@ describe('applyChannelView', () => {
             official_completion_ratio: 5,
             official_cache_ratio: 0.1,
             official_verified: true,
+            official_verification_status: 'VERIFIED',
+            official_freshness_state: 'CURRENT_VERIFIED',
           },
         },
       }),
@@ -96,6 +98,8 @@ describe('applyChannelView', () => {
             official_cache_ratio: 0.1,
             official_create_cache_ratio: 0.5,
             official_verified: true,
+            official_verification_status: 'VERIFIED',
+            official_freshness_state: 'CURRENT_VERIFIED',
           },
         },
       }),
@@ -129,6 +133,8 @@ describe('applyChannelView', () => {
           per_second_usd: 0.05,
           official_per_second_usd: 0.08,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
         },
         },
       }),
@@ -200,6 +206,8 @@ describe('applyChannelView', () => {
             official_completion_ratio: 5,
             official_cache_ratio: 0.1,
             official_verified: true,
+            official_verification_status: 'VERIFIED',
+            official_freshness_state: 'CURRENT_VERIFIED',
           },
         },
       }),
@@ -230,6 +238,8 @@ describe('applyChannelView', () => {
             official_model_ratio: 3,
             official_completion_ratio: 2,
             official_verified: true,
+            official_verification_status: 'VERIFIED',
+            official_freshness_state: 'CURRENT_VERIFIED',
           },
         },
       }),
@@ -280,6 +290,8 @@ it('fills a missing visual dimension only from a verified same-basis row', () =>
           official_completion_ratio: 5,
           official_image_output_ratio: 20,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
         },
       },
     }),
@@ -308,6 +320,8 @@ it('does not let a different-basis channel row override the global preset basis'
           official_model_ratio: 0.25,
           official_image_output_ratio: 8,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
         },
       },
     }),
@@ -352,6 +366,8 @@ it('does not let Bailian help-center quotes seed a third-party official price', 
           quota_type: 0,
           official_model_ratio: 0.5,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
           official_source: 'https://help.aliyun.com/zh/model-studio/model-pricing',
         },
       },
@@ -371,6 +387,8 @@ it('keeps Bailian help-center prices as official for Alibaba-owned models', () =
           quota_type: 0,
           official_model_ratio: 0.5,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
           official_source: 'https://help.aliyun.com/zh/model-studio/model-pricing',
         },
       },
@@ -391,6 +409,8 @@ it('maps a verified per-image official basis to both card and table keys', () =>
           official_model_price: 0.0006,
           official_unit: 'per_image',
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
         },
       },
     }),
@@ -434,6 +454,8 @@ describe('applyChannelView official tiers follow the selected channel', () => {
           // Authoritative official three resolution tiers of this row.
           official_per_second_usd: 0.06736526946107785,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
           official_tiers: [
             { label: '480P', usd: 0.06736526946107785 },
             { label: '720P', usd: 0.1347305389221557 },
@@ -516,6 +538,8 @@ describe('filtered channel discount badge uses the same-row official basis', () 
               'tier("1080p", (duration > 0 ? duration : 5) * 0.215892054) : tier("480p", (duration > 0 ? duration : 5) * 0.0539730135) : tier("720p", (duration > 0 ? duration : 5) * 0.107946027)',
             official_per_second_usd: 0.06736526946107785,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
             official_tiers: [
               { label: '480P', usd: 0.06736526946107785 },
               { label: '720P', usd: 0.1347305389221557 },
@@ -555,6 +579,8 @@ describe('official basis stays identical across channels', () => {
           model_ratio: 1.9,
           official_model_ratio: 0.5,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
         },
         '1402': {
           channel_id: 1402,
@@ -563,6 +589,8 @@ describe('official basis stays identical across channels', () => {
           model_ratio: 1.8,
           official_model_ratio: 1,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
         },
         '1403': {
           channel_id: 1403,
@@ -571,6 +599,8 @@ describe('official basis stays identical across channels', () => {
           model_ratio: 1.6,
           official_model_ratio: 2.2,
           official_verified: true,
+          official_verification_status: 'VERIFIED',
+          official_freshness_state: 'CURRENT_VERIFIED',
         },
       },
     }),
@@ -591,6 +621,231 @@ describe('official basis stays identical across channels', () => {
       model_ratio: 2,
       completion_ratio: 2,
     })
+  })
+})
+
+describe('当前有效官方价门禁', () => {
+  type EvidenceState = {
+    name: string
+    verification?: string
+    freshness?: string
+  }
+
+  const rejectedStates: EvidenceState[] = [
+    { name: 'STALE + LAST_KNOWN_GOOD', verification: 'STALE', freshness: 'LAST_KNOWN_GOOD' },
+    { name: 'VERIFIED + STALE', verification: 'VERIFIED', freshness: 'STALE' },
+    { name: '缺失状态', verification: undefined, freshness: undefined },
+    { name: 'NEEDS_REVIEW', verification: 'NEEDS_REVIEW', freshness: 'STALE' },
+    { name: 'UNVERIFIED', verification: 'UNVERIFIED', freshness: 'STALE' },
+    { name: '未知状态', verification: 'VALIDATED', freshness: 'FRESH' },
+  ]
+
+  const evidenceOf = (state: EvidenceState) => ({
+    name: '优特精选',
+    quota_type: 0,
+    official_verified: true,
+    official_verification_status: state.verification,
+    official_freshness_state: state.freshness,
+  })
+
+  it('does not seed official price from LAST_KNOWN_GOOD', () => {
+    const input = [
+      model({
+        channel_prices: {
+          优特精选: {
+            name: '优特精选',
+            quota_type: 0,
+            official_model_ratio: 0.5,
+            official_cache_ratio: 0.25,
+            official_verified: true,
+            official_verification_status: 'STALE',
+            official_freshness_state: 'LAST_KNOWN_GOOD',
+          },
+        },
+      }),
+    ]
+
+    const result = applyChannelView(input, '优特精选', {}, ALL)
+
+    expect(result.officialPrices['text-model']).toBeUndefined()
+  })
+
+  it('does not seed official price when verification is VERIFIED but freshness is STALE', () => {
+    const input = [
+      model({
+        channel_prices: {
+          优特精选: {
+            name: '优特精选',
+            quota_type: 0,
+            official_model_ratio: 0.5,
+            official_verified: true,
+            official_verification_status: 'VERIFIED',
+            official_freshness_state: 'STALE',
+          },
+        },
+      }),
+    ]
+
+    const result = applyChannelView(input, '优特精选', {}, ALL)
+
+    expect(result.officialPrices['text-model']).toBeUndefined()
+  })
+
+  it('does not seed official price when evidence status is missing', () => {
+    const input = [
+      model({
+        channel_prices: {
+          优特精选: {
+            name: '优特精选',
+            quota_type: 0,
+            official_model_ratio: 0.5,
+            official_verified: true,
+          },
+        },
+      }),
+    ]
+
+    const result = applyChannelView(input, '优特精选', {}, ALL)
+
+    expect(result.officialPrices['text-model']).toBeUndefined()
+  })
+
+  it('accepts only VERIFIED and CURRENT_VERIFIED official channel basis', () => {
+    const input = [
+      model({
+        channel_prices: {
+          优特精选: {
+            name: '优特精选',
+            quota_type: 0,
+            official_model_ratio: 0.5,
+            official_verified: true,
+            official_verification_status: 'VERIFIED',
+            official_freshness_state: 'CURRENT_VERIFIED',
+          },
+        },
+      }),
+    ]
+
+    const result = applyChannelView(input, '优特精选', {}, ALL)
+
+    expect(result.officialPrices['text-model']).toEqual({
+      model_ratio: 0.5,
+    })
+  })
+
+  it.each(rejectedStates)(
+    '$name 不得在无全局官方价时建立 token 比较基准',
+    (state) => {
+      const input = [
+        model({
+          channel_prices: {
+            优特精选: {
+              ...evidenceOf(state),
+              official_model_ratio: 0.5,
+              official_completion_ratio: 3,
+              official_cache_ratio: 0.25,
+            },
+          },
+        }),
+      ]
+      const result = applyChannelView(input, '优特精选', {}, ALL)
+      expect(result.officialPrices['text-model']).toBeUndefined()
+    }
+  )
+
+  it.each(rejectedStates)(
+    '$name 不得给全局官方价补缺维度',
+    (state) => {
+      const input = [
+        model({
+          channel_prices: {
+            优特精选: {
+              ...evidenceOf(state),
+              official_model_ratio: 1.5,
+              official_cache_ratio: 0.5,
+            },
+          },
+        }),
+      ]
+      const result = applyChannelView(input, '优特精选', { 'text-model': { model_ratio: 1.5 } }, ALL)
+      expect(result.officialPrices['text-model']).toEqual({ model_ratio: 1.5 })
+    }
+  )
+
+  it.each(rejectedStates)(
+    '$name 不得让多档与按秒官方价绕过门禁',
+    (state) => {
+      const input = [
+        model({
+          channel_prices_by_id: {
+            '1410': {
+              ...evidenceOf(state),
+              channel_id: 1410,
+              quota_type: 0,
+              billing_mode: 'tiered_expr',
+              billing_expr: 'tier("base", u("seconds") * 0.05)',
+              official_per_second_usd: 0.08,
+              official_tiers: [{ label: '720P', usd: 0.25 }],
+            },
+          },
+        }),
+      ]
+      const result = applyChannelView(input, '1410', {}, ALL)
+      expect(result.models[0].channel_official_tiers).toBeUndefined()
+      expect(result.models[0].channel_official_per_second_usd).toBeUndefined()
+      expect(result.officialPrices['text-model']).toBeUndefined()
+    }
+  )
+
+  it.each(rejectedStates)('$name 不得让按张官方价绕过门禁', (state) => {
+    const input = [
+      model({
+        channel_prices: {
+          优特精选: {
+            ...evidenceOf(state),
+            quota_type: 1,
+            model_price: 0.00045,
+            official_model_price: 0.0006,
+            official_unit: 'per_image',
+          },
+        },
+      }),
+    ]
+    const result = applyChannelView(input, '优特精选', {}, ALL)
+    expect(result.officialPrices['text-model']).toBeUndefined()
+  })
+
+  it.each(rejectedStates)('$name 不得让视觉维度绕过门禁', (state) => {
+    const input = [
+      model({
+        channel_prices: {
+          优特精选: {
+            ...evidenceOf(state),
+            official_model_ratio: 0.375,
+            official_image_output_ratio: 20,
+            official_audio_ratio: 8,
+          },
+        },
+      }),
+    ]
+    const preset = { 'text-model': { model_ratio: 0.375 } }
+    const result = applyChannelView(input, '优特精选', preset, ALL)
+    expect(result.officialPrices['text-model']).toEqual({ model_ratio: 0.375 })
+  })
+
+  it.each([
+    { name: 'VERIFIED + CURRENT_VERIFIED', verification: 'VERIFIED', freshness: 'CURRENT_VERIFIED' },
+    { name: '大小写与空格归一化', verification: ' verified ', freshness: 'current_verified' },
+  ])('$name 才可建立 token 比较基准', (state) => {
+    const input = [
+      model({
+        channel_prices: {
+          优特精选: { ...evidenceOf(state), official_model_ratio: 0.5 },
+        },
+      }),
+    ]
+    const result = applyChannelView(input, '优特精选', {}, ALL)
+    expect(result.officialPrices['text-model']).toEqual({ model_ratio: 0.5 })
   })
 })
 
