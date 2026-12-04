@@ -58,7 +58,7 @@ func TestGetPricingComparisonEchoesShadowContract(t *testing.T) {
 	previousPricing := comparisonPricingProvider
 	previousOfficial := comparisonOfficialPricesProvider
 	comparisonPricingProvider = func() []model.Pricing { return nil }
-	comparisonOfficialPricesProvider = func(string) map[string]map[string]float64 { return nil }
+	comparisonOfficialPricesProvider = func(string) (map[string]map[string]float64, error) { return nil, nil }
 	t.Cleanup(func() {
 		comparisonPricingProvider = previousPricing
 		comparisonOfficialPricesProvider = previousOfficial
@@ -131,9 +131,11 @@ func TestGuardedOfficialEntryGlobalWins(t *testing.T) {
 		{
 			name: "异基准渠道价不得覆盖全局",
 			row: model.PricingChannelPrice{
-				OfficialModelRatio: 1.0, // 渠道行 $1.00，与全局 $2.00 不同源
-				OfficialVerified:   true,
-				OfficialCacheRatio: 0.5,
+				OfficialModelRatio:         1.0, // 渠道行 $1.00，与全局 $2.00 不同源
+				OfficialVerified:           true,
+				OfficialVerificationStatus: string(model.PriceVerificationVerified),
+				OfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+				OfficialCacheRatio:         0.5,
 			},
 			wantBase:    2.0,
 			wantCache:   0, // 基准不一致，连缺失维度也不补
@@ -142,14 +144,29 @@ func TestGuardedOfficialEntryGlobalWins(t *testing.T) {
 		{
 			name: "同基准只补缺失维度不覆盖已有",
 			row: model.PricingChannelPrice{
-				OfficialModelRatio:      2.0, // 与全局同基准
-				OfficialCompletionRatio: 9.9, // 试图覆盖全局已有维度
-				OfficialCacheRatio:      0.5, // 全局缺失的维度
-				OfficialVerified:        true,
+				OfficialModelRatio:         2.0, // 与全局同基准
+				OfficialCompletionRatio:    9.9, // 试图覆盖全局已有维度
+				OfficialCacheRatio:         0.5, // 全局缺失的维度
+				OfficialVerified:           true,
+				OfficialVerificationStatus: string(model.PriceVerificationVerified),
+				OfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
 			},
 			wantBase:    2.0,
 			wantCache:   0.5,
 			description: "全局 completion_ratio 保持 2.0；只补 cache_ratio",
+		},
+		{
+			name: "STALE 历史可信行不得补全局缺失维度",
+			row: model.PricingChannelPrice{
+				OfficialModelRatio:         2.0,
+				OfficialCacheRatio:         0.5,
+				OfficialVerified:           true,
+				OfficialVerificationStatus: string(model.PriceVerificationStale),
+				OfficialFreshnessState:     string(model.PriceFreshnessLastKnownGood),
+			},
+			wantBase:    2.0,
+			wantCache:   0,
+			description: "历史可信价格不能作为当前官方价补缺",
 		},
 		{
 			name: "未验证同基准行不得补缺失维度",
@@ -183,7 +200,11 @@ func TestGuardedOfficialEntryGlobalWins(t *testing.T) {
 // 验证快照可建官方基准；普通渠道报价不得冒充官方价产生角标分母。
 func TestGuardedOfficialEntryGlobalMissingGate(t *testing.T) {
 	verified := guardedOfficialEntryFromChannelPrice("test-model", model.PricingChannelPrice{
-		OfficialModelRatio: 0.5, OfficialVerified: true, OfficialSource: "vendor://official",
+		OfficialModelRatio:         0.5,
+		OfficialVerified:           true,
+		OfficialSource:             "vendor://official",
+		OfficialVerificationStatus: string(model.PriceVerificationVerified),
+		OfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
 	}, nil)
 	assert.Equal(t, 0.5, verified["model_ratio"], "验证过的第一手快照可建基")
 
@@ -193,10 +214,62 @@ func TestGuardedOfficialEntryGlobalMissingGate(t *testing.T) {
 	assert.Empty(t, unverified, "未验证的渠道报价不得建官方基准，角标应隐藏")
 
 	thirdParty := guardedOfficialEntryFromChannelPrice("gpt-4o", model.PricingChannelPrice{
-		OfficialModelRatio: 0.5, OfficialVerified: true,
-		OfficialSource: "https://help.aliyun.com/zh/model-studio/model-pricing",
+		OfficialModelRatio:         0.5,
+		OfficialVerified:           true,
+		OfficialSource:             "https://help.aliyun.com/zh/model-studio/model-pricing",
+		OfficialVerificationStatus: string(model.PriceVerificationVerified),
+		OfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
 	}, nil)
 	assert.Empty(t, thirdParty, "百炼帮助中心对第三方模型只是渠道报价，不得建官方基准")
+
+	stale := guardedOfficialEntryFromChannelPrice(
+		"test-model",
+		model.PricingChannelPrice{
+			OfficialModelRatio:         0.5,
+			OfficialVerified:           true,
+			OfficialSource:             "vendor://official",
+			OfficialVerificationStatus: string(model.PriceVerificationStale),
+			OfficialFreshnessState:     string(model.PriceFreshnessLastKnownGood),
+		},
+		nil,
+	)
+
+	assert.Empty(
+		t,
+		stale,
+		"LAST_KNOWN_GOOD 不得成为当前官方比较基准",
+	)
+}
+
+// TestGuardedOfficialEntryRejectsEveryNonCurrentState 覆盖缺失状态、未知状态、
+// NEEDS_REVIEW 与 UNVERIFIED：它们都不能在无全局官方价时建立比较基准。
+func TestGuardedOfficialEntryRejectsEveryNonCurrentState(t *testing.T) {
+	cases := []struct {
+		name               string
+		verificationStatus string
+		freshnessState     string
+	}{
+		{"缺失验证状态", "", string(model.PriceFreshnessCurrentVerified)},
+		{"缺失新鲜度", string(model.PriceVerificationVerified), ""},
+		{"缺失两者", "", ""},
+		{"未知验证状态", "VALIDATED", string(model.PriceFreshnessCurrentVerified)},
+		{"未知新鲜度", string(model.PriceVerificationVerified), "FRESH"},
+		{"需要复核", string(model.PriceVerificationNeedsReview), string(model.PriceFreshnessStale)},
+		{"未验证", string(model.PriceVerificationUnverifiedValue), string(model.PriceFreshnessStale)},
+		{"VERIFIED 但新鲜度 STALE", string(model.PriceVerificationVerified), string(model.PriceFreshnessStale)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			entry := guardedOfficialEntryFromChannelPrice("test-model", model.PricingChannelPrice{
+				OfficialModelRatio:         0.5,
+				OfficialVerified:           true,
+				OfficialSource:             "vendor://official",
+				OfficialVerificationStatus: tc.verificationStatus,
+				OfficialFreshnessState:     tc.freshnessState,
+			}, nil)
+			assert.Empty(t, entry, "非 CURRENT_VERIFIED 证据不得建立官方比较基准")
+		})
+	}
 }
 
 // TestApplyComparisonChannelPriceClearsUnverifiedOfficialBasis 锁定第二项 P0：
@@ -226,14 +299,96 @@ func TestApplyComparisonChannelPriceClearsUnverifiedOfficialBasis(t *testing.T) 
 
 	verifiedView := &model.Pricing{}
 	applyComparisonChannelPrice(verifiedView, model.PricingChannelPrice{
-		Name:                 "优特-百炼",
-		QuotaType:            0,
-		ModelRatio:           1,
-		OfficialVerified:     true,
-		OfficialTiers:        stale,
-		OfficialPerSecondUSD: 0.5,
+		Name:                       "优特-百炼",
+		QuotaType:                  0,
+		ModelRatio:                 1,
+		OfficialVerified:           true,
+		OfficialVerificationStatus: string(model.PriceVerificationVerified),
+		OfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+		OfficialTiers:              stale,
+		OfficialPerSecondUSD:       0.5,
 	}, "test-model")
 	assert.True(t, verifiedView.ChannelOfficialVerified)
 	assert.Equal(t, stale, verifiedView.ChannelOfficialTiers)
 	assert.Equal(t, 0.5, verifiedView.ChannelOfficialPerSecondUSD)
+
+	staleView := &model.Pricing{
+		ChannelOfficialVerified: true,
+		ChannelOfficialTiers: []model.PricingOfficialTier{
+			{Label: "720P", USD: 0.5},
+		},
+		ChannelOfficialPerSecondUSD: 0.5,
+	}
+	applyComparisonChannelPrice(
+		staleView,
+		model.PricingChannelPrice{
+			Name:                       "优特-精选",
+			QuotaType:                  0,
+			ModelRatio:                 1,
+			OfficialVerified:           true,
+			OfficialVerificationStatus: string(model.PriceVerificationStale),
+			OfficialFreshnessState:     string(model.PriceFreshnessLastKnownGood),
+			OfficialTiers: []model.PricingOfficialTier{
+				{Label: "720P", USD: 0.25},
+			},
+			OfficialPerSecondUSD: 0.25,
+		},
+		"test-model",
+	)
+
+	assert.False(t, staleView.ChannelOfficialVerified)
+	assert.Empty(t, staleView.ChannelOfficialTiers)
+	assert.Zero(t, staleView.ChannelOfficialPerSecondUSD)
+	assert.Equal(
+		t,
+		string(model.PriceVerificationStale),
+		staleView.ChannelOfficialVerificationStatus,
+	)
+	assert.Equal(
+		t,
+		string(model.PriceFreshnessLastKnownGood),
+		staleView.ChannelOfficialFreshnessState,
+	)
+}
+
+// TestApplyComparisonChannelPriceSwitchesStateMetadata 锁定渠道切换时状态元数据
+// 必须与价格行同源：A 渠道的 VERIFIED/URL/生效时间不得残留到 B 渠道。
+func TestApplyComparisonChannelPriceSwitchesStateMetadata(t *testing.T) {
+	view := &model.Pricing{}
+	applyComparisonChannelPrice(view, model.PricingChannelPrice{
+		Name:                       "渠道A",
+		QuotaType:                  0,
+		ModelRatio:                 1,
+		OfficialVerified:           true,
+		OfficialVerificationStatus: string(model.PriceVerificationVerified),
+		OfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+		OfficialEffectiveFrom:      1000,
+		OfficialSourceURL:          "https://vendor-a.example/pricing",
+		OfficialModelRatio:         2,
+		OfficialTiers:              []model.PricingOfficialTier{{Label: "A", USD: 2}},
+	}, "test-model")
+	require.True(t, view.ChannelOfficialVerified)
+	assert.Equal(t, int64(1000), view.ChannelOfficialEffectiveFrom)
+
+	applyComparisonChannelPrice(view, model.PricingChannelPrice{
+		Name:                       "渠道B",
+		QuotaType:                  0,
+		ModelRatio:                 1.5,
+		OfficialVerified:           true,
+		OfficialVerificationStatus: string(model.PriceVerificationStale),
+		OfficialFreshnessState:     string(model.PriceFreshnessLastKnownGood),
+		OfficialEffectiveFrom:      2000,
+		OfficialSourceURL:          "https://vendor-b.example/pricing",
+		OfficialModelRatio:         3,
+		OfficialTiers:              []model.PricingOfficialTier{{Label: "B", USD: 3}},
+	}, "test-model")
+
+	assert.False(t, view.ChannelOfficialVerified, "过期行必须关闭官方比较资格")
+	assert.Empty(t, view.ChannelOfficialTiers, "不得沿用渠道 A 的档位")
+	assert.Zero(t, view.ChannelOfficialModelRatio, "不得沿用渠道 A 的比较基准")
+	assert.Equal(t, string(model.PriceVerificationStale), view.ChannelOfficialVerificationStatus)
+	assert.Equal(t, string(model.PriceFreshnessLastKnownGood), view.ChannelOfficialFreshnessState)
+	assert.Equal(t, int64(2000), view.ChannelOfficialEffectiveFrom)
+	assert.Equal(t, "https://vendor-b.example/pricing", view.ChannelOfficialSourceURL)
+	assert.Equal(t, 1.5, view.ModelRatio, "销售价仍按渠道 B 切换")
 }

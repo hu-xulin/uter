@@ -103,11 +103,10 @@ func TestChannelModelPricingViewNeverShadowsParsedOfficialWithStaleRatio(t *test
 		OfficialPricing: string(raw), NormalizedPricing: string(normalized),
 		PricingStatus: "needs_review",
 	})
-	require.NotNil(t, view.UpstreamQuote)
-	require.NotEqual(t, "DERIVED_FROM_RATIOS", view.UpstreamQuote.PriceBasis,
-		"过时的 ratio 不得覆盖已解析的官方价")
-	require.InDelta(t, 0.1, view.UpstreamQuote.InputPerMillionUSD.Float64(), 1e-9)
-	require.InDelta(t, 0.5, view.UpstreamQuote.OutputPerMillionUSD.Float64(), 1e-9)
+	require.Nil(t, view.UpstreamQuote,
+		"解析出的官方价不得回填渠道报价字段；过时 ratio 也不得重新推导并冒充渠道价")
+	require.NotNil(t, view.Official, "官方价必须继续保留在官方字段中")
+	require.InDelta(t, 0.1, view.Official.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
 }
 
 // 完全没有已解析的官方 tier 时，仍按既有约定（model_ratio 1 = $2/1M）推导并标注来源，
@@ -130,10 +129,10 @@ func TestChannelModelPricingViewStillDerivesRatioWithoutOfficialTier(t *testing.
 	require.InDelta(t, 25.0, view.UpstreamQuote.OutputPerMillionUSD.Float64(), 1e-9)
 }
 
-// needs_review 行若后端回落到官方标价，必须用 OFFICIAL_REFERENCE 明确标记
-// price_basis，前端才能据此拒绝把它当渠道价展示。数字可以相同，语义必须分离。
-// 这条测试锁定"basis 是契约"：任何把官方价改标成 CHANNEL_* 的回归都会失败。
-func TestChannelModelPricingViewMarksOfficialFallbackBasis(t *testing.T) {
+// 只有官方标价、没有真实渠道报价时，upstream_quote 必须为 nil。
+// 旧实现会把 official.Tiers[0] 标成 OFFICIAL_REFERENCE 回填渠道报价字段，
+// 即使前端隐藏它，后端数据结构仍構成价格身份混淆，已彻底删除该回退。
+func TestChannelModelPricingViewOmitsOfficialFallbackBasis(t *testing.T) {
 	input, output := 10.0, 50.0
 	normalized, err := common.Marshal(model.ChannelOfficialPricing{
 		Currency: "USD", Source: "uterroute-expression",
@@ -150,11 +149,11 @@ func TestChannelModelPricingViewMarksOfficialFallbackBasis(t *testing.T) {
 		ChannelId: 1245, ModelName: "claude-fable-5", Provider: "uterroute",
 		NormalizedPricing: string(normalized), PricingStatus: "needs_review",
 	})
-	require.NotNil(t, view.UpstreamQuote)
-	require.Equal(t, "OFFICIAL_REFERENCE", view.UpstreamQuote.PriceBasis,
-		"官方价回落必须标注 OFFICIAL_REFERENCE，供展示层拒绝渲染为渠道价")
-	require.Equal(t, 10.0, view.UpstreamQuote.InputPerMillionUSD.Float64())
-	require.Equal(t, 50.0, view.UpstreamQuote.OutputPerMillionUSD.Float64())
+	require.Nil(t, view.UpstreamQuote,
+		"official price must never be returned as upstream channel quote")
+	require.NotNil(t, view.Official)
+	require.Equal(t, 10.0, view.Official.Tiers[0].InputPerMillionUSD.Float64())
+	require.Equal(t, 50.0, view.Official.Tiers[0].OutputPerMillionUSD.Float64())
 }
 
 func TestChannelModelPricingViewExposesDiscountedChannelQuote(t *testing.T) {
@@ -299,6 +298,7 @@ func TestChannelPricingAnomaliesUsesSharedOfficialDisplayGate(t *testing.T) {
 	// 第三方模型只能保留渠道报价身份，不得清除「无官方价」标注。
 	const helpCenterSnapshot = `{"price_kind":"CHANNEL_QUOTE",` +
 		`"source":"https://help.aliyun.com/zh/model-studio/model-pricing",` +
+		`"verification_status":"VERIFIED","freshness_state":"CURRENT_VERIFIED",` +
 		`"unit":"per_1m_token","tiers":null,` +
 		`"channel_price":{"range_name":"Default","unit":"per_1m_tokens",` +
 		`"input_per_million_usd":2.3988,"raw_components":[{"type":"input_token",` +
@@ -344,6 +344,32 @@ func TestChannelPricingAnomaliesUsesSharedOfficialDisplayGate(t *testing.T) {
 			require.Equal(t, tt.want, got)
 		})
 	}
+}
+
+// 过期证据即使来源身份与金额都合格，也不能把模型标注成"有当前官方价"。
+func TestChannelPricingAnomaliesKeepsAnnotationForStaleOfficialEvidence(t *testing.T) {
+	const staleSnapshot = `{"price_kind":"CHANNEL_QUOTE",` +
+		`"source":"https://help.aliyun.com/zh/model-studio/model-pricing",` +
+		`"verification_status":"STALE","freshness_state":"LAST_KNOWN_GOOD",` +
+		`"unit":"per_1m_token","tiers":null,` +
+		`"channel_price":{"range_name":"Default","unit":"per_1m_tokens",` +
+		`"input_per_million_usd":2.3988,"raw_components":[{"type":"input_token",` +
+		`"name":"model studio help-center price","raw_amount":16,"raw_currency":"CNY",` +
+		`"normalized_currency":"USD","normalized_usd":2.3988,` +
+		`"price_source":"bailian-channel"}]}}`
+	normalized := `{"model_name":"qwen-plus","model_provider":"qwen",` +
+		strings.TrimPrefix(staleSnapshot, `{`)
+	official := model.ChannelOfficialPricing{
+		Source:        "https://help.aliyun.com/zh/model-studio/model-pricing",
+		FetchedAt:     100,
+		ReviewReasons: []string{"catalog lists no price"},
+	}
+	got := channelPricingAnomalies(model.ChannelModelPricing{
+		FetchedAt:         100,
+		PricingSource:     "https://help.aliyun.com/zh/model-studio/model-pricing",
+		NormalizedPricing: normalized,
+	}, &official)
+	require.Equal(t, []string{priceAnomalyOfficialUnavailable}, got)
 }
 
 func TestChannelModelPricingViewExposesConfirmedAbsenceAnomalies(t *testing.T) {

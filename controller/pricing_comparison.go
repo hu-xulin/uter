@@ -37,7 +37,7 @@ import (
 // 测试可替换的数据源；生产链路保持与 /api/pricing 同源。
 var (
 	comparisonPricingProvider        = model.GetPricing
-	comparisonOfficialPricesProvider = cachedResolveOfficialPrices
+	comparisonOfficialPricesProvider = cachedResolveOfficialPricesWithError
 )
 
 // GetPricingComparison 是后端统一比较结果接口（方案 §8.1）。
@@ -67,7 +67,15 @@ func GetPricingComparison(c *gin.Context) {
 	// 与 /api/pricing 同源：同一份显示契约、同一份官方参考价、同一套 overlay。
 	pricing := comparisonPricingProvider()
 	pricingSource := normalizePricingSource(common.GetOption("PricingSource"))
-	officialPrices := comparisonOfficialPricesProvider(pricingSource)
+	officialPrices, officialErr := comparisonOfficialPricesProvider(pricingSource)
+	if officialErr != nil {
+		c.JSON(503, gin.H{
+			"success":                false,
+			"error":                  "PRICING_VERSION_CONFLICT",
+			"pricing_version_status": "STALE",
+		})
+		return
+	}
 	officialPrices = overlayChannelOfficialPrices(pricing, officialPrices)
 	officialPrices = overlaySyncedOfficialRatios(pricing, officialPrices)
 
@@ -120,7 +128,53 @@ func GetPricingComparison(c *gin.Context) {
 	)
 	result.ChannelID = channelID
 	result.Group = group
+	// P0-09：比较结果携带规范化身份，前端缓存键据此生成。PriceComparisonScope
+	// 是唯一显示契约给出的适用范围（币种/单位/tier/region/deployment）；未声明
+	// 的维度留空表示 UNKNOWN，绝不伪造 standard/batch 等默认值。
+	identityDims := model.ChannelPricingDimensions{
+		Region:         comparisonIdentityPart(view.PriceComparisonScope, "region="),
+		DeploymentID:   comparisonIdentityPart(view.PriceComparisonScope, "deployment="),
+		ServiceTier:    comparisonIdentityPart(view.PriceComparisonScope, "tier="),
+		Unit:           view.ChannelOfficialUnit,
+		Currency:       comparisonScopeCurrency(view.PriceComparisonScope),
+		PriceDimension: dimension,
+	}
+	identity := service.BuildComparisonIdentity(modelName, channelID, "", identityDims)
+	identity.DimensionStatus = result.VerificationStatus
+	result.Identity = &identity
 	c.JSON(200, gin.H{"success": true, "data": result})
+}
+
+// comparisonScopeCurrency reads the leading currency token from the single
+// display contract's scope. An unrecognized scope stays empty (UNKNOWN).
+func comparisonScopeCurrency(scope string) string {
+	scope = strings.TrimSpace(scope)
+	if scope == "" {
+		return ""
+	}
+	currency := scope
+	if end := strings.IndexAny(scope, " \t"); end >= 0 {
+		currency = scope[:end]
+	}
+	if len(currency) <= 3 {
+		return strings.ToUpper(currency)
+	}
+	return ""
+}
+
+// comparisonIdentityPart extracts one labeled component from the single
+// display contract's comparison scope (e.g. "USD per_1m_tokens tier=base
+// region=us-east-1"). A missing label stays empty, meaning UNKNOWN.
+func comparisonIdentityPart(scope, label string) string {
+	start := strings.Index(scope, label)
+	if start < 0 {
+		return ""
+	}
+	rest := scope[start+len(label):]
+	if end := strings.IndexByte(rest, ' '); end >= 0 {
+		rest = rest[:end]
+	}
+	return strings.TrimSpace(rest)
 }
 
 // comparisonChannelPrice 按稳定 ID 优先、完整身份次之、展示名兜底的顺序找
@@ -153,6 +207,10 @@ func applyComparisonChannelPrice(view *model.Pricing, row model.PricingChannelPr
 	// 视图里的旧基准，避免切换渠道后残留上一行的官方价。
 	view.ChannelOfficialVerified = false
 	view.ChannelOfficialSource = ""
+	view.ChannelOfficialVerificationStatus = ""
+	view.ChannelOfficialFreshnessState = ""
+	view.ChannelOfficialEffectiveFrom = 0
+	view.ChannelOfficialSourceURL = ""
 	view.ChannelOfficialTiers = nil
 	view.ChannelOfficialModelRatio = 0
 	view.ChannelOfficialCompletionRatio = 0
@@ -168,6 +226,12 @@ func applyComparisonChannelPrice(view *model.Pricing, row model.PricingChannelPr
 	view.ChannelOfficialCreateCache12hRatio = nil
 	view.ChannelOfficialAudioRatio = nil
 	view.ChannelOfficialAudioCompletionRatio = nil
+	// 状态元数据属于当前渠道行，与官方价数值是否允许参与比较无关：
+	// 过期证据仍须如实回报真实状态，且不得残留上一渠道的值。
+	view.ChannelOfficialVerificationStatus = row.OfficialVerificationStatus
+	view.ChannelOfficialFreshnessState = row.OfficialFreshnessState
+	view.ChannelOfficialEffectiveFrom = row.OfficialEffectiveFrom
+	view.ChannelOfficialSourceURL = row.OfficialSourceURL
 	if comparisonOfficialVerified(modelName, row) {
 		view.ChannelOfficialVerified = true
 		view.ChannelOfficialSource = row.OfficialSource

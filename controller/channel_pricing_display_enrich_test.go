@@ -27,32 +27,21 @@ import (
 )
 
 func TestEnrichChannelPricingOfficial(t *testing.T) {
-	t.Run("fills official column from cross-validated reference", func(t *testing.T) {
+	t.Run("does not promote ratio-derived reference to official price", func(t *testing.T) {
 		views := []channelModelPricingView{{ModelName: "deepseek-v4-pro", FetchedAt: 100}}
 		ref := map[string]map[string]float64{
-			"deepseek-v4-pro": {"model_ratio": 0.6665, "completion_ratio": 3},
+			"deepseek-v4-pro": {
+				"model_ratio":      0.6665,
+				"completion_ratio": 3,
+				"cache_ratio":      0.2,
+			},
 		}
 		enrichChannelPricingOfficial(views, ref)
 
-		require.NotNil(t, views[0].Official)
-		require.Len(t, views[0].Official.Tiers, 1)
-		require.Equal(t, officialReferenceSource, views[0].Official.Source)
-		require.Equal(t, "per_1m_token", views[0].Official.Unit)
-		require.InDelta(t, 1.333, views[0].Official.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
-		require.InDelta(t, 3.999, views[0].Official.Tiers[0].OutputPerMillionUSD.Float64(), 1e-9)
-		// 倍率换算价必须带 OFFICIAL_RATIO 身份（派生价、非第一手官方标价），
-		// 不得留空以 UNCLASSIFIED 混入官方区块（审计 §3.4 / H8）。
-		require.Equal(t, "OFFICIAL_RATIO", views[0].Official.PriceKind)
-		require.False(t, model.ClassifyPriceKind(views[0].Official.PriceKind).OfficialEligible,
-			"派生价绝不可作为官方标价候选")
-		// Regression: enriching a displayable official tier must refresh the
-		// shape/price_supported flags derived from that tier. Otherwise the
-		// Uter.api price preview reports a populated official price while
-		// price_supported stays false (the row had no normalized tier before
-		// enrichment), and the UI/API disagree about whether the model is
-		// priceable.
-		require.Equal(t, "per_1m_token", views[0].PriceShape)
-		require.True(t, views[0].PriceSupported)
+		require.Nil(t, views[0].Official,
+			"ratio-derived amount must not be written into official price")
+		require.Empty(t, views[0].PriceShape)
+		require.False(t, views[0].PriceSupported)
 	})
 
 	t.Run("does not overwrite an authoritative official tier", func(t *testing.T) {
@@ -223,7 +212,9 @@ func TestEnrichBailianCatalogChannelQuote(t *testing.T) {
 		require.Equal(t, "uterroute-official", derivedViews[0].UpstreamQuote.Source)
 	})
 
-	t.Run("non-Bailian row is untouched", func(t *testing.T) {
+	// 历史快照里可能残留 OFFICIAL_REFERENCE 占位符；百炼富化不得把它改写成
+	// CHANNEL_CATALOG。生产代码已不再生成该 basis，这里只锁历史数据兼容性。
+	t.Run("non-Bailian legacy OFFICIAL_REFERENCE row is untouched", func(t *testing.T) {
 		value := model.MoneyFromFloat(0.09)
 		views := []channelModelPricingView{{
 			ModelName:     "claude-fable-5",
@@ -237,6 +228,31 @@ func TestEnrichBailianCatalogChannelQuote(t *testing.T) {
 			UpstreamQuote: &channelUpstreamQuoteView{PriceBasis: "OFFICIAL_REFERENCE", Source: "uterroute-expression"},
 		}}
 		enrichBailianCatalogChannelQuote(views)
-		require.Equal(t, "OFFICIAL_REFERENCE", views[0].UpstreamQuote.PriceBasis, "Uter Route fallback must stay non-displayable")
+		require.Equal(t, "OFFICIAL_REFERENCE", views[0].UpstreamQuote.PriceBasis, "Uter Route legacy fallback must stay non-displayable")
 	})
+}
+
+// 倍率字段只能作为推导依据，不得进入官方绝对价对象。
+func TestOfficialTierFromReferenceRejectsRatioFields(t *testing.T) {
+	cases := []struct {
+		name  string
+		entry map[string]float64
+	}{
+		{name: "model ratio", entry: map[string]float64{"model_ratio": 0.06}},
+		{name: "official ratio", entry: map[string]float64{"official_ratio": 0.06}},
+		{name: "completion ratio only", entry: map[string]float64{"completion_ratio": 3}},
+		{name: "cache ratio only", entry: map[string]float64{"cache_ratio": 0.2}},
+		{name: "create cache ratio only", entry: map[string]float64{"create_cache_ratio": 0.4}},
+		{name: "ratios mixed", entry: map[string]float64{
+			"model_ratio": 0.06, "completion_ratio": 3, "cache_ratio": 0.2,
+		}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, ok, derived := officialTierFromReference(tc.entry)
+			require.False(t, ok)
+			require.False(t, derived)
+		})
+	}
 }

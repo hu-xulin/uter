@@ -136,6 +136,131 @@ func TestChannelUpstreamQuoteUsesTrueChannelPriceForUterAPI(t *testing.T) {
 	assert.InDelta(t, value, quote.InputPerMillionUSD.Float64(), 1e-12)
 }
 
+// 只有官方标价而没有真实渠道报价时，upstream_quote 必须为空。
+// 官方参考价不属于渠道报价字段，不能以任何 basis 回填。
+func TestChannelUpstreamQuoteNeverFallsBackToOfficialPrice(t *testing.T) {
+	officialInput := model.MoneyFromFloat(10)
+	officialOutput := model.MoneyFromFloat(50)
+
+	official := &model.ChannelOfficialPricing{
+		Currency: "USD",
+		Source:   "https://vendor.example/pricing",
+		Tiers: []model.ChannelPricingTier{
+			{
+				RangeName:           "default",
+				Unit:                "per_1m_token",
+				InputPerMillionUSD:  &officialInput,
+				OutputPerMillionUSD: &officialOutput,
+			},
+		},
+	}
+
+	row := model.ChannelModelPricing{
+		ChannelId:     100,
+		Provider:      "generic",
+		ModelName:     "test-model",
+		PricingSource: "vendor-official",
+	}
+
+	quote := channelUpstreamQuote(row, official)
+
+	require.Nil(t, quote, "official price must never be returned as upstream channel quote")
+}
+
+// 真实渠道报价仍必须从渠道专用字段返回，且保留其来源身份。
+func TestChannelUpstreamQuotePreservesRealChannelPrice(t *testing.T) {
+	channelInput := model.MoneyFromFloat(0.12)
+	channelOutput := model.MoneyFromFloat(0.48)
+
+	official := &model.ChannelOfficialPricing{
+		Currency: "USD",
+		Source:   "uterapi:/api/pricing",
+		ChannelPriceTiers: []model.ChannelPricingTier{
+			{
+				RangeName:           "default",
+				Unit:                "per_1m_token",
+				InputPerMillionUSD:  &channelInput,
+				OutputPerMillionUSD: &channelOutput,
+			},
+		},
+	}
+
+	row := model.ChannelModelPricing{
+		ChannelId: 100,
+		Provider:  "uterapi",
+		ModelName: "test-model",
+	}
+
+	quote := channelUpstreamQuote(row, official)
+
+	require.NotNil(t, quote)
+	require.Equal(t, "CHANNEL_CATALOG", quote.PriceBasis)
+	require.Equal(t, "uterapi:/api/pricing", quote.Source)
+	require.NotNil(t, quote.InputPerMillionUSD)
+	require.InDelta(t, 0.12, quote.InputPerMillionUSD.Float64(), 1e-9)
+}
+
+// 官方价与真实渠道价同时存在时，渠道报价只能来自渠道专用字段。
+func TestChannelUpstreamQuoteUsesChannelFieldWhenBothPricesExist(t *testing.T) {
+	officialInput := model.MoneyFromFloat(10)
+	channelInput := model.MoneyFromFloat(0.12)
+
+	official := &model.ChannelOfficialPricing{
+		Currency: "USD",
+		Source:   "uterapi:/api/pricing",
+		Tiers: []model.ChannelPricingTier{{
+			Unit: "per_1m_token", InputPerMillionUSD: &officialInput,
+		}},
+		ChannelPrice: &model.ChannelPricingTier{
+			Unit: "per_1m_token", InputPerMillionUSD: &channelInput,
+		},
+	}
+
+	quote := channelUpstreamQuote(model.ChannelModelPricing{
+		Provider: "uterapi",
+	}, official)
+
+	require.NotNil(t, quote)
+	require.Equal(t, "CHANNEL_DISCOUNT", quote.PriceBasis)
+	require.NotNil(t, quote.InputPerMillionUSD)
+	require.InDelta(t, 0.12, quote.InputPerMillionUSD.Float64(), 1e-9)
+	require.NotEqual(t, 10.0, quote.InputPerMillionUSD.Float64())
+}
+
+// Uter Route 无 ratio、无解析价时不得由官方价生成渠道报价。
+func TestChannelUpstreamQuoteUterRouteWithoutRatioReturnsNil(t *testing.T) {
+	officialInput := model.MoneyFromFloat(10)
+	official := &model.ChannelOfficialPricing{
+		Currency: "USD",
+		Tiers:    []model.ChannelPricingTier{{Unit: "per_1m_token", InputPerMillionUSD: &officialInput}},
+	}
+
+	quote := channelUpstreamQuote(model.ChannelModelPricing{
+		Provider:        "uterroute",
+		OfficialPricing: `{"model_name":"no-ratio"}`,
+	}, official)
+
+	require.Nil(t, quote)
+}
+
+// Uter Route 的 model_ratio 仍保留 DERIVED_FROM_RATIOS 数值语义。
+func TestChannelUpstreamQuoteKeepsUterRouteDerivedIdentity(t *testing.T) {
+	ratio := 2.5
+	raw, err := common.Marshal(service.UpstreamModelRecord{
+		ProviderID: "uterroute", ModelName: "ratio-only", ModelRatio: &ratio,
+	})
+	require.NoError(t, err)
+
+	quote := channelUpstreamQuote(model.ChannelModelPricing{
+		Provider: "uterroute", OfficialPricing: string(raw),
+	}, nil)
+
+	require.NotNil(t, quote)
+	require.Equal(t, "DERIVED_FROM_RATIOS", quote.PriceBasis)
+	require.NotNil(t, quote.InputPerMillionUSD)
+	require.InDelta(t, 5.0, quote.InputPerMillionUSD.Float64(), 1e-9)
+}
+
 // 上游分组可设置/清除，用于把供应商分组倍率折算成采购成本。
 func TestGenericUpstreamBillingGroupHandlers(t *testing.T) {
 	db := setupModelListControllerTestDB(t)

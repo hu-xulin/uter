@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"github.com/uter-ai/uter/i18n"
 	"maps"
 	"math"
@@ -83,7 +84,16 @@ func GetPricing(c *gin.Context) {
 	// "official" / "models.dev" -> the preset's reference price (官方价格);
 	// "channel" -> the platform's own price (平台价格 / 价格).
 	pricingSource := normalizePricingSource(common.GetOption("PricingSource"))
-	officialPrices := cachedResolveOfficialPrices(pricingSource)
+	officialPrices, officialErr := cachedResolveOfficialPricesWithError(pricingSource)
+	if officialErr != nil {
+		// 版本持续变化的结果不能作为可信官方价返回，更不能伪装成「无官方价」。
+		c.JSON(503, gin.H{
+			"success":                false,
+			"error":                  "PRICING_VERSION_CONFLICT",
+			"pricing_version_status": "STALE",
+		})
+		return
+	}
 	officialPrices = overlayChannelOfficialPrices(pricing, officialPrices)
 	// The synced pricing tables (admin Models page) are the authoritative
 	// official basis for media dimensions the external catalogues never carry
@@ -98,18 +108,20 @@ func GetPricing(c *gin.Context) {
 		officialPrices = trimOfficialPricesToModels(officialPrices, pricing)
 	}
 
+	versionMetadata, activeReleaseID := service.CurrentPricingVersionMetadata()
 	c.JSON(200, gin.H{
-		"success":            true,
-		"data":               pricing,
-		"vendors":            model.GetVendors(),
-		"channels":           model.GetPricingChannels(),
-		"group_ratio":        groupRatio,
-		"usable_group":       usableGroup,
-		"supported_endpoint": model.GetSupportedEndpointMap(),
-		"auto_groups":        service.GetUserAutoGroup(group),
-		"pricing_source":     pricingSource,
-		"official_prices":    officialPrices,
-		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
+		"success":                  true,
+		"data":                     pricing,
+		"vendors":                  model.GetVendors(),
+		"channels":                 model.GetPricingChannels(),
+		"group_ratio":              groupRatio,
+		"usable_group":             usableGroup,
+		"supported_endpoint":       model.GetSupportedEndpointMap(),
+		"auto_groups":              service.GetUserAutoGroup(group),
+		"pricing_source":           pricingSource,
+		"official_prices":          officialPrices,
+		"pricing_version":          activeReleaseID,
+		"pricing_version_metadata": versionMetadata,
 	})
 }
 
@@ -211,29 +223,85 @@ func resetOfficialPricesCache() {
 	officialPricesCache.Unlock()
 }
 
-func cachedResolveOfficialPrices(source string) map[string]map[string]float64 {
+// ErrOfficialPricesCacheUnstable 表示官方价解析期间版本持续变化，结果无法
+// 判定属于哪个版本。必须沿调用链转换成明确状态，禁止用空 map 伪装成
+// 「该模型确实没有官方价」。
+var ErrOfficialPricesCacheUnstable = errors.New("official prices cache snapshot changed during resolve")
+
+// officialPricesResolver 是可注入的解析器：生产默认指向真实实现，测试可在
+// 解析过程中触发版本变化，验证前后快照校验，不必触碰网络请求逻辑。
+var officialPricesResolver = resolveOfficialPrices
+
+// pricingCacheSnapshotEqual 判断两次读取的定价版本快照是否完全一致。
+// 双向检查避免「快照缺失维度」被单向比较误判为相同版本。
+func pricingCacheSnapshotEqual(
+	epochBefore uint64,
+	snapshotBefore model.CacheInvalidationSnapshot,
+	epochAfter uint64,
+	snapshotAfter model.CacheInvalidationSnapshot,
+) bool {
+	return epochBefore == epochAfter &&
+		!snapshotBefore.IsStaleRelativeTo(snapshotAfter) &&
+		!snapshotAfter.IsStaleRelativeTo(snapshotBefore)
+}
+
+// cachedResolveOfficialPricesWithError 在解析前后校验版本快照，只有解析
+// 全过程版本稳定时才写入缓存；重试耗尽返回明确错误，不把不确定结果缓存。
+func cachedResolveOfficialPricesWithError(
+	source string,
+) (map[string]map[string]float64, error) {
 	key := normalizePricingSource(source)
 	epoch := model.PricingCacheEpoch()
-	invalidation := model.CurrentCacheInvalidationSnapshot()
+	snapshot := model.CurrentCacheInvalidationSnapshot()
 	officialPricesCache.RLock()
 	entry, ok := officialPricesCache.entries[key]
 	officialPricesCache.RUnlock()
-	// 缓存命中需同时满足：未过期、底层定价版本未变化、且 8 维失效快照
-	// 均未变化。自动更新写入新官方价/销售价后 epoch 与失效维度都会递增，
-	// 这里立即重新解析，避免销售价已更新而官方参考价仍是旧值造成折扣角标
-	// 偶发错误；任一维度单独变化（如只更新汇率或发布版本）同样触发失效。
-	if ok && entry.epoch == epoch && !entry.snapshot.IsStaleRelativeTo(invalidation) && time.Since(entry.fetchedAt) < officialPricesCacheTTL {
-		return cloneOfficialTopLevel(entry.prices)
+	if ok && entry.epoch == epoch &&
+		!entry.snapshot.IsStaleRelativeTo(snapshot) &&
+		!snapshot.IsStaleRelativeTo(entry.snapshot) &&
+		time.Since(entry.fetchedAt) < officialPricesCacheTTL {
+		return cloneOfficialTopLevel(entry.prices), nil
 	}
 
-	prices := resolveOfficialPrices(key)
-	officialPricesCache.Lock()
-	officialPricesCache.entries[key] = officialPricesCacheEntry{
-		prices: prices, fetchedAt: time.Now(), epoch: model.PricingCacheEpoch(),
-		snapshot: model.CurrentCacheInvalidationSnapshot(),
+	const maxResolveAttempts = 3
+	for attempt := 0; attempt < maxResolveAttempts; attempt++ {
+		epochBefore := model.PricingCacheEpoch()
+		snapshotBefore := model.CurrentCacheInvalidationSnapshot()
+
+		prices := officialPricesResolver(key)
+
+		epochAfter := model.PricingCacheEpoch()
+		snapshotAfter := model.CurrentCacheInvalidationSnapshot()
+		if !pricingCacheSnapshotEqual(epochBefore, snapshotBefore, epochAfter, snapshotAfter) {
+			continue
+		}
+		// 写入前再次校验：防止较旧的计算在提交缓存时覆盖较新版本。
+		currentEpoch := model.PricingCacheEpoch()
+		currentSnapshot := model.CurrentCacheInvalidationSnapshot()
+		if !pricingCacheSnapshotEqual(epochAfter, snapshotAfter, currentEpoch, currentSnapshot) {
+			continue
+		}
+
+		officialPricesCache.Lock()
+		// 读侧仍保留版本校验，所以锁内写入不视为永久正确；此处只保证
+		// 最后一次检查尽量接近写入时刻，且不在缓存锁内访问数据库。
+		officialPricesCache.entries[key] = officialPricesCacheEntry{
+			prices:    prices,
+			fetchedAt: time.Now(),
+			epoch:     epochAfter,
+			snapshot:  snapshotAfter,
+		}
+		officialPricesCache.Unlock()
+		return cloneOfficialTopLevel(prices), nil
 	}
-	officialPricesCache.Unlock()
-	return cloneOfficialTopLevel(prices)
+	return nil, ErrOfficialPricesCacheUnstable
+}
+
+// cachedResolveOfficialPrices 保留旧签名给兼容调用方。生产定价页与比较接口
+// 必须使用 WithError 变体，禁止把版本冲突误当作「无官方价格」。
+func cachedResolveOfficialPrices(source string) map[string]map[string]float64 {
+	prices, _ := cachedResolveOfficialPricesWithError(source)
+	return prices
 }
 
 // cloneOfficialTopLevel copies only the outer map. Callers add channel
@@ -606,17 +674,29 @@ func guardedOfficialEntryFromChannelPrice(modelName string, row model.PricingCha
 	return officialEntryFromChannelPrice(row, nil)
 }
 
-// comparisonOfficialVerified 是渠道行作为官方价第一手证据的统一门禁。
-// 百炼帮助中心只对阿里自有模型是官方价；对第三方模型即使上游 display
-// 误带 verified，也只能是渠道报价，不能进入角标分母。
-func comparisonOfficialVerified(modelName string, row model.PricingChannelPrice) bool {
-	if !row.OfficialVerified {
+// comparisonOfficialVerified 是渠道行作为当前有效官方价第一手证据的统一门禁。
+// 必须同时满足：来源身份正确、OfficialVerified=true、
+// VerificationStatus=VERIFIED、FreshnessState=CURRENT_VERIFIED。
+//
+// 百炼帮助中心只对阿里自有模型是官方价；第三方模型即使上游误带
+// verified，也只能是渠道报价。
+func comparisonOfficialVerified(
+	modelName string,
+	row model.PricingChannelPrice,
+) bool {
+	if !model.OfficialPriceCurrentVerified(
+		row.OfficialVerified,
+		row.OfficialVerificationStatus,
+		row.OfficialFreshnessState,
+	) {
 		return false
 	}
+
 	if model.IsBailianHelpCenterOfficialSource(row.OfficialSource) &&
 		!model.IsAlibabaOwnedBailianModel(modelName, row.Name) {
 		return false
 	}
+
 	return true
 }
 

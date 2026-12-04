@@ -24,7 +24,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/uter-ai/uter/common"
-	"github.com/uter-ai/uter/model"
 )
 
 func TestUterAPISeedModelsUsesFormSelectionWhenProvided(t *testing.T) {
@@ -70,8 +69,10 @@ func TestEnrichUterAPIPricePreviewOfficialUsesGlobalPriorityChain(t *testing.T) 
 	// 官方参考价必须由本用例唯一决定：若沿用真实缓存，前面的测试可能已触发
 	// 后台刷新，第二轮读到 Anthropic 官方 $8/1M，掩盖 preset 优先级链的结果。
 	setOfficialReferenceProvidersForTest(t, nil, nil, nil)
+	// 施工单 §3.2：只有绝对价格字段能进入官方价对象。倍率字段即使来自
+	// 全局优先级链，也只作为推导依据，不得换算成官方绝对标价。
 	seedPresetRatioCache(t, modelsDevPresetID, map[string]map[string]float64{
-		"claude-fable-5-2": {"model_ratio": 2, "completion_ratio": 5},
+		"claude-fable-5-2": {"model_price": 4},
 	})
 
 	views := []channelModelPricingView{{
@@ -83,11 +84,33 @@ func TestEnrichUterAPIPricePreviewOfficialUsesGlobalPriorityChain(t *testing.T) 
 	require.NotNil(t, views[0].Official)
 	require.Equal(t, officialReferenceSource, views[0].Official.Source)
 	require.Len(t, views[0].Official.Tiers, 1)
-	require.InDelta(t, 4, views[0].Official.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
-	require.InDelta(t, 20, views[0].Official.Tiers[0].OutputPerMillionUSD.Float64(), 1e-9)
-	// 倍率推导价必须显式标 OFFICIAL_RATIO（派生价、不可晋升官方标价），不得
-	// 留空以 UNCLASSIFIED 混入官方区块（审计 §3.4 / H8）。
-	require.Equal(t, "OFFICIAL_RATIO", views[0].Official.PriceKind)
-	require.False(t, model.ClassifyPriceKind(views[0].Official.PriceKind).OfficialEligible,
-		"reference price must never be promoted to a first-hand list price")
+	require.Equal(t, "per_call", views[0].Official.Unit)
+	require.InDelta(t, 4, views[0].Official.Tiers[0].PerUnitUSD.Float64(), 1e-9)
+	require.Nil(t, views[0].Official.Tiers[0].InputPerMillionUSD,
+		"per-call reference must not invent a token price")
+	require.Equal(t, "per_call", views[0].PriceShape)
+	require.True(t, views[0].PriceSupported)
+	require.Empty(t, views[0].Official.PriceKind,
+		"reference-derived absolute price is not a first-hand official list price")
+}
+
+// ratio-only preset 不得借全局优先级链把倍率换算值写入官方价对象。
+func TestEnrichUterAPIPricePreviewRejectsRatioOnlyPreset(t *testing.T) {
+	previousOptions := common.OptionMap
+	common.OptionMap = map[string]string{"PricingSource": "models.dev"}
+	t.Cleanup(func() { common.OptionMap = previousOptions })
+
+	setOfficialReferenceProvidersForTest(t, nil, nil, nil)
+	seedPresetRatioCache(t, modelsDevPresetID, map[string]map[string]float64{
+		"claude-fable-5-2": {"model_ratio": 2, "completion_ratio": 5},
+	})
+
+	views := []channelModelPricingView{{
+		ModelName: "claude-fable-5-2",
+		FetchedAt: 100,
+	}}
+	enrichUterAPIPricePreviewOfficial(views)
+
+	require.Nil(t, views[0].Official)
+	require.False(t, views[0].PriceSupported)
 }

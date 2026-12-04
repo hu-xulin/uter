@@ -31,6 +31,7 @@ import (
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/service"
+	"github.com/uter-ai/uter/service/authz"
 )
 
 type channelUpstreamQuoteTier struct {
@@ -120,6 +121,72 @@ type channelModelPricingView struct {
 	// 归一化结果，供 UI 明确区分 VERIFIED / STALE / NEEDS_REVIEW / UNVERIFIED。
 	// 纯增量标注，不参与 price_supported / 计费判定。
 	VerificationState string `json:"verification_state,omitempty"`
+
+	// PurchaseTruth 是第 11 章采购成本真实性的展示投影。它只表达状态、证据与
+	// 使用限制，不副本化成本金额、也不参与计费；金额仍以 Purchase 字段为准。
+	PurchaseTruth *purchaseCostTruthView `json:"purchase_truth,omitempty"`
+}
+
+// purchaseCostTruthView 是采购成本真实性在管理端的展示契约（§11.7）。
+// 状态使用醒目文字标识（status_label），不只依赖颜色。
+type purchaseCostTruthView struct {
+	Status            string `json:"status"`
+	StatusLabel       string `json:"status_label"`
+	EligibleForProfit bool   `json:"eligible_for_profit"`
+	CanAutoUpdate     bool   `json:"can_auto_update"`
+	LegacyUnverified  bool   `json:"legacy_unverified"`
+	EvidenceID        string `json:"evidence_id,omitempty"`
+	EvidenceHash      string `json:"evidence_hash,omitempty"`
+	SourceReference   string `json:"source_reference,omitempty"`
+	VerifiedAt        int64  `json:"verified_at,omitempty"`
+	EffectiveFrom     int64  `json:"effective_from,omitempty"`
+	EffectiveUntil    int64  `json:"effective_until,omitempty"`
+	Reason            string `json:"reason,omitempty"`
+}
+
+// buildPurchaseCostTruthView 由存储成本构造真实性展示。空成本返回 nil；
+// legacy Verified 记录标记 LEGACY_UNVERIFIED 提醒待核验，不伪造证据。
+func buildPurchaseCostTruthView(cost *model.ChannelPurchaseCost, modelKey string, now int64) *purchaseCostTruthView {
+	if cost == nil {
+		return nil
+	}
+	status := cost.TruthStatus()
+	result := model.EvaluatePurchaseCostResult(cost.EligibilityRecord(modelKey), now)
+	view := &purchaseCostTruthView{
+		Status:            string(status),
+		StatusLabel:       purchaseCostStatusLabel(status, cost.IsLegacyUnverified()),
+		EligibleForProfit: result.Available,
+		CanAutoUpdate:     cost.IsLegacyUnverified() || result.Available,
+		LegacyUnverified:  cost.IsLegacyUnverified(),
+		EvidenceID:        cost.EvidenceID,
+		EvidenceHash:      cost.EvidenceHash,
+		SourceReference:   cost.SourceReference,
+		VerifiedAt:        cost.VerifiedAt,
+		EffectiveFrom:     cost.EffectiveFrom,
+		EffectiveUntil:    cost.EffectiveUntil,
+	}
+	if !result.Available {
+		view.Reason = result.Reason
+	}
+	return view
+}
+
+func purchaseCostStatusLabel(status model.PurchaseCostStatus, legacy bool) string {
+	if legacy {
+		return "待核验（历史成本，缺证据契约）"
+	}
+	switch status {
+	case model.PurchaseCostUpstreamConfirmed:
+		return "上游确认"
+	case model.PurchaseCostManualConfirmed:
+		return "人工确认"
+	case model.PurchaseCostCalculatedEstimate:
+		return "估算值（计算，禁止参与利润）"
+	case model.PurchaseCostInferredEstimate:
+		return "估算值（推断，禁止参与利润）"
+	default:
+		return "未知（禁止参与利润）"
+	}
 }
 
 const (
@@ -270,29 +337,29 @@ func channelModelPricingToView(row model.ChannelModelPricing) channelModelPricin
 		}
 	}
 	view.Purchase = model.ParseChannelPurchaseCost(row.PurchasePricing)
+	view.PurchaseTruth = buildPurchaseCostTruthView(view.Purchase, row.ModelName, time.Now().Unix())
 	return view
 }
 
-// channelUpstreamQuote 把上游采购报价与官方标价分开暴露。
-// 已解析出的权威官方 tier（来自 normalized_pricing）始终优先；
-// 只有不存在该 tier 时，才按 Uter 既有约定用 ratio 推导 Uter Route 报价，
-// 或复用绝对供应商的第一个 tier。
+// channelUpstreamQuote 只返回真实上游渠道报价或明确标记的渠道推导报价。
+// 官方参考价（official.Tiers）不属于 upstream_quote，绝不允许从它回退。
 func channelUpstreamQuote(row model.ChannelModelPricing, official *model.ChannelOfficialPricing) *channelUpstreamQuoteView {
 	if official != nil {
-		switch {
-		case len(official.ChannelPriceTiers) > 0:
+		if len(official.ChannelPriceTiers) > 0 {
 			quote := quoteFromTier(official.ChannelPriceTiers[0], "CHANNEL_CATALOG", official.Source, nil)
 			quote.Tiers = make([]channelUpstreamQuoteTier, 0, len(official.ChannelPriceTiers))
 			for _, tier := range official.ChannelPriceTiers {
 				quote.Tiers = append(quote.Tiers, quoteTierFromTier(tier))
 			}
 			return quote
-		case official.ChannelPrice != nil:
+		}
+
+		if official.ChannelPrice != nil {
 			// 渠道价可能来自 Uter.api 目录、Uter Route 折扣或普通供应商，
 			// 展示来源必须跟随该价格行自身，不能硬编码成 Uter Route。
 			source := strings.TrimSpace(official.Source)
 			if source == "" {
-				source = "uterroute-discount"
+				source = "upstream-channel-quote"
 			}
 			quote := &channelUpstreamQuoteView{
 				PriceBasis:    "CHANNEL_DISCOUNT",
@@ -305,18 +372,32 @@ func channelUpstreamQuote(row model.ChannelModelPricing, official *model.Channel
 			tier := *official.ChannelPrice
 			switch tier.Unit {
 			case "per_call", "per_second", "per_image", "per_minute":
+				quote.PerUnitUSD = tier.PerUnitUSD
 				quote.PerCallUSD = tier.PerUnitUSD
 			default:
 				quote.InputPerMillionUSD = tier.InputPerMillionUSD
 				quote.OutputPerMillionUSD = tier.OutputPerMillionUSD
 				quote.CachePerMillionUSD = tier.CachePerMillionUSD
+				quote.CreateCachePerMillionUSD = tier.CreateCachePerMillionUSD
+				quote.ImageInputPerMillionUSD = tier.ImageInputPerMillionUSD
+				quote.ThinkingInputPerMillionUSD = tier.ThinkingInputPerMillionUSD
+				quote.ThinkingOutputPerMillionUSD = tier.ThinkingOutputPerMillionUSD
+				quote.ThinkingCachePerMillionUSD = tier.ThinkingCachePerMillionUSD
+				quote.ThinkingCreateCachePerMillionUSD = tier.ThinkingCreateCachePerMillionUSD
+				quote.ThinkingImageInputPerMillionUSD = tier.ThinkingImageInputPerMillionUSD
+				quote.MultiInputOutputPerMillionUSD = tier.MultiInputOutputPerMillionUSD
+				quote.ThinkingMultiInputOutputPerMillionUSD = tier.ThinkingMultiInputOutputPerMillionUSD
+				quote.AudioInputPerMillionUSD = tier.AudioInputPerMillionUSD
+				quote.AudioOutputPerMillionUSD = tier.AudioOutputPerMillionUSD
 			}
+			quote.Tiers = []channelUpstreamQuoteTier{quoteTierFromTier(tier)}
 			return quote
 		}
 	}
-	// 仅当没有权威的已解析官方 tier 时才从 ratio 推导。
-	// needs_review 的 Uter Route 行可能同时带有过时的 model_ratio 与
-	// billing_expr 解析价，此时 ratio 不得遮蔽解析价。
+
+	// Uter Route 的 model_ratio / billing expression 推导报价，
+	// 允许展示为渠道侧推导报价，但必须保留 DERIVED_FROM_RATIOS 身份。
+	// 它不是厂商官方绝对价，也不是已验证采购成本。
 	if (official == nil || len(official.Tiers) == 0) &&
 		row.Provider == "uterroute" && strings.TrimSpace(row.OfficialPricing) != "" {
 		var record service.UpstreamModelRecord
@@ -327,8 +408,11 @@ func channelUpstreamQuote(row model.ChannelModelPricing, official *model.Channel
 			}
 			if record.QuotaType == 1 && record.ModelPrice != nil && *record.ModelPrice > 0 {
 				quote.Unit = "per_call"
+				quote.PerUnitUSD = floatMoneyPtr(record.ModelPrice)
 				quote.PerCallUSD = floatMoneyPtr(record.ModelPrice)
-				quote.Tiers = []channelUpstreamQuoteTier{{Unit: "per_call", PerCallUSD: floatMoneyPtr(record.ModelPrice)}}
+				quote.Tiers = []channelUpstreamQuoteTier{{
+					Unit: "per_call", PerUnitUSD: floatMoneyPtr(record.ModelPrice), PerCallUSD: floatMoneyPtr(record.ModelPrice),
+				}}
 				return quote
 			}
 			if record.ModelRatio != nil && *record.ModelRatio > 0 {
@@ -351,10 +435,10 @@ func channelUpstreamQuote(row model.ChannelModelPricing, official *model.Channel
 			}
 		}
 	}
-	if official == nil || len(official.Tiers) == 0 {
-		return nil
-	}
-	return quoteFromTier(official.Tiers[0], "OFFICIAL_REFERENCE", official.Source, nil)
+
+	// 核心隔离规则：没有真实渠道报价时返回 nil。
+	// 绝不能把 official.Tiers[0] 包装成 upstream_quote。
+	return nil
 }
 
 func quoteTierFromTier(tier model.ChannelPricingTier) channelUpstreamQuoteTier {
@@ -555,7 +639,41 @@ func SetChannelModelPricing(c *gin.Context) {
 		return
 	}
 	if req.Purchase != nil {
-		if err := model.SetChannelPurchaseCostFor(identity, *req.Purchase); err != nil {
+		// 第 11 章 §11.2/§11.3：显式估算状态禁止写入正式成本字段。
+		if req.Purchase.TruthStatus().IsEstimate() {
+			common.ApiErrorMsg(c, "估算成本不得写入正式采购成本字段，需走独立估算记录")
+			return
+		}
+		if req.Purchase.TruthStatus() == model.PurchaseCostManualConfirmed {
+			// 人工确认：服务端强制权限 + 渠道范围 + 证据 + 同事务审计。
+			// operator 身份来自服务端会话，禁止信任前端传入的 operator ID。
+			operatorID := c.GetInt("id")
+			role := c.GetInt("role")
+			if operatorID <= 0 || !authz.Can(operatorID, role, authz.ChannelSensitiveWrite) {
+				common.ApiErrorMsg(c, model.ErrPurchaseCostPermissionDenied.Error())
+				return
+			}
+			confirm := model.ManualPurchaseCostConfirm{
+				Identity:   identity,
+				Cost:       *req.Purchase,
+				OperatorID: int64(operatorID),
+				Authorize: func(id int) bool {
+					return authz.Can(id, role, authz.ChannelSensitiveWrite)
+				},
+				ChannelScope: func(operatorID, channelID int) bool {
+					// 复用现有权限体系判断渠道管理范围：具备渠道写权限的管理者
+					// 才能确认该渠道的人工采购成本，禁止自建第二套权限系统。
+					return channelID > 0 && authz.Can(operatorID, role, authz.ChannelWrite)
+				},
+				BeforeValue:   "",
+				EvidenceID:    req.Purchase.EvidenceID,
+				Authorization: req.Purchase.Authorization, // git-sec-allow: struct_field_reference_not_literal_secret,owner=lincolnhu,expires=2026-12-31
+			}
+			if err := model.ConfirmManualPurchaseCostWithAudit(confirm); err != nil {
+				common.ApiErrorMsg(c, err.Error())
+				return
+			}
+		} else if err := model.SetChannelPurchaseCostFor(identity, *req.Purchase); err != nil {
 			common.ApiErrorMsg(c, err.Error())
 			return
 		}
@@ -619,25 +737,31 @@ func BatchChannelModelPricing(c *gin.Context) {
 		PricingSources  []string `json:"pricing_sources"`
 		Modes           []string `json:"modes"`
 		TierRules       []struct {
-			RangeName string  `json:"range_name"`
-			TimeBand  string  `json:"time_band"`
-			Mode      string  `json:"mode"`
-			Value     float64 `json:"value"`
+			RangeName       string             `json:"range_name"`
+			TimeBand        string             `json:"time_band"`
+			Mode            string             `json:"mode"`
+			Value           float64            `json:"value"`
+			DimensionValues map[string]float64 `json:"dimension_values"`
 		} `json:"tier_rules"`
-		Basis           string  `json:"basis"`
-		Mode            string  `json:"mode"`
-		Value           float64 `json:"value"`
-		Factor          float64 `json:"factor"`
-		DryRun          bool    `json:"dry_run"`
-		OverwriteManual bool    `json:"overwrite_manual"`
+		Basis         string  `json:"basis"`
+		BasePriceKind string  `json:"base_price_kind"`
+		Mode          string  `json:"mode"`
+		Value         float64 `json:"value"`
+		Factor        float64 `json:"factor"`
+		DryRun        bool    `json:"dry_run"`
+		// ExpectedRuleHash is the rule fingerprint returned by a preview. An
+		// apply that carries a changed rule set is rejected before writing.
+		ExpectedRuleHash string `json:"expected_rule_hash"`
+		OverwriteManual  bool   `json:"overwrite_manual"`
 		// Versions carries the per-model PricingVersion returned by a preview
 		// so an apply cannot mix in rows that changed since then.
 		Versions map[string]string `json:"versions"`
 		// Dimensions restricts the rule to specific price dimensions.
-		Dimensions     []string `json:"dimensions"`
-		MinMarginRate  *float64 `json:"min_margin_rate"`
-		ProtectionMode string   `json:"protection_mode"`
-		ApprovalNote   string   `json:"approval_note"`
+		Dimensions      []string           `json:"dimensions"`
+		DimensionValues map[string]float64 `json:"dimension_values"`
+		MinMarginRate   *float64           `json:"min_margin_rate"`
+		ProtectionMode  string             `json:"protection_mode"`
+		ApprovalNote    string             `json:"approval_note"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.ApiError(c, err)
@@ -654,10 +778,13 @@ func BatchChannelModelPricing(c *gin.Context) {
 		PricingSources: req.PricingSources, Modes: req.Modes,
 		TierRules:        batchTierRulesFromRequest(req.TierRules),
 		ExpectedVersions: req.Versions,
+		ExpectedRuleHash: req.ExpectedRuleHash,
 		Dimensions:       req.Dimensions,
+		DimensionValues:  req.DimensionValues,
 		MinMarginRate:    req.MinMarginRate, ProtectionMode: req.ProtectionMode,
 		ApprovalNote: req.ApprovalNote,
-		Basis:        req.Basis, Mode: req.Mode, Value: req.Value, DryRun: req.DryRun,
+		Basis:        req.Basis, BasePriceKind: req.BasePriceKind,
+		Mode: req.Mode, Value: req.Value, DryRun: req.DryRun,
 	})
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
@@ -668,10 +795,11 @@ func BatchChannelModelPricing(c *gin.Context) {
 
 // batchTierRulesFromRequest converts the wire shape into the service rule type.
 func batchTierRulesFromRequest(rules []struct {
-	RangeName string  `json:"range_name"`
-	TimeBand  string  `json:"time_band"`
-	Mode      string  `json:"mode"`
-	Value     float64 `json:"value"`
+	RangeName       string             `json:"range_name"`
+	TimeBand        string             `json:"time_band"`
+	Mode            string             `json:"mode"`
+	Value           float64            `json:"value"`
+	DimensionValues map[string]float64 `json:"dimension_values"`
 }) []service.BatchTierRule {
 	if len(rules) == 0 {
 		return nil
@@ -679,7 +807,9 @@ func batchTierRulesFromRequest(rules []struct {
 	out := make([]service.BatchTierRule, 0, len(rules))
 	for _, rule := range rules {
 		out = append(out, service.BatchTierRule{
-			RangeName: rule.RangeName, TimeBand: rule.TimeBand, Mode: rule.Mode, Value: rule.Value,
+			RangeName: rule.RangeName, TimeBand: rule.TimeBand,
+			Mode: rule.Mode, Value: rule.Value,
+			DimensionValues: rule.DimensionValues,
 		})
 	}
 	return out
@@ -1093,11 +1223,50 @@ func RollbackChannelPricingRelease(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+
+	// 16.7：回滚必须留下可追溯的操作审计事件（谁/为何/基于哪份证据/哪个前序版本）。
+	// 目标 release 的内容哈希与汇率版本在回滚前读取；缺失哈希说明该版本不是
+	// 可复现的发布产物，禁止回滚。审批号来自可选请求体；路由已强制
+	// ChannelSensitiveWrite 权限，无审批号时如实记录权限授权来源，不伪装已审批。
+	target, targetErr := model.GetPricingRelease(channelID, releaseID)
+	if targetErr != nil || target == nil || strings.TrimSpace(target.PricingDataHash) == "" {
+		common.ApiErrorMsg(c, "rollback target has no reproducible content hash")
+		return
+	}
+	var rollbackBody struct {
+		ApprovalID string `json:"approval_id"`
+		Reason     string `json:"reason"`
+	}
+	// 请求体可选：无 body 时保持空值（审计仍记录权限授权来源）。
+	_ = c.ShouldBindJSON(&rollbackBody)
+	reason := strings.TrimSpace(rollbackBody.Reason)
+	if reason == "" {
+		reason = "rollback via API"
+	}
+	operatorID := strconv.Itoa(c.GetInt("id"))
+	rollbackAudit := service.PricingRollbackAudit{
+		RollbackID:        fmt.Sprintf("rb-%s-%d", releaseID, time.Now().Unix()),
+		ChannelID:         channelID,
+		TargetVersionID:   releaseID,
+		OperatorID:        operatorID,
+		Reason:            reason,
+		ApprovalID:        strings.TrimSpace(rollbackBody.ApprovalID),
+		Result:            service.PricingRollbackResultFailed,
+		TargetContentHash: target.PricingDataHash,
+		TargetFXVersion:   target.FXVersion,
+		CreatedAt:         time.Now().Unix(),
+	}
 	base, baseErr := service.CaptureUterRoutePricingBase(channelID)
 	if baseErr != nil {
 		common.ApiError(c, baseErr)
 		return
 	}
+	rollbackAudit.PreviousVersionID = base
+	if auditErr := service.ValidatePricingRollbackAudit(rollbackAudit); auditErr != nil {
+		common.ApiErrorMsg(c, auditErr.Error())
+		return
+	}
+
 	if rbErr := service.RollbackAutomaticPricingVersion(channelID, releaseID, base); rbErr != nil {
 		common.ApiErrorMsg(c, rbErr.Error())
 		return
@@ -1108,5 +1277,68 @@ func RollbackChannelPricingRelease(c *gin.Context) {
 		common.ApiErrorMsg(c, "rollback committed but re-verification failed: "+verifyFailure.Error())
 		return
 	}
+
+	// 回滚成功：写操作审计（复用既有审计体系，不另造表）。
+	rollbackAudit.Result = service.PricingRollbackResultSuccess
+	auditParams := service.PricingRollbackAuditParams(rollbackAudit)
+	auditParams["authorization"] = "ChannelSensitiveWrite"
+	if rollbackAudit.ApprovalID == "" {
+		auditParams["approval_note"] = "no approval id supplied; authorized by ChannelSensitiveWrite route permission"
+	}
+	content := "回滚价格版本 " + releaseID + "（渠道 " + strconv.Itoa(channelID) + "）"
+	model.RecordOperationAuditLog(
+		c.GetInt("id"), c.GetInt("role"), content, c.ClientIP(),
+		"channel.pricing_release_rollback", auditParams, auditOperatorInfo(c),
+		&model.AuditRequestInfo{
+			Method: c.Request.Method, Route: c.FullPath(), Path: c.FullPath(),
+			Status: c.Writer.Status(), Success: true,
+		}, c,
+	)
 	common.ApiSuccess(c, gin.H{"channel_id": channelID, "rolled_back_to": releaseID, "verified": true})
+}
+
+// GetPriceUpdateOverview returns the global automatic-update overview required
+// by chapter 15 §15.13.A. All counters come from real price_update_runs rows.
+func GetPriceUpdateOverview(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	overview, err := service.GetPriceUpdateOverview(limit)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, overview)
+}
+
+// ListPriceUpdateRuns returns the run history of one channel, newest first.
+func ListPriceUpdateRuns(c *gin.Context) {
+	channelID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || channelID <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	runs, listErr := service.ListPriceUpdateRuns(channelID)
+	if listErr != nil {
+		common.ApiError(c, listErr)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"channel_id": channelID, "items": runs})
+}
+
+// GetPriceUpdateRunDetail returns the explainable diff/evidence/calculation
+// bundle for one automatic-update run (chapter 15 §15.13.B/C).
+func GetPriceUpdateRunDetail(c *gin.Context) {
+	runID := strings.TrimSpace(c.Param("run_id"))
+	if runID == "" {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	detail, err := service.GetPriceUpdateRunDetail(runID)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, detail)
 }

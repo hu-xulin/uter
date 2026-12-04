@@ -73,10 +73,10 @@ func enrichChannelPricingOfficial(
 		view.Official.Tiers = []model.ChannelPricingTier{tier}
 		view.Official.Unit = unit
 		view.Official.Source = officialReferenceSource
-		// 倍率换算价（ratio*2）必须带 OFFICIAL_RATIO 身份：派生价、不可作官方
-		// 标价（ClassifyPriceKind → UPSTREAM_QUOTE + OfficialEligible=false）。
-		// 留空会让它以 UNCLASSIFIED 出现在官方区块，违反 H8 单一真源。绝对价
-		// tier 来自参考源而非第一手官网 URL，仍保持空值由来源门控拒绝。
+		// officialTierFromReference 现在只接受绝对价格字段，derived 恒为 false。
+		// 保留该兼容分支以避免顺带改变四返回值签名；倍率推导值已在函数内部
+		// fail-closed 拒绝，不可能再以 OFFICIAL_RATIO 混入官方绝对价对象。
+		// 绝对价 tier 来自参考源而非第一手官网 URL，PriceKind 留空由来源门控拒绝。
 		if derived {
 			view.Official.PriceKind = "OFFICIAL_RATIO"
 		} else {
@@ -93,12 +93,13 @@ func enrichChannelPricingOfficial(
 	}
 }
 
-// officialTierFromReference maps one cross-validated reference entry into the
-// display tier shape. It mirrors the plaza's field contract and stays pure so
-// it can be regression-tested without a live preset cache.
-// 第三个返回值 derived 标记该 tier 是否由倍率换算而来。倍率换算价必须带
-// OFFICIAL_RATIO 身份（派生价、不可作官方标价），绝不能因为没有 PriceKind 就
-// 以 UNCLASSIFIED 出现在官方区块（审计 §3.4 / H8 单一真源）。
+// officialTierFromReference 只转换有明确绝对价格字段的官方参考价。
+// 它保持纯函数，便于在没有实时 preset 缓存时做回归测试。
+//
+// 第三个返回值 ok 表示参考项含可用的绝对价格；第四个返回值 derived 为兼容
+// 旧签名保留，本函数恒为 false：倍率（model_ratio / completion_ratio /
+// cache_ratio / official_ratio 等）是推导依据，不是厂商发布的绝对标价，
+// 绝不允许换算后写入官方绝对价对象（施工单 §3.2）。
 func officialTierFromReference(entry map[string]float64) (model.ChannelPricingTier, string, bool, bool) {
 	if entry == nil {
 		return model.ChannelPricingTier{}, "", false, false
@@ -121,27 +122,11 @@ func officialTierFromReference(entry map[string]float64) (model.ChannelPricingTi
 			RangeName: "Default", Unit: "per_image", PerUnitUSD: &value,
 		}, "per_image", true, false
 	}
-	ratio, ok := entry["model_ratio"]
-	if !ok || ratio <= 0 {
-		return model.ChannelPricingTier{}, "", false, false
-	}
-	input := model.MoneyFromFloat(ratio * 2)
-	tier := model.ChannelPricingTier{
-		RangeName: "Default", Unit: "per_1m_token", InputPerMillionUSD: &input,
-	}
-	if completion, ok := entry["completion_ratio"]; ok && completion > 0 {
-		output := model.MoneyFromFloat(input.Float64() * completion)
-		tier.OutputPerMillionUSD = &output
-	}
-	if cache, ok := entry["cache_ratio"]; ok && cache > 0 {
-		value := model.MoneyFromFloat(input.Float64() * cache)
-		tier.CachePerMillionUSD = &value
-	}
-	if createCache, ok := entry["create_cache_ratio"]; ok && createCache > 0 {
-		value := model.MoneyFromFloat(input.Float64() * createCache)
-		tier.CreateCachePerMillionUSD = &value
-	}
-	return tier, "per_1m_token", true, true
+
+	// model_ratio、completion_ratio、cache_ratio 等是倍率或推导依据，
+	// 不是厂商直接发布的绝对价格。不得将 ratio*2 生成的金额写入
+	// view.Official.Tiers；这些值由渠道报价/倍率计算链处理。
+	return model.ChannelPricingTier{}, "", false, false
 }
 
 // enrichBailianCatalogChannelQuote makes the help.aliyun.com catalog price

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -64,12 +65,84 @@ func TestOfficialPricesCacheInvalidatesOnSingleDimension(t *testing.T) {
 	require.Equal(t, float64(10), stillCached["cache-dim-model"]["model_price"],
 		"无失效信号时必须命中缓存旧值，否则本测试无法证明单维度失效的作用")
 
-	// 仅递增一个失效维度，epoch 保持不变，隔离出 8 维快照的独立效果。
-	epochBefore := model.PricingCacheEpoch()
+	// 仅递增一个失效维度：单维变化同时也必须递增持久化 epoch 以通知其它
+	// 实例（由 model 层测试锁定）。这里断言本地 8 维快照已失效，缓存必须重建。
+	snapshotBefore := model.CurrentCacheInvalidationSnapshot()
 	model.InvalidateCacheDimension(model.CacheDimOfficialSource)
-	require.Equal(t, epochBefore, model.PricingCacheEpoch(), "本测试必须保持 epoch 不变以隔离单维度效果")
+	require.True(t, snapshotBefore.IsStaleRelativeTo(model.CurrentCacheInvalidationSnapshot()),
+		"单维失效必须让旧快照过期")
 
 	second := cachedResolveOfficialPrices("models.dev")
 	require.Equal(t, float64(30), second["cache-dim-model"]["model_price"],
 		"single-dimension invalidation must rebuild cache even when epoch is unchanged")
+}
+
+// withOfficialPricesResolver 注入解析器并在测试结束后恢复，避免污染其它测试。
+func withOfficialPricesResolver(t *testing.T, resolver func(string) map[string]map[string]float64) {
+	t.Helper()
+	previous := officialPricesResolver
+	officialPricesResolver = resolver
+	t.Cleanup(func() { officialPricesResolver = previous })
+}
+
+// TestOfficialPriceCacheRejectsStaleResultDuringResolve 锁定竞态修复：
+// 解析期间版本变化时，旧价格不得被写入缓存并标记为新版本。
+func TestOfficialPriceCacheRejectsStaleResultDuringResolve(t *testing.T) {
+	resetOfficialPricesCache()
+	t.Cleanup(resetOfficialPricesCache)
+
+	attempts := 0
+	withOfficialPricesResolver(t, func(string) map[string]map[string]float64 {
+		attempts++
+		if attempts == 1 {
+			// 第一次解析期间发生官方来源变化，解析结果属于旧版本。
+			model.InvalidateCacheDimension(model.CacheDimOfficialSource)
+			return map[string]map[string]float64{
+				"cache-dim-model": {"model_price": 10},
+			}
+		}
+		return map[string]map[string]float64{
+			"cache-dim-model": {"model_price": 20},
+		}
+	})
+
+	result, err := cachedResolveOfficialPricesWithError("models.dev")
+	require.NoError(t, err)
+	require.Equal(t, float64(20), result["cache-dim-model"]["model_price"],
+		"only the post-change price may be cached")
+	require.GreaterOrEqual(t, attempts, 2, "stale attempt must be retried")
+
+	key := normalizePricingSource("models.dev")
+	officialPricesCache.RLock()
+	entry := officialPricesCache.entries[key]
+	officialPricesCache.RUnlock()
+	require.Equal(t, model.PricingCacheEpoch(), entry.epoch,
+		"cached epoch must match the version the prices were resolved against")
+	require.Equal(t, float64(20), entry.prices["cache-dim-model"]["model_price"],
+		"old price must never be tagged with the new version")
+}
+
+// TestOfficialPriceCacheDoesNotStoreUnstableResult 锁定重试耗尽行为：
+// 三次解析期间版本持续变化时返回明确错误，且不写入不确定结果。
+func TestOfficialPriceCacheDoesNotStoreUnstableResult(t *testing.T) {
+	resetOfficialPricesCache()
+	t.Cleanup(resetOfficialPricesCache)
+
+	withOfficialPricesResolver(t, func(string) map[string]map[string]float64 {
+		model.InvalidateCacheDimension(model.CacheDimOfficialSource)
+		return map[string]map[string]float64{
+			"cache-dim-model": {"model_price": 10},
+		}
+	})
+
+	result, err := cachedResolveOfficialPricesWithError("models.dev")
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ErrOfficialPricesCacheUnstable),
+		"version churn must surface as a recognisable error")
+	require.Nil(t, result, "no price may be returned when the version is unstable")
+
+	officialPricesCache.RLock()
+	entries := len(officialPricesCache.entries)
+	officialPricesCache.RUnlock()
+	require.Zero(t, entries, "unstable result must never be cached")
 }
