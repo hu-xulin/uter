@@ -69,8 +69,8 @@ func TestBuildAccountFingerprintRejectsInvalidAndCredentials(t *testing.T) {
 		{"渠道 ID 为负", -1, "provider-a", "account-a", ErrInvalidChannelID},
 		{"provider 为空", 100, "  ", "account-a", ErrProviderRequired},
 		{"账号 ID 为空", 100, "provider-a", "  ", ErrAccountIdentityRequired},
-		{"禁止 API Key 明文作为账号身份", 100, "provider-a", "sk-1234567890abcdef", ErrCredentialUsedAsAccountID}, // git-sec-allow: synthetic_negative_test_fixture_not_real_credential,owner=lincolnhu,expires=2026-12-31
-		{"禁止 Bearer 头作为账号身份", 100, "provider-a", "Bearer abc.def", ErrCredentialUsedAsAccountID}, // git-sec-allow: synthetic_negative_test_fixture_not_real_credential,owner=lincolnhu,expires=2026-12-31
+		{"禁止 API Key 明文作为账号身份", 100, "provider-a", "sk-1234567890abcdef", ErrCredentialUsedAsAccountID},          // git-sec-allow: synthetic_negative_test_fixture_not_real_credential,owner=lincolnhu,expires=2026-12-31
+		{"禁止 Bearer 头作为账号身份", 100, "provider-a", "Bearer abc.def", ErrCredentialUsedAsAccountID},                 // git-sec-allow: synthetic_negative_test_fixture_not_real_credential,owner=lincolnhu,expires=2026-12-31
 		{"禁止 BEGIN KEY 头作为账号身份", 100, "provider-a", "-----BEGIN PRIVATE KEY-----", ErrCredentialUsedAsAccountID}, // git-sec-allow: synthetic_negative_test_fixture_not_real_credential,owner=lincolnhu,expires=2026-12-31
 	}
 	for _, tc := range cases {
