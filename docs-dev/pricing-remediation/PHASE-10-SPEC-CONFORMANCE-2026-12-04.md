@@ -303,3 +303,5 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
 ### 10.5 结论
 
 本轮只修复「官方价基准选择 + 验证门禁」这一根因链，不把 `discount_plus 0.1` 的真实溢价误判为折扣，也不先批量改价。整体状态继续为 **PARTIALLY_VERIFIED**，不得宣布 `FULLY_VERIFIED`。
+
+交付记录：代码修复提交 `472dd5f2c`（`fix(pricing): guard global official basis across channels`，6 文件）已推送 `origin/main`；未修改任何价格数据或销售规则。
