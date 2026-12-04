@@ -33,7 +33,8 @@ import (
 )
 
 // 监测报告必须携带 §4.6 三对账关系的生产结论。这里不调用真实上游，只用
-// 已落库的同 request id 冻结成本行、发票行和授权余额证据验证接线。
+// 已落库的同 request id 冻结成本行、发票行和余额证据验证接线；发票头里的
+// 请求授权布尔不算服务端凭据，因此监测侧必须保持 BLOCKED。
 func TestMonitorCostVerificationUsesStoredInvoiceEvidence(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
@@ -54,10 +55,10 @@ func TestMonitorCostVerificationUsesStoredInvoiceEvidence(t *testing.T) {
 		balanceUSD  float64
 		wantOutcome CostVerificationOutcome
 	}{
-		{name: "real balance reconciles", authorized: true, balanceUSD: 0.004, wantOutcome: CostVerificationVerified},
+		{name: "stored request flag cannot grant authority", authorized: true, balanceUSD: 0.004, wantOutcome: CostVerificationBlocked},
 		{name: "no account authorization", authorized: false, balanceUSD: 0.004, wantOutcome: CostVerificationBlocked},
 		{name: "missing balance evidence", authorized: true, balanceUSD: 0, wantOutcome: CostVerificationBlocked},
-		{name: "balance differs from invoice", authorized: true, balanceUSD: 0.009, wantOutcome: CostVerificationMismatch},
+		{name: "balance differs from invoice", authorized: true, balanceUSD: 0.009, wantOutcome: CostVerificationBlocked},
 	}
 	// Independent theoretical cost: 1000 prompt tokens × model_ratio 1 × group 1
 	// = 1000 quota; quota_per_unit 250000 → $0.004. The price contract is
@@ -135,10 +136,10 @@ func TestMonitorCostVerificationProductionWiring(t *testing.T) {
 	assert.Contains(t, string(types), "CostVerification CostVerificationResult `json:\"cost_verification\"`")
 }
 
-// 没有独立可重算的价格契约时，即使有账户授权、账单与余额完美吻合，也绝不能
-// 标记 VERIFIED。这是方案 §5.2 的核心护栏：禁止把缺少独立证据的场景当成
-// 真实采购成本验证通过（含测试夹具和旧快照）。
-func TestMonitorCostVerificationWithoutIndependentContractIsUnverified(t *testing.T) {
+// 没有服务端真实账户凭据时，即使有独立价格契约、账单与余额完美吻合，也绝
+// 不能标记 VERIFIED。这是方案 §4.6/H7 的核心护栏：禁止把请求布尔或夹具
+// 当成真实采购成本验证授权。
+func TestMonitorCostVerificationWithoutServerAuthorityIsBlocked(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
@@ -182,8 +183,8 @@ func TestMonitorCostVerificationWithoutIndependentContractIsUnverified(t *testin
 	snapshot, err := model.GetBillingPriceSnapshotByRequest(requestID, "gpt-a")
 	require.NoError(t, err)
 	got := costVerificationFromMonitorEvidence(requestID, snapshot, nil, row, storedInvoice)
-	assert.Equal(t, CostVerificationUnverified, got.Outcome,
-		"without an independent price contract, cost verification must be UNVERIFIED")
+	assert.Equal(t, CostVerificationBlocked, got.Outcome,
+		"without server-side account authority, cost verification must be BLOCKED")
 	assert.False(t, got.IsVerified(), "a fixture with no independent contract must never be VERIFIED")
 }
 

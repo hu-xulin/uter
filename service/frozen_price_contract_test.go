@@ -77,6 +77,15 @@ func TestLoadFrozenTaskPriceContractMatrix(t *testing.T) {
 			wantWhy: "已收口的财务凭证不得复用",
 		},
 		{
+			name: "结算失败重试必须复用冻结契约",
+			mutate: func(row *model.BillingPriceSnapshot) {
+				row.SettleStatus = model.BillingSnapshotStatusSettleFailed
+			},
+			info:    func() *relaycommon.RelayInfo { return frozenTaskInfo("task_a", "req_b", 7, "gpt-a") },
+			wantOK:  true,
+			wantWhy: "settle_failed 是失败重试的正常起点，不得重新定价",
+		},
+		{
 			name: "契约与表达式都缺失",
 			mutate: func(row *model.BillingPriceSnapshot) {
 				row.PriceContract = ""
@@ -108,9 +117,15 @@ func TestLoadFrozenTaskPriceContractMatrix(t *testing.T) {
 				BillingExpression:     `tier("base", duration * 0.5)`,
 				BillingExpressionHash: "hash",
 				PriceContract:         `{"mode":"per_second"}`,
+				UsageSemantic:         model.UsageSemanticAnthropic,
 				GroupRatio:            1.2,
 				PreConsumedQuota:      100,
 				SettleStatus:          model.BillingSnapshotStatusPending,
+				PurchaseUSD:           model.MoneyFromFloatPtr(snapshotFloatPtr(0.42)),
+				PurchaseVerified:      true,
+				PurchaseSource:        "contract-2026",
+				PurchaseVersion:       "cost-v3",
+				UserPricingRatio:      0.9,
 			}
 			tc.mutate(&row)
 			seedFrozenSnapshot(t, row)
@@ -125,6 +140,13 @@ func TestLoadFrozenTaskPriceContractMatrix(t *testing.T) {
 			assert.Equal(t, 7, frozen.ChannelID)
 			assert.Equal(t, `tier("base", duration * 0.5)`, frozen.BillingExpression)
 			assert.InDelta(t, 1.2, frozen.GroupRatio, 1e-9)
+			assert.Equal(t, model.UsageSemanticAnthropic, frozen.UsageSemantic)
+			require.NotNil(t, frozen.PurchaseUSD)
+			assert.InDelta(t, 0.42, frozen.PurchaseUSD.Float64(), 1e-9)
+			assert.True(t, frozen.PurchaseVerified)
+			assert.Equal(t, "contract-2026", frozen.PurchaseSource)
+			assert.Equal(t, "cost-v3", frozen.PurchaseVersion)
+			assert.InDelta(t, 0.9, frozen.UserPricingRatio, 1e-9)
 		})
 	}
 }
@@ -140,10 +162,16 @@ func TestRestoreFrozenTaskPriceRebuildsSettlementSnapshot(t *testing.T) {
 		BillingExpression: `tier("base", duration * 0.5)`,
 		ExpressionHash:    "hash",
 		PriceContract:     `{"mode":"per_second"}`,
+		UsageSemantic:     model.UsageSemanticAnthropic,
 		GroupRatio:        1.2,
 		Currency:          "USD",
 		FXRate:            7,
 		PricingVersion:    "v-1",
+		PurchaseUSD:       model.MoneyFromFloatPtr(snapshotFloatPtr(0.42)),
+		PurchaseVerified:  true,
+		PurchaseSource:    "contract-2026",
+		PurchaseVersion:   "cost-v3",
+		UserPricingRatio:  0.9,
 	}
 	priceData := RestoreFrozenTaskPrice(info, frozen)
 
@@ -153,6 +181,13 @@ func TestRestoreFrozenTaskPriceRebuildsSettlementSnapshot(t *testing.T) {
 	assert.Equal(t, `{"mode":"per_second"}`, info.ChannelPricingContractJSON)
 	assert.Equal(t, "v-1", info.ChannelPricingVersion)
 	assert.Equal(t, "USD", info.ChannelPricingCurrency)
+	assert.Equal(t, model.UsageSemanticAnthropic, info.BillingUsageSemantic)
+	require.NotNil(t, info.ChannelPricingPurchaseUSD)
+	assert.InDelta(t, 0.42, *info.ChannelPricingPurchaseUSD, 1e-9)
+	assert.True(t, info.ChannelPricingPurchaseVerified)
+	assert.Equal(t, "contract-2026", info.ChannelPricingPurchaseSource)
+	assert.Equal(t, "cost-v3", info.ChannelPricingPurchaseVersion)
+	assert.InDelta(t, 0.9, info.UserPricingRatio, 1e-9)
 	require.NotNil(t, info.TieredBillingSnapshot)
 	assert.Equal(t, `tier("base", duration * 0.5)`, info.TieredBillingSnapshot.ExprString)
 	assert.Equal(t, "hash", info.TieredBillingSnapshot.ExprHash)

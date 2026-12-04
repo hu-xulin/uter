@@ -190,6 +190,10 @@ type RelayInfo struct {
 	// settlement (tokens, cache, image, audio, thinking). It is snapshotted so
 	// a bill can be rebuilt without replaying the usage log.
 	BillingUsageBreakdown map[string]any
+	// BillingUsageSemantic is the token convention of BillingUsageBreakdown.
+	// It travels with the breakdown into the immutable voucher, so monitors
+	// normalise usage from the voucher instead of guessing from the channel.
+	BillingUsageSemantic string
 	// SettledQuota, SettlementFailed and SettlementRecorded describe what
 	// actually hit the wallet; a task snapshot is written before settlement,
 	// so only a recorded settlement may mark the voucher complete.

@@ -377,6 +377,77 @@ func TestGenericSyncFreezesGroupPurchaseCost(t *testing.T) {
 	assert.Equal(t, model.BillingLedgerStatusPendingPurchase, summary.GrossProfitState)
 }
 
+// 未验证的上游分组报价只能作为待核成本；自动同步不得用它覆盖 operator
+// 已人工确认的合同成本，否则每次定时同步都会抹掉资金真值。
+func TestGenericSyncNeverOverwritesOperatorVerifiedPurchaseCost(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(
+		&model.Channel{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.ChannelSyncState{},
+		&model.Option{}, &model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{}, &model.BillingFinancialLedger{},
+		&model.SystemTask{}, &model.SystemTaskLock{}, &model.PricingRelease{},
+	))
+	previousDB := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previousDB })
+	previousOptions := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previousOptions })
+
+	verifiedCost := model.ChannelPurchaseCost{
+		Pricing: model.ChannelInternalPricing{
+			Mode:        model.ChannelPricingModeTieredExpr,
+			BillingExpr: `tier("contract", p * 1.25)`,
+			Source:      "contract-2026",
+			UpdatedAt:   1,
+		},
+		Verified:  true,
+		Source:    "contract-2026",
+		UpdatedAt: 1,
+	}
+	encodedCost, err := common.Marshal(verifiedCost)
+	require.NoError(t, err)
+	row := model.ChannelModelPricing{
+		ChannelId:         91,
+		Provider:          "newapi-compatible",
+		ModelName:         "m-contract",
+		LifecycleStatus:   model.ChannelModelLifecycleActive,
+		PricingStatus:     model.ChannelPricingStatusConfigured,
+		OfficialPricing:   `{}`,
+		NormalizedPricing: `{}`,
+		PurchasePricing:   string(encodedCost),
+	}
+	require.NoError(t, db.Create(&row).Error)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"group_ratio":{"Claude-稳定":3.5},"data":[
+			{"model_name":"m-contract","billing_mode":"tiered_expr","billing_expr":"tier(\"base\", p * 2)"}
+		]}`))
+	}))
+	t.Cleanup(server.Close)
+
+	base := server.URL
+	channel := &model.Channel{Type: constant.ChannelTypeOpenAI, Name: "uterapi", BaseURL: &base, Key: "sk-test", Models: "m-contract", Group: "default", Status: 1}
+	channel.Id = row.ChannelId
+	require.NoError(t, db.Save(channel).Error)
+	common.OptionMap[GenericUpstreamBillingGroupKey] = fmt.Sprintf(`{"%d":"Claude-稳定"}`, channel.Id)
+
+	written, models, err := SyncGenericChannelPricingWithModels(context.Background(), channel)
+	require.NoError(t, err)
+	require.Equal(t, 1, written)
+	require.Equal(t, []string{"m-contract"}, models)
+
+	updated, err := model.GetChannelModelPricingFor(model.ChannelPricingIdentity{ChannelId: channel.Id, ModelName: "m-contract"})
+	require.NoError(t, err)
+	assert.Equal(t, string(encodedCost), updated.PurchasePricing,
+		"unverified group quote must not erase an operator-confirmed purchase contract")
+	kept := model.ParseChannelPurchaseCost(updated.PurchasePricing)
+	require.NotNil(t, kept)
+	assert.True(t, kept.Verified)
+	assert.Equal(t, "contract-2026", kept.Source)
+}
+
 // 分组绑定的渠道只服务一个模型家族：上游偶发返回整账号目录时按家族过滤。
 func TestFilterModelNamesByUpstreamGroup(t *testing.T) {
 	models := []string{"claude-sonnet-5", "gpt-6.2-sol", "gemini-4"}

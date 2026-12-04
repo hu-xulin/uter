@@ -497,6 +497,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		usageBreakdown["audio_tokens"] = summary.AudioTokens
 	}
 	relayInfo.BillingUsageBreakdown = usageBreakdown
+	relayInfo.BillingUsageSemantic = summary.UsageSemantic
 
 	var other *model.LogOther
 	if summary.IsClaudeUsageSemantic {

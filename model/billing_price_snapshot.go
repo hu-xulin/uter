@@ -108,7 +108,13 @@ type BillingPriceSnapshot struct {
 	FXRate               float64
 	// QuotaPerUnit freezes the quota-to-USD conversion used when the money
 	// ledger is booked, so a later platform setting cannot re-value history.
-	QuotaPerUnit     float64
+	QuotaPerUnit float64
+	// UsageSemantic freezes the token convention of UsageBreakdown. It must
+	// be captured from the settlement that produced the breakdown; a monitor
+	// must never infer it from the channel or from a later log marker. Legacy
+	// rows leave it empty, which is treated as "not recorded" and fails closed
+	// for independent recomputation.
+	UsageSemantic    string `gorm:"size:32"`
 	UsageBreakdown   string `gorm:"type:text"`
 	PreConsumedQuota int64
 	SettledQuota     int64

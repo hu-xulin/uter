@@ -164,6 +164,7 @@ func recordBillingPriceSnapshot(info *relaycommon.RelayInfo, taskID string, othe
 		Currency:              info.ChannelPricingCurrency,
 		FXRate:                info.ChannelPricingFXRate,
 		QuotaPerUnit:          common.QuotaPerUnit,
+		UsageSemantic:         billingUsageSemanticFromInfo(info, other),
 		UsageBreakdown:        usage,
 		PreConsumedQuota:      preConsumed,
 		SettledQuota:          settled,
@@ -203,6 +204,36 @@ func billingSnapshotUsage(info *relaycommon.RelayInfo) string {
 	if snapshot := info.TieredBillingSnapshot; snapshot != nil && len(snapshot.UsageFacts) > 0 {
 		if encoded, err := common.Marshal(snapshot.UsageFacts); err == nil {
 			return string(encoded)
+		}
+	}
+	return ""
+}
+
+// billingUsageSemanticFromInfo freezes the token convention next to the
+// metered breakdown. RelayInfo is the authoritative source because it is set
+// by the same settlement that produced BillingUsageBreakdown; LogOther is only
+// a compatibility source for callers that still carry the old log marker.
+// A missing marker stays empty so reconciliation can fail closed instead of
+// inventing a semantic from the channel type.
+func billingUsageSemanticFromInfo(info *relaycommon.RelayInfo, other *model.LogOther) string {
+	normalize := func(value any) string {
+		text, ok := value.(string)
+		if !ok {
+			return ""
+		}
+		return strings.ToLower(strings.TrimSpace(text))
+	}
+	if info != nil {
+		if semantic := normalize(info.BillingUsageSemantic); semantic != "" {
+			return semantic
+		}
+		if semantic := normalize(info.BillingUsageBreakdown["usage_semantic"]); semantic != "" {
+			return semantic
+		}
+	}
+	if other != nil {
+		if semantic := normalize(other.Snapshot()["usage_semantic"]); semantic != "" {
+			return semantic
 		}
 	}
 	return ""

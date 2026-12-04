@@ -375,6 +375,30 @@ func ParseChannelPurchaseCost(raw string) *ChannelPurchaseCost {
 	return &cost
 }
 
+// CanReplacePurchaseCost 是采购成本字段的唯一覆盖判据。
+//
+// 未验证的上游分组报价只是待核估算，不是 PURCHASE_COST 真值；它可以给尚无
+// 成本的行提供初值，也可以刷新 AUTO 产生的旧估算，但绝不能覆盖已验证成本
+// 或 operator/batch/approved 持有的合同成本。已验证的新合同可以替换任何旧值。
+func CanReplacePurchaseCost(existingRaw, incomingRaw string) bool {
+	incoming := ParseChannelPurchaseCost(incomingRaw)
+	if incoming == nil {
+		return false
+	}
+	existing := ParseChannelPurchaseCost(existingRaw)
+	if existing == nil {
+		return true
+	}
+	if incoming.Verified {
+		return true
+	}
+	if existing.Verified {
+		return false
+	}
+	owner := PricingOwnerForSource(existing.Source)
+	return owner == "" || owner == ChannelPricingOwnerAuto
+}
+
 // PurchaseCostPrimaryUSD returns the contract cost on the primary sale
 // dimension, used for the consume-log snapshot and the preview comparison.
 func PurchaseCostPrimaryUSD(raw string) *Money {
@@ -1457,6 +1481,54 @@ func UpsertChannelOfficialPricing(records []ChannelOfficialPricingRecord) (int, 
 	return written, nil
 }
 
+var (
+	// ErrReviewPricingWriteRejected 表示 review 行携带了不应存在的销售价或
+	// 不是明确的 needs_review 快照，禁止按发布语义落库。
+	ErrReviewPricingWriteRejected = errors.New("review pricing write must stay non-billable")
+	// ErrDraftPricingSeedRejected 表示草稿种子夹带了采购成本或缺失来源身份，
+	// 不能把未发布草稿伪装成已核验的采购凭证。
+	ErrDraftPricingSeedRejected = errors.New("draft pricing seed must be provenance-only")
+)
+
+// UpsertChannelOfficialPricingForReview is the explicit non-publishing writer
+// for upstream rows that still need operator review. It refuses a sale price,
+// so a review-only row can never become a billable price by accident.
+func UpsertChannelOfficialPricingForReview(records []ChannelOfficialPricingRecord) (int, error) {
+	if len(records) == 0 {
+		return 0, nil
+	}
+	for _, record := range records {
+		if strings.TrimSpace(record.InternalPricing) != "" {
+			return 0, fmt.Errorf("%w: model %s carries a sale price", ErrReviewPricingWriteRejected, record.ModelName)
+		}
+		var view ChannelOfficialPricing
+		if common.UnmarshalJsonStr(record.NormalizedPricing, &view) != nil || !view.NeedsReview {
+			return 0, fmt.Errorf("%w: model %s is not marked needs_review", ErrReviewPricingWriteRejected, record.ModelName)
+		}
+	}
+	return UpsertChannelOfficialPricing(records)
+}
+
+// UpsertChannelOfficialPricingForDraftSeed is the explicit non-publishing
+// writer for a channel wizard draft. It seeds provenance only: purchase cost
+// must come from a verified contract/account path, never from a catalogue
+// preview, and every row must carry a traceable source.
+func UpsertChannelOfficialPricingForDraftSeed(records []ChannelOfficialPricingRecord) (int, error) {
+	if len(records) == 0 {
+		return 0, nil
+	}
+	for _, record := range records {
+		if record.ChannelId <= 0 || strings.TrimSpace(record.ModelName) == "" ||
+			strings.TrimSpace(record.Source) == "" {
+			return 0, fmt.Errorf("%w: model %s lacks channel/model/source identity", ErrDraftPricingSeedRejected, record.ModelName)
+		}
+		if strings.TrimSpace(record.PurchasePricing) != "" {
+			return 0, fmt.Errorf("%w: model %s carries a purchase cost", ErrDraftPricingSeedRejected, record.ModelName)
+		}
+	}
+	return UpsertChannelOfficialPricing(records)
+}
+
 // UpsertChannelOfficialPricingInTx performs the same write as
 // UpsertChannelOfficialPricing inside the caller's transaction. It lets a
 // caller commit a discount-group option and its derived price rows together:
@@ -1590,7 +1662,8 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			existing.NormalizedPricing = record.NormalizedPricing
 			// A sync without a verified procurement contract must not erase an
 			// operator-confirmed cost; only a prepared contract replaces it.
-			if strings.TrimSpace(record.PurchasePricing) != "" {
+			// The decision is ownership-aware (§4.1/§4.6), not merely non-empty.
+			if CanReplacePurchaseCost(existing.PurchasePricing, record.PurchasePricing) {
 				existing.PurchasePricing = record.PurchasePricing
 			}
 			existing.PricingSource = record.Source

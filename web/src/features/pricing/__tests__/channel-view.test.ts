@@ -323,6 +323,63 @@ it('does not let a different-basis channel row override the global preset basis'
   })
 })
 
+it('does not fill global official dimensions from an unverified channel row', () => {
+  const input = [
+    model({
+      channel_prices: {
+        优特精选: {
+          name: '优特精选',
+          quota_type: 0,
+          official_model_ratio: 1.5,
+          official_cache_ratio: 0.5,
+          official_verified: false,
+        },
+      },
+    }),
+  ]
+  const preset = { 'text-model': { model_ratio: 1.5 } }
+  const result = applyChannelView(input, '优特精选', preset, ALL)
+  expect(result.officialPrices['text-model']).toEqual({ model_ratio: 1.5 })
+})
+
+it('does not let Bailian help-center quotes seed a third-party official price', () => {
+  const input = [
+    model({
+      model_name: 'gpt-4o',
+      channel_prices: {
+        阿里百炼: {
+          name: '阿里百炼',
+          quota_type: 0,
+          official_model_ratio: 0.5,
+          official_verified: true,
+          official_source: 'https://help.aliyun.com/zh/model-studio/model-pricing',
+        },
+      },
+    }),
+  ]
+  const result = applyChannelView(input, '阿里百炼', {}, ALL)
+  expect(result.officialPrices['gpt-4o']).toBeUndefined()
+})
+
+it('keeps Bailian help-center prices as official for Alibaba-owned models', () => {
+  const input = [
+    model({
+      model_name: 'qwen3-max',
+      channel_prices: {
+        阿里百炼: {
+          name: 'qwen',
+          quota_type: 0,
+          official_model_ratio: 0.5,
+          official_verified: true,
+          official_source: 'https://help.aliyun.com/zh/model-studio/model-pricing',
+        },
+      },
+    }),
+  ]
+  const result = applyChannelView(input, '阿里百炼', {}, ALL)
+  expect(result.officialPrices['qwen3-max']).toEqual({ model_ratio: 0.5 })
+})
+
 it('maps a verified per-image official basis to both card and table keys', () => {
   const input = [
     model({

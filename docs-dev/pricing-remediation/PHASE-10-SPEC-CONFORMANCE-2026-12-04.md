@@ -88,8 +88,8 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
 | 优特价 | VERIFIED（代码层） | 唯一计算入口、基准声明、人工保护、逐维倍率矩阵通过 |
 | 价格单位 | PARTIALLY_VERIFIED | 跨币种/单位一致性与换算守卫通过；逐维单位字段缺失（见 §14 对应项） |
 | 汇率 | VERIFIED（代码层） | 方向、版本、幂等、零值全部有测试；真实汇率源复核 BLOCKED |
-| 分组倍率 | VERIFIED（代码层） | 四层倍率字段与组合入口真实分层；旧 `DiscountRatio` 兼容回填；渠道售价不重复乘上游层；真实账户倍率复核仍受数据条件限制 |
-| 角标 | VERIFIED（代码层） | 定价页角标与折扣排序均只消费 `/api/pricing/comparison` 后端结果；API 失败隐藏，无本地算法回退 |
+| 分组倍率 | PARTIALLY_VERIFIED（代码层） | 四层倍率字段与组合入口已在真实计价链分层；旧 `DiscountRatio` 兼容回填、渠道售价不重复乘上游层；历史字段与持久化口径仍需随后续全仓审计复核，真实账户倍率复核 BLOCKED，不得据此写 `VERIFIED` |
+| 角标 | PARTIALLY_VERIFIED（代码层） | 定价页角标与折扣排序现已只消费 `/api/pricing/comparison` 后端结果；API 失败隐藏，无本地算法回退；官方价证据与真实渠道报价复核 BLOCKED，且历史同渠道官方基准断言需按现行全局唯一口径持续复核，不得据此写 `VERIFIED` |
 | 表达式 | VERIFIED（代码层） | 首档结构化提取、固定时钟与时区、DST 测试 |
 | 自动更新 | VERIFIED（代码层） | 版本、diff、两阶段原子发布、CAS、回滚、采购合同同事务提交均有测试 |
 | 人工保护 | PARTIALLY_VERIFIED | 写入路径清单守卫 + owner 判定；第二轮审计指出守卫只扫 model/ 顶层且漏结构体字面量，本轮已改全目录递归 + 字面量 token |
@@ -305,3 +305,9 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
 本轮只修复「官方价基准选择 + 验证门禁」这一根因链，不把 `discount_plus 0.1` 的真实溢价误判为折扣，也不先批量改价。整体状态继续为 **PARTIALLY_VERIFIED**，不得宣布 `FULLY_VERIFIED`。
 
 交付记录：代码修复提交 `472dd5f2c`（`fix(pricing): guard global official basis across channels`，6 文件）已推送 `origin/main`；未修改任何价格数据或销售规则。
+
+## 11. 全仓冲突审计后的状态修正（2026-12-04）
+
+- 全仓冲突审计发现第 4 节「分组倍率」「角标」曾以 `VERIFIED（代码层）` 表述，属于 over-claim：代码接线通过不等于真实账户倍率或真实官方价证据已验证。两项现统一改为 `PARTIALLY_VERIFIED（代码层）`。
+- 角标代码链现已收敛为唯一后端比较结果；未验证渠道行、百炼帮助中心第三方模型均不得建立或补强官方基准。真实官方价/渠道报价复核仍为 `BLOCKED`，不得据此宣告方案 §16 完成。
+- 本文件仍是唯一现行验收报告；历史章节保留当时事实，但状态裁决以第 4 节修正后的表格与最终审计记录为准。

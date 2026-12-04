@@ -25,6 +25,7 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
+import { usePricingComparisonResult } from '../hooks/use-pricing-comparison-hooks'
 import {
   getDynamicDisplayGroupRatio,
   getDynamicPriceUnitLabelKey,
@@ -74,6 +75,7 @@ export function ModelPriceCell(props: {
   const tokenUnit = options.tokenUnit ?? DEFAULT_TOKEN_UNIT
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
   const billingTime = useBillingTime(props.model.billing_expr)
+  const comparison = usePricingComparisonResult(props.model, options.selectedGroup)
   const dynamic = useMemo(
     () =>
       getDynamicPricingSummary(props.model, {
@@ -363,6 +365,7 @@ export function ModelPriceCell(props: {
               usdExchangeRate={options.usdExchangeRate}
               selectedGroup={options.selectedGroup}
               officialPreset={officialPreset}
+              comparison={comparison}
             />
           ))}
         </>
@@ -380,6 +383,7 @@ export function ModelPriceCell(props: {
           usdExchangeRate={options.usdExchangeRate}
           selectedGroup={options.selectedGroup}
           officialPreset={officialPreset}
+          comparison={comparison}
         />
       )
       caption = `${currencyLabel} / ${t('request')}`

@@ -201,6 +201,14 @@ test('dimension-specific ratios are edited structurally, persisted and sent to p
       dimension_values: { input: 0.7, output: 0.45 },
     })
   )
+
+  // 改逐维倍率后旧 preview 必须立即失效，不能让运营按旧结果 Apply。
+  expect(await screen.findByTestId('batch-pricing-preview')).toBeVisible()
+  await user.clear(outputRatio)
+  await user.type(outputRatio, '0.55')
+  await waitFor(() =>
+    expect(screen.queryByTestId('batch-pricing-preview')).toBeNull()
+  )
 })
 
 test('editing a control auto-saves the rule without pressing Apply', async () => {
@@ -485,4 +493,19 @@ test('切换基准价时同步基准类型并落库，重开时回显', async ()
       'Purchase cost'
     )
   )
+})
+
+test('legacy config without base_price_kind stays unspecified and is not auto-saved', async () => {
+  storedConfig = {
+    ...savedConfig,
+    base_price_kind: undefined as unknown as string,
+  }
+  renderPanel()
+  await screen.findByLabelText('Base price kind')
+  await waitFor(() =>
+    expect(screen.getByLabelText('Base price kind')).toHaveTextContent(
+      'Unspecified - choose a base'
+    )
+  )
+  expect(api.put).not.toHaveBeenCalled()
 })

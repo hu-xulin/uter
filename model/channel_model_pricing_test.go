@@ -2020,3 +2020,66 @@ func TestInternalPricingAssignmentsAreGuarded(t *testing.T) {
 	}
 	assert.GreaterOrEqual(t, checked, 4, "静态守卫必须覆盖所有非空销售价写入点")
 }
+
+func TestExplicitNonPublishPricingWritersFailClosed(t *testing.T) {
+	reviewNormalized, err := common.Marshal(ChannelOfficialPricing{NeedsReview: true})
+	require.NoError(t, err)
+
+	_, err = UpsertChannelOfficialPricingForReview([]ChannelOfficialPricingRecord{{
+		ChannelId: 1, ModelName: "review-m", NormalizedPricing: string(reviewNormalized),
+		InternalPricing: `{"source":"manual"}`,
+	}})
+	assert.ErrorIs(t, err, ErrReviewPricingWriteRejected)
+
+	_, err = UpsertChannelOfficialPricingForReview([]ChannelOfficialPricingRecord{{
+		ChannelId: 1, ModelName: "review-m", NormalizedPricing: `{"currency":"USD"}`,
+	}})
+	assert.ErrorIs(t, err, ErrReviewPricingWriteRejected)
+
+	_, err = UpsertChannelOfficialPricingForDraftSeed([]ChannelOfficialPricingRecord{{
+		ChannelId: 1, ModelName: "draft-m", Source: "uterapi", PurchasePricing: `{"verified":true}`,
+	}})
+	assert.ErrorIs(t, err, ErrDraftPricingSeedRejected)
+
+	_, err = UpsertChannelOfficialPricingForDraftSeed([]ChannelOfficialPricingRecord{{
+		ChannelId: 1, ModelName: "draft-m",
+	}})
+	assert.ErrorIs(t, err, ErrDraftPricingSeedRejected)
+}
+
+func TestCanReplacePurchaseCostMatrix(t *testing.T) {
+	costJSON := func(verified bool, source string) string {
+		t.Helper()
+		encoded, err := common.Marshal(ChannelPurchaseCost{
+			Pricing:   ChannelInternalPricing{Source: source},
+			Verified:  verified,
+			Source:    source,
+			UpdatedAt: 1,
+		})
+		require.NoError(t, err)
+		return string(encoded)
+	}
+	operatorUnverified := costJSON(false, "contract-legacy")
+	operatorVerified := costJSON(true, "contract-2026")
+	autoUnverified := costJSON(false, "newapi-compatible:/api/pricing#group=default")
+	incomingVerified := costJSON(true, "supplier-invoice-2026")
+
+	cases := []struct {
+		name     string
+		existing string
+		incoming string
+		want     bool
+	}{
+		{name: "无旧成本允许写入未验证估算", existing: "", incoming: autoUnverified, want: true},
+		{name: "未验证估算不得覆盖已验证合同", existing: operatorVerified, incoming: autoUnverified, want: false},
+		{name: "未验证估算不得覆盖 operator 持有成本", existing: operatorUnverified, incoming: autoUnverified, want: false},
+		{name: "未验证估算可刷新 AUTO 旧估算", existing: autoUnverified, incoming: autoUnverified, want: true},
+		{name: "已验证合同可覆盖任何旧值", existing: operatorVerified, incoming: incomingVerified, want: true},
+		{name: "非法新值不得覆盖", existing: autoUnverified, incoming: "{", want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, CanReplacePurchaseCost(tc.existing, tc.incoming))
+		})
+	}
+}

@@ -54,6 +54,13 @@ func failedTheoreticalQuota(reason string) theoreticalQuotaResult {
 // theoreticalQuotaDetailed 是监测对账使用的唯一理论计费入口。
 // ratio 契约与受限表达式都由本文件独立重算；任何路径都不调用结算引擎。
 func theoreticalQuotaDetailed(snapshot *model.BillingPriceSnapshot) theoreticalQuotaResult {
+	return theoreticalQuotaDetailedWithSemantic(snapshot, "")
+}
+
+// theoreticalQuotaDetailedWithSemantic 允许调用方为历史凭证传入日志中记录的
+// 语义。新凭证必须自己冻结 UsageSemantic；只有冻结字段为空的历史行才使用
+// 这个回退，且回退只来自同一请求的日志，不来自渠道类型猜测。
+func theoreticalQuotaDetailedWithSemantic(snapshot *model.BillingPriceSnapshot, fallbackSemantic string) theoreticalQuotaResult {
 	if snapshot == nil {
 		return failedTheoreticalQuota("nil billing snapshot")
 	}
@@ -72,7 +79,7 @@ func theoreticalQuotaDetailed(snapshot *model.BillingPriceSnapshot) theoreticalQ
 	if expr := strings.TrimSpace(snapshot.BillingExpression); expr != "" {
 		return independentQuotaFromExpression(snapshot, expr, params, usage)
 	}
-	quota, ok := theoreticalQuotaFromRatioContract(snapshot, params)
+	quota, ok := theoreticalQuotaFromRatioContract(snapshot, params, frozenUsageSemantic(snapshot, fallbackSemantic))
 	if !ok || quota <= 0 {
 		return failedTheoreticalQuota("frozen ratio contract is unavailable or unreadable")
 	}

@@ -81,6 +81,22 @@ func resetAutomaticVersionOptions(t *testing.T) {
 	t.Cleanup(func() { common.OptionMap = previous })
 }
 
+func TestRedirectAliasCommitUsesReleaseLedger(t *testing.T) {
+	setupBatchPricingDB(t)
+	resetAutomaticVersionOptions(t)
+	channelID := 77
+	records := automaticVersionRecords(t, channelID, "alias-m", "redirect_alias")
+
+	written, err := commitRedirectAliasPricing(channelID, records)
+	require.NoError(t, err)
+	require.Equal(t, 1, written)
+
+	var active []model.PricingRelease
+	require.NoError(t, model.DB.Where("channel_id = ? AND status = ?", channelID, model.PricingReleaseStatusActive).Find(&active).Error)
+	require.Len(t, active, 1, "别名继承写销售价必须留下 ACTIVE release")
+	assert.Equal(t, "redirect-alias", active[0].TaskID)
+}
+
 func TestAutomaticPricingVersionActivatesWithReleaseLedger(t *testing.T) {
 	setupBatchPricingDB(t)
 	resetAutomaticVersionOptions(t)

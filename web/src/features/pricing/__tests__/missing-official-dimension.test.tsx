@@ -108,7 +108,12 @@ describe('official preset missing dimension', () => {
     if (!officialGrid) {
       throw new Error('Expected the Official row to have a parent grid')
     }
-    expect(within(officialGrid).getByText('-')).toBeVisible()
+    const officialValues = within(officialGrid).getAllByTestId(
+      'official-price-value'
+    )
+    expect(
+      officialValues.some((node) => node.textContent?.trim() === '-')
+    ).toBe(true)
   })
 
   it('table price metric does not fall back to platform price when preset lacks a dimension', () => {

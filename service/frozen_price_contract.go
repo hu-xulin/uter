@@ -44,11 +44,17 @@ type FrozenTaskPriceContract struct {
 	ExpressionHash    string
 	PriceContract     string
 	PurchaseContract  string
+	UsageSemantic     string
 	GroupRatio        float64
 	Currency          string
 	FXRate            float64
 	PriceSource       string
 	PricingVersion    string
+	PurchaseUSD       *model.Money
+	PurchaseVerified  bool
+	PurchaseSource    string
+	PurchaseVersion   string
+	UserPricingRatio  float64
 }
 
 // LoadFrozenTaskPriceContract 读取同一任务在同一渠道同一计费模型上已冻结的
@@ -76,13 +82,16 @@ func LoadFrozenTaskPriceContract(info *relaycommon.RelayInfo) (FrozenTaskPriceCo
 		return FrozenTaskPriceContract{}, false
 	}
 	// §9.2：重试会换新的 request id，不能用它找创建时快照。按持久 task id +
-	// 计费渠道 + 计费模型取最早一条 pending 快照，即任务首次落库时冻结的契约。
+	// 计费渠道 + 计费模型取最早一条可重试快照，即任务首次落库时冻结的契约。
+	// pending 是尚未结算的首次尝试；settle_failed 是结算失败后重试的正常起点。
+	// 两者都必须复用创建时价格，否则一次调价会让预扣与最终结算落在不同契约上。
 	snapshot, err := model.GetBillingPriceSnapshotForTaskRetry(taskID, info.GetChannelID(), modelName)
 	if err != nil || snapshot == nil {
 		return FrozenTaskPriceContract{}, false
 	}
 	if status := strings.ToLower(strings.TrimSpace(snapshot.SettleStatus)); status != "" &&
-		status != model.BillingSnapshotStatusPending {
+		status != model.BillingSnapshotStatusPending &&
+		status != model.BillingSnapshotStatusSettleFailed {
 		return FrozenTaskPriceContract{}, false
 	}
 	if snapshot.ChannelId > 0 && info.GetChannelID() > 0 && snapshot.ChannelId != info.GetChannelID() {
@@ -110,11 +119,17 @@ func LoadFrozenTaskPriceContract(info *relaycommon.RelayInfo) (FrozenTaskPriceCo
 		ExpressionHash:    snapshot.BillingExpressionHash,
 		PriceContract:     contract,
 		PurchaseContract:  snapshot.PurchaseContract,
+		UsageSemantic:     snapshot.UsageSemantic,
 		GroupRatio:        snapshot.GroupRatio,
 		Currency:          snapshot.Currency,
 		FXRate:            snapshot.FXRate,
 		PriceSource:       snapshot.PriceSource,
 		PricingVersion:    snapshot.PricingVersion,
+		PurchaseUSD:       snapshot.PurchaseUSD,
+		PurchaseVerified:  snapshot.PurchaseVerified,
+		PurchaseSource:    snapshot.PurchaseSource,
+		PurchaseVersion:   snapshot.PurchaseVersion,
+		UserPricingRatio:  snapshot.UserPricingRatio,
 	}, true
 }
 
@@ -138,7 +153,19 @@ func RestoreFrozenTaskPrice(info *relaycommon.RelayInfo, frozen FrozenTaskPriceC
 	info.ChannelPricingCurrency = frozen.Currency
 	info.ChannelPricingFXRate = frozen.FXRate
 	info.ChannelPricingVersion = frozen.PricingVersion
-	info.ChannelPricingPurchaseVersion = ""
+	// §9.2：采购成本凭证与用户倍率同样属于创建时冻结契约。重试不得用当前
+	// 渠道行或当前用户策略重算这些字段，否则同一任务会在不同尝试间出现
+	// 不同的毛利口径。
+	info.ChannelPricingPurchaseUSD = nil
+	if frozen.PurchaseUSD != nil {
+		purchaseUSD := frozen.PurchaseUSD.Float64()
+		info.ChannelPricingPurchaseUSD = &purchaseUSD
+	}
+	info.ChannelPricingPurchaseVerified = frozen.PurchaseVerified
+	info.ChannelPricingPurchaseSource = frozen.PurchaseSource
+	info.ChannelPricingPurchaseVersion = frozen.PurchaseVersion
+	info.UserPricingRatio = frozen.UserPricingRatio
+	info.BillingUsageSemantic = frozen.UsageSemantic
 	if frozen.BillingExpression != "" {
 		beforeGroup := float64(frozen.Quota) / groupRatio
 		info.TieredBillingSnapshot = &billingexpr.BillingSnapshot{

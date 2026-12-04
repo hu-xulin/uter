@@ -41,6 +41,7 @@ func TestRecordBillingPriceSnapshotCapturesIdentityAndVersion(t *testing.T) {
 		SettledQuota:                   1500,
 		SettlementRecorded:             true,
 		BillingUsageBreakdown:          map[string]any{"prompt_tokens": 100, "completion_tokens": 50},
+		BillingUsageSemantic:           model.UsageSemanticAnthropic,
 	}
 	info.ChannelMeta = &relaycommon.ChannelMeta{ChannelId: 9}
 	info.PriceData.GroupRatioInfo.GroupRatio = 0.8
@@ -67,6 +68,8 @@ func TestRecordBillingPriceSnapshotCapturesIdentityAndVersion(t *testing.T) {
 	assert.Equal(t, int64(500), got.RefundQuota)
 	assert.Equal(t, "settled", got.SettleStatus)
 	assert.Contains(t, got.UsageBreakdown, `"prompt_tokens":100`)
+	assert.Equal(t, model.UsageSemanticAnthropic, got.UsageSemantic,
+		"token 语义必须和 usage breakdown 同一时刻冻结")
 
 	// A request without channel pricing and without an expression writes nothing.
 	RecordBillingPriceSnapshot(&relaycommon.RelayInfo{RequestId: "plain", OriginModelName: "gpt-a"}, nil)

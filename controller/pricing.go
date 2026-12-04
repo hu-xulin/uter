@@ -575,9 +575,10 @@ func officialEntryFromChannelPrice(price model.PricingChannelPrice, global map[s
 // just because the user switched channels.
 func guardedOfficialEntryFromChannelPrice(modelName string, row model.PricingChannelPrice, global map[string]float64) map[string]float64 {
 	if len(global) > 0 {
-		// Global official price wins. Only complete same-basis dimensions, and
-		// never overwrite an existing key.
-		if !officialBasisWithinTolerance(global, row.OfficialModelRatio) {
+		// Global official price wins. Only a verified first-hand row may add
+		// missing dimensions, and even then it must never overwrite a key.
+		if !comparisonOfficialVerified(modelName, row) ||
+			!officialBasisWithinTolerance(global, row.OfficialModelRatio) {
 			return cloneOfficialEntry(global)
 		}
 		carrier := model.Pricing{

@@ -1,8 +1,11 @@
 package model
 
 import (
+	"os"
+	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -108,4 +111,23 @@ func TestManualPriceReactivatesDisabledModel(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ChannelModelLifecycleActive, row.LifecycleStatus)
 	require.True(t, ResolveEffectiveChannelPricing(74, "removed").Billable)
+}
+
+// 旧的 unconditional publish 函数已被 CAS 版取代并被删除。静态守卫阻止它
+// 以任何形式回到生产代码，避免并发发布重新出现双写。
+func TestLegacyActivateChannelWithAbilitiesStaysRemoved(t *testing.T) {
+	entries, err := os.ReadDir(".")
+	require.NoError(t, err)
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") ||
+			strings.HasSuffix(entry.Name(), "_test.go") {
+			continue
+		}
+		source, err := os.ReadFile(entry.Name())
+		require.NoError(t, err)
+		assert.NotContains(t, string(source), "func ActivateChannelWithAbilities(",
+			"%s 不得恢复旧的无 CAS 发布函数", entry.Name())
+		assert.NotContains(t, string(source), "ActivateChannelWithAbilities(",
+			"%s 不得调用旧的无 CAS 发布函数", entry.Name())
+	}
 }

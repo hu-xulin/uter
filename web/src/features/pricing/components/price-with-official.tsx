@@ -22,7 +22,12 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
-import { getDisplayGroupRatio } from '../lib/model-helpers'
+import {
+  backendDiscountPercent,
+  backendMarkupText,
+  backendRatioTitle,
+  backendVerifiedDimensionRatio,
+} from '../lib/backend-comparison'
 import {
   formatOfficialPrice,
   formatOfficialRequestPrice,
@@ -30,12 +35,15 @@ import {
   formatRequestPrice,
   formatUSDRequestPrice,
   formatUSDTokenPrice,
-  getMarkupMultiplier,
   getOfficialPresetRequestUSD,
   getOfficialPresetTokenUSD,
-  getTokenPriceUSD,
 } from '../lib/price'
-import type { PricingModel, PriceType, TokenUnit } from '../types'
+import type {
+  PricingComparisonResult,
+  PricingModel,
+  PriceType,
+  TokenUnit,
+} from '../types'
 
 export type PriceMetricOfficialProps = {
   model: PricingModel
@@ -54,6 +62,8 @@ export type PriceMetricOfficialProps = {
    * fields — never from the platform's own prices.
    */
   officialPreset?: Record<string, number>
+  /** 后端统一比较结果；价格行折扣/溢价只从它读取，禁止本地重算。 */
+  comparison?: PricingComparisonResult
   className?: string
 }
 
@@ -113,42 +123,32 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
           props.selectedGroup
         )
 
-  const displayRatio = getDisplayGroupRatio(props.model, props.selectedGroup)
   const presetUSD =
     props.type === 'request'
       ? getOfficialPresetRequestUSD(props.officialPreset)
       : getOfficialPresetTokenUSD(props.officialPreset, props.type)
   const hasPresetUSD = Number.isFinite(presetUSD)
   // 官方价来源唯一：preset 有该模型条目却缺这个维度时，官方价无从比较。
-  // 过去这里回落成「平台自己 ratio=1 的价」，把已打折的平台价冒充官方价，
-  // 渲染出 $2.1/$2.1「与官方同价」和虚假折扣。缺维度必须显示 "-"。
-  // 仅当**整个模型都没有 preset 条目**时才沿用 ratio=1 的平台价回退。
+  // 缺维度必须显示 "-"，不能拿平台自己 ratio=1 的价冒充官方价。
+  // 仅当整个模型都没有 preset 条目时才沿用 ratio=1 的平台价回退。
   const hasPresetEntry = props.officialPreset !== undefined
   const officialComparable = hasPresetUSD || !hasPresetEntry
 
-  const uterVal =
-    props.type === 'request'
-      ? (props.model.model_price || 0) * displayRatio
-      : getTokenPriceUSD(props.model, props.type, displayRatio)
-  const fallbackOfficialVal =
-    props.type === 'request'
-      ? props.model.model_price || 0
-      : getTokenPriceUSD(props.model, props.type, 1)
-  const officialVal = hasPresetUSD ? presetUSD : fallbackOfficialVal
-  const isDiscount =
-    officialComparable &&
-    Number.isFinite(uterVal) &&
-    Number.isFinite(officialVal) &&
-    officialVal > 0 &&
-    uterVal < officialVal - 1e-12
-  const discountPercent = isDiscount
-    ? Math.round((1 - uterVal / officialVal) * 100)
-    : 0
-  // 溢价：Uter 价高于官方价时给 `x1.05`，与模型名后的角标同口径。
-  // 缺维度时不可比价，不得拿平台价当官方价算出虚假溢价。
-  const markup = officialComparable
-    ? getMarkupMultiplier(uterVal, officialVal)
-    : null
+  // 折扣/溢价只消费后端统一比较结果；API 失败、NOT_COMPARABLE 或未验证
+  // 维度一律没有 ratio，价格行保持静默，不再存在第二套本地算法。
+  const comparisonRatio = backendVerifiedDimensionRatio(
+    props.comparison,
+    props.type
+  )
+  const discountPercent = backendDiscountPercent(comparisonRatio)
+  const markup = backendMarkupText(comparisonRatio)
+  const freshnessState = props.model.channel_official_freshness_state
+  let freshnessLabel = ''
+  if (freshnessState === 'LAST_KNOWN_GOOD') {
+    freshnessLabel = ` · ${t('Last known good')}`
+  } else if (freshnessState === 'STALE') {
+    freshnessLabel = ` · ${t('Stale')}`
+  }
 
   const presetOfficialText =
     props.type === 'request'
@@ -197,7 +197,7 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
           {' '}
           {props.unit}
         </span>
-        {isDiscount && (
+        {discountPercent != null && (
           <span className='text-success-soft-foreground text-sm font-bold'>
             · -{discountPercent}%
           </span>
@@ -205,7 +205,7 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
         {markup != null && (
           <span
             className='text-warning-soft-foreground text-sm font-bold'
-            title={`+${Math.round((markup - 1) * 100)}%`}
+            title={backendRatioTitle(comparisonRatio) ?? undefined}
           >
             · x{markup}
           </span>
@@ -216,6 +216,7 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
         {/* 官方价行始终划线：officialComparable 已保证官方价有效且可比
             （缺维度时为 false、official 显示 '-'），与折扣方向无关。 */}
         <span
+          data-testid='official-price-value'
           className={cn(officialComparable && 'line-through')}
         >
           {official}
@@ -225,11 +226,7 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
       {officialComparable && official !== '-' && (
         <span className='text-muted-foreground text-xs' data-testid='official-price-meta'>
           {t('Official price status')}: {officialStatusLabel(t, props.model.channel_official_verification_status)}
-          {props.model.channel_official_freshness_state === 'LAST_KNOWN_GOOD'
-            ? ` · ${t('Last known good')}`
-            : props.model.channel_official_freshness_state === 'STALE'
-              ? ` · ${t('Stale')}`
-              : ''}
+          {freshnessLabel}
           {(() => {
             const effective = officialEffectiveDate(t, props.model.channel_official_effective_from)
             return effective ? ` · ${effective}` : ''

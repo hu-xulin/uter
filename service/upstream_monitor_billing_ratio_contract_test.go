@@ -36,6 +36,7 @@ func ratioSnapshot(contract, usage string, groupRatio, quotaPerUnit float64) *mo
 		BillingMode:       "per_1m_token",
 		BillingExpression: "",
 		PriceContract:     contract,
+		UsageSemantic:     model.UsageSemanticAnthropic,
 		UsageBreakdown:    usage,
 		GroupRatio:        groupRatio,
 		QuotaPerUnit:      quotaPerUnit,
@@ -100,6 +101,39 @@ func TestTheoreticalQuotaFromRatioContractWeightsCacheDimensions(t *testing.T) {
 	got, ok := theoreticalQuotaFromSnapshot(ratioSnapshot(contract, usage, 1, common.QuotaPerUnit))
 	require.True(t, ok)
 	assert.Equal(t, 58, got)
+}
+
+// Aggregate token conventions fold cache into prompt_tokens. The frozen
+// semantic decides whether cache is already separated; guessing from the
+// channel would bill the same voucher differently after a channel edit.
+func TestTheoreticalQuotaFromRatioContractUsesFrozenUsageSemantic(t *testing.T) {
+	contract := `{"Mode":"per_1m_token","ModelRatio":1,"CompletionRatio":2,"CacheRatio":0.5,"CreateCacheRatio":3,"UsePrice":false}`
+	usage := `{"prompt_tokens":45,"completion_tokens":5,"cache_read_tokens":30,"cache_creation_tokens":10,"total_tokens":50}`
+
+	claude := ratioSnapshot(contract, usage, 1, common.QuotaPerUnit)
+	claude.UsageSemantic = model.UsageSemanticAnthropic
+	got, ok := theoreticalQuotaFromSnapshot(claude)
+	require.True(t, ok)
+	assert.Equal(t, 100, got, "Claude prompt already excludes cache: (45 + 30*0.5 + 10*3 + 5*2)")
+
+	aggregate := ratioSnapshot(contract, usage, 1, common.QuotaPerUnit)
+	aggregate.UsageSemantic = "openai"
+	got, ok = theoreticalQuotaFromSnapshot(aggregate)
+	require.True(t, ok)
+	assert.Equal(t, 60, got, "aggregate prompt includes cache: ((45-30-10) + 30*0.5 + 10*3 + 5*2)")
+}
+
+// A voucher written before UsageSemantic existed must not be recomputed by a
+// channel heuristic. Fail-closed is the only safe answer for independent
+// evidence.
+func TestTheoreticalQuotaFromRatioContractRequiresUsageSemantic(t *testing.T) {
+	snap := ratioSnapshot(
+		`{"Mode":"per_1m_token","ModelRatio":1,"CompletionRatio":2,"UsePrice":false}`,
+		`{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}`,
+		1, common.QuotaPerUnit)
+	snap.UsageSemantic = ""
+	_, ok := theoreticalQuotaFromSnapshot(snap)
+	assert.False(t, ok, "missing frozen usage semantic must fail closed")
 }
 
 // A non-zero ratio never settles at 0 quota: the gateway floors it to 1.

@@ -229,8 +229,9 @@ func TestReconcileUpstreamBillingMatchesRequestSnapshotCost(t *testing.T) {
 	assert.Equal(t, UpstreamSampleNoCost, report.Results[0].Status)
 }
 
-// 账单导入成功后必须调用真实成本验证引擎。余额变化只能来自操作员授权的
-// 真实账户数据；未提供授权时即使账单与理论成本相等也必须是 BLOCKED。
+// 账单导入成功后必须调用真实成本验证引擎。导入请求中的授权布尔只是审计
+// 证据，不能替代服务端真实账户认证；即使账单与理论成本完全吻合，导入接口
+// 本身也不得把成本验证标成 VERIFIED。
 func TestImportUpstreamBillingInvoiceRunsCostVerification(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
@@ -266,7 +267,7 @@ func TestImportUpstreamBillingInvoiceRunsCostVerification(t *testing.T) {
 		balanceUSD  float64
 		wantOutcome CostVerificationOutcome
 	}{
-		{name: "authorized real balance", period: "2026-12-verified", authorized: true, balanceUSD: 0.004, wantOutcome: CostVerificationVerified},
+		{name: "request flag cannot grant authority", period: "2026-12-verified", authorized: true, balanceUSD: 0.004, wantOutcome: CostVerificationBlocked},
 		{name: "no authorization", period: "2026-12-blocked", authorized: false, balanceUSD: 0.004, wantOutcome: CostVerificationBlocked},
 		{name: "missing balance evidence", period: "2026-12-unverified", authorized: true, balanceUSD: 0, wantOutcome: CostVerificationBlocked},
 	}

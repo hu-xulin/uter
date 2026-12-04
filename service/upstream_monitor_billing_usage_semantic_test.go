@@ -229,3 +229,15 @@ func TestPromptUsageMismatchToleranceBoundary(t *testing.T) {
 		})
 	}
 }
+
+// TestFrozenUsageSemanticWinsOverLegacyLogMarker locks the C-006 fix: once a
+// voucher carries its own semantic, a later log edit or channel change cannot
+// change how its usage is normalised.
+func TestFrozenUsageSemanticWinsOverLegacyLogMarker(t *testing.T) {
+	snapshot := &model.BillingPriceSnapshot{UsageSemantic: " Anthropic "}
+	assert.Equal(t, model.UsageSemanticAnthropic, frozenUsageSemantic(snapshot, "openai"))
+
+	legacy := &model.BillingPriceSnapshot{}
+	assert.Equal(t, "openai", frozenUsageSemantic(legacy, " OpenAI "))
+	assert.Empty(t, frozenUsageSemantic(nil, ""))
+}

@@ -35,10 +35,8 @@ import {
 } from './components'
 import { FILTER_ALL, VIEW_MODES } from './constants'
 import { useFilters } from './hooks/use-filters'
-import {
-  PricingComparisonProvider,
-  usePricingComparisonResults,
-} from './hooks/use-pricing-comparison'
+import { PricingComparisonProvider } from './hooks/use-pricing-comparison'
+import { usePricingComparisonResults } from './hooks/use-pricing-comparison-hooks'
 import { usePricingData } from './hooks/use-pricing-data'
 import { applyChannelView } from './lib/channel-view'
 import { sortModels } from './lib/filters'

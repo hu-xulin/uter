@@ -8990,6 +8990,9 @@
     "Structured error ok": "結構化錯誤可讀性通過",
     "Rate limit observed": "觀察到限流",
     "Billing reconciliation": "扣費對帳",
+    "Derivation": "計費推導來源",
+    "Model fallback": "模型替換",
+    "Shared engine result is not independently verified": "共享結算引擎結果，未經獨立驗證",
     "Full chain (through Uter)": "全鏈路（經 Uter）",
     "Static (upstream usage only)": "靜態（僅上游 usage）",
     "Upstream tokens": "上游 token",
@@ -9038,6 +9041,11 @@
     "{{count}} models configured": "已設定 {{count}} 個模型",
     "This run probes only the models you select. The monitor task configuration is not changed, and scheduled runs keep using all configured models.": "本次執行僅探測你選取的模型，不會修改監測任務設定，定期執行仍按全部已設定模型執行。",
     "Full chain verification": "全鏈路驗證",
+    "Cost verification": "採購成本驗證",
+    "Task status": "任務狀態",
+    "Theoretical vs bill": "理論成本↔帳單",
+    "Bill vs balance": "帳單↔餘額變化",
+    "Usage vs bill": "用量↔帳單",
     "Credit purchase cost rate": "儲值成本率",
     "Real channel price = official price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.": "真實渠道價 = 官方價 × 群組倍率 × 此係數 ÷ 即時美元匯率。依充值 ¥51.52 到帳 $50 實測。",
     "Credit purchase cost rate (CNY per credit dollar)": "儲值成本率（每額度美元的人民幣）",
@@ -9083,6 +9091,7 @@
     "Effective from": "生效時間",
     "Last known good": "最後可信值",
     "Current verified": "當前已驗證",
-    "Model logo unavailable": "模型 Logo 暫不可用"
+    "Model logo unavailable": "模型 Logo 暫不可用",
+    "Price version": "價格版本"
   }
 }

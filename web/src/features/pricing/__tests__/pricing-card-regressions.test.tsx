@@ -29,10 +29,8 @@ import {
 
 import { ModelCard } from '../components/model-card'
 import { FILTER_ALL } from '../constants'
-import {
-  PricingComparisonProvider,
-  type PricingComparisonState,
-} from '../hooks/use-pricing-comparison'
+import { PricingComparisonProvider } from '../hooks/use-pricing-comparison'
+import type { PricingComparisonState } from '../hooks/use-pricing-comparison-hooks'
 import { pricingComparisonKey } from '../lib/backend-comparison'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
 import type { PricingComparisonResult, PricingModel } from '../types'

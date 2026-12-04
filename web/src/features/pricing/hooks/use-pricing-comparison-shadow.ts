@@ -27,9 +27,9 @@ import {
 import { getDiscountInfo } from '../lib/price'
 import type { PricingModel } from '../types'
 
-// 阶段二判据要求至少 100 个可比样本（ShadowPhaseTwoMinSamples）；30 条采样
-// 上限会让分母永远不达标。提升到 200 覆盖完整定价页，仍保留显式开关门控
-// 避免给访客增加请求（审计 §3.4）。
+// 阶段二判据要求至少 SHADOW_PHASE_TWO_MIN_COMPARABLE_SAMPLES 个可比样本且
+// 零角标差异；30 条采样上限会让分母永远不达标。提升到 200 覆盖完整定价页，
+// 仍保留显式开关门控避免给访客增加请求（审计 §3.4）。
 const SHADOW_MODEL_LIMIT = 200
 
 /**

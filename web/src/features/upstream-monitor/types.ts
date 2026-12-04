@@ -73,6 +73,17 @@ export type BillingVerificationChain = {
   fully_verified?: boolean
 }
 
+export type CostVerificationResult = {
+  /** VERIFIED | UNVERIFIED | BLOCKED | FAILED */
+  outcome: string
+  reason?: string
+  /** 与价格验证态正交的执行态：BLOCKED / PARTIALLY_COMPLETED 等 */
+  task_status: string
+  theoretical_vs_bill: boolean
+  bill_vs_balance: boolean
+  usage_vs_bill: boolean
+}
+
 export type BillingReconciliation = {
   mode: 'static' | 'full_chain'
   /** unverified | matched | mismatched — only matched is a validated charge check. */
@@ -95,6 +106,8 @@ export type BillingReconciliation = {
   notes: string
   inflation_ratio: number
   verification?: BillingVerificationChain
+  /** §4.6 三对账结论；缺失时不得被旧客户端解释为 VERIFIED。 */
+  cost_verification?: CostVerificationResult
 }
 
 export type AsyncTaskProbeResult = {

@@ -30,12 +30,12 @@ import {
 import { api } from '@/lib/api'
 
 import { FILTER_ALL } from '../constants'
+import { PricingComparisonProvider } from '../hooks/use-pricing-comparison'
 import {
-  PricingComparisonProvider,
   usePricingComparisonResult,
   usePricingComparisonResults,
   type PricingComparisonState,
-} from '../hooks/use-pricing-comparison'
+} from '../hooks/use-pricing-comparison-hooks'
 import { pricingComparisonKey } from '../lib/backend-comparison'
 import type { PricingComparisonResult, PricingModel } from '../types'
 

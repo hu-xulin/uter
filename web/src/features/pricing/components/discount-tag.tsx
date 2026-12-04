@@ -20,7 +20,7 @@ import { memo } from 'react'
 
 import { DiscountBadge } from '@/components/ui/discount-badge'
 
-import { usePricingComparisonResult } from '../hooks/use-pricing-comparison'
+import { usePricingComparisonResult } from '../hooks/use-pricing-comparison-hooks'
 import { backendBadgeView } from '../lib/backend-comparison'
 import type { PricingComparisonResult, PricingModel } from '../types'
 

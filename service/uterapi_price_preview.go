@@ -203,5 +203,7 @@ func SeedUterAPIPreviewPricing(
 		record.ChannelId = channelID
 		records = append(records, record)
 	}
-	return model.UpsertChannelOfficialPricing(records)
+	// 草稿种子只写来源与官方/渠道报价，不写采购成本；发布仍由后续
+	// commit/reverify 链路负责，不能把草稿 seed 当发布。
+	return model.UpsertChannelOfficialPricingForDraftSeed(records)
 }

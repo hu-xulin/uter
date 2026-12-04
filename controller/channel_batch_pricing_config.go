@@ -25,6 +25,7 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/service"
 )
 
 // batchPricingConfigKey is the settings sub-block that stores the operator's
@@ -134,6 +135,12 @@ func SaveChannelBatchPricingConfig(c *gin.Context) {
 	var config ChannelBatchPricingConfig
 	if err := c.ShouldBindJSON(&config); err != nil {
 		common.ApiError(c, err)
+		return
+	}
+	// §6.2：新保存的规则必须显式声明基准类型。历史配置可以在读取时缺字段，
+	// 但专用保存接口不得把推断值写成声明并参与自动发布。
+	if service.ResolveSalePriceBaseKind(config.BasePriceKind) == service.SalePriceBaseUnspecified {
+		common.ApiErrorMsg(c, "base_price_kind must be explicitly declared")
 		return
 	}
 

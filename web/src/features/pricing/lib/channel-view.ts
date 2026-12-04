@@ -149,7 +149,7 @@ export function applyChannelView(
     // 快照可建基。这样 billing 缺失维度仍能回落到全局 ratio，卡片也不会因
     // 渠道行没有 create_cache 报价而丢掉 Cache Write 官方维度。
     const globalOfficial = officialPrices?.[model.model_name]
-    const entry = officialEntry(channelPrice, globalOfficial)
+    const entry = officialEntry(channelPrice, globalOfficial, model.model_name)
     if (Object.keys(entry).length > 0) {
       official[model.model_name] = entry
     }
@@ -377,19 +377,78 @@ function fillMissingOfficialDimensionsFromChannel(
   return merged
 }
 
+const ALIBABA_OWNED_BAILIAN_PROVIDERS = new Set([
+  'qwen',
+  'qwen-domain-model',
+  'wan',
+  'happyhorse',
+  'happyoyster',
+])
+
+const ALIBABA_OWNED_BAILIAN_MODEL_PREFIXES = [
+  'qwen',
+  'qwq',
+  'qvq',
+  'wan',
+  'wanx',
+  'tongyi',
+  'happyhorse',
+  'happyoyster',
+]
+
+function isBailianHelpCenterOfficialSource(source?: string): boolean {
+  const value = (source ?? '').trim().toLowerCase()
+  return (
+    value === 'bailian-channel' ||
+    value.includes('help.aliyun.com') ||
+    value.includes('alibabacloud.com/help')
+  )
+}
+
+// 与后端 model.IsAlibabaOwnedBailianModel 同构：有 provider 时以目录身份为准，
+// 缺 provider 才按模型名前缀兜底；aliyun-bailian 是上游渠道名而非模型身份。
+function isAlibabaOwnedBailianModel(modelName: string, provider: string): boolean {
+  const owner = (provider ?? '').trim().toLowerCase()
+  if (owner !== '') {
+    if (owner === 'aliyun-bailian') return false
+    return ALIBABA_OWNED_BAILIAN_PROVIDERS.has(owner)
+  }
+  const name = (modelName ?? '').trim().toLowerCase()
+  return ALIBABA_OWNED_BAILIAN_MODEL_PREFIXES.some((prefix) => name.startsWith(prefix))
+}
+
+// 与后端 comparisonOfficialVerified 同构：百炼帮助中心只对阿里自有模型是
+// 官方价；对第三方模型即使上游误带 verified，也只能是渠道报价。
+function comparisonOfficialVerified(modelName: string, price: PricingChannelPrice): boolean {
+  if (price.official_verified !== true) return false
+  if (
+    isBailianHelpCenterOfficialSource(price.official_source) &&
+    !isAlibabaOwnedBailianModel(modelName, price.name)
+  ) {
+    return false
+  }
+  return true
+}
+
 // 与后端 guardedOfficialEntryFromChannelPrice 同构：全局价存在时只允许同基准
 // 补缺，绝不覆盖；全局价缺失时只有第一手验证快照可建基，普通渠道报价返回空
 // map，让角标按 NOT_COMPARABLE 隐藏。
 function officialEntry(
   price: PricingChannelPrice,
-  global?: Record<string, number>
+  global: Record<string, number> | undefined,
+  modelName: string
 ): Record<string, number> {
   if (hasOfficialEntry(global)) {
-    if (!officialBasisWithinTolerance(global, price.official_model_ratio)) {
+    // 与后端 guardedOfficialEntryFromChannelPrice 同构：未验证渠道行不能
+    // 给全局官方价补任何维度，即使 1% 容差内同基准。
+    if (
+      !comparisonOfficialVerified(modelName, price) ||
+      !officialBasisWithinTolerance(global, price.official_model_ratio)
+    ) {
       return cloneOfficialEntry(global)
     }
     return fillMissingOfficialDimensionsFromChannel(global, price)
   }
-  if (price.official_verified !== true) return {}
+  if (!comparisonOfficialVerified(modelName, price)) return {}
   return officialEntryFromChannel(price)
 }

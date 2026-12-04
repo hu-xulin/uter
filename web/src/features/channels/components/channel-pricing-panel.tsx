@@ -74,6 +74,7 @@ import { ChannelModelPricingSection } from './channel-model-pricing-section'
 import { ChannelPricingScheduleSection } from './channel-pricing-schedule-section'
 
 const SALE_PRICE_BASE_KINDS: SalePriceBaseKind[] = [
+  'UNSPECIFIED',
   'OFFICIAL_PRICE',
   'UPSTREAM_QUOTE',
   'PURCHASE_COST',
@@ -82,6 +83,7 @@ const SALE_PRICE_BASE_KINDS: SalePriceBaseKind[] = [
 
 /** 枚举值 → 可读标签的 i18n key，界面不直接展示大写枚举。 */
 const SALE_PRICE_BASE_KIND_LABELS: Record<SalePriceBaseKind, string> = {
+  UNSPECIFIED: 'Unspecified - choose a base',
   OFFICIAL_PRICE: 'Official price',
   UPSTREAM_QUOTE: 'Upstream quote',
   PURCHASE_COST: 'Purchase cost',
@@ -102,15 +104,13 @@ function baseKindFromBasis(
   }
 }
 
-/** 历史配置没有 base_price_kind，按 basis 推断，保证声明永不为空。 */
+/** 基准声明只能来自显式值；历史配置缺字段必须落到 UNSPECIFIED，保存与发布都会 fail-closed。 */
 function normalizeBasePriceKind(
-  raw: string | null | undefined,
-  basis: ChannelBatchPricingConfig['basis'] = 'official'
+  raw: string | null | undefined
 ): SalePriceBaseKind {
   const normalized = String(raw ?? '').toUpperCase()
   return (
-    SALE_PRICE_BASE_KINDS.find((kind) => kind === normalized) ??
-    baseKindFromBasis(basis)
+    SALE_PRICE_BASE_KINDS.find((kind) => kind === normalized) ?? 'UNSPECIFIED'
   )
 }
 
@@ -153,7 +153,7 @@ function normalizeConfig(
       : 'official'
   return {
     basis,
-    base_price_kind: normalizeBasePriceKind(saved.base_price_kind, basis),
+    base_price_kind: normalizeBasePriceKind(saved.base_price_kind),
     mode: saved.mode || 'multiply',
     value: saved.value ?? '0.6',
     scope:
@@ -601,24 +601,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     onError: (error) =>
       handleServerError(error, t('Failed to run sync diagnostics')),
   })
-  // A preview only describes the rule that produced it. Editing the rule
-  // invalidates those row versions, so apply must preview again first.
-  // 用规则签名在渲染期判断是否需要清空，避免 effect 的额外一轮渲染。
-  const ruleSignature = JSON.stringify([
-    basis,
-    basePriceKind,
-    mode,
-    value,
-    scope,
-    prefixes,
-    category,
-    selectedModels,
-    dimensions,
-    overwriteManual,
-    minMarginPercent,
-    protectionMode,
-    approvalNote,
-  ])
+  // A preview only describes the rule that produced it. Editing ANY rule field
+  // (including dimension_values) invalidates those row versions, so apply must
+  // preview again first. 复用配置真源的签名，避免手工枚举漏字段。
+  const ruleSignature = configSignature
   const [lastRuleSignature, setLastRuleSignature] = useState(ruleSignature)
   if (ruleSignature !== lastRuleSignature) {
     setLastRuleSignature(ruleSignature)
@@ -713,6 +699,8 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   useAutoSave({
     enabled:
       props.channelId != null &&
+      // 查询成功即代表已拿到该渠道的保存基线；hydrate effect 在本 hook 之前
+      // 先执行，历史缺声明配置会先归一成 UNSPECIFIED，不会被默认值抢先回写。
       savedConfigQuery.isSuccess &&
       configSignature !== savedSignature,
     revision: configSignature,
@@ -1124,7 +1112,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               onValueChange={(next) =>
                 form.setValue(
                   'base_price_kind',
-                  normalizeBasePriceKind(next, basis),
+                  normalizeBasePriceKind(next),
                   { shouldDirty: true }
                 )
               }
@@ -1685,7 +1673,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
           </div>
         </div>
         {preview ? (
-          <div className='bg-muted/20 space-y-2 rounded-md border px-3 py-2 text-sm'>
+          <div
+            data-testid='batch-pricing-preview'
+            className='bg-muted/20 space-y-2 rounded-md border px-3 py-2 text-sm'
+          >
             <div className='flex flex-wrap items-center gap-2'>
               <Badge variant='secondary'>
                 {t('{{count}} models', { count: previewItems.length })}

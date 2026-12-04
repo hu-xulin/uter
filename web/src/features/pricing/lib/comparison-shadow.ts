@@ -19,6 +19,11 @@ For commercial licensing, please contact support@uter.ai
 import type { DiscountInfo } from './price'
 import type { PricingComparisonResult } from '../types'
 
+// 受控过渡的下线门槛：累计至少 100 个可比样本且零角标差异后，删除
+// getDiscountInfo 影子调用与本地算法；在此之前它只用于 DEV 对照，绝不渲染。
+export const SHADOW_PHASE_TWO_MIN_COMPARABLE_SAMPLES = 100
+export const SHADOW_PHASE_TWO_MAX_MISMATCH_RATE = 0
+
 export type ShadowBadgeComparison = {
   verdict: 'match' | 'mismatch' | 'skipped'
   reason: string

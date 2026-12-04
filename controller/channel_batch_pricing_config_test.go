@@ -124,6 +124,50 @@ func TestBatchPricingConfigSaveAndGetPreservesOtherSettings(t *testing.T) {
 	require.Len(t, selected, 2)
 }
 
+// A new save without an explicit base declaration must fail closed. Historical
+// rows may lack the field, but the dedicated save endpoint must never infer
+// one and write it as if the operator declared it.
+func TestSaveBatchPricingConfigRejectsMissingBasePriceKind(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	setupUterRouteFlowTestDB(t)
+
+	channel := model.Channel{
+		Type: 1, Name: "batch-config-missing-kind", Key: "placeholder-key",
+		Status: 1, OtherSettings: `{"proxy":"keep-me"}`,
+	}
+	require.NoError(t, model.DB.Create(&channel).Error)
+	idStr := strconv.Itoa(channel.Id)
+	payload := map[string]any{
+		"basis": "official", "mode": "multiply", "value": "0.6",
+		"scope": "all", "selected_models": []string{}, "dimensions": []string{},
+	}
+	body, err := json.Marshal(payload)
+	require.NoError(t, err)
+
+	rec := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(rec)
+	ctx.Params = gin.Params{{Key: "id", Value: idStr}}
+	ctx.Request = httptest.NewRequest(
+		http.MethodPut, "/api/channel/"+idStr+"/model_pricing/batch_config", bytes.NewReader(body))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	ctx.Set("id", 1)
+	ctx.Set("role", int(common.RoleRootUser))
+
+	SaveChannelBatchPricingConfig(ctx)
+	var rejected struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &rejected))
+	assert.False(t, rejected.Success, rec.Body.String())
+	assert.Contains(t, rejected.Message, "base_price_kind")
+
+	var stored model.Channel
+	require.NoError(t, model.DB.First(&stored, channel.Id).Error)
+	assert.NotContains(t, stored.OtherSettings, batchPricingConfigKey,
+		"failed save must not persist an inferred declaration")
+}
+
 // A channel that never had a saved rule returns null with success=true so the
 // panel keeps its defaults without surfacing a false error.
 func TestGetBatchPricingConfigAbsentReturnsNull(t *testing.T) {
@@ -362,7 +406,7 @@ func TestPublishChannelDraftKeepsBatchPricingConfig(t *testing.T) {
 	saveCtx.Params = gin.Params{{Key: "id", Value: id}}
 	saveCtx.Request = httptest.NewRequest(
 		http.MethodPut, "/api/channel/"+id+"/model_pricing/batch_config",
-		bytes.NewReader([]byte(`{"basis":"official","mode":"multiply","value":"0.8","scope":"all"}`)))
+		bytes.NewReader([]byte(`{"basis":"official","base_price_kind":"OFFICIAL_PRICE","mode":"multiply","value":"0.8","scope":"all"}`)))
 	saveCtx.Request.Header.Set("Content-Type", "application/json")
 	saveCtx.Set("id", 1)
 	saveCtx.Set("role", int(common.RoleRootUser))

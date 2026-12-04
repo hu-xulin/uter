@@ -105,6 +105,8 @@ export type PricingChannelPrice = {
   /** Unit and first-hand verification of the official basis. */
   official_unit?: string
   official_verified?: boolean
+  /** 第一手官方价证据来源；百炼帮助中心对第三方模型只是渠道报价。 */
+  official_source?: string
   /** Official visual/long-cache ratios from the channel's own basis. */
   official_image_ratio?: number
   official_image_output_ratio?: number

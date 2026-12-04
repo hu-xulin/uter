@@ -40,14 +40,24 @@ describe('backend comparison is the only display source', () => {
       '../index.tsx',
       '../lib/filters.ts',
       '../hooks/use-pricing-comparison.tsx',
+      '../hooks/use-pricing-comparison-hooks.ts',
     ]
     for (const file of files) {
       expect(source(file), file).not.toContain('getDiscountInfo')
     }
     expect(source('../index.tsx')).not.toContain('usePricingComparisonShadow')
-    expect(source('../hooks/use-pricing-comparison.tsx')).toContain(
+    expect(source('../hooks/use-pricing-comparison-hooks.ts')).toContain(
       'getPricingComparison('
     )
+  })
+
+  it('keeps the shadow algorithm under an explicit retirement threshold', () => {
+    const shadow = source('../lib/comparison-shadow.ts')
+    expect(shadow).toContain(
+      'SHADOW_PHASE_TWO_MIN_COMPARABLE_SAMPLES = 100'
+    )
+    expect(shadow).toContain('SHADOW_PHASE_TWO_MAX_MISMATCH_RATE = 0')
+    expect(shadow).toContain('comparisonShadowEnabled()')
   })
 
   it('formats and compares ratios as decimal strings', () => {

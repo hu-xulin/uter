@@ -403,32 +403,6 @@ func HasAbilityStatusDrift() (bool, error) {
 	return missing > 0, nil
 }
 
-// ActivateChannelWithAbilities enables a channel and rewrites its abilities in
-// one transaction. Enabling only the channel row leaves draft abilities at
-// enabled=false, which makes an otherwise active channel invisible on the
-// pricing page (GetAllEnableAbilityWithChannels filters on abilities.enabled).
-func ActivateChannelWithAbilities(channelID int, updates map[string]any) error {
-	if channelID <= 0 {
-		return fmt.Errorf("channel id is required")
-	}
-	values := make(map[string]any, len(updates)+1)
-	for key, value := range updates {
-		values[key] = value
-	}
-	values["status"] = common.ChannelStatusEnabled
-	if err := DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&Channel{}).Where("id = ?", channelID).Updates(values).Error; err != nil {
-			return err
-		}
-		return rebuildChannelAbilitiesTx(tx, channelID)
-	}); err != nil {
-		return err
-	}
-	InvalidatePricingCache()
-	BumpSyncTopic(SyncTopicChannels)
-	return nil
-}
-
 func UpdateAbilityStatus(channelId int, status bool) error {
 	return DB.Model(&Ability{}).Where("channel_id = ?", channelId).Select("enabled").Update("enabled", status).Error
 }

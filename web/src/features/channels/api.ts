@@ -1367,6 +1367,7 @@ export type SalePriceBaseKind =
   | 'UPSTREAM_QUOTE'
   | 'PURCHASE_COST'
   | 'MANUAL_BASE_PRICE'
+  | 'UNSPECIFIED'
 
 export type ChannelBatchPricingConfig = {
   basis: 'official' | 'channel' | 'current'

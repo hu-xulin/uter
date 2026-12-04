@@ -36,6 +36,13 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
+import { usePricingComparisonResult } from '../hooks/use-pricing-comparison-hooks'
+import {
+  backendDiscountPercent,
+  backendMarkupText,
+  backendRatioTitle,
+  backendVerifiedDimensionRatio,
+} from '../lib/backend-comparison'
 import { getBillingMetering } from '../lib/billing-mode'
 import {
   formatDynamicUnitPrice,
@@ -262,6 +269,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 28) : null
   const isUnconfiguredTaskUsage = isUnconfiguredTaskUsageModel(props.model)
   const billingTime = useBillingTime(props.model.billing_expr)
+  const comparison = usePricingComparisonResult(props.model, props.selectedGroup)
   const currency = useSystemConfigStore((state) => state.config.currency)
   const dynamicPriceOptions = useMemo(
     () => ({
@@ -491,14 +499,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       channelOfficial > 0
         ? channelOfficial
         : getOfficialPerSecondUSD(officialRatios)
-    const perSecondDiscount =
-      officialPerSecond != null && cardPerSecond < officialPerSecond
-        ? Math.round((1 - cardPerSecond / officialPerSecond) * 100)
-        : 0
-    const perSecondMarkup = getMarkupMultiplier(
-      cardPerSecond,
-      officialPerSecond ?? Number.NaN
-    )
+    const perSecondRatio = backendVerifiedDimensionRatio(comparison, 'per_second')
+    const perSecondDiscount = backendDiscountPercent(perSecondRatio) ?? 0
+    const perSecondMarkup = backendMarkupText(perSecondRatio)
     const fmtPerSecond = (value: number) => `$${Number(value.toFixed(6))}`
     // 单位已在计费徽标行给出时，价格本身不再重复「/ 秒」。
     const formatSecondPrice = (value: number) =>
@@ -986,32 +989,27 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     ]
     const dims = dimTypes
       .map(({ type, label }) => {
-        const uterVal = getTokenPriceUSD(props.model, type, displayRatio)
         // Official list price comes from the pricing preset when available;
         // the platform's own ratios may carry the admin discount.
         const presetUSD = getOfficialPresetTokenUSD(officialRatios, type)
         const hasPresetUSD = Number.isFinite(presetUSD)
         // preset 有该模型但缺此维度 → 官方价无从比较，必须显示 "-"；
-        // 不能回退用平台自己的 ratio=1 价冒充官方价（会造出 $2.1/$2.1
-        // 「与官方同价」和虚假折扣）。仅整个模型都没有 preset 条目时，
-        // 才沿用 ratio=1 的平台价作参照。
+        // 不能回退用平台自己的 ratio=1 价冒充官方价。
         const hasPresetEntry = officialRatios !== undefined
         const officialComparable = hasPresetUSD || !hasPresetEntry
+        // 维度可见性沿用原口径：平台价与官方价都没有可显示数值时不渲染该列。
+        // 这里只判断是否存在价格，不参与折扣/溢价计算，后者仍唯一来自后端结果。
+        const uterVal = getTokenPriceUSD(props.model, type, displayRatio)
         const officialVal = hasPresetUSD
           ? presetUSD
           : getTokenPriceUSD(props.model, type, 1)
         if (!Number.isFinite(uterVal) && !Number.isFinite(officialVal)) {
           return null
         }
-        const isDiscount =
-          officialComparable &&
-          Number.isFinite(uterVal) &&
-          Number.isFinite(officialVal) &&
-          officialVal > 0 &&
-          uterVal < officialVal - 1e-12
-        const percent = isDiscount
-          ? Math.round((1 - uterVal / officialVal) * 100)
-          : 0
+        // 折扣/溢价只消费后端统一比较结果；未验证或缺维度时保持静默。
+        const comparisonRatio = backendVerifiedDimensionRatio(comparison, type)
+        const percent = backendDiscountPercent(comparisonRatio) ?? 0
+        const markup = backendMarkupText(comparisonRatio)
         let official = formatOfficialPrice(
           props.model,
           type,
@@ -1044,15 +1042,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             props.selectedGroup
           ),
           official,
-          isDiscount,
+          isDiscount: percent > 0,
           percent,
           // 官方价行始终划线：officialComparable 已保证官方价有效且可比
           // （缺维度时为 false、official 显示 '-'），与折扣方向无关。
           officialStrikeable: officialComparable,
-          markup:
-            officialComparable && !noBillableSale
-              ? getMarkupMultiplier(uterVal, officialVal)
-              : null,
+          markup: !noBillableSale ? markup : null,
+          ratioTitle: backendRatioTitle(comparisonRatio),
         }
       })
       .filter((d) => d != null)
@@ -1089,7 +1085,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             className='text-muted-foreground text-sm tabular-nums'
           >
             <span className='flex flex-col items-start'>
-              <span className={cn(d.officialStrikeable && 'line-through')}>
+              <span
+                data-testid='official-price-value'
+                className={cn(d.officialStrikeable && 'line-through')}
+              >
                 {d.official}
               </span>
               {d.isDiscount && (
@@ -1100,7 +1099,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               {d.markup != null && (
                 <span
                   className='text-warning-soft-foreground font-semibold'
-                  title={`+${Math.round((d.markup - 1) * 100)}%`}
+                  title={d.ratioTitle ?? undefined}
                 >
                   x{d.markup}
                 </span>
@@ -1114,21 +1113,14 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     // Per-request (and non-dynamic task-usage) billing: a single "Per-request"
     // dimension compared against the official list price, using the same
     // 优特/官方 grid as the token & dynamic cards.
-    const displayRatio = getDisplayGroupRatio(props.model, props.selectedGroup)
-    const uterVal = (props.model.model_price || 0) * displayRatio
     const presetRequestUSD = getOfficialPresetRequestUSD(officialRatios)
     const hasPresetRequest = Number.isFinite(presetRequestUSD)
     const officialVal = hasPresetRequest
       ? presetRequestUSD
       : props.model.model_price || 0
-    const isDiscount =
-      Number.isFinite(uterVal) &&
-      Number.isFinite(officialVal) &&
-      officialVal > 0 &&
-      uterVal < officialVal - 1e-12
-    const percent = isDiscount
-      ? Math.round((1 - uterVal / officialVal) * 100)
-      : 0
+    const requestRatio = backendVerifiedDimensionRatio(comparison, 'request')
+    const percent = backendDiscountPercent(requestRatio) ?? 0
+    const markup = !noBillableSale ? backendMarkupText(requestRatio) : null
     const uterLabel = i18n.language?.startsWith('zh') ? '优特' : 'Uter'
     const dims = [
       {
@@ -1154,13 +1146,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               priceRate,
               usdExchangeRate
             ),
-        isDiscount,
+        isDiscount: percent > 0,
         percent,
         // 官方价行始终划线：有有效官方价即划，与折扣方向无关。
         officialStrikeable: Number.isFinite(officialVal) && officialVal > 0,
-        markup: !noBillableSale
-          ? getMarkupMultiplier(uterVal, officialVal)
-          : null,
+        markup,
+        ratioTitle: backendRatioTitle(requestRatio),
       },
     ]
     priceSummary = (
@@ -1203,7 +1194,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             className='text-muted-foreground text-sm tabular-nums'
           >
             <span className='flex flex-col items-start'>
-              <span className={cn(d.officialStrikeable && 'line-through')}>
+              <span
+                data-testid='official-price-value'
+                className={cn(d.officialStrikeable && 'line-through')}
+              >
                 {d.official}
               </span>
               {d.isDiscount && (
@@ -1214,7 +1208,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               {d.markup != null && (
                 <span
                   className='text-warning-soft-foreground font-semibold'
-                  title={`+${Math.round((d.markup - 1) * 100)}%`}
+                  title={d.ratioTitle ?? undefined}
                 >
                   x{d.markup}
                 </span>

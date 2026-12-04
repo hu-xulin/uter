@@ -66,7 +66,9 @@ function formatModelFallback(raw: string | undefined): string | null {
     const to = String(parsed.replacement_model ?? '')
     const source = String(parsed.price_source ?? '')
     const route = [from, to].filter(Boolean).join(' → ')
-    return route ? (source ? `${route} (${source})` : route) : raw
+    if (!route) return raw
+    if (source) return `${route} (${source})`
+    return route
   } catch {
     return raw
   }
@@ -142,6 +144,7 @@ export function UpstreamMonitorReportDetail(props: Props) {
   const verification = report.billing?.verification
   const verificationRows = billingVerificationRows(verification)
   const chainFullyVerified = billingChainFullyVerified(verification)
+  const costVerification = report.billing?.cost_verification
   const verdictByDimension = new Map(
     (report.dimension_verdicts ?? []).map((item) => [item.dimension, item.verdict])
   )
@@ -381,6 +384,49 @@ export function UpstreamMonitorReportDetail(props: Props) {
                 </p>
               ))}
             </div>
+            {costVerification && (
+              <div className='space-y-1' data-testid='cost-verification'>
+                <p>
+                  <span className='text-muted-foreground'>
+                    {t('Cost verification')}:{' '}
+                  </span>
+                  {costVerification.outcome}
+                  {costVerification.reason
+                    ? ` · ${costVerification.reason}`
+                    : null}
+                </p>
+                <p>
+                  <span className='text-muted-foreground'>
+                    {t('Task status')}:{' '}
+                  </span>
+                  {costVerification.task_status}
+                </p>
+                <p>
+                  <span className='text-muted-foreground'>
+                    {t('Theoretical vs bill')}:{' '}
+                  </span>
+                  {costVerification.theoretical_vs_bill
+                    ? t('Verified')
+                    : t('Not verified')}
+                </p>
+                <p>
+                  <span className='text-muted-foreground'>
+                    {t('Bill vs balance')}:{' '}
+                  </span>
+                  {costVerification.bill_vs_balance
+                    ? t('Verified')
+                    : t('Not verified')}
+                </p>
+                <p>
+                  <span className='text-muted-foreground'>
+                    {t('Usage vs bill')}:{' '}
+                  </span>
+                  {costVerification.usage_vs_bill
+                    ? t('Verified')
+                    : t('Not verified')}
+                </p>
+              </div>
+            )}
             <p>
               <span className='text-muted-foreground'>
                 {t('Upstream tokens')}:{' '}

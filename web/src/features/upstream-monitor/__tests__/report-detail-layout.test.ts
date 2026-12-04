@@ -85,6 +85,16 @@ describe('monitor report detail layout matches wallet page', () => {
     )
   })
 
+  it('renders the cost-verification three-way reconciliation', () => {
+    expect(detail).toContain('report.billing?.cost_verification')
+    expect(detail).toContain('costVerification.outcome')
+    expect(detail).toContain("t('Cost verification')")
+    expect(detail).toContain("t('Task status')")
+    expect(detail).toContain("t('Theoretical vs bill')")
+    expect(detail).toContain("t('Bill vs balance')")
+    expect(detail).toContain("t('Usage vs bill')")
+  })
+
   it('shows the frozen model fallback evidence on the billing card', () => {
     expect(detail).toContain('formatModelFallback(report.billing.model_fallback)')
     expect(detail).toContain("t('Model fallback')")

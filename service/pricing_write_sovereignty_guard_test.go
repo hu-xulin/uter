@@ -76,6 +76,24 @@ func TestMonitorModuleNeverWritesPricingTables(t *testing.T) {
 	require.NotZero(t, checked, "监测模块文件未被扫描到，守卫退化为空")
 }
 
+// 静态守卫：三处历史直连写入必须改成显式语义入口。review/草稿不得冒充发布，
+// 别名继承会写销售价，必须进入版本账本，不能直连普通 upsert。
+func TestNoUnclassifiedDirectOfficialPricingWrites(t *testing.T) {
+	expected := map[string]string{
+		"upstream_uterroute.go":    "model.UpsertChannelOfficialPricingForReview(",
+		"uterapi_price_preview.go": "model.UpsertChannelOfficialPricingForDraftSeed(",
+		"channel_pricing_alias.go": "commitRedirectAliasPricing(",
+	}
+	for path, want := range expected {
+		source, err := os.ReadFile(path)
+		require.NoError(t, err)
+		text := string(source)
+		assert.NotContains(t, text, "model.UpsertChannelOfficialPricing(",
+			"%s 不得直连无语义 upsert", path)
+		assert.Contains(t, text, want, "%s 必须调用显式写入口", path)
+	}
+}
+
 // 静态守卫：priceWriteGuard 分类契约必须在 model 包中保持为新增层，
 // 不得修改 ChannelOfficialPricing.PriceKind 的现有字符串取值类型。
 func TestPriceKindContractStaysStringCompatible(t *testing.T) {

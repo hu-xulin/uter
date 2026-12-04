@@ -259,8 +259,9 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		}
 	}
 
-	// 4. 价格计算：基础模型价格。重试可能换了插件或渠道，每次尝试都重新定价，
-	//    不沿用上一次尝试的表达式快照。
+	// 4. 价格计算：基础模型价格。首次尝试正常定价；同一任务同渠道同计费模型
+	//    的后续重试复用创建时冻结契约（含 settle_failed 后的重试），换渠道或
+	//    换模型才重新定价。
 	info.OriginModelName = modelName
 	info.TieredBillingSnapshot = nil
 	var priceData types.PriceData

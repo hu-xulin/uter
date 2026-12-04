@@ -200,10 +200,15 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 	}
 	recon.UterActualQuota = int(snapshot.SettledQuota)
 
+	// The log marker is only a compatibility source for historical vouchers
+	// written before UsageSemantic existed. A frozen field always wins.
+	legacyUsageSemantic, _ := model.GetUsageSemanticByRequest(requestID)
+
 	// Recompute the theoretical quota from the SAME voucher: its frozen
-	// expression + group ratio + quota-per-unit, applied to the usage recorded
-	// on that voucher. This is a genuine same-request reconciliation.
-	theoretical := theoreticalQuotaDetailed(snapshot)
+	// expression + group ratio + quota-per-unit + usage semantic, applied to
+	// the usage recorded on that voucher. This is a genuine same-request
+	// reconciliation.
+	theoretical := theoreticalQuotaDetailedWithSemantic(snapshot, legacyUsageSemantic)
 	recon.Derivation = theoretical.derivation
 	if !theoretical.ok || theoretical.derivation != BillingDerivationIndependent {
 		reason := theoretical.reason
@@ -225,7 +230,7 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 	// 冻结凭证沿用结算时的 token 口径（Claude 语义下 prompt 只记非缓存基础
 	// 输入，cache 另记两维），而探针响应始终上报聚合输入，因此必须先按日志
 	// 记录的口径归一化再比较，否则带 cache 的请求会被永久误判为不一致。
-	usageSemantic, _ := model.GetUsageSemanticByRequest(requestID)
+	usageSemantic := frozenUsageSemantic(snapshot, legacyUsageSemantic)
 	if mismatch := responseUsageMismatch(snapshot.UsageBreakdown, prompt, completion, usageSemantic); mismatch != "" {
 		recon.Status = BillingReconMismatched
 		recon.Match = false
@@ -298,22 +303,29 @@ func theoreticalQuotaFromSnapshot(snapshot *model.BillingPriceSnapshot) (int, bo
 	return result.quota, result.ok
 }
 
+// frozenUsageSemantic 返回凭证冻结的 token 语义。新凭证必须使用冻结字段；
+// 只有历史空值才使用同请求日志记录或调用方传入的兼容值，绝不按渠道类型猜测。
+func frozenUsageSemantic(snapshot *model.BillingPriceSnapshot, fallback string) string {
+	if snapshot != nil {
+		if semantic := strings.ToLower(strings.TrimSpace(snapshot.UsageSemantic)); semantic != "" {
+			return semantic
+		}
+	}
+	return strings.ToLower(strings.TrimSpace(fallback))
+}
+
 // theoreticalQuotaFromRatioContract recomputes a multiplier-priced charge from
 // the frozen PriceContract, replicating service/text_quota.go's non-UsePrice
 // ratio branch exactly so the result is comparable to the settled quota:
 //
 //	quota = round((P + CR*cacheRatio + CW*createCacheRatio + C*completionRatio) * modelRatio * groupRatio)
 //
-// The frozen UsageBreakdown records prompt_tokens as reported upstream. For
-// Claude (anthropic) semantics that value already excludes cache tokens, so it
-// is used as the base directly; for OpenAI semantics the gateway subtracts
-// cache from prompt instead. The snapshot does not freeze usage_semantic, so we
-// rely on an invariant that holds for every stored ratio snapshot: a non-zero
-// cache dimension only ever appears for Claude channels (provider "uter"), and
-// when there is no cache both semantics coincide (base == prompt). The result is
-// only a heuristic cross-check against the settled quota, never a billing source
-// of truth, and any unreadable/missing contract fails closed.
-func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, params billingexpr.TokenParams) (int, bool) {
+// P must be in the same convention the settlement used. Claude (anthropic)
+// semantics report prompt_tokens without cache, so P is the base directly;
+// aggregate (OpenAI/Gemini) semantics fold cache into prompt_tokens, so the
+// frozen cache dimensions are subtracted before applying their own ratios.
+// The semantic comes from the frozen voucher; a missing semantic fails closed.
+func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, params billingexpr.TokenParams, semantic string) (int, bool) {
 	contract := strings.TrimSpace(snapshot.PriceContract)
 	if contract == "" {
 		return 0, false
@@ -338,12 +350,34 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	if pricing.ModelRatio <= 0 {
 		return 0, false
 	}
+	semantic = strings.ToLower(strings.TrimSpace(semantic))
+	if semantic == "" {
+		return 0, false
+	}
 	modelRatio := decimal.NewFromFloat(pricing.ModelRatio)
 	completionRatio := ratioOrDefault(pricing.CompletionRatio)
 	cacheRatio := ratioOrDefault(pricing.CacheRatio)
 	createCacheRatio := ratioOrDefault(pricing.CreateCacheRatio)
 
-	base := decimal.NewFromInt(int64(params.P))
+	baseTokens := params.P
+	if semantic != model.UsageSemanticAnthropic {
+		// Aggregate conventions include cache in prompt_tokens. The gateway
+		// subtracts those dimensions before charging the base price, so the
+		// independent recompute must do the same. Split 1h/12h writes are an
+		// alternative representation of the same total, never an extra charge.
+		cacheCreation := params.CC
+		if split := params.CC1h + params.CC12h; split > cacheCreation {
+			cacheCreation = split
+		}
+		includedCache := params.CR + cacheCreation
+		if includedCache > 0 {
+			if baseTokens+1e-6 < includedCache {
+				return 0, false
+			}
+			baseTokens -= includedCache
+		}
+	}
+	base := decimal.NewFromFloat(baseTokens)
 	cacheRead := decimal.NewFromInt(int64(params.CR)).Mul(cacheRatio)
 	cacheWrite := decimal.NewFromInt(int64(params.CC)).Mul(createCacheRatio)
 	completion := decimal.NewFromInt(int64(params.C)).Mul(completionRatio)

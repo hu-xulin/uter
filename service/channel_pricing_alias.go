@@ -256,6 +256,24 @@ func EnsureRedirectAliasPricing(channelID int) (created int, unresolved []string
 	if len(records) == 0 {
 		return 0, unresolved, nil
 	}
-	written, err := model.UpsertChannelOfficialPricing(records)
+	// 别名继承会写销售价，属于发布态变更：必须与 pricing release 账本、
+	// CAS 基线和 ACTIVE 版本在同一事务内提交，禁止直连普通 upsert。
+	written, err := commitRedirectAliasPricing(channelID, records)
 	return written, unresolved, err
+}
+
+// commitRedirectAliasPricing 把别名继承行作为一次显式发布提交。
+// 身份集合只包含本次新继承的别名，避免把无关模型纳入价格版本。
+func commitRedirectAliasPricing(channelID int, records []model.ChannelOfficialPricingRecord) (int, error) {
+	base, err := CaptureUterRoutePricingBase(channelID)
+	if err != nil {
+		return 0, err
+	}
+	identityModels := make([]string, 0, len(records))
+	for _, record := range records {
+		if name := strings.TrimSpace(record.ModelName); name != "" {
+			identityModels = append(identityModels, name)
+		}
+	}
+	return CommitAutomaticPricingVersion(channelID, "redirect-alias", "", base, records, identityModels)
 }

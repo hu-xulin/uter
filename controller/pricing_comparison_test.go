@@ -151,6 +151,17 @@ func TestGuardedOfficialEntryGlobalWins(t *testing.T) {
 			wantCache:   0.5,
 			description: "全局 completion_ratio 保持 2.0；只补 cache_ratio",
 		},
+		{
+			name: "未验证同基准行不得补缺失维度",
+			row: model.PricingChannelPrice{
+				OfficialModelRatio: 2.0,
+				OfficialCacheRatio: 0.5,
+				OfficialVerified:   false,
+			},
+			wantBase:    2.0,
+			wantCache:   0,
+			description: "未验证渠道行即使同基准也不能给全局官方价补维度",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

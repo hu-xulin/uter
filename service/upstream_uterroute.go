@@ -1046,7 +1046,9 @@ func pruneHiddenUterRouteModels(channel *model.Channel, hidden []string) {
 	if len(records) == 0 {
 		return
 	}
-	if _, err := model.UpsertChannelOfficialPricing(records); err != nil {
+	// review-only 行必须走显式非发布写入口；带销售价的快照应在此处失败，
+	// 不能借普通 upsert 变成可计费价格。
+	if _, err := model.UpsertChannelOfficialPricingForReview(records); err != nil {
 		common.SysError(common.LogText("persist hidden uterroute review rows failed: channel_id=%d, error=%v", channel.Id, err))
 	}
 }

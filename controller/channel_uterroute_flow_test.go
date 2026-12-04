@@ -456,7 +456,7 @@ func TestUterRouteEditFlow_MappingChangeMaterializesAliasPricing(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, model.DB.Create(&model.ChannelModelPricing{
 		ChannelId: ch.Id, Provider: "uterroute", ModelName: "billable-a",
-		NormalizedPricing: `{"currency":"USD","unit":"per_1m_token"}`,
+		NormalizedPricing: `{"currency":"USD","unit":"per_1m_token","discount_ratio":0.8}`,
 		InternalPricing:   string(encoded),
 		PricingStatus:     model.ChannelPricingStatusConfigured,
 		PricingOwner:      model.ChannelPricingOwnerOperator,

@@ -250,12 +250,13 @@ func verifyImportedInvoiceCost(
 	rows []UpstreamInvoiceRow,
 	theoreticalUSD, billUSD float64,
 ) CostVerificationResult {
-	hasAuthority := channel != nil &&
-		req.CostVerificationAuthorized &&
-		strings.TrimSpace(req.SupplierAccount) != "" &&
-		strings.TrimSpace(req.Source) != "" &&
-		req.BalanceDeltaUSD > 0 &&
-		!math.IsNaN(req.BalanceDeltaUSD) && !math.IsInf(req.BalanceDeltaUSD, 0)
+	// 导入接口不授予成本验证授权。请求体里的 CostVerificationAuthorized /
+	// SupplierAccount / BalanceDeltaUSD 只是操作员填报的审计证据，服务端没有
+	// 验证真实账户凭据或账单签名；若据此置 HasAuthority=true，夹具即可自证
+	// VERIFIED，违反 H7。真正取得服务端凭据的调用方才可向引擎传入授权。
+	hasAuthority := false
+	_ = channel
+	_ = req.CostVerificationAuthorized
 	systemUsage := invoiceSystemUsageFromSnapshots(rows)
 	var billUsage float64
 	for i := range rows {
@@ -309,11 +310,9 @@ func costVerificationFromMonitorEvidence(
 ) CostVerificationResult {
 	_ = costRows // audit-side evidence only; never a source of theoretical cost
 	engine := ChannelCostVerificationEngine{}
-	hasAuthority := invoice.CostVerificationAuthorized &&
-		strings.TrimSpace(invoice.SupplierAccount) != "" &&
-		strings.TrimSpace(invoice.Source) != "" &&
-		invoice.BalanceDeltaUSD > 0 &&
-		!math.IsNaN(invoice.BalanceDeltaUSD) && !math.IsInf(invoice.BalanceDeltaUSD, 0)
+	// 发票头里的授权布尔来自导入请求，属于审计证据而非服务端认证；监测侧
+	// 不得把它当作真实账户凭据。只有持有服务端凭据的生产调用方才能授权。
+	hasAuthority := false
 	if snapshot == nil {
 		return engine.Verify(CostVerificationInput{HasAuthority: hasAuthority})
 	}

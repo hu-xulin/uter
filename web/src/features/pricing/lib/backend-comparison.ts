@@ -17,7 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { FILTER_ALL } from '../constants'
-import type { PricingComparisonBadge, PricingModel } from '../types'
+import type {
+  PricingComparisonBadge,
+  PricingComparisonResult,
+  PricingModel,
+  PriceType,
+} from '../types'
 import { comparisonChannelID } from './comparison-shadow'
 
 const DECIMAL_PATTERN = /^(\d+)(?:\.(\d+))?$/
@@ -52,6 +57,53 @@ function formatScaled(scaled: bigint, places: number): string {
   const whole = raw.slice(0, -places)
   const fraction = raw.slice(-places).replace(/0+$/, '') || '0'
   return `${whole}.${fraction}`
+}
+
+/** 价格行维度到后端 comparison dimension 的唯一映射。 */
+export function backendComparisonDimensionKey(
+  type: PriceType | 'request' | 'per_second' | 'per_image'
+): string | undefined {
+  switch (type) {
+    case 'request':
+      return 'request'
+    case 'input':
+      return 'input'
+    case 'output':
+      return 'output'
+    case 'cache':
+      return 'cache_read'
+    case 'image':
+    case 'per_image':
+      return 'per_image'
+    case 'per_second':
+      return 'per_second'
+    default:
+      return undefined
+  }
+}
+
+/** 后端维度结果只有 VERIFIED 且带 ratio 时才能参与价格行展示。 */
+export function backendVerifiedDimensionRatio(
+  result: PricingComparisonResult | undefined,
+  type: PriceType | 'request' | 'per_second' | 'per_image'
+): string | undefined {
+  const key = backendComparisonDimensionKey(type)
+  if (!key) return undefined
+  const dimension = result?.dimensions[key]
+  if (dimension?.status !== 'VERIFIED') return undefined
+  return dimension.ratio || undefined
+}
+
+/** 后端 ratio → 折扣百分比；非折扣返回 null，不参与任何本地兜底算法。 */
+export function backendDiscountPercent(raw: string | undefined): number | null {
+  const scaled = scaleRatio(raw, 2)
+  return scaled !== null && scaled < 100n ? Number(100n - scaled) : null
+}
+
+/** 后端 ratio → 溢价文本；非溢价返回 null。 */
+export function backendMarkupText(raw: string | undefined): string | null {
+  const scaled = scaleRatio(raw, 2)
+  return scaled !== null && scaled > 100n ? formatScaled(scaled, 2) : null
 }
 
 /** 后端 badge.ratio 的展示文本：0.7 → x0.7，1 → x1.0。 */
