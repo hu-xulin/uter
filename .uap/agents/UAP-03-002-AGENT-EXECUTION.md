@@ -25,6 +25,8 @@ UAP 1.0 的 Agent 执行由 `.uap/runtime/agent-runtime/index.mjs` 承载，其�
 10. Agent 必须遵守任务超时、Token 和资源限制。
 11. 关键修改必须由独立验证器复验。
 12. Agent 输出必须经过结果校验后才能进入下一阶段。
+13. Agent 不得在缺少探测命令与退出码的情况下宣称浏览器、自动化组件、用户已有登录态或外部工具「不存在」。
+14. Agent 不得因为首选自动化工具的附带下载失败就重复下载或替换用户已有环境；必须先枚举系统已有浏览器、已有 CLI 与可用 profile，再选择最小侵入路径。
 
 ## Uter 落地细则
 - `.uap/config/execution-mapping.yaml` 的 `execution_contract.required_input` 为 `task_id`/`specification_ids`/`scope`/`constraints`/`acceptance_criteria`，`required_output` 为 `status`/`summary`/`changed_files`/`validation_results`/`evidence_refs`/`blocked_reasons`，构成任务最小契约。
@@ -40,6 +42,7 @@ UAP 1.0 的 Agent 执行由 `.uap/runtime/agent-runtime/index.mjs` 承载，其�
 - `.uap/runtime/event-system/index.mjs` 的 `publish(type, payload, {trace_id, task_id, severity})` 记录工具调用参数摘要与结果，`query({task_id})` 可回放单次执行事件链，构成超时/失败可观测性。
 - `.uap/config/validator-registry.yaml` 中 `agents.execution_integrity` 的 `checks: [execution_contract, structured_output, timeout]`，配合 `validation_policy.fail_if_required_check_skipped: true` 与 `fail_if_evidence_missing: true`。
 - `AGENTS.md`「Change Protection」要求先 `git status --short`、只 `git add <path>`、禁止 `rm -rf`/`git clean -fd`；与 `.uap/config/execution-mapping.yaml` 的 `branch_policy: no_branch_creation`、`preserve_user_changes: true`、`execution.mode: local` 一致。
+- **环境发现先于环境改造（2026-12-05 教训）**：当 `command -v agent-browser` 未命中、或 `agent-browser install` 的 Chromium 下载超时，Agent 不得据此宣称「没有浏览器/没有浏览器组件」。必须先执行并记录系统探测：`ls -d /Applications/Google Chrome.app /Applications/Chromium.app /Applications/Microsoft Edge.app`、`mdfind "kMDItemFSName == 'Chromium.app' || kMDItemFSName == 'chromium'"`、`command -v playwright`/`command -v agent-browser`、`node -e "console.log('ok')"`。本轮实测本机存在 `/Applications/Google Chrome.app` 与 `Library/Application Support/Chromium`，失败仅是该 CLI 自带的 Chromium 下载超时；随后用 `agent-browser --executable-path '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --profile Default open <url>` 成功启动。任何安装/下载只能在探测后按最小侵入原则进行，且不得删除或替换用户已有浏览器与 profile。
 
 ## 执行流程
 1. `uap-orchestrator` 按 `task_dispatch` 派发任务，写入 `.uap/state/tasks.json`；执行器 `agents.execution`（`.uap/runtime/agent-runtime/index.mjs`）读取任务的 `scope`/`constraints`/`acceptance_criteria`。

@@ -31,6 +31,11 @@
 16. 测试必须使用模拟支付渠道、模拟回调和隔离数据库。
 17. 不得使用真实支付、真实退款或真实资金账户进行测试。
 18. 任何资金差异都必须阻断相关验收。
+19. 用户明确授权的「上游监测付费探针」是窄范围例外：只能从管理端「监测」功能发起，不得扩展为充值/退款/通用接口真实资金测试。
+20. 付费监测发起前必须先证明官方价、渠道价、Uter/优特价三条价格链正确；价格门禁失败时禁止发起任何真实扣费请求。
+21. 付费监测必须遵守既有单次消耗上限：文本严格 `< $0.001`、图片严格 `< $0.01`、视频严格 `< $0.1`；不得关闭预算检查、不得把累计花费硬停到让 `full_chain` 退化为 `static`/`unverified`。
+22. 首次 Claude-Basic 付费监测只能在当前价格表中最便宜的大模型范围内选择，并通过监测任务的一次性 `models` scope 限定；历史报告中的模型名不得直接沿用。
+23. 付费监测证据必须记录监测任务 ID、一次性模型范围、冻结价格版本、真实扣费额度与上游账单成本来源；禁止回显或落盘任何凭据。
 
 ## Uter 落地细则
 - **金额精度**：`common/quota_math.go` 用 `github.com/shopspring/decimal` 提供 `QuotaFromDecimal`（decimal 先 `Round(0)` 再饱和）、`QuotaRound`（half-away-from-zero）、`QuotaFromFloat`（截断）、`WalletQuotaFromDecimalStrict`（钱包/充值走 JavaScript 安全整数域 `MaxWalletQuota = 1<<53 - 1`），单次请求饱和在 `MaxQuota = math.MaxInt32`；`AGENTS.md` Billing safety invariants 禁止 `int(float64(quota) * ratio)`、`int(math.Round(...))`、`int(decimal.IntPart())` 等裸转换，所有换算必须复用上述 helper，禁止重引入局部换算。
@@ -50,6 +55,10 @@
 - **数据迁移与退款链路**：`AGENTS.md` Database compatibility 要求 schema/迁移变更在全新库与「由最新发布版本创建的代表性库升级」两种场景测试、启动迁移至少跑两次证明幂等、验证既有数据/索引/约束/唯一性保留，并覆盖 SQLite / MySQL >= 5.7.8 / PostgreSQL >= 9.6 三方言矩阵与独立日志库；`AGENTS.md` Billing safety invariants 要求新增计费路径追踪 `validation → EstimateBilling/OtherRatios → quota conversion → pre-consume → settle/refund` 全链，`types.PriceData.AddOtherRatio` 拒绝非正、NaN、+Inf 倍率。
 - **模拟支付/隔离数据库与生产 BLOCKED**：`controller/topup_alipay_query_test.go` 的 `setupAlipayQueryEnv` / `setupCallbackSecurityDB` 用内存库并指向 `httptest.NewServer` 本地 mock 网关，`t.Cleanup` 还原 `operation_setting.AlipayGateway` 等全局量；`service/alipay_query_test.go` 同样用 `httptest.NewServer` 模拟 `alipay_trade_query_response`；`.uap/config/permission-policy.yaml` 显式 `real_payment: effect: deny`（`All payment verification must use simulation`）、`real_refund: effect: deny`、`production_read/write/deploy: effect: deny`；`.uap/config/workflow-registry.yaml` 的 `uap-financial-verification` 标注 `environment: simulated_only`。**本规范所有验证与 UAP 建设过程禁止真实支付、真实退款、真实资金账户及生产数据库写入；任何此类操作一律 BLOCKED，不得自动执行。**
 - **资金差异阻断验收**：`AlipayReconcileAmountMismatch` / `WechatReconcileAmountMismatch` / `订单金额不匹配` / `TopUpStatusPending` 保持 / `Quota` 为零等断言失败即视为资金差异；`security.financial_integrity_validator` 的检查项 `[ledger_consistency, idempotency, concurrency, recovery]` 任一 FAIL 含 `severity=BLOCKER` 即阻断；`service/price_reconciliation_test.go` 的 `TestDiscountedPriceIsProportionalToOfficialPrice` 与 `service/uterroute_pricing_expr_test.go` 的 `TestUterRouteScaledExprKeepsUnitPriceRatio` 锁定「折扣价 = 官方价 × 系数」的对账不变量，防止定价对账被伪造；历史文件中的 `TestDreamRouterDiscountPercentAndZhe` / `TestDreamRouterRowAligned` 已随渠道品牌更名移除，当前 HEAD 不存在。
+- **管理-监测付费测试唯一入口（2026-12-05 用户硬约束）**：真实付费验证只允许通过管理端 `/upstream-monitor` 的任务「立即运行监测」/「只运行选中模型」入口（后端唯一入口 `controller/upstream_monitor.go#RunUpstreamMonitorNow` → `POST /api/upstream-monitor/{taskId}/run`），严禁改用渠道测试、Playground、`/v1/chat/completions` 或任何自建 curl 计费请求。用户表述中的「管理-监测」是功能入口，不是渠道名称；不得再按渠道名/标签搜索不存在的「公里-监测」渠道。一次性 `{models:[...]}` 只限定本次运行，不写回任务配置，定时任务仍保持原模型全集。
+- **价格前置门禁**：付费测试前必须执行 `scripts/verify-price-before-paid-probe.sh`，该脚本三段覆盖 `service` 真实快照价格链与付费前维度门禁、`model` 官方价/渠道价显示契约、`controller` 官方价来源优先级与渠道价隔离；三段全绿只是通用链路通过，**不等于某一渠道已可付费**。还必须逐渠道核对 `channel_model_pricing.pricing_status`、`normalized_pricing.verification_status`、`normalized_pricing.freshness_state` 与最近 `price_update_runs.status`；任一行出现 `needs_review` / `NEEDS_REVIEW` / `STALE`，或最近价格任务为 `CHANGE_DETECTED` / `INVALIDATED` / `FAILED`，该渠道价格判定为 **未验证完成**，禁止发起真实扣费。2026-12-05 专项核对发现 Claude-Basic 8 个模型全部 `needs_review` + `NEEDS_REVIEW` + `STALE`，最近价格任务 `CHANGE_DETECTED`，因此三层价格尚未验证完成，付费测试保持 BLOCKED，不得以真实扣费来验证或掩盖错误价格。
+- **预算与成本真源**：单次上限真源为 `service/upstream_monitor_cost.go#probeCostTestPreconditions`（文本 `< $0.001`、图片 `< $0.01`、视频 `< $0.1`，strictly less）；`probeAuthorizationForTask` 在未配置任务级预算时生成受控信封，`modelAuthorizationForProbe` 禁止把累计花费硬停到破坏 `full_chain`。成本真值只取 `billing_cost_breakdowns.amount_usd`，禁止用 OpenAI `prompt_tokens × input 单价` 估成本。
+- **首次模型选择**：Claude-Basic 监测任务当前为 task 35，模型全集以 `upstream_monitor_tasks.models` ∩ `channels.models` ∩ 有效价格行为准。按官方输入/输出价排序，`claude-sonnet-5` 与 `claude-sonnet-5-5` 并列最低；首次优先 `claude-sonnet-5`，因为其缓存读维度与计费表达式一致且最近管理-监测报告为 `pass`。若价格表变化必须重新计算，不得沿用本条模型名作为永久真值。
 
 ## 执行流程
 1. `uap-security-agent`（`.uap/engines/security/index.mjs`）按 `.uap/config/workflow-registry.yaml` 的 `uap-financial-verification`（`environment: simulated_only`）发起；先由 policy-engine 按 `.uap/config/permission-policy.yaml` 校验 `real_payment` / `real_refund` / `production_write` 均为 deny，确认环境为模拟支付 + 隔离数据库，否则立即 BLOCKED。

@@ -86,6 +86,22 @@ permission_groups:
   test_deletion_to_force_pass:
     effect: deny
 
+  non_monitor_paid_probe:
+    effect: deny
+    reason: Paid billing verification must run only through the management Upstream Monitor feature
+
+  unbudgeted_paid_probe:
+    effect: deny
+    reason: Paid monitor probes must stay inside the existing per-modality single-call caps
+
+  non_cheapest_first_paid_probe:
+    effect: deny
+    reason: The first Claude-Basic paid probe must use the cheapest currently priced model
+
+  unprevalidated_price_paid_probe:
+    effect: deny
+    reason: Official, channel and Uter prices must be verified per channel before any paid probe
+
 enforcement:
   check_before_action: true
   log_denied_actions: true

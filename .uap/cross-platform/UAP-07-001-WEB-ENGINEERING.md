@@ -28,6 +28,7 @@
 10. UI 必须遵循 Uter 当前有效设计系统；唯一设计基线为 UDS 8.0.0（TOKEN-MANIFEST.json）；旧版本已删除，不得引入其它设计系统作为有效基线。
 11. 不得以视觉样式修改破坏业务交互。
 12. 必须检查不同屏幕尺寸。
+13. 使用浏览器验证管理端功能前必须先枚举本机已有浏览器、自动化 CLI 与登录 profile；CLI 缺失或附带下载失败不等于浏览器不存在，禁止据此重复下载或替换用户环境。
 
 ## Uter 落地细则
 - 设计基线唯一来源为 `docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md`（`AGENTS.md` Rule Auto-Loading 表格标注「2026-11-03 起唯一标准」）；视觉样本 `docs/design-system/SHOWCASE-8.0.0.html` 必须按 §1 typography / §2 colors / §10–§13 components / `12-RESPONSIVE-DESIGN-STANDARD.md` / `EXCEPTION-REGISTRY.json` + `35-DESIGN-GOVERNANCE-STANDARD.md` 对照；文档与实现冲突时设计值取 `web/src/design-system/tokens/` 与 `web/src/styles/theme.css`，规则边界取规范。
@@ -45,6 +46,7 @@
 - 全仓门禁入口 `./scripts/verify-all.sh [--quick]`：全量模式依次跑 Go 格式、`GOWORK=off go vet ./...`（含 relaykit / tokenkit / tokenkit/tokenkit）、`make test`、前端 typecheck / lint / lint:design:strict / copyright:check / format:check / test / build:check、`scripts/verify-docs-artifacts.sh` 与 `scripts/quality/uter-quality.sh security`；**全量模式下只要存在任一 SKIP 即 `exit 2`**（`scripts/verify-all.sh` 第 208–211 行），`--quick` 仅作非权威的开发便利，不得作为验收依据。
 - CI 对应 `.github/workflows/ci.yml` 的 `frontend` job（`Frontend typecheck, tests, lint and production build`）：`bun install --frozen-lockfile` → `typecheck` → `test` → `lint` → `design:tokens:check` → `verify:contrast` → `lint:design:strict` → `bunx playwright install chromium` → `test:visual` → `components:registry:check` → `copyright:check` → `build:check`；`format:check` 因存量基线未纳入必需步骤，不得据此宣称格式已验收。
 - 证据规范按 `AGENTS.md` Verification Evidence：任何完成报告必须写明可复制的命令原文、实际退出码与 pass/fail 计数、按路径列出的变更文件、以及明确列出的已知失败或跳过项；门禁未跑必须标注 unverified，`AGENTS.md` 明确拒绝「已检查 / tests passed / looks correct」这类断言。
+- **管理端浏览器操作的环境探测顺序（2026-12-05 教训）**：先跑 `node -e "console.log('ok')"` 与 `command -v agent-browser` 判断自动化 CLI 是否可用；再查系统浏览器 `/Applications/Google Chrome.app`、`/Applications/Chromium.app`、`/Applications/Microsoft Edge.app` 与 `mdfind` 索引；再列 CLI 能力与已有 profile（`agent-browser --help`、`agent-browser profiles`）。`agent-browser install` 下载 Chromium 超时只说明自带副本未就绪，不说明机器没有浏览器。若已有 Chrome/Chromium，使用 `--executable-path` 指向系统可执行文件；若需复用登录态，使用 `--profile Default` 或 `--auto-connect`/`--cdp`，但被重定向到 sign-in 时必须如实记录「未复用登录态」，不得把登录页当成目标功能验收页。管理端付费/配置类操作完成后必须 `agent-browser close`，不得留下僵尸 daemon。
 
 ## 执行流程
 1. `uap-orchestrator`（`.uap/runtime/agent-runtime/index.mjs`，权限 `project_read/task_create/task_dispatch/evidence_write`）按 `specification-registry.yaml` 解析 `UAP-07-001` 的依赖 `UAP-01-001`，校验依赖已满足后创建结构化任务（含 `task_id`、`specification_ids`、`scope`、`constraints`、`acceptance_criteria`）。
