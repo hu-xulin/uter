@@ -268,7 +268,7 @@ func TestSuccessfulPresetRefreshReplacesPriceAndFreshness(t *testing.T) {
 	const preset = officialRatioPresetID
 	oldTime := time.Now().Add(-2 * presetRatioCacheTTL)
 	setPresetRatioCacheEntry(t, preset, &presetRatioCacheEntry{
-		data: map[string]map[string]float64{"claude-basic": {"model_ratio": 1.5}},
+		data:      map[string]map[string]float64{"claude-basic": {"model_ratio": 1.5}},
 		fetchedAt: oldTime,
 	})
 
