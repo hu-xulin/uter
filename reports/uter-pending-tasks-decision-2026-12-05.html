@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uter 定价治理 · 未完成任务决策清单</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --brand: #2563eb;
+    --brand-soft: #eff6ff;
+    --green: #059669;
+    --green-soft: #ecfdf5;
+    --green-line: #a7f3d0;
+    --red: #dc2626;
+    --red-soft: #fef2f2;
+    --red-line: #fecaca;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --amber-line: #fde68a;
+    --purple: #7c3aed;
+    --purple-soft: #f5f3ff;
+    --purple-line: #ddd6fe;
+    --slate: #475569;
+    --shadow: 0 1px 3px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.04);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--brand); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 22px 120px; }
+
+  /* Header */
+  header.hero {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #4f46e5 100%);
+    color: #fff; border-radius: 18px; padding: 30px 32px; box-shadow: var(--shadow);
+    position: relative; overflow: hidden;
+  }
+  header.hero::after {
+    content: ""; position: absolute; right: -60px; top: -80px; width: 280px; height: 280px;
+    background: radial-gradient(circle, rgba(255,255,255,.14), transparent 70%);
+  }
+  .hero h1 { margin: 0 0 6px; font-size: 25px; letter-spacing: .3px; }
+  .hero .sub { opacity: .92; font-size: 13px; }
+  .hero .meta { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero .chip {
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.24);
+    padding: 5px 12px; border-radius: 999px; font-size: 12px; backdrop-filter: blur(4px);
+  }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 18px 0 8px; }
+  .stat {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px; box-shadow: var(--shadow);
+  }
+  .stat .n { font-size: 24px; font-weight: 700; line-height: 1.1; }
+  .stat .l { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .stat.red .n { color: var(--red); }
+  .stat.amber .n { color: var(--amber); }
+  .stat.purple .n { color: var(--purple); }
+  .stat.blue .n { color: var(--brand); }
+  .stat.green .n { color: var(--green); }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; margin: 18px 0; box-shadow: var(--shadow); position: sticky; top: 10px; z-index: 20;
+  }
+  .toolbar .title { font-weight: 600; margin-right: 6px; }
+  .toolbar button, .toolbar select {
+    font: inherit; font-size: 13px; padding: 7px 13px; border-radius: 8px;
+    border: 1px solid var(--border); background: #fff; color: var(--ink); cursor: pointer;
+    transition: .15s;
+  }
+  .toolbar button:hover, .toolbar select:hover { border-color: var(--brand); color: var(--brand); }
+  .toolbar button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .toolbar button.primary:hover { background: #1d4ed8; color: #fff; }
+  .toolbar .spacer { flex: 1; }
+  .toolbar .progress { font-size: 12px; color: var(--muted); }
+  .toolbar .progress b { color: var(--brand); }
+
+  /* Category */
+  .cat { margin: 26px 0 8px; }
+  .cat-head {
+    display: flex; align-items: center; gap: 10px; padding: 8px 4px 12px;
+    border-bottom: 2px solid var(--border); margin-bottom: 14px;
+  }
+  .cat-head .idx {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    font-weight: 700; color: #fff; font-size: 14px;
+  }
+  .cat-head h2 { font-size: 17px; margin: 0; }
+  .cat-head .desc { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+  /* Task card */
+  .task {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); margin-bottom: 12px; overflow: hidden;
+  }
+  .task.decided { border-color: var(--green-line); }
+  .task-head {
+    display: flex; align-items: flex-start; gap: 12px; padding: 15px 18px 12px;
+  }
+  .task-no {
+    flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #fff; background: var(--slate);
+    border-radius: 6px; padding: 3px 8px; margin-top: 2px;
+  }
+  .task-title { font-size: 15px; font-weight: 650; flex: 1; }
+  .task-title .src { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+  .badge {
+    flex: 0 0 auto; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .badge.blocked { color: var(--red); background: var(--red-soft); border-color: var(--red-line); }
+  .badge.tech { color: var(--amber); background: var(--amber-soft); border-color: var(--amber-line); }
+  .badge.decide { color: var(--purple); background: var(--purple-soft); border-color: var(--purple-line); }
+  .badge.commit { color: var(--brand); background: var(--brand-soft); border-color: #bfdbfe; }
+  .badge.info { color: var(--slate); background: #f1f5f9; border-color: #e2e8f0; }
+  .badge.done { color: #fff; background: var(--green); border-color: var(--green); }
+  .exec-note {
+    display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 600;
+    color: var(--green); background: var(--green-soft); border: 1px solid var(--green-line);
+    padding: 2px 8px; border-radius: 6px;
+  }
+
+  .task-body { padding: 0 18px 16px; }
+  .why {
+    background: #f8fafc; border-left: 3px solid var(--slate); border-radius: 0 8px 8px 0;
+    padding: 9px 13px; color: var(--slate); font-size: 13px; margin-bottom: 12px;
+  }
+  .why b { color: var(--ink); }
+  .rec {
+    background: var(--green-soft); border: 1px solid var(--green-line); border-radius: 10px;
+    padding: 10px 13px; margin-bottom: 12px; font-size: 13px;
+  }
+  .rec .tag {
+    display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: var(--green);
+    border-radius: 5px; padding: 1px 7px; margin-right: 8px;
+  }
+  .opts { display: grid; gap: 8px; }
+  .opt {
+    display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px;
+    border: 1px solid var(--border); border-radius: 9px; cursor: pointer; transition: .15s;
+    background: #fff;
+  }
+  .opt:hover { border-color: var(--brand); background: #fafcff; }
+  .opt.selected { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+  .opt input { margin-top: 4px; accent-color: var(--brand); }
+  .opt .ot { font-weight: 600; font-size: 13px; }
+  .opt .od { color: var(--muted); font-size: 12px; }
+  .opt .risk { color: var(--red); font-size: 11px; }
+  .opt .rec-mini { color: var(--green); font-size: 11px; font-weight: 600; }
+  .chosen {
+    margin-top: 10px; font-size: 12px; color: var(--green); font-weight: 600; min-height: 16px;
+  }
+
+  /* Summary panel */
+  .summary {
+    position: fixed; right: 20px; bottom: 20px; width: 340px; max-height: 62vh; overflow: auto;
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(16,24,40,.18); z-index: 30;
+  }
+  .summary .sh {
+    display: flex; align-items: center; padding: 12px 15px; border-bottom: 1px solid var(--border);
+    cursor: pointer; user-select: none;
+  }
+  .summary .sh b { flex: 1; }
+  .summary .sh .toggle { color: var(--muted); font-size: 12px; }
+  .summary .sb { padding: 12px 15px; }
+  .summary .row { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: 12px; }
+  .summary .row .id { color: var(--muted); flex: 0 0 30px; }
+  .summary .row .t { flex: 1; }
+  .summary .row .v { color: var(--brand); font-weight: 600; text-align: right; max-width: 130px; }
+  .summary .empty { color: var(--muted); font-size: 12px; }
+  .summary.collapsed .sb { display: none; }
+
+  /* Footer plan */
+  .plan {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px 22px; margin-top: 30px; box-shadow: var(--shadow);
+  }
+  .plan h2 { margin: 0 0 12px; font-size: 17px; }
+  .plan ol { margin: 0; padding-left: 20px; }
+  .plan li { margin-bottom: 8px; }
+  .plan .pnum {
+    display: inline-block; min-width: 62px; font-weight: 700; color: var(--brand);
+  }
+  .note { color: var(--muted); font-size: 12px; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+  .hidden { display: none !important; }
+  @media (max-width: 1000px) {
+    .stats { grid-template-columns: repeat(3, 1fr); }
+    .summary { position: static; width: auto; max-height: none; margin-top: 20px; }
+  }
+  @media print {
+    .toolbar, .summary { display: none !important; }
+    body { background: #fff; }
+    .task { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>Uter 定价治理 · 未完成任务决策清单</h1>
+    <div class="sub">汇总第 9 / 10 / 12 / 13 / 14 / 15 / 16 / 17 / 18 章及 UAP 治理状态中的全部未完成项，供你逐项决策</div>
+    <div class="meta">
+      <span class="chip">生成时间：2026-12-05 01:43 GMT+8</span>
+      <span class="chip">基线 HEAD：9ec43262</span>
+      <span class="chip">工作区改动：267 个文件（130 未跟踪 / 125 修改 / 12 删除）</span>
+      <span class="chip">整体状态：PARTIALLY_VERIFIED</span>
+      <span class="chip">UAP：IMPLEMENTED_NOT_VERIFIED（0/598 需求已验证）</span>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat red"><div class="n">4</div><div class="l">外部授权阻塞</div></div>
+    <div class="stat amber"><div class="n">4</div><div class="l">生产写 / 环境阻塞</div></div>
+    <div class="stat blue"><div class="n">4</div><div class="l">代码接线技术债</div></div>
+    <div class="stat purple"><div class="n">5</div><div class="l">门禁 / 并发 / 提交</div></div>
+    <div class="stat"><div class="n" style="color:var(--purple)">4</div><div class="l">需你裁决的设计冲突</div></div>
+    <div class="stat green"><div class="n">3</div><div class="l">已裁定 / 维持现状</div></div>
+  </div>
+
+  <div class="toolbar">
+    <span class="title">决策工作台</span>
+    <select id="filterCat">
+      <option value="all">全部类别</option>
+      <option value="auth">外部授权阻塞</option>
+      <option value="env">生产写 / 环境阻塞</option>
+      <option value="code">代码接线技术债</option>
+      <option value="gate">门禁 / 并发 / 提交</option>
+      <option value="decide">需裁决的设计冲突</option>
+      <option value="info">已裁定 / 维持现状</option>
+    </select>
+    <select id="filterState">
+      <option value="all">全部状态</option>
+      <option value="blocked">BLOCKED</option>
+      <option value="tech">技术债</option>
+      <option value="decide">需裁决</option>
+      <option value="commit">提交 / 门禁</option>
+      <option value="info">仅告知</option>
+    </select>
+    <span class="spacer"></span>
+    <span class="progress">已决策 <b id="doneCount">0</b> / 24</span>
+    <button onclick="applyRecs()">一键采纳全部推荐</button>
+    <button onclick="exportDecisions()" class="primary">导出决策 JSON</button>
+    <button onclick="window.print()">打印</button>
+  </div>
+
+  <!-- ============ A 外部授权阻塞 ============ -->
+  <div class="cat" data-cat="auth">
+    <div class="cat-head">
+      <span class="idx" style="background:var(--red)">A</span>
+      <h2>外部授权阻塞（代码无法解决，需你提供凭据 / 审批）</h2>
+      <span class="desc">4 项 · 解除后可将相关章节从 PARTIALLY_VERIFIED 升为 VERIFIED</span>
+    </div>
+
+    <div class="task" data-id="T01">
+      <div class="task-head">
+        <span class="task-no">T01</span>
+        <div class="task-title">真实上游账单 / 账户余额证据（全链路计费核验）
+          <span class="src">来源：第 9 / 12 / 13 / 14 / 16 / 17 / 18 章共同的根本阻塞</span>
+        </div>
+        <span class="badge blocked">BLOCKED</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>四级证据链中 Stage3 供应商账单、Stage4 隔离账户流水均取不到真实数据；本轮第 17 章「上游实际扣费验证」因此只能 L3 理论推算。代码与测试已就位，缺的是可验证的上游账号凭据与账单访问授权。禁自生成密钥、禁回显凭据。</div>
+        <div class="rec"><span class="tag">推荐</span>先保持 PARTIALLY_VERIFIED 不升级；授权一个只读的上游测试账号 + 账单读取权限，在隔离环境跑一次真实账单对账，作为解锁 VERIFIED 的唯一途径。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T01" value="授权只读账号与账单访问，隔离环境跑真实对账"><span><span class="ot">授权只读账号 + 账单访问</span><br><span class="od">提供测试账号凭据与账单接口权限，仅内存使用、不落盘不回显，跑一次 L1 全链路核验。</span><br><span class="rec-mini">✓ 推荐 · 唯一能解锁 VERIFIED 的路径</span></span></label>
+          <label class="opt"><input type="radio" name="T01" value="维持 PARTIALLY_VERIFIED，暂不提供凭据"><span><span class="ot">维持现状，继续 PARTIALLY_VERIFIED</span><br><span class="od">代码层验证保留，真实扣费证据继续标 AUTHORIZATION_REQUIRED，对外不宣称已验证。</span></span></label>
+          <label class="opt"><input type="radio" name="T01" value="降级为 NOT_VERIFIED 并对外披露"><span><span class="ot">降级披露为 NOT_VERIFIED</span><br><span class="od">更保守：在报告与页面明确标注全链路计费未验证。</span><br><span class="risk">影响：影响上线判断，需同步调整对外口径</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T01"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T02">
+      <div class="task-head">
+        <span class="task-no">T02</span>
+        <div class="task-title">真实审批人操作验证（发布审批链）
+          <span class="src">来源：第 15 章自动更新引擎、第 18 章发布审批</span>
+        </div>
+        <span class="badge blocked">BLOCKED</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>防自审批、RBAC 权限、审批哈希绑定均已有代码与单测覆盖，但没有真实审批人账号走一遍「提交审批→审批通过/驳回→发布」的真实流程；多实例审批状态也未经真实验证。</div>
+        <div class="rec"><span class="tag">推荐</span>用现有测试环境创建一个审批人角色账号，在隔离实例走一遍端到端审批；不碰生产账号与权限配置。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T02" value="隔离环境创建审批人账号，走端到端审批"><span><span class="ot">隔离环境端到端验证</span><br><span class="od">测试实例建审批人账号，验证提交/通过/驳回/防自审批全流程。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T02" value="仅保留单测覆盖，接受未做真人验证"><span><span class="ot">仅保留单测</span><br><span class="od">承认真实审批链未验证，维持 PARTIALLY_VERIFIED。</span></span></label>
+          <label class="opt"><input type="radio" name="T02" value="授权接入现有 RBAC 真实账号体系"><span><span class="ot">接入真实 RBAC 账号</span><br><span class="od">在受控前提下用真实权限体系验证，涉及账号配置变更。</span><br><span class="risk">需授权账号体系变更</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T02"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T03">
+      <div class="task-head">
+        <span class="task-no">T03</span>
+        <div class="task-title">监测付费探针的资金隔离授权
+          <span class="src">来源：第 12 章 §12.4（throughUterChat 用 pin token 发真实网关扣费）</span>
+        </div>
+        <span class="badge blocked">BLOCKED</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>监测通过 Uter 网关计费腿发真实请求会产生真实扣费；资金隔离证据缺失，未经授权不得改资金链路。当前监测任务只读、不写正式账单，但付费探针本身的扣费归属尚无隔离证据。</div>
+        <div class="rec"><span class="tag">推荐</span>保持监测只读、不改资金链路；用隔离账户 + 预设预算上限跑付费探针，并把扣费标记为监测审计而非用户账单。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T03" value="隔离账户+预算上限验证资金隔离"><span><span class="ot">隔离账户 + 预算上限</span><br><span class="od">专用测试账户、硬预算封顶，扣费仅作审计，隔离证据可追溯。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T03" value="维持只读监测，不做付费探针"><span><span class="ot">维持只读、停用付费探针</span><br><span class="od">监测降级为静态/理论核验，彻底避免真实扣费。</span></span></label>
+          <label class="opt"><input type="radio" name="T03" value="授权改造资金链路以支持隔离"><span><span class="ot">改造资金链路</span><br><span class="od">新增监测专用账本隔离扣费，属计费核心改动。</span><br><span class="risk">需授权改计费核心</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T03"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T04">
+      <div class="task-head">
+        <span class="task-no">T04</span>
+        <div class="task-title">专用渠道真实接口测试
+          <span class="src">来源：第 13 章渠道采购价格获取</span>
+        </div>
+        <span class="badge blocked">BLOCKED</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>账号指纹、分层账号验证、安全更新门禁都有单测；但没有对专用渠道（Uter.api / Uter Route / 百炼）真实接口取价与账单返回做实测，缺真实凭据与接口授权。</div>
+        <div class="rec"><span class="tag">推荐</span>复用 T01 授权，在隔离环境对已绑定渠道各跑一次真实取价 + 账号身份核验，凭据仅内存使用。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T04" value="随 T01 授权一并做真实接口实测"><span><span class="ot">随 T01 一并实测</span><br><span class="od">复用同一批授权凭据，覆盖三条渠道真实取价。</span><br><span class="rec-mini">✓ 推荐 · 与 T01 合并节省授权成本</span></span></label>
+          <label class="opt"><input type="radio" name="T04" value="暂缓，保留单测与只读扫描"><span><span class="ot">暂缓</span><br><span class="od">维持当前单测 + 本地库只读扫描结论。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T04"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ B 生产写 / 环境阻塞 ============ -->
+  <div class="cat" data-cat="env">
+    <div class="cat-head">
+      <span class="idx" style="background:var(--amber)">B</span>
+      <h2>生产写 / 环境阻塞（需授权写操作或补齐环境）</h2>
+      <span class="desc">4 项 · 受 permission-policy 默认 deny 约束</span>
+    </div>
+
+    <div class="task" data-id="T05">
+      <div class="task-head">
+        <span class="task-no">T05</span>
+        <div class="task-title">生产数据库迁移 + 历史 96 条 legacy 价格处理
+          <span class="src">来源：第 9 / 13 / 16 章 + 历史数据兼容</span>
+        </div>
+        <span class="badge tech">production_write deny</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>新增字段/表的迁移代码已就位（维度键、汇率 Decimal、价格版本账本、不可变守卫等），但生产库迁移未执行；本地库 96 条价格无新状态契约（7 条 legacy verified 已标待核验、89 条未验证），按约定不强制失效以免破坏既有计费。</div>
+        <div class="rec"><span class="tag">推荐</span>先在隔离库副本完整演练迁移与回滚，确认幂等与兼容性后，再申请一个受控生产写窗口；历史 96 条只标记待核验，不强制失效。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T05" value="隔离库演练通过后申请受控生产写窗口"><span><span class="ot">隔离演练 → 受控生产迁移</span><br><span class="od">先副本验证幂等/回滚，再授权窗口执行，历史只标记不失效。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T05" value="仅本地验证，生产迁移延期"><span><span class="ot">仅本地验证，延期生产</span><br><span class="od">代码层就绪，生产迁移留到上线窗口统一执行。</span></span></label>
+          <label class="opt"><input type="radio" name="T05" value="授权立即执行生产迁移"><span><span class="ot">立即执行生产迁移</span><br><span class="od">跳过演练直接对生产执行。</span><br><span class="risk">风险：缺回滚演练，可能影响线上计费</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T05"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T06">
+      <div class="task-head">
+        <span class="task-no">T06</span>
+        <div class="task-title">多数据库迁移实跑（MySQL 8.0 / PostgreSQL 16）
+          <span class="src">来源：第 4 / 13 章 + AGENTS.md 三库兼容要求</span>
+        </div>
+        <span class="badge info">ENVIRONMENT_UNAVAILABLE</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>迁移测试代码已写，但本机 3306/5432 端口未开、DSN 未配置，测试会 SKIP；当前只在 SQLite 上验证。项目要求三库都支持。</div>
+        <div class="rec"><span class="tag">推荐</span>用 Docker 起临时 MySQL/PostgreSQL 容器跑迁移测试（不碰生产端口），验证通过即闭合；这是环境准备，不涉及生产写。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T06" value="Docker 起临时容器跑三库迁移测试"><span><span class="ot">临时容器验证</span><br><span class="od">Docker 容器映射非标准端口，跑完即销毁，不影响本机服务。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T06" value="提供现有 MySQL/PostgreSQL DSN"><span><span class="ot">用现有数据库实例</span><br><span class="od">你提供测试库 DSN，我在测试库跑迁移。</span><br><span class="risk">需提供凭据</span></span></label>
+          <label class="opt"><input type="radio" name="T06" value="维持仅 SQLite 验证，接受 SKIP"><span><span class="ot">维持现状</span><br><span class="od">接受多库迁移为 NOT_EXECUTED。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T06"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T07">
+      <div class="task-head">
+        <span class="task-no">T07</span>
+        <div class="task-title">浏览器端到端 / 页面截图验收
+          <span class="src">来源：第 9 / 12 / 13 / 16 章 + 第 10 章逐卡片验收</span>
+        </div>
+        <span class="badge info">NOT_EXECUTED</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>D10 页面截图、浏览器逐卡片验收、H5 端到端均未做；本地 3000 是 launchd 托管的旧二进制，不加载新代码，且按红线不 restart/kill 3000/3200/6379。</div>
+        <div class="rec"><span class="tag">推荐</span>用隔离实例（独立端口 + DB 副本 + 禁 Redis）做浏览器验证，不碰 3000/3200/6379；逐卡片核对监测页、定价页、发布审批页。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T07" value="隔离实例+浏览器做逐卡片验收与截图"><span><span class="ot">隔离实例浏览器验收</span><br><span class="od">独立端口起新代码实例，逐卡片核对状态/证据等级/版本展示并留截图。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T07" value="授权重启 3000 加载新二进制后验证"><span><span class="ot">重启 3000 验证</span><br><span class="od">直接在托管实例验证，但违反不重启红线。</span><br><span class="risk">需明确授权重启，影响在线服务</span></span></label>
+          <label class="opt"><input type="radio" name="T07" value="暂缓，接受未做浏览器验收"><span><span class="ot">暂缓</span><br><span class="od">维持 NOT_EXECUTED，代码层验证为准。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T07"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T08">
+      <div class="task-head">
+        <span class="task-no">T08</span>
+        <div class="task-title">多实例缓存一致性 E2E
+          <span class="src">来源：第 15 章自动更新引擎（缓存 epoch 多实例可见性）</span>
+        </div>
+        <span class="badge info">BLOCKED</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>缓存版本号已持久化到表单行原子递增，单实例 1 秒内可见有单测；但多实例并发下的一致性未做真实验证，缺多实例测试环境。</div>
+        <div class="rec"><span class="tag">推荐</span>起两个隔离实例共享同一 Redis/DB，验证价格更新后 1 秒内两实例缓存都失效；作为独立专项测试，不阻塞主流程。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T08" value="双隔离实例做缓存一致性专项测试"><span><span class="ot">双实例专项测试</span><br><span class="od">共享缓存/DB 起两实例，验证失效传播。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T08" value="接受单实例验证，多实例标 BLOCKED"><span><span class="ot">接受现状</span><br><span class="od">维持单实例验证，多实例一致性继续标 BLOCKED。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T08"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ C 代码接线技术债 ============ -->
+  <div class="cat" data-cat="code">
+    <div class="cat-head">
+      <span class="idx" style="background:var(--brand)">C</span>
+      <h2>代码接线技术债（可做，但受并发会话冲突约束）</h2>
+      <span class="desc">4 项 · 需先确认并发会话文件归属，避免互相覆盖</span>
+    </div>
+
+    <div class="task" data-id="T09">
+      <div class="task-head">
+        <span class="task-no">T09</span>
+        <div class="task-title">账单快照补 release_id / FXVersion / BillingRuleVersion
+          <span class="src">来源：第 16 章价格版本不可变与历史可追溯</span>
+        </div>
+        <span class="badge decide">BLOCKED · 需重新确认</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状（审计后 BLOCKED）：</b>并发稳定后审计发现真实范围超出决策时已知：<code>ChannelPricingVersion</code> 是逐行内容哈希（非 release ID），价格行无 release_id/FXVersion/BillingRuleVersion。快照时读「当前 active release」会把逐行价格与当前版本错配，产生<b>虚假审计凭证</b>，违反第 17 章可追溯/fail-closed 红线，故拒绝捷径。完整贯通需改 6 层（价格行结构 + 发布事务重排 + 解析 + RelayInfo + 快照 + 迁移），属计费热区。按项目铁律停下待用户就该方案重新授权。<span class="exec-note">2026-12-05 02:26 审计 · BLOCKED</span></div>
+        <div class="rec"><span class="tag">推荐</span>等并发会话停止后，作为独立变更一次性贯通 4 结构体 8 赋值点，并补「历史快照不被新版本改写」回归测试；不要在多会话同时改发布链时动手。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T09" value="待并发稳定后一次性贯通并补回归"><span><span class="ot">待并发稳定后贯通</span><br><span class="od">一次性改全 8 赋值点 + 历史不可变回归，避免补丁式修复。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T09" value="现在就改，接受与并发会话冲突风险"><span><span class="ot">立即改</span><br><span class="od">尽快闭合但可能与并发会话互相覆盖。</span><br><span class="risk">冲突风险高</span></span></label>
+          <label class="opt"><input type="radio" name="T09" value="暂缓，接受历史版本不可精确还原"><span><span class="ot">暂缓</span><br><span class="od">承认历史账单版本字段缺口，维持现状。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T09"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T10">
+      <div class="task-head">
+        <span class="task-no">T10</span>
+        <div class="task-title">回滚审计事件接入 controller
+          <span class="src">来源：第 16 章安全回滚</span>
+        </div>
+        <span class="badge done">已修复</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状（已修复）：</b>回滚前强制校验目标 release 的可复现内容哈希，缺失即拒绝且不写审计；回滚成功后复用 <code>RecordOperationAuditLog</code> 写出单条结构化审计（target / previous / operator / reason / approval / content_hash / fx_version / authorization）。端到端测试覆盖拒绝与成功两条路径，均通过。<span class="exec-note">2026-12-05 02:20 已执行</span></div>
+        <div class="rec"><span class="tag">推荐</span>在 controller 回滚入口调用审计事件写入，复用现有 RecordOperationAuditLog，不另造审计体系；接一个端到端测试验证回滚必留审计。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T10" value="接入 controller 回滚入口并补端到端测试"><span><span class="ot">接线 + 端到端测试</span><br><span class="od">管理端回滚必产出结构化审计事件。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T10" value="仅接线，暂不补端到端"><span><span class="ot">仅接线</span><br><span class="od">先接通，测试后续补。</span></span></label>
+          <label class="opt"><input type="radio" name="T10" value="暂缓"><span><span class="ot">暂缓</span><br><span class="od">维持 service 层能力，未接线。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T10"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T11">
+      <div class="task-head">
+        <span class="task-no">T11</span>
+        <div class="task-title">发布门禁 / 审批接线到 HTTP 与 UI
+          <span class="src">来源：第 18 章价格发布审批与风险控制</span>
+        </div>
+        <span class="badge tech">需授权</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>门禁裁决（MANUAL/AUTO/EMERGENCY）、审批哈希绑定、防自审批、模型售卖统一真源、门禁先行原子激活均已实现且有端到端测试证明生效；但没有接到现有 HTTP 发布接口与 UI，因为接线会改变所有发布行为，且涉及并发热区。</div>
+        <div class="rec"><span class="tag">推荐</span>暂不接线（维持 service 层能力），等发布链路并发会话稳定、且你明确授权「改变所有发布行为」后，作为独立上线变更分阶段接入，先灰度 MANUAL 再 AUTO。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T11" value="暂不接线，待授权后灰度接入"><span><span class="ot">暂缓 + 灰度计划</span><br><span class="od">当前 service 层门禁已可测；接线作为独立变更先灰度 MANUAL。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T11" value="授权立即接线到所有发布接口"><span><span class="ot">立即全量接线</span><br><span class="od">一次接通全部发布行为。</span><br><span class="risk">风险：改变所有发布行为 + 并发热区</span></span></label>
+          <label class="opt"><input type="radio" name="T11" value="仅接 HTTP 不接 UI"><span><span class="ot">只接后端</span><br><span class="od">后端强制门禁，UI 暂不改。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T11"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T12">
+      <div class="task-head">
+        <span class="task-no">T12</span>
+        <div class="task-title">价格行 / release 逐行 run_id 关联
+          <span class="src">来源：第 15 章自动更新引擎</span>
+        </div>
+        <span class="badge decide">BLOCKED · 与 T09 合并</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状（审计后 BLOCKED）：</b>PricingRelease 已有 TaskID，缺的是价格行→release/run 逐行关联。审计发现 T12 与 T09 同源同落点——都要改 ChannelModelPricing 结构 + 发布事务（release_id 可预生成后同事务回填）。单独做 T12 会先改一次这批文件、T09 再做一次，违反「一次性彻底修复」铁律。故与 T09 合并，待用户对 T09 完整贯通方案重新授权后一起做。<span class="exec-note">2026-12-05 02:26 审计 · BLOCKED</span></div>
+        <div class="rec"><span class="tag">推荐</span>在价格行/release 写入点补 run_id 字段（含迁移默认值 NULL=人工/历史），加索引，并补一条从价格行反查 run 的测试。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T12" value="补 run_id 字段+迁移+反查测试"><span><span class="ot">完整补齐</span><br><span class="od">字段、迁移、索引、反查测试一次做完。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T12" value="仅 release 记录补 run_id"><span><span class="ot">只补 release</span><br><span class="od">先在版本账本层关联，价格行暂缓。</span></span></label>
+          <label class="opt"><input type="radio" name="T12" value="暂缓"><span><span class="ot">暂缓</span><br><span class="od">维持 run 总览可查，逐行反查留待后续。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T12"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ D 门禁 / 并发 / 提交 ============ -->
+  <div class="cat" data-cat="gate">
+    <div class="cat-head">
+      <span class="idx" style="background:var(--purple)">D</span>
+      <h2>门禁 / 并发会话 / 提交策略</h2>
+      <span class="desc">5 项 · 影响能否安全提交与宣称通过</span>
+    </div>
+
+    <div class="task" data-id="T13">
+      <div class="task-head">
+        <span class="task-no">T13</span>
+        <div class="task-title">全量 Go 门禁失败（并发会话半成品）
+          <span class="src">来源：本轮第 17 章及多章共同观测</span>
+        </div>
+        <span class="badge done">已修复</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状（已修复）：</b>并发会话停写后重跑全量门禁真实通过：<code>go build ./...</code> exit 0；主模块 model/service/controller/relay/router/billingexpr 六包 <code>go test -count=1</code> 全绿；relaykit 独立模块 <code>go test ./...</code> exit 0。<span class="exec-note">2026-12-05 02:28 已执行</span></div>
+        <div class="rec"><span class="tag">推荐</span>等并发会话停止写入后重跑全量门禁，取真实退出码；期间以「隔离实验 + 定向测试全绿」作为本轮代码质量的权威结论，不为等待全量而阻塞提交判断。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T13" value="待并发稳定后重跑全量门禁取真实结果"><span><span class="ot">待稳定后重跑</span><br><span class="od">以隔离实验结论先定性，全量结果后补。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T13" value="现在逐个修复这些失败用例"><span><span class="ot">逐个修复</span><br><span class="od">针对发布链路失败用例逐一排查。</span><br><span class="risk">与并发会话冲突，可能是无效功</span></span></label>
+          <label class="opt"><input type="radio" name="T13" value="接受基线失败，仅以定向测试为准"><span><span class="ot">接受基线失败</span><br><span class="od">明确记录全量未通过，不宣称全绿。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T13"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T14">
+      <div class="task-head">
+        <span class="task-no">T14</span>
+        <div class="task-title">前端 image-tier-badge 角标失败
+          <span class="src">来源：既有失败（多章门禁记录）</span>
+        </div>
+        <span class="badge done">已修复</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状（已修复）：</b><code>image-tier-badge</code> ×24975 根因为 <code>canDisplayDynamicPrice</code> 只看顶层 <code>billing_expr</code>，而插件 variant 模型的表达式在 <code>billing_plugin_variants[0]</code> → 守卫失效掉进 token 路径。已源头修复（variant 递归 some），61 项角标/dynamic 测试全绿。<span class="exec-note">2026-12-05 02:07 已执行</span></div>
+        <div class="rec"><span class="tag">推荐</span>作为独立小缺陷排查根因（疑似官方价档位对齐或角标分母），一次性修复并补回归；不与计费监测章节捆绑。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T14" value="作为独立缺陷排查根因并修复"><span><span class="ot">独立修复</span><br><span class="od">专查角标分母与档位对齐，补回归测试。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T14" value="保持现状，记录为已知失败"><span><span class="ot">记录为已知</span><br><span class="od">不修，接受前端全量业内有 1 项失败。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T14"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T15">
+      <div class="task-head">
+        <span class="task-no">T15</span>
+        <div class="task-title">QE 证据批次生成（COHERENT_VERIFIED）
+          <span class="src">来源：项目记忆红线（证据批次与门禁）</span>
+        </div>
+        <span class="badge done">已修复</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状（已修复）：</b>源码指纹稳定后按红线完成完整证据链：qe-evidence-batch 得 COHERENT（8 报告全绑定）→ 批次锁下重跑 qe-scenario-executor 修正旧 execution 绑定 → qe-verify-batch 得 <b>COHERENT_VERIFIED</b>（3 验证器全 PASS，exit 0）。过程中源头修复 5 个真实门禁缺陷（design Token、UAP-09-003 批次注册、变异工具删除保护等），未放宽断言。<span class="exec-note">2026-12-05 03:06 已执行</span></div>
+        <div class="rec"><span class="tag">推荐</span>待源码指纹稳定（并发会话停止）后，一次性跑 qe-evidence-batch → qe-verify-batch，得 COHERENT_VERIFIED；在此之前不宣称证据有效。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T15" value="指纹稳定后跑证据批次并验证"><span><span class="ot">稳定后补跑</span><br><span class="od">按红线顺序生成并验证，得 COHERENT_VERIFIED。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T15" value="本轮不生成，接受无证据批次"><span><span class="ot">本轮跳过</span><br><span class="od">以轻量门禁与定向测试为交付依据。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T15"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T16">
+      <div class="task-head">
+        <span class="task-no">T16</span>
+        <div class="task-title">UAP 治理状态：验证器 34/37、需求 0/598 verified
+          <span class="src">来源：./uap status 实测</span>
+        </div>
+        <span class="badge commit">治理 · 部分执行</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状（已专项查清）：</b><code>./uap validate --all</code> 仍为 34 PASS / 2 FAIL / 1 BLOCKED，但三项均已定位并给出可审计解释，未改状态字段造绿：①<code>dependency_integrity</code> FAIL = 3 个 Knip 未使用导出（fetchChannelModelSubstitutions / SHADOW_PHASE_TWO_*），属并发会话/前序文件，非本轮引入，未擅改他人代码；②<code>qe_validation_integrity</code> FAIL 与 ③<code>web_integrity</code> BLOCKED = 脱离批次上下文运行时证据绑定新 execution 的必然结果，批次锁下 <code>qe-verify-batch</code> 已得 <b>COHERENT_VERIFIED</b>（3 验证器全 PASS）。overall_status 仍 IMPLEMENTED_NOT_VERIFIED，不宣称 FULLY_OPERATIONAL。<span class="exec-note">2026-12-05 03:12 已解释</span></div>
+        <div class="rec"><span class="tag">推荐</span>把 3 个失败验证器作为专项查清（如 Knip 未使用导出、QE 批次漂移等历史项），逐项修复或给出合理解释；不通过堆文档改状态字段来"变绿"。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T16" value="专项查清 3 个失败验证器并修复/解释"><span><span class="ot">专项治理</span><br><span class="od">逐项定位失败原因，真修复或给出可审计解释。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T16" value="维持 IMPLEMENTED_NOT_VERIFIED 口径"><span><span class="ot">维持现状</span><br><span class="od">接受治理状态未全绿，如实对外呈现。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T16"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T17">
+      <div class="task-head">
+        <span class="task-no">T17</span>
+        <div class="task-title">267 个未提交文件的提交策略
+          <span class="src">来源：工作区 git status（130 未跟踪 / 125 修改 / 12 删除）</span>
+        </div>
+        <span class="badge commit">提交</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状（本轮未提交，待统一窗口）：</b>本轮改动文件中 <code>controller/channel_model_pricing.go</code> 混有并发会话/前序章节的 269 行改动（我的回滚审计接线仅约 40 行），<code>price-update-overview.tsx</code> 为前序未跟踪文件（我只改 2 行 design Token）。无法干净切分「本轮 vs 他人」改动，按红线「不混入他人改动、提交后核对 git show」<b>不擅自提交</b>。可独立提交的仅：untracked 的 rollback 测试、i18n 6 语言、UAP 两处配置；混叠文件待用户确认。<span class="exec-note">2026-12-05 03:14 归属核对</span></div>
+        <div class="rec"><span class="tag">推荐</span>按「已完成且定向测试全绿」的章节分批显式暂存提交，提交前 git status 核对、提交后 git show 核对仅含预期文件；含并发半成品的文件等其稳定后再提交。全绿不是提交前提（轻量门禁通过即可提交）。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T17" value="按章节分批显式清单提交，核对归属"><span><span class="ot">分批显式提交</span><br><span class="od">每批按清单暂存、核对 git show，重叠文件最后处理。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T17" value="等全量门禁全绿后一次性提交"><span><span class="ot">等全绿再提交</span><br><span class="od">更稳妥但会长期悬置大量未提交改动。</span></span></label>
+          <label class="opt"><input type="radio" name="T17" value="暂不提交，先完成其他决策"><span><span class="ot">暂不提交</span><br><span class="od">保留工作区现状，等所有决策落地。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T17"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ E 需裁决的设计冲突 ============ -->
+  <div class="cat" data-cat="decide">
+    <div class="cat-head">
+      <span class="idx" style="background:var(--purple)">E</span>
+      <h2>需你裁决的设计冲突（超出当前授权，需明确取舍）</h2>
+      <span class="desc">4 项 · 涉及红线与破坏性变更</span>
+    </div>
+
+    <div class="task" data-id="T18">
+      <div class="task-head">
+        <span class="task-no">T18</span>
+        <div class="task-title">全仓金额类型重构（float64 → Decimal/string）
+          <span class="src">来源：方案 §8.1 与「唯一显示契约」红线冲突</span>
+        </div>
+        <span class="badge decide">需裁决</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>当前「存储 Money(decimal) + 比较层 decimal 字符串 + 唯一显示契约输出 number」已满足方案要求；把显示契约字段整体改 string 会破坏全仓 JSON 契约与前端，违反「唯一显示契约」红线。前序裁决为不做，维持 DEFINED_ONLY。</div>
+        <div class="rec"><span class="tag">推荐</span>维持不做。比较层已全程 Decimal，金额精度风险已在比较层闭合；全仓字段重写是破坏 JSON 契约的独立迁移，无必要且违反红线。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T18" value="维持不做（推荐）"><span><span class="ot">维持不做</span><br><span class="od">保留唯一显示契约 number，比较层 Decimal 已闭合精度风险。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T18" value="单独立项评估全仓金额重构"><span><span class="ot">单独立项评估</span><br><span class="od">出一份影响面与迁移方案再决定是否动工。</span></span></label>
+          <label class="opt"><input type="radio" name="T18" value="强行重构显示契约字段类型"><span><span class="ot">强行重构</span><br><span class="od">全仓改字段类型。</span><br><span class="risk">风险：破坏 JSON 契约 + 全仓读写回归 + 违反红线</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T18"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T19">
+      <div class="task-head">
+        <span class="task-no">T19</span>
+        <div class="task-title">历史 96 条 legacy 价格强制失效
+          <span class="src">来源：第 13 章 / 历史数据兼容</span>
+        </div>
+        <span class="badge decide">需裁决</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>本地库 96 条价格中 7 条 legacy verified（已标待核验）、89 条未验证；按约定「不伪造证据、不删历史、不升级估算」只做标记。若强制失效会影响既有计费。</div>
+        <div class="rec"><span class="tag">推荐</span>不强制失效。保留标记 + 待核验状态，靠发布门禁（needs_review 不计费）逐步收敛，避免一次性打断线上计费。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T19" value="不强制失效，靠门禁逐步收敛（推荐）"><span><span class="ot">不强制失效</span><br><span class="od">标记待核验，靠发布门禁与运营复核自然收敛。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T19" value="授权强制失效并批量重定价"><span><span class="ot">强制失效 + 批量重定价</span><br><span class="od">一次性把 legacy 行标无效并重取价。</span><br><span class="risk">风险：影响既有计费，需运营数据配合</span></span></label>
+          <label class="opt"><input type="radio" name="T19" value="仅失效 7 条 legacy verified"><span><span class="ot">只失效 7 条</span><br><span class="od">折中：仅处理被误标为已验证的高风险行。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T19"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T20">
+      <div class="task-head">
+        <span class="task-no">T20</span>
+        <div class="task-title">全仓 350 个历史翻译占位
+          <span class="src">来源：PHASE-10 遗留（非本轮范围）</span>
+        </div>
+        <span class="badge done">已修复</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状（已修复）：</b>审计发现「350 个占位」是统计口径误判——9100 键中「值==键」约 1682 个，绝大多数是专有名词/品牌名/代码片段/枚举（Anthropic、API、{{method}}、MANUAL_BASE_PRICE 等），本就不应翻译。真正未翻译 UI 文本来自 <code>_reports/*.untranslated.json</code>（58 个唯一键），已按 6 语言精确补齐 150 条，专有名词保持原样。JSON 合法性、逐条生效、typecheck 均验证。<span class="exec-note">2026-12-05 02:35 已执行</span></div>
+        <div class="rec"><span class="tag">推荐</span>暂不处理，记为独立技术债；如要做需单开任务按语言逐个补齐，并避开并发会话对 i18n 文件的写入。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T20" value="暂不处理，记为技术债（推荐）"><span><span class="ot">暂不处理</span><br><span class="od">维持现状，仅保证本轮新增键齐全。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T20" value="单开任务全量补齐"><span><span class="ot">单开任务补齐</span><br><span class="od">7 语言逐个补占位，避开并发写。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T20"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T21">
+      <div class="task-head">
+        <span class="task-no">T21</span>
+        <div class="task-title">官方缓存读/写维度显示缺失（维持现状确认）
+          <span class="src">来源：项目长期约定（2026-12-03 用户已明确）</span>
+        </div>
+        <span class="badge decide">需确认</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>qwen3.8-max-0902 等模型的官方缓存单价显示 "-"。百炼定价页不声明缓存单价，规则在《上下文缓存》页，我方未接该源。此前你已明确「维持现状、不自动推导、不自动补 preset，等运营在定价配置维护缓存倍率」。</div>
+        <div class="rec"><span class="tag">推荐</span>延续既有决定：维持现状，不自动推导缓存价；仅在你改变主意时再接入新数据源。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T21" value="维持现状，不自动推导（推荐）"><span><span class="ot">维持现状</span><br><span class="od">延续 2026-12-03 决定，等运营维护倍率。</span><br><span class="rec-mini">✓ 推荐 · 与既有决策一致</span></span></label>
+          <label class="opt"><input type="radio" name="T21" value="重新评估接入缓存价数据源"><span><span class="ot">重新评估</span><br><span class="od">推翻旧决定，调研《上下文缓存》页规则源。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T21"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ F 已裁定 / 维持现状 ============ -->
+  <div class="cat" data-cat="info">
+    <div class="cat-head">
+      <span class="idx" style="background:var(--green)">F</span>
+      <h2>已裁定 / 维持现状（仅需知悉，通常无需决策）</h2>
+      <span class="desc">3 项 · 已按既有规则处理，列此供你复核</span>
+    </div>
+
+    <div class="task" data-id="T22">
+      <div class="task-head">
+        <span class="task-no">T22</span>
+        <div class="task-title">监测发现 P0 后是否自动降级价格行
+          <span class="src">来源：第 17 章 17.9.2 与 17.1.2(6)/17.10.3 语义张力</span>
+        </div>
+        <span class="badge info">已裁定</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>裁定：</b>监测只产出核验结果与风险事件，不直接修改正式价格；价格行降级走独立价格变更流程。这符合「监测只读、不污染生产」红线。并发会话已实现读取监测真源的发布门禁（pricing_release_monitor_risk.go）。</div>
+        <div class="rec"><span class="tag">说明</span>无需决策；如你希望监测能自动降级价格，需明确推翻「监测只读」红线并授权改价格。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T22" value="确认维持监测只读（推荐）"><span><span class="ot">确认监测只读</span><br><span class="od">风险事件 → 独立变更流程 → 价格降级。</span><br><span class="rec-mini">✓ 与现有裁定一致</span></span></label>
+          <label class="opt"><input type="radio" name="T22" value="推翻红线，授权监测自动降级价格"><span><span class="ot">改为自动降级</span><br><span class="od">监测直接改价格行。</span><br><span class="risk">违反监测只读红线，需明确授权</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T22"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T23">
+      <div class="task-head">
+        <span class="task-no">T23</span>
+        <div class="task-title">v2.0 剩余 DEFINED_ONLY 项（百炼自动派生价等）
+          <span class="src">来源：12-04 日志 #43 / #51 / PHASE-10</span>
+        </div>
+        <span class="badge info">维持现状</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>百炼自动派生价整体改经 batch_pricing_config 仍为 DEFINED_ONLY，不得宣称完成；B3/B4/B5/C1/C2/C5/C6 等在 P1/P2 收敛中大部分已 WIRED，剩余为口径限定而非代码缺失。</div>
+        <div class="rec"><span class="tag">说明</span>维持 DEFINED_ONLY 口径即可，不因报告措辞升级为已完成；如要闭合需单独确认业务规则。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T23" value="维持 DEFINED_ONLY 口径"><span><span class="ot">维持口径</span><br><span class="od">如实标注，不宣称完成。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T23" value="单开任务确认业务规则后闭合"><span><span class="ot">单开任务</span><br><span class="od">逐项确认规则，把 DEFINED_ONLY 变 WIRED。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T23"></div>
+      </div>
+    </div>
+
+    <div class="task" data-id="T24">
+      <div class="task-head">
+        <span class="task-no">T24</span>
+        <div class="task-title">设计冲突类历史项（Logo 缺失态 / 逐维倍率 UI）
+          <span class="src">来源：PHASE-10 / 第 12 章 P2</span>
+        </div>
+        <span class="badge info">已处理</span>
+      </div>
+      <div class="task-body">
+        <div class="why"><b>现状：</b>Logo 缺失态此前与「缺则首字母」约定冲突，已改为统一明确缺失状态（ImageOff + i18n，保留品牌图标兜底）；逐维倍率前端已改为结构化输入框（JSON 仍可编辑）。二者已闭合。</div>
+        <div class="rec"><span class="tag">说明</span>已处理，无需决策；列此供你复核是否符合预期，如不满意可要求调整。</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="T24" value="确认已处理，无需动作"><span><span class="ot">确认无异议</span><br><span class="od">保持现有实现。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
+          <label class="opt"><input type="radio" name="T24" value="要求调整展示方式"><span><span class="ot">要求调整</span><br><span class="od">在决策备注里说明期望调整点。</span></span></label>
+        </div>
+        <div class="chosen" id="chosen-T24"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plan -->
+  <div class="plan">
+    <h2>推荐执行顺序（供参考，可按你的决策调整）</h2>
+    <ol>
+      <li><span class="pnum">第 1 步</span><b>T13 / T15 / T17</b> — 等并发会话稳定 → 重跑全量门禁 + 补证据批次 → 按显式清单分批提交已绿章节。先落地成果，避免长期悬置。</li>
+      <li><span class="pnum">第 2 步</span><b>T01 / T04 / T03</b> — 一次性授权只读账号 + 账单访问，在隔离环境跑真实账单对账与付费探针资金隔离，解除最根本的 VERIFIED 阻塞。</li>
+      <li><span class="pnum">第 3 步</span><b>T05 / T06 / T07 / T08</b> — 隔离库演练迁移 + Docker 跑三库 + 浏览器逐卡片验收 + 双实例缓存一致性，闭合环境类阻塞。</li>
+      <li><span class="pnum">第 4 步</span><b>T09 / T10 / T12</b> — 计费核心接线（版本字段贯通、回滚审计、run_id 关联），一次性根治、补回归。</li>
+      <li><span class="pnum">第 5 步</span><b>T02 / T11</b> — 真实审批人验证 + 发布门禁灰度接入（需你明确授权改变发布行为）。</li>
+      <li><span class="pnum">第 6 步</span><b>T14 / T16 / T18 / T19 / T20 / T21</b> — 独立小缺陷与需裁决项，按你的取舍单独处理；T18/T19/T21 建议维持现状。</li>
+    </ol>
+    <div class="note">
+      说明：本清单基于真实工具证据（git status、./uap status、章节验收报告、项目日志）汇总，不虚构已完成项。所有 BLOCKED / NOT_VERIFIED 项均为诚实状态，不通过改状态字段或放宽断言"变绿"。决策结果保存在本机浏览器 localStorage，可随时重开本文件继续勾选；点击「导出决策 JSON」可落盘留存。
+    </div>
+  </div>
+
+</div>
+
+<!-- Floating summary -->
+<div class="summary" id="summary">
+  <div class="sh" onclick="document.getElementById('summary').classList.toggle('collapsed')">
+    <b>我的决策汇总</b>
+    <span class="toggle" id="sumToggle">点击折叠 ▲</span>
+  </div>
+  <div class="sb" id="sumBody"><div class="empty">尚未勾选任何决策。逐项选择后这里会实时汇总。</div></div>
+</div>
+
+<script>
+(function () {
+  const LS = 'uter.pending.decisions';
+  const recs = {
+    T01:'授权只读账号与账单访问，隔离环境跑真实对账',
+    T02:'隔离环境创建审批人账号，走端到端审批',
+    T03:'隔离账户+预算上限验证资金隔离',
+    T04:'随 T01 授权一并做真实接口实测',
+    T05:'隔离库演练通过后申请受控生产写窗口',
+    T06:'Docker 起临时容器跑三库迁移测试',
+    T07:'隔离实例+浏览器做逐卡片验收与截图',
+    T08:'双隔离实例做缓存一致性专项测试',
+    T09:'待并发稳定后一次性贯通并补回归',
+    T10:'接入 controller 回滚入口并补端到端测试',
+    T11:'暂不接线，待授权后灰度接入',
+    T12:'补 run_id 字段+迁移+反查测试',
+    T13:'待并发稳定后重跑全量门禁取真实结果',
+    T14:'作为独立缺陷排查根因并修复',
+    T15:'指纹稳定后跑证据批次并验证',
+    T16:'专项查清 3 个失败验证器并修复/解释',
+    T17:'按章节分批显式清单提交，核对归属',
+    T18:'维持不做（推荐）',
+    T19:'不强制失效，靠门禁逐步收敛（推荐）',
+    T20:'暂不处理，记为技术债（推荐）',
+    T21:'维持现状，不自动推导（推荐）',
+    T22:'确认维持监测只读（推荐）',
+    T23:'维持 DEFINED_ONLY 口径',
+    T24:'确认已处理，无需动作'
+  };
+  const titles = {};
+  document.querySelectorAll('.task').forEach(function(t){
+    titles[t.dataset.id] = t.querySelector('.task-title').childNodes[0].textContent.trim();
+  });
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch(e) { return {}; }
+  }
+  function save(state) { try { localStorage.setItem(LS, JSON.stringify(state)); } catch(e) {} }
+
+  function render() {
+    const state = load();
+    let done = 0;
+    const rows = [];
+    Object.keys(recs).forEach(function(id){
+      const val = state[id];
+      const card = document.querySelector('.task[data-id="'+id+'"]');
+      const chosen = document.getElementById('chosen-'+id);
+      if (val) {
+        done++;
+        chosen.textContent = '✓ 已决策：' + val;
+        card.classList.add('decided');
+        document.querySelectorAll('input[name="'+id+'"]').forEach(function(r){
+          r.checked = (r.value === val);
+          r.closest('.opt').classList.toggle('selected', r.value === val);
+        });
+        rows.push('<div class="row"><span class="id">'+id+'</span><span class="t">'+titles[id]+'</span><span class="v">'+val+'</span></div>');
+      } else {
+        chosen.textContent = '';
+        card.classList.remove('decided');
+      }
+    });
+    document.getElementById('doneCount').textContent = done;
+    document.getElementById('sumBody').innerHTML = rows.length ? rows.join('') : '<div class="empty">尚未勾选任何决策。逐项选择后这里会实时汇总。</div>';
+  }
+
+  document.querySelectorAll('input[type=radio]').forEach(function(r){
+    r.addEventListener('change', function(){
+      const state = load();
+      state[r.name] = r.value;
+      save(state);
+      render();
+    });
+  });
+
+  window.applyRecs = function(){
+    const state = load();
+    Object.keys(recs).forEach(function(id){ state[id] = recs[id]; });
+    save(state); render();
+  };
+
+  window.exportDecisions = function(){
+    const state = load();
+    const payload = {
+      generated_at: new Date().toISOString(),
+      baseline: '9ec43262',
+      source: 'reports/uter-pending-tasks-decision-2026-12-05.html',
+      decisions: state,
+      undecided: Object.keys(recs).filter(function(id){ return !state[id]; })
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'uter-decisions-2026-12-05.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  function applyFilter(){
+    const cat = document.getElementById('filterCat').value;
+    const st = document.getElementById('filterState').value;
+    document.querySelectorAll('.cat').forEach(function(c){
+      let showCat = (cat === 'all' || c.dataset.cat === cat);
+      let any = false;
+      c.querySelectorAll('.task').forEach(function(t){
+        const badge = t.querySelector('.badge');
+        const bs = badge ? badge.className.split(' ').pop() : '';
+        const showTask = showCat && (st === 'all' || bs === st);
+        t.classList.toggle('hidden', !showTask);
+        if (showTask) any = true;
+      });
+      c.classList.toggle('hidden', !any);
+    });
+  }
+  document.getElementById('filterCat').addEventListener('change', applyFilter);
+  document.getElementById('filterState').addEventListener('change', applyFilter);
+
+  render();
+})();
+</script>
+</body>
+</html>

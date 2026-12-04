@@ -415,6 +415,7 @@ Inside `relaykit/`, use `kitutil.*` from `relaykit/relayconvert/kitutil/json.go`
 
 - Do NOT add new files under `docs/` or any of its subdirectories unless the user explicitly requests it.
 - Do NOT create or generate documentation files in this repository's plugin directories under `plugins/`, including `plugins/tasks/<plugin>/` and their subdirectories. This includes README files, changelogs, usage guides, and other documentation files, regardless of format.
+- **Before creating any report/evidence/audit document, read `.uap/evolution/UAP-09-003-DOCUMENT-LIFECYCLE-GOVERNANCE.md` (mandatory).** Every document must have a classification, a canonical directory (formal docs → `docs/`/`docs-dev/`, verification reports → `reports/`, UAP evidence → `.uap/evidence/`), a dated identity, a retention period, and synchronized references. One-off reports, backups, debug artifacts and stale drafts must never accumulate in the repository root; clean them up (recoverably, via `trash`) when they expire, and rewrite references to deleted files. Never delete a file still held by a running process, and require explicit user authorization before removing database recovery snapshots.
 
 ### Frontend Rules
 

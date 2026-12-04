@@ -162,7 +162,7 @@
 
 | 项 | 状态 | 实际证据 |
 | --- | --- | --- |
-| 加载含新配置与门禁的后端 | 已完成 | 备份 `uter-bin.bak-20261202-1839`，构建替换 `uter-bin`，`launchctl kickstart -k gui/501/ai.uter.backend`，新 PID `38373`，`/api/status` 200；`/api/option/` 确认 6 个门禁 option 与 `UterAPICreditPurchaseCostRate=1.0304` 已加载，汇率 A=6.68/B=6.88 同步。`dry_run` 默认，未真实拒单。 |
+| 加载含新配置与门禁的后端 | 已完成 | 备份旧版二进制（已清理），构建替换 `uter-bin`，`launchctl kickstart -k gui/501/ai.uter.backend`，新 PID `38373`，`/api/status` 200；`/api/option/` 确认 6 个门禁 option 与 `UterAPICreditPurchaseCostRate=1.0304` 已加载，汇率 A=6.68/B=6.88 同步。`dry_run` 默认，未真实拒单。 |
 | 存量 Uter.api 渠道价重算 | 已完成 | 7 个渠道 `1391/1393/1397/1398/1399/1400/1401` 执行 `/api/channel/{id}/model_pricing/schedule/run`，全部 `success=true`；79 条价格行按 `官方价×分组倍率×1.0304÷6.68` 校验，`checked=79 bad=0`。 |
 | 创建/编辑渠道页浏览器验收 | 已完成 | 编辑渠道 1391、分组「Claude Code · 经济（不稳定）」倍率 0.9：`claude-haiku-5-5` 渠道价 `$0.0139 / $0.0694`、折扣 0.1388；Uter 售价 `$0.0300 / $0.1500` 独立。创建渠道预览显示真实渠道价。误建草稿 `1408/1409/1410` 已删除，渠道总数恢复 11。 |
 | 无关但阻塞验证的失败 | 已完成 | 修复 `service.TaskPollKey()` 多密钥凭证按 `CredentialAccount` 选行（原固定第一行），补 `TestTaskPollKeySelectsCredentialByAccount`，两个相关包全绿；并发会话引入的前端重复 `MultiSelect` import 与 typecheck 错误由并发会话自行修复，本轮未重复改动。 |
