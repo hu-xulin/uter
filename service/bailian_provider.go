@@ -611,10 +611,54 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 	return records
 }
 
-// SeedBailianInternalPricing adopts synced catalog prices as explicit sale
-// prices for models that have exactly one unambiguous price. It runs
-// automatically after every catalog sync; operator, batch and scheduled prices
-// are preserved unless overwrite is set.
+// recordBailianSalePriceGuardVerdict leaves a durable audit baseline for the
+// two Bailian catalog-derived sale-price writes. The verdict comes from the
+// shared price write guard; REJECT stops the write instead of relying on a
+// downstream guard alone. Only model/channel/source are logged — never keys.
+func recordBailianSalePriceGuardVerdict(channelID int, modelName string, pricing model.ChannelInternalPricing) bool {
+	verdict, reason := model.PriceWriteGuardVerdict(
+		"internal_pricing",
+		pricing.Source,
+		model.PricingOwnerForSource(pricing.Source),
+	)
+	if verdict == "REJECT" {
+		common.SysError(common.LogText(
+			"bailian sale-price guard REJECT: channel=%d model=%s source=%s reason=%s",
+			channelID, modelName, pricing.Source, reason,
+		))
+		return false
+	}
+	common.SysLog(common.LogText(
+		"bailian sale-price guard ALLOW: channel=%d model=%s source=%s",
+		channelID, modelName, pricing.Source,
+	))
+	return true
+}
+
+// applyConfiguredBailianSalePrice 是百炼销售价的唯一落库入口：一律读取
+// channels.settings.batch_pricing_config，由批次规则引擎生成并写入价格。
+// 没有有效面板规则时 fail-closed，绝不退回目录价默认加价，封闭 H2 旁路。
+func applyConfiguredBailianSalePrice(channelID int, models []string, overwrite bool) (int, int, error) {
+	options := ScheduledBatchPricingOptions(channelID, models, ChannelPricingSchedule{})
+	if options.Mode == BatchPricingModeNone {
+		common.SysLog(common.LogText(
+			"bailian sale-price skipped: no configured batch_pricing_config rule channel=%d",
+			channelID,
+		))
+		return 0, len(uniqueBatchPricingModels(models)), nil
+	}
+	options.OverwriteManual = overwrite
+	result, err := ApplyChannelBatchPricingWithOptions(channelID, options)
+	if err != nil {
+		return 0, 0, err
+	}
+	return result.Updated, len(result.Skipped), nil
+}
+
+// SeedBailianInternalPricing adopts synced catalog prices as sale prices only
+// through the operator-configured batch_pricing_config rule. It runs after
+// catalog sync; ambiguous rows and non-replaceable prices are skipped, and a
+// missing rule never creates a price.
 func SeedBailianInternalPricing(channelID int, models []string, overwrite bool) (int, int, error) {
 	rows, err := model.ListChannelModelPricing(channelID)
 	if err != nil {
@@ -626,15 +670,16 @@ func SeedBailianInternalPricing(channelID int, models []string, overwrite bool) 
 			wanted[trimmed] = true
 		}
 	}
-	seeded, skipped := 0, 0
+	skipped := 0
+	candidates := make([]string, 0, len(rows))
 	for _, row := range rows {
 		if len(wanted) > 0 && !wanted[row.ModelName] {
 			continue
 		}
 		if !overwrite && strings.TrimSpace(row.InternalPricing) != "" &&
 			!model.ChannelInternalPricingIsAutoDerived(row.InternalPricing) {
-			// Operator/batch prices are protected. A previous automatic price
-			// is refreshed so the current default markup takes effect.
+			// Operator/batch prices are protected. Only catalog-derived prices
+			// may be refreshed, and only by the configured rule engine.
 			skipped++
 			continue
 		}
@@ -665,16 +710,17 @@ func SeedBailianInternalPricing(channelID int, models []string, overwrite bool) 
 			skipped++
 			continue
 		}
-		if err := model.SetChannelInternalPricingFor(model.ChannelPricingIdentity{
-			ChannelId: channelID, Provider: row.Provider, Region: row.Region,
-			DeploymentId: row.DeploymentId, ModelName: row.ModelName,
-		}, internal); err != nil {
+		if !recordBailianSalePriceGuardVerdict(channelID, row.ModelName, internal) {
 			skipped++
 			continue
 		}
-		seeded++
+		// The derived row is only an ambiguity/sovereignty gate here. The
+		// actual sale price is recomputed and written by the configured rule
+		// engine, so H2 has exactly one calculation and write path.
+		candidates = append(candidates, row.ModelName)
 	}
-	return seeded, skipped, nil
+	seeded, batchSkipped, err := applyConfiguredBailianSalePrice(channelID, candidates, overwrite)
+	return seeded, skipped + batchSkipped, err
 }
 
 // bailianDeepSeekV4ProStandardPricing returns the standard-tier sale price for
@@ -747,10 +793,10 @@ const bailianCrossCheckInputDisagreementReason = "official input price disagrees
 //   - the sale price must still be derivable by the normal Bailian path.
 //
 // With apply=false it is a read-only preview. With apply=true it clears only
-// the erroneous review marker, rebuilds the auto-derived sale price including
-// the default markup, and returns the row to configured. Operator, batch and
-// approved prices are never candidates because needs_review rows have no such
-// surviving internal price.
+// the erroneous review marker and rebuilds the sale price through the same
+// batch_pricing_config rule engine used by every other H2 write path. Operator,
+// batch and approved prices are never candidates because needs_review rows have
+// no such surviving internal price.
 func RejudgeBailianOfficialListCrossCheck(channelID int, apply bool) (BailianCrossCheckRejudgeResult, error) {
 	result := BailianCrossCheckRejudgeResult{}
 	if channelID <= 0 {
@@ -764,6 +810,11 @@ func RejudgeBailianOfficialListCrossCheck(channelID int, apply bool) (BailianCro
 		return result, err
 	}
 	result.Scanned = len(rows)
+	type candidate struct {
+		modelName string
+		clean     model.ChannelOfficialPricing
+	}
+	candidates := make([]candidate, 0, len(rows))
 	for _, row := range rows {
 		if row.PricingStatus != model.ChannelPricingStatusNeedsReview {
 			continue
@@ -793,6 +844,8 @@ func RejudgeBailianOfficialListCrossCheck(channelID int, apply bool) (BailianCro
 		clean := view
 		clean.NeedsReview = false
 		clean.ReviewReasons = nil
+		// 目录歧义与写入主权仍需先判定；这里不落库，只决定该行能否进入
+		// batch_pricing_config 规则引擎。
 		encoded := bailianInternalPricing(clean)
 		if encoded == "" {
 			result.Skipped = append(result.Skipped, BailianCrossCheckRejudgeSkip{
@@ -807,33 +860,94 @@ func RejudgeBailianOfficialListCrossCheck(channelID int, apply bool) (BailianCro
 			})
 			continue
 		}
-		if !apply {
-			result.WouldApply = append(result.WouldApply, row.ModelName)
-			continue
-		}
-		// Clear the stale review marker first. If the subsequent sale-price
-		// write fails, the row stays fail-closed in needs_review instead of
-		// being billable while still carrying a review reason.
-		if err := model.UpdateChannelOfficialPricingView(channelID, row.ModelName, clean); err != nil {
+		if !recordBailianSalePriceGuardVerdict(channelID, row.ModelName, internal) {
 			result.Skipped = append(result.Skipped, BailianCrossCheckRejudgeSkip{
-				Model: row.ModelName, Reason: "official view update failed: " + err.Error(),
+				Model: row.ModelName, Reason: "price write guard rejected derived sale price",
 			})
 			continue
 		}
-		identity := model.ChannelPricingIdentity{
-			ChannelId:    row.ChannelId,
-			Provider:     row.Provider,
-			Region:       row.Region,
-			DeploymentId: row.DeploymentId,
-			ModelName:    row.ModelName,
-		}
-		if err := model.SetChannelInternalPricingFor(identity, internal); err != nil {
+		candidates = append(candidates, candidate{modelName: row.ModelName, clean: clean})
+	}
+	if len(candidates) == 0 {
+		return result, nil
+	}
+	batchModels := make([]string, 0, len(candidates))
+	for _, item := range candidates {
+		batchModels = append(batchModels, item.modelName)
+	}
+	options := ScheduledBatchPricingOptions(channelID, batchModels, ChannelPricingSchedule{})
+	if options.Mode == BatchPricingModeNone {
+		for _, item := range candidates {
 			result.Skipped = append(result.Skipped, BailianCrossCheckRejudgeSkip{
-				Model: row.ModelName, Reason: "sale price write failed: " + err.Error(),
+				Model: item.modelName, Reason: "no configured batch_pricing_config rule",
+			})
+		}
+		return result, nil
+	}
+	previewOptions := options
+	previewOptions.DryRun = true
+	preview, err := ApplyChannelBatchPricingWithOptions(channelID, previewOptions)
+	if err != nil {
+		return result, err
+	}
+	priced := make(map[string]bool, len(preview.Items))
+	for _, item := range preview.Items {
+		priced[item.ModelName] = true
+	}
+	skipReasons := make(map[string]string, len(preview.Skipped))
+	for _, skipped := range preview.Skipped {
+		if _, exists := skipReasons[skipped.ModelName]; !exists {
+			skipReasons[skipped.ModelName] = skipped.Reason
+		}
+	}
+	ready := make([]candidate, 0, len(candidates))
+	for _, item := range candidates {
+		if !priced[item.modelName] {
+			reason := skipReasons[item.modelName]
+			if reason == "" {
+				reason = "configured rule produced no sale price"
+			}
+			result.Skipped = append(result.Skipped, BailianCrossCheckRejudgeSkip{
+				Model: item.modelName, Reason: reason,
 			})
 			continue
 		}
-		result.Rejudged = append(result.Rejudged, row.ModelName)
+		ready = append(ready, item)
+	}
+	if !apply {
+		for _, item := range ready {
+			result.WouldApply = append(result.WouldApply, item.modelName)
+		}
+		return result, nil
+	}
+	// 先清掉错误审核标记，再由规则引擎写销售价；若清洗或写价失败，行仍保留
+	// needs_review 状态且没有销售价，不会带着审核理由变成可计费价格。
+	for _, item := range ready {
+		if err := model.UpdateChannelOfficialPricingView(channelID, item.modelName, item.clean); err != nil {
+			result.Skipped = append(result.Skipped, BailianCrossCheckRejudgeSkip{
+				Model: item.modelName, Reason: "official view update failed: " + err.Error(),
+			})
+			continue
+		}
+	}
+	applyOptions := options
+	applyOptions.DryRun = false
+	applied, err := ApplyChannelBatchPricingWithOptions(channelID, applyOptions)
+	if err != nil {
+		return result, err
+	}
+	written := make(map[string]bool, len(applied.Items))
+	for _, item := range applied.Items {
+		written[item.ModelName] = true
+	}
+	for _, item := range ready {
+		if written[item.modelName] {
+			result.Rejudged = append(result.Rejudged, item.modelName)
+			continue
+		}
+		result.Skipped = append(result.Skipped, BailianCrossCheckRejudgeSkip{
+			Model: item.modelName, Reason: "configured rule failed to write sale price",
+		})
 	}
 	return result, nil
 }
@@ -1635,6 +1749,10 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 		PriceKind:          "CHANNEL_QUOTE",
 		Source:             source,
 		FetchedAt:          fetchedAt,
+		// 方案 §5.3：把模型身份写入标准化价格，供官方价资格门禁用；第三方
+		// 模型即使来自同一帮助中心页面也只能保持 CHANNEL_QUOTE。
+		ModelName:     item.Model,
+		ModelProvider: firstNonEmpty(item.Provider, item.InferenceProvider),
 	}
 	if isAlibabaFamilyBailianModel(item) {
 		result.PriceKind = "OFFICIAL_LIST"

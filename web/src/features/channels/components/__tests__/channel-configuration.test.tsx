@@ -446,7 +446,7 @@ test.each([
     render(<ConfigurationHarness currentRow={editingChannel} />)
     await enterEditingWizard(user)
 
-    const keyInput = screen.getByRole('textbox', { name: 'API Key *' })
+    const keyInput = screen.getByRole('textbox', { name: 'API Key' })
     expect(keyInput).toHaveValue('')
     expect(keyInput).toHaveAttribute('placeholder', 'sk-w************JHuu')
     expect(keyInput.getAttribute('placeholder')).not.toContain(
@@ -460,7 +460,7 @@ test('editing without a saved key uses a key-only placeholder', async () => {
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
 
-  const keyInput = screen.getByRole('textbox', { name: 'API Key *' })
+  const keyInput = screen.getByRole('textbox', { name: 'API Key' })
   expect(keyInput).toHaveValue('')
   expect(keyInput).toHaveAttribute(
     'placeholder',
@@ -592,12 +592,10 @@ test('selecting a plugin opens a prefilled channel and creates its explicit bind
     })
   ).toBeVisible()
   expect(
-    screen.queryByRole('textbox', { name: /^Name\s*\*$/ })
+    screen.queryByRole('textbox', { name: /^Name$/ })
   ).not.toBeInTheDocument()
   await user.click(await screen.findByRole('option', { name: /Video A/ }))
-  expect(screen.getByRole('textbox', { name: /^Name\s*\*$/ })).toHaveValue(
-    'Video A'
-  )
+  expect(screen.getByRole('textbox', { name: /^Name$/ })).toHaveValue('Video A')
   expect(screen.getByDisplayValue('https://a.example')).toBeVisible()
   expect(screen.queryByLabelText('Task plugin *')).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('API Key *'), {

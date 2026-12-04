@@ -1,0 +1,51 @@
+{
+  "evidence_id": "UAP-EV-20261202182505-c4b3a802",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-12-02T18:25:05.179Z",
+  "started_at": "2026-12-02T18:25:05.179Z",
+  "finished_at": "2026-12-02T18:25:05.179Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261202182500-7e009c2f",
+    "git_head": "1814acddae0d1f9f374cff3bae73e82af03447e9",
+    "worktree_fingerprint": "9378eefe56de293851257b98bb59cfd7a4bb8e32a98ffa582c2ba83feb62b1ea",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261202182500-7e009c2f",
+  "git_head": "1814acddae0d1f9f374cff3bae73e82af03447e9",
+  "worktree_fingerprint": "9378eefe56de293851257b98bb59cfd7a4bb8e32a98ffa582c2ba83feb62b1ea",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate cross_platform.web_integrity",
+  "exit_code": 1,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"cross_platform.web_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [
+    {
+      "severity": "BLOCKED",
+      "code": "check.build_execution.blocked",
+      "message": "build_execution: NOT_EXECUTED / BATCH_MISMATCH: BUILD-RESULTS.execution_id=UAP-EXEC-20261202145258-1389647f current=UAP-EXEC-20261202182500-7e009c2f; 不得判 PASS"
+    },
+    {
+      "severity": "BLOCKED",
+      "code": "check.test_execution.blocked",
+      "message": "test_execution: NOT_EXECUTED / BATCH_MISMATCH: TEST-RUNS 无绑定当前批次 UAP-EXEC-20261202182500-7e009c2f @ 1814acddae0d1f9f374cff3bae73e82af03447e9 的记录; 不得判 PASS"
+    }
+  ],
+  "summary": "cross_platform.web_integrity 实检: web_build_config=PASS(node 子进程统计 web/src .ts/.tsx=1828 个; scripts.build=true scripts.build:check=true; 仅结构核验，不代表构建执行成功); web_tests_config=PASS(scripts.test=true scripts.typecheck=true; web/src 测试文件=468 个; 仅结构核验，不代表测试执行成功); build_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: BUILD-RESULTS.execution_id=UAP-EXEC-20261202145258-1389647f current=UAP-EXEC-20261202182500-7e009c2f; 不得判 PASS); test_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: TEST-RUNS 无绑定当前批次 UAP-EXEC-20261202182500-7e009c2f @ 1814acddae0d1f9f374cff3bae73e82af03447e9 的记录; 不得判 PASS); route_integrity=PASS(routeTree 生成文件=1; @tanstack/react-router 依赖=true; web/src 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 4967 个 | 配置检查仅核对源码/脚本结构；build_execution 与 test_execution 必须读取绑定当前 execution_id/HEAD/指纹的真实执行证据，缺失即 BLOCKED",
+  "content_hash": "626f477c2c7776ba20b14046494525aa123fd4af23e93e76d81231384ef06ca5"
+}

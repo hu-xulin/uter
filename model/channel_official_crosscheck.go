@@ -267,6 +267,11 @@ func authoritativeOfficialList(view ChannelOfficialPricing) bool {
 	if !strings.EqualFold(strings.TrimSpace(view.PriceKind), "OFFICIAL_LIST") {
 		return false
 	}
+	// §5.3：历史脏数据可能把第三方模型的百炼报价错标成 OFFICIAL_LIST。
+	// 身份判定必须在列表价判定之前生效，避免旧数据继续冒充官方价。
+	if hasBailianHelpCenterEvidence(view) && !IsAlibabaOwnedBailianModel(view.ModelName, view.ModelProvider) {
+		return false
+	}
 	source := strings.ToLower(strings.TrimSpace(view.Source))
 	if !strings.HasPrefix(source, "https://") && !strings.HasPrefix(source, "http://") {
 		return false
@@ -289,6 +294,84 @@ func authoritativeOfficialList(view ChannelOfficialPricing) bool {
 // cross-check reason before rebuilding an internal sale price.
 func IsAuthoritativeOfficialList(view ChannelOfficialPricing) bool {
 	return authoritativeOfficialList(view)
+}
+
+// ChannelOfficialReferenceAvailable 判定一行是否为第一手厂商官方价快照。
+// 它用于全局 official_prices 补位与零档提升；标注门禁与卡片展示的一致性由
+// ChannelPricingOfficialDisplayAvailable 负责。只接受两类证据：
+//   - 已由 authoritativeOfficialList 认定的 OFFICIAL_LIST 厂商列表价；
+//   - 阿里自有模型的百炼帮助中心快照：http(s) 官方 URL、bailian-channel
+//     抓取来源、组件名明确写着 help-center price，且原始/标准化金额为正。
+//
+// 方案 §5.3：第三方模型在百炼帮助中心发布的价格是百炼渠道报价，不得自动
+// 认定为第三方模型的官方价。因此百炼证据必须先通过模型身份判定；普通
+// CHANNEL_QUOTE、RATIO_ONLY、BILLING_EXPRESSION 也一律不可冒充官方价。
+// 百炼的 token 行会把帮助中心价写进 channel_price 而不是 tiers（旧数据中的
+// glm-5.3-prime），所以这里必须同时检查 tiers 与 channel_price，但不得因此
+// 放宽来源证据或模型身份。
+func ChannelOfficialReferenceAvailable(raw string) bool {
+	if strings.TrimSpace(raw) == "" {
+		return false
+	}
+	var view ChannelOfficialPricing
+	if err := common.UnmarshalJsonStr(raw, &view); err != nil {
+		return false
+	}
+	return channelOfficialReferenceAvailable(view)
+}
+
+func channelOfficialReferenceAvailable(view ChannelOfficialPricing) bool {
+	bailianEvidence := hasBailianHelpCenterEvidence(view)
+	if bailianEvidence && !IsAlibabaOwnedBailianModel(view.ModelName, view.ModelProvider) {
+		return false
+	}
+	if authoritativeOfficialList(view) {
+		return true
+	}
+	kind := strings.ToUpper(strings.TrimSpace(view.PriceKind))
+	if kind != "OFFICIAL_LIST" && kind != "CHANNEL_QUOTE" {
+		return false
+	}
+	source := strings.ToLower(strings.TrimSpace(view.Source))
+	if !strings.HasPrefix(source, "https://") && !strings.HasPrefix(source, "http://") {
+		return false
+	}
+	return bailianEvidence
+}
+
+// hasBailianHelpCenterEvidence 判定这一行是否携带百炼帮助中心快照证据。
+// 这里只识别证据，不决定身份：模型身份由 IsAlibabaOwnedBailianModel 单独裁决，
+// 防止把"来源页面属于阿里云"误当成"价格属于阿里自有模型"。
+func hasBailianHelpCenterEvidence(view ChannelOfficialPricing) bool {
+	source := strings.ToLower(strings.TrimSpace(view.Source))
+	fromHelpCenterPage := strings.Contains(source, "help.aliyun.com") ||
+		strings.Contains(source, "alibabacloud.com/help")
+	tiers := view.Tiers
+	if len(tiers) == 0 && view.ChannelPrice != nil {
+		tiers = []ChannelPricingTier{*view.ChannelPrice}
+	}
+	for _, tier := range tiers {
+		for _, component := range tier.RawComponents {
+			if !strings.EqualFold(strings.TrimSpace(component.PriceSource), "bailian-channel") {
+				continue
+			}
+			name := strings.ToLower(strings.TrimSpace(component.Name))
+			if !strings.Contains(name, "help-center") && !strings.Contains(name, "help center") {
+				continue
+			}
+			if !fromHelpCenterPage {
+				continue
+			}
+			if strings.TrimSpace(component.RawCurrency) != "" && component.RawAmount.Float64() > 0 {
+				return true
+			}
+			if strings.EqualFold(strings.TrimSpace(component.NormalizedCurrency), "USD") &&
+				component.NormalizedUSD.Float64() > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // differentMeasureUpstreamOfficialPrice identifies UterRoute rows whose

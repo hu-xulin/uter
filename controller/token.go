@@ -141,14 +141,12 @@ func setTokenAutoGroups(c *gin.Context, token *model.Token, groups []string) boo
 // setTokenChannelLimits validates and persists a token's channel allow-list.
 // Only channels visible to the requesting user (enabled channels within their
 // usable groups) may be bound, so a token cannot be used to probe channels in
-// other groups. An empty input clears the binding (no restriction).
+// other groups. Channels are mandatory: an empty input is rejected rather than
+// clearing the binding (Uter has not launched, so no legacy unbound keys exist).
 func setTokenChannelLimits(c *gin.Context, token *model.Token, names []string) bool {
 	if len(names) == 0 {
-		if err := token.SetChannelLimits(nil); err != nil {
-			common.ApiError(c, err)
-			return false
-		}
-		return true
+		common.ApiErrorT(c, "Please select a channel")
+		return false
 	}
 	user, err := model.GetUserCache(c.GetInt("id"))
 	if err != nil {
@@ -365,6 +363,14 @@ func AddToken(c *gin.Context) {
 	// below.
 	if !isAdmin {
 		token.UnlimitedQuota = false
+		// 普通用户不能选择 API Key 分组：分组始终跟随当前用户分组，
+		// 服务端强制覆盖请求值，避免前端绕过只读展示提权到 auto/其他分组。
+		userGroup, err := getTokenRequestUserGroup(c)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		token.Group = userGroup
 	}
 	if len(token.Name) > 50 {
 		common.ApiErrorT(c, "Token name is too long")
@@ -433,11 +439,13 @@ func AddToken(c *gin.Context) {
 		AutoGroups:         token.AutoGroups,
 	}
 	cleanToken.AllowUserQuotaQuery = request.AllowUserQuotaQuery == nil || *request.AllowUserQuotaQuery
-	// 渠道白名单：仅在显式提交时设置；非法/越权渠道直接拒绝创建。
-	if request.ChannelLimits != nil {
-		if !setTokenChannelLimits(c, &cleanToken, *request.ChannelLimits) {
-			return
-		}
+	// 渠道白名单为必选项：未提交或空列表一律拒绝创建；非法/越权渠道同样拒绝。
+	if request.ChannelLimits == nil {
+		common.ApiErrorT(c, "Please select a channel")
+		return
+	}
+	if !setTokenChannelLimits(c, &cleanToken, *request.ChannelLimits) {
+		return
 	}
 	// TOK-003: 上面的 COUNT 只是快速路径，真正的上限由 InsertWithinLimit 的
 	// 单事务保证——插入与复核计数共享同一事务，并发创建无法双双越过上限。
@@ -528,6 +536,13 @@ func UpdateToken(c *gin.Context) {
 		if token.UnlimitedQuota && !cleanToken.UnlimitedQuota {
 			token.UnlimitedQuota = false
 		}
+		// 分组同样不可由普通用户选择：更新时继续跟随当前用户分组。
+		userGroup, err := getTokenRequestUserGroup(c)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		token.Group = userGroup
 	}
 	if token.Status == common.TokenStatusEnabled {
 		if cleanToken.Status == common.TokenStatusExpired && cleanToken.ExpiredTime <= common.GetTimestamp() && cleanToken.ExpiredTime != -1 {

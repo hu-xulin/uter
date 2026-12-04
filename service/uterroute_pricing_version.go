@@ -57,6 +57,8 @@ type PricingVersionCheck struct {
 type PricingVersionCandidate struct {
 	ChannelID int    `json:"channel_id"`
 	Version   string `json:"version"`
+	// TaskID 关联触发本次发布的同步任务，写入 PricingRelease 作为审计线索。
+	TaskID string `json:"task_id,omitempty"`
 	// BaseVersion is the active version the candidate was prepared against.
 	// When non-empty, activation is a compare-and-swap: it succeeds only if the
 	// durable active version is still BaseVersion at commit time. This prevents
@@ -198,6 +200,60 @@ func candidateVersionID(records []model.ChannelOfficialPricingRecord) string {
 	return fmt.Sprintf("%x", digest[:16])
 }
 
+// pricingReleaseForCandidate 把已通过门禁的价格版本转换为发布账本记录。
+// 所有字段都来自候选本身或当前失效快照，不复制外部合计，保证发布记录可复算。
+func pricingReleaseForCandidate(
+	candidate *PricingVersionCandidate,
+	version, fingerprint string,
+	baseVersion int64,
+) model.PricingRelease {
+	modelNames := make([]string, 0, len(candidate.Records))
+	for _, record := range candidate.Records {
+		if name := strings.TrimSpace(record.ModelName); name != "" {
+			modelNames = append(modelNames, name)
+		}
+	}
+	sort.Strings(modelNames)
+	scopeRaw, _ := common.Marshal(modelNames)
+	snapshotRaw, _ := common.Marshal(map[string]any{
+		"fingerprint": fingerprint,
+		"records":     candidate.Records,
+	})
+	verificationRaw, _ := common.Marshal(candidate.Checks)
+	ruleVersionsRaw, _ := common.Marshal(model.CurrentCacheInvalidationSnapshot())
+	diffRaw, _ := common.Marshal(map[string]any{
+		"from_version": baseVersion,
+		"to_version":   version,
+		"fingerprint":  fingerprint,
+		"models":       modelNames,
+	})
+	sourceVersions := ""
+	if candidate.CatalogBinding != nil {
+		if raw, err := common.Marshal(candidate.CatalogBinding); err == nil {
+			sourceVersions = string(raw)
+		}
+	}
+	taskID := strings.TrimSpace(candidate.TaskID)
+	if taskID == "" {
+		taskID = "pricing-version"
+	}
+	return model.PricingRelease{
+		ReleaseID:          fmt.Sprintf("release-%d-%s-%d", candidate.ChannelID, version, time.Now().UnixNano()),
+		ChannelID:          candidate.ChannelID,
+		Version:            baseVersion + 1,
+		TaskID:             taskID,
+		ModelScope:         string(scopeRaw),
+		ModelSnapshot:      string(snapshotRaw),
+		SourceVersions:     sourceVersions,
+		RuleVersions:       string(ruleVersionsRaw),
+		FXVersion:          fmt.Sprintf("%d", model.CurrentCacheInvalidationSnapshot().Versions[model.CacheDimFX]),
+		DiffJSON:           string(diffRaw),
+		VerificationResult: string(verificationRaw),
+		Status:             model.PricingReleaseStatusStaged,
+		CreatedAt:          time.Now().Unix(),
+	}
+}
+
 // validatePricingVersionCandidate checks completeness and every gate.
 func validatePricingVersionCandidate(candidate *PricingVersionCandidate) error {
 	if candidate == nil || candidate.ChannelID <= 0 {
@@ -300,6 +356,20 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		if _, err := model.UpsertChannelOfficialPricingInTx(tx, candidate.Records); err != nil {
 			return err
 		}
+		// P0-2：发布账本与价格行、ACTIVE 版本同事务提交。numeric CAS 以当前
+		// ACTIVE 发布号为基准；若其间出现人工改价产生的新发布，整笔回滚，
+		// 旧版本继续生效，绝不出现"价格已换、发布号未换"的半套状态。
+		activeReleaseVersion, err := model.CurrentActivePricingReleaseVersionInTx(tx, candidate.ChannelID)
+		if err != nil {
+			return err
+		}
+		release := pricingReleaseForCandidate(candidate, version, contentFingerprint, activeReleaseVersion)
+		if err := tx.Create(&release).Error; err != nil {
+			return err
+		}
+		if err := model.ActivatePricingRelease(tx, release.ReleaseID, candidate.ChannelID, activeReleaseVersion); err != nil {
+			return err
+		}
 		if err := model.UpdateOptionInTx(tx, pricingVersionStateKey(candidate.ChannelID), string(stateRaw)); err != nil {
 			return err
 		}
@@ -348,6 +418,7 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		}
 	}
 	model.InvalidateChannelPricingWriteCaches(candidate.Records, candidate.ChannelID)
+	model.InvalidateCacheDimension(model.CacheDimRelease)
 	return nil
 }
 

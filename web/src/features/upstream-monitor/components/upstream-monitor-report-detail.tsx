@@ -58,6 +58,20 @@ import type {
   UpstreamProbe,
 } from '../types'
 
+function formatModelFallback(raw: string | undefined): string | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    const from = String(parsed.requested_model ?? '')
+    const to = String(parsed.replacement_model ?? '')
+    const source = String(parsed.price_source ?? '')
+    const route = [from, to].filter(Boolean).join(' → ')
+    return route ? (source ? `${route} (${source})` : route) : raw
+  } catch {
+    return raw
+  }
+}
+
 type Props = {
   taskId: number
   reportId?: number
@@ -128,6 +142,15 @@ export function UpstreamMonitorReportDetail(props: Props) {
   const verification = report.billing?.verification
   const verificationRows = billingVerificationRows(verification)
   const chainFullyVerified = billingChainFullyVerified(verification)
+  const verdictByDimension = new Map(
+    (report.dimension_verdicts ?? []).map((item) => [item.dimension, item.verdict])
+  )
+  // 审计 §3.4：逐维价格版本必须可见，否则影子比对口径漂移无法在报告里追溯。
+  const priceVersionByDimension = new Map(
+    (report.dimension_verdicts ?? [])
+      .filter((item) => Boolean(item.price_version))
+      .map((item) => [item.dimension, item.price_version as string])
+  )
   const models = taskQuery.data?.models ?? []
   const changeModelFilter = (nextModel?: string) => {
     void navigate({
@@ -154,6 +177,16 @@ export function UpstreamMonitorReportDetail(props: Props) {
       id: 'score',
       header: t('Score'),
       cell: (dimension) => `${dimension.score}/100`,
+    },
+    {
+      id: 'verdict',
+      header: t('Verdict'),
+      cell: (dimension) => verdictByDimension.get(dimension.key) ?? 'UNVERIFIED',
+    },
+    {
+      id: 'price_version',
+      header: t('Price version'),
+      cell: (dimension) => priceVersionByDimension.get(dimension.key) ?? '—',
     },
     {
       id: 'weight',
@@ -312,6 +345,24 @@ export function UpstreamMonitorReportDetail(props: Props) {
               <span className='text-muted-foreground'>{t('Status')}: </span>
               {billingStatusLabel(report.billing.status)}
             </p>
+            {report.billing.derivation && (
+              <p>
+                <span className='text-muted-foreground'>
+                  {t('Derivation')}:{' '}
+                </span>
+                {report.billing.derivation === 'SHARED_ENGINE'
+                  ? t('Shared engine result is not independently verified')
+                  : report.billing.derivation}
+              </p>
+            )}
+            {formatModelFallback(report.billing.model_fallback) && (
+              <p>
+                <span className='text-muted-foreground'>
+                  {t('Model fallback')}:{' '}
+                </span>
+                {formatModelFallback(report.billing.model_fallback)}
+              </p>
+            )}
             <p>
               <span className='text-muted-foreground'>
                 {t('Full chain verification')}:{' '}

@@ -155,15 +155,22 @@ describe('定价页卡片展示回归', () => {
   it('wan3.0-video 按秒模型展示优特价与官方价', () => {
     renderCard(wanVideo, { official_price_per_second: 0.04491017964071856 })
     expect(screen.queryByText(/price not configured/i)).toBeNull()
-    expect(screen.getByText(/\$0\.049401\s*\/\s*second/i)).toBeTruthy()
-    expect(screen.getByText(/\$0\.04491\s*\/\s*second/i)).toBeTruthy()
+    // 单位统一由计费徽标行给出，价格行不再重复「/ second」。
+    expect(screen.getByText('$0.049401')).toBeTruthy()
+    expect(screen.getByText('$0.04491')).toBeTruthy()
+    expect(
+      screen.getByRole('group', { name: 'Pricing' }).textContent ?? ''
+    ).toContain('（/s video）')
   })
 
   it('qwen-audio ASR 按秒模型展示优特价与官方价', () => {
     renderCard(qwenAsr, { official_price_per_second: 0.000032983508245877065 })
     expect(screen.queryByText(/price not configured/i)).toBeNull()
-    expect(screen.getByText(/\$0\.000036\s*\/\s*second/i)).toBeTruthy()
-    expect(screen.getByText(/\$0\.000033\s*\/\s*second/i)).toBeTruthy()
+    expect(screen.getByText('$0.000036')).toBeTruthy()
+    expect(screen.getByText('$0.000033')).toBeTruthy()
+    expect(
+      screen.getByRole('group', { name: 'Pricing' }).textContent ?? ''
+    ).toContain('（/s audio）')
   })
 
   it('MiniMax-H3 表达式解析为逐档可读价格而非区间或原文', () => {
@@ -178,10 +185,10 @@ describe('定价页卡片展示回归', () => {
 })
 
 /**
- * 回归背景（2026-11-27 用户反馈）：deepseek-v4.x 分时模型卡片，标题角标 x1.1、
- * 价格行倍率 x2.2。根因是官方基准只有 offpeak 一个价，角标拿 offpeak 优特价比
- * offpeak 官方价（1.1），价格行拿 peak 优特价比同一个 offpeak 官方价（2.2）。
- * 平台对所有时段统一加价 10%，正确倍率恒为 x1.1。
+ * 回归背景（2026-11-27 用户反馈，2026-12-03 口径修正）：deepseek-v4.x 分时模型
+ * 过去标题角标恒 x1.1、价格行峰时 x2.2。根因是前端用「最低档」二次缩放官方价。
+ * 用户硬约束：官方价唯一，角标唯一算法为「当前渠道配置的优特价 / 唯一官方价」。
+ * 因此峰时必须是 x2.2、平时必须是 x1.1，两者与价格行同口径。
  */
 const deepseekTimePricing: PricingModel = {
   id: 999,
@@ -222,12 +229,12 @@ describe('分时定价倍率一致性', () => {
     expect(screen.getAllByText('$0.041045（768p）').length).toBeGreaterThan(0)
   })
 
-  it('峰时角标与价格行倍率一致为 x1.1，不再出现 x2.2', () => {
+  it('峰时角标与价格行倍率一致为 x2.2，不再用最低档缩放官方价', () => {
     // 北京 12:00（UTC 04:00）命中 peak 档。
     vi.setSystemTime(new Date('2026-11-27T04:00:00Z'))
     renderCard(deepseekTimePricing, deepseekOfficial)
-    expect(screen.getAllByText('x1.1').length).toBeGreaterThanOrEqual(2)
-    expect(screen.queryByText('x2.2')).toBeNull()
+    expect(screen.getAllByText('x2.2').length).toBeGreaterThanOrEqual(2)
+    expect(screen.queryByText('x1.1')).toBeNull()
   })
 
   it('平时角标与价格行倍率一致为 x1.1', () => {
@@ -236,6 +243,36 @@ describe('分时定价倍率一致性', () => {
     renderCard(deepseekTimePricing, deepseekOfficial)
     expect(screen.getAllByText('x1.1').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText('x2.2')).toBeNull()
+  })
+
+  it('促销型分时模型官方价恒为唯一常态价，不按促销首档或最低档缩放', () => {
+    // gemini-4-carbon：表达式首档是 10-11 月促销价，官方价是常态价 $4。
+    vi.setSystemTime(new Date('2026-12-03T04:00:00Z'))
+    const promoModel: PricingModel = {
+      id: 1001,
+      model_name: 'gemini-4-carbon',
+      icon: 'Google.Color',
+      quota_type: 0,
+      model_ratio: 0,
+      completion_ratio: 0,
+      model_price: 0,
+      enable_groups: ['default'],
+      channels: ['Uter.api'],
+      billing_mode: 'tiered_expr',
+      billing_expr:
+        '((month("UTC") == 10 && day("UTC") >= 14) || month("UTC") == 11) ? tier("discount", p * 1.4 + c * 7 + cr * 0.07) : tier("peak", p * 2.8 + c * 14 + cr * 0.14)',
+    }
+    renderCard(promoModel, {
+      model_ratio: 2,
+      completion_ratio: 2.5,
+      cache_ratio: 0.05,
+    })
+    const officialRow = screen.getByText('Official').parentElement
+    expect(officialRow).toBeTruthy()
+    expect(officialRow?.textContent).toContain('$4')
+    // 任何按促销首档、最低档或旧二次缩放得到的官方价都禁止出现。
+    expect(officialRow?.textContent).not.toContain('$7.2')
+    expect(officialRow?.textContent).not.toContain('$8')
   })
 })
 
@@ -287,9 +324,9 @@ describe('渠道官方秒价优先于远程 preset', () => {
     // preset carries the unconverted CNY amount (0.9) as if it were USD.
     renderCard(model, { official_price_per_second: 0.9 })
     // The official basis uses the channel's converted USD value, not the
-    // stale preset's raw CNY amount ($0.9). getByText needs the full node text.
-    expect(screen.getByText('$0.135135 / second')).toBeTruthy()
-    expect(screen.queryByText('$0.9 / second')).toBeNull()
+    // stale preset's raw CNY amount ($0.9). Unit lives in the badge row.
+    expect(screen.getByText('$0.135135')).toBeTruthy()
+    expect(screen.queryByText('$0.9')).toBeNull()
   })
 })
 

@@ -64,9 +64,7 @@ type ModelCategoryProps = {
   onRedirectModel?: (model: string) => void
   aliases?: Record<string, string>
   priceAnomalies?: Record<string, string[]>
-  /** 请求模型 -> 上游实际返回模型，来自真实计费流量的 response_model 证据。 */
-  substitutedModels?: Record<string, string>
-  /** 三类标注（被替换/无官方价/无渠道价）的统一视图，标注模型只允许取消勾选。 */
+  /** 价格标注（无官方价/无渠道价）的统一视图，标注模型只允许取消勾选。 */
   annotations?: ModelAnnotations
 }
 
@@ -81,9 +79,7 @@ function ModelCategory(props: ModelCategoryProps) {
   const selectable = props.annotations
     ? selectableModels(props.models, props.annotations)
     : props.models
-  const selectedCount = selectable.filter((model) =>
-    selected.has(model)
-  ).length
+  const selectedCount = selectable.filter((model) => selected.has(model)).length
   const allSelected =
     selectable.length > 0 && selectable.every((model) => selected.has(model))
 
@@ -131,111 +127,90 @@ function ModelCategory(props: ModelCategoryProps) {
             const annotationLocked =
               !!props.annotations && isModelAnnotated(model, props.annotations)
             return (
-            <div key={model} className='flex min-w-0 items-start gap-2'>
-              <Checkbox
-                id={`${id}-${model}`}
-                className='mt-0.5 shrink-0'
-                checked={selected.has(model)}
-                disabled={annotationLocked}
-                onCheckedChange={(checked) =>
-                  props.onChange(
-                    checked
-                      ? [...props.selected, model]
-                      : props.selected.filter((item) => item !== model)
-                  )
-                }
-              />
-              <Label
-                htmlFor={`${id}-${model}`}
-                className={`min-w-0 text-sm font-normal break-all ${
-                  annotationLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-                }`}
-              >
-                {model}
-              </Label>
-              {props.aliases?.[model] && (
-                <Badge
-                  variant='outline'
-                  aria-label={t('Published as {{model}}', {
-                    model: props.aliases[model],
-                  })}
-                  title={t('Published as {{model}}', {
-                    model: props.aliases[model],
-                  })}
-                  className='max-w-40 shrink-0 truncate font-normal'
-                >
-                  {props.aliases[model]}
-                </Badge>
-              )}
-              {(props.priceAnomalies?.[normalizeModelName(model)] ?? []).map(
-                (code) => {
-                  let label = ''
-                  if (code === PRICE_ANOMALY_OFFICIAL_UNAVAILABLE) {
-                    label = t('No official price (confirmed)')
-                  } else if (code === PRICE_ANOMALY_CHANNEL_UNAVAILABLE) {
-                    label = t('No channel price (confirmed)')
+              <div key={model} className='flex min-w-0 items-start gap-2'>
+                <Checkbox
+                  id={`${id}-${model}`}
+                  className='mt-0.5 shrink-0'
+                  checked={selected.has(model)}
+                  disabled={annotationLocked}
+                  onCheckedChange={(checked) =>
+                    props.onChange(
+                      checked
+                        ? [...props.selected, model]
+                        : props.selected.filter((item) => item !== model)
+                    )
                   }
-                  if (!label) return null
-                  return (
-                    <Badge
-                      key={code}
-                      variant='outline'
-                      aria-label={label}
-                      title={label}
-                      className='max-w-40 shrink-0 truncate font-normal'
-                    >
-                      {label}
-                    </Badge>
-                  )
-                }
-              )}
-              {props.substitutedModels?.[normalizeModelName(model)] && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
+                />
+                <Label
+                  htmlFor={`${id}-${model}`}
+                  className={`min-w-0 text-sm font-normal break-all ${
+                    annotationLocked
+                      ? 'cursor-not-allowed opacity-60'
+                      : 'cursor-pointer'
+                  }`}
+                >
+                  {model}
+                </Label>
+                {props.aliases?.[model] && (
+                  <Badge
+                    variant='outline'
+                    aria-label={t('Published as {{model}}', {
+                      model: props.aliases[model],
+                    })}
+                    title={t('Published as {{model}}', {
+                      model: props.aliases[model],
+                    })}
+                    className='max-w-40 shrink-0 truncate font-normal'
+                  >
+                    {props.aliases[model]}
+                  </Badge>
+                )}
+                {(props.priceAnomalies?.[normalizeModelName(model)] ?? []).map(
+                  (code) => {
+                    let label = ''
+                    if (code === PRICE_ANOMALY_OFFICIAL_UNAVAILABLE) {
+                      label = t('No official price (confirmed)')
+                    } else if (code === PRICE_ANOMALY_CHANNEL_UNAVAILABLE) {
+                      label = t('No channel price (confirmed)')
+                    }
+                    if (!label) return null
+                    return (
                       <Badge
+                        key={code}
                         variant='outline'
-                        aria-label={t('Upstream returned {{model}}', {
-                          model:
-                            props.substitutedModels[normalizeModelName(model)],
-                        })}
+                        aria-label={label}
+                        title={label}
                         className='max-w-40 shrink-0 truncate font-normal'
                       >
-                        {t('Substituted')}
+                        {label}
                       </Badge>
-                    }
-                  />
-                  <TooltipContent>
-                    {t('Upstream returned {{model}}', {
-                      model: props.substitutedModels[model],
-                    })}
-                  </TooltipContent>
-                </Tooltip>
-              )}
-              {props.redirectOnly.has(normalizeModelName(model)) && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={<Info className='text-warning size-4 shrink-0' />}
-                  />
-                  <TooltipContent>
-                    {t('From model redirect, not yet added to models list')}
-                  </TooltipContent>
-                </Tooltip>
-              )}
-              {props.onRedirectModel && (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-xs'
-                  className='text-muted-foreground hover:text-foreground -my-1 ml-auto shrink-0'
-                  aria-label={t('Redirect {{model}}', { model })}
-                  title={t('Set up redirect')}
-                  onClick={() => props.onRedirectModel?.(model)}
-                >
-                  <ArrowRightLeft aria-hidden='true' />
-                </Button>
-              )}
-            </div>
+                    )
+                  }
+                )}
+                {props.redirectOnly.has(normalizeModelName(model)) && (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={<Info className='text-warning size-4 shrink-0' />}
+                    />
+                    <TooltipContent>
+                      {t('From model redirect, not yet added to models list')}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+                {props.onRedirectModel && (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-xs'
+                    className='text-muted-foreground hover:text-foreground -my-1 ml-auto shrink-0'
+                    aria-label={t('Redirect {{model}}', { model })}
+                    title={t('Set up redirect')}
+                    onClick={() => props.onRedirectModel?.(model)}
+                  >
+                    <ArrowRightLeft aria-hidden='true' />
+                  </Button>
+                )}
+              </div>
             )
           })}
         </div>
@@ -253,7 +228,6 @@ type ModelGroupsProps = {
   aliases?: Record<string, string>
   priceAnomalies?: Record<string, string[]>
   providerByModel?: Record<string, string>
-  substitutedModels?: Record<string, string>
   annotations?: ModelAnnotations
 }
 
@@ -273,7 +247,6 @@ function ModelGroups(props: ModelGroupsProps) {
         onRedirectModel={props.onRedirectModel}
         aliases={props.aliases}
         priceAnomalies={props.priceAnomalies}
-        substitutedModels={props.substitutedModels}
         annotations={props.annotations}
       />
     ))
@@ -301,7 +274,6 @@ function ModelGroups(props: ModelGroupsProps) {
             onRedirectModel={props.onRedirectModel}
             aliases={props.aliases}
             priceAnomalies={props.priceAnomalies}
-            substitutedModels={props.substitutedModels}
             annotations={props.annotations}
           />
         ))}
@@ -329,28 +301,22 @@ type UpstreamModelSelectionProps = {
   priceAnomalies?: Record<string, string[]>
   /** Upstream model family from the catalog, keyed by normalized model name. */
   providerByModel?: Record<string, string>
-  /** Request model -> returned upstream model, from charge logs or explicit probe. */
+  /**
+   * @deprecated 替换事实只进入运行审计，不再作为模型标注或可选性判断依据。
+   * 保留该可选参数仅为兼容旧调用点，组件内部会忽略它。
+   */
   substitutedModels?: Record<string, string>
 }
 
 export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
   const { t } = useTranslation()
+  const { onChange } = props
   const [search, setSearch] = useState('')
-  const substitutionMap = useMemo(() => {
-    const result: Record<string, string> = {}
-    for (const [requested, returned] of Object.entries(
-      props.substitutedModels ?? {}
-    )) {
-      const key = normalizeModelName(requested)
-      if (key && returned) result[key] = returned
-    }
-    return result
-  }, [props.substitutedModels])
   const annotations = useMemo(
-    () => collectModelAnnotations(props.priceAnomalies, substitutionMap),
-    [props.priceAnomalies, substitutionMap]
+    () => collectModelAnnotations(props.priceAnomalies),
+    [props.priceAnomalies]
   )
-  // 标准：带任一标注（被替换/无官方价/无渠道价）的模型必须自动取消选中。
+  // 标准：带任一价格标注（无官方价/无渠道价）的模型必须自动取消选中。
   // 这里计算净化后的选中集合供展示与计数；并通过 effect 把剔除结果上报给
   // 受控父组件，使标注模型真正从选中集合移除（而非仅视觉隐藏）。effect 幂等：
   // 剔除后 props.selected 不再含标注模型，不会再次触发。
@@ -360,8 +326,8 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
   )
   useEffect(() => {
     if (effectiveSelected.length === props.selected.length) return
-    props.onChange(effectiveSelected)
-  }, [effectiveSelected, props.selected, props.onChange])
+    onChange(effectiveSelected)
+  }, [effectiveSelected, props.selected, onChange])
   // Keep models seen in this picker session available even after deselection.
   const [candidateModels, setCandidateModels] = useState(effectiveSelected)
   const candidateSet = new Set(candidateModels)
@@ -540,7 +506,6 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
               aliases={props.aliases}
               priceAnomalies={props.priceAnomalies}
               providerByModel={props.providerByModel}
-              substitutedModels={substitutionMap}
               annotations={annotations}
             />
           </TabsContent>
@@ -554,7 +519,6 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
               aliases={props.aliases}
               priceAnomalies={props.priceAnomalies}
               providerByModel={props.providerByModel}
-              substitutedModels={substitutionMap}
               annotations={annotations}
             />
           </TabsContent>
@@ -574,7 +538,6 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
                 onRedirectModel={props.onRedirectModel}
                 aliases={props.aliases}
                 priceAnomalies={props.priceAnomalies}
-                substitutedModels={substitutionMap}
                 annotations={annotations}
               />
             </TabsContent>
@@ -591,7 +554,6 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
             aliases={props.aliases}
             priceAnomalies={props.priceAnomalies}
             providerByModel={props.providerByModel}
-            substitutedModels={substitutionMap}
             annotations={annotations}
           />
           {!categorized.filtered.length && (

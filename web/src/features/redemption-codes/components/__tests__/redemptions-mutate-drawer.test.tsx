@@ -145,7 +145,11 @@ function getControlByLabel(labelText: 'Quota (CNY)'): HTMLInputElement
 function getControlByLabel(labelText: 'Quota (USD)'): HTMLInputElement
 function getControlByLabel(labelText: string): HTMLElement {
   const label = [...document.querySelectorAll<HTMLLabelElement>('label')].find(
-    (candidate) => candidate.textContent?.trim() === labelText
+    (candidate) => {
+      const text = candidate.textContent?.trim()
+      // 必填字段渲染星号（UDS8-S19），精确兼容带星号形式。
+      return text === labelText || text === `${labelText} *`
+    }
   )
   if (!label) {
     throw new Error(`Expected label "${labelText}"`)

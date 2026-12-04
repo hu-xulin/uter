@@ -91,7 +91,7 @@ func TestResolveBatchBasePriceRejectsLunaUpstreamQuoteWithoutOfficialReference(t
 func TestLunaOfficialReferenceExpressionUsesVendorPrice(t *testing.T) {
 	entry, ok := authoritativeOfficialReference("gpt-6-luna", lunaOfficialReferences())
 	require.True(t, ok)
-	tier, ok := officialReferenceTier(entry)
+	tier, _, ok := officialReferenceTier(entry)
 	require.True(t, ok)
 	view := model.ChannelOfficialPricing{
 		Currency: "USD", Unit: tier.Unit,
@@ -109,7 +109,7 @@ func TestLunaOfficialReferenceExpressionUsesVendorPrice(t *testing.T) {
 func TestApplyGroupRatioToLunaUsesOfficialReferenceTier(t *testing.T) {
 	entry, ok := authoritativeOfficialReference("gpt-6-luna", lunaOfficialReferences())
 	require.True(t, ok)
-	tier, ok := officialReferenceTier(entry)
+	tier, _, ok := officialReferenceTier(entry)
 	require.True(t, ok)
 	view := model.ChannelOfficialPricing{
 		Currency: "USD", Unit: tier.Unit,
@@ -118,6 +118,7 @@ func TestApplyGroupRatioToLunaUsesOfficialReferenceTier(t *testing.T) {
 		// 这条残留的上游表达式属于 sol 档报价，不能被当作 luna 的渠道价来源。
 		BillingExpr:      `tier("base", p * 2 + c * 10)`,
 		ExpressionStatus: "EXECUTABLE",
+		PriceKind:        "BILLING_EXPRESSION",
 	}
 	encoded, err := common.Marshal(view)
 	require.NoError(t, err)
@@ -140,6 +141,11 @@ func TestApplyGroupRatioToLunaUsesOfficialReferenceTier(t *testing.T) {
 	require.NotNil(t, got.ChannelPrice.OutputPerMillionUSD)
 	assert.InDelta(t, 0.03, got.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
 	assert.InDelta(t, 0.15, got.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+	// 方案 §4.4：别名派生价必须标记 DERIVED_FROM_OFFICIAL + UNVERIFIED，
+	// 防止推导价被冒充为已验证的真实采购成本或官方价。
+	assert.Equal(t, model.PriceDerivationDerivedFromOfficial, got.Derivation)
+	assert.Equal(t, string(model.PriceVerificationUnverifiedValue), got.VerificationStatus)
+	assert.Equal(t, model.PriceKindClassUpstreamQuote, model.ClassifyPriceKind(got.PriceKind).Class)
 }
 
 func TestApplyGroupRatioToNativeQuoteModelUsesExpression(t *testing.T) {
@@ -186,6 +192,9 @@ func TestApplyGroupRatioToNativeQuoteModelUsesExpression(t *testing.T) {
 	assert.InDelta(t, 1.8, got.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
 	assert.InDelta(t, 0.18, got.ChannelPrice.CachePerMillionUSD.Float64(), 1e-9)
 	assert.InDelta(t, 9, got.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+	// 反向对照：原生报价走自身表达式，不是官方价推导，不得带派生标记。
+	assert.Empty(t, got.Derivation, "原生渠道报价不得标记 DERIVED_FROM_OFFICIAL")
+	assert.Empty(t, got.VerificationStatus, "原生渠道报价不得被降级为 UNVERIFIED")
 }
 
 func TestParseModelsDevGatedLunaKeepsOfficialProviderIdentity(t *testing.T) {

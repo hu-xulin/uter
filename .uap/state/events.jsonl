@@ -4770,3 +4770,4 @@
 {"event_id":"UAP-EVT-20261203022838-426c13d9","type":"task.finished","severity":"INFO","task_id":"UAP-TASK-20261203022810-250c213a","trace_id":"UAP-TRACE-20261203022810-9dbaca5f","at":"2026-12-03T02:28:38.199Z","payload":{"task_id":"UAP-TASK-20261203022810-250c213a","state":"SUCCEEDED"}}
 {"event_id":"UAP-EVT-20261203022838-bccf182a","type":"workflow.finished","severity":"INFO","task_id":"UAP-TASK-20261203022810-250c213a","trace_id":null,"at":"2026-12-03T02:28:38.208Z","payload":{"workflow_id":"uap-financial-verification","state":"SUCCEEDED"}}
 {"event_id":"UAP-EVT-20261203022901-f0b4bf8d","type":"cli.command","severity":"INFO","task_id":null,"trace_id":null,"at":"2026-12-03T02:29:01.976Z","payload":{"command":"test --all","status":"PASS","exit_code":0}}
+{"event_id":"UAP-EVT-20261203031615-e32610e4","type":"cli.command","severity":"INFO","task_id":null,"trace_id":null,"at":"2026-12-03T03:16:15.354Z","payload":{"command":"--help","status":"OK","exit_code":0}}

@@ -280,16 +280,31 @@ func BuildUpstreamParityReport(channelID int, channelName string, rows []model.C
 		item.DiscountRatio = official.DiscountRatio
 		item.ExpressionStatus = official.ExpressionStatus
 		item.ExpressionHash = official.ExpressionHash
+		// D2/§2.1：派生价判定必须走唯一分类契约，禁止散落手写字符串比较。
+		// HasOfficial 的原语义是"tier 是否为可展示的官方金额"：官方标价类
+		// (OFFICIAL_LIST/ABSOLUTE) 与 OFFICIAL_RATIO 都算，仅 RATIO_ONLY /
+		// DERIVED_FROM_RATIOS / HISTORICAL_SNAPSHOT 三种不算。
+		// OFFICIAL_RATIO 在审计 F1 修正后 DerivedFromOfficial=true（它不是官方
+		// 标价），但 parity 仍按原行为把它当官方金额展示，故这里显式纳入。
+		// 由 channel_pricing_audit_test 锁定等价性。
+		// 审计 O8/H8：展示层已把派生价（DerivedFromOfficial）降级为 NEEDS_REVIEW，
+		// parity 报告必须同步口径——OFFICIAL_RATIO 是倍率换算值，不得算作官方
+		// 金额，而应归入官方价估算（HasOfficialEstimate）。此前 parity 把
+		// OFFICIAL_RATIO 当官方金额，与展示层矛盾，属同价双身份。
+		priceClass := model.ClassifyPriceKind(official.PriceKind)
 		item.HasChannelPrice = len(official.ChannelPriceTiers) > 0 ||
 			official.ChannelPrice != nil ||
 			official.PriceKind == "CHANNEL_QUOTE"
 		item.HasOfficial = len(official.Tiers) > 0 &&
-			official.PriceKind != "RATIO_ONLY" &&
-			official.PriceKind != "DERIVED_FROM_RATIOS" &&
-			official.PriceKind != "HISTORICAL_SNAPSHOT" &&
+			!priceClass.DerivedFromOfficial &&
 			!item.HasChannelPrice
+		// 估算口径保持原有取值集合（RATIO_ONLY/DERIVED_FROM_RATIOS）+ 本次
+		// 从官方金额移出的 OFFICIAL_RATIO；HISTORICAL_SNAPSHOT 维持原行为
+		// （不算官方金额也不算估算），避免扩大语义。
 		item.HasOfficialEstimate = len(official.Tiers) > 0 &&
-			(official.PriceKind == "RATIO_ONLY" || official.PriceKind == "DERIVED_FROM_RATIOS")
+			(official.PriceKind == "RATIO_ONLY" ||
+				official.PriceKind == "DERIVED_FROM_RATIOS" ||
+				official.PriceKind == "OFFICIAL_RATIO")
 		item.HasInternalPrice = row.PricingStatus == model.ChannelPricingStatusConfigured && strings.TrimSpace(row.InternalPricing) != ""
 
 		var internal model.ChannelInternalPricing

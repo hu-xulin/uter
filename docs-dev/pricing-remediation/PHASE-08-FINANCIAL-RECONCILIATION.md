@@ -51,7 +51,7 @@
 | 理论毛利 | 可 | 销售价 - 上游公开报价 |
 | 预估毛利 | 可 | 同上，且标记报价来源 |
 | 已验证毛利 | 可（仅当合同成本标记 verified） | 销售价 - 合同成本 |
-| 实际结算毛利 | 否 | 缺供应商账单 |
+| 实际结算毛利 | 条件可计算 | 仅当上游账单行与 Uter 网关腿按请求 ID、模型、时间窗口、token 形态、账单来源唯一配对，且成本来自 `billing_cost_breakdowns.amount_usd`；直连探针成本不得计入网关腿收入。产品自动拉取账单仍为 BLOCKED。 |
 
 界面/API 不得把前两者表述为“已验证”或“实际”。
 
@@ -68,3 +68,18 @@
 
 币种/汇率字段的正确性由现有百炼同步与计费测试覆盖（包含在
 `GOWORK=off go test ./...` exit 0 中）。对账功能无实现，无测试可执行。
+
+## 6. 计费对账防复发标准（2026-12-03）
+
+用户授权将以下标准写入 Uter，后续所有上游监测、账单核对、毛利报告必须遵守：
+
+1. **唯一计费契约**：冻结快照必须同时冻结 `price_contract`、`billing_expression`、`usage_breakdown`、`usage_semantic`、`group_ratio`。理论 quota 只能从唯一契约函数推导；契约缺失或解析失败必须 fail-closed，禁止只读 `BillingExpression`。
+2. **成本收入同腿配对**：只有经过 Uter 网关的计费腿产生收入；直连探针成本只能记为监测审计成本，禁止配给网关腿收入。配对键必须包含请求 ID、模型、时间窗口、token 形态、账单行来源，禁止按报告行序或金额猜配对。
+3. **usage 语义归一化**：Claude 原生 `input_tokens` 是 base prompt，cache 单独记录；OpenAI 兼容层 `prompt_tokens = base + cache_read + cache_creation`。比较前必须按 `usage_semantic` 归一化，禁止直接比较两种语义的 `prompt_tokens`。
+4. **成本真值**：成本只取 `billing_cost_breakdowns.amount_usd`。禁止使用 `prompt_tokens × input 单价` 估算真实成本；xxapi 上报的大 prompt 含服务端注入 cache，不是 usage 虚报。`x1.6/x2.5` 是采购分组倍率，只影响毛利水平，不代表真实计费错误。
+5. **报告数字自动生成**：收入、成本、毛利率与合计必须从数据库字段直接生成，禁止人工复制合计。每次验证必须同时记录冻结快照、实扣 quota、上游账单行和配对依据。
+6. **部署态指纹**：监测前必须确认运行二进制包含相关修复符号/指纹，避免源码已修但旧二进制仍生效导致误判。
+7. **异常审计不硬停**：超预算只标 `usage_anomaly=true` 审计，计费对账永不跳过；硬预算拦截已证明会把 full_chain 退化为 static。
+8. **回归门禁**：新增对账路径必须补 ratio 契约、usage 语义、cache 维度、原生协议回退、真实结算成本异常、注入误报和 token 膨胀矩阵，并保留静态守卫；禁止删测试或放宽断言让问题消失。
+
+历史事故必须作为反例：旧逻辑只读 `BillingExpression` 忽略 `PriceContract`；把直连探针长提示成本配给网关腿短提示收入，造成 Claude-Pro 假负毛利；手工汇总把额度美元合计写成 `0.026364`（正确为 `0.025364`）；旧二进制未含修复符号导致误判 full_chain 59 分。

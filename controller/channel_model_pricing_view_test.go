@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -285,6 +286,60 @@ func TestChannelPricingAnomaliesOnlyForConfirmedAbsence(t *testing.T) {
 			}
 			got := channelPricingAnomalies(model.ChannelModelPricing{
 				FetchedAt: 100, PricingSource: tt.pricingSrc,
+			}, &official)
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
+
+// 标注门禁必须与卡片共用同一个第一手官方快照判定：历史 review_reasons
+// 不能再把帮助中心已解析出价格的模型标注为「无官方价」。
+func TestChannelPricingAnomaliesUsesSharedOfficialDisplayGate(t *testing.T) {
+	// §5.3：同一份百炼帮助中心快照，只有阿里自有模型可进入官方价证据；
+	// 第三方模型只能保留渠道报价身份，不得清除「无官方价」标注。
+	const helpCenterSnapshot = `{"price_kind":"CHANNEL_QUOTE",` +
+		`"source":"https://help.aliyun.com/zh/model-studio/model-pricing",` +
+		`"unit":"per_1m_token","tiers":null,` +
+		`"channel_price":{"range_name":"Default","unit":"per_1m_tokens",` +
+		`"input_per_million_usd":2.3988,"raw_components":[{"type":"input_token",` +
+		`"name":"model studio help-center price","raw_amount":16,"raw_currency":"CNY",` +
+		`"normalized_currency":"USD","normalized_usd":2.3988,` +
+		`"price_source":"bailian-channel"}]}}`
+
+	cases := []struct {
+		name          string
+		modelName     string
+		modelProvider string
+		want          []string
+	}{
+		{
+			name:          "alibaba owned model clears stale annotation",
+			modelName:     "qwen-plus",
+			modelProvider: "qwen",
+			want:          nil,
+		},
+		{
+			name:          "third party model stays channel quote",
+			modelName:     "deepseek-v3",
+			modelProvider: "deepseek",
+			want:          []string{priceAnomalyOfficialUnavailable},
+		},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			normalized := `{"model_name":"` + tt.modelName + `",` +
+				`"model_provider":"` + tt.modelProvider + `",` +
+				strings.TrimPrefix(helpCenterSnapshot, `{`)
+			official := model.ChannelOfficialPricing{
+				Source:        "https://help.aliyun.com/zh/model-studio/model-pricing",
+				FetchedAt:     100,
+				ReviewReasons: []string{"catalog lists no price"},
+			}
+			got := channelPricingAnomalies(model.ChannelModelPricing{
+				FetchedAt:         100,
+				PricingSource:     "https://help.aliyun.com/zh/model-studio/model-pricing",
+				NormalizedPricing: normalized,
 			}, &official)
 			require.Equal(t, tt.want, got)
 		})

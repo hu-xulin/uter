@@ -205,8 +205,12 @@ func ChannelPricingVerificationFailure(result ChannelPricingVerificationResult, 
 // abort the sync but must remain visible so the console never implies a full
 // verification that did not happen.
 func ChannelPricingVerificationSummary(result ChannelPricingVerificationResult) string {
+	// 任务执行态与价格验证态分列：任务成功不代表价格 VERIFIED。
+	taskStatus := DeriveTaskExecutionStatusFromVerification(
+		result.OverallStatus, result.ContractStatus, false, result.ReportPersisted)
 	parts := []string{
 		"status=" + result.OverallStatus,
+		"task_status=" + string(taskStatus),
 		"run_id=" + result.SyncRunID,
 	}
 	if len(result.Errors) > 0 {

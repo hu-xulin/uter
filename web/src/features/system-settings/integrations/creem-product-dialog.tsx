@@ -149,7 +149,7 @@ export function CreemProductDialog({
             control={form.control}
             name='name'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('Product Name')}</FormLabel>
                 <FormControl>
                   <Input
@@ -170,7 +170,7 @@ export function CreemProductDialog({
             control={form.control}
             name='productId'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('Product ID')}</FormLabel>
                 <FormControl>
                   <Input
@@ -246,7 +246,7 @@ export function CreemProductDialog({
             control={form.control}
             name='quota'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('Quota')}</FormLabel>
                 <FormControl>
                   <Input

@@ -100,7 +100,7 @@ export function AdminAccountSection(props: AdminAccountSectionProps) {
             control={form.control}
             name='AdminAccount'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('Admin Account')}</FormLabel>
                 <FormControl>
                   <Input

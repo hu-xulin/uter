@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -298,8 +299,28 @@ func PublishChannelDraft(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	// 幂等键让「最终保存」的重试返回同一个结果，不会重复触发发布副作用。
+	idempotencyKey := service.PublishIdempotencyKey(id, c.GetHeader("Idempotency-Key"))
+	if previous, ok := service.GetPublishIdempotencyResult(idempotencyKey); ok {
+		c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
+			"id": previous.ChannelID, "already_published": true, "idempotent_replay": true,
+		}})
+		return
+	}
+	// 同一渠道的并发发布必须串行失败而不是互相覆盖；跨实例最终一致性由
+	// 渠道 status 的已发布判断兜底。
+	releaseLock, acquired := service.TryAcquireChannelPublishLock(id)
+	if !acquired {
+		c.JSON(http.StatusConflict, gin.H{
+			"success": false, "error": "channel publish is already in progress",
+		})
+		return
+	}
+	defer releaseLock()
+
 	channel, err := model.GetChannelById(id, true)
 	if err != nil || channel == nil {
+		service.ReportChannelPublishFailure(id, "load_channel", err)
 		common.ApiErrorMsg(c, "Draft channel not found")
 		return
 	}
@@ -313,6 +334,9 @@ func PublishChannelDraft(c *gin.Context) {
 			return
 		}
 		model.InitChannelCache()
+		service.SetPublishIdempotencyResult(idempotencyKey, service.ChannelPublishResult{
+			ChannelID: id, AlreadyPublished: true, At: time.Now().Unix(),
+		})
 		common.ApiSuccess(c, gin.H{"id": id, "already_published": true})
 		return
 	}
@@ -397,10 +421,19 @@ func PublishChannelDraft(c *gin.Context) {
 	// page reads abilities.enabled, so the channel and all its models vanish.
 	// Promote the channel and rewrite abilities from the final model/group
 	// selection in one transaction.
-	if err := model.ActivateChannelWithAbilities(id, map[string]any{
+	if err := model.ActivateChannelDraftWithAbilities(id, map[string]any{
 		"settings":  string(raw),
 		"test_time": time.Now().Unix(),
 	}); err != nil {
+		if errors.Is(err, model.ErrChannelPublishCASFailed) {
+			// 另一个实例已经先发布：这是版本冲突，不是失败，也不能再写库。
+			c.JSON(http.StatusConflict, gin.H{
+				"success": false, "error": "channel was published concurrently",
+			})
+			return
+		}
+		service.ReportChannelPublishFailure(id, "activate_with_abilities", err)
+		recordManageAudit(c, "channel.draft.publish.failed", map[string]any{"id": id, "stage": "activate_with_abilities"})
 		common.ApiError(c, err)
 		return
 	}
@@ -409,6 +442,9 @@ func PublishChannelDraft(c *gin.Context) {
 	// A published draft is now a real channel; enrol it into monitoring unless
 	// it is an internal channel.
 	syncUpstreamMonitorForChannels([]int{id})
+	service.SetPublishIdempotencyResult(idempotencyKey, service.ChannelPublishResult{
+		ChannelID: id, At: time.Now().Unix(),
+	})
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"id": id}})
 }
 

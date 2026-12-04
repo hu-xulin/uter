@@ -112,6 +112,12 @@ func TestBuildUpstreamParityReportSeparatesOfficialAndChannelPrices(t *testing.T
 			PriceKind: "RATIO_ONLY",
 			Tiers:     []model.ChannelPricingTier{{RangeName: "base", InputPerMillionUSD: model.MoneyFromFloatPtr(input), Unit: "per_1m_token"}},
 		}, now.Unix()),
+		// 审计 O8/H8：OFFICIAL_RATIO 是倍率换算值，parity 必须与展示层同口径，
+		// 不得算官方金额；应归入官方价估算。
+		parityRow(t, "official-ratio-estimate", model.ChannelOfficialPricing{
+			PriceKind: "OFFICIAL_RATIO",
+			Tiers:     []model.ChannelPricingTier{{RangeName: "base", InputPerMillionUSD: model.MoneyFromFloatPtr(input), Unit: "per_1m_token"}},
+		}, now.Unix()),
 	}
 
 	report := BuildUpstreamParityReport(7, "apiko", rows, now)
@@ -131,6 +137,12 @@ func TestBuildUpstreamParityReportSeparatesOfficialAndChannelPrices(t *testing.T
 	assert.False(t, byName["ratio-estimate"].HasOfficial)
 	assert.True(t, byName["ratio-estimate"].HasOfficialEstimate)
 	assert.Equal(t, UpstreamParityPriceMismatch, byName["ratio-estimate"].Status)
+
+	// 审计 O8：OFFICIAL_RATIO 与 RATIO_ONLY 同口径——派生价不算官方金额。
+	assert.False(t, byName["official-ratio-estimate"].HasOfficial,
+		"OFFICIAL_RATIO 是倍率换算值，不得在 parity 中冒充官方金额")
+	assert.True(t, byName["official-ratio-estimate"].HasOfficialEstimate,
+		"OFFICIAL_RATIO 必须归入官方价估算，与展示层派生价降级口径一致")
 }
 
 func TestBuildUpstreamParityReportUses48HourFreshness(t *testing.T) {

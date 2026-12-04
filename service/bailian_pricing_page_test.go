@@ -206,7 +206,7 @@ func TestBailianPricingPagePricesFollowModelFamilySemantics(t *testing.T) {
 	}}
 
 	alibaba := bailianOfficialPricing(
-		BailianModel{Model: "qwen-plus", Prices: prices}, BailianRegionBeijing, 7, 1,
+		BailianModel{Model: "qwen-plus", Provider: "qwen", Prices: prices}, BailianRegionBeijing, 7, 1,
 	)
 	assert.Equal(t, "OFFICIAL_LIST", alibaba.PriceKind)
 	require.Len(t, alibaba.Tiers, 1)
@@ -219,6 +219,17 @@ func TestBailianPricingPagePricesFollowModelFamilySemantics(t *testing.T) {
 	assert.Equal(t, "CHANNEL_QUOTE", thirdParty.PriceKind)
 	require.Len(t, thirdParty.ChannelPriceTiers, 1)
 	assert.Empty(t, thirdParty.Tiers)
+
+	// 方案 §5.3：模型身份必须随标准化价格落库，且第三方模型不能通过
+	// 帮助中心证据晋升官方价。
+	assert.Equal(t, "qwen-plus", alibaba.ModelName)
+	assert.Equal(t, "qwen", alibaba.ModelProvider)
+	assert.Equal(t, "deepseek-v4-flash-0731", thirdParty.ModelName)
+	assert.Empty(t, thirdParty.ModelProvider)
+	thirdPartyRaw, err := common.Marshal(thirdParty)
+	require.NoError(t, err)
+	assert.False(t, model.ChannelOfficialReferenceAvailable(string(thirdPartyRaw)),
+		"第三方模型的百炼报价不得成为官方价证据")
 }
 
 func TestBailianPricingRecordsKeepOfficialPageSource(t *testing.T) {

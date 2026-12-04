@@ -324,6 +324,10 @@ type BatchTierRule struct {
 	TimeBand  string  `json:"time_band,omitempty"`
 	Mode      string  `json:"mode"`
 	Value     float64 `json:"value"`
+	// DimensionValues 是方案 §6.4 要求的逐维度倍率覆盖。缺省时该档位沿用
+	// Value；显式声明的维度使用自己的倍率，禁止把 Input 倍率套用到
+	// Output/Cache。历史配置没有该字段，行为与改动前完全一致。
+	DimensionValues map[string]float64 `json:"dimension_values,omitempty"`
 }
 
 // BatchPricingOptions selects the models and rule for one batch operation.
@@ -341,9 +345,17 @@ type BatchPricingOptions struct {
 	PricingSources []string
 	Modes          []string
 	Basis          string
-	Mode           string
-	Value          float64
-	DryRun         bool
+	// BasePriceKind 是方案 §6.2 的显式基准声明。历史/前端配置为空，此时
+	// 由 resolveDeclaredBasePriceKind 从 Basis 走 LegacyBasisToBaseKind 等价
+	// 映射；运营显式填写后按 ValidateBaseDeclaration fail-closed 校验。
+	BasePriceKind string
+	Mode          string
+	Value         float64
+	// DimensionValues 是方案 §6.4 要求的逐维度倍率覆盖。缺省时该维度沿用
+	// Value；显式声明的维度使用自己的倍率，禁止把 Input 倍率套用到
+	// Output/Cache。历史配置没有该字段，行为与改动前完全一致。
+	DimensionValues map[string]float64
+	DryRun          bool
 	// OverwriteManual lets a batch rule replace a hand-edited model price.
 	// The default keeps the single-model rule as the highest priority.
 	OverwriteManual bool
@@ -411,6 +423,12 @@ func ApplyChannelBatchPricingWithOptions(
 	if err := validateBatchRule(mode, value); err != nil {
 		return nil, err
 	}
+	// §6.4：逐维度倍率必须独立声明且独立校验。未知维度名或非法数值一律
+	// fail-closed，绝不静默退回全局倍率，否则「Input 倍率套用到 Output」
+	// 会以缺省值的形式重新出现。
+	if err := validateBatchDimensionValues(mode, options.DimensionValues); err != nil {
+		return nil, err
+	}
 	if mode == BatchPricingModeDiscountPlus && basis == BatchPricingBasisCurrent {
 		return nil, errors.New("discount plus rebases the channel price on the official price; choose the official or channel basis")
 	}
@@ -419,6 +437,9 @@ func ApplyChannelBatchPricingWithOptions(
 			return nil, fmt.Errorf("tier rule %s/%s: discount plus is only supported as the channel rule", rule.RangeName, rule.TimeBand)
 		}
 		if err := validateBatchRule(rule.Mode, rule.Value); err != nil {
+			return nil, fmt.Errorf("tier rule %s/%s: %w", rule.RangeName, rule.TimeBand, err)
+		}
+		if err := validateBatchDimensionValues(rule.Mode, rule.DimensionValues); err != nil {
 			return nil, fmt.Errorf("tier rule %s/%s: %w", rule.RangeName, rule.TimeBand, err)
 		}
 	}
@@ -528,6 +549,15 @@ func ApplyChannelBatchPricingWithOptions(
 		ruleBasis := basis
 		if mode == BatchPricingModeDiscountPlus {
 			ruleBasis = BatchPricingBasisChannel
+		}
+		// §6.2：销售价基准声明 fail-closed 校验。历史配置 BasePriceKind 为空，
+		// 走 LegacyBasisToBaseKind 等价映射，不改变任何现有行为；运营显式声明
+		// 且与 basis 冲突时拒绝，防止价格类型被偷换。
+		if reason := validateDeclaredBasePriceKind(options.BasePriceKind, ruleBasis); reason != "" {
+			result.Skipped = append(result.Skipped, BatchPricingSkipped{
+				ModelName: row.ModelName, Reason: reason,
+			})
+			continue
 		}
 		base, reason := resolveBatchBasePrice(row, ruleBasis)
 		if reason != "" {
@@ -640,6 +670,7 @@ func ApplyChannelBatchPricingWithOptions(
 			UpdatedAt: 0,
 		}
 		ruleFailure := "rule produced a negative price"
+		dimensionValues := options.DimensionValues
 		apply := func(raw *float64, dimension string) (*float64, bool) {
 			if raw == nil {
 				return nil, true
@@ -651,6 +682,8 @@ func ApplyChannelBatchPricingWithOptions(
 				unchanged := *raw
 				return &unchanged, true
 			}
+			// §6.4：该维度自己的倍率优先，缺省才回落到全局倍率。
+			effectiveValue := batchDimensionValue(dimensionValues, dimension, value)
 			if mode == BatchPricingModeDiscountPlus {
 				official := officialBase.dimensionValue(dimension)
 				if official == nil || *official <= 0 {
@@ -664,14 +697,14 @@ func ApplyChannelBatchPricingWithOptions(
 					ruleFailure = "discount plus needs the official price for dimension " + dimension
 					return nil, false
 				}
-				out := *raw + *official*value
+				out := *raw + *official*effectiveValue
 				if math.IsNaN(out) || math.IsInf(out, 0) || out < 0 {
 					return nil, false
 				}
 				rounded := roundPrice(out)
 				return &rounded, true
 			}
-			out, ok := applyBatchRule(*raw, mode, value)
+			out, ok := applyBatchRule(*raw, mode, effectiveValue)
 			if !ok {
 				return nil, false
 			}
@@ -774,6 +807,7 @@ func ApplyChannelBatchPricingWithOptions(
 					Unit: model.ChannelPricingModePerMillionTokens,
 				}
 				tierMode, tierValue := mode, value
+				tierDimensionValues := dimensionValues
 				for _, rule := range options.TierRules {
 					if rule.RangeName != "" && !strings.EqualFold(rule.RangeName, tier.name) {
 						continue
@@ -782,6 +816,7 @@ func ApplyChannelBatchPricingWithOptions(
 						continue
 					}
 					tierMode, tierValue = rule.Mode, rule.Value
+					tierDimensionValues = rule.DimensionValues
 					break
 				}
 				applyTier := func(raw *float64, dimension string) (*float64, bool) {
@@ -792,7 +827,9 @@ func ApplyChannelBatchPricingWithOptions(
 						unchanged := *raw
 						return &unchanged, true
 					}
-					out, ok := applyBatchRule(*raw, tierMode, tierValue)
+					// §6.4：档位内逐维倍率同样优先于档位全局倍率。
+					effectiveValue := batchDimensionValue(tierDimensionValues, dimension, tierValue)
+					out, ok := applyBatchRule(*raw, tierMode, effectiveValue)
 					if !ok {
 						return nil, false
 					}
@@ -1381,6 +1418,42 @@ func officialBasisExprFromAutoDerivedSale(row model.ChannelModelPricing) (string
 	return officialTaskExprFromComponents(official)
 }
 
+// validateDeclaredBasePriceKind 校验 §6.2 的显式基准声明与实际使用的 basis 是否
+// 一致。返回空串表示放行，非空为 fail-closed 跳过原因。
+//
+// 行为等价性：现网没有任何配置写入 base_price_kind（前端零引用），因此声明恒为空，
+// 一律走 LegacyBasisToBaseKind(basis) 映射，official/channel/current 三种 basis 都
+// 映射到有效类型，校验恒通过——对现有批量定价零行为变化。运营将来显式填写声明后，
+// 声明与 basis 不一致才会被拒绝，这正是 §6.2 的治理效力。
+func validateDeclaredBasePriceKind(declared, basis string) string {
+	resolved := ResolveSalePriceBaseKind(declared)
+	legacy := LegacyBasisToBaseKind(basis)
+	if resolved == SalePriceBaseUnspecified {
+		// 未显式声明：沿用 basis 的 legacy 语义（历史行为等价）。
+		if legacy == SalePriceBaseUnspecified {
+			return "base price kind unspecified and basis is unrecognized: " + basis
+		}
+		return ""
+	}
+	if resolved != legacy {
+		return "declared base_price_kind " + string(resolved) +
+			" conflicts with rule basis " + basis + "; fail-closed"
+	}
+	// 声明与 basis 一致时再做一次契约校验。basePriceStatus 用 UNVERIFIED：
+	// 现网 basis 只有 official/channel/current，映射不到 PURCHASE_COST，故
+	// 当前不会误拒任何合法规则；将来若出现采购成本基准声明，在未拿到真实
+	// 验证状态前必须 fail-closed（禁止用假 VERIFIED 蒙混过关）。
+	decl := SalePriceRuleDeclaration{
+		BaseKind: resolved, ModelScope: "batch", GroupScope: "", Dimension: "",
+		RuleVersion: "declared-base-v1",
+	}
+	result := ValidateBaseDeclaration(decl, true, model.PriceVerificationUnverifiedValue)
+	if !result.Valid {
+		return result.Reason
+	}
+	return ""
+}
+
 func resolveBatchBasePrice(row model.ChannelModelPricing, basis string) (batchBasePrice, string) {
 	return resolveBatchBasePriceWithReferences(row, basis, authoritativeOfficialReferences())
 }
@@ -1410,7 +1483,7 @@ func batchBaseFromOfficialReference(modelName string, refs map[string]map[string
 	if !ok {
 		return batchBasePrice{}, false
 	}
-	tier, ok := officialReferenceTier(entry)
+	tier, _, ok := officialReferenceTier(entry)
 	if !ok {
 		return batchBasePrice{}, false
 	}
@@ -1907,6 +1980,37 @@ func validateBatchRule(mode string, value float64) error {
 	return nil
 }
 
+// validateBatchDimensionValues 校验方案 §6.4 的逐维度倍率声明。
+// 未知维度名、非法数值一律拒绝；空 map 表示「沿用全局倍率」，是历史配置
+// 的合法形态。
+func validateBatchDimensionValues(mode string, values map[string]float64) error {
+	for dimension, value := range values {
+		name := strings.TrimSpace(dimension)
+		if name == "" {
+			return errors.New("dimension name must not be empty")
+		}
+		if !slices.Contains(BatchPricingDimensions, name) {
+			return fmt.Errorf("unknown price dimension %q", name)
+		}
+		if err := validateBatchRule(mode, value); err != nil {
+			return fmt.Errorf("dimension %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// batchDimensionValue 返回某维度实际生效的倍率：显式声明优先，缺省沿用
+// 全局值。这是「Input 倍率不得套用到 Output/Cache」的唯一取值入口。
+func batchDimensionValue(values map[string]float64, dimension string, fallback float64) float64 {
+	if len(values) == 0 {
+		return fallback
+	}
+	if value, ok := values[dimension]; ok {
+		return value
+	}
+	return fallback
+}
+
 // ClassifyModelCategory is a name-based fallback for model-type scopes. It is
 // deliberately labelled heuristic: the authoritative type still comes from
 // model metadata and the task plugin schema.
@@ -2194,7 +2298,10 @@ const channelManualBatchPricingConfigKey = "batch_pricing_config"
 // automatic sync tasks can apply exactly the rule the operator saved instead
 // of the hidden basis/mode/value carried by ChannelPricingSchedule.
 type channelManualBatchPricingConfig struct {
-	Basis             string   `json:"basis"`
+	Basis string `json:"basis"`
+	// BasePriceKind 是方案 §6.2 要求的显式基准声明（OFFICIAL_PRICE/UPSTREAM_QUOTE/
+	// PURCHASE_COST/MANUAL_BASE_PRICE）。omitempty 保证历史配置继续可读。
+	BasePriceKind     string   `json:"base_price_kind,omitempty"`
 	Mode              string   `json:"mode"`
 	Value             any      `json:"value"`
 	Scope             string   `json:"scope"`
@@ -2207,11 +2314,13 @@ type channelManualBatchPricingConfig struct {
 	FilterSources     string   `json:"filter_sources"`
 	FilterModes       string   `json:"filter_modes"`
 	Dimensions        []string `json:"dimensions"`
-	TierRulesText     string   `json:"tier_rules_text"`
-	OverwriteManual   bool     `json:"overwrite_manual"`
-	MinMarginPercent  any      `json:"min_margin_percent"`
-	ProtectionMode    string   `json:"protection_mode"`
-	ApprovalNote      string   `json:"approval_note"`
+	// DimensionValues 是方案 §6.4 的逐维度倍率声明；缺省时各维度沿用 Value。
+	DimensionValues  map[string]float64 `json:"dimension_values,omitempty"`
+	TierRulesText    string             `json:"tier_rules_text"`
+	OverwriteManual  bool               `json:"overwrite_manual"`
+	MinMarginPercent any                `json:"min_margin_percent"`
+	ProtectionMode   string             `json:"protection_mode"`
+	ApprovalNote     string             `json:"approval_note"`
 }
 
 type channelManualBatchPricingRule struct {
@@ -2293,6 +2402,18 @@ func manualPricingFloat(value any) (float64, bool) {
 	}
 }
 
+// copyDimensionValues 复制逐维倍率声明，避免调用方修改共享 map。
+func copyDimensionValues(values map[string]float64) map[string]float64 {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make(map[string]float64, len(values))
+	for dimension, value := range values {
+		out[dimension] = value
+	}
+	return out
+}
+
 func normalizeManualBatchPricingRule(config channelManualBatchPricingConfig) channelManualBatchPricingRule {
 	basis := strings.ToLower(strings.TrimSpace(config.Basis))
 	mode := strings.ToLower(strings.TrimSpace(config.Mode))
@@ -2363,17 +2484,19 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 		return BatchPricingOptions{Mode: BatchPricingModeNone}, false
 	}
 	options := BatchPricingOptions{
-		Models:         append([]string(nil), models...),
-		Basis:          rule.basis,
-		Mode:           rule.mode,
-		Value:          rule.value,
-		Providers:      splitManualBatchPricingList(config.FilterProviders),
-		Regions:        splitManualBatchPricingList(config.FilterRegions),
-		Deployments:    splitManualBatchPricingList(config.FilterDeployments),
-		PricingSources: splitManualBatchPricingList(config.FilterSources),
-		Modes:          splitManualBatchPricingList(config.FilterModes),
-		Dimensions:     append([]string(nil), config.Dimensions...),
-		ProtectionMode: strings.TrimSpace(config.ProtectionMode),
+		Models:          append([]string(nil), models...),
+		Basis:           rule.basis,
+		BasePriceKind:   strings.TrimSpace(config.BasePriceKind),
+		Mode:            rule.mode,
+		Value:           rule.value,
+		DimensionValues: copyDimensionValues(config.DimensionValues),
+		Providers:       splitManualBatchPricingList(config.FilterProviders),
+		Regions:         splitManualBatchPricingList(config.FilterRegions),
+		Deployments:     splitManualBatchPricingList(config.FilterDeployments),
+		PricingSources:  splitManualBatchPricingList(config.FilterSources),
+		Modes:           splitManualBatchPricingList(config.FilterModes),
+		Dimensions:      append([]string(nil), config.Dimensions...),
+		ProtectionMode:  strings.TrimSpace(config.ProtectionMode),
 	}
 	switch strings.ToLower(strings.TrimSpace(config.Scope)) {
 	case "", "all":

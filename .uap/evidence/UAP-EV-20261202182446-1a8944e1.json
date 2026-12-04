@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261202182446-1a8944e1",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-12-02T18:24:46.654Z",
+  "started_at": "2026-12-02T18:24:46.654Z",
+  "finished_at": "2026-12-02T18:24:46.654Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261202182400-ececd25e",
+    "git_head": "1814acddae0d1f9f374cff3bae73e82af03447e9",
+    "worktree_fingerprint": "d5d44cb942c01957780257175726ee496d0f480ce0feab50cba02a115575d012",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261202182400-ececd25e",
+  "git_head": "1814acddae0d1f9f374cff3bae73e82af03447e9",
+  "worktree_fingerprint": "d5d44cb942c01957780257175726ee496d0f480ce0feab50cba02a115575d012",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate development.review_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"development.review_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "development.review_integrity 实检: review_execution=PASS(执行器不得自报 validation_results(assertExecutorResult 拒绝)=true; 正常 executorResult 通过=true; code_review 执行器已登记=true); finding_schema=PASS(finding() 返回 severity/code/message/extra 结构=true); blocking_rules=PASS(BLOCKER 降级 PASS->FAIL / MAJOR 不阻断 / executed:false 降级=true (p1=FAIL p2=PASS p3=FAIL)) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 4955 个 | node 子进程真实复验 执行器/验证器分离 + finding schema + BLOCKER-only 阻断; 未调用 code-review 引擎 execute() 给自己盖章",
+  "content_hash": "922ab92f8598e4e447554c98145445f93a4d260c8a218e243ce69c26538d7f0b"
+}

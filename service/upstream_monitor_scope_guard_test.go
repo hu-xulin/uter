@@ -51,6 +51,8 @@ func TestProbeScopeIsSingleRunNeverPersisted(t *testing.T) {
 	ctrlSrc, err := os.ReadFile(filepath.Join("..", "controller", "upstream_monitor.go"))
 	require.NoError(t, err)
 	ctrl := string(ctrlSrc)
-	assert.Contains(t, ctrl, "RunAndPersistUpstreamMonitorScoped(c.Request.Context(), task, req.Models)",
-		"手动 run 必须把一次性 scope 传入执行层")
+	assert.Contains(t, ctrl, "RunAndPersistUpstreamMonitorScopedWithOptions(c.Request.Context(), task, req.Models",
+		"手动 run 必须把一次性 scope 传入执行层（带选项版本仍保留 scope 参数）")
+	assert.Contains(t, ctrl, "service.RunOptions{ForceRefresh: req.Force}",
+		"强制刷新只能作为一次性请求选项，不能写回任务配置")
 }

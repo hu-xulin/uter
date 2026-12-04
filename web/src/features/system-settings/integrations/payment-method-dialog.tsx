@@ -193,7 +193,7 @@ export function PaymentMethodDialog({
             control={form.control}
             name='name'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('Name')}</FormLabel>
                 <FormControl>
                   <Input
@@ -214,7 +214,7 @@ export function PaymentMethodDialog({
             control={form.control}
             name='type'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('Payment type key')}</FormLabel>
                 <FormControl>
                   <Combobox

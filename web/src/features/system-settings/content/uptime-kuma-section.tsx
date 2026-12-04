@@ -408,7 +408,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               control={form.control}
               name='categoryName'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Category Name')}</FormLabel>
                   <FormControl>
                     <Input
@@ -430,7 +430,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               control={form.control}
               name='url'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Uptime Kuma URL')}</FormLabel>
                   <FormControl>
                     <Input
@@ -451,7 +451,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               control={form.control}
               name='slug'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Status Page Slug')}</FormLabel>
                   <FormControl>
                     <Input

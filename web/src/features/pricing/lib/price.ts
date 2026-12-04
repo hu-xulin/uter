@@ -25,7 +25,11 @@ import type {
   TokenUnit,
   PriceType,
 } from '../types'
-import type { ParsedTaskTier } from './billing-expr'
+import {
+  getCurrentTimePricingTiers,
+  type ParsedTier,
+  type ParsedTaskTier,
+} from './billing-expr'
 import { getDynamicPricingTiers } from './dynamic-price'
 import { getConfiguredGroupRatio, getDisplayGroupRatio } from './model-helpers'
 import { getTaskPricingDisplayTiers } from './task-matrix-display'
@@ -548,20 +552,26 @@ export function formatUSDRequestPrice(
 }
 
 /**
- * Cheapest token-tier input price (USD per 1M) encoded in the model's
- * billing expression, or null when the model is not expression-billed with
- * token tiers. Request-only tiers are ignored.
+ * Currently effective token-tier input price (USD per 1M) encoded in the
+ * channel's configured billing expression, or null when the model is not
+ * expression-billed with token tiers. Request-only tiers are ignored.
  */
-function getDynamicInputPriceUSD(model: PricingModel): number | null {
+function getDynamicInputPriceUSD(
+  model: PricingModel,
+  now: Date
+): number | null {
   if (!model.billing_expr) return null
-  const values: number[] = []
-  for (const tier of getDynamicPricingTiers(model)) {
-    if ('unitPrices' in tier) continue
-    if (tier.billingUnit === 'request') continue
-    const value = Number(tier.inputPrice)
-    if (Number.isFinite(value) && value >= 0) values.push(value)
-  }
-  return values.length > 0 ? Math.min(...values) : null
+  // 优特价唯一来源是创建/编辑渠道配置的定价规则：分时表达式取当前生效档，
+  // 普通表达式取解析器确认的首档。这里不再遍历全部档位取最低价，避免把角标
+  // 变成与卡片当前优特价不同的第二套口径。
+  const currentTiers = getCurrentTimePricingTiers(model.billing_expr, now)
+  const tiers = currentTiers ?? getDynamicPricingTiers(model)
+  const tier = tiers.find(
+    (item) => !('unitPrices' in item) && item.billingUnit !== 'request'
+  ) as ParsedTier | undefined
+  if (!tier) return null
+  const value = Number(tier.inputPrice)
+  return Number.isFinite(value) && value > 0 ? value : null
 }
 
 /**
@@ -849,7 +859,8 @@ export function hasOnlyNonBillableChannelPrices(model: PricingModel): boolean {
 export function getDiscountInfo(
   model: PricingModel,
   officialPrices?: Record<string, Record<string, number>>,
-  selectedGroup?: string
+  selectedGroup?: string,
+  now: Date = new Date()
 ): DiscountInfo {
   const official = getOfficialReferenceRatio(model, officialPrices)
   const platform = model.model_ratio
@@ -957,10 +968,10 @@ export function getDiscountInfo(
     }
   }
 
-  // Expression-billed models keep the admin discount inside billing_expr
-  // (model_ratio is not the effective price), so compare the cheapest token
-  // tier's input price against the preset's input price instead. When the
-  // channel row has no configured sale price the expression still resolves
+  // Expression-billed models keep the configured sale price inside billing_expr
+  // (model_ratio is not the effective price), so compare the currently effective
+  // token tier's input price against the single official reference price. When
+  // the channel row has no configured sale price the expression still resolves
   // against the global fallback (37.5), so any badge derived here is fake.
   if (hasOnlyNonBillableChannelPrices(model)) {
     return {
@@ -971,7 +982,7 @@ export function getDiscountInfo(
       ratio: null,
     }
   }
-  const dynamicInputUSD = getDynamicInputPriceUSD(model)
+  const dynamicInputUSD = getDynamicInputPriceUSD(model, now)
   // Per-image / per-request dynamic tiers (Bailian qwen-image-*.pro, etc.)
   // expose only `unitPrices`, never a token input tier. `model_ratio` is a
   // nominal fallback for these models, so dividing it by the preset's token
@@ -1033,22 +1044,8 @@ export function getDiscountInfo(
     return badgeFromRatio((platform * displayRatio) / official)
   }
 
-  if (
-    Number.isFinite(platform) &&
-    platform > 0 &&
-    displayRatio > 0 &&
-    displayRatio < 1
-  ) {
-    return {
-      hasDiscount: true,
-      percent: (1 - displayRatio) * 100,
-      zhe: displayRatio * 10,
-      markup: null,
-      // 无官方参照，仅组倍率折扣：无从比价，不提供 ratio。
-      ratio: null,
-    }
-  }
-
+  // 用户硬约束：角标只能由「优特价 / 官方价」得到。没有唯一官方价时保持
+  // 静默，禁止再用分组倍率等第二套规则制造折扣角标。
   return {
     hasDiscount: false,
     percent: 0,

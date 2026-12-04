@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
@@ -47,14 +48,18 @@ func hashRawInvoiceRows(rows []UpstreamBillingSample) string {
 // supplier's own currency; FXRate converts them to USD. A non-USD invoice
 // without a rate is rejected instead of being stored as if it were USD.
 type UpstreamInvoiceImportRequest struct {
-	Period          string                  `json:"period"`
-	Currency        string                  `json:"currency"`
-	FXRate          float64                 `json:"fx_rate,omitempty"`
-	Source          string                  `json:"source"`
-	Note            string                  `json:"note"`
-	SupplierAccount string                  `json:"supplier_account,omitempty"`
-	InvoiceNumber   string                  `json:"invoice_number,omitempty"`
-	Rows            []UpstreamBillingSample `json:"rows"`
+	Period          string  `json:"period"`
+	Currency        string  `json:"currency"`
+	FXRate          float64 `json:"fx_rate,omitempty"`
+	Source          string  `json:"source"`
+	Note            string  `json:"note"`
+	SupplierAccount string  `json:"supplier_account,omitempty"`
+	InvoiceNumber   string  `json:"invoice_number,omitempty"`
+	// CostVerificationAuthorized / BalanceDeltaUSD 只在操作员已取得真实账户
+	// 余额与账单授权后填写。它们是成本验证证据，不参与发票身份指纹。
+	CostVerificationAuthorized bool                    `json:"cost_verification_authorized,omitempty"`
+	BalanceDeltaUSD            float64                 `json:"balance_delta_usd,omitempty"`
+	Rows                       []UpstreamBillingSample `json:"rows"`
 }
 
 // UpstreamInvoiceRow keeps the supplier usage next to Uter's computed charge so
@@ -71,9 +76,10 @@ type UpstreamInvoiceRow struct {
 // UpstreamInvoiceImportResult is the stored invoice plus the reconciliation
 // detail returned to the operator.
 type UpstreamInvoiceImportResult struct {
-	Invoice model.UpstreamBillingInvoice `json:"invoice"`
-	Rows    []UpstreamInvoiceRow         `json:"rows"`
-	Summary map[string]int               `json:"summary"`
+	Invoice          model.UpstreamBillingInvoice `json:"invoice"`
+	Rows             []UpstreamInvoiceRow         `json:"rows"`
+	Summary          map[string]int               `json:"summary"`
+	CostVerification CostVerificationResult       `json:"cost_verification"`
 }
 
 // rowsFromStoredInvoice rebuilds the audit rows of a previously imported
@@ -227,5 +233,71 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 	result.Invoice = invoice
 	result.Rows = rows
 	result.Summary = counts
+	result.CostVerification = verifyImportedInvoiceCost(channel, req, rows, totalUter, totalUpstream)
 	return result, nil
+}
+
+// verifyImportedInvoiceCost 把真实账单导入结果接上 §4.6 成本验证引擎。
+// 余额变化只能由操作员在取得真实账户授权后显式提供；缺失即 BLOCKED/UNVERIFIED，
+// 不得用账单金额自身充当余额变化，也不得用夹具冒充真实账单。
+func verifyImportedInvoiceCost(
+	channel *model.Channel,
+	req UpstreamInvoiceImportRequest,
+	rows []UpstreamInvoiceRow,
+	theoreticalUSD, billUSD float64,
+) CostVerificationResult {
+	hasAuthority := channel != nil &&
+		req.CostVerificationAuthorized &&
+		strings.TrimSpace(req.SupplierAccount) != "" &&
+		strings.TrimSpace(req.Source) != "" &&
+		req.BalanceDeltaUSD > 0 &&
+		!math.IsNaN(req.BalanceDeltaUSD) && !math.IsInf(req.BalanceDeltaUSD, 0)
+	systemUsage := invoiceSystemUsageFromSnapshots(rows)
+	var billUsage float64
+	for i := range rows {
+		sample := rows[i].UpstreamBillingSample
+		billUsage += sample.InputTokens + sample.OutputTokens + sample.CacheReadTokens +
+			sample.CacheCreationTokens + sample.DurationSeconds + float64(sample.ImageCount)
+	}
+	return (ChannelCostVerificationEngine{}).Verify(CostVerificationInput{
+		HasAuthority:       hasAuthority,
+		TheoreticalCostUSD: decimal.NewFromFloat(theoreticalUSD).String(),
+		BillAmountUSD:      decimal.NewFromFloat(billUSD).String(),
+		BalanceDeltaUSD:    decimal.NewFromFloat(req.BalanceDeltaUSD).String(),
+		SystemUsage:        decimal.NewFromFloat(systemUsage).String(),
+		BillUsage:          decimal.NewFromFloat(billUsage).String(),
+		Tolerance:          decimal.NewFromFloat(0.05),
+	})
+}
+
+// invoiceSystemUsageFromSnapshots 从 Uter 自己冻结的结算凭证读取用量，
+// 而不是从供应商账单行复制一份来“验证”账单行。没有 request id 或凭证时
+// 返回 0，使 UsageVsBill 失败并阻止 VERIFIED。
+func invoiceSystemUsageFromSnapshots(rows []UpstreamInvoiceRow) float64 {
+	var total float64
+	for i := range rows {
+		requestID := strings.TrimSpace(rows[i].RequestId)
+		if requestID == "" {
+			continue
+		}
+		snapshot, err := model.GetBillingPriceSnapshotByRequest(requestID, rows[i].ModelName)
+		if err != nil || snapshot == nil {
+			continue
+		}
+		usage := map[string]any{}
+		if common.UnmarshalJsonStr(snapshot.UsageBreakdown, &usage) != nil {
+			continue
+		}
+		for _, keys := range [][]string{
+			{"prompt_tokens", "input_tokens"},
+			{"completion_tokens", "output_tokens"},
+			{"cache_read_tokens", "cache_read_input_tokens"},
+			{"cache_creation_tokens", "cache_creation_input_tokens"},
+		} {
+			if value, ok := usageAmount(usage, keys...); ok {
+				total += value
+			}
+		}
+	}
+	return total
 }

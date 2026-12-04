@@ -215,6 +215,88 @@ func TestParseGeminiModelDetailPricingEffectiveDateMatrix(t *testing.T) {
 	}
 }
 
+// 官网详情页把 Standard / Batch / Flex / Priority / Contributor 放在同一个
+// Pricing 段里。官方价只能取 Standard 付费档；早期实现收集全部 tab，导致
+// Priority $7.20（model_ratio 3.6）或 Contributor $2（model_ratio 1）覆盖
+// Standard $4。这里用矩阵锁定 carbon/argon 同类页面。
+func TestParseGeminiModelDetailPricingPrefersStandardTab(t *testing.T) {
+	const multiTab = `# Gemini 4 Carbon
+
+## Pricing
+
+{% tab title="Standard" %}
+* Feature
+* Free Tier
+* Paid Tier, per 1M tokens in USD
+* Input price
+* Not available
+* $4.00
+* Output price (including thinking tokens)
+* Not available
+* $20.00
+* Context caching price
+* Not available
+* $0.20
+{% /tab %}
+
+{% tab title="Batch" %}
+* Input price
+* $2.00
+* Output price
+* $10.00
+* Context caching price
+* $0.10
+{% /tab %}
+
+{% tab title="Priority" %}
+* Input price
+* $7.20
+* Output price
+* $36.00
+* Context caching price
+* $0.36
+{% /tab %}
+`
+	const contributorTab = `# Gemini 4 Argon
+
+## Pricing
+
+{% tab title="Standard" %}
+* Input price
+* $4.00
+* Output price
+* $20.00
+* Context caching price
+* $0.20
+{% /tab %}
+
+{% tab title="Contributor" %}
+* Input price
+* $2.00
+* Output price
+* $10.00
+* Context caching price
+* $0.10
+{% /tab %}
+`
+	cases := []struct {
+		name string
+		doc  string
+	}{
+		{name: "Priority 档不得覆盖 Standard", doc: multiTab},
+		{name: "Contributor 档不得覆盖 Standard", doc: contributorTab},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			entry := parseGeminiModelDetailPricingAt(tc.doc, time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC))
+			require.NotNil(t, entry)
+			require.InDelta(t, 2.0, entry["model_ratio"], 1e-9)
+			require.InDelta(t, 5.0, entry["completion_ratio"], 1e-9)
+			require.InDelta(t, 0.05, entry["cache_ratio"], 1e-9)
+		})
+	}
+}
+
 func TestParseAnthropicModelDetailPricing(t *testing.T) {
 	entry := parseAnthropicModelDetailPricing(anthropicDetailFixture)
 	require.NotNil(t, entry)

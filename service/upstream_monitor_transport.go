@@ -154,43 +154,146 @@ func probeUpstreamModel(cfg UpstreamProbeConfig) string {
 	return cfg.Model
 }
 
-// upstreamChat performs one chat completion against the upstream and returns
-// normalized timing/usage data. It deliberately uses the general HTTP client
-// (not the SSRF-protected one): these endpoints are operator-registered testing
-// targets, and private-network/self-hosted upstreams are legitimate here.
-func upstreamChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string, maxTokens int, stream bool) (*upstreamChatResponse, error) {
-	effectiveMax, allowed := probePromptBudget(cfg, prompt, maxTokens)
-	if !allowed {
-		return nil, fmt.Errorf("probe cost cap exceeded for model %s", cfg.Model)
-	}
-	maxTokens = effectiveMax
-	endpoint, err := upstreamEndpoint(cfg)
-	if err != nil {
-		return nil, err
-	}
-	client, err := upstreamHTTPClient(cfg)
-	if err != nil {
-		return nil, err
-	}
+const nativeAnthropicMonitorHost = "xxapi.ai"
 
+func isClaudeProbeModel(model string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "claude-")
+}
+
+// directProbeProtocols chooses the wire protocol for DIRECT upstream chat
+// probes only. The through-Uter billing leg always uses OpenAI chat
+// completions and never consults this helper. Where xxapi serves Claude models
+// through an OpenAI-compatible cache-aggregating layer, Anthropic /v1/messages
+// exposes base input and cache dimensions separately; try it first and fall
+// back to the stored protocol when the gateway does not implement it.
+func directProbeProtocols(cfg UpstreamProbeConfig) []string {
+	protocol := cfg.Protocol
+	if protocol == "" {
+		protocol = UpstreamProtocolOpenAI
+	}
+	if protocol == UpstreamProtocolAnthropic {
+		return []string{protocol}
+	}
+	nativeAllowed := cfg.PreferNativeAnthropic || MatchesUpstreamHost(cfg.BaseURL, nativeAnthropicMonitorHost)
+	if protocol == UpstreamProtocolOpenAI && nativeAllowed &&
+		(isClaudeProbeModel(cfg.Model) || isClaudeProbeModel(cfg.UpstreamModel)) {
+		return []string{UpstreamProtocolAnthropic, UpstreamProtocolOpenAI}
+	}
+	return []string{protocol}
+}
+
+const defaultDirectProbeAttemptTimeout = 25 * time.Second
+
+// directProbeAttemptTimeout gives every protocol its own deadline so one slow
+// native attempt cannot consume the whole run deadline and leave the OpenAI
+// fallback with an already-cancelled context. Single-protocol probes keep the
+// configured deadline.
+func directProbeAttemptTimeout(cfg UpstreamProbeConfig, protocolCount int) time.Duration {
+	total := cfg.Timeout
+	if total <= 0 {
+		total = 60 * time.Second
+	}
+	if protocolCount <= 1 {
+		return total
+	}
+	attempt := defaultDirectProbeAttemptTimeout
+	if half := total / 2; half > 0 && attempt > half {
+		attempt = half
+	}
+	if attempt <= 0 {
+		return total
+	}
+	return attempt
+}
+
+// upstreamRequestIDFromHeader keeps the supplier's request id available for
+// bill-row pairing. Different gateways use different header spellings, so the
+// lookup is intentionally small and explicit rather than reflecting all
+// response headers into the report (which could leak tokens).
+func upstreamRequestIDFromHeader(header http.Header) string {
+	for _, key := range []string{
+		"X-Request-Id", "X-Request-ID", "X-Upstream-Request-Id",
+		"X-Amzn-Trace-Id", "Openai-Request-Id", "Request-Id",
+	} {
+		if value := strings.TrimSpace(header.Get(key)); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// chatResponseHasUsablePayload is the partial-response guard for protocol
+// fallback. A metadata-only SSE stream may contain Chunks but no billable
+// content or usage; it must not be treated as a successful probe.
+func chatResponseHasUsablePayload(result *upstreamChatResponse) bool {
+	return result != nil && (strings.TrimSpace(result.Content) != "" ||
+		strings.TrimSpace(result.Reasoning) != "" ||
+		result.PromptTokens > 0 || result.CompletionTokens > 0 || result.TotalTokens > 0)
+}
+
+// shouldFallbackChatProtocol permits a second attempt only when the native
+// protocol was rejected before a chargeable generation. Auth/rate-limit/server
+// failures are reported as-is: retrying them through another protocol would
+// either repeat a forbidden call or turn a real outage into noise.
+func shouldFallbackChatProtocol(protocol string, result *upstreamChatResponse, err error) bool {
+	if protocol != UpstreamProtocolAnthropic {
+		return false
+	}
+	// A stream that died after producing content/usage may already have been
+	// charged. Never replay it through another protocol: the second attempt
+	// would double-count spend and hide a partial upstream response.
+	if result != nil && (result.Content != "" || result.Reasoning != "" ||
+		result.PromptTokens > 0 || result.CompletionTokens > 0 || result.TotalTokens > 0) {
+		return false
+	}
+	if result == nil || result.HTTPStatus == 0 {
+		return true
+	}
+	switch result.HTTPStatus {
+	case http.StatusBadRequest, http.StatusNotFound, http.StatusMethodNotAllowed,
+		http.StatusUnprocessableEntity, http.StatusNotImplemented:
+		return true
+	case http.StatusOK:
+		// Anthropic SSE returns 200 with headers before the body streams. With
+		// the partial-response guard above, any error at this point means the
+		// attempt produced no usable content/usage, so OpenAI fallback is safe.
+		return true
+	default:
+		return false
+	}
+}
+
+func upstreamChatRequestBody(cfg UpstreamProbeConfig, prompt string, maxTokens int, stream bool, protocol string) any {
 	msg := upstreamMsg{Role: "user", Content: prompt}
-	var reqBody any
 	probeModel := probeUpstreamModel(cfg)
-	if cfg.Protocol == UpstreamProtocolAnthropic {
+	if protocol == UpstreamProtocolAnthropic {
 		body := anthropicChatRequest{Model: probeModel, Messages: []upstreamMsg{msg}, MaxTokens: maxTokens, Temperature: 0}
 		body.Stream = stream
-		reqBody = body
-	} else {
-		body := openAIChatRequest{Model: probeModel, Messages: []upstreamMsg{msg}, MaxTokens: maxTokens, Temperature: 0}
-		body.Stream = stream
-		if stream {
-			body.StreamOpts = &struct {
-				IncludeUsage bool `json:"include_usage"`
-			}{IncludeUsage: true}
-		}
-		reqBody = body
+		return body
 	}
-	req, err := upstreamNewRequest(ctx, cfg, endpoint, reqBody)
+	body := openAIChatRequest{Model: probeModel, Messages: []upstreamMsg{msg}, MaxTokens: maxTokens, Temperature: 0}
+	body.Stream = stream
+	if stream {
+		body.StreamOpts = &struct {
+			IncludeUsage bool `json:"include_usage"`
+		}{IncludeUsage: true}
+	}
+	return body
+}
+
+// upstreamChatOnce performs one chat completion with a specific wire protocol.
+// It deliberately uses the general HTTP client (not the SSRF-protected one):
+// these endpoints are operator-registered testing targets, and private-network
+// or self-hosted upstreams are legitimate here.
+func upstreamChatOnce(ctx context.Context, cfg UpstreamProbeConfig, client *http.Client, protocol, prompt string, maxTokens int, stream bool) (*upstreamChatResponse, error) {
+	probeCfg := cfg
+	probeCfg.Protocol = protocol
+	endpoint, err := upstreamEndpoint(probeCfg)
+	if err != nil {
+		return nil, err
+	}
+	reqBody := upstreamChatRequestBody(cfg, prompt, maxTokens, stream, protocol)
+	req, err := upstreamNewRequest(ctx, probeCfg, endpoint, reqBody)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +305,10 @@ func upstreamChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string, m
 	}
 	defer resp.Body.Close()
 
-	result := &upstreamChatResponse{HTTPStatus: resp.StatusCode}
+	result := &upstreamChatResponse{
+		HTTPStatus: resp.StatusCode,
+		RequestID:  upstreamRequestIDFromHeader(resp.Header),
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		limited, readErr := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		if readErr == nil && len(limited) > 0 {
@@ -216,7 +322,7 @@ func upstreamChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string, m
 	// Trust the response Content-Type so we never mis-parse JSON as SSE.
 	isStream := strings.Contains(contentType, "text/event-stream")
 	if isStream {
-		if err := parseUpstreamSSE(resp.Body, cfg.Protocol, start, result); err != nil {
+		if err := parseUpstreamSSE(resp.Body, protocol, start, result); err != nil {
 			return result, err
 		}
 	} else {
@@ -224,13 +330,62 @@ func upstreamChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string, m
 		if readErr != nil {
 			return result, readErr
 		}
-		if err := parseUpstreamJSON(limited, cfg.Protocol, result); err != nil {
+		if err := parseUpstreamJSON(limited, protocol, result); err != nil {
 			return result, err
 		}
 		result.Duration = time.Since(start)
 		result.TTFT = result.Duration
 	}
 	return result, nil
+}
+
+// upstreamChat performs one chat completion against the upstream and returns
+// normalized timing/usage data. Only the first successful protocol attempt is
+// charged to the audit accumulator, so an unsupported native attempt cannot
+// double-count spend when the OpenAI-compatible fallback succeeds.
+func upstreamChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string, maxTokens int, stream bool) (*upstreamChatResponse, error) {
+	effectiveMax, allowed := probePromptBudget(cfg, prompt, maxTokens)
+	if !allowed {
+		return nil, fmt.Errorf("probe cost cap exceeded for model %s", cfg.Model)
+	}
+	maxTokens = effectiveMax
+	client, err := upstreamHTTPClient(cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	var lastResult *upstreamChatResponse
+	var lastErr error
+	protocols := directProbeProtocols(cfg)
+	attemptTimeout := directProbeAttemptTimeout(cfg, len(protocols))
+	for _, protocol := range protocols {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			lastErr = ctxErr
+			break
+		}
+		attemptCtx, cancel := context.WithTimeout(ctx, attemptTimeout)
+		result, err := upstreamChatOnce(attemptCtx, cfg, client, protocol, prompt, maxTokens, stream)
+		cancel()
+		if err == nil && protocol == UpstreamProtocolAnthropic && !chatResponseHasUsablePayload(result) {
+			status := 0
+			if result != nil {
+				status = result.HTTPStatus
+			}
+			err = fmt.Errorf("native probe returned HTTP %d without content or usage", status)
+		}
+		if err == nil {
+			chargeProbeUsage(cfg, result.PromptTokens, result.CompletionTokens)
+			return result, nil
+		}
+		lastResult, lastErr = result, err
+		if !shouldFallbackChatProtocol(protocol, result, err) {
+			break
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no usable direct probe protocol for model %s", cfg.Model)
+	}
+	return lastResult, lastErr
 }
 
 func upstreamHTTPClient(cfg UpstreamProbeConfig) (*http.Client, error) {
@@ -259,8 +414,10 @@ func parseUpstreamJSON(body []byte, protocol string, result *upstreamChatRespons
 			} `json:"content"`
 			StopReason string `json:"stop_reason"`
 			Usage      struct {
-				InputTokens  int `json:"input_tokens"`
-				OutputTokens int `json:"output_tokens"`
+				InputTokens              int `json:"input_tokens"`
+				OutputTokens             int `json:"output_tokens"`
+				CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+				CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 			} `json:"usage"`
 		}
 		if err := common.Unmarshal(body, &parsed); err != nil {
@@ -272,9 +429,13 @@ func parseUpstreamJSON(body []byte, protocol string, result *upstreamChatRespons
 			}
 		}
 		result.FinishReason = parsed.StopReason
+		// Anthropic input_tokens is the base prompt only; cache dimensions are
+		// separate and must never be folded into PromptTokens here.
 		result.PromptTokens = parsed.Usage.InputTokens
 		result.CompletionTokens = parsed.Usage.OutputTokens
 		result.TotalTokens = parsed.Usage.InputTokens + parsed.Usage.OutputTokens
+		result.CacheReadTokens = parsed.Usage.CacheReadInputTokens
+		result.CacheCreationTokens = parsed.Usage.CacheCreationInputTokens
 		return nil
 	}
 
@@ -342,6 +503,9 @@ func parseUpstreamSSE(reader io.Reader, protocol string, start time.Time, result
 			result.PromptTokens = usage[0]
 			result.CompletionTokens = usage[1]
 			result.TotalTokens = usage[2]
+			if protocol == UpstreamProtocolAnthropic {
+				updateAnthropicCacheUsage([]byte(payload), result)
+			}
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -432,6 +596,40 @@ func parseUpstreamSSEFrame(payload []byte, protocol string) (string, string, []i
 		usage = []int{frame.Usage.PromptTokens, frame.Usage.CompletionTokens, frame.Usage.TotalTokens}
 	}
 	return delta, finish, usage, nil
+}
+
+// updateAnthropicCacheUsage records the cache dimensions carried by Anthropic
+// SSE usage frames. message_start uses message.usage; message_delta may repeat
+// the same object at the top level. A positive frame wins over earlier zeros,
+// and later frames overwrite earlier ones just like the token totals do.
+func updateAnthropicCacheUsage(payload []byte, result *upstreamChatResponse) {
+	var frame struct {
+		Usage struct {
+			CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+			CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+		} `json:"usage"`
+		Message struct {
+			Usage struct {
+				CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+				CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+			} `json:"usage"`
+		} `json:"message"`
+	}
+	if common.Unmarshal(payload, &frame) != nil {
+		return
+	}
+	read := frame.Message.Usage.CacheReadInputTokens
+	creation := frame.Message.Usage.CacheCreationInputTokens
+	if frame.Usage.CacheReadInputTokens > 0 {
+		read = frame.Usage.CacheReadInputTokens
+	}
+	if frame.Usage.CacheCreationInputTokens > 0 {
+		creation = frame.Usage.CacheCreationInputTokens
+	}
+	if read > 0 || creation > 0 {
+		result.CacheReadTokens = read
+		result.CacheCreationTokens = creation
+	}
 }
 
 func upstreamFetchModels(ctx context.Context, cfg UpstreamProbeConfig) ([]string, error) {
@@ -745,6 +943,10 @@ func throughUterChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string
 		requestID = resp.Header.Get(common.RequestIdKey)
 		limited, readErr := io.ReadAll(io.LimitReader(resp.Body, upstreamMaxProbeBody))
 		resp.Body.Close()
+		if readErr == nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			prompt, completion := parseChatUsage(limited)
+			chargeProbeUsage(cfg, prompt, completion)
+		}
 		return resp.StatusCode, limited, requestID, readErr
 	}
 	if lastErr == nil {

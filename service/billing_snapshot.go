@@ -123,10 +123,24 @@ func recordBillingPriceSnapshot(info *relaycommon.RelayInfo, taskID string, othe
 		sum := sha256.Sum256([]byte(purchaseContract))
 		purchaseContractHash = hex.EncodeToString(sum[:])
 	}
+	modelFallback := ""
+	if info.ModelFallbackApplied {
+		if encoded, err := common.Marshal(map[string]any{
+			"requested_model":   info.ModelFallbackFrom,
+			"replacement_model": info.ModelFallbackTo,
+			"billing_model":     info.GetBillingModelName(),
+			"channel_id":        info.ModelFallbackChannelID,
+			"price_source":      info.ModelFallbackPriceSource,
+			"probe_source":      info.ModelFallbackProbeSource,
+		}); err == nil {
+			modelFallback = string(encoded)
+		}
+	}
 	row := model.BillingPriceSnapshot{
 		RequestId:             info.RequestId,
 		TaskId:                taskID,
 		ModelName:             modelName,
+		ModelFallback:         modelFallback,
 		ChannelId:             info.GetChannelID(),
 		UserId:                info.UserId,
 		Provider:              info.ChannelPricingProvider,

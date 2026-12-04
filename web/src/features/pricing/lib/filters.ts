@@ -20,16 +20,15 @@ import {
   SORT_OPTIONS,
   FILTER_ALL,
   QUOTA_TYPES,
-  QUOTA_TYPE_VALUES,
   ENDPOINT_TYPES,
   CONTEXT_SIZE_TAG_PATTERN,
   type SortOption,
 } from '../constants'
 import type { PricingFacetModels, PricingModel } from '../types'
+import { getBillingMetering, type BillingMeteringKind } from './billing-mode'
 import {
   getCardExamplePrice,
   getDynamicPricingSummary,
-  hasTaskUsageSchema,
   isUnconfiguredTaskUsageModel,
 } from './dynamic-price'
 import { isTokenBasedModel } from './model-helpers'
@@ -89,24 +88,66 @@ export function filterByChannel(
 }
 
 /**
- * Filter models by quota type
+ * 单个模型是否命中某个定价类型筛选值（方案 B，2026-12-03 用户决策）。
+ *
+ * 这是「侧栏计数 / 列表过滤 / 卡片徽标」的唯一判定入口，分类**互斥**：
+ *   - `time-tiered` 命中 isTimePricing 的模型（分时收费单独成类）；
+ *   - `second` 命中 videoSecond + audioSecond 并集（用户要求按秒视频/音频合并）；
+ *   - `task` 为旧 URL 聚合桶，命中 image + 两种按秒的并集；
+ *   - `token` 排除分时模型：分时模型的计量口径恒为 token，但徽标已改显
+ *     「分时收费」，若仍计入按量收费就会出现一个模型两栏都有、徽标只一个；
+ *   - 其余值按 BillingMeteringKind 字面量精确匹配。
+ *
+ * 侧栏计数与 filterByQuotaType 必须共用本函数，杜绝计数/过滤双轨失配。
  */
+const SECOND_KINDS: ReadonlySet<BillingMeteringKind> = new Set([
+  'videoSecond',
+  'audioSecond',
+])
+const TASK_KINDS: ReadonlySet<BillingMeteringKind> = new Set([
+  'image',
+  'videoSecond',
+  'audioSecond',
+])
+
+export function matchesQuotaType(
+  model: PricingModel,
+  quotaType: string
+): boolean {
+  if (quotaType === QUOTA_TYPES.ALL) return true
+  const metering = getBillingMetering(model)
+  if (quotaType === QUOTA_TYPES.TIME_TIERED) return metering.isTimePricing
+  if (quotaType === QUOTA_TYPES.SECOND) return SECOND_KINDS.has(metering.kind)
+  if (quotaType === QUOTA_TYPES.TASK) return TASK_KINDS.has(metering.kind)
+  if (quotaType === QUOTA_TYPES.TOKEN) {
+    return metering.kind === 'token' && !metering.isTimePricing
+  }
+  // 旧 URL 的 videoSecond/audioSecond 字面量仍各自精确过滤，保持兼容。
+  return metering.kind === quotaType
+}
+
+/**
+ * 归一化 URL 中的定价类型值：旧的按秒视频/音频值统一到合并后的 `second`。
+ * 侧栏只展示一个「按秒收费」选项，旧链接打开时也必须选中该选项。
+ */
+export function normalizeQuotaType(quotaType?: string): string {
+  if (!quotaType) return QUOTA_TYPES.ALL
+  if (
+    quotaType === QUOTA_TYPES.VIDEO_SECOND ||
+    quotaType === QUOTA_TYPES.AUDIO_SECOND
+  ) {
+    return QUOTA_TYPES.SECOND
+  }
+  return quotaType
+}
+
+/** 按计量口径过滤模型，判定与侧栏计数共用 matchesQuotaType。 */
 export function filterByQuotaType(
   models: PricingModel[],
   quotaType: string
 ): PricingModel[] {
   if (quotaType === QUOTA_TYPES.ALL) return models
-  // Task-usage models form their own bucket, disjoint from token/request.
-  if (quotaType === QUOTA_TYPES.TASK) {
-    return models.filter((m) => hasTaskUsageSchema(m))
-  }
-  const targetType =
-    quotaType === QUOTA_TYPES.TOKEN
-      ? QUOTA_TYPE_VALUES.TOKEN
-      : QUOTA_TYPE_VALUES.REQUEST
-  return models.filter(
-    (m) => m.quota_type === targetType && !hasTaskUsageSchema(m)
-  )
+  return models.filter((model) => matchesQuotaType(model, quotaType))
 }
 
 /**

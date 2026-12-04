@@ -935,3 +935,4 @@
 {"execution_id":"UAP-EXEC-20261203001905-19d912d1","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261203001904-aab9eebd","closed_at":"2026-12-03T00:19:05.926Z"}
 {"execution_id":"UAP-EXEC-20261203022141-5eb68c2c","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261203022214-eb1ef8a0","closed_at":"2026-12-03T02:22:14.418Z"}
 {"execution_id":"UAP-EXEC-20261203022214-eb1ef8a0","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261203022326-242db3c8","closed_at":"2026-12-03T02:23:26.793Z"}
+{"execution_id":"UAP-EXEC-20261203022326-242db3c8","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261203031614-801b7620","closed_at":"2026-12-03T03:16:14.800Z"}

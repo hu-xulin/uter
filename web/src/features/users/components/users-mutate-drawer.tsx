@@ -363,7 +363,7 @@ export function UsersMutateDrawer({
                   control={form.control}
                   name='username'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{t('Username')}</FormLabel>
                       <FormControl>
                         <Input
@@ -382,7 +382,7 @@ export function UsersMutateDrawer({
                     control={form.control}
                     name='role'
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem required>
                         <FormLabel>{t('Role')}</FormLabel>
                         <Select
                           items={[
@@ -450,7 +450,7 @@ export function UsersMutateDrawer({
                     control={form.control}
                     name='organization_id'
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem required>
                         <FormLabel>{t('Select an organization')}</FormLabel>
                         <Select
                           items={orgs.map((o) => ({
@@ -491,7 +491,7 @@ export function UsersMutateDrawer({
                     control={form.control}
                     name='org_role'
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem required>
                         <FormLabel>{t('Organization Role')}</FormLabel>
                         <Select
                           items={[

@@ -316,6 +316,28 @@ it('lets the selected channel visual ratio override the global preset basis', ()
   expect(result.officialPrices['text-model'].image_output_ratio).toBe(8)
 })
 
+it('maps a verified per-image official basis to both card and table keys', () => {
+  const input = [
+    model({
+      channel_prices: {
+        阿里百炼: {
+          name: '阿里百炼',
+          quota_type: 1,
+          model_price: 0.00045,
+          official_model_price: 0.0006,
+          official_unit: 'per_image',
+          official_verified: true,
+        },
+      },
+    }),
+  ]
+  const result = applyChannelView(input, '阿里百炼', {}, ALL)
+  expect(result.officialPrices['text-model']).toEqual({
+    model_price: 0.0006,
+    official_price_per_image: 0.0006,
+  })
+})
+
 // Regression: wan3.0-video / wan3.0-video-prime (2026-12-02). The plaza card
 // mixes two different channel rows after filtering. The top-level card keeps
 // the cheapest comparable channel (优特-精选 / Uter Route, id 1402) whose

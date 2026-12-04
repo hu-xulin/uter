@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261202131618-b6159c58",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-12-02T13:16:18.834Z",
+  "started_at": "2026-12-02T13:16:18.834Z",
+  "finished_at": "2026-12-02T13:16:18.834Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261202131620-9bb7e6ef",
+    "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+    "worktree_fingerprint": "6c8445251c7d25c7e6ef2dd9b266f0c05a6f6ae38332d2365e7cb02d853b83b4",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261202131620-9bb7e6ef",
+  "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+  "worktree_fingerprint": "6c8445251c7d25c7e6ef2dd9b266f0c05a6f6ae38332d2365e7cb02d853b83b4",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate architecture.consistency",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"architecture.consistency\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "architecture.consistency 实检: module_boundaries=PASS(10 个域目录存在=10/10; 登记 domain 全部合法=true (10 个); spec 数=35; unique_ids=true); dependency_graph=PASS(自算 DAG cycles=0 missing_deps=0; registry dependencies_exist/acyclic=true/true); architecture_evidence=PASS(规范含证据要求章节=true; registry validator 映射/唯一/无孤儿=true; .uap/evidence/*.json 当前=4453 条(运行时产物,如实记录)) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 4453 个 | 按 10 域目录 + 自算依赖 DAG + 证据章节/映射完整性真实复算",
+  "content_hash": "c35a0a9d5c1e106b3488d8aed5853fd67b1abb9f6de6cef193b17b66238c3ce4"
+}

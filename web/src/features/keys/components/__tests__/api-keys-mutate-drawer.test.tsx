@@ -17,7 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, test } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+
+// 本测试聚焦 API Key 抽屉表单；策略链接依赖 RouterProvider，与被测行为无关。
+vi.mock(
+  '@/features/system-settings/request-policies/related-policy-link',
+  () => ({
+    RelatedPolicyLink: () => null,
+  })
+)
 
 const { createInstance } = await import('i18next')
 const { I18nextProvider, initReactI18next } = await import('react-i18next')
@@ -26,6 +35,7 @@ const { QueryClient, QueryClientProvider } =
 const { api } = await import('@/lib/api')
 const { ApiKeysProvider } = await import('../api-keys-provider')
 const { ApiKeysMutateDrawer } = await import('../api-keys-mutate-drawer')
+const { useAuthStore } = await import('@/stores/auth-store')
 
 const i18n = createInstance()
 await i18n.use(initReactI18next).init({
@@ -40,6 +50,13 @@ type MockableApi = {
 }
 type RenderedDrawer = {
   queryClient: InstanceType<typeof QueryClient>
+  unmount: () => void
+}
+type DrawerUser = {
+  id: number
+  username: string
+  role: number
+  group?: string
 }
 
 const apiClient = api as unknown as MockableApi
@@ -86,7 +103,15 @@ function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
   }
 }
 
-async function renderCreateDrawer(): Promise<void> {
+async function renderCreateDrawer(
+  user: DrawerUser = {
+    id: 1,
+    username: 'root',
+    role: 100,
+    group: 'default',
+  }
+): Promise<void> {
+  useAuthStore.getState().auth.setUser(user)
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -121,9 +146,7 @@ async function renderCreateDrawer(): Promise<void> {
     },
     { updatedAt: freshAt }
   )
-  renderedDrawer = { queryClient }
-
-  render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
         <ApiKeysProvider>
@@ -132,6 +155,7 @@ async function renderCreateDrawer(): Promise<void> {
       </I18nextProvider>
     </QueryClientProvider>
   )
+  renderedDrawer = { queryClient, unmount: view.unmount }
   await waitFor(
     () => {
       const saveButton = findButton('Save changes', false)
@@ -158,7 +182,12 @@ function getControlByLabel(labelText: 'Group'): HTMLButtonElement
 function getControlByLabel(labelText: 'Auto group order'): HTMLElement
 function getControlByLabel(labelText: string): HTMLElement {
   const label = [...document.querySelectorAll<HTMLLabelElement>('label')].find(
-    (candidate) => candidate.textContent?.trim() === labelText
+    (candidate) => {
+      const text = candidate.textContent?.trim()
+      // 必填字段在文案后渲染一个星号（UDS8-S19），两种形式都精确匹配，
+      // 不把「包含」当命中，避免误取相邻字段。
+      return text === labelText || text === `${labelText} *`
+    }
   )
   if (!label) {
     throw new Error(`Expected label "${labelText}"`)
@@ -181,6 +210,26 @@ function changeInput(input: HTMLInputElement, value: string): void {
   fireEvent.input(input, { target: { value } })
 }
 
+async function selectChannel(channelName = 'Claude-Max'): Promise<void> {
+  const user = userEvent.setup()
+  const triggers = [
+    ...document.querySelectorAll<HTMLButtonElement>('button[role="combobox"]'),
+  ]
+  const channelTrigger = triggers.find((candidate) =>
+    candidate.textContent?.includes('Select a channel')
+  )
+  if (!channelTrigger) {
+    throw new Error(
+      `Expected channel combobox, got: ${triggers
+        .map((item) => item.textContent)
+        .join(' | ')}`
+    )
+  }
+  await user.click(channelTrigger)
+  const option = await screen.findByRole('option', { name: channelName })
+  await user.click(option)
+}
+
 function selectComboboxOption(
   trigger: HTMLButtonElement,
   optionDescription: string
@@ -198,8 +247,10 @@ function selectComboboxOption(
 afterEach(() => {
   apiClient.get = originalGet
   apiClient.post = originalPost
+  useAuthStore.getState().auth.reset()
   localStorage.clear()
   if (renderedDrawer) {
+    renderedDrawer.unmount()
     renderedDrawer.queryClient.clear()
     renderedDrawer = null
   }
@@ -227,6 +278,7 @@ describe('API keys mutate drawer Auto group integration', () => {
 
     changeInput(getControlByLabel('Name'), 'batch')
     changeInput(getControlByLabel('Quantity'), '2')
+    await selectChannel()
     fireEvent.click(findButton('Save changes', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(2))
 
@@ -275,9 +327,54 @@ describe('API keys mutate drawer Auto group integration', () => {
     expect(findButton('Restore global Auto', true).disabled).toBe(false)
 
     changeInput(getControlByLabel('Name'), 'custom')
+    await selectChannel()
     fireEvent.click(findButton('Save changes', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(1))
     expect(createdPayloads[0]?.auto_groups).toEqual(['vip'])
+  })
+})
+
+describe('API keys mutate drawer group permissions', () => {
+  const cases = [
+    {
+      name: '普通用户分组跟随账号分组且不可更改',
+      authGroup: 'vip',
+      expectedGroup: 'vip',
+    },
+    {
+      name: '普通用户账号无分组时固定为 default',
+      authGroup: undefined,
+      expectedGroup: 'default',
+    },
+  ]
+
+  test.each(cases)('$name', async ({ authGroup, expectedGroup }) => {
+    const createdPayloads: Array<Record<string, unknown>> = []
+    installApiFixtures(createdPayloads)
+    await renderCreateDrawer({
+      id: 2,
+      username: 'member',
+      role: 1,
+      group: authGroup,
+    })
+
+    const groupTrigger = getControlByLabel('Group')
+    expect(groupTrigger).toBeDisabled()
+    expect(groupTrigger.textContent?.includes(expectedGroup)).toBe(true)
+    expect(
+      document.body.textContent?.includes(
+        'The API key group follows your account group and cannot be changed.'
+      )
+    ).toBe(true)
+
+    changeInput(getControlByLabel('Name'), 'fixed-group')
+    await selectChannel()
+    fireEvent.click(findButton('Save changes', true))
+    await waitFor(() => expect(createdPayloads).toHaveLength(1))
+
+    expect(createdPayloads[0]?.group).toBe(expectedGroup)
+    expect(createdPayloads[0]?.cross_group_retry).toBe(false)
+    expect(createdPayloads[0]?.auto_groups).toEqual([])
   })
 })
 
@@ -296,8 +393,88 @@ describe('API keys mutate drawer user quota query switch', () => {
     expect(quotaQuerySwitch).not.toBeChecked()
 
     changeInput(getControlByLabel('Name'), 'no-user-quota')
+    await selectChannel()
     fireEvent.click(findButton('Save changes', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(1))
     expect(createdPayloads[0]?.allow_user_quota_query).toBe(false)
+  })
+})
+
+describe('API keys mutate drawer required markers', () => {
+  type RequiredCase = {
+    name: string
+    fillName: boolean
+    selectChannel: boolean
+    expectedSubmissions: number
+  }
+
+  const cases: RequiredCase[] = [
+    {
+      name: '缺少名称与渠道时阻止提交',
+      fillName: false,
+      selectChannel: false,
+      expectedSubmissions: 0,
+    },
+    {
+      name: '仅填写名称但未选渠道时阻止提交',
+      fillName: true,
+      selectChannel: false,
+      expectedSubmissions: 0,
+    },
+    {
+      name: '仅选择渠道但未填写名称时阻止提交',
+      fillName: false,
+      selectChannel: true,
+      expectedSubmissions: 0,
+    },
+    {
+      name: '名称与渠道齐备时允许提交',
+      fillName: true,
+      selectChannel: true,
+      expectedSubmissions: 1,
+    },
+  ]
+
+  test.each(cases)(
+    '$name',
+    async ({ fillName, selectChannel: pick, expectedSubmissions }) => {
+      const createdPayloads: Array<Record<string, unknown>> = []
+      installApiFixtures(createdPayloads)
+      await renderCreateDrawer()
+
+      if (fillName) changeInput(getControlByLabel('Name'), 'required-case')
+      if (pick) await selectChannel()
+      fireEvent.click(findButton('Save changes', true))
+      await waitFor(() =>
+        expect(createdPayloads).toHaveLength(expectedSubmissions)
+      )
+    }
+  )
+
+  test('名称与渠道标签渲染星号且控件带 aria-required', async () => {
+    installApiFixtures([])
+    await renderCreateDrawer()
+
+    const nameLabel = [
+      ...document.querySelectorAll<HTMLLabelElement>('label'),
+    ].find((candidate) => candidate.textContent?.trim() === 'Name *')
+    const channelsLabel = [
+      ...document.querySelectorAll<HTMLLabelElement>('label'),
+    ].find((candidate) => candidate.textContent?.trim() === 'Channels *')
+    expect(nameLabel).toBeTruthy()
+    expect(channelsLabel).toBeTruthy()
+
+    expect(getControlByLabel('Name')).toHaveAttribute('aria-required', 'true')
+    expect(
+      document
+        .querySelector('button[role="combobox"]')
+        ?.textContent?.includes('Select a channel')
+    ).toBe(true)
+    const channelTrigger = [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        'button[role="combobox"]'
+      ),
+    ].find((candidate) => candidate.textContent?.includes('Select a channel'))
+    expect(channelTrigger).toHaveAttribute('aria-required', 'true')
   })
 })

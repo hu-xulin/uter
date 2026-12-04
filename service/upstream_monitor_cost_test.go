@@ -151,7 +151,9 @@ func TestProbePromptBudgetScalesWithOfficialUnitPrice(t *testing.T) {
 
 	cheap, ok := probePromptBudget(UpstreamProbeConfig{Model: "cheap", Depth: UpstreamDepthStandard}, "hi", 128)
 	require.True(t, ok)
-	assert.Equal(t, 128, cheap, "低价模型不应被无谓压低到失去探测能力")
+	// standard 实际发出 4 次付费请求；单次上限按 4 分摊，因此低价模型从
+	// 128 收到 124，仍能完成探测，但整轮不会越过文本类 $0.001 上限。
+	assert.Equal(t, 124, cheap, "低价模型不应被无谓压低到失去探测能力")
 
 	expensive, ok := probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthStandard}, "hi", 128)
 	require.True(t, ok)

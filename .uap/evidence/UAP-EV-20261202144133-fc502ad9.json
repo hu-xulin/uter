@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261202144133-fc502ad9",
+  "kind": "runtime_start",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-12-02T14:41:33.410Z",
+  "started_at": "2026-12-02T14:41:33.410Z",
+  "finished_at": "2026-12-02T14:41:33.410Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261202144126-4c514614",
+    "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+    "worktree_fingerprint": "bdbd8307e03fa433627e8976f362399282686f36516b25eff7f8805e5dc2338c",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261202144126-4c514614",
+  "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+  "worktree_fingerprint": "bdbd8307e03fa433627e8976f362399282686f36516b25eff7f8805e5dc2338c",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap doctor",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"components\":10}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "runtime start: 10/10 components healthy, registry 40/40",
+  "content_hash": "f96814b661311fb9b236cbd47e8a0371c55c167bf651bb08270378776ee7b5d6"
+}

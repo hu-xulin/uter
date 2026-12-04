@@ -25,11 +25,20 @@ import { compileBillingExpression } from './parser'
 import { TIME_FUNCTIONS, type ExpressionNode, type TimeFunction } from './types'
 
 type Translate = (key: string, options?: TOptions) => string
+/** 闭区间：月份与日期 1-based，分钟 0-based。 */
+type CalendarRange = [number, number]
+type CalendarParts = {
+  month?: CalendarRange
+  day?: CalendarRange
+  minute?: CalendarRange
+}
 type Description = {
   text: string
   kind: 'calendar' | 'clock' | 'combined'
   timezone: string
   disjunction?: boolean
+  /** 结构化历法条件，供相邻的月/日条件合并成自然短语。 */
+  calendar?: CalendarParts
 }
 type TimeComparison = {
   name: TimeFunction
@@ -97,6 +106,7 @@ function describeTimeRange(
   if (start >= end) return null
   let text: string
   let kind: Description['kind'] = 'calendar'
+  let calendar: CalendarParts | undefined
   if (first.name === 'hour') {
     kind = 'clock'
     text = t('{{start}}–{{end}}', {
@@ -116,18 +126,87 @@ function describeTimeRange(
         ? from
         : t('{{start}}–{{end}}', { start: from, end: to })
   } else {
-    const labels: Record<string, string> = {
-      minute: 'Minute',
-      month: 'Month',
-      day: 'Day',
+    // 历法维度不能写成「Month: 10」这种字段名加冒号的调试文本：
+    // 中文里 Month 被译成「本月」，拼出来是「本月: 10且天: 14至31」，无法阅读。
+    // 改为完整句式模板，同时保留结构化区间供相邻月/日条件合并。
+    const from = start
+    const to = end - 1
+    const single = from === to
+    if (first.name === 'month') {
+      text = single
+        ? t('Month {{month}}', { month: from })
+        : t('Months {{start}} to {{end}}', { start: from, end: to })
+      calendar = { month: [from, to] }
+    } else if (first.name === 'day') {
+      text = single
+        ? t('Day {{day}}', { day: from })
+        : t('Days {{start}} to {{end}}', { start: from, end: to })
+      calendar = { day: [from, to] }
+    } else {
+      text = single
+        ? t('Minute {{minute}}', { minute: from })
+        : t('Minutes {{start}} to {{end}}', { start: from, end: to })
+      calendar = { minute: [from, to] }
     }
-    const values =
-      start === end - 1
-        ? String(start)
-        : t('{{start}}–{{end}}', { start, end: end - 1 })
-    text = `${t(labels[first.name])}: ${values}`
   }
-  return { text, kind, timezone: first.timezone }
+  return { text, kind, timezone: first.timezone, calendar }
+}
+
+const CALENDAR_KEYS = ['month', 'day', 'minute'] as const
+
+function mergeCalendarParts(parts: Description[]): CalendarParts {
+  const merged: CalendarParts = {}
+  for (const part of parts) {
+    if (!part.calendar) continue
+    for (const key of CALENDAR_KEYS) {
+      const range = part.calendar[key]
+      if (!range) continue
+      const existing = merged[key]
+      merged[key] = existing
+        ? [Math.max(existing[0], range[0]), Math.min(existing[1], range[1])]
+        : range
+    }
+  }
+  return merged
+}
+
+/**
+ * 把「月 == 10」与「日 14–31」合成「10月14日至31日」，而不是
+ * 「10月且14日至31日」。跨月的月区间仍回退到通用连接词，避免编造错误日期。
+ */
+function describeCombinedCalendar(
+  calendar: CalendarParts,
+  timezone: string,
+  t: Translate
+): Description | null {
+  const month = calendar.month
+  const day = calendar.day
+  if (!month || !day || month[0] !== month[1]) return null
+  const common = { kind: 'calendar' as const, timezone, calendar }
+  if (day[0] === day[1]) {
+    return {
+      ...common,
+      text: t('Month {{month}}, day {{day}}', {
+        month: month[0],
+        day: day[0],
+      }),
+    }
+  }
+  return {
+    ...common,
+    text: t('Month {{month}}, days {{start}} to {{end}}', {
+      month: month[0],
+      start: day[0],
+      end: day[1],
+    }),
+  }
+}
+
+/** 中文用全角括号，避免「A或B以外的时段」被读成「A或（B以外）」。 */
+function parenthesize(text: string, locale: string): string {
+  return locale.toLowerCase().startsWith('zh')
+    ? `（${text}）`
+    : `(${text})`
 }
 
 function describeBillingCondition(
@@ -138,12 +217,14 @@ function describeBillingCondition(
   if (node.kind === 'unary' && node.operator === '!') {
     const description = describeBillingCondition(node.operand, t, locale)
     if (!description) return null
+    const condition = description.disjunction
+      ? parenthesize(description.text, locale)
+      : description.text
     return {
       ...description,
-      text: t('Outside these times: {{condition}}', {
-        condition: description.text,
-      }),
+      text: t('Outside these times: {{condition}}', { condition }),
       kind: 'combined',
+      disjunction: false,
     }
   }
   if (
@@ -172,7 +253,7 @@ function describeBillingCondition(
     return null
   }
   const nodes = flattenBinary(node, node.operator)
-  const parts: Description[] = []
+  let parts: Description[] = []
   if (node.operator === '&&') {
     const ranges = new Map<string, TimeComparison[]>()
     for (const part of nodes) {
@@ -192,6 +273,17 @@ function describeBillingCondition(
       const description = describeTimeRange(range, t, locale)
       if (!description) return null
       parts.push(description)
+    }
+    const calendarParts = parts.filter((part) => part.calendar)
+    if (calendarParts.length > 1) {
+      const combined = describeCombinedCalendar(
+        mergeCalendarParts(calendarParts),
+        calendarParts[0].timezone,
+        t
+      )
+      if (combined) {
+        parts = [...parts.filter((part) => !part.calendar), combined]
+      }
     }
   } else {
     for (const part of nodes) {

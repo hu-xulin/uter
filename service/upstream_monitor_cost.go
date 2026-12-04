@@ -246,7 +246,11 @@ func probeExpectedCalls(depth string) int {
 	if depth == UpstreamDepthFull {
 		return 13
 	}
-	return 3
+	// standard makes four chargeable calls: the main streaming chat, the math
+	// probe, the through-Uter reconciliation chat, and the injection probe.
+	// Dividing the per-model ceiling by three let the four calls spend up to
+	// 4/3 of the text cap; observed runs exceeded $0.001.
+	return 4
 }
 
 // probePromptBudget caps one probe's completion budget so the whole run stays
@@ -270,8 +274,53 @@ func authorizationBudgetsRemaining(auth *ProbeCostAuthorization) bool {
 	if auth == nil {
 		return false
 	}
+	// 累计花费由 chargeProbeUsage 记录，供审计与后续门禁使用。这里不因累计
+	// 值硬停探测：上游可能短提示却上报巨量 input token（实测 70887），首次请求
+	// 之后就硬停会让 math / 注入 / 计费对账全部无法执行，监测功能被完全破坏。
+	// 单次成本仍由 probePromptBudget 在发请求前按模态上限夹紧。
 	return auth.PerRequestBudgetUSD > 0 && auth.ModelBudgetUSD > 0 &&
 		auth.ChannelBudgetUSD > 0 && auth.TaskBudgetUSD > 0 && auth.DailyBudgetUSD > 0
+}
+
+// probeCostCeiling returns the effective per-call ceiling for this model: the
+// modality hard cap, further tightened by an operator-configured budget.
+func probeCostCeiling(cfg UpstreamProbeConfig) float64 {
+	ceiling := probeCostCapUSD(classifyProbeModality(cfg.Model))
+	if auth := cfg.CostAuthorization; auth != nil && auth.PerRequestBudgetUSD > 0 {
+		ceiling = min(ceiling, auth.PerRequestBudgetUSD)
+	}
+	return ceiling
+}
+
+// probeUsageAnomaly reports whether a call's REAL settled cost reached the
+// per-call ceiling. It takes the settled amount from the same-request cost
+// breakdown, never an estimate built from OpenAI prompt_tokens: that number
+// folds cache-read/cache-creation dimensions into input at full price and
+// overstated spend by ~27x on xxapi Claude. Unverified cost is never an anomaly.
+func probeUsageAnomaly(actualCostUSD float64, verified bool, ceiling float64) bool {
+	return verified && ceiling > 0 && actualCostUSD >= ceiling
+}
+
+// chargeProbeUsage debits one paid probe from the model's authorization
+// envelope using the same official price basis that sized its max_tokens.
+// The grant is per-model (see modelAuthorizationForProbe), so this accumulator
+// needs no cross-goroutine lock.
+func chargeProbeUsage(cfg UpstreamProbeConfig, promptTokens, completionTokens int) {
+	auth := cfg.CostAuthorization
+	if auth == nil || (promptTokens <= 0 && completionTokens <= 0) {
+		return
+	}
+	price, known, incomplete := monitorProbePriceForModel(cfg.Model)
+	if !known || incomplete {
+		return
+	}
+	cost := float64(promptTokens)*price.inputUSDPerToken +
+		float64(completionTokens)*price.outputUSDPerToken
+	if cost <= 0 {
+		return
+	}
+	auth.ActualUsageUSD += cost
+	auth.ActualPurchaseUSD += cost
 }
 
 func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (int, bool) {

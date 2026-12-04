@@ -344,6 +344,11 @@ function officialEntry(
   }
   if (positiveRatio(price.official_model_price)) {
     entry.model_price = price.official_model_price
+    // 按张计费同时支持 model_price（卡片）与 official_price_per_image（表格）；
+    // 只有第一手官方快照才带 official_unit，普通渠道报价不得伪造按张官方价。
+    if (price.official_unit?.toLowerCase() === 'per_image') {
+      entry.official_price_per_image = price.official_model_price
+    }
   }
   if (positiveRatio(price.official_per_second_usd)) {
     entry.official_price_per_second = price.official_per_second_usd

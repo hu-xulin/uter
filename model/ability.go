@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -488,4 +489,40 @@ func FixAbility() (int, int, error) {
 	}
 	InitChannelCache()
 	return rebuilt, 0, nil
+}
+
+// ErrChannelPublishCASFailed 表示并发发布中另一个实例已经先一步启用了渠道。
+// 调用方必须把这个错误转成版本冲突，不能当作成功，也不能重试写库。
+var ErrChannelPublishCASFailed = errors.New("channel publish lost the concurrent CAS race")
+
+// ActivateChannelDraftWithAbilities 是草稿发布的 CAS 版本（方案 §14「并发
+// 两次发布只有一个版本生效」）。与 ActivateChannelWithAbilities 的区别是
+// WHERE status=0：两个实例同时读到草稿时，事务中的条件更新只有一个能成功，
+// 落败者返回 ErrChannelPublishCASFailed，不会产生第二次发布副作用。
+func ActivateChannelDraftWithAbilities(channelID int, updates map[string]any) error {
+	if channelID <= 0 {
+		return fmt.Errorf("channel id is required")
+	}
+	values := make(map[string]any, len(updates)+1)
+	for key, value := range updates {
+		values[key] = value
+	}
+	values["status"] = common.ChannelStatusEnabled
+	if err := DB.Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&Channel{}).
+			Where("id = ? AND status = 0", channelID).
+			Updates(values)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return ErrChannelPublishCASFailed
+		}
+		return rebuildChannelAbilitiesTx(tx, channelID)
+	}); err != nil {
+		return err
+	}
+	InvalidatePricingCache()
+	BumpSyncTopic(SyncTopicChannels)
+	return nil
 }

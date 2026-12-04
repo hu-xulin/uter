@@ -133,13 +133,13 @@ describe('pricing controls', () => {
     expect(screen.getByRole('button', { name: /^Vendor B\s*1$/ })).toBeVisible()
     expect(screen.getByRole('button', { name: /^Chat\s*2$/i })).toBeVisible()
     expect(
-      screen.getByRole('button', { name: /^Token-based\s*1$/ })
+      screen.getByRole('button', { name: /^Token metering\s*1$/ })
     ).toBeVisible()
     expect(
-      screen.getByRole('button', { name: /^Per Request\s*1$/ })
+      screen.getByRole('button', { name: /^Request metering\s*1$/ })
     ).toBeVisible()
     expect(
-      screen.getByRole('button', { name: /^Task billing\s*1$/ })
+      screen.getByRole('button', { name: /^Second metering\s*1$/ })
     ).toBeVisible()
 
     rerender(
@@ -157,11 +157,13 @@ describe('pricing controls', () => {
     expect(screen.queryByRole('button', { name: /^Vendor B\s*1$/ })).toBeNull()
     expect(screen.getByRole('button', { name: /^Chat\s*1$/i })).toBeVisible()
     expect(screen.queryByRole('button', { name: /^Video/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Token-based/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Token metering/ })).toBeNull()
     expect(
-      screen.getByRole('button', { name: /^Per Request\s*1$/ })
+      screen.getByRole('button', { name: /^Request metering\s*1$/ })
     ).toBeVisible()
-    expect(screen.queryByRole('button', { name: /^Task billing/ })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: /^Second metering \(video\)/ })
+    ).toBeNull()
   })
 
   // 「所有…」chip 的徽标统一表示该分区的**可选项数量**（渠道数、厂商数、

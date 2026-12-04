@@ -16,36 +16,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
-
-import { fetchChannelModelSubstitutions } from '../api'
-import { normalizeModelName } from '../lib'
+import type { ModelSubstitution } from '../api'
 
 /**
- * 读取某渠道已被真实网关流量证实的模型替换事实。只读，不发起上游探测，
- * 因此不会消耗 token；草稿渠道（无 id）返回空集合。
+ * 「被替换」已不再作为模型标注或可选性判断依据。Claude-Basic / Claude-Pro
+ * 允许在模型不可用时由同渠道其他模型替代，替换事实只进入运行审计。
+ *
+ * 保留这个 hook 是为了不破坏旧调用点的导入契约；它不再发起任何网络请求，
+ * 因此也不会让渠道/监控表单因为历史替换记录而禁用模型。
  */
 export function useChannelModelSubstitutions(
-  channelId: number | null | undefined,
-  enabled = true
+  _channelId: number | null | undefined,
+  _enabled = true
 ) {
-  const { data: substitutions = [] } = useQuery({
-    queryKey: ['channel-model-substitutions', channelId ?? 0],
-    queryFn: () => fetchChannelModelSubstitutions(channelId ?? 0),
-    enabled: enabled && channelId != null && channelId > 0,
-    retry: false,
-    meta: { errorToast: false },
-  })
-
-  const substitutionMap = useMemo(() => {
-    const map: Record<string, string> = {}
-    for (const item of substitutions) {
-      const key = normalizeModelName(item.requested_model)
-      if (key && item.returned_model) map[key] = item.returned_model
-    }
-    return map
-  }, [substitutions])
-
+  const substitutions: ModelSubstitution[] = []
+  const substitutionMap: Record<string, string> = {}
   return { substitutions, substitutionMap }
 }

@@ -296,7 +296,6 @@ export function ModelPriceCell(props: {
       )
     }
     if (dynamic.isTaskUsage || hasRequestPrice) caption = currencyLabel
-    if (dynamic.isTimePricing) caption += ` · ${t('Current period price')}`
     if (dynamic.isMixedBilling) {
       caption += ` · ${t('Token or per-call pricing')}`
     }
@@ -466,7 +465,16 @@ export function ModelPriceCell(props: {
                 className='text-muted-foreground text-sm whitespace-nowrap tabular-nums'
                 title={officialText(official)}
               >
-                <span className={cn(isDiscount && 'line-through')}>
+                {/* 官方价行始终划线：表达「这一行是官方参考价」，与优特价
+                    高低无关（x0.6/x1.0/x1.05 一致）。仅无有效官方价时不划。 */}
+                <span
+                  className={cn(
+                    official != null &&
+                      Number.isFinite(official) &&
+                      official > 0 &&
+                      'line-through'
+                  )}
+                >
                   {officialText(official)}
                 </span>
                 {isDiscount && (

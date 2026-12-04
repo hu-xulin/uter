@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261202132003-31ae07b0",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-12-02T13:20:03.176Z",
+  "started_at": "2026-12-02T13:20:03.176Z",
+  "finished_at": "2026-12-02T13:20:03.176Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261202131958-514b22bc",
+    "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+    "worktree_fingerprint": "07e34fc97456d1e3d011132686ba72c2f885142c04fac3cc5656f516791ff887",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261202131958-514b22bc",
+  "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+  "worktree_fingerprint": "07e34fc97456d1e3d011132686ba72c2f885142c04fac3cc5656f516791ff887",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate evolution.knowledge_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"evolution.knowledge_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "evolution.knowledge_integrity 实检: source_traceability=PASS(32 条规范均声明 file 字段=35/32; product-model.json source_of_truth=true; docs/adr/README.md=true; VERSION=1.1.0; (规范文件当前实际落盘 35/32, 如实记录)); stale_knowledge=PASS(registry.status_values=true; 已落盘规范文件状态非法=0; 32 条均声明 criticality=true; VERSION 非空=true); conflict_detection=PASS(registry ID 唯一/无孤儿验证器/依赖存在=true; product-model.conflicts=0; change-registry conflicts:[]=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 4479 个 | 真实读取规范注册表/业务 SSOT/ADR/VERSION 并核验状态合法性; 规范文件落盘 35/32 如实记录(并行施工中间态), 未把\"已登记\"当作\"已落盘\"",
+  "content_hash": "89aeafd559a7f8b949061c56732d6ba8cdbe0d3f5579154a76fb7d7c1a593d38"
+}

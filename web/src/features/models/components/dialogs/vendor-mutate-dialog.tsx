@@ -189,8 +189,8 @@ export function VendorMutateDialog(props: {
                         control={form.control}
                         name='name'
                         render={({ field }) => (
-                          <FormItem>
-                            <FormLabel required>{t('Vendor Name')}</FormLabel>
+                          <FormItem required>
+                            <FormLabel >{t('Vendor Name')}</FormLabel>
                             <FormControl>
                               <Input maxLength={128} {...field} />
                             </FormControl>

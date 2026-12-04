@@ -102,6 +102,9 @@ export type PricingChannelPrice = {
   official_create_cache_ratio?: number
   official_model_price?: number
   official_per_second_usd?: number
+  /** Unit and first-hand verification of the official basis. */
+  official_unit?: string
+  official_verified?: boolean
   /** Official visual/long-cache ratios from the channel's own basis. */
   official_image_ratio?: number
   official_image_output_ratio?: number
@@ -179,6 +182,14 @@ export type PricingModel = {
   channel_internal_per_second_usd?: number
   /** Same channel's official per-second list price for comparison. */
   channel_official_per_second_usd?: number
+  /** Unit and first-hand verification of the channel official basis. */
+  channel_official_unit?: string
+  channel_official_verified?: boolean
+  /** 方案 §13.3：官方价来源状态与生效时间，来自同一条官方价证据链。 */
+  channel_official_verification_status?: string
+  channel_official_freshness_state?: string
+  channel_official_effective_from?: number
+  channel_official_source_url?: string
   /** Every official tier of the selected channel (e.g. 720P/1080P/2K). */
   channel_official_tiers?: PricingOfficialTier[]
   /** Per-channel configured sale prices keyed by channel display name.
@@ -251,6 +262,42 @@ export type PricingChannel = {
   display_name?: string
   logo?: string
   logo_dark?: string
+}
+
+export type PricingComparisonDimension = {
+  official: string
+  utter: string
+  ratio?: string
+  status: string
+  source_type?: string
+}
+
+export type PricingComparisonBadge = {
+  visible: boolean
+  ratio?: string
+  basis?: string
+}
+
+export type PricingComparisonBasis = {
+  tier_label?: string
+  timezone?: string
+  effective_at?: string
+  source_versions?: Record<string, string>
+}
+
+/** 后端统一比较结果（方案 §8.1），影子阶段只记录差异、不替代本地角标。 */
+export type PricingComparisonResult = {
+  model: string
+  channel_id?: number
+  group?: string
+  dimension?: string
+  at?: string
+  dimensions: Record<string, PricingComparisonDimension>
+  badge: PricingComparisonBadge
+  basis?: PricingComparisonBasis
+  verification_status: string
+  freshness_status: string
+  pricing_version?: string
 }
 
 export type PricingData = {

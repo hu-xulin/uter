@@ -222,7 +222,7 @@ export function PrefillGroupFormDrawer({
                 control={form.control}
                 name='name'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Group Name')}</FormLabel>
                     <FormControl>
                       <Input
@@ -276,7 +276,7 @@ export function PrefillGroupFormDrawer({
                 control={form.control}
                 name='type'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Group Type')}</FormLabel>
                     <Select
                       items={PREFILL_GROUP_TYPES.map((type) => ({
@@ -348,7 +348,7 @@ export function PrefillGroupFormDrawer({
                   control={form.control}
                   name='items'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel className='sr-only'>{t('Items')}</FormLabel>
                       <FormControl>
                         {selectedType === 'endpoint' ? (

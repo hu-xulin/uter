@@ -46,7 +46,7 @@ export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
       auto_groups: z.array(z.string()),
       cross_group_retry: z.boolean().optional(),
       tokenCount: z.number().min(1).optional(),
-      channel_limits: z.array(z.string()),
+      channel_limits: z.array(z.string()).min(1, t('Please select a channel')),
     })
     .superRefine((data, ctx) => {
       if (data.group === 'auto') {

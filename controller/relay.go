@@ -195,17 +195,29 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	}
 	relayInfo.RetryIndex = 0
 	relayInfo.LastError = nil
+	var forcedChannel *model.Channel
 
-	for ; retryParam.GetRetry() <= common.RetryTimes; retryParam.IncreaseRetry() {
+	for ; retryParam.GetRetry() <= common.RetryTimes || forcedChannel != nil; retryParam.IncreaseRetry() {
 		relayInfo.StreamStatus = nil
 		relayInfo.PerformanceBusinessRejection = false
 		relayInfo.PerformanceOutputTokens = 0
 		relayInfo.RetryIndex = retryParam.GetRetry()
-		channel, channelErr := getChannel(c, relayInfo, retryParam)
-		if channelErr != nil {
-			logger.LogError(c, channelErr.Error())
-			newAPIError = channelErr
-			break
+		var channel *model.Channel
+		if forcedChannel != nil {
+			channel = forcedChannel
+			forcedChannel = nil
+			if setupErr := setupForcedChannel(c, relayInfo, channel); setupErr != nil {
+				newAPIError = setupErr
+				break
+			}
+		} else {
+			var channelErr *types.NewAPIError
+			channel, channelErr = getChannel(c, relayInfo, retryParam)
+			if channelErr != nil {
+				logger.LogError(c, channelErr.Error())
+				newAPIError = channelErr
+				break
+			}
 		}
 		service.AppendUsedChannel(c, channel.Id)
 		if billingErr := service.PrepareTieredBillingForSelectedGroup(c, relayInfo); billingErr != nil {
@@ -248,6 +260,18 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 
 		newAPIError = service.NormalizeViolationFeeError(newAPIError)
 		relayInfo.LastError = newAPIError
+
+		if _, fallbackApplied, fallbackErr := maybeApplyModelFallback(c, relayInfo, channel, newAPIError); fallbackErr != nil {
+			newAPIError = fallbackErr
+			break
+		} else if fallbackApplied {
+			// Retry the same channel with the replacement model. The loop's
+			// normal increment is intentionally used so the global attempt
+			// budget still bounds this extra upstream call.
+			forcedChannel = channel
+			retryParam.ModelName = relayInfo.OriginModelName
+			continue
+		}
 
 		decision := service.DecideRelayRetry(c, newAPIError, common.RetryTimes-retryParam.GetRetry())
 		service.RecordPolicyFailure(c, channel.Id, newAPIError, decision)
@@ -851,9 +875,11 @@ func executeTaskSubmissionWith(
 		return nil, taskErr
 	}
 	durable = true
-	// Record the immutable contract only after the task is durable: retries
-	// re-price the request, so a failed attempt must not occupy the snapshot
-	// identity, and the voucher needs the real task id for settlement.
+	// Record the immutable contract only after the task is durable: a failed
+	// attempt has no task id and must not occupy the snapshot identity, and the
+	// voucher needs the real task id for settlement. §9.2: task retries reuse
+	// THIS creation-time contract by (task_id, channel, model) — they do not
+	// re-price even though each attempt carries a fresh request id.
 	service.RecordBillingPriceSnapshotForTask(relayInfo, task.TaskID, nil)
 	requestplugin.TaskCreated(c)
 	if immediateTerminal {

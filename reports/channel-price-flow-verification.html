@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>创建渠道价格流程验证</title>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-2: #f1f4fa;
+      --line: #d9e0ec;
+      --text: #172033;
+      --muted: #5b667a;
+      --blue: #2563eb;
+      --blue-soft: #e8efff;
+      --purple: #7c3aed;
+      --purple-soft: #f0e9ff;
+      --green: #0f9f6e;
+      --green-soft: #e6f8f1;
+      --amber: #b45309;
+      --amber-soft: #fff5e6;
+      --red: #c62828;
+      --red-soft: #fdecec;
+      --shadow: 0 8px 24px rgba(23, 32, 51, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    header {
+      padding: 36px 28px 28px;
+      background: linear-gradient(135deg, #dbeafe 0%, #ede9fe 52%, #f3e8ff 100%);
+      border-bottom: 1px solid var(--line);
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px 56px; }
+    header .wrap { padding-bottom: 0; }
+    h1 { margin: 0 0 10px; font-size: 30px; letter-spacing: -0.02em; }
+    h2 { margin: 36px 0 14px; font-size: 22px; }
+    h3 { margin: 0 0 10px; font-size: 17px; }
+    p { margin: 8px 0; }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+    }
+    code { background: var(--surface-2); border-radius: 5px; padding: 1px 5px; }
+    pre {
+      margin: 10px 0 0;
+      padding: 12px 14px;
+      overflow-x: auto;
+      background: #111827;
+      color: #e5e7eb;
+      border-radius: 10px;
+    }
+    pre code { background: transparent; color: inherit; padding: 0; }
+    .lead { color: var(--muted); max-width: 920px; }
+    .notice {
+      margin: 18px 0 0;
+      padding: 14px 16px;
+      background: var(--surface);
+      border-left: 4px solid var(--red);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+    }
+    .notice strong { color: var(--red); }
+    .grid { display: grid; gap: 16px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 900px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px 18px 16px;
+      box-shadow: var(--shadow);
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .tag.official { background: var(--blue-soft); color: var(--blue); }
+    .tag.channel { background: var(--purple-soft); color: var(--purple); }
+    .tag.badge { background: var(--green-soft); color: var(--green); }
+    .tag.review { background: var(--amber-soft); color: var(--amber); }
+    .flow {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .node {
+      flex: 1 1 170px;
+      min-width: 150px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      position: relative;
+    }
+    .node.official { border-color: #bfd4ff; background: var(--blue-soft); }
+    .node.channel { border-color: #ddc9ff; background: var(--purple-soft); }
+    .node.badge { border-color: #bfe8d8; background: var(--green-soft); }
+    .node.review { border-color: #f2d49c; background: var(--amber-soft); }
+    .node b { display: block; margin-bottom: 4px; }
+    .node small { color: var(--muted); }
+    .arrow {
+      align-self: center;
+      color: var(--muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; background: #fafbfe; }
+    td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .formula {
+      margin: 12px 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px dashed var(--line);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      overflow-x: auto;
+    }
+    .formula .k { color: var(--blue); font-weight: 700; }
+    .formula .v { color: var(--purple); font-weight: 700; }
+    .formula .r { color: var(--green); font-weight: 700; }
+    .step-list { margin: 12px 0 0; padding-left: 0; list-style: none; counter-reset: step; }
+    .step-list li {
+      counter-increment: step;
+      margin: 8px 0;
+      padding: 8px 10px 8px 42px;
+      position: relative;
+      border-radius: 8px;
+      background: #fafbfe;
+      border: 1px solid var(--line);
+    }
+    .step-list li::before {
+      content: counter(step);
+      position: absolute;
+      left: 10px;
+      top: 9px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--blue);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+    .check {
+      display: block;
+      margin: 6px 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #fafbfe;
+      border: 1px solid var(--line);
+      cursor: pointer;
+    }
+    .check input { margin-right: 8px; }
+    .check:has(input:checked) { background: var(--green-soft); border-color: #a7ddc9; color: #0b6d4d; }
+    progress { width: 100%; height: 10px; }
+    .small { font-size: 12px; color: var(--muted); }
+    .result {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-weight: 700;
+    }
+    .scenario { scroll-margin-top: 20px; }
+    .scenario-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .source {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>创建渠道：官方价 / 渠道价 / 优特价流程验证</h1>
+    <p class="lead">
+      本页把创建渠道向导和定价卡片的价格链路拆成可逐项勾选的步骤。每个计费情形给出一个具体模型、源码依据、计算公式和期望结果，便于逐项验证。
+    </p>
+    <div class="notice">
+      <strong>三条硬约束：</strong>
+      ① 官方价始终唯一，只走官方价优先级链，不允许「最低档 / 当前档 / 峰值档 / 兄弟档缩放」改写；
+      ② 角标唯一算法是 <code>优特价 / 官方价</code>；
+      ③ 优特价唯一来源是创建渠道、编辑渠道里配置的定价规则。
+      上游渠道参考价只能补缺或审计，不能反向成为官方价。
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <h2>一、总流程图</h2>
+  <div class="grid grid-3">
+    <div class="card">
+      <span class="tag official">链路 A</span>
+      <h3 style="margin-top:10px">获取官方价</h3>
+      <div class="flow">
+        <div class="node official"><b>模型与来源</b><small>GetPricing / 权威源缓存</small></div>
+        <div class="arrow">→</div>
+        <div class="node official"><b>first-wins 合并</b><small>按维度先到先得</small></div>
+        <div class="arrow">→</div>
+        <div class="node official"><b>渠道覆盖门禁</b><small>只补缺，不覆盖</small></div>
+        <div class="arrow">→</div>
+        <div class="node official"><b>official_prices</b><small>唯一官方价</small></div>
+      </div>
+      <p class="small">定价页与创建向导的官方侧都使用同一批权威来源；渠道报价不是官方价。</p>
+    </div>
+    <div class="card">
+      <span class="tag channel">链路 B</span>
+      <h3 style="margin-top:10px">获取渠道价</h3>
+      <div class="flow">
+        <div class="node channel"><b>上游目录</b><small>billing_expr / ratio</small></div>
+        <div class="arrow">→</div>
+        <div class="node channel"><b>分组倍率</b><small>group_ratio</small></div>
+        <div class="arrow">→</div>
+        <div class="node channel"><b>汇率换算</b><small>Uter.api credit / USD</small></div>
+        <div class="arrow">→</div>
+        <div class="node channel"><b>ChannelPrice</b><small>InternalPricing 同步保存</small></div>
+      </div>
+      <p class="small">无法解析、分组不一致或二次复核失败时标 <code>needs_review</code>，不猜价。</p>
+    </div>
+    <div class="card">
+      <span class="tag badge">链路 C</span>
+      <h3 style="margin-top:10px">计算优特价与角标</h3>
+      <div class="flow">
+        <div class="node badge"><b>渠道定价规则</b><small>billing_expr / model_price</small></div>
+        <div class="arrow">→</div>
+        <div class="node badge"><b>取当前有效档</b><small>分时按 now，普通取首档</small></div>
+        <div class="arrow">→</div>
+        <div class="node badge"><b>乘分组倍率</b><small>getDisplayGroupRatio</small></div>
+        <div class="arrow">→</div>
+        <div class="node badge"><b>优特价 / 官方价</b><small>唯一角标算法</small></div>
+      </div>
+      <p class="small">无官方价时静默，不允许用 group_ratio 或历史倍率造折扣。</p>
+    </div>
+  </div>
+
+  <h2>二、官方价获取链：逐步核对</h2>
+  <div class="card">
+    <div class="pill-row">
+      <span class="tag official">官方价唯一</span>
+      <span class="tag review">缓存 20 秒</span>
+      <span class="tag review">epoch 即时失效</span>
+    </div>
+    <ol class="step-list">
+      <li><code>GetPricing</code> 读取启用模型；<code>HeaderNavModuleAuth("pricing")</code> 控制访问。</li>
+      <li><code>normalizePricingSource</code> 归一化定价来源；空或非法落到 <code>models.dev</code>。</li>
+      <li><code>cachedResolveOfficialPrices</code> 查缓存：键为来源，命中还需 <code>epoch == model.PricingCacheEpoch()</code>；TTL 为 20 秒。</li>
+      <li><code>resolveOfficialPricesWithReferences</code> 按维度 first-wins 合并：</li>
+    </ol>
+    <table>
+      <thead><tr><th>顺序</th><th>来源</th><th>代码入口</th><th>规则</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td>厂商官网</td><td><code>service/vendor_official_pricing.go</code></td><td>一手页面价；带生效日期时取当前有效价。</td></tr>
+        <tr><td class="num">2</td><td>models.dev / 聚合官方源</td><td><code>fetchModelsDevAllOfficialReferenceGated</code></td><td>只接受原厂门控，拒绝转售商价格。</td></tr>
+        <tr><td class="num">3</td><td>预设</td><td><code>controller/ratio_sync.go</code></td><td><code>source=official</code> 时使用官方预设。</td></tr>
+        <tr><td class="num">4</td><td>上游渠道参考</td><td><code>LoadUterRouteOfficialReference</code></td><td>只在前三层缺失时补，不覆盖已有维度。</td></tr>
+        <tr><td class="num">5</td><td>兄弟预设</td><td>同一预设同步函数</td><td>最后兜底，仍按维度 first-wins。</td></tr>
+      </tbody>
+    </table>
+    <ol class="step-list" start="5">
+      <li><code>overlayChannelOfficialPrices</code>：渠道报价只在容差内补缺失维度，或读取 <code>ChannelOfficialVerified</code> 第一手快照；不允许普通渠道价覆盖官方价。</li>
+      <li><code>overlaySyncedOfficialRatios</code>：仅补 <code>audio / audio_completion / image</code>，已有值不覆盖。</li>
+      <li><code>full_official=1</code> 跳过裁剪；默认只保留定价页可见模型的官方价。</li>
+    </ol>
+    <div class="formula">
+      <span class="k">官方价换算</span>：token 输入 = <span class="v">model_ratio × 2</span> USD / 1M；输出 = 输入 × <span class="v">completion_ratio</span>；缓存读 = 输入 × <span class="v">cache_ratio</span>。
+      按秒 / 按张 / 按次分别直接读 <span class="v">official_price_per_second</span> / <span class="v">official_price_per_image</span> / <span class="v">model_price</span>。
+    </div>
+  </div>
+
+  <h2>三、创建渠道时获取渠道价：逐步核对</h2>
+  <div class="grid grid-2">
+    <div class="card">
+      <span class="tag channel">通用渠道</span>
+      <h3 style="margin-top:10px">Generic / Uter Route 取价</h3>
+      <ol class="step-list">
+        <li>读取上游目录条目 <code>GenericPricingEntry</code>。</li>
+        <li><code>genericOfficialPricing</code> 判断来源优先级：可执行 <code>billing_expr</code> &gt; <code>quota_type=1 / model_price&gt;0</code> &gt; <code>official_price</code> &gt; ratio。</li>
+        <li>有 <code>billing_expr</code> 时，官方参考 <code>Tiers</code> 留空；<code>ChannelPrice</code> 由 <code>upstreamExpressionTier</code> 解析，不写进官方价。</li>
+        <li><code>applyAuthoritativeOfficialReference</code> 从厂商官网 / models.dev 缓存补官方价；补不到则 <code>needs_review</code>。</li>
+        <li><code>setChannelPriceFromExpression</code> 把首档 / 默认档系数写成渠道报价；<code>InternalPricing</code> 保留可执行定价规则。</li>
+        <li>逐行二次复核；不一致行丢弃或标 <code>needs_review</code>，通过 CAS 事务落库。</li>
+      </ol>
+    </div>
+    <div class="card">
+      <span class="tag channel">Uter.api 专有</span>
+      <h3 style="margin-top:10px">Uter.api 预览与保存</h3>
+      <ol class="step-list">
+        <li>按分组取密钥，调用 <code>fetchUterAPIAuthorizedCatalog</code> 拉上游目录。</li>
+        <li><code>validateUterAPIGroupConsistency</code>：所有 key 的 <code>group_ratio[group]</code> 必须 &gt; 0 且一致。</li>
+        <li><code>authorizedUterAPIModelSet</code>：各 key 的 <code>enable_groups</code> 取交集，再与可见模型交集。</li>
+        <li><code>model_mapping</code> 把用户请求模型名映射到上游模型名；价格行仍按请求名保存。</li>
+        <li><code>applyGroupRatioToRecord</code>：把分组倍率写进 <code>ChannelPrice</code> 和 <code>InternalPricing.billing_expr</code>。</li>
+        <li><code>applyUterAPICreditExchangeRate</code>：credit dollar 转真实美元；官方 <code>Tiers</code> 不被换算。</li>
+        <li>预览只读；保存时重新拉取、逐行比对、CAS 写入价格行与分组选项。</li>
+      </ol>
+      <div class="formula">
+        <span class="k">Uter.api 渠道价</span> = 上游价格 × <span class="v">group_ratio</span> × <span class="v">creditPurchaseCostRate</span> ÷ <span class="v">USDExchangeRate</span>
+      </div>
+      <p class="small">源码测试夹具 <code>gpt-a</code>：上游 <code>p*10 + c*50</code>，分组倍率 0.5，汇率 5，充值成本率 1.0304 → 输入 <code>10×0.5×1.0304/5=1.0304</code>，输出 <code>50×0.5×1.0304/5=5.152</code>。这是公式验证夹具，不代表真实线上模型。</p>
+    </div>
+  </div>
+
+  <h2>四、表达式档位取价规则</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>表达式形态</th><th>取价规则</th><th>代码依据</th><th>核验点</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>普通 token 表达式</td>
+          <td>同一标识符首次出现为基准档；<code>p/c/cr/cc</code> 分别映射到输入 / 输出 / 缓存读 / 缓存写。</td>
+          <td><code>uterRouteOfficialUnitPrices</code></td>
+          <td>不允许遍历全部档位取最低价。</td>
+        </tr>
+        <tr>
+          <td>顶层时间门控促销</td>
+          <td>只有「时间条件 ? tier(促销) : tier(默认)」且两侧都是完整计价层时，取 <b>else 默认档</b>。</td>
+          <td><code>uterRouteTimeGatedDefaultSource</code></td>
+          <td>促销价不计入官方价；非促销默认档才是官方价。</td>
+        </tr>
+        <tr>
+          <td>结构分档 / 乘法乘子</td>
+          <td>保持首次出现为基准档，不因为条件顺序变化改官方价。</td>
+          <td><code>uterRouteOfficialUnitPrices</code></td>
+          <td>长度分层、weekday 乘子不能改官方价。</td>
+        </tr>
+        <tr>
+          <td>按秒 duration</td>
+          <td>匹配所有 <code>duration * 单价</code>，取最后一个，即兜底档。</td>
+          <td><code>uterRouteDurationUnitPrices</code> / <code>getTaskPerSecondUSD</code></td>
+          <td>前后端必须逐字同口径，不能按展示数组顺序取。</td>
+        </tr>
+        <tr>
+          <td>按张 image_count / fixed</td>
+          <td>后端官方参考要求同时出现 <code>image_count</code> 与 <code>fixed()</code>，取第一个 <code>fixed</code>；卡片角标取最后一个 <code>image_count * 单价</code>。</td>
+          <td><code>uterRoutePerImagePrice</code> / <code>getTaskPerImageUSD</code></td>
+          <td>两处用途不同，不要互相替代。</td>
+        </tr>
+        <tr>
+          <td>无法解析</td>
+          <td>返回 <code>needs_review</code>，不写猜测价。</td>
+          <td><code>upstreamExpressionTier</code></td>
+          <td>失败必须静默或审计，不能造角标。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>五、三条主链路：每种情况一个具体模型</h2>
+  <p class="lead">下面三张卡分别对应「获取官方价」「获取渠道价」「计算优特价」。每张卡的每个步骤都可单独勾选，数值取自当前快照与源码测试；测试夹具会明确标注，不与线上分组价混淆。</p>
+
+  <section class="card scenario" id="case-official">
+    <div class="scenario-head">
+      <span class="tag official">链路 A · 获取官方价</span>
+      <h3>claude-haiku-4-5-20251001</h3>
+    </div>
+    <p class="small">数据口径：<code>LIVE-SNAPSHOT-20261202.json</code> 的 <code>official_prices</code> 与 <code>service/vendor_modelsdev_provider_test.go</code> 的原厂 cost 夹具。</p>
+    <div class="flow">
+      <div class="node official"><b>权威源</b><small>厂商页 / models.dev</small></div><div class="arrow">→</div>
+      <div class="node official"><b>official_prices</b><small>全局唯一，first-wins</small></div><div class="arrow">→</div>
+      <div class="node official"><b>倍率换算</b><small>input = ratio × 2</small></div><div class="arrow">→</div>
+      <div class="node official"><b>卡片官方行</b><small>渠道价不可覆盖</small></div>
+    </div>
+    <ol class="step-list">
+      <li><b>来源归一</b>：原厂 cost 为 input <code>$1</code> / output <code>$5</code> 每 1M；优先级为厂商页 &gt; models.dev / LiteLLM &gt; 预设 &gt; 上游 &gt; 兄弟预设，按维度 first-wins。</li>
+      <li><b>落库</b>：<code>official_prices["claude-haiku-4-5-20251001"] = {model_ratio:0.5, completion_ratio:5, cache_ratio:0.1, create_cache_ratio:1.25, create_cache_1h_ratio:2}</code>。</li>
+      <li><b>换算</b>：输入 <code>0.5×2=$1.00</code>；输出 <code>1.00×5=$5.00</code>；缓存读 <code>1.00×0.1=$0.10</code>；缓存写 <code>1.00×1.25=$1.25</code>；1 小时缓存写 <code>1.00×2=$2.00</code>。</li>
+      <li><b>覆盖门禁</b>：Claude-Basic 渠道行 <code>model_ratio=0.15</code> 只写入 <code>channel_prices</code>；<code>overlayChannelOfficialPrices</code> 不允许它覆盖上面的官方行。</li>
+    </ol>
+    <div class="formula"><span class="k">官方价</span> = <span class="v">model_ratio × 2</span> USD/1M；其余维度 = 输入价 × 对应 ratio</div>
+    <div class="result">期望官方行：$1.00 / $5.00 / $0.10 / $1.25 / $2.00（每 1M token）</div>
+    <div class="pill-row"><b class="small">逐步勾验</b></div>
+    <label class="check"><input type="checkbox" class="verify" /> A1 来源为原厂 cost，上游渠道报价没有进入官方价。</label>
+    <label class="check"><input type="checkbox" class="verify" /> A2 official_prices 的五个 ratio 与快照逐项一致。</label>
+    <label class="check"><input type="checkbox" class="verify" /> A3 换算得到 $1.00 / $5.00 / $0.10 / $1.25 / $2.00。</label>
+    <label class="check"><input type="checkbox" class="verify" /> A4 Claude-Basic 的 0.15 只出现在渠道行，官方行未变。</label>
+  </section>
+
+  <section class="card scenario" id="case-channel">
+    <div class="scenario-head">
+      <span class="tag channel">链路 B · 获取渠道价</span>
+      <h3>gpt-6-luna</h3>
+    </div>
+    <p class="small">数据口径：<code>service/gpt_luna_official_price_governance_test.go</code> 的可复现夹具（渠道 1375 / 分组 Codex-高级）；这是源码测试值，不是线上分组报价。</p>
+    <div class="flow">
+      <div class="node channel"><b>上游报价</b><small>0.12 / 0.6 + 表达式</small></div><div class="arrow">→</div>
+      <div class="node channel"><b>官方门控</b><small>拒绝网关表达式</small></div><div class="arrow">→</div>
+      <div class="node channel"><b>分组倍率</b><small>0.3</small></div><div class="arrow">→</div>
+      <div class="node channel"><b>渠道价 + 规则</b><small>0.03 / 0.15</small></div>
+    </div>
+    <ol class="step-list">
+      <li><b>读取上游行</b>：<code>normalizePricing.channel_price = {input:0.12, output:0.6}</code>，<code>billing_expr = len &lt;= 272000 ? tier("0_272k", p*2+cr*0.2+cc*2.5+c*10) : …</code>，<code>discount_ratio=0.4</code>。</li>
+      <li><b>识别来源</b>：<code>uterapi:/api/pricing</code> 是网关渠道报价，不是厂商官方价；<code>officialReferenceTier</code> 只取门控官方参考 <code>0.10 / 0.50 / 0.01 / 0.125</code>。</li>
+      <li><b>官方门控</b>：<code>resolveBatchBasePriceWithReferences(row, official, refs)</code> 必须以官方参考为基准；refs 为空时 fail-closed，返回 “upstream channel expression is not a vendor official price”，不把 <code>0.12/0.6</code> 写成官方价。</li>
+      <li><b>分组倍率</b>：<code>applyGroupRatioToRecord(record, "Codex-高级", 0.3)</code> 对官方参考档乘 <code>0.3</code>，得到渠道价输入 <code>0.10×0.3=$0.03</code>、输出 <code>0.50×0.3=$0.15</code>，写入 <code>ChannelPrice</code> 与 <code>InternalPricing</code>。</li>
+      <li><b>二次复核</b>：测试逐维断言 <code>$0.03 / $0.15</code>；官方 Tiers 仍是 <code>$0.10 / $0.50 / $0.01 / $0.125</code>，分组倍率不改变官方基准。</li>
+    </ol>
+    <div class="formula"><span class="k">渠道价</span> = <span class="v">门控官方参考 × group_ratio</span>；上游表达式只作为待审计报价，缺失官方参考时 fail-closed</div>
+    <div class="result">期望：渠道行 $0.03 / $0.15，官方行 $0.10 / $0.50 / $0.01 / $0.125</div>
+    <div class="pill-row"><b class="small">逐步勾验</b></div>
+    <label class="check"><input type="checkbox" class="verify" /> B1 上游 0.12 / 0.6 被识别为渠道报价，未冒充官方价。</label>
+    <label class="check"><input type="checkbox" class="verify" /> B2 基准取门控官方参考 0.10 / 0.50 / 0.01 / 0.125。</label>
+    <label class="check"><input type="checkbox" class="verify" /> B3 无官方参考时拒绝定价，错误信息包含 “not a vendor official price”。</label>
+    <label class="check"><input type="checkbox" class="verify" /> B4 group_ratio=0.3 后渠道价为 $0.03 / $0.15。</label>
+    <label class="check"><input type="checkbox" class="verify" /> B5 官方 Tiers 保持原值，分组倍率没有改写官方价。</label>
+  </section>
+
+  <section class="card scenario" id="case-uter-price">
+    <div class="scenario-head">
+      <span class="tag badge">链路 C · 计算优特价</span>
+      <h3>muse-spark-1.1</h3>
+    </div>
+    <p class="small">数据口径：<code>LIVE-SNAPSHOT-20261202.json</code> 中「优特-精选」渠道行（channel_id 1402），分组 default。</p>
+    <div class="flow">
+      <div class="node badge"><b>官方基准</b><small>$1.25 / 1M</small></div><div class="arrow">→</div>
+      <div class="node badge"><b>已配置渠道价</b><small>0.4375 → $0.875</small></div><div class="arrow">→</div>
+      <div class="node badge"><b>分组倍率</b><small>default = 1</small></div><div class="arrow">→</div>
+      <div class="node badge"><b>优特价 / 官方价</b><small>x0.7 / -30%</small></div>
+    </div>
+    <ol class="step-list">
+      <li><b>官方行</b>：<code>official_model_ratio=0.625</code> → 输入 <code>0.625×2=$1.25</code>；输出 <code>1.25×3.4=$4.25</code>；缓存读 <code>1.25×0.12=$0.15</code>。</li>
+      <li><b>优特价行</b>：渠道行 <code>model_ratio=0.4375</code> → 输入 <code>0.4375×2=$0.875</code>；输出 <code>0.875×3.4=$2.975</code>；缓存读 <code>0.875×0.12=$0.105</code>。</li>
+      <li><b>分组与优先级</b>：default 分组倍率为 1；<code>applyChannelPriceDisplay</code> 让已配置渠道价压过全局 ratio / global billing expression，不再使用废弃的 <code>×1.10</code> 默认加价。</li>
+      <li><b>角标</b>：<code>badgeFromRatio(0.875/1.25)=0.7</code> → <code>x0.7 / -30%</code>；输出维 <code>2.975/4.25=0.7</code>、缓存读 <code>0.105/0.15=0.7</code>，角标只取输入价之比。</li>
+    </ol>
+    <div class="formula"><span class="k">优特价</span> = 创建/编辑渠道配置的定价规则；<span class="k">角标</span> = <span class="v">优特价</span> ÷ <span class="v">官方价</span> = <span class="r">0.7000</span></div>
+    <div class="result">期望：官方行 $1.25 / $4.25 / $0.15，优特行 $0.875 / $2.975 / $0.105，角标 x0.7</div>
+    <div class="pill-row"><b class="small">逐步勾验</b></div>
+    <label class="check"><input type="checkbox" class="verify" /> C1 官方行 $1.25 / $4.25 / $0.15 与同一渠道行的 official ratio 一致。</label>
+    <label class="check"><input type="checkbox" class="verify" /> C2 优特行 $0.875 / $2.975 / $0.105 来自已配置渠道价。</label>
+    <label class="check"><input type="checkbox" class="verify" /> C3 没有使用 ×1.10 默认加价，也没有叠加全局 ratio。</label>
+    <label class="check"><input type="checkbox" class="verify" /> C4 角标为 0.875 ÷ 1.25 = 0.7000 → x0.7。</label>
+  </section>
+
+  <h2>六、扩展情形：不同计费单位的逐步计算示例</h2>
+
+  <section class="card scenario" id="case-token">
+    <div class="scenario-head">
+      <span class="tag official">情形 1</span>
+      <h3>普通按量 token：gpt-6-luna</h3>
+    </div>
+    <p class="small">数据口径：<code>LIVE-SNAPSHOT-20261202.json</code> 中「优特-精选」渠道行（channel_id 1402）；分组为 <code>default</code>。注意 GPT-Pro 行的 $0.02 是该渠道自己的报价，不是优特价。</p>
+    <ol class="step-list">
+      <li><b>取官方价</b>：<code>official_prices["gpt-6-luna"] = {model_ratio:0.05, completion_ratio:5, cache_ratio:0.1, create_cache_ratio:1.25}</code>。</li>
+      <li><b>换算</b>：输入 <code>0.05×2=$0.10</code>；输出 <code>0.10×5=$0.50</code>；缓存读 <code>0.10×0.1=$0.01</code>；缓存写 <code>0.10×1.25=$0.125</code>。</li>
+      <li><b>取优特价</b>：优特-精选 <code>billing_expr</code> 首档 <code>tier("standard", p*0.07 + c*0.35 + cr*0.007 + cc*0.0875)</code>，即输入 <code>$0.07</code>、输出 <code>$0.35</code>、缓存读 <code>$0.007</code>、缓存写 <code>$0.0875</code>。</li>
+      <li><b>取当前档</b>：无时间门控时按解析器首档；<code>getCurrentTimePricingTiers</code> 只在分时表达式存在时改用当前生效档。</li>
+      <li><b>算角标</b>：输入比 <code>0.07/0.10=0.7000</code>；输出 <code>0.35/0.50=0.7000</code>，缓存读 <code>0.007/0.01=0.7000</code>，缓存写 <code>0.0875/0.125=0.7000</code>。角标只取输入价之比。</li>
+    </ol>
+    <div class="formula"><span class="k">角标</span> = <span class="v">$0.07</span> ÷ <span class="v">$0.10</span> = <span class="r">0.7000</span> → <span class="r">x0.7 / -30%</span></div>
+    <div class="result">期望：官方行 $0.10 / $0.50 / $0.01 / $0.125，优特行 $0.07 / $0.35 / $0.007 / $0.0875，角标 x0.7</div>
+  </section>
+
+  <section class="card scenario" id="case-time">
+    <div class="scenario-head">
+      <span class="tag official">情形 2</span>
+      <h3>分时 / 多档 token：gemini-4-argon</h3>
+    </div>
+    <p class="small">数据口径：源码测试 <code>TestUterRouteOfficialUnitPricesTimeGatedPromo</code> 锁定官方常态价；渠道系数来自当前渠道表达式与已落盘卡审计。旧运行时快照中的 <code>3.6 / 1</code> 是旧二进制残留，不作为期望值。</p>
+    <ol class="step-list">
+      <li><b>识别表达式</b>：<code>(时间条件) ? tier("discount", p*2+c*10+cr*0.1) : tier("peak", p*4+c*20+cr*0.2)</code>。</li>
+      <li><b>官方价档位</b>：促销档写在前面只是当前窗口分支；官方价取 <code>else</code> 默认档 <code>p*4+c*20+cr*0.2</code>。</li>
+      <li><b>官方价换算</b>：输入 <code>$4</code>、输出 <code>$20</code>、缓存读 <code>$0.2</code>；对应 <code>model_ratio=2</code>。</li>
+      <li><b>渠道价</b>：当前非促销窗口取 peak 档，配置系数 <code>$2.8/$14/$0.14</code>，即官方价的 0.7。</li>
+      <li><b>角标</b>：<code>2.8/4=0.7000</code>、<code>14/20=0.7000</code>、<code>0.14/0.2=0.7000</code>。</li>
+    </ol>
+    <div class="formula"><span class="k">角标</span> = <span class="v">$2.8</span> ÷ <span class="v">$4</span> = <span class="r">0.7000</span> → <span class="r">x0.7 / -30%</span></div>
+    <p class="small">若在促销窗口内，优特价应按当前生效档取 <code>$1.4/$7/$0.07</code>，角标变为 <code>0.3500 → x0.35</code>。但官方价仍然是 <code>$4/$20/$0.2</code>，不能随促销档缩放。</p>
+    <div class="result">期望：官方行恒为 $4 / $20 / $0.2；非促销窗口角标 x0.7，促销窗口角标 x0.35</div>
+  </section>
+
+  <section class="card scenario" id="case-second">
+    <div class="scenario-head">
+      <span class="tag official">情形 3</span>
+      <h3>按秒收费：MiniMax-H3</h3>
+    </div>
+    <p class="small">数据口径：<code>LIVE-SNAPSHOT-20261202.json</code> 的 <code>official_prices</code> 与渠道 <code>billing_expr</code>。</p>
+    <ol class="step-list">
+      <li><b>取官方价</b>：<code>official_price_per_second = 0.0746268657</code> USD / 秒。</li>
+      <li><b>取渠道规则</b>：表达式为 <code>2k ? tier("2k", duration*0.0716417911) : tier("768p", duration*0.0447761195)</code>。</li>
+      <li><b>解析渠道价</b>：按秒口径遍历全部 <code>duration*单价</code>，取最后一个，即兜底档 <code>0.0447761195</code>。</li>
+      <li><b>算角标</b>：按秒分支先于 token 分支，避免拿名义 <code>model_ratio</code> 与秒价相比。</li>
+    </ol>
+    <div class="formula"><span class="k">角标</span> = <span class="v">0.0447761195</span> ÷ <span class="v">0.0746268657</span> = <span class="r">0.6000</span> → <span class="r">x0.6 / -40%</span></div>
+    <div class="result">期望：官方行 $0.074627/秒，优特行 $0.044776/秒，角标 x0.6</div>
+  </section>
+
+  <section class="card scenario" id="case-image">
+    <div class="scenario-head">
+      <span class="tag official">情形 4</span>
+      <h3>按张收费：qwen-image-2.0</h3>
+    </div>
+    <p class="small">数据口径：<code>LIVE-SNAPSHOT-20261202.json</code> 的官方按张价与渠道表达式。</p>
+    <ol class="step-list">
+      <li><b>取官方价</b>：<code>official_price_per_image = 0.029940119760479045</code> USD / 张。</li>
+      <li><b>取渠道规则</b>：<code>tier("official-image", u("image_count") * 0.023988006)</code>，同渠道行 <code>channel_official_tiers = [{label:"Default", usd:0.029940119760479045}]</code>。</li>
+      <li><b>解析渠道价</b>：先走 <code>getTaskFirstTierRatio</code> —— 档位数为 1 且官方档也唯一时直接比价；<code>getTaskPerImageUSD</code> 只是单档兜底路径，此处不参与。</li>
+      <li><b>算角标</b>：按张价直接与官方按张价同单位比较，不乘 token 倍率，也不使用 <code>NOT_COMPARABLE</code> 标记造角标。</li>
+    </ol>
+    <div class="formula"><span class="k">角标</span> = <span class="v">0.023988006</span> ÷ <span class="v">0.029940119760479045</span> = <span class="r">0.8012</span> → <span class="r">x0.8 / -20%</span></div>
+    <div class="result">期望：官方行 $0.029940/张，优特行 $0.023988/张，角标 x0.8</div>
+  </section>
+
+  <section class="card scenario" id="case-request">
+    <div class="scenario-head">
+      <span class="tag official">情形 5</span>
+      <h3>按次收费：gemini-3.1-flash-image-preview</h3>
+    </div>
+    <p class="small">数据口径：<code>LIVE-SNAPSHOT-20261202.json</code>；<code>quota_type=1</code> 的按次价。</p>
+    <ol class="step-list">
+      <li><b>取官方价</b>：<code>official_prices.model_price = 0.151</code> USD / 次。</li>
+      <li><b>取渠道价</b>：当前渠道行 <code>model_price = 0.0755</code>，<code>quota_type=1</code>。</li>
+      <li><b>算优特价</b>：无 <code>billing_expr</code> 时直接取渠道行 <code>model_price</code> 乘分组倍率；default=1。</li>
+      <li><b>算角标</b>：按次价与官方按次价同维度比较。</li>
+    </ol>
+    <div class="formula"><span class="k">角标</span> = <span class="v">$0.0755</span> ÷ <span class="v">$0.151</span> = <span class="r">0.5000</span> → <span class="r">x0.5 / -50%</span></div>
+    <div class="result">期望：官方行 $0.151/次，优特行 $0.0755/次，角标 x0.5</div>
+  </section>
+
+  <h2>六、角标计算统一伪代码</h2>
+  <div class="card">
+<pre><code>official = 唯一官方价(official_prices, 模型名, 计费单位)
+sale = 创建/编辑渠道配置的定价规则(当前分组, 当前时间, 当前请求参数)
+
+if official 不存在:
+    不显示角标          // 禁止用 group_ratio 或历史倍率造折扣
+
+ratio = sale / official
+if ratio &lt; 1:
+    显示 -((1 - ratio) × 100)% 与 x{ratio}
+else if round(ratio, 2) &gt; 1:
+    显示 x{round(ratio, 2)}
+else:
+    不显示溢价角标</code></pre>
+    <p class="small">注意：官方价不等于「最低档」，也不等于「当前档」；当前档只用于计算优特价。</p>
+  </div>
+
+  <h2>七、逐项核验清单</h2>
+  <div class="card">
+    <label class="check"><input type="checkbox" class="verify" /> 官方价优先链按维度 first-wins，渠道价没有覆盖官方价。</label>
+    <label class="check"><input type="checkbox" class="verify" /> <code>claude-haiku-4-5-20251001</code> 官方行 $1.00 / $5.00 / $0.10 / $1.25 / $2.00。</label>
+    <label class="check"><input type="checkbox" class="verify" /> <code>gpt-6-luna</code> 的网关报价 0.12 / 0.6 未成为官方价，group_ratio=0.3 后渠道价 $0.03 / $0.15。</label>
+    <label class="check"><input type="checkbox" class="verify" /> <code>muse-spark-1.1</code> 优特行 $0.875 / $2.975 / $0.105，角标 x0.7。</label>
+    <label class="check"><input type="checkbox" class="verify" /> <code>gpt-6-luna</code> 官方行 $0.10 / $0.50 / $0.01 / $0.125，优特行 $0.07 / $0.35 / $0.007 / $0.0875，角标 x0.7。</label>
+    <label class="check"><input type="checkbox" class="verify" /> <code>gemini-4-argon</code> 官方行恒为 $4 / $20 / $0.2，促销分支不改写官方价。</label>
+    <label class="check"><input type="checkbox" class="verify" /> <code>gemini-4-argon</code> 非促销窗口角标 x0.7；促销窗口角标 x0.35。</label>
+    <label class="check"><input type="checkbox" class="verify" /> <code>MiniMax-H3</code> 按秒路径取最后一个 duration 单价，角标 x0.6。</label>
+    <label class="check"><input type="checkbox" class="verify" /> <code>qwen-image-2.0</code> 按张路径不乘 token 倍率，角标 x0.8。</label>
+    <label class="check"><input type="checkbox" class="verify" /> <code>gemini-3.1-flash-image-preview</code> 按次价直接比较，角标 x0.5。</label>
+    <label class="check"><input type="checkbox" class="verify" /> 无官方价时角标静默，没有 x1 / -0% 兜底。</label>
+    <label class="check"><input type="checkbox" class="verify" /> 创建向导「渠道折扣」列按「渠道价 / 官方价」计算，不可算时显示 —。</label>
+    <p class="small" style="margin-top:12px">核验进度：<span id="progress-text">0 / 0</span>（上方每张卡的「逐步勾验」也计入）</p>
+    <progress id="progress" value="0" max="0"></progress>
+  </div>
+
+  <h2>八、运行时复核结果</h2>
+  <div class="card">
+    <p>本地 3000 服务已重新构建并重启。重启后采集 <code>docs/audit/evidence/pricing/LIVE-SNAPSHOT-AFTER-RESTART.json</code>，复核结果如下：</p>
+    <table>
+      <thead><tr><th>项目</th><th>重启前</th><th>重启后</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td><code>gemini-4-carbon.official_prices.model_ratio</code></td><td class="num">3.6</td><td class="num">2</td><td>已修正为官网 Standard 档 $4/1M</td></tr>
+        <tr><td><code>gemini-4-argon.official_prices.model_ratio</code></td><td class="num">1</td><td class="num">2</td><td>已修正为官网 Standard 档 $4/1M</td></tr>
+        <tr><td>可见模型逐渠道官方价偏差 &gt; 15%</td><td class="num">22 行</td><td class="num">7 行</td><td>carbon/argon 等 15 行偏差已消除</td></tr>
+      </tbody>
+    </table>
+    <p class="small">剩余 7 行需要继续按来源逐项判定：它们不一定是「官方价错」，也可能是渠道参考价与权威官网口径不同。当前页面先把价格计算流程和已验证结果固定下来，避免再用猜测规则改价。</p>
+  </div>
+
+  <h2>九、源码依据索引</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>主题</th><th>文件 / 入口</th></tr></thead>
+      <tbody>
+        <tr><td>定价页官方价链</td><td><code>controller/pricing.go#GetPricing</code>、<code>cachedResolveOfficialPrices</code>、<code>resolveOfficialPricesWithReferences</code>、<code>overlayChannelOfficialPrices</code></td></tr>
+        <tr><td>官方表达式档位</td><td><code>service/uterroute_pricing_expr.go#uterRouteOfficialUnitPrices</code>、<code>uterRouteTimeGatedDefaultSource</code>、<code>uterRouteDurationUnitPrices</code>、<code>uterRoutePerImagePrice</code></td></tr>
+        <tr><td>通用渠道取价</td><td><code>service/generic_upstream_pricing.go#GenericChannelPricingRecordsWithQuota</code>、<code>genericOfficialPricing</code>、<code>upstreamExpressionTier</code></td></tr>
+        <tr><td>Uter.api 预览与保存</td><td><code>service/uterapi_price_preview.go#PreviewUterAPIPriceCatalogWithBaseURL</code>、<code>service/uterapi_catalog.go#syncUterAPIChannelPricing</code>、<code>service/uterapi_credit_exchange_rate.go</code></td></tr>
+        <tr><td>优特价与角标</td><td><code>web/src/features/pricing/lib/price.ts#getDiscountInfo</code>、<code>getDynamicInputPriceUSD</code>、<code>getTaskPerSecondUSD</code>、<code>getTaskFirstTierRatio</code>、<code>getTaskPerImageUSD</code>、<code>web/src/features/pricing/components/model-card.tsx</code>、<code>discount-tag.tsx</code></td></tr>
+        <tr><td>创建向导折扣列</td><td><code>web/src/features/channels/components/fetched-price-preview.tsx#discountLabel</code></td></tr>
+        <tr><td>三条主链路样例</td><td><code>service/vendor_modelsdev_provider_test.go</code>（官方价）、<code>service/gpt_luna_official_price_governance_test.go</code>（渠道价门控 + 分组倍率）、<code>service/uterroute_pricing_expr_test.go#TestUterRouteOfficialUnitPricesTimeGatedPromo</code>、<code>docs/audit/evidence/pricing/LIVE-SNAPSHOT-20261202.json</code></td></tr>
+      </tbody>
+    </table>
+    <p class="source">
+      数据说明：示例数值来自当前源码测试、审计证据和 <code>docs/audit/evidence/pricing/LIVE-SNAPSHOT-20261202.json</code>。
+      <code>gemini-4-carbon / gemini-4-argon</code> 的官方价以当前源码测试锁定值 <code>$4/$20/$0.2</code> 为准；旧快照显示的 <code>3.6 / 1</code> 属于旧运行时数据，不是期望值。
+    </p>
+  </div>
+</div>
+
+<script>
+  const checks = Array.from(document.querySelectorAll('.verify'));
+  const progress = document.getElementById('progress');
+  const text = document.getElementById('progress-text');
+  progress.max = checks.length;
+  function update() {
+    const done = checks.filter((item) => item.checked).length;
+    progress.value = done;
+    text.textContent = done + ' / ' + checks.length;
+  }
+  checks.forEach((item) => item.addEventListener('change', update));
+  update();
+</script>
+</body>
+</html>

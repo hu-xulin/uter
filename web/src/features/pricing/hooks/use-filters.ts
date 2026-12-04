@@ -32,7 +32,11 @@ import {
   type ViewMode,
   CONTEXT_SIZE_TAG_PATTERN,
 } from '../constants'
-import { buildFacetModels, filterAndSortModels } from '../lib/filters'
+import {
+  buildFacetModels,
+  filterAndSortModels,
+  normalizeQuotaType,
+} from '../lib/filters'
 import type { PricingChannel, PricingModel, TokenUnit } from '../types'
 
 type FilterState = {
@@ -111,7 +115,8 @@ export function useFilters(
     isDefaultChannel && models.length > 0 && !selectedChannelExists
       ? FILTER_ALL
       : selectedChannel
-  const quotaTypeFilter = filterState.quotaType || QUOTA_TYPES.ALL
+  // 旧 URL 的按秒视频/音频值统一到合并后的 second，侧栏选中态才不会落空。
+  const quotaTypeFilter = normalizeQuotaType(filterState.quotaType)
   const endpointTypeFilter = filterState.endpointType || ENDPOINT_TYPES.ALL
   // A `?tag=1m` bookmark created before context-size labels were hidden would
   // otherwise match nothing and render an empty list, so fall back to "all".

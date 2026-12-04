@@ -78,8 +78,8 @@ func sumBudgets(budgets []int) int {
 	return total
 }
 
-// standard 深度跑 3 次 chat 探测（主 chat / math / inject）。
-// 新预算 128 + 32 + 48 = 208；旧预算 256 + 64 + 128 = 448。
+// standard 深度跑 2 次 chat 探测：数学判定合并进主 chat，只剩主 chat 与注入。
+// 旧版三次为 128 + 32 + 48 = 208；合并后少一次完整请求的 input 成本。
 func TestRunUpstreamMonitor_StandardDepthMinimalBudget(t *testing.T) {
 	var budgets []int
 	server := newBudgetProbeServer(t, &budgets)
@@ -90,7 +90,7 @@ func TestRunUpstreamMonitor_StandardDepthMinimalBudget(t *testing.T) {
 		Protocol: UpstreamProtocolOpenAI, Depth: UpstreamDepthStandard, Timeout: 5 * time.Second,
 	})
 
-	require.Len(t, budgets, 3, "standard 深度应有 3 次 chat 探测")
+	require.Len(t, budgets, 2, "standard 深度应有 2 次 chat 探测（数学已合并）")
 	for _, b := range budgets {
 		assert.LessOrEqual(t, b, 256, "单次预算不得超过 256（thinking 模型实测上限）")
 	}

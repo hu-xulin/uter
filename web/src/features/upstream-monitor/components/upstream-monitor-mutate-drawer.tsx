@@ -60,7 +60,6 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { UpstreamModelSelection } from '@/features/channels/components/upstream-model-selection'
 import { useChannelPriceAnomalies } from '@/features/channels/hooks/use-channel-price-anomalies'
-import { useChannelModelSubstitutions } from '@/features/channels/hooks/use-channel-model-substitutions'
 import { normalizeModelName } from '@/features/channels/lib'
 import { sortByPinnedChannelOrder } from '@/lib/channel-order'
 import { getServerErrorMessage } from '@/lib/server-error-message'
@@ -161,26 +160,18 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
     () => channels.find((channel) => channel.id === channelId) ?? null,
     [channels, channelId]
   )
-  // A monitor task must never settle on a model the upstream has already been
-  // proven to substitute. The proof comes from the channel's real gateway
-  // charges, so reading it costs no extra tokens.
-  const { substitutionMap } = useChannelModelSubstitutions(
-    channelId,
-    endpointSource === 'channel'
-  )
   const priceAnomalies = useChannelPriceAnomalies(
     channelId,
     endpointSource === 'channel'
   )
-  // 三类标注（被替换/无官方价/无渠道价）任一命中即禁止保存。
-  const blockedSubstitutedModels = useMemo(
+  // 价格缺失（无官方价/无渠道价）任一命中即禁止保存。替换事实不再参与判断：
+  // Claude-Basic / Claude-Pro 允许在模型不可用时由同渠道其他模型替代。
+  const blockedAnnotatedModels = useMemo(
     () =>
       (selectedModels ?? []).filter(
-        (model) =>
-          !!substitutionMap[normalizeModelName(model)] ||
-          (priceAnomalies[normalizeModelName(model)]?.length ?? 0) > 0
+        (model) => (priceAnomalies[normalizeModelName(model)]?.length ?? 0) > 0
       ),
-    [selectedModels, substitutionMap, priceAnomalies]
+    [selectedModels, priceAnomalies]
   )
   const availableModels =
     endpointSource === 'manual'
@@ -287,17 +278,6 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
   })
 
   const onSubmit = (values: UpstreamMonitorFormValues) => {
-    const substituted = (values.models ?? []).filter(
-      (model) => substitutionMap[normalizeModelName(model)]
-    )
-    if (substituted.length > 0) {
-      toast.error(
-        t('Remove substituted models before saving: {{models}}', {
-          models: substituted.join(', '),
-        })
-      )
-      return
-    }
     mutation.mutate(values)
   }
 
@@ -565,7 +545,6 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                           onChange={field.onChange}
                           existingModels={[]}
                           showChanges={false}
-                          substitutedModels={substitutionMap}
                           priceAnomalies={priceAnomalies}
                         />
                       </FormControl>
@@ -578,11 +557,11 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
                               'Models are read from the selected channel; choose which ones to monitor.'
                             )}
                       </FormDescription>
-                      {blockedSubstitutedModels.length > 0 && (
+                      {blockedAnnotatedModels.length > 0 && (
                         <FormDescription className='text-warning'>
                           {t(
-                            'Remove substituted models before saving: {{models}}',
-                            { models: blockedSubstitutedModels.join(', ') }
+                            'Remove models without a confirmed price before saving: {{models}}',
+                            { models: blockedAnnotatedModels.join(', ') }
                           )}
                         </FormDescription>
                       )}
@@ -705,7 +684,7 @@ export function UpstreamMonitorMutateDrawer(props: Props) {
             type='submit'
             form='upstream-monitor-form'
             className='rounded-(--ds-radius-lg)'
-            disabled={mutation.isPending || blockedSubstitutedModels.length > 0}
+            disabled={mutation.isPending || blockedAnnotatedModels.length > 0}
           >
             {mutation.isPending ? t('Saving...') : t('Save')}
           </Button>

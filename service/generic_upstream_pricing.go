@@ -432,28 +432,32 @@ func authoritativeOfficialReference(modelName string, refs map[string]map[string
 // officialReferenceTier converts one gated reference entry into the same
 // normalized tier shape used by the display layer. model_ratio is documented
 // as USD-per-1M divided by two; completion/cache ratios are relative to input.
-func officialReferenceTier(entry map[string]float64) (model.ChannelPricingTier, bool) {
+//
+// 返回值 derived=true 表示金额来自倍率换算而不是厂商发布的绝对标价。
+// 方案 §3.5/H1 要求这种换算价只能作为渠道报价或销售价基准，绝不能作为
+// 官方价证据的 VERIFIED 候选，因此调用方必须据此写入倍率身份标记。
+func officialReferenceTier(entry map[string]float64) (tier model.ChannelPricingTier, derived bool, ok bool) {
 	if len(entry) == 0 {
-		return model.ChannelPricingTier{}, false
+		return model.ChannelPricingTier{}, false, false
 	}
 	if perSecond, ok := entry["official_price_per_second"]; ok && perSecond > 0 {
 		value := model.MoneyFromFloat(perSecond)
-		return model.ChannelPricingTier{RangeName: "Default", Unit: "per_second", PerUnitUSD: &value}, true
+		return model.ChannelPricingTier{RangeName: "Default", Unit: "per_second", PerUnitUSD: &value}, false, true
 	}
 	if modelPrice, ok := entry["model_price"]; ok && modelPrice > 0 {
 		value := model.MoneyFromFloat(modelPrice)
-		return model.ChannelPricingTier{RangeName: "Default", Unit: "per_call", PerUnitUSD: &value}, true
+		return model.ChannelPricingTier{RangeName: "Default", Unit: "per_call", PerUnitUSD: &value}, false, true
 	}
 	if perImage, ok := entry["official_price_per_image"]; ok && perImage > 0 {
 		value := model.MoneyFromFloat(perImage)
-		return model.ChannelPricingTier{RangeName: "Default", Unit: "per_image", PerUnitUSD: &value}, true
+		return model.ChannelPricingTier{RangeName: "Default", Unit: "per_image", PerUnitUSD: &value}, false, true
 	}
 	ratio, ok := entry["model_ratio"]
 	if !ok || ratio <= 0 || math.IsInf(ratio, 0) || math.IsNaN(ratio) {
-		return model.ChannelPricingTier{}, false
+		return model.ChannelPricingTier{}, false, false
 	}
 	input := model.MoneyFromFloat(ratio * 2)
-	tier := model.ChannelPricingTier{RangeName: "Default", Unit: "per_1m_token", InputPerMillionUSD: &input}
+	tier = model.ChannelPricingTier{RangeName: "Default", Unit: "per_1m_token", InputPerMillionUSD: &input}
 	if completion, ok := entry["completion_ratio"]; ok && completion > 0 {
 		output := model.MoneyFromFloat(input.Float64() * completion)
 		tier.OutputPerMillionUSD = &output
@@ -466,7 +470,7 @@ func officialReferenceTier(entry map[string]float64) (model.ChannelPricingTier, 
 		createCacheUSD := model.MoneyFromFloat(input.Float64() * createCache)
 		tier.CreateCachePerMillionUSD = &createCacheUSD
 	}
-	return tier, true
+	return tier, true, true
 }
 
 // applyAuthoritativeOfficialReference fills a missing official side from the
@@ -480,16 +484,36 @@ func applyAuthoritativeOfficialReference(view *model.ChannelOfficialPricing, mod
 	if !ok {
 		return false
 	}
-	tier, ok := officialReferenceTier(entry)
+	tier, derived, ok := officialReferenceTier(entry)
 	if !ok {
 		return false
 	}
 	view.Tiers = []model.ChannelPricingTier{tier}
 	view.Unit = tier.Unit
 	view.Source = officialReferencePricingSource
-	// The tier is a cross-validated reference, not a first-hand list price;
-	// keeping PriceKind empty preserves the existing strict cross-check rules.
-	view.PriceKind = ""
+	if derived {
+		// §3.5/H1：倍率换算价不是厂商绝对标价。必须写入倍率身份与换算
+		// 基准，使证据链把它判为渠道报价（UNVERIFIED），而不是因为
+		// PriceKind 为空被当成 OFFICIAL_LIST 晋升为已验证官方价。
+		view.PriceKind = "OFFICIAL_RATIO"
+		rawRatio := entry["model_ratio"]
+		view.RatioBasis = &model.ChannelRatioBasis{
+			RawRatio:           rawRatio,
+			RawCompletionRatio: entry["completion_ratio"],
+			BasisUSDPerMillion: model.MoneyFromFloat(2),
+			Formula:            "usd_per_1m = model_ratio * 2",
+			FormulaVersion:     "model_ratio_x2_v1",
+			ResultInputUSD:     *tier.InputPerMillionUSD,
+		}
+		if tier.OutputPerMillionUSD != nil {
+			view.RatioBasis.ResultOutputUSD = *tier.OutputPerMillionUSD
+		}
+	} else {
+		// 直接发布的按次/按张/按秒金额属于绝对价，保留空 PriceKind 让既有
+		// 严格 cross-check 规则继续生效。
+		view.PriceKind = ""
+		view.RatioBasis = nil
+	}
 	return true
 }
 
@@ -858,6 +882,14 @@ func rewriteGatewayOfficialPrice(view *model.ChannelOfficialPricing) {
 func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPerUnit float64) (model.ChannelOfficialPricing, bool, []string) {
 	view := model.ChannelOfficialPricing{
 		Currency: "USD", Source: "newapi:/api/pricing", FetchedAt: fetchedAt,
+		FieldSemantics: genericPricingFieldSemantics(entry),
+	}
+	// 字段语义先于业务分支判定：未知字段不得被通用解析器悄悄当作价格。
+	if !genericPricingFieldAllows("model_price", model.PriceKindClassUpstreamQuote) {
+		view.NeedsReview = true
+		view.PriceKind = "UNKNOWN"
+		view.ReviewReasons = []string{"PROVIDER_FIELD_SEMANTIC_REJECTED:model_price"}
+		return view, true, view.ReviewReasons
 	}
 	if entry.BillingMode != "" || strings.TrimSpace(entry.BillingExpr) != "" {
 		expr := NormalizeUpstreamExpression(entry.BillingExpr)
@@ -893,8 +925,13 @@ func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPer
 		price := entry.ModelPrice
 		kind := "CHANNEL_QUOTE"
 		if entry.OfficialPrice != nil && *entry.OfficialPrice > 0 {
-			price = *entry.OfficialPrice
-			kind = "OFFICIAL_ABSOLUTE"
+			if genericPricingFieldAllows("official_price", model.PriceKindClassOfficialPrice) {
+				price = *entry.OfficialPrice
+				kind = "OFFICIAL_ABSOLUTE"
+			} else {
+				view.NeedsReview = true
+				view.ReviewReasons = append(view.ReviewReasons, "PROVIDER_FIELD_SEMANTIC_REJECTED:official_price")
+			}
 		}
 		view.PriceKind = kind
 		view.Unit = "per_call"
@@ -920,6 +957,14 @@ func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPer
 		view.PriceKind = "UNKNOWN"
 		view.NeedsReview = true
 		view.ReviewReasons = []string{"OFFICIAL_PRICE_UNIT_UNKNOWN"}
+		return view, true, view.ReviewReasons
+	}
+	if !genericPricingFieldAllows("model_ratio", model.PriceKindClassUpstreamQuote) ||
+		(entry.OfficialRatio != nil && !genericPricingFieldAllows("official_ratio", model.PriceKindClassUpstreamQuote)) {
+		view.NeedsReview = true
+		view.Unit = "unknown"
+		view.PriceKind = "UNKNOWN"
+		view.ReviewReasons = append(view.ReviewReasons, "PROVIDER_FIELD_SEMANTIC_REJECTED:ratio")
 		return view, true, view.ReviewReasons
 	}
 	ratio := entry.ModelRatio

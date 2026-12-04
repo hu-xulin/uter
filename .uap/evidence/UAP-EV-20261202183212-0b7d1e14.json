@@ -1,0 +1,46 @@
+{
+  "evidence_id": "UAP-EV-20261202183212-0b7d1e14",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-12-02T18:32:12.340Z",
+  "started_at": "2026-12-02T18:32:12.340Z",
+  "finished_at": "2026-12-02T18:32:12.340Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261202183213-7b6a32bc",
+    "git_head": "1814acddae0d1f9f374cff3bae73e82af03447e9",
+    "worktree_fingerprint": "982dc4acbecae3f76b7c650aa28e12fbed9f77e44102058eae85bbd3cec9476a",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261202183213-7b6a32bc",
+  "git_head": "1814acddae0d1f9f374cff3bae73e82af03447e9",
+  "worktree_fingerprint": "982dc4acbecae3f76b7c650aa28e12fbed9f77e44102058eae85bbd3cec9476a",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate security.git_submission_integrity",
+  "exit_code": 1,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"security.git_submission_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [
+    {
+      "severity": "BLOCKER",
+      "code": "workspace_secret_scan_real_exit",
+      "message": "scan.mjs --mode=workspace exit_code=1; "
+    }
+  ],
+  "summary": "submission security gate blocked: formal_assets=pass, workspace_scan=fail",
+  "content_hash": "92b19fcea4aa8e2fa949d5cd9be67a98f2586116d1679941a144ac2a92c2ed05"
+}

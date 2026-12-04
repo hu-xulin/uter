@@ -25,7 +25,7 @@ import { modelPriceAnomalies } from '../lib'
 /**
  * 读取某渠道已被价格同步确认为"无官方价/无渠道价"的模型标注。
  * 只读，不触发同步、不消耗 token；草稿渠道（无 id）返回空集合。
- * 与 useChannelModelSubstitutions 一起构成上游模型选择的完整标注视图。
+ * 这是上游模型选择唯一仍参与可选性判断的标注来源；替换事实只进入审计。
  */
 export function useChannelPriceAnomalies(
   channelId: number | null | undefined,

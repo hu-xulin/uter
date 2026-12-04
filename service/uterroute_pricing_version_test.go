@@ -439,3 +439,121 @@ func TestRound2PricingVersionSameVersionDifferentContentRewrites(t *testing.T) {
 	assert.Equal(t, candidateVersionID(fixed), state.ContentFingerprint,
 		"a legacy fingerprint-less state must be repaired on the next commit")
 }
+
+// P0-2：发布账本必须随真实版本提交一起落库，而不是只停留在契约层。
+func TestPricingVersionActivationWritesActiveRelease(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 20
+
+	candidate := &PricingVersionCandidate{
+		ChannelID: channelID,
+		Version:   "release-v1",
+		TaskID:    "sync-task-20",
+		Records:   round2VersionRecords(t, channelID, "m-release", "uterroute"),
+		Checks:    round2PassingVersionChecks(),
+		CatalogBinding: &PricingVersionCatalogBinding{
+			ChannelID: channelID, Provider: "uterroute",
+			CatalogVersion: "release-v1", PricingVersion: "row-fingerprint",
+		},
+	}
+	require.NoError(t, ActivatePricingVersion(candidate))
+
+	release, err := model.CurrentActivePricingRelease(channelID)
+	require.NoError(t, err)
+	require.NotNil(t, release)
+	assert.Equal(t, model.PricingReleaseStatusActive, release.Status)
+	assert.Equal(t, "sync-task-20", release.TaskID)
+	assert.Equal(t, int64(1), release.Version)
+	assert.NotEmpty(t, release.ModelScope, "发布必须记录模型范围")
+	assert.NotEmpty(t, release.ModelSnapshot, "发布必须记录模型快照")
+	assert.NotEmpty(t, release.SourceVersions, "发布必须记录来源版本")
+	assert.NotEmpty(t, release.RuleVersions, "发布必须记录规则版本")
+	assert.NotEmpty(t, release.FXVersion, "发布必须记录汇率版本")
+	assert.NotEmpty(t, release.DiffJSON, "发布必须记录差异摘要")
+	assert.NotEmpty(t, release.VerificationResult, "发布必须记录门禁结果")
+
+	// 同一版本与同一内容重试必须幂等，不得重复产生发布记录。
+	require.NoError(t, ActivatePricingVersion(candidate))
+	again, err := model.CurrentActivePricingRelease(channelID)
+	require.NoError(t, err)
+	require.NotNil(t, again)
+	assert.Equal(t, release.ReleaseID, again.ReleaseID)
+	var count int64
+	require.NoError(t, model.DB.Model(&model.PricingRelease{}).
+		Where("channel_id = ?", channelID).Count(&count).Error)
+	assert.Equal(t, int64(1), count)
+}
+
+// P0-2：CAS 冲突时价格行与发布账本必须一起回滚，旧发布保持 ACTIVE。
+func TestPricingVersionCASConflictDoesNotPublishRelease(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 21
+
+	first := &PricingVersionCandidate{
+		ChannelID: channelID, Version: "v-conflict-1",
+		Records: round2VersionRecords(t, channelID, "m-conflict", "uterroute"),
+		Checks:  round2PassingVersionChecks(),
+	}
+	require.NoError(t, ActivatePricingVersion(first))
+	active, err := model.CurrentActivePricingRelease(channelID)
+	require.NoError(t, err)
+	require.NotNil(t, active)
+
+	stale := &PricingVersionCandidate{
+		ChannelID: channelID, Version: "v-conflict-stale",
+		Records: round2VersionRecords(t, channelID, "m-conflict", "uterroute"),
+		Checks:  round2PassingVersionChecks(),
+	}
+	err = ActivatePricingVersion(stale)
+	require.ErrorIs(t, err, ErrPricingVersionConflict)
+
+	after, err := model.CurrentActivePricingRelease(channelID)
+	require.NoError(t, err)
+	require.NotNil(t, after)
+	assert.Equal(t, active.ReleaseID, after.ReleaseID)
+	var count int64
+	require.NoError(t, model.DB.Model(&model.PricingRelease{}).
+		Where("channel_id = ?", channelID).Count(&count).Error)
+	assert.Equal(t, int64(1), count, "CAS 冲突不得留下新发布账本")
+}
+
+// P0-2：新发布产生新版本号后，陈旧版本的回滚必须被 numeric CAS 拒绝。
+func TestPricingReleaseRollbackDetectsLaterVersion(t *testing.T) {
+	setupBatchPricingDB(t)
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previous })
+	channelID := 22
+
+	firstRecords := round2VersionRecords(t, channelID, "m-rollback", "uterroute")
+	require.NoError(t, ActivatePricingVersion(&PricingVersionCandidate{
+		ChannelID: channelID, Version: "v-rollback-1",
+		Records: firstRecords, Checks: round2PassingVersionChecks(),
+	}))
+	first, err := model.CurrentActivePricingRelease(channelID)
+	require.NoError(t, err)
+	require.NotNil(t, first)
+
+	state := LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	secondRecords := round2VersionRecords(t, channelID, "m-rollback", "uterroute")
+	secondRecords[0].NormalizedPricing = `{"currency":"USD","unit":"per_1m_token","tiers":[{"range_name":"base","input_per_million_usd":9}]}`
+	require.NoError(t, ActivatePricingVersion(&PricingVersionCandidate{
+		ChannelID: channelID, Version: "v-rollback-2", BaseVersion: state.ActiveVersion,
+		Records: secondRecords, Checks: round2PassingVersionChecks(),
+	}))
+
+	_, err = model.RollbackPricingRelease(model.DB, channelID, first.ReleaseID, 1)
+	require.ErrorIs(t, err, model.ErrPricingReleaseVersionConflict,
+		"后续新写入后，旧版本回滚必须失败")
+	after, err := model.CurrentActivePricingRelease(channelID)
+	require.NoError(t, err)
+	require.NotNil(t, after)
+	assert.Equal(t, int64(2), after.Version, "新发布必须仍是 ACTIVE")
+}

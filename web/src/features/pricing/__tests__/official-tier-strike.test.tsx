@@ -27,8 +27,13 @@ import type { PricingModel } from '../types'
  * 多档任务计费官方价的划线口径（2026-12-03 用户反馈）。
  *
  * 统一规则（与 price-with-official / model-price-cell / 单档 preset 分支一致）：
- * 同档优特价 < 同档官方价 → 官方单价加 line-through 并显示 -N%；
- * 高于官方价 → 不划线，显示 x1.05；持平 → 两者都不显示。
+ * 官方价行始终划线（表达「这一行是官方参考价」），与折扣方向无关：
+ * - 同档优特价 < 同档官方价 → 划线 + 显示 -N%；
+ * - 高于官方价 → 划线 + 显示 x1.05；
+ * - 持平 → 划线，不显示倍率。
+ * 唯一不划线的是「没有有效官方价」（缺维度显示 '-'）。
+ *
+ * 2026-12-03 用户裁定：折扣倍率 >= 1（x1.0/x1.05）同样要划线。
  *
  * 过去两个多档分支都不划线：
  *   - happyhorse / wan2.7 视频：有 -20% 但官方价没划线；
@@ -82,16 +87,16 @@ const directions: Array<{
     expectedMarkup: null,
   },
   {
-    name: '持平：不划线也不显示倍率',
+    name: '持平：官方价划线，不显示倍率',
     direction: 'parity',
-    expectedStrike: 0,
+    expectedStrike: 2,
     expectedPercent: null,
     expectedMarkup: null,
   },
   {
-    name: '溢价 1.25：不划线，显示 x1.25',
+    name: '溢价 1.25：官方价划线，显示 x1.25',
     direction: 'markup',
-    expectedStrike: 0,
+    expectedStrike: 2,
     expectedPercent: null,
     expectedMarkup: 'x1.25',
   },

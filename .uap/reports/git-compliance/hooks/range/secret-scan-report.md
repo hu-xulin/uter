@@ -3,7 +3,7 @@
 - 状态：PASS
 - 扫描模式：range
 - 规则版本：1.0.0
-- HEAD：b122d19dee00c4609dec1abff921ad5f66826abd
+- HEAD：c31d8b6f6ccae1acdd8a89d35fc69c29e65af4dd
 - 分支：main
 - 扫描文件数：0
 - 扫描提交数：不适用
@@ -12,7 +12,7 @@
 
 | 命令 | 退出码 | 结果 |
 | --- | ---: | --- |
-| gitleaks git --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-60445-1796239858024.json --log-opts=refs/heads/main..refs/heads/main . | 0 | no findings |
+| gitleaks git --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-76150-1796280244786.json --log-opts=refs/heads/main..refs/heads/main . | 0 | no findings |
 
 ## 发现
 

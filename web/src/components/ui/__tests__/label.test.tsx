@@ -34,8 +34,8 @@ function FormLabelFixture() {
         control={form.control}
         name='name'
         render={({ field }) => (
-          <FormItem>
-            <FormLabel required>Name</FormLabel>
+          <FormItem required>
+            <FormLabel>Name</FormLabel>
             <FormControl>
               <Input {...field} />
             </FormControl>
@@ -59,7 +59,7 @@ describe('required field labels', () => {
         </>
       )
       const user = userEvent.setup()
-      const input = screen.getByRole('textbox', { name: 'Model *' })
+      const input = screen.getByRole('textbox', { name: 'Model' })
       await user.click(screen.getByText('*'))
       expect(input).toHaveFocus()
 
@@ -79,10 +79,61 @@ describe('required field labels', () => {
   it('keeps the required form label associated with its React Hook Form control', async () => {
     render(<FormLabelFixture />)
     const user = userEvent.setup()
-    const input = screen.getByRole('textbox', { name: 'Name *' })
+    const input = screen.getByRole('textbox', { name: 'Name' })
     await user.click(screen.getByText('*'))
     expect(input).toHaveFocus()
     await user.type(input, 'Example')
     expect(input).toHaveValue('Example')
+  })
+
+  it('puts aria-required on the control when FormLabel declares required', () => {
+    render(<FormLabelFixture />)
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute(
+      'aria-required',
+      'true'
+    )
+  })
+
+  it('hides the asterisk from the accessible name while keeping it visible', () => {
+    render(<FormLabelFixture />)
+    const marker = screen.getByText('*')
+    expect(marker).toHaveAttribute('aria-hidden', 'true')
+    expect(marker).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: 'Name *' })).toBeNull()
+  })
+})
+
+function FormItemRequiredFixture() {
+  const form = useForm({ defaultValues: { name: '' } })
+  return (
+    <Form {...form}>
+      <FormField
+        control={form.control}
+        name='name'
+        render={({ field }) => (
+          <FormItem required>
+            <FormLabel>Name</FormLabel>
+            <FormControl>
+              <Input {...field} />
+            </FormControl>
+          </FormItem>
+        )}
+      />
+    </Form>
+  )
+}
+
+describe('FormItem required marker', () => {
+  it('renders the star and aria-required from FormItem required', () => {
+    render(<FormItemRequiredFixture />)
+    const input = screen.getByRole('textbox', { name: 'Name' })
+    expect(screen.getByText('*')).toBeInTheDocument()
+    expect(input).toHaveAttribute('aria-required', 'true')
+  })
+
+  it('does not leak the required prop onto the form item div', () => {
+    render(<FormItemRequiredFixture />)
+    const formItem = document.querySelector('[data-slot="form-item"]')
+    expect(formItem).not.toHaveAttribute('required')
   })
 })

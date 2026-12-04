@@ -314,7 +314,7 @@ export function SubscriptionsMutateDrawer({
                 control={form.control}
                 name='title'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Plan Title')}</FormLabel>
                     <FormControl>
                       <Input {...field} placeholder={t('e.g. Basic Plan')} />
@@ -613,7 +613,7 @@ export function SubscriptionsMutateDrawer({
                   control={form.control}
                   name='duration_unit'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{t('Duration Unit')}</FormLabel>
                       <Select
                         items={durationUnitOpts.map((o) => ({
@@ -671,7 +671,7 @@ export function SubscriptionsMutateDrawer({
                     control={form.control}
                     name='duration_value'
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem required>
                         <FormLabel>{t('Duration Value')}</FormLabel>
                         <FormControl>
                           <Input
@@ -707,7 +707,7 @@ export function SubscriptionsMutateDrawer({
                   control={form.control}
                   name='quota_reset_period'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{t('Reset Cycle')}</FormLabel>
                       <Select
                         items={resetPeriodOpts.map((o) => ({

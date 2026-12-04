@@ -980,7 +980,7 @@ export const ModelPricingEditorPanel = forwardRef<
                     control={form.control}
                     name='name'
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem required>
                         <FormLabel>{t('Model name')}</FormLabel>
                         <FormControl>
                           <Input

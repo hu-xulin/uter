@@ -1,0 +1,681 @@
+- generic [ref=f1e2]:
+  - generic [ref=f1e3]:
+    - banner [ref=f1e4]:
+      - navigation [ref=f1e6]:
+        - link "logo 优特智能" [ref=f1e8] [cursor=pointer]:
+          - /url: /
+          - img "logo" [ref=f1e10]
+          - generic "优特智能" [ref=f1e11]
+        - generic [ref=f1e12]:
+          - link "首页" [ref=f1e13] [cursor=pointer]:
+            - /url: /
+          - link "管理" [ref=f1e14] [cursor=pointer]:
+            - /url: /dashboard
+          - link "定价" [ref=f1e15] [cursor=pointer]:
+            - /url: /pricing
+          - link "排行" [ref=f1e16] [cursor=pointer]:
+            - /url: /rankings
+          - link "文档" [ref=f1e17] [cursor=pointer]:
+            - /url: /docs
+          - link "关于" [ref=f1e18] [cursor=pointer]:
+            - /url: /about
+          - button "更改语言" [ref=f1e20] [cursor=pointer]
+          - button "切换主题" [ref=f1e22] [cursor=pointer]
+          - button "通知" [ref=f1e24] [cursor=pointer]
+          - button "打开菜单" [ref=f1e26] [cursor=pointer]:
+            - generic [ref=f1e27]: U
+    - generic [ref=f1e31]:
+      - banner [ref=f1e32]:
+        - heading "定价" [level=1] [ref=f1e33]
+        - paragraph [ref=f1e34]: 本站当前已启用模型，总计 109 个
+        - paragraph [ref=f1e35]: 探索精选 AI 模型，清晰比较定价与能力，为不同场景选择合适的模型。
+        - generic [ref=f1e36]:
+          - textbox "搜索模型" [ref=f1e37]:
+            - /placeholder: 搜索模型名称、供应商、端点或标签...
+          - generic [ref=f1e38]: ⌘K
+      - generic [ref=f1e39]:
+        - complementary [ref=f1e40]:
+          - generic [ref=f1e41]:
+            - generic [ref=f1e42]:
+              - heading "筛选" [level=2] [ref=f1e43]
+              - paragraph [ref=f1e44]: 按渠道、厂商、类型和标签筛选模型。
+            - button "重置" [ref=f1e45] [cursor=pointer]
+          - generic [ref=f1e46]: 筛选已启用
+          - generic [ref=f1e47]:
+            - generic [ref=f1e48]:
+              - heading [level=4] [ref=f1e49]:
+                - button "渠道" [expanded] [ref=f1e50] [cursor=pointer]
+              - generic [ref=f1e55]:
+                - button "所有渠道 9" [ref=f1e56] [cursor=pointer]:
+                  - generic [ref=f1e57]: 所有渠道
+                  - generic [ref=f1e58]: "9"
+                - button "优特-精选 85" [ref=f1e59] [cursor=pointer]:
+                  - generic [ref=f1e62]: 优特-精选
+                  - generic [ref=f1e63]: "85"
+                - button "优特-百炼 27" [ref=f1e64] [cursor=pointer]:
+                  - generic [ref=f1e66]: 优特-百炼
+                  - generic [ref=f1e67]: "27"
+                - button "Claude-Basic 8" [pressed] [ref=f1e68] [cursor=pointer]:
+                  - generic [ref=f1e70]: Claude-Basic
+                  - generic [ref=f1e71]: "8"
+                - button "Claude-Pro 8" [ref=f1e72] [cursor=pointer]:
+                  - generic [ref=f1e74]: Claude-Pro
+                  - generic [ref=f1e75]: "8"
+                - button "Claude-Max 13" [ref=f1e76] [cursor=pointer]:
+                  - generic [ref=f1e78]: Claude-Max
+                  - generic [ref=f1e79]: "13"
+                - button "Claude-Ultra 13" [ref=f1e80] [cursor=pointer]:
+                  - generic [ref=f1e82]: Claude-Ultra
+                  - generic [ref=f1e83]: "13"
+                - button "GPT-Pro 10" [ref=f1e84] [cursor=pointer]:
+                  - generic [ref=f1e86]: GPT-Pro
+                  - generic [ref=f1e87]: "10"
+                - button "GPT-Max 10" [ref=f1e88] [cursor=pointer]:
+                  - generic [ref=f1e90]: GPT-Max
+                  - generic [ref=f1e91]: "10"
+                - button "GPT-Ultra 10" [ref=f1e92] [cursor=pointer]:
+                  - generic [ref=f1e94]: GPT-Ultra
+                  - generic [ref=f1e95]: "10"
+            - generic [ref=f1e96]:
+              - heading [level=4] [ref=f1e97]:
+                - button "厂商" [expanded] [ref=f1e98] [cursor=pointer]
+              - generic [ref=f1e103]:
+                - button "所有厂商 1" [pressed] [ref=f1e104] [cursor=pointer]:
+                  - generic [ref=f1e105]: 所有厂商
+                  - generic [ref=f1e106]: "1"
+                - button "Anthropic Anthropic 8" [ref=f1e107] [cursor=pointer]:
+                  - generic [ref=f1e108]:
+                    - img "Anthropic"
+                  - generic [ref=f1e109]: Anthropic
+                  - generic [ref=f1e110]: "8"
+            - generic [ref=f1e111]:
+              - heading [level=4] [ref=f1e112]:
+                - button "模型标签" [expanded] [ref=f1e113] [cursor=pointer]
+              - generic [ref=f1e118]:
+                - button "所有标签 1" [pressed] [ref=f1e119] [cursor=pointer]:
+                  - generic [ref=f1e120]: 所有标签
+                  - generic [ref=f1e121]: "1"
+                - button "聊天 8" [ref=f1e122] [cursor=pointer]:
+                  - generic [ref=f1e123]: 聊天
+                  - generic [ref=f1e124]: "8"
+            - generic [ref=f1e125]:
+              - heading [level=4] [ref=f1e126]:
+                - button "定价类型" [expanded] [ref=f1e127] [cursor=pointer]
+              - generic [ref=f1e132]:
+                - button "所有类型 1" [pressed] [ref=f1e133] [cursor=pointer]:
+                  - generic [ref=f1e134]: 所有类型
+                  - generic [ref=f1e135]: "1"
+                - button "按量计费 8" [ref=f1e136] [cursor=pointer]:
+                  - generic [ref=f1e137]: 按量计费
+                  - generic [ref=f1e138]: "8"
+            - generic [ref=f1e139]:
+              - heading [level=4] [ref=f1e140]:
+                - button "端点类型" [expanded] [ref=f1e141] [cursor=pointer]
+              - generic [ref=f1e146]:
+                - button "所有类型 4" [pressed] [ref=f1e147] [cursor=pointer]:
+                  - generic [ref=f1e148]: 所有类型
+                  - generic [ref=f1e149]: "4"
+                - button "Chat 8" [ref=f1e150] [cursor=pointer]:
+                  - generic [ref=f1e151]: Chat
+                  - generic [ref=f1e152]: "8"
+                - button "Response 8" [ref=f1e153] [cursor=pointer]:
+                  - generic [ref=f1e154]: Response
+                  - generic [ref=f1e155]: "8"
+                - button "Anthropic 8" [ref=f1e156] [cursor=pointer]:
+                  - generic [ref=f1e157]: Anthropic
+                  - generic [ref=f1e158]: "8"
+                - button "Gemini 8" [ref=f1e159] [cursor=pointer]:
+                  - generic [ref=f1e160]: Gemini
+                  - generic [ref=f1e161]: "8"
+        - main [ref=f1e162]:
+          - generic [ref=f1e164]:
+            - generic [ref=f1e166]:
+              - generic [ref=f1e167]: "8"
+              - generic [ref=f1e168]: 个模型
+              - generic [ref=f1e169]: / 109
+            - generic [ref=f1e170]:
+              - group "定价显示模式" [ref=f1e171]:
+                - button "标准" [pressed] [ref=f1e172] [cursor=pointer]
+                - button "充值" [ref=f1e173] [cursor=pointer]
+              - group "Token 单位" [ref=f1e174]:
+                - button "/1M" [pressed] [ref=f1e175] [cursor=pointer]
+                - button "/1K" [ref=f1e176] [cursor=pointer]
+              - button "折扣 Discount Low to High" [pressed] [ref=f1e177] [cursor=pointer]:
+                - generic [ref=f1e178]: 折扣
+              - button "时间 Time Newest to Oldest" [ref=f1e179] [cursor=pointer]:
+                - generic [ref=f1e180]: 时间
+              - button "名称 Name A to Z" [ref=f1e181] [cursor=pointer]:
+                - generic [ref=f1e182]: 名称
+              - button "价格 Input Price Low to High" [ref=f1e183] [cursor=pointer]:
+                - generic [ref=f1e184]: 价格
+              - group "视图模式" [ref=f1e185]:
+                - button "卡片视图" [pressed] [ref=f1e186] [cursor=pointer]
+                - button "表格视图" [ref=f1e187] [cursor=pointer]
+          - generic [ref=f1e189]:
+            - generic [ref=f1e190]:
+              - generic [ref=f1e191]:
+                - generic [ref=f1e195]:
+                  - heading "claude-opus-5-5 x0.3" [level=3] [ref=f1e196]:
+                    - text: claude-opus-5-5
+                    - generic "-70%" [ref=f1e197]: x0.3
+                  - paragraph [ref=f1e198]: Anthropic
+                - button "复制模型名称" [ref=f1e199] [cursor=pointer]
+              - generic [ref=f1e200]:
+                - generic [ref=f1e201]:
+                  - paragraph [ref=f1e202]: 用于长期运行的智能体式编码和知识工作的 Claude 模型
+                  - group "标签" [ref=f1e203]:
+                    - generic "文本" [ref=f1e205]
+                - group "定价" [ref=f1e206]:
+                  - generic [ref=f1e207]:
+                    - generic "按量计费" [ref=f1e208]
+                    - generic [ref=f1e210]: （/ 1M Tokens）
+                  - generic [ref=f1e212]:
+                    - generic [ref=f1e213]: 输入
+                    - generic [ref=f1e214]: 输出
+                    - generic [ref=f1e215]: 缓存读
+                    - generic [ref=f1e216]: 缓存写
+                    - generic [ref=f1e217]: 优特
+                    - generic [ref=f1e218]: $1.2
+                    - generic [ref=f1e219]: $6
+                    - generic [ref=f1e220]: $0.06
+                    - generic [ref=f1e221]: $1.5
+                    - generic [ref=f1e222]: 官方
+                    - generic [ref=f1e224]:
+                      - generic [ref=f1e225]: $4
+                      - generic [ref=f1e226]: "-70%"
+                    - generic [ref=f1e228]:
+                      - generic [ref=f1e229]: $20
+                      - generic [ref=f1e230]: "-70%"
+                    - generic [ref=f1e232]:
+                      - generic [ref=f1e233]: $0.2
+                      - generic [ref=f1e234]: "-70%"
+                    - generic [ref=f1e236]:
+                      - generic [ref=f1e237]: $5
+                      - generic [ref=f1e238]: "-70%"
+                - generic [ref=f1e239]:
+                  - generic [ref=f1e240]:
+                    - term [ref=f1e241]: 分组
+                    - definition [ref=f1e242]:
+                      - generic "default" [ref=f1e243]
+                  - generic [ref=f1e244]:
+                    - term [ref=f1e245]: 端点
+                    - definition [ref=f1e246]:
+                      - generic "openai, openai-response, openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e247]: openai, openai-response
+                      - generic "openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e248]: "+4"
+              - generic "最近 24 小时的性能指标" [ref=f1e250]:
+                - generic [ref=f1e251]:
+                  - generic [ref=f1e252]:
+                    - term [ref=f1e253]:
+                      - generic [ref=f1e254]: 状态
+                      - generic [ref=f1e255]: —
+                    - img "暂无性能数据" [ref=f1e256]:
+                      - generic [ref=f1e257]: —
+                  - generic "平均延迟" [ref=f1e258]:
+                    - term [ref=f1e259]: 延迟
+                    - definition [ref=f1e260]: —s
+                  - generic "吞吐量" [ref=f1e261]:
+                    - term [ref=f1e262]: 吞吐
+                    - definition [ref=f1e263]: —t/s
+                - button "详情" [ref=f1e264] [cursor=pointer]
+            - generic [ref=f1e265]:
+              - generic [ref=f1e266]:
+                - generic [ref=f1e270]:
+                  - heading "claude-sonnet-5-5 x0.3" [level=3] [ref=f1e271]:
+                    - text: claude-sonnet-5-5
+                    - generic "-70%" [ref=f1e272]: x0.3
+                  - paragraph [ref=f1e273]: Anthropic
+                - button "复制模型名称" [ref=f1e274] [cursor=pointer]
+              - generic [ref=f1e275]:
+                - generic [ref=f1e276]:
+                  - paragraph [ref=f1e277]: 用于日常编码、智能体和知识工作的快速 Claude 模型
+                  - group "标签" [ref=f1e278]:
+                    - generic "文本" [ref=f1e280]
+                - group "定价" [ref=f1e281]:
+                  - generic [ref=f1e282]:
+                    - generic "按量计费" [ref=f1e283]
+                    - generic [ref=f1e285]: （/ 1M Tokens）
+                  - generic [ref=f1e287]:
+                    - generic [ref=f1e288]: 输入
+                    - generic [ref=f1e289]: 输出
+                    - generic [ref=f1e290]: 缓存读
+                    - generic [ref=f1e291]: 缓存写
+                    - generic [ref=f1e292]: 优特
+                    - generic [ref=f1e293]: $0.6
+                    - generic [ref=f1e294]: $3
+                    - generic [ref=f1e295]: $0.03
+                    - generic [ref=f1e296]: $0.75
+                    - generic [ref=f1e297]: 官方
+                    - generic [ref=f1e299]:
+                      - generic [ref=f1e300]: $2
+                      - generic [ref=f1e301]: "-70%"
+                    - generic [ref=f1e303]:
+                      - generic [ref=f1e304]: $10
+                      - generic [ref=f1e305]: "-70%"
+                    - generic [ref=f1e307]:
+                      - generic [ref=f1e308]: $0.1
+                      - generic [ref=f1e309]: "-70%"
+                    - generic [ref=f1e311]:
+                      - generic [ref=f1e312]: $2.5
+                      - generic [ref=f1e313]: "-70%"
+                - generic [ref=f1e314]:
+                  - generic [ref=f1e315]:
+                    - term [ref=f1e316]: 分组
+                    - definition [ref=f1e317]:
+                      - generic "default" [ref=f1e318]
+                  - generic [ref=f1e319]:
+                    - term [ref=f1e320]: 端点
+                    - definition [ref=f1e321]:
+                      - generic "openai, openai-response, openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e322]: openai, openai-response
+                      - generic "openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e323]: "+4"
+              - generic "最近 24 小时的性能指标" [ref=f1e325]:
+                - generic [ref=f1e326]:
+                  - generic [ref=f1e327]:
+                    - term [ref=f1e328]:
+                      - generic [ref=f1e329]: 状态
+                      - generic [ref=f1e330]: —
+                    - img "暂无性能数据" [ref=f1e331]:
+                      - generic [ref=f1e332]: —
+                  - generic "平均延迟" [ref=f1e333]:
+                    - term [ref=f1e334]: 延迟
+                    - definition [ref=f1e335]: —s
+                  - generic "吞吐量" [ref=f1e336]:
+                    - term [ref=f1e337]: 吞吐
+                    - definition [ref=f1e338]: —t/s
+                - button "详情" [ref=f1e339] [cursor=pointer]
+            - generic [ref=f1e340]:
+              - generic [ref=f1e341]:
+                - generic [ref=f1e345]:
+                  - heading "claude-opus-5 x0.3" [level=3] [ref=f1e346]:
+                    - text: claude-opus-5
+                    - generic "-70%" [ref=f1e347]: x0.3
+                  - paragraph [ref=f1e348]: Anthropic
+                - button "复制模型名称" [ref=f1e349] [cursor=pointer]
+              - generic [ref=f1e350]:
+                - generic [ref=f1e351]:
+                  - paragraph [ref=f1e352]: 最强的 Claude Opus 模型，面向编程、智能体与专业工作
+                  - group "标签" [ref=f1e353]:
+                    - generic "文本" [ref=f1e355]
+                - group "定价" [ref=f1e356]:
+                  - generic [ref=f1e357]:
+                    - generic "按量计费" [ref=f1e358]
+                    - generic [ref=f1e360]: （/ 1M Tokens）
+                  - generic [ref=f1e362]:
+                    - generic [ref=f1e363]: 输入
+                    - generic [ref=f1e364]: 输出
+                    - generic [ref=f1e365]: 缓存读
+                    - generic [ref=f1e366]: 缓存写
+                    - generic [ref=f1e367]: 优特
+                    - generic [ref=f1e368]: $1.5
+                    - generic [ref=f1e369]: $7.5
+                    - generic [ref=f1e370]: $0.15
+                    - generic [ref=f1e371]: $1.875
+                    - generic [ref=f1e372]: 官方
+                    - generic [ref=f1e374]:
+                      - generic [ref=f1e375]: $5
+                      - generic [ref=f1e376]: "-70%"
+                    - generic [ref=f1e378]:
+                      - generic [ref=f1e379]: $25
+                      - generic [ref=f1e380]: "-70%"
+                    - generic [ref=f1e382]:
+                      - generic [ref=f1e383]: $0.5
+                      - generic [ref=f1e384]: "-70%"
+                    - generic [ref=f1e386]:
+                      - generic [ref=f1e387]: $6.25
+                      - generic [ref=f1e388]: "-70%"
+                - generic [ref=f1e389]:
+                  - generic [ref=f1e390]:
+                    - term [ref=f1e391]: 分组
+                    - definition [ref=f1e392]:
+                      - generic "default" [ref=f1e393]
+                  - generic [ref=f1e394]:
+                    - term [ref=f1e395]: 端点
+                    - definition [ref=f1e396]:
+                      - generic "openai, openai-response, openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e397]: openai, openai-response
+                      - generic "openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e398]: "+4"
+              - generic "最近 24 小时的性能指标" [ref=f1e400]:
+                - generic [ref=f1e401]:
+                  - generic [ref=f1e402]:
+                    - term [ref=f1e403]:
+                      - generic [ref=f1e404]: 状态
+                      - generic [ref=f1e405]: —
+                    - img "暂无性能数据" [ref=f1e406]:
+                      - generic [ref=f1e407]: —
+                  - generic "平均延迟" [ref=f1e408]:
+                    - term [ref=f1e409]: 延迟
+                    - definition [ref=f1e410]: —s
+                  - generic "吞吐量" [ref=f1e411]:
+                    - term [ref=f1e412]: 吞吐
+                    - definition [ref=f1e413]: —t/s
+                - button "详情" [ref=f1e414] [cursor=pointer]
+            - generic [ref=f1e415]:
+              - generic [ref=f1e416]:
+                - generic [ref=f1e420]:
+                  - heading "claude-sonnet-5 x0.3" [level=3] [ref=f1e421]:
+                    - text: claude-sonnet-5
+                    - generic "-70%" [ref=f1e422]: x0.3
+                  - paragraph [ref=f1e423]: Anthropic
+                - button "复制模型名称" [ref=f1e424] [cursor=pointer]
+              - generic [ref=f1e425]:
+                - generic [ref=f1e426]:
+                  - paragraph [ref=f1e427]: 日常使用的 Claude 智能体模型，面向编程、规划、网页浏览与通用工作
+                  - group "标签" [ref=f1e428]:
+                    - generic "文本" [ref=f1e430]
+                - group "定价" [ref=f1e431]:
+                  - generic [ref=f1e432]:
+                    - generic "按量计费" [ref=f1e433]
+                    - generic [ref=f1e435]: （/ 1M Tokens）
+                  - generic [ref=f1e437]:
+                    - generic [ref=f1e438]: 输入
+                    - generic [ref=f1e439]: 输出
+                    - generic [ref=f1e440]: 缓存读
+                    - generic [ref=f1e441]: 缓存写
+                    - generic [ref=f1e442]: 优特
+                    - generic [ref=f1e443]: $0.6
+                    - generic [ref=f1e444]: $3
+                    - generic [ref=f1e445]: $0.06
+                    - generic [ref=f1e446]: $0.75
+                    - generic [ref=f1e447]: 官方
+                    - generic [ref=f1e449]:
+                      - generic [ref=f1e450]: $2
+                      - generic [ref=f1e451]: "-70%"
+                    - generic [ref=f1e453]:
+                      - generic [ref=f1e454]: $10
+                      - generic [ref=f1e455]: "-70%"
+                    - generic [ref=f1e457]:
+                      - generic [ref=f1e458]: $0.2
+                      - generic [ref=f1e459]: "-70%"
+                    - generic [ref=f1e461]:
+                      - generic [ref=f1e462]: $2.5
+                      - generic [ref=f1e463]: "-70%"
+                - generic [ref=f1e464]:
+                  - generic [ref=f1e465]:
+                    - term [ref=f1e466]: 分组
+                    - definition [ref=f1e467]:
+                      - generic "default" [ref=f1e468]
+                  - generic [ref=f1e469]:
+                    - term [ref=f1e470]: 端点
+                    - definition [ref=f1e471]:
+                      - generic "openai, openai-response, openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e472]: openai, openai-response
+                      - generic "openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e473]: "+4"
+              - generic "最近 24 小时的性能指标" [ref=f1e475]:
+                - generic [ref=f1e476]:
+                  - generic [ref=f1e477]:
+                    - term [ref=f1e478]:
+                      - generic [ref=f1e479]: 状态
+                      - generic [ref=f1e480]: —
+                    - img "暂无性能数据" [ref=f1e481]:
+                      - generic [ref=f1e482]: —
+                  - generic "平均延迟" [ref=f1e483]:
+                    - term [ref=f1e484]: 延迟
+                    - definition [ref=f1e485]: —s
+                  - generic "吞吐量" [ref=f1e486]:
+                    - term [ref=f1e487]: 吞吐
+                    - definition [ref=f1e488]: —t/s
+                - button "详情" [ref=f1e489] [cursor=pointer]
+            - generic [ref=f1e490]:
+              - generic [ref=f1e491]:
+                - generic [ref=f1e495]:
+                  - heading "claude-opus-4-8 x0.3" [level=3] [ref=f1e496]:
+                    - text: claude-opus-4-8
+                    - generic "-70%" [ref=f1e497]: x0.3
+                  - paragraph [ref=f1e498]: Anthropic
+                - button "复制模型名称" [ref=f1e499] [cursor=pointer]
+              - generic [ref=f1e500]:
+                - generic [ref=f1e501]:
+                  - paragraph [ref=f1e502]: 顶级 Claude Opus 档位，面向最高难度的推理、编程与长程智能体
+                  - group "标签" [ref=f1e503]:
+                    - generic "文本" [ref=f1e505]
+                - group "定价" [ref=f1e506]:
+                  - generic [ref=f1e507]:
+                    - generic "按量计费" [ref=f1e508]
+                    - generic [ref=f1e510]: （/ 1M Tokens）
+                  - generic [ref=f1e512]:
+                    - generic [ref=f1e513]: 输入
+                    - generic [ref=f1e514]: 输出
+                    - generic [ref=f1e515]: 缓存读
+                    - generic [ref=f1e516]: 缓存写
+                    - generic [ref=f1e517]: 优特
+                    - generic [ref=f1e518]: $1.5
+                    - generic [ref=f1e519]: $7.5
+                    - generic [ref=f1e520]: $0.15
+                    - generic [ref=f1e521]: $1.875
+                    - generic [ref=f1e522]: 官方
+                    - generic [ref=f1e524]:
+                      - generic [ref=f1e525]: $5
+                      - generic [ref=f1e526]: "-70%"
+                    - generic [ref=f1e528]:
+                      - generic [ref=f1e529]: $25
+                      - generic [ref=f1e530]: "-70%"
+                    - generic [ref=f1e532]:
+                      - generic [ref=f1e533]: $0.5
+                      - generic [ref=f1e534]: "-70%"
+                    - generic [ref=f1e536]:
+                      - generic [ref=f1e537]: $6.25
+                      - generic [ref=f1e538]: "-70%"
+                - generic [ref=f1e539]:
+                  - generic [ref=f1e540]:
+                    - term [ref=f1e541]: 分组
+                    - definition [ref=f1e542]:
+                      - generic "default" [ref=f1e543]
+                  - generic [ref=f1e544]:
+                    - term [ref=f1e545]: 端点
+                    - definition [ref=f1e546]:
+                      - generic "openai, openai-response, openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e547]: openai, openai-response
+                      - generic "openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e548]: "+4"
+              - generic "最近 24 小时的性能指标" [ref=f1e550]:
+                - generic [ref=f1e551]:
+                  - generic [ref=f1e552]:
+                    - term [ref=f1e553]:
+                      - generic [ref=f1e554]: 状态
+                      - generic [ref=f1e555]: —
+                    - img "暂无性能数据" [ref=f1e556]:
+                      - generic [ref=f1e557]: —
+                  - generic "平均延迟" [ref=f1e558]:
+                    - term [ref=f1e559]: 延迟
+                    - definition [ref=f1e560]: —s
+                  - generic "吞吐量" [ref=f1e561]:
+                    - term [ref=f1e562]: 吞吐
+                    - definition [ref=f1e563]: —t/s
+                - button "详情" [ref=f1e564] [cursor=pointer]
+            - generic [ref=f1e565]:
+              - generic [ref=f1e566]:
+                - generic [ref=f1e570]:
+                  - heading "claude-opus-4-7 x0.3" [level=3] [ref=f1e571]:
+                    - text: claude-opus-4-7
+                    - generic "-70%" [ref=f1e572]: x0.3
+                  - paragraph [ref=f1e573]: Anthropic
+                - button "复制模型名称" [ref=f1e574] [cursor=pointer]
+              - generic [ref=f1e575]:
+                - generic [ref=f1e576]:
+                  - paragraph [ref=f1e577]: 更强的 Opus 档位，面向高阶软件开发与高风险决策推理
+                  - group "标签" [ref=f1e578]:
+                    - generic "文本" [ref=f1e580]
+                - group "定价" [ref=f1e581]:
+                  - generic [ref=f1e582]:
+                    - generic "按量计费" [ref=f1e583]
+                    - generic [ref=f1e585]: （/ 1M Tokens）
+                  - generic [ref=f1e587]:
+                    - generic [ref=f1e588]: 输入
+                    - generic [ref=f1e589]: 输出
+                    - generic [ref=f1e590]: 缓存读
+                    - generic [ref=f1e591]: 缓存写
+                    - generic [ref=f1e592]: 优特
+                    - generic [ref=f1e593]: $1.5
+                    - generic [ref=f1e594]: $7.5
+                    - generic [ref=f1e595]: $0.15
+                    - generic [ref=f1e596]: $1.875
+                    - generic [ref=f1e597]: 官方
+                    - generic [ref=f1e599]:
+                      - generic [ref=f1e600]: $5
+                      - generic [ref=f1e601]: "-70%"
+                    - generic [ref=f1e603]:
+                      - generic [ref=f1e604]: $25
+                      - generic [ref=f1e605]: "-70%"
+                    - generic [ref=f1e607]:
+                      - generic [ref=f1e608]: $0.5
+                      - generic [ref=f1e609]: "-70%"
+                    - generic [ref=f1e611]:
+                      - generic [ref=f1e612]: $6.25
+                      - generic [ref=f1e613]: "-70%"
+                - generic [ref=f1e614]:
+                  - generic [ref=f1e615]:
+                    - term [ref=f1e616]: 分组
+                    - definition [ref=f1e617]:
+                      - generic "default" [ref=f1e618]
+                  - generic [ref=f1e619]:
+                    - term [ref=f1e620]: 端点
+                    - definition [ref=f1e621]:
+                      - generic "openai, openai-response, openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e622]: openai, openai-response
+                      - generic "openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e623]: "+4"
+              - generic "最近 24 小时的性能指标" [ref=f1e625]:
+                - generic [ref=f1e626]:
+                  - generic [ref=f1e627]:
+                    - term [ref=f1e628]:
+                      - generic [ref=f1e629]: 状态
+                      - generic [ref=f1e630]: —
+                    - img "暂无性能数据" [ref=f1e631]:
+                      - generic [ref=f1e632]: —
+                  - generic "平均延迟" [ref=f1e633]:
+                    - term [ref=f1e634]: 延迟
+                    - definition [ref=f1e635]: —s
+                  - generic "吞吐量" [ref=f1e636]:
+                    - term [ref=f1e637]: 吞吐
+                    - definition [ref=f1e638]: —t/s
+                - button "详情" [ref=f1e639] [cursor=pointer]
+            - generic [ref=f1e640]:
+              - generic [ref=f1e641]:
+                - generic [ref=f1e645]:
+                  - heading "claude-opus-4-6 x0.3" [level=3] [ref=f1e646]:
+                    - text: claude-opus-4-6
+                    - generic "-70%" [ref=f1e647]: x0.3
+                  - paragraph [ref=f1e648]: Anthropic
+                - button "复制模型名称" [ref=f1e649] [cursor=pointer]
+              - generic [ref=f1e650]:
+                - generic [ref=f1e651]:
+                  - paragraph [ref=f1e652]: 高端 Claude 模型，面向高难度编程、规划与更慢但更专业的推理
+                  - group "标签" [ref=f1e653]:
+                    - generic "文本" [ref=f1e655]
+                - group "定价" [ref=f1e656]:
+                  - generic [ref=f1e657]:
+                    - generic "按量计费" [ref=f1e658]
+                    - generic [ref=f1e660]: （/ 1M Tokens）
+                  - generic [ref=f1e662]:
+                    - generic [ref=f1e663]: 输入
+                    - generic [ref=f1e664]: 输出
+                    - generic [ref=f1e665]: 缓存读
+                    - generic [ref=f1e666]: 缓存写
+                    - generic [ref=f1e667]: 优特
+                    - generic [ref=f1e668]: $1.5
+                    - generic [ref=f1e669]: $7.5
+                    - generic [ref=f1e670]: $0.15
+                    - generic [ref=f1e671]: $1.875
+                    - generic [ref=f1e672]: 官方
+                    - generic [ref=f1e674]:
+                      - generic [ref=f1e675]: $5
+                      - generic [ref=f1e676]: "-70%"
+                    - generic [ref=f1e678]:
+                      - generic [ref=f1e679]: $25
+                      - generic [ref=f1e680]: "-70%"
+                    - generic [ref=f1e682]:
+                      - generic [ref=f1e683]: $0.5
+                      - generic [ref=f1e684]: "-70%"
+                    - generic [ref=f1e686]:
+                      - generic [ref=f1e687]: $6.25
+                      - generic [ref=f1e688]: "-70%"
+                - generic [ref=f1e689]:
+                  - generic [ref=f1e690]:
+                    - term [ref=f1e691]: 分组
+                    - definition [ref=f1e692]:
+                      - generic "default" [ref=f1e693]
+                  - generic [ref=f1e694]:
+                    - term [ref=f1e695]: 端点
+                    - definition [ref=f1e696]:
+                      - generic "openai, openai-response, openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e697]: openai, openai-response
+                      - generic "openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e698]: "+4"
+              - generic "最近 24 小时的性能指标" [ref=f1e700]:
+                - generic [ref=f1e701]:
+                  - generic [ref=f1e702]:
+                    - term [ref=f1e703]:
+                      - generic [ref=f1e704]: 状态
+                      - generic [ref=f1e705]: —
+                    - img "暂无性能数据" [ref=f1e706]:
+                      - generic [ref=f1e707]: —
+                  - generic "平均延迟" [ref=f1e708]:
+                    - term [ref=f1e709]: 延迟
+                    - definition [ref=f1e710]: —s
+                  - generic "吞吐量" [ref=f1e711]:
+                    - term [ref=f1e712]: 吞吐
+                    - definition [ref=f1e713]: —t/s
+                - button "详情" [ref=f1e714] [cursor=pointer]
+            - generic [ref=f1e715]:
+              - generic [ref=f1e716]:
+                - generic [ref=f1e720]:
+                  - heading "claude-sonnet-4-6 x0.3" [level=3] [ref=f1e721]:
+                    - text: claude-sonnet-4-6
+                    - generic "-70%" [ref=f1e722]: x0.3
+                  - paragraph [ref=f1e723]: Anthropic
+                - button "复制模型名称" [ref=f1e724] [cursor=pointer]
+              - generic [ref=f1e725]:
+                - generic [ref=f1e726]:
+                  - paragraph [ref=f1e727]: Claude 主力模型，适合编程智能体、细致分析与生产环境成本控制
+                  - group "标签" [ref=f1e728]:
+                    - generic "文本" [ref=f1e730]
+                - group "定价" [ref=f1e731]:
+                  - generic [ref=f1e732]:
+                    - generic "按量计费" [ref=f1e733]
+                    - generic [ref=f1e735]: （/ 1M Tokens）
+                  - generic [ref=f1e737]:
+                    - generic [ref=f1e738]: 输入
+                    - generic [ref=f1e739]: 输出
+                    - generic [ref=f1e740]: 缓存读
+                    - generic [ref=f1e741]: 缓存写
+                    - generic [ref=f1e742]: 优特
+                    - generic [ref=f1e743]: $0.9
+                    - generic [ref=f1e744]: $4.5
+                    - generic [ref=f1e745]: $0.09
+                    - generic [ref=f1e746]: $1.125
+                    - generic [ref=f1e747]: 官方
+                    - generic [ref=f1e749]:
+                      - generic [ref=f1e750]: $3
+                      - generic [ref=f1e751]: "-70%"
+                    - generic [ref=f1e753]:
+                      - generic [ref=f1e754]: $15
+                      - generic [ref=f1e755]: "-70%"
+                    - generic [ref=f1e757]:
+                      - generic [ref=f1e758]: $0.3
+                      - generic [ref=f1e759]: "-70%"
+                    - generic [ref=f1e761]:
+                      - generic [ref=f1e762]: $3.75
+                      - generic [ref=f1e763]: "-70%"
+                - generic [ref=f1e764]:
+                  - generic [ref=f1e765]:
+                    - term [ref=f1e766]: 分组
+                    - definition [ref=f1e767]:
+                      - generic "default" [ref=f1e768]
+                  - generic [ref=f1e769]:
+                    - term [ref=f1e770]: 端点
+                    - definition [ref=f1e771]:
+                      - generic "openai, openai-response, openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e772]: openai, openai-response
+                      - generic "openai-response-compact, anthropic, gemini, openai-alpha-search" [ref=f1e773]: "+4"
+              - generic "最近 24 小时的性能指标" [ref=f1e775]:
+                - generic [ref=f1e776]:
+                  - generic [ref=f1e777]:
+                    - term [ref=f1e778]:
+                      - generic [ref=f1e779]: 状态
+                      - generic [ref=f1e780]: —
+                    - img "暂无性能数据" [ref=f1e781]:
+                      - generic [ref=f1e782]: —
+                  - generic "平均延迟" [ref=f1e783]:
+                    - term [ref=f1e784]: 延迟
+                    - definition [ref=f1e785]: —s
+                  - generic "吞吐量" [ref=f1e786]:
+                    - term [ref=f1e787]: 吞吐
+                    - definition [ref=f1e788]: —t/s
+                - button "详情" [ref=f1e789] [cursor=pointer]
+  - region "Notifications alt+T"
+  - button "Open Tanstack query devtools" [ref=f1e840] [cursor=pointer]
+  - generic:
+    - contentinfo:
+      - button "Open TanStack Router Devtools" [ref=f1e889] [cursor=pointer]:
+        - generic [ref=f1e961]: "-"
+        - generic [ref=f1e962]: TanStack Router

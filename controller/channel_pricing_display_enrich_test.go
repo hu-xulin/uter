@@ -40,8 +40,11 @@ func TestEnrichChannelPricingOfficial(t *testing.T) {
 		require.Equal(t, "per_1m_token", views[0].Official.Unit)
 		require.InDelta(t, 1.333, views[0].Official.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
 		require.InDelta(t, 3.999, views[0].Official.Tiers[0].OutputPerMillionUSD.Float64(), 1e-9)
-		// A cross-validated fallback is never a first-hand official list price.
-		require.Empty(t, views[0].Official.PriceKind)
+		// 倍率换算价必须带 OFFICIAL_RATIO 身份（派生价、非第一手官方标价），
+		// 不得留空以 UNCLASSIFIED 混入官方区块（审计 §3.4 / H8）。
+		require.Equal(t, "OFFICIAL_RATIO", views[0].Official.PriceKind)
+		require.False(t, model.ClassifyPriceKind(views[0].Official.PriceKind).OfficialEligible,
+			"派生价绝不可作为官方标价候选")
 		// Regression: enriching a displayable official tier must refresh the
 		// shape/price_supported flags derived from that tier. Otherwise the
 		// Uter.api price preview reports a populated official price while

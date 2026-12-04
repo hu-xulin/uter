@@ -1683,7 +1683,7 @@ func parseGeminiModelDetailPricing(doc string) map[string]float64 {
 // parseGeminiModelDetailPricingAt is the deterministic core kept separate so
 // the effective-date boundary can be tested without waiting for a real date.
 func parseGeminiModelDetailPricingAt(doc string, now time.Time) map[string]float64 {
-	pricing := pricingSectionByHeading(doc, "##", "Pricing")
+	pricing := geminiStandardPricingTable(pricingSectionByHeading(doc, "##", "Pricing"))
 	amounts := map[string]float64{}
 	// Collect every dated amount under one dimension label, then choose the one
 	// effective at `now` when the next label (or end of section) is reached.
@@ -1765,6 +1765,36 @@ func pricingSectionByHeading(doc, marker, title string) string {
 		if capture {
 			section = append(section, line)
 		}
+	}
+	return strings.Join(section, "\n")
+}
+
+// geminiStandardPricingTable keeps the first `Standard` tab only. Vendor model
+// pages also publish Batch / Flex / Priority / Contributor tiers in the same
+// `## Pricing` section; collecting all tabs used to let the last tab overwrite
+// the standard price (Priority $7.20 → model_ratio 3.6, Contributor $2 → 1).
+// The plaza official price is the standard paid tier, so later tabs must never
+// replace it. Pages without tab markup keep the legacy whole-section behavior.
+func geminiStandardPricingTable(pricing string) string {
+	lines := strings.Split(pricing, "\n")
+	capture := false
+	var section []string
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		lower := strings.ToLower(trimmed)
+		if !capture {
+			if strings.HasPrefix(lower, "{% tab title=\"standard\"") {
+				capture = true
+			}
+			continue
+		}
+		if strings.HasPrefix(trimmed, "{% /tab %}") {
+			return strings.Join(section, "\n")
+		}
+		section = append(section, line)
+	}
+	if !capture || len(section) == 0 {
+		return pricing
 	}
 	return strings.Join(section, "\n")
 }

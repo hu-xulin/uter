@@ -2,6 +2,8 @@ package model
 
 import (
 	"math"
+	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -621,7 +623,10 @@ func TestNormalizeChannelInternalPricingRejectsNonPositivePerMinute(t *testing.T
 
 func TestOfficialSyncClearsOnlyAutoDerivedInternalPrice(t *testing.T) {
 	setupChannelModelPricingDB(t)
-	derived := `{"mode":"per_1m_token","input_per_million_usd":3,"output_per_million_usd":6,"source":"bailian-official"}`
+	// record.Source 是官方证据来源；销售价自身必须是 H2 允许的规则派生来源。
+	// 不能把 bailian-official 这类官方标价源写成销售价来源，否则会绕过
+	// batch_pricing_config 的唯一售价入口。
+	derived := `{"mode":"per_1m_token","input_per_million_usd":3,"output_per_million_usd":6,"source":"bailian-catalog"}`
 	record := officialRecord(51, "qwen-auto", "bailian-official")
 	record.InternalPricing = derived
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
@@ -660,7 +665,7 @@ func TestClearAutoDerivedChannelPricingPreservesOperatorAndOtherChannels(t *test
 		Mode:                ChannelPricingModePerMillionTokens,
 		InputUSDPerMillion:  MoneyFromFloatPtr(floatPtr(3)),
 		OutputUSDPerMillion: MoneyFromFloatPtr(floatPtr(6)),
-		Source:              "bailian-official",
+		Source:              "bailian-catalog",
 	})
 	autoA := officialRecord(61, "auto-a", "bailian-official")
 	autoA.InternalPricing = string(derived)
@@ -1163,7 +1168,7 @@ func TestLoadChannelInternalPricesKeepsPerChannelAndReviewEntries(t *testing.T) 
 		encoded, err := common.Marshal(ChannelInternalPricing{
 			Mode:               ChannelPricingModePerMillionTokens,
 			InputUSDPerMillion: MoneyFromFloatPtr(&input), OutputUSDPerMillion: MoneyFromFloatPtr(&output),
-			Source: "bailian-official",
+			Source: "bailian-catalog",
 		})
 		require.NoError(t, err)
 		return string(encoded)
@@ -1815,4 +1820,203 @@ func TestPurchaseCostAcceptsConfirmedZeroAndRejectsInvalid(t *testing.T) {
 		InputUSDPerMillion: MoneyFromFloatPtr(&negative), OutputUSDPerMillion: MoneyFromFloatPtr(&zero),
 	}))
 	_ = db
+}
+
+// TestWriteFunctionsEnforceSourceSovereignty 锁定写入主权守卫已接入真实写入函数
+// （审计 P0-1）：官方标价源经销售价/采购成本写入函数必须 fail-closed 拒绝，且
+// 不得落库；现网合法来源（manual/contract）必须写入成功（零行为回归）。
+func TestWriteFunctionsEnforceSourceSovereignty(t *testing.T) {
+	setupChannelModelPricingDB(t)
+	// SetChannelInternalPricingFor 是更新函数、不创建行，先用 Upsert 建行。
+	record := officialRecord(77, "sovereignty-model", "newapi-expression")
+	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
+	require.NoError(t, err)
+	identity := ChannelPricingIdentity{ChannelId: 77, Provider: "aliyun-bailian", Region: "cn-beijing", ModelName: "sovereignty-model"}
+	input, output := 1.0, 2.0
+	price := ChannelInternalPricing{
+		Mode:               ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion: MoneyFromFloatPtr(&input), OutputUSDPerMillion: MoneyFromFloatPtr(&output),
+	}
+
+	// 先用合法来源建行，确保后续拒绝不是"记录不存在"造成的假阴性。
+	price.Source = "manual"
+	require.NoError(t, SetChannelInternalPricingFor(identity, price))
+	row, err := GetChannelModelPricingFor(identity)
+	require.NoError(t, err)
+	require.NotNil(t, row)
+	require.NotEmpty(t, row.InternalPricing)
+
+	// 官方标价源写销售价 → 拒绝，且库内价格保持不变。
+	before := row.InternalPricing
+	price.Source = "official_api"
+	err = SetChannelInternalPricingFor(identity, price)
+	require.Error(t, err, "官方标价源不得直写销售价")
+	assert.Contains(t, err.Error(), "cross-class price write rejected")
+	after, err := GetChannelModelPricingFor(identity)
+	require.NoError(t, err)
+	assert.Equal(t, before, after.InternalPricing, "拒绝写入后库内价格不得变化")
+
+	// 官方标价源写采购成本 → 拒绝。
+	cost := ChannelPurchaseCost{
+		Pricing:  price,
+		Verified: true,
+		Source:   "uter-official-reference",
+	}
+	err = SetChannelPurchaseCostFor(identity, cost)
+	require.Error(t, err, "官方标价源不得写采购成本")
+	assert.Contains(t, err.Error(), "cross-class price write rejected")
+
+	// 合法合同来源写采购成本 → 成功（零行为回归）。
+	cost.Source = "contract-2026"
+	cost.Pricing.Source = "contract-2026"
+	require.NoError(t, SetChannelPurchaseCostFor(identity, cost))
+	final, err := GetChannelModelPricingFor(identity)
+	require.NoError(t, err)
+	assert.NotNil(t, ParseChannelPurchaseCost(final.PurchasePricing), "合法合同成本必须落库")
+}
+
+func officialSyncSalePriceJSON(t *testing.T, source string, input, output float64) string {
+	t.Helper()
+	raw, err := common.Marshal(ChannelInternalPricing{
+		Mode:                ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion:  MoneyFromFloatPtr(&input),
+		OutputUSDPerMillion: MoneyFromFloatPtr(&output),
+		Source:              source,
+	})
+	require.NoError(t, err)
+	return string(raw)
+}
+
+// P0-1 回归锁：官方价同步链新建行时也必须经过销售价写入主权守卫。
+// 官方标价源只允许写官方价字段，销售价字段必须保持为空且不可计费。
+func TestOfficialSyncSalePriceGuardOnCreate(t *testing.T) {
+	cases := []struct {
+		name      string
+		source    string
+		wantWrite bool
+	}{
+		{"官方接口标价源拒绝", "official_api", false},
+		{"官方列表标价源拒绝", "official-list", false},
+		{"百炼官方标价源拒绝", "bailian-official", false},
+		{"自动派生源放行", "newapi-expression", true},
+		{"人工配置源建行放行", "manual", true},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setupChannelModelPricingDB(t)
+			channelID := 430 + i
+			modelName := "official-sync-create-" + strings.ReplaceAll(tc.source, "_", "-")
+			record := officialRecord(channelID, modelName, tc.source)
+			incoming := officialSyncSalePriceJSON(t, tc.source, 3, 6)
+			record.InternalPricing = incoming
+
+			_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
+			require.NoError(t, err, "守卫拒绝销售价不应阻断官方价同步")
+
+			row, err := GetChannelModelPricing(channelID, modelName)
+			require.NoError(t, err)
+			assert.NotEmpty(t, row.NormalizedPricing, "官方价必须照常落库")
+			if tc.wantWrite {
+				assert.Equal(t, incoming, row.InternalPricing)
+				assert.Equal(t, ChannelPricingStatusConfigured, row.PricingStatus)
+				return
+			}
+			assert.Empty(t, row.InternalPricing, "官方标价源不得写入销售价")
+			assert.Empty(t, row.PricingOwner)
+			assert.Equal(t, ChannelPricingStatusOfficialOnly, row.PricingStatus)
+		})
+	}
+}
+
+// P0-1 回归锁：被拒绝的传入销售价不能当作"本次没有销售价"来清空既有价格。
+// 否则官方同步会把人工或自动价格误删，破坏价格主权与计费连续性。
+func TestOfficialSyncSalePriceRejectionPreservesExistingPrice(t *testing.T) {
+	setupChannelModelPricingDB(t)
+	const channelID = 440
+	const modelName = "official-sync-update-preserve"
+	record := officialRecord(channelID, modelName, "newapi-expression")
+	legal := officialSyncSalePriceJSON(t, "newapi-expression", 1, 2)
+	record.InternalPricing = legal
+	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
+	require.NoError(t, err)
+
+	before, err := GetChannelModelPricing(channelID, modelName)
+	require.NoError(t, err)
+	require.Equal(t, legal, before.InternalPricing)
+
+	record.InternalPricing = officialSyncSalePriceJSON(t, "official_api", 9, 9)
+	record.FetchedAt = before.FetchedAt + 1
+	_, err = UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
+	require.NoError(t, err, "守卫拒绝销售价不应阻断官方价更新")
+
+	after, err := GetChannelModelPricing(channelID, modelName)
+	require.NoError(t, err)
+	assert.Equal(t, legal, after.InternalPricing, "被拒绝的销售价不得覆盖既有自动价")
+	assert.Equal(t, ChannelPricingOwnerAuto, after.PricingOwner)
+	assert.Equal(t, ChannelPricingStatusConfigured, after.PricingStatus)
+	assert.Equal(t, before.FetchedAt+1, after.FetchedAt, "官方价字段仍须更新")
+}
+
+// P0-1 静态守卫：channel_model_pricing.go 中所有非空 InternalPricing 写入点，
+// 其所在函数必须包含统一守卫调用。新增写入路径若绕过守卫，本测试立即失败。
+func TestInternalPricingAssignmentsAreGuarded(t *testing.T) {
+	raw, err := os.ReadFile("channel_model_pricing.go")
+	require.NoError(t, err)
+	lines := strings.Split(string(raw), "\n")
+
+	type funcSpan struct {
+		name       string
+		start, end int // 1-based，end 为下一函数起始行（不含）
+	}
+	funcStart := regexp.MustCompile(`^func\s+(?:\([^)]*\)\s*)?([A-Za-z0-9_]+)`)
+	var spans []funcSpan
+	for i, line := range lines {
+		matched := funcStart.FindStringSubmatch(line)
+		if matched == nil {
+			continue
+		}
+		if len(spans) > 0 {
+			spans[len(spans)-1].end = i + 1
+		}
+		spans = append(spans, funcSpan{name: matched[1], start: i + 1})
+	}
+	if len(spans) > 0 {
+		spans[len(spans)-1].end = len(lines) + 1
+	}
+
+	assignment := regexp.MustCompile(`\bInternalPricing\s*=`)
+	checked := 0
+	for i, line := range lines {
+		located := assignment.FindStringIndex(line)
+		if located == nil {
+			continue
+		}
+		equalAt := located[1] - 1
+		if equalAt+1 < len(line) && line[equalAt+1] == '=' {
+			continue // 比较运算，不是赋值
+		}
+		right := strings.TrimSpace(line[equalAt+1:])
+		if strings.HasPrefix(right, `""`) {
+			continue // 清空路径不写价格，单独由状态机与 owner 规则约束
+		}
+		lineNo := i + 1
+		var body string
+		funcName := ""
+		for _, span := range spans {
+			if lineNo >= span.start && lineNo < span.end {
+				funcName = span.name
+				body = strings.Join(lines[span.start-1:span.end-1], "\n")
+				break
+			}
+		}
+		require.NotEmpty(t, funcName, "line %d 未能定位所属函数", lineNo)
+		checked++
+		guarded := strings.Contains(body, "GuardPriceWriteBySource(") ||
+			strings.Contains(body, "guardPriceWriteToSalePrice(") ||
+			strings.Contains(body, "guardOfficialSyncSalePriceWrite(")
+		assert.True(t, guarded,
+			"line %d in %s 写入 InternalPricing 但所在函数没有统一守卫: %s",
+			lineNo, funcName, strings.TrimSpace(line))
+	}
+	assert.GreaterOrEqual(t, checked, 4, "静态守卫必须覆盖所有非空销售价写入点")
 }

@@ -36,6 +36,21 @@ func migrateProviderMatrixDB(t *testing.T) *gorm.DB {
 	return db
 }
 
+func setMatrixBatchPricingConfig(t *testing.T, db *gorm.DB, channelID int) {
+	t.Helper()
+	settings, err := common.Marshal(map[string]any{
+		"batch_pricing_config": map[string]any{
+			"basis": "channel",
+			"mode":  "discount",
+			"value": 1,
+			"scope": "all",
+		},
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.Model(&model.Channel{}).Where("id = ?", channelID).
+		Update("settings", string(settings)).Error)
+}
+
 func newMatrixChannel(t *testing.T, db *gorm.DB, name string, channelType int, baseURL, key, models string) *model.Channel {
 	t.Helper()
 	base := baseURL
@@ -206,6 +221,7 @@ func testBailianSyncMatrix(t *testing.T) {
 	require.Len(t, records, 2)
 	_, err = model.UpsertChannelOfficialPricing(records)
 	require.NoError(t, err)
+	setMatrixBatchPricingConfig(t, db, channel.Id)
 	seeded, _, err := service.SeedBailianInternalPricing(channel.Id, []string{"qwen-plus", "qwen-vl"}, false)
 	require.NoError(t, err)
 	assert.Equal(t, 2, seeded)

@@ -60,6 +60,7 @@ import {
   syncUterRouteUpstream,
   type ChannelBatchPricingConfig,
   type ChannelBatchPricingResult,
+  type SalePriceBaseKind,
   type UpstreamInvoiceImportResult,
 } from '../api'
 import { invalidatePricingQueries } from '../lib/channel-actions'
@@ -72,8 +73,50 @@ import {
 import { ChannelModelPricingSection } from './channel-model-pricing-section'
 import { ChannelPricingScheduleSection } from './channel-pricing-schedule-section'
 
+const SALE_PRICE_BASE_KINDS: SalePriceBaseKind[] = [
+  'OFFICIAL_PRICE',
+  'UPSTREAM_QUOTE',
+  'PURCHASE_COST',
+  'MANUAL_BASE_PRICE',
+]
+
+/** 枚举值 → 可读标签的 i18n key，界面不直接展示大写枚举。 */
+const SALE_PRICE_BASE_KIND_LABELS: Record<SalePriceBaseKind, string> = {
+  OFFICIAL_PRICE: 'Official price',
+  UPSTREAM_QUOTE: 'Upstream quote',
+  PURCHASE_COST: 'Purchase cost',
+  MANUAL_BASE_PRICE: 'Manual base price',
+}
+
+/** basis → 基准类型的等价映射，用于历史配置与 basis 切换时的默认声明。 */
+function baseKindFromBasis(
+  basis: ChannelBatchPricingConfig['basis']
+): SalePriceBaseKind {
+  switch (basis) {
+    case 'channel':
+      return 'UPSTREAM_QUOTE'
+    case 'current':
+      return 'MANUAL_BASE_PRICE'
+    default:
+      return 'OFFICIAL_PRICE'
+  }
+}
+
+/** 历史配置没有 base_price_kind，按 basis 推断，保证声明永不为空。 */
+function normalizeBasePriceKind(
+  raw: string | null | undefined,
+  basis: ChannelBatchPricingConfig['basis'] = 'official'
+): SalePriceBaseKind {
+  const normalized = String(raw ?? '').toUpperCase()
+  return (
+    SALE_PRICE_BASE_KINDS.find((kind) => kind === normalized) ??
+    baseKindFromBasis(basis)
+  )
+}
+
 const DEFAULT_BATCH_CONFIG: ChannelBatchPricingConfig = {
   basis: 'official',
+  base_price_kind: 'OFFICIAL_PRICE',
   mode: 'multiply',
   value: '0.6',
   scope: 'all',
@@ -86,6 +129,7 @@ const DEFAULT_BATCH_CONFIG: ChannelBatchPricingConfig = {
   filter_sources: '',
   filter_modes: '',
   dimensions: [],
+  dimension_values: {},
   tier_rules_text: '',
   overwrite_manual: false,
   min_margin_percent: '',
@@ -99,11 +143,13 @@ function normalizeConfig(
   saved: Partial<ChannelBatchPricingConfig> | null | undefined
 ): ChannelBatchPricingConfig {
   if (!saved) return DEFAULT_BATCH_CONFIG
+  const basis: ChannelBatchPricingConfig['basis'] =
+    saved.basis === 'channel' || saved.basis === 'current'
+      ? saved.basis
+      : 'official'
   return {
-    basis:
-      saved.basis === 'channel' || saved.basis === 'current'
-        ? saved.basis
-        : 'official',
+    basis,
+    base_price_kind: normalizeBasePriceKind(saved.base_price_kind, basis),
     mode: saved.mode || 'multiply',
     value: saved.value ?? '0.6',
     scope:
@@ -123,6 +169,14 @@ function normalizeConfig(
     filter_sources: saved.filter_sources ?? '',
     filter_modes: saved.filter_modes ?? '',
     dimensions: Array.isArray(saved.dimensions) ? saved.dimensions : [],
+    dimension_values:
+      saved.dimension_values && typeof saved.dimension_values === 'object'
+        ? Object.fromEntries(
+            Object.entries(saved.dimension_values).filter(
+              ([, item]) => typeof item === 'number' && Number.isFinite(item)
+            )
+          )
+        : {},
     tier_rules_text: saved.tier_rules_text ?? '',
     overwrite_manual: saved.overwrite_manual === true,
     min_margin_percent: saved.min_margin_percent ?? '',
@@ -330,6 +384,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   })
   const {
     basis,
+    base_price_kind: basePriceKind,
     mode,
     value,
     scope,
@@ -342,6 +397,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     filter_sources: filterSources,
     filter_modes: filterModes,
     dimensions,
+    dimension_values: dimensionValues,
     tier_rules_text: tierRulesText,
     overwrite_manual: overwriteManual,
     min_margin_percent: minMarginPercent,
@@ -542,6 +598,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   // 用规则签名在渲染期判断是否需要清空，避免 effect 的额外一轮渲染。
   const ruleSignature = JSON.stringify([
     basis,
+    basePriceKind,
     mode,
     value,
     scope,
@@ -658,6 +715,28 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     },
   })
 
+  const updateDimensions = (nextDimensions: string[]) => {
+    form.setValue('dimensions', nextDimensions, { shouldDirty: true })
+    // 取消勾选的维度不能继续携带隐藏倍率，否则预览与落库会按不可见值计价。
+    const nextValues = { ...form.getValues('dimension_values') }
+    for (const dimension of Object.keys(nextValues)) {
+      if (!nextDimensions.includes(dimension)) delete nextValues[dimension]
+    }
+    form.setValue('dimension_values', nextValues, { shouldDirty: true })
+  }
+
+  const updateDimensionValue = (dimension: string, raw: string) => {
+    const nextValues = { ...form.getValues('dimension_values') }
+    if (raw.trim() === '') {
+      delete nextValues[dimension]
+    } else {
+      const parsed = Number(raw)
+      if (!Number.isFinite(parsed)) return
+      nextValues[dimension] = parsed
+    }
+    form.setValue('dimension_values', nextValues, { shouldDirty: true })
+  }
+
   const batch = useMutation({
     mutationFn: (dryRun: boolean) => {
       let tierRules: ReturnType<typeof parseTierRules>
@@ -668,6 +747,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
       }
       return batchChannelModelPricing(props.channelId ?? 0, {
         basis,
+        base_price_kind: basePriceKind,
         mode,
         value: parsedValue,
         models:
@@ -689,6 +769,8 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         modes: splitFilterList(filterModes),
         overwrite_manual: overwriteManual,
         dimensions: dimensions.length > 0 ? dimensions : undefined,
+        dimension_values:
+          Object.keys(dimensionValues).length > 0 ? dimensionValues : undefined,
         min_margin_rate:
           minMarginValue === undefined ? undefined : minMarginValue / 100,
         protection_mode: protectionMode,
@@ -995,13 +1077,16 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                 { value: 'current', label: t('Current channel price') },
               ]}
               value={basis}
-              onValueChange={(next) =>
-                form.setValue(
-                  'basis',
-                  next === 'channel' || next === 'current' ? next : 'official',
-                  { shouldDirty: true }
-                )
-              }
+              onValueChange={(next) => {
+                const nextBasis: ChannelBatchPricingConfig['basis'] =
+                  next === 'channel' || next === 'current' ? next : 'official'
+                form.setValue('basis', nextBasis, { shouldDirty: true })
+                // §6.2：基准类型必须与基准价一致。basis 切换时同步默认声明，
+                // 运营仍可在下面的「基准类型」里显式改成其他值。
+                form.setValue('base_price_kind', baseKindFromBasis(nextBasis), {
+                  shouldDirty: true,
+                })
+              }}
             >
               <SelectTrigger id='batch-pricing-basis' className='w-full'>
                 <SelectValue />
@@ -1016,6 +1101,41 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             </Select>
             <p className='text-muted-foreground text-sm'>
               {t('Price basis hint')}
+            </p>
+          </div>
+          <div className='space-y-1.5'>
+            <Label htmlFor='batch-pricing-base-kind'>
+              {t('Base price kind')}
+            </Label>
+            <Select
+              items={SALE_PRICE_BASE_KINDS.map((kind) => ({
+                value: kind,
+                label: t(SALE_PRICE_BASE_KIND_LABELS[kind]),
+              }))}
+              value={basePriceKind}
+              onValueChange={(next) =>
+                form.setValue(
+                  'base_price_kind',
+                  normalizeBasePriceKind(next, basis),
+                  { shouldDirty: true }
+                )
+              }
+            >
+              <SelectTrigger id='batch-pricing-base-kind' className='w-full'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SALE_PRICE_BASE_KINDS.map((kind) => (
+                  <SelectItem key={kind} value={kind}>
+                    {t(SALE_PRICE_BASE_KIND_LABELS[kind])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'The sale price rule must declare which price it is based on. A missing base price fails closed instead of switching to another source.'
+              )}
             </p>
           </div>
           <div className='space-y-1.5'>
@@ -1081,14 +1201,12 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                     <Checkbox
                       checked={checked}
                       onCheckedChange={(next) =>
-                        form.setValue(
-                          'dimensions',
+                        updateDimensions(
                           next === true
                             ? [...form.getValues('dimensions'), dimension.value]
                             : form
                                 .getValues('dimensions')
-                                .filter((item) => item !== dimension.value),
-                          { shouldDirty: true }
+                                .filter((item) => item !== dimension.value)
                         )
                       }
                     />
@@ -1100,6 +1218,44 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             <p className='text-muted-foreground text-sm'>
               {t('Leave all unchecked to apply to every dimension.')}
             </p>
+            {dimensions.length > 0 && (
+              <div className='bg-muted/30 mt-2 space-y-2 rounded-md border p-3'>
+                <Label>{t('Dimension-specific ratios')}</Label>
+                <div className='grid gap-2 sm:grid-cols-2'>
+                  {dimensions.map((dimension) => {
+                    const meta = PRICE_DIMENSIONS.find(
+                      (item) => item.value === dimension
+                    )
+                    return (
+                      <div key={dimension} className='space-y-1'>
+                        <Label htmlFor={`batch-pricing-dimension-${dimension}`}>
+                          {t('{{dimension}} ratio', {
+                            dimension: t(meta?.label ?? dimension),
+                          })}
+                        </Label>
+                        <Input
+                          id={`batch-pricing-dimension-${dimension}`}
+                          type='number'
+                          inputMode='decimal'
+                          step='any'
+                          value={dimensionValues[dimension] ?? ''}
+                          onChange={(event) =>
+                            updateDimensionValue(
+                              dimension,
+                              event.target.value
+                            )
+                          }
+                          placeholder={value || '0.6'}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+                <p className='text-muted-foreground text-sm'>
+                  {t('Dimension ratio hint')}
+                </p>
+              </div>
+            )}
           </div>
           <details className='space-y-1.5 sm:col-span-3'>
             <summary className='cursor-pointer text-sm'>

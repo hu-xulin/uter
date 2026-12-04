@@ -617,6 +617,12 @@ func applyGroupRatioToRecord(record *model.ChannelOfficialPricingRecord, group s
 			tier := scaledOfficialReferenceTier(official.Tiers[0], ratio)
 			tier.RangeName = "channel"
 			official.ChannelPrice = &tier
+			// 方案 §4.4：别名价格由官方参考价 × 倍率推导，必须标记
+			// DERIVED_FROM_OFFICIAL + UNVERIFIED。该值写入 ChannelPrice（渠道
+			// 报价字段）而非 Tiers（官方价字段），其 PriceKind 已由上游归类为
+			// UPSTREAM_QUOTE。只打标记，不改价格数值与 NeedsReview，避免影响计费。
+			official.Derivation = model.PriceDerivationDerivedFromOfficial
+			official.VerificationStatus = string(model.PriceVerificationUnverifiedValue)
 		} else if quoteExpr != "" {
 			setChannelPriceFromExpression(&official, quoteExpr, ratio)
 		}

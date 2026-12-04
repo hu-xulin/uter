@@ -1,0 +1,40 @@
+{
+  "evidence_id": "UAP-EV-20261202133817-fd24796e",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-12-02T13:38:17.324Z",
+  "started_at": "2026-12-02T13:38:17.324Z",
+  "finished_at": "2026-12-02T13:38:17.324Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261202133316-23b6b0c6",
+    "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+    "worktree_fingerprint": "8d9808c0feb4dd863bc6eaaf02d301e42b0b44f52d5220df0cb750f959cf283b",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261202133316-23b6b0c6",
+  "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+  "worktree_fingerprint": "8d9808c0feb4dd863bc6eaaf02d301e42b0b44f52d5220df0cb750f959cf283b",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate evolution.evolution_integrity",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"evolution.evolution_integrity\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "evolution.evolution_integrity 实检: change_impact=PASS(自算 UAP-00-001 下游依赖闭包=34 条; node 子进程独立复算=34 (一致=true); DAG 无环=true); regression=PASS(preserve_user_changes=true; BASELINE 已改跟踪文件=0; verify-all.sh/历史快照存在=true); rollback=PASS(ADR 含 Superseded(可废弃/回退)=true; change-registry 含 snapshots(基线快照)=true; git.policy 含 no_destructive_git=true; FAILED->QUEUED 回退路径=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 4516 个 | 本地自算依赖影响闭包 + node 子进程独立复算比对 + 变更保护/回滚静态配置真实读取",
+  "content_hash": "febfb118a7d440fc2ff768f2df2288e507246d803c02280bcdae331e840692a7"
+}

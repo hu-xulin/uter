@@ -42,7 +42,8 @@ func stringInt(value int) string {
 func setupTokenAutoGroupsControllerTest(t *testing.T) *model.User {
 	t.Helper()
 	db := setupTokenControllerTestDB(t)
-	require.NoError(t, db.AutoMigrate(&model.User{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Channel{}, &model.Ability{}))
+	seedChannelWithAbility(t, "Claude-Basic", "default", common.ChannelStatusEnabled)
 	user := &model.User{
 		Id:       101,
 		Username: "token-auto-user",
@@ -62,12 +63,16 @@ func baseAutoTokenRequest(name string) map[string]any {
 		"unlimited_quota":   true,
 		"group":             "auto",
 		"cross_group_retry": true,
+		"channel_limits":    []string{"Claude-Basic"},
 	}
 }
 
 func newTokenAutoGroupsAuthenticatedContext(t *testing.T, method string, target string, body any, userID int) (*gin.Context, *httptest.ResponseRecorder) {
 	t.Helper()
 	ctx, recorder := newAuthenticatedContext(t, method, target, body, userID)
+	// Auto 分组与跨分组重试现在是管理员能力；这些用例验证的是 Auto 分组
+	// 三态契约本身，因此显式以管理员身份运行，普通用户跟随分组另有专门用例。
+	ctx.Set("role", common.RoleAdminUser)
 	common.SetContextKey(ctx, constant.ContextKeyUserGroup, "default")
 	return ctx, recorder
 }

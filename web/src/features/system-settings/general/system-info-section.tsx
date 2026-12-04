@@ -166,7 +166,7 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                 control={form.control}
                 name='SystemName'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('System Name')}</FormLabel>
                     <FormControl>
                       <Input

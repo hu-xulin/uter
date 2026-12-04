@@ -296,7 +296,15 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			"channel %d model %s has no channel-scoped price", pricingIdentity.ChannelId, modelName,
 		), "model_price_error", http.StatusBadRequest)
 	}
-	if channelPricing.Billable && channelPricing.Pricing.UsePerSecond {
+	// §9.2：同一任务在同一渠道同一计费模型上的重试必须复用创建时冻结的
+	// 价格契约，避免一次价格变更让预扣与结算落在两份不同契约上。首次尝试
+	// 快照尚不存在，仍然走下面的正常定价路径；换渠道/换模型不复用。
+	frozenPrice, frozenOK := service.LoadFrozenTaskPriceContract(info)
+	if frozenOK {
+		// 冻结契约连同当时的 GroupRatioInfo 一起恢复；不得再用当前请求的
+		// 分组倍率覆盖，否则重试时折扣变化会改动结算金额（§9.2）。
+		priceData = service.RestoreFrozenTaskPrice(info, frozenPrice)
+	} else if channelPricing.Billable && channelPricing.Pricing.UsePerSecond {
 		provider, supported := adaptor.(channel.TaskUsageFactsProvider)
 		if !supported {
 			return nil, service.TaskErrorWrapper(fmt.Errorf("task model %s does not provide usage facts for per-second pricing", modelName), "model_price_error", http.StatusBadRequest)
@@ -332,7 +340,13 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			info.ChannelPricingContractJSON = string(encoded)
 		}
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
-		quota, clamp := common.QuotaRoundChecked(cost * common.QuotaPerUnit * groupRatioInfo.GroupRatio)
+		// 渠道售价（PerSecondUSD）已含渠道折扣，不重复乘上游折扣；经唯一入口
+		// 做作用域与数值校验，数值与旧裸乘 groupRatio 完全一致（§4.3/§14）。
+		effectiveGroupRatio, _, ratioErr := model.ComposeChannelPriceQuotaRatio(groupRatioInfo.GroupRatio)
+		if ratioErr != nil {
+			return nil, service.TaskErrorWrapper(fmt.Errorf("invalid channel price group ratio: %w", ratioErr), "model_price_error", http.StatusBadRequest)
+		}
+		quota, clamp := common.QuotaRoundChecked(cost * common.QuotaPerUnit * effectiveGroupRatio)
 		noteTaskQuotaClamp(info, clamp)
 		priceData = types.PriceData{Quota: quota, QuotaToPreConsume: quota, GroupRatioInfo: groupRatioInfo}
 		exprStr := "tier(\"base\", duration * " + strconv.FormatFloat(unitPrice, 'f', -1, 64) + ")"
@@ -340,7 +354,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			BillingMode: billing_setting.BillingModeTieredExpr,
 			ModelName:   modelName, ExprString: exprStr,
 			ExprHash:                  billingexpr.ExprHashString(exprStr),
-			GroupRatio:                groupRatioInfo.GroupRatio,
+			GroupRatio:                effectiveGroupRatio,
 			EstimatedQuotaBeforeGroup: cost * common.QuotaPerUnit,
 			EstimatedQuotaAfterGroup:  quota,
 			QuotaPerUnit:              common.QuotaPerUnit,
@@ -388,7 +402,12 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			info.ChannelPricingContractJSON = string(encoded)
 		}
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
-		quota, clamp := common.QuotaRoundChecked(unitPrice * count * common.QuotaPerUnit * groupRatioInfo.GroupRatio)
+		// 渠道按次售价（PerCallUSD）已含折扣；经唯一入口校验，不重复乘上游折扣。
+		effectiveGroupRatio, _, ratioErr := model.ComposeChannelPriceQuotaRatio(groupRatioInfo.GroupRatio)
+		if ratioErr != nil {
+			return nil, service.TaskErrorWrapper(fmt.Errorf("invalid channel price group ratio: %w", ratioErr), "model_price_error", http.StatusBadRequest)
+		}
+		quota, clamp := common.QuotaRoundChecked(unitPrice * count * common.QuotaPerUnit * effectiveGroupRatio)
 		noteTaskQuotaClamp(info, clamp)
 		priceData = types.PriceData{Quota: quota, QuotaToPreConsume: quota, GroupRatioInfo: groupRatioInfo}
 		exprStr := "tier(\"channel\", " + exprBody + ")"
@@ -396,7 +415,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			BillingMode: billing_setting.BillingModeTieredExpr,
 			ModelName:   modelName, ExprString: exprStr,
 			ExprHash:                  billingexpr.ExprHashString(exprStr),
-			GroupRatio:                groupRatioInfo.GroupRatio,
+			GroupRatio:                effectiveGroupRatio,
 			EstimatedQuotaBeforeGroup: unitPrice * count * common.QuotaPerUnit,
 			EstimatedQuotaAfterGroup:  quota,
 			QuotaPerUnit:              common.QuotaPerUnit,
@@ -443,13 +462,18 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			info.ChannelPricingContractJSON = string(encoded)
 		}
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
-		quota, clamp := common.QuotaRoundChecked(cost * common.QuotaPerUnit * groupRatioInfo.GroupRatio)
+		// 渠道 BillingExpr 按渠道售价表达，已含折扣；经唯一入口校验，不重复乘。
+		effectiveGroupRatio, _, ratioErr := model.ComposeChannelPriceQuotaRatio(groupRatioInfo.GroupRatio)
+		if ratioErr != nil {
+			return nil, service.TaskErrorWrapper(fmt.Errorf("invalid channel price group ratio: %w", ratioErr), "model_price_error", http.StatusBadRequest)
+		}
+		quota, clamp := common.QuotaRoundChecked(cost * common.QuotaPerUnit * effectiveGroupRatio)
 		noteTaskQuotaClamp(info, clamp)
 		priceData = types.PriceData{Quota: quota, QuotaToPreConsume: quota, GroupRatioInfo: groupRatioInfo}
 		info.TieredBillingSnapshot = &billingexpr.BillingSnapshot{
 			BillingMode: billing_setting.BillingModeTieredExpr, ModelName: modelName,
 			ExprString: exprStr, ExprHash: billingexpr.ExprHashString(exprStr),
-			GroupRatio: groupRatioInfo.GroupRatio, EstimatedQuotaBeforeGroup: cost * common.QuotaPerUnit,
+			GroupRatio: effectiveGroupRatio, EstimatedQuotaBeforeGroup: cost * common.QuotaPerUnit,
 			EstimatedQuotaAfterGroup: quota, EstimatedTier: trace.MatchedTier,
 			QuotaPerUnit: common.QuotaPerUnit, ExprVersion: billingexpr.ExprVersion(exprStr),
 			TaskUsageBilling: true, UsageFacts: facts,
@@ -495,9 +519,23 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			groupRatioInfo := helper.HandleGroupRatio(c, info)
 			// 渠道价按官方价×上游折扣反推；任务按秒/按张计费走表达式，折扣以倍率
 			// 形式并入有效组倍率，结算快照沿用同一数值，避免预扣与结算口径漂移。
+			// 两类倍率必须经 ComposeSaleQuotaRatio 显式声明作用域后再相乘：
+			// 用户分组倍率属销售层，渠道折扣属上游层，同层相乘即重复应用，必须拒绝。
 			usageIdentity := service.ChannelPricingIdentityForRequest(channelType, channelBaseURL, deploymentID, modelName)
 			usageIdentity.ChannelId = info.ChannelId
-			effectiveGroupRatio := groupRatioInfo.GroupRatio * model.ResolveChannelUsageDiscountFor(usageIdentity)
+			effectiveGroupRatio, ratioErr := model.ComposeSaleQuotaRatio(
+				groupRatioInfo.GroupRatio,
+				model.ResolveChannelUsageDiscountFor(usageIdentity),
+			)
+			if ratioErr != nil {
+				// fail-safe：拒绝组合时退回单一用户分组倍率，绝不用 0 或
+				// 未校验的乘积继续计费。
+				common.SysError(fmt.Sprintf(
+					"task sale ratio composition rejected, falling back to group ratio only: model=%s channel=%d err=%v",
+					modelName, info.ChannelId, ratioErr,
+				))
+				effectiveGroupRatio = groupRatioInfo.GroupRatio
+			}
 			quota, clamp := common.QuotaRoundChecked(cost * common.QuotaPerUnit * effectiveGroupRatio)
 			noteTaskQuotaClamp(info, clamp)
 			priceData = types.PriceData{Quota: quota, QuotaToPreConsume: quota, GroupRatioInfo: groupRatioInfo}

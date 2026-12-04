@@ -479,7 +479,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
               control={form.control}
               name='route'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Route Description')}</FormLabel>
                   <FormControl>
                     <Input
@@ -496,7 +496,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
               control={form.control}
               name='description'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Description')}</FormLabel>
                   <FormControl>
                     <Input
@@ -515,7 +515,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
               control={form.control}
               name='color'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Badge Color')}</FormLabel>
                   <Select
                     items={colorOptions.map((option) => ({

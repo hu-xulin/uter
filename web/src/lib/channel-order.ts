@@ -20,6 +20,19 @@ For commercial licensing, please contact support@uter.ai
  * 业务指定的渠道固定顺序（定价页左侧与上游监测共用同一真源）。
  * 未列入的渠道按「承载模型数降序、同数量按名称」排在后面，避免隐藏新增渠道。
  */
+/**
+ * 会偶发不稳定、可能用同渠道其他大模型代替的渠道白名单。
+ * 密钥创建抽屉在选择这些渠道时展示警示文案；仅按渠道名称命中。
+ */
+export const CHANNELS_WITH_MODEL_FALLBACK = [
+  'Claude-Basic',
+  'Claude-Pro',
+] as const
+
+export function channelHasModelFallback(name: string): boolean {
+  return (CHANNELS_WITH_MODEL_FALLBACK as readonly string[]).includes(name)
+}
+
 export const PINNED_CHANNEL_ORDER = [
   '优特-精选',
   '优特-百炼',

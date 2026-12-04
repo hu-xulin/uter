@@ -168,6 +168,10 @@ func SyncExchangeRateOnce(ctx context.Context) (exchangeRate float64, price floa
 		if err := model.UpdateOption("USDExchangeRate", formatRate(exchangeRate)); err != nil {
 			return 0, 0, fmt.Errorf("persist USDExchangeRate: %w", err)
 		}
+		// §11/D5：汇率是官方价换算与采购成本的输入维度。单独更新汇率时必须
+		// 精确失效 fx_version，让派生缓存按快照判定 STALE 并重建，而不是等
+		// 全量定价缓存失效或 20s TTL——否则新汇率配旧官方价算错折扣。
+		model.InvalidateCacheDimension(model.CacheDimFX)
 	}
 	if current := operation_setting.Price; math.Abs(current-price) > 1e-9 {
 		if err := model.UpdateOption("Price", formatRate(price)); err != nil {

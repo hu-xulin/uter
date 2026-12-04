@@ -40,11 +40,12 @@ import {
   MODEL_CATEGORIES,
   MODEL_CATEGORY_VALUES,
   QUOTA_TYPES,
+  QUOTA_TYPE_FILTER_VALUES,
   getEndpointTypeLabels,
   getModelCategoryLabels,
   getQuotaTypeLabels,
 } from '../constants'
-import { hasTaskUsageSchema } from '../lib/dynamic-price'
+import { matchesQuotaType } from '../lib/filters'
 import { orderVendorsByModelCount } from '../lib/vendor-order'
 import type {
   PricingChannel,
@@ -397,31 +398,18 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
     })),
   ]
 
-  const quotaTypeOptions: FilterOption[] = [
-    {
-      value: QUOTA_TYPES.TOKEN,
-      label: quotaTypeLabels[QUOTA_TYPES.TOKEN],
-      count: countBy(
-        props.facetModels.quotaType,
-        (model) => model.quota_type === 0 && !hasTaskUsageSchema(model)
-      ),
-    },
-    {
-      value: QUOTA_TYPES.REQUEST,
-      label: quotaTypeLabels[QUOTA_TYPES.REQUEST],
-      count: countBy(
-        props.facetModels.quotaType,
-        (model) => model.quota_type === 1 && !hasTaskUsageSchema(model)
-      ),
-    },
-    {
-      value: QUOTA_TYPES.TASK,
-      label: quotaTypeLabels[QUOTA_TYPES.TASK],
+  // 定价类型 = 计量口径（方案 B），选项/计数/过滤/徽标共用 matchesQuotaType，
+  // 避免旧「任务计费」桶或按秒视频/音频拆算导致的计数与过滤失配。
+  // 旧 URL 的 `task`/`videoSecond`/`audioSecond` 仍可过滤，但不作为选项展示。
+  const quotaTypeOptions: FilterOption[] = QUOTA_TYPE_FILTER_VALUES.map(
+    (value) => ({
+      value,
+      label: quotaTypeLabels[value],
       count: countBy(props.facetModels.quotaType, (model) =>
-        hasTaskUsageSchema(model)
+        matchesQuotaType(model, value)
       ),
-    },
-  ].filter(
+    })
+  ).filter(
     (option) => option.count > 0 || option.value === props.quotaTypeFilter
   )
 

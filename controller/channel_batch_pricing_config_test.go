@@ -38,11 +38,13 @@ func TestBatchPricingConfigSaveAndGetPreservesOtherSettings(t *testing.T) {
 
 	payload := map[string]any{
 		"basis":              "official",
+		"base_price_kind":    "OFFICIAL_PRICE",
 		"mode":               "multiply",
 		"value":              "0.6",
 		"scope":              "models",
 		"selected_models":    []string{"gpt-4o", "claude-sonnet"},
-		"dimensions":         []string{"input"},
+		"dimensions":         []string{"input", "output"},
+		"dimension_values":   map[string]float64{"input": 0.42, "output": 0.73},
 		"protection_mode":    "partial",
 		"overwrite_manual":   false,
 		"min_margin_percent": "10",
@@ -73,8 +75,13 @@ func TestBatchPricingConfigSaveAndGetPreservesOtherSettings(t *testing.T) {
 	savedConfig, ok := settings[batchPricingConfigKey].(map[string]any)
 	require.True(t, ok, "batch config block must be stored")
 	require.Equal(t, "0.6", savedConfig["value"])
+	require.Equal(t, "OFFICIAL_PRICE", savedConfig["base_price_kind"])
 	require.Equal(t, "models", savedConfig["scope"])
 	require.Equal(t, "10", savedConfig["min_margin_percent"])
+	savedDimensionValues, ok := savedConfig["dimension_values"].(map[string]any)
+	require.True(t, ok, "dimension-specific ratios must survive dedicated config save")
+	require.Equal(t, 0.42, savedDimensionValues["input"])
+	require.Equal(t, 0.73, savedDimensionValues["output"])
 
 	getRec := httptest.NewRecorder()
 	getCtx, _ := gin.CreateTestContext(getRec)
@@ -95,6 +102,11 @@ func TestBatchPricingConfigSaveAndGetPreservesOtherSettings(t *testing.T) {
 	require.NoError(t, json.Unmarshal(getRec.Body.Bytes(), &getResp))
 	require.True(t, getResp.Success)
 	require.Equal(t, "0.6", getResp.Data.Config["value"])
+	require.Equal(t, "OFFICIAL_PRICE", getResp.Data.Config["base_price_kind"])
+	getDimensionValues, ok := getResp.Data.Config["dimension_values"].(map[string]any)
+	require.True(t, ok)
+	require.Equal(t, 0.42, getDimensionValues["input"])
+	require.Equal(t, 0.73, getDimensionValues["output"])
 	selected, ok := getResp.Data.Config["selected_models"].([]any)
 	require.True(t, ok)
 	require.Len(t, selected, 2)

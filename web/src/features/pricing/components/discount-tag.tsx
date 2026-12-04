@@ -27,6 +27,8 @@ export type DiscountTagProps = {
   model: PricingModel
   officialPrices?: Record<string, Record<string, number>>
   selectedGroup?: string
+  /** 渠道分时定价规则的求值时间；不传时取当前时间。 */
+  now?: Date
   className?: string
 }
 
@@ -46,7 +48,8 @@ export const DiscountTag = memo(function DiscountTag(props: DiscountTagProps) {
   const info = getDiscountInfo(
     props.model,
     props.officialPrices,
-    props.selectedGroup
+    props.selectedGroup,
+    props.now
   )
 
   // 与官方价持平（或价差小到两位小数取整回 1）：渲染中性 x1.0 而不是什么都不

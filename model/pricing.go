@@ -83,6 +83,14 @@ type Pricing struct {
 	ChannelOfficialCreateCacheRatio float64 `json:"channel_official_create_cache_ratio,omitempty"`
 	ChannelOfficialModelPrice       float64 `json:"channel_official_model_price,omitempty"`
 	ChannelOfficialPerSecondUSD     float64 `json:"channel_official_per_second_usd,omitempty"`
+	ChannelOfficialUnit             string  `json:"channel_official_unit,omitempty"`
+	ChannelOfficialVerified         bool    `json:"channel_official_verified,omitempty"`
+	ChannelOfficialSource           string  `json:"channel_official_source,omitempty"`
+	// 定价卡片 §13.3：官方价来源状态与生效时间，与 per-channel 契约同源。
+	ChannelOfficialVerificationStatus string `json:"channel_official_verification_status,omitempty"`
+	ChannelOfficialFreshnessState     string `json:"channel_official_freshness_state,omitempty"`
+	ChannelOfficialEffectiveFrom      int64  `json:"channel_official_effective_from,omitempty"`
+	ChannelOfficialSourceURL          string `json:"channel_official_source_url,omitempty"`
 	// ChannelOfficial visual dimensions mirror PricingChannelPrice. They feed
 	// the top-level "all channels" card and overlayChannelOfficialPrices so the
 	// image-output/long-cache official price is never dropped at either scope.
@@ -174,6 +182,20 @@ type PricingChannelPrice struct {
 	OfficialCreateCacheRatio float64 `json:"official_create_cache_ratio,omitempty"`
 	OfficialModelPrice       float64 `json:"official_model_price,omitempty"`
 	OfficialPerSecondUSD     float64 `json:"official_per_second_usd,omitempty"`
+	// OfficialUnit and OfficialVerified let the plaza distinguish a first-hand
+	// vendor snapshot from an ordinary channel quote. Only a verified row may
+	// seed a missing global official entry; both top-level and per-channel
+	// views are written by channelPriceDisplayView so they cannot diverge.
+	OfficialUnit     string `json:"official_unit,omitempty"`
+	OfficialVerified bool   `json:"official_verified,omitempty"`
+	// OfficialSource 保留第一手官方价证据来源，供 §5.3 区分百炼帮助中心对
+	// 阿里自有模型与第三方模型的不同身份。
+	OfficialSource string `json:"official_source,omitempty"`
+	// 方案 §13.3：定价卡片展示的官方价来源状态与生效时间。
+	OfficialVerificationStatus string `json:"official_verification_status,omitempty"`
+	OfficialFreshnessState     string `json:"official_freshness_state,omitempty"`
+	OfficialEffectiveFrom      int64  `json:"official_effective_from,omitempty"`
+	OfficialSourceURL          string `json:"official_source_url,omitempty"`
 	// Official*Ratio for the visual/long-cache dimensions priced by tiered
 	// expressions (img / img_o / img_cr, cc1h / cc12h, ai / ao). They are the
 	// per-1M-token amount divided by the tier's input amount, matching the
@@ -251,7 +273,15 @@ var (
 // PricingCacheEpoch 返回当前定价缓存版本号。派生缓存应在读取时记录该值，
 // 并在版本变化时重建，保证与官方价/销售价的写入保持同步。
 func PricingCacheEpoch() uint64 {
-	return pricingCacheEpoch.Load()
+	// 本进程刚刚失效时本地值更大，优先返回它，避免 DB 写入/读取竞态
+	// 让本实例短暂回退到旧版本。否则用共享版本兜底多实例场景。
+	SyncSharedPricingCacheEpoch()
+	local := pricingCacheEpoch.Load()
+	shared := sharedEpochValue.Load()
+	if shared > local {
+		return shared
+	}
+	return local
 }
 
 var (
@@ -283,6 +313,12 @@ func InvalidatePricingCache() {
 	lastGetPricingTime = time.Time{}
 	// 通知跨包派生缓存（如定价广场官方参考价）底层定价已变化，必须重建。
 	pricingCacheEpoch.Add(1)
+	pricingCacheEpochBumpCounter.Add(1)
+	BumpPersistedPricingCacheEpoch()
+	// D5：全量定价缓存失效时，8 个来源/规则/汇率/发布维度一并递增。这样只
+	// 记录失效快照的派生缓存（比较 API、官方价证据缓存等）也能据快照判定
+	// STALE，而不是只靠单一 epoch —— 单一维度变化时同样能精确失效。
+	BumpAllCacheInvalidationDimensions()
 }
 
 // GetVendors 返回当前定价接口使用到的供应商信息
@@ -457,25 +493,31 @@ func appendPricingEndpoint(endpoints []string, endpoint string) []string {
 // only to display the model square's price and discount. Billing resolves the
 // same row per request, so the plaza and the invoice agree.
 type channelInternalPrice struct {
-	channelID       int
-	channelName     string
-	provider        string
-	currency        string
-	tier            string
-	region          string
-	deploymentID    string
-	pricing         ChannelInternalPricing
-	quotaType       int
-	modelRatio      float64
-	completionRatio float64
-	modelPrice      float64
-	inputUSD        float64
-	officialTier    *ChannelPricingTier
-	officialUnit    string
-	officialTiers   []PricingOfficialTier
-	perSecondUSD    float64
-	perMinuteUSD    float64
-	billingExpr     string
+	channelID         int
+	channelName       string
+	provider          string
+	currency          string
+	tier              string
+	region            string
+	deploymentID      string
+	pricing           ChannelInternalPricing
+	quotaType         int
+	modelRatio        float64
+	completionRatio   float64
+	modelPrice        float64
+	inputUSD          float64
+	officialTier      *ChannelPricingTier
+	officialUnit      string
+	officialTiers     []PricingOfficialTier
+	officialVerified  bool
+	officialSource    string
+	officialFreshness string
+	officialStatus    string
+	officialEffective int64
+	officialSourceURL string
+	perSecondUSD      float64
+	perMinuteUSD      float64
+	billingExpr       string
 	// exprComparable marks that inputUSD holds a real first-tier token price
 	// (not the inputUSD=1 placeholder) and can take part in a price comparison.
 	exprComparable   bool
@@ -542,9 +584,18 @@ func officialTiersFromExpr(expr string) []PricingOfficialTier {
 }
 
 type channelOfficialView struct {
-	tier     *ChannelPricingTier
-	unit     string
-	official []PricingOfficialTier
+	tier            *ChannelPricingTier
+	unit            string
+	official        []PricingOfficialTier
+	authoritative   bool
+	bailianEvidence bool
+	source          string
+	// 方案 §13.3：定价卡片必须展示官方价来源状态与生效时间。这些事实来自
+	// 同一条官方价记录的证据链，不允许前端按展示需要自行推导。
+	verificationStatus string
+	freshnessState     string
+	effectiveFrom      int64
+	sourceURL          string
 }
 
 func channelPricingOfficialView(raw string) (channelOfficialView, error) {
@@ -555,12 +606,20 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	if err := common.UnmarshalJsonStr(raw, &view); err != nil {
 		return channelOfficialView{}, err
 	}
-	// ChannelPriceTiers is the upstream channel quote, not the vendor list
-	// price. Non-Alibaba Bailian models publish their help-center price there,
-	// so this view must not present it as an official reference price.
+	// ChannelPrice / ChannelPriceTiers are normally the upstream channel quote,
+	// not the vendor list price. 百炼 token 行会把帮助中心价写在这里；只有
+	// channelOfficialReferenceAvailable 验证过第一手来源证据时才允许提升为
+	// 官方参考，否则普通渠道报价仍不得冒充官方价。
+	authoritative := channelOfficialReferenceAvailable(view)
 	tiers := view.Tiers
 	if len(tiers) == 0 {
-		return channelOfficialView{}, errors.New("normalized pricing has no tier")
+		// 百炼 token 行（如 glm-5.3-prime）把帮助中心价写在 channel_price，
+		// tiers 为空。只有共用判定确认它是第一手官方快照时才提升为单一 tier，
+		// 这样卡片与标注门禁对同一行给出同一个结论；其余行继续 fail-closed。
+		if !authoritative || view.ChannelPrice == nil {
+			return channelOfficialView{}, errors.New("normalized pricing has no tier")
+		}
+		tiers = []ChannelPricingTier{*view.ChannelPrice}
 	}
 	tier := tiers[0]
 	unit := tier.Unit
@@ -660,7 +719,67 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	if exprTiers := officialTiersFromExpr(view.BillingExpr); len(exprTiers) > len(official) {
 		official = exprTiers
 	}
-	return channelOfficialView{tier: &tier, unit: unit, official: official}, nil
+	result := channelOfficialView{
+		tier:               &tier,
+		unit:               unit,
+		official:           official,
+		authoritative:      authoritative,
+		bailianEvidence:    hasBailianHelpCenterEvidence(view),
+		source:             view.Source,
+		verificationStatus: strings.TrimSpace(view.VerificationStatus),
+		freshnessState:     strings.TrimSpace(view.FreshnessState),
+		effectiveFrom:      view.FetchedAt,
+		sourceURL:          strings.TrimSpace(view.SourceURL),
+	}
+	// 逐维证据的生效时间/来源 URL 比记录级 FetchedAt 更精确：官方页面可能
+	// 明确声明了生效日，也可能各维度来自不同页面。优先输入维度证据，缺失
+	// 时回退记录级抓取时间，绝不拿当前时间伪造生效时间。
+	if evidence, ok := view.Evidence[DimensionInput]; ok {
+		if evidence.EffectiveFrom > 0 {
+			result.effectiveFrom = evidence.EffectiveFrom
+		}
+		if url := strings.TrimSpace(evidence.SourceURL); url != "" {
+			result.sourceURL = url
+		}
+	}
+	return result, nil
+}
+
+// ChannelPricingOfficialDisplayAvailable 是标注门禁与定价卡片共用的最终判定：
+// 直接用同一个 channelPriceDisplayView 解析快照，只要它真的产生了任一可展示
+// 的官方字段，就认定这一行「有官方价」。这消除了过去标注读 review_reasons、
+// 卡片读 official_prices 两套口径互相矛盾的问题。
+func ChannelPricingOfficialDisplayAvailable(raw string) bool {
+	view, err := channelPricingOfficialView(raw)
+	if err != nil || view.tier == nil {
+		return false
+	}
+	// §5.3：第三方模型的百炼帮助中心价只是渠道报价。即使它存在可展示金额，
+	// 也不能把标注门禁判定为"有官方价"。
+	if view.bailianEvidence && !view.authoritative {
+		return false
+	}
+	entry := channelPriceDisplayView("", channelInternalPrice{
+		officialTier:      view.tier,
+		officialUnit:      view.unit,
+		officialTiers:     view.official,
+		officialVerified:  view.authoritative,
+		officialSource:    view.source,
+		officialFreshness: view.freshnessState,
+		officialStatus:    view.verificationStatus,
+		officialEffective: view.effectiveFrom,
+		officialSourceURL: view.sourceURL,
+	})
+	positive := func(value float64) bool {
+		return value > 0 && !math.IsNaN(value) && !math.IsInf(value, 0)
+	}
+	return positive(entry.OfficialModelRatio) ||
+		positive(entry.OfficialCompletionRatio) ||
+		positive(entry.OfficialCacheRatio) ||
+		positive(entry.OfficialCreateCacheRatio) ||
+		positive(entry.OfficialModelPrice) ||
+		positive(entry.OfficialPerSecondUSD) ||
+		len(entry.OfficialTiers) > 0
 }
 
 // loadChannelInternalPrices returns the configured channel price per model in
@@ -722,6 +841,7 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 				entry.officialTier = view.tier
 				entry.officialUnit = view.unit
 				entry.officialTiers = view.official
+				entry.officialVerified = view.authoritative
 				if view.tier != nil {
 					entry.tier = officialTierLabel(view.tier.RangeName)
 				}
@@ -742,6 +862,7 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 			candidate.officialTier = view.tier
 			candidate.officialUnit = view.unit
 			candidate.officialTiers = view.official
+			candidate.officialVerified = view.authoritative
 			if view.tier != nil {
 				candidate.tier = officialTierLabel(view.tier.RangeName)
 			}
@@ -1137,12 +1258,17 @@ func officialRatioPtr(amount *Money, input float64) *float64 {
 // implementation detail and must not leak into the display contract.
 func channelPriceDisplayView(name string, price channelInternalPrice) PricingChannelPrice {
 	entry := PricingChannelPrice{
-		ChannelID:       price.channelID,
-		Name:            name,
-		Status:          price.status,
-		Region:          price.region,
-		DeploymentID:    price.deploymentID,
-		ComparisonScope: channelPriceComparisonScope(price),
+		ChannelID:                  price.channelID,
+		Name:                       name,
+		Status:                     price.status,
+		Region:                     price.region,
+		DeploymentID:               price.deploymentID,
+		ComparisonScope:            channelPriceComparisonScope(price),
+		OfficialSource:             price.officialSource,
+		OfficialVerificationStatus: price.officialStatus,
+		OfficialFreshnessState:     price.officialFreshness,
+		OfficialEffectiveFrom:      price.officialEffective,
+		OfficialSourceURL:          price.officialSourceURL,
 	}
 	switch price.quotaType {
 	case 0:
@@ -1220,6 +1346,8 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 	// Every official tier travels with the display contract so the plaza card
 	// can render 720P/1080P/2K side by side and compute markup per tier.
 	entry.OfficialTiers = price.officialTiers
+	entry.OfficialUnit = price.officialUnit
+	entry.OfficialVerified = price.officialVerified
 	return entry
 }
 
@@ -1237,6 +1365,13 @@ func applyChannelPriceDisplay(pricing *Pricing, entry PricingChannelPrice) bool 
 	pricing.ChannelOfficialCreateCacheRatio = entry.OfficialCreateCacheRatio
 	pricing.ChannelOfficialModelPrice = entry.OfficialModelPrice
 	pricing.ChannelOfficialPerSecondUSD = entry.OfficialPerSecondUSD
+	pricing.ChannelOfficialUnit = entry.OfficialUnit
+	pricing.ChannelOfficialVerified = entry.OfficialVerified
+	pricing.ChannelOfficialSource = entry.OfficialSource
+	pricing.ChannelOfficialVerificationStatus = entry.OfficialVerificationStatus
+	pricing.ChannelOfficialFreshnessState = entry.OfficialFreshnessState
+	pricing.ChannelOfficialEffectiveFrom = entry.OfficialEffectiveFrom
+	pricing.ChannelOfficialSourceURL = entry.OfficialSourceURL
 	pricing.ChannelOfficialImageRatio = entry.OfficialImageRatio
 	pricing.ChannelOfficialImageOutputRatio = entry.OfficialImageOutputRatio
 	pricing.ChannelOfficialImageCacheRatio = entry.OfficialImageCacheRatio

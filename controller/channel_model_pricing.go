@@ -115,6 +115,10 @@ type channelModelPricingView struct {
 	Purchase         *model.ChannelPurchaseCost    `json:"purchase,omitempty"`
 	// PriceAnomalies contains only confirmed absences, never a failed lookup.
 	PriceAnomalies []string `json:"price_anomalies,omitempty"`
+	// VerificationState 是统一价格验证状态机对 official.verification_status 的
+	// 归一化结果，供 UI 明确区分 VERIFIED / STALE / NEEDS_REVIEW / UNVERIFIED。
+	// 纯增量标注，不参与 price_supported / 计费判定。
+	VerificationState string `json:"verification_state,omitempty"`
 }
 
 const (
@@ -195,8 +199,11 @@ func channelPricingAnomalies(row model.ChannelModelPricing, official *model.Chan
 	for _, reason := range official.ReviewReasons {
 		reasons[strings.TrimSpace(reason)] = true
 	}
-	officialAbsent := reasons["catalog lists no price"] ||
-		reasons["ABSENT_ABSOLUTE_PRICE"] || reasons["NO_USABLE_RATIO"]
+	// 与定价卡片共用同一个显示契约判定：快照里已有可展示官方价时，
+	// review_reasons 里的历史「无官方价」不得再把模型标注成缺官方价。
+	officialAbsent := !model.ChannelPricingOfficialDisplayAvailable(row.NormalizedPricing) &&
+		(reasons["catalog lists no price"] ||
+			reasons["ABSENT_ABSOLUTE_PRICE"] || reasons["NO_USABLE_RATIO"])
 	channelSource := strings.ToLower(strings.TrimSpace(row.PricingSource))
 	channelAbsent := reasons["NO_UPSTREAM_DISCOUNT"] || reasons["NO_USABLE_RATIO"] ||
 		(reasons["catalog lists no price"] && channelSource == "bailian-channel")
@@ -243,6 +250,15 @@ func channelModelPricingToView(row model.ChannelModelPricing) channelModelPricin
 			view.Official = &official
 			view.PriceShape, view.PriceSupported = classifyOfficialPricingShape(&official)
 			view.PriceAnomalies = channelPricingAnomalies(row, &official)
+			// §9.1：统一四状态机解析价格在展示层落地。legacy/空状态归一化为
+			// UNVERIFIED，绝不因缺字段被当成 VERIFIED（H1 fail-closed）。
+			// CanPublish 决定该状态能否作为已验证价格对外呈现。
+			verification := model.ParsePriceVerificationStatus(official.VerificationStatus)
+			view.VerificationState = string(verification)
+			if verification.CanPublish() && model.ClassifyPriceKind(official.PriceKind).DerivedFromOfficial {
+				// 派生价即使带 VERIFIED 标签也不得作为官方价发布（H1）。
+				view.VerificationState = string(model.PriceVerificationNeedsReview)
+			}
 		}
 	}
 	view.UpstreamQuote = channelUpstreamQuote(row, view.Official)

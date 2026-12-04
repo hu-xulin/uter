@@ -149,6 +149,24 @@ describe('DiscountTag', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  /**
+   * 用户硬约束：角标唯一算法是「优特价 / 官方价」。没有唯一官方价时，
+   * 即使存在分组折扣，也不允许用 group_ratio 造出第二套折扣角标。
+   */
+  it('stays silent without an official reference even when the group ratio is below 1', () => {
+    const { container } = render(
+      <DiscountTag
+        model={pricingModel({
+          model_ratio: 1,
+          enable_groups: ['vip'],
+          group_ratio: { vip: 0.6 },
+        })}
+        selectedGroup='vip'
+      />
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('compares per-request prices too', () => {
     render(
       <DiscountTag

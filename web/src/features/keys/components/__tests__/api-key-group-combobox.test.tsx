@@ -289,3 +289,44 @@ describe('API key channel combobox clear option', () => {
     expect(clearItem.querySelector('svg')).toHaveClass('opacity-100')
   })
 })
+
+describe('channel fallback warning', () => {
+  const warning =
+    'This channel may occasionally be unstable and use other models from the same channel instead.'
+  const warningOptions = [
+    { value: 'Claude-Basic', label: 'Claude-Basic', warning },
+    { value: 'GPT-Pro', label: 'GPT-Pro' },
+  ]
+
+  test('shows the warning next to the affected channel in the dropdown', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <ApiKeyGroupCombobox
+          options={warningOptions}
+          value=''
+          onValueChange={() => undefined}
+        />
+      </I18nextProvider>
+    )
+
+    fireEvent.click(getTrigger())
+    const item = getCommandItem('Claude-Basic')
+    expect(item).toHaveTextContent(warning)
+    expect(item.querySelector('svg')).toBeTruthy()
+    expect(getCommandItem('GPT-Pro')).not.toHaveTextContent(warning)
+  })
+
+  test('keeps the warning visible after selecting the affected channel', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <ApiKeyGroupCombobox
+          options={warningOptions}
+          value='Claude-Basic'
+          onValueChange={() => undefined}
+        />
+      </I18nextProvider>
+    )
+
+    expect(getTrigger()).toHaveTextContent(warning)
+  })
+})

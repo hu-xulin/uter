@@ -208,6 +208,9 @@ type ChannelOfficialPricing struct {
 	DiscountRatio      *float64                  `json:"discount_ratio,omitempty"`
 	Source             string                    `json:"source"`
 	FetchedAt          int64                     `json:"fetched_at"`
+	// EffectiveUntil 是官方价来源明示的失效时间（Unix 秒）。0 表示来源未声明
+	// 失效期（无限期），由证据层按 0 处理；有值时由 §3.3 证据链透传，不臆造。
+	EffectiveUntil int64 `json:"effective_until,omitempty"`
 	// BillingExpr is the upstream's complete executable rule, preserved
 	// verbatim. ExpressionHash makes a rule change auditable without comparing
 	// formatted text. Status is EXECUTABLE only after Uter's engine compiles it.
@@ -218,7 +221,46 @@ type ChannelOfficialPricing struct {
 	ExpressionError  string   `json:"expression_error,omitempty"`
 	NeedsReview      bool     `json:"needs_review,omitempty"`
 	ReviewReasons    []string `json:"review_reasons,omitempty"`
+	// Derivation records how a channel quote was derived when the upstream did
+	// not publish a model-specific price (for example an alias borrowing another
+	// model's expression). DERIVED_FROM_OFFICIAL marks a candidate derived from
+	// the gated official reference; it is still a channel quote, never official.
+	Derivation string `json:"derivation,omitempty"`
+	// SourceURL 是该官方价的来源页面。方案 §13.3 要求定价卡片展示来源状态；
+	// 逐维证据可能来自不同页面，顶层保留该模型主维度的来源以便展示与追溯。
+	SourceURL string `json:"source_url,omitempty"`
+	// VerificationStatus is the price verification state. A derived quote is
+	// UNVERIFIED and must never be presented as a verified purchase cost or
+	// official price. Both fields are omitempty so historical rows stay readable.
+	VerificationStatus string `json:"verification_status,omitempty"`
+	// FreshnessState 是方案 §9.2 的三分新鲜度：CURRENT_VERIFIED /
+	// LAST_KNOWN_GOOD / STALE。它与 VerificationStatus 正交：验证过但已过期
+	// 的数据只能是 LAST_KNOWN_GOOD 或 STALE，绝不能继续冒充当前有效价。
+	FreshnessState string `json:"freshness_state,omitempty"`
+	// Evidence 保存逐维官方价证据。没有证据的价格不能被升级为已验证官方价；
+	// 该字段随 NormalizedPricing 一起持久化，避免只留一个模型级 verified 标记。
+	Evidence map[OfficialPriceDimension]OfficialPriceEvidence `json:"evidence,omitempty"`
+	// FieldSemantics 记录每个参与解析的上游字段属于哪类价格语义，供审计复现
+	// “字段名 → 价格身份”的判定，而不是让字段名本身充当身份证据。
+	FieldSemantics map[string]string `json:"field_semantics,omitempty"`
+	// ModelName / ModelProvider 标识价格所属模型与模型家族。方案 §5.3 要求
+	// 只有阿里自有模型才允许百炼帮助中心价进入官方价证据；第三方模型必须
+	// 保持渠道报价身份，因此官方价资格判定必须能读取模型身份。
+	ModelName     string `json:"model_name,omitempty"`
+	ModelProvider string `json:"model_provider,omitempty"`
+	// Region 与 ServiceTier 是官方价发布的地域/服务等级条件。缺失表示上游
+	// 未声明，不得由调用方猜测默认值（方案 §3.3 条件一致性）。
+	Region      string `json:"region,omitempty"`
+	ServiceTier string `json:"service_tier,omitempty"`
 }
+
+const (
+	// PriceDerivationDerivedFromOfficial 标记渠道报价由官方参考价 × 倍率推导而来。
+	PriceDerivationDerivedFromOfficial = "DERIVED_FROM_OFFICIAL"
+	// 审计 P2-4/H8：PriceVerificationUnverified 双真源已消除——所有生产调用点
+	// 统一使用 price_verification_status.go 的 PriceVerificationUnverifiedValue
+	// 枚举（VerificationStatus 字段是历史 string，写入处显式 string(...) 转换）。
+)
 
 // ChannelInternalPricing is the operator's flat sale price for one channel
 // model. Tiered official prices are never flattened into this structure.
@@ -411,6 +453,14 @@ func validatePurchaseCost(pricing *ChannelInternalPricing) error {
 // purchase payload is validated with the same rules as the sale price.
 func SetChannelPurchaseCostFor(identity ChannelPricingIdentity, cost ChannelPurchaseCost) error {
 	identity = normalizePricingIdentity(identity)
+	// §2.3/H1：写入主权守卫独立于 owner 判定——厂商官方标价源不得写采购成本。
+	source := cost.Source
+	if strings.TrimSpace(source) == "" {
+		source = cost.Pricing.Source
+	}
+	if err := GuardPriceWriteBySource("purchase_pricing", source, ChannelPricingOwnerOperator); err != nil {
+		return err
+	}
 	row, err := GetChannelModelPricingFor(identity)
 	if err != nil {
 		return err
@@ -434,6 +484,7 @@ func SetChannelPurchaseCostFor(identity ChannelPricingIdentity, cost ChannelPurc
 		return err
 	}
 	invalidateChannelPricingCache(row.ChannelId, row.ModelName)
+	InvalidateCacheDimension(CacheDimPurchaseCost)
 	InvalidatePricingCache()
 	return nil
 }
@@ -457,6 +508,7 @@ func ClearChannelPurchaseCostFor(identity ChannelPricingIdentity) error {
 		return err
 	}
 	invalidateChannelPricingCache(row.ChannelId, row.ModelName)
+	InvalidateCacheDimension(CacheDimPurchaseCost)
 	InvalidatePricingCache()
 	return nil
 }
@@ -517,6 +569,12 @@ type ChannelOfficialPricingRecord struct {
 	InternalPricing string
 	Source          string
 	FetchedAt       int64
+	// SourceURL 是这条官方价的原始发布页，用于证据链复现。历史同步器不填，
+	// 证据字段保持为空而不是伪造 URL。
+	SourceURL string
+	// ServiceTier 是官方发布的服务等级（standard/batch/priority/flex）。
+	// 上游没有明确声明时留空，禁止猜测。
+	ServiceTier string
 }
 
 var (
@@ -534,7 +592,7 @@ type channelPricingCacheEntry struct {
 	expiresAt      time.Time
 }
 
-const channelPricingCacheTTL = 30 * time.Second
+const channelPricingCacheTTL = PricingCacheTTL
 
 // ChannelPricingIdentity is the full upstream identity a request is billed
 // under. Provider, Region and Deployment select the price row; a request that
@@ -1185,7 +1243,57 @@ func pricingReplaceableByOwner(owner, raw string) bool {
 	// An explicit non-AUTO owner is authoritative. An AUTO owner still needs
 	// the stored source to look automatic: a raw/import write can leave a stale
 	// owner behind, and that must never make an operator price replaceable.
-	return owner == ChannelPricingOwnerAuto && bySource
+	if owner != ChannelPricingOwnerAuto || !bySource {
+		return false
+	}
+	// D2/§2.3：自动同步把官方价派生为销售价（internal_pricing）是一次明确的
+	// 跨类写入，必须由统一守卫放行。这里委托 guardPriceWriteToSalePrice，
+	// 同时覆盖旧的 owner 兼容例外与新增的来源主权否决，避免两条判定链漂移。
+	return guardPriceWriteToSalePrice(owner, raw) == nil
+}
+
+// guardPriceWriteToSalePrice 是销售价字段写入的唯一前置守卫封装。
+//
+// 它同时执行两条独立判定：
+//  1. owner 为 AUTO 时，PriceWriteGuard 只允许自动派生来源写销售价；
+//  2. GuardPriceWriteBySource 对厂商官方标价源写销售价一律 fail-closed。
+//
+// owner 为空时按价格自身的来源推导，兼容历史行；空来源不触发 owner 兼容
+// 例外，也不被来源守卫误判为官方标价源。
+func guardPriceWriteToSalePrice(owner, raw string) error {
+	source := internalPricingSource(raw)
+	effectiveOwner := strings.TrimSpace(owner)
+	if effectiveOwner == "" {
+		effectiveOwner = PricingOwnerForSource(source)
+	}
+	if effectiveOwner == ChannelPricingOwnerAuto && source != "" {
+		intent := PriceWriteIntent{
+			Field:  "internal_pricing",
+			Class:  PriceKindClassOfficialPrice,
+			Owner:  ChannelPricingOwnerAuto,
+			Source: source,
+		}
+		if cross, reason := (PriceWriteGuard{}).DetectCrossClassWrite(intent); cross {
+			return fmt.Errorf("cross-class price write rejected: %s", reason)
+		}
+	}
+	return GuardPriceWriteBySource("internal_pricing", source, effectiveOwner)
+}
+
+// guardOfficialSyncSalePriceWrite 是官方价同步链写销售价的前置守卫。
+// 拒绝只影响销售价字段，官方价字段仍须正常写入，不能让治理守卫反过来
+// 破坏官方价同步。
+func guardOfficialSyncSalePriceWrite(record ChannelOfficialPricingRecord) error {
+	if strings.TrimSpace(record.InternalPricing) == "" {
+		return nil
+	}
+	if err := guardPriceWriteToSalePrice("", record.InternalPricing); err != nil {
+		return fmt.Errorf(
+			"official sync sale price write rejected for channel %d model %s: %w",
+			record.ChannelId, record.ModelName, err,
+		)
+	}
+	return nil
 }
 
 // PricingOwnerProtectionIntact probes the owner-aware overwrite contract with
@@ -1318,6 +1426,16 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			if record.ChannelId <= 0 || record.ModelName == "" {
 				continue
 			}
+			// P0-1：官方价同步链同样必须销售价写入主权守卫。拒绝时只剥离本次
+			// 传入的销售价，官方价仍照常写入；更新分支用 salePriceRejected 区分
+			// "本次没有销售价"与"本次销售价被拒绝"，避免误清既有价格。
+			incomingSaleRaw := record.InternalPricing
+			salePriceRejected := false
+			if err := guardOfficialSyncSalePriceWrite(record); err != nil {
+				salePriceRejected = true
+				incomingSaleRaw = ""
+				common.SysError(common.LogText("%v", err))
+			}
 			now := time.Now().Unix()
 			var existing ChannelModelPricing
 			err := tx.Where(
@@ -1370,6 +1488,9 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 				}
 			}
 			if errors.Is(err, gorm.ErrRecordNotFound) {
+				applyOfficialPriceEvidence(&record, nil)
+				incoming := record
+				incoming.InternalPricing = incomingSaleRaw
 				row := ChannelModelPricing{
 					ChannelId:          record.ChannelId,
 					Provider:           record.Provider,
@@ -1380,9 +1501,9 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 					Currency:           record.Currency,
 					OfficialPricing:    record.OfficialPricing,
 					NormalizedPricing:  record.NormalizedPricing,
-					InternalPricing:    record.InternalPricing,
+					InternalPricing:    incomingSaleRaw,
 					PricingSource:      record.Source,
-					PricingOwner:       PricingOwnerForSource(internalPricingSource(record.InternalPricing)),
+					PricingOwner:       PricingOwnerForSource(internalPricingSource(incomingSaleRaw)),
 					PricingStatus:      ChannelPricingStatusOfficialOnly,
 					FetchedAt:          record.FetchedAt,
 					UpdatedAt:          now,
@@ -1390,7 +1511,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 					LastSeenAt:         record.FetchedAt,
 					LifecycleUpdatedAt: now,
 				}
-				status := IncomingChannelPricingStatus(record)
+				status := IncomingChannelPricingStatus(incoming)
 				if status == ChannelPricingStatusNeedsReview {
 					// A review-only official record must never auto-enable billing.
 					// An operator/batch price is an explicit decision and stays.
@@ -1407,6 +1528,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			if err != nil {
 				return err
 			}
+			applyOfficialPriceEvidence(&record, &existing)
 			existing.Provider = record.Provider
 			existing.ModelProvider = record.ModelProvider
 			existing.Region = record.Region
@@ -1418,18 +1540,20 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			existing.FetchedAt = record.FetchedAt
 			existing.UpdatedAt = now
 			reviewOnly := officialPricingNeedsReview(record.NormalizedPricing)
-			incomingOwner := PricingOwnerForSource(internalPricingSource(record.InternalPricing))
-			incomingAuto := record.InternalPricing != "" && incomingOwner == ChannelPricingOwnerAuto
+			incomingOwner := PricingOwnerForSource(internalPricingSource(incomingSaleRaw))
+			incomingAuto := incomingSaleRaw != "" && incomingOwner == ChannelPricingOwnerAuto
 			replaceable := pricingReplaceableByOwner(existing.PricingOwner, existing.InternalPricing)
-			if record.InternalPricing != "" && replaceable && (!reviewOnly || !incomingAuto) {
-				existing.InternalPricing = record.InternalPricing
+			if !salePriceRejected && incomingSaleRaw != "" && replaceable && (!reviewOnly || !incomingAuto) {
+				existing.InternalPricing = incomingSaleRaw
 				existing.PricingOwner = incomingOwner
 				existing.PricingStatus = ChannelPricingStatusConfigured
 			}
 			// Official catalog syncs no longer derive a sale price. A row whose
 			// previous internal price was auto-derived by the same provider
 			// returns to official_only instead of silently staying billable.
-			if record.InternalPricing == "" && replaceable {
+			// A rejected incoming sale price is not an empty sync: never clear
+			// the existing operator/auto price on that path.
+			if !salePriceRejected && incomingSaleRaw == "" && replaceable {
 				existing.InternalPricing = ""
 				existing.PricingOwner = ""
 				existing.PricingStatus = ChannelPricingStatusOfficialOnly
@@ -1479,8 +1603,54 @@ func InvalidateChannelPricingWriteCaches(records []ChannelOfficialPricingRecord,
 	if channelID > 0 {
 		InvalidateChannelPricingPresence(channelID)
 	}
+	// 官方同步链是官方源、上游报价和表达式的共同生产者。只有实际携带对应
+	// 字段的批次才递增该维度，避免无关批次的 comparison 缓存被误伤。
+	if len(records) > 0 {
+		InvalidateCacheDimension(CacheDimOfficialSource)
+		if recordsCarryUpstreamQuote(records) {
+			InvalidateCacheDimension(CacheDimUpstreamQuote)
+		}
+		if recordsCarryExpression(records) {
+			InvalidateCacheDimension(CacheDimExpression)
+		}
+	}
 	InvalidateChannelPricingCache()
 	InvalidatePricingCache()
+}
+
+func recordsCarryUpstreamQuote(records []ChannelOfficialPricingRecord) bool {
+	for _, record := range records {
+		raw := strings.TrimSpace(record.NormalizedPricing)
+		if raw == "" {
+			continue
+		}
+		var view ChannelOfficialPricing
+		if common.UnmarshalJsonStr(raw, &view) == nil &&
+			(view.ChannelPrice != nil || len(view.ChannelPriceTiers) > 0) {
+			return true
+		}
+	}
+	return false
+}
+
+func recordsCarryExpression(records []ChannelOfficialPricingRecord) bool {
+	for _, record := range records {
+		if raw := strings.TrimSpace(record.InternalPricing); raw != "" {
+			var pricing ChannelInternalPricing
+			if common.UnmarshalJsonStr(raw, &pricing) == nil && strings.TrimSpace(pricing.BillingExpr) != "" {
+				return true
+			}
+		}
+		raw := strings.TrimSpace(record.NormalizedPricing)
+		if raw == "" {
+			continue
+		}
+		var view ChannelOfficialPricing
+		if common.UnmarshalJsonStr(raw, &view) == nil && strings.TrimSpace(view.BillingExpr) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // ClearAutoDerivedChannelPricing removes internal prices that a previous
@@ -1648,6 +1818,10 @@ func SetChannelInternalPricingFor(identity ChannelPricingIdentity, pricing Chann
 	if identity.ChannelId <= 0 || identity.ModelName == "" {
 		return errors.New("channel and model are required")
 	}
+	// §2.3/H2：厂商官方标价源不得绕过 batch_pricing_config 直接写销售价。
+	if err := GuardPriceWriteBySource("internal_pricing", pricing.Source, PricingOwnerForSource(pricing.Source)); err != nil {
+		return err
+	}
 	if _, err := NormalizeChannelInternalPricing(&pricing); err != nil {
 		return err
 	}
@@ -1678,6 +1852,9 @@ func SetChannelInternalPricingFor(identity ChannelPricingIdentity, pricing Chann
 	}
 	invalidateChannelPricingCache(identity.ChannelId, identity.ModelName)
 	InvalidateChannelPricingPresence(identity.ChannelId)
+	if strings.TrimSpace(pricing.BillingExpr) != "" {
+		InvalidateCacheDimension(CacheDimExpression)
+	}
 	InvalidatePricingCache()
 	return nil
 }
@@ -1700,6 +1877,10 @@ func SetChannelInternalPricingWithAudit(
 	identity = normalizePricingIdentity(identity)
 	if identity.ChannelId <= 0 || identity.ModelName == "" {
 		return errors.New("channel and model are required")
+	}
+	// §2.3/H2：与 SetChannelInternalPricingFor 同构的写入主权守卫。
+	if err := GuardPriceWriteBySource("internal_pricing", pricing.Source, PricingOwnerForSource(pricing.Source)); err != nil {
+		return err
 	}
 	if _, err := NormalizeChannelInternalPricing(&pricing); err != nil {
 		return err
@@ -1749,6 +1930,10 @@ func SetChannelInternalPricingWithAudit(
 		return err
 	}
 	invalidateChannelPricingCache(identity.ChannelId, identity.ModelName)
+	if strings.TrimSpace(pricing.BillingExpr) != "" {
+		// 表达式变更会改变可执行计费口径，必须单独失效 comparison 缓存。
+		InvalidateCacheDimension(CacheDimExpression)
+	}
 	InvalidatePricingCache()
 	return nil
 }
@@ -1770,6 +1955,10 @@ func SetChannelInternalPricingIfVersionFor(
 	identity = normalizePricingIdentity(identity)
 	if identity.ChannelId <= 0 || identity.ModelName == "" {
 		return errors.New("channel and model are required")
+	}
+	// §2.3/H2：与 SetChannelInternalPricingFor 同构的写入主权守卫。
+	if err := GuardPriceWriteBySource("internal_pricing", pricing.Source, PricingOwnerForSource(pricing.Source)); err != nil {
+		return err
 	}
 	if _, err := NormalizeChannelInternalPricing(&pricing); err != nil {
 		return err
@@ -1807,6 +1996,10 @@ func SetChannelInternalPricingIfVersionFor(
 		return err
 	}
 	invalidateChannelPricingCache(identity.ChannelId, identity.ModelName)
+	if strings.TrimSpace(pricing.BillingExpr) != "" {
+		// 表达式变更会改变可执行计费口径，必须单独失效 comparison 缓存。
+		InvalidateCacheDimension(CacheDimExpression)
+	}
 	InvalidatePricingCache()
 	return nil
 }
@@ -2525,6 +2718,11 @@ func UpdateChannelOfficialPricingView(channelId int, modelName string, view Chan
 	modelName = strings.TrimSpace(modelName)
 	if channelId <= 0 || modelName == "" {
 		return errors.New("channel id and model name are required")
+	}
+	// §2.3：官方字段写入必须携带可归类的价格身份，无法归类的金额不得
+	// 借这条路径进入官方价视图。
+	if err := GuardOfficialFieldWrite(view); err != nil {
+		return err
 	}
 	normalized, err := common.Marshal(view)
 	if err != nil {

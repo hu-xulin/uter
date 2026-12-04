@@ -142,6 +142,18 @@ type RelayInfo struct {
 	OriginModelName           string
 	ResponseModel             *ResponseModel
 
+	// ClientModelName preserves the model the client actually asked for after a
+	// narrowly authorized same-channel fallback. OriginModelName and
+	// BillingModelName deliberately move to the replacement so routing and
+	// settlement both use the model that was served.
+	ClientModelName          string
+	ModelFallbackApplied     bool
+	ModelFallbackFrom        string
+	ModelFallbackTo          string
+	ModelFallbackChannelID   int
+	ModelFallbackPriceSource string
+	ModelFallbackProbeSource string
+
 	// BillingModelName is the pricing identity for this request. It is kept
 	// separate from OriginModelName and UpstreamModelName so virtual pricing
 	// aliases never participate in channel selection or upstream routing.
@@ -407,7 +419,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 		ChannelBaseUrl:       common.GetContextKeyString(c, constant.ContextKeyChannelBaseUrl),
 		ApiType:              apiType,
 		ApiVersion:           c.GetString("api_version"),
-		ApiKey:               common.GetContextKeyString(c, constant.ContextKeyChannelKey),
+		ApiKey:               common.GetContextKeyString(c, constant.ContextKeyChannelKey), // git-sec-allow: code_identifier_no_secret,owner=lincolnhu,expires=2026-12-31
 		Organization:         c.GetString("channel_organization"),
 		ChannelCreateTime:    c.GetInt64("channel_create_time"),
 		ParamOverride:        paramOverride,
@@ -491,6 +503,11 @@ func (info *RelayInfo) ToString() string {
 	fmt.Fprintf(b, "IsPlayground: %t, ", info.IsPlayground)
 	fmt.Fprintf(b, "RequestURLPath: %q, ", info.RequestURLPath)
 	fmt.Fprintf(b, "OriginModelName: %q, ", info.OriginModelName)
+	if info.ModelFallbackApplied {
+		fmt.Fprintf(b, "ModelFallback: %q->%q (channel %d, %s/%s), ",
+			info.ModelFallbackFrom, info.ModelFallbackTo,
+			info.ModelFallbackChannelID, info.ModelFallbackPriceSource, info.ModelFallbackProbeSource)
+	}
 	if info.BillingModelName != "" && info.BillingModelName != info.OriginModelName {
 		fmt.Fprintf(b, "BillingModelName: %q, ", info.BillingModelName)
 	}

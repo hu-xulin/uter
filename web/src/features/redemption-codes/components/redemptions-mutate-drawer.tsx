@@ -309,7 +309,7 @@ export function RedemptionsMutateDrawer({
                     control={form.control}
                     name='name'
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem required>
                         <FormLabel>{t('Name')}</FormLabel>
                         <FormControl>
                           <Input {...field} placeholder={t('Enter a name')} />
@@ -326,7 +326,7 @@ export function RedemptionsMutateDrawer({
                     control={form.control}
                     name='quota_dollars'
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem required>
                         <FormLabel>{quotaLabel}</FormLabel>
                         <FormControl>
                           <Input

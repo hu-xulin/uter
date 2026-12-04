@@ -235,6 +235,25 @@ func GetUpstreamMonitorReport(id int) (*UpstreamMonitorReport, error) {
 	return &report, nil
 }
 
+// GetLatestUpstreamMonitorReportForModel returns the newest stored report for
+// one task/model pair. It backs short-TTL result reuse so repeated operator
+// runs do not pay the upstream twice for the same probe.
+func GetLatestUpstreamMonitorReportForModel(taskID int, modelName string) (*UpstreamMonitorReport, error) {
+	if DB == nil || taskID <= 0 || strings.TrimSpace(modelName) == "" {
+		return nil, nil
+	}
+	var report UpstreamMonitorReport
+	err := DB.Where("task_id = ? AND model = ?", taskID, strings.TrimSpace(modelName)).
+		Order("id desc").First(&report).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &report, nil
+}
+
 func ListUpstreamMonitorReports(taskId int, model string, offset, limit int) ([]*UpstreamMonitorReport, int64, error) {
 	if limit <= 0 {
 		limit = 20

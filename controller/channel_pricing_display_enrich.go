@@ -58,7 +58,7 @@ func enrichChannelPricingOfficial(
 		if !ok || len(entry) == 0 {
 			continue
 		}
-		tier, unit, ok := officialTierFromReference(entry)
+		tier, unit, ok, derived := officialTierFromReference(entry)
 		if !ok {
 			continue
 		}
@@ -73,9 +73,15 @@ func enrichChannelPricingOfficial(
 		view.Official.Tiers = []model.ChannelPricingTier{tier}
 		view.Official.Unit = unit
 		view.Official.Source = officialReferenceSource
-		// A reference-filled tier is not a first-hand official list price; keep
-		// PriceKind empty so cross-check logic never treats it as authoritative.
-		view.Official.PriceKind = ""
+		// 倍率换算价（ratio*2）必须带 OFFICIAL_RATIO 身份：派生价、不可作官方
+		// 标价（ClassifyPriceKind → UPSTREAM_QUOTE + OfficialEligible=false）。
+		// 留空会让它以 UNCLASSIFIED 出现在官方区块，违反 H8 单一真源。绝对价
+		// tier 来自参考源而非第一手官网 URL，仍保持空值由来源门控拒绝。
+		if derived {
+			view.Official.PriceKind = "OFFICIAL_RATIO"
+		} else {
+			view.Official.PriceKind = ""
+		}
 		// Keep the shape/price_supported flags in sync with the tier that was
 		// just filled. These flags are derived in channelModelPricingToView
 		// from the row's own normalized payload, which by definition had no
@@ -90,31 +96,34 @@ func enrichChannelPricingOfficial(
 // officialTierFromReference maps one cross-validated reference entry into the
 // display tier shape. It mirrors the plaza's field contract and stays pure so
 // it can be regression-tested without a live preset cache.
-func officialTierFromReference(entry map[string]float64) (model.ChannelPricingTier, string, bool) {
+// 第三个返回值 derived 标记该 tier 是否由倍率换算而来。倍率换算价必须带
+// OFFICIAL_RATIO 身份（派生价、不可作官方标价），绝不能因为没有 PriceKind 就
+// 以 UNCLASSIFIED 出现在官方区块（审计 §3.4 / H8 单一真源）。
+func officialTierFromReference(entry map[string]float64) (model.ChannelPricingTier, string, bool, bool) {
 	if entry == nil {
-		return model.ChannelPricingTier{}, "", false
+		return model.ChannelPricingTier{}, "", false, false
 	}
 	if perSecond, ok := entry["official_price_per_second"]; ok && perSecond > 0 {
 		value := model.MoneyFromFloat(perSecond)
 		return model.ChannelPricingTier{
 			RangeName: "Default", Unit: "per_second", PerUnitUSD: &value,
-		}, "per_second", true
+		}, "per_second", true, false
 	}
 	if modelPrice, ok := entry["model_price"]; ok && modelPrice > 0 {
 		value := model.MoneyFromFloat(modelPrice)
 		return model.ChannelPricingTier{
 			RangeName: "Default", Unit: "per_call", PerUnitUSD: &value,
-		}, "per_call", true
+		}, "per_call", true, false
 	}
 	if perImage, ok := entry["official_price_per_image"]; ok && perImage > 0 {
 		value := model.MoneyFromFloat(perImage)
 		return model.ChannelPricingTier{
 			RangeName: "Default", Unit: "per_image", PerUnitUSD: &value,
-		}, "per_image", true
+		}, "per_image", true, false
 	}
 	ratio, ok := entry["model_ratio"]
 	if !ok || ratio <= 0 {
-		return model.ChannelPricingTier{}, "", false
+		return model.ChannelPricingTier{}, "", false, false
 	}
 	input := model.MoneyFromFloat(ratio * 2)
 	tier := model.ChannelPricingTier{
@@ -132,7 +141,7 @@ func officialTierFromReference(entry map[string]float64) (model.ChannelPricingTi
 		value := model.MoneyFromFloat(input.Float64() * createCache)
 		tier.CreateCachePerMillionUSD = &value
 	}
-	return tier, "per_1m_token", true
+	return tier, "per_1m_token", true, true
 }
 
 // enrichBailianCatalogChannelQuote makes the help.aliyun.com catalog price

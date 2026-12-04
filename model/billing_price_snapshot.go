@@ -41,6 +41,10 @@ const (
 // 调用方必须把它当作「这笔钱已经收口，不得再次改动」，而不是重试。
 var ErrBillingSnapshotSettlementConflict = errors.New("billing price snapshot settlement state does not allow this transition")
 
+// ErrBillingSnapshotNotFound 表示本次查找没有匹配的价格凭证，调用方必须走
+// fail-closed 分支，不得把缺失快照当成零价或重新定价的许可。
+var ErrBillingSnapshotNotFound = errors.New("billing price snapshot not found")
+
 // billingSnapshotSettlementSources 返回目标状态允许的来源状态。
 // 空串代表历史写入或插入时未填写（等价于 pending）；NULL 由 SQL 条件单独覆盖。
 func billingSnapshotSettlementSources(target string) ([]string, bool) {
@@ -68,6 +72,11 @@ type BillingPriceSnapshot struct {
 	RequestId string `gorm:"size:64;uniqueIndex:idx_billing_snapshot_identity,priority:1"`
 	TaskId    string `gorm:"size:64;uniqueIndex:idx_billing_snapshot_identity,priority:2;index:idx_billing_snapshot_task"`
 	ModelName string `gorm:"size:255;uniqueIndex:idx_billing_snapshot_identity,priority:3"`
+	// ModelFallback freezes the auditable same-channel model replacement, if
+	// any. The billing contract must describe the replacement model, so a
+	// later reconciliation can tell whether from/to and price_source changed
+	// between pre-consume and settlement.
+	ModelFallback string `gorm:"type:text"`
 
 	ChannelId       int    `gorm:"index"`
 	UserId          int    `gorm:"index"`
@@ -282,12 +291,38 @@ func UpdateBillingPriceSnapshotSettlement(requestId, taskId, modelName string, p
 		ErrBillingSnapshotSettlementConflict, requestId, taskId, modelName, current.SettleStatus, status)
 }
 
-// GetBillingPriceSnapshot looks up the snapshot for one request or task.
+// GetBillingPriceSnapshot looks up the snapshot for one exact request/task/model
+// identity. It is the settlement/reconciliation lookup: retries carry a fresh
+// request id and must NOT use this key to re-discover the creation-time price.
 func GetBillingPriceSnapshot(requestId, taskId, modelName string) (*BillingPriceSnapshot, error) {
 	var snapshot BillingPriceSnapshot
 	err := DB.Where("request_id = ? AND task_id = ? AND model_name = ?", requestId, taskId, modelName).
 		First(&snapshot).Error
 	if err != nil {
+		return nil, err
+	}
+	return &snapshot, nil
+}
+
+// GetBillingPriceSnapshotForTaskRetry looks up the creation-time price contract
+// for an asynchronous task retry (方案 §9.2/§4.4). A retry gets a NEW request id,
+// so the identity must be keyed on the durable task id plus the billing channel
+// and model — never on the per-attempt request id. The earliest row is the
+// frozen contract written when the task first became durable; later rows from
+// re-priced attempts must not overwrite it.
+//
+// channelId <= 0 removes the channel filter; the caller still re-checks the
+// channel before reusing the price (fail-closed on a channel change).
+func GetBillingPriceSnapshotForTaskRetry(taskId string, channelId int, modelName string) (*BillingPriceSnapshot, error) {
+	if strings.TrimSpace(taskId) == "" || strings.TrimSpace(modelName) == "" {
+		return nil, ErrBillingSnapshotNotFound
+	}
+	query := DB.Where("task_id = ? AND model_name = ?", taskId, modelName)
+	if channelId > 0 {
+		query = query.Where("channel_id = ?", channelId)
+	}
+	var snapshot BillingPriceSnapshot
+	if err := query.Order("id asc").First(&snapshot).Error; err != nil {
 		return nil, err
 	}
 	return &snapshot, nil

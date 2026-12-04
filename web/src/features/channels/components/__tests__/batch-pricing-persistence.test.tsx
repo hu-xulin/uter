@@ -27,6 +27,7 @@ import { ChannelPricingPanel } from '../channel-pricing-panel'
 
 let storedConfig: {
   basis: string
+  base_price_kind: string
   mode: string
   value: string
   scope: string
@@ -39,6 +40,7 @@ let storedConfig: {
   filter_sources: string
   filter_modes: string
   dimensions: string[]
+  dimension_values: Record<string, number>
   tier_rules_text: string
   overwrite_manual: boolean
   min_margin_percent: string
@@ -48,6 +50,7 @@ let storedConfig: {
 
 const savedConfig = {
   basis: 'official',
+  base_price_kind: 'OFFICIAL_PRICE',
   mode: 'multiply',
   value: '0.42',
   scope: 'models',
@@ -59,7 +62,8 @@ const savedConfig = {
   filter_deployments: '',
   filter_sources: '',
   filter_modes: '',
-  dimensions: ['input'],
+  dimensions: ['input', 'output'],
+  dimension_values: { input: 0.7 },
   tier_rules_text: '',
   overwrite_manual: true,
   min_margin_percent: '15',
@@ -149,6 +153,54 @@ test('reopening a channel restores the saved batch-pricing value and scope', asy
   const scopeSelect = screen.getByLabelText('3. Scope')
   expect(scopeSelect).toHaveTextContent('Specific models')
   expect(screen.getByLabelText('Minimum margin')).toHaveValue('15')
+})
+
+test('dimension-specific ratios are edited structurally, persisted and sent to preview', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        dry_run: true,
+        updated: 0,
+        items: [],
+        skipped: [],
+        basis: 'official',
+        mode: 'multiply',
+        value: 0.42,
+      },
+    },
+  })
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: true, data: { id: 7, saved: true } },
+  })
+  const user = userEvent.setup()
+  renderPanel()
+
+  const inputRatio = await screen.findByLabelText('Input ratio')
+  await waitFor(() => expect(inputRatio).toHaveValue(0.7))
+  const outputRatio = screen.getByLabelText('Output ratio')
+  await user.clear(outputRatio)
+  await user.type(outputRatio, '0.45')
+
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/api/channel/7/model_pricing/batch_config',
+      expect.objectContaining({
+        dimension_values: { input: 0.7, output: 0.45 },
+      }),
+      expect.anything()
+    )
+  )
+
+  const preview = screen.getByRole('button', { name: 'Preview' })
+  await waitFor(() => expect(preview).toBeEnabled())
+  await preview.click()
+  expect(post).toHaveBeenCalledWith(
+    '/api/channel/7/model_pricing/batch',
+    expect.objectContaining({
+      dimension_values: { input: 0.7, output: 0.45 },
+    })
+  )
 })
 
 test('editing a control auto-saves the rule without pressing Apply', async () => {
@@ -383,4 +435,54 @@ test('选择渠道价/折扣并输入 0.3 后 Apply，重开时三项均回显�
   await waitFor(() => expect(screen.getByLabelText('Price basis')).toHaveTextContent('Channel price'))
   expect(screen.getByLabelText('Pricing rule')).toHaveTextContent('Discount')
   expect(screen.getByLabelText('Value')).toHaveValue('0.3')
+})
+
+test('切换基准价时同步基准类型并落库，重开时回显', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        dry_run: false,
+        updated: 1,
+        items: [],
+        skipped: [],
+        basis: 'channel',
+        mode: 'multiply',
+        value: 0.42,
+      },
+    },
+  })
+  const user = userEvent.setup({ delay: null })
+  const first = renderPanel(client)
+  await screen.findByLabelText('Base price kind')
+  expect(screen.getByLabelText('Base price kind')).toHaveTextContent(
+    'Official price'
+  )
+
+  // basis 切到渠道价时，基准类型必须同步为上游报价，而不是继续声明官方价。
+  await user.click(screen.getByLabelText('Price basis'))
+  await user.click(await screen.findByRole('option', { name: 'Channel price' }))
+  await waitFor(() => expect(storedConfig.basis).toBe('channel'))
+  await waitFor(() => expect(storedConfig.base_price_kind).toBe('UPSTREAM_QUOTE'))
+  expect(screen.getByLabelText('Base price kind')).toHaveTextContent(
+    'Upstream quote'
+  )
+
+  // 运营可显式改成采购成本；该声明必须被保存并在重开后回显。
+  await user.click(screen.getByLabelText('Base price kind'))
+  await user.click(await screen.findByRole('option', { name: 'Purchase cost' }))
+  await waitFor(() =>
+    expect(storedConfig.base_price_kind).toBe('PURCHASE_COST')
+  )
+
+  first.unmount()
+  renderPanel(client)
+  await waitFor(() =>
+    expect(screen.getByLabelText('Base price kind')).toHaveTextContent(
+      'Purchase cost'
+    )
+  )
 })

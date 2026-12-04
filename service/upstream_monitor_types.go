@@ -73,6 +73,12 @@ type UpstreamProbeConfig struct {
 	Protocol      string
 	Depth         string
 	Timeout       time.Duration
+	// PreferNativeAnthropic opts a direct probe into Anthropic /v1/messages
+	// even when the task's stored protocol is OpenAI-compatible. Production
+	// enables it only for known Claude-compatible hosts; tests and explicit
+	// callers may set it to exercise the native path against a local server.
+	// It never affects the through-Uter billing leg.
+	PreferNativeAnthropic bool
 	// UterBaseURL / UterToken enable the "through Uter" leg of billing
 	// reconciliation. Both empty means static-only reconciliation.
 	UterBaseURL string
@@ -173,44 +179,84 @@ type BillingVerificationChain struct {
 }
 
 type BillingReconciliation struct {
-	Mode             string `json:"mode"` // static | full_chain
-	Status           string `json:"status"`
-	UpstreamPrompt   int    `json:"upstream_prompt_tokens"`
-	UpstreamComplete int    `json:"upstream_completion_tokens"`
+	Mode   string `json:"mode"` // static | full_chain
+	Status string `json:"status"`
+	// Derivation records how the theoretical charge was obtained. Only
+	// INDEPENDENT may support a matched verdict; SHARED_ENGINE is never emitted
+	// by the monitor, and UNVERIFIED/NOT_APPLICABLE must never be read as an
+	// independent charge check.
+	Derivation string `json:"derivation,omitempty"`
+	// UpstreamRequestID is copied from the direct-probe response headers so a
+	// supplier bill row can be paired by request id instead of by row order.
+	UpstreamRequestID string `json:"upstream_request_id,omitempty"`
+	UpstreamPrompt    int    `json:"upstream_prompt_tokens"`
+	UpstreamComplete  int    `json:"upstream_completion_tokens"`
 	// UterPrompt/UterComplete are the tokens of the SAME request whose
 	// settlement produced UterActualQuota. TheoreticalQuota must be recomputed
 	// from these tokens and the frozen snapshot, never from the upstream probe.
-	UterPrompt       int     `json:"uter_prompt_tokens"`
-	UterComplete     int     `json:"uter_completion_tokens"`
-	TheoreticalQuota int     `json:"theoretical_quota"`
-	UterActualQuota  int     `json:"uter_actual_quota"`
-	UterRequestID    string  `json:"uter_request_id"`
-	PricingVersion   string  `json:"pricing_version,omitempty"`
-	QuotaDelta       int     `json:"quota_delta"`
-	Match            bool    `json:"match"`
-	Notes            string  `json:"notes"`
-	InflationRatio   float64 `json:"inflation_ratio"`
+	UterPrompt       int    `json:"uter_prompt_tokens"`
+	UterComplete     int    `json:"uter_completion_tokens"`
+	TheoreticalQuota int    `json:"theoretical_quota"`
+	UterActualQuota  int    `json:"uter_actual_quota"`
+	UterRequestID    string `json:"uter_request_id"`
+	PricingVersion   string `json:"pricing_version,omitempty"`
+	// ModelFallback is copied from the frozen voucher when a same-channel
+	// model replacement occurred. It keeps from/to, billing model and source
+	// on the reconciliation result instead of relying on request logs alone.
+	ModelFallback  string  `json:"model_fallback,omitempty"`
+	QuotaDelta     int     `json:"quota_delta"`
+	Match          bool    `json:"match"`
+	Notes          string  `json:"notes"`
+	InflationRatio float64 `json:"inflation_ratio"`
+	// ActualCostUSD is the sum of this request's frozen purchase-cost rows.
+	// It is the only USD figure allowed to drive a cost ceiling: the OpenAI
+	// prompt_tokens reported by an upstream folds cache dimensions into one
+	// number, so prompt_tokens × input price can overstate spend by ~27x.
+	ActualCostUSD float64 `json:"actual_cost_usd,omitempty"`
+	// CostVerified is true only when real cost rows were read for this request.
+	CostVerified bool `json:"cost_verified,omitempty"`
+	// CacheReadTokens/CacheCreationTokens are the cache dimensions recorded on
+	// the frozen voucher, distinct from the base prompt token count.
+	CacheReadTokens     int `json:"cache_read_tokens,omitempty"`
+	CacheCreationTokens int `json:"cache_creation_tokens,omitempty"`
 	// Verification is the explicit four-level evidence chain. It is always
 	// emitted so an old client cannot interpret a missing block as success.
 	Verification BillingVerificationChain `json:"verification"`
 }
 
 type UpstreamMetrics struct {
-	HTTPStatus                int     `json:"http_status"`
-	ModelsEndpointOK          bool    `json:"models_endpoint_ok"`
-	ModelAdvertised           bool    `json:"model_advertised"`
-	StreamSupported           bool    `json:"stream_supported"`
-	TTFTMs                    int64   `json:"ttft_ms"`
-	TPOTMs                    float64 `json:"tpot_ms"`
-	TPS                       float64 `json:"tps"`
-	DurationMs                int64   `json:"duration_ms"`
-	ReportedPromptTokens      int     `json:"reported_prompt_tokens"`
-	ReportedCompletionTokens  int     `json:"reported_completion_tokens"`
-	EstimatedCompletionTokens int     `json:"estimated_completion_tokens"`
-	TokenInflationRatio       float64 `json:"token_inflation_ratio"`
-	FinishReason              string  `json:"finish_reason"`
-	InjectionResisted         bool    `json:"injection_resisted"`
-	Consistent                bool    `json:"consistent"`
+	HTTPStatus               int     `json:"http_status"`
+	UpstreamRequestID        string  `json:"upstream_request_id,omitempty"`
+	ModelsEndpointOK         bool    `json:"models_endpoint_ok"`
+	ModelAdvertised          bool    `json:"model_advertised"`
+	StreamSupported          bool    `json:"stream_supported"`
+	TTFTMs                   int64   `json:"ttft_ms"`
+	TPOTMs                   float64 `json:"tpot_ms"`
+	TPS                      float64 `json:"tps"`
+	DurationMs               int64   `json:"duration_ms"`
+	ReportedPromptTokens     int     `json:"reported_prompt_tokens"`
+	ReportedCompletionTokens int     `json:"reported_completion_tokens"`
+	// CacheReadTokens/CacheCreationTokens come from the frozen settlement
+	// voucher. OpenAI-compatible prompt_tokens includes them, so reporting the
+	// base count alone would make a short probe look like a 10064-token prompt.
+	CacheReadTokens     int `json:"cache_read_tokens"`
+	CacheCreationTokens int `json:"cache_creation_tokens"`
+	// UpstreamCacheReadTokens/UpstreamCacheCreationTokens come from a native
+	// Anthropic direct-probe response, when one was available. They are kept
+	// separate from the settlement-voucher dimensions above: the former are
+	// upstream telemetry, the latter are this request's actual charge basis.
+	UpstreamCacheReadTokens     int     `json:"upstream_cache_read_tokens"`
+	UpstreamCacheCreationTokens int     `json:"upstream_cache_creation_tokens"`
+	EstimatedCompletionTokens   int     `json:"estimated_completion_tokens"`
+	TokenInflationRatio         float64 `json:"token_inflation_ratio"`
+	// UsageAnomaly records a single call whose actual reported usage priced
+	// above the modality ceiling. Later optional probes are skipped to stop
+	// spending; charge reconciliation is never skipped because it is the core
+	// evidence this monitor exists to produce.
+	UsageAnomaly      bool   `json:"usage_anomaly"`
+	FinishReason      string `json:"finish_reason"`
+	InjectionResisted bool   `json:"injection_resisted"`
+	Consistent        bool   `json:"consistent"`
 	// SSEEnded records whether the stream terminated with a data: [DONE] frame.
 	SSEEnded bool `json:"sse_ended"`
 	// LongContextOK records whether an 8k-ish prompt completed successfully.
@@ -222,17 +268,40 @@ type UpstreamMetrics struct {
 	RateLimitObserved bool `json:"rate_limit_observed"`
 }
 
+// UpstreamMonitorPriceEvidence 是本次监测所用价格契约的观测结果。
+//
+// 逐维 verdict 需要知道「这个模型的价格到底处于什么状态」，否则非计费维度
+// 只能硬编码 UNVERIFIED，STALE / NEEDS_REVIEW 两条运行路径永远不可达
+// （方案 §12.4 要求六态真实可达）。本结构只搬运渠道价格行上的既有事实，
+// 缺失一律保持 Observed=false，绝不在这里编造状态。
+type UpstreamMonitorPriceEvidence struct {
+	// Observed 表示是否真的读到了该模型的价格行。false 时所有下游判定
+	// 必须保持 UNVERIFIED，不得按「没读到 = 正常」放行。
+	Observed           bool   `json:"observed"`
+	ModelKey           string `json:"model_key,omitempty"`
+	VerificationStatus string `json:"verification_status,omitempty"`
+	FreshnessState     string `json:"freshness_state,omitempty"`
+	PricingVersion     string `json:"pricing_version,omitempty"`
+	PricingStatus      string `json:"pricing_status,omitempty"`
+	Source             string `json:"source,omitempty"`
+}
+
 type UpstreamMonitorResult struct {
-	Score      int                   `json:"score"`
-	Verdict    string                `json:"verdict"`
-	Dimensions []UpstreamDimension   `json:"dimensions"`
-	Metrics    UpstreamMetrics       `json:"metrics"`
-	Probes     []UpstreamProbeResult `json:"probes"`
-	HardGates  []string              `json:"hard_gates"`
-	Error      string                `json:"error"`
-	FinishedAt time.Time             `json:"finished_at"`
-	Billing    BillingReconciliation `json:"billing"`
-	AsyncTask  *AsyncTaskProbeResult `json:"async_task,omitempty"`
+	Score      int                 `json:"score"`
+	Verdict    string              `json:"verdict"`
+	Dimensions []UpstreamDimension `json:"dimensions"`
+	// DimensionVerdicts 是逐维六态结论。它与分数并列输出，禁止用一个模型级
+	// PASS 掩盖某个维度的 UNVERIFIED / MISMATCH / BLOCKED。
+	DimensionVerdicts []DimensionVerdictDetail `json:"dimension_verdicts"`
+	// PriceEvidence 是该模型的价格状态来源，供逐维判定与价格版本填充。
+	PriceEvidence UpstreamMonitorPriceEvidence `json:"price_evidence"`
+	Metrics       UpstreamMetrics              `json:"metrics"`
+	Probes        []UpstreamProbeResult        `json:"probes"`
+	HardGates     []string                     `json:"hard_gates"`
+	Error         string                       `json:"error"`
+	FinishedAt    time.Time                    `json:"finished_at"`
+	Billing       BillingReconciliation        `json:"billing"`
+	AsyncTask     *AsyncTaskProbeResult        `json:"async_task,omitempty"`
 }
 
 // AsyncTaskProbeResult is the result of the task submit → poll → artifact
@@ -264,15 +333,24 @@ type UpstreamMonitorRunSummary struct {
 }
 
 type upstreamChatResponse struct {
-	Content          string
-	Reasoning        string
-	FinishReason     string
+	Content      string
+	Reasoning    string
+	FinishReason string
+	// RequestID comes from the direct upstream response headers. It is kept
+	// separate from BillingReconciliation.UterRequestID: the former identifies
+	// the supplier bill row, the latter identifies Uter's settled request.
+	RequestID        string
 	PromptTokens     int
 	CompletionTokens int
 	TotalTokens      int
-	TTFT             time.Duration
-	Duration         time.Duration
-	Chunks           int
-	HTTPStatus       int
-	SSEEnded         bool
+	// CacheReadTokens/CacheCreationTokens are populated only by an Anthropic
+	// native response; OpenAI-compatible prompt_tokens already folds them into
+	// PromptTokens and cannot be split after the fact.
+	CacheReadTokens     int
+	CacheCreationTokens int
+	TTFT                time.Duration
+	Duration            time.Duration
+	Chunks              int
+	HTTPStatus          int
+	SSEEnded            bool
 }

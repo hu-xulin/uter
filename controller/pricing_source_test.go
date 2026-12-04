@@ -1,6 +1,9 @@
 package controller
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"testing"
 	"time"
 
@@ -9,26 +12,75 @@ import (
 	"github.com/uter-ai/uter/model"
 )
 
-// seedPresetRatioCache installs a deterministic preset cache entry, preserving
-// any entries seeded by earlier calls so several presets can coexist. The
-// returned function restores the previous cache state.
-func seedPresetRatioCache(t *testing.T, presetID int, data map[string]map[string]float64) {
+// setPresetRatioCacheEntry is the single test fixture path for swapping the
+// process-wide preset cache. A preset swap changes the input of the derived
+// officialPricesCache without touching its 8-dimension invalidation snapshot,
+// so the derived cache must be reset both when the fixture is installed and
+// when it is removed. Otherwise tests are order-dependent: run 2 reads the
+// reference price cached by run 1.
+//
+// A nil entry deletes the preset, which is needed by the cold-cache tests.
+func setPresetRatioCacheEntry(t *testing.T, presetID int, entry *presetRatioCacheEntry) {
 	t.Helper()
 	presetRatioCacheMu.Lock()
-	previous := presetRatioCache
-	restored := make(map[int]*presetRatioCacheEntry, len(presetRatioCache)+1)
-	for id, entry := range presetRatioCache {
-		restored[id] = entry
+	previous := make(map[int]*presetRatioCacheEntry, len(presetRatioCache))
+	for id, cached := range presetRatioCache {
+		previous[id] = cached
 	}
-	restored[presetID] = &presetRatioCacheEntry{data: data, fetchedAt: time.Now()}
-	presetRatioCache = restored
+	if entry == nil {
+		delete(presetRatioCache, presetID)
+	} else {
+		presetRatioCache[presetID] = entry
+	}
 	presetRatioCacheMu.Unlock()
-	// The request-path reference-price cache must not outlive a preset swap.
 	resetOfficialPricesCache()
 	t.Cleanup(func() {
 		presetRatioCacheMu.Lock()
 		presetRatioCache = previous
 		presetRatioCacheMu.Unlock()
+		resetOfficialPricesCache()
+	})
+}
+
+// seedPresetRatioCache installs a deterministic, fresh preset cache entry while
+// preserving entries seeded by earlier calls so several presets can coexist.
+func seedPresetRatioCache(t *testing.T, presetID int, data map[string]map[string]float64) {
+	t.Helper()
+	setPresetRatioCacheEntry(t, presetID, &presetRatioCacheEntry{
+		data:      data,
+		fetchedAt: time.Now(),
+	})
+}
+
+// setOfficialReferenceProvidersForTest 把三类外部官方参考源替换为确定性数据。
+// 未显式提供的来源一律置空，避免后台刷新把真实官方价带进测试；setup 与 cleanup
+// 都重置派生缓存，保证重复运行与全包顺序下结果一致。
+func setOfficialReferenceProvidersForTest(
+	t *testing.T,
+	vendor, aggregated, channel map[string]map[string]float64,
+) {
+	t.Helper()
+	if vendor == nil {
+		vendor = map[string]map[string]float64{}
+	}
+	if aggregated == nil {
+		aggregated = map[string]map[string]float64{}
+	}
+	if channel == nil {
+		channel = map[string]map[string]float64{}
+	}
+	previousVendor := vendorOfficialReferenceProvider
+	previousAggregated := aggregatedOfficialReferenceProvider
+	previousChannel := uterRouteOfficialReferenceProvider
+	vendorOfficialReferenceProvider = func() map[string]map[string]float64 { return vendor }
+	aggregatedOfficialReferenceProvider = func() map[string]map[string]float64 { return aggregated }
+	uterRouteOfficialReferenceProvider = func() map[string]map[string]float64 { return channel }
+	resetOfficialPricesCache()
+	t.Cleanup(func() {
+		vendorOfficialReferenceProvider = previousVendor
+		aggregatedOfficialReferenceProvider = previousAggregated
+		uterRouteOfficialReferenceProvider = previousChannel
+		resetOfficialPricesCache()
 	})
 }
 
@@ -386,6 +438,63 @@ func TestOverlayChannelOfficialPricesNeverBuildsOfficialPrice(t *testing.T) {
 	require.Empty(t, merged, "a channel quote must never become the global official price")
 }
 
+// 阿里自有模型的第一手帮助中心快照被目录漏掉时，必须按统一显示契约补齐
+// 全局官方价；第三方模型的同一页面价格与普通渠道报价都不得进入 official_prices。
+func TestOverlayChannelOfficialPricesPublishesVerifiedFirstHandSnapshot(t *testing.T) {
+	merged := overlayChannelOfficialPrices([]model.Pricing{
+		{
+			ModelName:                 "glm-5.3-prime",
+			ChannelPriceName:          "优特-百炼",
+			ChannelOfficialVerified:   true,
+			ChannelOfficialSource:     "https://help.aliyun.com/zh/model-studio/model-pricing",
+			ChannelOfficialUnit:       "per_1m_tokens",
+			ChannelOfficialModelRatio: 1.199400299850075,
+			ChannelOfficialCompletionRatio: 8.395802098950524 /
+				2.39880059970015,
+			ChannelOfficialCacheRatio: 0.1,
+		},
+		{
+			ModelName:                 "wan2.2-s2v-detect",
+			ChannelPriceName:          "优特-百炼",
+			ChannelOfficialVerified:   true,
+			ChannelOfficialSource:     "https://help.aliyun.com/zh/model-studio/model-pricing",
+			ChannelOfficialUnit:       "per_image",
+			ChannelOfficialModelPrice: 0.0005997001499250375,
+		},
+		{
+			ModelName:                 "channel-only",
+			ChannelPriceName:          "优特渠道",
+			ChannelOfficialModelRatio: 9,
+		},
+	}, nil)
+
+	require.NotContains(t, merged, "glm-5.3-prime",
+		"第三方模型的百炼帮助中心价不得进入全局官方价")
+	require.InDelta(t, 0.0005997001499250375, merged["wan2.2-s2v-detect"]["model_price"], 1e-12)
+	require.InDelta(t, 0.0005997001499250375, merged["wan2.2-s2v-detect"]["official_price_per_image"], 1e-12)
+	require.NotContains(t, merged, "channel-only", "unverified channel quote must stay out of official_prices")
+}
+
+// 已有更高优先级官方价时，第一手渠道快照只能补缺失维度，不能覆盖基准。
+func TestOverlayChannelOfficialPricesDoesNotOverwriteResolvedOfficialBasis(t *testing.T) {
+	imageOut := 20.0
+	merged := overlayChannelOfficialPrices([]model.Pricing{{
+		ModelName:                       "covered-model",
+		ChannelPriceName:                "优特-百炼",
+		ChannelOfficialVerified:         true,
+		ChannelOfficialUnit:             "per_1m_tokens",
+		ChannelOfficialModelRatio:       1.5,
+		ChannelOfficialImageOutputRatio: &imageOut,
+	}}, map[string]map[string]float64{
+		"covered-model": {"model_ratio": 1.5, "completion_ratio": 6},
+	})
+	require.Equal(t, map[string]float64{
+		"model_ratio":        1.5,
+		"completion_ratio":   6,
+		"image_output_ratio": 20,
+	}, merged["covered-model"])
+}
+
 // TestOverlayChannelOfficialPricesFillsVisualDimensions locks two invariants
 // for visual dimensions the preset catalogues never carry:
 //   - a model whose only official source is the channel gets the whole basis,
@@ -536,4 +645,36 @@ func TestOverlaySyncedOfficialRatiosFillsAudio(t *testing.T) {
 	assert.Len(t, originalNeon, 3)
 	assert.NotContains(t, originalNeon, "audio_ratio")
 	assert.Len(t, originalAudio, 2)
+}
+
+// TestPresetCacheFixtureMutationsAreIsolated locks the A1 regression at the
+// source: every test that swaps the process-wide preset cache must go through
+// setPresetRatioCacheEntry, which invalidates the derived officialPricesCache
+// on both install and cleanup. The one intentional exception directly mutates
+// the preset to prove single-dimension cache invalidation; that test already
+// registers resetOfficialPricesCache in setup and cleanup.
+func TestPresetCacheFixtureMutationsAreIsolated(t *testing.T) {
+	files, err := filepath.Glob("*_test.go")
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+
+	allowed := map[string]bool{
+		"pricing_source_test.go":                   true,
+		"official_prices_cache_invalidate_test.go": true,
+	}
+	mutation := regexp.MustCompile(`presetRatioCache\s*(\[[^\]]+\])?\s*=[^=]`)
+	for _, file := range files {
+		if allowed[filepath.Base(file)] {
+			continue
+		}
+		content, readErr := os.ReadFile(file)
+		require.NoError(t, readErr)
+		require.False(t, mutation.Match(content),
+			"%s must swap preset fixtures through setPresetRatioCacheEntry", file)
+	}
+
+	helper, err := os.ReadFile("pricing_source_test.go")
+	require.NoError(t, err)
+	require.Contains(t, string(helper), "resetOfficialPricesCache()",
+		"the shared preset fixture helper must invalidate the derived official price cache")
 }

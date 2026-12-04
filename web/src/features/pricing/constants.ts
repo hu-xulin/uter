@@ -55,11 +55,40 @@ export const FILTER_ALL = 'all'
  */
 export const DEFAULT_CHANNEL_FILTER = 'Claude-Basic'
 
-/** Quota type options */
+/**
+ * 定价类型筛选项（方案 B，2026-12-03 用户决策）。
+ *
+ * 筛选值直接复用 BillingMeteringKind 的字面量，使「侧栏选项 / 计数 / 列表过滤」
+ * 与卡片徽标共用同一套计量口径判定，杜绝旧「任务计费」桶与徽标不一致。
+ *
+ * 按视频/音频按秒合并为单一「按秒收费」（2026-12-03 用户决策）：
+ *   - 侧栏只展示 `second` 一个选项，计数/过滤都是 videoSecond+audioSecond 并集；
+ *   - `videoSecond` / `audioSecond` 字面量保留兼容旧 URL，侧栏不再单独展示。
+ *
+ * 分时收费单独成类（2026-12-03 用户决策）：
+ *   - `time-tiered` 命中 isTimePricing 的模型，与按量/按次/按张/按秒互斥；
+ *   - 分时模型的计量口径恒为 token，故 token 分类需排除分时模型，避免
+ *     一个模型同时计入「按量收费」与「分时收费」两栏、而徽标只显示一个。
+ *
+ * 其他旧 URL 值仍保留兼容：
+ *   - `token` / `request` 字面量与计量口径同名，语义自动对齐；
+ *   - `task` 是历史聚合桶，仅作兼容接收，过滤时展开为 image/videoSecond/
+ *     audioSecond 三者并集，侧栏不再把它作为可选项展示。
+ */
 export const QUOTA_TYPES = {
   ALL: 'all',
   TOKEN: 'token',
   REQUEST: 'request',
+  IMAGE: 'image',
+  /** 按秒收费（视频+音频合并），侧栏唯一按秒选项。 */
+  SECOND: 'second',
+  /** 分时收费（峰谷时段分档），与计量口径分类互斥。 */
+  TIME_TIERED: 'time-tiered',
+  /** 旧 URL 兼容值，侧栏不再单独展示。 */
+  VIDEO_SECOND: 'videoSecond',
+  /** 旧 URL 兼容值，侧栏不再单独展示。 */
+  AUDIO_SECOND: 'audioSecond',
+  /** 历史聚合筛选值，仅兼容旧 URL，不在侧栏展示。 */
   TASK: 'task',
 } as const
 
@@ -70,14 +99,32 @@ export function getQuotaTypeLabels(
   t: TFunction
 ): Record<QuotaTypeOption, string> {
   return {
-    // 命名与「端点类型」分区的「所有类型」对齐：这一分区的选项是**计费类型**
-    // （按量 / 按次 / 任务），不是模型，所以「所有…」不能叫「所有模型」。
+    // 命名与「端点类型」分区的「所有类型」对齐：这一分区的选项是**计费方式**
+    // （按量 / 按次 / 按张 / 按秒 / 分时），不是模型，所以「所有…」不能叫「所有模型」。
     [QUOTA_TYPES.ALL]: t('All Types'),
-    [QUOTA_TYPES.TOKEN]: t('Token-based'),
-    [QUOTA_TYPES.REQUEST]: t('Per Request'),
+    [QUOTA_TYPES.TOKEN]: t('Token metering'),
+    [QUOTA_TYPES.REQUEST]: t('Request metering'),
+    [QUOTA_TYPES.IMAGE]: t('Image metering'),
+    [QUOTA_TYPES.SECOND]: t('Second metering'),
+    [QUOTA_TYPES.TIME_TIERED]: t('Time-tiered'),
+    [QUOTA_TYPES.VIDEO_SECOND]: t('Second metering (video)'),
+    [QUOTA_TYPES.AUDIO_SECOND]: t('Second metering (audio)'),
     [QUOTA_TYPES.TASK]: t('Task billing'),
   }
 }
+
+/**
+ * 侧栏展示的定价类型选项顺序（2026-12-03 用户指定）：
+ * 按量收费 → 分时收费 → 按次收费 → 按张收费 → 按秒收费。
+ * 按秒视频/音频合并为单一 SECOND；旧聚合桶 `task` 与旧按秒字面量不在其中。
+ */
+export const QUOTA_TYPE_FILTER_VALUES = [
+  QUOTA_TYPES.TOKEN,
+  QUOTA_TYPES.TIME_TIERED,
+  QUOTA_TYPES.REQUEST,
+  QUOTA_TYPES.IMAGE,
+  QUOTA_TYPES.SECOND,
+] as const
 
 /** Endpoint type options */
 export const ENDPOINT_TYPES = {

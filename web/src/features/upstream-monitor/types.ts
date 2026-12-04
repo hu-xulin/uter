@@ -77,6 +77,8 @@ export type BillingReconciliation = {
   mode: 'static' | 'full_chain'
   /** unverified | matched | mismatched — only matched is a validated charge check. */
   status: 'unverified' | 'matched' | 'mismatched'
+  /** INDEPENDENT | UNVERIFIED | NOT_APPLICABLE | SHARED_ENGINE（后端永不应输出后者） */
+  derivation?: string
   upstream_prompt_tokens: number
   upstream_completion_tokens: number
   /** Tokens of the same Uter request whose settlement produced the deduction. */
@@ -86,6 +88,8 @@ export type BillingReconciliation = {
   uter_actual_quota: number
   uter_request_id: string
   pricing_version?: string
+  /** 冻结凭证中的同渠道模型替换证据（JSON 字符串），仅授权渠道会出现。 */
+  model_fallback?: string
   quota_delta: number
   match: boolean
   notes: string
@@ -108,6 +112,30 @@ export type UpstreamProbe = {
   passed: boolean
   skipped: boolean
   detail: string
+}
+
+export type DimensionVerdict =
+  | 'PASS'
+  | 'MISMATCH'
+  | 'BLOCKED'
+  | 'UNVERIFIED'
+  | 'STALE'
+  | 'NEEDS_REVIEW'
+
+export type DimensionVerdictDetail = {
+  dimension: string
+  verdict: DimensionVerdict
+  expected?: string
+  actual?: string
+  expected_charge?: string
+  actual_charge?: string
+  difference_usd?: string
+  difference_ratio?: string
+  source?: string
+  bill_record?: string
+  request_id?: string
+  price_version?: string
+  reason?: string
 }
 
 export type UpstreamMetrics = {
@@ -140,6 +168,7 @@ export type UpstreamMonitorReport = {
   score: number
   verdict: UpstreamVerdict
   dimensions: UpstreamDimension[]
+  dimension_verdicts?: DimensionVerdictDetail[]
   metrics: UpstreamMetrics
   probes: UpstreamProbe[]
   billing?: BillingReconciliation
@@ -152,6 +181,7 @@ export type UpstreamMonitorRunResult = {
   score: number
   verdict: UpstreamVerdict
   dimensions: UpstreamDimension[]
+  dimension_verdicts?: DimensionVerdictDetail[]
   metrics: UpstreamMetrics
   probes: UpstreamProbe[]
   billing?: BillingReconciliation

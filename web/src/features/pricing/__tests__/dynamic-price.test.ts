@@ -447,7 +447,8 @@ describe('task dynamic pricing', () => {
           },
         })
       ),
-      'Task billing'
+      // 方案 B：token 计量字段即使带 schema 也按量收费，不属任务计费。
+      'Token-based'
     )
     assert.equal(
       getBillingModeLabelKey(
@@ -465,7 +466,9 @@ describe('task dynamic pricing', () => {
       getBillingModeLabelKey(
         pricingModel({
           billing_mode: 'tiered_expr',
-          billing_expr: 'tier("base", p * 2 + c * 8)',
+          // 方案 B：仅峰谷时段表达式映射到旧 Dynamic Pricing 徽标键。
+          billing_expr:
+            'hour("Asia/Shanghai") >= 9 && hour("Asia/Shanghai") < 18 ? tier("peak", p * 3 + c * 8) : tier("off", p * 1.5 + c * 4)',
         })
       ),
       'Dynamic Pricing'

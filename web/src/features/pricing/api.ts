@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { api } from '@/lib/api'
 
-import type { PricingData } from './types'
+import type { PricingComparisonResult, PricingData } from './types'
 
 // ----------------------------------------------------------------------------
 // Pricing APIs
@@ -28,6 +28,49 @@ import type { PricingData } from './types'
 export async function getPricing(): Promise<PricingData> {
   const res = await api.get('/api/pricing')
   return res.data
+}
+
+export type GetPricingComparisonParams = {
+  model: string
+  channelId?: number
+  group?: string
+  dimension?: string
+  at?: Date
+}
+
+/** 后端唯一比较结果；影子阶段前端仍用本地算法渲染，只消费此结果做比对。 */
+export async function getPricingComparison(
+  params: GetPricingComparisonParams
+): Promise<PricingComparisonResult> {
+  const query = new URLSearchParams({ model: params.model })
+  if (params.channelId && params.channelId > 0) {
+    query.set('channel_id', String(params.channelId))
+  }
+  if (params.group) query.set('group', params.group)
+  if (params.dimension) query.set('dimension', params.dimension)
+  if (params.at) query.set('at', params.at.toISOString())
+  const res = await api.get(`/api/pricing/comparison?${query.toString()}`)
+  return res.data?.data
+}
+
+export type PricingComparisonShadowReport = {
+  model: string
+  channel_id?: number
+  group: string
+  verdict: 'match' | 'mismatch' | 'skipped'
+  // 方案 §8.1：比例按十进制字符串序列化，避免 JSON number 的浮点近似。
+  local_ratio: string | null
+  backend_ratio: string | null
+  reason: string
+  observed_at: number
+}
+
+/** 阶段一影子比对结论上报：只记录差异供阶段二判据使用，不改变展示结果。 */
+export async function reportPricingComparisonShadow(
+  report: PricingComparisonShadowReport
+): Promise<boolean> {
+  const res = await api.post('/api/pricing/comparison/shadow', report)
+  return res.data?.success === true
 }
 
 // Full locale copies are deliberately split out of the first response: the

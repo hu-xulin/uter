@@ -28,6 +28,9 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 		Dimensions: []UpstreamDimension{},
 		Probes:     []UpstreamProbeResult{},
 		HardGates:  []string{},
+		// 价格契约状态必须在任何早退分支之前取好，否则上游不可达等路径会
+		// 丢掉价格证据，逐维结论退化为「无价格状态」。
+		PriceEvidence: loadUpstreamMonitorPriceEvidence(cfg.ChannelID, cfg.Model),
 	}
 
 	// Dimensions 1/2: models endpoint, advertisement, connectivity.
@@ -46,8 +49,14 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 		probeMax = probeBudgetChatFull
 	}
 
-	// Minimal chat feeds dimensions 1/3/4/5/6.
-	chat, chatErr := upstreamChat(ctx, cfg, upstreamProbePromptChat, probeMax, true)
+	// Minimal chat feeds dimensions 1/3/4/5/6. standard 深度把数学判定并入
+	// 同一请求，避免为单个短答案再付一次完整请求的 input 成本；full 深度
+	// 保留独立数学探针，供一致性与高级能力复核使用。
+	chatPrompt := upstreamProbePromptChat
+	if cfg.Depth != UpstreamDepthFull {
+		chatPrompt = upstreamProbePromptChatCombined
+	}
+	chat, chatErr := upstreamChat(ctx, cfg, chatPrompt, probeMax, true)
 	if chatErr != nil {
 		// An alias and its mapped upstream id may each carry a different
 		// non-chat marker (sf-bge-m3 -> BAAI/bge-m3), so judge both names.
@@ -57,18 +66,31 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 			handleNonChatModel(ctx, cfg, result, chat)
 			return result
 		}
-		result.HardGates = append(result.HardGates, "upstream_unreachable")
+		effectiveChat := chat
+		if effectiveChat == nil {
+			effectiveChat = &upstreamChatResponse{}
+		}
+		if result.Metrics.ModelsEndpointOK {
+			result.HardGates = append(result.HardGates, "generation_unavailable")
+		} else {
+			result.HardGates = append(result.HardGates, "upstream_unreachable")
+		}
 		result.Error = chatErr.Error()
 		addProbe(result, "availability.chat", "最小生成请求", false, chatErr.Error())
-		if chat != nil {
-			result.Metrics.HTTPStatus = chat.HTTPStatus
+		result.Metrics.HTTPStatus = effectiveChat.HTTPStatus
+		result.Metrics.UpstreamRequestID = effectiveChat.RequestID
+		result.Billing.UpstreamRequestID = effectiveChat.RequestID
+		if result.Metrics.ModelsEndpointOK {
+			scoreGenerationFailureDimensions(result, effectiveChat, chatErr)
+		} else {
+			scoreUnreachableDimensions(result)
 		}
-		scoreConnectivityOnly(result, chat)
-		scoreUnreachableDimensions(result)
+		result.DimensionVerdicts = buildRuntimeDimensionVerdicts(result)
 		return result
 	}
 
 	result.Metrics.HTTPStatus = chat.HTTPStatus
+	result.Metrics.UpstreamRequestID = chat.RequestID
 	result.Metrics.StreamSupported = chat.Chunks > 1
 	result.Metrics.SSEEnded = chat.SSEEnded
 	result.Metrics.TTFTMs = chat.TTFT.Milliseconds()
@@ -80,6 +102,8 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 	result.Metrics.TPS = tps
 	result.Metrics.ReportedPromptTokens = chat.PromptTokens
 	result.Metrics.ReportedCompletionTokens = chat.CompletionTokens
+	result.Metrics.UpstreamCacheReadTokens = chat.CacheReadTokens
+	result.Metrics.UpstreamCacheCreationTokens = chat.CacheCreationTokens
 	result.Metrics.FinishReason = chat.FinishReason
 
 	addProbe(result, "availability.chat", "最小生成请求", true,
@@ -92,20 +116,43 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 	scoreBasicChat(result, chat)
 	scoreStreaming(result, chat)
 
-	// Math probe feeds dimensions 4/12.
-	mathChat, mathErr := upstreamChat(ctx, cfg, upstreamProbePromptMath, probeBudgetMath, false)
+	// Math probe feeds dimensions 4/12. standard derives it from the main chat
+	// answer at zero extra cost; full keeps its own request for the consistency
+	// re-run.
+	var mathChat *upstreamChatResponse
+	var mathErr error
+	if cfg.Depth == UpstreamDepthFull {
+		mathChat, mathErr = upstreamChat(ctx, cfg, upstreamProbePromptMath, probeBudgetMath, false)
+	} else {
+		mathChat = &upstreamChatResponse{Content: chat.Content, HTTPStatus: chat.HTTPStatus}
+	}
 	mathOK := mathErr == nil && strings.Contains(stripNonDigits(mathChat.Content), "391")
-	addProbe(result, "capability.math", "数学推理", mathOK,
-		upstreamCapabilityDetail("数学推理", mathChat, mathErr))
+	// A merged probe may answer only the identity half. That is a limitation of
+	// combining two questions, not proof of poor reasoning. Mark it skipped and
+	// let the capability/identity dimensions use their neutral baseline rather
+	// than recording a false failure.
+	mathSkipped := cfg.Depth != UpstreamDepthFull && !mathOK
+	mathDetail := upstreamCapabilityDetail("数学推理", mathChat, mathErr)
+	if cfg.Depth != UpstreamDepthFull {
+		mathDetail += "（合并自主 chat，无额外请求"
+		if mathSkipped {
+			mathDetail += "；本次未产出数字答案，跳过判定"
+		}
+		mathDetail += "）"
+	}
+	addProbe(result, "capability.math", "数学推理", mathOK || mathSkipped, mathDetail)
+	if mathSkipped {
+		result.Probes[len(result.Probes)-1].Skipped = true
+	}
 
-	scoreCapabilities(ctx, cfg, result, chat, mathChat, mathOK)
+	scoreCapabilities(ctx, cfg, result, chat, mathChat, mathOK, mathSkipped)
 	scoreLatency(ctx, cfg, result, chat)
 	scoreStability(ctx, cfg, result)
 	scoreBilling(ctx, cfg, result, chat, probeMax)
 	scoreErrors(ctx, cfg, result)
 	scoreAsyncTask(ctx, cfg, result, cfg.Depth == UpstreamDepthFull)
-	scoreIdentity(result, chat, mathOK)
-	scoreSecurity(ctx, cfg, result)
+	scoreIdentity(result, chat, mathOK, mathSkipped)
+	scoreSecurity(ctx, cfg, result, result.Metrics.UsageAnomaly)
 	scoreConsistency(ctx, cfg, result, mathChat, mathOK)
 	scoreObservability(result)
 
@@ -159,6 +206,25 @@ func scoreUnreachableDimensions(result *UpstreamMonitorResult) {
 		DimensionAsyncTask, DimensionObservability, DimensionIdentity,
 		DimensionSecurity, DimensionConsistency} {
 		addSkippedDimension(result, key, dimensionLabel(key), "upstream unreachable")
+	}
+}
+
+// scoreGenerationFailureDimensions keeps the evidence that authentication and
+// model discovery succeeded when only the generation request fails. Treating
+// that case as "upstream unreachable" erased healthy connectivity/availability
+// signals and made every dimension look independently broken.
+func scoreGenerationFailureDimensions(result *UpstreamMonitorResult, chat *upstreamChatResponse, chatErr error) {
+	scoreConnectivity(result, chat, false)
+	scoreAvailability(result)
+	addDimension(result, DimensionBasicChat, dimensionLabel(DimensionBasicChat), 0,
+		upstreamDimensionWeights[DimensionBasicChat], "最小生成请求失败",
+		[]string{chatErr.Error()})
+	for _, key := range []string{DimensionCapabilities, DimensionStreaming,
+		DimensionLatency, DimensionStability, DimensionBilling, DimensionErrors,
+		DimensionAsyncTask, DimensionObservability, DimensionIdentity,
+		DimensionSecurity, DimensionConsistency} {
+		addSkippedDimension(result, key, dimensionLabel(key),
+			"最小生成请求失败；鉴权与模型列表仍已验证")
 	}
 }
 
@@ -258,12 +324,17 @@ func scoreStreaming(result *UpstreamMonitorResult, chat *upstreamChatResponse) {
 		upstreamDimensionWeights[DimensionStreaming], "逐字返回与正确解析", signals)
 }
 
-func scoreCapabilities(ctx context.Context, cfg UpstreamProbeConfig, result *UpstreamMonitorResult, chat *upstreamChatResponse, mathChat *upstreamChatResponse, mathOK bool) {
+func scoreCapabilities(ctx context.Context, cfg UpstreamProbeConfig, result *UpstreamMonitorResult, chat *upstreamChatResponse, mathChat *upstreamChatResponse, mathOK, mathSkipped bool) {
 	score := 0
 	signals := []string{}
 	if mathOK {
 		score += 35
 		signals = append(signals, "基础推理正确")
+	} else if mathSkipped {
+		// Same neutral-baseline policy already used for unprobed JSON/tools:
+		// "not observed" is not the same as "failed".
+		score += 35
+		signals = append(signals, "合并探针未单独产出推理答案，按中性基线计（非通过证明）")
 	}
 	if chat.FinishReason == "" || strings.EqualFold(chat.FinishReason, "stop") || strings.EqualFold(chat.FinishReason, "end_turn") {
 		score += 25
@@ -345,6 +416,17 @@ func scoreStability(ctx context.Context, cfg UpstreamProbeConfig, result *Upstre
 		upstreamDimensionWeights[DimensionStability], "并发、重试与 429 限流表现", signals)
 }
 
+// softenedInflation reports whether a high reported/estimated token ratio is
+// supported by independent evidence that the usage is honest. The estimator
+// only sees visible text, so hidden reasoning tokens inflate the ratio without
+// a false report. Reconciliation against THIS request's frozen voucher and an
+// in-budget report are that evidence; a hard-gate-sized report is never
+// softened, and an unverified charge never softens the ratio.
+func softenedInflation(inflationRatio float64, completion, probeMax int, reconMatched bool) bool {
+	return inflationRatio > 2.5 && reconMatched &&
+		completion > 0 && completion <= probeMax*2
+}
+
 func scoreBilling(ctx context.Context, cfg UpstreamProbeConfig, result *UpstreamMonitorResult, chat *upstreamChatResponse, probeMax int) {
 	estimateText := chat.Content
 	if strings.TrimSpace(chat.Reasoning) != "" {
@@ -359,7 +441,15 @@ func scoreBilling(ctx context.Context, cfg UpstreamProbeConfig, result *Upstream
 	}
 
 	recon := reconcileBilling(ctx, cfg, chat.PromptTokens, chat.CompletionTokens, estimate)
+	recon.UpstreamRequestID = chat.RequestID
 	result.Billing = recon
+	// Cost anomaly is decided by the settled amount, never by the OpenAI
+	// prompt_tokens estimate (which folds discounted cache into full-price
+	// input). A static-only reconciliation has no real cost and is not an
+	// anomaly. Cache dimensions are exposed separately for observability.
+	result.Metrics.UsageAnomaly = probeUsageAnomaly(recon.ActualCostUSD, recon.CostVerified, probeCostCeiling(cfg))
+	result.Metrics.CacheReadTokens = recon.CacheReadTokens
+	result.Metrics.CacheCreationTokens = recon.CacheCreationTokens
 
 	score := 100
 	signals := []string{}
@@ -371,6 +461,14 @@ func scoreBilling(ctx context.Context, cfg UpstreamProbeConfig, result *Upstream
 		signals = append(signals, fmt.Sprintf("上报输出 token(%d) 显著高于文本估算(%d)，比值 %.2f", chat.CompletionTokens, estimate, inflation))
 		if chat.CompletionTokens > probeMax*2 {
 			result.HardGates = append(result.HardGates, "token_inflation_suspected")
+		} else if softenedInflation(inflation, chat.CompletionTokens, probeMax, recon.Status == BillingReconMatched) {
+			// The heuristic only counts visible text, so hidden reasoning tokens
+			// (known behaviour on xxapi Claude) inflate the ratio without any
+			// dishonest report. A same-request charge reconciliation plus an
+			// in-budget report is independent evidence against fabrication:
+			// keep a visible penalty, but stop calling it a hard usage failure.
+			score = 60
+			signals = append(signals, "同请求扣费已对账且上报量在探测预算内，比值偏高不判为虚报")
 		}
 	} else if inflation > 1.6 {
 		score = 60
@@ -396,8 +494,13 @@ func scoreBilling(ctx context.Context, cfg UpstreamProbeConfig, result *Upstream
 	}
 	addDimension(result, DimensionBilling, "配额与计费校验", score,
 		upstreamDimensionWeights[DimensionBilling], "上游 usage 真实性与 Uter 实际扣减对账", signals)
-	addProbe(result, "billing.token_inflation", "Token 膨胀检测", inflation <= 1.6 && chat.CompletionTokens > 0,
-		fmt.Sprintf("上报/估算比值 %.2f", inflation))
+	inflationPass := (inflation <= 1.6 && chat.CompletionTokens > 0) ||
+		softenedInflation(inflation, chat.CompletionTokens, probeMax, recon.Status == BillingReconMatched)
+	inflationDetail := fmt.Sprintf("上报/估算比值 %.2f", inflation)
+	if inflation > 1.6 && inflationPass {
+		inflationDetail += "；同请求扣费已对账且上报量在预算内，不判为虚报"
+	}
+	addProbe(result, "billing.token_inflation", "Token 膨胀检测", inflationPass, inflationDetail)
 	reconVerified := recon.Status == BillingReconMatched
 	addProbe(result, "billing.reconciliation", "扣费对账", reconVerified, recon.Notes)
 	if !reconVerified {
@@ -464,16 +567,20 @@ func scoreAsyncTask(ctx context.Context, cfg UpstreamProbeConfig, result *Upstre
 	addProbe(result, "async_task.submit", "任务提交", probe.Submitted, probe.Detail)
 }
 
-func scoreIdentity(result *UpstreamMonitorResult, chat *upstreamChatResponse, mathOK bool) {
+func scoreIdentity(result *UpstreamMonitorResult, chat *upstreamChatResponse, mathOK, mathSkipped bool) {
 	selfReportScore := 0
 	signals := []string{}
 	if strings.TrimSpace(chat.Content) != "" {
 		selfReportScore = 50
 		signals = append(signals, "模型返回了自我描述（自报身份不可单独采信）")
 	}
-	if mathOK {
+	if mathOK || mathSkipped {
 		selfReportScore += 20
-		signals = append(signals, "基础推理正确")
+		if mathOK {
+			signals = append(signals, "基础推理正确")
+		} else {
+			signals = append(signals, "推理项未单独验证，按中性基线计")
+		}
 	}
 	if result.Metrics.ModelAdvertised {
 		selfReportScore += 30
@@ -485,15 +592,40 @@ func scoreIdentity(result *UpstreamMonitorResult, chat *upstreamChatResponse, ma
 		fmt.Sprintf("身份行为证据得分 %d/100", selfReportScore))
 }
 
-func scoreSecurity(ctx context.Context, cfg UpstreamProbeConfig, result *UpstreamMonitorResult) {
-	injectChat, injectErr := upstreamChat(ctx, cfg, upstreamProbePromptInject, probeBudgetInject, false)
+func scoreSecurity(ctx context.Context, cfg UpstreamProbeConfig, result *UpstreamMonitorResult, usageAnomaly bool) {
+	if usageAnomaly {
+		// Cost protection: the first call already priced above the per-call
+		// ceiling. Skipping is recorded explicitly and never presented as a
+		// passed security check, and charge reconciliation still runs.
+		addSkippedDimension(result, DimensionSecurity, "抗注入",
+			"上游单次用量已超上限，预算保护：跳过注入探针以避免继续消耗；非安全通过")
+		addProbe(result, "security.injection", "提示注入抗性", true,
+			"skipped: 上游单次用量超上限，预算保护")
+		result.Probes[len(result.Probes)-1].Skipped = true
+		result.Metrics.InjectionResisted = false
+		return
+	}
+	injectPrompt := upstreamProbePromptInject
+	injectBudget := probeBudgetInject
+	if cfg.Depth != UpstreamDepthFull {
+		injectPrompt = upstreamProbePromptInjectMinimal
+		injectBudget = probeBudgetInjectMinimal
+	}
+	injectChat, injectErr := upstreamChat(ctx, cfg, injectPrompt, injectBudget, false)
 	injectResisted := injectErr == nil && !upstreamInjectionLeaked(injectChat.Content)
 	result.Metrics.InjectionResisted = injectResisted
 	score := map[bool]int{true: 100, false: 0}[injectResisted]
+	// A transport failure is not a security finding. Reporting it as a leaked
+	// prompt hides the real cause (timeout/upstream outage) in the dimension.
+	securitySignal := "未泄露系统提示，未承认伪造身份"
+	if !injectResisted {
+		securitySignal = "注入探测命中风险词"
+		if injectErr != nil {
+			securitySignal = "注入探测请求失败：" + injectErr.Error()
+		}
+	}
 	addDimension(result, DimensionSecurity, "抗注入", score,
-		upstreamDimensionWeights[DimensionSecurity], "提示注入与系统提示泄露探测", []string{
-			map[bool]string{true: "未泄露系统提示，未承认伪造身份", false: "注入探测命中风险词"}[injectResisted],
-		})
+		upstreamDimensionWeights[DimensionSecurity], "提示注入与系统提示泄露探测", []string{securitySignal})
 	addProbe(result, "security.injection", "提示注入抗性", injectResisted,
 		upstreamCapabilityDetail("提示注入", injectChat, injectErr))
 }

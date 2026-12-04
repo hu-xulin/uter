@@ -126,7 +126,7 @@ export function ChatDialog({
             control={form.control}
             name='name'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('Chat Client Name')}</FormLabel>
                 <FormControl>
                   <Input
@@ -147,7 +147,7 @@ export function ChatDialog({
             control={form.control}
             name='url'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('URL')}</FormLabel>
                 <FormControl>
                   <Input

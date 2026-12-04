@@ -1334,8 +1334,14 @@ export async function batchChannelModelPricing(
       time_band?: string
       mode: string
       value: number
+      /** §6.4 逐维度倍率：未声明的维度沿用 value。 */
+      dimension_values?: Record<string, number>
     }>
     basis: 'official' | 'channel' | 'current'
+    /** §6.2 显式基准声明；后端对缺失值走 legacy basis 映射。 */
+    base_price_kind?: SalePriceBaseKind
+    /** §6.4 逐维度倍率：未声明的维度沿用 value。 */
+    dimension_values?: Record<string, number>
     mode: string
     value: number
     dry_run: boolean
@@ -1356,8 +1362,20 @@ export async function batchChannelModelPricing(
 
 /** Operator's manual batch-pricing rule, persisted on the channel so the
  * pricing step can restore every control when the edit drawer is reopened. */
+export type SalePriceBaseKind =
+  | 'OFFICIAL_PRICE'
+  | 'UPSTREAM_QUOTE'
+  | 'PURCHASE_COST'
+  | 'MANUAL_BASE_PRICE'
+
 export type ChannelBatchPricingConfig = {
   basis: 'official' | 'channel' | 'current'
+  /**
+   * 方案 §6.2：销售价规则必须显式声明基准价格类型。
+   * 后端对缺失值走 legacy basis 映射，但新保存的规则必须携带该字段，
+   * 使「基准价缺失时不切换」的 fail-closed 校验真正生效。
+   */
+  base_price_kind: SalePriceBaseKind
   mode: string
   value: string
   scope: 'all' | 'prefix' | 'category' | 'models'
@@ -1370,6 +1388,8 @@ export type ChannelBatchPricingConfig = {
   filter_sources: string
   filter_modes: string
   dimensions: string[]
+  /** §6.4 逐维度倍率：未声明的维度沿用 value。 */
+  dimension_values: Record<string, number>
   tier_rules_text: string
   overwrite_manual: boolean
   min_margin_percent: string

@@ -395,24 +395,28 @@ test('confirmed price absences are labelled next to the model name', () => {
   )
 })
 
-test('proven upstream substitutions are labelled next to the normalized model name', () => {
-  render(
-    <UpstreamModelSelection
-      models={['gpt-one', 'gpt-two']}
-      selected={[]}
-      existingModels={[]}
-      showChanges={false}
-      onChange={() => {}}
-      substitutedModels={{
-        'gpt-one': 'gpt-one-upstream',
-      }}
-    />
-  )
+test('proven upstream substitutions no longer label or block a model', async () => {
+  const user = userEvent.setup()
+  function Harness() {
+    const [selected, setSelected] = useState<string[]>([])
+    return (
+      <UpstreamModelSelection
+        models={['gpt-one', 'gpt-two']}
+        selected={selected}
+        existingModels={[]}
+        showChanges={false}
+        onChange={setSelected}
+        substitutedModels={{
+          'gpt-one': 'gpt-one-upstream',
+        }}
+      />
+    )
+  }
+  render(<Harness />)
 
-  const badges = screen.getAllByText('Substituted')
-  expect(badges).toHaveLength(1)
-  expect(
-    screen.getByLabelText('Upstream returned gpt-one-upstream')
-  ).toBeInTheDocument()
-  expect(screen.queryByText('gpt-two Substituted')).not.toBeInTheDocument()
+  expect(screen.queryByText('Substituted')).not.toBeInTheDocument()
+  const checkbox = screen.getByRole('checkbox', { name: 'gpt-one' })
+  expect(checkbox).not.toHaveAttribute('aria-disabled', 'true')
+  await user.click(checkbox)
+  expect(checkbox).toBeChecked()
 })

@@ -34,6 +34,8 @@ import (
 	"time"
 
 	xhtml "golang.org/x/net/html"
+
+	"github.com/uter-ai/uter/model"
 )
 
 // Bailian official prices are published on the Model Studio help page. The
@@ -321,33 +323,12 @@ func regionFromBailianHeading(heading string) BailianRegion {
 	}
 }
 
-// bailianAlibabaProviders is the catalog-level source of truth for Alibaba's
-// own Model Studio families. The official help page publishes vendor list
-// prices for these models and Bailian channel prices for everyone else.
-var bailianAlibabaProviders = map[string]bool{
-	"qwen":              true,
-	"qwen-domain-model": true,
-	"wan":               true,
-	"happyhorse":        true,
-	"happyoyster":       true,
-}
-
 // isAlibabaFamilyBailianModel separates Alibaba's own models from third-party
-// models resold through Bailian. Catalog provider is authoritative when it is
-// present; the model-name prefix is only a fallback for legacy snapshots that
-// do not carry a provider.
+// models resold through Bailian (方案 §5.3). The identity rule lives in the
+// model contract so price producers, display gates and cross-checks cannot
+// drift into different conclusions.
 func isAlibabaFamilyBailianModel(item BailianModel) bool {
-	provider := strings.ToLower(strings.TrimSpace(item.Provider))
-	if provider != "" && provider != "aliyun-bailian" {
-		return bailianAlibabaProviders[provider]
-	}
-	lower := strings.ToLower(strings.TrimSpace(item.Model))
-	for _, prefix := range []string{"qwen", "qwq", "qvq", "wan", "wanx", "tongyi"} {
-		if strings.HasPrefix(lower, prefix) {
-			return true
-		}
-	}
-	return false
+	return model.IsAlibabaOwnedBailianModel(item.Model, item.Provider)
 }
 
 func displayBailianRegion(region BailianRegion) string {

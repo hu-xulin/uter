@@ -550,6 +550,7 @@ func TestBailianInternalPricingRejectsConflictingPerCallPrices(t *testing.T) {
 
 func TestSeedBailianInternalPricingIsExplicit(t *testing.T) {
 	setupBatchPricingDB(t)
+	seedBailianBatchPricingConfig(t, 41, BatchPricingBasisChannel, BatchPricingModeDiscount, 1)
 	input, output := 3.0, 6.0
 	normalized, _ := common.Marshal(model.ChannelOfficialPricing{
 		Currency: "USD",
@@ -582,7 +583,7 @@ func TestSeedBailianInternalPricingIsExplicit(t *testing.T) {
 	require.Zero(t, skipped)
 	pricing, ok := model.ResolveChannelBillingPricing(41, "qwen-plus")
 	require.True(t, ok)
-	// 默认 1.10 加价已移除：优特价 = 官方价（1.5），等待价格配置规则覆盖。
+	// H2：优特价完全由 batch_pricing_config 的 channel/discount 1.0 规则生成。
 	assert.InDelta(t, 1.5, pricing.ModelRatio, 1e-9)
 
 	// A later sync does not create a sale price, but an operator-seeded one is
@@ -605,6 +606,33 @@ func TestSeedBailianInternalPricingIsExplicit(t *testing.T) {
 }
 
 func floatPtr64(value float64) *float64 { return &value }
+
+// seedBailianBatchPricingConfig 创建 H2 唯一authority：channels.settings 中
+// 运营保存的 batch_pricing_config。百炼目录同步没有它时必须 fail-closed。
+func seedBailianBatchPricingConfig(t *testing.T, channelID int, basis, mode string, value float64) {
+	t.Helper()
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}))
+	settings, err := common.Marshal(map[string]any{
+		channelManualBatchPricingConfigKey: map[string]any{
+			"basis": basis,
+			"mode":  mode,
+			"value": value,
+			"scope": "all",
+		},
+	})
+	require.NoError(t, err)
+	channel := model.Channel{
+		Id:            channelID,
+		Type:          1,
+		Name:          "bailian-h2-test",
+		Key:           "test-key",
+		Status:        1,
+		Group:         "default",
+		OtherSettings: string(settings),
+	}
+	require.NoError(t, model.DB.Create(&channel).Error)
+	model.InvalidateChannelPricingCache()
+}
 
 func TestBailianCacheAndBatchPriceMapping(t *testing.T) {
 	previousRate := operation_setting.USDExchangeRate
@@ -1448,8 +1476,9 @@ func TestBailianMissingOutputIsNotFreeAndCacheConflictsBlock(t *testing.T) {
 	assert.NotEmpty(t, bailianInternalPricing(tts), "audio synthesis has no output-token dimension")
 }
 
-func TestSeedBailianRefreshesAutomaticPriceWithDefaultMarkup(t *testing.T) {
+func TestSeedBailianRefreshesConfiguredPrice(t *testing.T) {
 	setupBatchPricingDB(t)
+	seedBailianBatchPricingConfig(t, 42, BatchPricingBasisChannel, BatchPricingModeDiscount, 1)
 	input, output := 3.0, 6.0
 	normalized, _ := common.Marshal(model.ChannelOfficialPricing{
 		Currency: "USD", Unit: "per_1m_token",
@@ -1476,8 +1505,36 @@ func TestSeedBailianRefreshesAutomaticPriceWithDefaultMarkup(t *testing.T) {
 	assert.Equal(t, 1, seeded)
 	pricing, ok := model.ResolveChannelBillingPricing(42, "qwen-auto")
 	require.True(t, ok)
-	// 默认 1.10 加价已移除：优特价 = 官方价（1.5）。
+	// 自动派生价刷新同样必须按已保存的 batch_pricing_config 重算，不得保留目录默认价。
 	assert.InDelta(t, 3.0/2, pricing.ModelRatio, 1e-9)
+}
+
+func TestSeedBailianInternalPricingFailsClosedWithoutConfiguredRule(t *testing.T) {
+	setupBatchPricingDB(t)
+	input, output := 3.0, 6.0
+	normalized, _ := common.Marshal(model.ChannelOfficialPricing{
+		Currency: "USD",
+		Unit:     "per_1m_token",
+		ChannelPriceTiers: []model.ChannelPricingTier{{
+			RangeName:           "Default",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(&input),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(&output),
+			Unit:                "per_1m_token",
+		}},
+	})
+	_, err := model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
+		ChannelId: 43, Provider: "aliyun-bailian", ModelName: "qwen-norule",
+		Currency: "USD", OfficialPricing: `{}`, NormalizedPricing: string(normalized),
+		Source: "bailian-official", FetchedAt: time.Now().Unix(),
+	}})
+	require.NoError(t, err)
+
+	seeded, skipped, err := SeedBailianInternalPricing(43, nil, false)
+	require.NoError(t, err)
+	assert.Zero(t, seeded)
+	assert.Equal(t, 1, skipped)
+	_, billable := model.ResolveChannelBillingPricing(43, "qwen-norule")
+	assert.False(t, billable, "无 batch_pricing_config 时百炼目录价不得变成销售价")
 }
 
 // 原始币种与标准化金额币种必须分开记录，不能从 Currency 再次推断金额单位。
@@ -1596,7 +1653,7 @@ func setupBailianRejudgeTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}))
+	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}, &model.ChannelPricingHistory{}))
 	previous := model.DB
 	model.DB = db
 	t.Cleanup(func() { model.DB = previous })
@@ -1652,6 +1709,7 @@ func insertBailianRejudgeRow(t *testing.T, db *gorm.DB, modelName string, normal
 
 func TestRejudgeBailianOfficialListCrossCheckDryRunDoesNotWrite(t *testing.T) {
 	db := setupBailianRejudgeTestDB(t)
+	seedBailianBatchPricingConfig(t, 1273, BatchPricingBasisOfficial, BatchPricingModeDiscount, 1)
 	normalized := bailianRejudgeNormalizedPricing(t, "OFFICIAL_LIST",
 		"https://help.aliyun.com/zh/model-studio/model-pricing",
 		[]string{bailianCrossCheckInputDisagreementReason})
@@ -1675,6 +1733,7 @@ func TestRejudgeBailianOfficialListCrossCheckDryRunDoesNotWrite(t *testing.T) {
 
 func TestRejudgeBailianOfficialListCrossCheckRestoresConfiguredPrice(t *testing.T) {
 	db := setupBailianRejudgeTestDB(t)
+	seedBailianBatchPricingConfig(t, 1273, BatchPricingBasisOfficial, BatchPricingModeDiscount, 1)
 	normalized := bailianRejudgeNormalizedPricing(t, "OFFICIAL_LIST",
 		"https://help.aliyun.com/zh/model-studio/model-pricing",
 		[]string{bailianCrossCheckInputDisagreementReason})
@@ -1688,7 +1747,8 @@ func TestRejudgeBailianOfficialListCrossCheckRestoresConfiguredPrice(t *testing.
 	var row model.ChannelModelPricing
 	require.NoError(t, db.Where("model_name = ?", "qwen-restored").First(&row).Error)
 	assert.Equal(t, model.ChannelPricingStatusConfigured, row.PricingStatus)
-	assert.Equal(t, model.ChannelPricingOwnerAuto, row.PricingOwner)
+	assert.Equal(t, model.ChannelPricingOwnerBatch, row.PricingOwner,
+		"H2：重新裁决也必须由 batch_pricing_config 写下销售价")
 	var view model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(row.NormalizedPricing, &view))
 	assert.False(t, view.NeedsReview)
@@ -1696,9 +1756,9 @@ func TestRejudgeBailianOfficialListCrossCheckRestoresConfiguredPrice(t *testing.
 	var internal model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(row.InternalPricing, &internal))
 	require.NotNil(t, internal.InputUSDPerMillion)
-	// 默认 1.10 加价已移除：恢复后的售价 = 官方价（1.0）。
+	// 恢复后的售价同样由已保存规则生成，而不是目录默认价或审核修复逻辑。
 	assert.InDelta(t, 1.0, internal.InputUSDPerMillion.Float64(), 1e-9)
-	assert.Equal(t, bailianCatalogSource, internal.Source)
+	assert.Equal(t, "batch", internal.Source)
 }
 
 func TestRejudgeBailianOfficialListCrossCheckKeepsIndependentReviewReason(t *testing.T) {

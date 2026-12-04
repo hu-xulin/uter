@@ -22,6 +22,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/glebarez/sqlite"
@@ -88,6 +89,7 @@ func TestReconcileBillingUsesSameRequestFrozenSnapshot(t *testing.T) {
 
 	assert.Equal(t, "full_chain", recon.Mode)
 	assert.Equal(t, BillingReconMatched, recon.Status)
+	assert.Equal(t, BillingDerivationIndependent, recon.Derivation)
 	assert.True(t, recon.Match)
 	assert.Equal(t, 350, recon.TheoreticalQuota, "must recompute from the Uter request's own usage, not the upstream probe")
 	assert.Equal(t, 350, recon.UterActualQuota)
@@ -120,6 +122,7 @@ func TestReconcileBillingMissingPriceNeverMatches(t *testing.T) {
 
 	assert.Equal(t, "full_chain", recon.Mode)
 	assert.Equal(t, BillingReconUnverified, recon.Status)
+	assert.Equal(t, BillingDerivationUnverified, recon.Derivation)
 	assert.False(t, recon.Match, "no price must never be reported as a match")
 	assert.Equal(t, 0, recon.TheoreticalQuota)
 	assert.Equal(t, 350, recon.UterActualQuota)
@@ -151,6 +154,7 @@ func TestReconcileBillingUnsettledSnapshotNeverMatches(t *testing.T) {
 	}, 8, 2, 2)
 
 	assert.Equal(t, BillingReconUnverified, recon.Status)
+	assert.Equal(t, BillingDerivationUnverified, recon.Derivation)
 	assert.False(t, recon.Match)
 	assert.Contains(t, recon.Notes, "not settled")
 }
@@ -181,9 +185,132 @@ func TestReconcileBillingDetectsMismatch(t *testing.T) {
 	}, 8, 2, 2)
 
 	assert.Equal(t, BillingReconMismatched, recon.Status)
+	assert.Equal(t, BillingDerivationIndependent, recon.Derivation)
 	assert.False(t, recon.Match)
 	assert.Equal(t, 350, recon.TheoreticalQuota)
 	assert.Equal(t, 700, recon.UterActualQuota)
+}
+
+// 错误注入：结算侧把倍率翻倍或把单价当成每 token 计费时，独立重算必须报
+// MISMATCH。任何“用结算引擎自己重算一遍”的实现都无法发现这类错误。
+func TestReconcileBillingDetectsSettlementSideCalculationErrors(t *testing.T) {
+	setupMonitorBillingDB(t)
+	const expr = `tier("base", p * 2 + c * 10)`
+	cases := []struct {
+		name     string
+		request  string
+		settled  int64
+		wantNote string
+	}{
+		{name: "doubled model ratio", request: "probe-req-error-ratio", settled: 700, wantNote: "differs"},
+		{name: "unit conversion error", request: "probe-req-error-unit", settled: 350_000_000, wantNote: "differs"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+				RequestId:             tc.request,
+				ModelName:             "test-model",
+				BillingMode:           "tiered_expr",
+				BillingExpression:     expr,
+				BillingExpressionHash: billingexpr.ExprHashString(expr),
+				GroupRatio:            1,
+				QuotaPerUnit:          common.QuotaPerUnit,
+				UsageBreakdown:        `{"prompt_tokens":100,"completion_tokens":50}`,
+				SettledQuota:          tc.settled,
+				SettleStatus:          model.BillingSnapshotStatusSettled,
+			}))
+			server := mockUterProbeServer(t, tc.request,
+				`{"choices":[{"message":{"content":"391"}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`)
+			recon := reconcileBilling(context.Background(), UpstreamProbeConfig{
+				Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe", ChannelID: 1391,
+			}, 8, 2, 2)
+			assert.Equal(t, BillingReconMismatched, recon.Status)
+			assert.Equal(t, BillingDerivationIndependent, recon.Derivation)
+			assert.False(t, recon.Match)
+			assert.Equal(t, 350, recon.TheoreticalQuota)
+			assert.Equal(t, int(tc.settled), recon.UterActualQuota)
+			assert.Contains(t, recon.Notes, tc.wantNote)
+		})
+	}
+}
+
+func independentExpressionSnapshot(expr, usage string) *model.BillingPriceSnapshot {
+	return &model.BillingPriceSnapshot{
+		BillingMode:       "tiered_expr",
+		BillingExpression: expr,
+		UsageBreakdown:    usage,
+		GroupRatio:        1,
+		QuotaPerUnit:      common.QuotaPerUnit,
+	}
+}
+
+// 独立重算矩阵：覆盖普通档位、上下文长度条件、版本前缀、固定计费数量，
+// 以及请求头/当前时间等不可独立验证表达式的 fail-closed。
+func TestTheoreticalQuotaDetailedIndependentExpressionMatrix(t *testing.T) {
+	cases := []struct {
+		name       string
+		expr       string
+		usage      string
+		wantQuota  int
+		wantOK     bool
+		wantOrigin string
+	}{
+		{
+			name: "simple tier", expr: `tier("base", p * 2 + c * 10)`,
+			usage: `{"prompt_tokens":100,"completion_tokens":50}`, wantQuota: 350, wantOK: true, wantOrigin: BillingDerivationIndependent,
+		},
+		{
+			name: "short context tier", expr: `len <= 272000 ? tier("standard", p * 2 + c * 10) : tier("long", p * 4 + c * 20)`,
+			usage: `{"prompt_tokens":100,"completion_tokens":50,"total_tokens":150}`, wantQuota: 350, wantOK: true, wantOrigin: BillingDerivationIndependent,
+		},
+		{
+			name: "long context tier", expr: `len <= 272000 ? tier("standard", p * 2 + c * 10) : tier("long", p * 4 + c * 20)`,
+			usage: `{"prompt_tokens":0,"completion_tokens":50,"total_tokens":300000}`, wantQuota: 500, wantOK: true, wantOrigin: BillingDerivationIndependent,
+		},
+		{
+			name: "explicit version prefix", expr: `v1:tier("base", p * 1 + c * 2)`,
+			usage: `{"prompt_tokens":100,"completion_tokens":50}`, wantQuota: 100, wantOK: true, wantOrigin: BillingDerivationIndependent,
+		},
+		{
+			name: "fixed price times frozen image count", expr: `tier("image", fixed(0.05)) * image_count`,
+			usage: `{"prompt_tokens":1,"completion_tokens":0,"image_count":3}`, wantQuota: 75000, wantOK: true, wantOrigin: BillingDerivationIndependent,
+		},
+		{
+			name: "request body parameter is not independently frozen", expr: `param("service_tier") == "fast" ? tier("fast", p * 4) : tier("normal", p * 2)`,
+			usage: `{"prompt_tokens":100,"completion_tokens":50}`, wantOK: false, wantOrigin: BillingDerivationUnverified,
+		},
+		{
+			name: "current time is not independently frozen", expr: `tier("base", weekday("Asia/Shanghai") == 0 ? p : p * 2)`,
+			usage: `{"prompt_tokens":100,"completion_tokens":50}`, wantOK: false, wantOrigin: BillingDerivationUnverified,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := theoreticalQuotaDetailed(independentExpressionSnapshot(tc.expr, tc.usage))
+			assert.Equal(t, tc.wantOK, got.ok, got.reason)
+			assert.Equal(t, tc.wantOrigin, got.derivation)
+			if tc.wantOK {
+				assert.Equal(t, tc.wantQuota, got.quota)
+			} else {
+				assert.Empty(t, got.quota, "unverifiable expression must not produce a usable quota")
+				assert.NotEmpty(t, got.reason)
+			}
+		})
+	}
+}
+
+// 静态守卫：监测理论计费文件不得出现共享结算引擎调用。哪怕只留一个回退
+// 分支，也会让结算侧错误被同一套逻辑自证通过。
+func TestMonitorTheoreticalQuotaNeverCallsSharedSettlementEngine(t *testing.T) {
+	for _, path := range []string{"upstream_monitor_billing.go", "upstream_monitor_billing_independent.go"} {
+		source, err := os.ReadFile(path)
+		require.NoError(t, err)
+		for _, forbidden := range []string{
+			"ComputeTieredQuotaWithRequest", "ComputeTieredQuota(", "RunExprByHash", "RunExprWithRequest",
+		} {
+			assert.NotContains(t, string(source), forbidden, "%s must not call the shared billing engine", path)
+		}
+	}
 }
 
 // 对账否决闸门：金额算对了也不能把替身模型当成卖出去的模型确认收款。

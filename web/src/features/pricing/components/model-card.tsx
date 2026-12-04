@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, ImageOff } from 'lucide-react'
 import { Fragment, memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,7 +36,7 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
-import { getBillingModeLabelKey } from '../lib/billing-mode'
+import { getBillingMetering } from '../lib/billing-mode'
 import {
   formatDynamicUnitPrice,
   formatTaskUsageUnitPrice,
@@ -44,7 +44,6 @@ import {
   getDynamicDisplayGroupRatio,
   getDynamicPriceUnitLabelKey,
   getDynamicPricingSummary,
-  getDynamicPricingTiers,
   isUnconfiguredTaskUsageModel,
   withInferredUsageSchema,
   type DynamicPriceEntry,
@@ -236,13 +235,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   // matching the DiscountTag guard in getDiscountInfo.
   const noBillableSale = hasOnlyNonBillableChannelPrices(props.model)
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
-  // 徽标口径必须与价格行同源：wanx-v1 这类上游 schema=null 的按张图片模型，
-  // 价格行走 withInferredUsageSchema 推断出的 count 维度，但徽标过去直接读
-  // 原始 schema，判成「Dynamic Pricing (/ 1M Tokens)」造成单位误标。
-  const billingMode = getBillingModeLabelKey(
-    withInferredUsageSchema(props.model)
-  )
-  const tokenUnitSuffix = `${tokenUnitLabel} Tokens`
+  // 方案 B：徽标与价格行共用同一计量口径判定，单位只由徽标渲染一次。
+  const metering = getBillingMetering(withInferredUsageSchema(props.model))
+  const hasTaskUnit =
+    metering.kind === 'image' ||
+    metering.kind === 'videoSecond' ||
+    metering.kind === 'audioSecond'
   const tags = parseTags(props.model.tags)
   const tagLabels = tags.map((tag) => t(tag))
   // 描述优先取全语种副本按当前界面语言本地解析，这样切换语言立即生效，
@@ -253,15 +251,15 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   )
   const groups = props.model.enable_groups || []
   const endpoints = props.model.supported_endpoint_types || []
-  // 模型卡片只渲染模型自己的产品 logo；没有自己的 logo 时显示首字母占位，
-  // 绝不退化为供应商的公司 logo（运营在「模型-供应商」里设置的那个）。
+  // 模型卡片只渲染模型自己的产品 logo，绝不退化为供应商的公司 logo
+  // （运营在「模型-供应商」里设置的那个）。方案 §13.3：资源真的缺失时
+  // 显示统一的明确缺失状态，不能用首字母占位冒充应当存在的厂商 Logo。
   // GPT/OpenAI 使用透明底 Mono logo，避免 Avatar 的黑色品牌底。
   const modelIconKey = pricingModelIconKey(
     props.model.icon,
     props.model.model_name
   )
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 28) : null
-  const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
   const isUnconfiguredTaskUsage = isUnconfiguredTaskUsageModel(props.model)
   const billingTime = useBillingTime(props.model.billing_expr)
   const currency = useSystemConfigStore((state) => state.config.currency)
@@ -321,70 +319,14 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [props.model, dynamicPriceOptions, currency]
   )
-  /**
-   * 计费徽标的单位后缀，跟「按量计费 (/ 1M Tokens)」同一套逻辑：单位只在
-   * 徽标里写一次，官方价单元格不再重复。任务/动态计费按价格行的真实计费
-   * 维度取单位（image_count → /1张 图片，seconds → /1秒 视频），不像过去
-   * 那样按表达式能否识别成 Task billing 来猜——wan2.2-s2v-detect 的表达式
-   * 被判为 Dynamic Pricing，却同样是每张图片计价（2026-12-03 用户反馈）。
-   */
-  const taskEntryUnits = new Set(
-    (dynamicSummary?.primaryEntries ?? []).map((entry) => entry.unit)
-  )
-  const isChinese = Boolean(i18n.language?.startsWith('zh'))
-  const taskUnitSuffix = (() => {
-    if (taskEntryUnits.has('second')) {
-      return isChinese ? '（/1秒 视频）' : '（/s video）'
-    }
-    if (taskEntryUnits.has('count') || taskEntryUnits.has('image')) {
-      return isChinese ? '（/1张 图片）' : '（/ image）'
-    }
-    return null
-  })()
-  // 有了任务单位就不能再挂 token 单位后缀，否则「动态计费」会同时显示
-  // 「/ 1M Tokens」「/张图片」两个互相矛盾的单位。
-  const showTokenSuffix =
-    taskUnitSuffix == null &&
-    (billingMode === 'Dynamic Pricing' || billingMode === 'Token-based')
-  // 徽标已经带单位时，官方价单元格不再重复写「/ 张」「/ 秒」。
-  const unitShownInBadge = showTokenSuffix || taskUnitSuffix != null
-  /**
-   * 分时表达式模型的「当前时段价 ÷ 最低时段价」比例。
-   *
-   * 官方参照价（`official_prices`）只携带一个基准，后端取的是分时表达式里最便宜
-   * 的档（offpeak）。而卡片的优特价按 `now` 取当前档（白天是峰时 peak）。若直接
-   * 拿「峰时优特价 ÷ 平时官方价」算溢价，deepseek-v4.x 会得到 x2.2；但平台对
-   * 所有时段统一加价 10%，正确倍率恒为 x1.1 —— 角标正是用最低档算的。
-   *
-   * 让价格行的官方价按同一比例缩放，等价于把「峰时优特价」与「峰时官方价」比较，
-   * 于是角标与价格行必然显示同一个倍率，结构上不再分叉。非分时模型比例为 1。
-   *
-   * 只取 input 维度（角标也只看 input）；各时段 input/output/cache 同比例缩放，
-   * 用首档比价即足够，且 `getDynamicInputPriceUSD` 与角标同口径。
-   */
-  const timeTierScale = useMemo(() => {
-    if (!dynamicSummary?.isTimePricing) return 1
-    const currentInput = dynamicSummary.entries.find(
-      (entry) => entry.key === 'p'
-    )?.value
-    const cheapestInputs: number[] = []
-    for (const tier of getDynamicPricingTiers(props.model)) {
-      if ('unitPrices' in tier) continue
-      const value = Number(tier.inputPrice)
-      if (Number.isFinite(value) && value > 0) cheapestInputs.push(value)
-    }
-    if (
-      typeof currentInput !== 'number' ||
-      !Number.isFinite(currentInput) ||
-      currentInput <= 0 ||
-      cheapestInputs.length === 0
-    ) {
-      return 1
-    }
-    const cheapest = Math.min(...cheapestInputs)
-    const scale = currentInput / cheapest
-    return Number.isFinite(scale) && scale > 0 ? scale : 1
-  }, [dynamicSummary, props.model])
+  // 方案 B（2026-12-03 用户决策）：计量单位统一由 ModelBillingModeBadge
+  // 渲染，判定只走 getBillingMetering 一处。价格行与表头只保留「是否抑制
+  // 重复单位」的语义，不再各自拼后缀文本，避免两套逻辑漂移出矛盾组合。
+  // 单位已在徽标给出，所有价格单元格都不再重复写「/ 秒」「/ 张」「按次」。
+  const unitShownInBadge = true
+  // 用户硬约束（2026-12-03）：官方价始终唯一，只能来自官方价优先级链。
+  // 不允许按「最低档 / 当前档 / 峰值档」等规则二次缩放官方价；角标唯一算法
+  // 是「优特价 / 官方价」，优特价唯一来源是创建/编辑渠道配置的定价规则。
   const cardExamplePrice = useMemo(
     () => getCardExamplePrice(props.model, dynamicPriceOptions),
     // Currency is read indirectly by the price formatter.
@@ -528,9 +470,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       officialRatios,
       entry.key as VisualPrice['variable']
     )
-    // 分时官方基准取的是最低档（offpeak）；按当前时段比例缩放后再与优特价
-    // 比较，角标（x1.1）和价格行倍率才一致，不会一个 1.1 一个 2.2。
-    return usd != null ? { usd: usd * timeTierScale, perRequest: false } : null
+    // 官方价只能来自唯一官方价链；禁止按当前档/最低档二次缩放。
+    return usd != null ? { usd, perRequest: false } : null
   }
   let priceSummary: ReactNode
   // 按秒计费模型（wan3.0-video / qwen-audio-3.0-asr-flash 等 quota_type=2）
@@ -559,24 +500,35 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       officialPerSecond ?? Number.NaN
     )
     const fmtPerSecond = (value: number) => `$${Number(value.toFixed(6))}`
+    // 单位已在计费徽标行给出时，价格本身不再重复「/ 秒」。
+    const formatSecondPrice = (value: number) =>
+      unitShownInBadge
+        ? fmtPerSecond(value)
+        : t('{{price}} / second', { price: fmtPerSecond(value) })
     priceSummary = (
       <div className='col-span-full grid min-w-0 grid-cols-2 items-baseline gap-x-4 gap-y-1.5'>
         <span className='text-muted-foreground text-sm'>
           {i18n.language?.startsWith('zh') ? '优特' : 'Uter'}
         </span>
         <span className='text-sm font-semibold tabular-nums'>
-          {t('{{price}} / second', { price: fmtPerSecond(cardPerSecond) })}
+          {formatSecondPrice(cardPerSecond)}
         </span>
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
           {t('Official')}
         </span>
         <span className='text-muted-foreground text-sm tabular-nums'>
           <span className='flex flex-col items-start'>
-            <span className={cn(perSecondDiscount > 0 && 'line-through')}>
+            {/* 官方价行始终划线：有有效官方秒价即划，与折扣方向无关。 */}
+            <span
+              className={cn(
+                officialPerSecond != null &&
+                  Number.isFinite(officialPerSecond) &&
+                  officialPerSecond > 0 &&
+                  'line-through'
+              )}
+            >
               {officialPerSecond != null
-                ? t('{{price}} / second', {
-                    price: fmtPerSecond(officialPerSecond),
-                  })
+                ? formatSecondPrice(officialPerSecond)
                 : '—'}
             </span>
             {perSecondDiscount > 0 && (
@@ -619,11 +571,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       // （Input / Output / Cache Read）与多维度分列仍必须保留。
       const showEntryHeader =
         dims.length > 1 ||
-        !(
-          dims.length === 1 &&
-          dims[0].labelKind === 'schema' &&
-          taskUnitSuffix != null
-        )
+        !(dims.length === 1 && dims[0].labelKind === 'schema' && hasTaskUnit)
       const getLabel = (e: DynamicPriceEntry): ReactNode =>
         e.labelKind !== 'schema'
           ? t(e.shortLabel)
@@ -780,7 +728,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                             <span
                               className={cn(
                                 'whitespace-nowrap',
-                                tierDiscountPercent > 0 && 'line-through'
+                                // 官方档价有效即划线，与折扣方向无关。
+                                tier.usd > 0 &&
+                                  Number.isFinite(tier.usd) &&
+                                  'line-through'
                               )}
                             >
                               {formatDynamicUnitPrice(
@@ -841,53 +792,58 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                     className='text-muted-foreground text-sm tabular-nums'
                   >
                     <span className='inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5'>
-                      {visibleTierSlice(officialEntry.tierPrices).map((tier) => {
-                        const uterTier = entry.tierPrices?.find(
-                          (candidate) => candidate.label === tier.label
-                        )
-                        // 与 backendOfficialTiers 分支、单档 preset 分支同一
-                        // 口径：按 label 取同档优特价，便宜就划线并显示 -N%。
-                        // 过去这一分支只渲染溢价 x1.05，折扣档连 -20% 都没有，
-                        // qwen-image-3.0(-pro) 因此看不到任何折扣标记。
-                        const tierUterUSD =
-                          uterTier != null
-                            ? uterTier.value *
-                              (dynamicPriceOptions.groupRatioMultiplier ?? 1)
-                            : Number.NaN
-                        const tierMarkup =
-                          !noBillableSale && tier.value > 0
-                            ? getMarkupMultiplier(tierUterUSD, tier.value)
-                            : null
-                        const tierDiscountPercent =
-                          !noBillableSale &&
-                          Number.isFinite(tierUterUSD) &&
-                          tierUterUSD > 0 &&
-                          tier.value > 0 &&
-                          tierUterUSD < tier.value - 1e-9
-                            ? Math.round((1 - tierUterUSD / tier.value) * 100)
-                            : 0
-                        return (
-                          <span
-                            key={tier.label}
-                            className={cn(
-                              'whitespace-nowrap',
-                              tierDiscountPercent > 0 && 'line-through'
-                            )}
-                          >
-                            {tier.formatted}（{tierDisplayLabel(tier)}）
-                            {tierDiscountPercent > 0 && (
-                              <span className='text-success-soft-foreground no-underline ml-1 font-semibold'>
-                                -{tierDiscountPercent}%
-                              </span>
-                            )}
-                            {tierMarkup != null && (
-                              <span className='text-warning-soft-foreground no-underline ml-1 font-semibold'>
-                                x{tierMarkup}
-                              </span>
-                            )}
-                          </span>
-                        )
-                      })}
+                      {visibleTierSlice(officialEntry.tierPrices).map(
+                        (tier) => {
+                          const uterTier = entry.tierPrices?.find(
+                            (candidate) => candidate.label === tier.label
+                          )
+                          // 与 backendOfficialTiers 分支、单档 preset 分支同一
+                          // 口径：按 label 取同档优特价，便宜就划线并显示 -N%。
+                          // 过去这一分支只渲染溢价 x1.05，折扣档连 -20% 都没有，
+                          // qwen-image-3.0(-pro) 因此看不到任何折扣标记。
+                          const tierUterUSD =
+                            uterTier != null
+                              ? uterTier.value *
+                                (dynamicPriceOptions.groupRatioMultiplier ?? 1)
+                              : Number.NaN
+                          const tierMarkup =
+                            !noBillableSale && tier.value > 0
+                              ? getMarkupMultiplier(tierUterUSD, tier.value)
+                              : null
+                          const tierDiscountPercent =
+                            !noBillableSale &&
+                            Number.isFinite(tierUterUSD) &&
+                            tierUterUSD > 0 &&
+                            tier.value > 0 &&
+                            tierUterUSD < tier.value - 1e-9
+                              ? Math.round((1 - tierUterUSD / tier.value) * 100)
+                              : 0
+                          return (
+                            <span
+                              key={tier.label}
+                              className={cn(
+                                'whitespace-nowrap',
+                                // 官方档价有效即划线，与折扣方向无关。
+                                tier.value > 0 &&
+                                  Number.isFinite(tier.value) &&
+                                  'line-through'
+                              )}
+                            >
+                              {tier.formatted}（{tierDisplayLabel(tier)}）
+                              {tierDiscountPercent > 0 && (
+                                <span className='text-success-soft-foreground ml-1 font-semibold no-underline'>
+                                  -{tierDiscountPercent}%
+                                </span>
+                              )}
+                              {tierMarkup != null && (
+                                <span className='text-warning-soft-foreground ml-1 font-semibold no-underline'>
+                                  x{tierMarkup}
+                                </span>
+                              )}
+                            </span>
+                          )
+                        }
+                      )}
                     </span>
                   </span>
                 )
@@ -915,7 +871,14 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                   >
                     <span className='flex flex-col items-start'>
                       <span>
-                        <span className={cn(dimDiscount && 'line-through')}>
+                        {/* 官方维度价有效即划线，与折扣方向无关。 */}
+                        <span
+                          className={cn(
+                            preset.usd > 0 &&
+                              Number.isFinite(preset.usd) &&
+                              'line-through'
+                          )}
+                        >
                           {offText}
                         </span>
                         {!unitShownInBadge && dimUnit !== tokenUnitLabel && (
@@ -960,11 +923,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                 >
                   <span className='flex flex-col items-start'>
                     <span>
-                      <span
-                        className={cn(
-                          off != null && isDiscount && 'line-through'
-                        )}
-                      >
+                      {/* 官方价有效即划线，与折扣方向无关。 */}
+                      <span className={cn(off != null && 'line-through')}>
                         {offText}
                       </span>
                       {off &&
@@ -986,11 +946,6 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               )
             })}
           </div>
-          {dynamicSummary.isTimePricing && (
-            <span className='text-muted-foreground col-span-full text-sm'>
-              {t('Current period price')}
-            </span>
-          )}
           {dynamicSummary.isMixedBilling && (
             <span className='text-muted-foreground col-span-full text-sm'>
               {t('Token or per-call pricing')}
@@ -1091,6 +1046,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           official,
           isDiscount,
           percent,
+          // 官方价行始终划线：officialComparable 已保证官方价有效且可比
+          // （缺维度时为 false、official 显示 '-'），与折扣方向无关。
+          officialStrikeable: officialComparable,
           markup:
             officialComparable && !noBillableSale
               ? getMarkupMultiplier(uterVal, officialVal)
@@ -1131,7 +1089,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             className='text-muted-foreground text-sm tabular-nums'
           >
             <span className='flex flex-col items-start'>
-              <span className={cn(d.isDiscount && 'line-through')}>
+              <span className={cn(d.officialStrikeable && 'line-through')}>
                 {d.official}
               </span>
               {d.isDiscount && (
@@ -1198,6 +1156,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             ),
         isDiscount,
         percent,
+        // 官方价行始终划线：有有效官方价即划，与折扣方向无关。
+        officialStrikeable: Number.isFinite(officialVal) && officialVal > 0,
         markup: !noBillableSale
           ? getMarkupMultiplier(uterVal, officialVal)
           : null,
@@ -1210,12 +1170,19 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           gridTemplateColumns: `max-content repeat(${dims.length}, minmax(64px, 1fr))`,
         }}
       >
-        <span aria-hidden />
-        {dims.map((d) => (
-          <span key={`h-${d.key}`} className='text-muted-foreground text-sm'>
-            {d.label}
-          </span>
-        ))}
+        {metering.kind !== 'request' && (
+          <>
+            <span aria-hidden />
+            {dims.map((d) => (
+              <span
+                key={`h-${d.key}`}
+                className='text-muted-foreground text-sm'
+              >
+                {d.label}
+              </span>
+            ))}
+          </>
+        )}
         <span className='text-sm font-semibold whitespace-nowrap'>
           {uterLabel}
         </span>
@@ -1236,7 +1203,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             className='text-muted-foreground text-sm tabular-nums'
           >
             <span className='flex flex-col items-start'>
-              <span className={cn(d.isDiscount && 'line-through')}>
+              <span className={cn(d.officialStrikeable && 'line-through')}>
                 {d.official}
               </span>
               {d.isDiscount && (
@@ -1266,7 +1233,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       <ResolutionVideoPriceMatrix
         className='col-span-full'
         matrix={resolutionVideoMatrix}
-        tokenUnitLabel={tokenUnitSuffix}
+        tokenUnitLabel={`${tokenUnitLabel} Tokens`}
       />
     )
   }
@@ -1279,13 +1246,17 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           className={cn(
             'flex size-10 shrink-0 items-center justify-center rounded-lg',
             // Colored brand logos sit on their own artwork; the muted tile is
-            // only needed behind the initial-letter fallback.
+            // only needed behind the explicit missing-logo state.
             !modelIcon && 'bg-muted/50'
           )}
         >
           {modelIcon || (
-            <span className='text-muted-foreground text-sm font-semibold'>
-              {initial}
+            <span
+              data-testid='model-logo-missing'
+              title={t('Model logo unavailable')}
+              className='text-muted-foreground flex items-center justify-center'
+            >
+              <ImageOff className='size-4' />
             </span>
           )}
         </div>
@@ -1302,6 +1273,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               model={props.model}
               officialPrices={props.officialPrices}
               selectedGroup={props.selectedGroup}
+              now={
+                billingTime === undefined ? undefined : new Date(billingTime)
+              }
               className='ml-1.5 align-middle'
             />
           </Heading>
@@ -1361,16 +1335,6 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         >
           <div className='flex flex-wrap items-center gap-1.5'>
             <ModelBillingModeBadge model={props.model} appearance='caption' />
-            {showTokenSuffix && (
-              <span className='text-muted-foreground text-sm whitespace-nowrap'>
-                （/ {tokenUnitSuffix}）
-              </span>
-            )}
-            {taskUnitSuffix && (
-              <span className='text-muted-foreground text-sm whitespace-nowrap'>
-                {taskUnitSuffix}
-              </span>
-            )}
           </div>
           {dynamicSummary?.providerCount && !resolutionVideoMatrix && (
             <span className='text-muted-foreground text-sm break-words'>

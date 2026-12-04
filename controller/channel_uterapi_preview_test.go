@@ -20,11 +20,11 @@ package controller
 
 import (
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/model"
 )
 
 func TestUterAPISeedModelsUsesFormSelectionWhenProvided(t *testing.T) {
@@ -67,23 +67,11 @@ func TestEnrichUterAPIPricePreviewOfficialUsesGlobalPriorityChain(t *testing.T) 
 	common.OptionMap = map[string]string{"PricingSource": "models.dev"}
 	t.Cleanup(func() { common.OptionMap = previousOptions })
 
-	presetRatioCacheMu.Lock()
-	previous, hadPrevious := presetRatioCache[modelsDevPresetID]
-	presetRatioCache[modelsDevPresetID] = &presetRatioCacheEntry{
-		data: map[string]map[string]float64{
-			"claude-fable-5-2": {"model_ratio": 2, "completion_ratio": 5},
-		},
-		fetchedAt: time.Now(),
-	}
-	presetRatioCacheMu.Unlock()
-	t.Cleanup(func() {
-		presetRatioCacheMu.Lock()
-		if hadPrevious {
-			presetRatioCache[modelsDevPresetID] = previous
-		} else {
-			delete(presetRatioCache, modelsDevPresetID)
-		}
-		presetRatioCacheMu.Unlock()
+	// 官方参考价必须由本用例唯一决定：若沿用真实缓存，前面的测试可能已触发
+	// 后台刷新，第二轮读到 Anthropic 官方 $8/1M，掩盖 preset 优先级链的结果。
+	setOfficialReferenceProvidersForTest(t, nil, nil, nil)
+	seedPresetRatioCache(t, modelsDevPresetID, map[string]map[string]float64{
+		"claude-fable-5-2": {"model_ratio": 2, "completion_ratio": 5},
 	})
 
 	views := []channelModelPricingView{{
@@ -97,5 +85,9 @@ func TestEnrichUterAPIPricePreviewOfficialUsesGlobalPriorityChain(t *testing.T) 
 	require.Len(t, views[0].Official.Tiers, 1)
 	require.InDelta(t, 4, views[0].Official.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
 	require.InDelta(t, 20, views[0].Official.Tiers[0].OutputPerMillionUSD.Float64(), 1e-9)
-	require.Empty(t, views[0].Official.PriceKind, "reference price must never be promoted to a first-hand list price")
+	// 倍率推导价必须显式标 OFFICIAL_RATIO（派生价、不可晋升官方标价），不得
+	// 留空以 UNCLASSIFIED 混入官方区块（审计 §3.4 / H8）。
+	require.Equal(t, "OFFICIAL_RATIO", views[0].Official.PriceKind)
+	require.False(t, model.ClassifyPriceKind(views[0].Official.PriceKind).OfficialEligible,
+		"reference price must never be promoted to a first-hand list price")
 }

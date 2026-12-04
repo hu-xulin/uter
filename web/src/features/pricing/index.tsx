@@ -35,6 +35,7 @@ import {
 } from './components'
 import { FILTER_ALL, VIEW_MODES } from './constants'
 import { useFilters } from './hooks/use-filters'
+import { usePricingComparisonShadow } from './hooks/use-pricing-comparison-shadow'
 import { usePricingData } from './hooks/use-pricing-data'
 import { applyChannelView } from './lib/channel-view'
 import { sortModels } from './lib/filters'
@@ -118,6 +119,13 @@ export function Pricing() {
       models: sortModels(view.models, sortBy, view.officialPrices, FILTER_ALL),
     }
   }, [filteredModels, channelFilter, officialPrices, sortBy])
+
+  // D4 影子阶段：本地角标仍负责渲染，后端统一比较 API 的结果只做差异留痕。
+  usePricingComparisonShadow(
+    channelView.models,
+    channelView.officialPrices,
+    FILTER_ALL
+  )
 
   const handleModelClick = useCallback((modelName: string) => {
     setSelectedModelName(modelName)

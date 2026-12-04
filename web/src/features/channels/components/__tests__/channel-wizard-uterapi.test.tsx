@@ -709,7 +709,7 @@ test('Uter.api 编辑态展示并可修改分组，PUT 保存分组绑定，保�
   )
   expect(screen.getByRole('textbox', { name: 'Base URL' })).toBeVisible()
   // The stored key is masked until reveal; assert the key textarea by name.
-  expect(screen.getByRole('textbox', { name: 'API Key *' })).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'API Key' })).toBeVisible()
 
   // 改选另一个分组并提交，必须用专用端点保存分组绑定。
   await user.click(groupCombo)

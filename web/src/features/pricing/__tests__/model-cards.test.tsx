@@ -136,7 +136,7 @@ describe('model cards', () => {
         'hour("Asia/Shanghai") >= 9 && hour("Asia/Shanghai") < 12 ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)',
     })
     render(<ModelCard model={model} onClick={vi.fn()} tokenUnit='M' />)
-    expect(screen.getByText('Current period price')).toBeVisible()
+    expect(screen.queryByText('Current period price')).not.toBeInTheDocument()
     expect(screen.getAllByText('$1.5')).toHaveLength(2)
     act(() => vi.advanceTimersByTime(1000))
     expect(screen.getAllByText('$3')).toHaveLength(2)
@@ -303,11 +303,10 @@ describe('model cards', () => {
       within(tagField).getByText('video-generation, high-resolution')
     ).toHaveAttribute('title', tags.join(', '))
     expect(within(tagField).getByText('+4')).toBeVisible()
+    // 方案 B：主标签改为计量口径「Token metering」，与单位后缀同一节点。
     expect(
-      within(screen.getByRole('group', { name: 'Pricing' })).getByText(
-        'Token-based'
-      )
-    ).toBeVisible()
+      screen.getByRole('group', { name: 'Pricing' }).textContent
+    ).toContain('Token metering')
   })
 
   it('omits metadata fields when the model has no groups, endpoints or tags', () => {
@@ -381,9 +380,12 @@ describe('model cards', () => {
     )
     const pricing = screen.getByRole('group', { name: 'Pricing' })
     expect(within(pricing).getByText('$0.6')).toBeVisible()
-    expect(within(pricing).getByText('Per-request')).toBeVisible()
+    // 按次单位并入徽标行，价格区不再渲染独立的「Per-request」表头。
+    expect(pricing.textContent ?? '').toContain('（/ 1 request）')
+    expect(within(pricing).queryByText('Per-request')).not.toBeInTheDocument()
     expect(within(pricing).getByText('$0.2')).toBeVisible()
-    expect(within(pricing).getAllByText('Per Request')).toHaveLength(1)
+    // 方案 B：主标签与单位后缀同一文本节点，用 textContent 包含校验。
+    expect((pricing.textContent ?? '').match(/Request metering/g)).toHaveLength(1)
     expect(within(pricing).queryByText(/1K|1M/)).not.toBeInTheDocument()
   })
 
@@ -486,7 +488,7 @@ describe('model cards', () => {
     expect(screen.getAllByText('$0.4（std）')).toHaveLength(2)
     // 单维度任务计费：单位只写在计费徽标里，不再重复一列「seconds」表头。
     expect(screen.queryByText('seconds')).not.toBeInTheDocument()
-    expect(screen.getByText(/（\/s video）|（\/1秒 视频）/)).toBeVisible()
+    expect(screen.getByText(/（\/s video）|（\/ 1秒 视频）/)).toBeVisible()
     expect(screen.queryByText(/1K|1M/)).not.toBeInTheDocument()
   })
 

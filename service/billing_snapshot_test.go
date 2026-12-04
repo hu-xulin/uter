@@ -74,6 +74,44 @@ func TestRecordBillingPriceSnapshotCapturesIdentityAndVersion(t *testing.T) {
 	require.Error(t, err)
 }
 
+// 模型替换后的计费身份必须和替换证据一起冻结。没有这份凭证，监测只能看到
+// 替换后的 model_name，却无法知道请求原先要的是哪个模型、按什么价格源重定价。
+func TestRecordBillingPriceSnapshotFreezesModelFallbackEvidence(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.BillingPriceSnapshot{}))
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	info := &relaycommon.RelayInfo{
+		RequestId:                  "req-fallback-1",
+		OriginModelName:            "claude-fallback-target",
+		BillingModelName:           "claude-cheapest-model",
+		ModelFallbackApplied:       true,
+		ModelFallbackFrom:          "claude-requested-model",
+		ModelFallbackTo:            "claude-cheapest-model",
+		ModelFallbackChannelID:     42,
+		ModelFallbackPriceSource:   "channel_model_price",
+		ModelFallbackProbeSource:   "models_endpoint",
+		ChannelPricingApplied:      true,
+		ChannelPricingContractJSON: `{"mode":"per_million_tokens","input_per_million_usd":1.2}`,
+		FinalPreConsumedQuota:      100,
+		SettlementRecorded:         true,
+		SettledQuota:               90,
+	}
+	RecordBillingPriceSnapshot(info, nil)
+
+	got, err := model.GetBillingPriceSnapshot("req-fallback-1", "", "claude-cheapest-model")
+	require.NoError(t, err)
+	require.NotEmpty(t, got.ModelFallback)
+	assert.Contains(t, got.ModelFallback, `"requested_model":"claude-requested-model"`)
+	assert.Contains(t, got.ModelFallback, `"replacement_model":"claude-cheapest-model"`)
+	assert.Contains(t, got.ModelFallback, `"billing_model":"claude-cheapest-model"`)
+	assert.Contains(t, got.ModelFallback, `"price_source":"channel_model_price"`)
+	assert.Contains(t, got.ModelFallback, `"probe_source":"models_endpoint"`)
+}
+
 func snapshotFloatPtr(v float64) *float64 { return &v }
 
 func TestBillingSnapshotSettlementPatchFillsAmountsOnce(t *testing.T) {

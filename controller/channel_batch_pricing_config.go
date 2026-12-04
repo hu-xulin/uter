@@ -38,24 +38,28 @@ const batchPricingConfigKey = "batch_pricing_config"
 // so a fully/partially configured rule survives a reload. Values are kept as
 // JSON-compatible primitives; the frontend owns their validation.
 type ChannelBatchPricingConfig struct {
-	Basis             string   `json:"basis"`
-	Mode              string   `json:"mode"`
-	Value             string   `json:"value"`
-	Scope             string   `json:"scope"`
-	Prefixes          string   `json:"prefixes"`
-	Category          string   `json:"category"`
-	SelectedModels    []string `json:"selected_models"`
-	FilterProviders   string   `json:"filter_providers"`
-	FilterRegions     string   `json:"filter_regions"`
-	FilterDeployments string   `json:"filter_deployments"`
-	FilterSources     string   `json:"filter_sources"`
-	FilterModes       string   `json:"filter_modes"`
-	Dimensions        []string `json:"dimensions"`
-	TierRulesText     string   `json:"tier_rules_text"`
-	OverwriteManual   bool     `json:"overwrite_manual"`
-	MinMarginPercent  string   `json:"min_margin_percent"`
-	ProtectionMode    string   `json:"protection_mode"`
-	ApprovalNote      string   `json:"approval_note"`
+	Basis string `json:"basis"`
+	// BasePriceKind 是方案 §6.2 的显式基准声明。必须与前端保存的字段一致，
+	// 否则专用配置保存接口会在反序列化时静默丢弃，自动定价随后退回推断值。
+	BasePriceKind     string             `json:"base_price_kind,omitempty"`
+	Mode              string             `json:"mode"`
+	Value             string             `json:"value"`
+	Scope             string             `json:"scope"`
+	Prefixes          string             `json:"prefixes"`
+	Category          string             `json:"category"`
+	SelectedModels    []string           `json:"selected_models"`
+	FilterProviders   string             `json:"filter_providers"`
+	FilterRegions     string             `json:"filter_regions"`
+	FilterDeployments string             `json:"filter_deployments"`
+	FilterSources     string             `json:"filter_sources"`
+	FilterModes       string             `json:"filter_modes"`
+	Dimensions        []string           `json:"dimensions"`
+	DimensionValues   map[string]float64 `json:"dimension_values,omitempty"`
+	TierRulesText     string             `json:"tier_rules_text"`
+	OverwriteManual   bool               `json:"overwrite_manual"`
+	MinMarginPercent  string             `json:"min_margin_percent"`
+	ProtectionMode    string             `json:"protection_mode"`
+	ApprovalNote      string             `json:"approval_note"`
 }
 
 // GetChannelBatchPricingConfig returns the saved batch-pricing rule for a
@@ -144,6 +148,9 @@ func SaveChannelBatchPricingConfig(c *gin.Context) {
 		return
 	}
 	model.InitChannelCache()
+	// §11/D5：批量定价规则是销售价的输入维度。规则保存后精确失效
+	// pricing_rule_version，让派生缓存按快照判定 STALE 重建。
+	model.InvalidateCacheDimension(model.CacheDimPricingRule)
 	recordManageAudit(c, "channel.batch_pricing_config.save", map[string]any{"id": id})
 	common.ApiSuccess(c, gin.H{"id": id, "saved": true})
 }

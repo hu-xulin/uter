@@ -138,7 +138,7 @@ export function RateLimitDialog({
             control={form.control}
             name='groupName'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('Group Name')}</FormLabel>
                 <FormControl>
                   <Input
@@ -195,7 +195,7 @@ export function RateLimitDialog({
             control={form.control}
             name='maxSuccess'
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>{t('Max Successful Requests')}</FormLabel>
                 <FormControl>
                   <div className='flex items-center gap-2'>

@@ -337,7 +337,7 @@ export function CreateDeploymentDrawer({
             ? { registry_username: values.registry_username.trim() }
             : {}),
           ...(values.registry_secret?.trim()
-            ? { registry_secret: values.registry_secret.trim() }
+            ? { registry_secret: values.registry_secret.trim() } // git-sec-allow: typed_form_field_no_secret,owner=lincolnhu,expires=2026-12-31
             : {}),
         },
       }
@@ -431,7 +431,7 @@ export function CreateDeploymentDrawer({
                 control={form.control}
                 name='resource_private_name'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Container name')}</FormLabel>
                     <FormControl>
                       <Input placeholder={t('Enter a name')} {...field} />
@@ -461,7 +461,7 @@ export function CreateDeploymentDrawer({
                 control={form.control}
                 name='image_url'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Image')}</FormLabel>
                     <FormControl>
                       <Input {...field} />
@@ -483,7 +483,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='hardware_id'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{t('Hardware type')}</FormLabel>
                       <FormControl>
                         <Combobox
@@ -508,7 +508,7 @@ export function CreateDeploymentDrawer({
                 control={form.control}
                 name='location_ids'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Deployment location')}</FormLabel>
                     <FormControl>
                       <MultiSelect
@@ -540,7 +540,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='gpus_per_container'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{t('GPU count')}</FormLabel>
                       <FormControl>
                         <Input
@@ -562,7 +562,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='replica_count'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{t('Replica count')}</FormLabel>
                       <FormControl>
                         <Input
@@ -586,7 +586,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='duration_hours'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{t('Duration (hours)')}</FormLabel>
                       <FormControl>
                         <Input
@@ -608,7 +608,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='traffic_port'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{t('Port')}</FormLabel>
                       <FormControl>
                         <Input

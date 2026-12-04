@@ -4499,8 +4499,8 @@ export function ChannelMutateDrawer({
             control={form.control}
             name='name'
             render={({ field }) => (
-              <FormItem>
-                <FormLabel required>{t('Name')}</FormLabel>
+              <FormItem required>
+                <FormLabel >{t('Name')}</FormLabel>
                 <FormControl>
                   <Input placeholder={t(FIELD_PLACEHOLDERS.NAME)} {...field} />
                 </FormControl>
@@ -5451,14 +5451,14 @@ export function ChannelMutateDrawer({
               control={form.control}
               name='models'
               render={() => (
-                <FormItem
+                <FormItem required
                   role='group'
                   aria-label={t('Models')}
                   className='space-y-3'
                 >
                   <div className='flex items-start justify-between gap-3'>
                     <div className='min-w-0 space-y-1'>
-                      <FormLabel required>{t('Models')}</FormLabel>
+                      <FormLabel >{t('Models')}</FormLabel>
                       <FormDescription>
                         {t(FIELD_DESCRIPTIONS.MODELS)}
                       </FormDescription>
@@ -5751,9 +5751,9 @@ export function ChannelMutateDrawer({
               control={form.control}
               name='group'
               render={({ field }) => (
-                <FormItem className='space-y-3'>
+                <FormItem required className='space-y-3'>
                   <div className='space-y-1'>
-                    <FormLabel required>{t('Groups')}</FormLabel>
+                    <FormLabel >{t('Groups')}</FormLabel>
                     <FormDescription>
                       {t(FIELD_DESCRIPTIONS.GROUP)}
                     </FormDescription>
@@ -5833,8 +5833,8 @@ export function ChannelMutateDrawer({
                   control={form.control}
                   name='base_url'
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel required>
+                    <FormItem required>
+                      <FormLabel >
                         {t('AZURE_OPENAI_ENDPOINT')}
                       </FormLabel>
                       <FormControl>
@@ -5857,8 +5857,8 @@ export function ChannelMutateDrawer({
                   control={form.control}
                   name='other'
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel required>{t('Default API Version')}</FormLabel>
+                    <FormItem required>
+                      <FormLabel >{t('Default API Version')}</FormLabel>
                       <FormControl>
                         <Input
                           placeholder={t('e.g., 2025-04-01-preview')}
@@ -5899,8 +5899,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='other'
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('Model Version')}</FormLabel>
+                  <FormItem required>
+                    <FormLabel >{t('Model Version')}</FormLabel>
                     <FormControl>
                       <Input placeholder={t('e.g., v2.1')} {...field} />
                     </FormControl>
@@ -6046,8 +6046,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='other'
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('Knowledge Base ID')}</FormLabel>
+                  <FormItem required>
+                    <FormLabel >{t('Knowledge Base ID')}</FormLabel>
                     <FormControl>
                       <Input placeholder={t('e.g., 123456')} {...field} />
                     </FormControl>
@@ -6088,8 +6088,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='base_url'
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>
+                  <FormItem required>
+                    <FormLabel >
                       {t('API Base URL (Important: Not Chat API)')}
                     </FormLabel>
                     <FormControl>
@@ -6118,8 +6118,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='other'
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('Account ID')}</FormLabel>
+                  <FormItem required>
+                    <FormLabel >{t('Account ID')}</FormLabel>
                     <FormControl>
                       <Input
                         placeholder={t('e.g., d6b5da8hk1awo8nap34ube6gh')}
@@ -6316,8 +6316,8 @@ export function ChannelMutateDrawer({
                   control={form.control}
                   name='other'
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel required>{t('Deployment Region')}</FormLabel>
+                    <FormItem required>
+                      <FormLabel >{t('Deployment Region')}</FormLabel>
                       <FormControl>
                         <Textarea
                           placeholder={t(
@@ -6347,9 +6347,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='base_url'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel
-                      required
                       className='cursor-pointer select-none'
                       onClick={handleApiConfigSecretClick}
                     >
@@ -6405,8 +6404,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='base_url'
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('API Base URL')}</FormLabel>
+                  <FormItem required>
+                    <FormLabel >{t('API Base URL')}</FormLabel>
                     <FormControl>
                       <Input placeholder={baseUrlPlaceholder} {...field} />
                     </FormControl>
@@ -6425,8 +6424,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='other'
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>{t('Agent ID')}</FormLabel>
+                  <FormItem required>
+                    <FormLabel >{t('Agent ID')}</FormLabel>
                     <FormControl>
                       <Input
                         mono
@@ -6450,16 +6449,14 @@ export function ChannelMutateDrawer({
                   control={form.control}
                   name='base_url'
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel
-                        required={
-                          currentType === CHANNEL_TYPE_TASK_PLUGIN ||
-                          currentType === CHANNEL_TYPE_VLLM ||
-                          currentType === CHANNEL_TYPE_SGLANG
-                        }
-                      >
-                        {t('Base URL')}
-                      </FormLabel>
+                    <FormItem
+                      required={
+                        currentType === CHANNEL_TYPE_TASK_PLUGIN ||
+                        currentType === CHANNEL_TYPE_VLLM ||
+                        currentType === CHANNEL_TYPE_SGLANG
+                      }
+                    >
+                      <FormLabel>{t('Base URL')}</FormLabel>
                       <FormControl>
                         <Input placeholder={baseUrlPlaceholder} {...field} />
                       </FormControl>
@@ -6998,8 +6995,8 @@ export function ChannelMutateDrawer({
                       )
                     }
                     return (
-                      <FormItem>
-                        <FormLabel required>{t('API Key')}</FormLabel>
+                      <FormItem required>
+                        <FormLabel >{t('API Key')}</FormLabel>
                         <FormControl>
                           <Textarea
                             placeholder={keyPlaceholder}

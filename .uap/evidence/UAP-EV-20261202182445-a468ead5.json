@@ -1,0 +1,51 @@
+{
+  "evidence_id": "UAP-EV-20261202182445-a468ead5",
+  "kind": "validator_result",
+  "task_id": null,
+  "trace_id": null,
+  "specification_ids": [],
+  "requirement_ids": [],
+  "recorded_at": "2026-12-02T18:24:45.929Z",
+  "started_at": "2026-12-02T18:24:45.929Z",
+  "finished_at": "2026-12-02T18:24:45.929Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261202182400-ececd25e",
+    "git_head": "1814acddae0d1f9f374cff3bae73e82af03447e9",
+    "worktree_fingerprint": "d5d44cb942c01957780257175726ee496d0f480ce0feab50cba02a115575d012",
+    "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261202182400-ececd25e",
+  "git_head": "1814acddae0d1f9f374cff3bae73e82af03447e9",
+  "worktree_fingerprint": "d5d44cb942c01957780257175726ee496d0f480ce0feab50cba02a115575d012",
+  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.22.2",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "uap validate development.coding_compliance",
+  "exit_code": 1,
+  "duration_ms": null,
+  "inputs": "{\"validator_id\":\"development.coding_compliance\"}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [
+    {
+      "severity": "BLOCKER",
+      "code": "check.typecheck",
+      "message": "typecheck: 动态 import 12 个模块成功=11; 导出 validator 键合计=35; 异常 /Users/lincolnhu/uter/.uap/validators/security/git-submission.mjs"
+    },
+    {
+      "severity": "BLOCKER",
+      "code": "check.dead_code",
+      "message": "dead_code: registry 声明 36 个; 导出 35 个; 孤儿导出=0 未实现=1 缺(security.git_submission_integrity)"
+    }
+  ],
+  "summary": "development.coding_compliance 实检: format=PASS(12/12 个验证器模块以换行结尾/无 tab/无 CRLF); lint=PASS(node 子进程 spawnSync(node --check) 对 12 个模块: exit_code=0 语法失败=0); typecheck=FAIL(动态 import 12 个模块成功=11; 导出 validator 键合计=35; 异常 /Users/lincolnhu/uter/.uap/validators/security/git-submission.mjs); dead_code=FAIL(registry 声明 36 个; 导出 35 个; 孤儿导出=0 未实现=1 缺(security.git_submission_integrity)) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 4954 个 | 真实对 10 个验证器模块做 node --check / 动态 import / 导出键与 registry 精确对齐; 未跑 Go/前端 lint 门禁(超出本次范围)",
+  "content_hash": "e999b9cfa880ee9d2128e29f3ab1374e48f0d7c2e58111b7b52665b4b53982e3"
+}

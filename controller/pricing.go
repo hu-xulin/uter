@@ -196,9 +196,13 @@ type officialPricesCacheEntry struct {
 	// epoch 是写入该缓存时的定价版本号。自动更新落库会递增该版本号，
 	// 使缓存在 TTL 过期前即失效，避免新销售价配旧官方参考价算错折扣。
 	epoch uint64
+	// snapshot 记录写入时的 8 维失效版本。任一维度（官方源、上游报价、采购
+	// 成本、规则、汇率、映射、表达式、发布）变化都必须让本条目立即失效，
+	// 不能只靠单一 epoch 或 20s TTL —— 这是 D5 的生产接线点。
+	snapshot model.CacheInvalidationSnapshot
 }
 
-const officialPricesCacheTTL = 20 * time.Second
+const officialPricesCacheTTL = model.PricingCacheTTL
 
 // resetOfficialPricesCache is used by tests that swap preset fixtures.
 func resetOfficialPricesCache() {
@@ -210,13 +214,15 @@ func resetOfficialPricesCache() {
 func cachedResolveOfficialPrices(source string) map[string]map[string]float64 {
 	key := normalizePricingSource(source)
 	epoch := model.PricingCacheEpoch()
+	invalidation := model.CurrentCacheInvalidationSnapshot()
 	officialPricesCache.RLock()
 	entry, ok := officialPricesCache.entries[key]
 	officialPricesCache.RUnlock()
-	// 缓存命中需同时满足：未过期、且底层定价版本未变化。自动更新写入
-	// 新官方价/销售价后 pricingCacheEpoch 递增，这里立即重新解析，避免
-	// 销售价已更新而官方参考价仍是旧值造成折扣角标偶发错误。
-	if ok && entry.epoch == epoch && time.Since(entry.fetchedAt) < officialPricesCacheTTL {
+	// 缓存命中需同时满足：未过期、底层定价版本未变化、且 8 维失效快照
+	// 均未变化。自动更新写入新官方价/销售价后 epoch 与失效维度都会递增，
+	// 这里立即重新解析，避免销售价已更新而官方参考价仍是旧值造成折扣角标
+	// 偶发错误；任一维度单独变化（如只更新汇率或发布版本）同样触发失效。
+	if ok && entry.epoch == epoch && !entry.snapshot.IsStaleRelativeTo(invalidation) && time.Since(entry.fetchedAt) < officialPricesCacheTTL {
 		return cloneOfficialTopLevel(entry.prices)
 	}
 
@@ -224,6 +230,7 @@ func cachedResolveOfficialPrices(source string) map[string]map[string]float64 {
 	officialPricesCache.Lock()
 	officialPricesCache.entries[key] = officialPricesCacheEntry{
 		prices: prices, fetchedAt: time.Now(), epoch: model.PricingCacheEpoch(),
+		snapshot: model.CurrentCacheInvalidationSnapshot(),
 	}
 	officialPricesCache.Unlock()
 	return cloneOfficialTopLevel(prices)
@@ -291,6 +298,15 @@ func normalizePricingSource(raw string) string {
 	}
 }
 
+// 官方参考价的外部来源统一从这里读取。测试通过替换 provider 注入确定性数据，
+// 避免进程内后台刷新把真实官方价带进单测，造成 -count=2 或全包顺序下偶发失败。
+// 生产路径保持原来的真实来源，不改变优先级契约。
+var (
+	vendorOfficialReferenceProvider     = service.CachedVendorOfficialReference
+	aggregatedOfficialReferenceProvider = service.CachedAggregatedOfficialReference
+	uterRouteOfficialReferenceProvider  = service.LoadUterRouteOfficialReference
+)
+
 // resolveOfficialPrices builds the per-model reference price map the plaza uses
 // for the strike-through official price and the discount badge.
 //
@@ -314,8 +330,8 @@ func normalizePricingSource(raw string) string {
 func resolveOfficialPrices(pricingSource string) map[string]map[string]float64 {
 	return resolveOfficialPricesWithReferences(
 		pricingSource,
-		service.CachedVendorOfficialReference(),
-		service.CachedAggregatedOfficialReference(),
+		vendorOfficialReferenceProvider(),
+		aggregatedOfficialReferenceProvider(),
 	)
 }
 
@@ -339,7 +355,7 @@ func resolveOfficialPricesWithReferences(
 	return mergeOfficialPriceSourcesForSource(
 		pricingSource,
 		catalogue,
-		service.LoadUterRouteOfficialReference(),
+		uterRouteOfficialReferenceProvider(),
 		getPresetModelRatiosNonBlocking(fallbackPresetID),
 	)
 }
@@ -457,14 +473,92 @@ func overlayChannelOfficialPrices(
 		if item.ChannelPriceName == "" {
 			continue
 		}
+		// 方案 §5.3：百炼帮助中心对阿里自有模型是官方价，对第三方模型只是
+		// 百炼渠道报价。即使上游 display 契约误带 verified，也不能让第三方
+		// 模型进入全局官方价。
+		if model.IsBailianHelpCenterOfficialSource(item.ChannelOfficialSource) &&
+			!model.IsAlibabaOwnedBailianModel(item.ModelName, "") {
+			continue
+		}
 		existing, ok := official[item.ModelName]
 		if !ok || len(existing) == 0 {
-			// A channel quote must never become the global official price.
+			// 只有第一手官方快照才能补上目录缺失的全局官方价。普通渠道报价
+			// 仍不得冒充官方价，与标注门禁共用 ChannelOfficialVerified 标记。
+			if !item.ChannelOfficialVerified {
+				continue
+			}
+			entry := officialEntryFromChannelDisplay(item)
+			if len(entry) > 0 {
+				official[item.ModelName] = entry
+			}
 			continue
 		}
 		official[item.ModelName] = fillMissingOfficialDimensionsFromChannel(existing, item)
 	}
 	return official
+}
+
+// officialEntryFromChannelDisplay 把统一显示契约里的官方字段翻译成
+// official_prices 的键名。它只读 channelPriceDisplayView 已写入的字段，
+// 不再解析第二种价格口径；没有第一手官方标记的行不会走到这里。
+func officialEntryFromChannelDisplay(item model.Pricing) map[string]float64 {
+	return officialEntryFromChannelPrice(model.PricingChannelPrice{
+		OfficialModelRatio:           item.ChannelOfficialModelRatio,
+		OfficialCompletionRatio:      item.ChannelOfficialCompletionRatio,
+		OfficialCacheRatio:           item.ChannelOfficialCacheRatio,
+		OfficialCreateCacheRatio:     item.ChannelOfficialCreateCacheRatio,
+		OfficialModelPrice:           item.ChannelOfficialModelPrice,
+		OfficialPerSecondUSD:         item.ChannelOfficialPerSecondUSD,
+		OfficialUnit:                 item.ChannelOfficialUnit,
+		OfficialImageRatio:           item.ChannelOfficialImageRatio,
+		OfficialImageOutputRatio:     item.ChannelOfficialImageOutputRatio,
+		OfficialImageCacheRatio:      item.ChannelOfficialImageCacheRatio,
+		OfficialCreateCache1hRatio:   item.ChannelOfficialCreateCache1hRatio,
+		OfficialCreateCache12hRatio:  item.ChannelOfficialCreateCache12hRatio,
+		OfficialAudioRatio:           item.ChannelOfficialAudioRatio,
+		OfficialAudioCompletionRatio: item.ChannelOfficialAudioCompletionRatio,
+	}, nil)
+}
+
+// officialEntryFromChannelPrice 把统一显示契约 PricingChannelPrice 的官方
+// 字段翻译成 official_prices 键名。定价广场主接口与比较 API 共用这一份转换，
+// 防止影子比对因两套官方价映射产生假差异。
+func officialEntryFromChannelPrice(price model.PricingChannelPrice, global map[string]float64) map[string]float64 {
+	entry := make(map[string]float64, len(global)+8)
+	for key, value := range global {
+		entry[key] = value
+	}
+	add := func(key string, value float64) {
+		if value > 0 && !math.IsNaN(value) && !math.IsInf(value, 0) {
+			entry[key] = value
+		}
+	}
+	addPtr := func(key string, value *float64) {
+		if value != nil {
+			add(key, *value)
+		}
+	}
+	if price.OfficialModelRatio > 0 {
+		add("model_ratio", price.OfficialModelRatio)
+		add("completion_ratio", price.OfficialCompletionRatio)
+		add("cache_ratio", price.OfficialCacheRatio)
+		add("create_cache_ratio", price.OfficialCreateCacheRatio)
+		addPtr("image_ratio", price.OfficialImageRatio)
+		addPtr("image_output_ratio", price.OfficialImageOutputRatio)
+		addPtr("image_cache_ratio", price.OfficialImageCacheRatio)
+		addPtr("create_cache_1h_ratio", price.OfficialCreateCache1hRatio)
+		addPtr("create_cache_12h_ratio", price.OfficialCreateCache12hRatio)
+		addPtr("audio_ratio", price.OfficialAudioRatio)
+		addPtr("audio_completion_ratio", price.OfficialAudioCompletionRatio)
+	}
+	add("official_price_per_second", price.OfficialPerSecondUSD)
+	if price.OfficialModelPrice > 0 {
+		add("model_price", price.OfficialModelPrice)
+		if strings.EqualFold(strings.TrimSpace(price.OfficialUnit), "per_image") {
+			add("official_price_per_image", price.OfficialModelPrice)
+		}
+	}
+	return entry
 }
 
 // officialBasisTolerance is the shared window for deciding that two official

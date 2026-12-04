@@ -26,18 +26,10 @@ func TestSiblingPresetID(t *testing.T) {
 // shared cache.
 func TestGetPresetModelRatiosServesStaleWithoutBlocking(t *testing.T) {
 	const preset = modelsDevPresetID
-	presetRatioCacheMu.Lock()
-	presetRatioCache[preset] = &presetRatioCacheEntry{
+	setPresetRatioCacheEntry(t, preset, &presetRatioCacheEntry{
 		data:      map[string]map[string]float64{"stale-model": {"model_ratio": 1.23}},
 		fetchedAt: time.Now().Add(-time.Hour), // well past the TTL
-	}
-	presetRatioCacheMu.Unlock()
-
-	defer func() {
-		presetRatioCacheMu.Lock()
-		delete(presetRatioCache, preset)
-		presetRatioCacheMu.Unlock()
-	}()
+	})
 
 	start := time.Now()
 	got := GetPresetModelRatios(preset)
@@ -67,14 +59,7 @@ func TestGetPresetModelRatiosServesStaleWithoutBlocking(t *testing.T) {
 // slow upstream, and a warm entry must be served as-is.
 func TestGetPresetModelRatiosNonBlockingNeverBlocks(t *testing.T) {
 	const preset = officialRatioPresetID
-	presetRatioCacheMu.Lock()
-	delete(presetRatioCache, preset)
-	presetRatioCacheMu.Unlock()
-	defer func() {
-		presetRatioCacheMu.Lock()
-		delete(presetRatioCache, preset)
-		presetRatioCacheMu.Unlock()
-	}()
+	setPresetRatioCacheEntry(t, preset, nil)
 
 	start := time.Now()
 	cold := getPresetModelRatiosNonBlocking(preset)
@@ -87,12 +72,10 @@ func TestGetPresetModelRatiosNonBlockingNeverBlocks(t *testing.T) {
 	}
 
 	// A fresh entry must be served from cache without any fetch.
-	presetRatioCacheMu.Lock()
-	presetRatioCache[preset] = &presetRatioCacheEntry{
+	setPresetRatioCacheEntry(t, preset, &presetRatioCacheEntry{
 		data:      map[string]map[string]float64{"m": {"model_ratio": 2}},
 		fetchedAt: time.Now(),
-	}
-	presetRatioCacheMu.Unlock()
+	})
 	warm := getPresetModelRatiosNonBlocking(preset)
 	if warm["m"]["model_ratio"] != 2 {
 		t.Fatalf("warm non-blocking fetch did not serve the cached entry")

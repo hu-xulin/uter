@@ -24,6 +24,27 @@ type UpstreamProviderAdapter interface {
 	Fetch(ctx context.Context, cfg UpstreamFetchConfig) (any, error)
 }
 
+// ProviderAdapter 是方案 §5.1 要求对外可见的统一契约名。保留旧名作为别名，
+// 既让 UterRoute / Bailian / UterAPI / Manual 四类适配器成为显式类型体系，
+// 又不改变既有分流与注册行为。
+type ProviderAdapter = UpstreamProviderAdapter
+
+// 四类具体适配器使用导出的类型名，便于注册表快照和静态断言审计；它们只是
+// 现有内部实现的别名，不复制任何取数逻辑。
+type (
+	UterRouteProviderAdapter = uterRouteAdapter
+	BailianProviderAdapter   = bailianAdapter
+	UterAPIProviderAdapter   = uterapiAdapter
+	ManualProviderAdapter    = manualProviderAdapter
+)
+
+var (
+	_ ProviderAdapter = UterRouteProviderAdapter{}
+	_ ProviderAdapter = BailianProviderAdapter{}
+	_ ProviderAdapter = UterAPIProviderAdapter{}
+	_ ProviderAdapter = ManualProviderAdapter{}
+)
+
 var upstreamAdapters = map[string]UpstreamProviderAdapter{}
 
 func registerUpstreamAdapter(adapter UpstreamProviderAdapter) {
@@ -103,6 +124,22 @@ func FetchUpstreamCatalog(ctx context.Context, providerID string, cfg UpstreamFe
 		return nil, errors.New("unknown upstream provider")
 	}
 	return adapter.Fetch(ctx, cfg)
+}
+
+// ProviderAdapterSnapshot 返回注册表快照，供审计与测试确认四类适配器都在位；
+// 返回副本避免调用方改写生产注册表。
+func ProviderAdapterSnapshot() map[string]ProviderAdapter {
+	out := make(map[string]ProviderAdapter, len(upstreamAdapters))
+	for id, adapter := range upstreamAdapters {
+		out[id] = adapter
+	}
+	return out
+}
+
+// ProviderAdapterFor 返回指定 provider 的适配器。未注册时 fail-closed。
+func ProviderAdapterFor(providerID string) (ProviderAdapter, bool) {
+	adapter, ok := upstreamAdapters[strings.TrimSpace(providerID)]
+	return adapter, ok
 }
 
 type uterRouteAdapter struct{}

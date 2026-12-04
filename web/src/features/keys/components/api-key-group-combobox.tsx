@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Check, ChevronsUpDown } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { AlertTriangle, Check, ChevronsUpDown } from 'lucide-react'
+import { useMemo, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -46,10 +46,12 @@ export type ApiKeyGroupOption = {
   value: string
   label: string
   desc?: string
+  /** 警示描述：在选项与选中态下方以警示色 + icon 展示（如渠道降级提示）。 */
+  warning?: string
   ratio?: number | string
 }
 
-type ApiKeyGroupComboboxProps = {
+type ApiKeyGroupComboboxOwnProps = {
   options: ApiKeyGroupOption[]
   value?: string
   onValueChange: (value: string) => void
@@ -65,6 +67,14 @@ type ApiKeyGroupComboboxProps = {
   emptyText?: string
 }
 
+// 继承 button 的原生属性（含 aria-required / id / aria-describedby），
+// 让 FormControl 注入的无障碍属性能透传到触发器；冲突字段由自有属性覆盖。
+type ApiKeyGroupComboboxProps = Omit<
+  ComponentProps<'button'>,
+  keyof ApiKeyGroupComboboxOwnProps
+> &
+  ApiKeyGroupComboboxOwnProps
+
 const CLEAR_OPTION_VALUE = '__clear__'
 
 export function ApiKeyGroupCombobox({
@@ -76,6 +86,7 @@ export function ApiKeyGroupCombobox({
   allowClear = false,
   clearLabel,
   emptyText,
+  ...buttonProps
 }: ApiKeyGroupComboboxProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -110,6 +121,7 @@ export function ApiKeyGroupCombobox({
       <PopoverTrigger
         render={
           <Button
+            {...buttonProps}
             type='button'
             variant='outline'
             role='combobox'
@@ -142,6 +154,12 @@ export function ApiKeyGroupCombobox({
             {selectedOption?.desc && (
               <span className='text-muted-foreground block truncate text-xs sm:text-xs'>
                 {selectedOption.desc}
+              </span>
+            )}
+            {selectedOption?.warning && (
+              <span className='text-warning flex items-center gap-1 truncate text-xs'>
+                <AlertTriangle aria-hidden='true' className='size-4 shrink-0' />
+                <span className='truncate'>{selectedOption.warning}</span>
               </span>
             )}
           </span>
@@ -229,6 +247,15 @@ export function ApiKeyGroupCombobox({
                       {option.desc && (
                         <span className='text-muted-foreground block truncate text-xs'>
                           {option.desc}
+                        </span>
+                      )}
+                      {option.warning && (
+                        <span className='text-warning flex items-center gap-1 text-xs'>
+                          <AlertTriangle
+                            aria-hidden='true'
+                            className='size-4 shrink-0'
+                          />
+                          <span>{option.warning}</span>
                         </span>
                       )}
                     </span>

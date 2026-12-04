@@ -399,6 +399,80 @@ func TestChannelPricingOfficialViewBillingExprTiersFailClosed(t *testing.T) {
 	}
 }
 
+// 百炼 token 行（阿里自有 qwen 模型）把帮助中心价写入 channel_price，tiers 为空。
+// 这类快照必须进入卡片解析，并把第一手来源标记随统一显示契约下发；第三方
+// 模型即使来自同一页面也只能保持 CHANNEL_QUOTE（方案 §5.3）。
+func TestChannelPricingOfficialViewLiftsAlibabaOwnedHelpCenterChannelPrice(t *testing.T) {
+	raw := `{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token",` +
+		`"price_kind":"CHANNEL_QUOTE","source":"https://help.aliyun.com/zh/model-studio/model-pricing",` +
+		`"model_name":"qwen-plus","model_provider":"qwen",` +
+		`"tiers":null,"channel_price":{"range_name":"Default","unit":"per_1m_tokens",` +
+		`"input_per_million_usd":2.39880059970015,"output_per_million_usd":8.395802098950524,` +
+		`"raw_components":[{"type":"input_token","name":"model studio help-center price",` +
+		`"raw_amount":16,"raw_currency":"CNY","normalized_currency":"USD",` +
+		`"normalized_usd":2.39880059970015,"price_source":"bailian-channel"}]}}`
+	require.True(t, ChannelOfficialReferenceAvailable(raw),
+		"help-center snapshot must pass the shared official-reference gate")
+
+	view, err := channelPricingOfficialView(raw)
+	require.NoError(t, err)
+	require.NotNil(t, view.tier)
+	assert.True(t, view.authoritative)
+	assert.Equal(t, "per_1m_tokens", view.unit)
+	require.Len(t, view.official, 1)
+	assert.InDelta(t, 2.39880059970015, view.official[0].USD, 1e-12)
+
+	entry := channelPriceDisplayView("优特-百炼", channelInternalPrice{
+		quotaType:        0,
+		officialTier:     view.tier,
+		officialUnit:     view.unit,
+		officialTiers:    view.official,
+		officialVerified: view.authoritative,
+		officialSource:   view.source,
+	})
+	assert.True(t, entry.OfficialVerified)
+	assert.True(t, IsBailianHelpCenterOfficialSource(entry.OfficialSource))
+	assert.Equal(t, "per_1m_tokens", entry.OfficialUnit)
+	assert.InDelta(t, 1.199400299850075, entry.OfficialModelRatio, 1e-12)
+}
+
+// 方案 §5.3：glm-5.3-prime 是智谱第三方模型，百炼帮助中心价只能作为渠道报价。
+// 即使快照带有 help-center 证据与可展示金额，也不得取得官方价身份或角标资格。
+func TestBailianHelpCenterPriceNeverPromotesThirdPartyModel(t *testing.T) {
+	raw := `{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token",` +
+		`"price_kind":"CHANNEL_QUOTE","source":"https://help.aliyun.com/zh/model-studio/model-pricing",` +
+		`"model_name":"glm-5.3-prime","model_provider":"zhipu",` +
+		`"tiers":null,"channel_price":{"range_name":"Default","unit":"per_1m_tokens",` +
+		`"input_per_million_usd":2.39880059970015,"output_per_million_usd":8.395802098950524,` +
+		`"raw_components":[{"type":"input_token","name":"model studio help-center price",` +
+		`"raw_amount":16,"raw_currency":"CNY","normalized_currency":"USD",` +
+		`"normalized_usd":2.39880059970015,"price_source":"bailian-channel"}]}}`
+	assert.False(t, ChannelOfficialReferenceAvailable(raw),
+		"第三方模型的百炼价格不得成为官方价证据")
+	assert.False(t, ChannelPricingOfficialDisplayAvailable(raw),
+		"第三方模型的百炼价格不得获得官方价角标资格")
+}
+
+func TestChannelOfficialReferenceAvailableRejectsPlainChannelQuote(t *testing.T) {
+	raw := `{"price_kind":"CHANNEL_QUOTE","source":"https://help.aliyun.com/zh/model-studio/model-pricing",` +
+		`"tiers":[{"range_name":"Default","unit":"per_1m_tokens",` +
+		`"input_per_million_usd":9,"raw_components":[{"type":"input_token",` +
+		`"name":"channel quote","raw_amount":9,"raw_currency":"CNY",` +
+		`"normalized_usd":1.35,"price_source":"third-party-channel"}]}]}`
+	assert.False(t, ChannelOfficialReferenceAvailable(raw),
+		"a plain channel quote must not be promoted to an official price")
+	assert.True(t, ChannelPricingOfficialDisplayAvailable(raw),
+		"the annotation gate must follow what the card can actually display")
+}
+
+func TestChannelPricingOfficialDisplayAvailableRejectsEmptyTier(t *testing.T) {
+	raw := `{"price_kind":"OFFICIAL_LIST",` +
+		`"source":"https://example.com/pricing","tiers":[{"range_name":"Default",` +
+		`"unit":"per_image","raw_components":[]}]}`
+	assert.False(t, ChannelPricingOfficialDisplayAvailable(raw),
+		"a tier without any positive amount must not be annotated as priced")
+}
+
 // Regression: Bailian multi-tier per-second models (e.g. happyhorse-1.0-i2v)
 // store the converted official amount in raw_components[].normalized_usd, not
 // in tier.per_unit_usd. Without lifting that value the plaza falls back to an

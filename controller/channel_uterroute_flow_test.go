@@ -55,7 +55,7 @@ func setupUterRouteFlowTestDB(t *testing.T) *gorm.DB {
 		&model.Channel{}, &model.Ability{}, &model.Model{}, &model.Vendor{},
 		&model.Option{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{},
 		&model.SystemTaskLock{}, &model.ChannelSyncState{}, &model.User{},
-		&model.AuditLog{}, &model.SystemTask{},
+		&model.AuditLog{}, &model.SystemTask{}, &model.PricingRelease{},
 	))
 	t.Cleanup(func() {
 		// Join any background re-verification started by an edit before this
@@ -410,6 +410,25 @@ func TestUterRouteCreateFlow_StepByStep(t *testing.T) {
 	// This assertion documents the intended contract: a channel configured with
 	// a billable model must be publishable.
 	assert.True(t, published.Success, "publishing a channel whose selected model is billable must succeed; got: %s", pubRec.Body.String())
+
+	// 发布幂等：带同一个 Idempotency-Key 的重复最终保存必须返回同一个结果，
+	// 不得重复触发发布副作用（abilities 重建 / 监控 enrolment / 告警）。
+	publishWithKey := func(key string) string {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodPost,
+			fmt.Sprintf("/api/channel/draft/%d/publish", channelID), strings.NewReader(`{}`))
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		ctx.Request.Header.Set("Idempotency-Key", key)
+		ctx.Params = gin.Params{{Key: "id", Value: fmt.Sprintf("%d", channelID)}}
+		PublishChannelDraft(ctx)
+		return recorder.Body.String()
+	}
+	firstReplay := publishWithKey("flow-publish-key")
+	assert.Contains(t, firstReplay, `"already_published":true`)
+	secondReplay := publishWithKey("flow-publish-key")
+	assert.Contains(t, secondReplay, `"idempotent_replay":true`,
+		"a repeated final save must return the cached publish result")
 }
 
 // TestUterRouteEditFlow_StepByStep walks the edit pipeline: load an existing

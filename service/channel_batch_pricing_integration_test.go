@@ -15,7 +15,7 @@ func setupBatchPricingDB(t *testing.T) {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.Option{}))
+	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}, &model.ChannelPricingHistory{}, &model.Option{}, &model.PricingRelease{}))
 	previous := model.DB
 	model.DB = db
 	model.InvalidateChannelPricingCache()

@@ -1276,6 +1276,11 @@ func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *
 	// A write to the channels bumps its sync topic, so every node reloads
 	// the channel cache within seconds.
 	defer BumpSyncTopic(SyncTopicChannels)
+	if modelMapping != nil {
+		// 模型映射是方案 §11 的独立缓存维度：别名变更必须让 comparison
+		// 缓存立即失效，不能等 20 秒 TTL 自然过期。
+		InvalidateCacheDimension(CacheDimModelMapping)
+	}
 	updateData := Channel{}
 	shouldReCreateAbilities := false
 	updatedTag := tag

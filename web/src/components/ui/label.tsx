@@ -55,7 +55,11 @@ function Label({
       {required ? (
         <span>
           {children}{' '}
-          <span data-slot='required-indicator' className='text-destructive'>
+          <span
+            data-slot='required-indicator'
+            aria-hidden='true'
+            className='text-destructive'
+          >
             *
           </span>
         </span>

@@ -117,7 +117,10 @@ describe('API key Auto group form mapping', () => {
     expect(defaults.auto_groups_mode).toBe('custom')
     expect(defaults.auto_groups).toEqual([])
 
-    const result = getApiKeyFormSchema(t, 2).safeParse(defaults)
+    const result = getApiKeyFormSchema(t, 2).safeParse({
+      ...defaults,
+      channel_limits: ['Claude-Max'],
+    })
     expect(result.success).toBe(false)
     if (result.success) return
     expect(result.error.issues[0]?.path).toEqual(['auto_groups'])
@@ -157,6 +160,7 @@ describe('API key Auto group form mapping', () => {
     const result = getApiKeyFormSchema(t, 1).safeParse({
       ...getApiKeyFormDefaultValues(true),
       name: 'limited token',
+      channel_limits: ['Claude-Max'],
       auto_groups_mode: 'custom',
       auto_groups: ['default', 'vip'],
     })
@@ -171,6 +175,7 @@ describe('API key Auto group form mapping', () => {
     const result = getApiKeyFormSchema(t).safeParse({
       ...getApiKeyFormDefaultValues(true),
       name: 'duplicate token',
+      channel_limits: ['Claude-Max'],
       auto_groups_mode: 'custom',
       auto_groups: ['vip', 'vip'],
     })

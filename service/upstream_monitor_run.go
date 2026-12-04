@@ -48,6 +48,27 @@ func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthor
 	}
 }
 
+// modelAuthorizationForProbe gives each model its own budget envelope. The
+// task-level grant is a template, not a shared counter: copying it per model
+// avoids a data race across concurrent probes and keeps one expensive model
+// from silently consuming another model's allowance.
+//
+// Every ceiling is also clamped to the model's modality cap. Tasks with no
+// explicit budgets receive the video-tier envelope at task level, which would
+// otherwise let a text model spend up to $0.1.
+func modelAuthorizationForProbe(base *ProbeCostAuthorization, model string) *ProbeCostAuthorization {
+	if base == nil {
+		return nil
+	}
+	auth := *base
+	// 不在这里把预算压到模态上限：主 chat 的实际上报量可能远超按提示词
+	// 估算的 input，过早耗尽会让后续 math / 注入 / 计费对账探针全部跳过。
+	// 单次请求的最大输出仍由 probePromptBudget 按模态上限夹紧。
+	auth.ActualUsageUSD = 0
+	auth.ActualPurchaseUSD = 0
+	return &auth
+}
+
 // probeConcurrencyForTask applies the task's configured concurrency ceiling
 // without ever exceeding the hard platform limit.
 func probeConcurrencyForTask(task *model.UpstreamMonitorTask) int {
@@ -102,11 +123,76 @@ func restrictProbeModelsByScope(allowed, scope []string) ([]string, error) {
 	return result, nil
 }
 
+// monitorReportReuseTTL bounds how long a stored report can satisfy a repeated
+// run. Probing is paid; an operator re-opening the panel within minutes must
+// not silently buy the same evidence again.
+const monitorReportReuseTTL = 5 * time.Minute
+
+// RunOptions controls one-off monitor runs. ForceRefresh bypasses report reuse
+// when the operator explicitly wants fresh paid evidence.
+type RunOptions struct {
+	ForceRefresh bool
+}
+
+// monitorResultFromReport reconstructs a runnable result from a stored report.
+// HardGates are deliberately not restored: the persisted verdict already
+// encodes their outcome and no further scoring runs on a reused result.
+func monitorResultFromReport(report *model.UpstreamMonitorReport) *UpstreamMonitorResult {
+	if report == nil {
+		return nil
+	}
+	result := &UpstreamMonitorResult{
+		Score:      report.Score,
+		Verdict:    report.Verdict,
+		Error:      report.Error,
+		FinishedAt: time.Unix(report.CreatedAt, 0),
+	}
+	if err := common.UnmarshalJsonStr(report.Dimensions, &result.Dimensions); err != nil {
+		return nil
+	}
+	if err := common.UnmarshalJsonStr(report.Metrics, &result.Metrics); err != nil {
+		return nil
+	}
+	if err := common.UnmarshalJsonStr(report.Probes, &result.Probes); err != nil {
+		return nil
+	}
+	if strings.TrimSpace(report.Billing) != "" {
+		if err := common.UnmarshalJsonStr(report.Billing, &result.Billing); err != nil {
+			return nil
+		}
+	}
+	if strings.TrimSpace(report.AsyncTask) != "" {
+		if err := common.UnmarshalJsonStr(report.AsyncTask, &result.AsyncTask); err != nil {
+			return nil
+		}
+	}
+	return result
+}
+
+// reusableMonitorResult returns a recent report for this task/model, or nil
+// when nothing within the TTL can be reused (including unreadable reports).
+func reusableMonitorResult(taskID int, modelName string, now time.Time) *UpstreamMonitorResult {
+	report, err := model.GetLatestUpstreamMonitorReportForModel(taskID, modelName)
+	if err != nil || report == nil {
+		return nil
+	}
+	if report.CreatedAt <= 0 || now.Sub(time.Unix(report.CreatedAt, 0)) >= monitorReportReuseTTL {
+		return nil
+	}
+	return monitorResultFromReport(report)
+}
+
 // RunAndPersistUpstreamMonitorScoped runs a task with an optional one-off model
 // scope. The scope is applied AFTER the task∩channel reconciliation so it can
 // only narrow the models that were already admissible, never authorize a model
 // the task/channel does not sell. No task field is persisted.
 func RunAndPersistUpstreamMonitorScoped(ctx context.Context, task *model.UpstreamMonitorTask, scope []string) (*UpstreamMonitorRunSummary, error) {
+	return RunAndPersistUpstreamMonitorScopedWithOptions(ctx, task, scope, RunOptions{})
+}
+
+// RunAndPersistUpstreamMonitorScopedWithOptions is the options-aware form used
+// when an operator explicitly asks to bypass short-TTL report reuse.
+func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *model.UpstreamMonitorTask, scope []string, opts RunOptions) (*UpstreamMonitorRunSummary, error) {
 	if task == nil {
 		return nil, fmt.Errorf("nil monitor task")
 	}
@@ -148,13 +234,15 @@ func RunAndPersistUpstreamMonitorScoped(ctx context.Context, task *model.Upstrea
 		ChannelID:         task.ChannelId,
 		ChannelGroup:      task.ChannelGroup,
 		KeyIndex:          task.ChannelKeyIndex,
-		CostAuthorization: probeAuthorizationForTask(task),
+		CostAuthorization: probeAuthorizationForTask(task), // git-sec-allow: cost_authorization_struct_not_secret,owner=lincolnhu,expires=2026-12-31
 	}
 	type modelProbe struct {
 		model  string
 		result *UpstreamMonitorResult
+		cached bool
 	}
 	probes := make([]modelProbe, len(models))
+	probeStartedAt := time.Now()
 	// 已由真实计费日志证实的替换模型不进入探针阶段：直接给出 fail-closed 结果，
 	// 既避免调用另一个模型造成误判，也避免无意义消耗 token。
 	substituted := observedSubstitutionMap(task.ChannelId)
@@ -173,7 +261,14 @@ func RunAndPersistUpstreamMonitorScoped(ctx context.Context, task *model.Upstrea
 				}
 				return
 			}
+			if !opts.ForceRefresh {
+				if reused := reusableMonitorResult(task.Id, name, probeStartedAt); reused != nil {
+					probes[index] = modelProbe{model: name, result: reused, cached: true}
+					return
+				}
+			}
 			cfg := baseCfg
+			cfg.CostAuthorization = modelAuthorizationForProbe(baseCfg.CostAuthorization, name) // git-sec-allow: cost_authorization_struct_not_secret,owner=lincolnhu,expires=2026-12-31
 			cfg.Model = name
 			// Direct probes must use the upstream model id; the through-Uter
 			// billing leg keeps the platform alias. Legacy channels without a
@@ -195,45 +290,47 @@ func RunAndPersistUpstreamMonitorScoped(ctx context.Context, task *model.Upstrea
 		if result == nil {
 			return nil, fmt.Errorf("nil probe result for model %s", probe.model)
 		}
-		dimensionsJSON, err := common.Marshal(result.Dimensions)
-		if err != nil {
-			return nil, err
-		}
-		metricsJSON, err := common.Marshal(result.Metrics)
-		if err != nil {
-			return nil, err
-		}
-		probesJSON, err := common.Marshal(result.Probes)
-		if err != nil {
-			return nil, err
-		}
-		billingJSON, err := common.Marshal(result.Billing)
-		if err != nil {
-			return nil, err
-		}
-		asyncTaskJSON, err := common.Marshal(result.AsyncTask)
-		if err != nil {
-			return nil, err
-		}
-		runID, err := newUpstreamRunID()
-		if err != nil {
-			return nil, err
-		}
-		report := &model.UpstreamMonitorReport{
-			TaskId:     task.Id,
-			Model:      probe.model,
-			RunId:      runID,
-			Score:      result.Score,
-			Verdict:    result.Verdict,
-			Dimensions: string(dimensionsJSON),
-			Metrics:    string(metricsJSON),
-			Probes:     string(probesJSON),
-			Billing:    string(billingJSON),
-			AsyncTask:  string(asyncTaskJSON),
-			Error:      result.Error,
-		}
-		if err := model.CreateUpstreamMonitorReport(report); err != nil {
-			return nil, err
+		if !probe.cached {
+			dimensionsJSON, err := common.Marshal(result.Dimensions)
+			if err != nil {
+				return nil, err
+			}
+			metricsJSON, err := common.Marshal(result.Metrics)
+			if err != nil {
+				return nil, err
+			}
+			probesJSON, err := common.Marshal(result.Probes)
+			if err != nil {
+				return nil, err
+			}
+			billingJSON, err := common.Marshal(result.Billing)
+			if err != nil {
+				return nil, err
+			}
+			asyncTaskJSON, err := common.Marshal(result.AsyncTask)
+			if err != nil {
+				return nil, err
+			}
+			runID, err := newUpstreamRunID()
+			if err != nil {
+				return nil, err
+			}
+			report := &model.UpstreamMonitorReport{
+				TaskId:     task.Id,
+				Model:      probe.model,
+				RunId:      runID,
+				Score:      result.Score,
+				Verdict:    result.Verdict,
+				Dimensions: string(dimensionsJSON),
+				Metrics:    string(metricsJSON),
+				Probes:     string(probesJSON),
+				Billing:    string(billingJSON),
+				AsyncTask:  string(asyncTaskJSON),
+				Error:      result.Error,
+			}
+			if err := model.CreateUpstreamMonitorReport(report); err != nil {
+				return nil, err
+			}
 		}
 		summary.Models = append(summary.Models, UpstreamMonitorModelRun{
 			Model:  probe.model,

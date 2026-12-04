@@ -383,7 +383,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
               control={form.control}
               name='question'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Question')}</FormLabel>
                   <FormControl>
                     <Input
@@ -403,7 +403,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
               control={form.control}
               name='answer'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Answer')}</FormLabel>
                   <FormControl>
                     <Textarea

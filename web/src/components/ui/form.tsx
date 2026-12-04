@@ -165,10 +165,11 @@ const useFormField = () => {
     throw new Error('useFormField should be used within <FormField>')
   }
 
-  const { id } = itemContext
+  const { id, required } = itemContext
 
   return {
     id,
+    required: !!required,
     name: fieldContext.name,
     formItemId: `${id}-form-item`,
     formDescriptionId: `${id}-form-item-description`,
@@ -179,18 +180,21 @@ const useFormField = () => {
 
 type FormItemContextValue = {
   id: string
+  required: boolean
 }
 
 const FormItemContext = React.createContext<FormItemContextValue>(
   {} as FormItemContextValue
 )
 
-function FormItem({ className, ...props }: React.ComponentProps<'div'>) {
+type FormItemProps = React.ComponentProps<'div'> & { required?: boolean }
+
+function FormItem({ className, required, ...props }: FormItemProps) {
   const id = React.useId()
   const formContext = React.useContext(FormRootContext)
 
   return (
-    <FormItemContext.Provider value={{ id }}>
+    <FormItemContext.Provider value={{ id, required: !!required }}>
       <div
         data-slot='form-item'
         data-form-root={formContext?.id}
@@ -204,12 +208,16 @@ function FormItem({ className, ...props }: React.ComponentProps<'div'>) {
 function FormLabel({
   className,
   tier,
+  required,
   ...props
 }: React.ComponentProps<typeof Label>) {
-  const { error, formItemId } = useFormField()
+  const { error, formItemId, required: itemRequired } = useFormField()
   // 档位可以显式传，也可以由容器（FormLabelTierProvider）下发；
   // 字号类统一由 Label 拼接，避免两处各算一遍。
   const activeTier = useFormLabelTier(tier)
+  // 兼容两种写法：历史调用点直接写 <FormLabel required>，新的统一写在
+  // <FormItem required> 上。任一为 true 即渲染星号。
+  const isRequired = required ?? itemRequired
 
   return (
     <Label
@@ -218,6 +226,7 @@ function FormLabel({
       className={cn('data-[error=true]:text-destructive', className)}
       htmlFor={formItemId}
       tier={activeTier}
+      required={isRequired}
       {...props}
     />
   )
@@ -227,7 +236,8 @@ function FormControl({
   children,
   ...props
 }: { children: React.ReactElement } & Record<string, unknown>) {
-  const { error, formItemId, formDescriptionId, formMessageId } = useFormField()
+  const { error, formItemId, formDescriptionId, formMessageId, required } =
+    useFormField()
   const formContext = React.useContext(FormRootContext)
 
   return useRender({
@@ -240,6 +250,8 @@ function FormControl({
         ? `${formDescriptionId}`
         : `${formDescriptionId} ${formMessageId}`,
       'aria-invalid': !!error,
+      // UDS8-S19 规则 3：必填标记用 `*` + aria-required。调用点可覆盖。
+      'aria-required': required || undefined,
       ...props,
     },
   })

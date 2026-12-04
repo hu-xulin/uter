@@ -65,6 +65,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { RelatedPolicyLink } from '@/features/system-settings/request-policies/related-policy-link'
 import { useStatus } from '@/hooks/use-status'
 import { getUserModels, getUserGroups } from '@/lib/api'
+import { channelHasModelFallback } from '@/lib/channel-order'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
@@ -72,6 +73,7 @@ import {
   translateServerText,
 } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 import {
   createApiKey,
@@ -118,6 +120,9 @@ export function ApiKeysMutateDrawer({
     null
   )
   const defaultUseAutoGroup = status?.default_use_auto_group === true
+  const authUser = useAuthStore((state) => state.auth.user)
+  const canSelectGroup = !!authUser && authUser.role >= 10
+  const fixedUserGroup = authUser?.group?.trim() || 'default'
 
   // Fetch models
   const { data: modelsData } = useQuery({
@@ -183,15 +188,24 @@ export function ApiKeysMutateDrawer({
       })),
     [groupsData, t]
   )
-  const channelOptions = useMemo(
+  const fallbackChannelWarning = t(
+    'This channel may occasionally be unstable and use other models from the same channel instead.'
+  )
+  const channelOptions = useMemo<ApiKeyGroupOption[]>(
     () =>
       (channelsData?.data ?? [])
-        .map((name) => ({ value: name, label: name }))
+        .map((name) => ({
+          value: name,
+          label: name,
+          warning: channelHasModelFallback(name)
+            ? fallbackChannelWarning
+            : undefined,
+        }))
         .filter(
           (option, index, list) =>
             list.findIndex((item) => item.value === option.value) === index
         ),
-    [channelsData]
+    [channelsData, fallbackChannelWarning]
   )
   const backendHasAuto = groups.some((g) => g.value === 'auto')
   const availableAutoGroupNames = useMemo(
@@ -236,6 +250,19 @@ export function ApiKeysMutateDrawer({
   const formTarget =
     isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
 
+  const withFixedGroup = (values: ApiKeyFormValues): ApiKeyFormValues => {
+    if (canSelectGroup) return values
+    return {
+      ...values,
+      group: fixedUserGroup,
+      cross_group_retry:
+        fixedUserGroup === 'auto' ? values.cross_group_retry : false,
+      auto_groups: fixedUserGroup === 'auto' ? values.auto_groups : [],
+      auto_groups_mode:
+        fixedUserGroup === 'auto' ? values.auto_groups_mode : 'inherit',
+    }
+  }
+
   // 数据就绪后一次性把表单重置为目标记录；状态更新发生在渲染期，
   // 避免在 effect 中同步 setState（React Compiler set-state-in-effect）。
   const getShouldInitialize = () => {
@@ -255,15 +282,19 @@ export function ApiKeysMutateDrawer({
     setInitializedTarget(formTarget)
     if (isUpdate && apiKeyData?.success && apiKeyData.data) {
       form.reset(
-        transformApiKeyToFormDefaults(
-          apiKeyData.data,
-          availableAutoGroupNames,
-          maxAutoGroups
+        withFixedGroup(
+          transformApiKeyToFormDefaults(
+            apiKeyData.data,
+            availableAutoGroupNames,
+            maxAutoGroups
+          )
         )
       )
     } else {
       form.reset(
-        getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto)
+        withFixedGroup(
+          getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto)
+        )
       )
     }
   }
@@ -275,6 +306,12 @@ export function ApiKeysMutateDrawer({
   useEffect(() => {
     if (groups.length === 0) return
     const currentGroup = selectedGroup
+    if (!canSelectGroup) {
+      if (currentGroup !== fixedUserGroup) {
+        form.setValue('group', fixedUserGroup)
+      }
+      return
+    }
     if (currentGroup && !groups.some((g) => g.value === currentGroup)) {
       const fallback =
         groups.find((g) => g.value === 'default')?.value ??
@@ -287,7 +324,7 @@ export function ApiKeysMutateDrawer({
         form.setValue('cross_group_retry', false)
       }
     }
-  }, [groups, form, selectedGroup])
+  }, [groups, form, selectedGroup, canSelectGroup, fixedUserGroup])
 
   const onSubmit = async (data: ApiKeyFormValues) => {
     setIsSubmitting(true)
@@ -420,7 +457,7 @@ export function ApiKeysMutateDrawer({
                 control={form.control}
                 name='name'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Name')}</FormLabel>
                     <FormControl>
                       <Input {...field} placeholder={t('Enter a name')} />
@@ -434,7 +471,7 @@ export function ApiKeysMutateDrawer({
                 control={form.control}
                 name='channel_limits'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Channels')}</FormLabel>
                     <FormDescription>
                       {t(
@@ -449,8 +486,6 @@ export function ApiKeysMutateDrawer({
                           field.onChange(channel ? [channel] : [])
                         }
                         placeholder={t('Select a channel')}
-                        allowClear
-                        clearLabel={t('All channels')}
                         emptyText={t('No matching channel')}
                       />
                     </FormControl>
@@ -474,7 +509,13 @@ export function ApiKeysMutateDrawer({
                     <FormLabel>{t('Group')}</FormLabel>
                     <FormControl>
                       <ApiKeyGroupCombobox
-                        options={groups}
+                        options={
+                          canSelectGroup
+                            ? groups
+                            : groups.filter(
+                                (group) => group.value === fixedUserGroup
+                              )
+                        }
                         value={field.value}
                         onValueChange={(group) => {
                           field.onChange(group)
@@ -489,8 +530,16 @@ export function ApiKeysMutateDrawer({
                           })
                         }}
                         placeholder={t('Select a group')}
+                        disabled={!canSelectGroup}
                       />
                     </FormControl>
+                    {!canSelectGroup && (
+                      <FormDescription>
+                        {t(
+                          'The API key group follows your account group and cannot be changed.'
+                        )}
+                      </FormDescription>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -501,7 +550,7 @@ export function ApiKeysMutateDrawer({
                   control={form.control}
                   name='auto_groups'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{t('Auto group order')}</FormLabel>
                       <FormDescription>
                         {t(
@@ -668,7 +717,7 @@ export function ApiKeysMutateDrawer({
                   control={form.control}
                   name='remain_quota_dollars'
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem required>
                       <FormLabel>{quotaLabel}</FormLabel>
                       <FormControl>
                         <Input

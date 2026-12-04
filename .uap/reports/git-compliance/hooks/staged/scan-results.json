@@ -2,13 +2,13 @@
   "schema_version": "1.0",
   "scanner": "uter-git-security",
   "rule_version": "1.0.0",
-  "status": "PASS",
+  "status": "FAIL",
   "mode": "staged",
-  "started_at": "2026-12-02T19:30:21.600Z",
-  "ended_at": "2026-12-02T19:30:24.841Z",
-  "git_head": "e92cbb80d0e55cf7bf875294a76439784dd1a75e",
+  "started_at": "2026-12-04T06:34:49.143Z",
+  "ended_at": "2026-12-04T06:34:57.198Z",
+  "git_head": "c31d8b6f6ccae1acdd8a89d35fc69c29e65af4dd",
   "branch": "main",
-  "scanned_files": 2,
+  "scanned_files": 413,
   "scanned_commits": null,
   "commands": [
     {
@@ -19,20 +19,123 @@
       "passed": true
     },
     {
-      "command": "gitleaks git --staged --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-59745-1796239821872.json .",
+      "command": "gitleaks git --staged --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-78401-1796366095873.json .",
       "exit_code": 0,
       "result": "no findings"
     }
   ],
-  "findings": [],
+  "findings": [
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": ".uap/reports/git-compliance/drafts/uap-integration-draft.md",
+      "line": 54,
+      "column": 119,
+      "redacted": "34`、…<sha256:e3792d47e950>",
+      "fingerprint": "e8b8c0eb8caf1fd1192c276f"
+    },
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": "controller/upstream_monitor.go",
+      "line": 73,
+      "column": 15,
+      "redacted": "stri…<sha256:161fdba173a3>",
+      "fingerprint": "3e18b60f009b53f6909f21a7"
+    },
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": "relay/common/relay_info.go",
+      "line": 422,
+      "column": 25,
+      "redacted": "comm…<sha256:e27493cfb360>",
+      "fingerprint": "478ff8087c5bf9192b4feaaf"
+    },
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": "service/upstream_monitor_cache_visibility_test.go",
+      "line": 92,
+      "column": 22,
+      "redacted": "&Pro…<sha256:af2af2bb2d8b>",
+      "fingerprint": "1520e631d75287816d5e5dd5"
+    },
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": "service/upstream_monitor_run.go",
+      "line": 237,
+      "column": 22,
+      "redacted": "prob…<sha256:9cf2ab0918da>",
+      "fingerprint": "9960806bd0faf184d556dce1"
+    },
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": "service/upstream_monitor_run.go",
+      "line": 271,
+      "column": 28,
+      "redacted": "mode…<sha256:75d61eac71a1>",
+      "fingerprint": "3bf1763692f9de6dbc6cd40f"
+    },
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": "service/upstream_monitor_thrifty_test.go",
+      "line": 76,
+      "column": 22,
+      "redacted": "&Pro…<sha256:53b9a8a38aee>",
+      "fingerprint": "1566397844ae64f5ee5a4f0e"
+    },
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": "web/src/features/models/components/dialogs/create-deployment-drawer.tsx",
+      "line": 340,
+      "column": 34,
+      "redacted": "valu…<sha256:953243041cc2>",
+      "fingerprint": "c5ccb3afd6f1450da69955bb"
+    },
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": "web/src/features/system-settings/auth/custom-oauth/components/provider-form-dialog.tsx",
+      "line": 136,
+      "column": 24,
+      "redacted": "prop…<sha256:b48b010924a9>",
+      "fingerprint": "3cd633219efb2ce4ca5c124e"
+    },
+    {
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "severity": "MAJOR",
+      "kind": "high_entropy",
+      "file": "web/src/features/system-settings/auth/custom-oauth/components/provider-form-dialog.tsx",
+      "line": 178,
+      "column": 22,
+      "redacted": "isMa…<sha256:3c8f588050bf>",
+      "fingerprint": "ed06006849351a344111f958"
+    }
+  ],
   "blocked": [],
   "unverified": [],
   "stats": {
     "categories": {
-      "C": 2
+      "C": 178,
+      "A": 234,
+      "E": 1
     },
     "archive_entries": 0,
-    "staged_files": 2,
+    "staged_files": 413,
     "workspace_files": 0
   }
 }

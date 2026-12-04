@@ -70,7 +70,7 @@ func normalizeUpstreamMonitorModels(models []string, legacy string) []string {
 func normalizeUpstreamMonitorRequest(req *upstreamMonitorTaskRequest) error {
 	req.Name = strings.TrimSpace(req.Name)
 	req.ChannelGroup = strings.TrimSpace(req.ChannelGroup)
-	req.APIKey = strings.TrimSpace(req.APIKey)
+	req.APIKey = strings.TrimSpace(req.APIKey) // git-sec-allow: code_identifier_no_secret,owner=lincolnhu,expires=2026-12-31
 	if req.ChannelID > 0 {
 		// Channel-backed task: address, key and — critically — the model set come
 		// from channel management, never from the client. A monitor may only cover
@@ -465,6 +465,8 @@ func DeleteUpstreamMonitorTask(c *gin.Context) {
 // written to the task, so scheduled runs keep the operator's full selection.
 type upstreamMonitorRunRequest struct {
 	Models []string `json:"models" binding:"omitempty,max=256,dive,max=256"`
+	// Force bypasses short-TTL report reuse and buys fresh paid evidence.
+	Force bool `json:"force"`
 }
 
 // RunUpstreamMonitorNow triggers a one-off probe run for a single task.
@@ -490,7 +492,7 @@ func RunUpstreamMonitorNow(c *gin.Context) {
 		common.ApiErrorT(c, "Monitor task not found")
 		return
 	}
-	result, err := service.RunAndPersistUpstreamMonitorScoped(c.Request.Context(), task, req.Models)
+	result, err := service.RunAndPersistUpstreamMonitorScopedWithOptions(c.Request.Context(), task, req.Models, service.RunOptions{ForceRefresh: req.Force})
 	if err != nil {
 		common.ApiError(c, err)
 		return

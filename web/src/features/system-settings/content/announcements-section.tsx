@@ -502,7 +502,7 @@ export function AnnouncementsSection({
               control={form.control}
               name='content'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Content')}</FormLabel>
                   <FormControl>
                     <Textarea
@@ -524,7 +524,7 @@ export function AnnouncementsSection({
               control={form.control}
               name='publishDate'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Publish Date')}</FormLabel>
                   <FormControl>
                     <DateTimePicker

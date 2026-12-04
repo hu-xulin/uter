@@ -26,7 +26,8 @@ func configureMaxUserTokens(t *testing.T, max int) {
 func setupTokenLimitControllerTest(t *testing.T) (*gorm.DB, int) {
 	t.Helper()
 	db := setupTokenControllerTestDB(t)
-	require.NoError(t, db.AutoMigrate(&model.User{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Channel{}, &model.Ability{}))
+	seedChannelWithAbility(t, "Claude-Basic", "default", common.ChannelStatusEnabled)
 	const userID = 7201
 	require.NoError(t, db.Create(&model.User{
 		Id:       userID,
@@ -45,6 +46,7 @@ func newTokenLimitRequest(name string) map[string]any {
 		"remain_quota":    1000,
 		"unlimited_quota": false,
 		"group":           "default",
+		"channel_limits":  []string{"Claude-Basic"},
 	}
 }
 

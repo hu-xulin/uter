@@ -133,7 +133,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
         enabled: props.provider.enabled,
         client_id: props.provider.client_id,
         // 后端只返回掩码；用它回显「已保存凭据」，空串会让用户误以为未保存。
-        client_secret: props.provider.client_secret_masked || '',
+        client_secret: props.provider.client_secret_masked || '', // git-sec-allow: masked_secret_display_only,owner=lincolnhu,expires=2026-12-31
         authorization_endpoint: props.provider.authorization_endpoint,
         token_endpoint: props.provider.token_endpoint,
         user_info_endpoint: props.provider.user_info_endpoint,
@@ -175,7 +175,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
     // 掩码值表示「沿用已保存凭据」，不能原样写回后端；转空串触发后端保留语义。
     const payload: CustomOAuthFormValues = {
       ...values,
-      client_secret: isMaskedSecret(values.client_secret ?? '')
+      client_secret: isMaskedSecret(values.client_secret ?? '') // git-sec-allow: masked_secret_display_only,owner=lincolnhu,expires=2026-12-31
         ? ''
         : values.client_secret,
     }
@@ -308,7 +308,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
                 control={form.control}
                 name='name'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Provider Name')}</FormLabel>
                     <FormControl>
                       <Input
@@ -326,7 +326,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
                 control={form.control}
                 name='slug'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Slug')}</FormLabel>
                     <FormControl>
                       <Input
@@ -377,7 +377,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
                 control={form.control}
                 name='client_id'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('Client ID')}</FormLabel>
                     <FormControl>
                       <Input
@@ -491,7 +491,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
               control={form.control}
               name='authorization_endpoint'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Authorization Endpoint')}</FormLabel>
                   <FormControl>
                     <Input
@@ -510,7 +510,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
               control={form.control}
               name='token_endpoint'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('Token Endpoint')}</FormLabel>
                   <FormControl>
                     <Input
@@ -529,7 +529,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
               control={form.control}
               name='user_info_endpoint'
               render={({ field }) => (
-                <FormItem>
+                <FormItem required>
                   <FormLabel>{t('User Info Endpoint')}</FormLabel>
                   <FormControl>
                     <Input
@@ -582,7 +582,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
                 control={form.control}
                 name='user_id_field'
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem required>
                     <FormLabel>{t('User ID Field')}</FormLabel>
                     <FormControl>
                       <Input placeholder='id' autoComplete='off' {...field} />

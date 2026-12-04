@@ -228,3 +228,71 @@ func TestReconcileUpstreamBillingMatchesRequestSnapshotCost(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, UpstreamSampleNoCost, report.Results[0].Status)
 }
+
+// 账单导入成功后必须调用真实成本验证引擎。余额变化只能来自操作员授权的
+// 真实账户数据；未提供授权时即使账单与理论成本相等也必须是 BLOCKED。
+func TestImportUpstreamBillingInvoiceRunsCostVerification(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(
+		&model.Channel{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{},
+		&model.UpstreamBillingInvoice{}, &model.BillingFinancialLedger{},
+		&model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{},
+	))
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	channel := model.Channel{Name: "invoice-cost-verification", Type: 58}
+	require.NoError(t, db.Create(&channel).Error)
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId:      "invoice-cost-req",
+		ModelName:      "gpt-a",
+		ChannelId:      channel.Id,
+		UsageBreakdown: `{"prompt_tokens":1000,"completion_tokens":500}`,
+		SettleStatus:   model.BillingSnapshotStatusSettled,
+	}))
+	require.NoError(t, model.SaveBillingCostBreakdowns([]model.BillingCostBreakdown{
+		{RequestId: "invoice-cost-req", ModelName: "gpt-a", ChannelId: channel.Id,
+			Dimension: "input", AmountUSD: model.MoneyFromFloat(0.002), Verified: true},
+		{RequestId: "invoice-cost-req", ModelName: "gpt-a", ChannelId: channel.Id,
+			Dimension: "output", AmountUSD: model.MoneyFromFloat(0.002), Verified: true},
+	}))
+
+	cases := []struct {
+		name        string
+		period      string
+		authorized  bool
+		balanceUSD  float64
+		wantOutcome CostVerificationOutcome
+	}{
+		{name: "authorized real balance", period: "2026-12-verified", authorized: true, balanceUSD: 0.004, wantOutcome: CostVerificationVerified},
+		{name: "no authorization", period: "2026-12-blocked", authorized: false, balanceUSD: 0.004, wantOutcome: CostVerificationBlocked},
+		{name: "missing balance evidence", period: "2026-12-unverified", authorized: true, balanceUSD: 0, wantOutcome: CostVerificationBlocked},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := ImportUpstreamBillingInvoice(&channel, UpstreamInvoiceImportRequest{
+				Period:                     tc.period,
+				Source:                     "supplier.csv",
+				SupplierAccount:            "acct-real",
+				CostVerificationAuthorized: tc.authorized,
+				BalanceDeltaUSD:            tc.balanceUSD,
+				Rows: []UpstreamBillingSample{{
+					ModelName: "gpt-a", RequestId: "invoice-cost-req",
+					InputTokens: 1000, OutputTokens: 500, UpstreamCostUSD: 0.004,
+				}},
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantOutcome, result.CostVerification.Outcome)
+			if tc.wantOutcome == CostVerificationVerified {
+				assert.True(t, result.CostVerification.IsVerified())
+				assert.True(t, result.CostVerification.TheoreticalVsBill)
+				assert.True(t, result.CostVerification.BillVsBalance)
+				assert.True(t, result.CostVerification.UsageVsBill)
+			} else {
+				assert.False(t, result.CostVerification.IsVerified())
+			}
+		})
+	}
+}

@@ -59,12 +59,12 @@ func TestSetTokenChannelLimitsRejectsDisabledChannel(t *testing.T) {
 	assert.False(t, ok, "a disabled channel must not be bindable")
 }
 
-func TestSetTokenChannelLimitsEmptyClearsBinding(t *testing.T) {
+func TestSetTokenChannelLimitsRejectsEmptyBinding(t *testing.T) {
 	ctx := setupChannelLimitsTest(t, "default")
 	token := model.Token{UserId: 42, Key: "bind-key"}
 	require.NoError(t, token.SetChannelLimits([]string{"Old-Channel"}))
 
 	ok := setTokenChannelLimits(ctx, &token, []string{})
-	require.True(t, ok)
-	assert.Empty(t, token.GetChannelLimits())
+	require.False(t, ok, "channel binding is mandatory and must not be cleared")
+	assert.Equal(t, []string{"Old-Channel"}, token.GetChannelLimits())
 }

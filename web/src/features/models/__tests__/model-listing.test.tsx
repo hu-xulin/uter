@@ -332,7 +332,7 @@ it('prefills and creates metadata only when the user explicitly saves it', async
   })
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Add metadata' }))
-  expect(screen.getByRole('textbox', { name: 'Model Name *' })).toHaveValue(
+  expect(screen.getByRole('textbox', { name: 'Model Name' })).toHaveValue(
     'channel-only'
   )
   expect(post).not.toHaveBeenCalled()

@@ -195,13 +195,13 @@ test('successful batch creation opens export with returned codes and the configu
   const createDialog = screen.getByRole('dialog', {
     name: 'Create Redemption Code',
   })
-  fireEvent.change(within(createDialog).getByLabelText('Name'), {
+  fireEvent.change(within(createDialog).getByLabelText(/^Name/), {
     target: { value: 'batch' },
   })
   fireEvent.change(within(createDialog).getByLabelText('Quantity'), {
     target: { value: '2' },
   })
-  fireEvent.change(within(createDialog).getByLabelText('Quota (CNY)'), {
+  fireEvent.change(within(createDialog).getByLabelText(/^Quota \(CNY\)/), {
     target: { value: '2000' },
   })
   await user.click(
@@ -242,7 +242,7 @@ test('failed creation does not open a success export dialog', async () => {
     data: { success: false, message: 'Creation failed' },
   })
   render(<CreateDrawer />)
-  fireEvent.change(screen.getByLabelText('Name'), {
+  fireEvent.change(screen.getByLabelText(/^Name/), {
     target: { value: 'batch' },
   })
   await user.click(screen.getByRole('button', { name: 'Save changes' }))

@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
@@ -103,10 +105,14 @@ func isBillingSnapshotNotFound(err error) bool {
 // same billing basis. Global model price rules are never used here: they may
 // differ from the channel price actually in force when the probe settled.
 // Any missing prerequisite keeps the status "unverified" and Match=false.
-func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamPrompt, upstreamComplete, estimate int) BillingReconciliation {
-	recon := BillingReconciliation{
+// 具名返回值是必需的：下方 defer 负责在任一 return 路径填充四级验证链。
+// 若使用非具名返回值，defer 中的赋值发生在返回值拷贝之后，Verification
+// 将永远为空对象，被旧客户端误读为“无异常即通过”（2026-12-03 真实监测发现）。
+func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamPrompt, upstreamComplete, estimate int) (recon BillingReconciliation) {
+	recon = BillingReconciliation{
 		Mode:             "static",
 		Status:           BillingReconUnverified,
+		Derivation:       BillingDerivationNotApplicable,
 		UpstreamPrompt:   upstreamPrompt,
 		UpstreamComplete: upstreamComplete,
 		Notes:            "Uter deduction not verified: no probe token configured (static upstream usage check only)",
@@ -140,6 +146,7 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		return recon
 	}
 	recon.Mode = "full_chain"
+	recon.Derivation = BillingDerivationUnverified
 	recon.UterRequestID = requestID
 	prompt, completion := parseChatUsage(body)
 	recon.UterPrompt, recon.UterComplete = prompt, completion
@@ -155,8 +162,20 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		return recon
 	}
 	recon.PricingVersion = snapshot.PricingVersion
+	recon.ModelFallback = snapshot.ModelFallback
+	// Expose the cache dimensions that the upstream's OpenAI-compatible
+	// prompt_tokens folds into one number. These come from the frozen voucher,
+	// not from the probe response, so they describe this exact settlement.
+	recon.CacheReadTokens, recon.CacheCreationTokens = cacheDimensionsFromUsage(snapshot.UsageBreakdown)
 	if model.DB != nil {
 		costRows, _ = model.ListBillingCostBreakdowns(requestID, "", cfg.Model)
+		for _, row := range costRows {
+			amount, _ := row.AmountUSD.Decimal().Float64()
+			if amount > 0 {
+				recon.ActualCostUSD += amount
+			}
+		}
+		recon.CostVerified = len(costRows) > 0
 		invoiceChannelID := snapshot.ChannelId
 		if invoiceChannelID <= 0 {
 			invoiceChannelID = cfg.ChannelID
@@ -174,12 +193,17 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 	// Recompute the theoretical quota from the SAME voucher: its frozen
 	// expression + group ratio + quota-per-unit, applied to the usage recorded
 	// on that voucher. This is a genuine same-request reconciliation.
-	theoretical, ok := theoreticalQuotaFromSnapshot(snapshot)
-	if !ok {
-		recon.Notes = fmt.Sprintf("theoretical quota unavailable from frozen snapshot for request %s", requestID)
+	theoretical := theoreticalQuotaDetailed(snapshot)
+	recon.Derivation = theoretical.derivation
+	if !theoretical.ok || theoretical.derivation != BillingDerivationIndependent {
+		reason := theoretical.reason
+		if reason == "" {
+			reason = "theoretical quota is not independently recomputable"
+		}
+		recon.Notes = fmt.Sprintf("theoretical quota unavailable from frozen snapshot for request %s: %s", requestID, reason)
 		return recon
 	}
-	recon.TheoreticalQuota = theoretical
+	recon.TheoreticalQuota = theoretical.quota
 	// The voucher must describe a billable request. Zero usage or zero charge
 	// cannot be reconciled into a meaningful MATCH (see withinTolerance).
 	if prompt <= 0 && completion <= 0 {
@@ -188,7 +212,11 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 	}
 	// 同一请求的响应 usage 必须与冻结凭证的 usage 逐维一致。只比较金额会让
 	// 两份不同 usage 碰巧算出同一个理论值时被误判为 MATCH。
-	if mismatch := responseUsageMismatch(snapshot.UsageBreakdown, prompt, completion); mismatch != "" {
+	// 冻结凭证沿用结算时的 token 口径（Claude 语义下 prompt 只记非缓存基础
+	// 输入，cache 另记两维），而探针响应始终上报聚合输入，因此必须先按日志
+	// 记录的口径归一化再比较，否则带 cache 的请求会被永久误判为不一致。
+	usageSemantic, _ := model.GetUsageSemanticByRequest(requestID)
+	if mismatch := responseUsageMismatch(snapshot.UsageBreakdown, prompt, completion, usageSemantic); mismatch != "" {
 		recon.Status = BillingReconMismatched
 		recon.Match = false
 		recon.Notes = "USAGE_MISMATCH: " + mismatch
@@ -229,47 +257,116 @@ func rejectSubstitutedModel(recon BillingReconciliation, fact model.ResponseMode
 	return recon
 }
 
+// cacheDimensionsFromUsage reads the cache dimensions from a frozen usage
+// breakdown. Missing or unreadable dimensions yield zero; the caller must not
+// treat zero as proof that no cache was used, only as "not recorded".
+func cacheDimensionsFromUsage(usageBreakdown string) (read, creation int) {
+	usage := map[string]any{}
+	if common.UnmarshalJsonStr(usageBreakdown, &usage) != nil {
+		return 0, 0
+	}
+	if value, ok := usageAmount(usage, "cache_read_tokens", "cache_read_input_tokens"); ok {
+		read = int(value)
+	}
+	if value, ok := usageAmount(usage, "cache_creation_tokens", "cache_creation_input_tokens"); ok {
+		creation = int(value)
+	}
+	return read, creation
+}
+
 // theoreticalQuotaFromSnapshot recomputes the charge using only the immutable
 // voucher frozen at settlement time. It reconstructs TokenParams from the
 // voucher's own UsageBreakdown (the same request) and applies the voucher's
-// frozen expression, group ratio and quota-per-unit. Returns ok=false when any
-// prerequisite is missing or the expression cannot be evaluated — callers must
-// treat that as "unverified", never as a zero-charge match.
+// frozen pricing — either the executable billing expression (tiered_expr
+// channels) or the frozen per-1M-token multiplier contract (Uter.api / Uter
+// Route channels, whose BillingExpression is empty by construction) — plus the
+// group ratio and quota-per-unit. Returns ok=false when any prerequisite is
+// missing or the price cannot be evaluated — callers must treat that as
+// "unverified", never as a zero-charge match.
 func theoreticalQuotaFromSnapshot(snapshot *model.BillingPriceSnapshot) (int, bool) {
-	if snapshot == nil {
+	result := theoreticalQuotaDetailed(snapshot)
+	return result.quota, result.ok
+}
+
+// theoreticalQuotaFromRatioContract recomputes a multiplier-priced charge from
+// the frozen PriceContract, replicating service/text_quota.go's non-UsePrice
+// ratio branch exactly so the result is comparable to the settled quota:
+//
+//	quota = round((P + CR*cacheRatio + CW*createCacheRatio + C*completionRatio) * modelRatio * groupRatio)
+//
+// The frozen UsageBreakdown records prompt_tokens as reported upstream. For
+// Claude (anthropic) semantics that value already excludes cache tokens, so it
+// is used as the base directly; for OpenAI semantics the gateway subtracts
+// cache from prompt instead. The snapshot does not freeze usage_semantic, so we
+// rely on an invariant that holds for every stored ratio snapshot: a non-zero
+// cache dimension only ever appears for Claude channels (provider "uter"), and
+// when there is no cache both semantics coincide (base == prompt). The result is
+// only a heuristic cross-check against the settled quota, never a billing source
+// of truth, and any unreadable/missing contract fails closed.
+func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, params billingexpr.TokenParams) (int, bool) {
+	contract := strings.TrimSpace(snapshot.PriceContract)
+	if contract == "" {
 		return 0, false
 	}
-	expr := strings.TrimSpace(snapshot.BillingExpression)
-	if expr == "" {
+	var pricing model.ChannelBillingPricing
+	if err := common.UnmarshalJsonStr(contract, &pricing); err != nil {
 		return 0, false
 	}
-	usage := map[string]any{}
-	if strings.TrimSpace(snapshot.UsageBreakdown) == "" {
+	groupRatio := decimal.NewFromFloat(snapshot.GroupRatio)
+	if snapshot.GroupRatio == 0 {
+		groupRatio = decimal.NewFromFloat(1)
+	}
+	if pricing.UsePrice {
+		// Fixed per-call price: quota = modelPrice * quotaPerUnit * groupRatio.
+		quotaPerUnit := decimal.NewFromFloat(snapshot.QuotaPerUnit)
+		if snapshot.QuotaPerUnit <= 0 {
+			quotaPerUnit = decimal.NewFromFloat(common.QuotaPerUnit)
+		}
+		value := decimal.NewFromFloat(pricing.ModelPrice).Mul(quotaPerUnit).Mul(groupRatio)
+		return quotaFromDecimal(value)
+	}
+	if pricing.ModelRatio <= 0 {
 		return 0, false
 	}
-	if err := common.UnmarshalJsonStr(snapshot.UsageBreakdown, &usage); err != nil {
+	modelRatio := decimal.NewFromFloat(pricing.ModelRatio)
+	completionRatio := ratioOrDefault(pricing.CompletionRatio)
+	cacheRatio := ratioOrDefault(pricing.CacheRatio)
+	createCacheRatio := ratioOrDefault(pricing.CreateCacheRatio)
+
+	base := decimal.NewFromInt(int64(params.P))
+	cacheRead := decimal.NewFromInt(int64(params.CR)).Mul(cacheRatio)
+	cacheWrite := decimal.NewFromInt(int64(params.CC)).Mul(createCacheRatio)
+	completion := decimal.NewFromInt(int64(params.C)).Mul(completionRatio)
+
+	promptQuota := base.Add(cacheRead).Add(cacheWrite)
+	total := promptQuota.Add(completion).Mul(modelRatio).Mul(groupRatio)
+	quota, _ := common.QuotaFromDecimalChecked(total)
+	// Mirror the gateway floor: a non-zero ratio with billable usage never
+	// settles at 0 (service/text_quota.go sets quota=1 in that case).
+	if quota <= 0 {
+		quota = 1
+	}
+	return quota, true
+}
+
+// ratioOrDefault mirrors the gateway: a nil ratio means "use 1.0" at this
+// layer (the effective ratio was already resolved into the frozen contract).
+func ratioOrDefault(ratio *float64) decimal.Decimal {
+	if ratio == nil {
+		return decimal.NewFromInt(1)
+	}
+	return decimal.NewFromFloat(*ratio)
+}
+
+// quotaFromDecimal rounds to the nearest quota (matching
+// common.QuotaFromDecimalChecked) and applies the gateway's "non-zero ratio
+// never bills 0" floor of 1.
+func quotaFromDecimal(value decimal.Decimal) (int, bool) {
+	quota, _ := common.QuotaFromDecimalChecked(value)
+	if quota <= 0 {
 		return 0, false
 	}
-	params := tokenParamsFromUsage(usage)
-	if params.P <= 0 && params.C <= 0 {
-		return 0, false
-	}
-	snap := &billingexpr.BillingSnapshot{
-		BillingMode:  snapshot.BillingMode,
-		ExprString:   expr,
-		ExprHash:     billingexpr.ExprHashString(expr),
-		GroupRatio:   snapshot.GroupRatio,
-		QuotaPerUnit: snapshot.QuotaPerUnit,
-		ExprVersion:  billingexpr.ExprVersion(expr),
-	}
-	if snap.QuotaPerUnit <= 0 {
-		snap.QuotaPerUnit = common.QuotaPerUnit
-	}
-	result, err := billingexpr.ComputeTieredQuotaWithRequest(snap, params, billingexpr.RequestInputForUsage(usage))
-	if err != nil || result.ActualQuotaAfterGroup <= 0 {
-		return 0, false
-	}
-	return result.ActualQuotaAfterGroup, true
+	return quota, true
 }
 
 // tokenParamsFromUsage maps a snapshot UsageBreakdown onto billing dimensions.
@@ -310,7 +407,15 @@ func tokenParamsFromUsage(usage map[string]any) billingexpr.TokenParams {
 // the same request's frozen UsageBreakdown. Applies to the token dimensions
 // available on the probe response; a missing or invalid voucher dimension is
 // a mismatch, never an assumed agreement.
-func responseUsageMismatch(usageBreakdown string, prompt, completion int) string {
+//
+// The two sides do not share a token convention by default: the frozen
+// breakdown records the settlement convention (Claude semantic keeps the
+// non-cached base input in prompt_tokens and reports cache read/creation
+// separately), while the probe response always reports aggregate input with
+// cache already folded in. Comparing them raw makes every cache-bearing request
+// look inconsistent even when the charge is exactly right, so the frozen prompt
+// count is normalised into the response convention first.
+func responseUsageMismatch(usageBreakdown string, prompt, completion int, semantic string) string {
 	usage := map[string]any{}
 	if common.UnmarshalJsonStr(usageBreakdown, &usage) != nil || len(usage) == 0 {
 		return "frozen usage is missing or unreadable"
@@ -320,14 +425,59 @@ func responseUsageMismatch(usageBreakdown string, prompt, completion int) string
 	if !okP || !okC {
 		return "frozen usage lacks prompt/completion dimensions"
 	}
-	if math.Abs(frozenPrompt-float64(prompt)) > 1 {
-		return fmt.Sprintf("prompt tokens: response %d, frozen %.0f", prompt, frozenPrompt)
+	if detail := promptUsageMismatch(usage, frozenPrompt, prompt, semantic); detail != "" {
+		return detail
 	}
 	if math.Abs(frozenCompletion-float64(completion)) > 1 {
 		return fmt.Sprintf("completion tokens: response %d, frozen %.0f", completion, frozenCompletion)
 	}
 	return ""
 }
+
+// promptUsageMismatch compares the response's aggregate input count against the
+// frozen prompt count expressed in every convention the frozen voucher can
+// legitimately mean. When the settlement log recorded the convention, only that
+// convention is accepted. When the marker is unavailable the two readings are
+// both accepted, because an unrecorded marker is missing observation rather than
+// evidence of a wrong charge — the amount reconciliation stays independent.
+func promptUsageMismatch(usage map[string]any, frozenPrompt float64, prompt int, semantic string) string {
+	cacheRead, _ := usageAmount(usage, "cache_read_tokens", "cache_read_input_tokens")
+	cacheCreation, _ := usageAmount(usage, "cache_creation_tokens", "cache_creation_input_tokens")
+	aggregate := frozenPrompt + cacheRead + cacheCreation
+	candidates := []float64{frozenPrompt}
+	switch semantic {
+	case model.UsageSemanticAnthropic:
+		candidates = []float64{aggregate}
+	case "":
+		if aggregate != frozenPrompt {
+			candidates = append(candidates, aggregate)
+		}
+	}
+	for _, candidate := range candidates {
+		if math.Abs(candidate-float64(prompt)) <= 1 {
+			return ""
+		}
+	}
+	return fmt.Sprintf("prompt tokens: response %d, frozen %s (semantic %q)",
+		prompt, formatPromptCandidates(candidates), semantic)
+}
+
+// formatPromptCandidates renders the accepted frozen prompt readings so an
+// operator can see which convention was expected without reading the voucher.
+func formatPromptCandidates(candidates []float64) string {
+	parts := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		parts = append(parts, strconv.FormatFloat(candidate, 'f', -1, 64))
+	}
+	return strings.Join(parts, " or ")
+}
+
+// 审计 F16 观察项：金额对账容差此前内联在 withinTolerance 中，方案 §12 未登记
+// 该数值。提取为具名治理常量，便于集中审阅；数值与语义完全不变。
+const (
+	billingToleranceDivisor  = 20 // 5% 相对容差：theoretical / 20
+	billingToleranceAbsQuota = 1  // 绝对兜底 1 quota，避免小额理论值被四舍五入误判
+)
 
 // withinTolerance allows a 5% rounding/buffer variance between the real
 // settled quota and a theoretical value recomputed from the same request.
@@ -345,7 +495,7 @@ func withinTolerance(actual, theoretical int) bool {
 	if diff < 0 {
 		diff = -diff
 	}
-	return diff <= theoretical/20+1
+	return diff <= theoretical/billingToleranceDivisor+billingToleranceAbsQuota
 }
 
 // newBillingVerificationChain returns the explicit fail-closed four-level state.

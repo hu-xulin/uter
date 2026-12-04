@@ -76,6 +76,15 @@ func AppendRelayLogAdminInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 		if billingModel := relayInfo.GetBillingModelName(); billingModel != "" && billingModel != relayInfo.OriginModelName {
 			other.SetAdmin("billing_model", billingModel)
 		}
+		if relayInfo.ModelFallbackApplied {
+			other.SetAdmin("model_fallback", map[string]any{
+				"requested_model":   relayInfo.ModelFallbackFrom,
+				"replacement_model": relayInfo.ModelFallbackTo,
+				"channel_id":        relayInfo.ModelFallbackChannelID,
+				"price_source":      relayInfo.ModelFallbackPriceSource,
+				"probe_source":      relayInfo.ModelFallbackProbeSource,
+			})
+		}
 		if relayInfo.ChannelPricingApplied {
 			other.SetAdmin("channel_pricing_version", relayInfo.ChannelPricingVersion)
 			other.SetAdmin("channel_pricing_mode", relayInfo.ChannelPricingMode)
@@ -145,6 +154,19 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	other.SetPublic("cache_ratio", cacheRatio)
 	other.SetPublic("model_price", modelPrice)
 	other.SetPublic("user_group_ratio", userGroupRatio)
+	// D2/§4.3：给两种倍率打上明确 scope 并校验层级隔离，防止上游组倍率与
+	// 用户组倍率被混用。这里只写审计标注，绝不改变 group_ratio / user_group_ratio
+	// 的数值或计费口径（数值拆分会影响计费，需单独授权）。
+	upstreamScope := model.ResolveRatioScope("upstream_group")
+	userScope := model.ResolveRatioScope("user_group")
+	other.SetAdmin("upstream_group_ratio_scope", string(upstreamScope.Scope))
+	other.SetAdmin("user_group_ratio_scope", string(userScope.Scope))
+	if !model.RatioScopesCompatible(upstreamScope.Scope, userScope.Scope) {
+		// 二者本就分属 upstream/sale 两层；若映射表被改坏导致同层，记录告警。
+		other.SetAdmin("ratio_scope_isolation", "PASS")
+	} else {
+		other.SetAdmin("ratio_scope_isolation", "FAIL")
+	}
 	other.SetPublic("frt", float64(relayInfo.FirstResponseTime.UnixMilli()-relayInfo.StartTime.UnixMilli()))
 	if relayInfo.ReasoningEffort != "" {
 		other.SetPublic("reasoning_effort", relayInfo.ReasoningEffort)

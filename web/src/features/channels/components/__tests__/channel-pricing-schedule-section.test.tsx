@@ -24,6 +24,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
+import type { ChannelPricingSyncSummary } from '../../api'
 import {
   CHANNEL_TYPE_ALI,
   CHANNEL_TYPE_UTER_API,
@@ -594,7 +595,9 @@ test('模型同步在服务端查询晚于用户选择返回时保留用户选�
       await gate
       return { data: { success: true, data: schedulePayload } }
     }
-    return { data: { success: true, data: { channel_id: 7, price_changes: [] } } }
+    return {
+      data: { success: true, data: { channel_id: 7, price_changes: [] } },
+    }
   })
   const user = userEvent.setup({ delay: null })
   render(
@@ -625,3 +628,158 @@ test('模型同步在服务端查询晚于用户选择返回时保留用户选�
     expect(combo).toHaveTextContent('Keep manually selected models')
   )
 })
+
+function mockSyncSummary(
+  priceChanges: ChannelPricingSyncSummary['price_changes']
+) {
+  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    if (String(url).endsWith('/model_pricing/schedule')) {
+      return savedScheduleResponse()
+    }
+    return {
+      data: {
+        success: true,
+        data: {
+          channel_id: 7,
+          last_sync_at: 1760000000,
+          pricing_version: 'v1',
+          model_added: [],
+          model_removed: [],
+          price_changes: priceChanges,
+        },
+      },
+    }
+  })
+}
+
+type PriceChangeCase = {
+  name: string
+  priceChanges: ChannelPricingSyncSummary['price_changes']
+  expectedVisible?: string[]
+  expectedHidden?: string[]
+}
+
+// 价格变化区域是用户在定时任务面板里判断「这次同步到底改了什么」的依据。
+// 历史表会保留旧价等于新价的写入记录，UI 必须只呈现真实数值变化。
+test.each<PriceChangeCase>([
+  {
+    name: '无记录时显示价格变化：无',
+    priceChanges: [],
+  },
+  {
+    name: '全部旧价等于新价时显示价格变化：无',
+    priceChanges: [
+      {
+        model_name: 'claude-haiku-4-5',
+        old_input_usd: 0.3,
+        new_input_usd: 0.3,
+        old_output_usd: 1.5,
+        new_output_usd: 1.5,
+        changed_at: 1,
+      },
+      {
+        model_name: 'claude-opus-4-5',
+        old_input_usd: 1.5,
+        new_input_usd: 1.5,
+        changed_at: 2,
+      },
+    ],
+    expectedHidden: ['claude-haiku-4-5', 'claude-opus-4-5'],
+  },
+  {
+    name: '输入价变化时只显示变化模型',
+    priceChanges: [
+      {
+        model_name: 'unchanged-model',
+        old_input_usd: 0.3,
+        new_input_usd: 0.3,
+        changed_at: 1,
+      },
+      {
+        model_name: 'changed-input-model',
+        old_input_usd: 1,
+        new_input_usd: 2,
+        changed_at: 2,
+      },
+    ],
+    expectedVisible: ['changed-input-model'],
+    expectedHidden: ['unchanged-model'],
+  },
+  {
+    name: '输出价变化时也视为价格变化',
+    priceChanges: [
+      {
+        model_name: 'unchanged-model',
+        old_input_usd: 0.1,
+        new_input_usd: 0.1,
+        old_output_usd: 0.2,
+        new_output_usd: 0.2,
+        changed_at: 1,
+      },
+      {
+        model_name: 'changed-output-model',
+        old_input_usd: 0.1,
+        new_input_usd: 0.1,
+        old_output_usd: 0.2,
+        new_output_usd: 0.3,
+        changed_at: 2,
+      },
+    ],
+    expectedVisible: ['changed-output-model'],
+    expectedHidden: ['unchanged-model'],
+  },
+  {
+    name: '缺失值到真实值的变化视为价格变化',
+    priceChanges: [
+      {
+        model_name: 'newly-priced-model',
+        new_input_usd: 0.5,
+        changed_at: 1,
+      },
+      {
+        model_name: 'no-value-history-row',
+        changed_at: 2,
+      },
+    ],
+    expectedVisible: ['newly-priced-model'],
+    expectedHidden: ['no-value-history-row'],
+  },
+])(
+  '价格变化展示矩阵：$name',
+  async ({ priceChanges, expectedVisible, expectedHidden }) => {
+    i18next.addResourceBundle(
+      'zh',
+      'translation',
+      {
+        'Price changes: none': '价格变化：无',
+      },
+      true,
+      true
+    )
+    await i18next.changeLanguage('zh')
+    try {
+      mockSyncSummary(priceChanges)
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ChannelPricingScheduleSection channelId={7} />
+        </QueryClientProvider>
+      )
+
+      if (expectedVisible?.length) {
+        for (const modelName of expectedVisible) {
+          expect(await screen.findByText(new RegExp(modelName))).toBeVisible()
+        }
+        expect(screen.queryByText('价格变化：无')).not.toBeInTheDocument()
+      } else {
+        expect(await screen.findByText('价格变化：无')).toBeVisible()
+      }
+      for (const modelName of expectedHidden ?? []) {
+        expect(
+          screen.queryByText(new RegExp(modelName))
+        ).not.toBeInTheDocument()
+      }
+    } finally {
+      await i18next.changeLanguage('en')
+    }
+  }
+)

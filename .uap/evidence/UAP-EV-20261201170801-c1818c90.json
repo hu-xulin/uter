@@ -1,0 +1,42 @@
+{
+  "evidence_id": "UAP-EV-20261201170801-c1818c90",
+  "kind": "task_step",
+  "task_id": "UAP-TASK-INTERRUPT-20261201170756-3988e9b5",
+  "trace_id": "UAP-TRACE-20261201170756-03c51620",
+  "specification_ids": [
+    "UAP-03-004"
+  ],
+  "requirement_ids": [],
+  "recorded_at": "2026-12-01T17:08:01.534Z",
+  "started_at": "2026-12-01T17:08:01.534Z",
+  "finished_at": "2026-12-01T17:08:01.534Z",
+  "execution": {
+    "execution_id": "UAP-EXEC-20261201170735-a3e5f7f8",
+    "git_head": "1059ab72c37382c08d0fab42333451614fde1906",
+    "worktree_fingerprint": "7610bfb802d70a8ac3fe17f516b28344e84027b60cef870d460723de49950496",
+    "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+    "binding_status": "BOUND",
+    "binding_error": null
+  },
+  "execution_id": "UAP-EXEC-20261201170735-a3e5f7f8",
+  "git_head": "1059ab72c37382c08d0fab42333451614fde1906",
+  "worktree_fingerprint": "7610bfb802d70a8ac3fe17f516b28344e84027b60cef870d460723de49950496",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "modified_files": [],
+  "environment": {
+    "platform": "darwin",
+    "node": "v22.23.4",
+    "cwd": "/Users/lincolnhu/uter",
+    "uap_root": null
+  },
+  "command": "step:probe.step2",
+  "exit_code": 0,
+  "duration_ms": null,
+  "inputs": "{\"step_id\":\"step-2\",\"attempts\":1}",
+  "stdout": "",
+  "stderr": "",
+  "artifacts": [],
+  "findings": [],
+  "summary": "probe.step2 succeeded",
+  "content_hash": "18a628b630d1007e30cb8894cf2c1a682b627498e08012404b291800161d9201"
+}

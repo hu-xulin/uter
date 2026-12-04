@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, Save } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -47,6 +47,7 @@ import {
   DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES,
   defaultScheduleForType,
 } from '../lib/channel-pricing-schedule-defaults'
+import { actualChannelPriceChanges } from '../lib/channel-pricing-sync-summary'
 
 // A channel that never saved a cadence is read back as a zero-value struct
 // (basis/mode "", value 0). Treat the whole object as unset so those fields
@@ -154,18 +155,18 @@ export function ChannelPricingScheduleSection(
   // 无守卫地 setSchedule 会把「跟手动选择保持一致」等选择打回服务端旧值，
   // 即用户看到的「手动选了却不回显」。任何本地交互都置位； adoption 只在
   // 无本地编辑时发生。切换渠道时重置，避免把上一个渠道的编辑状态带过来。
-  const userEditedRef = useRef(false)
-  const lastChannelIdRef = useRef(props.channelId)
-  if (lastChannelIdRef.current !== props.channelId) {
-    lastChannelIdRef.current = props.channelId
-    userEditedRef.current = false
+  const [userEdited, setUserEdited] = useState(false)
+  const [lastChannelId, setLastChannelId] = useState(props.channelId)
+  if (lastChannelId !== props.channelId) {
+    setLastChannelId(props.channelId)
+    setUserEdited(false)
   }
 
   // Adopt freshly loaded server values without resetting local edits on every
   // re-render.
   if (prevScheduleData !== scheduleQuery.data) {
     setPrevScheduleData(scheduleQuery.data)
-    if (!userEditedRef.current) {
+    if (!userEdited) {
       const next = resolveSchedule(
         scheduleQuery.data?.schedule,
         props.channelType
@@ -219,6 +220,10 @@ export function ChannelPricingScheduleSection(
     return null
   }
 
+  const visiblePriceChanges = actualChannelPriceChanges(
+    syncSummaryQuery.data?.price_changes
+  )
+
   const disabled = props.channelId == null
   const valid =
     intervalValid(officialInterval) && intervalValid(channelInterval)
@@ -239,7 +244,7 @@ export function ChannelPricingScheduleSection(
             checked={schedule.enabled}
             disabled={disabled}
             onCheckedChange={(checked) => {
-              userEditedRef.current = true
+              setUserEdited(true)
               setSchedule((current) => ({ ...current, enabled: checked }))
             }}
           />
@@ -256,7 +261,7 @@ export function ChannelPricingScheduleSection(
           <Select
             value={modelListMode(schedule.model_list_mode)}
             onValueChange={(value) => {
-              userEditedRef.current = true
+              setUserEdited(true)
               setSchedule((current) => ({
                 ...current,
                 model_list_mode:
@@ -297,7 +302,7 @@ export function ChannelPricingScheduleSection(
             inputMode='numeric'
             value={officialInterval}
             onChange={(event) => {
-              userEditedRef.current = true
+              setUserEdited(true)
               setOfficialInterval(event.target.value)
             }}
             placeholder={String(DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES)}
@@ -314,7 +319,7 @@ export function ChannelPricingScheduleSection(
             inputMode='numeric'
             value={channelInterval}
             onChange={(event) => {
-              userEditedRef.current = true
+              setUserEdited(true)
               setChannelInterval(event.target.value)
             }}
             placeholder={String(DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES)}
@@ -374,9 +379,9 @@ export function ChannelPricingScheduleSection(
                 ? (syncSummaryQuery.data.model_removed ?? []).join(', ')
                 : t('No records')}
             </p>
-            {(syncSummaryQuery.data.price_changes ?? []).length > 0 ? (
+            {visiblePriceChanges.length > 0 ? (
               <ul className='max-h-40 space-y-0.5 overflow-y-auto'>
-                {(syncSummaryQuery.data.price_changes ?? []).map((change) => (
+                {visiblePriceChanges.map((change) => (
                   <li key={JSON.stringify(change)}>
                     {change.model_name}: {change.old_input_usd ?? '—'} →{' '}
                     {change.new_input_usd ?? '—'} {t('USD / Mtok')}
@@ -388,7 +393,7 @@ export function ChannelPricingScheduleSection(
                 ))}
               </ul>
             ) : (
-              <p>{t('No price changes recorded')}</p>
+              <p>{t('Price changes: none')}</p>
             )}
           </div>
         ) : (

@@ -28,11 +28,18 @@ func RunExpr(exprStr string, params TokenParams) (float64, TraceResult, error) {
 }
 
 func RunExprWithRequest(exprStr string, params TokenParams, request RequestInput) (float64, TraceResult, error) {
+	return RunExprWithRequestAt(exprStr, params, request, time.Now())
+}
+
+// RunExprWithRequestAt 用显式时刻求值，供时间档位测试与"按指定时刻比较"
+// 的场景使用。方案 §7.4 要求时间档位测试必须使用明确时区和固定测试时间，
+// 不能依赖测试机器当前时间；只有注入时钟才能真正满足这一点。
+func RunExprWithRequestAt(exprStr string, params TokenParams, request RequestInput, at time.Time) (float64, TraceResult, error) {
 	entry, err := compileEntryFromCacheByHash(exprStr, ExprHashString(exprStr))
 	if err != nil {
 		return 0, TraceResult{}, err
 	}
-	return runProgram(entry.prog, entry.requestRules, entry.usedVars, params, request)
+	return runProgram(entry.prog, entry.requestRules, entry.usedVars, params, request, at)
 }
 
 // RunExprByHash is like RunExpr but accepts a pre-computed hash for the cache
@@ -43,14 +50,19 @@ func RunExprByHash(exprStr, hash string, params TokenParams) (float64, TraceResu
 }
 
 func RunExprByHashWithRequest(exprStr, hash string, params TokenParams, request RequestInput) (float64, TraceResult, error) {
+	return RunExprByHashWithRequestAt(exprStr, hash, params, request, time.Now())
+}
+
+// RunExprByHashWithRequestAt 是带显式时刻的哈希版本，供结算快照按冻结时刻复算。
+func RunExprByHashWithRequestAt(exprStr, hash string, params TokenParams, request RequestInput, at time.Time) (float64, TraceResult, error) {
 	entry, err := compileEntryFromCacheByHash(exprStr, hash)
 	if err != nil {
 		return 0, TraceResult{}, err
 	}
-	return runProgram(entry.prog, entry.requestRules, entry.usedVars, params, request)
+	return runProgram(entry.prog, entry.requestRules, entry.usedVars, params, request, at)
 }
 
-func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, usedVars map[string]bool, params TokenParams, request RequestInput) (float64, TraceResult, error) {
+func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, usedVars map[string]bool, params TokenParams, request RequestInput, at time.Time) (float64, TraceResult, error) {
 	trace := TraceResult{
 		BillingUnit:  BillingUnitToken,
 		RequestRules: append([]RequestRuleTrace(nil), requestRules...),
@@ -162,11 +174,11 @@ func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, usedVars map[
 			}
 			return strings.ToUpper(fmt.Sprint(v))
 		},
-		"hour":    func(tz string) int { return timeInZone(tz).Hour() },
-		"minute":  func(tz string) int { return timeInZone(tz).Minute() },
-		"weekday": func(tz string) int { return int(timeInZone(tz).Weekday()) },
-		"month":   func(tz string) int { return int(timeInZone(tz).Month()) },
-		"day":     func(tz string) int { return timeInZone(tz).Day() },
+		"hour":    func(tz string) int { return timeInZone(tz, at).Hour() },
+		"minute":  func(tz string) int { return timeInZone(tz, at).Minute() },
+		"weekday": func(tz string) int { return int(timeInZone(tz, at).Weekday()) },
+		"month":   func(tz string) int { return int(timeInZone(tz, at).Month()) },
+		"day":     func(tz string) int { return timeInZone(tz, at).Day() },
 		"max":     math.Max,
 		"min":     math.Min,
 		"abs":     math.Abs,
@@ -195,16 +207,16 @@ func derefFloat(v *float64) float64 {
 	return *v
 }
 
-func timeInZone(tz string) time.Time {
+func timeInZone(tz string, at time.Time) time.Time {
 	tz = strings.TrimSpace(tz)
 	if tz == "" {
-		return time.Now().UTC()
+		return at.UTC()
 	}
 	loc, err := time.LoadLocation(tz)
 	if err != nil {
-		return time.Now().UTC()
+		return at.UTC()
 	}
-	return time.Now().In(loc)
+	return at.In(loc)
 }
 
 func normalizeHeaders(headers map[string]string) map[string]string {
