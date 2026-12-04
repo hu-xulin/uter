@@ -58,6 +58,7 @@ describe('applyChannelView', () => {
             official_model_ratio: 0.25,
             official_completion_ratio: 5,
             official_cache_ratio: 0.1,
+            official_verified: true,
           },
         },
       }),
@@ -76,7 +77,7 @@ describe('applyChannelView', () => {
     })
   })
 
-  it('keeps a channel tiered expression and its own official basis', () => {
+  it('keeps a channel tiered expression but the global official basis', () => {
     const expr =
       'len <= 131072 ? tier("short", p * 1 + c * 2) : tier("long", p * 3)'
     const input = [
@@ -89,10 +90,12 @@ describe('applyChannelView', () => {
             quota_type: 0,
             billing_mode: 'tiered_expr',
             billing_expr: expr,
+            // 渠道官方行与全局 $9 不同基准：不得覆盖角标分母。
             official_model_ratio: 1,
             official_completion_ratio: 2,
             official_cache_ratio: 0.1,
             official_create_cache_ratio: 0.5,
+            official_verified: true,
           },
         },
       }),
@@ -107,11 +110,10 @@ describe('applyChannelView', () => {
     expect(result.models[0].quota_type).toBe(0)
     expect(result.models[0].billing_mode).toBe('tiered_expr')
     expect(result.models[0].model_ratio).toBe(0)
+    // 销售表达式跟渠道走；官方价仍由全局唯一基准提供。
     expect(result.officialPrices['text-model']).toEqual({
-      model_ratio: 1,
-      completion_ratio: 2,
-      cache_ratio: 0.1,
-      create_cache_ratio: 0.5,
+      model_ratio: 9,
+      completion_ratio: 18,
     })
   })
 
@@ -124,9 +126,10 @@ describe('applyChannelView', () => {
           阿里百炼: {
             name: '阿里百炼',
             quota_type: 2,
-            per_second_usd: 0.05,
-            official_per_second_usd: 0.08,
-          },
+          per_second_usd: 0.05,
+          official_per_second_usd: 0.08,
+          official_verified: true,
+        },
         },
       }),
     ]
@@ -170,10 +173,10 @@ describe('applyChannelView', () => {
     expect(viewed.create_cache_ratio).toBe(1.25)
   })
 
-  it('merges the channel official basis onto the global one instead of dropping dimensions', () => {
+  it('fills only missing global dimensions from a same-basis channel row', () => {
     // 回归：gemini-3.6-flash 全局官方价有 create_cache_ratio，但渠道官方条目
-    // 只带 model/completion/cache 价。过去 officialEntry 用 `?? 0` 填充缺失的
-    // create_cache_ratio，price.ts 的 ratioOf 过滤掉 0，Cache Write 官方维度消失。
+    // 只带 model/completion/cache 价。只有同基准行才能补缺失维度，且不得覆盖
+    // 全局已有的 create_cache_ratio；过去用 `?? 0` 填充会让 Cache Write 消失。
     const globalOfficial = {
       'gemini-3.6-flash': {
         model_ratio: 0.1875,
@@ -192,17 +195,18 @@ describe('applyChannelView', () => {
             model_ratio: 0.2625,
             completion_ratio: 5,
             cache_ratio: 0.1,
-            official_model_ratio: 0.375,
+            // 与全局同基准，才允许补 cache_ratio；仍有 create_cache 留给全局。
+            official_model_ratio: 0.1875,
             official_completion_ratio: 5,
             official_cache_ratio: 0.1,
-            // 渠道行没有 official_create_cache_ratio —— 保留全局值
+            official_verified: true,
           },
         },
       }),
     ]
     const result = applyChannelView(input, '优特-精选', globalOfficial, ALL)
     expect(result.officialPrices['gemini-3.6-flash']).toMatchObject({
-      model_ratio: 0.375,
+      model_ratio: 0.1875,
       completion_ratio: 5,
       cache_ratio: 0.1,
       create_cache_ratio: 0.0555,
@@ -225,6 +229,7 @@ describe('applyChannelView', () => {
             status: 'needs_review',
             official_model_ratio: 3,
             official_completion_ratio: 2,
+            official_verified: true,
           },
         },
       }),
@@ -255,12 +260,11 @@ it('keeps the catalogue official price when a channel row has no official basis'
   expect(result.officialPrices['text-model']).toEqual(preset['text-model'])
 })
 
-it('carries the channel official visual dimensions into the filtered official price', () => {
+it('fills a missing visual dimension only from a verified same-basis row', () => {
   // gemini-nano-banana-2.1 / gemini-3.1-flash-image publish img_o in the tiered
-  // expression. The preset catalogue has no image_output_ratio, so the only way
-  // the plaza card can show an official image-output price is through the
-  // channel row's own official basis. Missing this made the card render "Uter
-  // $15 / Official -" with no discount badge.
+  // expression. The preset catalogue has no image_output_ratio, so a verified
+  // channel row with the SAME official basis may fill it. A different-basis
+  // row must not graft its visual ratio onto the global denominator.
   const input = [
     model({
       model_name: 'gemini-nano-banana-2.1',
@@ -272,9 +276,10 @@ it('carries the channel official visual dimensions into the filtered official pr
           quota_type: 0,
           billing_mode: 'tiered_expr',
           billing_expr: 'tier("base", p * 0.75 + c * 3.75 + img_o * 15)',
-          official_model_ratio: 0.75,
+          official_model_ratio: 0.375,
           official_completion_ratio: 5,
           official_image_output_ratio: 20,
+          official_verified: true,
         },
       },
     }),
@@ -284,26 +289,25 @@ it('carries the channel official visual dimensions into the filtered official pr
   }
   const result = applyChannelView(input, '优特精选', preset, ALL)
   expect(result.officialPrices['gemini-nano-banana-2.1']).toMatchObject({
-    model_ratio: 0.75,
+    model_ratio: 0.375,
     completion_ratio: 5,
     image_output_ratio: 20,
   })
 })
 
-it('lets the selected channel visual ratio override the global preset basis', () => {
-  // In the channel-filtered view the channel's own official basis is
-  // authoritative for every dimension (token dimensions already behave this
-  // way). Visual dimensions must follow the same rule so the discount badge
-  // compares the sale price against this channel's official price, not an
-  // unrelated catalogue value.
+it('does not let a different-basis channel row override the global preset basis', () => {
+  // 官方价全局唯一：切换渠道只应改变销售价。即便渠道行携带更低的官方倍率
+  // 和视觉维度，只要与全局价不同基准，就不能改变角标分母或补进视觉维度。
   const input = [
     model({
       channel_prices: {
         阿里百炼: {
           name: '阿里百炼',
           quota_type: 0,
+          model_ratio: 0.2,
           official_model_ratio: 0.25,
           official_image_output_ratio: 8,
+          official_verified: true,
         },
       },
     }),
@@ -312,8 +316,11 @@ it('lets the selected channel visual ratio override the global preset basis', ()
     'text-model': { model_ratio: 1.5, image_output_ratio: 40 },
   }
   const result = applyChannelView(input, '阿里百炼', preset, ALL)
-  expect(result.officialPrices['text-model'].model_ratio).toBe(0.25)
-  expect(result.officialPrices['text-model'].image_output_ratio).toBe(8)
+  expect(result.models[0].model_ratio).toBe(0.2)
+  expect(result.officialPrices['text-model']).toEqual({
+    model_ratio: 1.5,
+    image_output_ratio: 40,
+  })
 })
 
 it('maps a verified per-image official basis to both card and table keys', () => {
@@ -369,6 +376,7 @@ describe('applyChannelView official tiers follow the selected channel', () => {
           billing_expr: 'tier("480p", u("seconds") * 0.0539730135)',
           // Authoritative official three resolution tiers of this row.
           official_per_second_usd: 0.06736526946107785,
+          official_verified: true,
           official_tiers: [
             { label: '480P', usd: 0.06736526946107785 },
             { label: '720P', usd: 0.1347305389221557 },
@@ -450,6 +458,7 @@ describe('filtered channel discount badge uses the same-row official basis', () 
             billing_expr:
               'tier("1080p", (duration > 0 ? duration : 5) * 0.215892054) : tier("480p", (duration > 0 ? duration : 5) * 0.0539730135) : tier("720p", (duration > 0 ? duration : 5) * 0.107946027)',
             official_per_second_usd: 0.06736526946107785,
+          official_verified: true,
             official_tiers: [
               { label: '480P', usd: 0.06736526946107785 },
               { label: '720P', usd: 0.1347305389221557 },
@@ -472,4 +481,87 @@ describe('filtered channel discount badge uses the same-row official basis', () 
     expect(ratio).toBeLessThan(0.81)
     expect(Math.round((1 - ratio) * 100)).toBe(20)
   })
+})
+
+describe('official basis stays identical across channels', () => {
+  const globalOfficial = {
+    'shared-model': { model_ratio: 2, completion_ratio: 2 },
+  }
+  const input = [
+    model({
+      model_name: 'shared-model',
+      channel_prices_by_id: {
+        '101': {
+          channel_id: 101,
+          name: 'GPT-Pro',
+          quota_type: 0,
+          model_ratio: 1.9,
+          official_model_ratio: 0.5,
+          official_verified: true,
+        },
+        '1402': {
+          channel_id: 1402,
+          name: '优特-精选',
+          quota_type: 0,
+          model_ratio: 1.8,
+          official_model_ratio: 1,
+          official_verified: true,
+        },
+        '1403': {
+          channel_id: 1403,
+          name: '优特-百炼',
+          quota_type: 0,
+          model_ratio: 1.6,
+          official_model_ratio: 2.2,
+          official_verified: true,
+        },
+      },
+    }),
+  ]
+
+  it.each([
+    ['101', 1.9],
+    ['1402', 1.8],
+    ['1403', 1.6],
+  ])('keeps the same official denominator for channel %s', (channelID, saleRatio) => {
+    const result = applyChannelView(input, channelID, globalOfficial, ALL)
+    expect(result.models[0].model_ratio).toBe(saleRatio)
+    expect(result.officialPrices['shared-model']).toEqual(
+      globalOfficial['shared-model']
+    )
+    // 全局 map 是共享缓存条目，不能被任一渠道就地改写。
+    expect(globalOfficial['shared-model']).toEqual({
+      model_ratio: 2,
+      completion_ratio: 2,
+    })
+  })
+})
+
+it('does not build a task-tier badge from an unverified channel quote', () => {
+  const input = [
+    model({
+      model_name: 'unverified-video',
+      billing_mode: 'tiered_expr',
+      channel_prices_by_id: {
+        '1406': {
+          channel_id: 1406,
+          name: '未验证渠道',
+          quota_type: 0,
+          billing_mode: 'tiered_expr',
+          billing_expr: 'tier("base", u("seconds") * 0.05)',
+          official_per_second_usd: 0.1,
+          official_tiers: [{ label: 'base', usd: 0.1 }],
+          official_verified: false,
+        },
+      },
+    }),
+  ]
+  const result = applyChannelView(input, '1406', {}, ALL, {
+    未验证渠道: 1406,
+  })
+  const viewed = result.models[0]
+  expect(viewed.billing_expr).toContain('0.05')
+  expect(viewed.channel_official_tiers).toBeUndefined()
+  expect(viewed.channel_official_per_second_usd).toBeUndefined()
+  expect(result.officialPrices['unverified-video']).toBeUndefined()
 })

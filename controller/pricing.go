@@ -561,6 +561,74 @@ func officialEntryFromChannelPrice(price model.PricingChannelPrice, global map[s
 	return entry
 }
 
+// guardedOfficialEntryFromChannelPrice is the SINGLE official-basis gate used
+// by the channel-filtered comparison API. It mirrors the plaza's global-official
+// rule (overlayChannelOfficialPrices): a channel row is a CHANNEL price and may
+// never replace an already resolved global official price. It may only
+//   - fill dimensions the global entry omitted, when both describe the SAME
+//     input basis (officialBasisWithinTolerance), or
+//   - seed the basis when the global entry is absent AND the row is a verified
+//     first-hand official snapshot (OfficialVerified).
+//
+// This closes the P0 path where a Uter Route row's OfficialModelRatio silently
+// overwrote the vendor/Models.dev official price and changed the badge divisor
+// just because the user switched channels.
+func guardedOfficialEntryFromChannelPrice(modelName string, row model.PricingChannelPrice, global map[string]float64) map[string]float64 {
+	if len(global) > 0 {
+		// Global official price wins. Only complete same-basis dimensions, and
+		// never overwrite an existing key.
+		if !officialBasisWithinTolerance(global, row.OfficialModelRatio) {
+			return cloneOfficialEntry(global)
+		}
+		carrier := model.Pricing{
+			ChannelOfficialModelRatio:           row.OfficialModelRatio,
+			ChannelOfficialCompletionRatio:      row.OfficialCompletionRatio,
+			ChannelOfficialCacheRatio:           row.OfficialCacheRatio,
+			ChannelOfficialCreateCacheRatio:     row.OfficialCreateCacheRatio,
+			ChannelOfficialImageRatio:           row.OfficialImageRatio,
+			ChannelOfficialImageOutputRatio:     row.OfficialImageOutputRatio,
+			ChannelOfficialImageCacheRatio:      row.OfficialImageCacheRatio,
+			ChannelOfficialCreateCache1hRatio:   row.OfficialCreateCache1hRatio,
+			ChannelOfficialCreateCache12hRatio:  row.OfficialCreateCache12hRatio,
+			ChannelOfficialAudioRatio:           row.OfficialAudioRatio,
+			ChannelOfficialAudioCompletionRatio: row.OfficialAudioCompletionRatio,
+		}
+		return fillMissingOfficialDimensionsFromChannel(global, carrier)
+	}
+	// No global official price: only a verified first-hand snapshot may seed it.
+	// A mere channel quote (OfficialVerified=false) contributes nothing, so the
+	// comparison engine hides the badge (NOT_COMPARABLE) instead of inventing
+	// an official basis from a channel quote.
+	if !comparisonOfficialVerified(modelName, row) {
+		return map[string]float64{}
+	}
+	return officialEntryFromChannelPrice(row, nil)
+}
+
+// comparisonOfficialVerified 是渠道行作为官方价第一手证据的统一门禁。
+// 百炼帮助中心只对阿里自有模型是官方价；对第三方模型即使上游 display
+// 误带 verified，也只能是渠道报价，不能进入角标分母。
+func comparisonOfficialVerified(modelName string, row model.PricingChannelPrice) bool {
+	if !row.OfficialVerified {
+		return false
+	}
+	if model.IsBailianHelpCenterOfficialSource(row.OfficialSource) &&
+		!model.IsAlibabaOwnedBailianModel(modelName, row.Name) {
+		return false
+	}
+	return true
+}
+
+// cloneOfficialEntry returns an independent copy so callers never mutate a
+// cached preset map (preset entries live in a shared cache).
+func cloneOfficialEntry(entry map[string]float64) map[string]float64 {
+	cloned := make(map[string]float64, len(entry))
+	for key, value := range entry {
+		cloned[key] = value
+	}
+	return cloned
+}
+
 // officialBasisTolerance is the shared window for deciding that two official
 // quotes describe the same input price. It absorbs snapshot precision
 // differences (glm-5.3 preset 0.5997001 vs channel 0.595) while rejecting

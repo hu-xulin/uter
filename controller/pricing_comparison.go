@@ -98,8 +98,15 @@ func GetPricingComparison(c *gin.Context) {
 	official := officialPrices[modelName]
 	if channelID > 0 {
 		if row, ok := comparisonChannelPrice(&view, channelID); ok {
-			official = officialEntryFromChannelPrice(row, official)
-			applyComparisonChannelPrice(&view, row)
+			// 官方价全局唯一：切换渠道绝不允许改变同一模型的官方比较基准。
+			// 渠道行只在两种受控情形下参与 official basis：
+			//   1) 全局已有同基准价：只补它遗漏的维度（cache/视觉/音频等），
+			//      且不覆盖任何已有键；
+			//   2) 全局完全没有：仅当该行是第一手验证官方快照时才用它建基。
+			// 与 /api/pricing 主列表 overlayChannelOfficialPrices 共用同一门控，
+			// 避免比较 API 与主列表出现两套官方价口径。
+			official = guardedOfficialEntryFromChannelPrice(modelName, row, official)
+			applyComparisonChannelPrice(&view, row, modelName)
 		}
 	}
 
@@ -138,27 +145,48 @@ func comparisonChannelPrice(view *model.Pricing, channelID int) (model.PricingCh
 
 // applyComparisonChannelPrice 把渠道价格行合并进单一显示契约视图。字段映射
 // 与前端 channel-view.ts#applyChannelPrice 保持一致；不在这里重新计算价格。
-func applyComparisonChannelPrice(view *model.Pricing, row model.PricingChannelPrice) {
+func applyComparisonChannelPrice(view *model.Pricing, row model.PricingChannelPrice, modelName string) {
 	view.ChannelPriceName = row.Name
 	view.ChannelPricingStatus = row.Status
 	view.PriceComparisonScope = row.ComparisonScope
-	view.ChannelOfficialVerified = row.OfficialVerified
-	view.ChannelOfficialSource = row.OfficialSource
-	view.ChannelOfficialTiers = row.OfficialTiers
-	view.ChannelOfficialModelRatio = row.OfficialModelRatio
-	view.ChannelOfficialCompletionRatio = row.OfficialCompletionRatio
-	view.ChannelOfficialCacheRatio = row.OfficialCacheRatio
-	view.ChannelOfficialCreateCacheRatio = row.OfficialCreateCacheRatio
-	view.ChannelOfficialModelPrice = row.OfficialModelPrice
-	view.ChannelOfficialPerSecondUSD = row.OfficialPerSecondUSD
-	view.ChannelOfficialUnit = row.OfficialUnit
-	view.ChannelOfficialImageRatio = row.OfficialImageRatio
-	view.ChannelOfficialImageOutputRatio = row.OfficialImageOutputRatio
-	view.ChannelOfficialImageCacheRatio = row.OfficialImageCacheRatio
-	view.ChannelOfficialCreateCache1hRatio = row.OfficialCreateCache1hRatio
-	view.ChannelOfficialCreateCache12hRatio = row.OfficialCreateCache12hRatio
-	view.ChannelOfficialAudioRatio = row.OfficialAudioRatio
-	view.ChannelOfficialAudioCompletionRatio = row.OfficialAudioCompletionRatio
+	// 未验证的渠道行不得提供任务档位/按秒官方分母。清零而不是沿用 matched
+	// 视图里的旧基准，避免切换渠道后残留上一行的官方价。
+	view.ChannelOfficialVerified = false
+	view.ChannelOfficialSource = ""
+	view.ChannelOfficialTiers = nil
+	view.ChannelOfficialModelRatio = 0
+	view.ChannelOfficialCompletionRatio = 0
+	view.ChannelOfficialCacheRatio = 0
+	view.ChannelOfficialCreateCacheRatio = 0
+	view.ChannelOfficialModelPrice = 0
+	view.ChannelOfficialPerSecondUSD = 0
+	view.ChannelOfficialUnit = ""
+	view.ChannelOfficialImageRatio = nil
+	view.ChannelOfficialImageOutputRatio = nil
+	view.ChannelOfficialImageCacheRatio = nil
+	view.ChannelOfficialCreateCache1hRatio = nil
+	view.ChannelOfficialCreateCache12hRatio = nil
+	view.ChannelOfficialAudioRatio = nil
+	view.ChannelOfficialAudioCompletionRatio = nil
+	if comparisonOfficialVerified(modelName, row) {
+		view.ChannelOfficialVerified = true
+		view.ChannelOfficialSource = row.OfficialSource
+		view.ChannelOfficialTiers = row.OfficialTiers
+		view.ChannelOfficialModelRatio = row.OfficialModelRatio
+		view.ChannelOfficialCompletionRatio = row.OfficialCompletionRatio
+		view.ChannelOfficialCacheRatio = row.OfficialCacheRatio
+		view.ChannelOfficialCreateCacheRatio = row.OfficialCreateCacheRatio
+		view.ChannelOfficialModelPrice = row.OfficialModelPrice
+		view.ChannelOfficialPerSecondUSD = row.OfficialPerSecondUSD
+		view.ChannelOfficialUnit = row.OfficialUnit
+		view.ChannelOfficialImageRatio = row.OfficialImageRatio
+		view.ChannelOfficialImageOutputRatio = row.OfficialImageOutputRatio
+		view.ChannelOfficialImageCacheRatio = row.OfficialImageCacheRatio
+		view.ChannelOfficialCreateCache1hRatio = row.OfficialCreateCache1hRatio
+		view.ChannelOfficialCreateCache12hRatio = row.OfficialCreateCache12hRatio
+		view.ChannelOfficialAudioRatio = row.OfficialAudioRatio
+		view.ChannelOfficialAudioCompletionRatio = row.OfficialAudioCompletionRatio
+	}
 
 	if row.QuotaType < 0 {
 		view.ChannelOfficialModelRatio = 0

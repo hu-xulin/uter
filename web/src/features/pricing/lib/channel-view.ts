@@ -112,8 +112,8 @@ function expandPerChannel(models: PricingModel[]): PricingModel[] {
 /**
  * Select the price shown for one channel filter. The all-channels view expands
  * one card per channel (channels are isolated and their prices are never
- * compared); a specific channel filter shows that channel's own configured
- * price and official basis.
+ * compared); a specific channel filter shows that channel's own sale price but
+ * keeps the globally resolved official basis.
  * `channelFilter` is a channel ID for new clients; legacy name values and the
  * optional name map are kept only as fallback for older payloads/bookmarks.
  */
@@ -144,14 +144,10 @@ export function applyChannelView(
       return model
     }
     const merged = applyChannelPrice(model, channelPrice)
-    // The official basis belongs to the same channel row as the sale price.
-    // Skipping this for tiered expressions made the card compare a discounted
-    // channel expression against an unrelated public catalogue price.
-    // Merge onto the model's global official basis instead of replacing it:
-    // billing falls back to the global ratio for any dimension the channel row
-    // does not carry, so the reference row must keep those dimensions too or
-    // the card silently drops them (e.g. a channel with no create_cache quote
-    // made the Cache Write dimension disappear).
+    // 官方分母全局唯一：切换渠道只换销售价，不允许渠道行覆盖全局官方价。
+    // 同基准的渠道行仅补全局条目缺失的维度；全局价缺失时只有验证过的第一手
+    // 快照可建基。这样 billing 缺失维度仍能回落到全局 ratio，卡片也不会因
+    // 渠道行没有 create_cache 报价而丢掉 Cache Write 官方维度。
     const globalOfficial = officialPrices?.[model.model_name]
     const entry = officialEntry(channelPrice, globalOfficial)
     if (Object.keys(entry).length > 0) {
@@ -272,6 +268,13 @@ function applyChannelOfficialBasis(
   merged: PricingModel,
   price: PricingChannelPrice
 ): void {
+  // 角标会直接读取 channel_official_tiers / channel_official_per_second_usd。
+  // 普通渠道报价不是官方价：未验证行必须清空，不能沿用顶层或上一渠道的分母。
+  if (price.official_verified !== true) {
+    merged.channel_official_tiers = undefined
+    merged.channel_official_per_second_usd = undefined
+    return
+  }
   const tiers = price.official_tiers
   if (Array.isArray(tiers) && tiers.length > 0) {
     merged.channel_official_tiers = tiers
@@ -294,53 +297,49 @@ function clearChannelOfficialBasis(merged: PricingModel): void {
   merged.channel_official_per_second_usd = undefined
 }
 
-function officialEntry(
-  price: PricingChannelPrice,
-  global?: Record<string, number>
-): Record<string, number> {
-  // Start from the model's global official basis and overlay the channel's own
-  // reference prices dimension by dimension. Replacing the whole basis with a
-  // fresh object that fills omitted dimensions with `0` made the official
-  // column drop those dimensions (0 is filtered out by ratioOf in price.ts).
-  // Billing compares against the global reference whenever a dimension is
-  // absent from the channel quote, so the reference row must keep them.
-  const entry: Record<string, number> = { ...global }
+const OFFICIAL_BASIS_TOLERANCE = 0.01
+
+function hasOfficialEntry(entry?: Record<string, number>): entry is Record<string, number> {
+  return !!entry && Object.keys(entry).length > 0
+}
+
+function cloneOfficialEntry(entry: Record<string, number>): Record<string, number> {
+  return { ...entry }
+}
+
+// 同一模型切换渠道时，官方分母必须保持全局唯一。1% 容差只用于判断渠道行
+// 与全局价是否同源，不能用来放宽覆盖规则。
+function officialBasisWithinTolerance(
+  entry: Record<string, number>,
+  channelModelRatio?: number
+): boolean {
+  const base = entry.model_ratio
+  if (!positiveRatio(base) || !positiveRatio(channelModelRatio)) return false
+  return Math.abs(base - channelModelRatio) / base <= OFFICIAL_BASIS_TOLERANCE
+}
+
+function addPositiveOfficial(
+  entry: Record<string, number>,
+  key: string,
+  value: number | undefined
+): void {
+  if (positiveRatio(value)) entry[key] = value
+}
+
+function officialEntryFromChannel(price: PricingChannelPrice): Record<string, number> {
+  const entry: Record<string, number> = {}
   if (positiveRatio(price.official_model_ratio)) {
     entry.model_ratio = price.official_model_ratio
-    if (finiteRatio(price.official_completion_ratio)) {
-      entry.completion_ratio = price.official_completion_ratio
-    }
-    if (finiteRatio(price.official_cache_ratio)) {
-      entry.cache_ratio = price.official_cache_ratio
-    }
-    if (finiteRatio(price.official_create_cache_ratio)) {
-      entry.create_cache_ratio = price.official_create_cache_ratio
-    }
-    // Visual/long-cache/audio dimensions of the tiered expression must travel
-    // with the same channel basis. The preset catalogues do not carry these
-    // ratios, so without this overlay the card showed a complete Uter price
-    // but a "-" official price and no discount badge for img_o/cc1h/audio.
-    if (finiteRatio(price.official_image_ratio)) {
-      entry.image_ratio = price.official_image_ratio
-    }
-    if (finiteRatio(price.official_image_output_ratio)) {
-      entry.image_output_ratio = price.official_image_output_ratio
-    }
-    if (finiteRatio(price.official_image_cache_ratio)) {
-      entry.image_cache_ratio = price.official_image_cache_ratio
-    }
-    if (finiteRatio(price.official_create_cache_1h_ratio)) {
-      entry.create_cache_1h_ratio = price.official_create_cache_1h_ratio
-    }
-    if (finiteRatio(price.official_create_cache_12h_ratio)) {
-      entry.create_cache_12h_ratio = price.official_create_cache_12h_ratio
-    }
-    if (finiteRatio(price.official_audio_ratio)) {
-      entry.audio_ratio = price.official_audio_ratio
-    }
-    if (finiteRatio(price.official_audio_completion_ratio)) {
-      entry.audio_completion_ratio = price.official_audio_completion_ratio
-    }
+    addPositiveOfficial(entry, 'completion_ratio', price.official_completion_ratio)
+    addPositiveOfficial(entry, 'cache_ratio', price.official_cache_ratio)
+    addPositiveOfficial(entry, 'create_cache_ratio', price.official_create_cache_ratio)
+    addPositiveOfficial(entry, 'image_ratio', price.official_image_ratio)
+    addPositiveOfficial(entry, 'image_output_ratio', price.official_image_output_ratio)
+    addPositiveOfficial(entry, 'image_cache_ratio', price.official_image_cache_ratio)
+    addPositiveOfficial(entry, 'create_cache_1h_ratio', price.official_create_cache_1h_ratio)
+    addPositiveOfficial(entry, 'create_cache_12h_ratio', price.official_create_cache_12h_ratio)
+    addPositiveOfficial(entry, 'audio_ratio', price.official_audio_ratio)
+    addPositiveOfficial(entry, 'audio_completion_ratio', price.official_audio_completion_ratio)
   }
   if (positiveRatio(price.official_model_price)) {
     entry.model_price = price.official_model_price
@@ -350,8 +349,47 @@ function officialEntry(
       entry.official_price_per_image = price.official_model_price
     }
   }
-  if (positiveRatio(price.official_per_second_usd)) {
-    entry.official_price_per_second = price.official_per_second_usd
-  }
+  addPositiveOfficial(entry, 'official_price_per_second', price.official_per_second_usd)
   return entry
+}
+
+function fillMissingOfficialDimensionsFromChannel(
+  entry: Record<string, number>,
+  price: PricingChannelPrice
+): Record<string, number> {
+  if (!officialBasisWithinTolerance(entry, price.official_model_ratio)) {
+    return cloneOfficialEntry(entry)
+  }
+  const merged = cloneOfficialEntry(entry)
+  const addMissing = (key: string, value: number | undefined): void => {
+    if (positiveRatio(value) && merged[key] === undefined) merged[key] = value
+  }
+  addMissing('completion_ratio', price.official_completion_ratio)
+  addMissing('cache_ratio', price.official_cache_ratio)
+  addMissing('create_cache_ratio', price.official_create_cache_ratio)
+  addMissing('image_ratio', price.official_image_ratio)
+  addMissing('image_output_ratio', price.official_image_output_ratio)
+  addMissing('image_cache_ratio', price.official_image_cache_ratio)
+  addMissing('create_cache_1h_ratio', price.official_create_cache_1h_ratio)
+  addMissing('create_cache_12h_ratio', price.official_create_cache_12h_ratio)
+  addMissing('audio_ratio', price.official_audio_ratio)
+  addMissing('audio_completion_ratio', price.official_audio_completion_ratio)
+  return merged
+}
+
+// 与后端 guardedOfficialEntryFromChannelPrice 同构：全局价存在时只允许同基准
+// 补缺，绝不覆盖；全局价缺失时只有第一手验证快照可建基，普通渠道报价返回空
+// map，让角标按 NOT_COMPARABLE 隐藏。
+function officialEntry(
+  price: PricingChannelPrice,
+  global?: Record<string, number>
+): Record<string, number> {
+  if (hasOfficialEntry(global)) {
+    if (!officialBasisWithinTolerance(global, price.official_model_ratio)) {
+      return cloneOfficialEntry(global)
+    }
+    return fillMissingOfficialDimensionsFromChannel(global, price)
+  }
+  if (price.official_verified !== true) return {}
+  return officialEntryFromChannel(price)
 }

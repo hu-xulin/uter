@@ -248,3 +248,58 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
 **整体状态：PARTIALLY_VERIFIED，不得宣布 FULLY_VERIFIED。** 未闭合项均为外部条件（真实账单/账户授权、隔离 E2E 环境），已明确 BLOCKED 与解除条件，不以测试夹具或自我验证冒充真实数据。
 
 交付记录：基线提交 `c1b82bbf53a8243af560084e31236bba7bbee299`，本轮最终提交 `3e0746893`（`fix(pricing): converge final gap remediation with production release ledger`），已推送 `origin/main`，`HEAD == origin/main`。提交时工作区干净，仅含上表 17 个预期文件，无 VERSION 或钩子报告漂移。
+
+## 10. 优特-精选（Uter Route）角标官方基准收敛（2026-12-04）
+
+### 10.1 审计裁决
+
+| 审计项 | 裁决 | 依据 |
+|---|---|---|
+| P0：指定渠道时渠道官方参考价覆盖全局官方价 | **真实缺陷** | `controller/pricing_comparison.go` 指定渠道分支原调用 `officialEntryFromChannelPrice(row, official)`，会直接改写 `official_prices[modelName]`；前端 `channel-view.ts#officialEntry` 同构覆盖 |
+| P0：角标缺少独立官方价验证门禁 | **真实缺陷** | 未验证渠道行仍可经 `view.ChannelOfficialTiers` / `ChannelOfficialPerSecondUSD`（后端）和 `applyChannelOfficialBasis`（前端）提供任务档位/按秒分母 |
+| P1：`discount_plus 0.1` 可能产生真实溢价 | **误报为算法错误，不修改业务规则** | 规则真实执行时溢价是业务结果；本轮未改任何销售价、折扣规则或档位比较口径 |
+| P1：前后端渠道官方价合并逻辑重复 | **部分成立** | 跨语言无法共享同一函数，但本轮把两侧收敛为同构门控语义，均由全局官方价优先、同基准只补缺、全局缺失仅验证快照建基 |
+| P1：历史测试锁定「同渠道官方基准」 | **真实缺陷** | `channel-view.test.ts` 多处断言渠道行覆盖全局价；已改断言并补齐 `official_verified` 夹具 |
+| P2：表达式缺少完整可比性证明 | **既有设计，不臆造** | 比较引擎在无法独立归因时返回 `NOT_COMPARABLE`；本轮未猜测可比性 |
+
+### 10.2 代码修复
+
+- `controller/pricing.go`：新增 `guardedOfficialEntryFromChannelPrice(modelName, row, global)`、`comparisonOfficialVerified`、`cloneOfficialEntry`。语义：
+  - 全局官方价存在且同基准：只补缺失维度，不覆盖任何已有键；
+  - 全局官方价存在但异基准：返回全局价克隆，渠道行不参与；
+  - 全局官方价缺失：仅 `OfficialVerified=true` 的第一手快照可建基；
+  - 百炼帮助中心来源对非阿里自有模型不得建官方基准。
+- `controller/pricing_comparison.go`：指定渠道比较入口改走统一门控；`applyComparisonChannelPrice` 对未验证渠道行先清空全部官方字段，防止任务档位/按秒角标沿用旧渠道或顶层分母。
+- `web/src/features/pricing/lib/channel-view.ts`：`officialEntry` 与后端同构；`applyChannelOfficialBasis` 仅在 `official_verified === true` 时采用渠道官方档位/秒价，否则 fail-closed 清空。
+- 未修改任何价格数据、销售规则、`discount_plus` 口径或计费公式。
+
+### 10.3 门禁结果（真实执行）
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| 后端新增门控定向 | `go test ./controller/ -run 'TestGuardedOfficialEntry|TestApplyComparisonChannelPrice' -count=1` | 通过，退出码 0 |
+| 后端定价相关稳定性 | `go test ./controller/ -run 'Pricing|Comparison|Bailian' -count=2 -shuffle=on` | 通过，退出码 0 |
+| 前端定向 | `npx vitest run src/features/pricing/__tests__/channel-view.test.ts` | 19/19 通过，退出码 0 |
+| 前端定价+渠道全量 | `npx vitest run src/features/pricing src/features/channels` | 146 文件 / 1501 用例通过，退出码 0 |
+| 前端类型检查 | `npm run typecheck` | 通过，退出码 0 |
+| 前端生产构建 | `npm run build` | 通过，退出码 0 |
+| 后端全量编译 | `go build ./...`（在 `web/dist` 生成后） | 通过，退出码 0 |
+| 补丁卫生 | `git diff --check` | 通过，退出码 0 |
+| Go 四包总门禁 | `go test ./model/ ./service/ ./controller/ ./relay/ -count=2 -shuffle=on` | **未全绿**：`model` / `service` / `relay` 通过；`controller` 命中 4 项与定价无关的既有乱序失败 |
+
+`controller` 全量失败项：`TestDeleteRedemptionBatch`、`TestUpdateOptionAliasBillingExprUsesPluginSchema`、`TestValidateTaskPluginChannelFillsPluginDefaultBaseURL`、`TestDeleteActiveTaskPluginPromotesEnabledVersionInRuntime`。为排除本轮归因，使用当前 `HEAD` 的独立临时工作树复现：干净基线在 `-count=1` 下复现 `TestDeleteRedemptionBatch`；基线全量在两种乱序种子下也失败，命中的是同类 task plugin 顺序污染测试（`TestTaskPluginDisplayOrderAndMetadata`）。这些失败域与本轮 5 个改动文件无代码交集；本轮定价相关 controller 子集已在 `-count=2 -shuffle=on` 下全绿。临时工作树已移除。
+
+### 10.4 五态裁决
+
+- **IMPLEMENTED**：前后端官方价统一门控；未验证渠道官方字段隔离；百炼第三方来源门禁；同基准只补缺维度。
+- **TESTED**：新增 Go/前端回归锁全部通过；前端全量 1501 用例、controller 定价子集稳定性、typecheck、build、diff 检查通过。
+- **VERIFIED**：无。代码层自动化通过不等同真实线上价格复核。
+- **BLOCKED**：
+  - 真实供应商发票/账户授权/余额变化仍为 `BLOCKED: AUTHORIZATION_REQUIRED`。
+  - 真实浏览器 E2E 仍为 `BLOCKED: ENVIRONMENT_UNAVAILABLE`（`3000` 是托管旧二进制，`3001` 未启动，按红线不重启/停止托管服务）。
+  - 优特-精选全部在售模型独立核算清单仍缺真实官方价、真实渠道报价与实际销售规则数据，未在本次批量改价。
+- **FAILED**：`controller` 全量乱序存在既有失败（非本轮引入），已列出测试名与基线复现证据；本轮改动范围内无失败。
+
+### 10.5 结论
+
+本轮只修复「官方价基准选择 + 验证门禁」这一根因链，不把 `discount_plus 0.1` 的真实溢价误判为折扣，也不先批量改价。整体状态继续为 **PARTIALLY_VERIFIED**，不得宣布 `FULLY_VERIFIED`。
