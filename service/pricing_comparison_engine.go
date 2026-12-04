@@ -85,6 +85,29 @@ type PricingComparisonBasis struct {
 	TierSemantics  PricingTierSemantics `json:"tier_semantics,omitempty"`
 }
 
+// ComparisonIdentity 是后端返回的规范化比较身份。前端缓存键必须使用
+// IdentityKey，禁止自行用模型名+渠道 ID 拼装（那样会合并不同条件）。
+type ComparisonIdentity struct {
+	ModelName         string `json:"model_name"`
+	ChannelID         int    `json:"channel_id"`
+	Provider          string `json:"provider,omitempty"`
+	Region            string `json:"region,omitempty"`
+	DeploymentID      string `json:"deployment_id,omitempty"`
+	ServiceTier       string `json:"service_tier,omitempty"`
+	ConditionKey      string `json:"condition_key,omitempty"`
+	Batch             *bool  `json:"batch,omitempty"`
+	LongContext       *bool  `json:"long_context,omitempty"`
+	Unit              string `json:"unit,omitempty"`
+	Currency          string `json:"currency,omitempty"`
+	PriceDimension    string `json:"price_dimension,omitempty"`
+	MinInputTokens    int64  `json:"min_input_tokens,omitempty"`
+	MaxInputTokens    int64  `json:"max_input_tokens,omitempty"`
+	TimeBand          string `json:"time_band,omitempty"`
+	IdentityKey       string `json:"identity_key"`
+	DimensionStatus   string `json:"dimension_status,omitempty"`
+	DimensionMismatch string `json:"dimension_mismatch,omitempty"`
+}
+
 // PricingComparisonResult 是统一比较结果。
 type PricingComparisonResult struct {
 	Model              string                         `json:"model"`
@@ -98,6 +121,35 @@ type PricingComparisonResult struct {
 	VerificationStatus string                         `json:"verification_status"`
 	FreshnessStatus    string                         `json:"freshness_status"`
 	PricingVersion     string                         `json:"pricing_version,omitempty"`
+	// Identity 是本次比较适用的完整价格条件。前端缓存键与展示范围都据此生成。
+	Identity *ComparisonIdentity `json:"identity,omitempty"`
+}
+
+// BuildComparisonIdentity 把后端价格条件维度转换成前端唯一可用的比较身份。
+// IdentityKey 是 model.ChannelPricingDimensionsKey 的摘要，保证缓存键与
+// 数据库/比较层使用同一套维度定义。
+func BuildComparisonIdentity(
+	modelName string, channelID int, provider string,
+	dims model.ChannelPricingDimensions,
+) ComparisonIdentity {
+	return ComparisonIdentity{
+		ModelName:      modelName,
+		ChannelID:      channelID,
+		Provider:       provider,
+		Region:         dims.Region,
+		DeploymentID:   dims.DeploymentID,
+		ServiceTier:    dims.ServiceTier,
+		ConditionKey:   dims.ConditionKey,
+		Batch:          dims.Batch,
+		LongContext:    dims.LongContext,
+		Unit:           dims.Unit,
+		Currency:       dims.Currency,
+		PriceDimension: dims.PriceDimension,
+		MinInputTokens: dims.MinInputTokens,
+		MaxInputTokens: dims.MaxInputTokens,
+		TimeBand:       dims.TimeBand,
+		IdentityKey:    model.ChannelPricingDimensionsKey(dims),
+	}
 }
 
 // CompareFromDisplayContract 基于单一显示契约计算比较结果。
@@ -278,9 +330,14 @@ func (PricingComparisonEngine) CompareFromPricingView(
 			result.Dimensions[result.Dimension] = ComparisonDimension{Status: ComparisonStatusNotApplicable}
 		}
 	}
-	if view.ChannelOfficialVerified {
-		result.VerificationStatus = string(model.PriceVerificationVerified)
-		result.FreshnessStatus = string(model.PriceFreshnessCurrentVerified)
+	// 状态元数据来自同一条官方价证据链，禁止在比较引擎里硬编码
+	// VERIFIED/CURRENT_VERIFIED：过期证据必须如实回报真实状态。
+	// 字段为空时保持默认 UNVERIFIED/STALE，绝不把缺失状态补成已验证。
+	if status := strings.TrimSpace(view.ChannelOfficialVerificationStatus); status != "" {
+		result.VerificationStatus = status
+	}
+	if state := strings.TrimSpace(view.ChannelOfficialFreshnessState); state != "" {
+		result.FreshnessStatus = state
 	}
 	return result
 }

@@ -19,11 +19,45 @@ func TestUterRouteBillingIdentityUsesUterrouteProvider(t *testing.T) {
 	require.Equal(t, "gpt-5", identity.ModelName)
 }
 
-// Non-UterRoute New API compatible channels keep the "uter" identity. This
-// guards against broadening the normalization to every New API relay type.
+// A generic Uter relay channel keeps the "uter" identity. Uter.api (type 64)
+// is a dedicated custom channel whose price rows are stored under "uterapi"
+// by UpstreamCatalogProviderForChannel, so billing must use that same key.
 func TestUterBillingIdentityKeepsUterProvider(t *testing.T) {
-	for _, channelType := range []int{constant.ChannelTypeUter, constant.ChannelTypeUterAPI} {
-		identity := ChannelPricingIdentityForRequest(channelType, "https://api.example.com", "", "gpt-5")
-		require.Equal(t, "uter", identity.Provider, "channel type %d", channelType)
+	identity := ChannelPricingIdentityForRequest(constant.ChannelTypeUter, "https://api.example.com", "", "gpt-5")
+	require.Equal(t, "uter", identity.Provider)
+	uterAPI := ChannelPricingIdentityForRequest(constant.ChannelTypeUterAPI, "https://api.example.com", "", "gpt-5")
+	require.Equal(t, "uterapi", uterAPI.Provider)
+}
+
+// 第 7.3 节：请求身份必须与实际渠道配置一致，不能通过模型名或中继类型
+// 猜测 Provider，也不能把自定义渠道归入 New API Compatible。
+func TestChannelPricingIdentityForRequestKeepsProviderIsolation(t *testing.T) {
+	cases := []struct {
+		name        string
+		channelType int
+		baseURL     string
+		want        string
+	}{
+		{"UterRoute", constant.ChannelTypeUterRoute, "https://example.invalid", "uterroute"},
+		{"UterAPI", constant.ChannelTypeUterAPI, "https://example.invalid", "uterapi"},
+		{"Bailian", constant.ChannelTypeAli, "https://dashscope.aliyuncs.com", "alibaba-bailian"},
 	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ChannelPricingIdentityForRequest(tc.channelType, tc.baseURL, "", "test-model")
+			require.Equal(t, tc.want, got.Provider)
+			require.Equal(t, "test-model", got.ModelName)
+		})
+	}
+
+	// 未识别的 DashScope host 必须保持空 Region 并阻断，不得默认北京。
+	unknownRegion := ChannelPricingIdentityForRequest(
+		constant.ChannelTypeAli, "https://dashscope.unknown.invalid", "", "test-model")
+	require.Equal(t, "alibaba-bailian", unknownRegion.Provider)
+	require.Empty(t, unknownRegion.Region)
+
+	// Deployment 只来自实际路由选中的部署，不能由模型名推断。
+	withDeployment := ChannelPricingIdentityForRequest(
+		constant.ChannelTypeUterAPI, "https://example.invalid", " deploy-42 ", "test-model")
+	require.Equal(t, "deploy-42", withDeployment.DeploymentId)
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -48,13 +49,17 @@ func hashRawInvoiceRows(rows []UpstreamBillingSample) string {
 // supplier's own currency; FXRate converts them to USD. A non-USD invoice
 // without a rate is rejected instead of being stored as if it were USD.
 type UpstreamInvoiceImportRequest struct {
-	Period          string  `json:"period"`
-	Currency        string  `json:"currency"`
-	FXRate          float64 `json:"fx_rate,omitempty"`
-	Source          string  `json:"source"`
-	Note            string  `json:"note"`
-	SupplierAccount string  `json:"supplier_account,omitempty"`
-	InvoiceNumber   string  `json:"invoice_number,omitempty"`
+	Period   string  `json:"period"`
+	Currency string  `json:"currency"`
+	FXRate   float64 `json:"fx_rate,omitempty"`
+	// FXRateDecimal is the exact rate for new imports. When both it and the
+	// legacy FXRate are supplied they must agree after normalization, otherwise
+	// the import is rejected rather than silently choosing one.
+	FXRateDecimal   string `json:"fx_rate_decimal,omitempty"`
+	Source          string `json:"source"`
+	Note            string `json:"note"`
+	SupplierAccount string `json:"supplier_account,omitempty"`
+	InvoiceNumber   string `json:"invoice_number,omitempty"`
 	// CostVerificationAuthorized / BalanceDeltaUSD 只在操作员已取得真实账户
 	// 余额与账单授权后填写。它们是成本验证证据，不参与发票身份指纹。
 	CostVerificationAuthorized bool                    `json:"cost_verification_authorized,omitempty"`
@@ -130,23 +135,53 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 	}
 
 	// Immutable pre-FX copy: the identity hash must not change when the caller
-	// re-supplies a rate on a re-import of the same document.
+	// re-supplies a rate on a re-import of the same document. req.Rows is a
+	// slice sharing the caller's backing array, so all post-fingerprint FX
+	// mutations go into workingRows, never back into req.Rows — otherwise a
+	// re-import would hash already-converted rows and create a duplicate.
 	rawRows := append([]UpstreamBillingSample(nil), req.Rows...)
+	workingRows := append([]UpstreamBillingSample(nil), req.Rows...)
 
 	currency := strings.ToUpper(strings.TrimSpace(req.Currency))
 	if currency == "" {
 		currency = "USD"
 	}
-	fxRate, fxSource, fxVersion, err := ResolveExchangeRateToUSD(currency, req.FXRate, "invoice_import")
-	if err != nil {
-		return result, err
+
+	// 精确汇率解析：新请求优先 FXRateDecimal；新旧字段同时存在时必须归一化
+	// 后一致，否则拒绝导入（不能静默选一个）。解析走 Decimal 入口，旧接口仅
+	// 为兼容调用方保留。
+	explicitRateStr := strings.TrimSpace(req.FXRateDecimal)
+	if explicitRateStr != "" && req.FXRate > 0 {
+		legacyRate, _ := decimal.NewFromFloat(req.FXRate).Float64()
+		exactRate, parseErr := decimal.NewFromString(explicitRateStr)
+		if parseErr != nil {
+			return result, fmt.Errorf("invalid fx_rate_decimal: %w", parseErr)
+		}
+		legacyDecimal := decimal.NewFromFloat(legacyRate)
+		if !exactRate.Equal(legacyDecimal) {
+			return result, fmt.Errorf("fx_rate(%v) and fx_rate_decimal(%s) disagree; refusing import", req.FXRate, explicitRateStr)
+		}
 	}
-	if currency != "USD" && req.FXRate > 0 {
-		// 导入方提供的汇率写入历史表，后续同币种账单可复用同一口径。
-		if saveErr := model.SaveBillingExchangeRate(model.BillingExchangeRate{
-			BaseCurrency: currency, QuoteCurrency: "USD",
-			EffectiveAt: time.Now().Unix(), Rate: req.FXRate, Source: "invoice_import",
-		}); saveErr != nil {
+	if explicitRateStr == "" && req.FXRate > 0 {
+		explicitRateStr = strconv.FormatFloat(req.FXRate, 'f', -1, 64)
+	}
+	fxSourceLabel := "invoice_import"
+	if strings.TrimSpace(req.Source) != "" {
+		fxSourceLabel = "invoice_import:" + strings.TrimSpace(req.Source)
+	}
+	resolved, resolveErr := ResolveExchangeRateToUSDDecimal(currency, explicitRateStr, fxSourceLabel, time.Now().Unix())
+	if resolveErr != nil {
+		return result, resolveErr
+	}
+	fxRate, _ := resolved.Rate.Float64()
+	fxSource, fxVersion := resolved.Source, resolved.Version
+
+	// 导入方提供的非 USD 汇率写入历史表（精确字段为真源），后续同币种账单
+	// 可复用同一口径。已在上面的 Decimal 入口校验方向、正数与来源。
+	if currency != "USD" && explicitRateStr != "" {
+		if saveErr := model.SaveBillingExchangeRateDecimal(
+			currency, "USD", resolved.EffectiveAt, resolved.Rate, model.FXSourceOperator,
+		); saveErr != nil {
 			common.SysError(common.LogText("save invoice exchange rate failed: %v", saveErr))
 		}
 	}
@@ -163,29 +198,51 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 		return result, nil
 	}
 
-	var originalTotal float64
-	for i := range req.Rows {
-		originalTotal += req.Rows[i].UpstreamCostUSD
-	}
-	// 对账与 USD 字段只接受换算后的金额；原始币种总额另行留痕。
-	if fxRate != 1 {
-		for i := range req.Rows {
-			req.Rows[i].UpstreamCostUSD *= fxRate
-			if math.IsNaN(req.Rows[i].UpstreamCostUSD) || math.IsInf(req.Rows[i].UpstreamCostUSD, 0) {
-				return result, errors.New("invoice row cost overflows after conversion")
+	// 精确金额路径：每行先取原始金额（优先 Decimal 字段），用同一汇率快照
+	// 换算，原始与 USD 金额分别留痕。累计全部用 Decimal，5000 行也不会漂移。
+	originalTotalDecimal := decimal.Zero
+	for i := range workingRows {
+		row := &workingRows[i]
+		var original decimal.Decimal
+		if strings.TrimSpace(row.OriginalCostDecimal) != "" {
+			amount, err := decimal.NewFromString(strings.TrimSpace(row.OriginalCostDecimal))
+			if err != nil {
+				return result, fmt.Errorf("invoice row %d original amount is invalid: %w", i, err)
 			}
+			if amount.IsNegative() {
+				return result, fmt.Errorf("invoice row %d amount cannot be negative", i)
+			}
+			original = amount
+		} else {
+			// 兼容历史请求：原始金额在 UpstreamCostUSD，立即转 Decimal，避免
+			// 后续累计再经 float64。
+			if math.IsNaN(row.UpstreamCostUSD) || math.IsInf(row.UpstreamCostUSD, 0) {
+				return result, fmt.Errorf("invoice row %d cost is not finite", i)
+			}
+			original = decimal.NewFromFloat(row.UpstreamCostUSD)
+		}
+		converted := original.Mul(resolved.Rate)
+		row.OriginalCostDecimal = original.String()
+		row.UpstreamCostDecimal = converted.String()
+		originalTotalDecimal = originalTotalDecimal.Add(original)
+		// 对账函数仍读 float64 字段；写回换算后的 USD 供其使用。
+		row.UpstreamCostUSD, _ = converted.Float64()
+		if math.IsNaN(row.UpstreamCostUSD) || math.IsInf(row.UpstreamCostUSD, 0) {
+			return result, errors.New("invoice row cost overflows after conversion")
 		}
 	}
+	originalTotal, _ := originalTotalDecimal.Float64()
 
-	report, err := ReconcileUpstreamBillingSamples(channel, req.Rows)
+	report, err := ReconcileUpstreamBillingSamples(channel, workingRows)
 	if err != nil {
 		return result, err
 	}
 	rows := make([]UpstreamInvoiceRow, 0, len(report.Results))
-	var totalUpstream, totalUter float64
+	totalUpstreamDecimal := decimal.Zero
+	totalUterDecimal := decimal.Zero
 	counts := map[string]int{}
 	for i, item := range report.Results {
-		sample := req.Rows[i]
+		sample := workingRows[i]
 		rows = append(rows, UpstreamInvoiceRow{
 			UpstreamBillingSample: sample,
 			Status:                item.Status,
@@ -194,10 +251,22 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 			DifferencePct:         item.DifferencePct,
 			Reason:                item.Reason,
 		})
-		totalUpstream += sample.UpstreamCostUSD
-		totalUter += item.UterCostUSD
+		// 明细汇总用 Decimal：直接读每行的 UpstreamCostDecimal，而不是先转
+		// float64 再相加。Uter 侧成本已是独立的 Money 精确链路。
+		if strings.TrimSpace(sample.UpstreamCostDecimal) != "" {
+			amount, parseErr := decimal.NewFromString(sample.UpstreamCostDecimal)
+			if parseErr != nil {
+				return result, fmt.Errorf("invoice row %d converted amount is invalid: %w", i, parseErr)
+			}
+			totalUpstreamDecimal = totalUpstreamDecimal.Add(amount)
+		} else {
+			totalUpstreamDecimal = totalUpstreamDecimal.Add(decimal.NewFromFloat(sample.UpstreamCostUSD))
+		}
+		totalUterDecimal = totalUterDecimal.Add(decimal.NewFromFloat(item.UterCostUSD))
 		counts[item.Status]++
 	}
+	totalUpstream, _ := totalUpstreamDecimal.Float64()
+	totalUter, _ := totalUterDecimal.Float64()
 	encoded, err := common.Marshal(rows)
 	if err != nil {
 		return result, err
@@ -207,7 +276,11 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 		ChannelId: channel.Id, Provider: provider, Fingerprint: &fingerprintValue,
 		Period: strings.TrimSpace(req.Period), Currency: currency, FXRate: fxRate,
 		FXSource: fxSource, FXVersion: fxVersion,
-		OriginalTotal: originalTotal, TotalUpstreamUSD: totalUpstream,
+		FXRateDecimal:           resolved.Rate.String(),
+		OriginalTotalDecimal:    originalTotalDecimal.String(),
+		TotalUpstreamUSDDecimal: totalUpstreamDecimal.String(),
+		TotalUterUSDDecimal:     totalUterDecimal.String(),
+		OriginalTotal:           originalTotal, TotalUpstreamUSD: totalUpstream,
 		TotalUterUSD:               totalUter,
 		SupplierAccount:            strings.TrimSpace(req.SupplierAccount),
 		InvoiceNumber:              strings.TrimSpace(req.InvoiceNumber),
@@ -219,12 +292,16 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 		Unsupported: counts[UpstreamSampleUnsupported],
 		Rows:        string(encoded),
 	}
+	originalMoney, _ := model.MoneyFromString(originalTotalDecimal.String())
+	upstreamMoney, _ := model.MoneyFromString(totalUpstreamDecimal.String())
 	ledgerEntry := model.BillingFinancialLedger{
 		EntryKey:       "supplier_invoice|" + fingerprint,
 		EntryType:      model.BillingLedgerEntrySupplierInvoice,
 		ChannelId:      channel.Id,
-		OriginalAmount: model.MoneyFromFloat(originalTotal), Currency: currency, FXRate: fxRate,
-		AmountUSD: model.MoneyFromFloat(totalUpstream),
+		OriginalAmount: originalMoney, Currency: currency, FXRate: fxRate,
+		FXRateDecimal: resolved.Rate.String(), FXSource: fxSource,
+		FXVersion: fxVersion, FXEffectiveAt: resolved.EffectiveAt,
+		AmountUSD: upstreamMoney,
 		Status:    model.BillingLedgerStatusRecorded,
 		Source:    invoice.Source, Reference: fingerprint,
 	}

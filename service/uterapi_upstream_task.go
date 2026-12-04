@@ -134,9 +134,22 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 
 		startedAt := now.Unix()
 		before := genericChannelPriceSnapshot(channel.Id)
+		// §15.3：每条同步路径都必须建立可追溯 run；没有快照就禁止继续发布。
+		run, runErr := BeginPriceUpdateRun(channel, "uterapi-upstream", map[bool]string{true: "manual", false: "interval"}[manual])
+		if runErr != nil {
+			failures = append(failures, runErr)
+			common.SysError(common.LogText("Uter.api price update run start failed for channel %d: %s", channel.Id, runErr.Error()))
+			continue
+		}
+		trackFailure := func(stage string, cause error) {
+			if trackErr := MarkPriceUpdateRunFailure(run.RunID, stage, cause); trackErr != nil {
+				failures = append(failures, trackErr)
+			}
+		}
 		reportUterAPIExpiredPrices(channel.Id, channel.GetOtherSettings().PricingMode, now)
 		written, _, _, _, syncErr := RefreshUterAPIChannelPricing(ctx, channel, group)
 		if syncErr != nil {
+			trackFailure("FETCH_SOURCE", syncErr)
 			common.SysError(common.LogText("Uter.api scheduled price sync failed: channel_id=%d, error=%v", channel.Id, syncErr))
 			AppendUterAPIObservabilityEvent(
 				UterAPIEventSyncFailed, "error", channel.Id, group,
@@ -146,6 +159,11 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, 0, 0, "", syncErr, model.ChannelSyncTypePrices)
 			failures = append(failures, syncErr)
 			continue
+		}
+		// RefreshUterAPIChannelPricing 已完成唯一原子发布；此处只登记发布阶段，
+		// 不重复写价格行或发布账本。
+		if trackErr := MarkPriceUpdatePublished(run.RunID); trackErr != nil {
+			failures = append(failures, trackErr)
 		}
 		changes := genericPriceChanges(channel.Id, before, genericChannelPriceSnapshot(channel.Id), now)
 		if err := AppendGenericUpstreamHistory(changes); err != nil {
@@ -170,6 +188,7 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		}
 
 		if len(reviews) > 0 {
+			trackFailure("APPROVAL_GATE", errors.New("pricing approval required"))
 			reviewErr := AppendChannelPricingReviews(reviews)
 			if reviewErr != nil {
 				common.SysError(common.LogText("append Uter.api pricing reviews failed: channel_id=%d, error=%v", channel.Id, reviewErr))
@@ -196,6 +215,7 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		changedModels := changedUterAPIModelNames(changes, channel.GetModels())
 		applied, repriceErr := repriceChangedChannel(channel.Id, changedModels, schedule)
 		if repriceErr != nil {
+			trackFailure("CALCULATE_PRICE", repriceErr)
 			common.SysError(common.LogText("Uter.api channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
 			recordUterAPISyncFailure(channel.Id, now)
 			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, verifySummary, errors.Join(repriceErr, verifyFailure), model.ChannelSyncTypePrices)
@@ -213,7 +233,10 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			recordUterAPISyncFailure(channel.Id, now)
 		}
 		if verifyFailure != nil {
+			trackFailure("VERIFY_PUBLISHED_RESULT", verifyFailure)
 			failures = append(failures, verifyFailure)
+		} else if trackErr := CompletePriceUpdateRun(run.RunID); trackErr != nil {
+			failures = append(failures, trackErr)
 		}
 	}
 	if channelID > 0 && !matched {

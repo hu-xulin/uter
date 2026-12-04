@@ -380,17 +380,29 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 		Dimension: "expression", Unit: "expression", Quantity: 1,
 		Currency: "USD", FXRate: 1, Source: cost.Source, Verified: cost.Verified,
 	}
-	used := billingexpr.UsedVars(cost.Pricing.BillingExpr)
+	// 采购表达式必须可编译且与冻结合同中的原文一致。编译失败时绝不能
+	// 把 0 金额当作已验证成本，也不能用销售价补齐采购成本。
+	validation := billingexpr.ValidatePricingExpression(cost.Pricing.BillingExpr)
+	if validation.Status != billingexpr.ExpressionExecutable {
+		row.Issue = "purchase_expression_failed"
+		row.Verified = false
+		return row
+	}
+	used := validation.UsedVars
 	input := billingexpr.RequestInputForUsage(usage)
 	if images := usageQuantity(usage, "image_count"); images > 0 {
 		count := int(images)
 		input.ImageCount = &count
 	}
-	raw, trace, err := billingexpr.RunExprWithRequest(cost.Pricing.BillingExpr, tokenParamsFromUsageFacts(usage, used), input)
+	raw, trace, err := billingexpr.RunExprWithRequest(validation.Raw, tokenParamsFromUsageFacts(usage, used), input)
 	if err != nil {
 		row.Issue = "purchase_expression_failed"
+		row.Verified = false
 		return row
 	}
+	// fixed() 在引擎内已把请求费用乘到百万倍口径，这里统一除回一次；
+	// token 单价本来就是每百万 token，同样除一次。不得按 BillingUnit
+	// 猜测单位而重复换算。
 	row.AmountUSD = model.MoneyFromDecimal(financialDecimal(raw).Div(decimal.NewFromInt(1_000_000)))
 	row.Tier = trace.MatchedTier
 	if !cost.Verified {

@@ -147,6 +147,13 @@ func ChannelPricingIdentityForRequest(channelType int, baseURL, deploymentID, mo
 	if channelType == constant.ChannelTypeUterRoute {
 		provider = "uterroute"
 	}
+	// Uter.api (type 64) is a dedicated custom channel whose price rows are
+	// persisted under the "uterapi" catalog key. The capability matrix reports
+	// the shared "uter" relay descriptor; billing must use the catalog key so
+	// requests never borrow a generic Uter channel's price.
+	if channelType == constant.ChannelTypeUterAPI {
+		provider = "uterapi"
+	}
 	region := ""
 	if provider == "alibaba-bailian" {
 		// Only a recognised workspace/intl/generic Beijing host yields a

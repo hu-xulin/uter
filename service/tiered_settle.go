@@ -1,7 +1,10 @@
 package service
 
 import (
+	"errors"
+	"math"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/uter-ai/uter/common"
@@ -10,6 +13,7 @@ import (
 	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/relaykit/relayconvert"
 	"github.com/uter-ai/uter/relaykit/types"
+	"github.com/uter-ai/uter/setting/billing_setting"
 	hosttypes "github.com/uter-ai/uter/types"
 )
 
@@ -243,10 +247,54 @@ func PrepareTieredBillingForSelectedGroup(c *gin.Context, relayInfo *relaycommon
 // computes the actual quota using the captured BillingSnapshot. Returns:
 //   - ok=true, quota, result  when tiered billing applies
 //   - ok=false, 0, nil        when it doesn't (caller should fall through to existing logic)
+//
+// validateTieredBillingSnapshot rejects a frozen snapshot whose expression no
+// longer matches its hash or whose invariants are broken. Settlement must
+// never execute an expression that was not the one reserved at pre-consume:
+// an inconsistent snapshot is marked unverifiable and keeps the existing
+// reservation instead of falling back to a re-read of the current price.
+func validateTieredBillingSnapshot(snap *billingexpr.BillingSnapshot) error {
+	if snap == nil {
+		return errors.New("billing snapshot is nil")
+	}
+	if snap.BillingMode != billing_setting.BillingModeTieredExpr {
+		return errors.New("billing snapshot mode mismatch")
+	}
+	expression := strings.TrimSpace(snap.ExprString)
+	if expression == "" {
+		return errors.New("billing snapshot expression is empty")
+	}
+	actualHash := billingexpr.ExprHashString(expression)
+	if actualHash == "" || actualHash != snap.ExprHash {
+		return errors.New("billing snapshot expression hash mismatch")
+	}
+	if snap.QuotaPerUnit <= 0 {
+		return errors.New("billing snapshot quota per unit is invalid")
+	}
+	if snap.GroupRatio < 0 || math.IsNaN(snap.GroupRatio) || math.IsInf(snap.GroupRatio, 0) {
+		return errors.New("billing snapshot group ratio is invalid")
+	}
+	return nil
+}
+
 func TryTieredSettle(relayInfo *relaycommon.RelayInfo, params billingexpr.TokenParams) (ok bool, quota int, result *billingexpr.TieredResult) {
-	snap := relayInfo.TieredBillingSnapshot
-	if snap == nil || snap.BillingMode != "tiered_expr" {
+	if relayInfo == nil {
 		return false, 0, nil
+	}
+	snap := relayInfo.TieredBillingSnapshot
+	if snap == nil || snap.BillingMode != billing_setting.BillingModeTieredExpr {
+		return false, 0, nil
+	}
+
+	if err := validateTieredBillingSnapshot(snap); err != nil {
+		common.SysError(common.LogText(
+			"tiered settlement snapshot rejected: %s", err.Error()))
+		// 快照不可验证时保留预扣、标注失败，不按 0 结算，也不重新读取当前表达式。
+		quota = relayInfo.FinalPreConsumedQuota
+		if quota <= 0 {
+			quota = snap.EstimatedQuotaAfterGroup
+		}
+		return true, quota, nil
 	}
 
 	requestInput := billingexpr.RequestInput{}

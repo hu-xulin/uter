@@ -1,6 +1,8 @@
 package service
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -40,6 +42,27 @@ const (
 	BatchProtectionModePartial  = "partial"  // skip the violating model, apply the rest
 	BatchProtectionModeApproval = "approval" // apply with a recorded approval note
 )
+
+// 规则阻断原因码。预览响应、正式执行响应、自动同步日志与审核记录共用
+// 同一组码，保证调用方不会把规则冲突误当成普通的价格缺失。
+const (
+	RuleReasonSelectorDuplicate     = "RULE_SELECTOR_DUPLICATE"
+	RuleReasonSelectorAmbiguous     = "RULE_SELECTOR_AMBIGUOUS"
+	RuleReasonValueInvalid          = "RULE_VALUE_INVALID"
+	RuleReasonModeUnsupported       = "RULE_MODE_UNSUPPORTED"
+	RuleReasonDimensionInvalid      = "RULE_DIMENSION_INVALID"
+	RuleReasonSnapshotChanged       = "RULE_SNAPSHOT_CHANGED"
+	RuleReasonScopeEmpty            = "RULE_SCOPE_EMPTY"
+	RuleReasonScopeMismatch         = "RULE_SCOPE_MISMATCH"
+	RuleReasonBasePriceMissing      = "RULE_BASE_PRICE_MISSING"
+	RuleReasonPriceDimensionMissing = "RULE_PRICE_DIMENSION_MISSING"
+	RuleReasonManualPriceProtected  = "RULE_MANUAL_PRICE_PROTECTED"
+	RuleReasonVersionConflict       = "RULE_VERSION_CONFLICT"
+)
+
+func ruleReason(code, detail string) string {
+	return code + ": " + detail
+}
 
 // BatchPricingItem is one previewed/written internal price.
 type BatchPricingItem struct {
@@ -121,6 +144,11 @@ type BatchPricingTier struct {
 	MultiInputOutputUSD         *float64 `json:"multi_input_output_per_million_usd,omitempty"`
 	ThinkingMultiInputOutputUSD *float64 `json:"thinking_multi_input_output_per_million_usd,omitempty"`
 	Unit                        string   `json:"unit"`
+	// §8.10.2 档位规则可解释性：这一档命中了哪条规则、用什么模式与倍率。
+	MatchedRuleSelector string             `json:"matched_rule_selector,omitempty"`
+	RuleMode            string             `json:"rule_mode,omitempty"`
+	RuleValue           *float64           `json:"rule_value,omitempty"`
+	DimensionValues     map[string]float64 `json:"dimension_values,omitempty"`
 }
 
 // BatchDimensionMargin is the cost check for one billable dimension.
@@ -164,6 +192,15 @@ type BatchPricingResult struct {
 	Blocked int `json:"blocked"`
 	// Protection echoes strict/partial/approval.
 	Protection string `json:"protection,omitempty"`
+	// RuleHash identifies the exact rule configuration this result was
+	// computed from. The apply request must echo it in ExpectedRuleHash.
+	RuleHash string `json:"rule_hash,omitempty"`
+}
+
+// BatchPricingRuleSnapshot is the preview-to-apply rule identity.
+type BatchPricingRuleSnapshot struct {
+	ChannelID int    `json:"channel_id"`
+	RuleHash  string `json:"rule_hash"`
 }
 
 type batchPendingWrite struct {
@@ -318,7 +355,10 @@ func (b batchBasePrice) dimensionValue(dimension string) *float64 {
 // use UterRoute's ratio-only quote, converted with Uter's ratio convention
 // (ratio 1 = 2 USD / 1M tokens); it is never labelled as an official price.
 // BatchTierRule overrides the batch rule for a matching price tier. An empty
-// RangeName and TimeBand match every tier; the first matching rule wins.
+// RangeName and TimeBand match every tier. Rules are selected by selector
+// specificity (both conditions > one condition > none), never by array order;
+// two rules with equal specificity matching the same tier are a conflict and
+// block the batch instead of silently picking one.
 type BatchTierRule struct {
 	RangeName string  `json:"range_name,omitempty"`
 	TimeBand  string  `json:"time_band,omitempty"`
@@ -328,6 +368,209 @@ type BatchTierRule struct {
 	// Value；显式声明的维度使用自己的倍率，禁止把 Input 倍率套用到
 	// Output/Cache。历史配置没有该字段，行为与改动前完全一致。
 	DimensionValues map[string]float64 `json:"dimension_values,omitempty"`
+}
+
+// batchTierRuleSpecificity 返回选择器具体度：双条件 2、单条件 1、通用 0。
+// 具体度决定优先级，不受规则在 JSON 数组中的排列顺序影响。
+func batchTierRuleSpecificity(rule BatchTierRule) int {
+	specificity := 0
+	if strings.TrimSpace(rule.RangeName) != "" {
+		specificity++
+	}
+	if strings.TrimSpace(rule.TimeBand) != "" {
+		specificity++
+	}
+	return specificity
+}
+
+// selectBatchTierRule 为指定档位选出唯一生效的档位规则。
+// 双条件精确规则优先于单条件规则，单条件规则优先于空条件通用规则；
+// 同一具体度出现多条命中规则时返回冲突错误，绝不用数组顺序猜测。
+func selectBatchTierRule(
+	rules []BatchTierRule,
+	rangeName string,
+	timeBand string,
+) (*BatchTierRule, error) {
+	rangeName = strings.TrimSpace(rangeName)
+	timeBand = strings.TrimSpace(timeBand)
+
+	bestSpecificity := -1
+	var selected *BatchTierRule
+
+	for i := range rules {
+		rule := rules[i]
+		rule.RangeName = strings.TrimSpace(rule.RangeName)
+		rule.TimeBand = strings.TrimSpace(rule.TimeBand)
+
+		if rule.RangeName != "" && !strings.EqualFold(rule.RangeName, rangeName) {
+			continue
+		}
+		if rule.TimeBand != "" && !strings.EqualFold(rule.TimeBand, timeBand) {
+			continue
+		}
+
+		specificity := batchTierRuleSpecificity(rule)
+		if specificity > bestSpecificity {
+			selected = &rules[i]
+			bestSpecificity = specificity
+			continue
+		}
+		if specificity == bestSpecificity {
+			return nil, fmt.Errorf(
+				"%s: ambiguous tier pricing rules for range %q and time band %q",
+				RuleReasonSelectorAmbiguous,
+				rangeName,
+				timeBand,
+			)
+		}
+	}
+
+	return selected, nil
+}
+
+// matchedRuleSelector 生成可读的档位规则选择器说明，供预览展示"为什么这个
+// 档位得到这个价格"。未命中规则时明确标记为 base。
+func matchedRuleSelector(rule *BatchTierRule) string {
+	if rule == nil {
+		return "base"
+	}
+	parts := make([]string, 0, 2)
+	if rangeName := strings.TrimSpace(rule.RangeName); rangeName != "" {
+		parts = append(parts, "range="+rangeName)
+	}
+	if timeBand := strings.TrimSpace(rule.TimeBand); timeBand != "" {
+		parts = append(parts, "time_band="+timeBand)
+	}
+	if len(parts) == 0 {
+		return "global"
+	}
+	return strings.Join(parts, " ")
+}
+
+// validateBatchTierRuleSelectors 在任何价格写入之前拒绝规范化后重复的
+// 选择器。大小写和前后空格差异不得形成两条实际指向同一档位的规则。
+func validateBatchTierRuleSelectors(rules []BatchTierRule) error {
+	seen := make(map[string]struct{}, len(rules))
+
+	for i, rule := range rules {
+		rangeName := strings.ToLower(strings.TrimSpace(rule.RangeName))
+		timeBand := strings.ToLower(strings.TrimSpace(rule.TimeBand))
+		key := rangeName + "\x00" + timeBand
+
+		if _, exists := seen[key]; exists {
+			return fmt.Errorf(
+				"%s: duplicate tier rule selector at index %d: range=%q time_band=%q",
+				RuleReasonSelectorDuplicate,
+				i,
+				rangeName,
+				timeBand,
+			)
+		}
+		seen[key] = struct{}{}
+	}
+
+	return nil
+}
+
+// sortedUniqueStrings 规范化配置列表：去空白、去重、排序，使规则指纹不依赖
+// 数组顺序或重复项。
+func sortedUniqueStrings(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, exists := seen[value]; exists {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// canonicalBatchTierRules 按规范化 Selector 排序档位规则，使同一规则集合
+// 的指纹不随 JSON 数组顺序变化。
+func canonicalBatchTierRules(rules []BatchTierRule) []BatchTierRule {
+	if len(rules) == 0 {
+		return nil
+	}
+	out := make([]BatchTierRule, 0, len(rules))
+	for _, rule := range rules {
+		out = append(out, BatchTierRule{
+			RangeName:       strings.ToLower(strings.TrimSpace(rule.RangeName)),
+			TimeBand:        strings.ToLower(strings.TrimSpace(rule.TimeBand)),
+			Mode:            strings.TrimSpace(rule.Mode),
+			Value:           rule.Value,
+			DimensionValues: rule.DimensionValues,
+		})
+	}
+	slices.SortFunc(out, func(a, b BatchTierRule) int {
+		if c := strings.Compare(a.RangeName, b.RangeName); c != 0 {
+			return c
+		}
+		return strings.Compare(a.TimeBand, b.TimeBand)
+	})
+	return out
+}
+
+// batchPricingRuleFingerprint 计算规则配置的规范化 SHA-256 指纹。它只用于
+// 证明预览与正式执行使用的是同一份规则快照，不建立平行规则存储。
+func batchPricingRuleFingerprint(channelID int, options BatchPricingOptions) (string, error) {
+	canonical := struct {
+		ChannelID       int
+		Basis           string
+		BasePriceKind   string
+		Mode            string
+		Value           float64
+		Models          []string
+		ModelPrefixes   []string
+		ModelCategories []string
+		Providers       []string
+		Regions         []string
+		Deployments     []string
+		PricingSources  []string
+		Modes           []string
+		Dimensions      []string
+		DimensionValues map[string]float64
+		RatioLayers     model.RatioLayers
+		TierRules       []BatchTierRule
+		OverwriteManual bool
+		MinMarginRate   *float64
+		ProtectionMode  string
+		ApprovalNote    string
+	}{
+		ChannelID:       channelID,
+		Basis:           strings.TrimSpace(options.Basis),
+		BasePriceKind:   strings.TrimSpace(options.BasePriceKind),
+		Mode:            strings.TrimSpace(options.Mode),
+		Value:           options.Value,
+		Models:          sortedUniqueStrings(options.Models),
+		ModelPrefixes:   sortedUniqueStrings(options.ModelPrefixes),
+		ModelCategories: sortedUniqueStrings(options.ModelCategories),
+		Providers:       sortedUniqueStrings(options.Providers),
+		Regions:         sortedUniqueStrings(options.Regions),
+		Deployments:     sortedUniqueStrings(options.Deployments),
+		PricingSources:  sortedUniqueStrings(options.PricingSources),
+		Modes:           sortedUniqueStrings(options.Modes),
+		Dimensions:      sortedUniqueStrings(options.Dimensions),
+		DimensionValues: options.DimensionValues,
+		RatioLayers:     options.RatioLayers,
+		TierRules:       canonicalBatchTierRules(options.TierRules),
+		OverwriteManual: options.OverwriteManual,
+		MinMarginRate:   options.MinMarginRate,
+		ProtectionMode:  strings.TrimSpace(options.ProtectionMode),
+		ApprovalNote:    strings.TrimSpace(options.ApprovalNote),
+	}
+	encoded, err := common.Marshal(canonical)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // BatchPricingOptions selects the models and rule for one batch operation.
@@ -366,6 +609,14 @@ type BatchPricingOptions struct {
 	// preview. An apply whose row version differs is reported as a conflict
 	// instead of writing a price computed from stale inputs.
 	ExpectedVersions map[string]string
+	// ExpectedRuleHash is the rule fingerprint returned by the preview. An
+	// apply carrying a different fingerprint is rejected before any price is
+	// written: a changed rule needs a fresh preview.
+	ExpectedRuleHash string
+	// ScopeReason carries the fail-closed reason when a scheduled rule has no
+	// eligible models or an invalid scope, so automatic sync logs can name the
+	// exact reason instead of a generic no-op.
+	ScopeReason string
 	// Dimensions limits the rule to the named price dimensions: input, output,
 	// cache_read, cache_write, per_call, per_second, per_minute. Empty means
 	// every dimension the model actually has.
@@ -435,6 +686,11 @@ func ApplyChannelBatchPricingWithOptions(
 	if mode == BatchPricingModeDiscountPlus && basis == BatchPricingBasisCurrent {
 		return nil, errors.New("discount plus rebases the channel price on the official price; choose the official or channel basis")
 	}
+	// §8.3：重复选择器必须在任何价格写入之前被拒绝；大小写/空白差异
+	// 不得让两条规则指向同一档位。
+	if err := validateBatchTierRuleSelectors(options.TierRules); err != nil {
+		return nil, err
+	}
 	for _, rule := range options.TierRules {
 		if rule.Mode == BatchPricingModeDiscountPlus {
 			return nil, fmt.Errorf("tier rule %s/%s: discount plus is only supported as the channel rule", rule.RangeName, rule.TimeBand)
@@ -471,6 +727,19 @@ func ApplyChannelBatchPricingWithOptions(
 	}
 	if options.MinMarginRate != nil && (math.IsNaN(*options.MinMarginRate) || math.IsInf(*options.MinMarginRate, 0) || *options.MinMarginRate < 0) {
 		return nil, errors.New("minimum margin rate must be a finite non-negative number")
+	}
+	// §8.7：预览与正式执行必须落在同一份规则快照上。指纹在读取价格行之前
+	// 计算；执行请求携带的指纹与当前规则不一致时整批拒绝，绝不写入。
+	ruleHash, hashErr := batchPricingRuleFingerprint(channelID, options)
+	if hashErr != nil {
+		return nil, fmt.Errorf("%s: pricing rules cannot be fingerprinted: %w", RuleReasonSnapshotChanged, hashErr)
+	}
+	if !dryRun && strings.TrimSpace(options.ExpectedRuleHash) != "" &&
+		!strings.EqualFold(strings.TrimSpace(options.ExpectedRuleHash), ruleHash) {
+		return nil, fmt.Errorf(
+			"%s: pricing rules changed since preview; re-run the preview",
+			RuleReasonSnapshotChanged,
+		)
 	}
 
 	rows, err := model.ListChannelModelPricing(channelID)
@@ -514,6 +783,7 @@ func ApplyChannelBatchPricingWithOptions(
 		Basis: basis, Mode: mode, Value: value, DryRun: dryRun,
 		Items: []BatchPricingItem{}, Skipped: []BatchPricingSkipped{},
 		Dimensions: options.Dimensions, Protection: protection,
+		RuleHash: ruleHash,
 	}
 	pending := make([]batchPendingWrite, 0, len(rows))
 	strictBlocked := false
@@ -545,7 +815,8 @@ func ApplyChannelBatchPricingWithOptions(
 		}
 		if !options.OverwriteManual && manualModelPrice(row) {
 			result.Skipped = append(result.Skipped, BatchPricingSkipped{
-				ModelName: row.ModelName, Reason: "manual model price preserved",
+				ModelName: row.ModelName,
+				Reason:    ruleReason(RuleReasonManualPriceProtected, "manual model price preserved"),
 			})
 			continue
 		}
@@ -564,7 +835,10 @@ func ApplyChannelBatchPricingWithOptions(
 		}
 		base, reason := resolveBatchBasePrice(row, ruleBasis)
 		if reason != "" {
-			result.Skipped = append(result.Skipped, BatchPricingSkipped{ModelName: row.ModelName, Reason: reason})
+			result.Skipped = append(result.Skipped, BatchPricingSkipped{
+				ModelName: row.ModelName,
+				Reason:    ruleReason(RuleReasonBasePriceMissing, reason),
+			})
 			continue
 		}
 		// Input-only models (embedding, rerank, TTS, ASR) have no output
@@ -803,24 +1077,38 @@ func ApplyChannelBatchPricingWithOptions(
 			saleTiers := make([]model.ChannelInternalPricingTier, 0, len(base.tiers))
 			previewTiers := make([]BatchPricingTier, 0, len(base.tiers))
 			failed := false
+			// 明确的规则冲突已经带原因码写入 Skipped，循环后不再追加一条
+			// 模糊的通用失败原因，避免同一身份出现两条互相矛盾的跳过记录。
+			ruleFailureReported := false
 			for _, tier := range base.tiers {
 				nextTier := model.ChannelInternalPricingTier{
 					RangeName: tier.name, TimeBand: tier.timeBand,
 					MinInputTokens: tier.minInput, MaxInputTokens: tier.maxInput,
 					Unit: model.ChannelPricingModePerMillionTokens,
 				}
-				tierMode, tierValue := mode, value
-				tierDimensionValues := dimensionValues
-				for _, rule := range options.TierRules {
-					if rule.RangeName != "" && !strings.EqualFold(rule.RangeName, tier.name) {
-						continue
-					}
-					if rule.TimeBand != "" && !strings.EqualFold(rule.TimeBand, tier.timeBand) {
-						continue
-					}
-					tierMode, tierValue = rule.Mode, rule.Value
-					tierDimensionValues = rule.DimensionValues
+				tierMode := mode
+				tierRuleValue := value
+				var tierDimensionDeclaration map[string]float64
+				matchedRule, matchErr := selectBatchTierRule(
+					options.TierRules,
+					tier.name,
+					tier.timeBand,
+				)
+				if matchErr != nil {
+					failed = true
+					ruleFailureReported = true
+					result.Skipped = append(result.Skipped, BatchPricingSkipped{
+						ModelName: row.ModelName,
+						Identity:  batchPricingIdentityKey(row),
+						Reason:    matchErr.Error(),
+						Failure:   true,
+					})
 					break
+				}
+				if matchedRule != nil {
+					tierMode = matchedRule.Mode
+					tierRuleValue = matchedRule.Value
+					tierDimensionDeclaration = matchedRule.DimensionValues
 				}
 				applyTier := func(raw *float64, dimension string) (*float64, bool) {
 					if raw == nil {
@@ -830,8 +1118,13 @@ func ApplyChannelBatchPricingWithOptions(
 						unchanged := *raw
 						return &unchanged, true
 					}
-					// §6.4：档位内逐维倍率同样优先于档位全局倍率。
-					effectiveValue := batchDimensionValue(tierDimensionValues, dimension, tierValue)
+					// §8.4：档位命中后使用独立倍率声明，不继承批量逐维倍率。
+					effectiveValue := resolveBatchTierDimensionValue(
+						matchedRule,
+						dimensionValues,
+						value,
+						dimension,
+					)
 					out, ok := applyBatchRule(*raw, tierMode, effectiveValue)
 					if !ok {
 						return nil, false
@@ -842,6 +1135,10 @@ func ApplyChannelBatchPricingWithOptions(
 				input, ok := applyTier(tier.inputUSD, "input")
 				if !ok || input == nil {
 					failed = true
+					ruleFailure = ruleReason(
+						RuleReasonPriceDimensionMissing,
+						"tier input dimension is missing or invalid",
+					)
 					break
 				}
 				nextTier.InputUSDPerMillion = model.MoneyFromFloatPtr(input)
@@ -941,10 +1238,18 @@ func ApplyChannelBatchPricingWithOptions(
 					MultiInputOutputUSD:         moneyFloatPtr(nextTier.MultiInputOutputUSDPerMillion),
 					ThinkingMultiInputOutputUSD: moneyFloatPtr(nextTier.ThinkingMultiInputOutputUSDPerMillion),
 					Unit:                        "per_1m_token",
+					MatchedRuleSelector:         matchedRuleSelector(matchedRule),
+					RuleMode:                    tierMode,
+					RuleValue:                   &tierRuleValue,
+					DimensionValues:             tierDimensionDeclaration,
 				})
 			}
 			if failed {
-				result.Skipped = append(result.Skipped, BatchPricingSkipped{ModelName: row.ModelName, Reason: ruleFailure})
+				if !ruleFailureReported {
+					result.Skipped = append(result.Skipped, BatchPricingSkipped{
+						ModelName: row.ModelName, Reason: ruleFailure,
+					})
+				}
 				continue
 			}
 			internal.Mode = model.ChannelPricingModeTieredTable
@@ -1073,7 +1378,8 @@ func ApplyChannelBatchPricingWithOptions(
 					result.Conflicts = append(result.Conflicts, identityKey)
 					result.Skipped = append(result.Skipped, BatchPricingSkipped{
 						ModelName: write.row.ModelName, Identity: identityKey,
-						Reason: "price changed after preview; re-run the preview", Failure: true,
+						Reason: ruleReason(RuleReasonVersionConflict, "price changed after preview; re-run the preview"),
+						Failure: true,
 					})
 					continue
 				}
@@ -1424,10 +1730,10 @@ func officialBasisExprFromAutoDerivedSale(row model.ChannelModelPricing) (string
 // validateDeclaredBasePriceKind 校验 §6.2 的显式基准声明与实际使用的 basis 是否
 // 一致。返回空串表示放行，非空为 fail-closed 跳过原因。
 //
-// 行为等价性：现网没有任何配置写入 base_price_kind（前端零引用），因此声明恒为空，
-// 一律走 LegacyBasisToBaseKind(basis) 映射，official/channel/current 三种 basis 都
-// 映射到有效类型，校验恒通过——对现有批量定价零行为变化。运营将来显式填写声明后，
-// 声明与 basis 不一致才会被拒绝，这正是 §6.2 的治理效力。
+// 行为等价性：前端创建/编辑规则时已经提交 base_price_kind 并持久化到渠道配置，
+// 预览、正式执行与定时同步统一走本校验。历史规则（未显式声明）才走
+// LegacyBasisToBaseKind(basis) 兼容映射；显式声明与 basis 不一致时 fail-closed，
+// 这正是 §6.2 的治理效力。UNSPECIFIED 不能借 legacy 映射伪装成已声明。
 func validateDeclaredBasePriceKind(declared, basis string) string {
 	resolved := ResolveSalePriceBaseKind(declared)
 	legacy := LegacyBasisToBaseKind(basis)
@@ -1961,24 +2267,24 @@ func validateBatchRule(mode string, value float64) error {
 	switch mode {
 	case BatchPricingModeDiscount, BatchPricingModeMultiply, BatchPricingModeFixed:
 		if math.IsNaN(value) || math.IsInf(value, 0) {
-			return errors.New("value must be a finite number")
+			return fmt.Errorf("%s: value must be a finite number", RuleReasonValueInvalid)
 		}
 		// Zero would price every selected model as free; that is never a
 		// plausible operator-intended automatic sale price.
 		if value <= 0 {
-			return errors.New("value must be greater than zero")
+			return fmt.Errorf("%s: value must be greater than zero", RuleReasonValueInvalid)
 		}
 	case BatchPricingModeMarkup, BatchPricingModeAdd, BatchPricingModeDiscountPlus:
 		if math.IsNaN(value) || math.IsInf(value, 0) {
-			return errors.New("value must be a finite number")
+			return fmt.Errorf("%s: value must be a finite number", RuleReasonValueInvalid)
 		}
 	case BatchPricingModeNone:
 		return nil
 	default:
-		return errors.New("mode must be discount, markup, discount plus, multiply, add, fixed or none")
+		return fmt.Errorf("%s: mode must be discount, markup, discount plus, multiply, add, fixed or none", RuleReasonModeUnsupported)
 	}
 	if math.Abs(value) > maxBatchPricingRuleValue {
-		return errors.New("value is outside the supported pricing range")
+		return fmt.Errorf("%s: value is outside the supported pricing range", RuleReasonValueInvalid)
 	}
 	return nil
 }
@@ -1990,10 +2296,10 @@ func validateBatchDimensionValues(mode string, values map[string]float64) error 
 	for dimension, value := range values {
 		name := strings.TrimSpace(dimension)
 		if name == "" {
-			return errors.New("dimension name must not be empty")
+			return fmt.Errorf("%s: dimension name must not be empty", RuleReasonDimensionInvalid)
 		}
 		if !slices.Contains(BatchPricingDimensions, name) {
-			return fmt.Errorf("unknown price dimension %q", name)
+			return fmt.Errorf("%s: unknown price dimension %q", RuleReasonDimensionInvalid, name)
 		}
 		if err := validateBatchRule(mode, value); err != nil {
 			return fmt.Errorf("dimension %s: %w", name, err)
@@ -2012,6 +2318,32 @@ func batchDimensionValue(values map[string]float64, dimension string, fallback f
 		return value
 	}
 	return fallback
+}
+
+// resolveBatchTierDimensionValue 是档位倍率的唯一取值入口。
+// 档位规则一旦命中，其 DimensionValues 就是一套独立声明：声明过的维度用
+// 档位逐维倍率，未声明的维度用档位全局倍率；绝不继承批量逐维倍率，否则
+// 档位规则无法完整表达自己的覆盖意图。只有档位规则未命中时才回落到批量
+// 逐维倍率 / 批量全局倍率。
+func resolveBatchTierDimensionValue(
+	matchedTierRule *BatchTierRule,
+	batchDimensionValues map[string]float64,
+	batchValue float64,
+	dimension string,
+) float64 {
+	if matchedTierRule != nil {
+		return batchDimensionValue(
+			matchedTierRule.DimensionValues,
+			dimension,
+			matchedTierRule.Value,
+		)
+	}
+
+	return batchDimensionValue(
+		batchDimensionValues,
+		dimension,
+		batchValue,
+	)
 }
 
 // ClassifyModelCategory is a name-based fallback for model-type scopes. It is
@@ -2047,15 +2379,14 @@ func manualModelPrice(row model.ChannelModelPricing) bool {
 	}
 	var internal model.ChannelInternalPricing
 	if err := common.UnmarshalJsonStr(row.InternalPricing, &internal); err != nil {
+		// 无法解析的人工价格 JSON 必须 fail-closed，不能被自动覆盖。
 		return true
 	}
-	if strings.HasPrefix(strings.TrimSpace(internal.Note), "batch:") {
-		return false
-	}
-	if internal.Source == "batch" || model.IsAutoDerivedPricingSource(internal.Source) {
-		return false
-	}
-	return true
+	// 所有权只由持久化的 owner / Source 决定。Note 是用户可编辑的备注，
+	// 不能作为价格所有权证据；此前"Note 以 batch: 开头即视为可覆盖"的
+	// 判据让人工售价可以通过改备注被自动更新绕过，现已统一到权威判据。
+	// 人工、审批、批量以及来源未知的历史售价一律受保护。
+	return model.PricingOwnerBlocksBatchRule(row.PricingOwner, internal.Source)
 }
 
 // matchesAnyFilter treats an empty filter list as "no restriction" and
@@ -2526,7 +2857,10 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 	// Automatic syncs must never use that interpretation: they may only touch
 	// the models the operator selected and that actually changed.
 	if len(models) == 0 {
-		return BatchPricingOptions{Mode: BatchPricingModeNone}, false
+		return BatchPricingOptions{
+			Mode:        BatchPricingModeNone,
+			ScopeReason: ruleReason(RuleReasonScopeEmpty, "no changed models"),
+		}, false
 	}
 	options := BatchPricingOptions{
 		Models:          append([]string(nil), models...),
@@ -2566,7 +2900,13 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 		// explicit selected-model scope with no overlap must therefore be a
 		// no-op, never an implicit reprice of the whole channel.
 		if len(limited) == 0 {
-			return BatchPricingOptions{Mode: BatchPricingModeNone}, false
+			return BatchPricingOptions{
+				Mode: BatchPricingModeNone,
+				ScopeReason: ruleReason(
+					RuleReasonScopeMismatch,
+					"no changed model matches the selected model scope",
+				),
+			}, false
 		}
 		options.Models = limited
 	case "prefix":
@@ -2631,12 +2971,18 @@ func ScheduledBatchPricingOptions(channelID int, models []string, _ ChannelPrici
 		return BatchPricingOptions{Models: copiedModels, Mode: BatchPricingModeNone}
 	}
 	rule := normalizeManualBatchPricingRule(config)
-	if options, ok := manualBatchPricingOptions(config, copiedModels, rule); ok {
+	options, ok := manualBatchPricingOptions(config, copiedModels, rule)
+	if ok {
 		return options
 	}
 	// A malformed, absent or non-overlapping panel rule fails closed. It must
-	// never fall back to a hidden rule the operator did not configure.
-	return BatchPricingOptions{Models: copiedModels, Mode: BatchPricingModeNone}
+	// never fall back to a hidden rule the operator did not configure. Keep the
+	// scope reason so the sync log can name the exact rule conflict.
+	return BatchPricingOptions{
+		Models:      copiedModels,
+		Mode:        BatchPricingModeNone,
+		ScopeReason: options.ScopeReason,
+	}
 }
 
 // automaticChannelSyncAllowed is the shared enablement gate for every timed

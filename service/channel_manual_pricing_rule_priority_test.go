@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
@@ -194,4 +195,153 @@ func TestManualSelectedModelScopeDoesNotWidenToWholeChannel(t *testing.T) {
 
 	options := ScheduledBatchPricingOptions(1262, []string{"model-b"}, hidden)
 	require.Equal(t, BatchPricingModeNone, options.Mode, "no selected model changed must not reprice all models")
+}
+
+func TestScheduledBatchPricingOptionsDoesNotExpandManualModelScope(t *testing.T) {
+	setupManualPricingRuleDB(t)
+
+	seedManualPricingRuleChannel(
+		t,
+		1270,
+		`{
+          "batch_pricing_config": {
+            "basis": "channel",
+            "mode": "multiply",
+            "value": "1.1",
+            "scope": "models",
+            "selected_models": ["model-a"],
+            "overwrite_manual": false
+          }
+        }`,
+	)
+
+	options := ScheduledBatchPricingOptions(
+		1270,
+		[]string{"model-a", "model-b"},
+		ChannelPricingSchedule{},
+	)
+
+	require.Equal(t, []string{"model-a"}, options.Models)
+	require.False(t, options.OverwriteManual)
+}
+
+func TestScheduledBatchPricingOptionsRejectsEmptyChangedModels(t *testing.T) {
+	setupManualPricingRuleDB(t)
+
+	seedManualPricingRuleChannel(
+		t,
+		1271,
+		`{
+          "batch_pricing_config": {
+            "basis": "channel",
+            "mode": "multiply",
+            "value": "1.1",
+            "scope": "all"
+          }
+        }`,
+	)
+
+	options := ScheduledBatchPricingOptions(
+		1271,
+		nil,
+		ChannelPricingSchedule{},
+	)
+
+	assert.Equal(t, BatchPricingModeNone, options.Mode)
+	assert.Empty(t, options.Models)
+}
+
+func TestManualModelPriceUsesStableOwnership(t *testing.T) {
+	cases := []struct {
+		name     string
+		owner    string
+		source   string
+		note     string
+		raw      string
+		expected bool
+	}{
+		{name: "A01 单模型人工售价", source: "manual", note: "operator saved", expected: true},
+		{name: "A04 审批售价", source: "review-approved", expected: true},
+		{name: "A04 批量审批售价", source: "batch-approved", expected: true},
+		{name: "A05 来源为空的历史售价", source: "", expected: true},
+		{name: "A05 未知来源的历史售价", source: "legacy-import", expected: true},
+		{name: "批量规则售价可被下次批量规则更新", source: "batch", note: "batch: multiply 0.9", expected: false},
+		{name: "自动同步售价可被自动更新", source: "newapi-expression", expected: false},
+		{name: "篡改 Note 不能绕过人工保护", source: "manual", note: "batch: multiply 0.9", expected: true},
+		{name: "残留 AUTO owner 不能绕过人工保护", owner: model.ChannelPricingOwnerAuto, source: "manual", expected: true},
+		{name: "显式 OPERATOR owner 优先于自动来源", owner: model.ChannelPricingOwnerOperator, source: "newapi-expression", expected: true},
+		{name: "A06 无法解析的价格 JSON", raw: "{broken", expected: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			row := model.ChannelModelPricing{
+				PricingStatus: model.ChannelPricingStatusConfigured,
+				PricingOwner:  tc.owner,
+			}
+			if tc.raw != "" {
+				row.InternalPricing = tc.raw
+			} else {
+				encoded, err := common.Marshal(model.ChannelInternalPricing{
+					Mode:   model.ChannelPricingModePerMillionTokens,
+					Source: tc.source,
+					Note:   tc.note,
+				})
+				require.NoError(t, err)
+				row.InternalPricing = string(encoded)
+			}
+			assert.Equal(t, tc.expected, manualModelPrice(row))
+		})
+	}
+}
+
+func TestRepriceChangedChannelPreservesProtectedPrices(t *testing.T) {
+	cases := []struct {
+		name      string
+		channelID int
+		source    string
+	}{
+		{"A01 人工售价不被自动更新覆盖", 1272, "manual"},
+		{"A04 审批售价不被自动更新覆盖", 1273, "review-approved"},
+		{"A04 批量审批售价不被自动更新覆盖", 1274, "batch-approved"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setupManualPricingRuleDB(t)
+			seedManualPricingRuleChannel(t, tc.channelID,
+				`{"batch_pricing_config":{"basis":"channel","mode":"discount_plus","value":"0.1","scope":"models","selected_models":["model-a"],"overwrite_manual":false}}`)
+			_, err := model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{
+				manualRulePricingRecord(tc.channelID, "model-a", 3, 2),
+			})
+			require.NoError(t, err)
+
+			input, output := 2.0, 4.0
+			identity := model.ChannelPricingIdentity{
+				ChannelId: tc.channelID, Provider: "test", ModelName: "model-a",
+			}
+			require.NoError(t, model.SetChannelInternalPricingFor(identity, model.ChannelInternalPricing{
+				Mode:                model.ChannelPricingModePerMillionTokens,
+				InputUSDPerMillion:  model.MoneyFromFloatPtr(&input),
+				OutputUSDPerMillion: model.MoneyFromFloatPtr(&output),
+				Source:              tc.source,
+				// 备注伪装成批量写入，验证所有权不再依赖可编辑的 Note。
+				Note: "batch: tampered note must not bypass protection",
+			}))
+
+			updated, err := repriceChangedChannel(
+				tc.channelID,
+				[]string{"model-a"},
+				ChannelPricingSchedule{ApplyOnSync: true},
+			)
+			require.NoError(t, err)
+			require.Equal(t, 0, updated, "受保护售价不得被自动更新覆盖")
+
+			row, err := model.GetChannelModelPricingFor(identity)
+			require.NoError(t, err)
+			require.NotNil(t, row)
+			var internal model.ChannelInternalPricing
+			require.NoError(t, common.UnmarshalJsonStr(row.InternalPricing, &internal))
+			require.Equal(t, 2.0, internal.InputUSDPerMillion.Float64())
+			require.Equal(t, 4.0, internal.OutputUSDPerMillion.Float64())
+		})
+	}
 }

@@ -117,6 +117,75 @@ func TestTryTieredSettleFallsBackToFrozenPreConsumeOnExprError(t *testing.T) {
 	}
 }
 
+// TestValidateTieredBillingSnapshotRejectsContractMismatch locks the snapshot
+// integrity gate: an expression whose hash no longer matches must never be
+// executed at settlement, and an incomplete snapshot must be rejected.
+func TestValidateTieredBillingSnapshotRejectsContractMismatch(t *testing.T) {
+	const expression = `tier("base", p * 2)`
+	tests := []struct {
+		name      string
+		mutate    func(*billingexpr.BillingSnapshot)
+		wantError bool
+	}{
+		{name: "valid snapshot", mutate: func(_ *billingexpr.BillingSnapshot) {}, wantError: false},
+		{name: "nil snapshot", mutate: nil, wantError: true},
+		{
+			name: "hash mismatch", wantError: true,
+			mutate: func(s *billingexpr.BillingSnapshot) { s.ExprHash = billingexpr.ExprHashString("tier(\"base\", p * 9)") },
+		},
+		{
+			name: "empty expression", wantError: true,
+			mutate: func(s *billingexpr.BillingSnapshot) { s.ExprString = "  " },
+		},
+		{
+			name: "mode mismatch", wantError: true,
+			mutate: func(s *billingexpr.BillingSnapshot) { s.BillingMode = "ratio" },
+		},
+		{
+			name: "invalid quota per unit", wantError: true,
+			mutate: func(s *billingexpr.BillingSnapshot) { s.QuotaPerUnit = 0 },
+		},
+		{
+			name: "negative group ratio", wantError: true,
+			mutate: func(s *billingexpr.BillingSnapshot) { s.GroupRatio = -1 },
+		},
+		{
+			name: "NaN group ratio", wantError: true,
+			mutate: func(s *billingexpr.BillingSnapshot) { s.GroupRatio = math.NaN() },
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var snap *billingexpr.BillingSnapshot
+			if tc.mutate != nil {
+				snap = makeSnapshot(expression, 1, 1000, 0)
+				tc.mutate(snap)
+			}
+			err := validateTieredBillingSnapshot(snap)
+			if tc.wantError {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+// TestTryTieredSettleKeepsReservationOnHashMismatch proves a tampered snapshot
+// keeps the reserved quota and never executes a re-read expression.
+func TestTryTieredSettleKeepsReservationOnHashMismatch(t *testing.T) {
+	const expression = `tier("base", p * 2)`
+	info := makeRelayInfo(expression, 1, 1000, 0)
+	reservation := info.FinalPreConsumedQuota
+	require.Positive(t, reservation)
+	info.TieredBillingSnapshot.ExprHash = billingexpr.ExprHashString("tier(\"base\", p * 99)")
+
+	ok, quota, result := TryTieredSettle(info, billingexpr.TokenParams{P: 1000})
+	require.True(t, ok)
+	assert.Equal(t, reservation, quota, "a rejected snapshot must keep the reserved quota")
+	assert.Nil(t, result, "a rejected snapshot must not produce a verifiable settlement result")
+}
+
 // ---------------------------------------------------------------------------
 // Pre-consume vs Post-consume consistency
 // ---------------------------------------------------------------------------

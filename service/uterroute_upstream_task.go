@@ -228,6 +228,41 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 		return status, nil
 	}
 
+	// §15.3：为每条 Uter Route 渠道建立独立 run 并冻结配置快照。
+	// run 建立失败的渠道必须从本轮剔除，禁止无快照参与发布。
+	runs := make(map[int]*model.PriceUpdateRun, len(dueChannels))
+	tracked := make([]uterRouteDueChannel, 0, len(dueChannels))
+	trackFailure := func(channelID int, stage string, cause error) {
+		run := runs[channelID]
+		if run == nil {
+			return
+		}
+		if trackErr := MarkPriceUpdateRunFailure(run.RunID, stage, cause); trackErr != nil {
+			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: run failure tracking: %v", channelID, trackErr))
+		}
+	}
+	failAllRuns := func(stage string, cause error) {
+		for channelID := range runs {
+			trackFailure(channelID, stage, cause)
+		}
+	}
+	for _, due := range dueChannels {
+		run, runErr := BeginPriceUpdateRun(due.channel, "uterroute-upstream", map[bool]string{true: "manual", false: "interval"}[force && channelID > 0])
+		if runErr != nil {
+			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", due.channel.Id, runErr))
+			continue
+		}
+		runs[due.channel.Id] = run
+		tracked = append(tracked, due)
+	}
+	dueChannels = tracked
+	status.DueChannels = len(dueChannels)
+	if len(dueChannels) == 0 {
+		status.FinishedAt = time.Now().UTC()
+		saveUterRouteUpstreamSyncStatus(status)
+		return status, fmt.Errorf("uterroute upstream sync completed with %d error(s)", len(status.Errors))
+	}
+
 	// Capture each channel's durable active version at TASK START, before the
 	// network fetch below. This is the base the candidate is prepared against:
 	// reading it at commit time would let a slow task that fetched an old
@@ -236,6 +271,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 	for _, due := range dueChannels {
 		base, baseErr := CaptureUterRoutePricingBase(due.channel.Id)
 		if baseErr != nil {
+			trackFailure(due.channel.Id, "LOAD_SCOPE", baseErr)
 			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", due.channel.Id, baseErr))
 			saveUterRouteUpstreamSyncStatus(status)
 			return status, baseErr
@@ -245,6 +281,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 
 	snapshot, err := FetchUterRouteUpstream(ctx, "")
 	if err != nil {
+		failAllRuns("FETCH_SOURCE", err)
 		status.FinishedAt = time.Now().UTC()
 		status.Errors = append(status.Errors, err.Error())
 		saveUterRouteUpstreamSyncStatus(status)
@@ -262,6 +299,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 	// partial write used to either hide these changes forever or re-emit them
 	// against the stale snapshot on the next diff.
 	if err := CommitUterRouteSnapshotAndHistory(snapshot, changes); err != nil {
+		failAllRuns("VALIDATE_EVIDENCE", err)
 		status.Errors = append(status.Errors, err.Error())
 		status.FinishedAt = time.Now().UTC()
 		saveUterRouteUpstreamSyncStatus(status)
@@ -279,6 +317,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			// operator has not chosen models yet.
 			manualModels, modelsErr := scheduledUterRoutePricingModels(channel)
 			if modelsErr != nil {
+				trackFailure(channel.Id, "LOAD_SCOPE", modelsErr)
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, modelsErr))
 				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), 0, 0, 0, 0, "", modelsErr, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
@@ -293,6 +332,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 				channel.GetModelMapping(),
 			)
 			if recordErr != nil {
+				trackFailure(channel.Id, "NORMALIZE", recordErr)
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, recordErr))
 				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), 0, 0, 0, 0, "", recordErr, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
@@ -328,6 +368,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 				})
 			if len(verified) == 0 && len(records) > 0 {
 				verifyErr := errors.New("all Uter Route price records failed second verification; nothing written")
+				trackFailure(channel.Id, "VALIDATE_EVIDENCE", verifyErr)
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, verifyErr))
 				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), 0, 0, 0, "", verifyErr, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
@@ -346,6 +387,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			// state machine as the manual sync. A failed candidate is recorded
 			// as FAILED and leaves the active version untouched.
 			if versionErr := CommitUterRoutePricingVersion(channel.Id, snapshot, records, pricingBases[channel.Id]); versionErr != nil {
+				trackFailure(channel.Id, "PUBLISH", versionErr)
 				status.Errors = append(status.Errors,
 					fmt.Sprintf("channel %d pricing version: %v", channel.Id, versionErr))
 				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), 0, 0, 0, "", versionErr, model.ChannelSyncTypePrices)
@@ -353,6 +395,10 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 				continue
 			}
 			written += len(records)
+			// CommitUterRoutePricingVersion 是唯一原子发布入口；成功后登记 PUBLISHED。
+			if trackErr := MarkPriceUpdatePublished(runs[channel.Id].RunID); trackErr != nil {
+				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: publish tracking: %v", channel.Id, trackErr))
+			}
 			// An official or channel price change must flow through to the sale
 			// price using the rule configured in the pricing step. Only the
 			// models whose reference price actually moved are repriced, and the
@@ -378,6 +424,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
 			verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr)
 			if repriceErr != nil {
+				trackFailure(channel.Id, "CALCULATE_PRICE", repriceErr)
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, repriceErr))
 				if verifyFailure != nil {
 					status.Errors = append(status.Errors, fmt.Sprintf("channel %d verification: %v", channel.Id, verifyFailure))
@@ -388,6 +435,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 				continue
 			}
 			if verifyFailure != nil {
+				trackFailure(channel.Id, "POST_PUBLISH_VERIFY", verifyFailure)
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d verification: %v", channel.Id, verifyFailure))
 				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), len(records), repriced, driftReviews, "", verifyFailure, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
@@ -398,6 +446,9 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			// summary so the console cannot read a normal sync as fully verified.
 			verifySummary := ChannelPricingVerificationSummary(verifyResult)
 			RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), len(records), repriced, driftReviews, verifySummary, nil, model.ChannelSyncTypePrices)
+			if trackErr := CompletePriceUpdateRun(runs[channel.Id].RunID); trackErr != nil {
+				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: completion tracking: %v", channel.Id, trackErr))
+			}
 			if due.officialDue {
 				state.OfficialSyncAt = now.Unix()
 			}
@@ -619,6 +670,11 @@ func repriceChangedChannel(channelID int, changed []string, schedule ChannelPric
 	options := ScheduledBatchPricingOptions(channelID, changed, schedule)
 	mode := strings.TrimSpace(options.Mode)
 	if mode == "" || mode == BatchPricingModeNone {
+		if reason := strings.TrimSpace(options.ScopeReason); reason != "" {
+			common.SysError(common.LogText(
+				"scheduled pricing skipped: channel_id=%d %s", channelID, reason,
+			))
+		}
 		return 0, nil
 	}
 	result, err := ApplyChannelBatchPricingWithOptions(channelID, options)

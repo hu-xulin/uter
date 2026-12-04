@@ -9,9 +9,89 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/pkg/billingexpr"
 	relaycommon "github.com/uter-ai/uter/relay/common"
 )
+
+// TestTieredBillingSnapshotRejectsExpressionContractMismatch locks the
+// voucher chain: expression, hash and the frozen sale contract must agree
+// before the row is accepted as a verifiable billing record.
+func TestTieredBillingSnapshotRejectsExpressionContractMismatch(t *testing.T) {
+	const expression = `tier("base", p * 2)`
+	matching, err := common.Marshal(model.ChannelInternalPricing{
+		Mode:        model.ChannelPricingModeTieredExpr,
+		BillingExpr: expression,
+	})
+	require.NoError(t, err)
+	mismatching, err := common.Marshal(model.ChannelInternalPricing{
+		Mode:        model.ChannelPricingModeTieredExpr,
+		BillingExpr: `tier("base", p * 9)`,
+	})
+	require.NoError(t, err)
+
+	tests := []struct {
+		name      string
+		snapshot  model.BillingPriceSnapshot
+		wantError bool
+	}{
+		{
+			name: "expression and hash only",
+			snapshot: model.BillingPriceSnapshot{
+				BillingMode: "tiered_expr", BillingExpression: expression,
+				BillingExpressionHash: billingexpr.ExprHashString(expression),
+			},
+		},
+		{
+			name: "matching sale contract",
+			snapshot: model.BillingPriceSnapshot{
+				BillingMode: "tiered_expr", BillingExpression: expression,
+				BillingExpressionHash: billingexpr.ExprHashString(expression),
+				PriceContract:         string(matching),
+			},
+		},
+		{
+			name: "hash mismatch", wantError: true,
+			snapshot: model.BillingPriceSnapshot{
+				BillingMode: "tiered_expr", BillingExpression: expression,
+				BillingExpressionHash: billingexpr.ExprHashString(`tier("base", p * 9)`),
+			},
+		},
+		{
+			name: "sale contract expression mismatch", wantError: true,
+			snapshot: model.BillingPriceSnapshot{
+				BillingMode: "tiered_expr", BillingExpression: expression,
+				BillingExpressionHash: billingexpr.ExprHashString(expression),
+				PriceContract:         string(mismatching),
+			},
+		},
+		{
+			name: "sale contract hash mismatch", wantError: true,
+			snapshot: model.BillingPriceSnapshot{
+				BillingMode: "tiered_expr", BillingExpression: expression,
+				BillingExpressionHash: billingexpr.ExprHashString(expression),
+				PriceContract:         `{"billing_expr":"tier(\"base\", p * 2)","expression_hash":"deadbeef"}`,
+			},
+		},
+		{
+			name: "non-expression billing is outside the gate",
+			snapshot: model.BillingPriceSnapshot{
+				BillingMode: "ratio", BillingExpression: "",
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateBillingSnapshotExpressionContract(&tc.snapshot)
+			if tc.wantError {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
 
 func TestRecordBillingPriceSnapshotCapturesIdentityAndVersion(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})

@@ -25,9 +25,12 @@ func TestImportUpstreamBillingInvoicePersistsReconciliation(t *testing.T) {
 	require.NoError(t, db.Create(&channel).Error)
 
 	input, output := 2.0, 4.0
-	identity := model.ChannelPricingIdentity{ChannelId: channel.Id, Provider: "test", ModelName: "gpt-a"}
+	// The reconciliation path resolves the provider from the real channel
+	// capability (type 58 without a base URL => newapi-compatible). The price
+	// row must carry that same identity or the strict identity match fails.
+	identity := model.ChannelPricingIdentity{ChannelId: channel.Id, Provider: "newapi-compatible", ModelName: "gpt-a"}
 	_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
-		ChannelId: channel.Id, Provider: "test", ModelName: "gpt-a", Currency: "USD",
+		ChannelId: channel.Id, Provider: identity.Provider, ModelName: "gpt-a", Currency: "USD",
 		OfficialPricing: `{}`, NormalizedPricing: `{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_ABSOLUTE","tiers":[{"range_name":"base","input_per_million_usd":2,"output_per_million_usd":4,"unit":"per_1m_token"}]}`,
 		Source: "test", FetchedAt: 1,
 	}})

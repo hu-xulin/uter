@@ -42,6 +42,12 @@ type UpstreamBillingSample struct {
 	// absent, Uter resolves the nearest consume log for this channel/model.
 	OccurredAt      int64   `json:"occurred_at,omitempty"`
 	UpstreamCostUSD float64 `json:"upstream_cost_usd"`
+	// Exact amount fields are the source of truth for new invoice imports.
+	// OriginalCostDecimal is the supplier's own currency amount;
+	// UpstreamCostDecimal is the converted USD amount. Both are decimal
+	// strings so 5000-row accumulation never drifts through float64.
+	OriginalCostDecimal string `json:"original_cost_decimal,omitempty"`
+	UpstreamCostDecimal string `json:"upstream_cost_decimal,omitempty"`
 }
 
 type UpstreamBillingSampleResult struct {

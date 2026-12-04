@@ -20,9 +20,12 @@ package service
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -68,6 +71,13 @@ type PricingVersionCandidate struct {
 	Records     []model.ChannelOfficialPricingRecord `json:"records"`
 	Checks      []PricingVersionCheck                `json:"checks"`
 	PreparedAt  int64                                `json:"prepared_at"`
+	// 以下字段必须代表本次实际计算所使用的输入快照，随版本一起提交并参与
+	// CAS，禁止在发布时从进程内缓存回填成「看起来完整」的虚构快照。
+	ModelSetHash    string            `json:"model_set_hash,omitempty"`
+	PricingDataHash string            `json:"pricing_data_hash,omitempty"`
+	SourceVersions  map[string]string `json:"source_versions,omitempty"`
+	RuleVersions    map[string]string `json:"rule_versions,omitempty"`
+	FXVersion       string            `json:"fx_version,omitempty"`
 	// CatalogBinding is written inside the same activation transaction as the
 	// price rows and ACTIVE state. A candidate without one (legacy direct
 	// callers) simply skips the binding write.
@@ -121,22 +131,32 @@ func durableActiveVersion(tx *gorm.DB, channelID int) (string, error) {
 // one rewrite so a derivation-code fix can self-heal rows whose upstream
 // version never changed.
 func durableActiveVersionAndFingerprint(tx *gorm.DB, channelID int) (string, string, error) {
+	state, err := durableActivePricingState(tx, channelID)
+	if err != nil || state == nil {
+		return "", "", err
+	}
+	return state.ActiveVersion, state.ContentFingerprint, nil
+}
+
+// durableActivePricingState 读取事务内可见的完整 ACTIVE 状态，
+// 供双重 CAS 与内容指纹比对使用。
+func durableActivePricingState(tx *gorm.DB, channelID int) (*PricingVersionState, error) {
 	var option model.Option
 	err := tx.Where("key = ?", pricingVersionStateKey(channelID)).First(&option).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", "", nil
+		return nil, nil
 	}
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
 	var state PricingVersionState
 	if err := common.Unmarshal([]byte(strings.TrimSpace(option.Value)), &state); err != nil {
-		return "", "", err
+		return nil, err
 	}
 	if state.Status != PricingVersionStateActive {
-		return "", "", nil
+		return nil, nil
 	}
-	return state.ActiveVersion, state.ContentFingerprint, nil
+	return &state, nil
 }
 
 // PricingVersionState is the durable, recoverable commit record for a channel.
@@ -149,9 +169,14 @@ type PricingVersionState struct {
 	// current: derivation code can change while the upstream catalogue version
 	// stays identical.
 	ContentFingerprint string `json:"content_fingerprint,omitempty"`
-	Candidate          string `json:"candidate,omitempty"`
-	LastError          string `json:"last_error,omitempty"`
-	UpdatedAt          int64  `json:"updated_at"`
+	// 以下字段是双重 CAS 的第二重身份：模型集合摘要与完整价格数据摘要。
+	// 旧状态没有这些字段时按兼容路径处理，并在下一次发布补齐。
+	ModelSetHash    string `json:"model_set_hash,omitempty"`
+	PricingDataHash string `json:"pricing_data_hash,omitempty"`
+	FXVersion       string `json:"fx_version,omitempty"`
+	Candidate       string `json:"candidate,omitempty"`
+	LastError       string `json:"last_error,omitempty"`
+	UpdatedAt       int64  `json:"updated_at"`
 }
 
 func pricingVersionStateKey(channelID int) string {
@@ -257,56 +282,207 @@ func candidateVersionID(records []model.ChannelOfficialPricingRecord) string {
 	return fmt.Sprintf("%x", digest[:16])
 }
 
+// PricingFingerprintInput 是价格版本内容指纹的完整输入。
+// 指纹必须覆盖价格值、价格语义维度和所有影响派生售价的输入版本，
+// 不能只覆盖上游目录版本或价格数字。
+type PricingFingerprintInput struct {
+	ChannelID      int
+	ModelSet       []string
+	Records        []model.ChannelOfficialPricingRecord
+	SourceVersions map[string]string
+	RuleVersions   map[string]string
+	FXVersion      string
+}
+
+// normalizedPricingFingerprint 用切片代替 map，保证序列化顺序稳定；
+// common.Marshal 底层是通用 JSON 编码器，不承诺 map 键顺序，
+// 因此指纹输入必须先转成按 key 排序的键值切片。
+type normalizedPricingFingerprint struct {
+	ChannelID      int                                  `json:"channel_id"`
+	ModelSet       []string                             `json:"model_set"`
+	Records        []model.ChannelOfficialPricingRecord `json:"records"`
+	SourceVersions []string                             `json:"source_versions,omitempty"`
+	RuleVersions   []string                             `json:"rule_versions,omitempty"`
+	FXVersion      string                               `json:"fx_version,omitempty"`
+}
+
+func sortedVersionEntries(versions map[string]string) []string {
+	if len(versions) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(versions))
+	for key := range versions {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	entries := make([]string, 0, len(keys))
+	for _, key := range keys {
+		entries = append(entries, key+"="+versions[key])
+	}
+	return entries
+}
+
+// NormalizePricingFingerprintInput 把指纹输入规范为确定性顺序，并拒绝空
+// 模型集合或空价格记录集。规范化直接修改传入结构，调用方应传副本。
+func NormalizePricingFingerprintInput(input *PricingFingerprintInput) error {
+	if input == nil {
+		return errors.New("pricing fingerprint input is required")
+	}
+	if input.ChannelID <= 0 {
+		return errors.New("channel id is required")
+	}
+	for i := range input.ModelSet {
+		input.ModelSet[i] = strings.TrimSpace(input.ModelSet[i])
+	}
+	sort.Strings(input.ModelSet)
+	input.ModelSet = slices.Compact(input.ModelSet)
+	if len(input.ModelSet) == 0 {
+		return errors.New("model set must not be empty")
+	}
+	if len(input.Records) == 0 {
+		return errors.New("pricing records must not be empty")
+	}
+	sort.SliceStable(input.Records, func(i, j int) bool {
+		return model.CanonicalPricingIdentityKey(input.Records[i]) <
+			model.CanonicalPricingIdentityKey(input.Records[j])
+	})
+	return nil
+}
+
+// CalculatePricingFingerprint 使用项目现有 JSON 编码与 SHA-256 计算指纹。
+func CalculatePricingFingerprint(value any) (string, error) {
+	raw, err := common.Marshal(value)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// buildPricingFingerprints 返回规范化后的模型集合摘要与完整价格数据摘要。
+// 两者都基于输入副本，绝不改变候选自身的记录顺序。
+func buildPricingFingerprints(input PricingFingerprintInput) (string, string, error) {
+	normalized := input
+	normalized.ModelSet = append([]string(nil), input.ModelSet...)
+	normalized.Records = append([]model.ChannelOfficialPricingRecord(nil), input.Records...)
+	if err := NormalizePricingFingerprintInput(&normalized); err != nil {
+		return "", "", err
+	}
+	modelSetHash, err := CalculatePricingFingerprint(normalized.ModelSet)
+	if err != nil {
+		return "", "", err
+	}
+	dataHash, err := CalculatePricingFingerprint(normalizedPricingFingerprint{
+		ChannelID:      normalized.ChannelID,
+		ModelSet:       normalized.ModelSet,
+		Records:        normalized.Records,
+		SourceVersions: sortedVersionEntries(normalized.SourceVersions),
+		RuleVersions:   sortedVersionEntries(normalized.RuleVersions),
+		FXVersion:      normalized.FXVersion,
+	})
+	if err != nil {
+		return "", "", err
+	}
+	return modelSetHash, dataHash, nil
+}
+
+// pricingFingerprintInputForCandidate 从候选构造完整输入。候选未提供快照时
+// 从发布前的真实输入源补齐，并在发布账本标记回退来源，禁止伪装成候选提供。
+func pricingFingerprintInputForCandidate(candidate *PricingVersionCandidate) PricingFingerprintInput {
+	modelSet := make([]string, 0, len(candidate.Records))
+	for _, record := range candidate.Records {
+		if name := strings.TrimSpace(record.ModelName); name != "" {
+			modelSet = append(modelSet, name)
+		}
+	}
+	sourceVersions := candidate.SourceVersions
+	if len(sourceVersions) == 0 && candidate.CatalogBinding != nil {
+		sourceVersions = map[string]string{
+			"catalog": strings.TrimSpace(candidate.CatalogBinding.CatalogVersion),
+		}
+	}
+	snapshot := model.CurrentCacheInvalidationSnapshot()
+	ruleVersions := candidate.RuleVersions
+	if len(ruleVersions) == 0 {
+		ruleVersions = map[string]string{
+			string(model.CacheDimPricingRule):  strconv.FormatUint(snapshot.Versions[model.CacheDimPricingRule], 10),
+			string(model.CacheDimModelMapping): strconv.FormatUint(snapshot.Versions[model.CacheDimModelMapping], 10),
+			string(model.CacheDimExpression):   strconv.FormatUint(snapshot.Versions[model.CacheDimExpression], 10),
+			string(model.CacheDimRelease):      strconv.FormatUint(snapshot.Versions[model.CacheDimRelease], 10),
+		}
+	}
+	fxVersion := strings.TrimSpace(candidate.FXVersion)
+	if fxVersion == "" {
+		fxVersion = strconv.FormatUint(snapshot.Versions[model.CacheDimFX], 10)
+	}
+	return PricingFingerprintInput{
+		ChannelID:      candidate.ChannelID,
+		ModelSet:       modelSet,
+		Records:        candidate.Records,
+		SourceVersions: sourceVersions,
+		RuleVersions:   ruleVersions,
+		FXVersion:      fxVersion,
+	}
+}
+
 // pricingReleaseForCandidate 把已通过门禁的价格版本转换为发布账本记录。
 // 所有字段都来自候选本身或当前失效快照，不复制外部合计，保证发布记录可复算。
 func pricingReleaseForCandidate(
 	candidate *PricingVersionCandidate,
 	version, fingerprint string,
 	baseVersion int64,
+	input PricingFingerprintInput,
+	modelSetHash, pricingDataHash string,
 ) model.PricingRelease {
-	modelNames := make([]string, 0, len(candidate.Records))
-	for _, record := range candidate.Records {
-		if name := strings.TrimSpace(record.ModelName); name != "" {
-			modelNames = append(modelNames, name)
-		}
-	}
-	sort.Strings(modelNames)
+	modelNames := append([]string(nil), input.ModelSet...)
 	scopeRaw, _ := common.Marshal(modelNames)
 	snapshotRaw, _ := common.Marshal(map[string]any{
-		"fingerprint": fingerprint,
-		"records":     candidate.Records,
+		"fingerprint":       fingerprint,
+		"model_set_hash":    modelSetHash,
+		"pricing_data_hash": pricingDataHash,
+		"records":           candidate.Records,
+		"source_versions":   sortedVersionEntries(input.SourceVersions),
+		"rule_versions":     sortedVersionEntries(input.RuleVersions),
+		"fx_version":        input.FXVersion,
+		"snapshot_capture":  "candidate_snapshot_or_declared_fallback",
+		"prepared_at":       candidate.PreparedAt,
 	})
 	verificationRaw, _ := common.Marshal(candidate.Checks)
-	ruleVersionsRaw, _ := common.Marshal(model.CurrentCacheInvalidationSnapshot())
 	diffRaw, _ := common.Marshal(map[string]any{
-		"from_version": baseVersion,
-		"to_version":   version,
-		"fingerprint":  fingerprint,
-		"models":       modelNames,
+		"from_version":      baseVersion,
+		"to_version":        version,
+		"fingerprint":       fingerprint,
+		"model_set_hash":    modelSetHash,
+		"pricing_data_hash": pricingDataHash,
+		"models":            modelNames,
 	})
-	sourceVersions := ""
+	catalogRaw := ""
 	if candidate.CatalogBinding != nil {
 		if raw, err := common.Marshal(candidate.CatalogBinding); err == nil {
-			sourceVersions = string(raw)
+			catalogRaw = string(raw)
 		}
 	}
+	sourceRaw, _ := common.Marshal(map[string]any{
+		"catalog_binding": catalogRaw,
+		"versions":        sortedVersionEntries(input.SourceVersions),
+	})
+	ruleVersionsRaw, _ := common.Marshal(sortedVersionEntries(input.RuleVersions))
 	taskID := strings.TrimSpace(candidate.TaskID)
 	if taskID == "" {
 		taskID = "pricing-version"
 	}
-	modelSetSum := sha256.Sum256([]byte(strings.Join(modelNames, "\n")))
 	return model.PricingRelease{
 		ReleaseID:          fmt.Sprintf("release-%d-%s-%d", candidate.ChannelID, version, time.Now().UnixNano()),
 		ChannelID:          candidate.ChannelID,
 		Version:            baseVersion + 1,
 		TaskID:             taskID,
 		ModelScope:         string(scopeRaw),
-		ModelSetHash:       fmt.Sprintf("%x", modelSetSum[:]),
-		PricingDataHash:    fingerprint,
+		ModelSetHash:       modelSetHash,
+		PricingDataHash:    pricingDataHash,
 		ModelSnapshot:      string(snapshotRaw),
-		SourceVersions:     sourceVersions,
+		SourceVersions:     string(sourceRaw),
 		RuleVersions:       string(ruleVersionsRaw),
-		FXVersion:          fmt.Sprintf("%d", model.CurrentCacheInvalidationSnapshot().Versions[model.CacheDimFX]),
+		FXVersion:          input.FXVersion,
 		DiffJSON:           string(diffRaw),
 		VerificationResult: string(verificationRaw),
 		Status:             model.PricingReleaseStatusStaged,
@@ -357,19 +533,40 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 	if version == "" {
 		version = contentFingerprint
 	}
+	// 内容指纹与基准版本构成双重 CAS 的身份。全部输入来自候选快照，
+	// 在打开写事务之前完成，避免长时间持有 SQLite 写锁。
+	fingerprintInput := pricingFingerprintInputForCandidate(candidate)
+	modelSetHash, pricingDataHash, err := buildPricingFingerprints(fingerprintInput)
+	if err != nil {
+		markPricingVersionFailed(candidate, err)
+		return err
+	}
+	candidate.ModelSetHash = modelSetHash
+	candidate.PricingDataHash = pricingDataHash
+	candidate.SourceVersions = fingerprintInput.SourceVersions
+	candidate.RuleVersions = fingerprintInput.RuleVersions
+	candidate.FXVersion = fingerprintInput.FXVersion
 	// Idempotency must follow the durable active version, not the in-memory
 	// option cache: a stale cache entry can make a fresh database look as if a
 	// version was already committed and skip the price-row write entirely.
-	committed, fingerprint, err := durableActiveVersionAndFingerprint(model.DB, candidate.ChannelID)
+	activeState, err := durableActivePricingState(model.DB, candidate.ChannelID)
 	if err != nil {
 		return err
+	}
+	committed, fingerprint := "", ""
+	if activeState != nil {
+		committed, fingerprint = activeState.ActiveVersion, activeState.ContentFingerprint
 	}
 	// candidate.Version is the UPSTREAM catalogue version: a derivation-code fix
 	// can change every price row while the upstream version stays identical. The
 	// content fingerprint closes that gap — a stored version without a matching
 	// fingerprint rewrites the rows once (an empty fingerprint from a
 	// pre-upgrade state also forces exactly one self-healing rewrite).
-	if committed == version && fingerprint == contentFingerprint && !candidate.ForceRewrite {
+	// 第二重身份（完整价格数据摘要）必须同时匹配，防止同一发布身份承载
+	// 不同内容；旧状态缺少新字段时按兼容路径允许一次补齐。
+	sameContent := activeState == nil || activeState.PricingDataHash == "" ||
+		activeState.PricingDataHash == pricingDataHash
+	if committed == version && fingerprint == contentFingerprint && sameContent && !candidate.ForceRewrite {
 		return nil // idempotent retry of the same logical version and rows
 	}
 	state := PricingVersionState{
@@ -377,6 +574,9 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		Status:             PricingVersionStateActive,
 		ActiveVersion:      version,
 		ContentFingerprint: contentFingerprint,
+		ModelSetHash:       modelSetHash,
+		PricingDataHash:    pricingDataHash,
+		FXVersion:          fingerprintInput.FXVersion,
 		UpdatedAt:          time.Now().Unix(),
 	}
 	stateRaw, err := common.Marshal(state)
@@ -403,6 +603,7 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 	// any price row is written. Its option values stay local until commit, so a
 	// rejected CAS rolls back both the identity and the prices together.
 	var committedIdentityOptions map[string]string
+	var publishedRelease model.PricingRelease
 	err = model.DB.Transaction(func(tx *gorm.DB) error {
 		// Compare-and-swap against the durable active version — UNCONDITIONALLY,
 		// including an empty base. An empty BaseVersion means "this task was
@@ -436,11 +637,15 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		if err != nil {
 			return err
 		}
-		release := pricingReleaseForCandidate(candidate, version, contentFingerprint, activeReleaseVersion)
-		if err := tx.Create(&release).Error; err != nil {
+		publishedRelease = pricingReleaseForCandidate(
+			candidate, version, contentFingerprint, activeReleaseVersion,
+			fingerprintInput, modelSetHash, pricingDataHash,
+		)
+		publishedRelease.CacheStatus = "PUBLISHED"
+		if err := tx.Create(&publishedRelease).Error; err != nil {
 			return err
 		}
-		if err := model.ActivatePricingRelease(tx, release.ReleaseID, candidate.ChannelID, activeReleaseVersion); err != nil {
+		if err := model.ActivatePricingRelease(tx, publishedRelease.ReleaseID, candidate.ChannelID, activeReleaseVersion); err != nil {
 			return err
 		}
 		if err := model.UpdateOptionInTx(tx, pricingVersionStateKey(candidate.ChannelID), string(stateRaw)); err != nil {
@@ -496,8 +701,38 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 				candidate.ChannelID, key, err))
 		}
 	}
-	model.InvalidateChannelPricingWriteCaches(candidate.Records, candidate.ChannelID)
-	model.InvalidateCacheDimension(model.CacheDimRelease)
+	// 事务已成功提交，现在才允许执行失效与跨实例通知。
+	cacheStatus := "INVALIDATED"
+	if invalidationErr := InvalidatePublishedPricing(PricingReleaseInvalidation{
+		ChannelID: candidate.ChannelID,
+		Dimensions: []model.CacheInvalidationDimension{
+			model.CacheDimOfficialSource, model.CacheDimUpstreamQuote,
+			model.CacheDimPurchaseCost, model.CacheDimPricingRule,
+			model.CacheDimFX, model.CacheDimModelMapping,
+			model.CacheDimExpression, model.CacheDimRelease,
+		},
+	}); invalidationErr != nil {
+		cacheStatus = "INVALIDATION_PENDING"
+		common.SysError(common.LogText(
+			"pricing release cache invalidation pending: release_id=%s channel_id=%d error=%v",
+			publishedRelease.ReleaseID, candidate.ChannelID, invalidationErr))
+	}
+	if model.DB != nil && publishedRelease.ReleaseID != "" {
+		if err := model.DB.Model(&model.PricingRelease{}).
+			Where("release_id = ?", publishedRelease.ReleaseID).
+			Update("cache_status", cacheStatus).Error; err != nil {
+			common.SysError(common.LogText(
+				"persist pricing release cache status: release_id=%s error=%v",
+				publishedRelease.ReleaseID, err))
+		}
+	}
+	// §15.9.3：事务提交后重新读取真实生效数据并与候选指纹比对。
+	// 不一致时返回错误，调用方不得把 run 标记为 COMPLETED。
+	if _, verificationErr := VerifyPublishedPricingVersion(
+		candidate.ChannelID, version, modelSetHash, pricingDataHash,
+	); verificationErr != nil {
+		return fmt.Errorf("%w: %v", ErrPublishVerificationFailed, verificationErr)
+	}
 	return nil
 }
 

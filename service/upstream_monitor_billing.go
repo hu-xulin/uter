@@ -13,6 +13,7 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
+	relaydto "github.com/uter-ai/uter/relaykit/dto"
 	"gorm.io/gorm"
 )
 
@@ -118,6 +119,9 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		Notes:            "Uter deduction not verified: no probe token configured (static upstream usage check only)",
 		// 默认 BLOCKED：没有真实账单与余额授权时，成本验证不能是空对象。
 		CostVerification: (ChannelCostVerificationEngine{}).Verify(CostVerificationInput{}),
+		// 引擎自检独立输出：固定算例没有外部真值，最高只能是 PARTIALLY_VERIFIED。
+		// 它不改变本请求的 status/match 或四级证据链。
+		ExpressionGolden: ExpressionGoldenVerdict(DefaultBillingExpressionGoldenCases(), false),
 	}
 	var (
 		snapshot       *model.BillingPriceSnapshot
@@ -132,6 +136,14 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		if invoiceMatched {
 			recon.Verification.SupplierInvoice.EvidenceID = fmt.Sprintf("invoice:%d", invoiceID)
 		}
+		// 第 6 章：BILLING_STAGE_1..4 视图必须随结果返回，且 Stage 4 受资金隔离
+		// 门禁约束。当前系统没有任何「专用监测账户 / 隔离监测账本」证据，
+		// 因此隔离等级 fail-closed 到 NOT_PROVEN，Stage 4 降为 NOT_VERIFIED；
+		// 既有 Verification / FullyVerified 语义不变，避免破坏历史报告读取。
+		isolation, isolationReason := EvaluateSettlementIsolation(SettlementIsolationEvidence{})
+		recon.SettlementIsolation = isolation
+		recon.BillingStages = ApplySettlementIsolationGate(
+			BillingStagesFromChain(recon.Verification), isolation, isolationReason)
 	}()
 	if upstreamComplete > 0 && estimate > 0 {
 		recon.InflationRatio = math.Round((float64(upstreamComplete)/float64(estimate))*100) / 100
@@ -165,6 +177,19 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 	}
 	recon.PricingVersion = snapshot.PricingVersion
 	recon.ModelFallback = snapshot.ModelFallback
+	// §14.3：从同一请求冻结的 UsageBreakdown 派生证据质量分级。来源独立
+	// 于账本与扣款，非 VERIFIED 时禁止把计费维度当作完整核验通过。
+	recon.UsageQuality = string(usageQualityFromFrozenSnapshot(snapshot))
+	// P0-11：账单维度必须与请求实际命中的价格条件一致。探针未声明完整
+	// 维度时 VerifyBillingDimensions 返回 EVIDENCE_UNVERIFIED，不冒充通过。
+	if cfg.PricingDimensions != nil {
+		recon.DimensionVerification = model.VerifyBillingDimensions(*snapshot, *cfg.PricingDimensions)
+	} else {
+		recon.DimensionVerification = model.BillingDimensionGuardResult{
+			Status: model.PricingCompareEvidenceUnverified,
+			Reason: "probe did not declare price conditions",
+		}
+	}
 	// Expose the cache dimensions that the upstream's OpenAI-compatible
 	// prompt_tokens folds into one number. These come from the frozen voucher,
 	// not from the probe response, so they describe this exact settlement.
@@ -287,6 +312,81 @@ func cacheDimensionsFromUsage(usageBreakdown string) (read, creation int) {
 		creation = int(value)
 	}
 	return read, creation
+}
+
+// usageQualityFromFrozenSnapshot 把同一请求冻结的 UsageBreakdown 映射为
+// BillingUsage 并分类。冻结凭证明示来自服务端结算，因此 Source 记为
+// frozen_settlement_voucher；各维度沿用 tokenParamsFromUsage 的同一套键，
+// 不引入第二套口径。Estimated 只在凭证显式标记时为 true，绝不猜测。
+func usageQualityFromFrozenSnapshot(snapshot *model.BillingPriceSnapshot) relaydto.UsageQuality {
+	if snapshot == nil || strings.TrimSpace(snapshot.UsageBreakdown) == "" {
+		return relaydto.UsageQualityMissing
+	}
+	usage := map[string]any{}
+	if common.UnmarshalJsonStr(snapshot.UsageBreakdown, &usage) != nil || len(usage) == 0 {
+		return relaydto.UsageQualityMissing
+	}
+	num := func(keys ...string) int {
+		value, ok := usageAmount(usage, keys...)
+		if !ok || value < 0 {
+			return 0
+		}
+		return int(value)
+	}
+	canonical := &relaydto.Usage{
+		PromptTokens:     num("prompt_tokens", "input_tokens", "text_input_tokens"),
+		CompletionTokens: num("completion_tokens", "output_tokens", "text_output_tokens"),
+		TotalTokens:      num("total_tokens"),
+		InputTokens:      num("input_tokens"),
+		OutputTokens:     num("output_tokens"),
+	}
+	canonical.PromptTokensDetails = relaydto.InputTokenDetails{
+		CachedTokens:         num("cached_tokens", "cache_read_tokens"),
+		CachedCreationTokens: num("cache_creation_tokens", "cache_write_tokens", "cc"),
+		TextTokens:           num("text_input_tokens"),
+		ImageTokens:          num("image_tokens", "input_image_tokens"),
+		AudioTokens:          num("audio_input_tokens"),
+	}
+	canonical.CompletionTokenDetails = relaydto.OutputTokenDetails{
+		ReasoningTokens: num("reasoning_tokens", "reasoning_output_tokens"),
+		TextTokens:      num("text_output_tokens"),
+		ImageTokens:     num("image_output_tokens"),
+		AudioTokens:     num("audio_output_tokens"),
+	}
+	// 负值必须原样落到分类器中判 INVALID，不能在 num() 里被清零掩盖。
+	for _, keys := range [][]string{
+		{"prompt_tokens"}, {"completion_tokens"}, {"total_tokens"},
+		{"cached_tokens"}, {"cache_read_tokens"}, {"cache_creation_tokens"},
+	} {
+		if value, ok := usageAmount(usage, keys...); ok && value < 0 {
+			// 构造一个最小的负 usage 方言，交给 ClassifyUsageQuality 判 INVALID。
+			negative := &relaydto.Usage{}
+			switch keys[0] {
+			case "prompt_tokens":
+				negative.PromptTokens = int(value)
+			case "completion_tokens":
+				negative.CompletionTokens = int(value)
+			case "total_tokens":
+				negative.TotalTokens = int(value)
+			case "cached_tokens", "cache_read_tokens":
+				negative.PromptTokens = 1
+				negative.PromptTokensDetails.CachedTokens = int(value)
+			case "cache_creation_tokens":
+				negative.PromptTokens = 1
+				negative.PromptTokensDetails.CachedCreationTokens = int(value)
+			}
+			return relaydto.ClassifyUsageQuality(relaydto.NewOpenAIChatBillingUsage(negative))
+		}
+	}
+	estimated, _ := usage["estimated"].(bool)
+	billingUsage := relaydto.NewOpenAIChatBillingUsage(canonical)
+	if billingUsage == nil {
+		// usage map 非空但没有任何可识别 token 维度：部分证据，绝不冒充完整。
+		return relaydto.UsageQualityPartial
+	}
+	billingUsage.Source = "frozen_settlement_voucher"
+	billingUsage.Estimated = estimated
+	return relaydto.ClassifyUsageQuality(billingUsage)
 }
 
 // theoreticalQuotaFromSnapshot recomputes the charge using only the immutable

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/setting/operation_setting"
@@ -185,13 +186,31 @@ type BailianReferencePrice struct {
 	PriceType          string        `json:"price_type"`
 	PriceName          string        `json:"price_name,omitempty"`
 	Price              string        `json:"price"`
-	PriceValue         float64       `json:"price_value"`
-	Unit               string        `json:"unit"`
-	RawUnit            string        `json:"raw_unit"`
-	RangeName          string        `json:"range_name"`
-	TimeBand           string        `json:"time_band,omitempty"`
-	Source             string        `json:"source"`
-	FetchedAt          time.Time     `json:"fetched_at"`
+	// PriceValue is kept for legacy display callers. PriceDecimal is the exact
+	// source of truth parsed from Price; no USD normalization may read
+	// PriceValue as the amount, because float64 has already lost precision.
+	PriceValue   float64   `json:"price_value"`
+	PriceDecimal string    `json:"price_decimal,omitempty"`
+	Unit         string    `json:"unit"`
+	RawUnit      string    `json:"raw_unit"`
+	RangeName    string    `json:"range_name"`
+	TimeBand     string    `json:"time_band,omitempty"`
+	Source       string    `json:"source"`
+	FetchedAt    time.Time `json:"fetched_at"`
+
+	// Per-price FX snapshot. Official (Model Studio) prices and third-party
+	// channel quotes may both be CNY but must never share a price identity or
+	// evidence source; each row carries its own rate, source, version and time.
+	FXRateDecimal string `json:"fx_rate_decimal,omitempty"`
+	FXSource      string `json:"fx_source,omitempty"`
+	FXVersion     string `json:"fx_version,omitempty"`
+	FXTimestamp   int64  `json:"fx_timestamp,omitempty"`
+	// USDDecimal is the exact normalized USD amount, published only after a
+	// successful, direction-checked conversion.
+	USDDecimal string `json:"usd_decimal,omitempty"`
+	// ReviewReasons records parse/conversion failures (e.g. AMOUNT_PARSE_FAILED)
+	// so the row enters review instead of being dropped or silently zeroed.
+	ReviewReasons []string `json:"review_reasons,omitempty"`
 }
 
 // NormalizeBailianPrices flattens the official nested ranges into one stable
@@ -206,7 +225,11 @@ func NormalizeBailianPrices(catalog *BailianCatalog) []BailianReferencePrice {
 		for _, priceRange := range item.Prices {
 			for _, price := range priceRange.Prices {
 				unit, ok := normalizeBailianPriceUnit(price.PriceUnit)
-				value, parseErr := strconv.ParseFloat(strings.TrimSpace(price.Price), 64)
+				rawPrice := strings.TrimSpace(price.Price)
+				value, parseErr := strconv.ParseFloat(rawPrice, 64)
+				// Exact source of truth: parse the raw string into Decimal so
+				// subsequent FX normalization never starts from a float64.
+				exactPrice, decimalErr := decimal.NewFromString(rawPrice)
 				currency, inferred := bailianCurrencyForRegion(catalog.Region)
 				if price.Currency != "" {
 					currency = strings.ToUpper(strings.TrimSpace(price.Currency))
@@ -243,6 +266,13 @@ func NormalizeBailianPrices(catalog *BailianCatalog) []BailianReferencePrice {
 				}
 				if parseErr == nil {
 					normalized.PriceValue = value
+				}
+				if decimalErr == nil && !exactPrice.IsNegative() {
+					normalized.PriceDecimal = exactPrice.String()
+				} else {
+					// Keep the raw price text; flag for review rather than
+					// dropping the row or silently substituting zero.
+					normalized.ReviewReasons = append(normalized.ReviewReasons, string(FXAmountParseFailed))
 				}
 				out = append(out, normalized)
 			}
@@ -932,6 +962,9 @@ func RejudgeBailianOfficialListCrossCheck(channelID int, apply bool) (BailianCro
 	}
 	applyOptions := options
 	applyOptions.DryRun = false
+	// 正式执行必须证明使用的是同一份规则快照：预览与写入之间若规则被改动，
+	// 整批拒绝并要求重新预览。
+	applyOptions.ExpectedRuleHash = preview.RuleHash
 	applied, err := ApplyChannelBatchPricingWithOptions(channelID, applyOptions)
 	if err != nil {
 		return result, err

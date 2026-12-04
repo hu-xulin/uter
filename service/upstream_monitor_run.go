@@ -228,6 +228,24 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 	// configured probe token the report is static-only and says so explicitly.
 	// 按渠道取用户配置的探针令牌：一个渠道一个密钥，探测时调用对应渠道的密钥。
 	uterBase, uterToken := UpstreamBillingProbeCredentialsForChannel(task.ChannelId)
+
+	// 正式售卖计费监测（通过 Uter 网关计费腿）只能覆盖当前有效售卖模型。
+	// 资格真源与 Relay 结算共用 ResolveEffectiveChannelPricing，渠道停用、
+	// 模型被移出已选列表、价格草稿/失效都会在这里 fail-closed。
+	// 纯上游质量监测（未配置探针令牌）不读取价格状态，保持既有能力不变。
+	var eligibilitySkipped []MonitoringEligibility
+	if strings.TrimSpace(uterToken) != "" && endpoint.FromChannel && task.ChannelId > 0 {
+		channel, channelErr := model.GetChannelById(task.ChannelId, true)
+		if channelErr != nil || channel == nil {
+			return nil, fmt.Errorf("monitor channel %d unavailable for selling eligibility check: %v", task.ChannelId, channelErr)
+		}
+		models, eligibilitySkipped = filterEligibleMonitorModels(channel, models, time.Now())
+		if len(models) == 0 {
+			return nil, fmt.Errorf("no eligible selling models for monitor task %d: %s",
+				task.Id, firstMonitoringSkipReason(eligibilitySkipped))
+		}
+	}
+
 	baseCfg := UpstreamProbeConfig{
 		BaseURL:           endpoint.BaseURL,
 		APIKey:            endpoint.APIKey,
@@ -285,10 +303,11 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 	wg.Wait()
 
 	summary := &UpstreamMonitorRunSummary{
-		TaskId:  task.Id,
-		Score:   100,
-		Verdict: UpstreamVerdictPass,
-		Models:  make([]UpstreamMonitorModelRun, 0, len(models)),
+		TaskId:             task.Id,
+		Score:              100,
+		Verdict:            UpstreamVerdictPass,
+		Models:             make([]UpstreamMonitorModelRun, 0, len(models)),
+		EligibilitySkipped: eligibilitySkipped,
 	}
 	for _, probe := range probes {
 		result := probe.result

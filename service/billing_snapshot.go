@@ -21,11 +21,14 @@ package service
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/pkg/billingexpr"
 	relaycommon "github.com/uter-ai/uter/relay/common"
 )
 
@@ -171,6 +174,10 @@ func recordBillingPriceSnapshot(info *relaycommon.RelayInfo, taskID string, othe
 		RefundQuota:           refund,
 		SettleStatus:          status,
 	}
+	if err := validateBillingSnapshotExpressionContract(&row); err != nil {
+		markBillingSnapshotError(other, info, err)
+		return
+	}
 	if err := saveBillingPriceSnapshotWithRetry(row); err != nil {
 		markBillingSnapshotError(other, info, err)
 		return
@@ -190,6 +197,48 @@ func recordBillingPriceSnapshot(info *relaycommon.RelayInfo, taskID string, othe
 		return
 	}
 	recordRequestFinancials(&row, usage, settled, refund)
+}
+
+// validateBillingSnapshotExpressionContract enforces the chain:
+//
+//	BillingExpression non-empty → Hash == ExprHashString(Expression)
+//	→ PriceContract.BillingExpr == BillingExpression
+//	→ PriceContract.ExpressionHash == BillingExpressionHash
+//
+// A mismatch means the voucher describes a different price than the one that
+// was reserved, so it must not be persisted as a verifiable contract. A row
+// with no expression (ratio/per-call billing) is outside this gate.
+func validateBillingSnapshotExpressionContract(snapshot *model.BillingPriceSnapshot) error {
+	if snapshot == nil {
+		return errors.New("billing snapshot is nil")
+	}
+	expression := strings.TrimSpace(snapshot.BillingExpression)
+	if expression == "" {
+		return nil // non-expression billing has its own contract
+	}
+	actualHash := billingexpr.ExprHashString(expression)
+	if snapshot.BillingExpressionHash != actualHash {
+		return fmt.Errorf("billing snapshot expression hash mismatch: want %s, got %s",
+			actualHash, snapshot.BillingExpressionHash)
+	}
+	contract := strings.TrimSpace(snapshot.PriceContract)
+	if contract == "" {
+		return nil // expression is authoritative when no structured contract exists
+	}
+	var parsed struct {
+		BillingExpr    string `json:"billing_expr"`
+		ExpressionHash string `json:"expression_hash,omitempty"`
+	}
+	if err := common.UnmarshalJsonStr(contract, &parsed); err != nil {
+		return fmt.Errorf("billing snapshot price contract unparsable: %w", err)
+	}
+	if strings.TrimSpace(parsed.BillingExpr) != "" && strings.TrimSpace(parsed.BillingExpr) != expression {
+		return errors.New("billing snapshot price contract expression mismatch")
+	}
+	if parsed.ExpressionHash != "" && parsed.ExpressionHash != snapshot.BillingExpressionHash {
+		return errors.New("billing snapshot price contract expression hash mismatch")
+	}
+	return nil
 }
 
 // billingSnapshotUsage prefers the settled metered quantities (which cover

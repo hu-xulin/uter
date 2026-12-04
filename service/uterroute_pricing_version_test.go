@@ -557,3 +557,86 @@ func TestPricingReleaseRollbackDetectsLaterVersion(t *testing.T) {
 	require.NotNil(t, after)
 	assert.Equal(t, int64(2), after.Version, "新发布必须仍是 ACTIVE")
 }
+
+// TestSuccessfulPricingReleaseInvalidatesCaches 锁定发布后处理：
+// 事务提交成功后共享 epoch 与八维快照必须失效，发布账本记录真实指纹与
+// 独立的缓存状态，禁止把缓存状态混进价格验证枚举。
+func TestSuccessfulPricingReleaseInvalidatesCaches(t *testing.T) {
+	setupBatchPricingDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.PricingCacheEpochRow{}))
+	previousOptionMap := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previousOptionMap })
+
+	channelID := 777
+	beforeEpoch := model.PricingCacheEpoch()
+	beforeSnapshot := model.CurrentCacheInvalidationSnapshot()
+	candidate := &PricingVersionCandidate{
+		ChannelID:  channelID,
+		Version:    "cache-v1",
+		Records:    round2VersionRecords(t, channelID, "m-cache", "uterroute"),
+		Checks:     round2PassingVersionChecks(),
+		PreparedAt: 1,
+	}
+	require.NoError(t, ActivatePricingVersion(candidate))
+
+	require.Greater(t, model.PricingCacheEpoch(), beforeEpoch,
+		"successful release must bump pricing cache epoch")
+	require.True(t, beforeSnapshot.IsStaleRelativeTo(model.CurrentCacheInvalidationSnapshot()),
+		"successful release must invalidate the eight-dimension snapshot")
+	release, err := model.CurrentActivePricingRelease(channelID)
+	require.NoError(t, err)
+	require.NotNil(t, release)
+	assert.Equal(t, "INVALIDATED", release.CacheStatus)
+	assert.NotEmpty(t, release.ModelSetHash)
+	assert.NotEmpty(t, release.PricingDataHash)
+	assert.NotEmpty(t, release.FXVersion)
+}
+
+// TestFailedPricingReleaseDoesNotPublishCacheVersion 锁定事务失败语义：
+// 目录绑定写入失败时旧 ACTIVE 不变、新发布不生效，缓存状态不得被当成
+// 成功发布刷新。
+func TestFailedPricingReleaseDoesNotPublishCacheVersion(t *testing.T) {
+	setupBatchPricingDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.PricingCacheEpochRow{}))
+	previousOptionMap := common.OptionMap
+	common.OptionMap = map[string]string{}
+	previousHook := pricingVersionBindingWriteHook
+	pricingVersionBindingWriteHook = func() error { return errors.New("injected binding failure") }
+	t.Cleanup(func() {
+		common.OptionMap = previousOptionMap
+		pricingVersionBindingWriteHook = previousHook
+	})
+
+	channelID := 778
+	require.NoError(t, ActivatePricingVersion(&PricingVersionCandidate{
+		ChannelID: channelID, Version: "cache-v0",
+		Records: round2VersionRecords(t, channelID, "m-fail", "uterroute"),
+		Checks:  round2PassingVersionChecks(),
+	}))
+	first, err := model.CurrentActivePricingRelease(channelID)
+	require.NoError(t, err)
+	require.NotNil(t, first)
+
+	state := LoadPricingVersionState(channelID)
+	require.NotNil(t, state)
+	failing := &PricingVersionCandidate{
+		ChannelID:   channelID,
+		Version:     "cache-v1",
+		BaseVersion: state.ActiveVersion,
+		Records:     round2VersionRecords(t, channelID, "m-fail", "uterroute"),
+		Checks:      round2PassingVersionChecks(),
+		CatalogBinding: &PricingVersionCatalogBinding{
+			ChannelID: channelID, CatalogVersion: "c-v1", PricingVersion: "cache-v1",
+		},
+	}
+	require.Error(t, ActivatePricingVersion(failing))
+
+	after, err := model.CurrentActivePricingRelease(channelID)
+	require.NoError(t, err)
+	require.NotNil(t, after)
+	assert.Equal(t, first.ReleaseID, after.ReleaseID,
+		"failed release must not replace the active version")
+	assert.Equal(t, "INVALIDATED", after.CacheStatus,
+		"failed release must not publish a new cache status")
+}

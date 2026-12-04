@@ -1444,14 +1444,28 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		}
 		startedAt := now.Unix()
 		before := genericChannelPriceSnapshot(channel.Id)
+		// §15.3：为本次同步建立可追溯运行状态机；快照在抓取前冻结，
+		// 发布前由 CommitAutomaticPricingVersion 的统一门禁校验配置漂移。
+		run, runErr := BeginPriceUpdateRun(channel, "generic-upstream", map[bool]string{true: "manual", false: "interval"}[manual])
+		if runErr != nil {
+			// 无法建立可信 run 时禁止继续同步：没有快照就无法证明发布使用的是同一份配置。
+			failures = append(failures, runErr)
+			common.SysError(common.LogText("generic upstream sync run start failed for channel %d: %s", channel.Id, runErr.Error()))
+			continue
+		}
+		// BeginPriceUpdateRun 已完成调度前置阶段；真正的证据、规则门禁由
+		// Commit 与 AutoVerify 负责。
 		written, syncErr := SyncGenericChannelPricing(ctx, channel)
 		if syncErr != nil {
 			common.SysError(common.LogText("generic upstream sync failed for channel %d: %s", channel.Id, syncErr.Error()))
 			recordGenericSyncFailure(channel.Id, now)
 			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, 0, 0, 0, "", syncErr, model.ChannelSyncTypePrices)
+			_ = MarkPriceUpdateRunFailure(run.RunID, "FETCH_SOURCE", syncErr)
 			failures = append(failures, syncErr)
 			continue
 		}
+		// 同步函数内部已完成校验与发布，登记 PUBLISHED；终态在流程末尾统一落定。
+		_ = MarkPriceUpdatePublished(run.RunID)
 		changes := genericPriceChanges(channel.Id, before, genericChannelPriceSnapshot(channel.Id), now)
 		if err := AppendGenericUpstreamHistory(changes); err != nil {
 			common.SysError(common.LogText("append generic upstream history failed: channel_id=%d, error=%v", channel.Id, err))
@@ -1461,6 +1475,9 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			reviews = BuildChannelPricingReviews(changes, channel.Id, channel.GetModels(), schedule.ThresholdPercent)
 		}
 		if len(reviews) > 0 {
+			// 报价已原子发布，但超阈值售价变更进入人工审批；run 落
+			// PARTIALLY_COMPLETED 并保留 APPROVAL_GATE 死信字段。
+			_ = MarkPriceUpdateRunFailure(run.RunID, "APPROVAL_GATE", errors.New("pricing approval required"))
 			reviewErr := AppendChannelPricingReviews(reviews)
 			if reviewErr != nil {
 				common.SysError(common.LogText("append generic pricing reviews failed: channel_id=%d, error=%v", channel.Id, reviewErr))
@@ -1486,6 +1503,7 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		changedModels := changedGenericModelNamesForChannel(changes, channel.GetModels())
 		applied, repriceErr := repriceChangedChannel(channel.Id, changedModels, schedule)
 		if repriceErr != nil {
+			_ = MarkPriceUpdateRunFailure(run.RunID, "CALCULATE_PRICE", repriceErr)
 			common.SysError(common.LogText("generic channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
 			recordGenericSyncFailure(channel.Id, now)
 			verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
@@ -1499,6 +1517,7 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
 		verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr)
 		if verifyFailure != nil {
+			_ = MarkPriceUpdateRunFailure(run.RunID, "VERIFY_PUBLISHED_RESULT", verifyFailure)
 			recordGenericSyncFailure(channel.Id, now)
 			RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, applied, 0, "", verifyFailure, model.ChannelSyncTypePrices)
 			failures = append(failures, verifyFailure)
@@ -1507,6 +1526,7 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		clearGenericSyncFailure(channel.Id)
 		RecordChannelSyncOutcome(channel.Id, "newapi-compatible", startedAt, 0, written, applied, 0, "", nil, model.ChannelSyncTypePrices)
 		setGenericSyncState(channel.Id, now.Unix())
+		_ = CompletePriceUpdateRun(run.RunID)
 	}
 	if channelID > 0 && !matched {
 		return fmt.Errorf("channel %d is not a generic New API channel", channelID)

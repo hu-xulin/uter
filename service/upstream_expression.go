@@ -1,15 +1,14 @@
 package service
 
 import (
-	"strings"
-
 	"github.com/uter-ai/uter/pkg/billingexpr"
 )
 
+// 状态值统一取自 pkg/billingexpr，避免与唯一校验入口形成第二套枚举。
 const (
-	UpstreamExpressionExecutable  = "EXECUTABLE"
-	UpstreamExpressionUnsupported = "UNSUPPORTED"
-	UpstreamExpressionMissing     = "MISSING"
+	UpstreamExpressionExecutable  = billingexpr.ExpressionExecutable
+	UpstreamExpressionUnsupported = billingexpr.ExpressionUnsupported
+	UpstreamExpressionMissing     = billingexpr.ExpressionMissing
 )
 
 // UpstreamExpression is the normalized result of an upstream billing rule.
@@ -27,13 +26,17 @@ type UpstreamExpression struct {
 // expression with Uter's billing engine. Unsupported syntax is never reduced
 // to a flat token price.
 func NormalizeUpstreamExpression(raw string) UpstreamExpression {
-	expr := strings.TrimSpace(raw)
-	if expr == "" {
+	validation := billingexpr.ValidatePricingExpression(raw)
+	// 保留历史行为：空表达式只在 Status 中体现，Raw 不回写空串，避免
+	// 覆盖调用方原有的“无表达式”字段语义。
+	if validation.Status == billingexpr.ExpressionMissing {
 		return UpstreamExpression{Status: UpstreamExpressionMissing}
 	}
-	hash := billingexpr.ExprHashString(expr)
-	if _, err := billingexpr.CompileFromCacheByHash(expr, hash); err != nil {
-		return UpstreamExpression{Raw: expr, Hash: hash, Status: UpstreamExpressionUnsupported, Error: err.Error()}
+	return UpstreamExpression{
+		Raw:        validation.Raw,
+		Hash:       validation.Hash,
+		Status:     validation.Status,
+		Error:      validation.Error,
+		Executable: validation.Status == billingexpr.ExpressionExecutable,
 	}
-	return UpstreamExpression{Raw: expr, Hash: hash, Status: UpstreamExpressionExecutable, Executable: true}
 }

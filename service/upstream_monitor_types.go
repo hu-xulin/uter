@@ -1,6 +1,10 @@
 package service
 
-import "time"
+import (
+	"time"
+
+	"github.com/uter-ai/uter/model"
+)
 
 const (
 	UpstreamProtocolOpenAI    = "openai"
@@ -93,6 +97,12 @@ type UpstreamProbeConfig struct {
 	// from a verified channel purchase contract is refused (fail-closed). The
 	// operating caller fills this only after computing the per-run ceilings.
 	CostAuthorization *ProbeCostAuthorization
+	// PricingDimensions declares the exact price conditions this probe was
+	// sent under (service tier, batch, long context, region, deployment, unit,
+	// price dimension). Nil/empty means the caller did not declare them: the
+	// billing reconciliation then reports EVIDENCE_UNVERIFIED for the dimension
+	// check instead of assuming a standard price.
+	PricingDimensions *model.ChannelPricingDimensions
 }
 
 // ProbeCostAuthorization bounds what a single monitor run may spend on paid
@@ -222,9 +232,28 @@ type BillingReconciliation struct {
 	// Verification is the explicit four-level evidence chain. It is always
 	// emitted so an old client cannot interpret a missing block as success.
 	Verification BillingVerificationChain `json:"verification"`
+	// BillingStages 是第 6 章强制的 BILLING_STAGE_1..4 命名视图，由
+	// Verification 派生，不复制第二套核验结果。它额外把「监测结算账户是否
+	// 真正隔离」纳入 Stage 4：没有隔离证据时 Stage 4 只能是 NOT_VERIFIED，
+	// 避免把普通客户账户的扣费当成隔离监测账本通过。
+	BillingStages BillingStageSet `json:"billing_stages"`
+	// SettlementIsolation 记录本次监测结算的资金隔离证据等级。
+	// NOT_PROVEN 表示无法证明扣费落在专用监测账户/隔离账本上。
+	SettlementIsolation SettlementIsolationStatus `json:"settlement_isolation"`
 	// CostVerification 是 §4.6 三对账关系的生产结论。它与四级证据链正交：
 	// 发票行命中只能证明账单行存在，余额变化缺失时这里仍是 BLOCKED。
 	CostVerification CostVerificationResult `json:"cost_verification"`
+	// DimensionVerification 对比冻结快照的价格条件与探针实际声明的条件。
+	// 未声明维度时状态为 EVIDENCE_UNVERIFIED，绝不默认 PASS。
+	DimensionVerification model.BillingDimensionGuardResult `json:"dimension_verification"`
+	// ExpressionGolden 是表达式引擎固定算例自检结论。它与同一请求的对账结论
+	// 和四级证据链正交：没有外部真值时最高只能是 PARTIALLY_VERIFIED，
+	// 禁止用它把 status/match 升级为通过。
+	ExpressionGolden string `json:"expression_golden,omitempty"`
+	// UsageQuality 是同一请求冻结 Usage 的证据质量分级（VERIFIED/PARTIAL/
+	// MISSING/ESTIMATED/INVALID）。它来自 Usage 自身，独立于账本与扣款结果；
+	// 非 VERIFIED 时禁止把该维度当作完整计费核验通过。空串表示历史报告未计算。
+	UsageQuality string `json:"usage_quality,omitempty"`
 }
 
 type UpstreamMetrics struct {
@@ -333,6 +362,9 @@ type UpstreamMonitorRunSummary struct {
 	Score   int                       `json:"score"`
 	Verdict string                    `json:"verdict"`
 	Models  []UpstreamMonitorModelRun `json:"models"`
+	// EligibilitySkipped 记录被正式售卖资格门禁剔除的模型及原因。它们不会
+	// 产生探针请求，也不能被前端当成「已验证通过」。
+	EligibilitySkipped []MonitoringEligibility `json:"eligibility_skipped,omitempty"`
 }
 
 type upstreamChatResponse struct {

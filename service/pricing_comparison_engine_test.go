@@ -337,3 +337,64 @@ func TestValidateDeclaredBasePriceKindWiring(t *testing.T) {
 		})
 	}
 }
+
+// TestCompareFromPricingViewReportsRealEvidenceStatus 锁定比较结果的状态字段
+// 必须来自同一条证据链，禁止在引擎中硬编码 VERIFIED/CURRENT_VERIFIED。
+func TestCompareFromPricingViewReportsRealEvidenceStatus(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Now().UTC()
+	cases := []struct {
+		name       string
+		view       model.Pricing
+		wantStatus string
+		wantFresh  string
+	}{
+		{
+			name: "当前有效官方价",
+			view: model.Pricing{
+				ModelName:                         "test-model",
+				ChannelOfficialVerified:           true,
+				ChannelOfficialVerificationStatus: string(model.PriceVerificationVerified),
+				ChannelOfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+			},
+			wantStatus: string(model.PriceVerificationVerified),
+			wantFresh:  string(model.PriceFreshnessCurrentVerified),
+		},
+		{
+			name: "过期历史可信价如实回报",
+			view: model.Pricing{
+				ModelName:                         "test-model",
+				ChannelOfficialVerificationStatus: string(model.PriceVerificationStale),
+				ChannelOfficialFreshnessState:     string(model.PriceFreshnessLastKnownGood),
+			},
+			wantStatus: string(model.PriceVerificationStale),
+			wantFresh:  string(model.PriceFreshnessLastKnownGood),
+		},
+		{
+			name: "待复核如实回报",
+			view: model.Pricing{
+				ModelName:                         "test-model",
+				ChannelOfficialVerificationStatus: string(model.PriceVerificationNeedsReview),
+				ChannelOfficialFreshnessState:     string(model.PriceFreshnessStale),
+			},
+			wantStatus: string(model.PriceVerificationNeedsReview),
+			wantFresh:  string(model.PriceFreshnessStale),
+		},
+		{
+			name: "缺失状态保持 fail-closed 默认值",
+			view: model.Pricing{
+				ModelName:               "test-model",
+				ChannelOfficialVerified: true,
+			},
+			wantStatus: string(model.PriceVerificationUnverifiedValue),
+			wantFresh:  string(model.PriceFreshnessStale),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := engine.CompareFromPricingView(&tc.view, nil, 1, "", at)
+			assert.Equal(t, tc.wantStatus, got.VerificationStatus)
+			assert.Equal(t, tc.wantFresh, got.FreshnessStatus)
+		})
+	}
+}

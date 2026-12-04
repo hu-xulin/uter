@@ -42,6 +42,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
@@ -711,17 +712,66 @@ func looksLikeNonPricingErrorPage(contentType, body string) string {
 	return ""
 }
 
-// toUSDAmount converts a page amount into USD with the system exchange rate.
-// USD values pass through unchanged; an absent/zero rate fails closed as zero.
+// OfficialPriceFXStatus is the explicit outcome of converting a non-USD
+// official page amount into USD. A formal price may only be published when the
+// status is FX_OK; any other status keeps the raw evidence but suppresses the
+// normalized USD price so a missing/expired/unverified rate never becomes a
+// zero or guessed official price.
+type OfficialPriceFXStatus string
+
+const (
+	FXOK                OfficialPriceFXStatus = "FX_OK"
+	FXMissing           OfficialPriceFXStatus = "FX_MISSING"
+	FXExpired           OfficialPriceFXStatus = "FX_EXPIRED"
+	FXSourceUnverified  OfficialPriceFXStatus = "FX_SOURCE_UNVERIFIED"
+	FXDirectionMismatch OfficialPriceFXStatus = "FX_DIRECTION_MISMATCH"
+	FXAmountParseFailed OfficialPriceFXStatus = "AMOUNT_PARSE_FAILED"
+	FXCurrencyUnknown   OfficialPriceFXStatus = "CURRENCY_UNKNOWN"
+)
+
+// toUSDAmountDecimal converts a non-USD amount into USD with exact decimal
+// arithmetic. rate must be the quoted USD→source rate, i.e. 1 USD = rate
+// source-currency units (operation_setting.USDExchangeRate is USD→CNY). CNY is
+// divided by that rate; USD passes through. A non-USD amount with no positive
+// rate returns a status instead of a zero amount.
+func toUSDAmountDecimal(
+	value decimal.Decimal,
+	currency string,
+	rate decimal.Decimal,
+) (decimal.Decimal, OfficialPriceFXStatus) {
+	currency = strings.ToUpper(strings.TrimSpace(currency))
+	if currency == "" {
+		return decimal.Zero, FXCurrencyUnknown
+	}
+	if value.IsNegative() {
+		return decimal.Zero, FXAmountParseFailed
+	}
+	if currency == "USD" {
+		return value, FXOK
+	}
+	if !rate.IsPositive() {
+		return decimal.Zero, FXMissing
+	}
+	// 方向：rate 是 USD→currency（1 USD = rate 单位本币），故本币金额除以 rate。
+	return value.Div(rate), FXOK
+}
+
+// toUSDAmount is the display/reference facade used by the existing ratio
+// parsers. Its output feeds only float64 ratios (model_ratio/completion_ratio),
+// never a billable Money amount. The division is now done in Decimal to avoid
+// float64 rate error; a missing rate still fails closed to 0, but formal
+// evidence paths must use toUSDAmountDecimal and check the status.
 func toUSDAmount(value float64, currency string) float64 {
 	if value <= 0 || strings.EqualFold(strings.TrimSpace(currency), "USD") {
 		return value
 	}
-	rate := operation_setting.USDExchangeRate
-	if rate <= 0 {
+	rate := decimal.NewFromFloat(operation_setting.USDExchangeRate)
+	result, status := toUSDAmountDecimal(decimal.NewFromFloat(value), currency, rate)
+	if status != FXOK {
 		return 0
 	}
-	return value / rate
+	out, _ := result.Float64()
+	return out
 }
 
 // tokenReference converts USD per 1M tokens into the plaza's ratio shape.

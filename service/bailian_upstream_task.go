@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -245,24 +246,37 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 		channel := item.channel
 		channelKey := fmt.Sprintf("%d", channel.Id)
 		state := states.Channels[channelKey]
+		// §15.3：每条同步路径建立独立 run；配置快照在抓取前冻结。
+		run, runErr := BeginPriceUpdateRun(channel, "bailian-upstream", map[bool]string{true: "manual", false: "interval"}[force && channelID > 0])
+		if runErr != nil {
+			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, runErr))
+			continue
+		}
+		trackFailure := func(stage string, cause error) {
+			if trackErr := MarkPriceUpdateRunFailure(run.RunID, stage, cause); trackErr != nil {
+				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: run failure tracking: %v", channel.Id, trackErr))
+			}
+		}
+		fail := func(err error) {
+			trackFailure("FETCH_OR_VALIDATE", err)
+			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, err))
+			recordBailianSyncFailure(&state, now)
+			RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), 0, 0, 0, 0, "", err,
+				model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
+			states.Channels[channelKey] = state
+		}
 		// An edit may have changed the key, workspace or model list while this
 		// cycle was queued. Discard the stale task instead of letting it write
 		// prices derived from authoritative data that no longer applies.
 		if saved, ok := states.Identities[channelKey]; ok {
 			current := bailianChannelFingerprintOf(channel)
 			if saved != (bailianChannelFingerprint{}) && saved != current {
+				trackFailure("STALE_SYNC", errors.New("stale sync skipped (key, endpoint or models changed)"))
 				status.Errors = append(status.Errors, fmt.Sprintf(
 					"channel %d: stale sync skipped (key, endpoint or models changed)", channel.Id,
 				))
 				continue
 			}
-		}
-		fail := func(err error) {
-			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, err))
-			recordBailianSyncFailure(&state, now)
-			RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), 0, 0, 0, 0, "", err,
-				model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
-			states.Channels[channelKey] = state
 		}
 		// Capture before the upstream fetch so a stale task cannot publish
 		// against a newer active version when it finally commits.
@@ -346,6 +360,10 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				continue
 			}
 			status.Written += written
+			// CommitAutomaticPricingVersion 是唯一原子发布入口；成功后才登记 PUBLISHED。
+			if trackErr := MarkPriceUpdatePublished(run.RunID); trackErr != nil {
+				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: publish tracking: %v", channel.Id, trackErr))
+			}
 			if len(seenModels) > 0 {
 				if _, _, _, lifecycleErr := model.ApplyChannelLifecycleSnapshot(
 					channel.Id, seenModels, now.Unix(), model.ChannelModelMissingDisableThreshold,
@@ -369,8 +387,10 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				"verification": ChannelPricingVerificationSummary(verifyResult),
 			})
 			if repriceErr != nil {
+				trackFailure("CALCULATE_PRICE", repriceErr)
 				fail(repriceErr)
 				if verifyFailure != nil {
+					trackFailure("POST_PUBLISH_VERIFY", verifyFailure)
 					fail(verifyFailure)
 				}
 				RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
@@ -378,6 +398,7 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				continue
 			}
 			if verifyFailure != nil {
+				trackFailure("POST_PUBLISH_VERIFY", verifyFailure)
 				fail(verifyFailure)
 				RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
 					string(summary), verifyFailure, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
@@ -385,6 +406,9 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 			}
 			RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
 				string(summary), nil, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
+			if trackErr := CompletePriceUpdateRun(run.RunID); trackErr != nil {
+				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: completion tracking: %v", channel.Id, trackErr))
+			}
 			state.Failures = 0
 			state.NextAttemptAt = 0
 			if item.officialDue {

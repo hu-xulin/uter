@@ -21,6 +21,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,6 +51,10 @@ func CommitAutomaticPricingVersion(
 ) (int, error) {
 	if channelID <= 0 {
 		return 0, errors.New("channel id is required")
+	}
+	// §15.4：发布前校验运行快照漂移，配置变化必须阻断，禁止静默用新配置发布旧结果。
+	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
+		return 0, err
 	}
 	if len(records) == 0 {
 		return 0, errors.New("refusing to activate an empty automatic price version")
@@ -120,6 +125,10 @@ func CommitAutomaticPricingVersionWithOptions(
 ) (int, error) {
 	if channelID <= 0 {
 		return 0, errors.New("channel id is required")
+	}
+	// §15.4：与 CommitAutomaticPricingVersion 同构的发布前快照门禁。
+	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
+		return 0, err
 	}
 	if len(records) == 0 {
 		return 0, errors.New("refusing to activate an empty automatic price version")
@@ -204,6 +213,10 @@ func buildAutomaticVersionChecks(
 			var cost model.ChannelPurchaseCost
 			if common.UnmarshalJsonStr(record.PurchasePricing, &cost) != nil ||
 				model.ValidateChannelPurchaseCost(&cost) != nil {
+				exprOK = false
+			} else if _, publishErr := model.ValidatePurchaseCostBeforePublish(record.PurchasePricing, record.ModelName, time.Now().Unix()); publishErr != nil {
+				// 第 11 章 §11.5.3：带真实性契约的成本在发布前必须再次通过
+				// 资格门禁。估算/过期/缺证据一律阻断，禁止当作零成本或官方价发布。
 				exprOK = false
 			}
 		}
@@ -386,4 +399,111 @@ func RollbackAutomaticPricingVersion(channelID int, targetReleaseID string, curr
 		return err
 	}
 	return nil
+}
+
+// PricingReleaseInvalidation 描述一次发布成功后必须处理的失效范围。
+type PricingReleaseInvalidation struct {
+	ChannelID  int
+	Dimensions []model.CacheInvalidationDimension
+}
+
+// InvalidatePublishedPricing 是发布成功后唯一的缓存失效入口。
+// 发布影响所有派生价格展示，因此统一走一次全量失效：八维一次性递增，
+// 持久化 epoch 只发一次通知；Dimensions 仅用于校验和审计，禁止重复递增。
+// 跨实例通知失败必须返回错误，调用方据此标记 INVALIDATION_PENDING。
+func InvalidatePublishedPricing(event PricingReleaseInvalidation) error {
+	if event.ChannelID <= 0 {
+		return errors.New("channel id is required")
+	}
+	seen := make(map[model.CacheInvalidationDimension]struct{}, len(event.Dimensions))
+	for _, dim := range event.Dimensions {
+		if _, exists := seen[dim]; exists {
+			continue
+		}
+		seen[dim] = struct{}{}
+		if !model.IsKnownCacheInvalidationDimension(dim) {
+			return fmt.Errorf("unsupported cache invalidation dimension: %s", dim)
+		}
+	}
+	model.InvalidateChannelPricingWriteCaches(nil, event.ChannelID)
+	return model.InvalidatePricingCacheWithError()
+}
+
+// PricingVersionMetadata 是定价页面使用的明确版本元数据，
+// 由发布账本构建，前端不得自行推算版本。
+type PricingVersionMetadata struct {
+	ChannelID       int               `json:"channel_id"`
+	ReleaseID       string            `json:"release_id"`
+	PricingVersion  string            `json:"pricing_version"`
+	SourceVersions  map[string]string `json:"source_versions"`
+	RuleVersions    map[string]string `json:"rule_versions"`
+	FXVersion       string            `json:"fx_version"`
+	ModelSetHash    string            `json:"model_set_hash"`
+	PricingDataHash string            `json:"pricing_data_hash"`
+	CacheStatus     string            `json:"cache_status"`
+	PublishedAt     int64             `json:"published_at"`
+}
+
+func decodeVersionSlice(entries []string) map[string]string {
+	out := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		parts := strings.SplitN(entry, "=", 2)
+		if len(parts) == 2 {
+			out[parts[0]] = parts[1]
+		}
+	}
+	return out
+}
+
+func decodeVersionEntries(raw string) map[string]string {
+	out := make(map[string]string)
+	var entries []string
+	if common.UnmarshalJsonStr(raw, &entries) == nil {
+		return decodeVersionSlice(entries)
+	}
+	var asMap map[string]string
+	if common.UnmarshalJsonStr(raw, &asMap) == nil && asMap != nil {
+		return asMap
+	}
+	return out
+}
+
+// PricingVersionMetadataFromRelease 从发布账本构建版本元数据。
+func PricingVersionMetadataFromRelease(release model.PricingRelease) PricingVersionMetadata {
+	var sourceWrapper struct {
+		Versions []string `json:"versions"`
+	}
+	_ = common.UnmarshalJsonStr(release.SourceVersions, &sourceWrapper)
+	return PricingVersionMetadata{
+		ChannelID:       release.ChannelID,
+		ReleaseID:       release.ReleaseID,
+		PricingVersion:  strconv.FormatInt(release.Version, 10),
+		SourceVersions:  decodeVersionSlice(sourceWrapper.Versions),
+		RuleVersions:    decodeVersionEntries(release.RuleVersions),
+		FXVersion:       release.FXVersion,
+		ModelSetHash:    release.ModelSetHash,
+		PricingDataHash: release.PricingDataHash,
+		CacheStatus:     release.CacheStatus,
+		PublishedAt:     release.PublishedAt,
+	}
+}
+
+// CurrentPricingVersionMetadata 返回所有渠道的 ACTIVE 版本元数据与最新发布身份。
+// 无账本时返回空映射和空版本串，禁止用硬编码常量冒充真实版本。
+func CurrentPricingVersionMetadata() (map[string]PricingVersionMetadata, string) {
+	out := make(map[string]PricingVersionMetadata)
+	releases, err := model.ListActivePricingReleases()
+	if err != nil {
+		common.SysError(common.LogText("list active pricing releases for metadata: %s", err.Error()))
+		return out, ""
+	}
+	latestID, latestPublished := "", int64(0)
+	for _, release := range releases {
+		out[strconv.Itoa(release.ChannelID)] = PricingVersionMetadataFromRelease(release)
+		if release.PublishedAt >= latestPublished {
+			latestPublished = release.PublishedAt
+			latestID = release.ReleaseID
+		}
+	}
+	return out, latestID
 }
