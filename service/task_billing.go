@@ -357,6 +357,12 @@ func taskBillingOther(task *model.Task) *model.LogOther {
 		other.SetPublic("group_ratio", bc.GroupRatio)
 		if bc.ChannelPricingApplied {
 			other.SetAdmin("channel_pricing_version", bc.ChannelPricingVersion)
+			if bc.ChannelPricingReleaseID != "" {
+				other.SetAdmin("channel_pricing_release_id", bc.ChannelPricingReleaseID)
+			}
+			if bc.ChannelPricingSourceRunID != "" {
+				other.SetAdmin("channel_pricing_source_run_id", bc.ChannelPricingSourceRunID)
+			}
 		}
 		if priceData := taskBillingContextPriceData(bc); priceData != nil {
 			for k, v := range priceData.OtherRatios() {

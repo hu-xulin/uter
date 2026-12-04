@@ -448,10 +448,10 @@
         <div class="task-title">账单快照补 release_id / FXVersion / BillingRuleVersion
           <span class="src">来源：第 16 章价格版本不可变与历史可追溯</span>
         </div>
-        <span class="badge decide">BLOCKED · 需重新确认</span>
+        <span class="badge done">已修复</span>
       </div>
       <div class="task-body">
-        <div class="why"><b>现状（审计后 BLOCKED）：</b>并发稳定后审计发现真实范围超出决策时已知：<code>ChannelPricingVersion</code> 是逐行内容哈希（非 release ID），价格行无 release_id/FXVersion/BillingRuleVersion。快照时读「当前 active release」会把逐行价格与当前版本错配，产生<b>虚假审计凭证</b>，违反第 17 章可追溯/fail-closed 红线，故拒绝捷径。完整贯通需改 6 层（价格行结构 + 发布事务重排 + 解析 + RelayInfo + 快照 + 迁移），属计费热区。按项目铁律停下待用户就该方案重新授权。<span class="exec-note">2026-12-05 02:26 审计 · BLOCKED</span></div>
+        <div class="why"><b>现状（已修复）：</b>用户授权完整贯通后，发布账本在事务内先生成，再把 <code>ReleaseID / SourceRunID / FXVersion / BillingRuleVersion</code> 写入同一事务的价格行，并沿解析结构、RelayInfo、任务重试快照与账单快照一路原样冻结。发布上下文用 <code>json:"-"</code> 排除在 <code>PricingDataHash</code> 之外，避免自引用；历史/人工改价统一清空绑定，不再猜测当前 release。迁移为纯增量，历史行四字段保持空值。新增发布事务、快照不可覆盖、任务重试回灌与源头静态守卫测试均通过。<span class="exec-note">2026-12-05 04:05 已执行</span></div>
         <div class="rec"><span class="tag">推荐</span>等并发会话停止后，作为独立变更一次性贯通 4 结构体 8 赋值点，并补「历史快照不被新版本改写」回归测试；不要在多会话同时改发布链时动手。</div>
         <div class="opts">
           <label class="opt"><input type="radio" name="T09" value="待并发稳定后一次性贯通并补回归"><span><span class="ot">待并发稳定后贯通</span><br><span class="od">一次性改全 8 赋值点 + 历史不可变回归，避免补丁式修复。</span><br><span class="rec-mini">✓ 推荐</span></span></label>
@@ -508,10 +508,10 @@
         <div class="task-title">价格行 / release 逐行 run_id 关联
           <span class="src">来源：第 15 章自动更新引擎</span>
         </div>
-        <span class="badge decide">BLOCKED · 与 T09 合并</span>
+        <span class="badge done">已修复</span>
       </div>
       <div class="task-body">
-        <div class="why"><b>现状（审计后 BLOCKED）：</b>PricingRelease 已有 TaskID，缺的是价格行→release/run 逐行关联。审计发现 T12 与 T09 同源同落点——都要改 ChannelModelPricing 结构 + 发布事务（release_id 可预生成后同事务回填）。单独做 T12 会先改一次这批文件、T09 再做一次，违反「一次性彻底修复」铁律。故与 T09 合并，待用户对 T09 完整贯通方案重新授权后一起做。<span class="exec-note">2026-12-05 02:26 审计 · BLOCKED</span></div>
+        <div class="why"><b>现状（已修复）：</b>与 T09 同源同事务闭合。价格行新增带索引的 <code>SourceRunID</code>，取自候选的真实 <code>TaskID</code>（自动同步 run_id），发布账本默认的 <code>pricing-version</code> 不会冒充真实 run。补了纯增量迁移、历史行空值回归、<code>ListChannelModelPricingByRelease</code> / <code>ListBillingPriceSnapshotsByRelease</code> 反查测试，以及「非发布改价必须清空绑定」的源头静态守卫。<span class="exec-note">2026-12-05 04:05 已执行</span></div>
         <div class="rec"><span class="tag">推荐</span>在价格行/release 写入点补 run_id 字段（含迁移默认值 NULL=人工/历史），加索引，并补一条从价格行反查 run 的测试。</div>
         <div class="opts">
           <label class="opt"><input type="radio" name="T12" value="补 run_id 字段+迁移+反查测试"><span><span class="ot">完整补齐</span><br><span class="od">字段、迁移、索引、反查测试一次做完。</span><br><span class="rec-mini">✓ 推荐</span></span></label>

@@ -87,6 +87,12 @@ func AppendRelayLogAdminInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 		}
 		if relayInfo.ChannelPricingApplied {
 			other.SetAdmin("channel_pricing_version", relayInfo.ChannelPricingVersion)
+			if relayInfo.ChannelPricingReleaseID != "" {
+				other.SetAdmin("channel_pricing_release_id", relayInfo.ChannelPricingReleaseID)
+			}
+			if relayInfo.ChannelPricingSourceRunID != "" {
+				other.SetAdmin("channel_pricing_source_run_id", relayInfo.ChannelPricingSourceRunID)
+			}
 			other.SetAdmin("channel_pricing_mode", relayInfo.ChannelPricingMode)
 			other.SetAdmin("channel_pricing_provider", relayInfo.ChannelPricingProvider)
 			other.SetAdmin("channel_pricing_region", relayInfo.ChannelPricingRegion)

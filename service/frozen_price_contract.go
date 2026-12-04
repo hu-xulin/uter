@@ -35,26 +35,30 @@ import (
 // 冻结的契约，而不是按当前渠道行重新取价——否则一次价格变更就会让同一
 // 任务的预扣与结算落在两份不同契约上。
 type FrozenTaskPriceContract struct {
-	Quota             int
-	PreConsumedQuota  int64
-	ChannelID         int
-	ModelName         string
-	BillingMode       string
-	BillingExpression string
-	ExpressionHash    string
-	PriceContract     string
-	PurchaseContract  string
-	UsageSemantic     string
-	GroupRatio        float64
-	Currency          string
-	FXRate            float64
-	PriceSource       string
-	PricingVersion    string
-	PurchaseUSD       *model.Money
-	PurchaseVerified  bool
-	PurchaseSource    string
-	PurchaseVersion   string
-	UserPricingRatio  float64
+	Quota              int
+	PreConsumedQuota   int64
+	ChannelID          int
+	ModelName          string
+	BillingMode        string
+	BillingExpression  string
+	ExpressionHash     string
+	PriceContract      string
+	PurchaseContract   string
+	UsageSemantic      string
+	GroupRatio         float64
+	Currency           string
+	FXRate             float64
+	PriceSource        string
+	PricingVersion     string
+	ReleaseID          string
+	SourceRunID        string
+	FXVersion          string
+	BillingRuleVersion string
+	PurchaseUSD        *model.Money
+	PurchaseVerified   bool
+	PurchaseSource     string
+	PurchaseVersion    string
+	UserPricingRatio   float64
 }
 
 // LoadFrozenTaskPriceContract 读取同一任务在同一渠道同一计费模型上已冻结的
@@ -110,26 +114,30 @@ func LoadFrozenTaskPriceContract(info *relaycommon.RelayInfo) (FrozenTaskPriceCo
 		return FrozenTaskPriceContract{}, false
 	}
 	return FrozenTaskPriceContract{
-		Quota:             int(snapshot.PreConsumedQuota),
-		PreConsumedQuota:  snapshot.PreConsumedQuota,
-		ChannelID:         snapshot.ChannelId,
-		ModelName:         snapshot.ModelName,
-		BillingMode:       snapshot.BillingMode,
-		BillingExpression: expression,
-		ExpressionHash:    snapshot.BillingExpressionHash,
-		PriceContract:     contract,
-		PurchaseContract:  snapshot.PurchaseContract,
-		UsageSemantic:     snapshot.UsageSemantic,
-		GroupRatio:        snapshot.GroupRatio,
-		Currency:          snapshot.Currency,
-		FXRate:            snapshot.FXRate,
-		PriceSource:       snapshot.PriceSource,
-		PricingVersion:    snapshot.PricingVersion,
-		PurchaseUSD:       snapshot.PurchaseUSD,
-		PurchaseVerified:  snapshot.PurchaseVerified,
-		PurchaseSource:    snapshot.PurchaseSource,
-		PurchaseVersion:   snapshot.PurchaseVersion,
-		UserPricingRatio:  snapshot.UserPricingRatio,
+		Quota:              int(snapshot.PreConsumedQuota),
+		PreConsumedQuota:   snapshot.PreConsumedQuota,
+		ChannelID:          snapshot.ChannelId,
+		ModelName:          snapshot.ModelName,
+		BillingMode:        snapshot.BillingMode,
+		BillingExpression:  expression,
+		ExpressionHash:     snapshot.BillingExpressionHash,
+		PriceContract:      contract,
+		PurchaseContract:   snapshot.PurchaseContract,
+		UsageSemantic:      snapshot.UsageSemantic,
+		GroupRatio:         snapshot.GroupRatio,
+		Currency:           snapshot.Currency,
+		FXRate:             snapshot.FXRate,
+		PriceSource:        snapshot.PriceSource,
+		PricingVersion:     snapshot.PricingVersion,
+		ReleaseID:          snapshot.ReleaseID,
+		SourceRunID:        snapshot.SourceRunID,
+		FXVersion:          snapshot.FXVersion,
+		BillingRuleVersion: snapshot.BillingRuleVersion,
+		PurchaseUSD:        snapshot.PurchaseUSD,
+		PurchaseVerified:   snapshot.PurchaseVerified,
+		PurchaseSource:     snapshot.PurchaseSource,
+		PurchaseVersion:    snapshot.PurchaseVersion,
+		UserPricingRatio:   snapshot.UserPricingRatio,
 	}, true
 }
 
@@ -153,6 +161,10 @@ func RestoreFrozenTaskPrice(info *relaycommon.RelayInfo, frozen FrozenTaskPriceC
 	info.ChannelPricingCurrency = frozen.Currency
 	info.ChannelPricingFXRate = frozen.FXRate
 	info.ChannelPricingVersion = frozen.PricingVersion
+	info.ChannelPricingReleaseID = frozen.ReleaseID
+	info.ChannelPricingSourceRunID = frozen.SourceRunID
+	info.ChannelPricingFXVersion = frozen.FXVersion
+	info.ChannelPricingBillingRuleVersion = frozen.BillingRuleVersion
 	// §9.2：采购成本凭证与用户倍率同样属于创建时冻结契约。重试不得用当前
 	// 渠道行或当前用户策略重算这些字段，否则同一任务会在不同尝试间出现
 	// 不同的毛利口径。

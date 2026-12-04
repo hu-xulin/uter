@@ -128,6 +128,12 @@ type RelayInfo struct {
 	ChannelPricingCurrency         string
 	ChannelPricingFXRate           float64
 	ChannelPricingVersion          string
+	// 版本化发布的账本身份随价格一路冻结到账单快照。空值表示历史/未记录，
+	// 结算路径不得从当前 active release 回填。
+	ChannelPricingReleaseID          string
+	ChannelPricingSourceRunID        string
+	ChannelPricingFXVersion          string
+	ChannelPricingBillingRuleVersion string
 	// ChannelPricingContractJSON is the resolved channel price contract this
 	// request was billed with: every dimension, tier, discount and source that
 	// produced the charge. It is persisted verbatim into the immutable billing

@@ -337,6 +337,10 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		info.ChannelPricingCurrency = channelPricing.Pricing.Currency
 		info.ChannelPricingFXRate = channelPricing.Pricing.FXRate
 		info.ChannelPricingVersion = channelPricing.Pricing.Version
+		info.ChannelPricingReleaseID = channelPricing.Pricing.ReleaseID
+		info.ChannelPricingSourceRunID = channelPricing.Pricing.SourceRunID
+		info.ChannelPricingFXVersion = channelPricing.Pricing.FXVersion
+		info.ChannelPricingBillingRuleVersion = channelPricing.Pricing.BillingRuleVersion
 		if encoded, err := common.Marshal(channelPricing.Pricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}
@@ -400,6 +404,10 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		info.ChannelPricingCurrency = channelPricing.Pricing.Currency
 		info.ChannelPricingFXRate = channelPricing.Pricing.FXRate
 		info.ChannelPricingVersion = channelPricing.Pricing.Version
+		info.ChannelPricingReleaseID = channelPricing.Pricing.ReleaseID
+		info.ChannelPricingSourceRunID = channelPricing.Pricing.SourceRunID
+		info.ChannelPricingFXVersion = channelPricing.Pricing.FXVersion
+		info.ChannelPricingBillingRuleVersion = channelPricing.Pricing.BillingRuleVersion
 		if encoded, err := common.Marshal(channelPricing.Pricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}
@@ -461,6 +469,10 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		info.ChannelPricingCurrency = channelPricing.Pricing.Currency
 		info.ChannelPricingFXRate = channelPricing.Pricing.FXRate
 		info.ChannelPricingVersion = channelPricing.Pricing.Version
+		info.ChannelPricingReleaseID = channelPricing.Pricing.ReleaseID
+		info.ChannelPricingSourceRunID = channelPricing.Pricing.SourceRunID
+		info.ChannelPricingFXVersion = channelPricing.Pricing.FXVersion
+		info.ChannelPricingBillingRuleVersion = channelPricing.Pricing.BillingRuleVersion
 		if encoded, err := common.Marshal(channelPricing.Pricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}

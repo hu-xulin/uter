@@ -117,10 +117,18 @@ func ConfirmManualPurchaseCostWithAudit(in ManualPurchaseCostConfirm) error {
 		if before == "" {
 			before = strings.TrimSpace(row.PurchasePricing)
 		}
+		// 成本合同已进入本行价格内容，必须先写回内存再计算版本；否则
+		// 新成本会带着旧 PricingVersion 结算，发布绑定也随之失效。
+		row.PurchasePricing = string(encoded)
+		markUnversionedChannelPricingChange(row)
 		updates := map[string]any{
-			"purchase_pricing": string(encoded),
-			"pricing_version":  channelPricingVersion(*row),
-			"updated_at":       cost.UpdatedAt,
+			"purchase_pricing":     string(encoded),
+			"pricing_version":      row.PricingVersion,
+			"release_id":           "",
+			"source_run_id":        "",
+			"fx_version":           "",
+			"billing_rule_version": "",
+			"updated_at":           cost.UpdatedAt,
 		}
 		if err := tx.Model(&ChannelModelPricing{}).Where("id = ?", row.Id).Updates(updates).Error; err != nil {
 			return err

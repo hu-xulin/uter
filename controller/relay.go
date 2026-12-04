@@ -805,16 +805,20 @@ func executeTaskSubmissionWith(
 	orgSnapshot := relayInfo.OrganizationId
 	task.PrivateData.OrganizationId = &orgSnapshot
 	task.PrivateData.BillingContext = &model.TaskBillingContext{
-		ModelPrice:            relayInfo.PriceData.ModelPrice,
-		GroupRatio:            relayInfo.PriceData.GroupRatioInfo.GroupRatio,
-		ModelRatio:            relayInfo.PriceData.ModelRatio,
-		OtherRatios:           relayInfo.PriceData.OtherRatios(),
-		OriginModelName:       relayInfo.OriginModelName,
-		BillingModelName:      relayInfo.GetBillingModelName(),
-		PerCallBilling:        common.StringsContains(constant.TaskPricePatches, relayInfo.OriginModelName) || relayInfo.PriceData.UsePrice,
-		TieredSnapshot:        relayInfo.TieredBillingSnapshot,
-		ChannelPricingApplied: relayInfo.ChannelPricingApplied,
-		ChannelPricingVersion: relayInfo.ChannelPricingVersion,
+		ModelPrice:                       relayInfo.PriceData.ModelPrice,
+		GroupRatio:                       relayInfo.PriceData.GroupRatioInfo.GroupRatio,
+		ModelRatio:                       relayInfo.PriceData.ModelRatio,
+		OtherRatios:                      relayInfo.PriceData.OtherRatios(),
+		OriginModelName:                  relayInfo.OriginModelName,
+		BillingModelName:                 relayInfo.GetBillingModelName(),
+		PerCallBilling:                   common.StringsContains(constant.TaskPricePatches, relayInfo.OriginModelName) || relayInfo.PriceData.UsePrice,
+		TieredSnapshot:                   relayInfo.TieredBillingSnapshot,
+		ChannelPricingApplied:            relayInfo.ChannelPricingApplied,
+		ChannelPricingVersion:            relayInfo.ChannelPricingVersion,
+		ChannelPricingReleaseID:          relayInfo.ChannelPricingReleaseID,
+		ChannelPricingSourceRunID:        relayInfo.ChannelPricingSourceRunID,
+		ChannelPricingFXVersion:          relayInfo.ChannelPricingFXVersion,
+		ChannelPricingBillingRuleVersion: relayInfo.ChannelPricingBillingRuleVersion,
 	}
 	task.Quota = result.Quota
 	task.Data = result.TaskData

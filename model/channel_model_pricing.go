@@ -96,8 +96,17 @@ type ChannelModelPricing struct {
 	PricingOwner   string `gorm:"size:16;index"`
 	PricingStatus  string `gorm:"size:32;index"`
 	PricingVersion string `gorm:"size:64"`
-	FetchedAt      int64
-	UpdatedAt      int64
+	// ReleaseID / SourceRunID / FXVersion / BillingRuleVersion 冻结本行价格
+	// 来源的发布账本、自动更新 run、汇率版本与计费规则版本（第 16/17 章）。
+	// 它们由版本化发布在写价格行的同一事务内写入；历史行与人工改价行留空，
+	// 空值语义为「未记录」，绝不回退到「当前 active release」猜测——那会
+	// 把逐行价格与另一个版本错配，写入无法复现的账单凭证。
+	ReleaseID          string `gorm:"size:64;index"`
+	SourceRunID        string `gorm:"size:64;index"`
+	FXVersion          string `gorm:"size:64"`
+	BillingRuleVersion string `gorm:"type:text"`
+	FetchedAt          int64
+	UpdatedAt          int64
 	// LifecycleStatus is the upstream catalog state. Empty is treated as
 	// ACTIVE for rows created before lifecycle tracking existed.
 	LifecycleStatus    string `gorm:"size:32;index"`
@@ -664,11 +673,15 @@ func SetChannelPurchaseCostFor(identity ChannelPricingIdentity, cost ChannelPurc
 	}
 	row.PurchasePricing = string(encoded)
 	row.UpdatedAt = cost.UpdatedAt
-	row.PricingVersion = channelPricingVersion(*row)
+	markUnversionedChannelPricingChange(row)
 	if err := DB.Model(row).Updates(map[string]any{
-		"purchase_pricing": row.PurchasePricing,
-		"pricing_version":  row.PricingVersion,
-		"updated_at":       row.UpdatedAt,
+		"purchase_pricing":     row.PurchasePricing,
+		"pricing_version":      row.PricingVersion,
+		"release_id":           "",
+		"source_run_id":        "",
+		"fx_version":           "",
+		"billing_rule_version": "",
+		"updated_at":           row.UpdatedAt,
 	}).Error; err != nil {
 		return err
 	}
@@ -688,11 +701,15 @@ func ClearChannelPurchaseCostFor(identity ChannelPricingIdentity) error {
 	}
 	row.PurchasePricing = ""
 	row.UpdatedAt = time.Now().Unix()
-	row.PricingVersion = channelPricingVersion(*row)
+	markUnversionedChannelPricingChange(row)
 	if err := DB.Model(row).Updates(map[string]any{
-		"purchase_pricing": "",
-		"pricing_version":  row.PricingVersion,
-		"updated_at":       row.UpdatedAt,
+		"purchase_pricing":     "",
+		"pricing_version":      row.PricingVersion,
+		"release_id":           "",
+		"source_run_id":        "",
+		"fx_version":           "",
+		"billing_rule_version": "",
+		"updated_at":           row.UpdatedAt,
 	}).Error; err != nil {
 		return err
 	}
@@ -742,6 +759,12 @@ type ChannelBillingPricing struct {
 	// used to convert it, so a historical bill can be reproduced.
 	Currency string
 	FXRate   float64
+	// ReleaseID / SourceRunID / FXVersion / BillingRuleVersion 是本行价格
+	// 在版本化发布时冻结的账本身份。空值表示未记录，绝不回退到当前 release。
+	ReleaseID          string
+	SourceRunID        string
+	FXVersion          string
+	BillingRuleVersion string
 }
 
 // ChannelOfficialPricingRecord is one upsert input for an official sync.
@@ -772,6 +795,12 @@ type ChannelOfficialPricingRecord struct {
 	// ServiceTier 是官方发布的服务等级（standard/batch/priority/flex）。
 	// 上游没有明确声明时留空，禁止猜测。
 	ServiceTier string
+	// 发布上下文只标识本行来自哪一次发布，不属于价格内容。json:"-" 保证
+	// 它们不进入 PricingDataHash、发布快照或价格合同，避免自引用哈希。
+	ReleaseID          string `json:"-"`
+	SourceRunID        string `json:"-"`
+	FXVersion          string `json:"-"`
+	BillingRuleVersion string `json:"-"`
 }
 
 var (
@@ -1279,6 +1308,28 @@ func channelPricingVersion(row ChannelModelPricing) string {
 		row.NormalizedPricing, row.InternalPricing, row.PurchasePricing, row.PricingSource,
 	})
 	return fmt.Sprintf("%x", sha256.Sum256(encoded))
+}
+
+// applyChannelPricingReleaseContext 把版本化发布的账本身份写入价格行。
+// 只有 ActivatePricingVersion 同一事务内的写入才允许携带非空上下文；
+// 普通同步或未走发布的改价必须传空记录，由本函数清空旧绑定。
+func applyChannelPricingReleaseContext(row *ChannelModelPricing, record ChannelOfficialPricingRecord) {
+	row.ReleaseID = strings.TrimSpace(record.ReleaseID)
+	row.SourceRunID = strings.TrimSpace(record.SourceRunID)
+	row.FXVersion = strings.TrimSpace(record.FXVersion)
+	row.BillingRuleVersion = strings.TrimSpace(record.BillingRuleVersion)
+}
+
+// markUnversionedChannelPricingChange 是价格行所有非发布写路径的统一起点。
+// 价格内容一旦脱离版本化发布被改动，旧 ReleaseID 就不再描述这行价格；
+// 必须清空全部上下文字段并重算逐行内容版本，账单快照才能冻结到
+// 「未记录」而不是伪造成属于上一次发布。
+func markUnversionedChannelPricingChange(row *ChannelModelPricing) {
+	row.ReleaseID = ""
+	row.SourceRunID = ""
+	row.FXVersion = ""
+	row.BillingRuleVersion = ""
+	row.PricingVersion = channelPricingVersion(*row)
 }
 
 func validPricePointer(value *Money) error {
@@ -2142,6 +2193,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 					row.InternalPricing = ""
 				}
 				row.PricingStatus = status
+				applyChannelPricingReleaseContext(&row, record)
 				row.PricingVersion = channelPricingVersion(row)
 				if err := tx.Create(&row).Error; err != nil {
 					return err
@@ -2203,6 +2255,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			if existing.PricingStatus == "" {
 				existing.PricingStatus = ChannelPricingStatusOfficialOnly
 			}
+			applyChannelPricingReleaseContext(&existing, record)
 			existing.PricingVersion = channelPricingVersion(existing)
 			if err := tx.Save(&existing).Error; err != nil {
 				return err
@@ -2307,7 +2360,7 @@ func ClearAutoDerivedChannelPricing(channelId int, sourcePrefix string) (int, er
 		row.PricingOwner = ""
 		row.PricingStatus = ChannelPricingStatusOfficialOnly
 		row.UpdatedAt = time.Now().Unix()
-		row.PricingVersion = channelPricingVersion(*row)
+		markUnversionedChannelPricingChange(row)
 		if err := DB.Save(row).Error; err != nil {
 			return cleared, err
 		}
@@ -2366,7 +2419,7 @@ func MarkChannelPricingNeedsReviewForModels(channelId int, modelNames []string, 
 		}
 		row.PricingStatus = ChannelPricingStatusNeedsReview
 		row.UpdatedAt = updatedAt
-		row.PricingVersion = channelPricingVersion(*row)
+		markUnversionedChannelPricingChange(row)
 		if err := DB.Save(row).Error; err != nil {
 			return updated, err
 		}
@@ -2424,7 +2477,7 @@ func ClearChannelPricingReviewForReason(channelID int, modelNames []string, reas
 			row.PricingStatus = ChannelPricingStatusConfigured
 		}
 		row.UpdatedAt = time.Now().Unix()
-		row.PricingVersion = channelPricingVersion(*row)
+		markUnversionedChannelPricingChange(row)
 		if err := DB.Save(row).Error; err != nil {
 			return updated, err
 		}
@@ -2478,7 +2531,7 @@ func SetChannelInternalPricingFor(identity ChannelPricingIdentity, pricing Chann
 	row.PricingStatus = ChannelPricingStatusConfigured
 	reactivateManualLifecycle(row, pricing)
 	row.UpdatedAt = pricing.UpdatedAt
-	row.PricingVersion = channelPricingVersion(*row)
+	markUnversionedChannelPricingChange(row)
 	if err := DB.Save(row).Error; err != nil {
 		return err
 	}
@@ -2545,7 +2598,7 @@ func SetChannelInternalPricingWithAudit(
 		row.PricingStatus = ChannelPricingStatusConfigured
 		reactivateManualLifecycle(row, pricing)
 		row.UpdatedAt = pricing.UpdatedAt
-		row.PricingVersion = channelPricingVersion(*row)
+		markUnversionedChannelPricingChange(row)
 		if err := tx.Save(row).Error; err != nil {
 			return err
 		}
@@ -2623,7 +2676,7 @@ func SetChannelInternalPricingIfVersionFor(
 		row.PricingOwner = PricingOwnerForSource(pricing.Source)
 		row.PricingStatus = ChannelPricingStatusConfigured
 		row.UpdatedAt = pricing.UpdatedAt
-		row.PricingVersion = channelPricingVersion(*row)
+		markUnversionedChannelPricingChange(row)
 		return tx.Save(row).Error
 	})
 	if err != nil {
@@ -2717,13 +2770,17 @@ func ClearAutoDerivedInternalForModels(channelId int, provider string, modelName
 		row.PricingOwner = ""
 		row.PricingStatus = ChannelPricingStatusOfficialOnly
 		row.UpdatedAt = time.Now().Unix()
-		row.PricingVersion = channelPricingVersion(*row)
+		markUnversionedChannelPricingChange(row)
 		if err := DB.Model(row).Updates(map[string]any{
-			"internal_pricing": "",
-			"pricing_owner":    "",
-			"pricing_status":   row.PricingStatus,
-			"pricing_version":  row.PricingVersion,
-			"updated_at":       row.UpdatedAt,
+			"internal_pricing":     "",
+			"pricing_owner":        "",
+			"pricing_status":       row.PricingStatus,
+			"pricing_version":      row.PricingVersion,
+			"release_id":           "",
+			"source_run_id":        "",
+			"fx_version":           "",
+			"billing_rule_version": "",
+			"updated_at":           row.UpdatedAt,
 		}).Error; err != nil {
 			return cleared, err
 		}
@@ -2759,13 +2816,17 @@ func EnforcePricingReviewGate() (cleared int, err error) {
 		row.PricingOwner = ""
 		row.PricingStatus = ChannelPricingStatusNeedsReview
 		row.UpdatedAt = time.Now().Unix()
-		row.PricingVersion = channelPricingVersion(*row)
+		markUnversionedChannelPricingChange(row)
 		if err := DB.Model(row).Updates(map[string]any{
-			"internal_pricing": "",
-			"pricing_owner":    "",
-			"pricing_status":   row.PricingStatus,
-			"pricing_version":  row.PricingVersion,
-			"updated_at":       row.UpdatedAt,
+			"internal_pricing":     "",
+			"pricing_owner":        "",
+			"pricing_status":       row.PricingStatus,
+			"pricing_version":      row.PricingVersion,
+			"release_id":           "",
+			"source_run_id":        "",
+			"fx_version":           "",
+			"billing_rule_version": "",
+			"updated_at":           row.UpdatedAt,
 		}).Error; err != nil {
 			return cleared, err
 		}
@@ -2804,13 +2865,17 @@ func ClearAutoDerivedInternalExcept(channelId int, provider string, keepModels [
 		row.PricingOwner = ""
 		row.PricingStatus = ChannelPricingStatusOfficialOnly
 		row.UpdatedAt = time.Now().Unix()
-		row.PricingVersion = channelPricingVersion(*row)
+		markUnversionedChannelPricingChange(row)
 		if err := DB.Model(row).Updates(map[string]any{
-			"internal_pricing": "",
-			"pricing_owner":    "",
-			"pricing_status":   row.PricingStatus,
-			"pricing_version":  row.PricingVersion,
-			"updated_at":       row.UpdatedAt,
+			"internal_pricing":     "",
+			"pricing_owner":        "",
+			"pricing_status":       row.PricingStatus,
+			"pricing_version":      row.PricingVersion,
+			"release_id":           "",
+			"source_run_id":        "",
+			"fx_version":           "",
+			"billing_rule_version": "",
+			"updated_at":           row.UpdatedAt,
 		}).Error; err != nil {
 			return cleared, err
 		}
@@ -2978,6 +3043,10 @@ func loadChannelPricingFor(identity ChannelPricingIdentity) (*ChannelBillingPric
 		} else {
 			pricing.Version = row.PricingVersion
 			pricing.Source = row.PricingSource
+			pricing.ReleaseID = row.ReleaseID
+			pricing.SourceRunID = row.SourceRunID
+			pricing.FXVersion = row.FXVersion
+			pricing.BillingRuleVersion = row.BillingRuleVersion
 			pricing.PurchaseUSD = channelPurchasePrimaryUSD(row.NormalizedPricing)
 			if cost := ParseChannelPurchaseCost(row.PurchasePricing); cost != nil {
 				if primary := PurchaseCostPrimaryUSD(row.PurchasePricing); primary != nil {
@@ -3414,7 +3483,7 @@ func UpdateChannelOfficialPricingView(channelId int, modelName string, view Chan
 	}
 	row.NormalizedPricing = string(normalized)
 	row.UpdatedAt = now
-	row.PricingVersion = channelPricingVersion(*row)
+	markUnversionedChannelPricingChange(row)
 	if err := DB.Save(row).Error; err != nil {
 		return err
 	}

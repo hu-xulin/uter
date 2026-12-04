@@ -91,6 +91,11 @@ var priceWritePathInventory = []priceWritePath{
 		guards:  nil,
 		comment: "仅移除审核原因，不改写价格金额或价格身份",
 	},
+	{
+		file: "purchase_cost_audit.go", fn: "ConfirmManualPurchaseCostWithAudit",
+		guards:  []string{"ErrPurchaseCostPermissionDenied", "ErrPurchaseCostEvidenceRequired"},
+		comment: "人工确认采购成本必须同时过权限与证据门禁；改价后清空发布绑定",
+	},
 }
 
 // extractGoFunctionBody 返回以 "func <name>(" 开头的函数体（到下一个顶层 func）。

@@ -85,6 +85,13 @@ type BillingPriceSnapshot struct {
 	DeploymentId    string `gorm:"size:128"`
 	PricingVersion  string `gorm:"size:64"`
 	PurchaseVersion string `gorm:"size:64"`
+	// ReleaseID / SourceRunID / FXVersion / BillingRuleVersion 冻结本次
+	// 结算价格所属的版本化发布账本。空值表示历史或未记录，绝不回退到
+	// 查询时的当前 release —— 那会把逐行价格与另一个版本错配。
+	ReleaseID          string `gorm:"size:64;index"`
+	SourceRunID        string `gorm:"size:64;index"`
+	FXVersion          string `gorm:"size:64"`
+	BillingRuleVersion string `gorm:"type:text"`
 
 	BillingMode           string `gorm:"size:32"`
 	BillingExpression     string `gorm:"type:text"`
@@ -365,4 +372,31 @@ func GetBillingPriceSnapshotByRequest(requestId, modelName string) (*BillingPric
 		return nil, err
 	}
 	return &snapshot, nil
+}
+
+// ListBillingPriceSnapshotsByRelease 反查某一版本化发布产生的所有账单凭证。
+// 空 releaseID 是历史凭证语义，不能用空串误查成「所有未记录凭证」。
+func ListBillingPriceSnapshotsByRelease(releaseID string) ([]BillingPriceSnapshot, error) {
+	releaseID = strings.TrimSpace(releaseID)
+	if releaseID == "" {
+		return nil, errors.New("release id is required")
+	}
+	var rows []BillingPriceSnapshot
+	if err := DB.Where("release_id = ?", releaseID).Order("id asc").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// ListChannelModelPricingByRelease 反查某一版本化发布写入的所有价格行。
+func ListChannelModelPricingByRelease(releaseID string) ([]ChannelModelPricing, error) {
+	releaseID = strings.TrimSpace(releaseID)
+	if releaseID == "" {
+		return nil, errors.New("release id is required")
+	}
+	var rows []ChannelModelPricing
+	if err := DB.Where("release_id = ?", releaseID).Order("model_name, id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
 }

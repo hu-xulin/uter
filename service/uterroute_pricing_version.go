@@ -599,6 +599,14 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		extraOptionKeys = append(extraOptionKeys, key)
 	}
 	sort.Strings(extraOptionKeys)
+	// 发布上下文必须与发布账本使用同一份规则版本编码。先在这里编码，
+	// 失败时事务尚未开启，不会留下半成品状态。
+	billingRuleVersionRaw, err := common.Marshal(sortedVersionEntries(fingerprintInput.RuleVersions))
+	if err != nil {
+		markPricingVersionFailed(candidate, err)
+		return err
+	}
+	billingRuleVersion := string(billingRuleVersionRaw)
 	// An identity CAS hook (Uter.api) runs inside the same transaction, before
 	// any price row is written. Its option values stay local until commit, so a
 	// rejected CAS rolls back both the identity and the prices together.
@@ -627,9 +635,6 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 			}
 			committedIdentityOptions = options
 		}
-		if _, err := model.UpsertChannelOfficialPricingInTx(tx, candidate.Records); err != nil {
-			return err
-		}
 		// P0-2：发布账本与价格行、ACTIVE 版本同事务提交。numeric CAS 以当前
 		// ACTIVE 发布号为基准；若其间出现人工改价产生的新发布，整笔回滚，
 		// 旧版本继续生效，绝不出现"价格已换、发布号未换"的半套状态。
@@ -646,6 +651,19 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 			return err
 		}
 		if err := model.ActivatePricingRelease(tx, publishedRelease.ReleaseID, candidate.ChannelID, activeReleaseVersion); err != nil {
+			return err
+		}
+		// 发布账本先于价格行生成，本行价格才能冻结它真正所属的发布身份。
+		// 复制记录而非改写 candidate：candidate.Records 仍是发布快照与
+		// PricingDataHash 的输入，携带 release ID 会形成自引用哈希。
+		releaseRecords := append([]model.ChannelOfficialPricingRecord(nil), candidate.Records...)
+		for i := range releaseRecords {
+			releaseRecords[i].ReleaseID = publishedRelease.ReleaseID
+			releaseRecords[i].SourceRunID = strings.TrimSpace(candidate.TaskID)
+			releaseRecords[i].FXVersion = publishedRelease.FXVersion
+			releaseRecords[i].BillingRuleVersion = billingRuleVersion
+		}
+		if _, err := model.UpsertChannelOfficialPricingInTx(tx, releaseRecords); err != nil {
 			return err
 		}
 		if err := model.UpdateOptionInTx(tx, pricingVersionStateKey(candidate.ChannelID), string(stateRaw)); err != nil {

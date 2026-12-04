@@ -233,6 +233,10 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 		info.ChannelPricingCurrency = channelPricing.Currency
 		info.ChannelPricingFXRate = channelPricing.FXRate
 		info.ChannelPricingVersion = channelPricing.Version
+		info.ChannelPricingReleaseID = channelPricing.ReleaseID
+		info.ChannelPricingSourceRunID = channelPricing.SourceRunID
+		info.ChannelPricingFXVersion = channelPricing.FXVersion
+		info.ChannelPricingBillingRuleVersion = channelPricing.BillingRuleVersion
 		if encoded, err := common.Marshal(channelPricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}
@@ -458,6 +462,10 @@ func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hostt
 		info.ChannelPricingCurrency = channelPricing.Currency
 		info.ChannelPricingFXRate = channelPricing.FXRate
 		info.ChannelPricingVersion = channelPricing.Version
+		info.ChannelPricingReleaseID = channelPricing.ReleaseID
+		info.ChannelPricingSourceRunID = channelPricing.SourceRunID
+		info.ChannelPricingFXVersion = channelPricing.FXVersion
+		info.ChannelPricingBillingRuleVersion = channelPricing.BillingRuleVersion
 		if encoded, err := common.Marshal(channelPricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}

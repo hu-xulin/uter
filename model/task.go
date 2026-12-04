@@ -232,6 +232,11 @@ type TaskBillingContext struct {
 	// Channel pricing snapshot frozen at submit time.
 	ChannelPricingApplied bool   `json:"channel_pricing_applied,omitempty"`
 	ChannelPricingVersion string `json:"channel_pricing_version,omitempty"`
+	// 版本化发布账本身份同样属于提交时冻结契约，轮询与结算不得重新解析。
+	ChannelPricingReleaseID          string `json:"channel_pricing_release_id,omitempty"`
+	ChannelPricingSourceRunID        string `json:"channel_pricing_source_run_id,omitempty"`
+	ChannelPricingFXVersion          string `json:"channel_pricing_fx_version,omitempty"`
+	ChannelPricingBillingRuleVersion string `json:"channel_pricing_billing_rule_version,omitempty"`
 }
 
 // ResultRetrievable reports whether retrieval surfaces (native query routes,

@@ -184,4 +184,59 @@ API 请求
 
 ## E. 最终状态
 
-**PARTIALLY_VERIFIED**。T09/T12/T17 与 T01–T08 未闭合；UAP overall_status 仍 IMPLEMENTED_NOT_VERIFIED；QE 场景执行 608 项中 33 项 FAIL 如实记录为 NOT_VERIFIED（不伪装 PASS）。本轮所有改动未提交。
+**PARTIALLY_VERIFIED（截至 03:15）**。T09/T12/T17 与 T01–T08 未闭合；UAP overall_status 仍 IMPLEMENTED_NOT_VERIFIED；QE 场景执行 608 项中 33 项 FAIL 如实记录为 NOT_VERIFIED（不伪装 PASS）。本轮所有改动未提交。后续 T09/T12 已完成，见下方续作；T17 与 T01–T08 的结论不变。
+
+---
+
+# T09/T12 完整贯通续作（2026-12-05 03:20–04:05）
+
+用户在问答中明确选择「授权完整贯通」。本轮按同一根因一次性修完，不做快照层捷径。
+
+## A. 实现闭环
+
+1. **发布事务重排**：`service/uterroute_pricing_version.go` 在 `ActivatePricingVersion` 的同一事务内先生成 `PricingRelease`，再把 `ReleaseID / SourceRunID / FXVersion / BillingRuleVersion` 写入逐行价格记录；发布账本快照仍使用原始 `candidate.Records`，避免 release ID 自引用哈希。
+2. **真实 run_id**：`SourceRunID` 取候选的真实 `TaskID`（自动同步 run_id）；发布账本默认占位 `pricing-version` 不冒充真实 run。
+3. **全链路冻结**：价格行 → `ChannelBillingPricing` → `RelayInfo` → 同步请求/任务提交快照 → `BillingPriceSnapshot`；异步任务重试从快照原样回灌，不按当前 release 猜测。
+4. **反查能力**：新增 `ListChannelModelPricingByRelease` / `ListBillingPriceSnapshotsByRelease`，空 releaseID 直接 fail-closed。
+5. **源头清绑定**：新增 `markUnversionedChannelPricingChange`，所有非发布改价统一清空四个上下文字段并重算逐行版本；发布 upsert 用 `applyChannelPricingReleaseContext` 写入或清空。
+6. **迁移**：`ChannelModelPricing` 与 `BillingPriceSnapshot` 均新增四列（release/source_run 带索引），AutoMigrate 纯增量；历史行保持空值，语义为「未记录」。
+
+## B. 同类实例清单（逐项状态）
+
+| 写路径 | 状态 | 根因/处理 |
+|---|---|---|
+| `UpsertChannelOfficialPricingInTx` 新建分支 | 已修 | 从 record 写入发布上下文，空则清空 |
+| `UpsertChannelOfficialPricingInTx` 更新分支 | 已修 | 同上，避免旧 release 残留 |
+| `SetChannelPurchaseCostFor` | 已修 | 成本内容变化，清空绑定 |
+| `ClearChannelPurchaseCostFor` | 已修 | 移除成本证据，清空绑定 |
+| `ClearAutoDerivedChannelPricing` | 已修 | 自动价清理，清空绑定 |
+| `MarkChannelPricingNeedsReviewForModels` | 已修 | 审核状态改写价格内容，清空绑定 |
+| `ClearChannelPricingReviewForReason` | 已修 | 审核原因移除，清空绑定 |
+| `SetChannelInternalPricingFor` | 已修 | 人工改价，清空绑定 |
+| `SetChannelInternalPricingWithAudit` | 已修 | 带审计人工改价，清空绑定 |
+| `SetChannelInternalPricingIfVersionFor` | 已修 | CAS 人工改价，清空绑定 |
+| `ClearAutoDerivedInternalForModels` | 已修 | 按模型清理，清空绑定 |
+| `EnforcePricingReviewGate` | 已修 | 审核门禁清理，清空绑定 |
+| `ClearAutoDerivedInternalExcept` | 已修 | 目录外清理，清空绑定 |
+| `UpdateChannelOfficialPricingView`（历史 legacy 新建） | 无需处理 | 新行四字段天然为空，语义正确 |
+| `ConfirmManualPurchaseCostWithAudit` | 已修 | 额外修掉「用旧成本算 PricingVersion」的真实缺陷，并清空绑定 |
+
+所有 12 个非发布重算点由静态守卫 `TestNonVersionedPricingWritesClearReleaseContextAtSource` 锁定；价格写路径清单测试已登记新增审计入口。
+
+## C. 测试证据
+
+- 新增 `model/channel_pricing_release_context_test.go`：迁移增量性、历史空值、反查、人工改价清绑定、源头静态守卫。
+- 新增 `service/pricing_release_context_test.go`：发布同事务绑定、发布上下文不进哈希、快照不可覆盖、任务重试回灌。
+- `go test ./model ./service ./relay/helper ./controller -count=1`：4 包全绿，exit 0。
+- `go test ./relay/... -count=1`：全部 relay 子包全绿，exit 0。
+- `GOWORK=off go test ./model/ ./service/ ./controller/ ./relay/ ./router/ ./middleware/ -count=1`：主模块六包全绿，exit 0（model 25.9s / service 67.4s / controller 170.1s / relay 10.2s / router 14.7s / middleware 19.3s）。
+- `GOWORK=off go -C relaykit test ./... -count=1`：独立模块全绿，exit 0。
+- `go build ./model/... ./service/... ./relay/... ./controller/...`：exit 0。
+
+## D. 状态更新
+
+- T09：已完成。
+- T12：已完成。
+- T17：此前已完成分批提交；本轮改动按显式路径另行提交，继续排除并发会话前端文件与提交钩子扫描报告。
+- T01–T08、T19：维持原结论（外部授权/隔离环境/生产写窗口）。
+- 整体仍为 **PARTIALLY_VERIFIED**：真实上游实际扣费证据与受控生产写窗口尚未取得，不得升级为 VERIFIED。
