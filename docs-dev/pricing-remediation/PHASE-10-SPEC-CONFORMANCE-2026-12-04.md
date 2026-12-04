@@ -246,3 +246,5 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
 本轮按 Phase 0–7 完成最后一轮差距整改：真实缺陷（两条直写路径未接版本账本、回滚不写回价格、倍率 fail-open、理论成本自我验证、六态未落库）均已修复并有生产调用链与回归锁；经核实为误报或既有正确设计的指控（主 token 倍率、`uter_sale_multiplier`、官方价冒充、前端比较切换）未做破坏性改动。所有可自动验证的门禁真实通过。
 
 **整体状态：PARTIALLY_VERIFIED，不得宣布 FULLY_VERIFIED。** 未闭合项均为外部条件（真实账单/账户授权、隔离 E2E 环境），已明确 BLOCKED 与解除条件，不以测试夹具或自我验证冒充真实数据。
+
+交付记录：基线提交 `c1b82bbf53a8243af560084e31236bba7bbee299`，本轮最终提交 `3e0746893`（`fix(pricing): converge final gap remediation with production release ledger`），已推送 `origin/main`，`HEAD == origin/main`。提交时工作区干净，仅含上表 17 个预期文件，无 VERSION 或钩子报告漂移。
