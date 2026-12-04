@@ -1608,11 +1608,6 @@ func storePresetRatioRefresh(presetID int, data map[string]map[string]float64, f
 	}
 }
 
-	presetRefreshMu.Lock()
-	delete(presetRefreshing, presetID)
-	close(done)
-	presetRefreshMu.Unlock()
-}
 
 // WarmPresetRatios proactively refreshes both built-in pricing presets in the
 // background so the first /api/pricing request after a process start does not
