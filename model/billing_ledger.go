@@ -98,10 +98,16 @@ type BillingFinancialLedger struct {
 	OriginalAmount Money  `gorm:"type:decimal(20,8)"`
 	Currency       string `gorm:"size:16"`
 	FXRate         float64
-	Status         string `gorm:"size:32"`
-	Source         string `gorm:"size:128"`
-	Reference      string `gorm:"size:128"`
-	CreatedAt      int64  `gorm:"index"`
+	// FXRateDecimal is the exact rate snapshot for this ledger entry. Money
+	// fields are already decimal; the rate was the remaining float64 link.
+	FXRateDecimal string `gorm:"size:80"`
+	FXSource      string `gorm:"size:128"`
+	FXVersion     string `gorm:"size:64"`
+	FXEffectiveAt int64
+	Status        string `gorm:"size:32"`
+	Source        string `gorm:"size:128"`
+	Reference     string `gorm:"size:128"`
+	CreatedAt     int64  `gorm:"index"`
 }
 
 func (BillingFinancialLedger) TableName() string { return "billing_financial_ledgers" }

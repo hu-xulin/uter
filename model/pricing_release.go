@@ -54,8 +54,11 @@ type PricingRelease struct {
 	// SUCCESS. FAILED release rows are retained for audit, never deleted.
 	FailureReason  string `gorm:"type:text"`
 	RolledBackFrom string `gorm:"size:64"`
-	CreatedAt      int64
-	PublishedAt    int64
+	// CacheStatus 独立于价格验证状态：PUBLISHED / INVALIDATED /
+	// INVALIDATION_PENDING。禁止把它并入 VERIFIED 等价格验证枚举。
+	CacheStatus string `gorm:"size:32"`
+	CreatedAt   int64
+	PublishedAt int64
 }
 
 func (PricingRelease) TableName() string { return "pricing_release" }
@@ -208,6 +211,18 @@ func ListPricingReleases(channelID int, limit int) ([]PricingRelease, error) {
 	var releases []PricingRelease
 	err := DB.Where("channel_id = ?", channelID).
 		Order("version desc, id desc").Limit(limit).Find(&releases).Error
+	return releases, err
+}
+
+// ListActivePricingReleases 返回所有渠道当前 ACTIVE 发布记录，
+// 供定价页面构建真实版本元数据；禁止前端自行推算版本。
+func ListActivePricingReleases() ([]PricingRelease, error) {
+	if DB == nil {
+		return nil, errors.New("database is not initialized")
+	}
+	var releases []PricingRelease
+	err := DB.Where("status = ?", PricingReleaseStatusActive).
+		Order("published_at desc, version desc").Find(&releases).Error
 	return releases, err
 }
 

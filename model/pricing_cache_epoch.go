@@ -19,10 +19,13 @@ For commercial licensing, please contact support@uter.ai
 package model
 
 import (
+	"errors"
 	"sync/atomic"
 	"time"
 
 	"gorm.io/gorm"
+
+	"github.com/uter-ai/uter/common"
 )
 
 // PricingCacheEpochRow 是跨实例共享的定价版本号（单行）。
@@ -55,22 +58,46 @@ var (
 	sharedEpochReadAt atomic.Int64
 )
 
-// BumpPersistedPricingCacheEpoch 在 DB 中原子递增共享版本。
-// 写入失败只影响跨实例通知，本地 atomic 仍已递增，本实例行为不变。
-func BumpPersistedPricingCacheEpoch() {
+// BumpPersistedPricingCacheEpochWithError 在 DB 中原子递增共享版本并返回错误。
+// 单维失效也必须调用它，否则其它实例在单维变化后不会重新计算派生缓存。
+// 调用方必须感知错误：写失败意味着跨实例通知未发出，不能报告完整成功。
+func BumpPersistedPricingCacheEpochWithError() error {
 	if DB == nil {
-		return
+		return errors.New("database is not initialized")
 	}
-	err := DB.Model(&PricingCacheEpochRow{}).
+	result := DB.Model(&PricingCacheEpochRow{}).
 		Where("key = ?", pricingCacheEpochKey).
-		UpdateColumn("value", gorm.Expr("value + 1")).Error
-	if err != nil {
-		return
+		UpdateColumn("value", gorm.Expr("value + 1"))
+	if result.Error != nil {
+		return result.Error
 	}
-	// 首行不存在时插入基线；竞态下唯一键冲突可忽略，另一个实例已写入。
-	if err := DB.Where("key = ?", pricingCacheEpochKey).
-		FirstOrCreate(&PricingCacheEpochRow{Key: pricingCacheEpochKey, Value: 1}).Error; err != nil {
-		return
+	if result.RowsAffected == 0 {
+		// 首行不存在：用显式 Create 判断是否是本实例创建。并发下另一实例
+		// 可能已先插入，唯一键冲突时 Create 失败，必须回源做真正的原子递增；
+		// 若失败来自表不可用等其它原因，回源同样会失败并如实返回，
+		// 绝不把冲突或错误误报成版本已成功递增。
+		row := PricingCacheEpochRow{Key: pricingCacheEpochKey, Value: 1}
+		if createErr := DB.Create(&row).Error; createErr == nil {
+			return nil // 本实例创建基线行，Value=1 即一次有效递增
+		}
+		retry := DB.Model(&PricingCacheEpochRow{}).
+			Where("key = ?", pricingCacheEpochKey).
+			UpdateColumn("value", gorm.Expr("value + 1"))
+		if retry.Error != nil {
+			return retry.Error
+		}
+		if retry.RowsAffected == 0 {
+			return errors.New("shared pricing cache epoch row is missing after concurrent insert")
+		}
+	}
+	return nil
+}
+
+// BumpPersistedPricingCacheEpoch 是兼容包装：旧调用方保持无返回值签名，
+// 但持久化失败必须记录可观测日志，不再静默吞掉。
+func BumpPersistedPricingCacheEpoch() {
+	if err := BumpPersistedPricingCacheEpochWithError(); err != nil {
+		common.SysError(common.LogText("failed to bump shared pricing cache epoch: %s", err.Error()))
 	}
 }
 
@@ -89,7 +116,18 @@ func SyncSharedPricingCacheEpoch() {
 	}
 	var row PricingCacheEpochRow
 	if err := DB.Where("key = ?", pricingCacheEpochKey).First(&row).Error; err != nil {
+		// 首次建表前没有共享行是正常状态；其余读取失败必须可观测，
+		// 调用方不得据此声称跨实例一致。
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			common.SysError(common.LogText("failed to read shared pricing cache epoch: %s", err.Error()))
+		}
 		return
 	}
-	sharedEpochValue.Store(row.Value)
+	// 单调性：DB 版本只允许向前同步，本地更高时不得回退。
+	for {
+		current := sharedEpochValue.Load()
+		if row.Value <= current || sharedEpochValue.CompareAndSwap(current, row.Value) {
+			break
+		}
+	}
 }

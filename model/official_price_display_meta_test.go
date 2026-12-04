@@ -31,6 +31,11 @@ import (
 // 视图不得各写一套。前端只消费这些字段，不得自行推导。
 func TestOfficialPriceDisplayMetaReachesCard(t *testing.T) {
 	price := MoneyFromFloat(3)
+	inputEvidence := OfficialPriceEvidence{
+		Dimension:     DimensionInput,
+		EffectiveFrom: 900,
+		SourceURL:     "https://vendor.example/pricing/input",
+	}
 	view := ChannelOfficialPricing{
 		Source:             "official",
 		SourceURL:          "https://vendor.example/pricing",
@@ -38,12 +43,7 @@ func TestOfficialPriceDisplayMetaReachesCard(t *testing.T) {
 		VerificationStatus: string(PriceVerificationStale),
 		FreshnessState:     string(PriceFreshnessLastKnownGood),
 		Tiers:              []ChannelPricingTier{{InputPerMillionUSD: &price}},
-		Evidence: map[OfficialPriceDimension]OfficialPriceEvidence{
-			DimensionInput: {
-				EffectiveFrom: 900,
-				SourceURL:     "https://vendor.example/pricing/input",
-			},
-		},
+		Evidence:           map[string]OfficialPriceEvidence{OfficialEvidenceKeyFromEvidence(inputEvidence): inputEvidence},
 	}
 	raw, err := json.Marshal(&view)
 	require.NoError(t, err)

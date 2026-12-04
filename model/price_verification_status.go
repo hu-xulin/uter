@@ -56,3 +56,28 @@ func ParsePriceVerificationStatus(raw string) PriceVerificationStatus {
 		return PriceVerificationUnverifiedValue
 	}
 }
+
+// OfficialPriceCurrentVerified 是官方价当前有效资格的统一门禁。
+//
+// 三项条件必须同时成立：
+// 1. 上游来源身份和模型身份已经通过既有权威来源检查；
+// 2. 验证状态为 VERIFIED；
+// 3. 新鲜度状态为 CURRENT_VERIFIED。
+//
+// LAST_KNOWN_GOOD 是历史可信价格，不是当前官方价。
+// 空值、未知值和旧数据缺失状态一律 fail-closed。
+func OfficialPriceCurrentVerified(
+	officialVerified bool,
+	verificationStatus string,
+	freshnessState string,
+) bool {
+	if !officialVerified {
+		return false
+	}
+
+	status := ParsePriceVerificationStatus(verificationStatus)
+	freshness := ParsePriceFreshnessState(freshnessState)
+
+	return status == PriceVerificationVerified &&
+		freshness == PriceFreshnessCurrentVerified
+}

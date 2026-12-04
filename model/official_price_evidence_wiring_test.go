@@ -66,6 +66,48 @@ func readOfficialEvidenceView(t *testing.T, modelName string) ChannelOfficialPri
 	return view
 }
 
+// 官方价证据必须保留原始响应与标准化值，且来源标识不得由近似字段伪造。
+// 这里按项目真实 Money 精度处理构造 fixture：不假设任何汇率换算，
+// 只用超过 6 位小数的金额验证 RawValue 与 NormalizedUSD 不被互相覆盖。
+func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
+	const raw = `{"currency":"CNY","unit":"per_1m_token","source":"official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":2.5}]}`
+	const rawAmount = "0.3500001"
+	const normalizedAmount = "0.35"
+	normalized := fmt.Sprintf(`{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token","source":"vendor-official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":%s}]}`, rawAmount)
+
+	record := ChannelOfficialPricingRecord{
+		ChannelId:         100,
+		Provider:          "official",
+		ModelProvider:     "deepseek",
+		ModelName:         "deepseek-test",
+		Currency:          "CNY",
+		Source:            "vendor-official",
+		SourceURL:         "https://vendor.example/pricing",
+		FetchedAt:         1730000000,
+		OfficialPricing:   raw,
+		NormalizedPricing: normalized,
+	}
+
+	applyOfficialPriceEvidence(&record, nil)
+
+	var view ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
+	evidence, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
+	require.True(t, ok)
+
+	require.Equal(t, raw, record.OfficialPricing, "原始响应不得被标准化结果覆盖")
+	require.Equal(t, "vendor-official", evidence.SourceType)
+	require.Equal(t, "https://vendor.example/pricing", evidence.SourceURL)
+	require.Equal(t, "CNY", evidence.RawCurrency)
+	require.Equal(t, rawAmount, evidence.RawValue)
+	require.Equal(t, normalizedAmount, evidence.NormalizedUSD)
+	require.NotEqual(t, evidence.RawValue, evidence.NormalizedUSD)
+	require.Equal(t, ComputeRawHash(raw), evidence.RawHash)
+	require.Equal(t, evidence.RawHash, evidence.SourceVersion, "内容版本来自原始响应哈希")
+	require.Empty(t, evidence.SourceRecordID, "无上游真实记录 ID 时不得伪造")
+	require.Zero(t, evidence.EffectiveUntil, "来源未声明失效期时不得伪造")
+}
+
 // 官方价同步入口必须把逐维证据随 NormalizedPricing 落库，不能只留一个模型级
 // verified 标记。
 func TestOfficialSyncPersistsPerDimensionEvidence(t *testing.T) {
@@ -78,7 +120,7 @@ func TestOfficialSyncPersistsPerDimensionEvidence(t *testing.T) {
 	view := readOfficialEvidenceView(t, "qwen-evidence")
 	require.NotEmpty(t, view.Evidence)
 	for _, dimension := range []OfficialPriceDimension{DimensionInput, DimensionOutput} {
-		evidence, ok := view.Evidence[dimension]
+		evidence, ok := lookupEvidenceForDimension(view.Evidence, dimension)
 		require.True(t, ok, "dimension %s must be persisted", dimension)
 		assert.True(t, evidence.IsPublishable(), "evidence %s must be publishable", dimension)
 		assert.Equal(t, PriceVerificationVerified, evidence.Status)
@@ -102,7 +144,7 @@ func TestOfficialSyncCrossSourceConflictNeedsReview(t *testing.T) {
 	require.NoError(t, err)
 
 	view := readOfficialEvidenceView(t, "qwen-conflict")
-	input, ok := view.Evidence[DimensionInput]
+	input, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
 	require.True(t, ok)
 	assert.Equal(t, PriceVerificationNeedsReview, input.Status)
 	assert.Contains(t, input.RawEvidenceRef, "consistency=DIFFERENCE")
@@ -127,45 +169,355 @@ func TestOfficialSyncMarksExpiredEvidenceStale(t *testing.T) {
 	require.NoError(t, err)
 
 	view := readOfficialEvidenceView(t, "qwen-expired")
-	input, ok := view.Evidence[DimensionInput]
+	input, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
 	require.True(t, ok)
 	assert.Equal(t, PriceVerificationStale, input.Status)
 	assert.False(t, input.IsPublishable(), "STALE 不得作为已验证官方价发布")
 	assert.Equal(t, string(PriceVerificationStale), view.VerificationStatus)
 }
 
-// VERIFIED 必须在证据完整且在有效期内才授予；缺口 fail-closed，旧快照 STALE。
+// 来源明示的失效时间必须进入完整同步链路：JSON 解析 → 逐维证据 →
+// 状态判定 → 模型级状态 → 持久化。不能只改局部判定函数，却让落库数据继续 VERIFIED。
+func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceStale(t *testing.T) {
+	setupOfficialEvidenceDB(t)
+
+	now := time.Now().Unix()
+	effectiveUntil := now - 1
+
+	normalized := fmt.Sprintf(
+		`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"effective_until":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"output_per_million_usd":5}]}`,
+		now,
+		effectiveUntil,
+	)
+
+	record := ChannelOfficialPricingRecord{
+		ChannelId:         911,
+		Provider:          "test-provider",
+		ModelProvider:     "qwen",
+		ModelName:         "qwen-effective-until-expired",
+		Currency:          "USD",
+		OfficialPricing:   `{"input":1.25,"output":5}`,
+		NormalizedPricing: normalized,
+		Source:            "official",
+		FetchedAt:         now,
+		SourceURL:         "https://example.com/pricing",
+	}
+
+	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
+	require.NoError(t, err)
+
+	view := readOfficialEvidenceView(t, "qwen-effective-until-expired")
+
+	input, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
+	require.True(t, ok)
+
+	assert.Equal(t, effectiveUntil, input.EffectiveUntil)
+	assert.Equal(t, PriceVerificationStale, input.Status)
+	assert.False(t, input.IsPublishable())
+
+	assert.Equal(
+		t,
+		string(PriceVerificationStale),
+		view.VerificationStatus,
+	)
+
+	assert.Equal(
+		t,
+		string(PriceFreshnessStale),
+		view.FreshnessState,
+	)
+
+	output, ok := lookupEvidenceForDimension(view.Evidence, DimensionOutput)
+	require.True(t, ok)
+
+	assert.Equal(t, PriceVerificationStale, output.Status)
+	assert.False(t, output.IsPublishable())
+}
+
+// 来源失效时间到达后，历史已验证版本只能保留为 LAST_KNOWN_GOOD 兜底，
+// 不得借历史状态冒充 CURRENT_VERIFIED；逐维证据仍必须是 STALE。
+func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceLastKnownGood(t *testing.T) {
+	setupOfficialEvidenceDB(t)
+
+	now := time.Now().Unix()
+	fetchedAt := now - 120
+	buildRecord := func(effectiveUntil int64) ChannelOfficialPricingRecord {
+		return ChannelOfficialPricingRecord{
+			ChannelId:       911,
+			Provider:        "test-provider",
+			ModelProvider:   "qwen",
+			ModelName:       "qwen-effective-until-lkg",
+			Currency:        "USD",
+			OfficialPricing: `{"input":1.25,"output":5}`,
+			NormalizedPricing: fmt.Sprintf(
+				`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"effective_until":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"output_per_million_usd":5}]}`,
+				fetchedAt, effectiveUntil),
+			Source:    "official",
+			FetchedAt: fetchedAt,
+		}
+	}
+
+	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{buildRecord(now + 3600)})
+	require.NoError(t, err)
+	fresh := readOfficialEvidenceView(t, "qwen-effective-until-lkg")
+	require.Equal(t, string(PriceVerificationVerified), fresh.VerificationStatus)
+	require.Equal(t, string(PriceFreshnessCurrentVerified), fresh.FreshnessState)
+
+	_, err = UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{buildRecord(now - 1)})
+	require.NoError(t, err)
+
+	stale := readOfficialEvidenceView(t, "qwen-effective-until-lkg")
+	assert.Equal(t, string(PriceVerificationStale), stale.VerificationStatus)
+	assert.Equal(t, string(PriceFreshnessLastKnownGood), stale.FreshnessState,
+		"来源失效时间到达后，历史可信版本只能作为 LAST_KNOWN_GOOD 兜底")
+	assert.NotEqual(t, string(PriceFreshnessCurrentVerified), stale.FreshnessState,
+		"来源失效时间到达后不得继续冒充 CURRENT_VERIFIED")
+	for _, dimension := range []OfficialPriceDimension{DimensionInput, DimensionOutput} {
+		item, ok := lookupEvidenceForDimension(stale.Evidence, dimension)
+		require.True(t, ok)
+		assert.Equal(t, PriceVerificationStale, item.Status)
+		assert.False(t, item.IsPublishable())
+	}
+}
+
+// VERIFIED 必须在证据完整、时间合法且未过期时才授予；来源有效期与系统 TTL
+// 是两个独立门禁，缺口 fail-closed，旧快照 STALE。
 func TestOfficialEvidenceStatusMatrix(t *testing.T) {
 	now := time.Now().Unix()
 	cases := []struct {
-		name       string
-		eligible   bool
-		fetchedAt  int64
-		modelKey   string
-		source     string
-		currency   string
-		unit       string
-		rawHash    string
-		normalized string
-		want       PriceVerificationStatus
+		name           string
+		eligible       bool
+		fetchedAt      int64
+		effectiveUntil int64
+		modelKey       string
+		source         string
+		currency       string
+		unit           string
+		rawHash        string
+		normalized     string
+		want           PriceVerificationStatus
 	}{
-		{"完整新鲜证据", true, now, "qwen/qwen-plus", "official", "USD", "per_1m_token", "abc123", "1.25", PriceVerificationVerified},
-		{"来源不合格", false, now, "qwen/qwen-plus", "official", "USD", "per_1m_token", "abc123", "1.25", PriceVerificationUnverifiedValue},
-		{"无抓取时间", true, 0, "qwen/qwen-plus", "official", "USD", "per_1m_token", "abc123", "1.25", PriceVerificationUnverifiedValue},
-		{"无模型身份", true, now, "", "official", "USD", "per_1m_token", "abc123", "1.25", PriceVerificationUnverifiedValue},
-		{"无来源", true, now, "qwen/qwen-plus", "", "USD", "per_1m_token", "abc123", "1.25", PriceVerificationUnverifiedValue},
-		{"无币种", true, now, "qwen/qwen-plus", "official", "", "per_1m_token", "abc123", "1.25", PriceVerificationUnverifiedValue},
-		{"无单位", true, now, "qwen/qwen-plus", "official", "USD", "", "abc123", "1.25", PriceVerificationUnverifiedValue},
-		{"无原文哈希", true, now, "qwen/qwen-plus", "official", "USD", "per_1m_token", "", "1.25", PriceVerificationUnverifiedValue},
-		{"无标准化价", true, now, "qwen/qwen-plus", "official", "USD", "per_1m_token", "abc123", "", PriceVerificationUnverifiedValue},
-		{"未来时间", true, now + int64(officialEvidenceClockSkew/time.Second) + 60, "qwen/qwen-plus", "official", "USD", "per_1m_token", "abc123", "1.25", PriceVerificationUnverifiedValue},
-		{"超过TTL", true, now - int64(officialEvidenceFreshnessTTL/time.Second) - 60, "qwen/qwen-plus", "official", "USD", "per_1m_token", "abc123", "1.25", PriceVerificationStale},
+		{
+			name:           "完整新鲜证据且无来源失效时间",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: 0,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationVerified,
+		},
+		{
+			name:           "完整新鲜证据且来源尚未失效",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: now + 3600,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationVerified,
+		},
+		{
+			name:           "来源失效时间已经过去",
+			eligible:       true,
+			fetchedAt:      now - 60,
+			effectiveUntil: now - 1,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationStale,
+		},
+		{
+			name:           "来源失效时间恰好等于当前秒",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: now,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationStale,
+		},
+		{
+			name:           "来源失效时间早于抓取时间",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: now - 60,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationStale,
+		},
+		{
+			name:           "来源失效时间为负数",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: -1,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "来源不合格",
+			eligible:       false,
+			fetchedAt:      now,
+			effectiveUntil: now + 3600,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "无抓取时间",
+			eligible:       true,
+			fetchedAt:      0,
+			effectiveUntil: now + 3600,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "无模型身份",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: now + 3600,
+			modelKey:       "",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "无来源",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: now + 3600,
+			modelKey:       "qwen/qwen-plus",
+			source:         "",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "无币种",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: now + 3600,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "无单位",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: now + 3600,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "无原文哈希",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: now + 3600,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "无标准化价",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveUntil: now + 3600,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "未来时间超过时钟容差",
+			eligible:       true,
+			fetchedAt:      now + int64(officialEvidenceClockSkew/time.Second) + 60,
+			effectiveUntil: 0,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
+		},
+		{
+			name:           "超过24小时TTL",
+			eligible:       true,
+			fetchedAt:      now - int64(officialEvidenceFreshnessTTL/time.Second) - 60,
+			effectiveUntil: 0,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationStale,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := officialEvidenceStatus(
-				tc.eligible, tc.fetchedAt, tc.modelKey, tc.source,
-				tc.currency, tc.unit, tc.rawHash, tc.normalized,
+				tc.eligible,
+				tc.fetchedAt,
+				tc.effectiveUntil,
+				tc.modelKey,
+				tc.source,
+				tc.currency,
+				tc.unit,
+				tc.rawHash,
+				tc.normalized,
 			)
 			assert.Equal(t, tc.want, got)
 		})
@@ -174,26 +526,27 @@ func TestOfficialEvidenceStatusMatrix(t *testing.T) {
 
 // 模型级状态必须按固定优先级收敛，不能由 map 遍历顺序决定。
 func TestOfficialEvidenceSetStatusPriority(t *testing.T) {
-	base := OfficialPriceEvidence{Status: PriceVerificationVerified}
-	needsReview := base
+	base := publishableEvidence()
+	base.EvidenceKey = OfficialEvidenceKeyFromEvidence(base)
+	output := base
+	output.Dimension = DimensionOutput
+	output.EvidenceKey = OfficialEvidenceKeyFromEvidence(output)
+	needsReview := output
 	needsReview.Status = PriceVerificationNeedsReview
-	stale := base
+	stale := output
 	stale.Status = PriceVerificationStale
-	unverified := base
+	unverified := output
 	unverified.Status = PriceVerificationUnverifiedValue
+	withOutput := func(item OfficialPriceEvidence) map[string]OfficialPriceEvidence {
+		return map[string]OfficialPriceEvidence{base.EvidenceKey: base, item.EvidenceKey: item}
+	}
 
-	assert.Equal(t, PriceVerificationVerified, officialEvidenceSetStatus(map[OfficialPriceDimension]OfficialPriceEvidence{
-		DimensionInput: base, DimensionOutput: base,
-	}))
-	assert.Equal(t, PriceVerificationStale, officialEvidenceSetStatus(map[OfficialPriceDimension]OfficialPriceEvidence{
-		DimensionInput: base, DimensionOutput: stale,
-	}))
-	assert.Equal(t, PriceVerificationUnverifiedValue, officialEvidenceSetStatus(map[OfficialPriceDimension]OfficialPriceEvidence{
-		DimensionInput: base, DimensionOutput: unverified,
-	}))
+	assert.Equal(t, PriceVerificationVerified, officialEvidenceSetStatus(withOutput(output)))
+	assert.Equal(t, PriceVerificationStale, officialEvidenceSetStatus(withOutput(stale)))
+	assert.Equal(t, PriceVerificationUnverifiedValue, officialEvidenceSetStatus(withOutput(unverified)))
 	for i := 0; i < 20; i++ {
-		got := officialEvidenceSetStatus(map[OfficialPriceDimension]OfficialPriceEvidence{
-			DimensionInput: stale, DimensionOutput: needsReview,
+		got := officialEvidenceSetStatus(map[string]OfficialPriceEvidence{
+			stale.EvidenceKey: stale, needsReview.EvidenceKey: needsReview,
 		})
 		assert.Equal(t, PriceVerificationNeedsReview, got)
 	}
@@ -208,7 +561,7 @@ func TestOfficialSyncRejectsBailianThirdPartyEvidence(t *testing.T) {
 	require.NoError(t, err)
 
 	view := readOfficialEvidenceView(t, "glm-5.3-prime")
-	input, ok := view.Evidence[DimensionInput]
+	input, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
 	require.True(t, ok)
 	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status)
 	assert.False(t, input.IsPublishable())
@@ -234,7 +587,7 @@ func TestOfficialEvidenceFillsProvenanceFields(t *testing.T) {
 	require.NoError(t, err)
 
 	view := readOfficialEvidenceView(t, "qwen-provenance")
-	input := view.Evidence[DimensionInput]
+	input := evidenceForDimension(t, view.Evidence, DimensionInput)
 	require.NotEmpty(t, input.RawValue)
 	assert.Equal(t, "https://example.com/pricing", input.SourceURL, "来源 URL 必须随证据落库")
 	assert.Equal(t, now, input.EffectiveFrom, "抓取时间是唯一可证实的生效起点")
@@ -263,12 +616,12 @@ func TestOfficialEvidenceSeparatesCacheTTLDimensions(t *testing.T) {
 	require.NoError(t, err)
 
 	view := readOfficialEvidenceView(t, "qwen-cache-ttl")
-	assert.Contains(t, view.Evidence, DimensionCacheWrite5m, "有 TTL 分档时默认缓存写入即 5m 档")
-	assert.Contains(t, view.Evidence, DimensionCacheWrite1h)
-	assert.Contains(t, view.Evidence, DimensionCacheWrite12h)
-	assert.Equal(t, "1.25", view.Evidence[DimensionCacheWrite5m].NormalizedUSD)
-	assert.Equal(t, "2", view.Evidence[DimensionCacheWrite1h].NormalizedUSD)
-	assert.Equal(t, "3", view.Evidence[DimensionCacheWrite12h].NormalizedUSD)
+	assert.True(t, hasEvidenceDimension(view.Evidence, DimensionCacheWrite5m), "有 TTL 分档时默认缓存写入即 5m 档")
+	assert.True(t, hasEvidenceDimension(view.Evidence, DimensionCacheWrite1h))
+	assert.True(t, hasEvidenceDimension(view.Evidence, DimensionCacheWrite12h))
+	assert.Equal(t, "1.25", evidenceForDimension(t, view.Evidence, DimensionCacheWrite5m).NormalizedUSD)
+	assert.Equal(t, "2", evidenceForDimension(t, view.Evidence, DimensionCacheWrite1h).NormalizedUSD)
+	assert.Equal(t, "3", evidenceForDimension(t, view.Evidence, DimensionCacheWrite12h).NormalizedUSD)
 
 	// 只有默认缓存价时不额外产出 5m，避免同一金额被算作两个维度。
 	setupOfficialEvidenceDB(t)
@@ -280,8 +633,8 @@ func TestOfficialEvidenceSeparatesCacheTTLDimensions(t *testing.T) {
 	}})
 	require.NoError(t, err)
 	plainView := readOfficialEvidenceView(t, "qwen-cache-plain")
-	assert.Contains(t, plainView.Evidence, DimensionCacheWrite)
-	assert.NotContains(t, plainView.Evidence, DimensionCacheWrite5m,
+	assert.True(t, hasEvidenceDimension(plainView.Evidence, DimensionCacheWrite))
+	assert.False(t, hasEvidenceDimension(plainView.Evidence, DimensionCacheWrite5m),
 		"没有 TTL 分档时不得凭空拆出 5m 维度")
 }
 
@@ -299,8 +652,8 @@ func TestPartialInputOnlySyncDoesNotPublishIncompleteBatch(t *testing.T) {
 
 	complete := readOfficialEvidenceView(t, "qwen-partial")
 	assert.Equal(t, string(PriceVerificationVerified), complete.VerificationStatus)
-	require.Contains(t, complete.Evidence, DimensionInput)
-	require.Contains(t, complete.Evidence, DimensionOutput)
+	require.True(t, hasEvidenceDimension(complete.Evidence, DimensionInput))
+	require.True(t, hasEvidenceDimension(complete.Evidence, DimensionOutput))
 
 	now := time.Now().Unix()
 	inputOnly := ChannelOfficialPricingRecord{
@@ -318,10 +671,10 @@ func TestPartialInputOnlySyncDoesNotPublishIncompleteBatch(t *testing.T) {
 	require.NoError(t, err)
 
 	partial := readOfficialEvidenceView(t, "qwen-partial")
-	require.Contains(t, partial.Evidence, DimensionOutput,
+	require.True(t, hasEvidenceDimension(partial.Evidence, DimensionOutput),
 		"an input-only sync must not erase the previously verified output dimension")
-	assert.Equal(t, PriceVerificationStale, partial.Evidence[DimensionOutput].Status)
-	assert.Contains(t, partial.Evidence[DimensionOutput].RawEvidenceRef, "incomplete_batch")
+	assert.Equal(t, PriceVerificationStale, evidenceForDimension(t, partial.Evidence, DimensionOutput).Status)
+	assert.Contains(t, evidenceForDimension(t, partial.Evidence, DimensionOutput).RawEvidenceRef, "incomplete_batch")
 	assert.True(t, partial.NeedsReview, "an incomplete batch must be flagged for review")
 	assert.Equal(t, string(PriceVerificationNeedsReview), partial.VerificationStatus)
 

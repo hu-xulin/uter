@@ -133,8 +133,9 @@ type PriceWriteGuard struct{}
 // 等裸前缀，导致 automl-x、batchfile-x 等伪造来源也能通过守卫的跨类例外。
 // 现直接委托生产真源 IsAutoDerivedPricingSource——它是带分隔符的精确前缀表，
 // 也是 pricingReplaceableByOwner 实际使用的判定，消除双真源并杜绝伪造绕过。
-// 注意：守卫例外还要求 Owner==AUTO，而 batch 来源的 owner 是 BATCH，收紧
-// 白名单对真实生产行为零影响。
+//
+// 施工单 §3.7.2 删除跨类例外后，本函数只用于来源覆盖判定（是否可由同步
+// 刷新既有 AUTO 销售价），不再赋予任何跨类写入资格。
 func autoDerivedPriceSource(source string) bool {
 	return IsAutoDerivedPricingSource(source)
 }
@@ -145,9 +146,8 @@ func autoDerivedPriceSource(source string) bool {
 // 规则：
 //  1. 目标字段或价格类型无法归类 → 拒绝（fail-closed）；
 //  2. 同类写入 → 允许；
-//  3. 唯一兼容例外：AUTO owner + 自动来源，允许官方价同步派生销售价字段。
-//     这是既有合法行为（UpsertChannelOfficialPricingInTx 的 AUTO 分支），
-//     不得在 Phase 1 粗暴切断，否则会破坏计费。
+//  3. 不设跨类例外：OFFICIAL_PRICE 不得直接写销售价字段。规则引擎生成的
+//     销售价必须以 UTER_SALE_PRICE 身份进入写入口（施工单 §3.7.2）；
 //  4. 其余跨类（例如官方价引擎写采购成本、监测写销售价）→ 拒绝。
 func (PriceWriteGuard) DetectCrossClassWrite(intent PriceWriteIntent) (bool, string) {
 	fieldClass := PriceFieldClass(intent.Field)
@@ -158,12 +158,6 @@ func (PriceWriteGuard) DetectCrossClassWrite(intent PriceWriteIntent) (bool, str
 		return true, "price class is unclassified"
 	}
 	if fieldClass == intent.Class {
-		return false, ""
-	}
-	if fieldClass == PriceKindClassUterSalePrice &&
-		intent.Class == PriceKindClassOfficialPrice &&
-		intent.Owner == ChannelPricingOwnerAuto &&
-		autoDerivedPriceSource(intent.Source) {
 		return false, ""
 	}
 	return true, fmt.Sprintf("price class %s cannot write field class %s", intent.Class, fieldClass)

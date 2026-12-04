@@ -114,13 +114,19 @@ type BillingPriceSnapshot struct {
 	// must never infer it from the channel or from a later log marker. Legacy
 	// rows leave it empty, which is treated as "not recorded" and fails closed
 	// for independent recomputation.
-	UsageSemantic    string `gorm:"size:32"`
-	UsageBreakdown   string `gorm:"type:text"`
-	PreConsumedQuota int64
-	SettledQuota     int64
-	RefundQuota      int64
-	SettleStatus     string `gorm:"size:32"`
-	CreatedAt        int64  `gorm:"index"`
+	UsageSemantic  string `gorm:"size:32"`
+	UsageBreakdown string `gorm:"type:text"`
+	// PricingDimensions freezes the full P0 price-condition identity under
+	// which this request was billed (service tier, batch, long context,
+	// condition key, unit and price dimension). Empty means undeclared and
+	// fails closed for dimension verification; it is never defaulted to
+	// standard/batch flags.
+	PricingDimensions string `gorm:"type:text"`
+	PreConsumedQuota  int64
+	SettledQuota      int64
+	RefundQuota       int64
+	SettleStatus      string `gorm:"size:32"`
+	CreatedAt         int64  `gorm:"index"`
 }
 
 func (BillingPriceSnapshot) TableName() string { return "billing_price_snapshots" }

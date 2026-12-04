@@ -43,12 +43,44 @@ var (
 	cacheInvalidationVersions = map[CacheInvalidationDimension]uint64{}
 )
 
-// InvalidateCacheDimension 递增指定失效维度的版本号。
+// allCacheInvalidationDimensions 是八维失效的单一维度清单。
+// 单维与全量失效共用它，避免两处清单漂移导致某个维度漏通知。
+func allCacheInvalidationDimensions() []CacheInvalidationDimension {
+	return []CacheInvalidationDimension{
+		CacheDimOfficialSource, CacheDimUpstreamQuote, CacheDimPurchaseCost,
+		CacheDimPricingRule, CacheDimFX, CacheDimModelMapping,
+		CacheDimExpression, CacheDimRelease,
+	}
+}
+
+// isKnownPricingDimension 拒绝未知维度，防止拼写错误产生一个本地版本却
+// 没有任何派生缓存检查它，形成静默失效。
+func isKnownPricingDimension(dim CacheInvalidationDimension) bool {
+	for _, known := range allCacheInvalidationDimensions() {
+		if known == dim {
+			return true
+		}
+	}
+	return false
+}
+
+// IsKnownCacheInvalidationDimension 供 service 层发布后失效校验维度使用。
+func IsKnownCacheInvalidationDimension(dim CacheInvalidationDimension) bool {
+	return isKnownPricingDimension(dim)
+}
+
+// InvalidateCacheDimension 递增指定失效维度的版本号，并把变化通知其它实例。
 // 调用方（来源抓取/汇率更新/规则发布）在写入成功后必须调用，主动失效派生缓存。
 func InvalidateCacheDimension(dim CacheInvalidationDimension) {
+	if !isKnownPricingDimension(dim) {
+		return
+	}
 	cacheInvalidationMu.Lock()
-	defer cacheInvalidationMu.Unlock()
 	cacheInvalidationVersions[dim]++
+	cacheInvalidationMu.Unlock()
+
+	// 单维变化也必须通知其它实例：本地进程内版本无法跨实例传播。
+	BumpPersistedPricingCacheEpoch()
 }
 
 // CacheInvalidationSnapshot 是当前所有维度的版本号快照。
@@ -84,16 +116,27 @@ func (s CacheInvalidationSnapshot) IsStaleRelativeTo(current CacheInvalidationSn
 	return false
 }
 
-// BumpAllCacheInvalidationDimensions 用于全量重算后的一次性失效。
-// InvalidatePricingCache 的调用方可在写入成功后调用本函数，覆盖全部维度。
-func BumpAllCacheInvalidationDimensions() {
-	for _, dim := range []CacheInvalidationDimension{
-		CacheDimOfficialSource, CacheDimUpstreamQuote, CacheDimPurchaseCost,
-		CacheDimPricingRule, CacheDimFX, CacheDimModelMapping,
-		CacheDimExpression, CacheDimRelease,
-	} {
-		InvalidateCacheDimension(dim)
+// bumpAllLocalDimensions 批量递增八维本地版本，不访问数据库。
+func bumpAllLocalDimensions() {
+	cacheInvalidationMu.Lock()
+	for _, dim := range allCacheInvalidationDimensions() {
+		cacheInvalidationVersions[dim]++
 	}
+	cacheInvalidationMu.Unlock()
+}
+
+// BumpAllCacheInvalidationDimensionsWithError 全量失效并要求持久化通知成功。
+// 本地八维一次性递增，持久化 epoch 只发一次通知，供生产发布路径感知失败。
+func BumpAllCacheInvalidationDimensionsWithError() error {
+	bumpAllLocalDimensions()
+	return BumpPersistedPricingCacheEpochWithError()
+}
+
+// BumpAllCacheInvalidationDimensions 是兼容包装：旧调用方保持无返回值签名，
+// 但持久化失败会记录可观测日志。
+func BumpAllCacheInvalidationDimensions() {
+	bumpAllLocalDimensions()
+	BumpPersistedPricingCacheEpoch()
 }
 
 // pricingCacheEpochBumpCounter 仅用于测试断言 InvalidatePricingCache 仍生效（兼容旧 epoch）。

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -62,17 +63,30 @@ const (
 // deployment, model): the same model served by another channel, region or
 // deployment is a different row and cannot be overwritten by a sync.
 type ChannelModelPricing struct {
-	Id                int64  `gorm:"primaryKey;autoIncrement"`
-	ChannelId         int    `gorm:"uniqueIndex:idx_channel_model_pricing_identity,priority:1;index:idx_channel_model_lookup,priority:1"`
-	Provider          string `gorm:"size:64;uniqueIndex:idx_channel_model_pricing_identity,priority:2"`
-	ModelProvider     string `gorm:"size:64;index"`
-	ModelName         string `gorm:"size:255;uniqueIndex:idx_channel_model_pricing_identity,priority:5;index:idx_channel_model_lookup,priority:2"`
-	Region            string `gorm:"size:64;uniqueIndex:idx_channel_model_pricing_identity,priority:3"`
-	DeploymentId      string `gorm:"size:128;uniqueIndex:idx_channel_model_pricing_identity,priority:4"`
-	Currency          string `gorm:"size:16"`
-	OfficialPricing   string `gorm:"type:text"`
-	NormalizedPricing string `gorm:"type:text"`
-	InternalPricing   string `gorm:"type:text"`
+	Id            int64  `gorm:"primaryKey;autoIncrement"`
+	ChannelId     int    `gorm:"uniqueIndex:idx_channel_model_pricing_identity,priority:1;index:idx_channel_model_lookup,priority:1"`
+	Provider      string `gorm:"size:64;uniqueIndex:idx_channel_model_pricing_identity,priority:2"`
+	ModelProvider string `gorm:"size:64;index"`
+	ModelName     string `gorm:"size:255;uniqueIndex:idx_channel_model_pricing_identity,priority:5;index:idx_channel_model_lookup,priority:2"`
+	Region        string `gorm:"size:64;uniqueIndex:idx_channel_model_pricing_identity,priority:3"`
+	DeploymentId  string `gorm:"size:128;uniqueIndex:idx_channel_model_pricing_identity,priority:4"`
+	// P0 价格条件身份列。状态取值只允许 TRUE / FALSE / UNKNOWN；空值是迁移
+	// 未回填的历史行，语义等同 UNKNOWN，绝不等同于 FALSE。索引升级见
+	// channel_model_pricing_migration.go，禁止用 JSON 字段建跨库表达式索引。
+	ServiceTier      string `gorm:"size:64"`
+	ConditionKey     string `gorm:"size:255"`
+	BatchState       string `gorm:"size:16"`
+	LongContextState string `gorm:"size:16"`
+	PricingUnit      string `gorm:"size:64"`
+	PriceDimension   string `gorm:"size:64"`
+	// PricingDimensionKey 是 ChannelPricingDimensionsKey 的 SHA-256 摘要，
+	// 作为跨数据库的唯一索引成员：完整 11 列索引在 MySQL utf8mb4 下会超过
+	// 3072 字节上限。上面的显式列保留供审计与查询，摘要才是稳定条件身份。
+	PricingDimensionKey string `gorm:"size:64;uniqueIndex:idx_channel_model_pricing_identity,priority:6;index"`
+	Currency            string `gorm:"size:16"`
+	OfficialPricing     string `gorm:"type:text"`
+	NormalizedPricing   string `gorm:"type:text"`
+	InternalPricing     string `gorm:"type:text"`
 	// PurchasePricing stores the operator-confirmed contract cost separately
 	// from the upstream public quote, so a sync cannot overwrite it and margin
 	// can distinguish verified cost from an estimate.
@@ -94,6 +108,31 @@ type ChannelModelPricing struct {
 }
 
 func (ChannelModelPricing) TableName() string { return "channel_model_pricing" }
+
+// BeforeSave derives the stable dimension identity from the explicit columns
+// on every write path. This is the source-level fix that prevents any sync,
+// operator edit or versioned commit from creating a row with an empty key
+// (which would make the second condition collide on the unique index).
+// Undeclared conditions stay UNKNOWN and are never inferred from a model name.
+func (row *ChannelModelPricing) BeforeSave(_ *gorm.DB) error {
+	row.ServiceTier = strings.TrimSpace(row.ServiceTier)
+	row.ConditionKey = strings.TrimSpace(row.ConditionKey)
+	row.BatchState = strings.ToUpper(strings.TrimSpace(row.BatchState))
+	row.LongContextState = strings.ToUpper(strings.TrimSpace(row.LongContextState))
+	row.PricingUnit = strings.TrimSpace(row.PricingUnit)
+	row.PriceDimension = strings.TrimSpace(row.PriceDimension)
+	if row.PriceDimension == "" {
+		row.PriceDimension = "MULTI"
+	}
+	if row.BatchState == "" {
+		row.BatchState = ChannelPricingStateUnknown
+	}
+	if row.LongContextState == "" {
+		row.LongContextState = ChannelPricingStateUnknown
+	}
+	row.PricingDimensionKey = channelPricingDimensionsKeyDigest(channelPricingRowDimensions(*row))
+	return nil
+}
 
 // ChannelPricingTier is one official price band. Amounts are USD per unit so
 // comparisons never depend on the source currency or unit.
@@ -240,9 +279,11 @@ type ChannelOfficialPricing struct {
 	// LAST_KNOWN_GOOD / STALE。它与 VerificationStatus 正交：验证过但已过期
 	// 的数据只能是 LAST_KNOWN_GOOD 或 STALE，绝不能继续冒充当前有效价。
 	FreshnessState string `json:"freshness_state,omitempty"`
-	// Evidence 保存逐维官方价证据。没有证据的价格不能被升级为已验证官方价；
-	// 该字段随 NormalizedPricing 一起持久化，避免只留一个模型级 verified 标记。
-	Evidence map[OfficialPriceDimension]OfficialPriceEvidence `json:"evidence,omitempty"`
+	// Evidence 保存逐条官方价证据，键为 EvidenceKey。同一维度的多个档位
+	// 必须独立保存，不能因共用 Dimension 键而互相覆盖（施工单 §10.1）。
+	// 没有证据的价格不能被升级为已验证官方价；该字段随 NormalizedPricing
+	// 一起持久化，避免只留一个模型级 verified 标记。
+	Evidence map[string]OfficialPriceEvidence `json:"evidence,omitempty"`
 	// FieldSemantics 记录每个参与解析的上游字段属于哪类价格语义，供审计复现
 	// “字段名 → 价格身份”的判定，而不是让字段名本身充当身份证据。
 	FieldSemantics map[string]string `json:"field_semantics,omitempty"`
@@ -360,6 +401,90 @@ type ChannelPurchaseCost struct {
 	Source    string                 `json:"source,omitempty"`
 	Note      string                 `json:"note,omitempty"`
 	UpdatedAt int64                  `json:"updated_at,omitempty"`
+
+	// 第 11 章 P0：采购成本真实性字段。全部 omitempty，旧记录不带这些字段时
+	// 由 TruthStatus/LegacyUnconfirmed 显式降级，绝不伪造证据或验证时间。
+	Status          PurchaseCostStatus `json:"status,omitempty"`
+	EvidenceID      string             `json:"evidence_id,omitempty"`
+	EvidenceHash    string             `json:"evidence_hash,omitempty"`
+	SourceReference string             `json:"source_reference,omitempty"`
+	AccountID       string             `json:"account_id,omitempty"`
+	Authorization   string             `json:"authorization,omitempty"`
+	VerifiedAt      int64              `json:"verified_at,omitempty"`
+	EffectiveFrom   int64              `json:"effective_from,omitempty"`
+	EffectiveUntil  int64              `json:"effective_until,omitempty"`
+}
+
+// TruthStatus 返回该成本的真实性状态。新记录使用显式 Status；
+// 旧记录（只有 Verified 布尔位、无状态与证据）降级为 UNKNOWN 并标记待核验，
+// 不冒充已确认成本（§11.8：历史数据不伪造来源/验证时间/证据）。
+func (c ChannelPurchaseCost) TruthStatus() PurchaseCostStatus {
+	if status := ParsePurchaseCostStatus(string(c.Status)); status != PurchaseCostUnknown {
+		return status
+	}
+	return PurchaseCostUnknown
+}
+
+// HasTruthContract 回答该成本是否带第 11 章显式状态契约。
+// 旧记录没有 Status 字段，解析后为空；显式写入 UNKNOWN 也算带契约。
+// 门禁只对带契约的记录强制，legacy 记录保持既有行为（§11.8）。
+func (c ChannelPurchaseCost) HasTruthContract() bool {
+	return strings.TrimSpace(string(c.Status)) != ""
+}
+
+// IsLegacyUnverified 标记"历史上以 Verified=true 保存、但缺少第 11 章证据契约
+// 的记录"。这类记录保留原值继续参与既有计费，但必须在管理端显示待核验，
+// 且不得被新流程当作已验证真实成本升级或复制证据。
+func (c ChannelPurchaseCost) IsLegacyUnverified() bool {
+	return c.Verified && !c.HasTruthContract()
+}
+
+// EligibilityRecord 把存储结构投影为统一资格记录，供 IsPurchaseCostEligibleForProfit
+// 与 EvaluatePurchaseCostResult 使用。ModelKey 由调用方按真实上游身份填入，
+// 绝不从展示名称或渠道名推断。
+func (c ChannelPurchaseCost) EligibilityRecord(modelKey string) PurchaseCostRecord {
+	return PurchaseCostRecord{
+		ModelKey:        strings.TrimSpace(modelKey),
+		Amount:          c.Pricing.PrimaryAmountString(),
+		Currency:        "USD",
+		BillingUnit:     c.Pricing.Mode,
+		Status:          c.TruthStatus(),
+		SourceType:      c.Source,
+		SourceReference: c.SourceReference,
+		EvidenceID:      c.EvidenceID,
+		EvidenceHash:    c.EvidenceHash,
+		Authorization:   c.Authorization,
+		AccountID:       c.AccountID,
+		EffectiveFrom:   c.EffectiveFrom,
+		EffectiveUntil:  c.EffectiveUntil,
+		VerifiedAt:      c.VerifiedAt,
+		UpdatedAt:       c.UpdatedAt,
+	}
+}
+
+// PrimaryAmountString 返回该价格主计费维度的十进制金额字符串，用于采购成本
+// 真实性资格校验。空值表示未配置，调用方（资格函数）必须以"缺失"拒绝，
+// 不得回退到零或其他维度。金额始终来自 Money 的 decimal 表示，不经过 float。
+func (p ChannelInternalPricing) PrimaryAmountString() string {
+	var value *Money
+	switch p.Mode {
+	case ChannelPricingModePerMillionTokens:
+		if len(p.Tiers) > 0 && p.Tiers[0].InputUSDPerMillion != nil {
+			value = p.Tiers[0].InputUSDPerMillion
+		} else {
+			value = p.InputUSDPerMillion
+		}
+	case ChannelPricingModePerCall:
+		value = p.PerCallUSD
+	case ChannelPricingModePerSecond:
+		value = p.PerSecondUSD
+	case ChannelPricingModePerMinute:
+		value = p.PerMinuteUSD
+	}
+	if value == nil {
+		return ""
+	}
+	return value.Decimal().String()
 }
 
 // ParseChannelPurchaseCost decodes a stored contract cost. An empty or invalid
@@ -385,14 +510,25 @@ func CanReplacePurchaseCost(existingRaw, incomingRaw string) bool {
 	if incoming == nil {
 		return false
 	}
+	// 第 11 章 §11.2：带显式估算状态的记录只能进独立估算表，绝不能写入
+	// 正式成本字段，也不能覆盖任何已确认成本。此门禁与来源/Verified 判据
+	// 叠加，任何一条拒绝即拒绝。
+	if incoming.TruthStatus().IsEstimate() {
+		return false
+	}
 	existing := ParseChannelPurchaseCost(existingRaw)
 	if existing == nil {
 		return true
 	}
+	// 新的确认态成本必须证明资格；不合格的"确认态"不得覆盖已有成本。
+	if incoming.TruthStatus().IsConfirmed() &&
+		!IsPurchaseCostEligibleForProfit(incoming.EligibilityRecord(""), time.Now().Unix()) {
+		return false
+	}
 	if incoming.Verified {
 		return true
 	}
-	if existing.Verified {
+	if existing.Verified || existing.TruthStatus().IsConfirmed() {
 		return false
 	}
 	owner := PricingOwnerForSource(existing.Source)
@@ -655,15 +791,208 @@ type channelPricingCacheEntry struct {
 
 const channelPricingCacheTTL = PricingCacheTTL
 
+// ---------------------------------------------------------------------------
+// P0 统一价格维度契约（整改施工单第 4 章 P0-01）
+//
+// 空值一律表示 UNKNOWN，绝不是通配符：UNKNOWN 不匹配任何明确条件，两个
+// UNKNOWN 也不得因为"都没有声明"就被认定相同。
+// ---------------------------------------------------------------------------
+
+// ChannelPricingDimensions describes the exact conditions under which one
+// price is published, purchased, or sold. It is the single dimension contract
+// shared by the database identity, the runtime cache key and the comparison
+// API; those three layers must never maintain separate definitions.
+type ChannelPricingDimensions struct {
+	Region       string `json:"region,omitempty"`
+	DeploymentID string `json:"deployment_id,omitempty"`
+
+	ServiceTier  string `json:"service_tier,omitempty"`
+	ConditionKey string `json:"condition_key,omitempty"`
+
+	// nil = UNKNOWN / undeclared, false = explicitly not this price type.
+	// Never coerce nil into false: that would merge a batch price with an
+	// explicitly non-batch price.
+	Batch       *bool `json:"batch,omitempty"`
+	LongContext *bool `json:"long_context,omitempty"`
+
+	Unit               string `json:"unit,omitempty"`
+	Currency           string `json:"currency,omitempty"`
+	NormalizedCurrency string `json:"normalized_currency,omitempty"`
+
+	// PriceDimension separates input, output, cache_read, cache_write,
+	// audio_input, audio_output, image and other independently billed axes.
+	PriceDimension string `json:"price_dimension,omitempty"`
+
+	MinInputTokens int64 `json:"min_input_tokens,omitempty"`
+	MaxInputTokens int64 `json:"max_input_tokens,omitempty"`
+
+	TimeBand string `json:"time_band,omitempty"`
+}
+
+// Explicit price-condition states persisted in the identity columns.
+const (
+	ChannelPricingStateTrue    = "TRUE"
+	ChannelPricingStateFalse   = "FALSE"
+	ChannelPricingStateUnknown = "UNKNOWN"
+)
+
+// pricingStateFromBool maps a tri-state boolean to its persisted form. A nil
+// pointer stays UNKNOWN and must never be written as FALSE.
+func pricingStateFromBool(value *bool) string {
+	if value == nil {
+		return ChannelPricingStateUnknown
+	}
+	if *value {
+		return ChannelPricingStateTrue
+	}
+	return ChannelPricingStateFalse
+}
+
+// boolPtrForDimensions is a helper for callers that have an explicit value.
+func boolPtrForDimensions(value bool) *bool { return &value }
+
+func normalizeDimensionValue(value string) string {
+	return strings.ToLower(strings.TrimSpace(value))
+}
+
+func pricingBoolIdentity(value *bool) string {
+	if value == nil {
+		return "unknown"
+	}
+	if *value {
+		return "true"
+	}
+	return "false"
+}
+
+// ChannelPricingDimensionsKey is the stable identity of the price conditions.
+// It uses a fixed field order, never map iteration, so the same dimensions
+// always produce the same key across processes and databases.
+func ChannelPricingDimensionsKey(d ChannelPricingDimensions) string {
+	values := []string{
+		normalizeDimensionValue(d.Region),
+		normalizeDimensionValue(d.DeploymentID),
+		normalizeDimensionValue(d.ServiceTier),
+		normalizeDimensionValue(d.ConditionKey),
+		pricingBoolIdentity(d.Batch),
+		pricingBoolIdentity(d.LongContext),
+		normalizeDimensionValue(d.Unit),
+		strings.ToUpper(strings.TrimSpace(d.Currency)),
+		strings.ToUpper(strings.TrimSpace(d.NormalizedCurrency)),
+		normalizeDimensionValue(d.PriceDimension),
+		strconv.FormatInt(d.MinInputTokens, 10),
+		strconv.FormatInt(d.MaxInputTokens, 10),
+		normalizeDimensionValue(d.TimeBand),
+	}
+	return strings.Join(values, "\x00")
+}
+
+// ValidateChannelPricingDimensions checks the structural completeness of one
+// price dimension. It deliberately does NOT claim to validate the currency
+// code or the FX evidence: full currency/FX verification belongs to the
+// evidence layer, and a non-empty string here is not proof of either.
+func ValidateChannelPricingDimensions(d ChannelPricingDimensions) error {
+	if strings.TrimSpace(d.Unit) == "" {
+		return errors.New("pricing unit is required")
+	}
+	if strings.TrimSpace(d.PriceDimension) == "" {
+		return errors.New("price dimension is required")
+	}
+	if d.MinInputTokens < 0 || d.MaxInputTokens < 0 {
+		return errors.New("token range cannot be negative")
+	}
+	if d.MaxInputTokens > 0 && d.MinInputTokens > d.MaxInputTokens {
+		return errors.New("invalid input token range")
+	}
+	return nil
+}
+
+// channelPricingDimensionsKeyDigest is the stable digest stored in the
+// database identity column. The database and the cache share the same source
+// key, so a condition cannot be unique in one layer and collide in another.
+func channelPricingDimensionsKeyDigest(d ChannelPricingDimensions) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(ChannelPricingDimensionsKey(d))))
+}
+
+// triStateFromColumn parses a persisted TRUE/FALSE/UNKNOWN state. Anything
+// unrecognized (including an empty pre-P0 column) is UNKNOWN, never false.
+func triStateFromColumn(state string) *bool {
+	switch strings.ToUpper(strings.TrimSpace(state)) {
+	case ChannelPricingStateTrue:
+		return boolPtrForDimensions(true)
+	case ChannelPricingStateFalse:
+		return boolPtrForDimensions(false)
+	default:
+		return nil
+	}
+}
+
+// channelPricingRowDimensions reconstructs the tri-state dimensions from the
+// persisted identity columns. Unknown states stay nil; they are never
+// converted into false and never matched against a declared condition.
+func channelPricingRowDimensions(row ChannelModelPricing) ChannelPricingDimensions {
+	return ChannelPricingDimensions{
+		Region:         strings.TrimSpace(row.Region),
+		DeploymentID:   strings.TrimSpace(row.DeploymentId),
+		ServiceTier:    strings.TrimSpace(row.ServiceTier),
+		ConditionKey:   strings.TrimSpace(row.ConditionKey),
+		Batch:          triStateFromColumn(row.BatchState),
+		LongContext:    triStateFromColumn(row.LongContextState),
+		Unit:           strings.TrimSpace(row.PricingUnit),
+		Currency:       strings.TrimSpace(row.Currency),
+		PriceDimension: strings.TrimSpace(row.PriceDimension),
+	}
+}
+
+// applyChannelPricingDimensions writes a full dimension identity to the row.
+// Nothing is inferred from a model name or a price amount: undeclared
+// conditions are written as UNKNOWN.
+func applyChannelPricingDimensions(row *ChannelModelPricing, d ChannelPricingDimensions) {
+	row.ServiceTier = strings.TrimSpace(d.ServiceTier)
+	row.ConditionKey = strings.TrimSpace(d.ConditionKey)
+	row.BatchState = pricingStateFromBool(d.Batch)
+	row.LongContextState = pricingStateFromBool(d.LongContext)
+	row.PricingUnit = strings.TrimSpace(d.Unit)
+	row.PriceDimension = strings.TrimSpace(d.PriceDimension)
+	// Derive the digest through the same row-reconstruction path the BeforeSave
+	// hook uses. Computing it from the incoming `d` instead would diverge
+	// whenever a caller supplies evidence-only fields (e.g. normalized
+	// currency) that are not persisted as identity columns.
+	row.PricingDimensionKey = channelPricingDimensionsKeyDigest(channelPricingRowDimensions(*row))
+}
+
 // ChannelPricingIdentity is the full upstream identity a request is billed
 // under. Provider, Region and Deployment select the price row; a request that
-// cannot be matched must not fall back to another identity's price.
+// cannot be matched must not fall back to another identity's price. Dimensions
+// carries the remaining P0 conditions (service tier, batch, long context,
+// condition key, unit, currency and price dimension).
 type ChannelPricingIdentity struct {
 	ChannelId    int
 	Provider     string
 	Region       string
 	DeploymentId string
 	ModelName    string
+
+	Dimensions ChannelPricingDimensions
+}
+
+// CanonicalPricingIdentityKey 返回用于排序、去重与发布指纹的规范化价格身份。
+// 身份必须覆盖所有实际参与价格唯一性判定的维度：渠道、供应商、地区、部署、
+// 模型、币种、服务层级、来源，以及规范化报价 JSON 中的 unit / pricing mode /
+// condition key / price dimension 等语义字段。禁止退化为只用模型名。
+func CanonicalPricingIdentityKey(record ChannelOfficialPricingRecord) string {
+	return strings.Join([]string{
+		strconv.Itoa(record.ChannelId),
+		record.Provider,
+		record.ModelProvider,
+		record.Region,
+		record.DeploymentId,
+		record.ModelName,
+		record.Currency,
+		record.ServiceTier,
+		record.Source,
+		strings.TrimSpace(record.NormalizedPricing),
+	}, "\x1f")
 }
 
 // Identity resolution outcomes that are not a plain "row missing".
@@ -807,28 +1136,118 @@ func channelPurchaseEstimateCost(raw string) *ChannelPurchaseCost {
 	}
 }
 
+// knownBailianInferenceProviders is the single registry of inference vendors
+// that Alibaba Model Studio actually publishes prices for. Provider
+// compatibility is proven by this registry, never by a model-name prefix or
+// by the number of candidate rows. Keep this list in sync with the Bailian
+// catalog vendor mapping in service/bailian_provider.go.
+var knownBailianInferenceProviders = map[string]struct{}{
+	"qwen": {}, "qwen-domain-model": {},
+	"deepseek": {},
+	"zhipu":    {}, "zhipu-ai": {}, "glm": {},
+	"moonshot": {}, "moonshot-ai": {}, "kimi": {},
+	"minimax": {}, "mini-max": {},
+	"wan":        {},
+	"happyhorse": {}, "happyoyster": {},
+}
+
+// IsKnownBailianInferenceProvider reports whether provider is a registered
+// Bailian inference vendor. It is the only authority allowed to justify a
+// Provider mismatch between a request identity and a stored price row.
+func IsKnownBailianInferenceProvider(provider string) bool {
+	_, ok := knownBailianInferenceProviders[strings.ToLower(strings.TrimSpace(provider))]
+	return ok
+}
+
+// channelPricingProviderCompatible decides whether a stored row belongs to the
+// requested Provider identity. The only accepted mismatch is the legacy
+// Bailian shape: the row was persisted under the model's inference vendor and
+// both Provider and ModelProvider independently prove that vendor. An
+// unknown provider, a missing ModelProvider, or a model name that merely
+// looks like a Bailian model never qualifies.
+func channelPricingProviderCompatible(requested ChannelPricingIdentity, row ChannelModelPricing) bool {
+	requested = normalizePricingIdentity(requested)
+	rowProvider := strings.TrimSpace(row.Provider)
+	if requested.Provider == rowProvider {
+		return true
+	}
+	if !strings.EqualFold(requested.Provider, "alibaba-bailian") {
+		return false
+	}
+	modelProvider := strings.TrimSpace(row.ModelProvider)
+	if rowProvider == "" || modelProvider == "" {
+		return false
+	}
+	if !strings.EqualFold(rowProvider, modelProvider) {
+		return false
+	}
+	return IsKnownBailianInferenceProvider(rowProvider)
+}
+
 func normalizePricingIdentity(identity ChannelPricingIdentity) ChannelPricingIdentity {
 	identity.Provider = strings.TrimSpace(identity.Provider)
 	identity.Region = strings.TrimSpace(identity.Region)
 	identity.DeploymentId = strings.TrimSpace(identity.DeploymentId)
 	identity.ModelName = strings.TrimSpace(identity.ModelName)
+
+	identity.Dimensions.Region = strings.TrimSpace(identity.Dimensions.Region)
+	identity.Dimensions.DeploymentID = strings.TrimSpace(identity.Dimensions.DeploymentID)
+	identity.Dimensions.ServiceTier = strings.TrimSpace(identity.Dimensions.ServiceTier)
+	identity.Dimensions.ConditionKey = strings.TrimSpace(identity.Dimensions.ConditionKey)
+	identity.Dimensions.Unit = strings.TrimSpace(identity.Dimensions.Unit)
+	identity.Dimensions.Currency = strings.TrimSpace(identity.Dimensions.Currency)
+	identity.Dimensions.NormalizedCurrency = strings.TrimSpace(identity.Dimensions.NormalizedCurrency)
+	identity.Dimensions.PriceDimension = strings.TrimSpace(identity.Dimensions.PriceDimension)
+	identity.Dimensions.TimeBand = strings.TrimSpace(identity.Dimensions.TimeBand)
 	return identity
 }
 
-func channelPricingCacheKey(identity ChannelPricingIdentity) string {
+// validatePricingIdentityConsistency enforces the P0-02 compatibility rule:
+// when a legacy field and its Dimensions counterpart are both declared they
+// must agree. A conflict is identity_mismatch, never an excuse to pick one.
+func validatePricingIdentityConsistency(identity ChannelPricingIdentity) error {
 	identity = normalizePricingIdentity(identity)
-	return fmt.Sprintf("%d\x00%s\x00%s\x00%s\x00%s",
-		identity.ChannelId, identity.Provider, identity.Region, identity.DeploymentId, identity.ModelName)
+	for _, pair := range [][2]string{
+		{identity.Region, identity.Dimensions.Region},
+		{identity.DeploymentId, identity.Dimensions.DeploymentID},
+	} {
+		if pair[0] != "" && pair[1] != "" &&
+			normalizeDimensionValue(pair[0]) != normalizeDimensionValue(pair[1]) {
+			return errors.New("identity_mismatch")
+		}
+	}
+	return nil
 }
 
-// invalidateChannelPricingCache drops every identity cached for this model, so
-// a write to one region cannot leave another region's price stale.
+// channelPricingCacheKey is the full identity cache key. It deliberately
+// includes the same dimension key as the database identity and the comparison
+// API: a batch price can no longer hit a standard price's cache entry.
+func channelPricingCacheKey(identity ChannelPricingIdentity) string {
+	identity = normalizePricingIdentity(identity)
+	return strings.Join([]string{
+		strconv.Itoa(identity.ChannelId),
+		identity.Provider,
+		identity.Region,
+		identity.DeploymentId,
+		identity.ModelName,
+		ChannelPricingDimensionsKey(identity.Dimensions),
+	}, "\x00")
+}
+
+// invalidateChannelPricingCache drops every cached identity for this model.
+// The dimension key is appended after the model name and itself contains NUL
+// separators, so a suffix match on the model name would silently miss every
+// entry. Only the first five identity fields are compared here.
 func invalidateChannelPricingCache(channelId int, modelName string) {
-	prefix := fmt.Sprintf("%d\x00", channelId)
-	suffix := "\x00" + strings.TrimSpace(modelName)
+	prefix := strconv.Itoa(channelId) + "\x00"
+	target := strings.TrimSpace(modelName)
 	channelPricingCacheMu.Lock()
 	for key := range channelPricingCache {
-		if strings.HasPrefix(key, prefix) && strings.HasSuffix(key, suffix) {
+		if !strings.HasPrefix(key, prefix) {
+			continue
+		}
+		parts := strings.SplitN(key, "\x00", 6)
+		if len(parts) >= 5 && parts[4] == target {
 			delete(channelPricingCache, key)
 		}
 	}
@@ -1299,12 +1718,37 @@ func PricingOwnerForSource(source string) string {
 		return ""
 	case IsAutoDerivedPricingSource(source):
 		return ChannelPricingOwnerAuto
-	case source == "review-approved":
+	case source == "review-approved", source == "batch-approved":
 		return ChannelPricingOwnerApproved
 	case source == "batch":
 		return ChannelPricingOwnerBatch
 	default:
 		return ChannelPricingOwnerOperator
+	}
+}
+
+// PricingOwnerBlocksBatchRule 判断一条销售价是否由人工或审批设定，因而不
+// 应被批量规则或自动同步覆盖。批量规则自己写入的价格（BATCH）与自动来源
+// 价格（AUTO）允许被下一次规则刷新；OPERATOR、APPROVED 以及来源未知的
+// 历史行一律阻断。
+//
+// 判据只依赖持久化的 owner / Source，绝不读取可编辑的 Note 字符串。AUTO
+// owner 仍要求销售价自身的 Source 是自动来源，防止残留 owner 标签把人工
+// 售价误标为可刷新。这里与 pricingReplaceableByOwner 的上游同步保护语义
+// 有意不同：后者连 BATCH 也保护，而批量引擎必须能重算自己写过的价格。
+func PricingOwnerBlocksBatchRule(owner, source string) bool {
+	effectiveOwner := strings.TrimSpace(owner)
+	if effectiveOwner == "" {
+		effectiveOwner = PricingOwnerForSource(source)
+	}
+	switch effectiveOwner {
+	case ChannelPricingOwnerBatch:
+		return false
+	case ChannelPricingOwnerAuto:
+		return !IsAutoDerivedPricingSource(source)
+	default:
+		// OPERATOR / APPROVED / 空来源（未知历史行）都受保护。
+		return true
 	}
 }
 
@@ -1330,22 +1774,24 @@ func pricingReplaceableByOwner(owner, raw string) bool {
 // guardPriceWriteToSalePrice 是销售价字段写入的唯一前置守卫封装。
 //
 // 它同时执行两条独立判定：
-//  1. owner 为 AUTO 时，PriceWriteGuard 只允许自动派生来源写销售价；
+//  1. PriceWriteGuard 校验写入价格身份与字段身份一致。这里的 InternalPricing
+//     是销售价规则引擎生成后的产物，身份为 UTER_SALE_PRICE，不再是官方价，
+//     因此不再依赖任何 AUTO 跨类例外（施工单 §3.7.2）；
 //  2. GuardPriceWriteBySource 对厂商官方标价源写销售价一律 fail-closed。
 //
-// owner 为空时按价格自身的来源推导，兼容历史行；空来源不触发 owner 兼容
-// 例外，也不被来源守卫误判为官方标价源。
+// owner 为空时按价格自身的来源推导，兼容历史行；空来源不被来源守卫误判为
+// 官方标价源。
 func guardPriceWriteToSalePrice(owner, raw string) error {
 	source := internalPricingSource(raw)
 	effectiveOwner := strings.TrimSpace(owner)
 	if effectiveOwner == "" {
 		effectiveOwner = PricingOwnerForSource(source)
 	}
-	if effectiveOwner == ChannelPricingOwnerAuto && source != "" {
+	if source != "" {
 		intent := PriceWriteIntent{
 			Field:  "internal_pricing",
-			Class:  PriceKindClassOfficialPrice,
-			Owner:  ChannelPricingOwnerAuto,
+			Class:  PriceKindClassUterSalePrice,
+			Owner:  effectiveOwner,
 			Source: source,
 		}
 		if cross, reason := (PriceWriteGuard{}).DetectCrossClassWrite(intent); cross {
@@ -1538,6 +1984,44 @@ func UpsertChannelOfficialPricingForDraftSeed(records []ChannelOfficialPricingRe
 // that transaction. The cross-check reads the global pricing snapshot on a
 // separate connection, which cannot complete while this transaction holds the
 // SQLite write lock.
+// resolveDeclaredPricingCandidate narrows rows sharing the 5-column upstream
+// identity by the tier the incoming record actually declares. A caller with no
+// declared tier may only adopt a row when exactly one candidate exists; two
+// candidates mean the identity is ambiguous and no price may be overwritten.
+func resolveDeclaredPricingCandidate(
+	candidates []ChannelModelPricing, serviceTier string, channelId int, modelName string,
+) (ChannelModelPricing, error) {
+	declared := strings.TrimSpace(serviceTier)
+	if declared == "" {
+		switch len(candidates) {
+		case 0:
+			return ChannelModelPricing{}, gorm.ErrRecordNotFound
+		case 1:
+			return candidates[0], nil
+		default:
+			return ChannelModelPricing{}, fmt.Errorf(
+				"ambiguous channel pricing identity: identity_ambiguous for channel %d model %s: %d price conditions and the sync declares no service tier",
+				channelId, modelName, len(candidates))
+		}
+	}
+	matched := make([]ChannelModelPricing, 0, 1)
+	for _, candidate := range candidates {
+		if strings.EqualFold(strings.TrimSpace(candidate.ServiceTier), declared) {
+			matched = append(matched, candidate)
+		}
+	}
+	switch len(matched) {
+	case 0:
+		return ChannelModelPricing{}, gorm.ErrRecordNotFound
+	case 1:
+		return matched[0], nil
+	default:
+		return ChannelModelPricing{}, fmt.Errorf(
+			"ambiguous channel pricing identity: identity_ambiguous for channel %d model %s: %d rows for service tier %s",
+			channelId, modelName, len(matched), declared)
+	}
+}
+
 func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPricingRecord) (int, error) {
 	if len(records) == 0 {
 		return 0, nil
@@ -1560,55 +2044,70 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 				common.SysError(common.LogText("%v", err))
 			}
 			now := time.Now().Unix()
-			var existing ChannelModelPricing
+			// P0-02/4.10: enumerate candidates under the 5-column upstream
+			// identity, then narrow by the declared service tier. First() here
+			// would silently pick one of several price conditions and let a
+			// standard sync overwrite a batch price.
+			var candidates []ChannelModelPricing
 			err := tx.Where(
 				"channel_id = ? AND provider = ? AND region = ? AND deployment_id = ? AND model_name = ?",
 				record.ChannelId, record.Provider, record.Region, record.DeploymentId, record.ModelName,
-			).First(&existing).Error
-			if errors.Is(err, gorm.ErrRecordNotFound) && record.ModelProvider != "" {
+			).Find(&candidates).Error
+			var existing ChannelModelPricing
+			if err == nil {
+				existing, err = resolveDeclaredPricingCandidate(candidates, record.ServiceTier, record.ChannelId, record.ModelName)
+			}
+			// A legacy migration needs proof, not just a free slot: the incoming
+			// row must be the Bailian channel vendor and ModelProvider must be a
+			// registered Bailian inference vendor. A stale provider label on any
+			// other channel is a different identity and must never be rewritten.
+			if errors.Is(err, gorm.ErrRecordNotFound) && record.ModelProvider != "" &&
+				strings.EqualFold(strings.TrimSpace(record.Provider), "alibaba-bailian") &&
+				IsKnownBailianInferenceProvider(record.ModelProvider) {
 				// Pre-split Bailian rows stored the model vendor (qwen, ...) in
 				// Provider. Match that legacy identity once and rewrite it.
-				err = tx.Where(
+				var legacyCandidates []ChannelModelPricing
+				if findErr := tx.Where(
 					"channel_id = ? AND provider = ? AND region = ? AND deployment_id = ? AND model_name = ?",
 					record.ChannelId, record.ModelProvider, record.Region, record.DeploymentId, record.ModelName,
-				).First(&existing).Error
+				).Find(&legacyCandidates).Error; findErr != nil {
+					return findErr
+				}
+				existing, err = resolveDeclaredPricingCandidate(
+					legacyCandidates, record.ServiceTier, record.ChannelId, record.ModelName)
 			}
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				// Rows written before identity scoping have an empty provider,
 				// region and deployment. Adopt that row instead of creating a
 				// duplicate for the same model.
-				err = tx.Where(
+				var legacyCandidates []ChannelModelPricing
+				if findErr := tx.Where(
 					"channel_id = ? AND provider = ? AND region = ? AND deployment_id = ? AND model_name = ?",
 					record.ChannelId, "", "", "", record.ModelName,
-				).First(&existing).Error
+				).Find(&legacyCandidates).Error; findErr != nil {
+					return findErr
+				}
+				existing, err = resolveDeclaredPricingCandidate(
+					legacyCandidates, record.ServiceTier, record.ChannelId, record.ModelName)
 			}
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				// Last-resort legacy match: a row with a stale provider label is
-				// adopted and rewritten. Unlike the scoped lookups above, this
-				// query cannot constrain provider, so MULTIPLE candidate rows may
-				// match (e.g. an empty-provider row and an old-provider row for
-				// the same model). Silently taking First() would merge two
-				// distinct price identities and could apply one channel's cost
-				// to another. Fail closed on ambiguity instead.
+				// Last-resort legacy match: ONLY a row whose Provider is empty
+				// qualifies as pre-identity-scoping history. An explicit provider
+				// that merely shares region/deployment is a different price
+				// identity; adopting it would overwrite that channel's cost and
+				// sale price. Ambiguous candidates still fail closed.
 				var candidates []ChannelModelPricing
 				if findErr := tx.Where(
-					"channel_id = ? AND region = ? AND deployment_id = ? AND model_name = ?",
-					record.ChannelId, record.Region, record.DeploymentId, record.ModelName,
+					"channel_id = ? AND provider = ? AND region = ? AND deployment_id = ? AND model_name = ?",
+					record.ChannelId, "", record.Region, record.DeploymentId, record.ModelName,
 				).Find(&candidates).Error; findErr != nil {
 					return findErr
 				}
-				switch len(candidates) {
-				case 0:
-					err = gorm.ErrRecordNotFound
-				case 1:
-					existing = candidates[0]
-					err = nil
-				default:
-					return fmt.Errorf(
-						"ambiguous channel pricing identity for channel %d model %s: %d rows match with no provider constraint; refusing to merge",
-						record.ChannelId, record.ModelName, len(candidates),
-					)
-				}
+				// Apply the declared service tier even on this legacy path:
+				// adopting a standard row for a batch sync would overwrite a
+				// different price condition.
+				existing, err = resolveDeclaredPricingCandidate(
+					candidates, record.ServiceTier, record.ChannelId, record.ModelName)
 			}
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				applyOfficialPriceEvidence(&record, nil)
@@ -1621,6 +2120,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 					ModelName:          record.ModelName,
 					Region:             record.Region,
 					DeploymentId:       record.DeploymentId,
+					ServiceTier:        strings.TrimSpace(record.ServiceTier),
 					Currency:           record.Currency,
 					OfficialPricing:    record.OfficialPricing,
 					NormalizedPricing:  record.NormalizedPricing,
@@ -1657,6 +2157,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			existing.ModelProvider = record.ModelProvider
 			existing.Region = record.Region
 			existing.DeploymentId = record.DeploymentId
+			existing.ServiceTier = strings.TrimSpace(record.ServiceTier)
 			existing.Currency = record.Currency
 			existing.OfficialPricing = record.OfficialPricing
 			existing.NormalizedPricing = record.NormalizedPricing
@@ -1964,6 +2465,7 @@ func SetChannelInternalPricingFor(identity ChannelPricingIdentity, pricing Chann
 	if err != nil {
 		return err
 	}
+	identity = completeUnspecifiedAdminIdentity(identity, rows)
 	row, reason := selectChannelPricingRow(rows, identity)
 	if row == nil {
 		if reason != "" {
@@ -2027,6 +2529,7 @@ func SetChannelInternalPricingWithAudit(
 			Order("id").Find(&rows).Error; err != nil {
 			return err
 		}
+		identity = completeUnspecifiedAdminIdentity(identity, rows)
 		row, reason := selectChannelPricingRow(rows, identity)
 		if row == nil {
 			if reason != "" {
@@ -2105,6 +2608,7 @@ func SetChannelInternalPricingIfVersionFor(
 			Order("id").Find(&rows).Error; err != nil {
 			return err
 		}
+		identity = completeUnspecifiedAdminIdentity(identity, rows)
 		row, reason := selectChannelPricingRow(rows, identity)
 		if row == nil {
 			if reason != "" {
@@ -2171,6 +2675,7 @@ func GetChannelModelPricingFor(identity ChannelPricingIdentity) (*ChannelModelPr
 	if err != nil {
 		return nil, err
 	}
+	identity = completeUnspecifiedAdminIdentity(identity, rows)
 	row, reason := selectChannelPricingRow(rows, identity)
 	if row == nil {
 		if reason != "" {
@@ -2342,47 +2847,70 @@ func DeleteChannelModelPricingForModels(channelId int, modelNames []string) erro
 		Delete(&ChannelModelPricing{}).Error
 }
 
-// selectChannelPricingRow picks the row for one request identity. It never
-// resolves an ambiguity by "configured first" or "newest": when several rows
-// exist and the identity cannot be matched, the caller must fail the charge.
+// selectChannelPricingRow picks the row for one request identity. Provider,
+// Region and Deployment must all match; an incomplete request identity is
+// identity_missing and is never repaired by "the only row we have". The sole
+// Provider exception is the proven Bailian inference-vendor mapping.
+// Ambiguity is never resolved by "configured first" or "newest": the caller
+// must fail the charge instead of borrowing another identity's price.
 func selectChannelPricingRow(rows []ChannelModelPricing, identity ChannelPricingIdentity) (*ChannelModelPricing, string) {
 	if len(rows) == 0 {
 		return nil, ""
 	}
 	identity = normalizePricingIdentity(identity)
 	var exact []ChannelModelPricing
-	for _, row := range rows {
-		if row.Provider == identity.Provider && row.Region == identity.Region && row.DeploymentId == identity.DeploymentId {
-			exact = append(exact, row)
+	for i := range rows {
+		row := normalizeChannelPricingRowForMatch(rows[i])
+		if !channelPricingProviderCompatible(identity, row) {
+			continue
 		}
+		if row.Region != identity.Region || row.DeploymentId != identity.DeploymentId {
+			continue
+		}
+		exact = append(exact, rows[i])
 	}
-	if len(exact) == 1 {
+	switch len(exact) {
+	case 1:
 		return &exact[0], ""
-	}
-	if len(exact) > 1 {
+	case 0:
+		return nil, ChannelPricingReasonIdentityMissing
+	default:
 		return nil, ChannelPricingReasonIdentityAmbiguous
 	}
-	// Bailian stores the model's inference provider on the row rather than the
-	// channel vendor, so the request cannot know it. A single row matching the
-	// same region and deployment is still unambiguous.
-	var geo []ChannelModelPricing
-	for _, row := range rows {
-		if row.Region == identity.Region && row.DeploymentId == identity.DeploymentId {
-			geo = append(geo, row)
-		}
+}
+
+// normalizeChannelPricingRowForMatch trims the identity columns of a stored row
+// before comparison. It never fills an empty Region or Deployment with a
+// default: empty stays empty and only matches an equally empty request.
+func normalizeChannelPricingRowForMatch(row ChannelModelPricing) ChannelModelPricing {
+	row.Provider = strings.TrimSpace(row.Provider)
+	row.ModelProvider = strings.TrimSpace(row.ModelProvider)
+	row.Region = strings.TrimSpace(row.Region)
+	row.DeploymentId = strings.TrimSpace(row.DeploymentId)
+	row.ModelName = strings.TrimSpace(row.ModelName)
+	return row
+}
+
+// completeUnspecifiedAdminIdentity serves legacy admin/edit helpers that pass
+// only ChannelId and ModelName. It is deliberately NOT used by the billing
+// path: it fills the record-level identity from a sole, fully identified row.
+// Any declared field, more than one candidate, or a row with an unknown
+// Provider leaves the identity incomplete so selectChannelPricingRow fails
+// closed. This is not a "single row is always correct" fallback.
+func completeUnspecifiedAdminIdentity(
+	identity ChannelPricingIdentity, rows []ChannelModelPricing,
+) ChannelPricingIdentity {
+	if identity.Provider != "" || identity.Region != "" || identity.DeploymentId != "" || len(rows) != 1 {
+		return identity
 	}
-	if len(geo) == 1 {
-		return &geo[0], ""
+	row := normalizeChannelPricingRowForMatch(rows[0])
+	if row.Provider == "" {
+		return identity
 	}
-	if len(geo) > 1 {
-		return nil, ChannelPricingReasonIdentityAmbiguous
-	}
-	// Legacy single-row channel or an admin lookup without a region: only safe
-	// when there is exactly one identity to choose from.
-	if identity.Region == "" && identity.DeploymentId == "" && len(rows) == 1 {
-		return &rows[0], ""
-	}
-	return nil, ChannelPricingReasonIdentityMissing
+	identity.Provider = row.Provider
+	identity.Region = row.Region
+	identity.DeploymentId = row.DeploymentId
+	return identity
 }
 
 func loadChannelPricingRows(channelId int, modelName string) ([]ChannelModelPricing, error) {
@@ -2418,6 +2946,10 @@ func loadChannelPricingFor(identity ChannelPricingIdentity) (*ChannelBillingPric
 		channelPricingCacheMu.Unlock()
 		return nil, "", "", false, "", ""
 	}
+	// Identity-free convenience callers (legacy ChannelId+ModelName helpers)
+	// get the sole explicitly identified row. Real Relay callers supply the
+	// full identity and skip this branch entirely.
+	identity = completeUnspecifiedAdminIdentity(identity, rows)
 	row, reason := selectChannelPricingRow(rows, identity)
 	entry := channelPricingCacheEntry{
 		exists:    true,
@@ -2708,6 +3240,7 @@ func ResolveChannelUsageDiscountFor(identity ChannelPricingIdentity) float64 {
 	if err != nil {
 		return 1
 	}
+	identity = completeUnspecifiedAdminIdentity(identity, rows)
 	row, reason := selectChannelPricingRow(rows, identity)
 	if row == nil || reason != "" {
 		return 1

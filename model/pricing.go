@@ -14,6 +14,7 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
+	"github.com/uter-ai/uter/pkg/billingexpr"
 	"github.com/uter-ai/uter/pkg/jsplugin"
 	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/setting/billing_setting"
@@ -64,13 +65,18 @@ type Pricing struct {
 	Channels []string `json:"channels,omitempty"`
 	// ChannelIDs is the stable counterpart of Channels. A display name is
 	// mutable and non-unique, so the plaza's channel filter must bind to IDs.
-	ChannelIDs             []int                                `json:"channel_ids,omitempty"`
-	SupportedEndpointTypes []constant.EndpointType              `json:"supported_endpoint_types"`
-	BillingMode            string                               `json:"billing_mode,omitempty"`
-	BillingExpr            string                               `json:"billing_expr,omitempty"`
-	BillingUsageSchema     map[string]jsplugin.UsageFieldSchema `json:"billing_usage_schema,omitempty"`
-	BillingUsageExamples   []jsplugin.UsageExample              `json:"billing_usage_examples,omitempty"`
-	PricingVersion         string                               `json:"pricing_version,omitempty"`
+	ChannelIDs             []int                   `json:"channel_ids,omitempty"`
+	SupportedEndpointTypes []constant.EndpointType `json:"supported_endpoint_types"`
+	BillingMode            string                  `json:"billing_mode,omitempty"`
+	BillingExpr            string                  `json:"billing_expr,omitempty"`
+	// ExpressionStatus is the compiled status of BillingExpr. The frontend
+	// must not display a dynamic price when this is not EXECUTABLE, even if a
+	// stale coefficient would be parseable on the client.
+	ExpressionStatus     string                               `json:"expression_status,omitempty"`
+	ExpressionSummary    *PricingExpressionSummary            `json:"expression_summary,omitempty"`
+	BillingUsageSchema   map[string]jsplugin.UsageFieldSchema `json:"billing_usage_schema,omitempty"`
+	BillingUsageExamples []jsplugin.UsageExample              `json:"billing_usage_examples,omitempty"`
+	PricingVersion       string                               `json:"pricing_version,omitempty"`
 	// ChannelPriceName is the enabled channel whose configured sale price is
 	// shown on the plaza. Empty means the global price is displayed.
 	ChannelPriceName string `json:"channel_price_name,omitempty"`
@@ -163,6 +169,34 @@ type PricingOfficialTier struct {
 	Currency  string `json:"currency,omitempty"`
 	Source    string `json:"source,omitempty"`
 	Region    string `json:"region,omitempty"`
+	// §10.7：逐条证据的身份与来源。字段只在能从证据按档位匹配到时填写，
+	// 匹配不上保持空，禁止把别的档位的条件贴到当前档位上。
+	EvidenceKey        string `json:"evidence_key,omitempty"`
+	TierKey            string `json:"tier_key,omitempty"`
+	Deployment         string `json:"deployment,omitempty"`
+	ServiceTier        string `json:"service_tier,omitempty"`
+	BillingUnit        string `json:"billing_unit,omitempty"`
+	ConditionKey       string `json:"condition_key,omitempty"`
+	SourceURL          string `json:"source_url,omitempty"`
+	SourceType         string `json:"source_type,omitempty"`
+	VerificationStatus string `json:"verification_status,omitempty"`
+}
+
+// PricingExpressionSummary is the complete, AST-derived description of a
+// tiered billing expression. It replaces the old practice of showing the first
+// `p * number` coefficient as if it were the whole price.
+type PricingExpressionSummary struct {
+	Status           string   `json:"status"`
+	ExpressionHash   string   `json:"expression_hash,omitempty"`
+	BillingUnit      string   `json:"billing_unit,omitempty"`
+	TierLabels       []string `json:"tier_labels,omitempty"`
+	Variables        []string `json:"variables,omitempty"`
+	UsageKeys        []string `json:"usage_keys,omitempty"`
+	HasRequestRules  bool     `json:"has_request_rules"`
+	HasFixedPrice    bool     `json:"has_fixed_price"`
+	HasTaskUsage     bool     `json:"has_task_usage"`
+	Comparable       bool     `json:"comparable"`
+	ComparisonReason string   `json:"comparison_reason,omitempty"`
 }
 
 // PricingChannelPrice is one channel's configured sale price for a model. The
@@ -210,14 +244,18 @@ type PricingChannelPrice struct {
 	OfficialAudioCompletionRatio *float64 `json:"official_audio_completion_ratio,omitempty"`
 	// OfficialTiers carries every official price tier (e.g. 720P/1080P) so the
 	// plaza card can show each tier with its own amount and markup.
-	OfficialTiers        []PricingOfficialTier `json:"official_tiers,omitempty"`
-	BillingMode          string                `json:"billing_mode,omitempty"`
-	BillingExpr          string                `json:"billing_expr,omitempty"`
-	CacheRatio           float64               `json:"cache_ratio,omitempty"`
-	CreateCacheRatio     float64               `json:"create_cache_ratio,omitempty"`
-	AudioRatio           float64               `json:"audio_ratio,omitempty"`
-	AudioCompletionRatio float64               `json:"audio_completion_ratio,omitempty"`
-	Status               string                `json:"status,omitempty"`
+	OfficialTiers []PricingOfficialTier `json:"official_tiers,omitempty"`
+	BillingMode   string                `json:"billing_mode,omitempty"`
+	BillingExpr   string                `json:"billing_expr,omitempty"`
+	// ExpressionSummary is the AST-derived description of a tiered expression.
+	// The plaza must render an expression from this complete summary instead of
+	// treating the first `p * number` coefficient as the whole price.
+	ExpressionSummary    *PricingExpressionSummary `json:"expression_summary,omitempty"`
+	CacheRatio           float64                   `json:"cache_ratio,omitempty"`
+	CreateCacheRatio     float64                   `json:"create_cache_ratio,omitempty"`
+	AudioRatio           float64                   `json:"audio_ratio,omitempty"`
+	AudioCompletionRatio float64                   `json:"audio_completion_ratio,omitempty"`
+	Status               string                    `json:"status,omitempty"`
 	// Region / DeploymentID keep the full upstream identity on the wire so a
 	// channel serving several regions cannot be mislabelled as one price.
 	Region       string `json:"region,omitempty"`
@@ -303,22 +341,31 @@ func GetPricing() []Pricing {
 	return pricingMap
 }
 
-func InvalidatePricingCache() {
+// InvalidatePricingCacheWithError 全量清理定价缓存，并把跨实例通知失败
+// 如实返回给发布方。生产发布路径必须用它，禁止把通知失败当成完整成功。
+func InvalidatePricingCacheWithError() error {
+	// 只在锁内清内存缓存，不在持有 updatePricingLock 时访问数据库：
+	// GetPricing 持同一把锁查询 DB，锁内做 DB 写入会与其形成互等环路。
 	updatePricingLock.Lock()
-	defer updatePricingLock.Unlock()
-
 	pricingMap = nil
 	pricingChannelsList = nil
 	vendorsList = nil
 	lastGetPricingTime = time.Time{}
+	updatePricingLock.Unlock()
+
 	// 通知跨包派生缓存（如定价广场官方参考价）底层定价已变化，必须重建。
 	pricingCacheEpoch.Add(1)
 	pricingCacheEpochBumpCounter.Add(1)
-	BumpPersistedPricingCacheEpoch()
-	// D5：全量定价缓存失效时，8 个来源/规则/汇率/发布维度一并递增。这样只
-	// 记录失效快照的派生缓存（比较 API、官方价证据缓存等）也能据快照判定
-	// STALE，而不是只靠单一 epoch —— 单一维度变化时同样能精确失效。
-	BumpAllCacheInvalidationDimensions()
+	// D5：全量失效时 8 个维度一次性递增；持久化 epoch 只发一次通知。
+	return BumpAllCacheInvalidationDimensionsWithError()
+}
+
+// InvalidatePricingCache 是兼容包装：旧调用方保持无返回值签名，
+// 但持久化失败会记录可观测日志。
+func InvalidatePricingCache() {
+	if err := InvalidatePricingCacheWithError(); err != nil {
+		common.SysError(common.LogText("failed to invalidate pricing cache: %s", err.Error()))
+	}
 }
 
 // GetVendors 返回当前定价接口使用到的供应商信息
@@ -598,6 +645,18 @@ type channelOfficialView struct {
 	sourceURL          string
 }
 
+// officialPriceEvidenceCurrent 判断官方价证据是否具备当前展示和比较资格。
+// 来源身份由 channelOfficialReferenceAvailable 独立判定。
+func officialPriceEvidenceCurrent(
+	view ChannelOfficialPricing,
+) bool {
+	return OfficialPriceCurrentVerified(
+		channelOfficialReferenceAvailable(view),
+		view.VerificationStatus,
+		view.FreshnessState,
+	)
+}
+
 func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	if strings.TrimSpace(raw) == "" {
 		return channelOfficialView{}, errors.New("normalized pricing is empty")
@@ -608,9 +667,9 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	}
 	// ChannelPrice / ChannelPriceTiers are normally the upstream channel quote,
 	// not the vendor list price. 百炼 token 行会把帮助中心价写在这里；只有
-	// channelOfficialReferenceAvailable 验证过第一手来源证据时才允许提升为
-	// 官方参考，否则普通渠道报价仍不得冒充官方价。
-	authoritative := channelOfficialReferenceAvailable(view)
+	// 来源身份与 VERIFIED + CURRENT_VERIFIED 状态同时成立时才允许提升为
+	// 当前有效官方参考，否则普通渠道报价或过期证据仍不得冒充官方价。
+	authoritative := officialPriceEvidenceCurrent(view)
 	tiers := view.Tiers
 	if len(tiers) == 0 {
 		// 百炼 token 行（如 glm-5.3-prime）把帮助中心价写在 channel_price，
@@ -719,6 +778,27 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	if exprTiers := officialTiersFromExpr(view.BillingExpr); len(exprTiers) > len(official) {
 		official = exprTiers
 	}
+	// §10.7：定价页每个档位必须能展示自己的条件，管理端必须能追溯到
+	// 每条证据的来源。只按档位键严格匹配证据；匹配不到就留空，不能
+	// 把其他档位的单位/条件/来源冒充当前档位。
+	for i := range official {
+		for _, ev := range view.Evidence {
+			if !strings.EqualFold(strings.TrimSpace(ev.TierKey), strings.TrimSpace(official[i].Label)) {
+				continue
+			}
+			official[i].EvidenceKey = ev.EvidenceKey
+			official[i].TierKey = ev.TierKey
+			official[i].Region = ev.Region
+			official[i].Deployment = ev.Deployment
+			official[i].ServiceTier = ev.ServiceTier
+			official[i].BillingUnit = ev.BillingUnit
+			official[i].ConditionKey = ev.ConditionKey
+			official[i].SourceURL = ev.SourceURL
+			official[i].SourceType = ev.SourceType
+			official[i].VerificationStatus = string(ev.Status)
+			break
+		}
+	}
 	result := channelOfficialView{
 		tier:               &tier,
 		unit:               unit,
@@ -734,7 +814,7 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	// 逐维证据的生效时间/来源 URL 比记录级 FetchedAt 更精确：官方页面可能
 	// 明确声明了生效日，也可能各维度来自不同页面。优先输入维度证据，缺失
 	// 时回退记录级抓取时间，绝不拿当前时间伪造生效时间。
-	if evidence, ok := view.Evidence[DimensionInput]; ok {
+	if evidence, ok := firstEvidenceForDimension(view.Evidence, DimensionInput); ok {
 		if evidence.EffectiveFrom > 0 {
 			result.effectiveFrom = evidence.EffectiveFrom
 		}
@@ -745,20 +825,21 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	return result, nil
 }
 
-// ChannelPricingOfficialDisplayAvailable 是标注门禁与定价卡片共用的最终判定：
-// 直接用同一个 channelPriceDisplayView 解析快照，只要它真的产生了任一可展示
-// 的官方字段，就认定这一行「有官方价」。这消除了过去标注读 review_reasons、
-// 卡片读 official_prices 两套口径互相矛盾的问题。
+// ChannelPricingOfficialDisplayAvailable 是标注门禁与定价卡片共用的最终判定。
+// 只有当前有效、已验证且来源身份正确的官方价格，才能作为当前官方价。
+//
+// 历史 LAST_KNOWN_GOOD 可以保留在证据记录和冻结合同中，
+// 但不能让模型标注逻辑把它当作当前有效官方价。
 func ChannelPricingOfficialDisplayAvailable(raw string) bool {
 	view, err := channelPricingOfficialView(raw)
 	if err != nil || view.tier == nil {
 		return false
 	}
-	// §5.3：第三方模型的百炼帮助中心价只是渠道报价。即使它存在可展示金额，
-	// 也不能把标注门禁判定为"有官方价"。
-	if view.bailianEvidence && !view.authoritative {
+
+	if !view.authoritative {
 		return false
 	}
+
 	entry := channelPriceDisplayView("", channelInternalPrice{
 		officialTier:      view.tier,
 		officialUnit:      view.unit,
@@ -941,7 +1022,8 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 			// prompt-token coefficient instead so the cheapest configured channel
 			// wins. Rows without a token input term (per-second / per-request
 			// expressions) keep the placeholder and still defer to absolute rows.
-			if comparable, ok := tieredExprComparableInputUSD(internal.BillingExpr); ok {
+			summary := expressionSummaryForPricing(internal.BillingExpr)
+			if comparable, ok := tieredExprComparableInputUSD(internal.BillingExpr); ok && summary != nil && summary.Comparable {
 				candidate.inputUSD = comparable
 				candidate.exprComparable = true
 			}
@@ -1105,6 +1187,103 @@ func normalizedComparisonCurrency(currency string) string {
 	return value
 }
 
+// ---------------------------------------------------------------------------
+// P0 价格维度严格比较契约（整改施工单第 4 章 P0-05）
+// ---------------------------------------------------------------------------
+
+const (
+	PricingCompareVerified           = "VERIFIED"
+	PricingCompareNotComparable      = "NOT_COMPARABLE"
+	PricingCompareDimensionMismatch  = "DIMENSION_MISMATCH"
+	PricingCompareIdentityAmbiguous  = "IDENTITY_AMBIGUOUS"
+	PricingCompareCurrencyUnverified = "CURRENCY_UNVERIFIED"
+	PricingCompareUnitMismatch       = "UNIT_MISMATCH"
+	PricingCompareEvidenceUnverified = "EVIDENCE_UNVERIFIED"
+)
+
+// PricingDimensionComparison is the machine-readable result of comparing the
+// conditions of two prices. Comparable=false must never produce a discount, a
+// markup, or a "lowest price" claim.
+type PricingDimensionComparison struct {
+	Status               string   `json:"status"`
+	Reason               string   `json:"reason,omitempty"`
+	LeftIdentity         string   `json:"left_identity,omitempty"`
+	RightIdentity        string   `json:"right_identity,omitempty"`
+	MatchedDimensions    []string `json:"matched_dimensions,omitempty"`
+	MismatchedDimensions []string `json:"mismatched_dimensions,omitempty"`
+	Comparable           bool     `json:"comparable"`
+}
+
+// ComparePricingDimensions is the strict condition comparison primitive. An
+// unknown value never matches a declared value, and two unknowns never match
+// each other. This is a foundation only: it does not verify FX evidence, the
+// authority of a ConditionKey, region/deployment resolution, time bands, tier
+// matching against a real request, or verification freshness. Those checks
+// belong to the full comparison pipeline and remain mandatory.
+func ComparePricingDimensions(
+	left ChannelPricingDimensions,
+	right ChannelPricingDimensions,
+) PricingDimensionComparison {
+	result := PricingDimensionComparison{
+		Status:        PricingCompareVerified,
+		Comparable:    true,
+		LeftIdentity:  ChannelPricingDimensionsKey(left),
+		RightIdentity: ChannelPricingDimensionsKey(right),
+	}
+
+	compareString := func(name, a, b string) {
+		a, b = normalizeDimensionValue(a), normalizeDimensionValue(b)
+		if a == "" || b == "" {
+			result.Comparable = false
+			result.MismatchedDimensions = append(result.MismatchedDimensions, name+":unknown")
+			return
+		}
+		if a != b {
+			result.Comparable = false
+			result.MismatchedDimensions = append(result.MismatchedDimensions, name)
+			return
+		}
+		result.MatchedDimensions = append(result.MatchedDimensions, name)
+	}
+
+	compareBool := func(name string, a, b *bool) {
+		if a == nil || b == nil {
+			result.Comparable = false
+			result.MismatchedDimensions = append(result.MismatchedDimensions, name+":unknown")
+			return
+		}
+		if *a != *b {
+			result.Comparable = false
+			result.MismatchedDimensions = append(result.MismatchedDimensions, name)
+			return
+		}
+		result.MatchedDimensions = append(result.MatchedDimensions, name)
+	}
+
+	compareString("region", left.Region, right.Region)
+	compareString("deployment", left.DeploymentID, right.DeploymentID)
+	compareString("service_tier", left.ServiceTier, right.ServiceTier)
+	compareString("condition_key", left.ConditionKey, right.ConditionKey)
+	compareString("unit", left.Unit, right.Unit)
+	compareString("price_dimension", left.PriceDimension, right.PriceDimension)
+	// TimeBand is separated by ChannelPricingDimensionsKey. Full time-band
+	// eligibility (whether a stored band applies to the actual request) is
+	// part of the production comparison pipeline, not this primitive.
+	compareBool("batch", left.Batch, right.Batch)
+	compareBool("long_context", left.LongContext, right.LongContext)
+
+	if left.MinInputTokens != right.MinInputTokens || left.MaxInputTokens != right.MaxInputTokens {
+		result.Comparable = false
+		result.MismatchedDimensions = append(result.MismatchedDimensions, "token_range")
+	}
+
+	if !result.Comparable {
+		result.Status = PricingCompareDimensionMismatch
+		result.Reason = "pricing dimensions are not identical"
+	}
+	return result
+}
+
 // channelPriceComparable reports whether inputUSD is a real amount in a known
 // unit. `channel_model_pricing.internal_pricing` stores every amount in USD
 // (`input_per_million_usd`, `per_call_usd`, …) after the FX conversion has
@@ -1248,6 +1427,53 @@ func officialRatioPtr(amount *Money, input float64) *float64 {
 	return &ratio
 }
 
+// expressionSummaryForPricing builds the complete AST-derived summary used by
+// the pricing page. It deliberately does not collapse an expression to the
+// first `p * number` coefficient: conditions, task dimensions and fixed fees
+// all change the price and must be visible to the renderer.
+func expressionSummaryForPricing(expression string) *PricingExpressionSummary {
+	expression = strings.TrimSpace(expression)
+	if expression == "" {
+		return nil
+	}
+	validation := billingexpr.ValidatePricingExpression(expression)
+	summary := &PricingExpressionSummary{
+		Status:         validation.Status,
+		ExpressionHash: validation.Hash,
+	}
+	if validation.Status != billingexpr.ExpressionExecutable {
+		summary.Comparable = false
+		summary.ComparisonReason = "expression_not_executable"
+		return summary
+	}
+	meta := billingexpr.InspectExpression(expression)
+	summary.TierLabels = meta.TierLabels
+	summary.Variables = meta.Variables
+	summary.UsageKeys = meta.UsageKeys
+	summary.HasRequestRules = meta.HasRequestRules
+	summary.HasFixedPrice = meta.HasFixedPrice
+	summary.HasTaskUsage = meta.HasTaskUsage
+	summary.BillingUnit = string(meta.BillingUnit)
+
+	// A request-conditioned, fixed, duration or task-usage expression cannot
+	// be reduced to one input coefficient and is excluded. Plain multi-tier
+	// token expressions keep the established first-tier comparison (the short
+	// context tier is the plaza's default comparison scenario); every tier must
+	// still be a pure token tier, which the coefficient extraction enforces.
+	if meta.HasRequestRules || meta.HasFixedPrice || meta.HasTaskUsage || meta.HasDuration {
+		summary.Comparable = false
+		summary.ComparisonReason = "expression_requires_full_scenario"
+		return summary
+	}
+	if _, ok := tieredExprComparableInputUSD(expression); !ok {
+		summary.Comparable = false
+		summary.ComparisonReason = "no_comparable_input_coefficient"
+		return summary
+	}
+	summary.Comparable = true
+	return summary
+}
+
 // channelPriceDisplayView is the single display contract for one configured
 // channel price. Both the top-level "all channels" card and the channel-filtered
 // card are built from this function, so they can never disagree about the
@@ -1292,6 +1518,7 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 		entry.QuotaType = 0
 		entry.BillingMode = billing_setting.BillingModeTieredExpr
 		entry.BillingExpr = price.billingExpr
+		entry.ExpressionSummary = expressionSummaryForPricing(price.billingExpr)
 	default:
 		// official_only / needs_review rows carry no billable price.
 		entry.QuotaType = -1
@@ -1387,6 +1614,12 @@ func applyChannelPriceDisplay(pricing *Pricing, entry PricingChannelPrice) bool 
 	if entry.BillingMode == billing_setting.BillingModeTieredExpr {
 		pricing.BillingMode = entry.BillingMode
 		pricing.BillingExpr = entry.BillingExpr
+		pricing.ExpressionSummary = entry.ExpressionSummary
+		if entry.ExpressionSummary != nil {
+			pricing.ExpressionStatus = entry.ExpressionSummary.Status
+		} else if summary := expressionSummaryForPricing(entry.BillingExpr); summary != nil {
+			pricing.ExpressionStatus = summary.Status
+		}
 		pricing.QuotaType = 0
 		pricing.ModelRatio = 0
 		pricing.CompletionRatio = 0

@@ -48,6 +48,13 @@ type UpstreamBillingInvoice struct {
 	FXRate    float64
 	FXSource  string `gorm:"size:128"`
 	FXVersion string `gorm:"size:64"`
+	// Exact decimal fields are the source of truth for all new reconciliation,
+	// profit and cost verification. The float64 fields above are kept only for
+	// legacy display compatibility; new paths must never read them as truth.
+	FXRateDecimal           string `gorm:"size:80"`
+	OriginalTotalDecimal    string `gorm:"size:80"`
+	TotalUpstreamUSDDecimal string `gorm:"size:80"`
+	TotalUterUSDDecimal     string `gorm:"size:80"`
 	// OriginalTotal keeps the supplier's own amount so the conversion can be
 	// re-audited.
 	OriginalTotal   float64

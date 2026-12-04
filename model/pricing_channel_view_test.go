@@ -406,6 +406,7 @@ func TestChannelPricingOfficialViewLiftsAlibabaOwnedHelpCenterChannelPrice(t *te
 	raw := `{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token",` +
 		`"price_kind":"CHANNEL_QUOTE","source":"https://help.aliyun.com/zh/model-studio/model-pricing",` +
 		`"model_name":"qwen-plus","model_provider":"qwen",` +
+		`"verification_status":"VERIFIED","freshness_state":"CURRENT_VERIFIED",` +
 		`"tiers":null,"channel_price":{"range_name":"Default","unit":"per_1m_tokens",` +
 		`"input_per_million_usd":2.39880059970015,"output_per_million_usd":8.395802098950524,` +
 		`"raw_components":[{"type":"input_token","name":"model studio help-center price",` +
@@ -455,14 +456,15 @@ func TestBailianHelpCenterPriceNeverPromotesThirdPartyModel(t *testing.T) {
 
 func TestChannelOfficialReferenceAvailableRejectsPlainChannelQuote(t *testing.T) {
 	raw := `{"price_kind":"CHANNEL_QUOTE","source":"https://help.aliyun.com/zh/model-studio/model-pricing",` +
+		`"verification_status":"VERIFIED","freshness_state":"CURRENT_VERIFIED",` +
 		`"tiers":[{"range_name":"Default","unit":"per_1m_tokens",` +
 		`"input_per_million_usd":9,"raw_components":[{"type":"input_token",` +
 		`"name":"channel quote","raw_amount":9,"raw_currency":"CNY",` +
 		`"normalized_usd":1.35,"price_source":"third-party-channel"}]}]}`
 	assert.False(t, ChannelOfficialReferenceAvailable(raw),
 		"a plain channel quote must not be promoted to an official price")
-	assert.True(t, ChannelPricingOfficialDisplayAvailable(raw),
-		"the annotation gate must follow what the card can actually display")
+	assert.False(t, ChannelPricingOfficialDisplayAvailable(raw),
+		"a plain channel quote is not a current official price even when it carries verified-looking amounts")
 }
 
 func TestChannelPricingOfficialDisplayAvailableRejectsEmptyTier(t *testing.T) {
@@ -610,4 +612,50 @@ func TestChannelPriceDisplayViewKeepsVisualOfficialRatios(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 以下三个用例共享同一份来源身份合格、金额为正的 OFFICIAL_LIST 证据，
+// 只改变验证状态与新鲜度，证明标注门禁拒绝的是过期证据本身，
+// 而不是来源身份检查误伤。
+func officialDisplayEvidence(status, freshness string) string {
+	return `{"price_kind":"OFFICIAL_LIST",` +
+		`"source":"https://vendor.example/pricing",` +
+		`"model_name":"test-model","model_provider":"test-provider",` +
+		`"currency":"USD","unit":"per_1m_token",` +
+		`"verification_status":"` + status + `","freshness_state":"` + freshness + `",` +
+		`"tiers":[{"range_name":"Default","unit":"per_1m_token",` +
+		`"input_per_million_usd":1.25,"output_per_million_usd":5,` +
+		`"raw_components":[{"type":"input_token","name":"official list price",` +
+		`"raw_amount":1.25,"raw_currency":"USD","normalized_currency":"USD",` +
+		`"normalized_usd":1.25}]}]}`
+}
+
+func TestChannelPricingOfficialDisplayAvailableRejectsStaleEvidence(t *testing.T) {
+	raw := officialDisplayEvidence("STALE", "LAST_KNOWN_GOOD")
+
+	assert.False(
+		t,
+		ChannelPricingOfficialDisplayAvailable(raw),
+		"历史可信但已过期的价格不能被判定为当前官方价",
+	)
+}
+
+func TestChannelPricingOfficialDisplayAvailableRejectsVerifiedStale(t *testing.T) {
+	raw := officialDisplayEvidence("VERIFIED", "STALE")
+
+	assert.False(
+		t,
+		ChannelPricingOfficialDisplayAvailable(raw),
+		"VERIFIED 不能覆盖 STALE 新鲜度",
+	)
+}
+
+func TestChannelPricingOfficialDisplayAvailableAcceptsCurrentVerified(t *testing.T) {
+	raw := officialDisplayEvidence("VERIFIED", "CURRENT_VERIFIED")
+
+	assert.True(
+		t,
+		ChannelPricingOfficialDisplayAvailable(raw),
+		"当前有效且来源身份合格的官方价必须可用",
+	)
 }

@@ -115,10 +115,36 @@ func officialRecord(channelID int, modelName, source string) ChannelOfficialPric
 
 func floatPtr(value float64) *float64 { return &value }
 
+// 百炼帮助中心对第三方模型发布的是百炼渠道报价，不能因为 URL 属于阿里云
+// 就晋升为第三方厂商的官方价证据。
+func TestBailianThirdPartyCatalogPriceIsNeverOfficial(t *testing.T) {
+	record := officialRecord(100, "deepseek-v4-pro", "https://help.aliyun.com/zh/model-studio/model-pricing")
+	record.Provider = "alibaba-bailian"
+	record.ModelProvider = "deepseek"
+
+	var view ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
+
+	require.False(t, officialEvidenceSourceEligible(&record, view),
+		"third-party model listed by Bailian must not become vendor official price")
+}
+
+// 阿里自有模型在百炼帮助中心发布的目录价仍是官方价候选。
+func TestBailianAlibabaOwnedCatalogCanBeOfficialCandidate(t *testing.T) {
+	record := officialRecord(100, "qwen-plus", "https://help.aliyun.com/zh/model-studio/model-pricing")
+	record.Provider = "alibaba-bailian"
+	record.ModelProvider = "qwen"
+
+	var view ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
+
+	require.True(t, officialEvidenceSourceEligible(&record, view))
+}
+
 // TestProviderIdentityMigrationDetectsConflict verifies that the legacy
-// no-provider fallback in UpsertChannelOfficialPricing refuses to merge two
-// distinct price identities. First() on an ambiguous match would silently
-// attach one provider's cost/quote to another, breaking channel isolation.
+// 第 7.4 节：一个新 Provider 的同步不得借用或合并任何已有 Provider 的记录。
+// 旧实现会用只约束 region/deployment 的兼容查询把多条候选当成迁移目标，
+// 现在它创建独立身份行，原有两条记录必须保持原样。
 func TestProviderIdentityMigrationDetectsConflict(t *testing.T) {
 	setupChannelModelPricingDB(t)
 	for _, provider := range []string{"provider-a", "provider-b"} {
@@ -134,15 +160,23 @@ func TestProviderIdentityMigrationDetectsConflict(t *testing.T) {
 			FetchedAt:     row.FetchedAt, UpdatedAt: 100,
 		}).Error)
 	}
-	// Incoming record uses an unknown provider, so the exact/legacy-provider
-	// lookups miss and only the provider-less fallback can match both rows.
 	incoming := officialRecord(90, "same-model", "test")
 	incoming.Provider = "provider-new"
 	incoming.Region = ""
 	incoming.DeploymentId = ""
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{incoming})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "ambiguous channel pricing identity")
+	require.NoError(t, err)
+
+	rows, err := ListChannelModelPricing(90)
+	require.NoError(t, err)
+	require.Len(t, rows, 3)
+	providers := map[string]bool{}
+	for _, row := range rows {
+		providers[row.Provider] = true
+	}
+	assert.True(t, providers["provider-a"])
+	assert.True(t, providers["provider-b"])
+	assert.True(t, providers["provider-new"], "a new identity must be created, never borrowed")
 }
 
 func TestChannelPricingIsolatedPerChannel(t *testing.T) {
@@ -794,6 +828,7 @@ func TestResolveIdentityAcceptsSingleBailianInferenceProviderRow(t *testing.T) {
 	setupChannelModelPricingDB(t)
 	record := officialRecord(1, "qwen-plus", "bailian-official")
 	record.Provider = "qwen"
+	record.ModelProvider = "qwen"
 	record.Region = "cn-beijing"
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
 	require.NoError(t, err)
@@ -1307,7 +1342,10 @@ func TestUpsertAdoptsLegacyBailianModelProviderIdentity(t *testing.T) {
 	require.Equal(t, "qwen", rows[0].ModelProvider)
 }
 
-func TestUpsertAdoptsStaleGenericProviderIdentity(t *testing.T) {
+// 第 7.2/7.4 节：newapi-compatible 与 uterapi 是两个独立的渠道身份。
+// 旧实现把不同 Provider 的同名模型合并重写，实际会让 Uter.api 借用通用
+// New API 渠道的价格。现在必须保留为两条记录。
+func TestUpsertKeepsGenericAndUterAPIProvidersIsolated(t *testing.T) {
 	setupChannelModelPricingDB(t)
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{{
 		ChannelId: 96, Provider: "newapi-compatible", ModelName: "claude-a", Currency: "USD",
@@ -1322,8 +1360,26 @@ func TestUpsertAdoptsStaleGenericProviderIdentity(t *testing.T) {
 
 	rows, err := ListChannelModelPricing(96)
 	require.NoError(t, err)
-	require.Len(t, rows, 1, "a stale provider label must be rewritten, not duplicated")
-	assert.Equal(t, "uterapi", rows[0].Provider)
+	require.Len(t, rows, 2, "different providers must never be merged or rewritten")
+	providers := map[string]bool{}
+	for _, row := range rows {
+		providers[row.Provider] = true
+	}
+	assert.True(t, providers["newapi-compatible"])
+	assert.True(t, providers["uterapi"])
+
+	// 计费身份也必须各取各的，Uter.api 不会落回通用渠道的价格行。
+	generic, reason := selectChannelPricingRow(rows, ChannelPricingIdentity{
+		ChannelId: 96, Provider: "newapi-compatible", ModelName: "claude-a",
+	})
+	require.NotNil(t, generic)
+	assert.Empty(t, reason)
+	uter, reason := selectChannelPricingRow(rows, ChannelPricingIdentity{
+		ChannelId: 96, Provider: "uterapi", ModelName: "claude-a",
+	})
+	require.NotNil(t, uter)
+	assert.Empty(t, reason)
+	assert.NotEqual(t, generic.Id, uter.Id)
 }
 
 func TestPurchaseCostIsSeparateFromQuoteAndFeedsSnapshot(t *testing.T) {
@@ -1530,9 +1586,36 @@ func TestPricingOwnerMapping(t *testing.T) {
 	assert.Equal(t, ChannelPricingOwnerAuto, PricingOwnerForSource("newapi-expression"))
 	assert.Equal(t, ChannelPricingOwnerAuto, PricingOwnerForSource("bailian-channel"))
 	assert.Equal(t, ChannelPricingOwnerApproved, PricingOwnerForSource("review-approved"))
+	assert.Equal(t, ChannelPricingOwnerApproved, PricingOwnerForSource("batch-approved"))
 	assert.Equal(t, ChannelPricingOwnerBatch, PricingOwnerForSource("batch"))
 	assert.Equal(t, ChannelPricingOwnerOperator, PricingOwnerForSource("manual"))
 	assert.Empty(t, PricingOwnerForSource(""))
+}
+
+func TestPricingOwnerBlocksBatchRule(t *testing.T) {
+	cases := []struct {
+		name     string
+		owner    string
+		source   string
+		expected bool
+	}{
+		{"人工售价", "", "manual", true},
+		{"审批售价", "", "review-approved", true},
+		{"批量审批售价", "", "batch-approved", true},
+		{"批量售价可被批量规则刷新", "", "batch", false},
+		{"未知来源历史售价", "", "legacy-import", true},
+		{"空来源历史售价", "", "", true},
+		{"自动来源售价", "", "newapi-expression", false},
+		{"Uter Route 自动来源", "", "uterroute-discount", false},
+		{"显式 OPERATOR 覆盖自动来源", ChannelPricingOwnerOperator, "newapi-expression", true},
+		{"残留 AUTO owner 保护人工来源", ChannelPricingOwnerAuto, "manual", true},
+		{"AUTO owner 可刷新自动来源", ChannelPricingOwnerAuto, "newapi-expression", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, PricingOwnerBlocksBatchRule(tc.owner, tc.source))
+		})
+	}
 }
 
 // Uter.api 的自动派生售价带分组倍率后，来源被改写为
@@ -1702,13 +1785,14 @@ func TestSelectChannelPricingRowIdentityIsolation(t *testing.T) {
 	assert.Equal(t, ChannelPricingReasonIdentityMissing, reason,
 		"an empty request region must not pick either region's price")
 
-	// When a single row matches the requested region/deployment, the model's
-	// inference provider need not be known by the relay. Two such rows remain
-	// ambiguous and must block the charge.
+	// A request without a Provider cannot borrow the single row that happens to
+	// match its region. Only the proven Bailian inference-vendor mapping may
+	// bridge a Provider mismatch, and that requires the request to name the
+	// Bailian channel explicitly.
 	row, reason = selectChannelPricingRow(rows, ChannelPricingIdentity{Region: "singapore", ModelName: "qwen"})
-	require.NotNil(t, row)
-	assert.Empty(t, reason)
-	assert.Equal(t, "singapore", row.InternalPricing)
+	assert.Nil(t, row)
+	assert.Equal(t, ChannelPricingReasonIdentityMissing, reason,
+		"a missing request provider must not select a row by region alone")
 
 	ambiguous := []ChannelModelPricing{
 		{Provider: "qwen", Region: "beijing", ModelName: "shared"},
@@ -1716,7 +1800,8 @@ func TestSelectChannelPricingRowIdentityIsolation(t *testing.T) {
 	}
 	row, reason = selectChannelPricingRow(ambiguous, ChannelPricingIdentity{Region: "beijing", ModelName: "shared"})
 	assert.Nil(t, row)
-	assert.Equal(t, ChannelPricingReasonIdentityAmbiguous, reason)
+	assert.Equal(t, ChannelPricingReasonIdentityMissing, reason,
+		"an unnamed request provider never reaches the ambiguity check")
 
 	deployments := []ChannelModelPricing{
 		{Provider: "alibaba-bailian", Region: "beijing", DeploymentId: "d1", ModelName: "qwen", InternalPricing: "d1"},
@@ -2047,6 +2132,65 @@ func TestExplicitNonPublishPricingWritersFailClosed(t *testing.T) {
 	assert.ErrorIs(t, err, ErrDraftPricingSeedRejected)
 }
 
+// 官方价同步不得覆盖已确认的人工采购成本。
+func TestOfficialSyncDoesNotOverwritePurchaseCost(t *testing.T) {
+	setupChannelModelPricingDB(t)
+
+	purchase := `{"verified":true,"source":"operator-confirmed-contract","pricing":{"mode":"per_1m_token"}}`
+	record := officialRecord(101, "test-model", "vendor-official")
+
+	require.NoError(t, DB.Create(&ChannelModelPricing{
+		ChannelId:       101,
+		Provider:        "aliyun-bailian",
+		Region:          "cn-beijing",
+		ModelName:       "test-model",
+		PurchasePricing: purchase,
+		PricingSource:   "vendor-official",
+		PricingStatus:   ChannelPricingStatusOfficialOnly,
+	}).Error)
+
+	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
+	require.NoError(t, err)
+
+	saved, err := GetChannelModelPricing(101, "test-model")
+	require.NoError(t, err)
+	require.JSONEq(t, purchase, saved.PurchasePricing,
+		"official price sync must not overwrite purchase cost")
+}
+
+// 官方价同步不得覆盖已确认的人工销售价，也不得改写 owner。
+func TestOfficialSyncDoesNotOverwriteOperatorSalePrice(t *testing.T) {
+	setupChannelModelPricingDB(t)
+
+	sale := ChannelInternalPricing{
+		Mode:               ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion: MoneyFromFloatPtr(floatPtr(8)),
+	}
+	saleRaw, err := common.Marshal(sale)
+	require.NoError(t, err)
+
+	record := officialRecord(102, "test-model", "vendor-official")
+
+	require.NoError(t, DB.Create(&ChannelModelPricing{
+		ChannelId:       102,
+		Provider:        "aliyun-bailian",
+		Region:          "cn-beijing",
+		ModelName:       "test-model",
+		InternalPricing: string(saleRaw),
+		PricingOwner:    ChannelPricingOwnerOperator,
+		PricingStatus:   ChannelPricingStatusConfigured,
+		PricingSource:   "vendor-official",
+	}).Error)
+
+	_, err = UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
+	require.NoError(t, err)
+
+	saved, err := GetChannelModelPricing(102, "test-model")
+	require.NoError(t, err)
+	require.JSONEq(t, string(saleRaw), saved.InternalPricing)
+	require.Equal(t, ChannelPricingOwnerOperator, saved.PricingOwner)
+}
+
 func TestCanReplacePurchaseCostMatrix(t *testing.T) {
 	costJSON := func(verified bool, source string) string {
 		t.Helper()
@@ -2081,5 +2225,201 @@ func TestCanReplacePurchaseCostMatrix(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.want, CanReplacePurchaseCost(tc.existing, tc.incoming))
 		})
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 第 7 章 P0：完整身份隔离回归矩阵。候选行数量永远不是身份证明。
+// ---------------------------------------------------------------------------
+
+func TestSelectChannelPricingRowRejectsUnknownProviderFallback(t *testing.T) {
+	rows := []ChannelModelPricing{{
+		Provider: "unknown-provider", ModelProvider: "", Region: "region-a",
+		DeploymentId: "deployment-a", ModelName: "shared-model", InternalPricing: "wrong-price",
+	}}
+	row, reason := selectChannelPricingRow(rows, ChannelPricingIdentity{
+		Provider: "uterapi", Region: "region-a", DeploymentId: "deployment-a", ModelName: "shared-model",
+	})
+	assert.Nil(t, row)
+	assert.Equal(t, ChannelPricingReasonIdentityMissing, reason)
+}
+
+func TestSelectChannelPricingRowRejectsCrossProviderPrice(t *testing.T) {
+	rows := []ChannelModelPricing{{
+		Provider: "provider-a", Region: "region-a", DeploymentId: "deployment-a", ModelName: "model-a",
+	}}
+	row, reason := selectChannelPricingRow(rows, ChannelPricingIdentity{
+		Provider: "provider-b", Region: "region-a", DeploymentId: "deployment-a", ModelName: "model-a",
+	})
+	assert.Nil(t, row)
+	assert.Equal(t, ChannelPricingReasonIdentityMissing, reason)
+}
+
+func TestSelectChannelPricingRowRejectsMissingRegion(t *testing.T) {
+	rows := []ChannelModelPricing{{
+		Provider: "provider-a", Region: "region-a", DeploymentId: "deployment-a", ModelName: "model-a",
+	}}
+	row, reason := selectChannelPricingRow(rows, ChannelPricingIdentity{
+		Provider: "provider-a", Region: "", DeploymentId: "deployment-a", ModelName: "model-a",
+	})
+	assert.Nil(t, row)
+	assert.Equal(t, ChannelPricingReasonIdentityMissing, reason)
+}
+
+func TestSelectChannelPricingRowRejectsMissingDeployment(t *testing.T) {
+	rows := []ChannelModelPricing{{
+		Provider: "provider-a", Region: "region-a", DeploymentId: "deployment-a", ModelName: "model-a",
+	}}
+	row, reason := selectChannelPricingRow(rows, ChannelPricingIdentity{
+		Provider: "provider-a", Region: "region-a", DeploymentId: "", ModelName: "model-a",
+	})
+	assert.Nil(t, row)
+	assert.Equal(t, ChannelPricingReasonIdentityMissing, reason)
+}
+
+func TestSelectChannelPricingRowRequiresFullIdentity(t *testing.T) {
+	rows := []ChannelModelPricing{
+		{Provider: "provider-a", Region: "region-a", DeploymentId: "deployment-a", ModelName: "model-a", InternalPricing: "price-a"},
+		{Provider: "provider-a", Region: "region-a", DeploymentId: "deployment-b", ModelName: "model-a", InternalPricing: "price-b"},
+		{Provider: "provider-a", Region: "region-b", DeploymentId: "deployment-a", ModelName: "model-a", InternalPricing: "price-c"},
+	}
+	row, reason := selectChannelPricingRow(rows, ChannelPricingIdentity{
+		Provider: "provider-a", Region: "region-a", DeploymentId: "deployment-b", ModelName: "model-a",
+	})
+	require.NotNil(t, row)
+	assert.Empty(t, reason)
+	assert.Equal(t, "price-b", row.InternalPricing)
+}
+
+// The Bailian exception is evidence-based, not "only one row"-based. Every
+// rejection below has exactly one candidate row, which is the shape that used
+// to be silently accepted.
+func TestSelectChannelPricingRowBailianCompatibilityMatrix(t *testing.T) {
+	base := ChannelModelPricing{
+		Provider: "qwen", ModelProvider: "qwen", Region: "cn-beijing",
+		DeploymentId: "deploy-1", ModelName: "model-a", InternalPricing: "bailian-price",
+	}
+	request := ChannelPricingIdentity{
+		Provider: "alibaba-bailian", Region: "cn-beijing",
+		DeploymentId: "deploy-1", ModelName: "model-a",
+	}
+	row, reason := selectChannelPricingRow([]ChannelModelPricing{base}, request)
+	require.NotNil(t, row, "proven Bailian inference vendor must stay compatible")
+	assert.Empty(t, reason)
+	assert.Equal(t, "bailian-price", row.InternalPricing)
+
+	cases := []struct {
+		name    string
+		row     func(*ChannelModelPricing)
+		req     func(*ChannelPricingIdentity)
+		wantWhy string
+	}{
+		{"unregistered inference vendor", func(r *ChannelModelPricing) {
+			r.Provider, r.ModelProvider = "unknown-provider", "unknown-provider"
+		}, nil, ChannelPricingReasonIdentityMissing},
+		{"missing model provider", func(r *ChannelModelPricing) {
+			r.ModelProvider = ""
+		}, nil, ChannelPricingReasonIdentityMissing},
+		{"provider and model provider conflict", func(r *ChannelModelPricing) {
+			r.ModelProvider = "deepseek"
+		}, nil, ChannelPricingReasonIdentityMissing},
+		{"region mismatch", func(r *ChannelModelPricing) {
+			r.Region = "ap-southeast-1"
+		}, nil, ChannelPricingReasonIdentityMissing},
+		{"deployment mismatch", func(r *ChannelModelPricing) {
+			r.DeploymentId = "deploy-2"
+		}, nil, ChannelPricingReasonIdentityMissing},
+		{"non-bailian requester", nil, func(i *ChannelPricingIdentity) {
+			i.Provider = "uterapi"
+		}, ChannelPricingReasonIdentityMissing},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			changedRow, changedReq := base, request
+			if tc.row != nil {
+				tc.row(&changedRow)
+			}
+			if tc.req != nil {
+				tc.req(&changedReq)
+			}
+			row, reason := selectChannelPricingRow([]ChannelModelPricing{changedRow}, changedReq)
+			assert.Nil(t, row)
+			assert.Equal(t, tc.wantWhy, reason)
+		})
+	}
+}
+
+// 白名单必须覆盖真实百炼目录里出现的推理厂商标识，否则合法的历史迁移
+// 会被误判为身份冲突。这里逐项锁定本地生产形状扫描到的全部取值。
+func TestKnownBailianInferenceProvidersCoversCatalogValues(t *testing.T) {
+	for _, provider := range []string{
+		"qwen", "qwen-domain-model", "deepseek", "zhipu", "zhipu-ai", "glm",
+		"moonshot", "moonshot-ai", "kimi", "minimax", "mini-max", "wan",
+		"happyhorse", "happyoyster",
+	} {
+		assert.True(t, IsKnownBailianInferenceProvider(provider), provider)
+		assert.True(t, IsKnownBailianInferenceProvider(" "+strings.ToUpper(provider)+" "), provider)
+	}
+	assert.False(t, IsKnownBailianInferenceProvider("unknown-provider"))
+	assert.False(t, IsKnownBailianInferenceProvider(""))
+}
+
+func TestUpsertDoesNotMergeDifferentProviders(t *testing.T) {
+	setupChannelModelPricingDB(t)
+
+	first := officialRecord(1, "shared-model", "source-a")
+	first.Provider = "provider-a"
+	first.Region = "region-1"
+	first.DeploymentId = "deployment-1"
+	second := officialRecord(1, "shared-model", "source-b")
+	second.Provider = "provider-b"
+	second.Region = "region-1"
+	second.DeploymentId = "deployment-1"
+
+	written, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{first, second})
+	require.NoError(t, err)
+	require.Equal(t, 2, written)
+
+	var rows []ChannelModelPricing
+	require.NoError(t, DB.Where("channel_id = ? AND model_name = ?", 1, "shared-model").Find(&rows).Error)
+	require.Len(t, rows, 2)
+	providers := map[string]bool{}
+	for _, row := range rows {
+		providers[row.Provider] = true
+	}
+	assert.True(t, providers["provider-a"])
+	assert.True(t, providers["provider-b"])
+}
+
+func TestUpsertDoesNotOverwriteAnotherDeployment(t *testing.T) {
+	setupChannelModelPricingDB(t)
+
+	first := officialRecord(1, "deployment-model", "source-a")
+	first.Provider = "provider-a"
+	first.Region = "region-1"
+	first.DeploymentId = "deployment-a"
+	second := officialRecord(1, "deployment-model", "source-b")
+	second.Provider = "provider-a"
+	second.Region = "region-1"
+	second.DeploymentId = "deployment-b"
+
+	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{first, second})
+	require.NoError(t, err)
+
+	updated := second
+	updated.Source = "source-b-updated"
+	_, err = UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{updated})
+	require.NoError(t, err)
+
+	var rows []ChannelModelPricing
+	require.NoError(t, DB.Where("channel_id = ? AND model_name = ?", 1, "deployment-model").Find(&rows).Error)
+	require.Len(t, rows, 2)
+	for _, row := range rows {
+		if row.DeploymentId == "deployment-a" {
+			assert.Equal(t, "source-a", row.PricingSource)
+		}
+		if row.DeploymentId == "deployment-b" {
+			assert.Equal(t, "source-b-updated", row.PricingSource)
+		}
 	}
 }

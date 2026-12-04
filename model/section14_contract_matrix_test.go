@@ -86,6 +86,8 @@ func TestSection14OfficialPriceZeroAndNonFiniteRejected(t *testing.T) {
 func TestSection14HundredFoldIncreaseRequiresReview(t *testing.T) {
 	old := OfficialPriceEvidence{
 		ModelKey: "test:model", Dimension: DimensionInput, SourceType: "official",
+		// §10.3：身份字段必须先于金额成立，否则属于待复核证据而不是可比较价格。
+		TierKey: "default", BillingUnit: "per_1m_token",
 		RawCurrency: "USD", RawUnit: "per_1m_token", NormalizedUSD: "1",
 		EffectiveFrom: 100,
 	}

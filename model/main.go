@@ -373,6 +373,10 @@ func migrateDB() error {
 	if err := PrepareChannelModelPricingIdentity(DB); err != nil {
 		return fmt.Errorf("failed to prepare channel pricing identity: %w", err)
 	}
+	// P0 价格条件身份：回填显式维度列与稳定条件键，再交给 AutoMigrate 维持索引。
+	if err := PrepareChannelPricingDimensions(DB); err != nil {
+		return fmt.Errorf("failed to prepare channel pricing dimensions: %w", err)
+	}
 
 	err := DB.AutoMigrate(
 		&Channel{},
@@ -398,7 +402,9 @@ func migrateDB() error {
 		&ChannelModelPricing{},
 		&ChannelPricingHistory{},
 		&ChannelPricingReview{},
+		&PurchaseCostAudit{},
 		&PricingRelease{},
+		&PriceUpdateRun{},
 		&BillingPriceSnapshot{},
 		&PricingComparisonShadowDiff{},
 		&PricingCacheEpochRow{},
@@ -443,6 +449,18 @@ func migrateDB() error {
 	// and model/MIGRATION-INVENTORY.md. A failed migration aborts startup.
 	if err := MigrateSchemaUp(DB); err != nil {
 		return fmt.Errorf("versioned schema migration failed: %w", err)
+	}
+	// 精确金额/汇率字段回填：只填空、不覆盖。历史 float64 汇率转成 decimal
+	// 是近似值（非原始精度），报告在 MigrateFXDecimalFields 返回。任何失败
+	// 中止启动，避免新计算路径读到半迁移的数据。
+	if _, err := MigrateFXDecimalFields(DB); err != nil {
+		return fmt.Errorf("fx decimal migration failed: %w", err)
+	}
+	// §10.6：历史证据的 Dimension Map 迁成 EvidenceKey Map。身份不明的旧
+	// 证据降为 NEEDS_REVIEW 并保留原始内容；迁移返回前后数量对照。失败
+	// 中止启动，避免同一模型的多档价格继续互相覆盖。
+	if _, err := MigrateOfficialEvidenceKeys(DB); err != nil {
+		return fmt.Errorf("official evidence identity migration failed: %w", err)
 	}
 	// Apply the approved automatic-update defaults (10-minute price cadences,
 	// Uter-owned relays mirror upstream models, every channel group = default)

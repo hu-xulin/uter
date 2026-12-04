@@ -29,11 +29,14 @@ type ConsistencyOutcome string
 
 const (
 	ConsistencyMatch           ConsistencyOutcome = "MATCH"            // 完全匹配
-	ConsistencyNormalizedMatch ConsistencyOutcome = "NORMALIZED_MATCH" // 单位/币种换算后匹配
+	ConsistencyNormalizedMatch ConsistencyOutcome = "NORMALIZED_MATCH" // 币种换算后匹配（单位必须一致）
 	ConsistencyDifference      ConsistencyOutcome = "DIFFERENCE"       // 价格差异，需复核
-	ConsistencyNeedsReview     ConsistencyOutcome = "NEEDS_REVIEW"     // 来源身份不明
+	ConsistencyNeedsReview     ConsistencyOutcome = "NEEDS_REVIEW"     // 身份/来源/时间不明
 	ConsistencyRejectIdentity  ConsistencyOutcome = "REJECT_IDENTITY"  // 模型身份不匹配，拒绝合并
 	ConsistencyRejectDimension ConsistencyOutcome = "REJECT_DIMENSION" // 维度不匹配，拒绝比较
+	ConsistencyRejectTier      ConsistencyOutcome = "REJECT_TIER"      // 档位键或边界不匹配
+	ConsistencyRejectUnit      ConsistencyOutcome = "REJECT_UNIT"      // 计费单位不匹配，禁止直接比较
+	ConsistencyRejectCondition ConsistencyOutcome = "REJECT_CONDITION" // 条件键不匹配，禁止互相背书
 )
 
 // ConsistencyResult 是校验结果，携带可审计的原因。
@@ -46,7 +49,8 @@ type ConsistencyResult struct {
 // 校验顺序即失败优先级：身份 → 维度 → 来源 → 单位/币种 → 价格。
 type PriceConsistencyGuard struct{}
 
-// Compare 比较两条证据。返回精确结论，禁止"差异小就都算对"或"取平均"。
+// Compare 比较两条证据。身份校验严格按 §10.3 顺序执行：任何一项身份不一致
+// 都直接拒绝比较，绝不进入金额阶段；禁止"差异小就都算对"或"取平均"。
 func (PriceConsistencyGuard) Compare(a, b OfficialPriceEvidence) ConsistencyResult {
 	// 1. 模型身份：必须完全一致，否则拒绝合并。
 	if strings.TrimSpace(a.ModelKey) == "" || strings.TrimSpace(b.ModelKey) == "" {
@@ -59,41 +63,62 @@ func (PriceConsistencyGuard) Compare(a, b OfficialPriceEvidence) ConsistencyResu
 	if a.Dimension != b.Dimension || a.Dimension == DimensionUnknown {
 		return ConsistencyResult{ConsistencyRejectDimension, "billing dimension mismatch or unknown: " + string(a.Dimension) + " vs " + string(b.Dimension)}
 	}
-	// 3. 来源身份：至少一个来源不明 → NEEDS_REVIEW。
+	// 3. 档位键与边界：同一维度的不同档位不能互相覆盖或互相证明。
+	if !strings.EqualFold(strings.TrimSpace(a.TierKey), strings.TrimSpace(b.TierKey)) ||
+		!strings.EqualFold(strings.TrimSpace(a.TierMin), strings.TrimSpace(b.TierMin)) ||
+		!strings.EqualFold(strings.TrimSpace(a.TierMax), strings.TrimSpace(b.TierMax)) {
+		return ConsistencyResult{ConsistencyRejectTier,
+			"tier identity mismatch: " + a.TierKey + "[" + a.TierMin + "," + a.TierMax + "] vs " +
+				b.TierKey + "[" + b.TierMin + "," + b.TierMax + "]"}
+	}
+	// 4. 计费单位：不同单位禁止直接比较，必须先换算到同一单位并重新取证。
+	if strings.TrimSpace(a.BillingUnit) == "" || strings.TrimSpace(b.BillingUnit) == "" {
+		return ConsistencyResult{ConsistencyNeedsReview, "billing unit is missing"}
+	}
+	if !strings.EqualFold(strings.TrimSpace(a.BillingUnit), strings.TrimSpace(b.BillingUnit)) {
+		return ConsistencyResult{ConsistencyRejectUnit,
+			"billing unit mismatch: " + a.BillingUnit + " vs " + b.BillingUnit}
+	}
+	// 5. 地区、部署与服务等级：必须一致，否则不可比。
+	if !strings.EqualFold(strings.TrimSpace(a.Region), strings.TrimSpace(b.Region)) ||
+		!strings.EqualFold(strings.TrimSpace(a.Deployment), strings.TrimSpace(b.Deployment)) ||
+		!strings.EqualFold(strings.TrimSpace(a.ServiceTier), strings.TrimSpace(b.ServiceTier)) {
+		return ConsistencyResult{ConsistencyNeedsReview, "region, deployment or service tier mismatch"}
+	}
+	// 6. 条件键：缓存 TTL / 上下文 / 批处理 / 优先级 / 时间段不同不可互证。
+	// 带 unknown 的条件不能降级为普通价格。
+	aCondition := strings.TrimSpace(a.ConditionKey)
+	bCondition := strings.TrimSpace(b.ConditionKey)
+	if strings.Contains(strings.ToLower(aCondition), "unknown") || strings.Contains(strings.ToLower(bCondition), "unknown") {
+		return ConsistencyResult{ConsistencyNeedsReview, "price condition is unknown"}
+	}
+	if !strings.EqualFold(aCondition, bCondition) {
+		return ConsistencyResult{ConsistencyRejectCondition,
+			"price condition mismatch: " + aCondition + " vs " + bCondition}
+	}
+	// 7. 来源身份：至少一个来源不明 → NEEDS_REVIEW。
 	if strings.TrimSpace(a.SourceType) == "" || strings.TrimSpace(b.SourceType) == "" {
 		return ConsistencyResult{ConsistencyNeedsReview, "source identity is missing"}
 	}
-	// 4. 地区与服务等级：必须一致，否则不可比。
-	if !strings.EqualFold(strings.TrimSpace(a.Region), strings.TrimSpace(b.Region)) ||
-		!strings.EqualFold(strings.TrimSpace(a.ServiceTier), strings.TrimSpace(b.ServiceTier)) {
-		return ConsistencyResult{ConsistencyNeedsReview, "region or service tier mismatch"}
-	}
-	// 4a. 生效时间：两个证据的生效区间必须有交集，否则它们描述的是不同
+	// 8. 生效时间：两个证据的生效区间必须有交集，否则它们描述的是不同
 	// 时期的价格，不能互相印证（方案 §3.4 生效时间一致性）。
 	if !evidenceEffectiveRangesOverlap(a, b) {
 		return ConsistencyResult{ConsistencyNeedsReview, "effective time ranges do not overlap"}
 	}
-	// 4b. 条件一致性：缓存 TTL、长上下文阈值、批处理/优先级模式不同的价格
-	// 不可直接比较，即使维度名相同。
-	if !strings.EqualFold(strings.TrimSpace(a.ConditionKey), strings.TrimSpace(b.ConditionKey)) {
-		return ConsistencyResult{ConsistencyNeedsReview,
-			"price condition mismatch: " + strings.TrimSpace(a.ConditionKey) + " vs " + strings.TrimSpace(b.ConditionKey)}
-	}
-	// 5. 标准化价格：两者都必须可解析为十进制数。
+	// 9. 身份全部一致后才比较金额。两者都必须可解析为十进制数。
 	av, aerr := decimal.NewFromString(strings.TrimSpace(a.NormalizedUSD))
 	bv, berr := decimal.NewFromString(strings.TrimSpace(b.NormalizedUSD))
 	if aerr != nil || berr != nil {
 		return ConsistencyResult{ConsistencyNeedsReview, "normalized price is not a valid decimal"}
 	}
-	// 5a. 币种/单位不同但标准化值相同 → 换算后匹配。
-	if !strings.EqualFold(strings.TrimSpace(a.RawCurrency), strings.TrimSpace(b.RawCurrency)) ||
-		!strings.EqualFold(strings.TrimSpace(a.RawUnit), strings.TrimSpace(b.RawUnit)) {
+	// 币种不同但单位与标准化值相同 → 换算后匹配；单位已在第 4 步锁定。
+	if !strings.EqualFold(strings.TrimSpace(a.RawCurrency), strings.TrimSpace(b.RawCurrency)) {
 		if av.Equal(bv) {
-			return ConsistencyResult{ConsistencyNormalizedMatch, "normalized value matches after unit/currency conversion"}
+			return ConsistencyResult{ConsistencyNormalizedMatch, "normalized value matches after currency conversion"}
 		}
-		return ConsistencyResult{ConsistencyDifference, "raw unit/currency differ and normalized values differ"}
+		return ConsistencyResult{ConsistencyDifference, "raw currency differ and normalized values differ"}
 	}
-	// 6. 完全匹配 vs 差异。
+	// 同条件、同单位、同生效区间的异金额必须复核，禁止自动选取一个发布。
 	if av.Equal(bv) {
 		return ConsistencyResult{ConsistencyMatch, ""}
 	}

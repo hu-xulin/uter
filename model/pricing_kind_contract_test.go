@@ -153,8 +153,13 @@ func TestPriceWriteGuardMatrix(t *testing.T) {
 			wantCross: true,
 		},
 		{
-			name:      "兼容AUTO自动派生销售价-放行",
+			name:      "官方价直接写销售价-拒绝（无AUTO跨类例外）",
 			intent:    PriceWriteIntent{Field: "internal_pricing", Class: PriceKindClassOfficialPrice, Owner: ChannelPricingOwnerAuto, Source: "newapi-expression"},
+			wantCross: true,
+		},
+		{
+			name:      "规则引擎销售价写销售价-放行",
+			intent:    PriceWriteIntent{Field: "internal_pricing", Class: PriceKindClassUterSalePrice, Owner: ChannelPricingOwnerAuto, Source: "newapi-expression"},
 			wantCross: false,
 		},
 		{
@@ -210,10 +215,9 @@ func TestPriceWriteGuardSourceScope(t *testing.T) {
 }
 
 // TestPriceWriteGuardWiredIntoSyncOverwrite 锁定 PriceWriteGuard 已接入生产覆盖
-// 判定 pricingReplaceableByOwner：显式 AUTO owner + 官方价派生销售价的写法必须放行，
-// 人工/批次 owner 一律不可被自动同步覆盖。守卫若被从生产路径摘除，本测试仍会
-// 通过（bySource 兜底），但与 TestPriceWriteGuardSourceScope 一起锁定白名单一致，
-// 保证守卫判定与生产判定永不漂移。
+// 判定 pricingReplaceableByOwner：AUTO owner 且来源为自动派生的 UTER_SALE_PRICE
+// 销售价可被同步刷新，人工/批次 owner 一律不可被自动同步覆盖；OFFICIAL_PRICE
+// 身份不得借 AUTO 例外写入销售价字段。
 func TestPriceWriteGuardWiredIntoSyncOverwrite(t *testing.T) {
 	autoRaw := `{"source":"newapi-expression","billing_expr":"1"}`
 	manualRaw := `{"source":"manual","billing_expr":"1"}`
@@ -223,12 +227,15 @@ func TestPriceWriteGuardWiredIntoSyncOverwrite(t *testing.T) {
 		"显式人工 owner 不得被自动同步覆盖")
 	assert.False(t, pricingReplaceableByOwner(ChannelPricingOwnerAuto, manualRaw),
 		"人工来源即使标了 AUTO owner 也不得被覆盖")
-	// 守卫对本接线的两类输入判定必须与生产覆盖判定一致。
 	guard := PriceWriteGuard{}
 	assert.True(t, guard.StrictAllows(PriceWriteIntent{
-		Field: "internal_pricing", Class: PriceKindClassOfficialPrice,
+		Field: "internal_pricing", Class: PriceKindClassUterSalePrice,
 		Owner: ChannelPricingOwnerAuto, Source: "newapi-expression",
 	}))
+	assert.False(t, guard.StrictAllows(PriceWriteIntent{
+		Field: "internal_pricing", Class: PriceKindClassOfficialPrice,
+		Owner: ChannelPricingOwnerAuto, Source: "newapi-expression",
+	}), "官方价身份无跨类例外，不得写入销售价字段")
 	assert.False(t, guard.StrictAllows(PriceWriteIntent{
 		Field: "internal_pricing", Class: PriceKindClassOfficialPrice,
 		Owner: ChannelPricingOwnerOperator, Source: "manual",

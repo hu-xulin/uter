@@ -2,8 +2,10 @@ package model
 
 import (
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/shopspring/decimal"
 )
@@ -56,6 +58,26 @@ func MoneyFromString(value string) (Money, error) {
 	return MoneyFromDecimal(d), nil
 }
 
+// ParseMoneyStrict parses a non-negative money literal for new pricing, FX and
+// invoice import paths. Unlike MoneyFromString it rejects empty input and
+// negative values, and it never returns a usable zero on parse failure: the
+// caller must handle the error. Refunds keep their own signed semantics and
+// must NOT use this function (use MoneyFromString for signed amounts).
+func ParseMoneyStrict(value string) (Money, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return zeroMoney, errors.New("money value is empty")
+	}
+	d, err := decimal.NewFromString(value)
+	if err != nil {
+		return zeroMoney, fmt.Errorf("invalid money value: %w", err)
+	}
+	if d.IsNegative() {
+		return zeroMoney, errors.New("money value cannot be negative")
+	}
+	return MoneyFromDecimal(d), nil
+}
+
 func MustMoney(value string) Money {
 	m, err := MoneyFromString(value)
 	if err != nil {
@@ -71,6 +93,25 @@ func (m Money) Decimal() decimal.Decimal {
 	return m.d
 }
 
+// Add/Sub use exact decimal arithmetic. They are the counterpart of MulDecimal
+// so multi-dimensional price accumulation never round-trips through float64.
+func (m Money) Add(other Money) Money {
+	return MoneyFromDecimal(m.Decimal().Add(other.Decimal()))
+}
+
+func (m Money) Sub(other Money) Money {
+	return MoneyFromDecimal(m.Decimal().Sub(other.Decimal()))
+}
+
+// DivDecimal divides by a non-zero decimal factor. A zero divisor is rejected
+// instead of yielding an silently invalid result.
+func (m Money) DivDecimal(divisor decimal.Decimal) (Money, error) {
+	if divisor.IsZero() {
+		return zeroMoney, errors.New("money divisor cannot be zero")
+	}
+	return MoneyFromDecimal(m.Decimal().Div(divisor)), nil
+}
+
 func (m Money) Float64() float64 {
 	f, _ := m.Decimal().Float64()
 	return f
@@ -79,6 +120,10 @@ func (m Money) Float64() float64 {
 func (m Money) String() string { return m.Decimal().String() }
 
 func (m Money) IsZero() bool { return m.Decimal().IsZero() }
+
+func (m Money) IsNegative() bool { return m.Decimal().IsNegative() }
+
+func (m Money) Equal(other Money) bool { return m.Decimal().Equal(other.Decimal()) }
 
 func (m Money) Value() (driver.Value, error) {
 	return m.Decimal().Value()

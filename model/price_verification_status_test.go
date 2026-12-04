@@ -70,13 +70,16 @@ func TestOnlyVerifiedCanPublish(t *testing.T) {
 }
 
 func publishableEvidence() OfficialPriceEvidence {
-	return OfficialPriceEvidence{
+	ev := OfficialPriceEvidence{
 		ModelKey: "gpt-6-luna", Dimension: DimensionInput,
+		TierKey: "default", BillingUnit: "per_1m_token",
 		SourceType: "official_vendor_page", SourceURL: "https://example.com/pricing",
 		FetchedAt: 1, RawHash: ComputeRawHash(`{"input":2}`),
 		RawCurrency: "USD", RawUnit: "per_1m_token", RawValue: "2",
 		NormalizedUSD: "2", Status: PriceVerificationVerified,
 	}
+	ev.EvidenceKey = OfficialEvidenceKeyFromEvidence(ev)
+	return ev
 }
 
 // TestEvidenceIsPublishableMatrix 覆盖证据可发布的输入来源 × 值形态 × 状态流。
@@ -120,15 +123,20 @@ func TestComputeRawHash(t *testing.T) {
 // TestEvidenceSetPublishableDimensions 验证逐维发布判定，不因一个维度验证就放行全部。
 func TestEvidenceSetPublishableDimensions(t *testing.T) {
 	set := NewEvidenceSet("gpt-6-luna")
-	set.Evidence[DimensionInput] = publishableEvidence()
+	input := publishableEvidence()
+	set.Evidence[input.EvidenceKey] = input
 	output := publishableEvidence()
 	output.Dimension = DimensionOutput
+	output.EvidenceKey = OfficialEvidenceKeyFromEvidence(output)
 	output.Status = PriceVerificationStale
-	set.Evidence[DimensionOutput] = output
+	set.Evidence[output.EvidenceKey] = output
 
 	dims := set.PublishableDimensions()
 	require.Len(t, dims, 1)
 	assert.Equal(t, DimensionInput, dims[0], "只有 input 维度可发布，output 为 STALE 不得放行")
+	keys := set.PublishableEvidenceKeys()
+	require.Len(t, keys, 1)
+	assert.Equal(t, input.EvidenceKey, keys[0])
 }
 
 // TestPriceConsistencyGuardMatrix 覆盖跨来源一致性校验的身份/维度/来源/单位/价格矩阵。
@@ -149,7 +157,7 @@ func TestPriceConsistencyGuardMatrix(t *testing.T) {
 		{"地区不匹配", func(e *OfficialPriceEvidence) { e.Region = "cn" }, ConsistencyNeedsReview},
 		{"服务等级不匹配", func(e *OfficialPriceEvidence) { e.ServiceTier = "priority" }, ConsistencyNeedsReview},
 		{"价格差异", func(e *OfficialPriceEvidence) { e.NormalizedUSD = "3" }, ConsistencyDifference},
-		{"单位不同但标准化相同", func(e *OfficialPriceEvidence) { e.RawUnit = "per_1k_token" }, ConsistencyNormalizedMatch},
+		{"计费单位不同禁止直接比较", func(e *OfficialPriceEvidence) { e.BillingUnit = "per_1k_token" }, ConsistencyRejectUnit},
 		{"标准化值非法", func(e *OfficialPriceEvidence) { e.NormalizedUSD = "NaN" }, ConsistencyNeedsReview},
 	}
 	for _, tc := range cases {
@@ -183,6 +191,7 @@ func TestFormatRatio(t *testing.T) {
 func TestConsistencyGuardChecksEffectiveTimeAndCondition(t *testing.T) {
 	base := OfficialPriceEvidence{
 		ModelKey: "qwen/plus", Dimension: DimensionInput, SourceType: "official",
+		TierKey: "default", BillingUnit: "per_1m_token",
 		RawCurrency: "USD", RawUnit: "per_1m_token", NormalizedUSD: "1",
 		EffectiveFrom: 1000, EffectiveUntil: 2000,
 	}
@@ -214,7 +223,7 @@ func TestConsistencyGuardChecksEffectiveTimeAndCondition(t *testing.T) {
 			mutate: func(e *OfficialPriceEvidence) {
 				e.ConditionKey = "cache_ttl=1h"
 			},
-			outcome: ConsistencyNeedsReview,
+			outcome: ConsistencyRejectCondition,
 			reason:  "price condition mismatch",
 		},
 	}
@@ -273,6 +282,114 @@ func TestLongContextConverterWinsOverPlainToken(t *testing.T) {
 	conversion, err = ConvertOfficialPriceView(plain)
 	require.NoError(t, err)
 	assert.Equal(t, OfficialConverterToken, conversion.Converter, "普通 token 价仍由 token 转换器处理")
+}
+
+// TestOfficialPriceCurrentVerified 锁定当前有效官方价的唯一状态门禁：
+// OfficialVerified 不能独立授予资格，VERIFIED + CURRENT_VERIFIED 缺一不可。
+func TestOfficialPriceCurrentVerified(t *testing.T) {
+	tests := []struct {
+		name               string
+		officialVerified   bool
+		verificationStatus string
+		freshnessState     string
+		want               bool
+	}{
+		{
+			name:               "当前已验证",
+			officialVerified:   true,
+			verificationStatus: "VERIFIED",
+			freshnessState:     "CURRENT_VERIFIED",
+			want:               true,
+		},
+		{
+			name:               "验证状态过期",
+			officialVerified:   true,
+			verificationStatus: "STALE",
+			freshnessState:     "STALE",
+			want:               false,
+		},
+		{
+			name:               "历史可信价格",
+			officialVerified:   true,
+			verificationStatus: "STALE",
+			freshnessState:     "LAST_KNOWN_GOOD",
+			want:               false,
+		},
+		{
+			name:               "验证需要复核",
+			officialVerified:   true,
+			verificationStatus: "NEEDS_REVIEW",
+			freshnessState:     "STALE",
+			want:               false,
+		},
+		{
+			name:               "未验证",
+			officialVerified:   true,
+			verificationStatus: "UNVERIFIED",
+			freshnessState:     "STALE",
+			want:               false,
+		},
+		{
+			name:               "缺少验证状态",
+			officialVerified:   true,
+			verificationStatus: "",
+			freshnessState:     "CURRENT_VERIFIED",
+			want:               false,
+		},
+		{
+			name:               "缺少新鲜度",
+			officialVerified:   true,
+			verificationStatus: "VERIFIED",
+			freshnessState:     "",
+			want:               false,
+		},
+		{
+			name:               "未知验证状态",
+			officialVerified:   true,
+			verificationStatus: "SOMETHING_NEW",
+			freshnessState:     "CURRENT_VERIFIED",
+			want:               false,
+		},
+		{
+			name:               "未知新鲜度",
+			officialVerified:   true,
+			verificationStatus: "VERIFIED",
+			freshnessState:     "UNKNOWN",
+			want:               false,
+		},
+		{
+			name:               "布尔值未验证",
+			officialVerified:   false,
+			verificationStatus: "VERIFIED",
+			freshnessState:     "CURRENT_VERIFIED",
+			want:               false,
+		},
+		{
+			name:               "大小写与空格归一化",
+			officialVerified:   true,
+			verificationStatus: "  verified ",
+			freshnessState:     "current_verified",
+			want:               true,
+		},
+		{
+			name:               "VALIDATED 别名不得冒充 VERIFIED",
+			officialVerified:   true,
+			verificationStatus: "VALIDATED",
+			freshnessState:     "CURRENT_VERIFIED",
+			want:               false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := OfficialPriceCurrentVerified(
+				tc.officialVerified,
+				tc.verificationStatus,
+				tc.freshnessState,
+			)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
 
 func floatPtrForMeta(value float64) *float64 { return &value }

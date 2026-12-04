@@ -87,7 +87,7 @@ func TestOfficialEvidenceRejectsRatioDerivedView(t *testing.T) {
 	require.NoError(t, err)
 
 	view := readOfficialEvidenceView(t, "ratio-derived-rejected")
-	input, ok := view.Evidence[DimensionInput]
+	input, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
 	require.True(t, ok)
 	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status)
 	assert.False(t, input.IsPublishable())

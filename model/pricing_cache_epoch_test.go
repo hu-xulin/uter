@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package model
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -32,6 +33,11 @@ func setupPricingCacheEpochDB(t *testing.T) {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
+	// 内存 SQLite 每个连接是独立数据库；并发 goroutine 必须使用同一个
+	// 连接，否则另有连接看不到 AutoMigrate 创建的表。
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(&PricingCacheEpochRow{}))
 	previous := DB
 	DB = db
@@ -95,4 +101,81 @@ func TestPricingCacheTTLIsSingleSource(t *testing.T) {
 	assert.Equal(t, 20*time.Second, PricingCacheTTL)
 	assert.Equal(t, PricingCacheTTL, channelPricingCacheTTL)
 	assert.Less(t, PricingCacheTTL, time.Minute)
+}
+
+// readPersistedPricingEpochForTest 通过真实数据库读取共享版本，
+// 禁止用进程内 atomic 冒充跨实例证据。
+func readPersistedPricingEpochForTest(t *testing.T) uint64 {
+	t.Helper()
+	var row PricingCacheEpochRow
+	err := DB.Where("key = ?", pricingCacheEpochKey).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return 0
+	}
+	require.NoError(t, err)
+	return row.Value
+}
+
+// TestSingleDimensionInvalidationBumpsSharedEpoch 锁定跨实例通知：单个维度
+// （即使只是 FX）变化也必须递增持久化 epoch，否则其它实例无法观察到变化。
+func TestSingleDimensionInvalidationBumpsSharedEpoch(t *testing.T) {
+	setupPricingCacheEpochDB(t)
+
+	before := readPersistedPricingEpochForTest(t)
+	InvalidateCacheDimension(CacheDimFX)
+	after := readPersistedPricingEpochForTest(t)
+
+	require.Greater(t, after, before, "single dimension invalidation must bump shared epoch")
+}
+
+// TestFullInvalidationBumpsSharedEpochOnce 锁定全量失效只发一次跨实例通知。
+func TestFullInvalidationBumpsSharedEpochOnce(t *testing.T) {
+	setupPricingCacheEpochDB(t)
+
+	// 先建立基线行，隔离首次建表路径。
+	require.NoError(t, BumpPersistedPricingCacheEpochWithError())
+	before := readPersistedPricingEpochForTest(t)
+
+	BumpAllCacheInvalidationDimensions()
+	after := readPersistedPricingEpochForTest(t)
+
+	require.Equal(t, before+1, after, "full invalidation must issue exactly one shared epoch bump")
+}
+
+// TestBumpSharedEpochWithErrorFailsClosed 保证 DB 不可用时错误如实返回，
+// 生产发布路径不得把它当成失效通知成功。
+func TestBumpSharedEpochWithErrorFailsClosed(t *testing.T) {
+	previous := DB
+	DB = nil
+	t.Cleanup(func() { DB = previous })
+
+	require.Error(t, BumpPersistedPricingCacheEpochWithError())
+}
+
+// TestSharedEpochNeverRegresses 锁定本地共享值单调性：更低的 DB 值
+// 不得让已向前同步的实例回退。
+func TestSharedEpochNeverRegresses(t *testing.T) {
+	setupPricingCacheEpochDB(t)
+	sharedEpochValue.Store(100)
+	sharedEpochReadAt.Store(0)
+
+	require.NoError(t, BumpPersistedPricingCacheEpochWithError())
+	SyncSharedPricingCacheEpoch()
+	assert.GreaterOrEqual(t, sharedEpochValue.Load(), uint64(100))
+}
+
+// TestConcurrentSharedEpochBumpsDoNotLoseIncrements 锁定并发原子递增：
+// 多实例同时失效不允许丢失递增。
+func TestConcurrentSharedEpochBumpsDoNotLoseIncrements(t *testing.T) {
+	setupPricingCacheEpochDB(t)
+
+	const workers = 8
+	results := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		go func() { results <- BumpPersistedPricingCacheEpochWithError() }()
+	}
+	for i := 0; i < workers; i++ {
+		require.NoError(t, <-results)
+	}
+	assert.Equal(t, uint64(workers), readPersistedPricingEpochForTest(t))
 }

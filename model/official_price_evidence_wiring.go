@@ -20,6 +20,7 @@ package model
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -33,10 +34,8 @@ const officialEvidenceFreshnessTTL = 24 * time.Hour
 // 借 TTL 漏洞冒充新鲜价。
 const officialEvidenceClockSkew = 5 * time.Minute
 
-// applyOfficialPriceEvidence 把官方价同步写入的唯一入口接上逐维证据。
-// 只有来源身份、模型身份、抓取时间、原始内容哈希与标准化价格都成立时，
-// 一个维度才可能被标为 VERIFIED；跨来源冲突会把该维度降为 NEEDS_REVIEW。
-// 任何解析失败都保留原始 JSON，由既有写入门禁继续 fail-closed。
+// applyOfficialPriceEvidence 把官方价同步写入的唯一入口接上逐条证据。
+// 主存储按 EvidenceKey 索引：同一维度不同档位/条件各自独立，互不覆盖。
 func applyOfficialPriceEvidence(record *ChannelOfficialPricingRecord, existing *ChannelModelPricing) {
 	raw := strings.TrimSpace(record.NormalizedPricing)
 	if raw == "" {
@@ -76,8 +75,9 @@ func applyOfficialPriceEvidence(record *ChannelOfficialPricingRecord, existing *
 	if existing != nil && strings.TrimSpace(existing.NormalizedPricing) != "" {
 		var previous ChannelOfficialPricing
 		if err := json.Unmarshal([]byte(existing.NormalizedPricing), &previous); err == nil {
-			for dimension, incoming := range evidence {
-				old, ok := previous.Evidence[dimension]
+			// §10.3：身份一致才允许比较金额；冲突进 NEEDS_REVIEW，禁止自动选价。
+			for evidenceKey, incoming := range evidence {
+				old, ok := previous.Evidence[evidenceKey]
 				if !ok {
 					continue
 				}
@@ -85,30 +85,41 @@ func applyOfficialPriceEvidence(record *ChannelOfficialPricingRecord, existing *
 				if IsBlocking(result) {
 					incoming.Status = PriceVerificationNeedsReview
 					incoming.RawEvidenceRef = strings.TrimSpace(incoming.RawEvidenceRef + " consistency=" + string(result.Outcome))
-					evidence[dimension] = incoming
+					evidence[evidenceKey] = incoming
 					view.ReviewReasons = append(view.ReviewReasons,
-						"official evidence conflict on "+string(dimension)+": "+result.Reason)
-					// §3.4：冲突必须落到模型级 NeedsReview 上。只写
-					// ReviewReasons 而不置位会让 IncomingChannelPricingStatus
-					// 仍然按 configured/official_only 放行，冲突被静默吞掉。
+						"official evidence conflict on "+evidenceKey+": "+result.Reason)
 					view.NeedsReview = true
 				}
 			}
-			// §14：仅 Input 更新的不完整批次不得静默抹掉历史维度证据。
-			// 上次有 Output/Cache、这次只给 Input 时，缺失维度保留为 STALE
-			// （本次未核实），并把整条记录降为 NEEDS_REVIEW，禁止自动发布。
-			// 若历史上也没有该维度，则属于该计费类型本来就不产出此维度，
-			// 不在这里误报。
-			for dimension, old := range previous.Evidence {
-				if _, refreshed := evidence[dimension]; refreshed {
+			// §10.4：按证据身份保留历史档位。未刷新的证据不能静默丢失；
+			// 若本次出现「同条件但身份字段变化」的新证据（来源切换导致单位或
+			// 条件键改变），两条都进 NEEDS_REVIEW 等待仲裁，不得自动择优。
+			for evidenceKey, old := range previous.Evidence {
+				if _, refreshed := evidence[evidenceKey]; refreshed {
+					continue
+				}
+				candidates := officialEvidenceLooseIdentityMatches(evidence, old)
+				if len(candidates) > 0 {
+					old.Status = PriceVerificationNeedsReview
+					old.RawEvidenceRef = strings.TrimSpace(old.RawEvidenceRef + " ambiguous_identity_candidate")
+					evidence[evidenceKey] = old
+					for _, candidate := range candidates {
+						incoming := evidence[candidate]
+						incoming.Status = PriceVerificationNeedsReview
+						incoming.RawEvidenceRef = strings.TrimSpace(incoming.RawEvidenceRef + " ambiguous_identity_candidate")
+						evidence[candidate] = incoming
+					}
+					view.NeedsReview = true
+					view.ReviewReasons = append(view.ReviewReasons,
+						"ambiguous official evidence candidates for "+evidenceKey+": "+strings.Join(candidates, ","))
 					continue
 				}
 				old.Status = PriceVerificationStale
 				old.RawEvidenceRef = strings.TrimSpace(old.RawEvidenceRef + " incomplete_batch")
-				evidence[dimension] = old
+				evidence[evidenceKey] = old
 				view.NeedsReview = true
 				view.ReviewReasons = append(view.ReviewReasons,
-					"incomplete official batch: dimension "+string(dimension)+" was not refreshed")
+					"incomplete official batch: evidence "+evidenceKey+" was not refreshed")
 			}
 		}
 	}
@@ -116,15 +127,14 @@ func applyOfficialPriceEvidence(record *ChannelOfficialPricingRecord, existing *
 	view.Evidence = evidence
 	// §13.3：定价卡片展示的来源 URL 必须是证据链里的真实来源，不能用
 	// 「当前渠道名」或客户端拼出来的地址冒充。
-	if url := strings.TrimSpace(evidence[DimensionInput].SourceURL); url != "" {
-		view.SourceURL = url
+	if ev, ok := firstEvidenceForDimension(evidence, DimensionInput); ok && strings.TrimSpace(ev.SourceURL) != "" {
+		view.SourceURL = ev.SourceURL
 	} else if strings.TrimSpace(view.SourceURL) == "" {
 		view.SourceURL = strings.TrimSpace(record.SourceURL)
 	}
 	setStatus := officialEvidenceSetStatus(evidence)
 	// 记录级复核标记必须压过证据级状态：冲突、不完整批次、身份守卫拒绝
-	// 都把 NeedsReview 置位，此时模型级状态不能退回 STALE/UNVERIFIED，
-	// 否则下游只看 VerificationStatus 的地方会把待复核价格当成可展示快照。
+	// 都把 NeedsReview 置位，此时模型级状态不能退回 STALE/UNVERIFIED。
 	if view.NeedsReview {
 		setStatus = PriceVerificationNeedsReview
 	}
@@ -135,6 +145,41 @@ func applyOfficialPriceEvidence(record *ChannelOfficialPricingRecord, existing *
 		return
 	}
 	record.NormalizedPricing = string(encoded)
+}
+
+// officialEvidenceLooseIdentityMatches 找出「模型+维度+档位+地区+部署+
+// 服务等级相同、但单位/条件/来源不同」的新证据。它们不能被当成缺失档位
+// 标 STALE 后与新证据并存，必须进入人工仲裁。
+func officialEvidenceLooseIdentityMatches(
+	evidence map[string]OfficialPriceEvidence,
+	old OfficialPriceEvidence,
+) []string {
+	keys := make([]string, 0)
+	for key, incoming := range evidence {
+		if !strings.EqualFold(strings.TrimSpace(incoming.ModelKey), strings.TrimSpace(old.ModelKey)) ||
+			incoming.Dimension != old.Dimension ||
+			!strings.EqualFold(strings.TrimSpace(incoming.TierKey), strings.TrimSpace(old.TierKey)) ||
+			!strings.EqualFold(strings.TrimSpace(incoming.Region), strings.TrimSpace(old.Region)) ||
+			!strings.EqualFold(strings.TrimSpace(incoming.Deployment), strings.TrimSpace(old.Deployment)) ||
+			!strings.EqualFold(strings.TrimSpace(incoming.ServiceTier), strings.TrimSpace(old.ServiceTier)) {
+			continue
+		}
+		if incoming.BillingUnit == old.BillingUnit && incoming.ConditionKey == old.ConditionKey &&
+			incoming.TierMin == old.TierMin && incoming.TierMax == old.TierMax {
+			continue
+		}
+		keys = append(keys, key)
+	}
+	sortStrings(keys)
+	return keys
+}
+
+func sortStrings(values []string) {
+	for i := 1; i < len(values); i++ {
+		for j := i; j > 0 && values[j] < values[j-1]; j-- {
+			values[j], values[j-1] = values[j-1], values[j]
+		}
+	}
 }
 
 func officialEvidenceSourceEligible(record *ChannelOfficialPricingRecord, view ChannelOfficialPricing) bool {
@@ -155,12 +200,25 @@ func officialEvidenceSourceEligible(record *ChannelOfficialPricingRecord, view C
 	return true
 }
 
+// evidenceIdentity 是一次 add 调用的档位与条件上下文，逐档独立，不共享
+// Dimension 键，因此同一维度的两个档位不会互相覆盖。
+type evidenceIdentity struct {
+	tierKey     string
+	tierMin     string
+	tierMax     string
+	timeBand    string
+	unit        string
+	region      string
+	deployment  string
+	serviceTier string
+}
+
 func buildOfficialPriceEvidence(
 	record *ChannelOfficialPricingRecord,
 	view ChannelOfficialPricing,
 	eligible bool,
-) map[OfficialPriceDimension]OfficialPriceEvidence {
-	evidence := make(map[OfficialPriceDimension]OfficialPriceEvidence)
+) map[string]OfficialPriceEvidence {
+	evidence := make(map[string]OfficialPriceEvidence)
 	rawHash := ComputeRawHash(record.OfficialPricing)
 	if rawHash == "" {
 		rawHash = ComputeRawHash(record.NormalizedPricing)
@@ -173,9 +231,6 @@ func buildOfficialPriceEvidence(
 	if currency == "" {
 		currency = strings.TrimSpace(view.Currency)
 	}
-	unit := strings.TrimSpace(view.Unit)
-	fetchedAt := record.FetchedAt
-	sourceURL := strings.TrimSpace(record.SourceURL)
 	serviceTier := strings.TrimSpace(record.ServiceTier)
 	if serviceTier == "" {
 		serviceTier = strings.TrimSpace(view.ServiceTier)
@@ -184,8 +239,11 @@ func buildOfficialPriceEvidence(
 	if region == "" {
 		region = strings.TrimSpace(view.Region)
 	}
+	deployment := strings.TrimSpace(record.DeploymentId)
+	fetchedAt := record.FetchedAt
+	sourceURL := strings.TrimSpace(record.SourceURL)
 
-	add := func(dimension OfficialPriceDimension, amount *Money) {
+	add := func(dimension OfficialPriceDimension, amount *Money, identity evidenceIdentity) {
 		if amount == nil || amount.IsZero() {
 			return
 		}
@@ -196,88 +254,181 @@ func buildOfficialPriceEvidence(
 		if rawValue == "" || rawValue == "NaN" || normalized == "" || normalized == "NaN" {
 			return
 		}
+		condition := OfficialPriceCondition{
+			Region:      identity.region,
+			Deployment:  identity.deployment,
+			ServiceTier: identity.serviceTier,
+			BillingUnit: identity.unit,
+			TierMin:     identity.tierMin,
+			TierMax:     identity.tierMax,
+			TimeBand:    identity.timeBand,
+		}
+		// 条件由维度语义派生，不能让来源缺失条件时退化成普通价格。
+		switch dimension {
+		case DimensionCacheWrite5m:
+			condition.CacheTTL = "5m"
+		case DimensionCacheWrite1h:
+			condition.CacheTTL = "1h"
+		case DimensionCacheWrite12h:
+			condition.CacheTTL = "12h"
+		case DimensionLongContext:
+			condition.ContextMode = "long"
+		case DimensionBatch:
+			condition.BatchMode = "batch"
+		case DimensionPriority:
+			condition.PriorityMode = "priority"
+		}
+		conditionKey := officialConditionKey(condition)
+		unit := strings.TrimSpace(identity.unit)
+		evidenceKey := OfficialEvidenceKey(modelKey, dimension,
+			identity.tierKey, identity.tierMin, identity.tierMax,
+			unit, identity.region, identity.deployment, identity.serviceTier, conditionKey)
 		status := officialEvidenceStatus(
-			eligible, fetchedAt, modelKey, strings.TrimSpace(record.Source),
+			eligible, fetchedAt, view.EffectiveUntil, modelKey, strings.TrimSpace(record.Source),
 			currency, unit, rawHash, normalized,
 		)
-		evidence[dimension] = OfficialPriceEvidence{
-			ModelKey:       modelKey,
-			Dimension:      dimension,
-			SourceType:     strings.TrimSpace(record.Source),
-			SourceURL:      sourceURL,
-			SourceRecordID: strings.TrimSpace(view.ExpressionHash),
+		evidence[evidenceKey] = OfficialPriceEvidence{
+			EvidenceKey: evidenceKey,
+			TierKey:     identity.tierKey,
+			TierMin:     identity.tierMin,
+			TierMax:     identity.tierMax,
+			BillingUnit: unit,
+			ModelKey:    modelKey,
+			Dimension:   dimension,
+			SourceType:  strings.TrimSpace(record.Source),
+			SourceURL:   sourceURL,
+			// SourceRecordID 只接受上游真实记录标识。当前 record/view 均无该字段，
+			// 留空 fail-closed：不得用 ExpressionHash 等近似字段伪造记录 ID。
+			SourceRecordID: "",
 			FetchedAt:      fetchedAt,
 			// 官方发布即生效：抓取时间是唯一可证实的生效起点，不能用
 			// 客户端时间或当前时间伪造 effective_from。
 			EffectiveFrom: fetchedAt,
 			// §3.3：来源明示失效期时透传；未声明保持 0（无限期恒成立），不臆造。
 			EffectiveUntil: view.EffectiveUntil,
-			SourceVersion:  strings.TrimSpace(view.ExpressionHash),
+			// SourceVersion 表示来源内容版本，取原始响应哈希。ExpressionHash
+			// 是计费表达式的规则审计字段，不是来源版本，禁止冒充（施工单 §3.5）。
+			SourceVersion:  rawHash,
 			RawHash:        rawHash,
 			RawCurrency:    currency,
 			RawUnit:        unit,
 			RawValue:       rawValue,
 			NormalizedUSD:  normalized,
 			Status:         status,
-			Region:         region,
-			ServiceTier:    serviceTier,
-			ConditionKey:   officialEvidenceConditionKey(dimension),
+			Region:         identity.region,
+			Deployment:     identity.deployment,
+			ServiceTier:    identity.serviceTier,
+			ConditionKey:   conditionKey,
 			RawEvidenceRef: officialEvidenceRef(record.Source, rawHash),
 		}
 	}
 
 	for _, tier := range view.Tiers {
-		add(DimensionInput, tier.InputPerMillionUSD)
-		add(DimensionOutput, tier.OutputPerMillionUSD)
-		add(DimensionCacheRead, tier.CachePerMillionUSD)
-		add(DimensionCacheWrite, tier.CreateCachePerMillionUSD)
+		tierKey := strings.TrimSpace(tier.RangeName)
+		if tierKey == "" {
+			tierKey = "default"
+		}
+		identity := evidenceIdentity{
+			tierKey:     tierKey,
+			tierMin:     formatEvidenceBoundary(tier.MinInputTokens),
+			tierMax:     formatEvidenceBoundary(tier.MaxInputTokens),
+			timeBand:    strings.TrimSpace(tier.TimeBand),
+			unit:        strings.TrimSpace(tier.Unit),
+			region:      region,
+			deployment:  deployment,
+			serviceTier: serviceTier,
+		}
+		if identity.unit == "" {
+			identity.unit = strings.TrimSpace(view.Unit)
+		}
+		add(DimensionInput, tier.InputPerMillionUSD, identity)
+		add(DimensionOutput, tier.OutputPerMillionUSD, identity)
+		add(DimensionCacheRead, tier.CachePerMillionUSD, identity)
+		add(DimensionCacheWrite, tier.CreateCachePerMillionUSD, identity)
 		// 当上游把缓存写入按 TTL 分档发布时，默认缓存写入价就是 5m 档，
 		// 必须单独成维；只有默认价时不额外产出一个语义重复的维度。
 		if tier.CreateCache1hPerMillionUSD != nil || tier.CreateCache12hPerMillionUSD != nil {
-			add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD)
+			add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD, identity)
 		}
-		add(DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD)
-		add(DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD)
-		add(DimensionAudioInput, tier.AudioInputPerMillionUSD)
-		add(DimensionAudioOutput, tier.AudioOutputPerMillionUSD)
-		add(DimensionImageInput, tier.ImageInputPerMillionUSD)
-		add(DimensionImageOutput, tier.ImageOutputPerMillionUSD)
+		add(DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD, identity)
+		add(DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD, identity)
+		add(DimensionAudioInput, tier.AudioInputPerMillionUSD, identity)
+		add(DimensionAudioOutput, tier.AudioOutputPerMillionUSD, identity)
+		add(DimensionImageInput, tier.ImageInputPerMillionUSD, identity)
+		add(DimensionImageOutput, tier.ImageOutputPerMillionUSD, identity)
 	}
 	for _, component := range view.ComponentPrices {
-		switch strings.ToLower(strings.TrimSpace(component.Type)) {
+		componentType := strings.ToLower(strings.TrimSpace(component.Type))
+		identity := evidenceIdentity{
+			tierKey:     "component:" + componentType,
+			unit:        strings.TrimSpace(component.Unit),
+			region:      region,
+			deployment:  deployment,
+			serviceTier: serviceTier,
+		}
+		if identity.unit == "" {
+			identity.unit = strings.TrimSpace(view.Unit)
+		}
+		switch componentType {
 		case "per_second", "per-second":
-			add(DimensionPerSecond, &component.USD)
+			add(DimensionPerSecond, &component.USD, identity)
 		case "per_image", "per-image":
-			add(DimensionPerImage, &component.USD)
+			add(DimensionPerImage, &component.USD, identity)
 		case "per_call", "per-call":
-			add(DimensionPerCall, &component.USD)
+			add(DimensionPerCall, &component.USD, identity)
 		}
 	}
 	return evidence
 }
 
-// officialEvidenceStatus 是维度证据四状态的唯一判定。VERIFIED 要求来源身份、
-// 模型身份、币种/单位、原始内容哈希、标准化值和抓取时间全部成立且在有效期内；
-// 曾经可验证但超过 TTL 的快照降为 STALE，证据缺口保持 UNVERIFIED。
+// formatEvidenceBoundary 只格式化来源明示的边界；0 视为未声明，不伪造 0。
+func formatEvidenceBoundary(v int64) string {
+	if v == 0 {
+		return ""
+	}
+	return strconv.FormatInt(v, 10)
+}
+
+// officialEvidenceStatus 是逐条证据四状态的唯一判定。
+// VERIFIED 要求来源身份、模型身份、币种/单位、原始内容哈希、
+// 标准化值和抓取时间全部成立，并且同时满足来源有效期与系统 TTL。
 func officialEvidenceStatus(
 	eligible bool,
 	fetchedAt int64,
+	effectiveUntil int64,
 	modelKey, source, currency, unit, rawHash, normalized string,
 ) PriceVerificationStatus {
-	if !eligible || fetchedAt <= 0 ||
-		strings.TrimSpace(modelKey) == "" || strings.TrimSpace(source) == "" ||
-		strings.TrimSpace(currency) == "" || strings.TrimSpace(unit) == "" ||
-		strings.TrimSpace(rawHash) == "" || strings.TrimSpace(normalized) == "" {
+	if !eligible || fetchedAt <= 0 || effectiveUntil < 0 ||
+		strings.TrimSpace(modelKey) == "" ||
+		strings.TrimSpace(source) == "" ||
+		strings.TrimSpace(currency) == "" ||
+		strings.TrimSpace(unit) == "" ||
+		strings.TrimSpace(rawHash) == "" ||
+		strings.TrimSpace(normalized) == "" {
 		return PriceVerificationUnverifiedValue
 	}
+
 	now := time.Now()
+	nowUnix := now.Unix()
 	fetched := time.Unix(fetchedAt, 0)
+
+	// 明显未来的抓取时间不能获得 VERIFIED。
 	if fetched.After(now.Add(officialEvidenceClockSkew)) {
 		return PriceVerificationUnverifiedValue
 	}
+
+	// 来源明确声明的失效时间具有优先约束力。
+	// 到达失效时间的瞬间即失效，不能继续作为当前官方价。
+	if effectiveUntil > 0 && nowUnix >= effectiveUntil {
+		return PriceVerificationStale
+	}
+
+	// 来源没有声明失效时间，或者来源失效时间尚未到达，
+	// 仍然必须执行 Uter 自身的证据新鲜度 TTL。
 	if now.Sub(fetched) > officialEvidenceFreshnessTTL {
 		return PriceVerificationStale
 	}
+
 	return PriceVerificationVerified
 }
 
@@ -291,14 +442,26 @@ func officialEvidenceRef(source, rawHash string) string {
 	return strings.TrimSpace(source) + ":" + rawHash
 }
 
-func officialEvidenceSetStatus(evidence map[OfficialPriceDimension]OfficialPriceEvidence) PriceVerificationStatus {
+// officialEvidenceSetStatus 遍历全部证据键做模型级聚合。
+// 只有每条证据身份自洽、条件明确、无冲突/过期/不完整批次且全部 VERIFIED，
+// 才允许模型级 VERIFIED；任何一条 Input 档位都无法掩盖另一档位的问题。
+func officialEvidenceSetStatus(evidence map[string]OfficialPriceEvidence) PriceVerificationStatus {
 	if len(evidence) == 0 {
 		return PriceVerificationUnverifiedValue
 	}
-	// 固定优先级，避免 map 遍历顺序决定模型级状态。NEEDS_REVIEW 最严格，
-	// 其次是 STALE；只有全部维度 VERIFIED 才允许模型级 VERIFIED。
 	hasStale, hasUnverified := false, false
-	for _, item := range evidence {
+	for key, item := range evidence {
+		if strings.TrimSpace(item.EvidenceKey) == "" || item.EvidenceKey != key ||
+			item.EvidenceKey != OfficialEvidenceKeyFromEvidence(item) ||
+			strings.TrimSpace(item.BillingUnit) == "" || item.BillingUnit == "UNKNOWN" ||
+			strings.Contains(item.ConditionKey, "unknown") {
+			return PriceVerificationNeedsReview
+		}
+		ref := strings.ToLower(item.RawEvidenceRef)
+		if strings.Contains(ref, "incomplete_batch") || strings.Contains(ref, "ambiguous_identity") ||
+			strings.Contains(ref, "consistency=") {
+			return PriceVerificationNeedsReview
+		}
 		switch item.Status {
 		case PriceVerificationNeedsReview:
 			return PriceVerificationNeedsReview
@@ -319,24 +482,23 @@ func officialEvidenceSetStatus(evidence map[OfficialPriceDimension]OfficialPrice
 	return PriceVerificationVerified
 }
 
-// officialEvidenceConditionKey 把维度映射为它的生效条件。条件不同的价格
-// 不能直接互相印证（方案 §3.4）：5m/1h/12h 缓存、长上下文、批处理与优先级
-// 都是独立条件，而不是同一个维度的不同写法。
+// officialEvidenceConditionKey 按维度推导默认条件键（兼容旧调用方）。
+// 生产链路必须使用完整 OfficialPriceCondition，不能只传维度。
 func officialEvidenceConditionKey(dimension OfficialPriceDimension) string {
+	condition := OfficialPriceCondition{}
 	switch dimension {
 	case DimensionCacheWrite5m:
-		return "cache_ttl=5m"
+		condition.CacheTTL = "5m"
 	case DimensionCacheWrite1h:
-		return "cache_ttl=1h"
+		condition.CacheTTL = "1h"
 	case DimensionCacheWrite12h:
-		return "cache_ttl=12h"
+		condition.CacheTTL = "12h"
 	case DimensionLongContext:
-		return "context=long"
+		condition.ContextMode = "long"
 	case DimensionBatch:
-		return "mode=batch"
+		condition.BatchMode = "batch"
 	case DimensionPriority:
-		return "mode=priority"
-	default:
-		return ""
+		condition.PriorityMode = "priority"
 	}
+	return officialConditionKey(condition)
 }

@@ -19,12 +19,14 @@ For commercial licensing, please contact support@uter.ai
 package model
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/pkg/billingexpr"
 	billing_setting "github.com/uter-ai/uter/setting/billing_setting"
 )
 
@@ -150,6 +152,79 @@ func TestTieredExprComparableInputUSDMatrix(t *testing.T) {
 			got, ok := tieredExprComparableInputUSD(tc.expr)
 			assert.Equal(t, tc.wantOK, ok, "ok")
 			assert.InDelta(t, tc.wantUSD, got, 1e-12, "comparable input USD")
+		})
+	}
+}
+
+// TestExpressionSummaryForPricing keeps a complex expression intact on the
+// wire instead of collapsing it to one coefficient, and gates lowest-price
+// comparison on the full expression semantics.
+func TestExpressionSummaryForPricing(t *testing.T) {
+	tests := []struct {
+		name           string
+		expression     string
+		wantStatus     string
+		wantComparable bool
+		wantFixed      bool
+		wantRequest    bool
+		wantTask       bool
+		wantUnit       string
+		wantTierCount  int
+	}{
+		{
+			name: "plain token tier", expression: `tier("base", p * 2)`,
+			wantStatus: billingexpr.ExpressionExecutable, wantComparable: true,
+			wantUnit: string(billingexpr.BillingUnitToken), wantTierCount: 1,
+		},
+		{
+			name: "output token dimension is not hidden", expression: `tier("base", p * 2 + c * 10)`,
+			wantStatus: billingexpr.ExpressionExecutable, wantComparable: true,
+			wantUnit: string(billingexpr.BillingUnitToken), wantTierCount: 1,
+		},
+		{
+			name: "fixed request fee is not a token price", expression: `tier("request", fixed(0.02))`,
+			wantStatus: billingexpr.ExpressionExecutable, wantComparable: false, wantFixed: true,
+			wantUnit: string(billingexpr.BillingUnitRequest), wantTierCount: 1,
+		},
+		{
+			name: "request condition blocks comparison", expression: `tier("base", p * 2) * (param("service_tier") == "fast" ? 2 : 1)`,
+			wantStatus: billingexpr.ExpressionExecutable, wantComparable: false, wantRequest: true,
+			wantUnit: string(billingexpr.BillingUnitToken), wantTierCount: 1,
+		},
+		{
+			name: "duration expression is not token price", expression: `tier("video", duration * 0.05)`,
+			wantStatus: billingexpr.ExpressionExecutable, wantComparable: false,
+			wantTierCount: 1,
+		},
+		{
+			name: "task usage needs schema context", expression: `tier("base", u("seconds") * 0.05)`,
+			wantStatus: billingexpr.ExpressionExecutable, wantComparable: false, wantTask: true,
+			wantTierCount: 1,
+		},
+		{
+			name: "multi tier token keeps first tier comparison", expression: `len <= 1000 ? tier("short", p * 2) : tier("long", p * 4)`,
+			wantStatus: billingexpr.ExpressionExecutable, wantComparable: true,
+			wantUnit: string(billingexpr.BillingUnitToken), wantTierCount: 2,
+		},
+		{
+			name: "invalid expression cannot be published", expression: `tier("base", p * )`,
+			wantStatus: billingexpr.ExpressionUnsupported, wantComparable: false,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			summary := expressionSummaryForPricing(tc.expression)
+			require.NotNil(t, summary)
+			assert.Equal(t, tc.wantStatus, summary.Status)
+			assert.Equal(t, tc.wantComparable, summary.Comparable)
+			assert.Equal(t, tc.wantFixed, summary.HasFixedPrice)
+			assert.Equal(t, tc.wantRequest, summary.HasRequestRules)
+			assert.Equal(t, tc.wantTask, summary.HasTaskUsage)
+			assert.Equal(t, tc.wantUnit, summary.BillingUnit)
+			assert.Len(t, summary.TierLabels, tc.wantTierCount)
+			if summary.Status == billingexpr.ExpressionExecutable {
+				assert.Equal(t, billingexpr.ExprHashString(strings.TrimSpace(tc.expression)), summary.ExpressionHash)
+			}
 		})
 	}
 }
