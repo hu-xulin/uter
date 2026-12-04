@@ -1378,7 +1378,7 @@ func ApplyChannelBatchPricingWithOptions(
 					result.Conflicts = append(result.Conflicts, identityKey)
 					result.Skipped = append(result.Skipped, BatchPricingSkipped{
 						ModelName: write.row.ModelName, Identity: identityKey,
-						Reason: ruleReason(RuleReasonVersionConflict, "price changed after preview; re-run the preview"),
+						Reason:  ruleReason(RuleReasonVersionConflict, "price changed after preview; re-run the preview"),
 						Failure: true,
 					})
 					continue
