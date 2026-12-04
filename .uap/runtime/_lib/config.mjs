@@ -36,7 +36,10 @@ export const UAP_BASELINE = Object.freeze({
   // 2026-12-03: Phase 9 adds UAP-10-001, its validator and its workflow.
   // Requirements stay at 598: UAP-10-001 uses bullet-form controls and does not
   // add numbered REQ/ACC items, so the registered-spec derivation is unchanged.
-  current: Object.freeze({ specifications: 36, agents: 16, workflows: 12, validators: 36, requirements: 598, configs: 7 }),
+  // 2026-12-04: UAP-09-003 (document lifecycle governance) adds one spec + one
+  // validator, reusing the existing evolution executor. It also uses bullet-form
+  // controls, so the derived requirement count remains 598.
+  current: Object.freeze({ specifications: 37, agents: 16, workflows: 12, validators: 37, requirements: 598, configs: 7 }),
 });
 
 export const REQUIRED_SPEC_SECTIONS = Object.freeze([

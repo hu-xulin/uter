@@ -1,9 +1,9 @@
 # UAP 1.0 — 规范索引
 
-<!-- UAP-STATUS-BLOCK {"computed_by":"runtime.status-engine/computeFinalStatus","execution_id":"UAP-EXEC-20261202185526-fef93940","git_head":"1f6f7d85f6beec3a4fe5c42c071026178a191d95","overall_status":"IMPLEMENTED_NOT_VERIFIED","claim_allowed":false,"requirements_total":598,"requirements_verified":0,"specifications_verified":31,"specifications_total":35,"generated_at":"2026-12-02T18:55:29.094Z"} -->
+<!-- UAP-STATUS-BLOCK {"computed_by":"runtime.status-engine/computeFinalStatus","execution_id":"UAP-EXEC-20261204125119-365ec37e","git_head":"9ec43262e45d1701f9e7acef303e3a98d0c205ec","overall_status":"IMPLEMENTED_NOT_VERIFIED","claim_allowed":false,"requirements_total":598,"requirements_verified":0,"specifications_verified":31,"specifications_total":37,"generated_at":"2026-12-04T12:51:42.223Z"} -->
 
-- 生成时间：2026-12-02T18:55:29.094Z（由 `node .uap/tools/generate-index.mjs` 依据真实注册表生成）
-- 规范总数：**36**
+- 生成时间：2026-12-04T12:51:42.223Z（由 `node .uap/tools/generate-index.mjs` 依据真实注册表生成）
+- 规范总数：**37**
 - 注册表完整性：**PASS**（40/40 项检查，0 条阻断发现）
 
 ## 统一最终状态（与 FINAL-STATUS.json、uap status 同源）
@@ -11,12 +11,12 @@
 | 字段 | 值 |
 | --- | --- |
 | 计算函数 | `runtime.status-engine/computeFinalStatus` |
-| execution_id | `UAP-EXEC-20261202185526-fef93940` |
-| git_head | `1f6f7d85f6beec3a4fe5c42c071026178a191d95` |
+| execution_id | `UAP-EXEC-20261204125119-365ec37e` |
+| git_head | `9ec43262e45d1701f9e7acef303e3a98d0c205ec` |
 | **overall_status** | **IMPLEMENTED_NOT_VERIFIED** |
 | claim_allowed | false |
 | 适用要求 / 已验证 | 598 / 0 |
-| 规范已验证 / 总数 | 31 / 35 |
+| 规范已验证 / 总数 | 31 / 37 |
 | 能力缺口 | real_code_repair, independent_regression, recovery, e2e, database_integration, financial_integrity |
 
 > 状态口径由状态机给出：`NOT_BUILT` / `PARTIALLY_BUILT` / `IMPLEMENTED_NOT_VERIFIED` / `PARTIALLY_VERIFIED` / `FULLY_VERIFIED` / `FULLY_OPERATIONAL` / `BLOCKED` / `FAILED`。
@@ -90,7 +90,7 @@
 | UAP-06-001 | 应用安全规范 | [`.uap/security/UAP-06-001-APPLICATION-SECURITY.md`](../.uap/security/UAP-06-001-APPLICATION-SECURITY.md) (20985B) | P0 | VERIFIED (17/17) | ACTIVE | `security.application` | `security.application_integrity` | UAP-00-003 |
 | UAP-06-002 | 资金与数据完整性规范 | [`.uap/security/UAP-06-002-FINANCIAL-AND-DATA-INTEGRITY.md`](../.uap/security/UAP-06-002-FINANCIAL-AND-DATA-INTEGRITY.md) (25893B) | P0 | VERIFIED (25/25) | ACTIVE | `security.financial_integrity` | `security.financial_integrity_validator` | UAP-01-003, UAP-02-002, UAP-06-001 |
 | UAP-06-003 | 可靠性与恢复规范 | [`.uap/security/UAP-06-003-RELIABILITY-AND-RECOVERY.md`](../.uap/security/UAP-06-003-RELIABILITY-AND-RECOVERY.md) (20345B) | P0 | VERIFIED (16/16) | ACTIVE | `security.reliability` | `security.reliability_integrity` | UAP-00-004 |
-| UAP-10-001 | UAP-10-001 | [`.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md`](../.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md) (21259B) | P0 | MISSING | IMPLEMENTED_NOT_VERIFIED | `security.git_submission` | `security.git_submission_integrity` | UAP-00-003, UAP-00-004, UAP-06-001, UAP-08-001 |
+| UAP-10-001 | UAP-10-001 | [`.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md`](../.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md) (21287B) | P0 | MISSING | IMPLEMENTED_NOT_VERIFIED | `security.git_submission` | `security.git_submission_integrity` | UAP-00-003, UAP-00-004, UAP-06-001, UAP-08-001 |
 
 ### cross-platform
 
@@ -114,6 +114,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | UAP-09-001 | 知识管理规范 | [`.uap/evolution/UAP-09-001-KNOWLEDGE-MANAGEMENT.md`](../.uap/evolution/UAP-09-001-KNOWLEDGE-MANAGEMENT.md) (23524B) | P1 | VERIFIED (16/16) | ACTIVE | `evolution.knowledge` | `evolution.knowledge_integrity` | UAP-00-004 |
 | UAP-09-002 | 持续进化规范 | [`.uap/evolution/UAP-09-002-CONTINUOUS-EVOLUTION.md`](../.uap/evolution/UAP-09-002-CONTINUOUS-EVOLUTION.md) (25284B) | P2 | VERIFIED (18/18) | ACTIVE | `evolution.continuous` | `evolution.evolution_integrity` | UAP-09-001, UAP-05-004 |
+| UAP-09-003 | 文档创建、放置与生命周期治理规范 | [`.uap/evolution/UAP-09-003-DOCUMENT-LIFECYCLE-GOVERNANCE.md`](../.uap/evolution/UAP-09-003-DOCUMENT-LIFECYCLE-GOVERNANCE.md) (13095B) | P1 | MISSING | IMPLEMENTED_NOT_VERIFIED | `evolution.document_lifecycle` | `evolution.document_lifecycle_integrity` | UAP-00-004, UAP-09-001, UAP-10-001 |
 
 ## 机器配置
 
@@ -130,9 +131,9 @@
 
 | 检查 ID | 结果 | 说明 |
 | --- | --- | --- |
-| `config.present.specification-registry` | PASS | specification-registry.yaml size=9191 bytes |
+| `config.present.specification-registry` | PASS | specification-registry.yaml size=9542 bytes |
 | `config.parsed.specification-registry` | PASS | specification-registry.yaml parsed to object |
-| `config.present.execution-mapping` | PASS | execution-mapping.yaml size=4718 bytes |
+| `config.present.execution-mapping` | PASS | execution-mapping.yaml size=4830 bytes |
 | `config.parsed.execution-mapping` | PASS | execution-mapping.yaml parsed to object |
 | `config.present.agent-registry` | PASS | agent-registry.yaml size=6517 bytes |
 | `config.parsed.agent-registry` | PASS | agent-registry.yaml parsed to object |
@@ -140,13 +141,13 @@
 | `config.parsed.permission-policy` | PASS | permission-policy.yaml parsed to object |
 | `config.present.workflow-registry` | PASS | workflow-registry.yaml size=5743 bytes |
 | `config.parsed.workflow-registry` | PASS | workflow-registry.yaml parsed to object |
-| `config.present.validator-registry` | PASS | validator-registry.yaml size=6966 bytes |
+| `config.present.validator-registry` | PASS | validator-registry.yaml size=7242 bytes |
 | `config.parsed.validator-registry` | PASS | validator-registry.yaml parsed to object |
 | `config.present.qe-registry` | PASS | qe-registry.yaml size=8763 bytes |
 | `config.parsed.qe-registry` | PASS | qe-registry.yaml parsed to object |
 | `registry.config_count` | PASS | machine configs = 7 (expected 7) |
-| `registry.spec_count` | PASS | specification count = 36 (expected 36) |
-| `registry.unique_ids` | PASS | unique IDs = 36/36 |
+| `registry.spec_count` | PASS | specification count = 37 (expected 37) |
+| `registry.unique_ids` | PASS | unique IDs = 37/37 |
 | `registry.status_values` | PASS | status_values = 8 values, equality=true |
 | `registry.spec_files_nonempty` | PASS | spec files under 2000 bytes = 0 |
 | `registry.spec_sections` | PASS | spec files with missing sections / bad header / bad status = 0 |
@@ -157,7 +158,7 @@
 | `registry.validator_mapping` | PASS | specs without a registered validator = 0 |
 | `registry.validator_files` | PASS | validator implementation files missing = 0 |
 | `registry.validator_targets` | PASS | validators with wrong target = 0 |
-| `registry.validator_unique` | PASS | unique validator IDs = 36/36 |
+| `registry.validator_unique` | PASS | unique validator IDs = 37/37 |
 | `registry.validator_checks` | PASS | validators without checks = 0 |
 | `registry.validator_orphans` | PASS | orphan validators = 0 |
 | `registry.agent_unique` | PASS | unique agent IDs = 16/16 |

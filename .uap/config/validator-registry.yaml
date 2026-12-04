@@ -184,6 +184,12 @@ validators:
     implementation: .uap/validators/security/git-submission.mjs
     checks: [formal_assets_not_ignored, staged_secret_scan_real_exit]
 
+  # ---- Document lifecycle governance ----
+  - id: evolution.document_lifecycle_integrity
+    target: UAP-09-003
+    implementation: .uap/validators/evolution/document-lifecycle.mjs
+    checks: [root_directory_whitelist, ignore_rules_coverage, official_directories_present]
+
 validation_policy:
   fail_if_validator_missing: true
   fail_if_validator_not_executable: true

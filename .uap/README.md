@@ -14,11 +14,11 @@ UAP 是 Uter 仓库内部**唯一**的自主 AI 工程治理与执行系统。�
 
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
-| 规范层 | `.uap/{core,product,architecture,agents,development,quality,security,cross-platform,delivery,evolution}/` | 36 份独立规范，定义工程规则 |
+| 规范层 | `.uap/{core,product,architecture,agents,development,quality,security,cross-platform,delivery,evolution}/` | 37 份独立规范，定义工程规则 |
 | 配置层 | `.uap/config/` | 把规则映射到机器可解析的执行器 / 验证器 / Agent / 权限 / 工作流 |
 | 运行时层 | `.uap/runtime/` | 10 个可测试组件：调度、任务、状态机、事件、资源、恢复、Agent、证据、策略、编排 |
 | 执行引擎层 | `.uap/engines/` | 10 个真实工程引擎（产品、架构、开发、审查、测试、修复、安全、跨平台、交付、知识） |
-| 验证层 | `.uap/validators/` | 36 个注册验证器，独立于执行器判定结果 |
+| 验证层 | `.uap/validators/` | 37 个注册验证器，独立于执行器判定结果 |
 | 证据层 | `.uap/evidence/` `.uap/state/` `.uap/reports/` | 正式证据不可覆盖；运行时证据滚动存放；统一报告 `uap-report.json` |
 
 ## 2. 快速开始

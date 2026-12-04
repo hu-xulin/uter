@@ -311,3 +311,12 @@ specifications:
     executor: security.git_submission
     validator: security.git_submission_integrity
     dependencies: [UAP-00-003, UAP-00-004, UAP-06-001, UAP-08-001]
+
+  # ---- Document creation, placement and lifecycle governance ----
+  - id: UAP-09-003
+    file: .uap/evolution/UAP-09-003-DOCUMENT-LIFECYCLE-GOVERNANCE.md
+    domain: evolution
+    criticality: P1
+    executor: evolution.document_lifecycle
+    validator: evolution.document_lifecycle_integrity
+    dependencies: [UAP-00-004, UAP-09-001, UAP-10-001]

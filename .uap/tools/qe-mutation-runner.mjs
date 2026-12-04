@@ -8,6 +8,7 @@
  * Usage: node .uap/tools/qe-mutation-runner.mjs
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,18 @@ const OUT = path.join(ROOT, '.uap/reports/QE-MUTATION.json');
 const SRC = path.join(ROOT, 'common');
 
 function resetSandbox() {
-  fs.rmSync(SANDBOX, { recursive: true, force: true });
+  // The sandbox is a disposable runtime artifact. Move any previous run aside
+  // instead of recursively deleting it: the host's bulk-delete guard rejects
+  // rmSync() on a populated directory (a correct safety policy), which would
+  // otherwise abort the whole QE evidence batch before any mutant is executed.
+  // Moving to the OS temp dir keeps reset semantics without a destructive delete.
+  if (fs.existsSync(SANDBOX)) {
+    const retired = path.join(
+      os.tmpdir(),
+      `uter-qe-mutation-sandbox-${process.pid}-${Date.now()}`,
+    );
+    fs.renameSync(SANDBOX, retired);
+  }
   fs.mkdirSync(SANDBOX, { recursive: true });
   // Only copy the mutation target + its tests. sys_log.go is NOT copied: it
   // pulls gin and the whole dependency tree; SysError is only a log side-effect

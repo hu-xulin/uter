@@ -3,7 +3,7 @@
 # NO scenario here is marked PASS; execution evidence lives in QE-DEEP-TEST.json.
 schema_version: "1.0"
 registry_id: "UAP-QE-STRATEGIES"
-generated_at: "2026-12-02T14:35:04.821Z"
+generated_at: "2026-12-04T19:02:46.122Z"
 generator: ".uap/tools/qe-strategy-generator.mjs"
 source_matrix: ".uap/reports/REQUIREMENT-TRACEABILITY-MATRIX.json"
 requirement_count: 598

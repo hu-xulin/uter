@@ -65,6 +65,7 @@ engines:
   evolution:
     knowledge: .uap/engines/knowledge
     continuous: .uap/engines/knowledge
+    document_lifecycle: .uap/engines/knowledge
 
 # Concrete, importable ESM modules. registryIntegrity() verifies every path
 # exists, and the executor-coverage validator dynamically imports each module
@@ -106,6 +107,7 @@ executor_entries:
   delivery.observability: .uap/engines/delivery/index.mjs
   evolution.knowledge: .uap/engines/knowledge/index.mjs
   evolution.continuous: .uap/engines/knowledge/index.mjs
+  evolution.document_lifecycle: .uap/engines/knowledge/index.mjs
 
 execution_contract:
   required_input:

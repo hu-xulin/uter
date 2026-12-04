@@ -26,10 +26,10 @@ policy:
   empty_evidence_files: forbidden
 
 # The 13 mandated execution batches. `specs` are the repo's OWN registered
-# specification IDs (definitions are not renamed). Every one of the 36 specs
+# specification IDs (definitions are not renamed). Every one of the 37 specs
 # appears in exactly one batch so all 598 requirements are covered (UAP-10-001
-# is a Phase 9 governance spec with bullet-form controls, adding no numbered
-# REQ/ACC items).
+# and UAP-09-003 are governance specs with bullet-form controls, adding no
+# numbered REQ/ACC items).
 batches:
   - id: uap_foundation
     name: UAP Foundation
@@ -81,7 +81,7 @@ batches:
     probes: [ci.workflows, runtime.release-deny, go.build, web.typecheck, web.lint, runtime.verify-status, go.race]
   - id: lifecycle_and_evolution
     name: Lifecycle & Evolution
-    specs: [UAP-09-002]
+    specs: [UAP-09-002, UAP-09-003]
     probes: [docs.baseline, runtime.verify-status, matrix.stable, runtime.evidence-index, spec.statements]
 
 # Explicit statement-level keyword -> additional probe rules. These are
