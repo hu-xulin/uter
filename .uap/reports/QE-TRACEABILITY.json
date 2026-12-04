@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-02T12:04:26.997Z",
+  "generated_at": "2026-12-04T19:03:24.992Z",
   "source": "qe-engine.traceabilityStats() from real registry + strategies + scenarios + matrix",
-  "head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
-  "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
+  "head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+  "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
   "totals": {
     "requirements": 598,
     "scenarios": 608,
@@ -11,7 +11,7 @@
     "full_base_design": 598,
     "high_risk_total": 93,
     "high_risk_reinforced_design": 93,
-    "exec_covered": 594,
+    "exec_covered": 598,
     "exec_full_base": 0
   },
   "rates": {
@@ -24,7 +24,7 @@
     "high_risk_3way_coverage": 100
   },
   "execution": {
-    "scenario_execution_coverage": 99.33110367892976,
+    "scenario_execution_coverage": 100,
     "base_type_execution_coverage": 0,
     "note": "PASS only when a real scenario has status=PASS; no fabricated pass"
   },
@@ -14505,9 +14505,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -14548,9 +14549,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -14767,9 +14769,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -14810,9 +14813,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",

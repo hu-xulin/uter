@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-02T19:01:22.696Z",
-  "execution_id": "UAP-EXEC-20261202190058-54d9a766",
-  "git_head": "c2bd0818ebdbf6eed31c213b093f33b7ca702dd5",
-  "worktree_fingerprint": "d555a9b2b358bf17f9d012cf154fe462d59943f071d6bcf5104a20041566497d",
-  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
+  "generated_at": "2026-12-04T18:58:55.443Z",
+  "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
+  "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+  "worktree_fingerprint": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "c2bd0818ebdbf6eed31c213b093f33b7ca702dd5",
+  "commit_sha": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
   "status_model": "UAP-TEST-STATUS-1.0",
   "command": "uap build (frontend build:check, go build, typecheck, go vet, design lint, artifact verification)",
   "environment": {
     "platform": "darwin",
-    "node": "v22.22.2",
+    "node": "v22.23.4",
     "go": "go1.27.x",
     "cwd": "/Users/lincolnhu/uter"
   },
-  "uap_modules_checked": 134,
+  "uap_modules_checked": 155,
   "syntax_failures": [],
   "commands": [
     {
@@ -23,9 +23,9 @@
       "label": "bun run build:check (frontend production build)",
       "exit_code": 0,
       "status": "PASS",
-      "duration_ms": 43452,
+      "duration_ms": 21663,
       "timed_out": false,
-      "stdout_tail": "        2104.5 kB    557.5 kB\ndist/static/js/async/sas.fa2ac09a08.js                                  2115.6 kB    482.3 kB\ndist/static/js/async/2v.8940f6f53f.js                                   3097.7 kB    364.4 kB\ndist/static/js/async/q2.613496c722.js                                   5053.8 kB    1960.9 kB\ndist/static/js/async/hdp.7b7e81e369.js                                  5269.9 kB    983.8 kB\ndist/static/js/async/i.a72d556705.js                                    6785.9 kB    2746.5 kB\n\n                                                               Total:   74214.5 kB   25715.1 kB\n\n",
+      "stdout_tail": "        2104.5 kB    557.5 kB\ndist/static/js/async/sas.fa2ac09a08.js                                  2115.6 kB    482.3 kB\ndist/static/js/async/2v.8940f6f53f.js                                   3097.7 kB    364.4 kB\ndist/static/js/async/q2.613496c722.js                                   5053.8 kB    1960.9 kB\ndist/static/js/async/hdp.7b7e81e369.js                                  5269.9 kB    983.8 kB\ndist/static/js/async/i.a72d556705.js                                    6785.9 kB    2746.5 kB\n\n                                                               Total:   74281.3 kB   25736.0 kB\n\n",
       "stderr_tail": "$ node scripts/generate-docs-search-index.mjs && node scripts/generate-docs-sitemap.mjs && tsgo -b && node scripts/clean-dist.mjs && UTER_SKIP_PUBLIC_COPY=1 rsbuild build && cp -R public/. dist/\n"
     },
     {
@@ -33,7 +33,7 @@
       "label": "go build ./...",
       "exit_code": 0,
       "status": "PASS",
-      "duration_ms": 43049,
+      "duration_ms": 20713,
       "timed_out": false,
       "stdout_tail": "",
       "stderr_tail": ""
@@ -43,7 +43,7 @@
       "label": "bun run typecheck",
       "exit_code": 0,
       "status": "PASS",
-      "duration_ms": 11496,
+      "duration_ms": 5920,
       "timed_out": false,
       "stdout_tail": "",
       "stderr_tail": "$ tsgo -b\n"
@@ -53,7 +53,7 @@
       "label": "go vet ./...",
       "exit_code": 0,
       "status": "PASS",
-      "duration_ms": 16722,
+      "duration_ms": 5139,
       "timed_out": false,
       "stdout_tail": "",
       "stderr_tail": ""
@@ -63,9 +63,9 @@
       "label": "bun run lint:design:strict",
       "exit_code": 0,
       "status": "PASS",
-      "duration_ms": 4143,
+      "duration_ms": 2006,
       "timed_out": false,
-      "stdout_tail": "design-tokens: 通过。扫描 1397 个文件，字号 / 行高 / 圆角 / 投影 / 颜色均符合规范。\n\n浮层投影（规范 §8 允许，不计入违规）：20 处\nToken 定义处色值（颜色的落点，不计入违规）：638 处\n",
+      "stdout_tail": "design-tokens: 通过。扫描 1408 个文件，字号 / 行高 / 圆角 / 投影 / 颜色均符合规范。\n\n浮层投影（规范 §8 允许，不计入违规）：20 处\nToken 定义处色值（颜色的落点，不计入违规）：638 处\n",
       "stderr_tail": "$ node scripts/check-design-tokens.mjs --strict\n"
     },
     {
@@ -102,15 +102,15 @@
   "moved_artifacts": [
     {
       "artifact": "web/dist",
-      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-web-dist-before-build-1796237962970"
+      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-web-dist-before-build-1796410679867"
     },
     {
       "artifact": "tsgo-cache/tsconfig.app.tsbuildinfo",
-      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-app-tsbuildinfo-before-build-1796237962971"
+      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-app-tsbuildinfo-before-build-1796410679867"
     },
     {
       "artifact": "tsgo-cache/tsconfig.node.tsbuildinfo",
-      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-node-tsbuildinfo-before-build-1796237962971"
+      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-node-tsbuildinfo-before-build-1796410679867"
     }
   ]
 }

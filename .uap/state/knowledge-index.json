@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-03T02:21:38.600Z",
-  "generated_for_head": "21b73fcd03d4df7ed99e476016b6804bfa211d82",
+  "generated_at": "2026-12-04T18:58:56.768Z",
+  "generated_for_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
   "executor_ids": [
     "evolution.knowledge",
     "evolution.continuous"
   ],
-  "document_count": 48,
+  "document_count": 49,
   "documents": [
     {
       "id": "KN-b4d2da0632",
@@ -29,8 +29,8 @@
         ".uap/reports/UAP-FINAL-REMEDIATION-LOGS/",
         ".uap/state/events.jsonl"
       ],
-      "updated_at": "2026-12-02T19:00:42.928Z",
-      "hash": "a35c7c810421a5a9b4c92cd9cb236e256b8f04e4aad6ec87c7f7464128461962",
+      "updated_at": "2026-12-04T12:51:53.236Z",
+      "hash": "64b36e4e625b93989b4e79c5d55c80a5bf86c1612ad15ed49baa1107a7824af1",
       "size": 5820,
       "title": "UAP 1.1.0 — Uter Autonomous Engineering Platform",
       "section_hints": [
@@ -65,9 +65,9 @@
         ".uap/agents/UAP-03-003-AGENT-COLLABORATION.md",
         ".uap/agents/UAP-03-004-AGENT-RECOVERY.md"
       ],
-      "updated_at": "2026-12-03T02:20:30.937Z",
-      "hash": "85e8936b5e501281ee12f820d1336487d3bb29dfd6e08a2856271d107410c28d",
-      "size": 15984,
+      "updated_at": "2026-12-04T12:51:42.233Z",
+      "hash": "e448614abef4d1ddea88965a9e78380c3256da1d272f2979edf34746b1aff52f",
+      "size": 16310,
       "title": "UAP 1.0 — 规范索引",
       "section_hints": [
         "统一最终状态（与 FINAL-STATUS.json、uap status 同源）",
@@ -870,6 +870,38 @@
       ]
     },
     {
+      "id": "KN-5b404b97ce",
+      "path": ".uap/evolution/UAP-09-003-DOCUMENT-LIFECYCLE-GOVERNANCE.md",
+      "scope": "uap-spec",
+      "sources": [
+        "AGENTS.md",
+        ".uap/evidence/",
+        ".uap/state/",
+        "CLAUDE.md",
+        ".uap/state/runtime-evidence/",
+        ".uap/reports/git-compliance/file-inventory.json",
+        ".uap/engines/knowledge/index.mjs",
+        ".uap/config/specification-registry.yaml",
+        ".uap/config/execution-mapping.yaml",
+        ".uap/config/validator-registry.yaml",
+        ".uap/validators/evolution/document-lifecycle.mjs"
+      ],
+      "updated_at": "2026-12-04T12:50:07.133Z",
+      "hash": "4127c31314f577edd882df0239dc20dfe8b12fc6733e332821cb1a4aa2e28dfc",
+      "size": 6863,
+      "title": "UAP-09-003 — 文档创建、放置与生命周期治理规范",
+      "section_hints": [
+        "规范目标",
+        "强制性要求",
+        "Uter 落地细则",
+        "执行流程",
+        "对应执行器",
+        "对应验证器",
+        "输入和输出",
+        "失败处理"
+      ]
+    },
+    {
       "id": "KN-b6ae331aa8",
       "path": ".uap/product/UAP-01-001-PRODUCT-REQUIREMENTS.md",
       "scope": "uap-spec",
@@ -1230,7 +1262,7 @@
         ".uap/config/specification-registry.yaml",
         ".uap/config/execution-mapping.yaml"
       ],
-      "updated_at": "2026-12-03T02:20:30.997Z",
+      "updated_at": "2026-12-03T02:30:26.855Z",
       "hash": "0c999e6857c7bbc6eb40d94790a71bc2ca5bce4b9cfc44660ff604023e614330",
       "size": 10835,
       "title": "Git 提交安全与文件纳入规范",
@@ -1427,9 +1459,9 @@
         ".uap/SPECIFICATION-INDEX.md",
         ".uap/quality/UAP-05-001-QUALITY-ENGINEERING.md"
       ],
-      "updated_at": "2026-12-02T17:59:17.111Z",
-      "hash": "1055747908b0a713d37c7dcadfc90ab127cdb62d5fc906464c64579139cacc1f",
-      "size": 45429,
+      "updated_at": "2026-12-04T12:52:18.293Z",
+      "hash": "811ba40afc972ea5d63a5c5e865c75f652990d10c674469aac80703915affef7",
+      "size": 46146,
       "title": "UAP Agent Entry Point",
       "section_hints": [
         "1. Governance Authority",
@@ -1638,7 +1670,7 @@
     "docs/design-system/SHOWCASE-8.0.0.html"
   ],
   "retired_runtime_dependency_scan": {
-    "scanned_file_count": 248,
+    "scanned_file_count": 251,
     "runtime_dependency_count": 0,
     "runtime_dependencies": [],
     "retirement_notes_ignored": 14,
@@ -1650,7 +1682,7 @@
       },
       {
         "file": ".uap/SPECIFICATION-INDEX.md",
-        "line": 172,
+        "line": 173,
         "snippet": "| `independence.no_retired_governance_refs` | PASS | AES/UAES references in configs = 0 |"
       },
       {
@@ -1675,17 +1707,17 @@
       },
       {
         "file": ".uap/runtime/_lib/config.mjs",
-        "line": 277,
+        "line": 280,
         "snippet": "// 10. Zero runtime dependency on retired AES/UAES governance."
       },
       {
         "file": ".uap/runtime/_lib/config.mjs",
-        "line": 279,
+        "line": 282,
         "snippet": "const retiredRefs = (configText.match(/\\b(?:AES|UAES|uaes|docs\\/ai-specs|uaes\\/standards)\\b/g) || []);"
       },
       {
         "file": ".uap/runtime/_lib/config.mjs",
-        "line": 281,
+        "line": 284,
         "snippet": "`AES/UAES references in configs = ${retiredRefs.length}`);"
       },
       {
@@ -1697,7 +1729,7 @@
     "policy": "spec prose saying \"retired\" is not a dependency; only command/import/path references count"
   },
   "legacy_design_system_path_scan": {
-    "scanned_file_count": 299,
+    "scanned_file_count": 301,
     "active_reference_count": 0,
     "active_references": [],
     "historical_tool_references": [

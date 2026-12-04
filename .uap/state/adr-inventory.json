@@ -1,13 +1,13 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-03T02:21:38.289Z",
-  "generated_for_head": "21b73fcd03d4df7ed99e476016b6804bfa211d82",
+  "generated_at": "2026-12-04T18:58:56.510Z",
+  "generated_for_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
   "executor_ids": [
     "architecture.adr"
   ],
-  "document_count": 270,
+  "document_count": 271,
   "formal_adr_count": 1,
-  "candidate_count": 269,
+  "candidate_count": 270,
   "historical_document_count": 117,
   "historical_roots_excluded": [
     ".uap/reports/",
@@ -65,7 +65,7 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-12-03T02:20:31.663Z",
+      "updated_at": "2026-12-03T02:30:27.392Z",
       "hash": "0706fb16e3636dc861fc9cf0279df22a93bfa8e2c7aa418245e7518577a5cda4",
       "size": 2288
     },
@@ -84,7 +84,7 @@
         "docs/audit/pricing-full-audit-20261202/",
         "web/channels"
       ],
-      "updated_at": "2026-12-03T02:20:31.664Z",
+      "updated_at": "2026-12-03T02:30:27.394Z",
       "hash": "80b8df19ccca8e354951f5fe60e5e491d803239ca59d5873d6ebe8390f046ab7",
       "size": 5146
     },
@@ -4242,8 +4242,8 @@
         ".uap/state/",
         ".uap/reports/"
       ],
-      "updated_at": "2026-12-02T19:00:42.928Z",
-      "hash": "a35c7c810421a5a9b4c92cd9cb236e256b8f04e4aad6ec87c7f7464128461962",
+      "updated_at": "2026-12-04T12:51:53.236Z",
+      "hash": "64b36e4e625b93989b4e79c5d55c80a5bf86c1612ad15ed49baa1107a7824af1",
       "size": 5820
     },
     {
@@ -4269,9 +4269,9 @@
         ".uap/architecture/UAP-02-003-TECHNICAL-DECISIONS.md",
         ".uap/agents/UAP-03-001-AGENT-ARCHITECTURE.md"
       ],
-      "updated_at": "2026-12-03T02:20:30.937Z",
-      "hash": "85e8936b5e501281ee12f820d1336487d3bb29dfd6e08a2856271d107410c28d",
-      "size": 15984
+      "updated_at": "2026-12-04T12:51:42.233Z",
+      "hash": "e448614abef4d1ddea88965a9e78380c3256da1d272f2979edf34746b1aff52f",
+      "size": 16310
     },
     {
       "id": "ADR-CANDIDATE-a58a3483",
@@ -4868,6 +4868,32 @@
       "size": 17411
     },
     {
+      "id": "ADR-CANDIDATE-5b404b97",
+      "path": ".uap/evolution/UAP-09-003-DOCUMENT-LIFECYCLE-GOVERNANCE.md",
+      "scope": "uap-doc",
+      "formal_adr": false,
+      "title": "UAP-09-003 — 文档创建、放置与生命周期治理规范",
+      "status": null,
+      "date": null,
+      "has_frontmatter": false,
+      "sources": [
+        "AGENTS.md",
+        ".uap/evidence/",
+        ".uap/state/",
+        "CLAUDE.md",
+        ".uap/state/runtime-evidence/",
+        ".uap/reports/git-compliance/file-inventory.json",
+        ".uap/engines/knowledge/index.mjs",
+        ".uap/config/specification-registry.yaml",
+        ".uap/config/execution-mapping.yaml",
+        ".uap/config/validator-registry.yaml",
+        ".uap/validators/evolution/document-lifecycle.mjs"
+      ],
+      "updated_at": "2026-12-04T12:50:07.133Z",
+      "hash": "4127c31314f577edd882df0239dc20dfe8b12fc6733e332821cb1a4aa2e28dfc",
+      "size": 6863
+    },
+    {
       "id": "ADR-CANDIDATE-b6ae331a",
       "path": ".uap/product/UAP-01-001-PRODUCT-REQUIREMENTS.md",
       "scope": "uap-doc",
@@ -5149,7 +5175,7 @@
         "scripts/git-security/scan.mjs",
         ".uap/evidence/"
       ],
-      "updated_at": "2026-12-03T02:20:30.997Z",
+      "updated_at": "2026-12-03T02:30:26.855Z",
       "hash": "0c999e6857c7bbc6eb40d94790a71bc2ca5bce4b9cfc44660ff604023e614330",
       "size": 10835
     },

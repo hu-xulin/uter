@@ -1,84 +1,274 @@
 {
   "registry": "UAP-QE-EVIDENCE-BATCH",
-  "status": "INCOHERENT",
-  "generated_at": "2026-12-02T14:47:17.427Z",
-  "execution_id": "UAP-EXEC-20261202144126-4c514614",
-  "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
-  "worktree_fingerprint": "bdbd8307e03fa433627e8976f362399282686f36516b25eff7f8805e5dc2338c",
-  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "batch_execution_id": "UAP-EXEC-20261202144126-4c514614",
-  "head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+  "status": "COHERENT",
+  "generated_at": "2026-12-04T19:03:26.133Z",
+  "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
+  "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+  "worktree_fingerprint": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "batch_execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
+  "head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
   "steps": [
     {
       "step": "uap-build",
       "command": "node .uap/bin/uap.mjs build",
-      "exit_code": 1,
+      "exit_code": 0,
       "timed_out": false,
       "spawn_error": null,
-      "duration_ms": 35372,
-      "started_at": "2026-12-02T14:46:40.652Z",
-      "stdout_tail": "rn web/dist: no matching files found\\n\"\n    },\n    {\n      \"command\": \"bun run typecheck\",\n      \"label\": \"bun run typecheck\",\n      \"exit_code\": 1,\n      \"status\": \"FAIL\",\n      \"duration_ms\": 5715,\n      \"timed_out\": false,\n      \"stdout_tail\": \"src/features/pricing/lib/channel-view.ts(79,3): error TS6133: 'officialPrices' is declared but its value is never read.\\nsrc/features/pricing/lib/channel-view.ts(97,29): error TS2322: Type 'number | undefined' is not assignable to type 'number'.\\n  Type 'undefined' is not assignable to type 'number'.\\n\",\n      \"stderr_tail\": \"$ tsgo -b\\nerror: script \\\"typecheck\\\" exited with code 1\\n\"\n    },\n    {\n      \"command\": \"go vet ./...\",\n      \"label\": \"go vet ./...\",\n      \"exit_code\": 1,\n      \"status\": \"FAIL\",\n      \"duration_ms\": 2175,\n      \"timed_out\": false,\n      \"stdout_tail\": \"\",\n      \"stderr_tail\": \"main.go:51:12: pattern web/dist: no matching files found\\n\"\n    },\n    {\n      \"command\": \"bun run lint:design:strict\",\n      \"label\": \"bun run lint:design:strict\",\n      \"exit_code\": 0,\n      \"status\": \"PASS\",\n      \"duration_ms\": 1885,\n      \"timed_out\": false,\n      \"stdout_tail\": \"design-tokens: 通过。扫描 1395 个文件，字号 / 行高 / 圆角 / 投影 / 颜色均符合规范。\\n\\n浮层投影（规范 §8 允许，不计入违规）：20 处\\nToken 定义处色值（颜色的落点，不计入违规）：638 处\\n\",\n      \"stderr_tail\": \"$ node scripts/check-design-tokens.mjs --strict\\n\"\n    },\n    {\n      \"command\": \"verify web/dist artifact (index.html + >3 files)\",\n      \"label\": \"artifact verification\",\n      \"exit_code\": 1,\n      \"status\": \"FAIL\",\n      \"stderr_tail\": \"index=false files=0\",\n      \"duration_ms\": 0\n    }\n  ],\n  \"quality_gate\": null,\n  \"counts\": {\n    \"total\": 6,\n    \"PASS\": 1,\n    \"FAIL\": 5,\n    \"BLOCKED\": 0,\n    \"SKIPPED\": 0,\n    \"NOT_RUN\": 0,\n    \"NOT_APPLICABLE\": 0\n  },\n  \"total\": 6,\n  \"pass\": 1,\n  \"fail\": 5,\n  \"exit_code\": 1,\n  \"status\": \"FAIL\",\n  \"artifact\": {\n    \"web_dist_exists\": false,\n    \"web_dist_index_exists\": false,\n    \"web_dist_file_count\": 0,\n    \"artifact_real\": false,\n    \"frontend_built_this_run\": true\n  },\n  \"moved_artifacts\": [\n    {\n      \"artifact\": \"tsgo-cache/tsconfig.app.tsbuildinfo\",\n      \"moved_to\": \"/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-app-tsbuildinfo-before-build-1796222816475\"\n    },\n    {\n      \"artifact\": \"tsgo-cache/tsconfig.node.tsbuildinfo\",\n      \"moved_to\": \"/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-node-tsbuildinfo-before-build-1796222816475\"\n    }\n  ]\n}\nevidence: UAP-EV-20261202144716-68d06d9a\n",
+      "duration_ms": 67161,
+      "started_at": "2026-12-04T18:57:48.401Z",
+      "stdout_tail": "st.mjs && UTER_SKIP_PUBLIC_COPY=1 rsbuild build && cp -R public/. dist/\\n\"\n    },\n    {\n      \"command\": \"go build ./...\",\n      \"label\": \"go build ./...\",\n      \"exit_code\": 0,\n      \"status\": \"PASS\",\n      \"duration_ms\": 20713,\n      \"timed_out\": false,\n      \"stdout_tail\": \"\",\n      \"stderr_tail\": \"\"\n    },\n    {\n      \"command\": \"bun run typecheck\",\n      \"label\": \"bun run typecheck\",\n      \"exit_code\": 0,\n      \"status\": \"PASS\",\n      \"duration_ms\": 5920,\n      \"timed_out\": false,\n      \"stdout_tail\": \"\",\n      \"stderr_tail\": \"$ tsgo -b\\n\"\n    },\n    {\n      \"command\": \"go vet ./...\",\n      \"label\": \"go vet ./...\",\n      \"exit_code\": 0,\n      \"status\": \"PASS\",\n      \"duration_ms\": 5139,\n      \"timed_out\": false,\n      \"stdout_tail\": \"\",\n      \"stderr_tail\": \"\"\n    },\n    {\n      \"command\": \"bun run lint:design:strict\",\n      \"label\": \"bun run lint:design:strict\",\n      \"exit_code\": 0,\n      \"status\": \"PASS\",\n      \"duration_ms\": 2006,\n      \"timed_out\": false,\n      \"stdout_tail\": \"design-tokens: 通过。扫描 1408 个文件，字号 / 行高 / 圆角 / 投影 / 颜色均符合规范。\\n\\n浮层投影（规范 §8 允许，不计入违规）：20 处\\nToken 定义处色值（颜色的落点，不计入违规）：638 处\\n\",\n      \"stderr_tail\": \"$ node scripts/check-design-tokens.mjs --strict\\n\"\n    },\n    {\n      \"command\": \"verify web/dist artifact (index.html + >3 files)\",\n      \"label\": \"artifact verification\",\n      \"exit_code\": 0,\n      \"status\": \"PASS\",\n      \"stdout_tail\": \"files=2965\",\n      \"duration_ms\": 0\n    }\n  ],\n  \"quality_gate\": null,\n  \"counts\": {\n    \"total\": 6,\n    \"PASS\": 6,\n    \"FAIL\": 0,\n    \"BLOCKED\": 0,\n    \"SKIPPED\": 0,\n    \"NOT_RUN\": 0,\n    \"NOT_APPLICABLE\": 0\n  },\n  \"total\": 6,\n  \"pass\": 6,\n  \"fail\": 0,\n  \"exit_code\": 0,\n  \"status\": \"PASS\",\n  \"artifact\": {\n    \"web_dist_exists\": true,\n    \"web_dist_index_exists\": true,\n    \"web_dist_file_count\": 2965,\n    \"artifact_real\": true,\n    \"frontend_built_this_run\": true\n  },\n  \"moved_artifacts\": [\n    {\n      \"artifact\": \"web/dist\",\n      \"moved_to\": \"/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-web-dist-before-build-1796410679867\"\n    },\n    {\n      \"artifact\": \"tsgo-cache/tsconfig.app.tsbuildinfo\",\n      \"moved_to\": \"/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-app-tsbuildinfo-before-build-1796410679867\"\n    },\n    {\n      \"artifact\": \"tsgo-cache/tsconfig.node.tsbuildinfo\",\n      \"moved_to\": \"/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-node-tsbuildinfo-before-build-1796410679867\"\n    }\n  ]\n}\nevidence: UAP-EV-20261204185855-a7291de9\n",
+      "stderr_tail": ""
+    },
+    {
+      "step": "uap-test-all",
+      "command": "node .uap/bin/uap.mjs test --all",
+      "exit_code": 0,
+      "timed_out": false,
+      "spawn_error": null,
+      "duration_ms": 229470,
+      "started_at": "2026-12-04T18:58:56.056Z",
+      "stdout_tail": "n    # Subtest: defaultValidator 对未成功步骤/无证据步骤返回 FAIL；合规任务返回 PASS\\n    ok 1 - defaultValidator 对未成功步骤/无证据步骤返回 FAIL；合规任务返回 PASS\\n      ---\\n      duration_ms: 0.25509\\n      type: 'test'\\n      ...\\n    # Subtest: assertTransition(CREATED,SUCCEEDED) 抛 IllegalTransitionError（fail-closed）\\n    ok 2 - assertTransition(CREATED,SUCCEEDED) 抛 IllegalTransitionError（fail-closed）\\n      ---\\n      duration_ms: 0.238952\\n      type: 'test'\\n      ...\\n    1..2\\nok 153 - 类别15 质量门禁阻断\\n  ---\\n  duration_ms: 0.579576\\n  type: 'suite'\\n  ...\\n# Subtest: 类别16 模拟支付退款\\n    # Subtest: financialSimulation()：simulated_only=true、>=13 检查、PASS 检查有 evidence 且可追溯真实源码、无真实外部调用\\n    ok 1 - financialSimulation()：simulated_only=true、>=13 检查、PASS 检查有 evidence 且可追溯真实源码、无真实外部调用\\n      ---\\n      duration_ms: 5.760384\\n      type: 'test'\\n      ...\\n    1..1\\nok 154 - 类别16 模拟支付退款\\n  ---\\n  duration_ms: 5.835346\\n  type: 'suite'\\n  ...\\n# Subtest: 类别17 自动修复闭环\\n    # Subtest: normalizeSpecHeaders({dryRun:true}) 返回 scanned/fixed/already_ok/unfixable 且连续两次幂等\\n    ok 1 - normalizeSpecHeaders({dryRun:true}) 返回 scanned/fixed/already_ok/unfixable 且连续两次幂等\\n      ---\\n      duration_ms: 14.31753\\n      type: 'test'\\n      ...\\n    1..1\\nok 155 - 类别17 自动修复闭环\\n  ---\\n  duration_ms: 14.408933\\n  type: 'suite'\\n  ...\\n# Subtest: 类别18 状态机\\n    # Subtest: TASK_STATES 9 个；legalNext(SUCCEEDED) 为空；canTransition(RUNNING,WAITING_RECOVERY)=true；transition 原地更新并追加合法 history\\n    ok 1 - TASK_STATES 9 个；legalNext(SUCCEEDED) 为空；canTransition(RUNNING,WAITING_RECOVERY)=true；transition 原地更新并追加合法 history\\n      ---\\n      duration_ms: 0.214665\\n      type: 'test'\\n      ...\\n    1..1\\nok 156 - 类别18 状态机\\n  ---\\n  duration_ms: 0.282568\\n  type: 'suite'\\n  ...\\n# Subtest: §3.4 状态一致性 — 8 个必须正确的场景\\n    # Subtest: 1. 32 项全部通过 → FULLY_OPERATIONAL（且可声明成功）\\n    ok 1 - 1. 32 项全部通过 → FULLY_OPERATIONAL（且可声明成功）\\n      ---\\n      duration_ms: 2.14187\\n      type: 'test'\\n      ...\\n    # Subtest: 2. 存在一项未验证 → 不得 FULLY_VERIFIED / FULLY_OPERATIONAL\\n    ok 2 - 2. 存在一项未验证 → 不得 FULLY_VERIFIED / FULLY_OPERATIONAL\\n      ---\\n      duration_ms: 0.517965\\n      type: 'test'\\n      ...\\n    # Subtest: 3. 存在一项未实现 → PARTIALLY_BUILT 或更低，不得 FULLY_*\\n    ok 3 - 3. 存在一项未实现 → PARTIALLY_BUILT 或更低，不得 FULLY_*\\n      ---\\n      duration_ms: 0.316402\\n      type: 'test'\\n      ...\\n    # Subtest: 4. 存在一项阻断 → 不得 FULLY_*；关键依赖阻断判定 BLOCKED\\n    ok 4 - 4. 存在一项阻断 → 不得 FULLY_*；关键\n… (truncated; use --json for full output)\nevidence: UAP-EV-20261204190245-f6bdddee\n",
+      "stderr_tail": ""
+    },
+    {
+      "step": "qe-strategy-generator",
+      "command": "node .uap/tools/qe-strategy-generator.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "spawn_error": null,
+      "duration_ms": 238,
+      "started_at": "2026-12-04T19:02:45.918Z",
+      "stdout_tail": "{\n  \"output\": \".uap/config/qe-strategies.yaml\",\n  \"strategies\": 598,\n  \"risk_distribution\": {\n    \"Medium\": 505,\n    \"Critical\": 61,\n    \"High\": 32\n  }\n}\n",
+      "stderr_tail": ""
+    },
+    {
+      "step": "qe-scenario-generator",
+      "command": "node .uap/tools/qe-scenario-generator.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "spawn_error": null,
+      "duration_ms": 170,
+      "started_at": "2026-12-04T19:02:46.540Z",
+      "stdout_tail": "{\n  \"registry\": \"UAP-QE-SCENARIO-GENERATOR\",\n  \"existing_scenarios\": 608,\n  \"behavior_requirements\": 598,\n  \"added_scenarios\": 0,\n  \"scenario_file\": \".uap/config/qe-scenarios.yaml\",\n  \"honesty\": \"只生成可执行场景骨架；PASS 必须由 qe-scenario-executor 真实执行后写入\"\n}\n",
+      "stderr_tail": ""
+    },
+    {
+      "step": "qe-coverage-runner",
+      "command": "node .uap/tools/qe-coverage-runner.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "spawn_error": null,
+      "duration_ms": 18019,
+      "started_at": "2026-12-04T19:02:47.108Z",
+      "stdout_tail": "{\n  \"status\": \"EXECUTED\",\n  \"exit_code\": 0,\n  \"statement_coverage\": 54,\n  \"package_coverage\": [\n    {\n      \"package\": \"github.com/uter-ai/uter/service/paymentsandbox\",\n      \"statement_coverage\": 96.9\n    },\n    {\n      \"package\": \"github.com/uter-ai/uter/common\",\n      \"statement_coverage\": 36.6\n    },\n    {\n      \"package\": \"github.com/uter-ai/uter/model\",\n      \"statement_coverage\": 56.3\n    }\n  ],\n  \"critical_functions\": 220,\n  \"branch_status\": \"EXECUTED\",\n  \"branch_actual\": 61.24071419262348,\n  \"report\": \".uap/reports/QE-COVERAGE.json\"\n}\n",
+      "stderr_tail": ""
+    },
+    {
+      "step": "qe-mutation-runner",
+      "command": "node .uap/tools/qe-mutation-runner.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "spawn_error": null,
+      "duration_ms": 6977,
+      "started_at": "2026-12-04T19:03:05.512Z",
+      "stdout_tail": "{\n  \"status\": \"EXECUTED\",\n  \"killed\": 5,\n  \"survived\": 0,\n  \"errors\": 0,\n  \"score\": 100\n}\n",
+      "stderr_tail": ""
+    },
+    {
+      "step": "qe-deep-test-runner",
+      "command": "node .uap/tools/qe-deep-test-runner.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "spawn_error": null,
+      "duration_ms": 11398,
+      "started_at": "2026-12-04T19:03:12.889Z",
+      "stdout_tail": "{\n  \"status\": {\n    \"total\": 3,\n    \"pass\": 3,\n    \"fail\": 0,\n    \"blocked\": 0,\n    \"not_tested\": 0\n  },\n  \"execution_id\": \"UAP-EXEC-20261204185748-f4c8ba80\",\n  \"report\": \".uap/reports/QE-DEEP-TEST.json\"\n}\n",
+      "stderr_tail": ""
+    },
+    {
+      "step": "qe-engine-execute",
+      "command": "node --input-type=module -e import { execute } from './.uap/engines/qe/index.mjs'; const r = await execute(); console.log(JSON.stringify(r.outputs));",
+      "exit_code": 0,
+      "timed_out": false,
+      "spawn_error": null,
+      "duration_ms": 607,
+      "started_at": "2026-12-04T19:03:24.708Z",
+      "stdout_tail": "{\"requirements\":598,\"scenarios\":608,\"strategies\":598,\"with_strategy\":598,\"full_base_design\":598,\"high_risk_total\":93,\"high_risk_reinforced_design\":93,\"exec_covered\":598,\"exec_full_base\":0,\"rates\":{\"requirement_traceability_rate\":100,\"identified_equivalence_coverage\":100,\"identified_boundary_coverage\":100,\"high_risk_reinforcement_coverage\":100,\"critical_state_transition_coverage\":100,\"critical_2way_coverage\":100,\"high_risk_3way_coverage\":100},\"execution\":{\"scenario_execution_coverage\":100,\"base_type_execution_coverage\":0,\"note\":\"PASS only when a real scenario has status=PASS; no fabricated pass\"},\"blind_spots\":0,\"insufficient_high_risk\":0,\"unexecuted_requirements\":0,\"gate_status\":[{\"gate\":\"requirement_traceability_rate\",\"target\":100,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-TRACEABILITY.json\"},{\"gate\":\"identified_equivalence_coverage\",\"target\":100,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-TRACEABILITY.json\"},{\"gate\":\"identified_boundary_coverage\",\"target\":100,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-TRACEABILITY.json\"},{\"gate\":\"high_risk_exception_coverage\",\"target\":100,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-TRACEABILITY.json\"},{\"gate\":\"critical_state_transition_coverage\",\"target\":100,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-TRACEABILITY.json\"},{\"gate\":\"critical_2way_coverage\",\"target\":100,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-TRACEABILITY.json\"},{\"gate\":\"high_risk_3way_coverage\",\"target\":100,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-TRACEABILITY.json\"},{\"gate\":\"critical_branch_coverage\",\"target\":100,\"actual\":96.11111111111111,\"status\":\"FAIL\",\"source\":\".uap/reports/QE-COVERAGE.json\",\"reason\":\"实测 96.11111111111111% 未达到门槛 100%\"},{\"gate\":\"critical_statement_coverage\",\"target\":95,\"actual\":91.82561307901908,\"status\":\"FAIL\",\"source\":\".uap/reports/QE-COVERAGE.json\",\"reason\":\"实测 91.82561307901908% 未达到门槛 95%\"},{\"gate\":\"critical_mutation_score\",\"target\":90,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-MUTATION.json\"},{\"gate\":\"historical_bug_regression_rate\",\"target\":100,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-BUG-REGISTRY.json\"},{\"gate\":\"executed_evidence_completeness\",\"target\":100,\"actual\":100,\"status\":\"PASS\",\"source\":\".uap/reports/QE-DEEP-TEST.json\"}],\"gate_summary\":{\"pass\":10,\"fail\":2,\"blocked\":0,\"not_tested\":0},\"claim_allowed\":false}\n",
       "stderr_tail": ""
     }
   ],
   "bindings": [
     {
       "file": "QE-TRACEABILITY.json",
-      "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
+      "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
       "git_head": null,
-      "bound_to_batch": false
+      "bound_to_batch": true
     },
     {
       "file": "QE-BLIND-SPOTS.json",
-      "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
-      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
-      "bound_to_batch": false
+      "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
+      "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "bound_to_batch": true
     },
     {
       "file": "QE-GATES.json",
-      "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
-      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
-      "bound_to_batch": false
+      "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
+      "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "bound_to_batch": true
     },
     {
       "file": "QE-DEEP-TEST.json",
-      "execution_id": "UAP-EXEC-20261202114655-3d0664e7",
-      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
-      "bound_to_batch": false
+      "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
+      "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "bound_to_batch": true
     },
     {
       "file": "QE-MUTATION.json",
-      "execution_id": "UAP-EXEC-20261202144031-450b3efa",
-      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
-      "bound_to_batch": false
+      "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
+      "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "bound_to_batch": true
     },
     {
       "file": "QE-COVERAGE.json",
-      "execution_id": "UAP-EXEC-20261202141842-fc19e433",
-      "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
-      "bound_to_batch": false
+      "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
+      "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "bound_to_batch": true
     }
   ],
   "runtime_bindings": [
     {
       "file": "BUILD-RESULTS.json",
-      "bound_to_batch": false,
-      "execution_id": "UAP-EXEC-20261202144126-4c514614"
+      "bound_to_batch": true,
+      "execution_id": "UAP-EXEC-20261204185748-f4c8ba80"
     },
     {
       "file": "TEST-RUNS.json",
       "bound_to_batch": true,
-      "execution_id": "UAP-EXEC-20261202144126-4c514614"
+      "execution_id": "UAP-EXEC-20261204185748-f4c8ba80"
     }
   ],
-  "drift": [],
+  "drift": [
+    {
+      "label": "uap-test-all",
+      "head_now": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "head_batch": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "fp_now": "d17cb7eae2bf1f483717fb894012b1777c4972313796911cdf6c845b0536c6af",
+      "fp_batch": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+      "exec_now": "UAP-EXEC-20261204185748-f4c8ba80",
+      "exec_batch": "UAP-EXEC-20261204185748-f4c8ba80",
+      "head_drifted": false,
+      "fingerprint_drifted": true,
+      "execution_drifted": false,
+      "drifted": true,
+      "fatal": false
+    },
+    {
+      "label": "qe-strategy-generator",
+      "head_now": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "head_batch": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "fp_now": "d17cb7eae2bf1f483717fb894012b1777c4972313796911cdf6c845b0536c6af",
+      "fp_batch": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+      "exec_now": "UAP-EXEC-20261204185748-f4c8ba80",
+      "exec_batch": "UAP-EXEC-20261204185748-f4c8ba80",
+      "head_drifted": false,
+      "fingerprint_drifted": true,
+      "execution_drifted": false,
+      "drifted": true,
+      "fatal": false
+    },
+    {
+      "label": "qe-scenario-generator",
+      "head_now": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "head_batch": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "fp_now": "5c92499654de76feda5b0aa4adbf69a2b4a148248c3fb8ee104a7b08594f863f",
+      "fp_batch": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+      "exec_now": "UAP-EXEC-20261204185748-f4c8ba80",
+      "exec_batch": "UAP-EXEC-20261204185748-f4c8ba80",
+      "head_drifted": false,
+      "fingerprint_drifted": true,
+      "execution_drifted": false,
+      "drifted": true,
+      "fatal": false
+    },
+    {
+      "label": "qe-coverage-runner",
+      "head_now": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "head_batch": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "fp_now": "a8c584360bb04eccc575b675b01669553cc4ff178b30e600fd2f1f2779a6ef07",
+      "fp_batch": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+      "exec_now": "UAP-EXEC-20261204185748-f4c8ba80",
+      "exec_batch": "UAP-EXEC-20261204185748-f4c8ba80",
+      "head_drifted": false,
+      "fingerprint_drifted": true,
+      "execution_drifted": false,
+      "drifted": true,
+      "fatal": false
+    },
+    {
+      "label": "qe-mutation-runner",
+      "head_now": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "head_batch": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "fp_now": "a8c584360bb04eccc575b675b01669553cc4ff178b30e600fd2f1f2779a6ef07",
+      "fp_batch": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+      "exec_now": "UAP-EXEC-20261204185748-f4c8ba80",
+      "exec_batch": "UAP-EXEC-20261204185748-f4c8ba80",
+      "head_drifted": false,
+      "fingerprint_drifted": true,
+      "execution_drifted": false,
+      "drifted": true,
+      "fatal": false
+    },
+    {
+      "label": "qe-deep-test-runner",
+      "head_now": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "head_batch": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "fp_now": "a8c584360bb04eccc575b675b01669553cc4ff178b30e600fd2f1f2779a6ef07",
+      "fp_batch": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+      "exec_now": "UAP-EXEC-20261204185748-f4c8ba80",
+      "exec_batch": "UAP-EXEC-20261204185748-f4c8ba80",
+      "head_drifted": false,
+      "fingerprint_drifted": true,
+      "execution_drifted": false,
+      "drifted": true,
+      "fatal": false
+    },
+    {
+      "label": "qe-engine-execute",
+      "head_now": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "head_batch": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "fp_now": "a8c584360bb04eccc575b675b01669553cc4ff178b30e600fd2f1f2779a6ef07",
+      "fp_batch": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+      "exec_now": "UAP-EXEC-20261204185748-f4c8ba80",
+      "exec_batch": "UAP-EXEC-20261204185748-f4c8ba80",
+      "head_drifted": false,
+      "fingerprint_drifted": true,
+      "execution_drifted": false,
+      "drifted": true,
+      "fatal": false
+    },
+    {
+      "label": "final",
+      "head_now": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "head_batch": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+      "fp_now": "a8c584360bb04eccc575b675b01669553cc4ff178b30e600fd2f1f2779a6ef07",
+      "fp_batch": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+      "exec_now": "UAP-EXEC-20261204185748-f4c8ba80",
+      "exec_batch": "UAP-EXEC-20261204185748-f4c8ba80",
+      "head_drifted": false,
+      "fingerprint_drifted": true,
+      "execution_drifted": false,
+      "drifted": true,
+      "fatal": false
+    }
+  ],
   "checks": {
-    "all_steps_ok": false,
-    "all_reports_bound_to_batch": false,
-    "all_runtime_evidence_bound_to_batch": false,
+    "all_steps_ok": true,
+    "all_reports_bound_to_batch": true,
+    "all_runtime_evidence_bound_to_batch": true,
     "no_execution_drift": true,
-    "source_drift_detected": false,
-    "source_drift_note": null
+    "source_drift_detected": true,
+    "source_drift_note": "并发会话在批次期间修改了受指纹约束的源码；所有子进程仍由 batch lock 钉在同一 execution，证据绑定不受影响。当前代码版本可能已变化，建议代码冻结后重跑本命令以获得版本一致性。"
   },
-  "claim": "证据批次不一致，禁止据此声称任何 PASS；重跑本命令确定性重建"
+  "claim": "所有 QE 证据在同一次 execution 内生成并绑定（batch lock 保证）；可继续独立验证。若检测到源码漂移，仅代表并发会话改动了代码，不影响证据同批绑定。"
 }

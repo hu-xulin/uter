@@ -1,12 +1,19 @@
 {
-  "status": "OK",
-  "exit_code": 0,
-  "summary": "help",
+  "status": "FAIL",
+  "exit_code": 1,
+  "summary": "unhandled error: execution batch lock UAP-EXEC-20261204185748-f4c8ba80 does not match current identity (fail-closed)",
   "data": {
-    "help": "UAP 1.1.0 — autonomous engineering platform (local equivalent entry point)\n\nUsage: ./uap [--json] <command> [arguments]\n\nCommands:\n  status                     Real platform status + three independent acceptance results\n  doctor                     Start runtime, probe all 10 components + interruption recovery\n  audit                      Full Uter audit, financial simulation, build DEFECT-REGISTRY.json\n  validate [id]              Run core governance validators (or one validator id)\n  validate --all             Run all 36 registered validators\n  test [name]                Run selected UAP tests (real node --test)\n  test --all                 Run all .uap/tests/*.test.mjs\n  task list [--state=X]      List persisted tasks\n  task create --objective=X [--spec=ID]   Create a structured task\n  task run <task-id>         Execute a persisted task\n  task resume <task-id>      Recover after interruption (side-effect aware)\n  task cancel <task-id>      Cancel a task\n  repair [defect-id]         Bounded auto-repair + independent re-verification\n  repair --real --task=<f>   Real business-code repair (patch + tests + independent review)\n          [--dry-run]        Analyse without writing business code\n  repair --verify [--ledger=<f>]   Independent regression against the latest ledger\n  verify-repair [--ledger=<f>]     Same independent regression, top-level entry\n  repair status [task-id]    Query real-code repair results\n  repair evidence [task-id]  Query real-code repair evidence records\n  repair resume <task-id> [--apply]  Recover an interrupted repair (WIP-safe)\n  build [--full]             node --check, go build, web typecheck [--full: verify-all.sh]\n  release check              Quality-gate verdict; proves production deploy is denied\n  report [--final]           Generate all required reports + FINAL-STATUS.json + index\n  execution show             Current execution identity (id / HEAD / worktree fingerprint)\n  execution start [reason]   Open a new verification run (append-only ledger)\n  verify-status              Independent 3-way status consistency check\n  accept                     Final acceptance gate + evidence manifest closure [--check]\n  verify-requirements [--batch=X]  Execute the real Phase-2 requirement probes\n  verify-capabilities        Real repair E2E + independent verifier -> 2 capability cards\n  verify-database            Real isolated-DB integration card (go test)\n  verify-payment             LOCAL_SIMULATION payment card (never real gateway)\n  verify-e2e                 Real browser E2E + accessibility card\n  verify-visual              Visual regression card (per-item classification)\n  verify-security            Negative tests + secret scan card\n  workflow list              List 12 registered workflows\n  workflow run <id> | --all  Execute workflows end-to-end\n  schemas                    Validate the 7 machine-readable JSON Schemas\n  hygiene [--prune]          File inventory, duplicate + growth gate, retention prune\n          [--baseline]       Re-capture the permanent-file baseline\n  parallel <sub>             Multi-AI session isolation + test scheduling (see \"parallel help\")\n  help                       This text\n\nExit codes: 0 PASS/OK, 1 FAIL, 2 BLOCKED/NOT_EXECUTED, 3 usage error.\nEvidence: formal evidence (acceptance/release/security) is written to .uap/evidence/;\n          ordinary command evidence is execution-scoped runtime data under\n          .uap/state/runtime-evidence/ and is pruned by \"uap hygiene --prune\".\nSafety: production, real payment/refund, secret export and destructive git are denied."
+    "stack": [
+      "Error: execution batch lock UAP-EXEC-20261204185748-f4c8ba80 does not match current identity (fail-closed)",
+      "    at currentExecution (file:///Users/lincolnhu/uter/.uap/runtime/status-engine/execution.mjs:539:13)",
+      "    at bindExecution (file:///Users/lincolnhu/uter/.uap/runtime/status-engine/execution.mjs:584:13)",
+      "    at cmdValidate (file:///Users/lincolnhu/uter/.uap/bin/uap.mjs:527:19)",
+      "    at async main (file:///Users/lincolnhu/uter/.uap/bin/uap.mjs:2482:14)",
+      "    at async file:///Users/lincolnhu/uter/.uap/bin/uap.mjs:2527:1"
+    ]
   },
-  "command": "--help",
-  "duration_ms": 1,
-  "generated_at": "2026-12-03T03:16:14.258Z",
-  "evidence_ref": "UAP-EV-20261203031614-da9413c1"
+  "command": "validate --all",
+  "duration_ms": 121412,
+  "generated_at": "2026-12-04T19:11:57.553Z",
+  "evidence_ref": "UAP-EV-20261204191157-d53e7c06"
 }
