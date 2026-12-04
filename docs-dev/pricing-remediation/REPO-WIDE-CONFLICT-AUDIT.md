@@ -179,6 +179,7 @@
 | `npm --prefix web run lint` | exit 0（4 个既有 warning，0 error） |
 | `npm --prefix web run copyright:check`、`npm --prefix web run lint:design:strict` | exit 0 |
 | `npm --prefix web run build` | exit 0 |
+| `go test ./model/ -run 'TestMigrationSchemaStability\|...\|TestSection14RollbackRejectsStaleActiveVersion' -count=2 -shuffle=on`（迁移/回滚演练） | exit 0，2.719s；覆盖迁移稳定性、升级/回滚、业务行保留、篡改检测、隔离库重启幂等、事务崩溃恢复与发布 CAS/回滚 |
 | `go build ./...`、`go vet ./...` | exit 0 / exit 0 |
 | `git diff --check`、gofmt、7 份 i18n JSON 解析 | exit 0 / 无输出 / 全部通过 |
 | `./uap status`、`./uap doctor` | status：IMPLEMENTED_NOT_VERIFIED（0/598，claim_allowed=false）；doctor exit 0 |
