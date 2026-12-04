@@ -30,8 +30,10 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/pkg/billingexpr"
 	relaycommon "github.com/uter-ai/uter/relay/common"
 	"github.com/uter-ai/uter/relaykit/types"
+	"github.com/uter-ai/uter/setting/pricing_engine"
 	"github.com/uter-ai/uter/setting/ratio_setting"
 )
 
@@ -58,11 +60,17 @@ func setupBillingConsistencyDB(t *testing.T) *gorm.DB {
 
 func seedChannelModel(t *testing.T, channelID int, modelName string, pricing model.ChannelInternalPricing) {
 	t.Helper()
+	// A billing request from an unclassified channel resolves to the explicit
+	// newapi-compatible provider identity; seed the row with that identity so
+	// the exact identity match exercises the real billing path.
+	identity := model.ChannelPricingIdentity{
+		ChannelId: channelID, Provider: "newapi-compatible", ModelName: modelName,
+	}
 	_, err := model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
-		ChannelId: channelID, ModelName: modelName, Currency: "USD", Source: "test",
+		ChannelId: channelID, Provider: identity.Provider, ModelName: modelName, Currency: "USD", Source: "test",
 	}})
 	require.NoError(t, err)
-	require.NoError(t, model.SetChannelInternalPricing(channelID, modelName, pricing))
+	require.NoError(t, model.SetChannelInternalPricingFor(identity, pricing))
 }
 
 func consistencyContext() (*gin.Context, *relaycommon.RelayInfo) {
@@ -126,6 +134,57 @@ func TestChannelTieredExpressionPricesTheRequest(t *testing.T) {
 	assert.Equal(t, "short", info.TieredBillingSnapshot.EstimatedTier)
 	assert.Equal(t, `len <= 1000 ? tier("short", p * 2) : tier("long", p * 1)`, info.TieredBillingSnapshot.ExprString)
 	assert.NotEmpty(t, info.ChannelPricingVersion)
+}
+
+// TestChannelTieredExpressionUsesSelectedPricingEngine proves the channel
+// expression dispatch follows pricing_engine.Resolve instead of always running
+// Uter's path. Both engines must execute the same expression, freeze it into
+// the settlement snapshot and produce a positive reservation.
+func TestChannelTieredExpressionUsesSelectedPricingEngine(t *testing.T) {
+	setupBillingConsistencyDB(t)
+	const expression = `tier("base", p * 2)`
+	seedChannelModel(t, 7, "gpt-a", model.ChannelInternalPricing{
+		Mode:        model.ChannelPricingModeTieredExpr,
+		BillingExpr: expression,
+	})
+
+	for _, tc := range []struct {
+		name   string
+		engine string
+	}{
+		{name: "uter engine", engine: pricing_engine.EngineUter},
+		{name: "upstream engine", engine: pricing_engine.EngineUpstream},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, info := consistencyContext()
+			info.ChannelSetting.PricingEngine = tc.engine
+
+			price, err := ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+			require.NoError(t, err)
+			require.NotNil(t, info.TieredBillingSnapshot)
+			assert.Equal(t, expression, info.TieredBillingSnapshot.ExprString)
+			assert.Equal(t, billingexpr.ExprHashString(expression), info.TieredBillingSnapshot.ExprHash)
+			assert.Positive(t, price.QuotaToPreConsume)
+		})
+	}
+}
+
+// TestChannelTieredExpressionUpstreamRejectsTaskUsage proves the upstream
+// engine's capability guard runs on channel-scoped expressions: u() is not a
+// valid ordinary upstream tiered expression and must not silently fall back to
+// Uter's task-usage path.
+func TestChannelTieredExpressionUpstreamRejectsTaskUsage(t *testing.T) {
+	setupBillingConsistencyDB(t)
+	seedChannelModel(t, 7, "gpt-a", model.ChannelInternalPricing{
+		Mode:        model.ChannelPricingModeTieredExpr,
+		BillingExpr: `tier("base", u("seconds") * 0.02)`,
+	})
+
+	ctx, info := consistencyContext()
+	info.ChannelSetting.PricingEngine = pricing_engine.EngineUpstream
+	_, err := ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+	require.Error(t, err, "upstream engine must reject u() task usage expressions")
+	assert.Nil(t, info.TieredBillingSnapshot, "a rejected expression must not freeze a settlement snapshot")
 }
 
 func TestBCustomerGroupsPayDifferentFinalQuota(t *testing.T) {

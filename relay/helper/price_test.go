@@ -927,8 +927,11 @@ func TestModelPriceHelperUsesChannelIsolatedPricing(t *testing.T) {
 		model.InvalidateChannelPricingCache()
 	})
 
+	// A billing request resolves to the explicit "newapi-compatible" provider
+	// identity; the stored rows must carry that identity too.
 	_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
 		ChannelId: 7,
+		Provider:  "newapi-compatible",
 		ModelName: "channel-priced-model",
 		Currency:  "USD",
 		Source:    "bailian-official",
@@ -936,6 +939,7 @@ func TestModelPriceHelperUsesChannelIsolatedPricing(t *testing.T) {
 	require.NoError(t, err)
 	_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
 		ChannelId: 8,
+		Provider:  "newapi-compatible",
 		ModelName: "channel-priced-model",
 		Currency:  "USD",
 		Source:    "bailian-official",
@@ -956,7 +960,9 @@ func TestModelPriceHelperUsesChannelIsolatedPricing(t *testing.T) {
 	require.Error(t, err)
 	assert.True(t, isChannelPricingError(err), err.Error())
 
-	require.NoError(t, model.SetChannelInternalPricing(7, "channel-priced-model", model.ChannelInternalPricing{
+	require.NoError(t, model.SetChannelInternalPricingFor(model.ChannelPricingIdentity{
+		ChannelId: 7, Provider: "newapi-compatible", ModelName: "channel-priced-model",
+	}, model.ChannelInternalPricing{
 		Mode:                     model.ChannelPricingModePerMillionTokens,
 		InputUSDPerMillion:       floatPtr(2),
 		OutputUSDPerMillion:      floatPtr(4),
@@ -981,7 +987,9 @@ func TestModelPriceHelperUsesChannelIsolatedPricing(t *testing.T) {
 		UsingGroup:      "default",
 		ChannelMeta:     &relaycommon.ChannelMeta{ChannelId: 8},
 	}
-	require.NoError(t, model.SetChannelInternalPricing(8, "channel-priced-model", model.ChannelInternalPricing{
+	require.NoError(t, model.SetChannelInternalPricingFor(model.ChannelPricingIdentity{
+		ChannelId: 8, Provider: "newapi-compatible", ModelName: "channel-priced-model",
+	}, model.ChannelInternalPricing{
 		Mode:                model.ChannelPricingModePerMillionTokens,
 		InputUSDPerMillion:  floatPtr(4),
 		OutputUSDPerMillion: floatPtr(8),
@@ -1019,10 +1027,12 @@ func TestModelPriceHelperAppliesGroupRatioOnceToChannelPricing(t *testing.T) {
 	})
 
 	_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
-		ChannelId: 11, ModelName: "group-ratio-model", Currency: "USD", Source: "test",
+		ChannelId: 11, Provider: "newapi-compatible", ModelName: "group-ratio-model", Currency: "USD", Source: "test",
 	}})
 	require.NoError(t, err)
-	require.NoError(t, model.SetChannelInternalPricing(11, "group-ratio-model", model.ChannelInternalPricing{
+	require.NoError(t, model.SetChannelInternalPricingFor(model.ChannelPricingIdentity{
+		ChannelId: 11, Provider: "newapi-compatible", ModelName: "group-ratio-model",
+	}, model.ChannelInternalPricing{
 		Mode:                model.ChannelPricingModePerMillionTokens,
 		InputUSDPerMillion:  floatPtr(2),
 		OutputUSDPerMillion: floatPtr(4),
@@ -1072,10 +1082,12 @@ func TestModelPriceHelperPerCallHonorsChannelFixedPriceAndGroupRatio(t *testing.
 	})
 
 	_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
-		ChannelId: 12, ModelName: "fixed-call-model", Currency: "USD", Source: "test",
+		ChannelId: 12, Provider: "newapi-compatible", ModelName: "fixed-call-model", Currency: "USD", Source: "test",
 	}})
 	require.NoError(t, err)
-	require.NoError(t, model.SetChannelInternalPricing(12, "fixed-call-model", model.ChannelInternalPricing{
+	require.NoError(t, model.SetChannelInternalPricingFor(model.ChannelPricingIdentity{
+		ChannelId: 12, Provider: "newapi-compatible", ModelName: "fixed-call-model",
+	}, model.ChannelInternalPricing{
 		Mode: model.ChannelPricingModePerCall, PerCallUSD: floatPtr(2),
 	}))
 

@@ -247,6 +247,10 @@ func main() {
 	// 钱包展示与下单计价都取 B，三者由这条任务统一维护，无需人工改配置。
 	service.StartExchangeRateSync()
 
+	// §15.10：定价发布后缓存失效失败会留下 INVALIDATION_PENDING，
+	// 由 master 节点定时重试，失败记录保留到下次扫描，不回滚已发布版本。
+	service.StartPriceUpdateCacheInvalidationRetry()
+
 	// Subscription quota reset task (daily/weekly/monthly/custom)
 	service.StartSubscriptionQuotaResetTask()
 

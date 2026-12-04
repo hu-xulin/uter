@@ -3,6 +3,7 @@ package helper
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/i18n"
@@ -241,15 +242,15 @@ func ModelPriceHelperPerCallUpstream(c *gin.Context, info *relaycommon.RelayInfo
 	return priceData, nil
 }
 
-func modelPriceHelperTieredUpstream(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, groupRatioInfo hosttypes.GroupRatioInfo) (hosttypes.PriceData, error) {
-	exprStr, ok := billing_setting.GetBillingExpr(billingModelName)
-	if !ok {
-		return hosttypes.PriceData{}, fmt.Errorf("model %s is configured as tiered_expr but has no billing expression", billingModelName)
-	}
+// checkUpstreamTieredGuards applies the upstream stack's capability boundary
+// to any tiered expression before execution. Both the global and the
+// channel-scoped upstream entries must pass through it so u() task expressions,
+// shared task prices and realtime fixed prices cannot slip through one path.
+func checkUpstreamTieredGuards(c *gin.Context, info *relaycommon.RelayInfo, billingModelName, exprStr string) error {
 	exprHash := billingexpr.ExprHashString(exprStr)
 	usedVars := billingexpr.UsedVarsByHash(exprStr, exprHash)
 	if usedVars["u"] {
-		return hosttypes.PriceData{}, errors.New(i18n.T(c, i18n.MsgRelayTaskUsagePriceUnsupported, map[string]any{"Model": billingModelName}))
+		return errors.New(i18n.T(c, i18n.MsgRelayTaskUsagePriceUnsupported, map[string]any{"Model": billingModelName}))
 	}
 	fixedPricing := billingexpr.UsesFixedPricingByHash(exprStr, exprHash)
 	value, _ := c.Get(jsplugin.ContextKeyPinnedEndpoint)
@@ -269,12 +270,41 @@ func modelPriceHelperTieredUpstream(c *gin.Context, info *relaycommon.RelayInfo,
 			// Task expressions return USD; ordinary expressions return USD *
 			// 1M. Even a constant without u() cannot safely serve both contracts.
 			if taskBillingModel == billingModelName {
-				return hosttypes.PriceData{}, errors.New(i18n.T(c, i18n.MsgRelaySharedTaskPriceNeedsOverride, map[string]any{"Model": billingModelName, "Plugin": pluginKey}))
+				return errors.New(i18n.T(c, i18n.MsgRelaySharedTaskPriceNeedsOverride, map[string]any{"Model": billingModelName, "Plugin": pluginKey}))
 			}
 		}
 	}
 	if info.RelayFormat == types.RelayFormatOpenAIRealtime && fixedPricing {
-		return hosttypes.PriceData{}, fmt.Errorf("fixed pricing is not supported for Realtime requests")
+		return fmt.Errorf("fixed pricing is not supported for Realtime requests")
+	}
+	return nil
+}
+
+// modelPriceHelperChannelTieredUpstream prices a channel-scoped expression on
+// the upstream stack. It does not silently mirror the Uter path: the upstream
+// task-plugin and endpoint guards run first, then the shared pre-consume and
+// snapshot core freezes the same expression that will be used at settlement.
+func modelPriceHelperChannelTieredUpstream(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, groupRatioInfo hosttypes.GroupRatioInfo, exprStr string) (hosttypes.PriceData, error) {
+	if strings.TrimSpace(exprStr) == "" {
+		return hosttypes.PriceData{}, fmt.Errorf("model %s channel tiered expression is empty", billingModelName)
+	}
+	if err := checkUpstreamTieredGuards(c, info, billingModelName, exprStr); err != nil {
+		return hosttypes.PriceData{}, err
+	}
+	exprHash := billingexpr.ExprHashString(exprStr)
+	usedVars := billingexpr.UsedVarsByHash(exprStr, exprHash)
+	return runTieredExprWithBody(c, info, billingModelName, promptTokens, groupRatioInfo, exprStr, usedVars["param"])
+}
+
+func modelPriceHelperTieredUpstream(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, groupRatioInfo hosttypes.GroupRatioInfo) (hosttypes.PriceData, error) {
+	exprStr, ok := billing_setting.GetBillingExpr(billingModelName)
+	if !ok {
+		return hosttypes.PriceData{}, fmt.Errorf("model %s is configured as tiered_expr but has no billing expression", billingModelName)
+	}
+	exprHash := billingexpr.ExprHashString(exprStr)
+	usedVars := billingexpr.UsedVarsByHash(exprStr, exprHash)
+	if err := checkUpstreamTieredGuards(c, info, billingModelName, exprStr); err != nil {
+		return hosttypes.PriceData{}, err
 	}
 
 	preConsumeMultiplier, err := operation_setting.InputPreConsumeMultiplier()

@@ -247,8 +247,10 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 
 	// A configured channel price overrides the global tiered expression. An
 	// official-only or needs-review tiered row never reaches this branch.
+	// The expression executes through the channel's selected pricing engine;
+	// it must never silently switch engines because a channel row won.
 	if hasChannelPricing && channelPricing.BillingExpr != "" {
-		return modelPriceHelperChannelTiered(c, info, billingModelName, promptTokens, groupRatioInfo, channelPricing.BillingExpr)
+		return executeChannelTieredPricing(c, info, billingModelName, promptTokens, groupRatioInfo, channelPricing.BillingExpr)
 	}
 	if !hasChannelPricing && billing_setting.GetBillingMode(billingModelName) == billing_setting.BillingModeTieredExpr {
 		return modelPriceHelperTiered(c, info, billingModelName, promptTokens, groupRatioInfo)
@@ -604,9 +606,49 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	return modelPriceHelperTieredExpr(c, info, billingModelName, promptTokens, groupRatioInfo, exprStr)
 }
 
+// executeChannelTieredPricing is the single dispatch point for a channel-scoped
+// billing expression. The engine is resolved from the channel override and the
+// instance default — never from the presence of a channel price — so creation
+// validation, pre-consume and settlement all interpret the same expression
+// under the same stack. Unsupported engines and missing channel metadata fail
+// closed instead of falling back to the global token price.
+func executeChannelTieredPricing(
+	c *gin.Context,
+	info *relaycommon.RelayInfo,
+	billingModelName string,
+	promptTokens int,
+	groupRatioInfo hosttypes.GroupRatioInfo,
+	expression string,
+) (hosttypes.PriceData, error) {
+	expression = strings.TrimSpace(expression)
+	if expression == "" {
+		return hosttypes.PriceData{}, fmt.Errorf(
+			"model %s channel tiered expression is empty", billingModelName,
+		)
+	}
+	if info == nil || info.ChannelMeta == nil {
+		return hosttypes.PriceData{}, fmt.Errorf(
+			"model %s channel tiered expression has no channel metadata",
+			billingModelName,
+		)
+	}
+	engine := pricing_engine.Resolve(info.ChannelSetting.PricingEngine)
+	switch engine {
+	case pricing_engine.EngineUter:
+		return modelPriceHelperChannelTiered(c, info, billingModelName, promptTokens, groupRatioInfo, expression)
+	case pricing_engine.EngineUpstream:
+		return modelPriceHelperChannelTieredUpstream(c, info, billingModelName, promptTokens, groupRatioInfo, expression)
+	default:
+		return hosttypes.PriceData{}, fmt.Errorf(
+			"unsupported pricing engine %q for channel %d",
+			engine, info.GetChannelID(),
+		)
+	}
+}
+
 // modelPriceHelperChannelTiered prices a request with a channel-scoped tiered
-// expression, mirroring the global tiered path so pre-consume and settlement
-// bind the same expression.
+// expression on Uter's own stack, mirroring the global tiered path so
+// pre-consume and settlement bind the same expression.
 func modelPriceHelperChannelTiered(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, groupRatioInfo hosttypes.GroupRatioInfo, exprStr string) (hosttypes.PriceData, error) {
 	if strings.TrimSpace(exprStr) == "" {
 		return hosttypes.PriceData{}, fmt.Errorf("model %s channel tiered expression is empty", billingModelName)
@@ -614,7 +656,17 @@ func modelPriceHelperChannelTiered(c *gin.Context, info *relaycommon.RelayInfo, 
 	return modelPriceHelperTieredExpr(c, info, billingModelName, promptTokens, groupRatioInfo, exprStr)
 }
 
+// modelPriceHelperTieredExpr runs a tiered expression on Uter's stack. Body
+// reading stays on for the Uter path; upstream callers decide per usedVars.
 func modelPriceHelperTieredExpr(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, groupRatioInfo hosttypes.GroupRatioInfo, exprStr string) (hosttypes.PriceData, error) {
+	return runTieredExprWithBody(c, info, billingModelName, promptTokens, groupRatioInfo, exprStr, true)
+}
+
+// runTieredExprWithBody is the shared pre-consume and snapshot core for both
+// pricing stacks. Capability guards (task plugins, endpoint selection, fixed
+// price compatibility) run before this function so the two engines cannot
+// drift in how they freeze an expression into the settlement snapshot.
+func runTieredExprWithBody(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, groupRatioInfo hosttypes.GroupRatioInfo, exprStr string, readBody bool) (hosttypes.PriceData, error) {
 	exprHash := billingexpr.ExprHashString(exprStr)
 	if info.RelayFormat == types.RelayFormatOpenAIRealtime && billingexpr.UsesFixedPricingByHash(exprStr, exprHash) {
 		return hosttypes.PriceData{}, fmt.Errorf("fixed pricing is not supported for Realtime requests")
@@ -625,7 +677,7 @@ func modelPriceHelperTieredExpr(c *gin.Context, info *relaycommon.RelayInfo, bil
 		return hosttypes.PriceData{}, err
 	}
 
-	requestInput, err := ResolveIncomingBillingExprRequestInput(c, info)
+	requestInput, err := ResolveIncomingBillingExprRequestInput(c, info, readBody)
 	if err != nil {
 		return hosttypes.PriceData{}, err
 	}
