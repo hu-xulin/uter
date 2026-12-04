@@ -1582,15 +1582,24 @@ func doRefreshPreset(presetID int) {
 	presetRefreshMu.Unlock()
 
 	data := fetchPresetModelRatios(presetID)
-	presetRatioCacheMu.Lock()
-	if len(data) > 0 {
-		presetRatioCache[presetID] = &presetRatioCacheEntry{data: data, fetchedAt: time.Now()}
-	} else if entry, ok := presetRatioCache[presetID]; ok {
-		// Keep the last good catalogue; a transient fetch failure must not
-		// replace official prices with an empty map for a whole TTL.
-		entry.fetchedAt = time.Now()
+	storePresetRatioRefresh(presetID, data, time.Now())
+}
+
+// storePresetRatioRefresh publishes only a successful, non-empty preset fetch.
+// A failed refresh must preserve both the last-known-good data AND its original
+// fetchedAt: advancing fetchedAt on failure renews the TTL of stale prices and
+// can make an obsolete official price appear fresh indefinitely.
+func storePresetRatioRefresh(presetID int, data map[string]map[string]float64, fetchedAt time.Time) {
+	if len(data) == 0 {
+		return
 	}
-	presetRatioCacheMu.Unlock()
+	presetRatioCacheMu.Lock()
+	defer presetRatioCacheMu.Unlock()
+	presetRatioCache[presetID] = &presetRatioCacheEntry{
+		data:      clonePresetModelRatios(data),
+		fetchedAt: fetchedAt,
+	}
+}
 
 	presetRefreshMu.Lock()
 	delete(presetRefreshing, presetID)
