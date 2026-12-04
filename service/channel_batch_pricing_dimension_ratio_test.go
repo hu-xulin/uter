@@ -520,10 +520,11 @@ func TestBatchPricingRuleFingerprintCoversEveryRuleField(t *testing.T) {
 		DimensionValues: map[string]float64{
 			"input": 0.8,
 		},
-		TierRules:      []BatchTierRule{{RangeName: "long", Mode: BatchPricingModeMultiply, Value: 0.5}},
+		TierRules:       []BatchTierRule{{RangeName: "long", Mode: BatchPricingModeMultiply, Value: 0.5}},
+
 		OverwriteManual: false,
-		ProtectionMode: BatchProtectionModePartial,
-		ApprovalNote:   "note",
+		ProtectionMode:  BatchProtectionModePartial,
+		ApprovalNote:    "note",
 	}
 	baseHash, err := batchPricingRuleFingerprint(1, base)
 	require.NoError(t, err)
@@ -591,10 +592,10 @@ func TestBatchPricingRejectsInvalidTierRules(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			setupBatchPricingDB(t)
 			_, err := ApplyChannelBatchPricingWithOptions(10, BatchPricingOptions{
-				Models: []string{"gpt-invalid-tier"},
-				Basis:  BatchPricingBasisOfficial,
-				Mode:   BatchPricingModeMultiply,
-				Value:  1,
+				Models:    []string{"gpt-invalid-tier"},
+				Basis:     BatchPricingBasisOfficial,
+				Mode:      BatchPricingModeMultiply,
+				Value:     1,
 				TierRules: []BatchTierRule{tc.rule},
 			})
 			require.Error(t, err)
@@ -619,9 +620,9 @@ func TestBatchPricingTierConflictBlocksWrite(t *testing.T) {
 		Source: "batch",
 		Tiers: []model.ChannelInternalPricingTier{{
 			RangeName: "long", TimeBand: "long",
-			Unit:                  model.ChannelPricingModePerMillionTokens,
-			InputUSDPerMillion:    model.MoneyFromFloatPtr(&input),
-			OutputUSDPerMillion:   model.MoneyFromFloatPtr(&output),
+			Unit:                model.ChannelPricingModePerMillionTokens,
+			InputUSDPerMillion:  model.MoneyFromFloatPtr(&input),
+			OutputUSDPerMillion: model.MoneyFromFloatPtr(&output),
 		}},
 	}))
 
