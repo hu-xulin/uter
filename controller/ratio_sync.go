@@ -1583,6 +1583,13 @@ func doRefreshPreset(presetID int) {
 
 	data := fetchPresetModelRatios(presetID)
 	storePresetRatioRefresh(presetID, data, time.Now())
+
+	// Always release the in-flight marker, including when the fetch returns
+	// an empty result. Waiters must not remain blocked forever.
+	presetRefreshMu.Lock()
+	delete(presetRefreshing, presetID)
+	close(done)
+	presetRefreshMu.Unlock()
 }
 
 // storePresetRatioRefresh publishes only a successful, non-empty preset fetch.
