@@ -226,3 +226,67 @@ func TestMergeExprDerivedRatios(t *testing.T) {
 		t.Error("junk-model should not gain an entry")
 	}
 }
+
+// A failed preset refresh must not renew the freshness clock of the last-known-good
+// catalogue. Otherwise repeated fetch failures can keep an obsolete official price
+// inside the nominal TTL forever.
+func TestFailedPresetRefreshDoesNotRenewFreshness(t *testing.T) {
+	const preset = officialRatioPresetID
+	fetchedAt := time.Now().Add(-presetRatioCacheTTL - time.Hour)
+	original := map[string]map[string]float64{"claude-basic": {"model_ratio": 1.5}}
+	setPresetRatioCacheEntry(t, preset, &presetRatioCacheEntry{
+		data: original, fetchedAt: fetchedAt,
+	})
+
+	storePresetRatioRefresh(preset, nil, time.Now())
+
+	presetRatioCacheMu.Lock()
+	got := presetRatioCache[preset]
+	var gotAt time.Time
+	var gotPrice float64
+	if got != nil {
+		gotAt = got.fetchedAt
+		gotPrice = got.data["claude-basic"]["model_ratio"]
+	}
+	presetRatioCacheMu.Unlock()
+
+	if got == nil {
+		t.Fatal("failed refresh must preserve the last-known-good cache entry")
+	}
+	if !gotAt.Equal(fetchedAt) {
+		t.Fatalf("failed refresh renewed fetchedAt: got %s, want original %s", gotAt, fetchedAt)
+	}
+	if gotPrice != 1.5 {
+		t.Fatalf("failed refresh changed cached price: got %v, want 1.5", gotPrice)
+	}
+	if time.Since(gotAt) < presetRatioCacheTTL {
+		t.Fatal("preserved cache entry must remain stale after a failed refresh")
+	}
+}
+
+func TestSuccessfulPresetRefreshReplacesPriceAndFreshness(t *testing.T) {
+	const preset = officialRatioPresetID
+	oldTime := time.Now().Add(-2 * presetRatioCacheTTL)
+	setPresetRatioCacheEntry(t, preset, &presetRatioCacheEntry{
+		data: map[string]map[string]float64{"claude-basic": {"model_ratio": 1.5}},
+		fetchedAt: oldTime,
+	})
+
+	newTime := time.Now()
+	storePresetRatioRefresh(preset, map[string]map[string]float64{
+		"claude-basic": {"model_ratio": 2},
+	}, newTime)
+
+	presetRatioCacheMu.Lock()
+	got := presetRatioCache[preset]
+	presetRatioCacheMu.Unlock()
+	if got == nil {
+		t.Fatal("successful refresh did not publish cache entry")
+	}
+	if got.data["claude-basic"]["model_ratio"] != 2 {
+		t.Fatalf("successful refresh price = %v, want 2", got.data["claude-basic"]["model_ratio"])
+	}
+	if !got.fetchedAt.Equal(newTime) {
+		t.Fatalf("successful refresh fetchedAt = %s, want %s", got.fetchedAt, newTime)
+	}
+}
