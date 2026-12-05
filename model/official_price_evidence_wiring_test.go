@@ -76,17 +76,17 @@ func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
 	normalized := fmt.Sprintf(`{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token","source":"vendor-official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":%s,"raw_components":[{"type":"input_token","raw_amount":2.5,"raw_currency":"CNY","raw_unit":"每百万tokens","source_currency":"CNY","normalized_currency":"USD","normalized_usd":0.3500001,"fx_rate":7.142857142857143,"fx_source":"test-rate","fx_timestamp":1729999900}]}]}`, rawAmount)
 
 	record := ChannelOfficialPricingRecord{
-		ChannelId:         100,
-		Provider:          "official",
-		ModelProvider:     "deepseek",
-		ModelName:         "deepseek-test",
-		Currency:          "CNY",
-		Source:            "vendor-official",
+		ChannelId:          100,
+		Provider:           "official",
+		ModelProvider:      "deepseek",
+		ModelName:          "deepseek-test",
+		Currency:           "CNY",
+		Source:             "vendor-official",
 		SourceURL:          "https://vendor.example/pricing",
 		SourceDocumentHash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 		FetchedAt:          1730000000,
-		OfficialPricing:   raw,
-		NormalizedPricing: normalized,
+		OfficialPricing:    raw,
+		NormalizedPricing:  normalized,
 	}
 
 	applyOfficialPriceEvidence(&record, nil)
@@ -692,7 +692,6 @@ func TestPartialInputOnlySyncDoesNotPublishIncompleteBatch(t *testing.T) {
 		"an incomplete price batch must not stay billable")
 }
 
-
 // 官方生效时间只能来自来源明确声明的字段；抓取时间只代表观察时间。
 func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 	now := time.Now().Unix()
@@ -718,7 +717,6 @@ func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 	require.Equal(t, effectiveFrom, input.EffectiveFrom)
 }
 
-
 // 跨币种记录缺少逐维原始组件时，不能把标准化 USD 金额冒充原始币种金额。
 func TestCrossCurrencyOfficialEvidenceRequiresRawComponent(t *testing.T) {
 	now := time.Now().Unix()
@@ -735,7 +733,6 @@ func TestCrossCurrencyOfficialEvidenceRequiresRawComponent(t *testing.T) {
 	_, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
 	require.False(t, ok, "cross-currency normalized price without raw component must not create publishable evidence")
 }
-
 
 func TestOfficialEvidenceWithSourceURLRequiresDocumentHash(t *testing.T) {
 	setupOfficialEvidenceDB(t)
