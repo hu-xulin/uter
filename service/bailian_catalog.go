@@ -344,6 +344,9 @@ func SaveBailianCatalogSnapshot(catalog *BailianCatalog) error {
 	if catalog == nil {
 		return errors.New("bailian catalog is nil")
 	}
+	if catalog.ChannelID > 0 && strings.TrimSpace(catalog.ChannelConfigFingerprint) == "" {
+		return errors.New("channel-scoped Bailian catalog requires a channel configuration fingerprint")
+	}
 	raw, err := common.Marshal(catalog)
 	if err != nil {
 		return err
