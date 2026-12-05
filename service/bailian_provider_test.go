@@ -1913,3 +1913,37 @@ func bailianEvidenceForDimension(evidence []model.OfficialPriceEvidence, dimensi
 	}
 	return model.OfficialPriceEvidence{}, false
 }
+
+
+// Bailian price rows must be keyed by the served alias while the quote is
+// sourced from the final upstream model identity in model_mapping.
+func TestBailianPricingRecordsResolvesChannelModelMapping(t *testing.T) {
+	catalog := &BailianCatalog{
+		ChannelID: 31, Region: BailianRegionBeijing,
+		FetchedAt: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
+		Models: []BailianModel{{
+			Model: "qwen-plus", Provider: "qwen",
+			Prices: []BailianPriceRange{{
+				RangeName: "Default",
+				Prices: []BailianPrice{{
+					Type: "input_token", Price: "2.5",
+					PriceUnit: "每百万tokens", Currency: "CNY",
+				}},
+			}},
+		}},
+	}
+	records := BailianPricingRecords(
+		catalog,
+		[]string{"selling-alias"},
+		`{"selling-alias":"middle-alias","middle-alias":"qwen-plus"}`,
+	)
+	require.Len(t, records, 1, "a mapped selling alias must retain its upstream price")
+	assert.Equal(t, "selling-alias", records[0].ModelName)
+	assert.Equal(t, "qwen", records[0].ModelProvider)
+	assert.Contains(t, records[0].OfficialPricing, "qwen-plus",
+		"raw source data must preserve the actual upstream catalogue identity")
+	var view model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
+	require.NotEmpty(t, view.Tiers)
+	require.NotNil(t, view.Tiers[0].InputPerMillionUSD)
+}
