@@ -26,21 +26,41 @@ func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthor
 	if task == nil {
 		return nil
 	}
-	if task.ProbePerRequestBudgetUSD <= 0 {
+	budgets := []float64{
+		task.ProbePerRequestBudgetUSD, task.ProbePerModelBudgetUSD,
+		task.ProbeChannelBudgetUSD, task.ProbeTaskBudgetUSD, task.ProbeDailyBudgetUSD,
+	}
+	for _, budget := range budgets {
+		if budget < 0 {
+			// 负预算是配置错误，不得按「老任务未配置」回退到默认授权。
+			return &ProbeCostAuthorization{MaxConcurrency: task.ProbeMaxConcurrency}
+		}
+	}
+	allBudgetsUnset := true
+	for _, budget := range budgets {
+		if budget > 0 {
+			allBudgetsUnset = false
+			break
+		}
+	}
+	if allBudgetsUnset {
+		// 旧任务继续支持已知价格探针，但未知价格探针必须显式授权。
 		return &ProbeCostAuthorization{
-			AllowUnknownPrice:   true,
+			AllowUnknownPrice:   task.AllowUnknownPricePaidProbe,
 			PerRequestBudgetUSD: probeCostCapVideoUSD,
-			ModelBudgetUSD:      probeCostCapVideoUSD,
+			PerModelBudgetUSD:   probeCostCapVideoUSD,
 			ChannelBudgetUSD:    probeCostCapVideoUSD,
 			TaskBudgetUSD:       probeCostCapVideoUSD,
 			DailyBudgetUSD:      probeCostCapVideoUSD,
 			MaxConcurrency:      task.ProbeMaxConcurrency,
 		}
 	}
+	// 部分预算配置不允许回退到完整默认预算。缺失的任一层都会在
+	// authorizationBudgetsRemaining 中 fail-closed。
 	return &ProbeCostAuthorization{
 		AllowUnknownPrice:   task.AllowUnknownPricePaidProbe,
 		PerRequestBudgetUSD: task.ProbePerRequestBudgetUSD,
-		ModelBudgetUSD:      task.ProbePerModelBudgetUSD,
+		PerModelBudgetUSD:   task.ProbePerModelBudgetUSD,
 		ChannelBudgetUSD:    task.ProbeChannelBudgetUSD,
 		TaskBudgetUSD:       task.ProbeTaskBudgetUSD,
 		DailyBudgetUSD:      task.ProbeDailyBudgetUSD,
