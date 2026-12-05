@@ -404,7 +404,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			// state machine as the manual sync. A failed candidate is recorded
 			// as FAILED and leaves the active version untouched.
 			if versionErr := CommitUterRoutePricingVersionWithIdentity(
-				channel.Id, snapshot, records, pricingBases[channel.Id], nil, channelIdentity[channel.Id],
+				channel.Id, snapshot, records, pricingBases[channel.Id], nil, channelIdentity[channel.Id], runs[channel.Id].RunID,
 			); versionErr != nil {
 				trackFailure(channel.Id, "PUBLISH", versionErr)
 				status.Errors = append(status.Errors,
