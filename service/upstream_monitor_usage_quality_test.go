@@ -113,7 +113,6 @@ func TestReconcileBillingExposesUsageQuality(t *testing.T) {
 	assert.Equal(t, BillingReconMatched, recon.Status)
 }
 
-
 // A matching total quota must not promote estimated/partial/missing/invalid
 // usage into a full billing PASS.
 func TestBillingMatchBlockedByNonVerifiedUsageQuality(t *testing.T) {
@@ -132,7 +131,7 @@ func TestBillingMatchBlockedByNonVerifiedUsageQuality(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			recon := BillingReconciliation{
 				Status: BillingReconMatched, Match: true,
-				Derivation: BillingDerivationIndependent,
+				Derivation:   BillingDerivationIndependent,
 				UsageQuality: string(tc.quality),
 			}
 			blocked := blockBillingMatchOnUsageQuality(&recon)
