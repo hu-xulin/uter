@@ -332,7 +332,7 @@ func channelModelUpdateFingerprint(channel *model.Channel) string {
 	}{
 		ID: channel.Id, Type: channel.Type, Name: channel.Name, Group: channel.Group,
 		Key: channel.Key, BaseURL: channel.GetBaseURL(), Models: channel.Models,
-		ModelMapping: channel.GetModelMapping(), Setting: channel.Setting,
+		ModelMapping: channel.GetModelMapping(), Setting: valueOrEmpty(channel.Setting),
 		OtherSettings: channel.OtherSettings, ChannelInfo: channel.ChannelInfo,
 		HeaderOverride: valueOrEmpty(channel.HeaderOverride),
 		UpstreamBillingGroup: service.GetGenericUpstreamBillingGroup(channel.Id),
