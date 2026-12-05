@@ -223,6 +223,7 @@ func buildOfficialPriceEvidence(
 	if rawHash == "" {
 		rawHash = ComputeRawHash(record.NormalizedPricing)
 	}
+	sourceDocumentHash := strings.TrimSpace(record.SourceDocumentHash)
 	modelKey := strings.TrimSpace(record.ModelName)
 	if provider := strings.TrimSpace(record.ModelProvider); provider != "" {
 		modelKey = provider + "/" + modelKey
@@ -336,10 +337,11 @@ func buildOfficialPriceEvidence(
 			EffectiveFrom: view.EffectiveFrom,
 			// §3.3：来源明示失效期时透传；未声明保持 0（无限期恒成立），不臆造。
 			EffectiveUntil: view.EffectiveUntil,
-			// SourceVersion 表示来源内容版本，取原始响应哈希。ExpressionHash
-			// 是计费表达式的规则审计字段，不是来源版本，禁止冒充（施工单 §3.5）。
-			SourceVersion:  rawHash,
-			RawHash:        rawHash,
+			// SourceVersion 优先使用发布页原始文档哈希；RawHash 独立标识模型报价记录。
+			// ExpressionHash 是计费表达式审计字段，不得冒充来源版本。
+			SourceVersion:      firstNonEmpty(sourceDocumentHash, rawHash),
+			RawHash:             rawHash,
+			SourceDocumentHash: sourceDocumentHash,
 			RawCurrency:      rawCurrency,
 			RawUnit:          rawUnit,
 			RawValue:         rawValue,
