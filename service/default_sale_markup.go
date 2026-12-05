@@ -75,23 +75,23 @@ func scaleUsagePriceBranches(expr string, factor decimal.Decimal) (string, bool)
 	flatScaled := false
 	scaled := usageFlatPriceLiteral.ReplaceAllStringFunc(expr, func(term string) string {
 		match := usageFlatPriceLiteral.FindStringSubmatch(term)
-		value, err := strconv.ParseFloat(match[2], 64)
+		value, err := decimal.NewFromString(match[2])
 		if err != nil {
 			return term
 		}
 		flatScaled = true
-		return match[1] + strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64)
+		return match[1] + value.Mul(factor).Round(10).String()
 	})
 	// Parenthesized single price: `u("seconds") * (0.0958)`. Scale the literal
 	// while preserving the wrapping parentheses.
 	scaled = usageParenFlatPriceLiteral.ReplaceAllStringFunc(scaled, func(term string) string {
 		match := usageParenFlatPriceLiteral.FindStringSubmatch(term)
-		value, err := strconv.ParseFloat(match[2], 64)
+		value, err := decimal.NewFromString(match[2])
 		if err != nil {
 			return term
 		}
 		flatScaled = true
-		return match[1] + strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64) + match[3]
+		return match[1] + value.Mul(factor).Round(10).String() + match[3]
 	})
 	locations := usagePriceBranchPrefix.FindAllStringIndex(scaled, -1)
 	if len(locations) == 0 {
@@ -118,12 +118,12 @@ func scaleUsagePriceBranches(expr string, factor decimal.Decimal) (string, bool)
 		inner := scaled[location[1] : end-1]
 		newInner := usageTernaryPriceLiteral.ReplaceAllStringFunc(inner, func(term string) string {
 			match := usageTernaryPriceLiteral.FindStringSubmatch(term)
-			value, err := strconv.ParseFloat(match[2], 64)
+			value, err := decimal.NewFromString(match[2])
 			if err != nil {
 				return term
 			}
 			scaledAny = true
-			return match[1] + strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64)
+			return match[1] + value.Mul(factor).Round(10).String()
 		})
 		builder.WriteString(scaled[last:location[1]])
 		builder.WriteString(newInner)
