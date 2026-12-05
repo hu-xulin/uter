@@ -194,6 +194,14 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	cacheWriteTotal := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
 	cacheWrite1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
 	cacheWrite12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
+	semantic, _ := usage["usage_semantic"].(string)
+	semantic = strings.ToLower(strings.TrimSpace(semantic))
+	if semantic == "" && cacheRead+cacheWriteTotal+cacheWrite1h+cacheWrite12h > 0 {
+		return []model.BillingCostBreakdown{{
+			Dimension: "usage_semantic", Source: cost.Source,
+			Issue: "purchase_usage_semantic_missing", Verified: false,
+		}}, false
+	}
 	if splitCacheWrite := cacheWrite1h + cacheWrite12h; cacheWriteTotal < splitCacheWrite {
 		// Some upstream usage payloads expose the TTL splits but omit the
 		// aggregate cache_creation_tokens field. Reconstruct the minimum total
@@ -204,9 +212,12 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	if cacheWrite < 0 {
 		cacheWrite = 0
 	}
-	// cache_creation_tokens is the total cache-write quantity. Subtract it
-	// once from prompt; split 1h/12h into their own rows below.
-	rawInput := inputTokens - cacheRead - cacheWriteTotal
+	// Anthropic prompt_tokens is text-only; other providers include cache
+	// dimensions in prompt_tokens and require one aggregate subtraction.
+	rawInput := inputTokens
+	if semantic != "anthropic" {
+		rawInput -= cacheRead + cacheWriteTotal
+	}
 	if rawInput < 0 {
 		rawInput = 0
 	}
@@ -420,7 +431,9 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
 	cc1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
 	cc12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
-	if (cc1h > 0 || cc12h > 0) && semantic == "" {
+	cacheRead := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
+	cacheWrite := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
+	if (cc1h > 0 || cc12h > 0 || cacheRead > 0 || cacheWrite > 0) && semantic == "" {
 		row.Issue = "purchase_usage_semantic_missing"
 		row.Verified = false
 		return row
