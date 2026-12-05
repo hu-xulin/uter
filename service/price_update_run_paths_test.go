@@ -75,6 +75,12 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 	require.Contains(t, string(routeCommit), "GuardActiveRunBeforeAutomaticPublish(")
 	require.Contains(t, string(routeCommit), "candidate.IdentityCommit")
 	require.Contains(t, string(routeCommit), "ChannelConfigFingerprint(&live)")
+	routeTask, err := os.ReadFile("uterroute_upstream_task.go")
+	require.NoError(t, err)
+	require.Contains(t, string(routeTask), "CommitUterRoutePricingVersionWithIdentity(")
+	genericPricing, err := os.ReadFile("generic_upstream_pricing.go")
+	require.NoError(t, err)
+	require.Contains(t, string(genericPricing), "CommitUterRoutePricingVersionWithIdentity(")
 }
 
 // TestUterAPISyncTracksRealRun 验证 run 追踪不是静态标记：真实同步后
