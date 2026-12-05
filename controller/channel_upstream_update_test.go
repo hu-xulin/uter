@@ -1090,3 +1090,14 @@ func TestFetchModelsResponseBodyHonorsContextCancellation(t *testing.T) {
 	require.Error(t, err)
 	assert.ErrorIs(t, err, context.Canceled)
 }
+
+func TestAnnotatedModelNamesFailsClosedWhenLogDBUnavailable(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}))
+	previous := model.LOG_DB
+	model.LOG_DB = nil
+	t.Cleanup(func() { model.LOG_DB = previous })
+
+	_, err := annotatedModelNames(42)
+	require.ErrorContains(t, err, "log database is not initialized")
+}
