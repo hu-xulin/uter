@@ -480,10 +480,12 @@ func buildOfficialPriceEvidence(
 		add(DimensionOutput, tier.OutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionOutput, tier.OutputPerMillionUSD))
 		add(DimensionCacheRead, tier.CachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheRead, tier.CachePerMillionUSD))
 		add(DimensionCacheWrite, tier.CreateCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite, tier.CreateCachePerMillionUSD))
-		// 当上游把缓存写入按 TTL 分档发布时，默认缓存写入价就是 5m 档，
-		// 必须单独成维；只有默认价时不额外产出一个语义重复的维度。
+		// 只有确实存在 5m 原始报价时才建立 5m 维度。仅有 1h/12h 报价时，
+		// CreateCachePerMillionUSD 可能是执行默认回退值，不能把它伪装成 5m。
 		if tier.CreateCache1hPerMillionUSD != nil || tier.CreateCache12hPerMillionUSD != nil {
-			add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite5m, tier.CreateCachePerMillionUSD))
+			if raw5m := rawComponentForOfficialDimension(tier, DimensionCacheWrite5m, tier.CreateCachePerMillionUSD); raw5m != nil {
+				add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD, identity, raw5m)
+			}
 		}
 		add(DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD))
 		add(DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD))
@@ -578,12 +580,20 @@ func officialRawComponentPriority(component ChannelPricingRawComponent, dimensio
 		if name == "input_token_cache_read" || name == "omni_input_token_cache_read" {
 			return 2
 		}
-	case DimensionCacheWrite5m:
+	case DimensionCacheWrite:
 		if strings.Contains(name, "5m") {
+			return 4
+		}
+		if strings.Contains(name, "1h") {
 			return 3
 		}
-		if !strings.Contains(name, "1h") && !strings.Contains(name, "12h") {
+		if strings.Contains(name, "12h") {
 			return 2
+		}
+		return 1
+	case DimensionCacheWrite5m:
+		if strings.Contains(name, "5m") {
+			return 1
 		}
 	}
 	return 1
@@ -622,9 +632,12 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 		explicitHit := has("cache") && (has("read") || has("hit"))
 		return !has("thinking") && !has("image") && !has("audio") &&
 			(implicitHit || explicitHit)
-	case DimensionCacheWrite, DimensionCacheWrite5m:
+	case DimensionCacheWrite:
 		return !has("thinking") && !has("image") && !has("audio") &&
-			has("cache") && (has("creation") || has("write")) && !has("1h") && !has("12h")
+			has("cache") && (has("creation") || has("write"))
+	case DimensionCacheWrite5m:
+		return !has("thinking") && !has("image") && !has("audio") &&
+			has("cache") && (has("creation") || has("write")) && has("5m")
 	case DimensionCacheWrite1h:
 		return !has("thinking") && !has("image") && !has("audio") &&
 			has("cache") && (has("creation") || has("write")) && has("1h")
