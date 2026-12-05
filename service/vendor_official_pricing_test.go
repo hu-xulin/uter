@@ -383,7 +383,6 @@ func TestOfficialFetchEvidenceUsesMonotonicSequenceAndRequestedURL(t *testing.T)
 	require.Greater(t, got.Sequence, mark)
 }
 
-
 // A document larger than the parser limit must be rejected instead of parsing
 // a 16 MiB prefix and attesting it as a complete vendor price list.
 func TestOfficialPricingDocumentRejectsOversizedResponse(t *testing.T) {
