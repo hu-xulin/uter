@@ -85,28 +85,28 @@ type OfficialPriceEvidence struct {
 	// BillingUnit 是这条价格的计费单位，同一模型不同单位不能互相比较。
 	BillingUnit string `json:"billing_unit"`
 
-	ModelKey       string                  `json:"model_key"`
-	Dimension      OfficialPriceDimension  `json:"dimension"`
-	SourceType     string                  `json:"source_type"`
-	SourceURL      string                  `json:"source_url,omitempty"`
-	SourceRecordID string                  `json:"source_record_id,omitempty"`
-	FetchedAt      int64                   `json:"fetched_at"`
-	EffectiveFrom  int64                   `json:"effective_from,omitempty"`
-	EffectiveUntil int64                   `json:"effective_until,omitempty"`
-	SourceVersion  string                  `json:"source_version,omitempty"`
-	RawHash        string                  `json:"raw_hash,omitempty"`
-	SourceDocumentHash string `json:"source_document_hash,omitempty"`
-	RawCurrency    string                  `json:"raw_currency"`
-	RawUnit        string                  `json:"raw_unit"`
-	RawValue       string                  `json:"raw_value"`
+	ModelKey           string                 `json:"model_key"`
+	Dimension          OfficialPriceDimension `json:"dimension"`
+	SourceType         string                 `json:"source_type"`
+	SourceURL          string                 `json:"source_url,omitempty"`
+	SourceRecordID     string                 `json:"source_record_id,omitempty"`
+	FetchedAt          int64                  `json:"fetched_at"`
+	EffectiveFrom      int64                  `json:"effective_from,omitempty"`
+	EffectiveUntil     int64                  `json:"effective_until,omitempty"`
+	SourceVersion      string                 `json:"source_version,omitempty"`
+	RawHash            string                 `json:"raw_hash,omitempty"`
+	SourceDocumentHash string                 `json:"source_document_hash,omitempty"`
+	RawCurrency        string                 `json:"raw_currency"`
+	RawUnit            string                 `json:"raw_unit"`
+	RawValue           string                 `json:"raw_value"`
 	// FX 元数据只在原始组件明确提供时记录；不得从当前汇率配置反推历史换算。
-	FXRate       float64 `json:"fx_rate,omitempty"`
-	FXSource     string  `json:"fx_source,omitempty"`
-	FXTimestamp  int64   `json:"fx_timestamp,omitempty"`
-	CurrencyInferred bool `json:"currency_inferred,omitempty"`
-	NormalizedUSD  string                  `json:"normalized_usd"`
-	Status         PriceVerificationStatus `json:"status"`
-	Region         string                  `json:"region,omitempty"`
+	FXRate           float64                 `json:"fx_rate,omitempty"`
+	FXSource         string                  `json:"fx_source,omitempty"`
+	FXTimestamp      int64                   `json:"fx_timestamp,omitempty"`
+	CurrencyInferred bool                    `json:"currency_inferred,omitempty"`
+	NormalizedUSD    string                  `json:"normalized_usd"`
+	Status           PriceVerificationStatus `json:"status"`
+	Region           string                  `json:"region,omitempty"`
 	// Deployment 是来源明示的部署标识。与 Region/ServiceTier 一样，空表示
 	// 未声明；不同部署的价格不得合并。
 	Deployment  string `json:"deployment,omitempty"`
