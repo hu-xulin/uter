@@ -463,7 +463,7 @@ func bailianGuardFromStatus(channelID int, status *service.BailianSyncStatus, st
 		verificationFailure(status, step, message)
 		return guard, false
 	}
-	return model.ChannelActivationGuard{Generation:  state.Generation, Fingerprint: state.Fingerprint}, true
+	return model.ChannelActivationGuard{Generation: state.Generation, Fingerprint: state.Fingerprint}, true
 }
 
 // bailianConfigStillCurrent re-checks the guard after each long-running step.
@@ -987,7 +987,7 @@ func syncBailianPricingAfterUpdate(channelID int) {
 		Steps:     map[string]service.BailianSyncStep{},
 	}
 	guard := model.ChannelActivationGuard{
-		Generation: state.Generation,
+		Generation:  state.Generation,
 		Fingerprint: startFingerprint,
 	}
 	catalog, keysOK := verifyBailianKeys(ctx, channel, verification, guard)
