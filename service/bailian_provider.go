@@ -1874,9 +1874,17 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 	unknownTypes := make(map[string]bool)
 	unknownUnits := make(map[string]bool)
 	componentByTier := make(map[*model.ChannelPricingTier]model.ChannelPricingComponent)
-	// Track whether the executable 5-minute cache-creation price has been seen
-	// for a tier, so a 1-hour price is skipped regardless of response order.
+	// Keep TTL priorities separate for normal and thinking cache creation.
+	// Executable default priority is 5m > 1h > 12h > unqualified; dedicated
+	// 1h/12h fields remain available for display and dimension evidence.
 	cacheCreation5m := make(map[*model.ChannelPricingTier]bool)
+	cacheCreation1h := make(map[*model.ChannelPricingTier]bool)
+	cacheCreation12h := make(map[*model.ChannelPricingTier]bool)
+	cacheCreationGeneric := make(map[*model.ChannelPricingTier]bool)
+	thinkingCacheCreation5m := make(map[*model.ChannelPricingTier]bool)
+	thinkingCacheCreation1h := make(map[*model.ChannelPricingTier]bool)
+	thinkingCacheCreation12h := make(map[*model.ChannelPricingTier]bool)
+	thinkingCacheCreationGeneric := make(map[*model.ChannelPricingTier]bool)
 	// Bailian publishes two cache-HIT prices with different semantics:
 	//   - `input_token_cache`      : implicit/automatic cache hit (the default)
 	//   - `input_token_cache_read` : explicit cache_control hit (auditable only)
@@ -2020,29 +2028,112 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 				// Order-independent: a 1h seen before 5m is also replaced.
 				thinkingCreation := strings.Contains(priceType, "thinking")
 				shortCreation := strings.Contains(priceType, "_5m") || strings.Contains(priceType, "_5M")
-				longCreation := strings.Contains(priceType, "_1h") || strings.Contains(priceType, "_1H")
+				longCreation1h := strings.Contains(priceType, "_1h") || strings.Contains(priceType, "_1H")
+				longCreation12h := strings.Contains(priceType, "_12h") || strings.Contains(priceType, "_12H")
 				target := &tier.CreateCachePerMillionUSD
 				if thinkingCreation {
 					target = &tier.ThinkingCreateCachePerMillionUSD
 				}
 				switch {
 				case shortCreation:
-					// 5m is authoritative: overwrite any 1h fallback written
-					// first, without a review reason.
-					cacheCreation5m[tier] = true
-					value := model.MoneyFromDecimal(usd)
-					*target = &value
-				case longCreation:
-					// 1h stays in RawComponents only once a 5m price exists;
-					// otherwise it is the fallback executable default.
-					if cacheCreation5m[tier] || *target != nil {
-						continue
+					// 5m is authoritative and replaces any lower-priority fallback,
+					// regardless of the order in which the provider returns rows.
+					if thinkingCreation {
+						if thinkingCacheCreation5m[tier] {
+							setTokenPrice(target, usd, "5m thinking cache creation")
+							continue
+						}
+						thinkingCacheCreation5m[tier] = true
+						thinkingCacheCreation12h[tier] = false
+						thinkingCacheCreationGeneric[tier] = false
+					} else {
+						if cacheCreation5m[tier] {
+							setTokenPrice(target, usd, "5m cache creation")
+							continue
+						}
+						cacheCreation5m[tier] = true
+						cacheCreation12h[tier] = false
+						cacheCreationGeneric[tier] = false
 					}
 					value := model.MoneyFromDecimal(usd)
 					*target = &value
+				case longCreation1h:
+					if thinkingCreation {
+						if thinkingCacheCreation5m[tier] {
+							continue
+						}
+						if thinkingCacheCreation1h[tier] {
+							setTokenPrice(target, usd, "1h thinking cache creation")
+							continue
+						}
+						if *target == nil || thinkingCacheCreation12h[tier] || thinkingCacheCreationGeneric[tier] {
+							value := model.MoneyFromDecimal(usd)
+							*target = &value
+						}
+						thinkingCacheCreation1h[tier] = true
+						thinkingCacheCreation12h[tier] = false
+						thinkingCacheCreationGeneric[tier] = false
+					} else {
+						setTokenPrice(&tier.CreateCache1hPerMillionUSD, usd, "1h cache creation")
+						if !cacheCreation5m[tier] && !cacheCreation1h[tier] &&
+							(*target == nil || cacheCreation12h[tier] || cacheCreationGeneric[tier]) {
+							value := model.MoneyFromDecimal(usd)
+							*target = &value
+						}
+						cacheCreation1h[tier] = true
+						cacheCreation12h[tier] = false
+						cacheCreationGeneric[tier] = false
+					}
+				case longCreation12h:
+					if thinkingCreation {
+						if thinkingCacheCreation5m[tier] || thinkingCacheCreation1h[tier] {
+							continue
+						}
+						if thinkingCacheCreation12h[tier] {
+							setTokenPrice(target, usd, "12h thinking cache creation")
+							continue
+						}
+						if *target == nil || thinkingCacheCreationGeneric[tier] {
+							value := model.MoneyFromDecimal(usd)
+							*target = &value
+						}
+						thinkingCacheCreation12h[tier] = true
+						thinkingCacheCreationGeneric[tier] = false
+					} else {
+						setTokenPrice(&tier.CreateCache12hPerMillionUSD, usd, "12h cache creation")
+						if !cacheCreation5m[tier] && !cacheCreation1h[tier] &&
+							(*target == nil || cacheCreationGeneric[tier]) {
+							value := model.MoneyFromDecimal(usd)
+							*target = &value
+							cacheCreation12h[tier] = true
+						}
+						cacheCreationGeneric[tier] = false
+					}
 				default:
-					// Existing behaviour for untagged creation prices is kept.
-					setTokenPrice(target, usd, "cache creation")
+					// An unqualified creation price is the lowest-priority fallback.
+					if thinkingCreation {
+						if thinkingCacheCreation5m[tier] || thinkingCacheCreation1h[tier] || thinkingCacheCreation12h[tier] {
+							continue
+						}
+						if *target == nil {
+							value := model.MoneyFromDecimal(usd)
+							*target = &value
+							thinkingCacheCreationGeneric[tier] = true
+						} else {
+							setTokenPrice(target, usd, "thinking cache creation")
+						}
+					} else {
+						if cacheCreation5m[tier] || cacheCreation1h[tier] || cacheCreation12h[tier] {
+							continue
+						}
+						if *target == nil {
+							value := model.MoneyFromDecimal(usd)
+							*target = &value
+							cacheCreationGeneric[tier] = true
+						} else {
+							setTokenPrice(target, usd, "cache creation")
+						}
+					}
 				}
 			case priceType == "combined_input_output":
 				// The official page publishes one rate for both directions.
