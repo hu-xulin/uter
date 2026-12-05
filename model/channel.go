@@ -607,14 +607,14 @@ func ChannelConfigFingerprint(channel *Channel) string {
 		return ""
 	}
 	payload, err := common.Marshal(struct {
-		Type          int    `json:"type"`
-		Key           string `json:"key"`
-		Base          string `json:"base"`
-		Models        string `json:"models"`
-		ModelMapping  string `json:"model_mapping"`
-		Group         string `json:"group"`
-		Setting       string `json:"setting"`
-		ParamOverride string `json:"param_override"`
+		Type           int `json:"type"`
+		Key            string `json:"key"`
+		Base           string `json:"base"`
+		Models         string `json:"models"`
+		ModelMapping   string `json:"model_mapping"`
+		Group          string `json:"group"`
+		Setting        string `json:"setting"`
+		ParamOverride  string `json:"param_override"`
 		HeaderOverride string `json:"header_override"`
 		MultiKey      struct {
 			Enabled bool        `json:"enabled"`
