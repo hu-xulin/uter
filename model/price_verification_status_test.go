@@ -75,7 +75,7 @@ func publishableEvidence() OfficialPriceEvidence {
 		TierKey: "default", BillingUnit: "per_1m_token",
 		SourceType: "official_vendor_page", SourceURL: "https://example.com/pricing",
 		SourceDocumentHash: ComputeRawHash(`{"page":"pricing"}`),
-		FetchedAt: 1, RawHash: ComputeRawHash(`{"input":2}`),
+		FetchedAt:          1, RawHash: ComputeRawHash(`{"input":2}`),
 		RawCurrency: "USD", RawUnit: "per_1m_token", RawValue: "2",
 		NormalizedUSD: "2", Status: PriceVerificationVerified,
 	}
