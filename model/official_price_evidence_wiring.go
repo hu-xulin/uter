@@ -261,6 +261,8 @@ func buildOfficialPriceEvidence(
 		var fxTimestamp int64
 		currencyInferred := false
 		if rawComponent != nil {
+			// 原始组件必须自带币种和单位；不能回退到已标准化的记录字段。
+			rawCurrency, rawUnit = "", ""
 			rawValue = strings.TrimSpace(rawComponent.RawAmount.String())
 			if strings.TrimSpace(rawComponent.RawCurrency) != "" {
 				rawCurrency = strings.TrimSpace(rawComponent.RawCurrency)
