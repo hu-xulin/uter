@@ -161,6 +161,13 @@ func TestPriceDimensionComparisonMatrix(t *testing.T) {
 		dimensionEvidence(DimensionInput, "per_1m_token", "region-a", "standard", "standard-v1"),
 		channel, identity))
 
+	// Raw vendor units remain literal provenance; the normalized billing unit
+	// is what makes a Chinese source label comparable to the channel's unit.
+	localizedUnit := dimensionEvidence(DimensionInput, "per_1m_token", "region-a", "standard", "standard-v1")
+	localizedUnit.RawUnit = "每百万tokens"
+	localizedUnit.BillingUnit = "per_1m_token"
+	require.NoError(t, CanCompareOfficialAndChannelPrice(localizedUnit, channel, identity))
+
 	// D15: a different deployment is a different record and must not be
 	// overwritten, even when the price amounts are identical.
 	base := ChannelPricingIdentity{
