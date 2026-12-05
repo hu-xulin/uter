@@ -554,10 +554,14 @@ func tokenParamsFromUsage(usage map[string]any) billingexpr.TokenParams {
 	ai := num("audio_input_tokens")
 	ao := num("audio_output_tokens")
 	rt := num("reasoning_tokens", "reasoning_output_tokens")
-	// Len is the total input context length for tier selection. Non-Claude
-	// usage already folds everything into prompt_tokens; adding the separately
-	// recorded cache dimensions keeps Claude tier thresholds correct.
-	length := p + cr + cc + cc1h + cc12h + img + ai
+	// Len is the number of unique input tokens used for tier selection.
+	// Aggregate (non-Claude) prompt_tokens already includes cache; Claude prompt_tokens
+	// excludes cache, so add its cache-read and aggregate cache-creation totals once.
+	// The 1h/12h fields are subsets of cache_creation_tokens, never extra tokens.
+	length := p
+	if strings.EqualFold(strings.TrimSpace(func() string { v, _ := usage["usage_semantic"].(string); return v }()), model.UsageSemanticAnthropic) {
+		length += cr + cc
+	}
 	if length <= 0 {
 		length = num("total_tokens")
 	}
