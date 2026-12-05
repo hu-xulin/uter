@@ -45,7 +45,7 @@ func TestPartialProbeBudgetDoesNotExpandToLegacyDefault(t *testing.T) {
 	require.NotNil(t, auth)
 	assert.Zero(t, auth.PerRequestBudgetUSD,
 		"an explicitly partial budget must not be replaced with the legacy default")
-	assert.InDelta(t, 0.001, auth.ModelBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.001, auth.PerModelBudgetUSD, 1e-12)
 	assert.InDelta(t, 0.002, auth.ChannelBudgetUSD, 1e-12)
 	assert.InDelta(t, 0.003, auth.TaskBudgetUSD, 1e-12)
 	assert.InDelta(t, 0.004, auth.DailyBudgetUSD, 1e-12)
