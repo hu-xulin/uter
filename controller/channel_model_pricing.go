@@ -194,8 +194,9 @@ const (
 	priceAnomalyChannelUnavailable  = "CHANNEL_PRICE_UNAVAILABLE"
 )
 
-// channelPricingStaleAfter is twice the default official sync interval: a
-// price that misses one scheduled refresh is flagged, not hidden.
+// channelPricingStaleAfter is a conservative fallback for preview views
+// that do not have a persisted channel schedule. Saved channel views derive
+// their stale threshold from twice the configured official-price cadence.
 const channelPricingStaleAfter = 48 * time.Hour
 
 // classifyOfficialPricingShape tells the UI whether the official price can be
