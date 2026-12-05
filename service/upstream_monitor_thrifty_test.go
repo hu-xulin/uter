@@ -250,7 +250,6 @@ func TestMonitorResultFromReportRoundTrip(t *testing.T) {
 	assert.Equal(t, 5*time.Minute, monitorReportReuseTTL)
 }
 
-
 // Cached full-chain billing results must be tied to the currently published
 // channel price version, even when the report is younger than the reuse TTL.
 func TestReusableMonitorResultRejectsStalePriceVersion(t *testing.T) {
@@ -273,7 +272,7 @@ func TestReusableMonitorResultRejectsStalePriceVersion(t *testing.T) {
 		TaskId: taskID, Model: modelName, RunId: "monitor-price-v1",
 		Score: 100, Verdict: UpstreamVerdictPass,
 		Dimensions: `[]`, Metrics: `{}`, Probes: `[]`,
-		Billing: `{"mode":"full_chain","pricing_version":"price-v1"}`,
+		Billing:           `{"mode":"full_chain","pricing_version":"price-v1"}`,
 		DimensionVerdicts: string(encoded), SourceIdentity: "source-v1", CreatedAt: time.Now().Unix(),
 	}
 	require.NoError(t, model.CreateUpstreamMonitorReport(report))
@@ -292,7 +291,6 @@ func TestReusableMonitorResultRejectsStalePriceVersion(t *testing.T) {
 	reused := reusableMonitorResult(taskID, channelID, modelName, now, true, "source-v1")
 	require.NotNil(t, reused, "a recent report on the current price and endpoint versions may be reused")
 }
-
 
 // Cached monitor reports must be invalidated when the probe depth, billing
 // token or operator cost envelope changes, not only when the upstream key moves.
