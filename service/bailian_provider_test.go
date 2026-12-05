@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -315,7 +316,7 @@ func TestBailianPricingRecordsDoNotReuseAggregateHashForHappyHorseSource(t *test
 		"the aggregate model-pricing page hash must not attest a separate HappyHorse model-info page")
 	var view model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
-	evidence, ok := lookupEvidenceForDimension(view.Evidence, model.DimensionPerSecond)
+	evidence, ok := bailianEvidenceForDimension(view.Evidence, model.DimensionPerSecond)
 	require.True(t, ok)
 	assert.Equal(t, model.PriceVerificationUnverifiedValue, evidence.Status)
 	assert.False(t, evidence.IsPublishable())
@@ -1901,4 +1902,14 @@ func TestBailianThinkingCacheTTLDoesNotMaskNormalCacheTTL(t *testing.T) {
 	assert.InDelta(t, 4, tier.ThinkingCreateCachePerMillionUSD.Float64(), 1e-9)
 	assert.InDelta(t, 20, tier.CreateCache1hPerMillionUSD.Float64(), 1e-9)
 	assert.InDelta(t, 20, tier.CreateCachePerMillionUSD.Float64(), 1e-9)
+}
+
+
+func bailianEvidenceForDimension(evidence []model.OfficialPriceEvidence, dimension model.OfficialPriceDimension) (model.OfficialPriceEvidence, bool) {
+	for _, item := range evidence {
+		if item.Dimension == dimension {
+			return item, true
+		}
+	}
+	return model.OfficialPriceEvidence{}, false
 }
