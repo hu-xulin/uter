@@ -1057,25 +1057,31 @@ func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPer
 		return view, false, nil
 	}
 	if entry.QuotaType == 1 || entry.ModelPrice > 0 {
-		price := entry.ModelPrice
-		kind := "CHANNEL_QUOTE"
-		if entry.OfficialPrice != nil && *entry.OfficialPrice > 0 {
-			if genericPricingFieldAllows("official_price", model.PriceKindClassOfficialPrice) {
-				price = *entry.OfficialPrice
-				kind = "OFFICIAL_ABSOLUTE"
-			} else {
-				view.NeedsReview = true
-				view.ReviewReasons = append(view.ReviewReasons, "PROVIDER_FIELD_SEMANTIC_REJECTED:official_price")
-			}
-		}
-		view.PriceKind = kind
 		view.Unit = "per_call"
-		tier := model.ChannelPricingTier{RangeName: "base", Unit: "per_call"}
-		if price > 0 {
-			tier.PerUnitUSD = model.MoneyFromFloatPtr(&price)
+		if entry.ModelPrice > 0 {
+			// A generic gateway's ModelPrice is an upstream account quote.
+			// Its separate OfficialPrice field is not proof of vendor identity:
+			// only the independent official-reference collectors may populate
+			// Tiers. Never let a gateway self-declare an official list price.
+			price := entry.ModelPrice
+			tier := model.ChannelPricingTier{
+				RangeName: "channel", Unit: "per_call",
+				PerUnitUSD: model.MoneyFromFloatPtr(&price),
+			}
+			view.PriceKind = "CHANNEL_QUOTE"
+			view.ChannelPrice = &tier
+			return view, false, nil
 		}
-		view.Tiers = []model.ChannelPricingTier{tier}
-		return view, price <= 0, nil
+		if entry.OfficialPrice != nil && *entry.OfficialPrice > 0 {
+			view.PriceKind = "UNKNOWN"
+			view.NeedsReview = true
+			view.ReviewReasons = []string{"OFFICIAL_PRICE_REQUIRES_INDEPENDENT_PROVIDER_IDENTITY"}
+			return view, true, view.ReviewReasons
+		}
+		view.PriceKind = "UNKNOWN"
+		view.NeedsReview = true
+		view.ReviewReasons = []string{"NO_USABLE_CHANNEL_PRICE"}
+		return view, true, view.ReviewReasons
 	}
 	// A token model with only an absolute "official price" has no confirmed
 	// unit (per token, per 1K or per 1M). Converting the number by assumption
@@ -1103,11 +1109,14 @@ func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPer
 		return view, true, view.ReviewReasons
 	}
 	ratio := entry.ModelRatio
-	kind := "CHANNEL_RATIO"
+	// OfficialRatio is still supplied by the gateway account document. Its
+	// field name cannot turn an upstream quote into a vendor-published price.
+	// It may select the upstream ratio basis, but the resulting amount remains
+	// CHANNEL_RATIO and is stored only in ChannelPrice.
 	if entry.OfficialRatio != nil && *entry.OfficialRatio > 0 {
 		ratio = *entry.OfficialRatio
-		kind = "OFFICIAL_RATIO"
 	}
+	kind := "CHANNEL_RATIO"
 	if ratio <= 0 {
 		view.Unit = "unknown"
 		view.PriceKind = "UNKNOWN"
@@ -1160,7 +1169,8 @@ func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPer
 		tier.CreateCachePerMillionUSD = model.MoneyFromFloatPtr(&cacheWrite)
 	}
 	view.Unit = "per_1m_token"
-	view.Tiers = []model.ChannelPricingTier{tier}
+	view.ChannelPrice = &tier
+	view.Tiers = nil
 	if tier.OutputPerMillionUSD == nil {
 		view.NeedsReview = true
 		view.ReviewReasons = []string{"OUTPUT_PRICE_MISSING"}
