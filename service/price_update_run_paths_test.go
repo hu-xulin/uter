@@ -66,6 +66,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 			for _, marker := range tt.markers {
 				require.Contains(t, source, marker)
 			}
+			require.Contains(t, source, "run.RunID", "sync task must pass its exact run identity to the price writer")
 		})
 	}
 	// Uter Route uses a provider-specific activation transaction, so it must
@@ -78,9 +79,13 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 	routeTask, err := os.ReadFile("uterroute_upstream_task.go")
 	require.NoError(t, err)
 	require.Contains(t, string(routeTask), "CommitUterRoutePricingVersionWithIdentity(")
+	require.Contains(t, string(routeTask), "runs[channel.Id].RunID")
+	require.Contains(t, string(routeCommit), "SourceRunID:  firstNonEmptyRunID(sourceRunIDs)")
 	genericPricing, err := os.ReadFile("generic_upstream_pricing.go")
 	require.NoError(t, err)
 	require.Contains(t, string(genericPricing), "CommitUterRoutePricingVersionWithIdentity(")
+	require.Contains(t, string(genericPricing), "priceUpdateRunIDFromContext(ctx)")
+	require.Contains(t, string(genericPricing), "withPriceUpdateRunID(ctx, run.RunID)")
 }
 
 // TestUterAPISyncTracksRealRun 验证 run 追踪不是静态标记：真实同步后
@@ -120,4 +125,9 @@ func TestUterAPISyncTracksRealRun(t *testing.T) {
 	require.Contains(t, []model.PriceUpdateRunStatus{
 		model.RunCompleted, model.RunPartiallyCompleted,
 	}, latest.Status)
+	rows, err := model.ListChannelModelPricing(channel.Id)
+	require.NoError(t, err)
+	require.NotEmpty(t, rows)
+	require.Equal(t, latest.RunID, rows[0].SourceRunID,
+		"price row must point to this exact run, not the static task family name")
 }
