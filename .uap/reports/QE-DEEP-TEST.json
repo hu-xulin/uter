@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-04T19:03:24.279Z",
-  "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
-  "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
-  "worktree_fingerprint": "9fe69e7d249f9ee67bedb7b827fa3d8d9b21aeb9351683f56ae294936259377d",
+  "generated_at": "2026-12-05T15:07:16.333Z",
+  "execution_id": "UAP-EXEC-20261205145445-9ffacfc0",
+  "git_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
+  "worktree_fingerprint": "f9799e84796ddf9da1bbeeff981ce8680521de8f7fec840bbd234003e9e83666",
   "results": [
     {
       "id": "CRIT-01",
@@ -10,9 +10,9 @@
       "exit_code": 0,
       "timed_out": false,
       "spawn_error": null,
-      "duration_ms": 1807,
+      "duration_ms": 3376,
       "status": "PASS",
-      "stdout_summary": "=== RUN   TestSignatureVerificationRejectsTampered\n=== RUN   TestSignatureVerificationRejectsTampered/changed_provider_amount\n=== RUN   TestSignatureVerificationRejectsTampered/changed_trade_no\n=== RUN   TestSignatureVerificationRejectsTampered/missing_signature\n=== RUN   TestSignatureVerificationRejectsTampered/garbage_signature\n--- PASS: TestSignatureVerificationRejectsTampered (0.09s)\n    --- PASS: TestSignatureVerificationRejectsTampered/changed_provider_amount (0.00s)\n    --- PASS: TestSignatureVerificationRejectsTampered/changed_trade_no (0.00s)\n    --- PASS: TestSignatureVerificationRejectsTampered/missing_signature (0.00s)\n    --- PASS: TestSignatureVerificationRejectsTampered/garbage_signature (0.00s)\n=== RUN   TestDuplicateNotificationIsIdempotent\n--- PASS: TestDuplicateNotificationIsIdempotent (0.07s)\n=== RUN   TestOrderQueryFourState\n--- PASS: TestOrderQueryFourState (0.03s)\n=== RUN   TestRefundStatusIdempotent\n--- PASS: TestRefundStatusIdempotent (0.08s)\n=== RUN   TestAmountSnapshotMismatchRejected\n--- PASS: TestAmountSnapshotMismatchRejected (0.10s)\nPASS\nok  \tgithub.com/uter-ai/uter/service/paymentsandbox\t1.106s\n",
+      "stdout_summary": "=== RUN   TestSignatureVerificationRejectsTampered\n=== RUN   TestSignatureVerificationRejectsTampered/changed_provider_amount\n=== RUN   TestSignatureVerificationRejectsTampered/changed_trade_no\n=== RUN   TestSignatureVerificationRejectsTampered/missing_signature\n=== RUN   TestSignatureVerificationRejectsTampered/garbage_signature\n--- PASS: TestSignatureVerificationRejectsTampered (0.12s)\n    --- PASS: TestSignatureVerificationRejectsTampered/changed_provider_amount (0.00s)\n    --- PASS: TestSignatureVerificationRejectsTampered/changed_trade_no (0.00s)\n    --- PASS: TestSignatureVerificationRejectsTampered/missing_signature (0.00s)\n    --- PASS: TestSignatureVerificationRejectsTampered/garbage_signature (0.00s)\n=== RUN   TestDuplicateNotificationIsIdempotent\n--- PASS: TestDuplicateNotificationIsIdempotent (0.04s)\n=== RUN   TestOrderQueryFourState\n--- PASS: TestOrderQueryFourState (0.17s)\n=== RUN   TestRefundStatusIdempotent\n--- PASS: TestRefundStatusIdempotent (0.23s)\n=== RUN   TestAmountSnapshotMismatchRejected\n--- PASS: TestAmountSnapshotMismatchRejected (0.07s)\nPASS\nok  \tgithub.com/uter-ai/uter/service/paymentsandbox\t1.943s\n",
       "stderr_summary": "",
       "executable": true
     },
@@ -22,9 +22,9 @@
       "exit_code": 0,
       "timed_out": false,
       "spawn_error": null,
-      "duration_ms": 1823,
+      "duration_ms": 3680,
       "status": "PASS",
-      "stdout_summary": "=== RUN   TestFaultInjections\n=== RUN   TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit\n=== RUN   TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit\n=== RUN   TestFaultInjections/c_concurrent_same_order_exactly_one_credit\n=== RUN   TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry\n--- PASS: TestFaultInjections (0.37s)\n    --- PASS: TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit (0.07s)\n    --- PASS: TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit (0.06s)\n    --- PASS: TestFaultInjections/c_concurrent_same_order_exactly_one_credit (0.14s)\n    --- PASS: TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry (0.11s)\nPASS\nok  \tgithub.com/uter-ai/uter/service/paymentsandbox\t1.123s\n",
+      "stdout_summary": "=== RUN   TestFaultInjections\n=== RUN   TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit\n=== RUN   TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit\n=== RUN   TestFaultInjections/c_concurrent_same_order_exactly_one_credit\n=== RUN   TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry\n--- PASS: TestFaultInjections (0.72s)\n    --- PASS: TestFaultInjections/a_payment_success_but_db_commit_fails_no_credit (0.16s)\n    --- PASS: TestFaultInjections/b_db_commit_ok_but_response_lost_retry_no_double_credit (0.08s)\n    --- PASS: TestFaultInjections/c_concurrent_same_order_exactly_one_credit (0.32s)\n    --- PASS: TestFaultInjections/d_retry_causes_no_duplicate_ledger_entry (0.15s)\nPASS\nok  \tgithub.com/uter-ai/uter/service/paymentsandbox\t2.132s\n",
       "stderr_summary": "",
       "executable": true
     },
@@ -34,9 +34,9 @@
       "exit_code": 0,
       "timed_out": false,
       "spawn_error": null,
-      "duration_ms": 7623,
+      "duration_ms": 11507,
       "status": "PASS",
-      "stdout_summary": "=== RUN   TestPricingChannelViewsShareOnePriceContract\n\r\n2026/12/05 03:03:24 \u001b[31;1m/Users/lincolnhu/uter/model/pricing_cache_epoch.go:70 \u001b[35;1mSQL logic error: no such table: pricing_cache_epochs (1)\n\u001b[0m\u001b[33m[0.125ms] \u001b[34;1m[rows:0]\u001b[0m UPDATE `pricing_cache_epochs` SET `value`=value + 1 WHERE key = \"pricing\"\n[SYS] 2026/12/05 - 03:03:24 | failed to invalidate pricing cache: SQL logic error: no such table: pricing_cache_epochs (1) \n[SYS] 2026/12/05 - 03:03:24 | channels synced from database \n\r\n2026/12/05 03:03:24 \u001b[31;1m/Users/lincolnhu/uter/model/pricing_cache_epoch.go:70 \u001b[35;1mSQL logic error: no such table: pricing_cache_epochs (1)\n\u001b[0m\u001b[33m[0.037ms] \u001b[34;1m[rows:0]\u001b[0m UPDATE `pricing_cache_epochs` SET `value`=value + 1 WHERE key = \"pricing\"\n[SYS] 2026/12/05 - 03:03:24 | failed to invalidate pricing cache: SQL logic error: no such table: pricing_cache_epochs (1) \n\r\n2026/12/05 03:03:24 \u001b[31;1m/Users/lincolnhu/uter/model/pricing_cache_epoch.go:70 \u001b[35;1mSQL logic error: no such table: pricing_cache_epochs (1)\n\u001b[0m\u001b[33m[0.038ms] \u001b[34;1m[rows:0]\u001b[0m UPDATE `pricing_cache_epochs` SET `value`=value + 1 WHERE key = \"pricing\"\n[SYS] 2026/12/05 - 03:03:24 | failed to invalidate pricing cache: SQL logic error: no such table: pricing_cache_epochs (1) \n\r\n2026/12/05 03:03:24 \u001b[31;1m/Users/lincolnhu/uter/model/pricing_cache_epoch.go:70 \u001b[35;1mSQL logic error: no such table: pricing_cache_epochs (1)\n\u001b[0m\u001b[33m[0.037ms] \u001b[34;1m[rows:0]\u001b[0m UPDATE `pricing_cache_epochs` SET `value`=valu",
+      "stdout_summary": "=== RUN   TestPricingChannelViewsShareOnePriceContract\n\r\n2026/12/05 23:07:15 \u001b[31;1m/Users/lincolnhu/uter/model/pricing_cache_epoch.go:70 \u001b[35;1mSQL logic error: no such table: pricing_cache_epochs (1)\n\u001b[0m\u001b[33m[0.639ms] \u001b[34;1m[rows:0]\u001b[0m UPDATE `pricing_cache_epochs` SET `value`=value + 1 WHERE key = \"pricing\"\n[SYS] 2026/12/05 - 23:07:15 | failed to invalidate pricing cache: SQL logic error: no such table: pricing_cache_epochs (1) \n[SYS] 2026/12/05 - 23:07:15 | channels synced from database \n\r\n2026/12/05 23:07:15 \u001b[31;1m/Users/lincolnhu/uter/model/pricing_cache_epoch.go:70 \u001b[35;1mSQL logic error: no such table: pricing_cache_epochs (1)\n\u001b[0m\u001b[33m[0.113ms] \u001b[34;1m[rows:0]\u001b[0m UPDATE `pricing_cache_epochs` SET `value`=value + 1 WHERE key = \"pricing\"\n[SYS] 2026/12/05 - 23:07:15 | failed to invalidate pricing cache: SQL logic error: no such table: pricing_cache_epochs (1) \n\r\n2026/12/05 23:07:15 \u001b[31;1m/Users/lincolnhu/uter/model/pricing_cache_epoch.go:70 \u001b[35;1mSQL logic error: no such table: pricing_cache_epochs (1)\n\u001b[0m\u001b[33m[0.116ms] \u001b[34;1m[rows:0]\u001b[0m UPDATE `pricing_cache_epochs` SET `value`=value + 1 WHERE key = \"pricing\"\n[SYS] 2026/12/05 - 23:07:15 | failed to invalidate pricing cache: SQL logic error: no such table: pricing_cache_epochs (1) \n\r\n2026/12/05 23:07:15 \u001b[31;1m/Users/lincolnhu/uter/model/pricing_cache_epoch.go:70 \u001b[35;1mSQL logic error: no such table: pricing_cache_epochs (1)\n\u001b[0m\u001b[33m[0.096ms] \u001b[34;1m[rows:0]\u001b[0m UPDATE `pricing_cache_epochs` SET `value`=valu",
       "stderr_summary": "",
       "executable": true
     }

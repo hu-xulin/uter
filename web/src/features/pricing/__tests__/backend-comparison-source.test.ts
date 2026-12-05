@@ -22,6 +22,7 @@ import { describe, expect, it } from 'vitest'
 
 import { FILTER_ALL } from '../constants'
 import {
+  backendComparisonDimensionKey,
   backendRatioTitle,
   compareBackendRatios,
   formatBackendRatio,
@@ -46,9 +47,10 @@ describe('backend comparison is the only display source', () => {
       expect(source(file), file).not.toContain('getDiscountInfo')
     }
     expect(source('../index.tsx')).not.toContain('usePricingComparisonShadow')
-    expect(source('../hooks/use-pricing-comparison-hooks.ts')).toContain(
-      'getPricingComparison('
-    )
+    const comparisonHook = source('../hooks/use-pricing-comparison-hooks.ts')
+    expect(comparisonHook).toContain('getPricingComparisonBatch(')
+    // N+1 逐模型请求会打满按 IP 的全局 API 限流并触发 429。
+    expect(comparisonHook).not.toContain('getPricingComparison({')
   })
 
   it('keeps the shadow algorithm under an explicit retirement threshold', () => {
@@ -128,6 +130,32 @@ describe('backend comparison is the only display source', () => {
         FILTER_ALL,
         9
       )
+    )
+  })
+})
+
+describe('backendComparisonDimensionKey', () => {
+  it('maps every displayed token dimension to its own backend dimension', () => {
+    const cases: Array<[Parameters<typeof backendComparisonDimensionKey>[0], string | undefined]> = [
+      ['input', 'input'],
+      ['output', 'output'],
+      ['cache', 'cache_read'],
+      ['create_cache', 'cache_write'],
+      ['image', 'image'],
+      ['audio_input', 'audio_input'],
+      ['audio_output', 'audio_output'],
+      ['per_image', 'per_image'],
+      ['per_second', 'per_second'],
+      ['request', 'request'],
+    ]
+    for (const [type, expected] of cases) {
+      expect(backendComparisonDimensionKey(type)).toBe(expected)
+    }
+  })
+
+  it('keeps token image and per-image billing isolated', () => {
+    expect(backendComparisonDimensionKey('image')).not.toBe(
+      backendComparisonDimensionKey('per_image')
     )
   })
 })

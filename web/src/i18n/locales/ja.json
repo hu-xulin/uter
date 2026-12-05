@@ -9170,5 +9170,11 @@
     "Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.": "公式価格とチャネル価格は上流カタログからリアルタイムで取得されます。チャネルを作成するまでは何も書き込まれません。",
     "Pricing is saved with the channel": "価格はチャネルと一緒に保存されます。",
     "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "今すぐルールを設定してください。「作成」を押すと、ルールはチャネルと一緒に書き込まれ、作成時に同期された価格に適用されます。それまではチャネルレコードは作成されません。"
-  }
+  },
+  "Official reference is stale": "公式参照価格が古い",
+  "Upstream expression only, no verified official source": "上流の課式のみ、確認済み公式情報源なし",
+  "Official source awaiting verification": "公式情報源は確認待ち",
+  "No official reference from any source": "すべての情報源に公式参照価格がありません",
+  "Expression is not executable": "式を実行できません",
+  "Executable expression": "実行可能な式"
 }

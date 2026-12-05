@@ -40,6 +40,204 @@ var (
 	comparisonOfficialPricesProvider = cachedResolveOfficialPricesWithError
 )
 
+// maxPricingComparisonBatchSize 限制单次批量请求的模型数：定价页当前模型量级
+// 远低于此值，上限只为防止误用把接口变成任意大小的 CPU 放大器。
+const maxPricingComparisonBatchSize = 1000
+
+type pricingComparisonInput struct {
+	ModelName string
+	ChannelID int
+	Group     string
+	Dimension string
+	At        time.Time
+}
+
+// pricingComparisonDataset 是一次比较请求共享的数据快照。批量接口只解析一次
+// 定价与官方价，避免逐模型重复 load —— 那正是 N+1 请求在服务端的一半代价。
+type pricingComparisonDataset struct {
+	Pricing        []model.Pricing
+	OfficialPrices map[string]map[string]float64
+}
+
+// loadPricingComparisonDataset 与 /api/pricing 同源：同一份显示契约、同一份
+// 官方参考价、同一套 overlay。单模型与批量接口必须共用，禁止第二套转换。
+func loadPricingComparisonDataset() (pricingComparisonDataset, int, gin.H) {
+	pricing := comparisonPricingProvider()
+	pricingSource := normalizePricingSource(common.GetOption("PricingSource"))
+	officialPrices, err := comparisonOfficialPricesProvider(pricingSource)
+	if err != nil {
+		return pricingComparisonDataset{}, 503, gin.H{
+			"success":                false,
+			"error":                  "PRICING_VERSION_CONFLICT",
+			"pricing_version_status": "STALE",
+		}
+	}
+	officialPrices = overlayChannelOfficialPrices(pricing, officialPrices)
+	officialPrices = overlaySyncedOfficialRatios(pricing, officialPrices)
+	return pricingComparisonDataset{Pricing: pricing, OfficialPrices: officialPrices}, 0, nil
+}
+
+// computePricingComparison 是后端比较结果的唯一实现：单模型与批量接口都走
+// 这里，保证批量返回与逐模型请求逐字段一致。
+func computePricingComparison(c *gin.Context, input pricingComparisonInput, data pricingComparisonDataset) service.PricingComparisonResult {
+	modelName := input.ModelName
+	channelID := input.ChannelID
+	group := input.Group
+	dimension := input.Dimension
+	at := input.At
+
+	var matched *model.Pricing
+	for i := range data.Pricing {
+		if data.Pricing[i].ModelName == modelName && (channelID <= 0 || containsInt(data.Pricing[i].ChannelIDs, channelID)) {
+			matched = &data.Pricing[i]
+			break
+		}
+	}
+	if matched == nil {
+		return service.PricingComparisonResult{
+			Model: modelName, ChannelID: channelID, Group: group,
+			Dimension:          dimension,
+			At:                 at.UTC().Format(time.RFC3339),
+			Dimensions:         map[string]service.ComparisonDimension{},
+			Badge:              service.ComparisonBadge{Visible: false, Basis: "NOT_COMPARABLE"},
+			VerificationStatus: string(model.PriceVerificationUnverifiedValue),
+			FreshnessStatus:    "UNKNOWN",
+		}
+	}
+
+	view := *matched
+	official := data.OfficialPrices[modelName]
+	if channelID > 0 {
+		if row, ok := comparisonChannelPrice(&view, channelID); ok {
+			// 官方价全局唯一：切换渠道绝不允许改变同一模型的官方比较基准。
+			// 与 /api/pricing 主列表 overlayChannelOfficialPrices 共用同一门控，
+			// 避免比较 API 与主列表出现两套官方价口径。
+			official = guardedOfficialEntryFromChannelPrice(modelName, row, official)
+			applyComparisonChannelPrice(&view, row, modelName)
+		}
+	}
+
+	// 角标证据门禁由控制器基于单一显示契约给出：official 已经过
+	// guardedOfficialEntryFromChannelPrice 门控，非空即来自有效官方基准；
+	// 渠道行状态字段则原样交给引擎做统一 fail-closed 校验。
+	//
+	// 不同渠道的同名模型绝不混在一起比较：档位只取当前 channel_id 对应行
+	// 携带的官方档位。applyComparisonChannelPrice 已把未验证行的档位清空，
+	// 当前行没带档位时保持 NOT_COMPARABLE，不借用其他渠道的档位。
+	evidence := service.ComparisonEvidence{
+		OfficialBasisVerified: len(official) > 0,
+		OfficialTiers:         view.ChannelOfficialTiers,
+	}
+	if !evidence.OfficialBasisVerified {
+		evidence.HideReason = "OFFICIAL_PRICE_MISSING"
+	} else if status := strings.TrimSpace(view.ChannelOfficialVerificationStatus); status != "" &&
+		model.ParsePriceVerificationStatus(status) != model.PriceVerificationVerified {
+		evidence.HideReason = "OFFICIAL_UNVERIFIED"
+	} else if state := strings.TrimSpace(view.ChannelOfficialFreshnessState); state != "" &&
+		model.ParsePriceFreshnessState(state) != model.PriceFreshnessCurrentVerified {
+		evidence.HideReason = "OFFICIAL_STALE"
+	}
+
+	engine := service.PricingComparisonEngine{}
+	result := engine.CompareFromPricingViewWithEvidence(
+		&view,
+		official,
+		comparisonDisplayRatio(c, &view, group),
+		dimension,
+		at,
+		evidence,
+	)
+	result.ChannelID = channelID
+	result.Group = group
+	// P0-09：比较结果携带规范化身份，前端缓存键据此生成。PriceComparisonScope
+	// 是唯一显示契约给出的适用范围（币种/单位/tier/region/deployment）；未声明
+	// 的维度留空表示 UNKNOWN，绝不伪造 standard/batch 等默认值。
+	identityDims := model.ChannelPricingDimensions{
+		Region:         comparisonIdentityPart(view.PriceComparisonScope, "region="),
+		DeploymentID:   comparisonIdentityPart(view.PriceComparisonScope, "deployment="),
+		ServiceTier:    comparisonIdentityPart(view.PriceComparisonScope, "tier="),
+		Unit:           view.ChannelOfficialUnit,
+		Currency:       comparisonScopeCurrency(view.PriceComparisonScope),
+		PriceDimension: dimension,
+	}
+	identity := service.BuildComparisonIdentity(modelName, channelID, "", identityDims)
+	identity.DimensionStatus = result.VerificationStatus
+	result.Identity = &identity
+	return result
+}
+
+// PricingComparisonBatchResult 是批量接口的单项：model_name/channel_id 是请求
+// 回显，前端据此按既有 pricingComparisonKey 组装缓存，不产生第二套键规则。
+type PricingComparisonBatchResult struct {
+	ModelName string                          `json:"model_name"`
+	ChannelID int                             `json:"channel_id"`
+	Result    service.PricingComparisonResult `json:"result"`
+}
+
+// GetPricingComparisonBatch 一次返回整批模型的比较结果，取代定价页逐模型的
+// N+1 请求。计算逐项复用 computePricingComparison，与单模型接口逐字段同构。
+func GetPricingComparisonBatch(c *gin.Context) {
+	var request struct {
+		Models []struct {
+			ModelName string `json:"model_name"`
+			ChannelID int    `json:"channel_id"`
+		} `json:"models"`
+		Group     string `json:"group"`
+		Dimension string `json:"dimension"`
+		At        string `json:"at"`
+	}
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(400, gin.H{"success": false, "error": "invalid batch request"})
+		return
+	}
+	if len(request.Models) == 0 {
+		c.JSON(400, gin.H{"success": false, "error": "models is required"})
+		return
+	}
+	if len(request.Models) > maxPricingComparisonBatchSize {
+		c.JSON(400, gin.H{"success": false, "error": "too many models"})
+		return
+	}
+	at := time.Now()
+	if rawAt := strings.TrimSpace(request.At); rawAt != "" {
+		parsed, err := time.Parse(time.RFC3339, rawAt)
+		if err != nil {
+			c.JSON(400, gin.H{"success": false, "error": "at must be RFC3339"})
+			return
+		}
+		at = parsed
+	}
+
+	data, status, errBody := loadPricingComparisonDataset()
+	if status != 0 {
+		c.JSON(status, errBody)
+		return
+	}
+
+	group := strings.TrimSpace(request.Group)
+	dimension := strings.TrimSpace(request.Dimension)
+	results := make([]PricingComparisonBatchResult, 0, len(request.Models))
+	for _, item := range request.Models {
+		name := strings.TrimSpace(item.ModelName)
+		if name == "" {
+			continue
+		}
+		input := pricingComparisonInput{
+			ModelName: name,
+			ChannelID: item.ChannelID,
+			Group:     group,
+			Dimension: dimension,
+			At:        at,
+		}
+		results = append(results, PricingComparisonBatchResult{
+			ModelName: name,
+			ChannelID: item.ChannelID,
+			Result:    computePricingComparison(c, input, data),
+		})
+	}
+	c.JSON(200, gin.H{"success": true, "data": gin.H{"results": results}})
+}
+
 // GetPricingComparison 是后端统一比较结果接口（方案 §8.1）。
 // 参数：channel_id / model / group / dimension / at。
 //
@@ -64,84 +262,18 @@ func GetPricingComparison(c *gin.Context) {
 		at = parsed
 	}
 
-	// 与 /api/pricing 同源：同一份显示契约、同一份官方参考价、同一套 overlay。
-	pricing := comparisonPricingProvider()
-	pricingSource := normalizePricingSource(common.GetOption("PricingSource"))
-	officialPrices, officialErr := comparisonOfficialPricesProvider(pricingSource)
-	if officialErr != nil {
-		c.JSON(503, gin.H{
-			"success":                false,
-			"error":                  "PRICING_VERSION_CONFLICT",
-			"pricing_version_status": "STALE",
-		})
+	data, status, errBody := loadPricingComparisonDataset()
+	if status != 0 {
+		c.JSON(status, errBody)
 		return
 	}
-	officialPrices = overlayChannelOfficialPrices(pricing, officialPrices)
-	officialPrices = overlaySyncedOfficialRatios(pricing, officialPrices)
-
-	var matched *model.Pricing
-	for i := range pricing {
-		if pricing[i].ModelName == modelName && (channelID <= 0 || containsInt(pricing[i].ChannelIDs, channelID)) {
-			matched = &pricing[i]
-			break
-		}
-	}
-	if matched == nil {
-		c.JSON(200, gin.H{
-			"success": true,
-			"data": service.PricingComparisonResult{
-				Model: modelName, ChannelID: channelID, Group: group,
-				Dimension:          dimension,
-				At:                 at.UTC().Format(time.RFC3339),
-				Dimensions:         map[string]service.ComparisonDimension{},
-				Badge:              service.ComparisonBadge{Visible: false, Basis: "NOT_COMPARABLE"},
-				VerificationStatus: string(model.PriceVerificationUnverifiedValue),
-				FreshnessStatus:    "UNKNOWN",
-			},
-		})
-		return
-	}
-
-	view := *matched
-	official := officialPrices[modelName]
-	if channelID > 0 {
-		if row, ok := comparisonChannelPrice(&view, channelID); ok {
-			// 官方价全局唯一：切换渠道绝不允许改变同一模型的官方比较基准。
-			// 渠道行只在两种受控情形下参与 official basis：
-			//   1) 全局已有同基准价：只补它遗漏的维度（cache/视觉/音频等），
-			//      且不覆盖任何已有键；
-			//   2) 全局完全没有：仅当该行是第一手验证官方快照时才用它建基。
-			// 与 /api/pricing 主列表 overlayChannelOfficialPrices 共用同一门控，
-			// 避免比较 API 与主列表出现两套官方价口径。
-			official = guardedOfficialEntryFromChannelPrice(modelName, row, official)
-			applyComparisonChannelPrice(&view, row, modelName)
-		}
-	}
-
-	engine := service.PricingComparisonEngine{}
-	result := engine.CompareFromPricingView(
-		&view,
-		official,
-		comparisonDisplayRatio(c, &view, group),
-		dimension,
-		at,
-	)
-	result.ChannelID = channelID
-	result.Group = group
-	// P0-09：比较结果携带规范化身份，前端缓存键据此生成。PriceComparisonScope
-	// 是唯一显示契约给出的适用范围（币种/单位/tier/region/deployment）；未声明
-	// 的维度留空表示 UNKNOWN，绝不伪造 standard/batch 等默认值。
-	identityDims := model.ChannelPricingDimensions{
-		Region:         comparisonIdentityPart(view.PriceComparisonScope, "region="),
-		DeploymentID:   comparisonIdentityPart(view.PriceComparisonScope, "deployment="),
-		ServiceTier:    comparisonIdentityPart(view.PriceComparisonScope, "tier="),
-		Unit:           view.ChannelOfficialUnit,
-		Currency:       comparisonScopeCurrency(view.PriceComparisonScope),
-		PriceDimension: dimension,
-	}
-	identity := service.BuildComparisonIdentity(modelName, channelID, "", identityDims)
-	identity.DimensionStatus = result.VerificationStatus
-	result.Identity = &identity
+	result := computePricingComparison(c, pricingComparisonInput{
+		ModelName: modelName,
+		ChannelID: channelID,
+		Group:     group,
+		Dimension: dimension,
+		At:        at,
+	}, data)
 	c.JSON(200, gin.H{"success": true, "data": result})
 }
 

@@ -60,8 +60,8 @@ export function renderStatusBlock(verdict, specVer) {
  * The DENOMINATOR is the registered specification catalog (the single source
  * of truth), NOT merely the set of spec ids that happen to appear in the
  * matrix. A registered spec whose controls are written as bullet items (e.g.
- * UAP-10-001, which deliberately adds no numbered REQ/ACC so the 598-requirement
- * baseline stays stable) must still count toward `total_specs`. Counting only
+ * UAP-10-001, which deliberately adds no numbered REQ/ACC so the 606-requirement
+ * derived baseline stays stable) must still count toward `total_specs`. Counting only
  * matrix-visible ids made the denominator 35 while the registry holds 36.
  * Such a spec has zero requirement rows and is therefore conservatively
  * IMPLEMENTED_NOT_VERIFIED — never fabricated as VERIFIED.

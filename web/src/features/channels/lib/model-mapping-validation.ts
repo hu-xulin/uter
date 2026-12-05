@@ -492,6 +492,32 @@ export function filterPricingRowsToSelectedModels<
 }
 
 /**
+ * Restrict price rows to the models a channel currently publishes, with an
+ * explicit distinction between "no published-model information" and "the
+ * operator published no models".
+ *
+ * `filterPricingRowsToSelectedModels` treats an empty selection as "keep
+ * everything" (the create wizard has not chosen models yet). That fallback is
+ * wrong for saved-channel views: after the operator deselects every model,
+ * every historical price row would reappear. Callers that do not track the
+ * published set pass `undefined` and keep the whole list; callers that do —
+ * including an explicitly empty list — get exactly those models.
+ *
+ * Historical price rows are intentionally never deleted, so this is the
+ * display-level filter that makes a pricing view describe the channel's
+ * current model set instead of its price history.
+ */
+export function filterPricingRowsToPublishedModels<
+  T extends { model_name: string },
+>(rows: T[], publishedModels: string[] | undefined): T[] {
+  if (publishedModels === undefined) return rows
+  const published = new Set(
+    publishedModels.map((model) => model.trim()).filter(Boolean)
+  )
+  return rows.filter((row) => published.has(row.model_name.trim()))
+}
+
+/**
  * Check if model configuration has changed
  */
 export function hasModelConfigChanged(

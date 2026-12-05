@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-04T19:03:25.276Z",
-  "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
-  "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+  "generated_at": "2026-12-05T15:07:18.049Z",
+  "execution_id": "UAP-EXEC-20261205145445-9ffacfc0",
+  "git_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
   "gates": [
     {
       "gate": "requirement_traceability_rate",
@@ -55,18 +55,18 @@
     {
       "gate": "critical_branch_coverage",
       "target": 100,
-      "actual": 96.11111111111111,
+      "actual": 96.41873278236915,
       "status": "FAIL",
       "source": ".uap/reports/QE-COVERAGE.json",
-      "reason": "实测 96.11111111111111% 未达到门槛 100%"
+      "reason": "实测 96.41873278236915% 未达到门槛 100%"
     },
     {
       "gate": "critical_statement_coverage",
       "target": 95,
-      "actual": 91.82561307901908,
+      "actual": 91.91374663072777,
       "status": "FAIL",
       "source": ".uap/reports/QE-COVERAGE.json",
-      "reason": "实测 91.82561307901908% 未达到门槛 95%"
+      "reason": "实测 91.91374663072777% 未达到门槛 95%"
     },
     {
       "gate": "critical_mutation_score",

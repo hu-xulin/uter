@@ -22,6 +22,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -83,4 +84,22 @@ func TestThroughUterChatAllBasesUnreachable(t *testing.T) {
 		UterToken:   "sk-probe", ChannelID: 23, Model: "groq-gpt-oss-120b",
 	}, "1+1=")
 	assert.Error(t, err)
+}
+
+// 全部候选失败时，错误必须带上最后失败的 base 地址，避免报告把本地网关
+// 超时误读成公网 DNS 失败（前者的请求可能仍在网关侧异步结算）。
+func TestThroughUterChatAllBasesUnreachableReportsBase(t *testing.T) {
+	_, _, _, err := throughUterChat(context.Background(), UpstreamProbeConfig{
+		UterBaseURL: "http://127.0.0.1:1,http://no-such-host.invalid",
+		UterToken:   "sk-probe", ChannelID: 23, Model: "groq-gpt-oss-120b",
+	}, "1+1=")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no-such-host.invalid")
+}
+
+// static-only 报告必须明确：客户端未观察到结算凭证 ≠ 没有发生扣费。
+func TestUterLegFailureNoteDoesNotClaimNoCharge(t *testing.T) {
+	body, err := os.ReadFile("upstream_monitor_billing.go")
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "an asynchronous gateway charge may still exist")
 }

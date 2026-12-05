@@ -318,6 +318,22 @@ it.each([
   [{ message: ' ' }, 'Operation failed'],
   [null, 'Operation failed'],
   [{ response: { data: '<html>proxy error</html>' } }, 'Operation failed'],
+  [
+    {
+      message: 'Request failed with status code 429',
+      response: {
+        status: 429,
+        data: {
+          success: false,
+          message: 'Too many requests',
+          message_key: 'Too many requests',
+          code: 'RATE_LIMITED',
+          retry_after: 37,
+        },
+      },
+    },
+    'Too many requests',
+  ],
 ])('extracts a useful message or fallback from %j', (error, expected) => {
   expect(getServerErrorMessage(error, 'Operation failed')).toBe(expected)
 })

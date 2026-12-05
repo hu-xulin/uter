@@ -138,6 +138,23 @@ type bailianCatalogSummary struct {
 	UnmatchedModels []string `json:"unmatched_models"`
 }
 
+// bindBailianCatalogToChannel stamps the channel-scoped identity required by
+// SaveBailianCatalogSnapshot. A manual refresh that omitted the fingerprint
+// wrote a snapshot the apply step always rejected as belonging to another
+// channel configuration.
+func bindBailianCatalogToChannel(
+	catalog *service.BailianCatalog,
+	channel *model.Channel,
+) string {
+	if catalog == nil || channel == nil {
+		return ""
+	}
+	catalog.ChannelID = channel.Id
+	catalog.Region = service.BailianRegionOf(channel.GetBaseURL())
+	catalog.ChannelConfigFingerprint = model.ChannelConfigFingerprint(channel)
+	return catalog.ChannelConfigFingerprint
+}
+
 // RefreshBailianCatalog pulls all pages of GET /api/v1/models for one Bailian
 // channel and stores the result as a reference snapshot. It deliberately does
 // not write any model price; applying the catalog is a separate, explicit step.
@@ -163,21 +180,29 @@ func RefreshBailianCatalog(c *gin.Context) {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
-	catalog.ChannelID = channelID
-	catalog.Region = service.BailianRegionOf(channel.GetBaseURL())
+	// Make every catalog model selectable on this channel before stamping the
+	// fingerprint, because the merge can change channel.Models and therefore
+	// the identity the snapshot must match at apply time.
+	if _, mergeErr := mergeBailianCatalogModels(channel, catalog); mergeErr != nil {
+		common.SysError("merge bailian catalog models: " + mergeErr.Error())
+	}
+	configFingerprint := bindBailianCatalogToChannel(catalog, channel)
+	if strings.TrimSpace(configFingerprint) == "" {
+		common.ApiErrorMsg(c, "Bailian channel configuration fingerprint is unavailable")
+		return
+	}
 	if err := service.ApplyBailianOfficialPricingPage(c.Request.Context(), catalog); err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
 	catalog.ReferencePrice = service.NormalizeBailianPrices(catalog)
+	if !bailianChannelConfigFingerprintStillCurrent(channelID, configFingerprint) {
+		common.ApiErrorMsg(c, "Bailian channel configuration changed while refreshing the catalog; retry the refresh")
+		return
+	}
 	if err := service.SaveBailianCatalogSnapshot(catalog); err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return
-	}
-	// Make every catalog model selectable on this channel. Idempotent; a no-op
-	// when BailianIncludeCatalogModels is explicitly disabled.
-	if _, mergeErr := mergeBailianCatalogModels(channel, catalog); mergeErr != nil {
-		common.SysError("merge bailian catalog models: " + mergeErr.Error())
 	}
 	// Keep the status panel in sync with the manual refresh. The UI invalidates
 	// `bailian-sync-status` after this action and reads its counts from there;

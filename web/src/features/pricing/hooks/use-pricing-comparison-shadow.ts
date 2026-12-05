@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useEffect } from 'react'
 
-import { getPricingComparison, reportPricingComparisonShadow } from '../api'
+import { getPricingComparisonBatch, reportPricingComparisonShadow } from '../api'
 import {
   comparisonChannelID,
   comparisonShadowEnabled,
@@ -48,18 +48,30 @@ export function usePricingComparisonShadow(
     const at = new Date()
 
     const targets = models.slice(0, SHADOW_MODEL_LIMIT)
-    for (const model of targets) {
-      void getPricingComparison({
-        model: model.model_name,
+    // 后端比较结果一次批量取回；逐模型 GET 会与定价页自身请求叠加打满
+    // 全局 API 限流。审计上报仍逐条写入，保持 verdict 与模型一一对应。
+    void getPricingComparisonBatch({
+      targets: targets.map((model) => ({
+        modelName: model.model_name,
         channelId: comparisonChannelID(model),
-        group,
-        at,
-      })
-        .then((backend) => {
-          if (disposed) return
+      })),
+      group,
+      at,
+    })
+      .then((batch) => {
+        if (disposed) return
+        targets.forEach((model, index) => {
+          const backend = batch[index]
+          if (
+            !backend ||
+            backend.model_name !== model.model_name ||
+            backend.channel_id !== (comparisonChannelID(model) ?? 0)
+          ) {
+            return
+          }
           const result = compareShadowBadge(
             getDiscountInfo(model, officialPrices, group, at),
-            backend
+            backend.result
           )
           // 所有结论都要上报：阶段二判据需要可比样本总数作为分母，
           // 只报差异会无法区分「零差异」与「没有观测」。
@@ -89,14 +101,11 @@ export function usePricingComparisonShadow(
             })
           }
         })
-        .catch((error) => {
-          if (disposed) return
-          console.warn('[pricing-comparison-shadow] request failed', {
-            model: model.model_name,
-            error,
-          })
-        })
-    }
+      })
+      .catch((error) => {
+        if (disposed) return
+        console.warn('[pricing-comparison-shadow] batch request failed', { error })
+      })
     return () => {
       disposed = true
     }

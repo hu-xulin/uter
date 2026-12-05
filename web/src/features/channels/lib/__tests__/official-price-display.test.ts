@@ -20,8 +20,11 @@ import { describe, expect, test } from 'vitest'
 
 import type { ChannelOfficialPricingView } from '../../types'
 import {
+  officialUnavailableI18nKey,
+  resolveBillingExpressionDisplay,
   resolveDisplayPerUnitUSD,
   resolveOfficialDisplayTier,
+  resolveOfficialUnavailableReason,
 } from '../official-price-display'
 
 const tier = (name: string) => ({ range_name: name, unit: 'per_1m_token' })
@@ -58,6 +61,108 @@ describe('resolveOfficialDisplayTier', () => {
   test('returns undefined when neither tier list has a price', () => {
     expect(resolveOfficialDisplayTier(undefined)).toBeUndefined()
     expect(resolveOfficialDisplayTier(officialView({}))).toBeUndefined()
+  })
+})
+
+describe('官方价不可用原因（P0 定价数据契约）', () => {
+  test('T01 官方 tier 存在时报告已验证，不进入不可用分支', () => {
+    const official = officialView({ tiers: [tier('official')] })
+    expect(resolveOfficialUnavailableReason(official)).toBe('officially-verified')
+    expect(officialUnavailableI18nKey(official)).toBe('Not available')
+  })
+
+  test('T02 表达式可执行但无官方 tier → 仅表达式，不回填官方价', () => {
+    const official = officialView({
+      tiers: [],
+      billing_expr: 'tier("standard", p * 4 + cr * 0.2 + c * 20)',
+      expression_status: 'EXECUTABLE',
+      channel_price: tier('channel'),
+    })
+    expect(resolveOfficialUnavailableReason(official)).toBe('expression-only')
+    expect(officialUnavailableI18nKey(official)).toBe(
+      'Upstream expression only, no verified official source'
+    )
+    // 身份隔离：官方 tier 仍必须为空，绝不能被表达式系数占据
+    expect(resolveOfficialDisplayTier(official)).toBeUndefined()
+  })
+
+  test('T05 上游自称 official_price 不得晋升官方价', () => {
+    const official = officialView({
+      tiers: [],
+      price_kind: 'CHANNEL_QUOTE',
+      billing_expr: 'tier("standard", p * 4)',
+      expression_status: 'EXECUTABLE',
+      channel_price: tier('channel'),
+    })
+    expect(resolveOfficialDisplayTier(official)).toBeUndefined()
+    expect(resolveOfficialUnavailableReason(official)).toBe('expression-only')
+  })
+
+  test('T07 官方缓存过期 → 显示过期原因，不当作新鲜官方价', () => {
+    const official = officialView({
+      tiers: [],
+      freshness_state: 'STALE',
+      billing_expr: 'tier("standard", p * 4)',
+      expression_status: 'EXECUTABLE',
+    })
+    expect(resolveOfficialUnavailableReason(official)).toBe('reference-stale')
+    expect(officialUnavailableI18nKey(official)).toBe('Official reference is stale')
+  })
+
+  test('T08 新模型无任何参考来源 → 无来源原因，不借用相似模型价格', () => {
+    expect(resolveOfficialUnavailableReason(officialView({}))).toBe('reference-missing')
+    expect(resolveOfficialUnavailableReason(undefined)).toBe('no-data')
+  })
+
+  test('T11 API 字段缺失或类型异常时安全降级，不抛错', () => {
+    expect(resolveOfficialUnavailableReason(null)).toBe('no-data')
+    expect(officialUnavailableI18nKey(undefined)).toBe('Not available')
+    expect(resolveBillingExpressionDisplay(undefined).status).toBe('missing')
+    expect(resolveBillingExpressionDisplay(officialView({ billing_expr: 42 as never })).status).toBe('missing')
+  })
+})
+
+describe('resolveBillingExpressionDisplay（独立表达式展示，不参与计费）', () => {
+  test('T12 可执行表达式逐维解析，缓存/图片/音频/思考维度不丢失', () => {
+    const parsed = resolveBillingExpressionDisplay(
+      officialView({
+        billing_expr:
+          'tier("standard", p * 4 + cr * 0.2 + cc1h * 8 + cc * 5 + c * 20)',
+        billing_mode: 'tiered_expr',
+        expression_status: 'EXECUTABLE',
+        expression_hash: 'abc123',
+      })
+    )
+    expect(parsed.status).toBe('executable')
+    expect(parsed.hash).toBe('abc123')
+    expect(parsed.dimensions).toEqual([
+      { label: 'cache read', coefficient: 0.2 },
+      { label: 'cache write 1h', coefficient: 8 },
+      { label: 'cache write', coefficient: 5 },
+      { label: 'completion', coefficient: 20 },
+      { label: 'input', coefficient: 4 },
+    ])
+  })
+
+  test('T06 表达式不可执行时不解析出任何维度', () => {
+    const parsed = resolveBillingExpressionDisplay(
+      officialView({
+        billing_expr: 'tier("standard", p * 4)',
+        expression_status: 'UNSUPPORTED',
+      })
+    )
+    expect(parsed.status).toBe('unsupported')
+    expect(parsed.dimensions).toEqual([])
+  })
+
+  test('表达式仅展示系数，不写回官方 tier', () => {
+    const official = officialView({
+      tiers: [],
+      billing_expr: 'tier("standard", p * 4)',
+      expression_status: 'EXECUTABLE',
+    })
+    resolveBillingExpressionDisplay(official)
+    expect(resolveOfficialDisplayTier(official)).toBeUndefined()
   })
 })
 

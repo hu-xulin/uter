@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { api } from '@/lib/api'
+import { createServerError } from '@/lib/server-error-message'
 
 import type { PricingComparisonResult, PricingData } from './types'
 
@@ -51,6 +52,41 @@ export async function getPricingComparison(
   if (params.at) query.set('at', params.at.toISOString())
   const res = await api.get(`/api/pricing/comparison?${query.toString()}`)
   return res.data?.data
+}
+
+export type PricingComparisonBatchTarget = {
+  modelName: string
+  channelId?: number
+}
+
+/** 后端批量比较结果：按请求顺序回显身份，result 才是统一比较结果。 */
+export type PricingComparisonBatchItem = {
+  model_name: string
+  channel_id: number
+  result: PricingComparisonResult
+}
+
+/** 定价页唯一 comparison 数据源：一次请求取回全部模型，取代逐模型 N+1。 */
+export async function getPricingComparisonBatch(params: {
+  targets: PricingComparisonBatchTarget[]
+  group?: string
+  dimension?: string
+  at?: Date
+}): Promise<PricingComparisonBatchItem[]> {
+  const res = await api.post('/api/pricing/comparison/batch', {
+    models: params.targets.map((target) => ({
+      model_name: target.modelName,
+      channel_id: target.channelId ?? 0,
+    })),
+    group: params.group ?? '',
+    dimension: params.dimension ?? '',
+    at: params.at?.toISOString() ?? '',
+  })
+  if (!res.data?.success) {
+    throw createServerError(res.data, 'Failed to load pricing comparison')
+  }
+  const results = res.data?.data?.results
+  return Array.isArray(results) ? results : []
 }
 
 export type PricingComparisonShadowReport = {

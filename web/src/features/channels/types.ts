@@ -314,6 +314,23 @@ export interface ChannelOfficialPricingView {
   fetched_at: number
   needs_review?: boolean
   review_reasons?: string[]
+  billing_mode?: string
+  billing_expr?: string
+  expression_hash?: string
+  expression_status?: string
+  expression_error?: string
+  price_kind?: string
+  verification_status?: string
+  freshness_state?: string
+  source_url?: string
+  official_reference?: {
+    origin?: string
+    source_id?: string
+    source_url?: string
+    content_hash?: string
+    fetched_at?: number
+    absolute_amounts?: boolean
+  }
 }
 
 export interface ChannelUpstreamQuoteTier {

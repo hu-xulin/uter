@@ -67,6 +67,8 @@ func TestRedisIPRateLimiterThresholdTTLAndNamespace(t *testing.T) {
 	limitedResponse := performRateLimitRequest(router, "/limited", remoteAddr)
 	assert.Equal(t, http.StatusTooManyRequests, limitedResponse.Code)
 	assert.Equal(t, "37", limitedResponse.Header().Get("Retry-After"))
+	// 结构化 429：web 控制台据此显示本地化文案，而不是 axios 默认英文。
+	assert.JSONEq(t, `{"success":false,"message":"Too many requests","message_key":"Too many requests","code":"RATE_LIMITED","retry_after":37}`, limitedResponse.Body.String())
 
 	key := redisIPRateLimitKey("TEST", "192.0.2.10")
 	count, err := redisServer.Get(key)

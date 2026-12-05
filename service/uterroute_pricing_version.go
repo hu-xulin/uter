@@ -267,7 +267,11 @@ func pricingVersionRowContract(view model.ChannelOfficialPricing, internalRaw st
 	// price can masquerade as upstream purchase evidence when ChannelPrice is
 	// missing. Review-only rows may defer these gates but remain non-billable.
 	return pricingVersionRowEvidence{
-		official:     hasOfficialTier || hasRatioBasis || hasExecutableExpr || hasChannelQuote,
+		// A review-only row is a parsed, explicitly non-billable contract,
+		// not an invented price. It must satisfy the structural gate so the
+		// version can persist the review marker; the sale-price gate stays
+		// closed because no executable price is derived for that row.
+		official:     hasOfficialTier || hasRatioBasis || hasExecutableExpr || hasChannelQuote || view.NeedsReview,
 		upstream:     hasChannelQuote || hasRatioBasis || hasExecutableExpr || view.NeedsReview,
 		channel:      hasChannelQuote || hasExecutableExpr || view.NeedsReview,
 		saleContract: saleContractOK,

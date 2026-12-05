@@ -72,9 +72,18 @@ export function backendComparisonDimensionKey(
       return 'output'
     case 'cache':
       return 'cache_read'
+    case 'create_cache':
+      return 'cache_write'
+    // `image` 是每百万 token 的图像输入维度；`per_image` 才是按张计费，
+    // 二者不能共用同一后端维度（审计 P0-4）。
     case 'image':
+      return 'image'
     case 'per_image':
       return 'per_image'
+    case 'audio_input':
+      return 'audio_input'
+    case 'audio_output':
+      return 'audio_output'
     case 'per_second':
       return 'per_second'
     default:
@@ -164,6 +173,24 @@ export function pricingComparisonKey(
     model.pricing_version ?? '',
     scope,
   ].join('\u0000')
+}
+
+/**
+ * 前端防御性校验：后端比较结果必须状态自洽才允许展示数值角标。
+ *
+ * 唯一契约是 verification_status=VERIFIED 且 freshness_status=CURRENT_VERIFIED
+ * 与 badge.visible=true 同时成立。任何矛盾响应（visible=true 但状态未验证 /
+ * 已过期 / 字段缺失）一律静默，绝不因为 badge.visible 单独为真就展示倍率。
+ * 这与后端 resolvedComparisonState 的 fail-closed 判定同源。
+ */
+export function backendBadgeViewFromResult(
+  result: PricingComparisonResult | undefined
+): { ratio: number; text: string; title: string } | null {
+  if (!result) return null
+  const verification = result.verification_status?.trim().toUpperCase()
+  const freshness = result.freshness_status?.trim().toUpperCase()
+  if (verification !== 'VERIFIED' || freshness !== 'CURRENT_VERIFIED') return null
+  return backendBadgeView(result.badge)
 }
 
 /** 只有后端明确返回可展示 badge 时才产出角标数据。 */

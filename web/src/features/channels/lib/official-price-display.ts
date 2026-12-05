@@ -86,3 +86,110 @@ export function isPerUnitTier(tier: PerUnitTier | undefined | null): boolean {
     tier.unit === 'per_image'
   )
 }
+
+/**
+ * 官方价不可用的原因，供运营区分「没有价格」和「系统没拿到价格」。
+ * 纯展示分类：不参与 price_supported、needs_review 或任何计费判定。
+ */
+export type OfficialUnavailableReason =
+  | 'officially-verified'
+  | 'reference-stale'
+  | 'reference-missing'
+  | 'expression-only'
+  | 'awaiting-verification'
+  | 'no-data'
+
+/**
+ * 判断官方价缺失的具体原因。顺序即优先级：先确认是否已有可展示的官方价，
+ * 再按新鲜度、来源、表达式证据、验证状态逐级降级；任何判断只看展示字段，
+ * 绝不从渠道价或表达式系数回填官方价。
+ */
+export function resolveOfficialUnavailableReason(
+  official: ChannelOfficialPricingView | undefined | null
+): OfficialUnavailableReason {
+  if (!official) return 'no-data'
+  if (resolveOfficialDisplayTier(official)) return 'officially-verified'
+  if (official.freshness_state === 'STALE') return 'reference-stale'
+  if (official.official_reference) return 'awaiting-verification'
+  if (official.billing_expr && official.expression_status === 'EXECUTABLE') {
+    return 'expression-only'
+  }
+  return 'reference-missing'
+}
+
+/**
+ * 不可用原因的 i18n 键。创建与编辑两处共用，保证同一状态在不同页面
+ * 显示一致；调用方只需把返回的键交给 t()。纯展示，不改变价格身份。
+ */
+export function officialUnavailableI18nKey(
+  official: ChannelOfficialPricingView | undefined | null
+): string {
+  switch (resolveOfficialUnavailableReason(official)) {
+    case 'reference-stale':
+      return 'Official reference is stale'
+    case 'expression-only':
+      return 'Upstream expression only, no verified official source'
+    case 'awaiting-verification':
+      return 'Official source awaiting verification'
+    // 没有表达式也没有明确来源状态时，沿用既有「不可用」文案，
+    // 避免改变未接入新契约的历史行的展示语义。
+    case 'reference-missing':
+    case 'no-data':
+    default:
+      return 'Not available'
+  }
+}
+
+/** 一条从计费表达式中解析出的计费维度，仅用于展示，不含价格身份。 */
+export interface ExpressionDimensionDisplay {
+  label: string
+  coefficient: number
+}
+
+export interface BillingExpressionDisplay {
+  status: 'executable' | 'unsupported' | 'missing'
+  expression: string
+  hash: string
+  dimensions: ExpressionDimensionDisplay[]
+}
+
+const EXPRESSION_DIMENSION_LABELS: Array<[RegExp, string]> = [
+  [/\bcr\b/, 'cache read'],
+  [/\bcc1h\b/, 'cache write 1h'],
+  [/\bcc\b/, 'cache write'],
+  [/\bc\b/, 'completion'],
+  [/\bp\b/, 'input'],
+]
+
+/**
+ * 独立解析上游计费表达式用于展示。
+ *
+ * 边界（不可放宽）：本函数只读 billing_expr / expression_status，从不写回
+ * official.tiers、渠道价、内部售价、采购成本或任何扣费路径。表达式系数是
+ * 上游计费规则，不是厂商官方标价，即使 factor=1 也不得晋升为官方价。
+ */
+export function resolveBillingExpressionDisplay(
+  official: ChannelOfficialPricingView | undefined | null
+): BillingExpressionDisplay {
+  // T11：后端 JSON 字段可能因历史数据或类型漂移出现非字符串值，
+  // 展示层必须安全降级而不能抛错。
+  const expression =
+    typeof official?.billing_expr === 'string' ? official.billing_expr.trim() : ''
+  const hash =
+    typeof official?.expression_hash === 'string'
+      ? official.expression_hash.trim()
+      : ''
+  const status = official?.expression_status
+  if (!expression) return { status: 'missing', expression: '', hash, dimensions: [] }
+  if (status !== 'EXECUTABLE') {
+    return { status: 'unsupported', expression, hash, dimensions: [] }
+  }
+  const dimensions: ExpressionDimensionDisplay[] = []
+  for (const [pattern, label] of EXPRESSION_DIMENSION_LABELS) {
+    const match = expression.match(new RegExp(`${pattern.source}\\s*\\*\\s*(\\d+(?:\\.\\d+)?)`, 'i'))
+    if (match) {
+      dimensions.push({ label, coefficient: Number(match[1]) })
+    }
+  }
+  return { status: 'executable', expression, hash, dimensions }
+}

@@ -31,12 +31,15 @@ import {
 } from '../lib/model-mapping-validation'
 import {
   isPerUnitTier,
+  officialUnavailableI18nKey,
+  resolveBillingExpressionDisplay,
   resolveDisplayPerUnitUSD,
   resolveOfficialDisplayTier,
 } from '../lib/official-price-display'
 import type {
   ChannelModelPricingRecord,
   ChannelOfficialPricingTier,
+  ChannelOfficialPricingView,
   ChannelUpstreamQuoteView,
 } from '../types'
 
@@ -156,9 +159,28 @@ function discountLabel(
   return `${input} / ${output}`
 }
 
+/** 表达式维度的展示文案：只列系数，不把系数当价格身份。 */
+function expressionLabel(
+  official: ChannelOfficialPricingView | undefined,
+  t: (key: string) => string
+): string {
+  const parsed = resolveBillingExpressionDisplay(official)
+  // 无表达式时留空而非破折号：破折号是折扣列的语义（无法计算），
+  // 两列同时出现会误导运营，也会破坏既有的折扣列断言。
+  if (parsed.status === 'missing') return ''
+  if (parsed.status === 'unsupported') return t('Expression is not executable')
+  if (parsed.dimensions.length === 0) return t('Executable expression')
+  return parsed.dimensions
+    .map((dimension) => `${dimension.label} ×${dimension.coefficient}`)
+    .join(', ')
+}
+
 /**
  * Shared table body for both the saved-channel price preview and the
  * pre-creation catalogue preview. One formatter keeps the two views identical.
+ *
+ * 官方价 / 渠道价 / 计费表达式三列彼此独立：表达式只展示上游计费规则，
+ * 绝不参与官方价或渠道价的判定，也不参与任何内部售价或扣费计算。
  */
 export function PricePreviewTable({
   items,
@@ -170,36 +192,42 @@ export function PricePreviewTable({
     <div className='max-h-80 overflow-y-auto rounded-md border text-sm'>
       {/* 表头固定在滚动容器顶部：只滚动下面的价格行，滚动时行不会从半透明
           背景下透出来，所以这里用不透明的 bg-muted。 */}
-      <div className='bg-muted sticky top-0 z-10 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b px-3 py-2 font-medium'>
+      <div className='bg-muted sticky top-0 z-10 grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.4fr)] gap-2 border-b px-3 py-2 font-medium'>
         <span>{t('Model')}</span>
         <span>{t('Official price')}</span>
         <span>{t('Channel price')}</span>
         <span>{t('Channel discount')}</span>
+        <span>{t('Billing expression')}</span>
       </div>
-      {items.map((item) => (
-        <div
-          key={item.model_name}
-          className='grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b px-3 py-2 last:border-b-0'
-        >
-          <span className='font-mono break-words'>{item.model_name}</span>
-          <span className='tabular-nums'>
-            {officialLabel(resolveOfficialDisplayTier(item.official), t)}
-          </span>
-          <span className='tabular-nums'>
-            {canDisplayChannelPrice(item)
-              ? quoteLabel(item.upstream_quote, t)
-              : t('Not available')}
-          </span>
-          <span className='tabular-nums'>
-            {canDisplayChannelPrice(item)
-              ? discountLabel(
-                  resolveOfficialDisplayTier(item.official),
-                  item.upstream_quote
-                )
-              : '—'}
-          </span>
-        </div>
-      ))}
+      {items.map((item) => {
+        const officialTier = resolveOfficialDisplayTier(item.official)
+        return (
+          <div
+            key={item.model_name}
+            className='grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.4fr)] gap-2 border-b px-3 py-2 last:border-b-0'
+          >
+            <span className='font-mono break-words'>{item.model_name}</span>
+            <span className='tabular-nums'>
+              {officialTier
+                ? officialLabel(officialTier, t)
+                : t(officialUnavailableI18nKey(item.official))}
+            </span>
+            <span className='tabular-nums'>
+              {canDisplayChannelPrice(item)
+                ? quoteLabel(item.upstream_quote, t)
+                : t('Not available')}
+            </span>
+            <span className='tabular-nums'>
+              {canDisplayChannelPrice(item)
+                ? discountLabel(officialTier, item.upstream_quote)
+                : '—'}
+            </span>
+            <span className='text-muted-foreground break-words'>
+              {expressionLabel(item.official, t)}
+            </span>
+          </div>
+        )
+      })}
     </div>
   )
 }

@@ -76,6 +76,7 @@ function renderCard(
     loading: false,
     failed: !comparison,
     group: FILTER_ALL,
+    errors: {},
   }
   return render(
     <QueryClientProvider client={queryClient}>

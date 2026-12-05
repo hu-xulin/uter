@@ -21,7 +21,7 @@ import { memo } from 'react'
 import { DiscountBadge } from '@/components/ui/discount-badge'
 
 import { usePricingComparisonResult } from '../hooks/use-pricing-comparison-hooks'
-import { backendBadgeView } from '../lib/backend-comparison'
+import { backendBadgeViewFromResult } from '../lib/backend-comparison'
 import type { PricingComparisonResult, PricingModel } from '../types'
 
 export type DiscountTagProps = {
@@ -49,7 +49,7 @@ export type DiscountTagProps = {
  */
 export const DiscountTag = memo(function DiscountTag(props: DiscountTagProps) {
   const fetched = usePricingComparisonResult(props.model, props.selectedGroup)
-  const badge = backendBadgeView((props.comparison ?? fetched)?.badge)
+  const badge = backendBadgeViewFromResult(props.comparison ?? fetched)
   if (!badge) return null
 
   return (

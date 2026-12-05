@@ -56,6 +56,73 @@ type ComparisonBadge struct {
 // UNVERIFIED（证据不足），也不是 VERIFIED（可发布），不得参与角标比较。
 const ComparisonStatusNotApplicable = "NOT_APPLICABLE"
 
+// ComparisonEvidence 是角标生成前必须通过的唯一证据门禁输入。
+//
+// 审计 P0-1：角标此前走 comparisonBadgeRatio 独立路径，绕过了
+// VerificationStatus/FreshnessState，而逐维 Ratio 却检查了
+// ChannelOfficialVerified。同源价格因此可能出现「逐维不可比、模型名旁却
+// 显示看似已确认的折扣角标」。门禁只在这里执行一次，所有 badge 路径共用。
+type ComparisonEvidence struct {
+	// OfficialBasisVerified 表示本次比较所用的官方分母来自有效证据：
+	// 全局已验证官方价，或全局缺失时由当前有效渠道第一手官方快照建基。
+	// 它由控制器基于单一显示契约判定，比较引擎不自行猜来源。
+	OfficialBasisVerified bool
+	// OfficialTiers 是全局已验证的官方档位。渠道行可能只带售价表达式、不带
+	// 官方档位；此时仍须允许同条件官方档位参与分档比较（审计 P0-2）。
+	OfficialTiers []model.PricingOfficialTier
+	// HideReason 在门禁拒绝时作为 badge.basis 返回，供前端诊断隐藏原因。
+	HideReason string
+}
+
+// resolvedComparisonState 是角标可见性与结果状态元数据的唯一权威来源。
+// 它把验证状态 / 新鲜度 / 证据门控收敛为一次判定，杜绝 badge.visible 与
+// verification_status / freshness_status 各自独立生成后出现互相矛盾。
+//
+// 规则（fail-closed）：
+//   - 缺失 / 未知状态字段按未验证处理，绝不补成 VERIFIED/CURRENT_VERIFIED；
+//   - 只有 VERIFIED + CURRENT_VERIFIED 且官方基准有效、无隐藏原因时可发布；
+//   - 归一化后的状态同时驱动角标门禁与结果元数据，二者不可能分叉。
+func resolvedComparisonState(
+	view *model.Pricing,
+	evidence ComparisonEvidence,
+) (verification string, freshness string, publishable bool) {
+	verification = string(model.PriceVerificationUnverifiedValue)
+	freshness = string(model.PriceFreshnessStale)
+	if view == nil {
+		return verification, freshness, false
+	}
+	if status := strings.TrimSpace(view.ChannelOfficialVerificationStatus); status != "" {
+		verification = string(model.ParsePriceVerificationStatus(status))
+	}
+	if state := strings.TrimSpace(view.ChannelOfficialFreshnessState); state != "" {
+		freshness = string(model.ParsePriceFreshnessState(state))
+	}
+	// HideReason 只用于 basis 诊断文本，不参与可见性判定：它不是第二个
+	// 权威状态源。可见性完全由「官方基准有效 + 已验证 + 当前有效」决定，
+	// 缺失状态字段按 UNVERIFIED/STALE 处理，天然 fail-closed。
+	publishable = evidence.OfficialBasisVerified &&
+		verification == string(model.PriceVerificationVerified) &&
+		freshness == string(model.PriceFreshnessCurrentVerified)
+	return verification, freshness, publishable
+}
+
+// canGenerateComparisonBadge 是角标生成的唯一门禁，判定完全委托给
+// resolvedComparisonState，与结果状态元数据同源。
+func canGenerateComparisonBadge(
+	view *model.Pricing,
+	evidence ComparisonEvidence,
+) bool {
+	_, _, publishable := resolvedComparisonState(view, evidence)
+	return publishable
+}
+
+func comparisonBadgeHideReason(evidence ComparisonEvidence) string {
+	if reason := strings.TrimSpace(evidence.HideReason); reason != "" {
+		return reason
+	}
+	return "OFFICIAL_NOT_VERIFIED"
+}
+
 // PricingTierSemantics 显式声明档位业务语义（方案 §3.6 / §7.2）。
 // 数组顺序只用于兼容历史数据，不能再充当基准档或生效档的隐含依据。
 type PricingTierSemantics struct {
@@ -221,6 +288,32 @@ func (PricingComparisonEngine) CompareFromPricingView(
 	dimension string,
 	at time.Time,
 ) PricingComparisonResult {
+	// 直接调用方（含既有测试）没有控制器证据上下文：只有出现可比较的官方
+	// 数值时才视为有效基准。生产链路必须走 CompareFromPricingViewWithEvidence。
+	evidence := ComparisonEvidence{
+		OfficialBasisVerified: len(official) > 0 ||
+			(view != nil && len(view.ChannelOfficialTiers) > 0),
+		OfficialTiers: nil,
+		HideReason:    "NOT_COMPARABLE",
+	}
+	if view != nil {
+		evidence.OfficialTiers = view.ChannelOfficialTiers
+	}
+	return (PricingComparisonEngine{}).CompareFromPricingViewWithEvidence(
+		view, official, displayRatio, dimension, at, evidence,
+	)
+}
+
+// CompareFromPricingViewWithEvidence 是生产链路入口。控制器基于单一显示
+// 契约给出证据判定与全局已验证档位；角标生成前统一过门禁。
+func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
+	view *model.Pricing,
+	official map[string]float64,
+	displayRatio float64,
+	dimension string,
+	at time.Time,
+	evidence ComparisonEvidence,
+) PricingComparisonResult {
 	result := PricingComparisonResult{
 		Model:              view.ModelName,
 		Dimensions:         make(map[string]ComparisonDimension),
@@ -246,6 +339,14 @@ func (PricingComparisonEngine) CompareFromPricingView(
 	}
 
 	officialSource := strings.TrimSpace(view.ChannelOfficialSource)
+	// 唯一权威状态：角标门禁、逐维比值与结果状态元数据全部来自这一次判定，
+	// 三者不可能出现「角标可见但状态未验证/已过期」的分叉。
+	resolvedVerification, resolvedFreshness, publishable := resolvedComparisonState(view, evidence)
+	result.VerificationStatus = resolvedVerification
+	result.FreshnessStatus = resolvedFreshness
+	// 逐维比较必须在同一证据门禁下产出：未验证/过期/待复核的官方价不得
+	// 给任何维度（含 cache/audio/image）发 VERIFIED ratio。
+	dimensionsVerified := publishable
 	put := func(key, officialUSD, utterUSD string) {
 		if result.Dimension != "" && result.Dimension != key {
 			return
@@ -261,12 +362,12 @@ func (PricingComparisonEngine) CompareFromPricingView(
 			result.Dimensions[key] = cd
 			return
 		}
-		if officialUSD != "" && utterUSD != "" {
+		if officialUSD != "" && utterUSD != "" && dimensionsVerified {
 			ratio := model.FormatRatio(utterUSD, officialUSD)
-			if ratio != "" && view.ChannelOfficialVerified {
+			if ratio != "" {
 				cd.Status = string(model.PriceVerificationVerified)
 				cd.Ratio = ratio
-			} else if ratio == "" {
+			} else {
 				cd.Status = string(model.PriceVerificationNeedsReview)
 			}
 		}
@@ -281,7 +382,12 @@ func (PricingComparisonEngine) CompareFromPricingView(
 
 	officialInputUSD := positiveOr(official["model_ratio"], view.ChannelOfficialModelRatio) * 2
 	utterInputUSD := view.ModelRatio * 2
-	if dynamic := dynamicInputUSD(view, at); dynamic > 0 {
+	// 输入维度的展示价必须与卡片首档同口径：先用最小 token 向量求值，
+	// 防止 Len=1_000_000 误命中长上下文档。仅在无法独立归因时才回退到
+	// 原动态求值，后者仍只接受纯 token 表达式。
+	if dynamic := displayFirstTierTokenInputUSD(view, at); dynamic > 0 {
+		utterInputUSD = dynamic
+	} else if dynamic := dynamicInputUSD(view, at); dynamic > 0 {
 		utterInputUSD = dynamic
 	}
 	put("input", decimalString(officialInputUSD), decimalString(utterInputUSD))
@@ -293,6 +399,35 @@ func (PricingComparisonEngine) CompareFromPricingView(
 			decimalString(officialInputUSD*positiveOr(official["cache_ratio"], view.ChannelOfficialCacheRatio)),
 			decimalString(utterInputUSD**view.CacheRatio))
 	}
+	// 审计 P0-4：cache_write / image / image_output / audio_input / audio_output
+	// 在官方价与显示契约里都有独立倍率，必须逐维独立比较；缺维度的官方价
+	// 不参与，绝不拿 input 折扣代替其他维度。
+	if view.CreateCacheRatio != nil {
+		put("cache_write",
+			decimalString(officialInputUSD*positiveOr(official["create_cache_ratio"], view.ChannelOfficialCreateCacheRatio)),
+			decimalString(utterInputUSD**view.CreateCacheRatio))
+	}
+	if view.ImageRatio != nil {
+		put("image",
+			decimalString(officialInputUSD*positiveOr(official["image_ratio"], derefFloat(view.ChannelOfficialImageRatio))),
+			decimalString(utterInputUSD**view.ImageRatio))
+	}
+	if officialImageOutput := positiveOr(official["image_output_ratio"], derefFloat(view.ChannelOfficialImageOutputRatio)); officialImageOutput > 0 {
+		// 官方图像输出倍率相对于 input 基准。显示契约当前没有独立的渠道
+		// 图像输出倍率字段，绝不拿图像输入倍率冒充输出价；缺少售价侧时
+		// 只记录官方价并保持 UNVERIFIED，前端不会显示该维度的折扣。
+		put("image_output", decimalString(officialInputUSD*officialImageOutput), "")
+	}
+	if view.AudioRatio != nil {
+		put("audio_input",
+			decimalString(officialInputUSD*positiveOr(official["audio_ratio"], derefFloat(view.ChannelOfficialAudioRatio))),
+			decimalString(utterInputUSD**view.AudioRatio))
+	}
+	if view.AudioCompletionRatio != nil {
+		put("audio_output",
+			decimalString(officialInputUSD*positiveOr(official["audio_completion_ratio"], derefFloat(view.ChannelOfficialAudioCompletionRatio))),
+			decimalString(utterInputUSD**view.AudioCompletionRatio))
+	}
 	if perSecond := positiveOr(official["official_price_per_second"], view.ChannelOfficialPerSecondUSD); perSecond > 0 {
 		put("per_second", decimalString(perSecond), decimalString(salePerSecondUSD(view)))
 	}
@@ -303,8 +438,16 @@ func (PricingComparisonEngine) CompareFromPricingView(
 		put("request", decimalString(requestPrice), decimalString(view.ModelPrice))
 	}
 
-	ratio, basis, comparable := comparisonBadgeRatio(view, official, displayRatio, at)
-	if comparable {
+	// 唯一门禁：未通过证据校验时绝不生成角标，且给出可诊断的 basis。
+	if !canGenerateComparisonBadge(view, evidence) {
+		result.Badge = ComparisonBadge{
+			Visible: false,
+			Basis:   comparisonBadgeHideReason(evidence),
+		}
+		result.Basis.TierSemantics.ConditionScope = "official_evidence_gate_failed"
+	} else if ratio, basis, comparable := comparisonBadgeRatio(
+		view, official, displayRatio, at, evidence.OfficialTiers,
+	); comparable {
 		result.Badge = ComparisonBadge{
 			Visible: true,
 			Ratio:   model.FormatRatio(decimal.NewFromFloat(ratio).StringFixed(8), "1"),
@@ -330,15 +473,9 @@ func (PricingComparisonEngine) CompareFromPricingView(
 			result.Dimensions[result.Dimension] = ComparisonDimension{Status: ComparisonStatusNotApplicable}
 		}
 	}
-	// 状态元数据来自同一条官方价证据链，禁止在比较引擎里硬编码
-	// VERIFIED/CURRENT_VERIFIED：过期证据必须如实回报真实状态。
-	// 字段为空时保持默认 UNVERIFIED/STALE，绝不把缺失状态补成已验证。
-	if status := strings.TrimSpace(view.ChannelOfficialVerificationStatus); status != "" {
-		result.VerificationStatus = status
-	}
-	if state := strings.TrimSpace(view.ChannelOfficialFreshnessState); state != "" {
-		result.FreshnessStatus = state
-	}
+	// 状态元数据已在函数入口由 resolvedComparisonState 一次性写入，
+	// 与角标门禁、逐维比值同源。此处不再二次赋值，避免任何后门把
+	// 未验证/过期状态覆盖为 VERIFIED/CURRENT_VERIFIED。
 	return result
 }
 
@@ -359,6 +496,13 @@ func comparisonBasisUnit(basis string) string {
 	}
 }
 
+func derefFloat(value *float64) float64 {
+	if value == nil || math.IsNaN(*value) || math.IsInf(*value, 0) || *value <= 0 {
+		return 0
+	}
+	return *value
+}
+
 func positiveOr(primary, fallback float64) float64 {
 	if primary > 0 && !math.IsNaN(primary) && !math.IsInf(primary, 0) {
 		return primary
@@ -374,6 +518,7 @@ func comparisonBadgeRatio(
 	official map[string]float64,
 	displayRatio float64,
 	at time.Time,
+	globalTiers []model.PricingOfficialTier,
 ) (float64, string, bool) {
 	if displayRatio <= 0 || math.IsNaN(displayRatio) || math.IsInf(displayRatio, 0) {
 		displayRatio = 1
@@ -392,7 +537,7 @@ func comparisonBadgeRatio(
 		return 0, "NOT_COMPARABLE", false
 	}
 
-	if ratio, basis, ok := taskFirstTierRatio(view); ok {
+	if ratio, basis, ok := taskFirstTierRatio(view, globalTiers); ok {
 		return ratio * displayRatio, basis, true
 	}
 
@@ -408,6 +553,13 @@ func comparisonBadgeRatio(
 		return view.ModelPrice * displayRatio / official["model_price"], "REQUEST", true
 	}
 
+	// 多档 token 表达式的角标必须与卡片展示同一档位：用最小 token 向量
+	// (P=1, Len=1) 求值，长度条件命中短档，时间条件仍按 at 命中当前档。
+	// 结构化首档路径已在上方处理；这里兜底覆盖 p+c+cr 等无法由 ParseFirstTier
+	// 独立归因、但输入单价仍可唯一确定的真实表达式。
+	if display := displayFirstTierTokenInputUSD(view, at); display > 0 && official["model_ratio"] > 0 {
+		return display * displayRatio / (official["model_ratio"] * 2), "TOKEN_TIER", true
+	}
 	if dynamic := dynamicInputUSD(view, at); dynamic > 0 && official["model_ratio"] > 0 {
 		return dynamic * displayRatio / (official["model_ratio"] * 2), "TOKEN_TIER", true
 	}
@@ -476,9 +628,10 @@ var comparisonPricedVars = []string{
 // taskFirstTierSalePrice 用统一表达式引擎求首档单位售价，替代此前比较引擎
 // 自建的正则解析路径（方案 §7.3 第一阶段：统一解析结果结构）。
 //
-// 做法：用最小计量单位（1 token / 1 秒 / 1 张）跑一次表达式，命中第一档，
-// 再按计费单位换算成 USD-per-1M-token 或单价。最小输入同时保证不会因为
-// 输入过大误命中长上下文档。
+// 做法：用最小计量单位（1 token / 1 秒 / 1 张）跑一次表达式，命中第一档。
+// token 表达式以 P=1 求值时，输出系数本身已经是 USD-per-1M-token（结算链路
+// 会再除以 1e6），不得继续乘 1e6；按秒/按张表达式的输出本身就是真实单价。
+// 最小输入同时保证不会因为输入过大误命中长上下文档。
 func taskFirstTierSalePrice(expression string) (sale float64, tier string, ok bool) {
 	expression = strings.TrimSpace(expression)
 	if expression == "" {
@@ -539,10 +692,8 @@ func taskFirstTierSalePrice(expression string) (sale float64, tier string, ok bo
 	if err != nil || cost <= 0 || math.IsNaN(cost) || math.IsInf(cost, 0) {
 		return 0, "", false
 	}
-	if trace.BillingUnit == billingexpr.BillingUnitToken {
-		// 1 token 的价格 × 1e6 = USD-per-1M-token，与 ratio×2 同口径。
-		cost *= 1_000_000
-	}
+	// P=1 时 token 表达式输出的就是 USD-per-1M-token，与 ratio×2 同口径；
+	// 再乘 1e6 会与 dynamicInputUSD 修复前一样把角标放大 100 万倍。
 	return cost, trace.MatchedTier, true
 }
 
@@ -552,7 +703,10 @@ func taskFirstTierSalePrice(expression string) (sale float64, tier string, ok bo
 //
 // 第一档的结构化提取统一由 billingexpr.ParseFirstTier 完成；比较引擎不再
 // 持有表达式正则，避免第三套解析路径（方案 §7.3）。
-func taskFirstTierRatio(view *model.Pricing) (float64, string, bool) {
+func taskFirstTierRatio(
+	view *model.Pricing,
+	globalTiers []model.PricingOfficialTier,
+) (float64, string, bool) {
 	if view == nil || strings.TrimSpace(view.BillingExpr) == "" {
 		return 0, "", false
 	}
@@ -575,7 +729,13 @@ func taskFirstTierRatio(view *model.Pricing) (float64, string, bool) {
 	}
 	label := first.Label
 
+	// 全局已验证官方档位优先；渠道行未携带档位时仍可比较（审计 P0-2）。
+	// 两者都存在时只用渠道行自己的快照，避免把另一来源的档位价格混入同一
+	//  badge；控制器已保证注入的全局档位与同一官方基准一致。
 	tiers := view.ChannelOfficialTiers
+	if len(tiers) == 0 {
+		tiers = globalTiers
+	}
 	if len(tiers) == 0 {
 		return 0, "", false
 	}
@@ -657,10 +817,66 @@ func matchComparisonOfficialTier(keys []string, tiers []model.PricingOfficialTie
 	return tiers[bestIndex], true
 }
 
-func dynamicInputUSD(view *model.Pricing, at time.Time) float64 {
-	expression := strings.TrimSpace(view.BillingExpr)
-	if expression == "" || strings.Contains(expression, "u(") || strings.Contains(expression, "duration") {
+// comparisonNonTokenInputVars 会让 token 输入的单位价格无法独立归因：
+// u()/param()/header() 依赖请求上下文，duration/image_count 是任务计费变量，
+// fixed() 把表达式切到按请求单位。这些表达式不得用 token 向量推导角标。
+var comparisonNonTokenInputVars = []string{
+	"u", "duration", "image_count", "param", "header", "fixed",
+}
+
+// displayFirstTierTokenInputUSD 是「卡片展示首档 token 输入价」的唯一解析入口。
+//
+// 角标此前用 P=1_000_000, Len=1_000_000 求值，虽然单位已除回 USD/1M，
+// 但巨大 Len 会命中长上下文档；卡片按首档/短档显示价格，角标却拿长档比价。
+// 这里改为最小 token 向量：P=1, Len=1，其余 token 变量保持 0。
+// 时间档仍由 at 注入，因此 time 条件命中当前档，length 条件命中首档。
+// token 表达式的系数本身就是 USD/1M，P=1 的求值结果无需再乘/除 1e6。
+func displayFirstTierTokenInputUSD(view *model.Pricing, at time.Time) float64 {
+	if view == nil {
 		return 0
+	}
+	expression := strings.TrimSpace(view.BillingExpr)
+	if expression == "" {
+		return 0
+	}
+	usedVars := billingexpr.UsedVars(expression)
+	if usedVars == nil || !usedVars["p"] {
+		return 0
+	}
+	for _, name := range comparisonNonTokenInputVars {
+		if usedVars[name] {
+			return 0
+		}
+	}
+	cost, trace, err := billingexpr.RunExprWithRequestAt(
+		expression,
+		billingexpr.TokenParams{P: 1, Len: 1},
+		billingexpr.RequestInput{},
+		at,
+	)
+	if err != nil || trace.BillingUnit != billingexpr.BillingUnitToken || cost <= 0 ||
+		math.IsNaN(cost) || math.IsInf(cost, 0) {
+		return 0
+	}
+	return cost
+}
+
+func dynamicInputUSD(view *model.Pricing, at time.Time) float64 {
+	if view == nil {
+		return 0
+	}
+	expression := strings.TrimSpace(view.BillingExpr)
+	if expression == "" {
+		return 0
+	}
+	usedVars := billingexpr.UsedVars(expression)
+	if usedVars == nil {
+		return 0
+	}
+	for _, name := range comparisonNonTokenInputVars {
+		if usedVars[name] {
+			return 0
+		}
 	}
 	// 时间函数现在读取调用方给定的时刻（RunExprWithRequestAt），因此任意 at
 	// 都能精确求值，不再需要"仅当 at 接近当前时间才复用"的 fail-closed 分支。
@@ -670,10 +886,15 @@ func dynamicInputUSD(view *model.Pricing, at time.Time) float64 {
 		billingexpr.RequestInput{},
 		at,
 	)
-	if err != nil || trace.BillingUnit != billingexpr.BillingUnitToken || cost <= 0 {
+	if err != nil || trace.BillingUnit != billingexpr.BillingUnitToken || cost <= 0 ||
+		math.IsNaN(cost) || math.IsInf(cost, 0) {
 		return 0
 	}
-	return cost
+	// token 表达式的系数是 USD/1M token，表达式在 P=1_000_000 时的输出是
+	// 「系数 × 100 万」，结算链路随后还会除以 1e6。角标展示必须以 USD/1M
+	// 为唯一口径，这里必须除回 1e6；否则 gemini-4-carbon 的 p*2.8 会被
+	// 当成 $2_800_000/1M，算出 ×700000 的假溢价。
+	return cost / 1_000_000
 }
 
 func hasOnlyNonBillableChannelPrices(view *model.Pricing) bool {

@@ -403,3 +403,43 @@ func TestApplyComparisonChannelPriceSwitchesStateMetadata(t *testing.T) {
 	assert.Equal(t, "https://vendor-b.example/pricing", view.ChannelOfficialSourceURL)
 	assert.Equal(t, 1.5, view.ModelRatio, "销售价仍按渠道 B 切换")
 }
+
+// TestComparisonNeverBorrowsTiersFromAnotherChannel 锁定渠道隔离：
+// 同名模型在不同渠道有不同（甚至没有）官方档位时，比较只使用当前
+// channel_id 对应行携带的档位，绝不借用其他渠道的档位混在一起比较。
+func TestComparisonNeverBorrowsTiersFromAnotherChannel(t *testing.T) {
+	verified := model.PricingChannelPrice{
+		ChannelID:                  1380,
+		OfficialVerified:           true,
+		OfficialVerificationStatus: string(model.PriceVerificationVerified),
+		OfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+		OfficialModelRatio:         1,
+		OfficialTiers: []model.PricingOfficialTier{
+			{Label: "720P", USD: 0.14},
+		},
+	}
+
+	// 当前行就是 1380：保留自己的档位。
+	view := model.Pricing{ModelName: "tiered"}
+	applyComparisonChannelPrice(&view, verified, "tiered")
+	require.Len(t, view.ChannelOfficialTiers, 1)
+	assert.Equal(t, "720P", view.ChannelOfficialTiers[0].Label)
+
+	// 当前行是 1381（无档位）：即便 1380 有已验证档位也不得继承。
+	other := verified
+	other.ChannelID = 1381
+	other.OfficialTiers = nil
+	view = model.Pricing{ModelName: "tiered"}
+	applyComparisonChannelPrice(&view, other, "tiered")
+	assert.Empty(t, view.ChannelOfficialTiers)
+
+	// 当前行是未验证的 1381：即使携带档位也不得进入比较视图。
+	unverified := verified
+	unverified.ChannelID = 1381
+	unverified.OfficialVerified = false
+	unverified.OfficialVerificationStatus = string(model.PriceVerificationUnverifiedValue)
+	view = model.Pricing{ModelName: "tiered"}
+	applyComparisonChannelPrice(&view, unverified, "tiered")
+	assert.Empty(t, view.ChannelOfficialTiers)
+	assert.Empty(t, view.ChannelOfficialModelRatio)
+}

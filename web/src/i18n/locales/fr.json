@@ -9170,5 +9170,11 @@
     "Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.": "Les prix officiels et ceux du canal sont récupérés en direct depuis le catalogue amont. Rien n’est écrit avant la création du canal.",
     "Pricing is saved with the channel": "La tarification est enregistrée avec le canal.",
     "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "Configurez la règle maintenant. Lorsque vous cliquez sur « Créer », elle est écrite avec le canal et appliquée aux prix synchronisés à la création. Aucune ligne de canal n’est créée avant cela."
-  }
+  },
+  "Official reference is stale": "Référence officielle obsolète",
+  "Upstream expression only, no verified official source": "Expression amont seule, aucune source officielle vérifiée",
+  "Official source awaiting verification": "Source officielle en attente de vérification",
+  "No official reference from any source": "Aucune référence officielle disponible",
+  "Expression is not executable": "Expression non exécutable",
+  "Executable expression": "Expression exécutable"
 }

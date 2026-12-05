@@ -157,7 +157,12 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 
 	status, body, requestID, err := throughUterChat(ctx, cfg, upstreamProbePromptMath)
 	if err != nil || status < 200 || status >= 300 {
-		recon.Notes = fmt.Sprintf("Uter leg failed: status=%d err=%v", status, err)
+		// A transport failure (timeout/DNS) means this client never saw a
+		// settlement voucher. It is NOT evidence that no charge happened: the
+		// gateway may have completed the deduction asynchronously after the
+		// client deadline. Keep the report honest so operators do not read a
+		// static-only verdict as "not charged".
+		recon.Notes = fmt.Sprintf("Uter leg failed: status=%d err=%v; no settlement observed by this client (an asynchronous gateway charge may still exist)", status, err)
 		return recon
 	}
 	recon.Mode = "full_chain"

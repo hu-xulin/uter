@@ -50,6 +50,7 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/pricing", middleware.HeaderNavModuleAuth("pricing"), controller.GetPricing)
 		apiRouter.GET("/pricing/descriptions", middleware.HeaderNavModuleAuth("pricing"), controller.GetPricingDescriptions)
 		apiRouter.GET("/pricing/comparison", middleware.HeaderNavModuleAuth("pricing"), controller.GetPricingComparison)
+		apiRouter.POST("/pricing/comparison/batch", middleware.HeaderNavModuleAuth("pricing"), controller.GetPricingComparisonBatch)
 		apiRouter.POST("/pricing/comparison/shadow", middleware.HeaderNavModuleAuth("pricing"), controller.ReportPricingComparisonShadow)
 		perfMetricsRoute := apiRouter.Group("/perf-metrics")
 		perfMetricsRoute.Use(middleware.HeaderNavModulePublicOrUserAuth("pricing"))

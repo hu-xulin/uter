@@ -30,6 +30,7 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/service"
 	"github.com/uter-ai/uter/service/authz"
 )
@@ -809,7 +810,54 @@ func BatchChannelModelPricing(c *gin.Context) {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
+	if !req.DryRun {
+		activated, activationErr := maybeActivatePendingUterAPIAfterBatchPricing(c, channelID)
+		result.Activated = activated
+		if activationErr != nil {
+			result.ActivationError = activationErr.Error()
+		}
+	}
 	common.ApiSuccess(c, result)
+}
+
+// maybeActivatePendingUterAPIAfterBatchPricing closes the repair loop that used
+// to leave a freshly priced Uter.api channel permanently disabled. Creation and
+// edit paths activate a channel only when all selected models are billable at
+// that moment. If upstream pricing was incomplete at creation, an operator can
+// repair the sale prices with this batch endpoint; once the billable gate and
+// the deterministic verification both pass, that same boundary must promote
+// the PENDING channel atomically. Other channel types, drafts and channels an
+// operator disabled explicitly are never touched here.
+func maybeActivatePendingUterAPIAfterBatchPricing(c *gin.Context, channelID int) (bool, error) {
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		return false, nil
+	}
+	settings := channel.GetOtherSettings()
+	if channel.Type != constant.ChannelTypeUterAPI ||
+		channel.Status != common.ChannelStatusUnknown ||
+		settings.Draft ||
+		settings.PricingMode != dto.ChannelPricingModeScopedPending {
+		return false, nil
+	}
+	if missing := unbillableChannelModels(channelID, channel.GetModels()); len(missing) > 0 {
+		return false, nil
+	}
+	verifyResult, verifyErr := service.AutoVerifyChannelPricingWithContext(c.Request.Context(), channelID)
+	if failure := service.ChannelPricingVerificationFailure(verifyResult, verifyErr); failure != nil {
+		return false, failure
+	}
+	settings.PricingMode = dto.ChannelPricingModeScopedActive
+	raw, marshalErr := common.Marshal(settings)
+	if marshalErr != nil {
+		return false, marshalErr
+	}
+	if err := model.ActivateVerifiedUterAPIChannel(channelID, string(raw)); err != nil {
+		return false, err
+	}
+	model.InitChannelCache()
+	recordManageAudit(c, "channel.batch_pricing.activate", map[string]any{"id": channelID})
+	return true, nil
 }
 
 // batchTierRulesFromRequest converts the wire shape into the service rule type.

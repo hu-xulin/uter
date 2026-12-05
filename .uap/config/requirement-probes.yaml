@@ -27,7 +27,7 @@ policy:
 
 # The 13 mandated execution batches. `specs` are the repo's OWN registered
 # specification IDs (definitions are not renamed). Every one of the 37 specs
-# appears in exactly one batch so all 598 requirements are covered (UAP-10-001
+# appears in exactly one batch so all 606 requirements are covered (UAP-10-001
 # and UAP-09-003 are governance specs with bullet-form controls, adding no
 # numbered REQ/ACC items).
 batches:

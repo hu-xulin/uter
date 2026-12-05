@@ -192,11 +192,21 @@ func RefundIPRateLimit(ctx context.Context, mark string, clientIP string) {
 // clients can back off instead of treating the rejection as a fatal error.
 // The in-memory limiter cannot report the remaining window, so callers
 // without a TTL pass the full window duration as a conservative upper bound.
+//
+// A structured body is mandatory: a bare 429 leaves the web console with no
+// message_key, so it falls back to axios' raw "Request failed with status code
+// 429" instead of the localized rate-limit text. Keep the existing status and
+// header so non-console clients see no change.
 func writeRateLimited(c *gin.Context, retryAfterSeconds int64) {
 	if retryAfterSeconds > 0 {
 		c.Header("Retry-After", strconv.FormatInt(retryAfterSeconds, 10))
 	}
-	c.Status(http.StatusTooManyRequests)
+	common.ApiErrorStatus(
+		c,
+		http.StatusTooManyRequests,
+		common.NewMessage("Too many requests"),
+		gin.H{"code": "RATE_LIMITED", "retry_after": retryAfterSeconds},
+	)
 	c.Abort()
 }
 

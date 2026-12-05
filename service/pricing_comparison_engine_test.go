@@ -234,6 +234,12 @@ func TestCompareFromPricingViewBadgeMatrix(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			// 这些用例验证比价算法本身；显式声明已验证证据以满足单一权威
+			// 状态契约，缺失状态字段的角标一律 fail-closed。
+			if tc.wantVisible {
+				tc.view.ChannelOfficialVerificationStatus = string(model.PriceVerificationVerified)
+				tc.view.ChannelOfficialFreshnessState = string(model.PriceFreshnessCurrentVerified)
+			}
 			got := engine.CompareFromPricingView(&tc.view, tc.official, tc.ratio, tc.dimension, at)
 			assert.Equal(t, tc.wantVisible, got.Badge.Visible)
 			assert.Equal(t, tc.wantBasis, got.Badge.Basis)
@@ -273,8 +279,10 @@ func TestComparisonTierSemanticsAndNotApplicable(t *testing.T) {
 	engine := PricingComparisonEngine{}
 	at := time.Date(2026, 12, 4, 10, 30, 0, 0, time.UTC)
 	view := model.Pricing{
-		ModelName:   "happyhorse-i2v",
-		BillingExpr: `u("resolution") == "720P" ? tier("720p", u("seconds") * 0.07) : tier("480p", u("seconds") * 0.05)`,
+		ModelName:                         "happyhorse-i2v",
+		BillingExpr:                       `u("resolution") == "720P" ? tier("720p", u("seconds") * 0.07) : tier("480p", u("seconds") * 0.05)`,
+		ChannelOfficialVerificationStatus: string(model.PriceVerificationVerified),
+		ChannelOfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
 		ChannelOfficialTiers: []model.PricingOfficialTier{
 			{Label: "480P", USD: 0.1},
 			{Label: "720P", USD: 0.14},
@@ -396,5 +404,422 @@ func TestCompareFromPricingViewReportsRealEvidenceStatus(t *testing.T) {
 			assert.Equal(t, tc.wantStatus, got.VerificationStatus)
 			assert.Equal(t, tc.wantFresh, got.FreshnessStatus)
 		})
+	}
+}
+
+// TestTokenExpressionBadgeUsesUSDPerMillionScale 锁定 token 表达式角标的唯一
+// 换算口径。表达式系数是 USD/1M token：以 P=1_000_000 求值时必须除以 1e6，
+// 以 P=1 求值时不得再乘 1e6。修复前 gemini-4-carbon 会算出 x700000。
+func TestTokenExpressionBadgeUsesUSDPerMillionScale(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	peakAt := time.Date(2026, 12, 5, 8, 0, 0, 0, time.UTC)
+	discountAt := time.Date(2026, 11, 5, 8, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name            string
+		view            model.Pricing
+		official        map[string]float64
+		at              time.Time
+		wantRatio       string
+		wantBasis       string
+		wantInputUSD    string
+		wantOfficialUSD string
+		wantHidden      bool
+	}{
+		{
+			name: "time_tier_peak",
+			view: model.Pricing{
+				ModelName: "gemini-4-carbon",
+				BillingExpr: `((month("UTC") == 10 && day("UTC") >= 14) || month("UTC") == 11) ` +
+					`? tier("discount", p * 1.4 + c * 7 + cr * 0.07) ` +
+					`: tier("peak", p * 2.8 + c * 14 + cr * 0.14)`,
+			},
+			official:        map[string]float64{"model_ratio": 2, "completion_ratio": 5},
+			at:              peakAt,
+			wantRatio:       "0.7000",
+			wantBasis:       "TOKEN_TIER",
+			wantInputUSD:    "2.800000",
+			wantOfficialUSD: "4.000000",
+		},
+		{
+			name: "time_tier_discount",
+			view: model.Pricing{
+				ModelName: "gemini-4-carbon",
+				BillingExpr: `((month("UTC") == 10 && day("UTC") >= 14) || month("UTC") == 11) ` +
+					`? tier("discount", p * 1.4 + c * 7 + cr * 0.07) ` +
+					`: tier("peak", p * 2.8 + c * 14 + cr * 0.14)`,
+			},
+			official:        map[string]float64{"model_ratio": 2, "completion_ratio": 5},
+			at:              discountAt,
+			wantRatio:       "0.3500",
+			wantBasis:       "TOKEN_TIER",
+			wantInputUSD:    "1.400000",
+			wantOfficialUSD: "4.000000",
+		},
+		{
+			name: "long_context_uses_display_first_tier",
+			view: model.Pricing{
+				ModelName: "gpt-5.5",
+				BillingExpr: `len <= 272000 ? tier("standard", p * 3.5 + c * 21 + cr * 0.35) ` +
+					`: tier("long_context", p * 7 + c * 31.5 + cr * 0.7)`,
+			},
+			official:        map[string]float64{"model_ratio": 2.5},
+			at:              peakAt,
+			wantRatio:       "0.7000",
+			wantBasis:       "TOKEN_TIER",
+			wantInputUSD:    "3.500000",
+			wantOfficialUSD: "5.000000",
+		},
+		{
+			name: "qwen3.6_flash_display_first_tier",
+			view: model.Pricing{
+				ModelName: "qwen3.6-flash",
+				BillingExpr: `len <= 32768 ? tier("standard", p * 3 + c * 15 + cr * 0.3) ` +
+					`: tier("long_context", p * 12.02 + c * 60.1 + cr * 1.202)`,
+			},
+			official:        map[string]float64{"model_ratio": 1},
+			at:              peakAt,
+			wantRatio:       "1.5000",
+			wantBasis:       "TOKEN_TIER",
+			wantInputUSD:    "3.000000",
+			wantOfficialUSD: "2.000000",
+		},
+		{
+			name: "gemini_3_1_pro_preview_display_first_tier",
+			view: model.Pricing{
+				ModelName: "gemini-3.1-pro-preview",
+				BillingExpr: `len <= 128000 ? tier("standard", p * 1.4 + c * 7 + cr * 0.14) ` +
+					`: tier("long_context", p * 2.8 + c * 14 + cr * 0.28)`,
+			},
+			official:        map[string]float64{"model_ratio": 1},
+			at:              peakAt,
+			wantRatio:       "0.7000",
+			wantBasis:       "TOKEN_TIER",
+			wantInputUSD:    "1.400000",
+			wantOfficialUSD: "2.000000",
+		},
+		{
+			name: "claude_haiku_5_5_display_first_tier",
+			view: model.Pricing{
+				ModelName: "claude-haiku-5-5",
+				BillingExpr: `len <= 200000 ? tier("standard", p * 1.4 + c * 7 + cr * 0.14) ` +
+					`: tier("long_context", p * 7 + c * 35 + cr * 0.7)`,
+			},
+			official:        map[string]float64{"model_ratio": 1},
+			at:              peakAt,
+			wantRatio:       "0.7000",
+			wantBasis:       "TOKEN_TIER",
+			wantInputUSD:    "1.400000",
+			wantOfficialUSD: "2.000000",
+		},
+		{
+			name: "first_tier_parser_fallback",
+			view: model.Pricing{
+				ModelName:   "token-fallback",
+				BillingExpr: `tier("base", p * (2.8))`,
+				ChannelOfficialTiers: []model.PricingOfficialTier{
+					{Label: "base", USD: 4},
+				},
+			},
+			official:        map[string]float64{"model_ratio": 2},
+			at:              peakAt,
+			wantRatio:       "0.7000",
+			wantBasis:       "FIRST_TIER:base",
+			wantInputUSD:    "2.800000",
+			wantOfficialUSD: "4.000000",
+		},
+		{
+			name: "task_expression_is_fail_closed",
+			view: model.Pricing{
+				ModelName:   "task-token-mix",
+				BillingExpr: `u("resolution") == "720P" ? tier("720p", p * 3) : tier("480p", p * 6)`,
+			},
+			official:   map[string]float64{"model_ratio": 1},
+			at:         peakAt,
+			wantBasis:  "NOT_COMPARABLE",
+			wantHidden: true,
+		},
+		{
+			name: "per_image_path_unchanged",
+			view: model.Pricing{
+				ModelName:   "gpt-image-2",
+				BillingExpr: `u("size") == "1K" ? tier("1k", u("image_count") * 0.04) : tier("2k", u("image_count") * 0.08)`,
+			},
+			official:  map[string]float64{"official_price_per_image": 0.05},
+			at:        peakAt,
+			wantRatio: "1.6000",
+			wantBasis: "PER_IMAGE",
+		},
+		{
+			name: "per_second_path_unchanged",
+			view: model.Pricing{
+				ModelName:                   "wan-video",
+				BillingExpr:                 `tier("base", duration * 0.07)`,
+				ModelRatio:                  26.25,
+				ChannelOfficialPerSecondUSD: 0.1,
+			},
+			official:  map[string]float64{"official_price_per_second": 0.1},
+			at:        peakAt,
+			wantRatio: "0.7000",
+			wantBasis: "PER_SECOND",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := engine.CompareFromPricingView(&tc.view, tc.official, 1, "", tc.at)
+			if tc.wantHidden {
+				assert.False(t, got.Badge.Visible)
+				assert.Empty(t, got.Badge.Ratio)
+				assert.Equal(t, tc.wantBasis, got.Badge.Basis)
+				return
+			}
+			require.True(t, got.Badge.Visible)
+			assert.Equal(t, tc.wantRatio, got.Badge.Ratio)
+			assert.Equal(t, tc.wantBasis, got.Badge.Basis)
+			if tc.wantInputUSD == "" && tc.wantOfficialUSD == "" {
+				return
+			}
+			input, ok := got.Dimensions["input"]
+			require.True(t, ok)
+			assert.Equal(t, tc.wantInputUSD, input.Utter)
+			assert.Equal(t, tc.wantOfficialUSD, input.Official)
+		})
+	}
+}
+
+// TestComparisonBadgeOfficialEvidenceGate 锁定审计 P0-1：角标必须和逐维
+// Ratio 走同一套官方价证据门禁。未验证/过期/待复核/历史可信价一律不显示，
+// 且 basis 给出可诊断原因；全局有效证据则允许显示。
+func TestComparisonBadgeOfficialEvidenceGate(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	newView := func(status, freshness string) model.Pricing {
+		return model.Pricing{
+			ModelName:                         "gate-model",
+			ModelRatio:                        0.6,
+			ChannelOfficialModelRatio:         1,
+			ChannelOfficialVerified:           true,
+			ChannelOfficialVerificationStatus: status,
+			ChannelOfficialFreshnessState:     freshness,
+		}
+	}
+	cases := []struct {
+		name        string
+		status      string
+		freshness   string
+		evidence    ComparisonEvidence
+		wantVisible bool
+		wantBasis   string
+	}{
+		{
+			name:        "verified_current_shows_badge",
+			status:      string(model.PriceVerificationVerified),
+			freshness:   string(model.PriceFreshnessCurrentVerified),
+			evidence:    ComparisonEvidence{OfficialBasisVerified: true},
+			wantVisible: true,
+			wantBasis:   "TOKEN_RATIO",
+		},
+		{
+			name:      "unverified_hides_badge",
+			status:    string(model.PriceVerificationUnverifiedValue),
+			freshness: string(model.PriceFreshnessStale),
+			evidence:  ComparisonEvidence{OfficialBasisVerified: true, HideReason: "OFFICIAL_UNVERIFIED"},
+			wantBasis: "OFFICIAL_UNVERIFIED",
+		},
+		{
+			name:      "needs_review_hides_badge",
+			status:    string(model.PriceVerificationNeedsReview),
+			freshness: string(model.PriceFreshnessStale),
+			evidence:  ComparisonEvidence{OfficialBasisVerified: true, HideReason: "OFFICIAL_UNVERIFIED"},
+			wantBasis: "OFFICIAL_UNVERIFIED",
+		},
+		{
+			name:      "stale_hides_badge",
+			status:    string(model.PriceVerificationVerified),
+			freshness: string(model.PriceFreshnessStale),
+			evidence:  ComparisonEvidence{OfficialBasisVerified: true, HideReason: "OFFICIAL_STALE"},
+			wantBasis: "OFFICIAL_STALE",
+		},
+		{
+			name:      "last_known_good_hides_badge",
+			status:    string(model.PriceVerificationVerified),
+			freshness: string(model.PriceFreshnessLastKnownGood),
+			evidence:  ComparisonEvidence{OfficialBasisVerified: true, HideReason: "OFFICIAL_STALE"},
+			wantBasis: "OFFICIAL_STALE",
+		},
+		{
+			name:      "missing_official_basis_hides_badge",
+			status:    string(model.PriceVerificationVerified),
+			freshness: string(model.PriceFreshnessCurrentVerified),
+			evidence:  ComparisonEvidence{HideReason: "OFFICIAL_PRICE_MISSING"},
+			wantBasis: "OFFICIAL_PRICE_MISSING",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			view := newView(tc.status, tc.freshness)
+			got := engine.CompareFromPricingViewWithEvidence(
+				&view, map[string]float64{"model_ratio": 1}, 1, "", at, tc.evidence,
+			)
+			assert.Equal(t, tc.wantVisible, got.Badge.Visible)
+			assert.Equal(t, tc.wantBasis, got.Badge.Basis)
+			if !tc.wantVisible {
+				assert.Empty(t, got.Badge.Ratio)
+			}
+		})
+	}
+}
+
+// TestComparisonBadgeUsesGlobalOfficialTiers 锁定审计 P0-2：渠道行只带
+// 销售表达式、不带官方档位时，全局已验证档位仍须参与同条件比较；
+// 档位顺序不同不得按下标对齐，条件不匹配则 fail-closed。
+func TestComparisonBadgeUsesGlobalOfficialTiers(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name      string
+		expr      string
+		tiers     []model.PricingOfficialTier
+		wantRatio string
+		wantBasis string
+	}{
+		{
+			name: "global_tier_when_channel_row_has_none",
+			expr: `u("resolution") == "720P" ? tier("720p", u("seconds") * 0.07) : tier("480p", u("seconds") * 0.05)`,
+			tiers: []model.PricingOfficialTier{
+				{Label: "480P", USD: 0.1},
+				{Label: "720P", USD: 0.14},
+			},
+			wantRatio: "0.5000",
+			wantBasis: "FIRST_TIER:720P",
+		},
+		{
+			name: "reordered_tiers_match_by_condition",
+			expr: `u("resolution") == "720P" ? tier("720p", u("seconds") * 0.07) : tier("480p", u("seconds") * 0.05)`,
+			tiers: []model.PricingOfficialTier{
+				{Label: "720P", USD: 0.14},
+				{Label: "480P", USD: 0.1},
+			},
+			wantRatio: "0.5000",
+			wantBasis: "FIRST_TIER:720P",
+		},
+		{
+			name: "unmatched_tier_is_silent",
+			expr: `u("resolution") == "4K" ? tier("4k", u("seconds") * 0.07) : tier("480p", u("seconds") * 0.05)`,
+			tiers: []model.PricingOfficialTier{
+				{Label: "720P", USD: 0.14},
+				{Label: "480P", USD: 0.1},
+			},
+			wantBasis: "NOT_COMPARABLE",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			view := model.Pricing{
+				ModelName:                         "tiered-model",
+				BillingExpr:                       tc.expr,
+				ChannelOfficialVerificationStatus: string(model.PriceVerificationVerified),
+				ChannelOfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+			}
+			got := engine.CompareFromPricingViewWithEvidence(
+				&view, map[string]float64{}, 1, "", at,
+				ComparisonEvidence{
+					OfficialBasisVerified: true,
+					OfficialTiers:         tc.tiers,
+				},
+			)
+			assert.Equal(t, tc.wantBasis == "NOT_COMPARABLE", !got.Badge.Visible)
+			assert.Equal(t, tc.wantBasis, got.Badge.Basis)
+			if tc.wantRatio != "" {
+				assert.Equal(t, tc.wantRatio, got.Badge.Ratio)
+			}
+		})
+	}
+}
+
+// TestComparisonBadgeAppliesGroupRatioOnce 锁定审计 P0-3：分组倍率只在
+// 售价/官方价上应用一次；discount_plus 已体现在售价表达式里，比较引擎
+// 不得再次加点，也不得把渠道采购价直接当售价。
+func TestComparisonBadgeAppliesGroupRatioOnce(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	view := model.Pricing{
+		ModelName:                         "discount-plus",
+		ModelRatio:                        0.7,
+		ChannelOfficialVerificationStatus: string(model.PriceVerificationVerified),
+		ChannelOfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+	}
+	// 采购价 0.6 + 官方 1 × 0.1 = 售价 0.7；分组倍率 0.8 后应为 x0.56。
+	got := engine.CompareFromPricingViewWithEvidence(
+		&view, map[string]float64{"model_ratio": 1}, 0.8, "", at,
+		ComparisonEvidence{OfficialBasisVerified: true},
+	)
+	assert.True(t, got.Badge.Visible)
+	assert.Equal(t, "0.5600", got.Badge.Ratio)
+}
+
+// TestComparisonDimensionsAreIndependent 锁定审计 P0-4：cache_write / image /
+// audio 等维度必须独立计算，缺维度不得借用 input 倍率，且全部受同一证据门禁。
+func TestComparisonDimensionsAreIndependent(t *testing.T) {
+	ptr := func(v float64) *float64 { return &v }
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	view := model.Pricing{
+		ModelName:                         "multi-dim",
+		ModelRatio:                        0.6,
+		CompletionRatio:                   2,
+		CacheRatio:                        ptr(0.1),
+		CreateCacheRatio:                  ptr(1.25),
+		ImageRatio:                        ptr(2),
+		AudioRatio:                        ptr(3),
+		AudioCompletionRatio:              ptr(4),
+		ChannelOfficialVerified:           true,
+		ChannelOfficialVerificationStatus: string(model.PriceVerificationVerified),
+		ChannelOfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+	}
+	official := map[string]float64{
+		"model_ratio":            1,
+		"completion_ratio":       2,
+		"cache_ratio":            0.1,
+		"create_cache_ratio":     1,
+		"image_ratio":            2,
+		"image_output_ratio":     3,
+		"audio_ratio":            3,
+		"audio_completion_ratio": 4,
+	}
+	got := engine.CompareFromPricingViewWithEvidence(
+		&view, official, 1, "", at, ComparisonEvidence{OfficialBasisVerified: true},
+	)
+	cases := []struct {
+		dim  string
+		want string
+	}{
+		{"input", "0.6000"},
+		{"output", "0.6000"},
+		{"cache_read", "0.6000"},
+		{"cache_write", "0.7500"},
+		{"image", "0.6000"},
+		{"audio_input", "0.6000"},
+		{"audio_output", "0.6000"},
+	}
+	for _, tc := range cases {
+		dim, ok := got.Dimensions[tc.dim]
+		require.True(t, ok, "dimension %s must be produced", tc.dim)
+		assert.Equal(t, string(model.PriceVerificationVerified), dim.Status)
+		assert.Equal(t, tc.want, dim.Ratio, "dimension %s", tc.dim)
+	}
+	// 官方图像输出有价但没有独立渠道售价：只记录官方价，绝不借用 image 输入倍率。
+	imageOutput := got.Dimensions["image_output"]
+	assert.NotEmpty(t, imageOutput.Official)
+	assert.Empty(t, imageOutput.Ratio)
+	assert.Equal(t, string(model.PriceVerificationUnverifiedValue), imageOutput.Status)
+
+	// 未验证证据下所有维度都不产出 Ratio。
+	view.ChannelOfficialVerificationStatus = string(model.PriceVerificationUnverifiedValue)
+	unverified := engine.CompareFromPricingViewWithEvidence(
+		&view, official, 1, "", at,
+		ComparisonEvidence{OfficialBasisVerified: true, HideReason: "OFFICIAL_UNVERIFIED"},
+	)
+	for _, tc := range cases {
+		assert.Empty(t, unverified.Dimensions[tc.dim].Ratio, "dimension %s", tc.dim)
 	}
 }

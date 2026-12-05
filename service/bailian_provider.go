@@ -1055,6 +1055,15 @@ func BailianSeenChannelModels(catalog *BailianCatalog, channelModels []string) [
 		if name == "" || dedupe[name] {
 			continue
 		}
+		// Task-plugin models are declared by the installed Alibaba plugin,
+		// not by the inference catalog API. BailianPricingRecords keeps an
+		// explicit review row for them; the same declared identity must count
+		// as observed here or price_identity rejects every plugin model.
+		if isBailianTaskPluginModel(name) {
+			seen = append(seen, name)
+			dedupe[name] = true
+			continue
+		}
 		// The catalog API omits many third-party models that the operator-
 		// authorized help-center price document still publishes (MiniMax,
 		// Kimi, GLM, ...). BailianPricingRecords keeps those rows, so the

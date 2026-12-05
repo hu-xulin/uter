@@ -438,3 +438,201 @@ func TestPublishChannelDraftKeepsBatchPricingConfig(t *testing.T) {
 	require.True(t, ok, "the saved batch rule must survive publishing")
 	assert.Equal(t, "0.8", savedConfig["value"])
 }
+
+func runUterAPIBatchPricingRequest(
+	t *testing.T,
+	channelID int,
+	dryRun bool,
+	expectedRuleHash string,
+	versions map[string]string,
+) *httptest.ResponseRecorder {
+	t.Helper()
+	payload := map[string]any{
+		"basis":            "channel",
+		"base_price_kind":  "UPSTREAM_QUOTE",
+		"mode":             "multiply",
+		"value":            0.2,
+		"dry_run":          dryRun,
+		"overwrite_manual": true,
+		"protection_mode":  "partial",
+	}
+	if expectedRuleHash != "" {
+		payload["expected_rule_hash"] = expectedRuleHash
+	}
+	if len(versions) > 0 {
+		payload["versions"] = versions
+	}
+	body, err := json.Marshal(payload)
+	require.NoError(t, err)
+	id := strconv.Itoa(channelID)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Params = gin.Params{{Key: "id", Value: id}}
+	ctx.Request = httptest.NewRequest(
+		http.MethodPost, "/api/channel/"+id+"/model_pricing/batch", bytes.NewReader(body))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	ctx.Set("id", 1)
+	ctx.Set("role", int(common.RoleRootUser))
+	BatchChannelModelPricing(ctx)
+	return recorder
+}
+
+// A channel created with an unbillable price stays PENDING by design. Once the
+// operator repairs its sale prices with the batch rule, the same boundary must
+// re-check the billable gate and activate it; otherwise the channel remains a
+// permanently disabled ghost even though every price row is now valid.
+func TestBatchPricingActivatesRepairedPendingUterAPIChannel(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	setupUterAPIRecipeDB(t)
+	newUterAPISlotServer(t)
+
+	created := runUterAPICreate(t, `{"slots":[{"name":"batch-activate","group":"Claude-max","keys":["claude-key"]}],"group":"default","models":"claude-a"}`)
+	require.Contains(t, created.Body.String(), `"created":1`)
+
+	all, err := model.GetAllChannels(0, 100, true, true)
+	require.NoError(t, err)
+	var channel *model.Channel
+	for _, candidate := range all {
+		if candidate.Name == "batch-activate" {
+			channel = candidate
+			break
+		}
+	}
+	require.NotNil(t, channel)
+
+	settings := parseSettingsMap(channel.OtherSettings)
+	settings["pricing_mode"] = "CHANNEL_SCOPED_PENDING"
+	require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Updates(map[string]any{
+		"status":   0,
+		"settings": marshalSettingsMap(settings),
+	}).Error)
+	require.NoError(t, model.DB.Model(&model.ChannelModelPricing{}).
+		Where("channel_id = ? AND model_name = ?", channel.Id, "claude-a").
+		Update("internal_pricing", "").Error)
+
+	preview := runUterAPIBatchPricingRequest(t, channel.Id, true, "", nil)
+	require.Equal(t, http.StatusOK, preview.Code, preview.Body.String())
+	var previewPayload struct {
+		Success bool `json:"success"`
+		Data    struct {
+			RuleHash string            `json:"rule_hash"`
+			Versions map[string]string `json:"versions"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(preview.Body.Bytes(), &previewPayload))
+	require.True(t, previewPayload.Success, preview.Body.String())
+	require.NotEmpty(t, previewPayload.Data.RuleHash)
+
+	applied := runUterAPIBatchPricingRequest(t, channel.Id, false, previewPayload.Data.RuleHash, previewPayload.Data.Versions)
+	require.Equal(t, http.StatusOK, applied.Code, applied.Body.String())
+	var appliedPayload struct {
+		Success bool `json:"success"`
+		Data    struct {
+			Activated       bool   `json:"activated"`
+			ActivationError string `json:"activation_error"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(applied.Body.Bytes(), &appliedPayload))
+	require.True(t, appliedPayload.Success, applied.Body.String())
+	require.True(t, appliedPayload.Data.Activated,
+		"a repaired pending channel must be activated by the batch pricing boundary: %s", applied.Body.String())
+	require.Empty(t, appliedPayload.Data.ActivationError)
+
+	after, err := model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	require.Equal(t, common.ChannelStatusEnabled, after.Status)
+	assert.Equal(t, "CHANNEL_SCOPED_ACTIVE", after.GetOtherSettings().PricingMode)
+
+	row, err := model.GetChannelModelPricingFor(model.ChannelPricingIdentity{ChannelId: channel.Id, ModelName: "claude-a"})
+	require.NoError(t, err)
+	assert.NotEmpty(t, row.InternalPricing, "batch pricing must leave a billable sale price behind")
+
+	var abilities []model.Ability
+	require.NoError(t, model.DB.Where("channel_id = ?", channel.Id).Find(&abilities).Error)
+	require.NotEmpty(t, abilities)
+	for _, ability := range abilities {
+		assert.True(t, ability.Enabled, "activation must enable the abilities rebuilt from the served models")
+	}
+}
+
+// The batch endpoint is not a general "enable any channel" switch. It only
+// promotes a Uter.api create-wizard carrier that is still PENDING, and it never
+// overrides a draft, an already active channel, an operator-disabled channel
+// or a different provider's pricing mode.
+func TestBatchPricingActivationGuardSkipsNonRepairTargets(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	setupUterRouteFlowTestDB(t)
+
+	baseURL := "https://uter.api.example/v1"
+	tests := []struct {
+		name        string
+		channelType int
+		status      int
+		settings    map[string]any
+		wantStatus  int
+		wantMode    string
+	}{
+		{
+			name:        "draft carrier",
+			channelType: constant.ChannelTypeUterAPI,
+			status:      0,
+			settings:    map[string]any{"draft": true, "pricing_mode": "CHANNEL_SCOPED_PENDING"},
+			wantStatus:  0,
+			wantMode:    "CHANNEL_SCOPED_PENDING",
+		},
+		{
+			name:        "already active",
+			channelType: constant.ChannelTypeUterAPI,
+			status:      common.ChannelStatusEnabled,
+			settings:    map[string]any{"pricing_mode": "CHANNEL_SCOPED_ACTIVE"},
+			wantStatus:  common.ChannelStatusEnabled,
+			wantMode:    "CHANNEL_SCOPED_ACTIVE",
+		},
+		{
+			name:        "operator disabled",
+			channelType: constant.ChannelTypeUterAPI,
+			status:      3,
+			settings:    map[string]any{"pricing_mode": "CHANNEL_SCOPED_PENDING"},
+			wantStatus:  3,
+			wantMode:    "CHANNEL_SCOPED_PENDING",
+		},
+		{
+			name:        "other provider",
+			channelType: 1,
+			status:      0,
+			settings:    map[string]any{"pricing_mode": "CHANNEL_SCOPED_PENDING"},
+			wantStatus:  0,
+			wantMode:    "CHANNEL_SCOPED_PENDING",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			channel := model.Channel{
+				Type:          tt.channelType,
+				Name:          "activation-guard-" + tt.name,
+				BaseURL:       &baseURL,
+				Key:           "placeholder-key",
+				Models:        "model-a",
+				Group:         "default",
+				Status:        tt.status,
+				OtherSettings: marshalSettingsMap(tt.settings),
+			}
+			require.NoError(t, model.DB.Create(&channel).Error)
+			require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).
+				Update("status", tt.status).Error)
+
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/1/model_pricing/batch", nil)
+			activated, err := maybeActivatePendingUterAPIAfterBatchPricing(ctx, channel.Id)
+			require.NoError(t, err)
+			require.False(t, activated)
+
+			var stored model.Channel
+			require.NoError(t, model.DB.First(&stored, channel.Id).Error)
+			assert.Equal(t, tt.wantStatus, stored.Status)
+			assert.Equal(t, tt.wantMode, stored.GetOtherSettings().PricingMode)
+		})
+	}
+}

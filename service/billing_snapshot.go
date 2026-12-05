@@ -21,6 +21,7 @@ package service
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -97,6 +98,12 @@ func recordBillingPriceSnapshot(info *relaycommon.RelayInfo, taskID string, othe
 			contract = string(encoded)
 		}
 	}
+	// 倍率合同的缓存写入维度必须完整冻结：结算已经用 PriceData 里算好的
+	// 5m/1h/12h 倍率计费，但渠道合同 JSON（ChannelInternalPricing）只带通用
+	// cache_creation_ratio。若不补全，独立对账器遇到 cache_creation_5m_tokens
+	// 会因缺倍率 fail-closed，无法复现结算口径。只补缺口、不覆盖已有值，也不动
+	// 表达式合同与绝对价合同。
+	contract = completeFrozenCacheWriteRatios(contract, info)
 	contractHash := ""
 	priceSource := ""
 	if contract != "" {
@@ -480,6 +487,60 @@ func taskIDForLog(info *relaycommon.RelayInfo) string {
 		return info.TaskRelayInfo.PublicTaskID
 	}
 	return info.TaskRelayInfo.OriginTaskID
+}
+
+// completeFrozenCacheWriteRatios backfills cache-write multiplier dimensions
+// that the gateway used at settlement but that the channel contract JSON did
+// not carry. ChannelInternalPricing serializes only the generic
+// cache_creation_ratio; the 5m/1h/12h variants are derived at request time into
+// PriceData and consumed by text quota. Without freezing them, the independent
+// reconciliation contract cannot replay settlement when usage has split cache
+// writes and fails closed. Only missing keys are filled: an operator-provided
+// value, an expression contract, and already-persisted snapshots are untouched.
+func completeFrozenCacheWriteRatios(contract string, info *relaycommon.RelayInfo) string {
+	if strings.TrimSpace(contract) == "" || info == nil {
+		return contract
+	}
+	fields := map[string]json.RawMessage{}
+	if err := json.Unmarshal([]byte(contract), &fields); err != nil {
+		return contract
+	}
+	// Expression and fixed-price contracts do not use ratio dimensions.
+	if _, ok := fields["billing_expr"]; ok {
+		return contract
+	}
+	price := info.PriceData
+	backfill := []struct {
+		key   string
+		value float64
+	}{
+		{"cache_creation_ratio_5m", price.CacheCreation5mRatio},
+		{"cache_creation_ratio_1h", price.CacheCreation1hRatio},
+		{"cache_creation_ratio_12h", price.CacheCreation12hRatio},
+	}
+	changed := false
+	for _, item := range backfill {
+		if _, exists := fields[item.key]; exists {
+			continue
+		}
+		if item.value <= 0 {
+			continue
+		}
+		encoded, err := json.Marshal(item.value)
+		if err != nil {
+			continue
+		}
+		fields[item.key] = encoded
+		changed = true
+	}
+	if !changed {
+		return contract
+	}
+	encoded, err := json.Marshal(fields)
+	if err != nil {
+		return contract
+	}
+	return string(encoded)
 }
 
 // ratioBillingMode names a task voucher that bills by global model ratios.

@@ -1,33 +1,17 @@
 {
-  "status": "FAIL",
-  "exit_code": 1,
-  "summary": "validate: 2/37 validators FAILED",
+  "status": "PASS",
+  "exit_code": 0,
+  "summary": "validate: 37/37 validators passed with real checks",
   "data": {
     "mode": "all",
     "total": 37,
-    "pass": 34,
-    "fail": 2,
-    "blocked": 1,
-    "failures": [
-      {
-        "validator_id": "development.dependency_integrity",
-        "status": "FAIL",
-        "summary": "development.dependency_integrity 实检: lockfile=PASS(go.sum=true; go.mod 声明 module=true; web/package.json 可解析=true); vulnerabilities=PASS(本地配置明文密钥命中=0; policy secret_export=deny=true; fail_closed=true; 未运行外部 CVE 库扫描(离线), 不声称无 CVE); unused_dependencies=FAIL(Knip 已执行=true; 零发现/干净退出=false (exit=1, timeout=false, spawn_error=none); 报告尾部={\"issues\":[{\"file\":\"src/features/channels/api.ts\",\"binaries\":[],\"catalog\":[],\"catalogReferences\":[],\"dependencies\":[],\"devDependencies\":[],\"duplicates\":[],\"enumMembers\":[],\"exports\":[{\"name\":\"fetchChannelModelSubstitutions\",\"line\":490,\"col\":23,\"pos\":13610},{\"name\":\"setChannelUpstreamBillingGroup\",\"line\":576,\"col\":23,\"pos\":16007}],\"files\":[],\"namespaceMembers\":[],\"optionalPeerDependencies\":[],\"subpaths\":[],\"types\":[],\"unlisted\":[],\"unresolved\":[]},{\"file\":\"src/features/pricing/lib/comparison-shadow.ts\",\"binaries\":[],\"catalog\":[],\"catalogReferences\":[],\"dependencies\":[],\"devDependencies\":[],\"duplicates\":[],\"enumMembers\":[],\"exports\":[{\"name\":\"SHADOW_PHASE_TWO_MIN_COMPARABLE_SAMPLES\",\"line\":24,\"col\":14,\"pos\":932},{\"name\":\"SHADOW_PHASE_TWO_MAX_MISMATCH_RATE\",\"line\":25,\"col\":14,\"pos\":991}],\"files\":[],\"namespaceMembers\":[],\"optionalPeerDependencies\":[],\"subpaths\":[],\"types\":[],\"unlisted\":[],\"unresolved\":[]}]}; BASELINE.new_dependencies_installed=0(零新增); 无退役 AES/UAES 治理引用=true; go.mod 含 require=true; web scripts 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实执行 web/package.json 的 Knip + 读取 Go/前端锁文件与 UAP baseline + 配置明文密钥正则扫描; 未自动删除任何依赖"
-      },
-      {
-        "validator_id": "quality.qe_validation_integrity",
-        "status": "FAIL",
-        "summary": "quality.qe_validation_integrity 独立复算: agent_independence=PASS(QE Agent 角色定义=5, 未注册=0, 总 Agent=16); workflow_completeness=PASS(QE Workflow 期望=uap-qe-workflow-a,uap-qe-workflow-b,uap-qe-workflow-c,uap-qe-workflow-d, 未注册=0); gate_metrics=PASS(门禁项=12, PASS=10, claim_allowed=false); evidence_binding=PASS(git_head=b27f91c66bea95ed81e49b42c6e95c61985aaace, execution_id=UAP-EXEC-20261204185748-f4c8ba80); no_status_forgery=PASS(六态未被转换为 PASS=true); scenario_execution_real=PASS(场景=608, PASS=575, 无证据却标 PASS=0); same_batch_coherence=FAIL(基准 execution=UAP-EXEC-20261205024040-72939579(当前执行), 绑定不一致的报告=QE-TRACEABILITY.json,QE-BLIND-SPOTS.json,QE-GATES.json,QE-DEEP-TEST.json,QE-MUTATION.json,QE-COVERAGE.json,QE-SCENARIO-EXECUTION.json); evidence_batch=FAIL(批次报告 status=COHERENT, batch_execution_id=UAP-EXEC-20261204185748-f4c8ba80, 锁匹配=无锁, execution漂移=无, 源码漂移=有(警告,不影响同批绑定)) | 独立读取配置/报告/批次卡复算；证据必须全部绑定当前 execution，旧证据一律 FAIL"
-      },
-      {
-        "validator_id": "cross_platform.web_integrity",
-        "status": "BLOCKED",
-        "summary": "cross_platform.web_integrity 实检: web_build_config=PASS(node 子进程统计 web/src .ts/.tsx=1864 个; scripts.build=true scripts.build:check=true; 仅结构核验，不代表构建执行成功); web_tests_config=PASS(scripts.test=true scripts.typecheck=true; web/src 测试文件=492 个; 仅结构核验，不代表测试执行成功); build_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: BUILD-RESULTS.execution_id=UAP-EXEC-20261204185748-f4c8ba80 current=UAP-EXEC-20261205024040-72939579; 不得判 PASS); test_execution=BLOCKED(NOT_EXECUTED / BATCH_MISMATCH: TEST-RUNS 无绑定当前批次 UAP-EXEC-20261205024040-72939579 @ d10c0e87b3f5cd311f9be220e0e59779af6f0c63 的记录; 不得判 PASS); route_integrity=PASS(routeTree 生成文件=1; @tanstack/react-router 依赖=true; web/src 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 配置检查仅核对源码/脚本结构；build_execution 与 test_execution 必须读取绑定当前 execution_id/HEAD/指纹的真实执行证据，缺失即 BLOCKED"
-      }
-    ]
+    "pass": 37,
+    "fail": 0,
+    "blocked": 0,
+    "failures": []
   },
   "command": "validate --all",
-  "duration_ms": 178523,
-  "generated_at": "2026-12-05T02:43:10.952Z",
-  "evidence_ref": "UAP-EV-20261205024310-4a398d3c"
+  "duration_ms": 162164,
+  "generated_at": "2026-12-05T15:28:37.542Z",
+  "evidence_ref": "UAP-EV-20261205152837-edc4d405"
 }

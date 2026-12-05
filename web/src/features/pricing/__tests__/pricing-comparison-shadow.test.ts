@@ -45,6 +45,21 @@ const backend = (
   freshness_status: 'CURRENT_VERIFIED',
 })
 
+const batchResponse = (ratio: string) => ({
+  data: {
+    success: true,
+    data: {
+      results: [
+        {
+          model_name: 'example-model',
+          channel_id: 42,
+          result: backend(ratio),
+        },
+      ],
+    },
+  },
+})
+
 function model(overrides: Partial<PricingModel> = {}): PricingModel {
   return {
     id: 1,
@@ -102,7 +117,11 @@ describe('pricing comparison shadow', () => {
   })
 
   it('persists every verdict so phase-two eligibility has a full denominator', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: { data: backend('0.9') } })
+    vi.mocked(api.post).mockImplementation(async (url) =>
+      url === '/api/pricing/comparison/batch'
+        ? batchResponse('0.9')
+        : { data: { success: true } }
+    )
 
     const { unmount } = renderHook(() =>
       usePricingComparisonShadow(
@@ -114,7 +133,10 @@ describe('pricing comparison shadow', () => {
     )
 
     await waitFor(() => {
-      expect(vi.mocked(api.post)).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(api.post)).toHaveBeenCalledWith(
+        '/api/pricing/comparison/shadow',
+        expect.objectContaining({ verdict: expect.any(String) })
+      )
     })
     expect(vi.mocked(api.post)).toHaveBeenCalledWith(
       '/api/pricing/comparison/shadow',
@@ -129,30 +151,11 @@ describe('pricing comparison shadow', () => {
   })
 
   it('reports mismatches with both ratios for audit', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: { data: backend('0.8') } })
-
-    const { unmount } = renderHook(() =>
-      usePricingComparisonShadow(
-        [model()],
-        { 'example-model': { model_ratio: 1 } },
-        'all',
-        true
-      )
+    vi.mocked(api.post).mockImplementation(async (url) =>
+      url === '/api/pricing/comparison/batch'
+        ? batchResponse('0.8')
+        : { data: { success: true } }
     )
-
-    await waitFor(() => {
-      expect(vi.mocked(api.post)).toHaveBeenCalledTimes(1)
-    })
-    const report = vi.mocked(api.post).mock.calls[0][1] as Record<string, unknown>
-    expect(report.verdict).toBe('mismatch')
-    expect(report.local_ratio).toBe('0.9')
-    expect(report.backend_ratio).toBe('0.8')
-    expect(report.reason).toBe('BADGE_RATIO_DIFFERS')
-    unmount()
-  })
-
-  it('consumes the backend comparison result without changing local rendering', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: { data: backend('0.9') } })
 
     const { unmount } = renderHook(() =>
       usePricingComparisonShadow(
@@ -164,7 +167,44 @@ describe('pricing comparison shadow', () => {
     )
 
     await waitFor(() => {
-      expect(vi.mocked(api.get)).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(api.post)).toHaveBeenCalledWith(
+        '/api/pricing/comparison/shadow',
+        expect.objectContaining({ verdict: expect.any(String) })
+      )
+    })
+    const report = vi.mocked(api.post).mock.calls.find(
+      ([url]) => url === '/api/pricing/comparison/shadow'
+    )![1] as Record<string, unknown>
+    expect(report.verdict).toBe('mismatch')
+    expect(report.local_ratio).toBe('0.9')
+    expect(report.backend_ratio).toBe('0.8')
+    expect(report.reason).toBe('BADGE_RATIO_DIFFERS')
+    unmount()
+  })
+
+  it('consumes the backend comparison result without changing local rendering', async () => {
+    vi.mocked(api.post).mockImplementation(async (url) =>
+      url === '/api/pricing/comparison/batch'
+        ? batchResponse('0.9')
+        : { data: { success: true } }
+    )
+
+    const { unmount } = renderHook(() =>
+      usePricingComparisonShadow(
+        [model({ channel_ids: [42] })],
+        { 'example-model': { model_ratio: 1 } },
+        'all',
+        true
+      )
+    )
+
+    await waitFor(() => {
+      expect(vi.mocked(api.post)).toHaveBeenCalledWith(
+        '/api/pricing/comparison/batch',
+        expect.objectContaining({
+          models: [{ model_name: 'example-model', channel_id: 42 }],
+        })
+      )
     })
     expect(comparisonChannelID(model({ channel_ids: [42] }))).toBe(42)
     unmount()

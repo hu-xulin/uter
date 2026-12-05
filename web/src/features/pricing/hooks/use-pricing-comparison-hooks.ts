@@ -25,7 +25,7 @@ import {
   useState,
 } from 'react'
 
-import { getPricingComparison } from '../api'
+import { getPricingComparisonBatch } from '../api'
 import { FILTER_ALL } from '../constants'
 import { pricingComparisonKey } from '../lib/backend-comparison'
 import type {
@@ -40,6 +40,12 @@ export type PricingComparisonState = {
   failed: boolean
   group: string
   channelId?: number
+  /**
+   * 逐卡片诊断：值为隐藏原因代码（COMPARISON_API_FAILED / RATE_LIMITED /
+   * CHANNEL_NOT_MATCHED 等），绝不伪造角标结果。后端 badge.basis 仍由
+   * result 原样透传，二者分层，前端不自行推导价格。
+   */
+  errors: Record<string, string>
 }
 
 export const EMPTY_STATE: PricingComparisonState = {
@@ -47,6 +53,60 @@ export const EMPTY_STATE: PricingComparisonState = {
   loading: false,
   failed: true,
   group: FILTER_ALL,
+  errors: {},
+}
+
+const MAX_COMPARISON_ATTEMPTS = 3
+/** 整批失败后允许的自愈轮次；有限次数，避免服务端持续 429 时无限重试。 */
+const MAX_COMPARISON_RECOVERY_ROUNDS = 2
+const BASE_RETRY_DELAY_MS = 120
+const MAX_RETRY_DELAY_MS = 5000
+
+type ComparisonFailure = {
+  response?: {
+    status?: number
+    headers?: Record<string, string>
+    data?: { retry_after?: number; data?: { retry_after?: number } }
+  }
+}
+
+function comparisonErrorReason(error: unknown): string {
+  const status = (error as ComparisonFailure)?.response?.status
+  if (status === 429) return 'COMPARISON_API_RATE_LIMITED'
+  return 'COMPARISON_API_FAILED'
+}
+
+function isRetryableComparisonError(error: unknown): boolean {
+  const status = (error as ComparisonFailure)?.response?.status
+  // 4xx（除 429）是请求身份/契约错误，重试没有意义；429/5xx/网络错误
+  // 才做有限退避重试。
+  return status === undefined || status === 429 || status >= 500
+}
+
+/**
+ * 服务端 429 的 Retry-After 优先于本地退避：后端在 writeRateLimited 同时
+ * 下发 HTTP 头与 JSON retry_after 字段（顶层）。两者都读，缺一则用退避。
+ * 单位统一为毫秒并设上限，避免服务端给出超大值让界面永久 loading。
+ */
+function comparisonRetryDelayMs(error: unknown, attempt: number): number {
+  const response = (error as ComparisonFailure)?.response
+  const header = response?.headers?.['retry-after']
+  const field =
+    response?.data?.retry_after ?? response?.data?.data?.retry_after
+  const retryAfterSeconds = Number(header ?? field)
+  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+    return Math.min(retryAfterSeconds * 1000, MAX_RETRY_DELAY_MS)
+  }
+  // 指数退避 + 抖动，避免多个标签页/用户在同一时刻一起重试形成第二次洪峰。
+  const exponential = BASE_RETRY_DELAY_MS * 2 ** (attempt - 1)
+  const jitter = Math.random() * exponential * 0.3
+  return Math.min(exponential + jitter, MAX_RETRY_DELAY_MS)
+}
+
+function waitForComparisonRetry(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
 }
 
 export const PricingComparisonContext =
@@ -81,7 +141,13 @@ export function usePricingComparisonResults(
     group,
     channelId,
   })
-  const lastSignature = useRef<string | null>(null)
+  // attemptKey = 签名 + 自愈轮次。失败后同一签名必须还能重新发起，否则
+  // 一次 429 就会让当前模型集合永久缺失角标（审计报告 P1 明确项）。
+  const [retryNonce, setRetryNonce] = useState(0)
+  const lastAttemptKey = useRef<string | null>(null)
+  const retryCountRef = useRef(0)
+  const lastSignatureForRetry = useRef<string | null>(null)
+  const recoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // 模型数组每次筛选/排序都是新引用；请求只由稳定签名驱动，但执行时读取
   // 当前快照，避免 setState 触发的新数组把未完成的请求误判为过期。
   const modelsRef = useRef(models)
@@ -101,51 +167,128 @@ export function usePricingComparisonResults(
   useEffect(() => {
     const targets = modelsRef.current
     if (targets.length === 0) {
-      lastSignature.current = ''
+      lastAttemptKey.current = ''
+      retryCountRef.current = 0
       setState({ ...EMPTY_STATE, group, channelId })
       return
     }
-    if (lastSignature.current === signature) return
-    lastSignature.current = signature
+
+    // 签名变化（筛选/渠道/价格版本/模型集合）重置自愈计数；同一签名的
+    // retryNonce 变化只推进自愈轮次，不重置。
+    if (lastSignatureForRetry.current !== signature) {
+      lastSignatureForRetry.current = signature
+      retryCountRef.current = 0
+    }
+    const attemptKey = `${signature}\u0002${retryNonce}`
+    if (lastAttemptKey.current === attemptKey) return
+    lastAttemptKey.current = attemptKey
 
     let disposed = false
     const at = new Date()
-    setState({ results: {}, loading: true, failed: false, group, channelId })
+    const keys = targets.map((model) => pricingComparisonKey(model, group, channelId))
+    setState({
+      results: {},
+      loading: true,
+      failed: false,
+      group,
+      channelId,
+      errors: {},
+    })
 
-    void Promise.all(
-      targets.map(async (model) => {
-        const key = pricingComparisonKey(model, group, channelId)
+    // 一次请求取回整批结果，取代逐模型 N+1：定价页模型数越多，旧实现的
+    // 并发请求越容易打满按 IP 的全局 API 限流并触发 429。
+    // 不制造本地角标，请求失败只写入逐卡片诊断。
+    void (async () => {
+      for (let attempt = 1; attempt <= MAX_COMPARISON_ATTEMPTS; attempt += 1) {
         try {
-          const result = await getPricingComparison({
-            model: model.model_name,
-            channelId,
+          const batch = await getPricingComparisonBatch({
+            targets: targets.map((model) => ({
+              modelName: model.model_name,
+              channelId,
+            })),
             group,
             at,
           })
-          return [key, result] as const
-        } catch {
-          return [key, undefined] as const
+          if (disposed) return
+          // 后端按请求顺序回显 model_name/channel_id；同一模型可能被多个价格
+          // 行重复引用，按索引消费避免同名模型错配到另一条结果。
+          const results: PricingComparisonResults = {}
+          const errors: Record<string, string> = {}
+          targets.forEach((model, index) => {
+            const key = keys[index]
+            const item = batch[index]
+            if (!item) {
+              errors[key] = 'COMPARISON_RESULT_MISSING'
+              return
+            }
+            if (
+              item.model_name !== model.model_name ||
+              item.channel_id !== (channelId ?? 0)
+            ) {
+              errors[key] = 'CHANNEL_NOT_MATCHED'
+              return
+            }
+            results[key] = item.result
+          })
+          setState({
+            results,
+            loading: false,
+            failed: Object.keys(results).length === 0,
+            group,
+            channelId,
+            errors,
+          })
+          return
+        } catch (error) {
+          if (disposed) return
+          if (
+            attempt < MAX_COMPARISON_ATTEMPTS &&
+            isRetryableComparisonError(error)
+          ) {
+            await waitForComparisonRetry(comparisonRetryDelayMs(error, attempt))
+            if (disposed) return
+            continue
+          }
+
+          const reason = comparisonErrorReason(error)
+          const errors: Record<string, string> = {}
+          for (const key of keys) errors[key] = reason
+          setState({
+            results: {},
+            loading: false,
+            failed: true,
+            group,
+            channelId,
+            errors,
+          })
+
+          // 可恢复错误（429/5xx/网络）在整批失败后再做有限次自愈：429 优先
+          // 按 Retry-After 延迟。4xx 不可恢复错误不排定时器，避免无限重试。
+          if (
+            isRetryableComparisonError(error) &&
+            retryCountRef.current < MAX_COMPARISON_RECOVERY_ROUNDS
+          ) {
+            retryCountRef.current += 1
+            const delay = comparisonRetryDelayMs(error, MAX_COMPARISON_ATTEMPTS)
+            recoveryTimerRef.current = setTimeout(() => {
+              recoveryTimerRef.current = null
+              if (disposed) return
+              setRetryNonce((nonce) => nonce + 1)
+            }, delay)
+          }
+          return
         }
-      })
-    ).then((entries) => {
-      if (disposed) return
-      const results: PricingComparisonResults = {}
-      for (const [key, result] of entries) {
-        if (result) results[key] = result
       }
-      setState({
-        results,
-        loading: false,
-        failed: Object.keys(results).length === 0,
-        group,
-        channelId,
-      })
-    })
+    })()
 
     return () => {
       disposed = true
+      if (recoveryTimerRef.current !== null) {
+        clearTimeout(recoveryTimerRef.current)
+        recoveryTimerRef.current = null
+      }
     }
-  }, [group, channelId, signature])
+  }, [group, channelId, signature, retryNonce])
 
   return state
 }

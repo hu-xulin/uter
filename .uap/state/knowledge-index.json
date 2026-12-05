@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-04T18:58:56.768Z",
-  "generated_for_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+  "generated_at": "2026-12-05T14:57:16.551Z",
+  "generated_for_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
   "executor_ids": [
     "evolution.knowledge",
     "evolution.continuous"
@@ -134,9 +134,9 @@
         ".uap/state/tasks.json",
         ".uap/runtime/policy-engine/index.mjs"
       ],
-      "updated_at": "2026-11-12T10:55:32.950Z",
-      "hash": "9abb4dd3ffc41ef2e07bd2a203bc40ef7f9ee1c7ae8b7c3bc82c57d9a2377d75",
-      "size": 9289,
+      "updated_at": "2026-12-04T20:38:42.088Z",
+      "hash": "bd2abff223309cb120ea2dd571ae0d23a9b7a9ab46e75e3167b930cb98d6d18e",
+      "size": 10132,
       "title": "UAP-03-002 — Agent 执行规范",
       "section_hints": [
         "规范目标",
@@ -494,9 +494,9 @@
         "web/src/styles/theme-presets.css",
         "web/src/design-system/source/"
       ],
-      "updated_at": "2026-11-30T08:14:14.678Z",
-      "hash": "accb9f23812d7b8ce07282373a3914abcb2354b3faba84f1cdc857a50e70899e",
-      "size": 14574,
+      "updated_at": "2026-12-04T20:39:07.031Z",
+      "hash": "6ac89e7323b102a7bc3ce3ead0fa32930f5de95d51be7df55d91551620dba21c",
+      "size": 15240,
       "title": "UAP-07-001 — Web 工程规范",
       "section_hints": [
         "规范目标",
@@ -851,12 +851,12 @@
         ".uap/tools/spec-baseline.md",
         "scripts/coverage-gate.sh",
         ".uap/config/",
-        ".uap/runtime/agent-runtime/index.mjs",
-        ".uap/engines/knowledge/index.mjs"
+        ".uap/config/permission-policy.yaml",
+        ".uap/reports/PAID-PROBE-AND-BROWSER-TOOLING-GOVERNANCE-20261205.md"
       ],
-      "updated_at": "2026-11-30T08:10:46.190Z",
-      "hash": "035ec7326561c0d1f8827712968485399c4f6ae29dc47d2b5f8f4aac20f7f5ec",
-      "size": 17411,
+      "updated_at": "2026-12-04T20:39:14.619Z",
+      "hash": "4a57d1c3904481c0784b7d67cc47e675370c7fa9e1d33c732b37497779ea6e88",
+      "size": 17951,
       "title": "UAP-09-002 — 持续进化规范",
       "section_hints": [
         "规范目标",
@@ -1324,6 +1324,7 @@
         "AGENTS.md",
         ".uap/runtime/recovery-engine/index.mjs",
         ".uap/config/permission-policy.yaml",
+        "scripts/verify-price-before-paid-probe.sh",
         ".uap/engines/security/index.mjs",
         ".uap/runtime/_lib/yaml.mjs",
         ".uap/runtime/_lib/contract.mjs",
@@ -1331,12 +1332,11 @@
         ".uap/reports/EVIDENCE-INDEX.md",
         ".uap/validators/security/index.mjs",
         ".uap/config/agent-registry.yaml",
-        ".uap/config/execution-mapping.yaml",
-        ".uap/state/BASELINE.json"
+        ".uap/config/execution-mapping.yaml"
       ],
-      "updated_at": "2026-11-30T05:23:52.173Z",
-      "hash": "2a0e9b98cbc7a7ecf24cc0bc47f3c0dfc64f340603123df7777cc440a786e953",
-      "size": 18114,
+      "updated_at": "2026-12-04T20:38:34.168Z",
+      "hash": "06af83c9f73ef720f7e0e7bc6ea3bce913f5c755415e21ae6b5de84bd355d443",
+      "size": 20091,
       "title": "UAP-06-002 — 资金与数据完整性规范",
       "section_hints": [
         "规范目标",
@@ -1651,7 +1651,7 @@
       "section_hints": []
     }
   ],
-  "historical_document_count": 117,
+  "historical_document_count": 118,
   "historical_roots_excluded": [
     ".uap/reports/",
     ".uap/evidence/",
@@ -1670,7 +1670,7 @@
     "docs/design-system/SHOWCASE-8.0.0.html"
   ],
   "retired_runtime_dependency_scan": {
-    "scanned_file_count": 251,
+    "scanned_file_count": 253,
     "runtime_dependency_count": 0,
     "runtime_dependencies": [],
     "retirement_notes_ignored": 14,
@@ -1707,17 +1707,17 @@
       },
       {
         "file": ".uap/runtime/_lib/config.mjs",
-        "line": 280,
+        "line": 283,
         "snippet": "// 10. Zero runtime dependency on retired AES/UAES governance."
       },
       {
         "file": ".uap/runtime/_lib/config.mjs",
-        "line": 282,
+        "line": 285,
         "snippet": "const retiredRefs = (configText.match(/\\b(?:AES|UAES|uaes|docs\\/ai-specs|uaes\\/standards)\\b/g) || []);"
       },
       {
         "file": ".uap/runtime/_lib/config.mjs",
-        "line": 284,
+        "line": 287,
         "snippet": "`AES/UAES references in configs = ${retiredRefs.length}`);"
       },
       {

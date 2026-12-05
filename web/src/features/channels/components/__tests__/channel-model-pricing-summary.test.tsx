@@ -191,6 +191,56 @@ test('shows only published aliases when the channel uses redirects', async () =>
   expect(screen.queryByText('Unmapped-Model')).not.toBeInTheDocument()
 })
 
+test('historical price rows for deselected models are hidden from the pricing tab', async () => {
+  // Claude-Basic 场景：价格表保留 9 条历史行，用户取消勾选 1 个模型后只剩
+  // 8 个已发布模型。定价页必须按当前模型集合裁剪，不能展示全部历史行。
+  const published = [
+    'claude-sonnet-5',
+    'claude-opus-5',
+    'claude-haiku-5',
+    'claude-sonnet-4',
+    'claude-opus-4',
+    'claude-haiku-4',
+    'claude-3-7-sonnet',
+    'claude-3-5-haiku',
+  ]
+  const removed = 'claude-removed-model'
+  vi.mocked(getChannelModelPricing).mockResolvedValue({
+    success: true,
+    data: {
+      items: [...published, removed].map((name) =>
+        record(name, 'uterroute', 'configured')
+      ),
+    },
+  } as never)
+
+  renderSection({ publishedModels: published })
+  await waitFor(() =>
+    expect(screen.getByText(/8 models · 8 configured · 0 review/)).toBeVisible()
+  )
+  expect(screen.queryByText(removed)).not.toBeInTheDocument()
+  for (const name of published) {
+    expect(screen.getByText(name)).toBeVisible()
+  }
+})
+
+test('explicitly empty published models show an empty pricing list', async () => {
+  vi.mocked(getChannelModelPricing).mockResolvedValue({
+    success: true,
+    data: {
+      items: [record('claude-sonnet-5', 'uterroute', 'configured')],
+    },
+  } as never)
+
+  renderSection({ publishedModels: [] })
+  await waitFor(() =>
+    expect(
+      screen.getByText(/No channel pricing records yet/)
+    ).toBeVisible()
+  )
+  expect(screen.queryByText('claude-sonnet-5')).not.toBeInTheDocument()
+})
+
 test('keeps Bailian third-party price as channel price only', async () => {
   // 非阿里系模型在阿里云帮助页上的价格是百炼渠道价，不能显示为官方价。
   const bailianRecord = {

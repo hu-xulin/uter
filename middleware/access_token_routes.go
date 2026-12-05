@@ -47,6 +47,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/pricing":                    accessTokenAnyRule,
 	"GET /api/pricing/descriptions":       accessTokenAnyRule,
 	"GET /api/pricing/comparison":         accessTokenAnyRule,
+	"POST /api/pricing/comparison/batch":  accessTokenAnyRule,
 	"POST /api/pricing/comparison/shadow": accessTokenAnyRule,
 	"GET /api/perf-metrics/summary":       accessTokenAnyRule,
 	"GET /api/perf-metrics":               accessTokenAnyRule,

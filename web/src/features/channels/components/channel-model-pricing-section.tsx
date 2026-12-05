@@ -46,8 +46,13 @@ import {
   setChannelModelPricing,
 } from '../api'
 import { canDisplayChannelPrice } from '../lib/channel-price-display'
-import { filterPricingRowsToPublishedAliases } from '../lib/model-mapping-validation'
 import {
+  filterPricingRowsToPublishedAliases,
+  filterPricingRowsToPublishedModels,
+} from '../lib/model-mapping-validation'
+import {
+  officialUnavailableI18nKey,
+  resolveBillingExpressionDisplay,
   resolveDisplayPerUnitUSD,
   resolveOfficialDisplayTier,
 } from '../lib/official-price-display'
@@ -218,15 +223,18 @@ export function ChannelModelPricingSection(
     () => listQuery.data?.data?.items ?? [],
     [listQuery.data]
   )
-  const items = useMemo(
-    () =>
-      filterPricingRowsToPublishedAliases(
-        savedItems,
-        props.modelMapping,
-        props.publishedModels ?? []
-      ),
-    [savedItems, props.modelMapping, props.publishedModels]
-  )
+  const items = useMemo(() => {
+    // 先折叠重定向别名，再按当前已发布模型裁剪。历史价格行永久保留，
+    // 若只做别名折叠、不按模型裁剪，取消勾选的模型仍会留在列表里。
+    // publishedModels 为 undefined 表示调用方不管理模型集合（如只读审计），
+    // 保持原行为；显式空数组则表示用户已清空模型，必须显示空列表。
+    const aliased = filterPricingRowsToPublishedAliases(
+      savedItems,
+      props.modelMapping,
+      props.publishedModels ?? []
+    )
+    return filterPricingRowsToPublishedModels(aliased, props.publishedModels)
+  }, [savedItems, props.modelMapping, props.publishedModels])
   const summary = useMemo(() => summarizePricingByIdentity(items), [items])
 
   const visibleItems = useMemo(
@@ -524,9 +532,21 @@ export function ChannelModelPricingSection(
   }
 
   const officialPriceLabel = (item: ChannelModelPricingRecord) => {
+    // 与创建向导共用同一判定：官方价只认独立验证过的 tier，
+    // 缺失时按统一原因分类展示，绝不用渠道价或表达式系数回填。
     const tier = resolveOfficialDisplayTier(item.official)
-    if (!tier) return t('Not available')
+    if (!tier) return t(officialUnavailableI18nKey(item.official))
     return formatTierPrice(tier)
+  }
+
+  const expressionDisplayLabel = (item: ChannelModelPricingRecord) => {
+    const parsed = resolveBillingExpressionDisplay(item.official)
+    if (parsed.status === 'missing') return ''
+    if (parsed.status === 'unsupported') return t('Expression is not executable')
+    if (parsed.dimensions.length === 0) return t('Executable expression')
+    return parsed.dimensions
+      .map((dimension) => `${dimension.label} ×${dimension.coefficient}`)
+      .join(', ')
   }
 
   const renderPricingList = () => {
@@ -612,6 +632,11 @@ export function ChannelModelPricingSection(
                     <span>
                       {t('Upstream official price')}: {officialPriceLabel(item)}
                     </span>
+                    {expressionDisplayLabel(item) ? (
+                      <span className='w-full'>
+                        {t('Billing expression')}: {expressionDisplayLabel(item)}
+                      </span>
+                    ) : null}
                     {raw ? (
                       <span className='inline-flex flex-wrap items-center gap-1'>
                         <Badge variant='outline' className='font-normal'>

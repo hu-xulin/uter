@@ -922,22 +922,26 @@ func throughUterChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string
 	}
 
 	var lastErr error
+	var lastBase string
 	for _, base := range bases {
 		endpoint := strings.TrimSuffix(base, "/v1") + "/v1/chat/completions"
 		req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(encoded))
 		if reqErr != nil {
-			lastErr = reqErr
+			lastErr, lastBase = reqErr, base
 			continue
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+pinnedToken)
 		resp, doErr := client.Do(req)
 		if doErr != nil {
-			// Transport-level failure (DNS/connection refused): the next
-			// candidate may still be reachable. A real HTTP response is never
-			// retried on another base - 4xx/5xx is a server verdict, not a
-			// routing failure, and must be reported as-is.
-			lastErr = doErr
+			// Transport-level failure (DNS/connection refused/timeout): the
+			// next candidate may still be reachable. A real HTTP response is
+			// never retried on another base - 4xx/5xx is a server verdict, not
+			// a routing failure, and must be reported as-is.
+			// Remember which base failed: a timeout on the local gateway can
+			// still settle asynchronously after the client gave up, so the
+			// report must not hide that behind a later DNS error.
+			lastErr, lastBase = doErr, base
 			continue
 		}
 		requestID = resp.Header.Get(common.RequestIdKey)
@@ -951,6 +955,8 @@ func throughUterChat(ctx context.Context, cfg UpstreamProbeConfig, prompt string
 	}
 	if lastErr == nil {
 		lastErr = fmt.Errorf("no usable Uter base url")
+	} else if strings.TrimSpace(lastBase) != "" {
+		lastErr = fmt.Errorf("Uter base %s: %w", lastBase, lastErr)
 	}
 	return 0, nil, "", lastErr
 }

@@ -1,8 +1,8 @@
 {
   "registry": "UAP-QE-COVERAGE",
-  "generated_at": "2026-12-04T19:03:05.118Z",
-  "execution_id": "UAP-EXEC-20261204185748-f4c8ba80",
-  "git_head": "b27f91c66bea95ed81e49b42c6e95c61985aaace",
+  "generated_at": "2026-12-05T15:06:42.963Z",
+  "execution_id": "UAP-EXEC-20261205145445-9ffacfc0",
+  "git_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
   "status": "EXECUTED",
   "command": "go test -coverprofile=.uap/state/qe-cover.out -count=1 ./service/paymentsandbox/ ./common/ ./model/",
   "exit_code": 0,
@@ -11,7 +11,7 @@
     "./common/",
     "./model/"
   ],
-  "statement_coverage": 54,
+  "statement_coverage": 54.3,
   "package_coverage": [
     {
       "package": "github.com/uter-ai/uter/service/paymentsandbox",
@@ -23,7 +23,7 @@
     },
     {
       "package": "github.com/uter-ai/uter/model",
-      "statement_coverage": 56.3
+      "statement_coverage": 56.6
     }
   ],
   "critical_function_coverage": [
@@ -168,54 +168,59 @@
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:159",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:166",
       "function": "SaveBillingSnapshotAnomaly",
       "coverage": 0
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:172",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:179",
       "function": "ListBillingSnapshotAnomalies",
       "coverage": 0
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:187",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:194",
       "function": "HasBillingSnapshotAnomaly",
       "coverage": 0
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:200",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:207",
       "function": "SaveBillingPriceSnapshot",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:215",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:222",
       "function": "SaveBillingPriceSnapshotForCharge",
       "coverage": 0
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:251",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:258",
       "function": "UpdateBillingPriceSnapshotSettlement",
       "coverage": 96
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:309",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:316",
       "function": "GetBillingPriceSnapshot",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:328",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:335",
       "function": "GetBillingPriceSnapshotForTaskRetry",
       "coverage": 0
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:345",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:349",
       "function": "ListBillingPriceSnapshots",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:357",
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:361",
       "function": "GetBillingPriceSnapshotByRequest",
       "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/billing_price_snapshot.go:376",
+      "function": "ListBillingPriceSnapshotsByRelease",
+      "coverage": 85.7
     },
     {
       "location": "github.com/uter-ai/uter/model/billing_snapshot_dimension_guard.go:42",
@@ -233,52 +238,57 @@
       "coverage": 0
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel.go:622",
+      "location": "github.com/uter-ai/uter/model/channel.go:658",
       "function": "ChannelBailianPriceSnapshotID",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel.go:626",
+      "location": "github.com/uter-ai/uter/model/channel.go:662",
       "function": "channelBailianPriceSnapshotID",
       "coverage": 78.3
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel.go:1339",
+      "location": "github.com/uter-ai/uter/model/channel.go:1399",
       "function": "UpdateChannelUsedQuotaWithError",
       "coverage": 83.3
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel.go:1351",
+      "location": "github.com/uter-ai/uter/model/channel.go:1411",
       "function": "UpdateChannelUsedQuota",
       "coverage": 50
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel.go:1359",
+      "location": "github.com/uter-ai/uter/model/channel.go:1419",
       "function": "updateChannelUsedQuota",
       "coverage": 77.8
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:468",
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:484",
       "function": "PrimaryAmountString",
       "coverage": 54.5
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:950",
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:992",
       "function": "applyChannelPricingDimensions",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:2223",
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:1329",
+      "function": "applyChannelPricingReleaseContext",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:2289",
       "function": "ApplyOfficialCrossCheckForChannelPricing",
       "coverage": 0
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:3019",
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:3101",
       "function": "ApplyChannelLifecycleSnapshot",
       "coverage": 88.5
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_official_crosscheck.go:539",
+      "location": "github.com/uter-ai/uter/model/channel_official_crosscheck.go:556",
       "function": "applyOfficialCrossCheck",
       "coverage": 85
     },
@@ -438,9 +448,9 @@
       "coverage": 61.6
     },
     {
-      "location": "github.com/uter-ai/uter/model/official_price_evidence_wiring.go:39",
+      "location": "github.com/uter-ai/uter/model/official_price_evidence_wiring.go:46",
       "function": "applyOfficialPriceEvidence",
-      "coverage": 92.8
+      "coverage": 92.9
     },
     {
       "location": "github.com/uter-ai/uter/model/option.go:392",
@@ -538,19 +548,19 @@
       "coverage": 70
     },
     {
-      "location": "github.com/uter-ai/uter/model/pricing.go:1165",
+      "location": "github.com/uter-ai/uter/model/pricing.go:1179",
       "function": "pricingUnitForQuotaType",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/pricing.go:1350",
+      "location": "github.com/uter-ai/uter/model/pricing.go:1364",
       "function": "quotaTypeDisplayRank",
       "coverage": 83.3
     },
     {
-      "location": "github.com/uter-ai/uter/model/pricing.go:1584",
+      "location": "github.com/uter-ai/uter/model/pricing.go:1599",
       "function": "applyChannelPriceDisplay",
-      "coverage": 76.2
+      "coverage": 76.5
     },
     {
       "location": "github.com/uter-ai/uter/model/pricing_cache_invalidation.go:93",
@@ -703,12 +713,12 @@
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/task.go:615",
+      "location": "github.com/uter-ai/uter/model/task.go:620",
       "function": "Snapshot",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/task.go:635",
+      "location": "github.com/uter-ai/uter/model/task.go:640",
       "function": "UpdateQuota",
       "coverage": 0
     },
@@ -1130,19 +1140,19 @@
   ],
   "branch_coverage": {
     "status": "EXECUTED",
-    "actual": 61.24071419262348,
+    "actual": 61.37211996395933,
     "method": "go/ast branch exits mapped to compiler coverprofile basic blocks (count>0 = covered)",
-    "total_exits": 7848,
-    "mapped_exits": 7673,
-    "covered_exits": 4699,
-    "unmapped_exits": 175,
+    "total_exits": 7943,
+    "mapped_exits": 7769,
+    "covered_exits": 4768,
+    "unmapped_exits": 174,
     "exit_kinds": {
-      "if-then": 6115,
+      "if-then": 6166,
       "for-body": 57,
-      "switch-case": 650,
-      "switch-default": 117,
-      "range-body": 744,
-      "if-else": 157,
+      "switch-case": 689,
+      "switch-default": 118,
+      "range-body": 746,
+      "if-else": 159,
       "select-case": 8
     }
   },
@@ -1160,9 +1170,9 @@
       "model/billing_ledger.go"
     ],
     "statement_coverage": {
-      "percent": 91.82561307901908,
-      "covered_statements": 1011,
-      "total_statements": 1101,
+      "percent": 91.91374663072777,
+      "covered_statements": 1023,
+      "total_statements": 1113,
       "files": [
         "quota_math.go",
         "quota_reserve.go",
@@ -1176,9 +1186,9 @@
       ]
     },
     "branch_coverage": {
-      "percent": 96.11111111111111,
-      "covered_exits": 346,
-      "total_exits": 360,
+      "percent": 96.41873278236915,
+      "covered_exits": 350,
+      "total_exits": 363,
       "files": [
         "quota_math.go",
         "quota_reserve.go",

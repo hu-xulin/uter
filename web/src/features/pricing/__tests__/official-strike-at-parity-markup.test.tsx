@@ -87,6 +87,7 @@ function renderCard(model: PricingModel, ratio?: number) {
           loading: false,
           failed: !comparison,
           group: 'default',
+          errors: {},
         }}
       >
         <ModelCard

@@ -448,3 +448,54 @@ test('fetched price preview re-queries when the selected models change', async (
     expect(getSpy.mock.calls.length).toBeGreaterThan(callsAfterFirst)
   })
 })
+
+// T10 API 集成：后端 JSON（含表达式字段）→ 前端组件的完整传递。
+// 官方价、渠道价、计费表达式三者身份独立；表达式系数绝不冒充官方价。
+test('T10 expression-only row shows distinct official reason, channel price and expression dimensions', async () => {
+  const expressionOnlyRow = {
+    ...pricingItem(),
+    model_name: 'claude-opus-5-5',
+    official: {
+      currency: 'USD',
+      unit: 'expression',
+      tiers: [],
+      channel_price: {
+        range_name: 'channel',
+        unit: 'per_1m_token',
+        input_per_million_usd: 0.5553,
+        output_per_million_usd: 2.7765,
+      },
+      source: 'uterapi:/api/pricing',
+      fetched_at: 1,
+      price_kind: 'BILLING_EXPRESSION',
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("standard", p * 4 + cr * 0.2 + c * 20)',
+      expression_hash: 'abc123',
+      expression_status: 'EXECUTABLE',
+    },
+    upstream_quote: {
+      price_basis: 'CHANNEL_DISCOUNT',
+      currency: 'USD',
+      unit: 'per_1m_token',
+      input_per_million_usd: 0.5553,
+      output_per_million_usd: 2.7765,
+      source: 'uterapi:/api/pricing',
+    },
+  }
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { channel_id: 7, items: [expressionOnlyRow] } },
+  })
+
+  renderPreview({ channelId: 7, models: ['claude-opus-5-5'] })
+
+  expect(
+    await screen.findByText(
+      'Upstream expression only, no verified official source'
+    )
+  ).toBeVisible()
+  expect(screen.getByText('$0.5553 / $2.7765')).toBeVisible()
+  expect(screen.getByText(/cache read ×0\.2/)).toBeVisible()
+  expect(screen.getByText(/input ×4/)).toBeVisible()
+  // 官方价列绝不能出现表达式系数本身
+  expect(screen.queryByText('$4.0000 / $20.0000')).not.toBeInTheDocument()
+})

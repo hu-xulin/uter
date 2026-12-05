@@ -9170,5 +9170,11 @@
     "Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.": "官方价与渠道价实时取自上游目录。在创建渠道前不会写入任何内容。",
     "Pricing is saved with the channel": "定价随渠道一并保存",
     "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "现在配置规则。点击「创建」时，规则会随渠道一并写入，并应用到创建时同步的价格。在此之前不会创建渠道记录。"
-  }
+  },
+  "Official reference is stale": "官方参考价已过期",
+  "Upstream expression only, no verified official source": "仅有上游计费表达式，无已核实的官方来源",
+  "Official source awaiting verification": "官方来源待核实",
+  "No official reference from any source": "所有来源均无官方参考价",
+  "Expression is not executable": "表达式不可执行",
+  "Executable expression": "表达式可执行"
 }

@@ -65,6 +65,7 @@ import {
   type UpstreamInvoiceImportResult,
 } from '../api'
 import { invalidatePricingQueries } from '../lib/channel-actions'
+import { filterPricingRowsToPublishedModels } from '../lib/model-mapping-validation'
 import { selectPreviewItemsForSelectedModels } from '../lib/pricing-readiness'
 import { parseTierRules } from '../lib/tier-rules'
 import { PRICING_MODES } from '../lib/pricing-schedule'
@@ -589,7 +590,13 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     meta: { errorToast: false },
   })
   const pricingRows = modelsQuery.data?.data?.items ?? []
-  const filteredModels = pricingRows
+  // 候选池只列当前渠道发布的模型。价格表里保留的历史行属于取消勾选的
+  // 模型，不应出现在批量定价列表里；publishedModels 未传时维持原行为。
+  const publishedPricingRows = filterPricingRowsToPublishedModels(
+    pricingRows,
+    props.publishedModels
+  )
+  const filteredModels = publishedPricingRows
     .filter((item) => {
       if (!item.model_name.toLowerCase().includes(modelSearch.toLowerCase())) {
         return false

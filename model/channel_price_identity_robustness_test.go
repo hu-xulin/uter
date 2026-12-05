@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package model
 
 import (
+	"math/rand"
 	"strings"
 	"testing"
 
@@ -561,4 +562,69 @@ func TestBestChannelPreferredNeverComparesAcrossChannels(t *testing.T) {
 	sameChannelLowTier := channelInternalPrice{channelID: 2, quotaType: 0, inputUSD: 1}
 	require.True(t, bestChannelPreferred(sameChannelLowTier, sameChannelHighTier),
 		"inside one channel the cheapest tier still represents the row")
+}
+
+// TestChannelPriceChoiceIsIndependentOfDatabaseRowOrder 是审计报告第七节
+// 点名要求的随机化回归：同一模型在 1380(优特-精选)/1381(优特-百炼)/GPT-Pro
+// 同时存在时，反复打乱数据库行顺序，逐渠道价格与展示代表行必须完全一致。
+// 任一顺序下结果漂移都说明渠道选择仍在依赖数据库遍历顺序。
+func TestChannelPriceChoiceIsIndependentOfDatabaseRowOrder(t *testing.T) {
+	setupChannelModelPricingDB(t)
+
+	million := func(input float64) string {
+		output := input * 4
+		encoded, err := common.Marshal(ChannelInternalPricing{
+			Mode:                ChannelPricingModePerMillionTokens,
+			InputUSDPerMillion:  MoneyFromFloatPtr(&input),
+			OutputUSDPerMillion: MoneyFromFloatPtr(&output),
+			Source:              "test",
+		})
+		require.NoError(t, err)
+		return string(encoded)
+	}
+	const modelName = "mixed"
+	records := []ChannelOfficialPricingRecord{
+		{ChannelId: 1380, Provider: "test", ModelName: modelName, Currency: "USD", InternalPricing: million(0.243), Source: "test"},
+		{ChannelId: 1381, Provider: "test", ModelName: modelName, Currency: "USD", InternalPricing: million(0.216), Source: "test"},
+		{ChannelId: 2201, Provider: "test", ModelName: modelName, Currency: "USD", InternalPricing: million(1.5), Source: "test"},
+	}
+	abilities := []AbilityWithChannel{
+		{Ability: Ability{ChannelId: 1380, Model: modelName, Enabled: true}, ChannelName: "uter-prime", ChannelStatus: common.ChannelStatusEnabled},
+		{Ability: Ability{ChannelId: 1381, Model: modelName, Enabled: true}, ChannelName: "uter-bailian", ChannelStatus: common.ChannelStatusEnabled},
+		{Ability: Ability{ChannelId: 2201, Model: modelName, Enabled: true}, ChannelName: "gpt-pro", ChannelStatus: common.ChannelStatusEnabled},
+	}
+	type snapshot struct {
+		bestID int
+		prices map[int]float64
+	}
+	read := func() snapshot {
+		best, _, byChannelID, _ := loadChannelInternalPrices(abilities)
+		prices := make(map[int]float64, len(byChannelID[modelName]))
+		for id, row := range byChannelID[modelName] {
+			prices[id] = row.inputUSD
+		}
+		return snapshot{bestID: best[modelName].channelID, prices: prices}
+	}
+	var want snapshot
+	for iteration := 0; iteration < 12; iteration++ {
+		order := append([]ChannelOfficialPricingRecord(nil), records...)
+		rand.New(rand.NewSource(int64(iteration))).Shuffle(len(order), func(i, j int) {
+			order[i], order[j] = order[j], order[i]
+		})
+		require.NoError(t, DB.Exec("DELETE FROM channel_model_pricing").Error)
+		_, err := UpsertChannelOfficialPricing(order)
+		require.NoError(t, err)
+		InvalidatePricingCache()
+
+		got := read()
+		if iteration == 0 {
+			want = got
+		}
+		assert.Equal(t, want, got, "database row order must not change channel selection")
+	}
+	// 代表行按 channel ID 确定性选出，绝不因为 1381/2201 价格更低而切换。
+	assert.Equal(t, 1380, want.bestID)
+	assert.InDelta(t, 0.243, want.prices[1380], 1e-9)
+	assert.InDelta(t, 0.216, want.prices[1381], 1e-9)
+	assert.InDelta(t, 1.5, want.prices[2201], 1e-9)
 }

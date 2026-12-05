@@ -195,6 +195,13 @@ type BatchPricingResult struct {
 	// RuleHash identifies the exact rule configuration this result was
 	// computed from. The apply request must echo it in ExpectedRuleHash.
 	RuleHash string `json:"rule_hash,omitempty"`
+	// Activated reports that a repaired PENDING Uter.api channel passed the
+	// billable gate again and was atomically enabled by this apply. It is false
+	// for previews, non-Uter.api channels and channels that are already active.
+	Activated bool `json:"activated,omitempty"`
+	// ActivationError keeps a failed activation audit-visible without rolling
+	// back the already-committed price rows: the channel stays PENDING.
+	ActivationError string `json:"activation_error,omitempty"`
 }
 
 // BatchPricingRuleSnapshot is the preview-to-apply rule identity.

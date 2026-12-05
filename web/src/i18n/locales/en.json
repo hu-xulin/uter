@@ -9170,5 +9170,11 @@
     "Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.": "Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.",
     "Pricing is saved with the channel": "Pricing is saved with the channel",
     "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that."
-  }
+  },
+  "Official reference is stale": "Official reference is stale",
+  "Upstream expression only, no verified official source": "Upstream expression only, no verified official source",
+  "Official source awaiting verification": "Official source awaiting verification",
+  "No official reference from any source": "No official reference from any source",
+  "Expression is not executable": "Expression is not executable",
+  "Executable expression": "Executable expression"
 }

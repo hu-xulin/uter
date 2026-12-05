@@ -29,17 +29,20 @@ export const UAP_BASELINE = Object.freeze({
   /**
    * Derived counts after UAP-QE registration.
    * 2026-12-02: UAP-05-003 added REQ-015/016 and ACC-005/006, so the
-   * registered specification catalog now derives 598 requirements (594 + 4).
+   * registered specification catalog derived 598 requirements (594 + 4).
    * This value MUST equal the requirement count derived from the registered
    * spec files; phase2-requirement-verification.test.mjs locks that invariant.
    */
   // 2026-12-03: Phase 9 adds UAP-10-001, its validator and its workflow.
-  // Requirements stay at 598: UAP-10-001 uses bullet-form controls and does not
-  // add numbered REQ/ACC items, so the registered-spec derivation is unchanged.
+  // It uses bullet-form controls and does not add numbered REQ/ACC items.
   // 2026-12-04: UAP-09-003 (document lifecycle governance) adds one spec + one
   // validator, reusing the existing evolution executor. It also uses bullet-form
-  // controls, so the derived requirement count remains 598.
-  current: Object.freeze({ specifications: 37, agents: 16, workflows: 12, validators: 37, requirements: 598, configs: 7 }),
+  // controls, so the derived requirement count stayed at 598.
+  // 2026-12-05: 注册规范中的浏览器/工具枚举与付费监测边界控制新增 8 条编号要求：
+  // UAP-03-002 +2、UAP-06-002 +5、UAP-07-001 +1。稳定 ID 扩展已写入
+  // REQUIREMENT-ID-BASELINE.jsonl；追踪矩阵必须由 requirement-matrix.mjs 重建，
+  // 不得手工修改基线来掩盖规范扩展。
+  current: Object.freeze({ specifications: 37, agents: 16, workflows: 12, validators: 37, requirements: 606, configs: 7 }),
 });
 
 export const REQUIRED_SPEC_SECTIONS = Object.freeze([
