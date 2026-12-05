@@ -359,6 +359,33 @@ func collectPendingUpstreamModelChanges(channel *model.Channel, settings dto.Cha
 // requireAuthoritativeUpstreamModelIDs prevents an empty or malformed catalogue
 // from being interpreted as proof that every local model was removed. Provider
 // outages, empty pages and group-filter mismatches must never mass-prune a channel.
+// fetchAuthoritativeChannelUpstreamModelIDs bypasses the UI/catalog fallback
+// used by channel creation. Auto-removal is allowed only from a successful live
+// upstream response; a stale built-in snapshot is never proof of model removal.
+func fetchAuthoritativeChannelUpstreamModelIDs(ctx context.Context, channel *model.Channel) ([]string, error) {
+	if channel == nil {
+		return nil, errors.New("channel is required for authoritative model discovery")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if channel.Type == constant.ChannelTypeUterRoute {
+		snapshot, err := service.FetchUterRouteUpstream(ctx, channel.GetBaseURL())
+		if err != nil {
+			return nil, err
+		}
+		if snapshot == nil {
+			return nil, errors.New("Uter Route upstream catalogue is unavailable")
+		}
+		names := make([]string, 0, len(snapshot.Models))
+		for _, record := range snapshot.Models {
+			names = append(names, record.UpstreamModelID)
+		}
+		return normalizeModelNames(names), nil
+	}
+	return fetchChannelUpstreamModelIDsFromUpstreamWithContext(ctx, channel)
+}
+
 func requireAuthoritativeUpstreamModelIDs(models []string) ([]string, error) {
 	normalized := normalizeModelNames(models)
 	if len(normalized) == 0 {
@@ -374,7 +401,9 @@ func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel 
 		// every enabled key's model list intersected with enable_groups.
 		upstreamModels, err = fetchAuthorizedUterAPIUpdateModelIDsWithContext(ctx, channel)
 	} else {
-		upstreamModels, err = fetchChannelUpstreamModelIDsWithContext(ctx, channel)
+		// Creation may use a built-in catalog when an upstream is unreachable;
+		// destructive auto-removal must use a live source response only.
+		upstreamModels, err = fetchAuthoritativeChannelUpstreamModelIDs(ctx, channel)
 	}
 	if err != nil {
 		return nil, nil, err
