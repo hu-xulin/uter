@@ -1093,3 +1093,25 @@ func TestOfficialEvidenceDoesNotSynthesizeRawQuoteFromNormalizedValue(t *testing
 	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status)
 	assert.False(t, input.IsPublishable())
 }
+
+
+// Thinking-cache TTL rows must never be attached to normal cache-write evidence.
+func TestOfficialEvidenceDoesNotMixThinkingCacheTTL(t *testing.T) {
+	for _, tc := range []struct {
+		rawType   string
+		dimension OfficialPriceDimension
+	}{
+		{"thinking_input_token_cache_creation_1h", DimensionCacheWrite1h},
+		{"thinking_input_token_cache_creation_12h", DimensionCacheWrite12h},
+	} {
+		t.Run(tc.rawType, func(t *testing.T) {
+			component := ChannelPricingRawComponent{
+				Type: tc.rawType, RawAmount: MoneyFromFloat(4),
+				RawCurrency: "USD", RawUnit: "每百万tokens",
+				NormalizedCurrency: "USD", NormalizedUSD: MoneyFromFloat(4),
+			}
+			assert.False(t, officialRawComponentMatchesDimension(component, tc.dimension),
+				"thinking cache price must not be presented as a normal cache TTL price")
+		})
+	}
+}
