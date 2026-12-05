@@ -23,6 +23,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/shopspring/decimal"
 )
 
 // The coefficient regexes below intentionally accept only plain decimals.
@@ -65,7 +67,7 @@ var usageParenFlatPriceLiteral = regexp.MustCompile(`(u\(\s*"(?:seconds|image_co
 // known `u("<usage fact>") * (...)` operand. It returns false when no operand
 // is present or its parentheses are unbalanced, so callers fail closed instead
 // of rewriting a partially parsed expression.
-func scaleUsagePriceBranches(expr string, factor float64) (string, bool) {
+func scaleUsagePriceBranches(expr string, factor decimal.Decimal) (string, bool) {
 	// Flat `u("<fact>") * <decimal>` prices (e.g. a single per-image quote)
 	// have no ternary branches. Scale them first; the pattern requires a
 	// decimal literal directly after `*`, so ternary operands that start with
