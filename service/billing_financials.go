@@ -416,6 +416,20 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 		return row
 	}
 	used := validation.UsedVars
+	semantic, _ := usage["usage_semantic"].(string)
+	semantic = strings.ToLower(strings.TrimSpace(semantic))
+	cc1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
+	cc12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
+	if (cc1h > 0 || cc12h > 0) && semantic == "" {
+		row.Issue = "purchase_usage_semantic_missing"
+		row.Verified = false
+		return row
+	}
+	if (cc1h > 0 && semantic != "anthropic") || (cc12h > 0 && semantic == "anthropic") {
+		row.Issue = "purchase_usage_semantic_mismatch"
+		row.Verified = false
+		return row
+	}
 	input := billingexpr.RequestInputForUsage(usage)
 	if images := usageQuantity(usage, "image_count"); images > 0 {
 		count := int(images)
