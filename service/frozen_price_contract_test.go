@@ -271,7 +271,6 @@ func TestFrozenContractRejectsChannelAndModelChange(t *testing.T) {
 	assert.False(t, ok, "换模型必须重新定价")
 }
 
-
 // A legacy/unbound task (channel_id=0) must not borrow a channel-backed
 // snapshot. Treating zero as "no channel filter" can reuse another channel's
 // price contract when task IDs collide or data is imported incorrectly.
