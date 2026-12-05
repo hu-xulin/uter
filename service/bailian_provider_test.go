@@ -1904,7 +1904,6 @@ func TestBailianThinkingCacheTTLDoesNotMaskNormalCacheTTL(t *testing.T) {
 	assert.InDelta(t, 20, tier.CreateCachePerMillionUSD.Float64(), 1e-9)
 }
 
-
 func bailianEvidenceForDimension(evidence map[string]model.OfficialPriceEvidence, dimension model.OfficialPriceDimension) (model.OfficialPriceEvidence, bool) {
 	for _, item := range evidence {
 		if item.Dimension == dimension {
@@ -1913,7 +1912,6 @@ func bailianEvidenceForDimension(evidence map[string]model.OfficialPriceEvidence
 	}
 	return model.OfficialPriceEvidence{}, false
 }
-
 
 // Bailian price rows must be keyed by the served alias while the quote is
 // sourced from the final upstream model identity in model_mapping.
