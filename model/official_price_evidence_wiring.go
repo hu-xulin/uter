@@ -243,15 +243,40 @@ func buildOfficialPriceEvidence(
 	fetchedAt := record.FetchedAt
 	sourceURL := strings.TrimSpace(record.SourceURL)
 
-	add := func(dimension OfficialPriceDimension, amount *Money, identity evidenceIdentity) {
+	add := func(dimension OfficialPriceDimension, amount *Money, identity evidenceIdentity, rawComponent *ChannelPricingRawComponent) {
 		if amount == nil || amount.IsZero() {
 			return
 		}
-		// RawValue 保留来源精度，NormalizedUSD 是标准化后的展示值：两者
-		// 不能写成同一个字符串，否则原始金额在证据链里永久丢失。
-		rawValue := strings.TrimSpace(amount.String())
+		// NormalizedUSD 来自标准化价格；RawValue / RawCurrency / RawUnit
+		// 必须来自同一计费维度的原始组件。跨币种但无原始组件时 fail-closed。
 		normalized := strings.TrimSpace(amount.Decimal().Round(6).String())
-		if rawValue == "" || rawValue == "NaN" || normalized == "" || normalized == "NaN" {
+		if normalized == "" || normalized == "NaN" {
+			return
+		}
+		rawValue := ""
+		rawCurrency := currency
+		rawUnit := strings.TrimSpace(identity.unit)
+		var fxRate float64
+		var fxSource string
+		var fxTimestamp int64
+		currencyInferred := false
+		if rawComponent != nil {
+			rawValue = strings.TrimSpace(rawComponent.RawAmount.String())
+			if strings.TrimSpace(rawComponent.RawCurrency) != "" {
+				rawCurrency = strings.TrimSpace(rawComponent.RawCurrency)
+			} else if strings.TrimSpace(rawComponent.SourceCurrency) != "" {
+				rawCurrency = strings.TrimSpace(rawComponent.SourceCurrency)
+			}
+			if strings.TrimSpace(rawComponent.RawUnit) != "" {
+				rawUnit = strings.TrimSpace(rawComponent.RawUnit)
+			}
+			fxRate, fxSource, fxTimestamp = rawComponent.FXRate, strings.TrimSpace(rawComponent.FXSource), rawComponent.FXTimestamp
+			currencyInferred = rawComponent.CurrencyInferred
+		} else if strings.TrimSpace(view.NormalizedCurrency) == "" || strings.EqualFold(currency, strings.TrimSpace(view.NormalizedCurrency)) {
+			// 同币种旧记录不涉及 FX；保留兼容，但不能据此推断跨币种原始金额。
+			rawValue = strings.TrimSpace(amount.String())
+		}
+		if rawValue == "" || rawValue == "NaN" {
 			return
 		}
 		condition := OfficialPriceCondition{
@@ -310,10 +335,14 @@ func buildOfficialPriceEvidence(
 			// 是计费表达式的规则审计字段，不是来源版本，禁止冒充（施工单 §3.5）。
 			SourceVersion:  rawHash,
 			RawHash:        rawHash,
-			RawCurrency:    currency,
-			RawUnit:        unit,
-			RawValue:       rawValue,
-			NormalizedUSD:  normalized,
+			RawCurrency:      rawCurrency,
+			RawUnit:          rawUnit,
+			RawValue:         rawValue,
+			FXRate:           fxRate,
+			FXSource:         fxSource,
+			FXTimestamp:      fxTimestamp,
+			CurrencyInferred: currencyInferred,
+			NormalizedUSD:    normalized,
 			Status:         status,
 			Region:         identity.region,
 			Deployment:     identity.deployment,
@@ -341,21 +370,21 @@ func buildOfficialPriceEvidence(
 		if identity.unit == "" {
 			identity.unit = strings.TrimSpace(view.Unit)
 		}
-		add(DimensionInput, tier.InputPerMillionUSD, identity)
-		add(DimensionOutput, tier.OutputPerMillionUSD, identity)
-		add(DimensionCacheRead, tier.CachePerMillionUSD, identity)
-		add(DimensionCacheWrite, tier.CreateCachePerMillionUSD, identity)
+		add(DimensionInput, tier.InputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionInput, tier.InputPerMillionUSD))
+		add(DimensionOutput, tier.OutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionOutput, tier.OutputPerMillionUSD))
+		add(DimensionCacheRead, tier.CachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheRead, tier.CachePerMillionUSD))
+		add(DimensionCacheWrite, tier.CreateCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite, tier.CreateCachePerMillionUSD))
 		// 当上游把缓存写入按 TTL 分档发布时，默认缓存写入价就是 5m 档，
 		// 必须单独成维；只有默认价时不额外产出一个语义重复的维度。
 		if tier.CreateCache1hPerMillionUSD != nil || tier.CreateCache12hPerMillionUSD != nil {
-			add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD, identity)
+			add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite5m, tier.CreateCachePerMillionUSD))
 		}
-		add(DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD, identity)
-		add(DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD, identity)
-		add(DimensionAudioInput, tier.AudioInputPerMillionUSD, identity)
-		add(DimensionAudioOutput, tier.AudioOutputPerMillionUSD, identity)
-		add(DimensionImageInput, tier.ImageInputPerMillionUSD, identity)
-		add(DimensionImageOutput, tier.ImageOutputPerMillionUSD, identity)
+		add(DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD))
+		add(DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD))
+		add(DimensionAudioInput, tier.AudioInputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionAudioInput, tier.AudioInputPerMillionUSD))
+		add(DimensionAudioOutput, tier.AudioOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionAudioOutput, tier.AudioOutputPerMillionUSD))
+		add(DimensionImageInput, tier.ImageInputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageInput, tier.ImageInputPerMillionUSD))
+		add(DimensionImageOutput, tier.ImageOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageOutput, tier.ImageOutputPerMillionUSD))
 	}
 	for _, component := range view.ComponentPrices {
 		componentType := strings.ToLower(strings.TrimSpace(component.Type))
@@ -382,6 +411,51 @@ func buildOfficialPriceEvidence(
 }
 
 // formatEvidenceBoundary 只格式化来源明示的边界；0 视为未声明，不伪造 0。
+func rawComponentForOfficialDimension(tier ChannelPricingTier, dimension OfficialPriceDimension, amount *Money) *ChannelPricingRawComponent {
+	if amount == nil {
+		return nil
+	}
+	for i := range tier.RawComponents {
+		component := &tier.RawComponents[i]
+		if component.NormalizedUSD.IsZero() || component.NormalizedUSD.String() != amount.String() {
+			continue
+		}
+		if officialRawComponentMatchesDimension(component.Type, dimension) {
+			return component
+		}
+	}
+	return nil
+}
+
+func officialRawComponentMatchesDimension(rawType string, dimension OfficialPriceDimension) bool {
+	name := strings.ToLower(strings.NewReplacer("-", "_", " ", "_").Replace(strings.TrimSpace(rawType)))
+	has := func(part string) bool { return strings.Contains(name, part) }
+	switch dimension {
+	case DimensionInput:
+		return (has("input") || name == "combined_input_output") && !has("cache") && !has("batch") && !has("image") && !has("audio")
+	case DimensionOutput:
+		return (has("output") || name == "combined_input_output") && !has("cache") && !has("batch") && !has("image") && !has("audio")
+	case DimensionCacheRead:
+		return has("cache") && (has("read") || has("hit"))
+	case DimensionCacheWrite, DimensionCacheWrite5m:
+		return has("cache") && (has("creation") || has("write")) && !has("1h") && !has("12h")
+	case DimensionCacheWrite1h:
+		return has("cache") && (has("creation") || has("write")) && has("1h")
+	case DimensionCacheWrite12h:
+		return has("cache") && (has("creation") || has("write")) && has("12h")
+	case DimensionAudioInput:
+		return has("audio") && has("input")
+	case DimensionAudioOutput:
+		return has("audio") && has("output")
+	case DimensionImageInput:
+		return has("image") && has("input")
+	case DimensionImageOutput:
+		return has("image") && has("output")
+	default:
+		return false
+	}
+}
+
 func formatEvidenceBoundary(v int64) string {
 	if v == 0 {
 		return ""
