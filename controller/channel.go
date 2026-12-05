@@ -1847,6 +1847,7 @@ func UpdateChannel(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+		channel.Status = common.ChannelStatusUnknown
 	}
 	if uterRouteEditImpactValue == uterRouteEditIdentityChanged ||
 		uterRouteEditImpactValue == uterRouteEditCredentialOnly {
@@ -1858,6 +1859,7 @@ func UpdateChannel(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+		channel.Status = common.ChannelStatusUnknown
 	}
 	// Keep the draft heartbeat fresh while the operator is still editing it.
 	touchDraftLastActive(&channel.Channel, originChannel)
