@@ -626,9 +626,11 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 		return !has("thinking") && !has("image") && !has("audio") &&
 			has("cache") && (has("creation") || has("write")) && !has("1h") && !has("12h")
 	case DimensionCacheWrite1h:
-		return has("cache") && (has("creation") || has("write")) && has("1h")
+		return !has("thinking") && !has("image") && !has("audio") &&
+			has("cache") && (has("creation") || has("write")) && has("1h")
 	case DimensionCacheWrite12h:
-		return has("cache") && (has("creation") || has("write")) && has("12h")
+		return !has("thinking") && !has("image") && !has("audio") &&
+			has("cache") && (has("creation") || has("write")) && has("12h")
 	case DimensionAudioInput:
 		return has("audio") && has("input")
 	case DimensionAudioOutput:
