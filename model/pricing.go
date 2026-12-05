@@ -808,12 +808,11 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 		source:             view.Source,
 		verificationStatus: strings.TrimSpace(view.VerificationStatus),
 		freshnessState:     strings.TrimSpace(view.FreshnessState),
-		effectiveFrom:      view.FetchedAt,
+		effectiveFrom:      0,
 		sourceURL:          strings.TrimSpace(view.SourceURL),
 	}
-	// 逐维证据的生效时间/来源 URL 比记录级 FetchedAt 更精确：官方页面可能
-	// 明确声明了生效日，也可能各维度来自不同页面。优先输入维度证据，缺失
-	// 时回退记录级抓取时间，绝不拿当前时间伪造生效时间。
+	// 生效时间只能来自来源明确声明的逐维证据；FetchedAt 是观察时间，
+	// 不能作为生效时间的回退值。来源未声明时保持 0，不显示伪造日期。
 	if evidence, ok := firstEvidenceForDimension(view.Evidence, DimensionInput); ok {
 		if evidence.EffectiveFrom > 0 {
 			result.effectiveFrom = evidence.EffectiveFrom
