@@ -28,6 +28,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -289,5 +290,40 @@ func TestPriceUpdateSnapshotTracksFXInvalidationEpoch(t *testing.T) {
 			"an FX source update must invalidate a run snapshot independently of channel currency")
 		require.NotEqual(t, before.ConfigHash, after.ConfigHash,
 			"the config drift gate must detect FX updates")
+	})
+}
+
+
+// Uter.api's selected upstream billing group and model mapping determine
+// which quote is fetched. They must participate in the pre-publish config hash.
+func TestPriceUpdateSnapshotTracksProviderGroupAndModelMapping(t *testing.T) {
+	withPriceUpdateRunDB(t, func() {
+		previousOptions := common.OptionMap
+		common.OptionMap = map[string]string{
+			GenericUpstreamBillingGroupKey: `{"13":"Group A"}`,
+		}
+		t.Cleanup(func() { common.OptionMap = previousOptions })
+
+		channel := priceRunChannel(13, []string{"alias-a"}, []string{"key-1"})
+		channel.Type = constant.ChannelTypeUterAPI
+		mappingA := `{"alias-a":"model-a"}`
+		channel.ModelMapping = &mappingA
+		before, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+
+		common.OptionMap[GenericUpstreamBillingGroupKey] = `{"13":"Group B"}`
+		groupChanged, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+		require.NotEqual(t, before.ChannelPricePolicyVersion, groupChanged.ChannelPricePolicyVersion)
+		require.NotEqual(t, before.ConfigHash, groupChanged.ConfigHash,
+			"changing the upstream billing group must invalidate an in-flight pricing run")
+
+		mappingB := `{"alias-a":"model-b"}`
+		channel.ModelMapping = &mappingB
+		mappingChanged, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+		require.NotEqual(t, groupChanged.ChannelPricePolicyVersion, mappingChanged.ChannelPricePolicyVersion)
+		require.NotEqual(t, groupChanged.ConfigHash, mappingChanged.ConfigHash,
+			"changing an alias target must invalidate an in-flight pricing run")
 	})
 }
