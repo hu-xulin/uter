@@ -89,3 +89,36 @@ func TestNormalizeUpstreamMonitorRequestTrimsBeforeScopeCheck(t *testing.T) {
 	require.Len(t, req.Models, 1)
 	assert.True(t, strings.TrimSpace(req.Models[0]) == "sold-a")
 }
+
+
+// Explicit false keeps a fixed selection even when it currently contains all
+// models; later channel additions must not silently expand that selection.
+func TestNormalizeUpstreamMonitorRequestPreservesExplicitFollowFalse(t *testing.T) {
+	setupModelListControllerTestDB(t)
+	channelID := newMonitorScopeChannel(t, "sold-a,sold-b")
+	follow := false
+	req := upstreamMonitorTaskRequest{
+		Name: "fixed-all-current", ChannelID: channelID,
+		Models: []string{"sold-a", "sold-b"}, FollowChannelModels: &follow,
+		Protocol: "openai", CheckIntervalMinute: 30,
+	}
+	require.NoError(t, normalizeUpstreamMonitorRequest(&req))
+	require.NotNil(t, req.FollowChannelModels)
+	assert.False(t, *req.FollowChannelModels)
+	assert.ElementsMatch(t, []string{"sold-a", "sold-b"}, req.Models)
+}
+
+func TestNormalizeUpstreamMonitorRequestExplicitFollowTrueUsesAllChannelModels(t *testing.T) {
+	setupModelListControllerTestDB(t)
+	channelID := newMonitorScopeChannel(t, "sold-a,sold-b")
+	follow := true
+	req := upstreamMonitorTaskRequest{
+		Name: "follow-all", ChannelID: channelID,
+		Models: []string{"sold-a"}, FollowChannelModels: &follow,
+		Protocol: "openai", CheckIntervalMinute: 30,
+	}
+	require.NoError(t, normalizeUpstreamMonitorRequest(&req))
+	require.NotNil(t, req.FollowChannelModels)
+	assert.True(t, *req.FollowChannelModels)
+	assert.ElementsMatch(t, []string{"sold-a", "sold-b"}, req.Models)
+}
