@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -56,6 +57,12 @@ func CollectPriceUpdateSnapshot(channel *model.Channel) (model.PriceUpdateSnapsh
 
 	// 账号身份只记录摘要，绝不把 Key 明文写进 run/snapshot/日志。
 	keys := append([]string(nil), channel.GetKeys()...)
+	if channel.Type == constant.ChannelTypeUterAPI {
+		// Routing only uses enabled Uter.api keys. Hashing the full key list
+		// would miss a health/disable transition that changes the authorized
+		// account set without changing the underlying secret values.
+		keys = enabledUterAPIKeys(channel)
+	}
 	sort.Strings(keys)
 	snapshot.ChannelAccountVersion = stableDigest(fmt.Sprintf("%s|%d|%s",
 		channel.GetBaseURL(), len(keys), strings.Join(keys, "\n")))
@@ -126,7 +133,18 @@ func channelPricePolicyVersion(channel *model.Channel) string {
 	if channel == nil {
 		return ""
 	}
-	return stableDigest(fmt.Sprintf("type=%d|base=%s", channel.Type, channel.GetBaseURL()))
+	parts := []string{
+		fmt.Sprintf("type=%d", channel.Type),
+		"base=" + channel.GetBaseURL(),
+		"model_mapping=" + channel.GetModelMapping(),
+	}
+	switch channel.Type {
+	case constant.ChannelTypeUterAPI:
+		parts = append(parts, "upstream_billing_group="+GetGenericUpstreamBillingGroup(channel.Id))
+	case constant.ChannelTypeUterRoute:
+		parts = append(parts, "upstream_discount_group="+GetUterRouteDiscountGroup(channel.Id))
+	}
+	return stableDigest(strings.Join(parts, "\n"))
 }
 
 // StartPriceUpdateRun 创建一次自动更新运行并立即推进到 RUNNING。
