@@ -122,6 +122,13 @@ type OfficialPriceEvidence struct {
 // 除原有完整性门禁外，§10 要求身份完整：EvidenceKey、BillingUnit 必须存在
 // 且与证据字段一致，缺身份的历史证据不能冒充可发布价格。
 func (e OfficialPriceEvidence) IsPublishable() bool {
+	now := time.Now().Unix()
+	if e.EffectiveFrom < 0 || e.EffectiveUntil < 0 ||
+		(e.EffectiveFrom > 0 && e.EffectiveUntil > 0 && e.EffectiveFrom >= e.EffectiveUntil) ||
+		(e.EffectiveFrom > 0 && now < e.EffectiveFrom) ||
+		(e.EffectiveUntil > 0 && now >= e.EffectiveUntil) {
+		return false
+	}
 	if !e.Status.CanPublish() ||
 		e.Dimension == DimensionUnknown || e.Dimension == "" ||
 		strings.TrimSpace(e.SourceType) == "" ||
