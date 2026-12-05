@@ -401,3 +401,28 @@ func TestChannelModelPricingViewUsesConfiguredStalenessWindow(t *testing.T) {
 	customCadence := channelModelPricingToViewWithStaleAfter(row, 40*time.Minute)
 	require.False(t, customCadence.Stale, "25 minutes is within two 20-minute refresh intervals")
 }
+
+
+// A recently refreshed channel quote must not mask an older official source
+// snapshot stored in the same normalized pricing row.
+func TestChannelModelPricingViewUsesOldestIndependentSourceTimestamp(t *testing.T) {
+	freshRowAt := time.Now().Unix()
+	staleOfficialAt := time.Now().Add(-90 * time.Minute).Unix()
+	normalized, err := common.Marshal(model.ChannelOfficialPricing{
+		Currency: "USD", FetchedAt: staleOfficialAt,
+		Tiers: []model.ChannelPricingTier{{
+			Unit: "per_1m_token", InputPerMillionUSD: func() *model.Money {
+				m := model.MoneyFromFloat(1)
+				return &m
+			}(),
+		}},
+	})
+	require.NoError(t, err)
+
+	view := channelModelPricingToViewWithStaleAfter(model.ChannelModelPricing{
+		FetchedAt: freshRowAt, NormalizedPricing: string(normalized),
+	}, 20*time.Minute)
+	require.True(t, view.Stale,
+		"a fresh row timestamp cannot make an independently stale official quote look current")
+	require.GreaterOrEqual(t, view.FetchedAgeHours, int64(1))
+}
