@@ -62,7 +62,10 @@ type OfficialFetchEvidence struct {
 	Sequence                    uint64 `json:"sequence,omitempty"`
 }
 
-const officialFetchEvidenceLimit = 128
+const (
+	officialFetchEvidenceLimit      = 128
+	officialPricingDocumentMaxBytes = 16 << 20
+)
 
 var (
 	officialFetchEvidenceMu       sync.Mutex
@@ -844,13 +847,22 @@ func fetchOfficialPricingDocumentOnce(ctx context.Context, url string) (string, 
 	}
 	defer resp.Body.Close()
 	contentType := resp.Header.Get("Content-Type")
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, officialPricingDocumentMaxBytes+1))
 	if err != nil {
 		recordOfficialFetchEvidence(OfficialFetchEvidence{
 			URL: url, HTTPStatus: resp.StatusCode, ContentType: contentType,
 			FetchedAt: time.Now().Unix(), Reason: "read error: " + err.Error(),
 		})
 		return "", fmt.Errorf("read pricing page: %w", err)
+	}
+	if len(body) > officialPricingDocumentMaxBytes {
+		// Never parse a truncated document: a valid-looking prefix can omit
+		// later model rows and then be falsely attested as the complete price list.
+		recordOfficialFetchEvidence(OfficialFetchEvidence{
+			URL: url, HTTPStatus: resp.StatusCode, ContentType: contentType,
+			FetchedAt: time.Now().Unix(), Reason: "pricing document exceeds 16 MiB limit",
+		})
+		return "", fmt.Errorf("pricing page exceeds %d-byte limit", officialPricingDocumentMaxBytes)
 	}
 	sum := sha256.Sum256(body)
 	bodyText := string(body)
@@ -883,7 +895,7 @@ func containsNonUSDPriceCurrency(body string) bool {
 	lower := strings.ToLower(body)
 	for _, marker := range []string{
 		"¥", "￥", "&yen;", "&#165;", "&#x00a5;", "&#20803;",
-		"元", "元/百万", "元／百万", "元 / 百万", "cny", "rmb", "yuan",
+		"元", "\\u5143", "元/百万", "元／百万", "元 / 百万", "cny", "rmb", "yuan",
 	} {
 		if strings.Contains(lower, marker) {
 			return true
