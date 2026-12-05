@@ -163,7 +163,9 @@ func independentTokenParamsFromUsage(usage map[string]any, used map[string]bool,
 		return 0, nil
 	}
 	p, err := read("prompt_tokens", "input_tokens", "text_input_tokens")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	c, err := read("completion_tokens", "output_tokens", "text_output_tokens")
 	if err != nil { return billingexpr.TokenParams{}, err }
 	cr, err := read("cache_read_tokens", "cached_tokens")
@@ -281,8 +283,12 @@ func independentTokenParamsFromUsage(usage map[string]any, used map[string]bool,
 			c -= ao
 		}
 	}
-	if p < 0 { p = 0 }
-	if c < 0 { c = 0 }
+	if p < 0 {
+		p = 0
+	}
+	if c < 0 {
+		c = 0
+	}
 	return billingexpr.TokenParams{
 		P: p, C: c, Len: inputLen, CR: cr, CC: cc, CC1h: cc1h, CC12h: cc12h,
 		Img: img, ImgCR: imgCR, ImgO: imgO, AI: ai, AO: ao, RT: rt,
