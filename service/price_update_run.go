@@ -172,7 +172,9 @@ func StartPriceUpdateRun(channel *model.Channel, taskID, triggerReason string) (
 	if err != nil {
 		return nil, err
 	}
-	runID := fmt.Sprintf("pur-%d-%d-%s", channel.Id, snapshot.StartedAt, stableDigest(taskID)[:12])
+	// StartedAt is second-resolution for display, but run identity must be unique
+	// for repeated/manual concurrent syncs of the same channel and task.
+	runID := fmt.Sprintf("pur-%d-%d-%s", channel.Id, time.Now().UnixNano(), stableDigest(taskID)[:12])
 	run := model.PriceUpdateRun{
 		RunID:         runID,
 		ChannelID:     channel.Id,
