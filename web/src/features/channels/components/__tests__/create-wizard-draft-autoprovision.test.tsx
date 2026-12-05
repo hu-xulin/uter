@@ -377,3 +377,89 @@ test('publish 原地升级草稿后不得删除该渠道', async () => {
   )
   expect(mocks.deleteSpy).not.toHaveBeenCalled()
 })
+
+// 草稿是定价载体的内部行，不该在渠道列表里留下幽灵渠道。用户进入模型
+// 步骤触发自动建草稿后直接取消向导，必须回收该草稿；否则每次放弃创建
+// 都会残留一条禁用渠道，只能等 24h 过期清理或手动批量删除。
+test('取消向导时回收自动创建的草稿，渠道列表不留幽灵渠道', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user)
+  await waitFor(() => expectOneDraftCall())
+
+  // 未提交，按 Escape 关闭创建向导
+  await user.keyboard('{Escape}')
+
+  await waitFor(() => {
+    expect(mocks.deleteSpy).toHaveBeenCalledWith(
+      '/api/channel/99',
+      expect.anything()
+    )
+  })
+})
+
+// 停留在连接步骤时尚未建草稿，关闭不应产生任何删除请求（避免误删
+// 其他渠道或重复清理）。
+test('未创建草稿时关闭向导不触发删除', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user, { enterModels: false })
+  expect(
+    mocks.postSpy.mock.calls.filter(
+      (call: unknown[]) => call[0] === '/api/channel/draft'
+    )
+  ).toHaveLength(0)
+
+  await user.keyboard('{Escape}')
+
+  expect(mocks.deleteSpy).not.toHaveBeenCalled()
+})
+
+// 取消按钮走 SheetClose，与 Escape 共用关闭路径；也必须回收草稿。
+test('点击 Cancel 关闭向导同样回收自动创建的草稿', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user)
+  await waitFor(() => expectOneDraftCall())
+
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  await waitFor(() => {
+    expect(mocks.deleteSpy).toHaveBeenCalledWith(
+      '/api/channel/99',
+      expect.anything()
+    )
+  })
+})
+
+// 取消后重开向导必须轮换幂等键，避免后端复用已经被删除的草稿 id；
+// 同时旧草稿只能回收一次，不能因为重复关闭产生对同一 id 的多次删除。
+test('取消后重开向导生成新的草稿，不复用已回收的 id', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user)
+  await waitFor(() => expectOneDraftCall())
+  await user.keyboard('{Escape}')
+  await waitFor(() => {
+    expect(mocks.deleteSpy).toHaveBeenCalledWith(
+      '/api/channel/99',
+      expect.anything()
+    )
+  })
+
+  // 重新打开并进入模型步骤
+  await user.click(screen.getByRole('button', { name: 'Open channel' }))
+  await user.click(await screen.findByRole('option', { name: 'OpenAI Type #1' }))
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+
+  await waitFor(() => {
+    const draftCalls = mocks.postSpy.mock.calls.filter(
+      (call: unknown[]) => call[0] === '/api/channel/draft'
+    )
+    expect(draftCalls).toHaveLength(2)
+  })
+  const draftCalls = mocks.postSpy.mock.calls.filter(
+    (call: unknown[]) => call[0] === '/api/channel/draft'
+  )
+  const firstKey = (draftCalls[0][1] as Record<string, unknown>).idempotency_key
+  const secondKey = (draftCalls[1][1] as Record<string, unknown>).idempotency_key
+  expect(firstKey).toBeTruthy()
+  expect(secondKey).toBeTruthy()
+  expect(secondKey).not.toBe(firstKey)
+})

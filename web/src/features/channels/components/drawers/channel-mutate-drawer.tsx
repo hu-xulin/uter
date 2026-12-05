@@ -3118,13 +3118,27 @@ export function ChannelMutateDrawer({
     const draftId = draftChannelIdRef.current
     if (draftId == null || draftId === promotedDraftId) return
     draftChannelIdRef.current = null
+    setDraftChannelId(null)
     try {
       await deleteChannel(draftId)
+      queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
     } catch {
       // The expiry sweep is the backstop; a failed cleanup must not turn a
       // successful creation into an error.
     }
-  }, [])
+  }, [queryClient])
+
+  // Cancelling the create wizard must retire the auto-created draft as well.
+  // Otherwise every abandoned configuration leaves a disabled "ghost" channel
+  // in the operator's list until the 24h expiry sweep. Editing has no draft id
+  // (it works on the persisted row), so this is create-only by construction.
+  // The delete is fire-and-forget: closing must stay responsive, and the
+  // ref is cleared before awaiting so a concurrent retry cannot reuse the id.
+  const discardDraftOnCancel = useCallback(() => {
+    if (isEditing) return
+    draftPromiseRef.current = null
+    void discardUnusedDraft()
+  }, [isEditing, discardUnusedDraft])
 
   // Handle successful submission
   const handleSuccess = useCallback(
@@ -3670,6 +3684,7 @@ export function ChannelMutateDrawer({
       }
       onOpenChange(v)
       if (!v) {
+        discardDraftOnCancel()
         form.reset(CHANNEL_FORM_DEFAULT_VALUES)
         setClipboardConnectionInfo(null)
       }
@@ -3682,6 +3697,7 @@ export function ChannelMutateDrawer({
       formIsDirty,
       showProviderPicker,
       providerTarget,
+      discardDraftOnCancel,
     ]
   )
 
