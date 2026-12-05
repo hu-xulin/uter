@@ -1274,6 +1274,7 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 				common.SysError(common.LogText("uterroute auto model add failed: channel_id=%d, error=%v", channel.Id, addErr))
 			}
 		}
+		expectedIdentity := model.ChannelConfigFingerprint(channel)
 		records, err := UterRouteChannelPricingRecordsWithMapping(
 			snapshot, channel.Id, channel.GetModels(), GetUterRouteDiscountGroup(channel.Id),
 			channel.GetModelMapping(),
@@ -1295,7 +1296,9 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		if len(verified) == 0 && len(records) > 0 {
 			return 0, models, errors.New("all Uter Route price records failed second verification; nothing written")
 		}
-		if err := CommitUterRoutePricingVersion(channel.Id, snapshot, verified, baseVersion); err != nil {
+		if err := CommitUterRoutePricingVersionWithIdentity(
+			channel.Id, snapshot, verified, baseVersion, nil, expectedIdentity,
+		); err != nil {
 			return 0, models, err
 		}
 		written := len(verified)
