@@ -240,7 +240,9 @@ func TestBailianImageTaskExpressionsUsePluginFacts(t *testing.T) {
 // 0 and the generated expression is `true ? cheapest : ...`, silently billing
 // every long-context request at the cheapest tier.
 func TestBailianOfficialUnicodeRangeNamesSelectTheRightTier(t *testing.T) {
-	item := BailianModel{Model: "qwen-plus", Prices: []BailianPriceRange{
+	// The catalog Provider establishes Alibaba ownership; qwen-plus alone is
+	// only an alias and must not be trusted as proof of official identity.
+	item := BailianModel{Model: "qwen-plus", Provider: "qwen", Prices: []BailianPriceRange{
 		{RangeName: "0<Token≤32K", Prices: []BailianPrice{
 			{Type: "input_token", Price: "2", PriceUnit: "每百万tokens", Currency: "CNY"},
 			{Type: "output_token", Price: "8", PriceUnit: "每百万tokens", Currency: "CNY"},

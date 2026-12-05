@@ -222,6 +222,17 @@ func TestGuardedOfficialEntryGlobalMissingGate(t *testing.T) {
 	}, nil)
 	assert.Empty(t, thirdParty, "百炼帮助中心对第三方模型只是渠道报价，不得建官方基准")
 
+	alibabaOwned := guardedOfficialEntryFromChannelPrice("qwen-plus", model.PricingChannelPrice{
+		ModelProvider:              "qwen",
+		OfficialModelRatio:         0.5,
+		OfficialVerified:           true,
+		OfficialSource:             "https://help.aliyun.com/zh/model-studio/model-pricing",
+		OfficialVerificationStatus: string(model.PriceVerificationVerified),
+		OfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+	}, nil)
+	assert.Equal(t, 0.5, alibabaOwned["model_ratio"],
+		"阿里自有模型的帮助中心快照带可信 Provider 身份，可以建基")
+
 	stale := guardedOfficialEntryFromChannelPrice(
 		"test-model",
 		model.PricingChannelPrice{

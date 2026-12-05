@@ -264,8 +264,11 @@ func TestTheoreticalQuotaDetailedIndependentExpressionMatrix(t *testing.T) {
 			usage: `{"prompt_tokens":100,"completion_tokens":50,"total_tokens":150}`, wantQuota: 350, wantOK: true, wantOrigin: BillingDerivationIndependent,
 		},
 		{
+			// `len` is the frozen input-token length, not the provider-reported
+			// total_tokens. A zero prompt with a huge total is impossible; keep
+			// the long-context case honest by putting the 300K tokens in input.
 			name: "long context tier", expr: `len <= 272000 ? tier("standard", p * 2 + c * 10) : tier("long", p * 4 + c * 20)`,
-			usage: `{"prompt_tokens":0,"completion_tokens":50,"total_tokens":300000}`, wantQuota: 500, wantOK: true, wantOrigin: BillingDerivationIndependent,
+			usage: `{"prompt_tokens":300000,"completion_tokens":50,"total_tokens":300050}`, wantQuota: 600500, wantOK: true, wantOrigin: BillingDerivationIndependent,
 		},
 		{
 			name: "explicit version prefix", expr: `v1:tier("base", p * 1 + c * 2)`,

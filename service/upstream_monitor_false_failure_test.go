@@ -72,6 +72,7 @@ func TestRunUpstreamMonitor_NonChatModel400IsSkipped(t *testing.T) {
 	}))
 	defer server.Close()
 
+	stubNonChatProbePrice(t, "qwen-image-2.1-pro")
 	result := RunUpstreamMonitor(context.Background(), UpstreamProbeConfig{
 		BaseURL: server.URL, APIKey: "sk-test", Model: "qwen-image-2.1-pro",
 		Protocol: UpstreamProtocolOpenAI, Depth: UpstreamDepthStandard,

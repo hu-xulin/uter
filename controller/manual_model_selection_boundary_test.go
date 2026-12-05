@@ -157,10 +157,10 @@ func TestMirrorUpstreamModelListModeAppliesDetectedChanges(t *testing.T) {
 	assert.ElementsMatch(t, []string{"manual-a", "upstream-x"}, reloaded.GetModels())
 }
 
-// TestAutoSyncOffKeepsMirrorUpstreamStaged locks the fix for the previously
-// dangling auto-sync switch. Even with "mirror upstream" enabled and a scheduled
-// run allowed to auto-apply, turning "Auto Sync Upstream Models" off must keep
-// detected changes staged instead of writing them into the channel model list.
+// TestAutoSyncOffKeepsMirrorUpstreamStaged locks the two independent opt-ins:
+// turning "Auto Sync Upstream Models" off keeps additions staged, while the
+// explicit schedule opt-in (Enabled + ModelListMode=upstream) still prunes a
+// stale selected model that the authoritative catalogue no longer serves.
 func TestAutoSyncOffKeepsMirrorUpstreamStaged(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
 	previousOptions := common.OptionMap
@@ -196,15 +196,15 @@ func TestAutoSyncOffKeepsMirrorUpstreamStaged(t *testing.T) {
 
 	modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, true, true)
 	require.NoError(t, err)
-	assert.False(t, modelsChanged, "auto-sync off must block automatic model writes")
-	assert.Zero(t, autoAdded)
+	assert.True(t, modelsChanged, "explicit upstream opt-in may prune the stale selected model")
+	assert.Zero(t, autoAdded, "auto-sync off must not add newly discovered models")
 	assert.ElementsMatch(t, []string{"upstream-x"}, settings.UpstreamModelUpdateLastDetectedModels,
-		"detected models stay staged for explicit approval")
+		"detected additions stay staged for explicit approval")
 
 	reloaded, err := model.GetChannelById(channel.Id, true)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"manual-a", "stale-model"}, reloaded.GetModels(),
-		"channel model list must remain unchanged")
+	assert.ElementsMatch(t, []string{"manual-a"}, reloaded.GetModels(),
+		"only the stale selection may be removed; additions stay staged")
 }
 
 // TestUserInitiatedApplyStillExpandsSelection guards the allowed path: only an
@@ -227,6 +227,12 @@ func TestUserInitiatedApplyStillExpandsSelection(t *testing.T) {
 	_, _, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, true, false)
 	require.NoError(t, err)
 	require.Contains(t, settings.UpstreamModelUpdateLastDetectedModels, "upstream-x")
+
+	// The detection helper reloads its own channel copy before staging results.
+	// A real operator approval is a later request and must load that persisted
+	// copy instead of applying against the stale in-memory fixture.
+	channel, err = model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
 
 	previousOptions := common.OptionMap
 	common.OptionMap = map[string]string{}

@@ -547,7 +547,7 @@ func overlayChannelOfficialPrices(
 		// 百炼渠道报价。即使上游 display 契约误带 verified，也不能让第三方
 		// 模型进入全局官方价。
 		if model.IsBailianHelpCenterOfficialSource(item.ChannelOfficialSource) &&
-			!model.IsAlibabaOwnedBailianModel(item.ModelName, "") {
+			!model.IsAlibabaOwnedBailianModel(item.ModelName, item.ModelProvider) {
 			continue
 		}
 		existing, ok := official[item.ModelName]
@@ -695,7 +695,7 @@ func comparisonOfficialVerified(
 	}
 
 	if model.IsBailianHelpCenterOfficialSource(row.OfficialSource) &&
-		!model.IsAlibabaOwnedBailianModel(modelName, row.Name) {
+		!model.IsAlibabaOwnedBailianModel(modelName, row.ModelProvider) {
 		return false
 	}
 

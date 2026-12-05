@@ -35,7 +35,11 @@ type PricingPluginVariant struct {
 type Pricing struct {
 	BillingPluginVariants []PricingPluginVariant `json:"billing_plugin_variants,omitempty"`
 	ModelName             string                 `json:"model_name"`
-	Description           string                 `json:"description,omitempty"`
+	// ModelProvider is the upstream catalog's supplier identity (for example
+	// qwen / wan / deepseek). It is the only trustworthy input to the Bailian
+	// official-price identity gate; a model alias such as qwen-plus is not.
+	ModelProvider string `json:"model_provider,omitempty"`
+	Description   string `json:"description,omitempty"`
 	// Descriptions 是该模型描述的全语种副本，供前端在切换语言时本地切换，
 	// 无需为每种语言重新请求。Description 始终是按访客语言解析后的结果，
 	// 因此只关心单一语言的既有调用方不受影响。
@@ -203,8 +207,11 @@ type PricingExpressionSummary struct {
 // plaza uses the selected channel's entry when a channel filter is active, so
 // the same model can show a different price per channel.
 type PricingChannelPrice struct {
-	ChannelID                int     `json:"channel_id,omitempty"`
-	Name                     string  `json:"name"`
+	ChannelID int    `json:"channel_id,omitempty"`
+	Name      string `json:"name"`
+	// ModelProvider travels with the single canonical display contract so the
+	// plaza and the comparison API can apply the same Bailian identity gate.
+	ModelProvider            string  `json:"model_provider,omitempty"`
 	ModelRatio               float64 `json:"model_ratio,omitempty"`
 	CompletionRatio          float64 `json:"completion_ratio,omitempty"`
 	ModelPrice               float64 `json:"model_price,omitempty"`
@@ -543,6 +550,7 @@ type channelInternalPrice struct {
 	channelID         int
 	channelName       string
 	provider          string
+	modelProvider     string
 	currency          string
 	tier              string
 	region            string
@@ -920,7 +928,7 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 				continue
 			}
 			entry := channelInternalPrice{
-				channelID: row.ChannelId, channelName: channelName, provider: row.Provider,
+				channelID: row.ChannelId, channelName: channelName, provider: row.Provider, modelProvider: row.ModelProvider,
 				currency: row.Currency, region: row.Region, deploymentID: row.DeploymentId,
 				quotaType: -1, status: row.PricingStatus,
 			}
@@ -941,7 +949,7 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 			continue
 		}
 		candidate := channelInternalPrice{
-			channelID: row.ChannelId, channelName: channelName, provider: row.Provider,
+			channelID: row.ChannelId, channelName: channelName, provider: row.Provider, modelProvider: row.ModelProvider,
 			currency: row.Currency, region: row.Region, deploymentID: row.DeploymentId,
 			pricing: internal, status: row.PricingStatus,
 		}
@@ -1492,6 +1500,7 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 	entry := PricingChannelPrice{
 		ChannelID:                  price.channelID,
 		Name:                       name,
+		ModelProvider:              price.modelProvider,
 		Status:                     price.status,
 		Region:                     price.region,
 		DeploymentID:               price.deploymentID,
@@ -1589,6 +1598,7 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 // ratio/billing-expression settings must not override a billable channel price.
 func applyChannelPriceDisplay(pricing *Pricing, entry PricingChannelPrice) bool {
 	pricing.ChannelPriceName = entry.Name
+	pricing.ModelProvider = entry.ModelProvider
 	pricing.ChannelPricingStatus = entry.Status
 	pricing.PriceComparisonScope = entry.ComparisonScope
 	pricing.ChannelPricingTiered = entry.BillingMode == billing_setting.BillingModeTieredExpr

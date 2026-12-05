@@ -302,7 +302,10 @@ func TestBailianPricingRecordsDoNotReuseAggregateHashForHappyHorseSource(t *test
 		OfficialPricingSourceURL: "https://help.aliyun.com/zh/model-studio/model-pricing",
 		OfficialPricingHash:      strings.Repeat("a", 64),
 		Models: []BailianModel{{
-			Model: "happyhorse-1.1-t2v", Provider: "happyhorse",
+			// Keep the HappyHorse vendor page, but give the row a third-party
+			// supplier identity: this test locks the rule that a separate page
+			// quote cannot be promoted even when the alias looks familiar.
+			Model: "happyhorse-1.1-t2v", Provider: "deepseek",
 			Prices: []BailianPriceRange{{RangeName: "Default", Prices: []BailianPrice{{
 				Type: "video_ratio_720p", Price: "0.123769", PriceUnit: "每秒",
 				Currency: "USD", Source: happyhorseOfficialRateSource,
@@ -317,11 +320,16 @@ func TestBailianPricingRecordsDoNotReuseAggregateHashForHappyHorseSource(t *test
 	var view model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
 	assert.Equal(t, "CHANNEL_QUOTE", view.PriceKind,
-		"Alibaba-hosted third-party prices must remain channel quotes, not official list evidence")
+		"a separate vendor-page quote without Alibaba-owned identity must remain a channel quote")
 	assert.Empty(t, view.Evidence, "a channel quote must not be promoted into official-price evidence")
 	require.Len(t, view.ChannelPriceTiers, 1)
 	assert.Equal(t, "per_second", view.ChannelPriceTiers[0].Unit)
-	require.NotNil(t, view.ChannelPriceTiers[0].PerUnitUSD)
+	// Resolution-aware video prices are executable components selected by the
+	// task plugin; they are not flattened into a single flat PerUnitUSD tier.
+	require.Len(t, view.ComponentPrices, 1)
+	assert.Equal(t, "video_ratio_720p", view.ComponentPrices[0].Type)
+	assert.Equal(t, "per_second", view.ComponentPrices[0].Unit)
+	assert.InDelta(t, 0.123769, view.ComponentPrices[0].USD.Float64(), 1e-9)
 	assert.Equal(t, happyhorseOfficialRateSource, records[0].SourceURL)
 }
 

@@ -261,6 +261,7 @@ func TestRunUpstreamMonitorNonChatModel404IsNotHardFailure(t *testing.T) {
 	}))
 	defer server.Close()
 
+	stubNonChatProbePrice(t, "wan-video")
 	result := RunUpstreamMonitor(context.Background(), UpstreamProbeConfig{
 		BaseURL:  server.URL + "/v1",
 		APIKey:   "sk-test",

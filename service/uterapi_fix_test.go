@@ -692,6 +692,16 @@ func TestAutoVerifyCatalogUsesAuthorizedSubsetForType64Channel(t *testing.T) {
 
 func TestPreviewUterAPIPriceCatalogUsesDocumentQuotaBasis(t *testing.T) {
 	setupUterAPIFixDB(t)
+	// Pin the credit purchase-cost rate and FX so the assertion isolates the
+	// document-level quota_per_unit conversion from operator FX settings.
+	previousCreditRate := operation_setting.GetUterAPICreditPurchaseCostRate()
+	operation_setting.SetUterAPICreditPurchaseCostRate(1)
+	previousUSDExchangeRate := operation_setting.USDExchangeRate
+	operation_setting.USDExchangeRate = 1
+	t.Cleanup(func() {
+		operation_setting.SetUterAPICreditPurchaseCostRate(previousCreditRate)
+		operation_setting.USDExchangeRate = previousUSDExchangeRate
+	})
 	payload := `{"success":true,"data":[{"model_name":"ratio-model","enable_groups":["Group A"],"model_ratio":1,"completion_ratio":2}],"group_ratio":{"Group A":1},"quota_per_unit":500000}`
 	server := newUterAPIFixServer(t,
 		map[string]string{"uterapi-preview-fixture": payload},
@@ -704,8 +714,15 @@ func TestPreviewUterAPIPriceCatalogUsesDocumentQuotaBasis(t *testing.T) {
 	require.Len(t, preview.Records, 1)
 	var view model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(preview.Records[0].NormalizedPricing, &view))
-	require.Len(t, view.Tiers, 1)
-	require.NotNil(t, view.Tiers[0].InputPerMillionUSD)
-	assert.InDelta(t, 2, view.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
+	// A gateway ratio is an upstream account quote, never a vendor-published
+	// official reference. It must land in ChannelPrice with the document-level
+	// quota basis applied, while the official Tiers side stays empty.
+	assert.Equal(t, "CHANNEL_RATIO", view.PriceKind)
+	assert.Empty(t, view.Tiers)
+	require.NotNil(t, view.ChannelPrice)
+	require.NotNil(t, view.ChannelPrice.InputPerMillionUSD)
+	assert.InDelta(t, 2, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	require.NotNil(t, view.ChannelPrice.OutputPerMillionUSD)
+	assert.InDelta(t, 4, view.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
 	assert.False(t, view.NeedsReview, fmt.Sprintf("unexpected reasons: %v", view.ReviewReasons))
 }

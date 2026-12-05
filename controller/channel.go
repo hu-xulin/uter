@@ -697,10 +697,12 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 			)
 		}
 	}
-	if channel.Type == constant.ChannelTypeAli && strings.TrimSpace(channel.GetBaseURL()) == "" {
-		// Without a workspace endpoint the sync resolves to an Unspecified
-		// region and silently produces zero price rows, leaving a channel that
-		// can be enabled but never bills correctly.
+	if channel.Type == constant.ChannelTypeAli &&
+		(channel.BaseURL == nil || strings.TrimSpace(*channel.BaseURL) == "") {
+		// GetBaseURL() transparently falls back to the built-in Ali endpoint,
+		// so it cannot distinguish "omitted" from "explicitly cleared". Bailian
+		// needs a real workspace endpoint: the fallback resolves to an
+		// Unspecified region and silently produces zero price rows.
 		return fmt.Errorf("Alibaba Bailian base URL cannot be empty")
 	}
 

@@ -12,6 +12,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// A non-chat rejection can only be observed after the pre-flight budget check
+// authorizes the request. Seed a known synthetic price for the task model so
+// these transport-scope regressions do not depend on the live official-price
+// cache; the production fail-closed guard remains untouched.
+func stubNonChatProbePrice(t *testing.T, model string) {
+	t.Helper()
+	previous := monitorProbeReference
+	monitorProbeReference = func(candidate string) map[string]float64 {
+		if strings.EqualFold(strings.TrimSpace(candidate), model) {
+			return map[string]float64{
+				"model_ratio":      0.0005,
+				"completion_ratio": 1,
+				"model_price":      0.001,
+			}
+		}
+		return previous(candidate)
+	}
+	t.Cleanup(func() { monitorProbeReference = previous })
+}
+
 // TestUpstreamMonitorCoversDocumentDimensions verifies that a standard-depth
 // run reports all eleven document dimensions plus the three monitor-only ones,
 // with weights summing to 100 and skipped dimensions excluded from scoring.
@@ -113,6 +133,7 @@ func TestNonChatModelFullDepthRunsTaskProbe(t *testing.T) {
 	}))
 	defer server.Close()
 
+	stubNonChatProbePrice(t, "wan-video")
 	result := RunUpstreamMonitor(context.Background(), UpstreamProbeConfig{
 		BaseURL: server.URL + "/v1", APIKey: "sk-test", Model: "wan-video",
 		Protocol: UpstreamProtocolOpenAI, Depth: UpstreamDepthFull, Timeout: 10 * time.Second,

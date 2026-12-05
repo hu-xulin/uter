@@ -286,10 +286,15 @@ func TestBailianFullCatalogNoDefaultMarkup(t *testing.T) {
 	for _, rec := range records {
 		var view model.ChannelOfficialPricing
 		require.NoError(t, common.UnmarshalJsonStr(rec.NormalizedPricing, &view))
-		if len(view.Tiers) == 0 || view.Tiers[0].InputPerMillionUSD == nil {
+		// Alibaba-owned rows publish vendor list tiers; third-party rows keep
+		// the same parsed amounts as channel-price tiers. The no-markup rule
+		// applies to both, so inspect the unified tier view instead of only
+		// the official-reference container.
+		tiers := append(append([]model.ChannelPricingTier{}, view.Tiers...), view.ChannelPriceTiers...)
+		if len(tiers) == 0 || tiers[0].InputPerMillionUSD == nil {
 			continue
 		}
-		official := view.Tiers[0].InputPerMillionUSD.Float64()
+		official := tiers[0].InputPerMillionUSD.Float64()
 		if official <= 0 {
 			continue
 		}

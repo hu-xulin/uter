@@ -932,7 +932,25 @@ func TestBillingFinancialsRejectsUnsupportedImageCacheAndTTLDimensions(t *testin
 		"usage_semantic": "openai",
 	}
 	rows, verified = buildPurchaseCostRows(contract, openAIWithFiveMinuteCache)
-	require.Len(t, rows, 1)
+	// TTL cache writes are now surfaced as their own unpriced dimension instead
+	// of erasing otherwise valid input/output cost evidence. The row is still
+	// rejected as a whole for billing, but an auditor can see exactly which
+	// dimension lacks a purchase contract.
+	require.Len(t, rows, 2)
 	assert.False(t, verified)
-	assert.Equal(t, "purchase_usage_inconsistent", rows[0].Issue)
+	var inputRow, ttlRow *model.BillingCostBreakdown
+	for i := range rows {
+		switch rows[i].Dimension {
+		case "input":
+			inputRow = &rows[i]
+		case "cache_write_5m":
+			ttlRow = &rows[i]
+		}
+	}
+	require.NotNil(t, inputRow)
+	assert.Empty(t, inputRow.Issue)
+	assert.True(t, inputRow.Verified)
+	require.NotNil(t, ttlRow)
+	assert.Equal(t, "purchase_missing", ttlRow.Issue)
+	assert.False(t, ttlRow.Verified)
 }

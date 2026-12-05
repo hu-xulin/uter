@@ -345,11 +345,14 @@ func TestBailianOfficialPricingFamilyUsesCatalogProvider(t *testing.T) {
 	)
 	assert.Equal(t, "CHANNEL_QUOTE", thirdParty.PriceKind)
 
+	// A qwen-looking alias without a catalog Provider is fail-closed: the model
+	// name is not supplier identity and must not self-declare an official list
+	// price.
 	legacy := bailianOfficialPricing(
 		BailianModel{Model: "qwen-plus", Prices: prices},
 		BailianRegionBeijing, 7, 1,
 	)
-	assert.Equal(t, "OFFICIAL_LIST", legacy.PriceKind)
+	assert.Equal(t, "CHANNEL_QUOTE", legacy.PriceKind)
 }
 
 func TestParseBailianMarkdownDoesNotLeakRegionOrDuplicateRows(t *testing.T) {

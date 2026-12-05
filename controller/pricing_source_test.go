@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -349,6 +350,14 @@ func TestMergeOfficialPriceSourcesRejectsForeignBasisTokenRatios(t *testing.T) {
 		"glm-5.5": {"cache_ratio": 0.1857142857142857, "image_ratio": 0.4, "audio_ratio": 1.2},
 	}
 	channel := map[string]map[string]float64{}
+	snapshot := func(src map[string]map[string]float64) map[string]map[string]float64 {
+		out := make(map[string]map[string]float64, len(src))
+		for modelName, ratios := range src {
+			out[modelName] = maps.Clone(ratios)
+		}
+		return out
+	}
+	catalogueBefore, fallbackBefore := snapshot(catalogue), snapshot(fallback)
 
 	merged := mergeOfficialPriceSources(catalogue, channel, fallback)
 
@@ -375,9 +384,11 @@ func TestMergeOfficialPriceSourcesRejectsForeignBasisTokenRatios(t *testing.T) {
 		"a source without its own model_ratio must not contribute relative dimensions")
 	assert.NotContains(t, merged["glm-5.5"], "image_ratio")
 	assert.NotContains(t, merged["glm-5.5"], "audio_ratio")
-	// Inputs stay unmutated (shared preset cache safety).
-	assert.Len(t, catalogue["glm-5.1"], 2)
-	assert.Len(t, fallback["glm-5.4"], 3)
+	// Inputs stay unmutated (shared preset cache safety). Compare against a
+	// full snapshot instead of a hard-coded dimension count so expanding the
+	// fixture cannot silently weaken this guard.
+	assert.Equal(t, catalogueBefore, catalogue)
+	assert.Equal(t, fallbackBefore, fallback)
 }
 
 // TestMergeOfficialPriceSourcesKeepsWholeEntryFromSingleBasisSource locks the
@@ -461,6 +472,7 @@ func TestOverlayChannelOfficialPricesPublishesVerifiedFirstHandSnapshot(t *testi
 	merged := overlayChannelOfficialPrices([]model.Pricing{
 		{
 			ModelName:                 "glm-5.3-prime",
+			ModelProvider:             "deepseek",
 			ChannelPriceName:          "优特-百炼",
 			ChannelOfficialVerified:   true,
 			ChannelOfficialSource:     "https://help.aliyun.com/zh/model-studio/model-pricing",
@@ -472,6 +484,7 @@ func TestOverlayChannelOfficialPricesPublishesVerifiedFirstHandSnapshot(t *testi
 		},
 		{
 			ModelName:                 "wan2.2-s2v-detect",
+			ModelProvider:             "wan",
 			ChannelPriceName:          "优特-百炼",
 			ChannelOfficialVerified:   true,
 			ChannelOfficialSource:     "https://help.aliyun.com/zh/model-studio/model-pricing",

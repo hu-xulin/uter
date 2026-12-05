@@ -30,11 +30,14 @@ import (
 )
 
 func TestUterAPIGatewayQuoteIsNeverPromotedToOfficialPrice(t *testing.T) {
-	official := 2.0
+	// The gateway's own quote is the billable channel price. Its self-declared
+	// OfficialPrice field is deliberately different: it must not be promoted
+	// into the official reference side or used as the channel amount.
+	official := 1.0
 	entry := GenericPricingEntry{
 		ModelName:     "gateway-model",
 		QuotaType:     1,
-		ModelPrice:    1.0,
+		ModelPrice:    2.0,
 		OfficialPrice: &official,
 	}
 

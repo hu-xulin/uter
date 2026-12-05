@@ -50,7 +50,9 @@ func TestBailianPagePriceTypeForExplicitCache(t *testing.T) {
 // cache_ratio=1 and no create_cache_ratio, and cache billing cannot be audited.
 func TestQwen38CacheDimensionsReachNormalizedPricing(t *testing.T) {
 	model := BailianModel{
-		Model: "qwen3.8-27b",
+		// Provider is the supplier identity; the model name alone cannot prove
+		// Alibaba ownership under the current Bailian price-kind contract.
+		Model: "qwen3.8-27b", Provider: "qwen",
 		Prices: []BailianPriceRange{{
 			RangeName: "0<Token≤1M",
 			Prices: []BailianPrice{
@@ -64,6 +66,7 @@ func TestQwen38CacheDimensionsReachNormalizedPricing(t *testing.T) {
 	}
 	view := bailianOfficialPricing(model, BailianRegionBeijing, 6.68, 1796186749)
 	require.Empty(t, view.ReviewReasons, view.ReviewReasons)
+	require.Equal(t, "OFFICIAL_LIST", view.PriceKind)
 	require.Len(t, view.Tiers, 1)
 	tier := view.Tiers[0]
 	require.NotNil(t, tier.InputPerMillionUSD)
