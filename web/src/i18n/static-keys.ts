@@ -837,4 +837,15 @@ export const STATIC_I18N_KEYS = [
   'Channel priorities changed. Refresh and try again.',
   'Invalid channel priority move',
   'Channel priority is outside the sortable range',
+  // 渠道测试弹窗的端点类型下拉选项。channel-test-dialog.tsx 里以
+  // `t(option.label)` 动态传入（endpointTypeOptions），源码无字面量
+  // t('...')，门禁扫不到——登记于此，避免中文界面漏出英文协议名。
+  'OpenAI (/v1/chat/completions)',
+  'OpenAI Responses (/v1/responses)',
+  'OpenAI Response Compaction (/v1/responses/compact)',
+  'Anthropic (/v1/messages)',
+  'Gemini (/v1beta/models/{model}:generateContent)',
+  'Jina Rerank (/v1/rerank)',
+  'Image Generation (/v1/images/generations)',
+  'Embeddings (/v1/embeddings)',
 ] as const
