@@ -1941,7 +1941,8 @@ func UpdateChannel(c *gin.Context) {
 	// Editing a Bailian channel can add task-plugin models that are absent from
 	// the workspace model list. Re-price the saved model list without changing
 	// it, so plugin extensions get official/channel prices immediately.
-	if channel.Id > 0 && shouldRefreshBailianPricingAfterEdit(keptType, channel.GetBaseURL()) {
+	if channel.Id > 0 && !bailianEditPending &&
+		shouldRefreshBailianPricingAfterEdit(keptType, channel.GetBaseURL()) {
 		pricingVerificationPending = true
 		goControllerTask(func() {
 			syncBailianPricingAfterUpdate(channel.Id)
