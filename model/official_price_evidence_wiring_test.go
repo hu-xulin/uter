@@ -21,6 +21,7 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1064,4 +1065,29 @@ func TestOfficialPriceEvidenceCurrentHonorsEffectiveWindow(t *testing.T) {
 	require.False(t, officialPriceEvidenceCurrent(view), "expired effective prices must not be current")
 	view.EffectiveUntil = 0
 	require.True(t, officialPriceEvidenceCurrent(view), "a currently effective verified vendor page remains eligible")
+}
+
+func TestOfficialEvidenceDoesNotSynthesizeRawQuoteFromNormalizedValue(t *testing.T) {
+	now := time.Now().Unix()
+	record := ChannelOfficialPricing{
+		ChannelId: 99, ModelName: "legacy-no-raw-quote",
+		Source: "official", FetchedAt: now,
+		OfficialPricing: `{"input":1.25}`,
+		NormalizedPricing: `{"price_kind":"OFFICIAL_LIST","currency":"USD","unit":"per_1m_token","source":"official","fetched_at":` + strconv.FormatInt(now, 10) + `,"tiers":[{"range_name":"default","input_per_million_usd":1.25}]}`,
+	}
+	evidence := buildOfficialPriceEvidence(record)
+	var input *OfficialPriceEvidence
+	for _, item := range evidence {
+		if item.Dimension == DimensionInput {
+			copy := item
+			input = &copy
+			break
+		}
+	}
+	require.NotNil(t, input)
+	assert.Empty(t, input.RawValue, "normalized USD must never be copied into raw quote evidence")
+	assert.Empty(t, input.RawCurrency)
+	assert.Empty(t, input.RawUnit)
+	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status)
+	assert.False(t, input.IsPublishable())
 }
