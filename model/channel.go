@@ -605,9 +605,9 @@ func ChannelConfigFingerprint(channel *Channel) string {
 		Models       string `json:"models"`
 		ModelMapping string `json:"model_mapping"`
 		MultiKey     struct {
-			Enabled bool         `json:"enabled"`
-			Size    int          `json:"size"`
-			Status  map[int]int  `json:"status"`
+			Enabled bool        `json:"enabled"`
+			Size    int         `json:"size"`
+			Status  map[int]int `json:"status"`
 		} `json:"multi_key"`
 	}{
 		Key:          strings.TrimSpace(channel.Key),
@@ -618,9 +618,9 @@ func ChannelConfigFingerprint(channel *Channel) string {
 		// fingerprint. PollingIndex and last-disabled timestamps can change
 		// during ordinary traffic and must not invalidate an in-flight fetch.
 		MultiKey: struct {
-			Enabled bool         `json:"enabled"`
-			Size    int          `json:"size"`
-			Status  map[int]int  `json:"status"`
+			Enabled bool        `json:"enabled"`
+			Size    int         `json:"size"`
+			Status  map[int]int `json:"status"`
 		}{
 			Enabled: channel.ChannelInfo.IsMultiKey,
 			Size:    channel.ChannelInfo.MultiKeySize,
