@@ -289,6 +289,10 @@ func channelPricingAnomalies(row model.ChannelModelPricing, official *model.Chan
 }
 
 func channelModelPricingToView(row model.ChannelModelPricing) channelModelPricingView {
+	return channelModelPricingToViewWithStaleAfter(row, channelPricingStaleAfter)
+}
+
+func channelModelPricingToViewWithStaleAfter(row model.ChannelModelPricing, staleAfter time.Duration) channelModelPricingView {
 	view := channelModelPricingView{
 		ChannelID:        row.ChannelId,
 		ModelName:        row.ModelName,
@@ -310,7 +314,7 @@ func channelModelPricingToView(row model.ChannelModelPricing) channelModelPricin
 	if row.FetchedAt > 0 {
 		age := time.Since(time.Unix(row.FetchedAt, 0))
 		view.FetchedAgeHours = int64(age / time.Hour)
-		view.Stale = age > channelPricingStaleAfter
+		view.Stale = age > staleAfter
 	}
 	if strings.TrimSpace(row.NormalizedPricing) != "" {
 		var official model.ChannelOfficialPricing
@@ -584,9 +588,15 @@ func GetChannelModelPricing(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	schedule, _ := service.ResolveChannelPricingSchedule(channelID)
+	_, officialInterval, _ := schedule.EffectiveIntervals()
+	staleAfter := time.Duration(officialInterval*2) * time.Minute
+	if staleAfter <= 0 {
+		staleAfter = channelPricingStaleAfter
+	}
 	views := make([]channelModelPricingView, 0, len(rows))
 	for _, row := range rows {
-		views = append(views, channelModelPricingToView(row))
+		views = append(views, channelModelPricingToViewWithStaleAfter(row, staleAfter))
 	}
 	// Display-only enrichment: fill the official-price column from the
 	// cross-validated reference chain and expose the Bailian help-center catalog
