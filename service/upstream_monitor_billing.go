@@ -229,7 +229,7 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 	// A frozen voucher explicitly marked inconsistent is not a valid billing
 	// basis. Do not let an expression recomputation turn contradictory cache
 	// totals/splits into a MATCH, even when the arithmetic happens to agree.
-	if frozenUsageHasInconsistency(snapshot.UsageBreakdown) {
+	if frozenUsageHasInconsistency(snapshot) {
 		recon.Status = BillingReconUnverified
 		recon.Match = false
 		recon.Derivation = BillingDerivationUnverified
@@ -312,15 +312,36 @@ func rejectSubstitutedModel(recon BillingReconciliation, fact model.ResponseMode
 // frozenUsageHasInconsistency reports a contradiction already detected by
 // the settlement path. Such a voucher is evidence of a bad usage snapshot, not
 // a valid basis for a successful monitor reconciliation.
-func frozenUsageHasInconsistency(usageBreakdown string) bool {
-	usage := map[string]any{}
-	if strings.TrimSpace(usageBreakdown) == "" || common.UnmarshalJsonStr(usageBreakdown, &usage) != nil {
+func frozenUsageHasInconsistency(snapshot *model.BillingPriceSnapshot) bool {
+	if snapshot == nil {
 		return false
 	}
-	inconsistent, _ := usage["usage_inconsistent"].(bool)
-	return inconsistent
+	usage := map[string]any{}
+	if strings.TrimSpace(snapshot.UsageBreakdown) == "" || common.UnmarshalJsonStr(snapshot.UsageBreakdown, &usage) != nil {
+		return false
+	}
+	if inconsistent, ok := usage["usage_inconsistent"].(bool); (ok && inconsistent) || usageHasInvalidDimensionValues(usage) {
+		return true
+	}
+	semantic := frozenUsageSemantic(snapshot, usage)
+	cacheWrite := usageNumber(usage, "cache_creation_tokens", "cache_write_tokens")
+	cacheWriteSplit := usageNumber(usage, "cache_creation_5m_tokens") +
+		usageNumber(usage, "cache_creation_1h_tokens", "cc1h") +
+		usageNumber(usage, "cache_creation_12h_tokens", "cc12h")
+	if cacheWrite > 0 && cacheWriteSplit > cacheWrite {
+		return true
+	}
+	if (semantic == model.UsageSemanticAnthropic && usageNumber(usage, "cache_creation_12h_tokens", "cc12h") != 0) ||
+		(semantic != "" && semantic != model.UsageSemanticAnthropic && usageNumber(usage, "cache_creation_1h_tokens", "cc1h") != 0) {
+		return true
+	}
+	imageCache := usageNumber(usage, "image_cache_tokens", "img_cr")
+	if imageCache > usageNumber(usage, "cache_read_tokens", "cached_tokens") ||
+		imageCache > usageNumber(usage, "image_tokens", "input_image_tokens") {
+		return true
+	}
+	return false
 }
-
 // cacheDimensionsFromUsage reads the cache dimensions from a frozen usage
 // breakdown. Missing or unreadable dimensions yield zero; the caller must not
 // treat zero as proof that no cache was used, only as "not recorded".
