@@ -24,6 +24,8 @@ func TestModelAuthorizationForProbeMaterializesConfiguredPerModelBudget(t *testi
 	require.NotNil(t, got)
 	assert.InDelta(t, 0.02, got.ModelBudgetUSD, 1e-12)
 	assert.True(t, authorizationBudgetsRemaining(got))
+	assert.Zero(t, got.EstimatedReferenceUSD)
+	assert.Zero(t, got.ActualPurchaseUSD)
 
 	multi := modelAuthorizationForProbe(base, "model-b", 2)
 	require.NotNil(t, multi)
@@ -32,4 +34,6 @@ func TestModelAuthorizationForProbeMaterializesConfiguredPerModelBudget(t *testi
 	assert.InDelta(t, 0.02, multi.TaskBudgetUSD, 1e-12)
 	assert.InDelta(t, 0.025, multi.DailyBudgetUSD, 1e-12)
 	assert.InDelta(t, 0.03, base.ChannelBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.006, base.EstimatedReferenceUSD, 1e-12,
+		"per-model accumulators must not reset the shared task template")
 }
