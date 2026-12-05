@@ -56,14 +56,21 @@ func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthor
 // Every ceiling is also clamped to the model's modality cap. Tasks with no
 // explicit budgets receive the video-tier envelope at task level, which would
 // otherwise let a text model spend up to $0.1.
-func modelAuthorizationForProbe(base *ProbeCostAuthorization, model string) *ProbeCostAuthorization {
+func modelAuthorizationForProbe(base *ProbeCostAuthorization, model string, modelCount int) *ProbeCostAuthorization {
 	if base == nil {
 		return nil
 	}
 	auth := *base
-	// 不在这里把预算压到模态上限：主 chat 的实际上报量可能远超按提示词
-	// 估算的 input，过早耗尽会让后续 math / 注入 / 计费对账探针全部跳过。
-	// 单次请求的最大输出仍由 probePromptBudget 按模态上限夹紧。
+	if modelCount < 1 {
+		modelCount = 1
+	}
+	// Each model owns a private accumulator, but channel/task/daily ceilings
+	// are shared totals. Allocate those totals across the models selected for
+	// this run; copying the full shared limits into every concurrent model
+	// would multiply the operator's authorized spend by the model count.
+	auth.ChannelBudgetUSD /= float64(modelCount)
+	auth.TaskBudgetUSD /= float64(modelCount)
+	auth.DailyBudgetUSD /= float64(modelCount)
 	auth.ActualUsageUSD = 0
 	auth.ActualPurchaseUSD = 0
 	return &auth
@@ -332,7 +339,7 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 				}
 			}
 			cfg := baseCfg
-			cfg.CostAuthorization = modelAuthorizationForProbe(baseCfg.CostAuthorization, name) // git-sec-allow: cost_authorization_struct_not_secret,owner=lincolnhu,expires=2026-12-31
+			cfg.CostAuthorization = modelAuthorizationForProbe(baseCfg.CostAuthorization, name, len(models)) // git-sec-allow: cost_authorization_struct_not_secret,owner=lincolnhu,expires=2026-12-31
 			cfg.Model = name
 			// Direct probes must use the upstream model id; the through-Uter
 			// billing leg keeps the platform alias. Legacy channels without a
