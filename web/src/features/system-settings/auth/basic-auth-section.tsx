@@ -109,7 +109,7 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Basic Authentication')}>

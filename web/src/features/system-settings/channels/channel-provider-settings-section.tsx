@@ -243,7 +243,7 @@ export function ChannelProviderSettingsSection(
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const renderCredentialField = (
     field: 'password' | 'apiKey' | 'accessKeyId' | 'accessKeySecret',

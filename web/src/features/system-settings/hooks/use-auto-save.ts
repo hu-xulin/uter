@@ -28,11 +28,23 @@ import {
   isAutoSaving,
 } from './auto-save-state'
 
+export type AutoSaveMode = 'auto' | 'explicit'
+export type AutoSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'failed'
+
 type AutoSaveBaseOptions = {
   /** 默认开启；有额外确认/副作用的表单可显式关闭。 */
   enabled?: boolean
-  /** 停止输入后多久落库，默认 700ms。 */
+  /** 停止输入后多久落库，默认 700ms；仅 auto 模式生效。 */
   delay?: number
+  /**
+   * auto：停手后防抖自动写库；explicit：只维护 dirty 状态，
+   * 仅在 flush() 被调用时写库。默认 auto 保持既有调用点行为。
+   */
+  mode?: AutoSaveMode
+  /** 写库前校验；返回错误字符串则不落库并标记 failed。 */
+  validate?: () => string | null | undefined
+  /** 状态回传，供保存按钮禁用、关闭确认与未保存提示共用。 */
+  onStatus?: (status: AutoSaveStatus) => void
 }
 
 type AutoSaveRevisionOptions = AutoSaveBaseOptions & {
@@ -65,6 +77,12 @@ type AutoSaveHandle = {
    * 这类草稿由页面显式保存，恢复自动保存时不得把局部草稿补存为旧修订。
    */
   discardPending: () => void
+  /** 显式提交当前待保存修订；explicit 模式下唯一的写库入口。 */
+  flush: () => void
+  /** 当前保存状态。 */
+  status: AutoSaveStatus
+  /** 是否存在未落库修订。 */
+  isDirty: boolean
 }
 
 type AnyForm = UseFormReturn<FieldValues, unknown, unknown>
@@ -92,7 +110,13 @@ export function useAutoSave<
 ): AutoSaveHandle
 export function useAutoSave(options: AutoSaveRevisionOptions): AutoSaveHandle
 export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
-  const { enabled = true, delay = 700 } = options
+  const {
+    enabled = true,
+    delay = 700,
+    mode = 'auto',
+    validate,
+    onStatus,
+  } = options
   const isFormMode = 'form' in options
   const form = (isFormMode ? options.form : undefined) as AnyForm | undefined
   const onSubmit = isFormMode
@@ -102,6 +126,21 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
   const [formRevision, setFormRevision] = useState(0)
   const formRevisionRef = useRef(0)
   const inFlightRef = useRef(false)
+  const [status, setStatus] = useState<AutoSaveStatus>('idle')
+  const validateRef = useRef(validate)
+  const onStatusRef = useRef(onStatus)
+  const modeRef = useRef(mode)
+
+  useEffect(() => {
+    validateRef.current = validate
+    onStatusRef.current = onStatus
+    modeRef.current = mode
+  }, [validate, onStatus, mode])
+
+  const changeStatus = useCallback((next: AutoSaveStatus) => {
+    setStatus(next)
+    onStatusRef.current?.(next)
+  }, [])
 
   useEffect(() => {
     if (!enabled || !form) return
@@ -128,6 +167,8 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
   const saveForm = useCallback(async () => {
     if (!form || !onSubmit) return
 
+    // handleSubmit 校验失败时会调用 onInvalid 并 resolve，调用方无法从返回值
+    // 区分成功与失败。这里显式抛错，让内核走失败分支：不推进基线、不清 dirty。
     await form.handleSubmit(async (data) => {
       const defaults = form.formState.defaultValues as
         | Record<string, unknown>
@@ -143,6 +184,8 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
       }
 
       await onSubmit(sanitized)
+    }, () => {
+      throw new Error('AUTO_SAVE_VALIDATION_FAILED')
     })()
   }, [form, onSubmit])
 
@@ -171,7 +214,8 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
     }
 
     if (isAutoSavePaused() || inFlightRef.current || isAutoSaving()) {
-      // 全局自动保存互斥时保留待保存修订，稍后重试，不能静默丢编辑。
+      // 全局互斥：保留待保存修订并排队重试。这是「在途编辑补存」的排队，
+      // 不是失败重试；失败不会走到这里，因为失败路径不再排定时器。
       retryTimerRef.current = window.setTimeout(flush, 80)
       return
     }
@@ -179,11 +223,20 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
     const pending = pendingRevisionRef.current
     if (pending === null || pending === savedRevisionRef.current) return
 
+    // 写库前校验：非法值不落库、不推进基线，明确标记 failed。
+    const error = validateRef.current?.()
+    if (error) {
+      changeStatus('failed')
+      return
+    }
+
     inFlightRef.current = true
     beginAutoSave()
+    changeStatus('saving')
     void Promise.resolve(saveRef.current())
       .then(() => {
         savedRevisionRef.current = pending
+        changeStatus('saved')
         if (pendingRevisionRef.current === pending) {
           pendingRevisionRef.current = null
           return
@@ -197,13 +250,18 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
         }
       })
       .catch(() => {
-        // 保存失败时不推进基线，保留 pending 供下一次编辑重试。
+        // 失败：不推进基线，保留 pending 供下一次编辑或显式 flush 重试。
+        // 关键：这里不排定时器。旧实现在 finally 里无条件补存，错误持续时
+        // 每 80ms 重发一次，形成请求风暴与 toast 风暴。
+        changeStatus('failed')
       })
       .finally(() => {
         endAutoSave()
         inFlightRef.current = false
-        // 只有确实存在未保存的新修订时才补存；保存期间没有新编辑则结束。
+        // 仅当本次保存确实成功（基线已推进）且期间产生了新修订时补存。
+        // 失败时 savedRevisionRef 未推进，条件不成立，不会自动重试。
         if (
+          savedRevisionRef.current === pending &&
           pendingRevisionRef.current !== null &&
           pendingRevisionRef.current !== savedRevisionRef.current &&
           retryTimerRef.current === null
@@ -211,13 +269,18 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
           retryTimerRef.current = window.setTimeout(flush, 80)
         }
       })
-  }, [])
+  }, [changeStatus])
 
   useEffect(() => {
     if (!enabled || !shouldSave) return
     if (revision === savedRevisionRef.current) return
 
     pendingRevisionRef.current = revision
+    changeStatus('dirty')
+
+    // explicit 模式只维护 dirty 状态，不排定时器；写库只由 flush() 触发。
+    if (mode === 'explicit') return
+
     if (timerRef.current !== null) window.clearTimeout(timerRef.current)
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null
@@ -230,12 +293,14 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
         timerRef.current = null
       }
     }
-  }, [enabled, shouldSave, revision, delay, flushPending])
+  }, [enabled, shouldSave, revision, delay, mode, flushPending, changeStatus])
 
-  // 关闭抽屉/切走页面会先卸载组件，防抖定时器来不及触发。
-  // 卸载时 flush 最后一批编辑，避免“输入了但没保存”。
+  // auto 模式：关闭抽屉/切走页面会先卸载组件，防抖定时器来不及触发，
+  // 卸载时 flush 最后一批编辑。explicit 模式不能卸载 flush——那会绕过
+  // 显式保存按钮，正是本方案要消除的「背后写库」。
   useEffect(
     () => () => {
+      if (modeRef.current === 'explicit') return
       if (timerRef.current !== null) window.clearTimeout(timerRef.current)
       if (retryTimerRef.current !== null) {
         window.clearTimeout(retryTimerRef.current)
@@ -251,7 +316,8 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
     if (pendingRevisionRef.current === nextRevision) {
       pendingRevisionRef.current = null
     }
-  }, [])
+    changeStatus('saved')
+  }, [changeStatus])
 
   const discardPending = useCallback(() => {
     if (timerRef.current !== null) {
@@ -266,7 +332,12 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
       ? formRevisionRef.current
       : (pendingRevisionRef.current ?? savedRevisionRef.current)
     pendingRevisionRef.current = null
-  }, [form])
+    changeStatus('idle')
+  }, [form, changeStatus])
 
-  return { markSaved, discardPending }
+  const isDirty =
+    pendingRevisionRef.current !== null &&
+    pendingRevisionRef.current !== savedRevisionRef.current
+
+  return { markSaved, discardPending, flush: flushPending, status, isDirty }
 }

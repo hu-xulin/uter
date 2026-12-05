@@ -147,7 +147,7 @@ export function CheckinSettingsSection({
     form.reset(values)
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Check-in Settings')}>

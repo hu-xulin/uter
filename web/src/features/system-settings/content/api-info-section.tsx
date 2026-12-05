@@ -284,7 +284,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
     }
   }
 
-  useAutoSave({ revision: serialized, save: handleSaveAll, enabled: isDirty })
+  useAutoSave({ revision: serialized, mode: 'explicit', save: handleSaveAll, enabled: isDirty })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? apiInfoList.map((item) => item.id) : [])

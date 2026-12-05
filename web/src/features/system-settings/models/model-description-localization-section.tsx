@@ -174,7 +174,7 @@ export function ModelDescriptionLocalizationSection({ defaultValues }: Props) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Multilingual')}>

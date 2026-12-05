@@ -81,7 +81,7 @@ export function DrawingSettingsSection({
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const switches: Array<{
     name: keyof DrawingFormValues

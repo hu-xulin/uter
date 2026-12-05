@@ -47,7 +47,7 @@ describe('useSettingsForm autoSave', () => {
     })
   }
 
-  it('输入普通字段后稳定触发自动保存，并只提交变化字段', async () => {
+  it('输入普通字段不自动写库，显式提交时只提交变化字段', async () => {
     const onSubmit = vi.fn(
       async (_data: Values, _changed: Record<string, unknown>) => {}
     )
@@ -64,11 +64,17 @@ describe('useSettingsForm autoSave', () => {
         shouldDirty: true,
       })
     })
-    // 让 useWatch 把值变化提交给 effect，再走内核防抖。
     await act(async () => {
       await Promise.resolve()
     })
     await flush()
+
+    // 新契约：输入只标记 dirty，不写库。
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.handleSubmit()
+    })
 
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit.mock.calls[0]?.[1]).toEqual({ Notice: 'maintenance' })

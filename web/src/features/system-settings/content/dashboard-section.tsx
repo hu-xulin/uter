@@ -95,7 +95,7 @@ export function DashboardSection({ defaultValues }: DashboardSectionProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const isEnabled = useWatch({
     control: form.control,

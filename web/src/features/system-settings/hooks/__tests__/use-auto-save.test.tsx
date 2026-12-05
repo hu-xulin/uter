@@ -19,7 +19,10 @@ For commercial licensing, please contact support@uter.ai
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useAutoSave } from '../use-auto-save'
+import {
+  type AutoSaveStatus,
+  useAutoSave,
+} from '../use-auto-save'
 
 describe('useAutoSave 统一内核', () => {
   beforeEach(() => {
@@ -121,5 +124,108 @@ describe('useAutoSave 统一内核', () => {
     await advance(10)
 
     expect(save).not.toHaveBeenCalled()
+  })
+
+  it('explicit 模式不设定时器，只有 flush() 才写库', async () => {
+    const save = vi.fn(async () => {})
+    const { rerender, result } = renderHook(
+      ({ revision }) =>
+        useAutoSave({ revision, save, mode: 'explicit', delay: 50 }),
+      { initialProps: { revision: 0 } }
+    )
+
+    rerender({ revision: 1 })
+    await advance(200)
+    expect(save).not.toHaveBeenCalled()
+    expect(result.current.isDirty).toBe(true)
+    expect(result.current.status).toBe('dirty')
+
+    act(() => result.current.flush())
+    await advance(10)
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(result.current.isDirty).toBe(false)
+  })
+
+  it('explicit 模式卸载不写库', async () => {
+    const save = vi.fn(async () => {})
+    const { rerender, unmount } = renderHook(
+      ({ revision }) =>
+        useAutoSave({ revision, save, mode: 'explicit', delay: 50 }),
+      { initialProps: { revision: 0 } }
+    )
+
+    rerender({ revision: 1 })
+    unmount()
+    await advance(200)
+
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('保存持续失败时不自动重试，状态为 failed 且保留 dirty', async () => {
+    const save = vi.fn(async () => {
+      throw new Error('network down')
+    })
+    const statuses: AutoSaveStatus[] = []
+    const { rerender, result } = renderHook(
+      ({ revision }) =>
+        useAutoSave({
+          revision,
+          save,
+          delay: 50,
+          onStatus: (next) => statuses.push(next),
+        }),
+      { initialProps: { revision: 0 } }
+    )
+
+    rerender({ revision: 1 })
+    await advance(2000)
+
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(result.current.status).toBe('failed')
+    expect(result.current.isDirty).toBe(true)
+    expect(statuses).toContain('failed')
+    expect(statuses.filter((s) => s === 'saving')).toHaveLength(1)
+  })
+
+  it('validate 拒绝时不落库，状态为 failed', async () => {
+    const save = vi.fn(async () => {})
+    const { rerender, result } = renderHook(
+      ({ revision }) =>
+        useAutoSave({
+          revision,
+          save,
+          delay: 50,
+          validate: () => 'invalid value',
+        }),
+      { initialProps: { revision: 0 } }
+    )
+
+    rerender({ revision: 1 })
+    await advance(200)
+
+    expect(save).not.toHaveBeenCalled()
+    expect(result.current.status).toBe('failed')
+    expect(result.current.isDirty).toBe(true)
+  })
+
+  it('失败后下一次编辑会重新触发保存', async () => {
+    const save = vi
+      .fn<(v: void) => Promise<void>>()
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce(undefined)
+    const { rerender, result } = renderHook(
+      ({ revision }) => useAutoSave({ revision, save, delay: 50 }),
+      { initialProps: { revision: 0 } }
+    )
+
+    rerender({ revision: 1 })
+    await advance(100)
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(result.current.status).toBe('failed')
+
+    rerender({ revision: 2 })
+    await advance(100)
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(result.current.status).toBe('saved')
   })
 })

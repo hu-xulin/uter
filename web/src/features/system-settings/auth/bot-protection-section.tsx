@@ -90,7 +90,7 @@ export function BotProtectionSection({
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Bot Protection')}>

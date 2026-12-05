@@ -247,7 +247,7 @@ export function CustomerServiceSection({
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const pageValues = useWatch({ control: form.control, name: 'pages' })
   const togglePage = (key: string, on: boolean) => {

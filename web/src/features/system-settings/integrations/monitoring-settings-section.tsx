@@ -171,7 +171,7 @@ export function MonitoringSettingsSection({
     baselineSerializedRef.current = JSON.stringify(normalized)
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const submitForm = (event?: FormEvent<HTMLFormElement>) => {
     void form.handleSubmit(onSubmit)(event)

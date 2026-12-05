@@ -447,7 +447,7 @@ export function OAuthSection(props: OAuthSectionProps) {
     form.reset(buildFormDefaults(maskedBaseline))
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const handleReset = () => {
     form.reset(buildFormDefaults(baselineRef.current))

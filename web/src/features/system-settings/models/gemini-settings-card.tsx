@@ -232,7 +232,7 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const imaginePlaceholder = useMemo(
     () => JSON.stringify(['gemini-2.0-flash-exp-image-generation'], null, 2),

@@ -108,7 +108,7 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Log Maintenance')} className='gap-6'>

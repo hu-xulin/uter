@@ -433,7 +433,7 @@ export function CostOptimizationSection(props: Props) {
     form.reset(buildFormDefaults(maskSecretFields(nextBaseline)))
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const submitForm = (event?: FormEvent<HTMLFormElement>) => {
     void form.handleSubmit(onSubmit)(event)

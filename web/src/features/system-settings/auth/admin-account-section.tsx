@@ -86,7 +86,7 @@ export function AdminAccountSection(props: AdminAccountSectionProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Admin Account')}>

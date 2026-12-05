@@ -115,7 +115,7 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Rate Limiting')}>

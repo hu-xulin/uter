@@ -181,7 +181,7 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   // 在事件处理器中调用 handleSubmit，避免在渲染期把表单 ref 传给函数。
   const submitForm = () => {

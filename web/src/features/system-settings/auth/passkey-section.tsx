@@ -337,7 +337,7 @@ export function PasskeySection(props: PasskeySectionProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const removedDomains = pendingDomainChange?.preview.removed_rp_ids ?? []
 

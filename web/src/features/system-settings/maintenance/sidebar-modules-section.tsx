@@ -202,7 +202,7 @@ export function SidebarModulesSection({
     })
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const resetToDefault = () => {
     form.reset(SIDEBAR_MODULES_DEFAULT)

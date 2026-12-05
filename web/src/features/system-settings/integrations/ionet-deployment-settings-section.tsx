@@ -127,7 +127,7 @@ export function IoNetDeploymentSettingsSection({
     })
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const handleTestConnection = async () => {
     setTestState({ loading: true, ok: null, error: null })

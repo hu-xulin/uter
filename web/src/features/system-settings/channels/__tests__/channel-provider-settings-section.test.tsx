@@ -280,7 +280,7 @@ describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
   ]
 
   it.each(inputSources.map((source) => [source.name, source] as const))(
-    '保存来自%s的成本率',
+    '保存来自%s的成本率：输入不写库，点保存才写库',
     async (_name, { target, apply }) => {
       const user = userEvent.setup()
       render(<Fixture prefix='subscription' />)
@@ -289,6 +289,17 @@ describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
       )) as HTMLInputElement
       await apply(user, input)
 
+      // 新契约：控件改动只更新内存，任何输入来源都不触发后台写库。
+      await new Promise((resolve) => setTimeout(resolve, 900))
+      expect(updateOptionMock).not.toHaveBeenCalled()
+      expect(input).toHaveValue(target)
+
+      // 显式保存是唯一写库入口。
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Save channel provider settings',
+        })
+      )
       await waitFor(
         () =>
           expect(updateOptionMock).toHaveBeenCalledWith({
@@ -297,7 +308,8 @@ describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
           }),
         { timeout: 3000 }
       )
-      // 保存后前端继续展示刚保存的值，不被自动保存的 refetch 清空。
+      expect(updateOptionMock).toHaveBeenCalledTimes(1)
+      // 保存后前端继续展示刚保存的值， refetch 不清空。
       expect(input).toHaveValue(target)
     }
   )

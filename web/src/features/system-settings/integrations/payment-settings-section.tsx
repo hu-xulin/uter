@@ -1080,7 +1080,7 @@ export function PaymentSettingsSection({
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const currentFormValues = useWatch({
     control: form.control,

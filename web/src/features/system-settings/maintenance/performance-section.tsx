@@ -288,7 +288,7 @@ export function PerformanceSection(props: Props) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   const resetStats = async () => {
     try {

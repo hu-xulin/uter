@@ -542,7 +542,7 @@ export function ChannelModelWeightSection({
     setSaved(serialized)
   }
 
-  useAutoSave({ revision: serialized, save: onSave, enabled: isDirty })
+  useAutoSave({ revision: serialized, mode: 'explicit', save: onSave, enabled: isDirty })
 
   function onReset() {
     form.reset(deserialize(defaultSetting))

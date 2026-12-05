@@ -34,7 +34,10 @@ import { useAutoSave } from './use-auto-save'
 type SettingsFormOptions<T extends FieldValues> = UseFormProps<T> & {
   onSubmit: (data: T, changedFields: Record<string, unknown>) => Promise<void>
   compareValues?: (a: unknown, b: unknown) => boolean
-  /** 停止输入后自动保存非密钥字段，默认关闭。 */
+  /**
+   * 启用保存状态跟踪（非密钥字段差异），默认关闭。
+   * 写库只由页面保存按钮触发，不再随输入防抖自动落库。
+   */
   autoSave?: boolean
 }
 
@@ -317,6 +320,7 @@ export function useSettingsForm<T extends FieldValues>({
 
   useAutoSave({
     enabled: autoSave,
+    mode: 'explicit',
     revision: autoSaveRevision,
     save: saveAuto,
   })

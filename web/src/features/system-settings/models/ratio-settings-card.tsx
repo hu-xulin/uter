@@ -409,7 +409,11 @@ export function RatioSettingsCard({
     [t, updateOption, pricingBaseline, savePricing, pricingQuery]
   )
 
-  useAutoSave({ form: modelForm, onSubmit: saveModelRatios })
+  useAutoSave({
+    form: modelForm,
+    onSubmit: saveModelRatios,
+    mode: 'explicit',
+  })
 
   const saveGroupRatios = useCallback(
     async (values: GroupFormValues) => {
@@ -448,7 +452,11 @@ export function RatioSettingsCard({
     [updateOption]
   )
 
-  useAutoSave({ form: groupForm, onSubmit: saveGroupRatios })
+  useAutoSave({
+    form: groupForm,
+    onSubmit: saveGroupRatios,
+    mode: 'explicit',
+  })
 
   const handleResetRatios = useCallback(() => {
     setConfirmOpen(true)

@@ -182,7 +182,7 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Global Model Configuration')}>

@@ -128,7 +128,7 @@ export function PricingSourceSection({
     form.reset(values)
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Pricing Source')}>

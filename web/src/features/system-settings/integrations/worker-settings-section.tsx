@@ -119,7 +119,7 @@ export function WorkerSettingsSection({
     )
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Worker Proxy')}>

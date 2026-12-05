@@ -92,7 +92,7 @@ export function TokenLimitSection({ defaultValues }: TokenLimitSectionProps) {
     }
   }
 
-  useAutoSave({ form, onSubmit })
+  useAutoSave({ form, onSubmit, mode: 'explicit' })
 
   return (
     <SettingsSection title={t('Token Limits')}>
