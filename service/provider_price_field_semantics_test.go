@@ -78,7 +78,8 @@ func TestGenericParserRecordsProviderFieldSemantics(t *testing.T) {
 	assert.False(t, needsReview)
 	assert.Equal(t, string(FieldSemanticOfficialPrice), view.FieldSemantics["official_price"])
 	assert.Equal(t, string(FieldSemanticAccountQuote), view.FieldSemantics["model_price"])
-	assert.True(t, genericPricingFieldAllows("official_price", model.PriceKindClassOfficialPrice))
+	assert.False(t, genericPricingFieldAllows("official_price", model.PriceKindClassOfficialPrice),
+		"the generic upstream parser has no provider identity evidence")
 	assert.False(t, genericPricingFieldAllows("mystery_field", model.PriceKindClassOfficialPrice))
 }
 
