@@ -312,6 +312,9 @@ func buildOfficialPriceEvidence(
 			eligible, fetchedAt, view.EffectiveUntil, modelKey, strings.TrimSpace(record.Source),
 			currency, unit, rawHash, normalized,
 		)
+		if rawComponent != nil && (rawCurrency == "" || rawUnit == "" || currencyInferred) {
+			status = PriceVerificationUnverifiedValue
+		}
 		evidence[evidenceKey] = OfficialPriceEvidence{
 			EvidenceKey: evidenceKey,
 			TierKey:     identity.tierKey,
@@ -400,11 +403,11 @@ func buildOfficialPriceEvidence(
 		}
 		switch componentType {
 		case "per_second", "per-second":
-			add(DimensionPerSecond, &component.USD, identity)
+			add(DimensionPerSecond, &component.USD, identity, nil)
 		case "per_image", "per-image":
-			add(DimensionPerImage, &component.USD, identity)
+			add(DimensionPerImage, &component.USD, identity, nil)
 		case "per_call", "per-call":
-			add(DimensionPerCall, &component.USD, identity)
+			add(DimensionPerCall, &component.USD, identity, nil)
 		}
 	}
 	return evidence
@@ -436,7 +439,7 @@ func officialRawComponentMatchesDimension(rawType string, dimension OfficialPric
 	case DimensionOutput:
 		return (has("output") || name == "combined_input_output") && !has("cache") && !has("batch") && !has("image") && !has("audio")
 	case DimensionCacheRead:
-		return has("cache") && (has("read") || has("hit"))
+		return has("cache") && (has("read") || has("hit") || has("input_token_cache"))
 	case DimensionCacheWrite, DimensionCacheWrite5m:
 		return has("cache") && (has("creation") || has("write")) && !has("1h") && !has("12h")
 	case DimensionCacheWrite1h:
