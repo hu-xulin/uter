@@ -150,5 +150,6 @@ func genericPricingFieldSemantics(entry GenericPricingEntry) map[string]string {
 // 证据决定能否发布，字段语义本身永远不赋予 VERIFIED 资格。
 func genericPricingFieldAllows(field string, kind model.PriceKindClass) bool {
 	info := ClassifyProviderField(field)
-	return info.Semantic != FieldSemanticUnknown && info.AllowedKind == kind
+	return info.Semantic != FieldSemanticUnknown &&
+		!info.NeedOfficialID && info.AllowedKind == kind
 }
