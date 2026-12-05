@@ -178,17 +178,36 @@ func purchasePriceBookFor(pricing model.ChannelInternalPricing, inputTokens floa
 // contract frozen at submit time. A dimension the contract does not price is
 // reported as purchase_missing with a zero amount instead of being silently
 // billed at the sale price.
+func usageHasInvalidDimensionValues(usage map[string]any) bool {
+	for key, value := range usage {
+		if !strings.HasSuffix(key, "_tokens") &&
+			key != "image_count" && key != "duration_seconds" && key != "duration_minutes" {
+			continue
+		}
+		number, ok := independentNumberFromAny(value)
+		if !ok || number.IsNegative() {
+			return true
+		}
+	}
+	return false
+}
+
 func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.BillingCostBreakdown, bool) {
 	cost := model.ParseChannelPurchaseCost(contract)
 	if cost == nil {
 		return nil, false
 	}
-	if inconsistent, ok := usage["usage_inconsistent"].(bool); ok && inconsistent &&
-		strings.TrimSpace(cost.Pricing.BillingExpr) == "" && cost.Pricing.Mode != model.ChannelPricingModeTieredExpr {
-		return []model.BillingCostBreakdown{{
-			Dimension: "cache_creation", Source: cost.Source,
-			Issue: "purchase_usage_inconsistent", Verified: false,
-		}}, false
+	if inconsistent, ok := usage["usage_inconsistent"].(bool); (ok && inconsistent) || usageHasInvalidDimensionValues(usage) {
+		if strings.TrimSpace(cost.Pricing.BillingExpr) == "" && cost.Pricing.Mode != model.ChannelPricingModeTieredExpr {
+			return []model.BillingCostBreakdown{{
+				Dimension: "usage", Source: cost.Source,
+				Issue: "purchase_usage_inconsistent", Verified: false,
+			}}, false
+		}
+		row := expressionPurchaseCostRow(cost, usage)
+		row.Issue = "purchase_usage_inconsistent"
+		row.Verified = false
+		return []model.BillingCostBreakdown{row}, false
 	}
 	if strings.TrimSpace(cost.Pricing.BillingExpr) != "" || cost.Pricing.Mode == model.ChannelPricingModeTieredExpr {
 		row := expressionPurchaseCostRow(cost, usage)
@@ -478,7 +497,7 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 		return row
 	}
 	used := validation.UsedVars
-	if inconsistent, ok := usage["usage_inconsistent"].(bool); ok && inconsistent {
+	if inconsistent, ok := usage["usage_inconsistent"].(bool); (ok && inconsistent) || usageHasInvalidDimensionValues(usage) {
 		row.Issue = "purchase_usage_inconsistent"
 		row.Verified = false
 		return row
