@@ -21,6 +21,7 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,7 +114,6 @@ func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
 	require.NotEqual(t, evidence.RawHash, evidence.SourceDocumentHash, "模型级报价哈希与发布页哈希必须分离")
 	require.Empty(t, evidence.SourceRecordID, "无上游真实记录 ID 时不得伪造")
 	require.Zero(t, evidence.EffectiveUntil, "来源未声明失效期时不得伪造")
-	require.Zero(t, evidence.EffectiveFrom, "抓取时间不得冒充来源生效时间")
 }
 
 // 官方价同步入口必须把逐维证据随 NormalizedPricing 落库，不能只留一个模型级
@@ -209,6 +209,9 @@ func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceStale(t *testing.T) {
 		Source:            "official",
 		FetchedAt:         now,
 		SourceURL:         "https://example.com/pricing",
+		// 完整的证据链要求来源文档哈希；缺失时新门禁会把状态压成 UNVERIFIED，
+		// 掩盖本用例要验证的 effective_until 过期语义。
+		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 	}
 
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
@@ -598,7 +601,8 @@ func TestOfficialEvidenceFillsProvenanceFields(t *testing.T) {
 	input := evidenceForDimension(t, view.Evidence, DimensionInput)
 	require.NotEmpty(t, input.RawValue)
 	assert.Equal(t, "https://example.com/pricing", input.SourceURL, "来源 URL 必须随证据落库")
-	assert.Equal(t, now, input.EffectiveFrom, "抓取时间是唯一可证实的生效起点")
+	assert.Equal(t, int64(0), input.EffectiveFrom,
+		"来源未声明 effective_from 时保持 0，抓取时间不得冒充生效时间")
 	assert.Equal(t, until, input.EffectiveUntil, "来源明示的失效期必须透传到证据链（§3.3）")
 	assert.Equal(t, "standard", input.ServiceTier)
 	assert.NotEqual(t, input.RawValue, input.NormalizedUSD,
@@ -703,7 +707,7 @@ func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 	record := ChannelOfficialPricingRecord{
 		ChannelId: 911, Provider: "test-provider", ModelProvider: "qwen",
 		ModelName: "qwen-effective-from", Currency: "USD",
-		OfficialPricing: `{"input":1.25,"output":5}`,
+		OfficialPricing:   `{"input":1.25,"output":5}`,
 		NormalizedPricing: normalized, Source: "official",
 		FetchedAt: now, SourceURL: "https://vendor.example/pricing",
 	}
@@ -717,6 +721,124 @@ func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 	require.Equal(t, effectiveFrom, input.EffectiveFrom)
 }
 
+// attestedVendorRecord 复现 2026-12 缺陷 A/B 的真实形态：uterapi 目录行的
+// record.Source 是 "uterapi:/api/pricing"（不在官方来源词表里），但同一模型的
+// 官方侧金额来自采集链解析的 Anthropic 官网页面，出处断言随本次写入传递。
+func attestedVendorRecord(modelName string, origin OfficialReferenceOrigin) ChannelOfficialPricingRecord {
+	now := time.Now().Unix()
+	normalized := fmt.Sprintf(`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"https://docs.anthropic.com/en/docs/about-claude/pricing","source_url":"https://docs.anthropic.com/en/docs/about-claude/pricing","fetched_at":%d,"tiers":[{"range_name":"Default","unit":"per_1m_token","input_per_million_usd":3,"output_per_million_usd":15,"raw_components":[{"type":"input_token","raw_amount":3,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":3,"price_source":"uter-official-reference"}]}]}`, now)
+	record := ChannelOfficialPricingRecord{
+		ChannelId:         1438,
+		Provider:          "uterapi",
+		ModelProvider:     "anthropic",
+		ModelName:         modelName,
+		Currency:          "USD",
+		OfficialPricing:   `{"model_ratio":1.5,"completion_ratio":5}`,
+		NormalizedPricing: normalized,
+		Source:            "uterapi:/api/pricing",
+		FetchedAt:         now,
+		SourceURL:         "https://docs.anthropic.com/en/docs/about-claude/pricing",
+	}
+	if origin != "" {
+		record.OfficialReference = &OfficialReferenceProvenance{
+			Origin: origin, SourceID: "anthropic",
+			SourceURL:       "https://docs.anthropic.com/en/docs/about-claude/pricing",
+			ContentHash:     "e6b3a1c4d2f50718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+			FetchedAt:       now - 60,
+			AbsoluteAmounts: true,
+		}
+	}
+	return record
+}
+
+// 缺陷 B 修复：资格判定必须由写入期出处断言给出，而不是从落库 JSON 的来源名
+// 反推。断言成立 ⇒ VERIFIED，且内容版本用厂商文档哈希，上游响应哈希另留痕。
+func TestOfficialEvidenceUsesWriteTimeVendorAttestation(t *testing.T) {
+	record := attestedVendorRecord("Claude-Basic", OfficialReferenceVendorPage)
+	applyOfficialPriceEvidence(&record, nil)
+
+	var view ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
+	input := evidenceForDimension(t, view.Evidence, DimensionInput)
+	assert.Equal(t, PriceVerificationVerified, input.Status,
+		"厂商页面出处断言成立时不得再因 record.Source 不是官方词表而永久 UNVERIFIED")
+	assert.Equal(t, officialVendorPageEvidenceSourceType, input.SourceType)
+	assert.Equal(t, "https://docs.anthropic.com/en/docs/about-claude/pricing", input.SourceURL)
+	assert.Equal(t, record.OfficialReference.ContentHash, input.SourceDocumentHash,
+		"厂商文档哈希写入 SourceDocumentHash，而不是网关响应体哈希")
+	assert.Equal(t, input.SourceDocumentHash, input.SourceVersion,
+		"来源内容版本必须取自厂商文档哈希")
+	assert.Equal(t, ComputeRawHash(record.OfficialPricing), input.RawHash,
+		"RawHash 仍标识上游报价记录，两种哈希语义不得互相冒充")
+	assert.Equal(t, record.OfficialReference.FetchedAt, input.FetchedAt)
+	assert.Contains(t, input.RawEvidenceRef, officialVendorPageEvidenceSourceType)
+	assert.Contains(t, input.RawEvidenceRef, "upstream:"+ComputeRawHash(record.OfficialPricing)[:12])
+	assert.Equal(t, string(PriceVerificationVerified), view.VerificationStatus)
+	assert.Equal(t, string(PriceFreshnessCurrentVerified), view.FreshnessState)
+	assert.False(t, view.NeedsReview)
+}
+
+// 出处断言缺失时行为必须与今天完全一致（fail-closed）：落库 JSON 里已经写着
+// OFFICIAL_LIST 和厂商 URL 也不作数，客户端与历史行都不能自我申报官方身份。
+func TestOfficialEvidenceWithoutAttestationStaysUnverified(t *testing.T) {
+	record := attestedVendorRecord("Claude-Basic", "")
+	applyOfficialPriceEvidence(&record, nil)
+
+	var view ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
+	input := evidenceForDimension(t, view.Evidence, DimensionInput)
+	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status)
+	assert.Equal(t, "uterapi:/api/pricing", input.SourceType, "无断言时沿用既有来源标签")
+	assert.Equal(t, ComputeRawHash(record.OfficialPricing), input.RawHash)
+	assert.Equal(t, string(PriceVerificationUnverifiedValue), view.VerificationStatus)
+}
+
+// 第三方汇编（models.dev / LiteLLM）的出处断言不能授予厂商身份。
+func TestOfficialEvidenceAggregateAttestationStaysUnverified(t *testing.T) {
+	record := attestedVendorRecord("Claude-Basic", OfficialReferenceAggregate)
+	applyOfficialPriceEvidence(&record, nil)
+
+	var view ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
+	input := evidenceForDimension(t, view.Evidence, DimensionInput)
+	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status,
+		"H1：汇编来源即使带绝对金额也不是一手厂商标价")
+	assert.Equal(t, "uterapi:/api/pricing", input.SourceType)
+}
+
+// §9.2 冷缓存保护：参考链过期导致本次没有出处断言时，已验证且金额未变的档位
+// 降为 STALE（last-known-good），不得退回 UNVERIFIED；金额变化则必须退回。
+func TestOfficialEvidenceColdWriteKeepsLastKnownGood(t *testing.T) {
+	fresh := attestedVendorRecord("Claude-Basic", OfficialReferenceVendorPage)
+	applyOfficialPriceEvidence(&fresh, nil)
+	var verifiedView ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(fresh.NormalizedPricing), &verifiedView))
+	require.Equal(t, string(PriceVerificationVerified), verifiedView.VerificationStatus)
+
+	existing := &ChannelModelPricing{ChannelId: 1438, ModelName: "Claude-Basic", NormalizedPricing: fresh.NormalizedPricing}
+
+	cold := attestedVendorRecord("Claude-Basic", "")
+	cold.NormalizedPricing = fresh.NormalizedPricing
+	applyOfficialPriceEvidence(&cold, existing)
+	var coldView ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(cold.NormalizedPricing), &coldView))
+	input := evidenceForDimension(t, coldView.Evidence, DimensionInput)
+	assert.Equal(t, PriceVerificationStale, input.Status, "无新证据但金额一致时保留 last-known-good")
+	assert.Contains(t, input.RawEvidenceRef, "cold_reference_last_known_good")
+	assert.False(t, coldView.NeedsReview, "冷缓存不是冲突，不应触发人工复核")
+	assert.Equal(t, string(PriceFreshnessLastKnownGood), coldView.FreshnessState)
+
+	changed := attestedVendorRecord("Claude-Basic", "")
+	changed.NormalizedPricing = strings.Replace(fresh.NormalizedPricing,
+		`"input_per_million_usd":3`, `"input_per_million_usd":9`, 1)
+	applyOfficialPriceEvidence(&changed, existing)
+	var changedView ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(changed.NormalizedPricing), &changedView))
+	changedInput := evidenceForDimension(t, changedView.Evidence, DimensionInput)
+	assert.Equal(t, PriceVerificationNeedsReview, changedInput.Status,
+		"金额变化且本次没有出处：既不能沿用历史 VERIFIED，也不能静默换成新数，必须进人工仲裁")
+}
+
 // 跨币种记录缺少逐维原始组件时，不能把标准化 USD 金额冒充原始币种金额。
 func TestCrossCurrencyOfficialEvidenceRequiresRawComponent(t *testing.T) {
 	now := time.Now().Unix()
@@ -724,7 +846,7 @@ func TestCrossCurrencyOfficialEvidenceRequiresRawComponent(t *testing.T) {
 	record := ChannelOfficialPricingRecord{
 		ChannelId: 912, Provider: "test-provider", ModelProvider: "qwen",
 		ModelName: "qwen-missing-raw-component", Currency: "CNY",
-		OfficialPricing: `{"input":2.5,"currency":"CNY"}`,
+		OfficialPricing:   `{"input":2.5,"currency":"CNY"}`,
 		NormalizedPricing: normalized, Source: "official", FetchedAt: now,
 	}
 	applyOfficialPriceEvidence(&record, nil)

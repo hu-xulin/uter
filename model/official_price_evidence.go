@@ -190,6 +190,45 @@ func NewEvidenceSet(modelKey string) EvidenceSet {
 	return EvidenceSet{ModelKey: modelKey, Evidence: make(map[string]OfficialPriceEvidence), UpdatedAt: time.Now().Unix()}
 }
 
+// OfficialReferenceOrigin 是官方参考价的出处等级。厂商自有页面与第三方汇编
+// 可能给出同一个金额，但只有前者构成厂商发布的标价（硬约束 H1）。
+type OfficialReferenceOrigin string
+
+const (
+	// OfficialReferenceVendorPage 是厂商自有定价页（一手来源）。
+	OfficialReferenceVendorPage OfficialReferenceOrigin = "VENDOR_PAGE"
+	// OfficialReferenceAggregate 是 models.dev / LiteLLM 等第三方汇编。
+	OfficialReferenceAggregate OfficialReferenceOrigin = "AGGREGATE"
+)
+
+// OfficialReferenceProvenance 是采集层在一次同步写入时给出的一手出处断言。
+// 它由参考链通过 ChannelOfficialPricingRecord 传入：资格判定只接受这个写入期
+// 断言，不从落库 JSON 的 source 字符串反推——任何写价路径都能改来源标签，
+// 自报「官方」不能证明自己来自厂商页面。
+type OfficialReferenceProvenance struct {
+	Origin      OfficialReferenceOrigin `json:"origin"`
+	SourceID    string                  `json:"source_id,omitempty"`
+	SourceURL   string                  `json:"source_url,omitempty"`
+	ContentHash string                  `json:"content_hash,omitempty"`
+	FetchedAt   int64                   `json:"fetched_at,omitempty"`
+	// AbsoluteAmounts 表示该模型的金额直接来自页面发布的美元标价，
+	// 而不是 model_ratio × 换算基准。
+	AbsoluteAmounts bool `json:"absolute_amounts,omitempty"`
+}
+
+// IsVendorPage 判定断言是否足以支撑厂商官网标价身份。URL、文档哈希、抓取
+// 时间任一缺失即 fail-closed，绝对价标记缺失同样不合格（倍率换算价不是标价）。
+func (p *OfficialReferenceProvenance) IsVendorPage() bool {
+	if p == nil || p.Origin != OfficialReferenceVendorPage || !p.AbsoluteAmounts {
+		return false
+	}
+	url := strings.ToLower(strings.TrimSpace(p.SourceURL))
+	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+		return false
+	}
+	return strings.TrimSpace(p.ContentHash) != "" && p.FetchedAt > 0
+}
+
 // officialEvidenceKeyPrefix 用于区分新版身份键与旧版 Dimension 键。
 // 旧键是裸维度名，绝不会带该前缀；迁移只读一次即可判定。
 const officialEvidenceKeyPrefix = "ev1|"
@@ -393,4 +432,46 @@ func MigrateOfficialEvidenceMap(
 	}
 	report.AfterEvidence = len(out)
 	return out, report
+}
+
+// OfficialPriceResolution 回答「这一行的官方侧金额是怎么来的」。它与「上游定价
+// 文档里有没有 official_price/official_ratio 字段」是两个正交事实：网关可以声明
+// 没有官方字段，但这一行的金额仍可能来自厂商页面参考链；反之上游声明了字段，
+// 值也可能只是倍率换算。诊断必须分开报告，否则会把「换算价」误报成「无官方价」
+// （2026-12 Claude-Basic 诊断口径缺陷）。
+type OfficialPriceResolution string
+
+const (
+	// OfficialResolutionNone 没有任何官方侧档位。
+	OfficialResolutionNone OfficialPriceResolution = "NONE"
+	// OfficialResolutionUpstream 金额来自上游定价文档自身。
+	OfficialResolutionUpstream OfficialPriceResolution = "UPSTREAM"
+	// OfficialResolutionVendorPage 金额来自厂商自有定价页（一手，可 VERIFIED）。
+	OfficialResolutionVendorPage OfficialPriceResolution = "VENDOR_PAGE"
+	// OfficialResolutionAggregate 金额来自 models.dev / LiteLLM 等第三方汇编。
+	OfficialResolutionAggregate OfficialPriceResolution = "AGGREGATE"
+	// OfficialResolutionRatioOnly 金额由倍率 × 换算基准推导，不是任何来源的标价。
+	OfficialResolutionRatioOnly OfficialPriceResolution = "RATIO_ONLY"
+)
+
+// ResolveOfficialPriceResolution 按出处断言优先、价格身份次之、倍率派生兜底的
+// 顺序归类。断言缺失的历史行不会因此被判成厂商页面：没有写入期出处就没有
+// VENDOR_PAGE，保持 fail-closed。
+func ResolveOfficialPriceResolution(view ChannelOfficialPricing) OfficialPriceResolution {
+	if len(view.Tiers) == 0 {
+		return OfficialResolutionNone
+	}
+	kind := strings.ToUpper(strings.TrimSpace(view.PriceKind))
+	if ref := view.Reference; ref != nil {
+		if ref.Origin == OfficialReferenceVendorPage && kind == "OFFICIAL_LIST" {
+			return OfficialResolutionVendorPage
+		}
+		if ref.Origin == OfficialReferenceAggregate {
+			return OfficialResolutionAggregate
+		}
+	}
+	if info := ClassifyPriceKind(view.PriceKind); info.DerivedFromOfficial {
+		return OfficialResolutionRatioOnly
+	}
+	return OfficialResolutionUpstream
 }

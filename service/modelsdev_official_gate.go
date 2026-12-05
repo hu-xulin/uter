@@ -120,10 +120,10 @@ func parseModelsDevOfficialGated(doc string) (map[string]map[string]float64, err
 			}
 			// 维度只来自该官方来源自身，禁止跨来源拼接。
 			if cost.CacheRead != nil && *cost.CacheRead > 0 && input > 0 {
-				entry["cache_ratio"] = *cost.CacheRead / input
+				setOfficialTokenRatio(entry, "cache_ratio", officialCacheReadPer1MField, input, *cost.CacheRead)
 			}
 			if cost.CacheWrite != nil && *cost.CacheWrite > 0 && input > 0 {
-				entry["create_cache_ratio"] = *cost.CacheWrite / input
+				setOfficialTokenRatio(entry, "create_cache_ratio", officialCacheWritePer1MField, input, *cost.CacheWrite)
 			}
 
 			// Multiple confirmed official records: keep the deterministic first

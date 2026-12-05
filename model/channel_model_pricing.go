@@ -308,6 +308,10 @@ type ChannelOfficialPricing struct {
 	// 未声明，不得由调用方猜测默认值（方案 §3.3 条件一致性）。
 	Region      string `json:"region,omitempty"`
 	ServiceTier string `json:"service_tier,omitempty"`
+	// Reference 记录该行官方侧金额的实际出处（厂商页 / 第三方汇编）。
+	// 资格判定使用写入期断言 record.OfficialReference，本字段只为审计与
+	// 展示留痕，不能被反推成已验证身份。
+	Reference *OfficialReferenceProvenance `json:"official_reference,omitempty"`
 }
 
 const (
@@ -801,6 +805,9 @@ type ChannelOfficialPricingRecord struct {
 	// ServiceTier 是官方发布的服务等级（standard/batch/priority/flex）。
 	// 上游没有明确声明时留空，禁止猜测。
 	ServiceTier string
+	// OfficialReference 是采集链在本次写入时给出的一手出处断言，仅由参考链
+	// 填充。json:"-" 保证客户端与历史 JSON 无法自我申报官方来源身份。
+	OfficialReference *OfficialReferenceProvenance `json:"-"`
 	// 发布上下文只标识本行来自哪一次发布，不属于价格内容。json:"-" 保证
 	// 它们不进入 PricingDataHash、发布快照或价格合同，避免自引用哈希。
 	ReleaseID          string `json:"-"`

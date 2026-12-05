@@ -77,9 +77,10 @@ func TestOfficialPriceDisplayMetaReachesCard(t *testing.T) {
 		"顶层与 per-channel 视图必须由同一个显示契约写入")
 }
 
-// TestOfficialPriceDisplayMetaFallsBackToFetchTime 覆盖历史记录：没有逐维证据
-// 时生效时间回退到抓取时间，且绝不拿当前时间伪造；来源 URL 为空保持空。
-func TestOfficialPriceDisplayMetaFallsBackToFetchTime(t *testing.T) {
+// TestOfficialPriceDisplayMetaDoesNotFallBackToFetchTime 覆盖历史记录：没有
+// 逐维证据时不显示任何生效时间，抓取时间只代表观察时间，不得冒充生效时间；
+// 来源 URL 为空保持空。
+func TestOfficialPriceDisplayMetaDoesNotFallBackToFetchTime(t *testing.T) {
 	price := MoneyFromFloat(3)
 	view := ChannelOfficialPricing{
 		Source:    "official",
@@ -91,7 +92,7 @@ func TestOfficialPriceDisplayMetaFallsBackToFetchTime(t *testing.T) {
 
 	official, err := channelPricingOfficialView(string(raw))
 	require.NoError(t, err)
-	assert.Equal(t, int64(1000), official.effectiveFrom)
+	assert.Equal(t, int64(0), official.effectiveFrom)
 	assert.Empty(t, official.sourceURL)
 
 	entry := channelPriceDisplayView("", channelInternalPrice{
@@ -99,6 +100,6 @@ func TestOfficialPriceDisplayMetaFallsBackToFetchTime(t *testing.T) {
 		officialEffective: official.effectiveFrom,
 		officialSourceURL: official.sourceURL,
 	})
-	assert.Equal(t, int64(1000), entry.OfficialEffectiveFrom)
+	assert.Equal(t, int64(0), entry.OfficialEffectiveFrom)
 	assert.Empty(t, entry.OfficialSourceURL)
 }

@@ -397,8 +397,64 @@ const officialReferencePricingSource = "uter-official-reference"
 // a sale price. Uses cache.snapshot(), which returns a source only while it is
 // inside the freshness TTL.
 func authoritativeOfficialReferences() map[string]map[string]float64 {
-	out := authoritativeFreshOfficialReferences(vendorOfficialSources, vendorOfficialCache)
-	mergeOfficialReferences(out, authoritativeFreshOfficialReferences(aggregatedPricingSources, aggregatedOfficialCache))
+	return authoritativeOfficialReferenceSnapshot().prices
+}
+
+// officialReferenceSnapshot 是官方参考链的价格与逐模型出处断言。出处回答
+// 「这份金额的数值来自哪一份文档、该文档是不是模型厂商自有页面」，写入路径
+// 据此决定价格身份（OFFICIAL_LIST 还是 OFFICIAL_RATIO）。
+type officialReferenceSnapshot struct {
+	prices map[string]map[string]float64
+	refs   map[string]model.OfficialReferenceProvenance
+}
+
+// provenance 返回该模型的出处断言；缺失返回 nil（fail-closed，不猜测来源）。
+// 键按规范化名与原始名各查一次，与 authoritativeOfficialReference 一致。
+func (s officialReferenceSnapshot) provenance(modelName string) *model.OfficialReferenceProvenance {
+	canonical := normalizeOfficialModelName(modelName)
+	for _, key := range []string{canonical, strings.ToLower(strings.TrimSpace(modelName))} {
+		if ref, ok := s.refs[key]; ok {
+			copied := ref
+			return &copied
+		}
+	}
+	return nil
+}
+
+// authoritativeOfficialReferenceSnapshot 与 authoritativeOfficialReferences 共用
+// 同一条 FRESH-only 链，额外带回逐模型出处断言。断言只在写入期随记录传递
+// （ChannelOfficialPricingRecord.OfficialReference 是 json:"-"），落库 JSON 与
+// 客户端都不能自我申报官方来源（缺陷 B 修复）。
+func authoritativeOfficialReferenceSnapshot() officialReferenceSnapshot {
+	out := officialReferenceSnapshot{
+		prices: map[string]map[string]float64{},
+		refs:   map[string]model.OfficialReferenceProvenance{},
+	}
+	for _, layer := range []struct {
+		sources []officialPricingSource
+		cache   *officialReferenceCache
+	}{
+		{vendorOfficialSources, vendorOfficialCache},
+		{aggregatedPricingSources, aggregatedOfficialCache},
+	} {
+		for _, source := range layer.sources {
+			prices, refs := layer.cache.snapshotProvenance(officialSourceKey(source))
+			if len(prices) == 0 {
+				continue
+			}
+			// 先到先得：已被高优先级来源覆盖的模型整体保留原来源，
+			// 出处断言随价格一起定型，绝不出现「价格来自 A、来源写 B」。
+			for name, entry := range prices {
+				if existing, ok := out.prices[name]; ok && len(existing) > 0 {
+					continue
+				}
+				out.prices[name] = entry
+				if ref, ok := refs[name]; ok {
+					out.refs[name] = ref
+				}
+			}
+		}
+	}
 	return out
 }
 
@@ -473,16 +529,75 @@ func officialReferenceTier(entry map[string]float64) (tier model.ChannelPricingT
 	return tier, true, true
 }
 
+// officialReferenceAbsoluteTier 用采集期保留下来的厂商绝对标价还原官方档位。
+//
+// 缺陷 A 的正解：参考链过去只把 $3/$15 压成 model_ratio=1.5 落进倍率体系，
+// 绝对金额随之丢失，行身份再也回不到 OFFICIAL_LIST。现在解析器同时保留
+// official_price_*_per_1m 绝对键，本函数把它们还原成 tier，并写入
+// RawComponents 留痕原始币种与金额（美元即厂商发布值，无 FX 换算，故不写
+// fx_timestamp/effective_at——抓取时刻戳进指纹会造成同步抖动，见 1403 事故）。
+//
+// 只有出处断言为 VENDOR_PAGE 时调用：models.dev / LiteLLM 等第三方汇编即便
+// 携带同样的绝对金额也不是一手厂商标价，必须继续走倍率派生身份（H1）。
+func officialReferenceAbsoluteTier(entry map[string]float64) (model.ChannelPricingTier, bool) {
+	tier := model.ChannelPricingTier{RangeName: "Default", Unit: "per_1m_token"}
+	set := func(field string, priceType string, target **model.Money) {
+		amount := entry[field]
+		if !isFinitePositive(amount) {
+			return
+		}
+		money := model.MoneyFromFloat(amount)
+		*target = &money
+		tier.RawComponents = append(tier.RawComponents, model.ChannelPricingRawComponent{
+			Type: priceType, Name: "vendor list price",
+			RawAmount: money, RawCurrency: "USD", RawUnit: "per_1m_token",
+			SourceCurrency: "USD", NormalizedCurrency: "USD", NormalizedUSD: money,
+			PriceSource: officialReferencePricingSource,
+		})
+	}
+	set(officialInputPer1MField, "input_token", &tier.InputPerMillionUSD)
+	set(officialOutputPer1MField, "output_token", &tier.OutputPerMillionUSD)
+	set(officialCacheReadPer1MField, "input_token_cache_read", &tier.CachePerMillionUSD)
+	set(officialCacheWritePer1MField, "cache_creation", &tier.CreateCachePerMillionUSD)
+	set(officialCacheWrite1hPer1MField, "cache_creation_1h", &tier.CreateCache1hPerMillionUSD)
+	if tier.InputPerMillionUSD == nil {
+		return model.ChannelPricingTier{}, false
+	}
+	return tier, true
+}
+
 // applyAuthoritativeOfficialReference fills a missing official side from the
 // gated reference chain. A row that already carries an official tier is never
 // overwritten; a missing reference stays missing and fails closed.
-func applyAuthoritativeOfficialReference(view *model.ChannelOfficialPricing, modelName string, refs map[string]map[string]float64) bool {
+//
+// prov 是写入期出处断言（json:"-"，客户端与历史 JSON 都无法自我申报）：
+// 断言成立且参考链带绝对标价时，该行是厂商一手列表价，身份写 OFFICIAL_LIST
+// 并把来源页面落到 Source/SourceURL；断言缺失或来自第三方汇编时维持原有的
+// 倍率派生身份，绝不晋升。
+func applyAuthoritativeOfficialReference(view *model.ChannelOfficialPricing, modelName string, refs map[string]map[string]float64, prov *model.OfficialReferenceProvenance) bool {
 	if view == nil || len(view.Tiers) > 0 || len(refs) == 0 {
 		return false
 	}
 	entry, ok := authoritativeOfficialReference(modelName, refs)
 	if !ok {
 		return false
+	}
+	if prov.IsVendorPage() {
+		if absolute, absOK := officialReferenceAbsoluteTier(entry); absOK {
+			view.Tiers = []model.ChannelPricingTier{absolute}
+			view.Unit = absolute.Unit
+			view.PriceKind = "OFFICIAL_LIST"
+			view.RatioBasis = nil
+			// Source 保持采集器标签：批次内核、展示层与审计都以它为
+			// 「参考链产出」的判据（见 officialBillingExpressionSourceEligible），
+			// 换成厂商 URL 会让这些白名单静默失效。厂商页面落在
+			// SourceURL，证据链的 SourceType/SourceURL 由出处断言给出，
+			// authoritativeOfficialList 的 http(s) 判定读 Source.Reference。
+			view.Source = officialReferencePricingSource
+			view.SourceURL = prov.SourceURL
+			view.Reference = prov
+			return true
+		}
 	}
 	tier, derived, ok := officialReferenceTier(entry)
 	if !ok {
@@ -491,6 +606,7 @@ func applyAuthoritativeOfficialReference(view *model.ChannelOfficialPricing, mod
 	view.Tiers = []model.ChannelPricingTier{tier}
 	view.Unit = tier.Unit
 	view.Source = officialReferencePricingSource
+	view.Reference = prov
 	if derived {
 		// §3.5/H1：倍率换算价不是厂商绝对标价。必须写入倍率身份与换算
 		// 基准，使证据链把它判为渠道报价（UNVERIFIED），而不是因为
@@ -644,7 +760,7 @@ func GenericChannelPricingRecordsWithMapping(
 	}
 
 	records := make([]model.ChannelOfficialPricingRecord, 0, len(entries))
-	officialRefs := authoritativeOfficialReferences()
+	officialRefs := authoritativeOfficialReferenceSnapshot()
 	for _, entry := range entries {
 		upstreamName := strings.TrimSpace(entry.ModelName)
 		if upstreamName == "" {
@@ -666,7 +782,14 @@ func GenericChannelPricingRecordsWithMapping(
 			if providerID == "uterapi" {
 				rewriteGatewayOfficialPrice(&official)
 			}
-			officialReferenceApplied := applyAuthoritativeOfficialReference(&official, servedName, officialRefs)
+			var attested *model.OfficialReferenceProvenance
+			// 出处断言只在参考链真正落进这一行时才随记录传递：上游自带的
+			// 官方侧不能借同名的厂商页出处「还魂」成已验证官方价（缺陷 B）。
+			prov := officialRefs.provenance(servedName)
+			officialReferenceApplied := applyAuthoritativeOfficialReference(&official, servedName, officialRefs.prices, prov)
+			if officialReferenceApplied && prov.IsVendorPage() {
+				attested = prov
+			}
 			if !officialReferenceApplied {
 				official.Source = genericPricingRecordSource(providerID)
 			}
@@ -689,13 +812,17 @@ func GenericChannelPricingRecordsWithMapping(
 					internal = genericExpressionInternalPricing(entry, now.Unix(), providerID)
 				}
 			}
-			records = append(records, model.ChannelOfficialPricingRecord{
+			record := model.ChannelOfficialPricingRecord{
 				ChannelId: channelID, Provider: providerID,
 				ModelName: servedName, Currency: official.Currency,
 				OfficialPricing: string(raw), NormalizedPricing: string(normalized),
-				InternalPricing: internal,
-				Source:          genericPricingRecordSource(providerID), FetchedAt: now.Unix(),
-			})
+				InternalPricing: internal, OfficialReference: attested,
+				Source: genericPricingRecordSource(providerID), FetchedAt: now.Unix(),
+			}
+			if attested.IsVendorPage() {
+				record.SourceURL = attested.SourceURL
+			}
+			records = append(records, record)
 		}
 	}
 	return records

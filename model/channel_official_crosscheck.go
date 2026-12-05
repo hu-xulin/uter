@@ -251,18 +251,34 @@ func synchronizedOfficialPriceEqual(a, b float64) bool {
 }
 
 // authoritativeOfficialList reports whether this row is an authoritative
-// vendor list price rather than a derived/quote figure. Only the Bailian
-// help-center importer emits PriceKind=OFFICIAL_LIST with an http(s) source and
-// auditable RawComponents; UterRoute ratio/snapshot rows use other kinds. Such
-// a row is the provider's published price at its own rate snapshot, while the
-// synchronized billing expression is Uter's sale-price contract (which may
-// carry an intentional markup). They are different measures and must not be
-// compared for numeric equality — doing so marked every such model
-// needs_review after any exchange-rate or markup change.
+// vendor list price rather than a derived/quote figure. Two writers emit
+// PriceKind=OFFICIAL_LIST: the Bailian help-center importer (http(s) source +
+// auditable RawComponents) and the gated vendor-page reference chain, whose
+// Source stays the collector label and whose vendor URL lives in
+// SourceURL/Reference. Such a row is the provider's published price at its own
+// rate snapshot, while the synchronized billing expression is Uter's sale-price
+// contract (which may carry an intentional markup). They are different measures
+// and must not be compared for numeric equality — doing so marked every such
+// model needs_review after any exchange-rate or markup change.
 //
 // This is deliberately narrow: derived/quote rows (empty PriceKind, RATIO_ONLY,
 // BILLING_EXPRESSION, HISTORICAL_SNAPSHOT, OFFICIAL_ABSOLUTE without a URL)
 // keep the strict cross-check and remain fail-closed.
+// vendorPageSourceURL 判定该行的官方侧金额是否带有采集链写期断言的厂商页面出处。
+// 参考链产出的行沿用采集器标签作为 Source（批次内核与展示层都以该标签为判据），
+// 厂商 URL 落在 Reference/SourceURL，所以 URL 校验必须读出处而不是读标签。
+// IsVendorPage 已要求 http(s) + 文档哈希 + 抓取时间 + 绝对标价，缺一即 false。
+// 本判定只影响「列表价与售价是不是同一口径」的 cross-check 松紧；证据是否
+// VERIFIED 仍只由写入期 record.OfficialReference（json:"-"）决定，落库 JSON
+// 无法凭本字段自我晋升。
+func vendorPageSourceURL(view ChannelOfficialPricing) bool {
+	if !view.Reference.IsVendorPage() {
+		return false
+	}
+	url := strings.ToLower(strings.TrimSpace(view.SourceURL))
+	return url != "" && url == strings.ToLower(strings.TrimSpace(view.Reference.SourceURL))
+}
+
 func authoritativeOfficialList(view ChannelOfficialPricing) bool {
 	if !strings.EqualFold(strings.TrimSpace(view.PriceKind), "OFFICIAL_LIST") {
 		return false
@@ -273,7 +289,8 @@ func authoritativeOfficialList(view ChannelOfficialPricing) bool {
 		return false
 	}
 	source := strings.ToLower(strings.TrimSpace(view.Source))
-	if !strings.HasPrefix(source, "https://") && !strings.HasPrefix(source, "http://") {
+	if !vendorPageSourceURL(view) &&
+		!strings.HasPrefix(source, "https://") && !strings.HasPrefix(source, "http://") {
 		return false
 	}
 	if len(view.Tiers) == 0 {

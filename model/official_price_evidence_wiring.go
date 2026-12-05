@@ -34,6 +34,13 @@ const officialEvidenceFreshnessTTL = 24 * time.Hour
 // 借 TTL 漏洞冒充新鲜价。
 const officialEvidenceClockSkew = 5 * time.Minute
 
+// officialVendorPageEvidenceSourceType 是「写入期出处断言证明这是一手厂商页面
+// 标价」的证据来源标签。它必须是语义标签而不是厂商 URL：IsOfficialListingSource
+// 只认封闭词表里的词元，docs.anthropic.com 这类原始地址会被判为未知来源；真实
+// 地址始终落在 SourceURL 字段。该标签经 ClassifyOfficialSource 归入最高优先级的
+// VENDOR_SITE 层，与「厂商自有页面」语义一致。
+const officialVendorPageEvidenceSourceType = "vendor-official"
+
 // applyOfficialPriceEvidence 把官方价同步写入的唯一入口接上逐条证据。
 // 主存储按 EvidenceKey 索引：同一维度不同档位/条件各自独立，互不覆盖。
 func applyOfficialPriceEvidence(record *ChannelOfficialPricingRecord, existing *ChannelModelPricing) {
@@ -75,6 +82,11 @@ func applyOfficialPriceEvidence(record *ChannelOfficialPricingRecord, existing *
 	if existing != nil && strings.TrimSpace(existing.NormalizedPricing) != "" {
 		var previous ChannelOfficialPricing
 		if err := json.Unmarshal([]byte(existing.NormalizedPricing), &previous); err == nil {
+			// §9.2 冷缓存保护：参考链出处断言只在缓存 FRESH 时给出。缓存冷启动
+			// 或抓取失败的那一次同步并没有「推翻」厂商标价，只是「没有新证据」，
+			// 因此同一档位、同一金额不得从 VERIFIED 一脚踢回 UNVERIFIED；降为
+			// STALE 保留 last-known-good 语义。金额或单位一旦变化立即 fail-closed。
+			preserveVerifiedEvidenceOnColdWrite(previous.Evidence, evidence, eligible)
 			// §10.3：身份一致才允许比较金额；冲突进 NEEDS_REVIEW，禁止自动选价。
 			for evidenceKey, incoming := range evidence {
 				old, ok := previous.Evidence[evidenceKey]
@@ -147,6 +159,36 @@ func applyOfficialPriceEvidence(record *ChannelOfficialPricingRecord, existing *
 	record.NormalizedPricing = string(encoded)
 }
 
+// preserveVerifiedEvidenceOnColdWrite 处理「本次写入拿不到出处断言」的降级：
+// 只有当新证据与原证据是同一档位、同一金额、同一币种单位，仅仅因为来源资格
+// 缺失而判 UNVERIFIED 时，才把它保留为 STALE（last-known-good）。任何数字或
+// 口径变化都必须回到 UNVERIFIED，避免过期结论靠自我引用长期存活。
+func preserveVerifiedEvidenceOnColdWrite(
+	previous map[string]OfficialPriceEvidence,
+	evidence map[string]OfficialPriceEvidence,
+	eligible bool,
+) {
+	if eligible || len(previous) == 0 {
+		return
+	}
+	for key, incoming := range evidence {
+		if incoming.Status != PriceVerificationUnverifiedValue {
+			continue
+		}
+		old, ok := previous[key]
+		if !ok || old.Status != PriceVerificationVerified {
+			continue
+		}
+		if old.RawValue != incoming.RawValue || old.NormalizedUSD != incoming.NormalizedUSD ||
+			old.RawCurrency != incoming.RawCurrency || old.RawUnit != incoming.RawUnit {
+			continue
+		}
+		incoming.Status = PriceVerificationStale
+		incoming.RawEvidenceRef = strings.TrimSpace(incoming.RawEvidenceRef + " cold_reference_last_known_good")
+		evidence[key] = incoming
+	}
+}
+
 // officialEvidenceLooseIdentityMatches 找出「模型+维度+档位+地区+部署+
 // 服务等级相同、但单位/条件/来源不同」的新证据。它们不能被当成缺失档位
 // 标 STALE 后与新证据并存，必须进入人工仲裁。
@@ -182,7 +224,22 @@ func sortStrings(values []string) {
 	}
 }
 
+// officialEvidenceSourceEligible 回答「这次写入的官方侧金额，有没有可审计的
+// 一手来源」。
+//
+// 缺陷 B 的修复点：资格判定以**写入期出处断言**为准，而不是从落库 JSON 的
+// 来源名反推。record.OfficialReference 是 json:"-" 字段，只有采集链能在同一次
+// 写入里填上；客户端、历史行、以及把 uterapi 响应体改名为 official 的手段都
+// 造不出它。断言要求 VENDOR_PAGE + http(s) 厂商页 URL + 文档哈希 + 抓取时间，
+// 缺一即 fail-closed。
+//
+// 断言缺失时退回既有的来源名判定（UterRoute 自营官方 API、百炼帮助中心等），
+// 行为保持原样；百炼第三方模型分支（§5.3）同样保留。最后的 PriceKind 守卫
+// 在两条路径之后统一生效：倍率推导价即使带厂商出处，也不是厂商绝对标价。
 func officialEvidenceSourceEligible(record *ChannelOfficialPricingRecord, view ChannelOfficialPricing) bool {
+	if record.OfficialReference.IsVendorPage() {
+		return officialEvidenceKindEligible(view)
+	}
 	source := strings.TrimSpace(record.Source)
 	if IsBailianHelpCenterOfficialSource(source) {
 		// §5.3：百炼帮助中心只对阿里自有模型构成官方价证据，第三方模型
@@ -193,7 +250,12 @@ func officialEvidenceSourceEligible(record *ChannelOfficialPricingRecord, view C
 	} else if !IsOfficialListingSource(source) {
 		return false
 	}
-	// v1 语义中 ratio 推导价不是官方绝对价，即使来源名字看起来像官方页。
+	return officialEvidenceKindEligible(view)
+}
+
+// officialEvidenceKindEligible 是价格身份守卫：v1 语义中 ratio 推导价不是官方
+// 绝对价，即使来源名字或出处断言看起来像官方页。
+func officialEvidenceKindEligible(view ChannelOfficialPricing) bool {
 	if strings.TrimSpace(view.PriceKind) != "" && !ClassifyPriceKind(view.PriceKind).OfficialEligible {
 		return false
 	}
@@ -228,6 +290,10 @@ func buildOfficialPriceEvidence(
 	if sourceDocumentHash != "" {
 		sourceVersion = sourceDocumentHash
 	}
+	// upstreamHash 保留上游报价记录哈希。出处断言成立时 RawHash 仍须标识
+	// 模型报价记录本身，厂商文档哈希单独写入 SourceDocumentHash/SourceVersion，
+	// 两种哈希语义不得互相冒充。
+	upstreamHash := rawHash
 	modelKey := strings.TrimSpace(record.ModelName)
 	if provider := strings.TrimSpace(record.ModelProvider); provider != "" {
 		modelKey = provider + "/" + modelKey
@@ -246,7 +312,29 @@ func buildOfficialPriceEvidence(
 	}
 	deployment := strings.TrimSpace(record.DeploymentId)
 	fetchedAt := record.FetchedAt
+	sourceLabel := strings.TrimSpace(record.Source)
 	sourceURL := strings.TrimSpace(record.SourceURL)
+	// 出处断言成立时，来源身份与内容版本必须换成**厂商页面**那一套：
+	// 用上游响应体哈希当来源内容版本，等于把「网关回显了我写进去的数字」当成
+	// 厂商证据。上游响应哈希挪进 RawEvidenceRef 继续留痕，两条哈希都可复核。
+	sourceRef := officialEvidenceRef(sourceLabel, sourceVersion)
+	if record.OfficialReference.IsVendorPage() {
+		prov := record.OfficialReference
+		sourceDocumentHash = strings.TrimSpace(prov.ContentHash)
+		sourceVersion = sourceDocumentHash
+		sourceLabel = officialVendorPageEvidenceSourceType
+		sourceURL = strings.TrimSpace(prov.SourceURL)
+		fetchedAt = prov.FetchedAt
+		if currency == "" {
+			// 参考链的绝对标价一律已折算成美元（折算失败即 fail-closed，
+			// 不会产出出处断言），空币种按 USD 补齐而不是留空判 UNVERIFIED。
+			currency = "USD"
+		}
+		sourceRef = officialEvidenceRef(sourceLabel, sourceDocumentHash)
+		if ref := officialEvidenceRef("upstream", upstreamHash); ref != "" {
+			sourceRef += " " + ref
+		}
+	}
 
 	add := func(dimension OfficialPriceDimension, amount *Money, identity evidenceIdentity, rawComponent *ChannelPricingRawComponent) {
 		if amount == nil || amount.IsZero() {
@@ -316,8 +404,8 @@ func buildOfficialPriceEvidence(
 			identity.tierKey, identity.tierMin, identity.tierMax,
 			unit, identity.region, identity.deployment, identity.serviceTier, conditionKey)
 		status := officialEvidenceStatus(
-			eligible, fetchedAt, view.EffectiveUntil, modelKey, strings.TrimSpace(record.Source),
-			currency, unit, rawHash, normalized,
+			eligible, fetchedAt, view.EffectiveUntil, modelKey, sourceLabel,
+			currency, unit, sourceVersion, normalized,
 		)
 		if rawComponent != nil && (rawCurrency == "" || rawUnit == "" || currencyInferred) {
 			status = PriceVerificationUnverifiedValue
@@ -333,7 +421,7 @@ func buildOfficialPriceEvidence(
 			BillingUnit: unit,
 			ModelKey:    modelKey,
 			Dimension:   dimension,
-			SourceType:  strings.TrimSpace(record.Source),
+			SourceType:  sourceLabel,
 			SourceURL:   sourceURL,
 			// SourceRecordID 只接受上游真实记录标识。当前 record/view 均无该字段，
 			// 留空 fail-closed：不得用 ExpressionHash 等近似字段伪造记录 ID。
@@ -362,7 +450,7 @@ func buildOfficialPriceEvidence(
 			Deployment:         identity.deployment,
 			ServiceTier:        identity.serviceTier,
 			ConditionKey:       conditionKey,
-			RawEvidenceRef:     officialEvidenceRef(record.Source, rawHash),
+			RawEvidenceRef:     sourceRef,
 		}
 	}
 

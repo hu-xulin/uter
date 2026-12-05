@@ -317,6 +317,42 @@ func TestCrossCheckOfficialPriceRateSnapshotDriftIsNotDisagreement(t *testing.T)
 	require.False(t, ok, "billing-expression price keeps strict comparison")
 }
 
+// 参考链厂商页面行：Source 是采集器标签（批次内核与展示层据此识别参考链产出），
+// 厂商 URL 只落在 SourceURL + 写期出处断言。此类 OFFICIAL_LIST 行必须同样被认定
+// 为厂商列表价，否则 2026-12 修复的 Claude-Basic 行会继续被当作派生价严格比对。
+func TestCrossCheckOfficialPriceVendorPageReferenceIsAuthoritative(t *testing.T) {
+	const vendorURL = "https://docs.anthropic.com/en/docs/about-claude/pricing"
+	view := ChannelOfficialPricing{
+		Unit: "per_1m_token", Currency: "USD", NormalizedCurrency: "USD",
+		PriceKind: "OFFICIAL_LIST", Source: "uter-official-reference", SourceURL: vendorURL,
+		Reference: &OfficialReferenceProvenance{
+			Origin: OfficialReferenceVendorPage, SourceID: "anthropic", SourceURL: vendorURL,
+			ContentHash: "9f2c1b0a8d7e6f5041322314a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7",
+			FetchedAt:   1730000000, AbsoluteAmounts: true,
+		},
+		Tiers: []ChannelPricingTier{{
+			RangeName: "Default", Unit: "per_1m_token",
+			InputPerMillionUSD: moneyFromFloat(3), OutputPerMillionUSD: moneyFromFloat(15),
+			RawComponents: []ChannelPricingRawComponent{{
+				Type: "input_token", RawAmount: *moneyFromFloat(3), RawCurrency: "USD",
+				RawUnit: "per_1m_token", NormalizedUSD: *moneyFromFloat(3), NormalizedCurrency: "USD",
+			}},
+		}},
+	}
+	require.True(t, authoritativeOfficialList(view))
+	require.True(t, channelOfficialReferenceAvailable(view))
+
+	// 出处断言缺失（冷缓存 / 人工把 URL 抹掉）时必须退回严格 fail-closed。
+	noRef := view
+	noRef.Reference = nil
+	require.False(t, authoritativeOfficialList(noRef))
+
+	// 断言与 SourceURL 不一致不得认定为一手厂商页面，防止拼接留痕。
+	mismatch := view
+	mismatch.SourceURL = "https://example.com/copy-of-pricing"
+	require.False(t, authoritativeOfficialList(mismatch))
+}
+
 func TestCrossCheckOfficialPriceUterRoutePriceIsDifferentMeasure(t *testing.T) {
 	// UterRoute 的官方价来自上游原价/表达式系数/比值重建，而 baseline 是
 	// 管理员「同步定价」的 Uter 售卖价。二者允许有意加价或汇率快照不同，

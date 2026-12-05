@@ -31,6 +31,8 @@ import (
 	"time"
 
 	xhtml "golang.org/x/net/html"
+
+	"github.com/uter-ai/uter/model"
 )
 
 // ---------------- shared parsing helpers ----------------
@@ -236,22 +238,22 @@ func parseOfficialTokenTables(doc string, spec officialTokenTableSpec) map[strin
 		}
 		if outputIdx >= 0 && outputIdx < len(row) {
 			if output, currency, ok := parseOfficialMoney(row[outputIdx], spec.defaultCurrency); ok && output > 0 {
-				entry["completion_ratio"] = toUSDAmount(output, currency) / inputUSD
+				setOfficialTokenRatio(entry, "completion_ratio", officialOutputPer1MField, inputUSD, toUSDAmount(output, currency))
 			}
 		}
 		if cacheIdx >= 0 && cacheIdx < len(row) {
 			if cache, currency, ok := parseOfficialMoney(row[cacheIdx], spec.defaultCurrency); ok && cache > 0 {
-				entry["cache_ratio"] = toUSDAmount(cache, currency) / inputUSD
+				setOfficialTokenRatio(entry, "cache_ratio", officialCacheReadPer1MField, inputUSD, toUSDAmount(cache, currency))
 			}
 		}
 		if createIdx >= 0 && createIdx < len(row) {
 			if create, currency, ok := parseOfficialMoney(row[createIdx], spec.defaultCurrency); ok && create > 0 {
-				entry["create_cache_ratio"] = toUSDAmount(create, currency) / inputUSD
+				setOfficialTokenRatio(entry, "create_cache_ratio", officialCacheWritePer1MField, inputUSD, toUSDAmount(create, currency))
 			}
 		}
 		if create1hIdx >= 0 && create1hIdx < len(row) {
 			if create, currency, ok := parseOfficialMoney(row[create1hIdx], spec.defaultCurrency); ok && create > 0 {
-				entry["create_cache_1h_ratio"] = toUSDAmount(create, currency) / inputUSD
+				setOfficialTokenRatio(entry, "create_cache_1h_ratio", officialCacheWrite1hPer1MField, inputUSD, toUSDAmount(create, currency))
 			}
 		}
 		if _, exists := out[model]; !exists {
@@ -403,6 +405,7 @@ func fetchAlibabaOfficialReference(ctx context.Context, url string) (map[string]
 					inputUSD = officialUnitUSD(value, price.PriceUnit, currency)
 					if inputUSD > 0 {
 						entry["model_ratio"] = inputUSD / 2
+						entry[officialInputPer1MField] = inputUSD
 						break
 					}
 				}
@@ -452,27 +455,21 @@ func fetchAlibabaOfficialReference(ctx context.Context, url string) (map[string]
 						if inputUSD > 0 {
 							if _, exists := entry["completion_ratio"]; !exists {
 								outputUSD := officialUnitUSD(value, price.PriceUnit, currency)
-								if outputUSD > 0 {
-									entry["completion_ratio"] = outputUSD / inputUSD
-								}
+								setOfficialTokenRatio(entry, "completion_ratio", officialOutputPer1MField, inputUSD, outputUSD)
 							}
 						}
 					case strings.Contains(typeName, "cache") && strings.Contains(typeName, "creation"):
 						if inputUSD > 0 {
 							if _, exists := entry["create_cache_ratio"]; !exists {
 								creationUSD := officialUnitUSD(value, price.PriceUnit, currency)
-								if creationUSD > 0 {
-									entry["create_cache_ratio"] = creationUSD / inputUSD
-								}
+								setOfficialTokenRatio(entry, "create_cache_ratio", officialCacheWritePer1MField, inputUSD, creationUSD)
 							}
 						}
 					case strings.Contains(typeName, "cache") && strings.Contains(typeName, "token"):
 						if inputUSD > 0 {
 							if _, exists := entry["cache_ratio"]; !exists {
 								cacheUSD := officialUnitUSD(value, price.PriceUnit, currency)
-								if cacheUSD > 0 {
-									entry["cache_ratio"] = cacheUSD / inputUSD
-								}
+								setOfficialTokenRatio(entry, "cache_ratio", officialCacheReadPer1MField, inputUSD, cacheUSD)
 							}
 						}
 					}
@@ -591,7 +588,7 @@ func parseDeepSeekOfficialPricing(doc string) map[string]map[string]float64 {
 			continue
 		}
 		if inputs[col] > 0 && cacheHits[col] > 0 {
-			entry["cache_ratio"] = cacheHits[col] / inputs[col]
+			setOfficialTokenRatio(entry, "cache_ratio", officialCacheReadPer1MField, inputs[col], cacheHits[col])
 		}
 		out[name] = entry
 	}
@@ -709,7 +706,7 @@ func parseGeminiOfficialPricing(doc string) map[string]map[string]float64 {
 			continue
 		}
 		if cache := geminiMoneyFromPattern(section, geminiCachePricePattern); cache > 0 && input > 0 {
-			entry["cache_ratio"] = cache / input
+			setOfficialTokenRatio(entry, "cache_ratio", officialCacheReadPer1MField, input, cache)
 		}
 		out[normalizeOfficialModelName(match[1])] = entry
 	}
@@ -1140,10 +1137,10 @@ func parseModelsDevAllOfficialReferenceDetailed(doc string) (
 				continue
 			}
 			if cost.CacheRead != nil && *cost.CacheRead > 0 && input > 0 {
-				entry["cache_ratio"] = *cost.CacheRead / input
+				setOfficialTokenRatio(entry, "cache_ratio", officialCacheReadPer1MField, input, *cost.CacheRead)
 			}
 			if cost.CacheWrite != nil && *cost.CacheWrite > 0 && input > 0 {
-				entry["create_cache_ratio"] = *cost.CacheWrite / input
+				setOfficialTokenRatio(entry, "create_cache_ratio", officialCacheWritePer1MField, input, *cost.CacheWrite)
 			}
 			if _, exists := selected[canonical]; exists {
 				// Multiple confirmed first-party records: keep the deterministic
@@ -1438,46 +1435,55 @@ func parseAnthropicModelDetailPricing(doc string) map[string]float64 {
 		return nil
 	}
 	if cacheUSD > 0 {
-		entry["cache_ratio"] = cacheUSD / inputUSD
+		setOfficialTokenRatio(entry, "cache_ratio", officialCacheReadPer1MField, inputUSD, cacheUSD)
 	}
 	if write5mUSD > 0 {
-		entry["create_cache_ratio"] = write5mUSD / inputUSD
+		setOfficialTokenRatio(entry, "create_cache_ratio", officialCacheWritePer1MField, inputUSD, write5mUSD)
 	}
 	if write1hUSD > 0 {
-		entry["create_cache_1h_ratio"] = write1hUSD / inputUSD
+		setOfficialTokenRatio(entry, "create_cache_1h_ratio", officialCacheWrite1hPer1MField, inputUSD, write1hUSD)
 	}
 	return entry
 }
 
 // collectVendorModelDetailReferences discovers every model detail page from a
-// vendor's overview and fetches each one, returning model-id -> full price.
+// vendor's overview and fetches each one, returning model-id -> full price
+// together with the per-model document provenance (the detail page the price
+// was actually read from).
 // `modelsBase` must be a trusted, vendor-owned URL; callers derive it from the
 // configured official source so an operator-controlled docs URL cannot be used
 // to reach arbitrary hosts.
-func collectVendorModelDetailReferences(ctx context.Context, vendorID string) (map[string]map[string]float64, error) {
+func collectVendorModelDetailReferences(
+	ctx context.Context,
+	vendorID string,
+) (map[string]map[string]float64, map[string]*model.OfficialReferenceProvenance, error) {
 	profile, ok := vendorDetailProfiles[vendorID]
 	if !ok {
-		return nil, fmt.Errorf("no model-detail profile for vendor %q", vendorID)
+		return nil, nil, fmt.Errorf("no model-detail profile for vendor %q", vendorID)
 	}
 	return collectVendorModelDetailsWithProfile(ctx, profile)
 }
 
 // collectVendorModelDetailsWithProfile is the profile-driven core, kept
 // separate so tests can point a real vendor profile at a local fixture server.
-func collectVendorModelDetailsWithProfile(ctx context.Context, profile vendorDetailProfile) (map[string]map[string]float64, error) {
+func collectVendorModelDetailsWithProfile(
+	ctx context.Context,
+	profile vendorDetailProfile,
+) (map[string]map[string]float64, map[string]*model.OfficialReferenceProvenance, error) {
 	doc, err := fetchOfficialPricingDocument(ctx, profile.indexURL)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	slugs := discoverVendorModelDetailPages(doc, profile.id)
 	if len(slugs) == 0 {
-		return nil, fmt.Errorf("no model detail links on %s", profile.indexURL)
+		return nil, nil, fmt.Errorf("no model detail links on %s", profile.indexURL)
 	}
 	out := map[string]map[string]float64{}
+	refs := map[string]*model.OfficialReferenceProvenance{}
 	for slug := range slugs {
 		select {
 		case <-ctx.Done():
-			return out, ctx.Err()
+			return out, refs, ctx.Err()
 		default:
 		}
 		detailURLs := []string{profile.detailURL(profile.detailBase, slug)}
@@ -1485,10 +1491,16 @@ func collectVendorModelDetailsWithProfile(ctx context.Context, profile vendorDet
 			detailURLs = append(detailURLs, profile.detailURLFallback(profile.detailBase, slug))
 		}
 		var detail string
+		var page OfficialFetchEvidence
+		var pageOK bool
 		var fetchErr error
 		for _, candidate := range detailURLs {
+			mark := officialFetchEvidenceMark()
 			detail, fetchErr = fetchOfficialPricingDocument(ctx, candidate)
 			if fetchErr == nil {
+				// 详情页就是这个模型真正的一手出处：URL 与文档哈希必须指向这一页，
+				// 而不是汇总价表，否则管理端点开的链接与官方价证据不同源。
+				page, pageOK = latestOfficialFetchEvidenceSince(mark)
 				break
 			}
 		}
@@ -1504,9 +1516,12 @@ func collectVendorModelDetailsWithProfile(ctx context.Context, profile vendorDet
 		// pricing catalogue matches whichever form it carries.
 		normalizedSlug := normalizeOfficialModelName(slug)
 		out[normalizedSlug] = entry
+		refs[normalizedSlug] = officialReferenceProvenance(
+			model.OfficialReferenceVendorPage, profile.id, normalizedSlug, entry, page, pageOK)
 		if profile.modelID != nil {
 			if canonical := profile.modelID(detail); canonical != "" && canonical != normalizedSlug {
 				out[canonical] = entry
+				refs[canonical] = refs[normalizedSlug]
 			}
 		}
 		// Register every authoritative id the page publishes (short name and
@@ -1515,16 +1530,18 @@ func collectVendorModelDetailsWithProfile(ctx context.Context, profile vendorDet
 		// short name must not fall back to an unrelated public catalogue.
 		if profile.modelAliases != nil {
 			for _, alias := range profile.modelAliases(detail) {
-				if alias != "" && alias != normalizedSlug {
-					out[alias] = entry
+				if alias == "" || alias == normalizedSlug {
+					continue
 				}
+				out[alias] = entry
+				refs[alias] = refs[normalizedSlug]
 			}
 		}
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("no model detail prices parsed from %s", profile.indexURL)
+		return nil, nil, fmt.Errorf("no model detail prices parsed from %s", profile.indexURL)
 	}
-	return out, nil
+	return out, refs, nil
 }
 
 // parseOpenAIModelID reads the canonical `Model ID: \`...\“ line used by the
@@ -1568,10 +1585,10 @@ func parseOpenAIModelDetailPricing(doc string) map[string]float64 {
 		return nil
 	}
 	if cacheUSD > 0 {
-		entry["cache_ratio"] = cacheUSD / inputUSD
+		setOfficialTokenRatio(entry, "cache_ratio", officialCacheReadPer1MField, inputUSD, cacheUSD)
 	}
 	if writeUSD > 0 {
-		entry["create_cache_ratio"] = writeUSD / inputUSD
+		setOfficialTokenRatio(entry, "create_cache_ratio", officialCacheWritePer1MField, inputUSD, writeUSD)
 	}
 	return entry
 }
@@ -1737,7 +1754,7 @@ func parseGeminiModelDetailPricingAt(doc string, now time.Time) map[string]float
 		return nil
 	}
 	if amounts["cache"] > 0 {
-		entry["cache_ratio"] = amounts["cache"] / amounts["input"]
+		setOfficialTokenRatio(entry, "cache_ratio", officialCacheReadPer1MField, amounts["input"], amounts["cache"])
 	}
 	return entry
 }

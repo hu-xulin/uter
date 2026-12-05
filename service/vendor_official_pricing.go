@@ -43,6 +43,7 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
@@ -89,6 +90,83 @@ func resetOfficialFetchEvidenceForTest() {
 	officialFetchEvidenceMu.Lock()
 	defer officialFetchEvidenceMu.Unlock()
 	officialFetchEvidence = nil
+}
+
+// officialFetchEvidenceMark 返回当前证据环长度，供采集层界定「本次解析新增的
+// 抓取记录」，从而把一份价格绑定到它真正读取的那份文档。
+func officialFetchEvidenceMark() int {
+	officialFetchEvidenceMu.Lock()
+	defer officialFetchEvidenceMu.Unlock()
+	return len(officialFetchEvidence)
+}
+
+// latestOfficialFetchEvidenceSince 返回自 since 条以来最近一次成功抓取（无拒绝
+// 原因且带响应哈希）。桩化 fetch 函数不产生抓取记录时返回 false，出处断言随即
+// fail-closed：价格仍可用于展示，但不会被晋升为已验证官方价。
+func latestOfficialFetchEvidenceSince(since int) (OfficialFetchEvidence, bool) {
+	officialFetchEvidenceMu.Lock()
+	defer officialFetchEvidenceMu.Unlock()
+	for i := len(officialFetchEvidence) - 1; i >= since; i-- {
+		ev := officialFetchEvidence[i]
+		if strings.TrimSpace(ev.Reason) == "" && strings.TrimSpace(ev.ResponseHash) != "" &&
+			strings.TrimSpace(ev.URL) != "" && ev.FetchedAt > 0 {
+			return ev, true
+		}
+	}
+	return OfficialFetchEvidence{}, false
+}
+
+// officialVendorPageID 标记厂商站点层里对第三方模型只是经销商的来源。
+// 百炼帮助中心对 qwen/wan 等阿里自有模型是厂商官网，对 GLM、DeepSeek 只是
+// 转售报价（§5.3）：同一页面不能因为「是官方站点」就晋升第三方模型的官方价。
+var officialResellerSourceIDs = map[string]bool{"alibaba-cn": true, "alibaba-intl": true}
+
+// officialReferenceProvenance 把一次文档抓取变成某个模型的出处断言。
+// 只有站点层来源、且该来源确实是这个模型的厂商时才是 VENDOR_PAGE；金额必须
+// 是页面发布的绝对标价（倍率换算价一律 AbsoluteAmounts=false）。
+func officialReferenceProvenance(
+	origin model.OfficialReferenceOrigin,
+	sourceID string,
+	modelName string,
+	entry map[string]float64,
+	doc OfficialFetchEvidence,
+	haveDoc bool,
+) *model.OfficialReferenceProvenance {
+	if !haveDoc || len(entry) == 0 || origin == "" {
+		return nil
+	}
+	// 百炼帮助中心对 qwen/wan 等阿里自有模型是厂商官网，对 GLM、DeepSeek 只是
+	// 转售报价（§5.3）：同一页面不能因为「是官方站点」就晋升第三方模型的官方价。
+	if origin == model.OfficialReferenceVendorPage && officialResellerSourceIDs[sourceID] &&
+		!model.IsAlibabaOwnedBailianModel(modelName, "") {
+		origin = model.OfficialReferenceAggregate
+	}
+	absolute := hasOfficialAbsoluteTokenPrice(entry) ||
+		entry["official_price_per_second"] > 0 ||
+		entry["official_price_per_image"] > 0 ||
+		entry["model_price"] > 0
+	return &model.OfficialReferenceProvenance{
+		Origin:          origin,
+		SourceID:        sourceID,
+		SourceURL:       doc.URL,
+		ContentHash:     doc.ResponseHash,
+		FetchedAt:       doc.FetchedAt,
+		AbsoluteAmounts: absolute,
+	}
+}
+
+// cloneOfficialReferenceProvenance 复制出处断言，快照之间不共享同一条记录。
+func cloneOfficialReferenceProvenance(
+	refs map[string]model.OfficialReferenceProvenance,
+) map[string]model.OfficialReferenceProvenance {
+	if len(refs) == 0 {
+		return nil
+	}
+	out := make(map[string]model.OfficialReferenceProvenance, len(refs))
+	for name, ref := range refs {
+		out[name] = ref
+	}
+	return out
 }
 
 const (
@@ -236,6 +314,10 @@ var aggregatedPricingSources = []officialPricingSource{
 type officialReferenceCacheEntry struct {
 	fetchedAt time.Time
 	prices    map[string]map[string]float64
+	// refs 是采集层在解析成功那一刻给出的逐模型出处断言（厂商页面 URL、
+	// 文档哈希、抓取时间、金额是否为页面绝对标价）。它只在内存中存在，
+	// 落库时随写入记录传递，客户端与历史 JSON 都无法自我申报（§10 H1）。
+	refs map[string]model.OfficialReferenceProvenance
 	// freshness 在读取时按 fetchedAt 计算；此字段保留最近一次刷新结果的
 	// 可审计状态，供管理端展示 STALE 回退与最近一次刷新错误。
 	freshness   officialPriceFreshness
@@ -247,11 +329,21 @@ type officialReferenceCache struct {
 	mu         sync.Mutex
 	entries    map[string]officialReferenceCacheEntry
 	refreshing map[string]bool
+	// origin 声明该缓存层是否有资格构成厂商一手出处：站点层是 VENDOR_PAGE，
+	// 聚合层（models.dev / LiteLLM）只是第三方汇编，永远是 AGGREGATE。
+	// 未显式声明的缓存（含测试构造）一律按非厂商层处理，fail-closed。
+	origin model.OfficialReferenceOrigin
 }
 
 var (
-	vendorOfficialCache        = &officialReferenceCache{entries: map[string]officialReferenceCacheEntry{}, refreshing: map[string]bool{}}
-	aggregatedOfficialCache    = &officialReferenceCache{entries: map[string]officialReferenceCacheEntry{}, refreshing: map[string]bool{}}
+	vendorOfficialCache = &officialReferenceCache{
+		entries: map[string]officialReferenceCacheEntry{}, refreshing: map[string]bool{},
+		origin: model.OfficialReferenceVendorPage,
+	}
+	aggregatedOfficialCache = &officialReferenceCache{
+		entries: map[string]officialReferenceCacheEntry{}, refreshing: map[string]bool{},
+		origin: model.OfficialReferenceAggregate,
+	}
 	vendorOfficialURLMu        sync.RWMutex
 	vendorOfficialURLOverrides = map[string][]string{}
 )
@@ -362,11 +454,15 @@ func refreshOfficialSource(
 		return nil
 	}
 	var prices map[string]map[string]float64
+	var refs map[string]model.OfficialReferenceProvenance
 	var err error
-	defer func() { cache.finishRefresh(key, prices, err) }()
+	defer func() { cache.finishRefresh(key, prices, refs, err) }()
 
 	urls := officialSourceURLs(source)
 	merged := map[string]map[string]float64{}
+	mergedRefs := map[string]*model.OfficialReferenceProvenance{}
+	var lastDoc OfficialFetchEvidence
+	haveDoc := false
 	for _, u := range urls {
 		select {
 		case <-ctx.Done():
@@ -374,12 +470,25 @@ func refreshOfficialSource(
 			return nil
 		default:
 		}
+		mark := officialFetchEvidenceMark()
 		found, fetchErr := source.fetch(ctx, u)
 		if fetchErr != nil || len(found) == 0 {
 			continue
 		}
+		doc, docOK := latestOfficialFetchEvidenceSince(mark)
+		if docOK {
+			lastDoc, haveDoc = doc, true
+		}
 		// Earlier URLs are the operator's preferred representation. Later URLs
 		// may only add models the preferred page does not publish.
+		// 出处断言与价格同批定型：先到先得，后续来源不得给已有模型换身份。
+		// 本次抓取没有留下文档记录（桩化解析器）时不给出断言，宁可少验证。
+		for name, entry := range found {
+			if _, exists := merged[name]; exists {
+				continue
+			}
+			mergedRefs[name] = officialReferenceProvenance(cache.origin, source.id, name, entry, doc, docOK)
+		}
 		mergeOfficialReferences(merged, found)
 	}
 	if source.post != nil {
@@ -388,15 +497,27 @@ func refreshOfficialSource(
 			// the authoritative price document remain usable.
 			_ = postErr
 		}
+		// 别名条目复制自本来源的条目，出处即本文档；缺断言时按来源级文档补齐。
+		for name, entry := range merged {
+			if _, exists := mergedRefs[name]; exists {
+				continue
+			}
+			mergedRefs[name] = officialReferenceProvenance(cache.origin, source.id, name, entry, lastDoc, haveDoc)
+		}
 	}
 	if source.detailVendor != "" {
 		// Per-model detail pages are the same official source in a richer form.
 		// They REPLACE the compact table's entry for that model (never splice a
 		// dimension from another source) because the model's own page is the
 		// authoritative full price matrix. A fetch failure keeps the table value.
-		if details, detailErr := collectVendorModelDetailReferences(ctx, source.detailVendor); detailErr == nil {
-			for model, entry := range details {
-				merged[model] = entry
+		if details, detailRefs, detailErr := collectVendorModelDetailReferences(ctx, source.detailVendor); detailErr == nil {
+			for name, entry := range details {
+				merged[name] = entry
+				ref := detailRefs[name]
+				if ref == nil {
+					ref = officialReferenceProvenance(cache.origin, source.id, name, entry, lastDoc, haveDoc)
+				}
+				mergedRefs[name] = ref
 			}
 		}
 		// Best-effort: a failed harvest keeps the aggregate table's prices,
@@ -407,6 +528,12 @@ func refreshOfficialSource(
 		return nil
 	}
 	prices = merged
+	refs = make(map[string]model.OfficialReferenceProvenance, len(mergedRefs))
+	for name, ref := range mergedRefs {
+		if ref != nil {
+			refs[name] = *ref
+		}
+	}
 	return cloneOfficialReferences(prices)
 }
 
@@ -414,11 +541,23 @@ func refreshOfficialSource(
 // TTL 以内的条目是 FRESH；TTL 之外、硬过期以内仍返回 last-known-good 并标
 // STALE（刷新失败时官方价不得凭空消失）；超过硬过期返回 EXPIRED 且不可用。
 func (c *officialReferenceCache) snapshotWithFreshness(key string) (map[string]map[string]float64, officialPriceFreshness) {
+	prices, _, freshness := c.snapshotEntry(key)
+	return prices, freshness
+}
+
+// snapshotEntry 克隆缓存条目并给出按 fetchedAt 计算的新鲜度。
+// TTL 以内是 FRESH；TTL 之外、硬过期以内仍返回 last-known-good 并标 STALE
+// （刷新失败时官方价不得凭空消失）；超过硬过期返回 EXPIRED 且不可用。
+func (c *officialReferenceCache) snapshotEntry(key string) (
+	map[string]map[string]float64,
+	map[string]model.OfficialReferenceProvenance,
+	officialPriceFreshness,
+) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.entries[key]
 	if !ok {
-		return nil, officialPriceExpired
+		return nil, nil, officialPriceExpired
 	}
 	age := time.Since(entry.fetchedAt)
 	if age < 0 {
@@ -426,12 +565,26 @@ func (c *officialReferenceCache) snapshotWithFreshness(key string) (map[string]m
 	}
 	switch {
 	case age < vendorOfficialPricingCacheTTL:
-		return cloneOfficialReferences(entry.prices), officialPriceFresh
+		return cloneOfficialReferences(entry.prices), cloneOfficialReferenceProvenance(entry.refs), officialPriceFresh
 	case age < officialPricingHardExpiry:
-		return cloneOfficialReferences(entry.prices), officialPriceStale
+		return cloneOfficialReferences(entry.prices), cloneOfficialReferenceProvenance(entry.refs), officialPriceStale
 	default:
-		return nil, officialPriceExpired
+		return nil, nil, officialPriceExpired
 	}
+}
+
+// snapshotProvenance 返回 FRESH 条目的价格与逐模型出处断言。
+// STALE/EXPIRED 不给出处：出处断言是「本次抓取读到了哪份厂商文档」的写入期证明，
+// 旧快照的抓取证据不能给新写入的价格授予官方标价身份（§10 H1）。
+func (c *officialReferenceCache) snapshotProvenance(key string) (
+	map[string]map[string]float64,
+	map[string]model.OfficialReferenceProvenance,
+) {
+	prices, refs, freshness := c.snapshotEntry(key)
+	if freshness != officialPriceFresh {
+		return nil, nil
+	}
+	return prices, refs
 }
 
 func (c *officialReferenceCache) snapshot(key string) (map[string]map[string]float64, bool) {
@@ -507,7 +660,12 @@ func checkOfficialCoverage(previous, candidate map[string]map[string]float64) of
 	return officialCoverageVerdict{Publishable: true}
 }
 
-func (c *officialReferenceCache) finishRefresh(key string, prices map[string]map[string]float64, err error) {
+func (c *officialReferenceCache) finishRefresh(
+	key string,
+	prices map[string]map[string]float64,
+	refs map[string]model.OfficialReferenceProvenance,
+	err error,
+) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.refreshing, key)
@@ -547,6 +705,7 @@ func (c *officialReferenceCache) finishRefresh(key string, prices map[string]map
 	}
 	c.entries[key] = officialReferenceCacheEntry{
 		fetchedAt: time.Now(), prices: cloneOfficialReferences(prices),
+		refs:      cloneOfficialReferenceProvenance(refs),
 		freshness: officialPriceFresh, lastError: "", parsedCount: len(prices),
 	}
 }
@@ -774,15 +933,55 @@ func toUSDAmount(value float64, currency string) float64 {
 	return out
 }
 
+// 官方参考价的绝对金额键（缺陷 A）。
+//
+// 参考链过去只保存倍率：Anthropic 发布的 $3/$15 每百万 token 在采集阶段就被压成
+// model_ratio=1.5、completion_ratio=5，行身份随即降级为 OFFICIAL_RATIO，之后无论
+// 来源多可靠都回不到 OFFICIAL_LIST。厂商页面发布的是绝对美元标价，因此写倍率的
+// 同时必须保留同一次解析、同一份文档、同一币种的绝对金额；官方价身份仍然只在
+// 采集层给出「厂商自有页面 + 文档哈希」出处断言时才成立（§10 硬约束 H1）。
+const (
+	officialInputPer1MField        = "official_price_input_per_1m"
+	officialOutputPer1MField       = "official_price_output_per_1m"
+	officialCacheReadPer1MField    = "official_price_cache_read_per_1m"
+	officialCacheWritePer1MField   = "official_price_cache_write_per_1m"
+	officialCacheWrite1hPer1MField = "official_price_cache_write_1h_per_1m"
+)
+
+// hasOfficialAbsoluteTokenPrice 判断一个参考项是否带有页面发布的绝对标价。
+// 只有带绝对标价的一手条目才可能被认定为厂商官方标价（OFFICIAL_LIST）。
+func hasOfficialAbsoluteTokenPrice(entry map[string]float64) bool {
+	return entry[officialInputPer1MField] > 0
+}
+
 // tokenReference converts USD per 1M tokens into the plaza's ratio shape.
 // completion_ratio is output/input, as used by every official-price source.
+//
+// 倍率保留是为了不改动既有展示/定价消费方；绝对金额键记录页面原始标价，
+// 供官方价证据链引用。
 func tokenReference(inputUSD, outputUSD float64) map[string]float64 {
 	if inputUSD <= 0 {
 		return nil
 	}
-	entry := map[string]float64{"model_ratio": inputUSD / 2}
+	entry := map[string]float64{
+		"model_ratio":           inputUSD / 2,
+		officialInputPer1MField: inputUSD,
+	}
 	if outputUSD > 0 {
 		entry["completion_ratio"] = outputUSD / inputUSD
+		entry[officialOutputPer1MField] = outputUSD
 	}
 	return entry
+}
+
+// setOfficialTokenRatio 写入一个「绝对金额 / 同档输入价」的倍率维度，并保留
+// 该维度的绝对美元金额。两者必须来自同一文档的同一次解析，缺绝对金额时退化为
+// 纯倍率（即原有行为），不伪造金额。
+func setOfficialTokenRatio(entry map[string]float64, ratioKey, absoluteKey string, inputUSD, amountUSD float64) bool {
+	if entry == nil || inputUSD <= 0 || amountUSD <= 0 {
+		return false
+	}
+	entry[ratioKey] = amountUSD / inputUSD
+	entry[absoluteKey] = amountUSD
+	return true
 }

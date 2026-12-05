@@ -83,7 +83,7 @@ func TestCollectAnthropicDetailsRegistersClaudeAPIShortName(t *testing.T) {
 	profile := vendorDetailProfiles[vendorDetailAnthropic]
 	profile.indexURL = server.URL + "/docs/en/models/overview.md"
 	profile.detailBase = server.URL + "/docs/en/models/"
-	details, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
+	details, _, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
 	require.NoError(t, err)
 	// 短名与带日期快照都拿到官网详情价（$1/1M → model_ratio 0.5）。
 	require.InDelta(t, 0.5, details["claude-haiku-4-5"]["model_ratio"], 1e-9)

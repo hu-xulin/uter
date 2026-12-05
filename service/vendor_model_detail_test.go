@@ -356,7 +356,7 @@ func TestAnthropicModelDetailsStayOneSource(t *testing.T) {
 	profile := vendorDetailProfiles[vendorDetailAnthropic]
 	profile.indexURL = server.URL + "/docs/en/models/overview.md"
 	profile.detailBase = server.URL + "/docs/en/models/"
-	details, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
+	details, _, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
 	require.NoError(t, err)
 	require.Contains(t, details, "claude-fable-5-2")
 	require.InDelta(t, 4.0, details["claude-fable-5-2"]["model_ratio"], 1e-9)
@@ -487,7 +487,7 @@ func TestAnthropicModelDetailUsesOverviewMarkdownFallback(t *testing.T) {
 	profile := vendorDetailProfiles[vendorDetailAnthropic]
 	profile.indexURL = server.URL + "/docs/en/models/overview.md"
 	profile.detailBase = server.URL + "/docs/en/models/"
-	details, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
+	details, _, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
 	require.NoError(t, err)
 	require.Contains(t, details, "claude-fable-5-2")
 	require.InDelta(t, 4.0, details["claude-fable-5-2"]["model_ratio"], 1e-9)
@@ -510,7 +510,7 @@ func TestOpenAIModelDetailUsesOverviewMarkdownFallback(t *testing.T) {
 	profile := vendorDetailProfiles[vendorDetailOpenAI]
 	profile.indexURL = server.URL + "/api/docs/models"
 	profile.detailBase = server.URL + "/api/docs/models/"
-	details, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
+	details, _, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
 	require.NoError(t, err)
 	require.Contains(t, details, "gpt-mini")
 	require.InDelta(t, 0.5, details["gpt-mini"]["model_ratio"], 1e-9)
@@ -534,7 +534,7 @@ func TestGeminiModelDetailUsesOverviewMarkdownFallback(t *testing.T) {
 	profile := vendorDetailProfiles[vendorDetailGemini]
 	profile.indexURL = server.URL + "/docs/models"
 	profile.detailBase = server.URL + "/docs/models/"
-	details, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
+	details, _, err := collectVendorModelDetailsWithProfile(context.Background(), profile)
 	require.NoError(t, err)
 	require.Contains(t, details, "gemini-flash-lite")
 	require.InDelta(t, 0.05, details["gemini-flash-lite"]["model_ratio"], 1e-9)

@@ -12,7 +12,7 @@ import (
 func TestAuditP1OfficialCacheKeepsStaleAfterFailedRefresh(t *testing.T) {
 	cache := &officialReferenceCache{entries: map[string]officialReferenceCacheEntry{}, refreshing: map[string]bool{}}
 	prices := map[string]map[string]float64{"m": {"model_ratio": 1.25}}
-	cache.finishRefresh("src", prices, nil)
+	cache.finishRefresh("src", prices, nil, nil)
 
 	// 把条目时间推到 TTL 之外、硬过期之内，模拟刷新失败后的陈旧条目。
 	cache.mu.Lock()

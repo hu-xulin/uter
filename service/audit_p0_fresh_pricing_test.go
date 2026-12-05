@@ -22,13 +22,13 @@ func TestAuditP0AutoPricingUsesOnlyFreshOfficialReferences(t *testing.T) {
 	expiredKey := officialSourceKey(sources[2])
 	cache.finishRefresh(freshKey, map[string]map[string]float64{
 		"fresh-model": {"model_ratio": 1.0, "completion_ratio": 1.0},
-	}, nil)
+	}, nil, nil)
 	cache.finishRefresh(staleKey, map[string]map[string]float64{
 		"stale-model": {"model_ratio": 1.0, "completion_ratio": 1.0},
-	}, nil)
+	}, nil, nil)
 	cache.finishRefresh(expiredKey, map[string]map[string]float64{
 		"expired-model": {"model_ratio": 1.0, "completion_ratio": 1.0},
-	}, nil)
+	}, nil, nil)
 
 	// stale-src 处于 TTL 外、硬过期内；expired-src 超过硬过期。
 	cache.mu.Lock()
