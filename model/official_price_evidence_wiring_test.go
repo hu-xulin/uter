@@ -735,3 +735,17 @@ func TestCrossCurrencyOfficialEvidenceRequiresRawComponent(t *testing.T) {
 	_, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
 	require.False(t, ok, "cross-currency normalized price without raw component must not create publishable evidence")
 }
+
+
+func TestOfficialEvidenceWithSourceURLRequiresDocumentHash(t *testing.T) {
+	setupOfficialEvidenceDB(t)
+	record := officialEvidenceRecord("official", "qwen-source-hash-missing", "qwen", 1.25)
+	record.SourceURL = "https://vendor.example/pricing"
+	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
+	require.NoError(t, err)
+	view := readOfficialEvidenceView(t, "qwen-source-hash-missing")
+	input, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
+	require.True(t, ok)
+	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status, "a source URL without the source document hash is not a complete evidence chain")
+	assert.False(t, input.IsPublishable())
+}
