@@ -301,7 +301,6 @@ func TestProbePromptBudgetFailsClosedOnUnknownPrice(t *testing.T) {
 	}
 }
 
-
 func TestPartialProbeBudgetDoesNotExpandToLegacyDefault(t *testing.T) {
 	task := &model.UpstreamMonitorTask{
 		ProbePerModelBudgetUSD: 0.001,
