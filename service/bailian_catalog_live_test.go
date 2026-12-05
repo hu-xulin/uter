@@ -55,6 +55,8 @@ func TestPullBailianCatalogLive(t *testing.T) {
 	catalog.Region = BailianRegionOf(channel.GetBaseURL())
 	catalog.ChannelConfigFingerprint = model.ChannelConfigFingerprint(channel)
 	catalog.ReferencePrice = NormalizeBailianPrices(catalog)
+	require.Error(t, SaveBailianCatalogSnapshot(&BailianCatalog{ChannelID: channelID}),
+		"unbound channel snapshots must never become reusable pricing sources")
 	require.NoError(t, SaveBailianCatalogSnapshot(catalog))
 
 	priced := 0
