@@ -362,7 +362,7 @@ func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel 
 		// every enabled key's model list intersected with enable_groups.
 		upstreamModels, err = fetchAuthorizedUterAPIUpdateModelIDsWithContext(ctx, channel)
 	} else {
-		upstreamModels, err = fetchChannelUpstreamModelIDs(channel)
+		upstreamModels, err = fetchChannelUpstreamModelIDsWithContext(ctx, channel)
 	}
 	if err != nil {
 		return nil, nil, err
@@ -480,8 +480,11 @@ func sanitizeAdvancedCustomRequestError(err error, key string, requestURL string
 	return errors.New(message)
 }
 
-func getFetchModelsResponseBody(method string, requestURL string, channel *model.Channel, headers http.Header) ([]byte, error) {
-	request, err := http.NewRequest(method, requestURL, nil)
+func getFetchModelsResponseBody(ctx context.Context, method string, requestURL string, channel *model.Channel, headers http.Header) ([]byte, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	request, err := http.NewRequestWithContext(ctx, method, requestURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -565,7 +568,14 @@ func resolveUterRouteModelFallback(liveErr error, snapshot *service.UpstreamSnap
 // back to Uter's built-in catalog so operators can still configure the channel
 // with models Uter already knows. The live result always wins when present.
 func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
-	names, err := fetchChannelUpstreamModelIDsFromUpstream(channel)
+	return fetchChannelUpstreamModelIDsWithContext(context.Background(), channel)
+}
+
+func fetchChannelUpstreamModelIDsWithContext(ctx context.Context, channel *model.Channel) ([]string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	names, err := fetchChannelUpstreamModelIDsFromUpstreamWithContext(ctx, channel)
 	// UterRoute owns a dedicated built-in snapshot fallback. The generic
 	// fallback below spans every vendor and would both mask a real routing
 	// error and leak unrelated families into this channel's selection list.
@@ -625,6 +635,13 @@ func resolveCatalogModelFallback(live []string, liveErr error, builtIn []string)
 // live discovery. It is wrapped by fetchChannelUpstreamModelIDs, which adds the
 // channel-agnostic built-in catalog fallback.
 func fetchChannelUpstreamModelIDsFromUpstream(channel *model.Channel) ([]string, error) {
+	return fetchChannelUpstreamModelIDsFromUpstreamWithContext(context.Background(), channel)
+}
+
+func fetchChannelUpstreamModelIDsFromUpstreamWithContext(ctx context.Context, channel *model.Channel) ([]string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if channel.Type == constant.ChannelTypeTaskPlugin {
 		plugin, ok := jsplugin.DefaultRegistry.Get(channel.GetSetting().TaskPluginKey)
 		if !ok {
@@ -674,7 +691,7 @@ func fetchChannelUpstreamModelIDsFromUpstream(channel *model.Channel) ([]string,
 		if apiErr != nil {
 			return nil, fmt.Errorf("failed to get channel key: %w", apiErr)
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		catalog, catalogErr := service.FetchBailianCatalog(ctx, baseURL, strings.TrimSpace(key))
 		if catalogErr != nil {
@@ -716,7 +733,7 @@ func fetchChannelUpstreamModelIDsFromUpstream(channel *model.Channel) ([]string,
 	// the authoritative model list so unpriced and hidden models never reach
 	// the selection step or get synced.
 	if channel.Type == constant.ChannelTypeUterRoute {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
 		snapshot, err := service.FetchUterRouteUpstream(ctx, channel.GetBaseURL())
 		if err == nil && snapshot != nil {
@@ -736,7 +753,7 @@ func fetchChannelUpstreamModelIDsFromUpstream(channel *model.Channel) ([]string,
 	}
 
 	if constant.IsAdvancedCustomChannel(channel.Type) {
-		return fetchAdvancedCustomUpstreamModelIDs(channel, baseURL)
+		return fetchAdvancedCustomUpstreamModelIDsWithContext(ctx, channel, baseURL)
 	}
 
 	if channel.Type == constant.ChannelTypeCodex {
@@ -781,7 +798,7 @@ func fetchChannelUpstreamModelIDsFromUpstream(channel *model.Channel) ([]string,
 		return nil, sanitizeFetchModelsError(err, key)
 	}
 
-	body, err := getFetchModelsResponseBody(http.MethodGet, url, channel, headers)
+	body, err := getFetchModelsResponseBody(ctx, http.MethodGet, url, channel, headers)
 	if err != nil {
 		return nil, sanitizeAdvancedCustomRequestError(err, key, url)
 	}
@@ -861,6 +878,10 @@ func fetchAuthorizedUterAPIUpdateModelIDsWithContext(ctx context.Context, channe
 }
 
 func fetchAdvancedCustomUpstreamModelIDs(channel *model.Channel, baseURL string) ([]string, error) {
+	return fetchAdvancedCustomUpstreamModelIDsWithContext(context.Background(), channel, baseURL)
+}
+
+func fetchAdvancedCustomUpstreamModelIDsWithContext(ctx context.Context, channel *model.Channel, baseURL string) ([]string, error) {
 	key, _, apiErr := channel.GetNextEnabledKey()
 	if apiErr != nil {
 		return nil, fmt.Errorf("failed to get channel key: %w", apiErr)
