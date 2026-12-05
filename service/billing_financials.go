@@ -184,6 +184,16 @@ func usageHasInvalidDimensionValues(usage map[string]any) bool {
 			key != "image_count" && key != "duration_seconds" && key != "duration_minutes" {
 			continue
 		}
+		switch number := value.(type) {
+		case float64:
+			if math.IsNaN(number) || math.IsInf(number, 0) {
+				return true
+			}
+		case float32:
+			if math.IsNaN(float64(number)) || math.IsInf(float64(number), 0) {
+				return true
+			}
+		}
 		number, ok := independentNumberFromAny(value)
 		if !ok || number.IsNegative() {
 			return true
@@ -230,6 +240,12 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	thinkingOutputTokens := usageQuantity(usage, "thinking_output_tokens", "reasoning_tokens", "reasoning_output_tokens")
 	semantic, _ := usage["usage_semantic"].(string)
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
+	if semantic == "anthropic" && imageCache > 0 {
+		return []model.BillingCostBreakdown{{
+			Dimension: "image_cache_tokens", Source: cost.Source,
+			Issue: "purchase_usage_inconsistent", Verified: false,
+		}}, false
+	}
 	if semantic == "anthropic" {
 		imageCache = 0
 	}
@@ -504,13 +520,19 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 	}
 	semantic, _ := usage["usage_semantic"].(string)
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
+	cc5m := usageQuantity(usage, "cache_creation_5m_tokens")
 	cc1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
 	cc12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
 	cacheRead := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
 	cacheWrite := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
 	imageCache := usageQuantity(usage, "image_cache_tokens", "img_cr")
-	if (cc1h > 0 || cc12h > 0 || cacheRead > 0 || cacheWrite > 0 || imageCache > 0) && semantic == "" {
+	if (cc5m > 0 || cc1h > 0 || cc12h > 0 || cacheRead > 0 || cacheWrite > 0 || imageCache > 0) && semantic == "" {
 		row.Issue = "purchase_usage_semantic_missing"
+		row.Verified = false
+		return row
+	}
+	if semantic == "anthropic" && imageCache > 0 {
+		row.Issue = "purchase_usage_inconsistent"
 		row.Verified = false
 		return row
 	}
@@ -520,7 +542,7 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 		row.Verified = false
 		return row
 	}
-	if (cc1h > 0 && semantic != "anthropic") || (cc12h > 0 && semantic == "anthropic") {
+	if ((cc5m > 0 || cc1h > 0) && semantic != "anthropic") || (cc12h > 0 && semantic == "anthropic") {
 		row.Issue = "purchase_usage_semantic_mismatch"
 		row.Verified = false
 		return row
