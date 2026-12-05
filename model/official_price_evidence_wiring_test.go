@@ -1115,3 +1115,50 @@ func TestOfficialEvidenceDoesNotMixThinkingCacheTTL(t *testing.T) {
 		})
 	}
 }
+
+
+// An upstream that publishes only 1h cache creation must not create a
+// fabricated 5m evidence dimension from the executable fallback field.
+func TestOfficialEvidenceDoesNotInventFiveMinuteCacheFromOneHourFallback(t *testing.T) {
+	now := time.Now().Unix()
+	docHash := strings.Repeat("c", 64)
+	amount := MoneyFromFloat(20)
+	raw := ChannelPricingRawComponent{
+		Type: "input_token_cache_creation_1h", RawAmount: amount,
+		RawCurrency: "USD", RawUnit: "每百万tokens",
+		SourceCurrency: "USD", NormalizedCurrency: "USD",
+		NormalizedUSD: amount, PriceSource: "bailian-channel",
+	}
+	record := &ChannelOfficialPricingRecord{
+		ModelProvider: "qwen", ModelName: "qwen-cache-1h-only",
+		Currency: "USD", Source: "bailian-channel",
+		SourceURL: "https://vendor.example/pricing",
+		SourceDocumentHash: docHash, FetchedAt: now,
+		OfficialPricing: `{"cache_creation_1h":"20"}`,
+		OfficialReference: &OfficialReferenceProvenance{
+			Origin: OfficialReferenceVendorPage, SourceID: "qwen",
+			SourceURL: "https://vendor.example/pricing", ContentHash: docHash,
+			FetchedAt: now, AbsoluteAmounts: true,
+		},
+	}
+	view := ChannelOfficialPricing{
+		Currency: "USD", NormalizedCurrency: "USD",
+		PriceKind: "OFFICIAL_LIST", Source: "bailian-channel",
+		Tiers: []ChannelPricingTier{{
+			RangeName: "default", Unit: "per_1m_tokens",
+			CreateCachePerMillionUSD: &amount,
+			CreateCache1hPerMillionUSD: &amount,
+			RawComponents: []ChannelPricingRawComponent{raw},
+		}},
+	}
+	evidence := buildOfficialPriceEvidence(record, view, true)
+	defaultWrite, ok := lookupEvidenceForDimension(evidence, DimensionCacheWrite)
+	require.True(t, ok)
+	require.Equal(t, "20", defaultWrite.RawValue)
+	require.Equal(t, "input_token_cache_creation_1h", raw.Type)
+	oneHour, ok := lookupEvidenceForDimension(evidence, DimensionCacheWrite1h)
+	require.True(t, ok)
+	require.Equal(t, "20", oneHour.RawValue)
+	_, fiveMinuteExists := lookupEvidenceForDimension(evidence, DimensionCacheWrite5m)
+	require.False(t, fiveMinuteExists, "a 1h-only quote must never be relabeled as 5m")
+}
