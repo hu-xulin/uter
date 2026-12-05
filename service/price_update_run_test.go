@@ -193,6 +193,11 @@ func TestPriceUpdateRunIDsAreUniqueWithinSameSecond(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, first.RunID)
 		require.NotEmpty(t, second.RunID)
+		var firstSnapshot, secondSnapshot model.PriceUpdateSnapshot
+		require.NoError(t, common.UnmarshalJsonStr(first.SnapshotJSON, &firstSnapshot))
+		require.NoError(t, common.UnmarshalJsonStr(second.SnapshotJSON, &secondSnapshot))
+		require.Equal(t, firstSnapshot.StartedAt, secondSnapshot.StartedAt,
+			"the test must exercise the historical same-second collision window")
 		require.NotEqual(t, first.RunID, second.RunID)
 
 		var count int64
