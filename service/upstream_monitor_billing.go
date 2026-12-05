@@ -410,6 +410,16 @@ func frozenUsageSemantic(snapshot *model.BillingPriceSnapshot, fallback string) 
 		if semantic := strings.ToLower(strings.TrimSpace(snapshot.UsageSemantic)); semantic != "" {
 			return semantic
 		}
+		if strings.TrimSpace(snapshot.UsageBreakdown) != "" {
+			usage := map[string]any{}
+			if err := common.UnmarshalJsonStr(snapshot.UsageBreakdown, &usage); err == nil {
+				if raw, ok := usage["usage_semantic"].(string); ok {
+					if semantic := strings.ToLower(strings.TrimSpace(raw)); semantic != "" {
+						return semantic
+					}
+				}
+			}
+		}
 	}
 	return strings.ToLower(strings.TrimSpace(fallback))
 }
@@ -456,6 +466,9 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	}
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
 	if semantic == "" {
+		return 0, false
+	}
+	if params.CC > 0 && params.CC1h+params.CC12h > params.CC {
 		return 0, false
 	}
 	modelRatio := decimal.NewFromFloat(pricing.ModelRatio)
@@ -534,6 +547,9 @@ func tokenParamsFromUsage(usage map[string]any) billingexpr.TokenParams {
 	cc := num("cache_creation_tokens", "cache_write_tokens", "cc")
 	cc1h := num("cache_creation_1h_tokens", "cc1h")
 	cc12h := num("cache_creation_12h_tokens", "cc12h")
+	if split := cc1h + cc12h; cc < split {
+		cc = split
+	}
 	img := num("image_tokens", "input_image_tokens")
 	ai := num("audio_input_tokens")
 	ao := num("audio_output_tokens")
