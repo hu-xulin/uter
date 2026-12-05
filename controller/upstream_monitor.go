@@ -29,6 +29,7 @@ type upstreamMonitorTaskRequest struct {
 	APIKey              string   `json:"api_key"`
 	Model               string   `json:"model" binding:"omitempty,max=256"`
 	Models              []string `json:"models"`
+	FollowChannelModels *bool    `json:"follow_channel_models"`
 	Protocol            string   `json:"protocol" binding:"required,oneof=openai anthropic"`
 	CheckIntervalMinute int      `json:"check_interval_minute" binding:"required,min=1,max=525600"`
 	ProbeDepth          string   `json:"probe_depth" binding:"omitempty,oneof=quick standard full"`
@@ -81,14 +82,20 @@ func normalizeUpstreamMonitorRequest(req *upstreamMonitorTaskRequest) error {
 		}
 		req.BaseURL = strings.TrimRight(strings.TrimSpace(endpoint.BaseURL), "/")
 		req.APIKey = endpoint.APIKey
-		// Empty request means "all current selling models": take the server-read
-		// channel set verbatim. Non-empty means an explicit selection: validate
-		// every requested model against the channel set and reject anything that
-		// is not sold by this channel (cases M07/M08).
-		req.Models = normalizeUpstreamMonitorModels(req.Models, req.Model)
-		if len(req.Models) == 0 {
+		// Empty selection means follow all current selling models. An explicit
+		// follow_channel_models flag wins; otherwise an exact all-model selection
+		// is treated as follow-all for backwards compatibility with existing UI.
+		selected := normalizeUpstreamMonitorModels(req.Models, req.Model)
+		follow := false
+		if req.FollowChannelModels != nil {
+			follow = *req.FollowChannelModels
+		} else {
+			follow = len(selected) == 0 || sameMonitorModelSet(selected, endpoint.Models)
+		}
+		if follow {
 			req.Models = normalizeUpstreamMonitorModels(endpoint.Models, "")
 		} else {
+			req.Models = selected
 			allowed := make(map[string]struct{}, len(endpoint.Models))
 			for _, sold := range endpoint.Models {
 				allowed[strings.TrimSpace(sold)] = struct{}{}
@@ -99,6 +106,7 @@ func normalizeUpstreamMonitorRequest(req *upstreamMonitorTaskRequest) error {
 				}
 			}
 		}
+		req.FollowChannelModels = &follow
 		if len(req.Models) == 0 {
 			return fmt.Errorf("channel %d has no selling models to monitor", req.ChannelID)
 		}
@@ -108,6 +116,8 @@ func normalizeUpstreamMonitorRequest(req *upstreamMonitorTaskRequest) error {
 	} else {
 		req.BaseURL = strings.TrimRight(strings.TrimSpace(req.BaseURL), "/")
 		req.Models = normalizeUpstreamMonitorModels(req.Models, req.Model)
+		follow := false
+		req.FollowChannelModels = &follow
 	}
 	if len(req.Models) > 0 {
 		req.Model = req.Models[0]
@@ -147,6 +157,7 @@ func upstreamMonitorTaskToResponse(task *model.UpstreamMonitorTask) gin.H {
 		"api_key_fingerprint":   task.APIKeyFingerprint,
 		"model":                 task.Model,
 		"models":                task.MonitorModels(),
+		"follow_channel_models": task.FollowChannelModels,
 		"protocol":              task.Protocol,
 		"check_interval_minute": task.CheckIntervalMinute,
 		"probe_depth":           task.ProbeDepth,
@@ -348,6 +359,7 @@ func CreateUpstreamMonitorTask(c *gin.Context) {
 		APIKeyFingerprint:   service.UpstreamAPIKeyFingerprint(req.APIKey),
 		Model:               req.Model,
 		Models:              modelsJSON,
+		FollowChannelModels: req.FollowChannelModels != nil && *req.FollowChannelModels,
 		Protocol:            req.Protocol,
 		CheckIntervalMinute: req.CheckIntervalMinute,
 		ProbeDepth:          req.ProbeDepth,
@@ -422,6 +434,7 @@ func UpdateUpstreamMonitorTask(c *gin.Context) {
 		"base_url":              req.BaseURL,
 		"model":                 req.Model,
 		"models":                modelsJSON,
+		"follow_channel_models": req.FollowChannelModels != nil && *req.FollowChannelModels,
 		"protocol":              req.Protocol,
 		"check_interval_minute": req.CheckIntervalMinute,
 		"probe_depth":           req.ProbeDepth,
