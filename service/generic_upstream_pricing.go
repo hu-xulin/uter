@@ -1316,7 +1316,7 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 			return 0, models, errors.New("all Uter Route price records failed second verification; nothing written")
 		}
 		if err := CommitUterRoutePricingVersionWithIdentity(
-			channel.Id, snapshot, verified, baseVersion, nil, expectedIdentity,
+			channel.Id, snapshot, verified, baseVersion, nil, expectedIdentity, priceUpdateRunIDFromContext(ctx),
 		); err != nil {
 			return 0, models, err
 		}
@@ -1423,6 +1423,7 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		baseVersion,
 		verified,
 		models,
+		priceUpdateRunIDFromContext(ctx),
 	)
 	if err != nil {
 		return written, models, err
@@ -1648,7 +1649,7 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		}
 		// BeginPriceUpdateRun 已完成调度前置阶段；真正的证据、规则门禁由
 		// Commit 与 AutoVerify 负责。
-		written, syncErr := SyncGenericChannelPricing(ctx, channel)
+		written, syncErr := SyncGenericChannelPricing(withPriceUpdateRunID(ctx, run.RunID), channel)
 		if syncErr != nil {
 			common.SysError(common.LogText("generic upstream sync failed for channel %d: %s", channel.Id, syncErr.Error()))
 			recordGenericSyncFailure(channel.Id, now)
