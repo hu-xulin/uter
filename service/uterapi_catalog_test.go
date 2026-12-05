@@ -229,7 +229,7 @@ func TestUterAPIRatioOnlyQuoteStaysSeparateFromVendorOfficialPrice(t *testing.T)
 	require.False(t, needsReview)
 	rewriteGatewayOfficialPrice(&view)
 	require.Empty(t, view.Tiers, "gateway ratio must not occupy the official-price tier")
-	require.Equal(t, "CHANNEL_QUOTE", view.PriceKind)
+	require.Equal(t, "CHANNEL_RATIO", view.PriceKind)
 	require.NotNil(t, view.ChannelPrice)
 	require.InDelta(t, 2, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
 
