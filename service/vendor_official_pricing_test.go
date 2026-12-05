@@ -332,6 +332,9 @@ func TestContainsNonUSDPriceCurrency(t *testing.T) {
 		"2.4 元/百万 tokens",
 		"Price: CNY 2.4",
 		"Price: RMB 2.4",
+		"Price: €2.4",
+		"Price: £2.4",
+		"Price: INR 2.4",
 		"price: &yen;2.4",
 	} {
 		require.True(t, containsNonUSDPriceCurrency(body), "body=%q", body)
