@@ -281,6 +281,20 @@ func billingUsageBreakdownFromUsage(usage *dto.Usage) map[string]any {
 		}
 		if details.CachedTokensDetails == nil {
 			details.CachedTokensDetails = inputDetails.CachedTokensDetails
+		} else if inputDetails.CachedTokensDetails != nil {
+			if details.CachedTokensDetails.TextTokens == nil {
+				details.CachedTokensDetails.TextTokens = inputDetails.CachedTokensDetails.TextTokens
+			}
+			if details.CachedTokensDetails.ImageTokens == nil {
+				details.CachedTokensDetails.ImageTokens = inputDetails.CachedTokensDetails.ImageTokens
+			}
+			if details.CachedTokensDetails.AudioTokens == nil {
+				details.CachedTokensDetails.AudioTokens = inputDetails.CachedTokensDetails.AudioTokens
+			}
+		}
+		if details.CacheWriteTokensDetails != nil && inputDetails.CacheWriteTokensDetails != nil &&
+			details.CacheWriteTokensDetails.TTL12hTokens == 0 {
+			details.CacheWriteTokensDetails.TTL12hTokens = inputDetails.CacheWriteTokensDetails.TTL12hTokens
 		}
 		if details.TextTokens == 0 {
 			details.TextTokens = inputDetails.TextTokens
