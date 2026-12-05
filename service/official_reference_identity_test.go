@@ -58,6 +58,23 @@ func TestOfficialReferenceAbsoluteTierKeepsAbsoluteIdentity(t *testing.T) {
 	assert.True(t, conversion.OfficialEligible)
 }
 
+// Per-minute billing is a first-class absolute price shape, not an unknown unit.
+func TestOfficialReferencePerMinuteConverter(t *testing.T) {
+	amount := model.MoneyFromFloat(0.12)
+	view := model.ChannelOfficialPricing{
+		Currency: "USD",
+		Tiers: []model.ChannelPricingTier{{
+			RangeName: "Default", Unit: "per_minute", PerUnitUSD: &amount,
+		}},
+	}
+	conversion, err := model.ConvertOfficialPriceView(view)
+	require.NoError(t, err)
+	assert.Equal(t, model.OfficialConverterPerMinute, conversion.Converter)
+	assert.Equal(t, []model.OfficialPriceDimension{model.DimensionPerMinute}, conversion.Dimensions)
+	assert.True(t, conversion.OfficialEligible)
+	assert.Equal(t, "per_minute", conversion.Meta.BillingUnit)
+}
+
 // vendorPageAbsoluteRefs 是采集链在厂商页面解析出的同一组金额：倍率与绝对
 // 标价同时落进参考条目，绝对键是缺陷 A 修复后新增的留痕。
 func vendorPageAbsoluteRefs() map[string]map[string]float64 {
