@@ -69,12 +69,12 @@ func TestAuthorizationBudgetsRemainingTracksSpend(t *testing.T) {
 // model gets its own copy with a fresh accumulator.
 func TestModelAuthorizationForProbeIsolated(t *testing.T) {
 	base := &ProbeCostAuthorization{
-		AllowUnknownPrice:   true,
-		PerRequestBudgetUSD: probeCostCapVideoUSD,
-		ModelBudgetUSD:      probeCostCapVideoUSD,
-		ChannelBudgetUSD:    probeCostCapVideoUSD,
-		TaskBudgetUSD:       probeCostCapVideoUSD,
-		DailyBudgetUSD:      probeCostCapVideoUSD,
+		AllowUnknownPrice:     true,
+		PerRequestBudgetUSD:   probeCostCapVideoUSD,
+		ModelBudgetUSD:        probeCostCapVideoUSD,
+		ChannelBudgetUSD:      probeCostCapVideoUSD,
+		TaskBudgetUSD:         probeCostCapVideoUSD,
+		DailyBudgetUSD:        probeCostCapVideoUSD,
 		ActualUsageUSD:      0.5,
 	}
 
