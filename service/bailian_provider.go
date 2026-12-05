@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"math"
 	"net/url"
 	"regexp"
 	"sort"
@@ -576,7 +577,7 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 	}
 	byName, byAlias := bailianCatalogIndex(catalog)
 	rate := operation_setting.USDExchangeRate
-	if rate <= 0 {
+	if !validBailianFXRate(rate) {
 		rate = operation_setting.DefaultUSDExchangeRate
 	}
 	records := make([]model.ChannelOfficialPricingRecord, 0, len(channelModels))
@@ -1755,25 +1756,75 @@ func firstNonEmpty(values ...string) string {
 // goes into Tiers; the latter stays in ChannelPriceTiers. Multiple ranges and
 // time bands remain separate and are flagged for review; they are never
 // averaged into one number.
-func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float64, fetchedAt int64) model.ChannelOfficialPricing {
-	// 百炼目录没有币种字段：这里只能按地域推断，必须把「推断」事实写进
-	// 价格记录，并把原始币种与标准化金额币种分开保存。
-	sourceCurrency, currencyInferred := bailianCurrencyForRegion(region)
-	normalizedCurrency := ""
-	if sourceCurrency != "" {
-		normalizedCurrency = "USD"
+func validBailianFXRate(rate float64) bool {
+	return rate > 0 && !math.IsNaN(rate) && !math.IsInf(rate, 0)
+}
+
+// bailianPriceToUSD refuses to label an unsupported currency or an invalid
+// CNY exchange rate as USD. The caller preserves the raw component and marks
+// the row for review instead of silently publishing an unconverted amount.
+func bailianPriceToUSD(value float64, unit, currency string, rate float64) (float64, bool) {
+	switch strings.ToUpper(strings.TrimSpace(currency)) {
+	case "USD":
+		// No FX conversion required.
+	case "CNY":
+		if !validBailianFXRate(rate) {
+			return 0, false
+		}
+		value /= rate
+	default:
+		return 0, false
 	}
+	if unit == "per_1k_tokens" {
+		value *= 1000
+	}
+	return value, true
+}
+
+func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float64, fetchedAt int64) model.ChannelOfficialPricing {
+	// Currency belongs to each price row. The normalized record may only expose
+	// one top-level currency when every row agrees; mixed/unknown currencies are
+	// retained as raw components and blocked from automatic publication.
+	sourceCurrencies := make(map[string]bool)
+	currencyInferred := false
 	source := bailianCatalogSource
 	for _, priceRange := range item.Prices {
 		for _, price := range priceRange.Prices {
-			if price.Currency != "" {
-				sourceCurrency = strings.ToUpper(strings.TrimSpace(price.Currency))
-				currencyInferred = false
+			priceCurrency := strings.ToUpper(strings.TrimSpace(price.Currency))
+			inferred := false
+			if priceCurrency == "" {
+				priceCurrency, inferred = bailianCurrencyForRegion(region)
 			}
+			if priceCurrency != "" {
+				sourceCurrencies[priceCurrency] = true
+			}
+			currencyInferred = currencyInferred || inferred
 			if price.Source != "" && source == bailianCatalogSource {
 				source = price.Source
 			}
 		}
+	}
+	if len(sourceCurrencies) == 0 {
+		// Preserve the regional currency on empty catalog rows for diagnostics;
+		// the row remains unpriced and cannot pass verification.
+		var inferred bool
+		var fallback string
+		fallback, inferred = bailianCurrencyForRegion(region)
+		if fallback != "" {
+			sourceCurrencies[fallback] = true
+		}
+		currencyInferred = currencyInferred || inferred
+	}
+	sourceCurrency := ""
+	if len(sourceCurrencies) == 1 {
+		for currency := range sourceCurrencies {
+			sourceCurrency = currency
+		}
+	}
+	fxValid := validBailianFXRate(rate)
+	normalizedCurrency := ""
+	if sourceCurrency == "USD" || (sourceCurrency == "CNY" && fxValid) {
+		normalizedCurrency = "USD"
 	}
 	result := model.ChannelOfficialPricing{
 		Currency:           sourceCurrency,
@@ -1792,18 +1843,29 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 	if isAlibabaFamilyBailianModel(item) {
 		result.PriceKind = "OFFICIAL_LIST"
 	}
-	if sourceCurrency == "CNY" {
-		result.FXRateToUSD = rate
-		result.FXSource = "system:USDExchangeRate"
-		result.FXTimestamp = fetchedAt
-		if rate <= 0 {
+	if len(sourceCurrencies) > 1 {
+		result.NeedsReview = true
+		result.ReviewReasons = append(result.ReviewReasons, "mixed source currencies in one model price catalog")
+	}
+	switch sourceCurrency {
+	case "USD":
+		// USD is already normalized.
+	case "CNY":
+		if fxValid {
+			result.FXRateToUSD = rate
+			result.FXSource = "system:USDExchangeRate"
+			// This is the observation time at which the configured rate was used.
+			result.FXTimestamp = fetchedAt
+		} else {
 			result.NeedsReview = true
 			result.ReviewReasons = append(result.ReviewReasons, "CNY quote has no valid USD exchange rate")
 		}
-	}
-	if sourceCurrency == "" {
+	case "":
 		result.NeedsReview = true
 		result.ReviewReasons = append(result.ReviewReasons, "source currency cannot be confirmed")
+	default:
+		result.NeedsReview = true
+		result.ReviewReasons = append(result.ReviewReasons, "unsupported source currency: "+sourceCurrency)
 	}
 	tiers := make(map[string]*model.ChannelPricingTier)
 	order := make([]string, 0, len(item.Prices))
@@ -1835,15 +1897,6 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 		}
 	}
 
-	toUSD := func(value float64, unit string) float64 {
-		if result.SourceCurrency == "CNY" && rate > 0 {
-			value /= rate
-		}
-		if unit == "per_1k_tokens" {
-			value *= 1000
-		}
-		return value
-	}
 	setTokenPrice := func(target **model.Money, usd float64, label string) {
 		if *target == nil {
 			value := model.MoneyFromFloat(usd)
@@ -1910,16 +1963,43 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 			if !normalizedUnitOK && bailianTokenPriceType(priceType) && bailianCurrencyUnit(price.PriceUnit) {
 				normalizedUnit = "per_1m_tokens"
 			}
-			usd := toUSD(value, normalizedUnit)
+			priceCurrency := strings.ToUpper(strings.TrimSpace(price.Currency))
+			priceCurrencyInferred := false
+			if priceCurrency == "" {
+				priceCurrency, priceCurrencyInferred = bailianCurrencyForRegion(region)
+			}
+			priceNormalizedCurrency := ""
+			priceFXRate := 0.0
+			priceFXSource := ""
+			priceFXTimestamp := int64(0)
+			if priceCurrency == "USD" {
+				priceNormalizedCurrency = "USD"
+			} else if priceCurrency == "CNY" && fxValid {
+				priceNormalizedCurrency = "USD"
+				priceFXRate = rate
+				priceFXSource = "system:USDExchangeRate"
+				priceFXTimestamp = fetchedAt
+			}
+			usd, priceFXOK := bailianPriceToUSD(value, normalizedUnit, priceCurrency, rate)
+			normalizedUSD := model.MoneyFromFloat(0)
+			if priceFXOK {
+				normalizedUSD = model.MoneyFromFloat(usd)
+			}
 			tier.RawComponents = append(tier.RawComponents, model.ChannelPricingRawComponent{
 				Type: priceType, Name: price.PriceName,
-				RawAmount: model.MoneyFromFloat(value), RawCurrency: sourceCurrency, RawUnit: price.PriceUnit,
-				SourceCurrency: sourceCurrency, NormalizedCurrency: normalizedCurrency,
-				NormalizedUSD: model.MoneyFromFloat(usd), FXRate: result.FXRateToUSD, FXSource: result.FXSource,
-				FXTimestamp: result.FXTimestamp, CurrencyInferred: currencyInferred,
+				RawAmount: model.MoneyFromFloat(value), RawCurrency: priceCurrency, RawUnit: price.PriceUnit,
+				SourceCurrency: priceCurrency, NormalizedCurrency: priceNormalizedCurrency,
+				NormalizedUSD: normalizedUSD, FXRate: priceFXRate, FXSource: priceFXSource,
+				FXTimestamp: priceFXTimestamp, CurrencyInferred: priceCurrencyInferred,
 				// fetchedAt 是观察时间，不是价格生效时间；百炼当前响应未提供逐价格生效时间。
 				PriceSource: bailianCatalogSource, EffectiveAt: 0,
 			})
+			if !priceFXOK {
+				result.NeedsReview = true
+				result.ReviewReasons = append(result.ReviewReasons,
+					"price currency or FX rate cannot be normalized to USD: "+priceCurrency)
+				continue
+			}
 			// Batch endpoints publish their own discounted price. They are a
 			// separate service, not the standard realtime price, so they must not
 			// overwrite or block the primary price used by the relay.
