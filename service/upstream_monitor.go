@@ -159,9 +159,11 @@ func reconcileMonitorModelsWithChannel(taskModels, channelModels []string) []str
 }
 
 // resolveUpstreamEndpoint reads the target from the referenced channel when a
-// task was created from channel management. It falls back to the task's own
-// snapshot when the channel was deleted or has no usable key, so existing
-// monitors keep running. Legacy tasks (ChannelId == 0) always use the snapshot.
+// task was created from channel management. Channel-backed tasks never fall
+// back to their encrypted snapshot: after deletion or credential removal the
+// snapshot is stale authority and could keep using a revoked key or probing a
+// channel that is no longer sold. Only legacy tasks (ChannelId == 0) use their
+// self-contained endpoint snapshot.
 func resolveUpstreamEndpoint(task *model.UpstreamMonitorTask) (*ResolvedUpstreamEndpoint, error) {
 	if task == nil {
 		return nil, fmt.Errorf("nil monitor task")
@@ -179,27 +181,16 @@ func resolveUpstreamEndpoint(task *model.UpstreamMonitorTask) (*ResolvedUpstream
 	}
 
 	endpoint, err := ChannelEndpoint(task.ChannelId, task.ChannelKeyIndex)
-	if err == nil {
-		// Re-check the saved selection against the channel's CURRENT selling
-		// models on every run. A model removed or taken offline after the task
-		// was created must not be probed or reported as a valid sale (M10/M11).
-		// An empty channel model set is fail-closed: no stale task model is
-		// silently resurrected.
-		endpoint.Models = reconcileMonitorModelsWithChannel(task.MonitorModels(), endpoint.Models)
-		return endpoint, nil
-	}
-
-	// Channel missing or without a usable key: use the snapshot taken at save
-	// time so a deleted channel does not silently break monitoring.
-	key, err := common.DecryptSecret(task.APIKeyEncrypted)
 	if err != nil {
-		return nil, fmt.Errorf("decrypt upstream key: %w", err)
+		return nil, fmt.Errorf("resolve live endpoint for channel-backed monitor task %d (channel %d): %w", task.Id, task.ChannelId, err)
 	}
-	return &ResolvedUpstreamEndpoint{
-		BaseURL: task.BaseURL,
-		APIKey:  key,
-		Models:  task.MonitorModels(),
-	}, nil
+	// Re-check the saved selection against the channel's CURRENT selling
+	// models on every run. A model removed or taken offline after the task
+	// was created must not be probed or reported as a valid sale (M10/M11).
+	// An empty channel model set is fail-closed: no stale task model is
+	// silently resurrected.
+	endpoint.Models = reconcileMonitorModelsWithChannel(task.MonitorModels(), endpoint.Models)
+	return endpoint, nil
 }
 
 const (
