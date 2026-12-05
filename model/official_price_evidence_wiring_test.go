@@ -1162,3 +1162,38 @@ func TestOfficialEvidenceDoesNotInventFiveMinuteCacheFromOneHourFallback(t *test
 	_, fiveMinuteExists := lookupEvidenceForDimension(evidence, DimensionCacheWrite5m)
 	require.False(t, fiveMinuteExists, "a 1h-only quote must never be relabeled as 5m")
 }
+
+
+// The evidence layer must cover every distinct billable tier field. These raw
+// type names are emitted by the upstream parsers and must not disappear merely
+// because the model also has ordinary input/output prices.
+func TestOfficialEvidenceRawDimensionCoverage(t *testing.T) {
+	cases := []struct {
+		name      string
+		rawType   string
+		rawUnit   string
+		dimension OfficialPriceDimension
+	}{
+		{"vision input", "vision_input_token", "每百万tokens", DimensionImageInput},
+		{"image cache", "image_token_cache", "每百万tokens", DimensionImageCache},
+		{"thinking input", "thinking_input_token", "每百万tokens", DimensionThinkingInput},
+		{"thinking output", "thinking_output_token", "每百万tokens", DimensionThinkingOutput},
+		{"thinking cache read", "thinking_input_token_cache_read", "每百万tokens", DimensionThinkingCacheRead},
+		{"thinking cache write", "thinking_input_token_cache_creation_5m", "每百万tokens", DimensionThinkingCacheWrite},
+		{"thinking vision input", "thinking_vision_input_token", "每百万tokens", DimensionThinkingImageInput},
+		{"multi input output", "multiin_text_output_token", "每百万tokens", DimensionMultiInputOutput},
+		{"thinking multi input output", "thinking_multiin_text_output_token", "每百万tokens", DimensionThinkingMultiOutput},
+		{"per minute", "per_minute", "每分钟", DimensionPerMinute},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			component := ChannelPricingRawComponent{
+				Type: tc.rawType, RawAmount: MoneyFromFloat(1),
+				RawCurrency: "USD", RawUnit: tc.rawUnit,
+				NormalizedCurrency: "USD", NormalizedUSD: MoneyFromFloat(1),
+			}
+			assert.True(t, officialRawComponentMatchesDimension(component, tc.dimension),
+				"raw component %q must map to %s", tc.rawType, tc.dimension)
+		})
+	}
+}
