@@ -274,7 +274,6 @@ func TestMarkPriceUpdateRunAwaitingApproval(t *testing.T) {
 	})
 }
 
-
 // Exchange-rate changes must invalidate a frozen run even when the channel
 // itself serves USD-normalized prices. The old implementation resolved a
 // hard-coded USD currency and therefore always recorded identity:USD.
@@ -292,7 +291,6 @@ func TestPriceUpdateSnapshotTracksFXInvalidationEpoch(t *testing.T) {
 			"the config drift gate must detect FX updates")
 	})
 }
-
 
 // Uter.api's selected upstream billing group and model mapping determine
 // which quote is fetched. They must participate in the pre-publish config hash.
@@ -327,7 +325,6 @@ func TestPriceUpdateSnapshotTracksProviderGroupAndModelMapping(t *testing.T) {
 			"changing an alias target must invalidate an in-flight pricing run")
 	})
 }
-
 
 // A multi-key channel can keep the same key strings while its enabled-key set
 // changes. That is an account identity change and must invalidate a run.
