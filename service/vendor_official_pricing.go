@@ -51,13 +51,14 @@ import (
 // It is intentionally independent of the price payload: a rejected page must
 // still leave evidence so the operator can see WHY a source went stale.
 type OfficialFetchEvidence struct {
-	URL              string `json:"url"`
-	HTTPStatus       int    `json:"http_status"`
-	ContentType      string `json:"content_type"`
-	ResponseHash     string `json:"response_hash"` // SHA256 of the raw body
-	FetchedAt        int64  `json:"fetched_at"`
-	ParsedModelCount int    `json:"parsed_model_count"`
-	Reason           string `json:"reason,omitempty"` // non-empty means rejected
+	URL                         string `json:"url"`
+	HTTPStatus                  int    `json:"http_status"`
+	ContentType                 string `json:"content_type"`
+	ResponseHash                string `json:"response_hash"` // SHA256 of the raw body
+	FetchedAt                   int64  `json:"fetched_at"`
+	ParsedModelCount            int    `json:"parsed_model_count"`
+	NonUSDPriceCurrencyDetected bool   `json:"non_usd_price_currency_detected,omitempty"`
+	Reason                      string `json:"reason,omitempty"` // non-empty means rejected
 }
 
 const officialFetchEvidenceLimit = 128
@@ -141,10 +142,16 @@ func officialReferenceProvenance(
 		!model.IsAlibabaOwnedBailianModel(modelName, "") {
 		origin = model.OfficialReferenceAggregate
 	}
-	absolute := hasOfficialAbsoluteTokenPrice(entry) ||
+	// Parser outputs currently keep normalized USD amounts, not the original
+	// source-currency amount plus its FX snapshot. A page containing CNY/RMB
+	// prices therefore cannot be attested as preserving raw absolute amounts:
+	// marking those normalized USD values as RawCurrency=USD would fabricate
+	// provenance. Keep the reference usable as an unverified derived value
+	// until per-dimension raw currency/FX metadata is carried end-to-end.
+	absolute := !doc.NonUSDPriceCurrencyDetected && (hasOfficialAbsoluteTokenPrice(entry) ||
 		entry["official_price_per_second"] > 0 ||
 		entry["official_price_per_image"] > 0 ||
-		entry["model_price"] > 0
+		entry["model_price"] > 0)
 	return &model.OfficialReferenceProvenance{
 		Origin:          origin,
 		SourceID:        sourceID,
@@ -830,9 +837,11 @@ func fetchOfficialPricingDocumentOnce(ctx context.Context, url string) (string, 
 		return "", fmt.Errorf("read pricing page: %w", err)
 	}
 	sum := sha256.Sum256(body)
+	bodyText := string(body)
 	evidence := OfficialFetchEvidence{
 		URL: url, HTTPStatus: resp.StatusCode, ContentType: contentType,
 		ResponseHash: hex.EncodeToString(sum[:]), FetchedAt: time.Now().Unix(),
+		NonUSDPriceCurrencyDetected: containsNonUSDPriceCurrency(bodyText),
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		evidence.Reason = fmt.Sprintf("HTTP %d", resp.StatusCode)
@@ -848,6 +857,23 @@ func fetchOfficialPricingDocumentOnce(ctx context.Context, url string) (string, 
 	}
 	recordOfficialFetchEvidence(evidence)
 	return string(body), nil
+}
+
+// containsNonUSDPriceCurrency detects source-currency markers that mean the
+// parsed amount may have been converted before it reaches the ratio cache.
+// Until parsers retain each dimension's original amount and FX snapshot, these
+// documents must not be promoted to raw-absolute official evidence.
+func containsNonUSDPriceCurrency(body string) bool {
+	lower := strings.ToLower(body)
+	for _, marker := range []string{
+		"¥", "￥", "&yen;", "&#165;", "&#x00a5;", "&#20803;",
+		"元/百万", "元／百万", "元 / 百万", "cny", "rmb",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // looksLikeNonPricingErrorPage detects a 200-OK page that is actually a login,
