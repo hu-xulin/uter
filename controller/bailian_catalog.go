@@ -289,7 +289,7 @@ func ApplyBailianCatalog(c *gin.Context) {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
-	pricingRecords, pricingErr := applyBailianChannelPricing(catalog, channel.GetModels())
+	pricingRecords, pricingErr := applyBailianChannelPricing(catalog, channel.GetModels(), channel.GetModelMapping())
 	if pricingErr != nil {
 		common.SysError("persist bailian channel pricing: " + pricingErr.Error())
 	}
@@ -1050,8 +1050,8 @@ func errorText(err error) string {
 // the channel-isolated pricing table and then automatically configures every
 // model that has one unambiguous price, so no operator click is required.
 // Operator, batch and scheduled prices are never overwritten.
-func applyBailianChannelPricing(catalog *service.BailianCatalog, channelModels []string) (int, error) {
-	records := service.BailianPricingRecords(catalog, channelModels)
+func applyBailianChannelPricing(catalog *service.BailianCatalog, channelModels []string, modelMapping string) (int, error) {
+	records := service.BailianPricingRecords(catalog, channelModels, modelMapping)
 	if len(records) == 0 {
 		return 0, nil
 	}
