@@ -873,7 +873,7 @@ func syncBailianAfterCreate(channelID int) {
 		verificationFailure(status, "apply_metadata", err.Error())
 		return
 	}
-	if records, pricingErr := applyBailianChannelPricing(catalog, channel.GetModels()); pricingErr != nil {
+	if records, pricingErr := applyBailianChannelPricing(catalog, channel.GetModels(), channel.GetModelMapping()); pricingErr != nil {
 		mark("apply_prices", "failed", pricingErr.Error())
 		verificationFailure(status, "apply_prices", pricingErr.Error())
 	} else {
@@ -967,7 +967,7 @@ func syncBailianPricingAfterUpdate(channelID int) {
 	if metadataErr != nil {
 		common.SysError(common.LogText("bailian update metadata failed for channel %d: %s", channelID, metadataErr.Error()))
 	}
-	pricingRecords, pricingErr := applyBailianChannelPricing(catalog, channel.GetModels())
+	pricingRecords, pricingErr := applyBailianChannelPricing(catalog, channel.GetModels(), channel.GetModelMapping())
 	if pricingErr != nil {
 		common.SysError(common.LogText("bailian update prices failed for channel %d: %s", channelID, pricingErr.Error()))
 		mark("failed", pricingErr.Error())
