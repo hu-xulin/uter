@@ -118,6 +118,9 @@ func TestGenericChannelPricingRecordsClassifyPriceSources(t *testing.T) {
 
 	ratio := byName["ratio"]
 	require.Equal(t, "CHANNEL_RATIO", ratio.PriceKind)
+	require.Empty(t, ratio.Tiers, "generic upstream ratios are never official tiers")
+	require.NotNil(t, ratio.ChannelPrice)
+	require.Equal(t, 5.0, ratio.ChannelPrice.InputPerMillionUSD.Float64())
 	require.NotNil(t, ratio.RatioBasis)
 	require.Equal(t, 2.5, ratio.RatioBasis.RawRatio)
 	require.Equal(t, 2.0, ratio.RatioBasis.BasisUSDPerMillion.Float64())
@@ -125,7 +128,11 @@ func TestGenericChannelPricingRecordsClassifyPriceSources(t *testing.T) {
 	require.Equal(t, 20.0, ratio.RatioBasis.ResultOutputUSD.Float64())
 
 	official := byName["official-ratio"]
-	require.Equal(t, "OFFICIAL_RATIO", official.PriceKind)
+	require.Equal(t, "CHANNEL_RATIO", official.PriceKind,
+		"the gateway's official_ratio field remains an upstream quote")
+	require.Empty(t, official.Tiers)
+	require.NotNil(t, official.ChannelPrice)
+	require.InDelta(t, 3.0, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
 	require.NotNil(t, official.RatioBasis)
 	require.Equal(t, 3.0, official.RatioBasis.ResultInputUSD.Float64())
 
@@ -136,8 +143,11 @@ func TestGenericChannelPricingRecordsClassifyPriceSources(t *testing.T) {
 	require.Empty(t, unknown.Tiers)
 
 	call := byName["official-call"]
-	require.Equal(t, "OFFICIAL_ABSOLUTE", call.PriceKind)
-	require.Equal(t, 0.08, call.Tiers[0].PerUnitUSD.Float64())
+	require.Equal(t, "CHANNEL_QUOTE", call.PriceKind)
+	require.Empty(t, call.Tiers)
+	require.NotNil(t, call.ChannelPrice)
+	require.Equal(t, 0.04, call.ChannelPrice.PerUnitUSD.Float64(),
+		"the actual upstream ModelPrice wins; an unverified OfficialPrice must not replace it")
 }
 
 // 批量重定向后，渠道模型列表是请求别名，上游目录仍是原名。同步必须用别名
@@ -266,21 +276,33 @@ func TestGenericBillingExpressionNeverBecomesOfficialPrice(t *testing.T) {
 	assert.InDelta(t, 8.0, official.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
 }
 
-// TestGenericOfficialAbsoluteStillWritesOfficialTier guards the legitimate
-// path: an upstream that actually publishes an absolute official price must
-// still populate the official reference tier. The fix must not erase real
-// official data while removing the expression mislabelling.
-func TestGenericOfficialAbsoluteStillWritesOfficialTier(t *testing.T) {
+// A gateway cannot prove vendor identity by naming a field official_price.
+// The account's ModelPrice remains a channel quote; only the independent
+// official-reference collectors may populate the official Tiers collection.
+func TestGenericUpstreamOfficialPriceCannotSelfDeclareOfficialTier(t *testing.T) {
 	officialPrice := 0.08
 	entry := GenericPricingEntry{
-		ModelName: "real-official", QuotaType: 1, ModelPrice: 0.11,
+		ModelName: "gateway-model", QuotaType: 1, ModelPrice: 0.11,
 		OfficialPrice: &officialPrice,
 	}
 	view, needsReview, _ := genericOfficialPricing(entry, time.Unix(1000, 0).Unix(), 500000)
-	assert.False(t, needsReview)
-	require.Len(t, view.Tiers, 1)
-	assert.Equal(t, "OFFICIAL_ABSOLUTE", view.PriceKind)
-	assert.InDelta(t, 0.08, view.Tiers[0].PerUnitUSD.Float64(), 1e-9)
+	assert.False(t, needsReview, "a valid account quote remains usable")
+	assert.Equal(t, "CHANNEL_QUOTE", view.PriceKind)
+	require.Empty(t, view.Tiers)
+	require.NotNil(t, view.ChannelPrice)
+	assert.InDelta(t, 0.11, view.ChannelPrice.PerUnitUSD.Float64(), 1e-9)
+}
+
+func TestGenericOfficialPriceWithoutAccountQuoteFailsClosed(t *testing.T) {
+	officialPrice := 0.08
+	view, needsReview, reasons := genericOfficialPricing(GenericPricingEntry{
+		ModelName: "unverified-official", QuotaType: 1, OfficialPrice: &officialPrice,
+	}, time.Unix(1000, 0).Unix(), 500000)
+	assert.True(t, needsReview)
+	assert.Equal(t, "UNKNOWN", view.PriceKind)
+	assert.Empty(t, view.Tiers)
+	assert.Nil(t, view.ChannelPrice)
+	assert.Contains(t, reasons, "OFFICIAL_PRICE_REQUIRES_INDEPENDENT_PROVIDER_IDENTITY")
 }
 
 // 通用转换器不得固定写死供应商身份；专用适配器必须传入自己的 Provider ID。
