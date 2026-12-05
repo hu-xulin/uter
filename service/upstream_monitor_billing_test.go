@@ -423,3 +423,23 @@ func TestReconcileBillingInconsistentFrozenUsageNeverMatches(t *testing.T) {
 	assert.False(t, recon.Match)
 	assert.Contains(t, recon.Notes, "USAGE_INCONSISTENT")
 }
+
+func TestFrozenUsageHasInconsistencyRejectsSemanticAndNegativeDimensions(t *testing.T) {
+	anthropicImageCache := &model.BillingPriceSnapshot{
+		UsageSemantic: model.UsageSemanticAnthropic,
+		UsageBreakdown: `{"prompt_tokens":100,"cache_read_tokens":10,"image_tokens":5,"image_cache_tokens":2}`,
+	}
+	assert.True(t, frozenUsageHasInconsistency(anthropicImageCache))
+
+	openAIWithFiveMinuteCache := &model.BillingPriceSnapshot{
+		UsageSemantic: "openai",
+		UsageBreakdown: `{"prompt_tokens":100,"cache_creation_tokens":2,"cache_creation_5m_tokens":2}`,
+	}
+	assert.True(t, frozenUsageHasInconsistency(openAIWithFiveMinuteCache))
+
+	negativeImageUsage := &model.BillingPriceSnapshot{
+		UsageSemantic: "openai",
+		UsageBreakdown: `{"prompt_tokens":100,"image_tokens":-1}`,
+	}
+	assert.True(t, frozenUsageHasInconsistency(negativeImageUsage))
+}
