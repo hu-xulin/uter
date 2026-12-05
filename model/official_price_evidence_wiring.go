@@ -342,7 +342,9 @@ func buildOfficialPriceEvidence(
 		}
 		// NormalizedUSD 来自标准化价格；RawValue / RawCurrency / RawUnit
 		// 必须来自同一计费维度的原始组件。跨币种但无原始组件时 fail-closed。
-		normalized := strings.TrimSpace(amount.Decimal().Round(6).String())
+		// Money is exact decimal data. Rounding to six places silently changes
+		// low-priced models and breaks parity with the published source quote.
+		normalized := strings.TrimSpace(amount.Decimal().String())
 		if normalized == "" || normalized == "NaN" {
 			return
 		}
