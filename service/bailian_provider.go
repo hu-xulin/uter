@@ -622,6 +622,7 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 		if err != nil {
 			continue
 		}
+		sourceURL, sourceDocumentHash := bailianPricingEvidenceSource(catalog, item)
 		records = append(records, model.ChannelOfficialPricingRecord{
 			ChannelId: catalog.ChannelID,
 			Provider:  "alibaba-bailian",
@@ -636,12 +637,51 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 			OfficialPricing:    string(raw),
 			NormalizedPricing:  string(encoded),
 			Source:             normalized.Source,
-			SourceURL:          catalog.OfficialPricingSourceURL,
-			SourceDocumentHash: catalog.OfficialPricingHash,
+			SourceURL:          sourceURL,
+			SourceDocumentHash: sourceDocumentHash,
 			FetchedAt:          catalog.FetchedAt.Unix(),
 		})
 	}
 	return records
+}
+
+// bailianPricingEvidenceSource keeps the document hash attached only to
+// prices parsed from that exact document. Some models (e.g. HappyHorse video)
+// use a separate vendor page; reusing the aggregate Model Studio page hash for
+// those rates would claim a document that never supplied the quoted amount.
+func bailianPricingEvidenceSource(catalog *BailianCatalog, item BailianModel) (string, string) {
+	if catalog == nil {
+		return "", ""
+	}
+	pageURL := strings.TrimSpace(catalog.OfficialPricingSourceURL)
+	pageHash := strings.TrimSpace(catalog.OfficialPricingHash)
+	priceSource := ""
+	mixedSources := false
+	for _, priceRange := range item.Prices {
+		for _, price := range priceRange.Prices {
+			source := strings.TrimSpace(price.Source)
+			if source == "" {
+				continue
+			}
+			if priceSource == "" {
+				priceSource = source
+			} else if !strings.EqualFold(priceSource, source) {
+				mixedSources = true
+			}
+		}
+	}
+	if priceSource == "" {
+		return pageURL, pageHash
+	}
+	if mixedSources {
+		return priceSource, ""
+	}
+	if pageURL != "" && strings.EqualFold(priceSource, pageURL) {
+		return pageURL, pageHash
+	}
+	// A distinct source URL is preserved for audit, but the aggregate page hash
+	// is deliberately not reused as proof of that other document.
+	return priceSource, ""
 }
 
 // recordBailianSalePriceGuardVerdict leaves a durable audit baseline for the

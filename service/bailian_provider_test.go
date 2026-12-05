@@ -279,6 +279,33 @@ func TestBailianPricingRecordsStayChannelScoped(t *testing.T) {
 	assert.False(t, normalized.NeedsReview)
 }
 
+func TestBailianPricingRecordsDoNotReuseAggregateHashForHappyHorseSource(t *testing.T) {
+	catalog := &BailianCatalog{
+		ChannelID: 8, Region: BailianRegionBeijing,
+		FetchedAt: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
+		OfficialPricingSourceURL: "https://help.aliyun.com/zh/model-studio/model-pricing",
+		OfficialPricingHash: strings.Repeat("a", 64),
+		Models: []BailianModel{{
+			Model: "happyhorse-1.1-t2v", Provider: "happyhorse",
+			Prices: []BailianPriceRange{{RangeName: "Default", Prices: []BailianPrice{{
+				Type: "video_ratio_720p", Price: "0.123769", PriceUnit: "每秒",
+				Currency: "USD", Source: happyhorseOfficialRateSource,
+			}}}},
+		}},
+	}
+	records := BailianPricingRecords(catalog, []string{"happyhorse-1.1-t2v"})
+	require.Len(t, records, 1)
+	assert.Equal(t, happyhorseOfficialRateSource, records[0].SourceURL)
+	assert.Empty(t, records[0].SourceDocumentHash,
+		"the aggregate model-pricing page hash must not attest a separate HappyHorse model-info page")
+	var view model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
+	evidence, ok := lookupEvidenceForDimension(view.Evidence, model.DimensionPerSecond)
+	require.True(t, ok)
+	assert.Equal(t, model.PriceVerificationUnverifiedValue, evidence.Status)
+	assert.False(t, evidence.IsPublishable())
+}
+
 func TestBailianPricingRecordsPreserveTiersAndRanges(t *testing.T) {
 	previousRate := operation_setting.USDExchangeRate
 	operation_setting.USDExchangeRate = 7.3
