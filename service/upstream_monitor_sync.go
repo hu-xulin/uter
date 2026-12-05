@@ -135,7 +135,7 @@ func normalizeChannelMonitorModels(raw []string) []string {
 // channelMonitorSnapshot builds a monitor task whose endpoint parameters are
 // identical to the channel's. The key is encrypted at rest; the live channel
 // is still read on every probe by resolveUpstreamEndpoint.
-func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask, error) {
+func channelMonitorSnapshot(channel *model.Channel, keyIndex int) (*model.UpstreamMonitorTask, error) {
 	if channel == nil {
 		return nil, fmt.Errorf("nil channel")
 	}
@@ -143,9 +143,12 @@ func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask,
 	if len(keys) == 0 {
 		return nil, fmt.Errorf("channel %d has no key", channel.Id)
 	}
-	apiKey := strings.TrimSpace(selectUpstreamKey(keys, 0))
+	if keyIndex < 0 || keyIndex >= len(keys) {
+		return nil, fmt.Errorf("channel %d monitor key index %d is out of range (available keys: %d)", channel.Id, keyIndex, len(keys))
+	}
+	apiKey := strings.TrimSpace(selectUpstreamKey(keys, keyIndex))
 	if apiKey == "" {
-		return nil, fmt.Errorf("channel %d has an empty key", channel.Id)
+		return nil, fmt.Errorf("channel %d key %d is empty", channel.Id, keyIndex)
 	}
 	models := normalizeChannelMonitorModels(channel.GetModels())
 	if len(models) == 0 {
@@ -164,7 +167,7 @@ func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask,
 		ChannelId:              channel.Id,
 		ChannelName:            channel.Name,
 		ChannelGroup:           channel.Group,
-		ChannelKeyIndex:        0,
+		ChannelKeyIndex:        keyIndex,
 		BaseURL:                strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"),
 		APIKeyEncrypted:        encrypted,
 		APIKeyFingerprint:      UpstreamAPIKeyFingerprint(apiKey),
@@ -245,8 +248,24 @@ func SyncChannelMonitor(channel *model.Channel) (string, error) {
 		return "skipped", nil
 	}
 
-	desired, err := channelMonitorSnapshot(channel)
+	keyIndex := 0
+	if existing != nil {
+		// ChannelKeyIndex is operator-owned monitor configuration. Preserve the
+		// selected key slot across channel edits/reconciliation; resetting to 0
+		// can silently move paid probes to a different upstream account.
+		keyIndex = existing.ChannelKeyIndex
+	}
+	desired, err := channelMonitorSnapshot(channel, keyIndex)
 	if err != nil {
+		if existing != nil {
+			// The selected slot was removed or became empty. Do not silently
+			// substitute another account; disable the task until an operator
+			// selects a valid key again.
+			if updateErr := model.UpdateUpstreamMonitorTask(existing, map[string]any{"enabled": false}); updateErr != nil {
+				return "", errors.Join(err, updateErr)
+			}
+			return "disabled", nil
+		}
 		return "", err
 	}
 
