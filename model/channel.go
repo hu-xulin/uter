@@ -600,20 +600,32 @@ func ChannelConfigFingerprint(channel *Channel) string {
 		return ""
 	}
 	payload, err := common.Marshal(struct {
-		Key          string      `json:"key"`
-		Base         string      `json:"base"`
-		Models       string      `json:"models"`
-		ModelMapping string      `json:"model_mapping"`
-		ChannelInfo  ChannelInfo `json:"channel_info"`
+		Key          string `json:"key"`
+		Base         string `json:"base"`
+		Models       string `json:"models"`
+		ModelMapping string `json:"model_mapping"`
+		MultiKey     struct {
+			Enabled bool         `json:"enabled"`
+			Size    int          `json:"size"`
+			Status  map[int]int  `json:"status"`
+		} `json:"multi_key"`
 	}{
 		Key:          strings.TrimSpace(channel.Key),
 		Base:         strings.TrimSpace(channel.GetBaseURL()),
 		Models:       strings.TrimSpace(channel.Models),
 		ModelMapping: strings.TrimSpace(channel.GetModelMapping()),
-		// Multi-key status/mode determines which credentials are actually
-		// authorized to fetch the catalog. Hashing only the raw Key string
-		// missed enable/disable and polling-mode changes during a verification.
-		ChannelInfo: channel.ChannelInfo,
+		// Only authorization-relevant multi-key state belongs in this
+		// fingerprint. PollingIndex and last-disabled timestamps can change
+		// during ordinary traffic and must not invalidate an in-flight fetch.
+		MultiKey: struct {
+			Enabled bool         `json:"enabled"`
+			Size    int          `json:"size"`
+			Status  map[int]int  `json:"status"`
+		}{
+			Enabled: channel.ChannelInfo.IsMultiKey,
+			Size:    channel.ChannelInfo.MultiKeySize,
+			Status:  channel.ChannelInfo.MultiKeyStatusList,
+		},
 	})
 	if err != nil {
 		return ""
