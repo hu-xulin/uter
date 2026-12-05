@@ -224,6 +224,10 @@ func buildOfficialPriceEvidence(
 		rawHash = ComputeRawHash(record.NormalizedPricing)
 	}
 	sourceDocumentHash := strings.TrimSpace(record.SourceDocumentHash)
+	sourceVersion := rawHash
+	if sourceDocumentHash != "" {
+		sourceVersion = sourceDocumentHash
+	}
 	modelKey := strings.TrimSpace(record.ModelName)
 	if provider := strings.TrimSpace(record.ModelProvider); provider != "" {
 		modelKey = provider + "/" + modelKey
@@ -339,7 +343,7 @@ func buildOfficialPriceEvidence(
 			EffectiveUntil: view.EffectiveUntil,
 			// SourceVersion 优先使用发布页原始文档哈希；RawHash 独立标识模型报价记录。
 			// ExpressionHash 是计费表达式审计字段，不得冒充来源版本。
-			SourceVersion:      firstNonEmpty(sourceDocumentHash, rawHash),
+			SourceVersion:      sourceVersion,
 			RawHash:             rawHash,
 			SourceDocumentHash: sourceDocumentHash,
 			RawCurrency:      rawCurrency,
