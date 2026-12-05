@@ -88,12 +88,6 @@ func CommitAutomaticPricingVersion(
 	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
 		return 0, err
 	}
-	// Only now has the source payload been fetched, parsed and converted
-	// into a candidate with its complete validation set. Advancing the run
-	// before this point would make a network failure appear as CHANGE_DETECTED.
-	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
-		return 0, err
-	}
 	if err := ActivatePricingVersion(candidate); err != nil {
 		return 0, err
 	}
@@ -164,6 +158,11 @@ func CommitAutomaticPricingVersionWithOptions(
 		ExtraOptions:   options.ExtraOptions,
 		IdentityCommit: options.IdentityCommit,
 		ForceRewrite:   options.ForceRewrite,
+	}
+	// The candidate and its complete validation set now exist; record the
+	// completed fetch/validation stages only at this unique commit boundary.
+	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
+		return 0, err
 	}
 	if err := ActivatePricingVersion(candidate); err != nil {
 		return 0, err
