@@ -1024,3 +1024,46 @@ func TestModelUpdateTaskErrorReflectsPartialAndInterruptedRuns(t *testing.T) {
 		})
 	}
 }
+
+
+// A model discovery request can overlap an operator edit. The fetched result
+// must be discarded rather than writing stale model names/settings over the
+// newer channel row.
+func TestUpstreamModelDiscoveryDiscardsConcurrentChannelEdit(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(started)
+		<-release
+		_, _ = fmt.Fprint(w, `{"data":[{"id":"manual-a"},{"id":"upstream-x"}]}`)
+	}))
+	defer server.Close()
+
+	channel := newAdvancedCustomModelListChannel(server.URL, "old-secret", "/v1/models", nil)
+	channel.Name = "concurrent model discovery"
+	channel.Models = "manual-a"
+	settings := channel.GetOtherSettings()
+	settings.UpstreamModelUpdateCheckEnabled = true
+	channel.SetOtherSettings(settings)
+	require.NoError(t, db.Create(channel).Error)
+
+	result := make(chan error, 1)
+	go func() {
+		_, _, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, true, false)
+		result <- err
+	}()
+	<-started
+	require.NoError(t, db.Model(&model.Channel{}).Where("id = ?", channel.Id).
+		Update("models", "operator-new-model").Error)
+	close(release)
+
+	err := <-result
+	require.ErrorContains(t, err, "configuration changed during upstream model discovery")
+	reloaded, err := model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, "operator-new-model", reloaded.Models,
+		"stale upstream discovery must not overwrite the operator's edit")
+	assert.Empty(t, reloaded.GetOtherSettings().UpstreamModelUpdateLastDetectedModels,
+		"stale discovery must not persist candidate model names")
+}
