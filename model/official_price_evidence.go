@@ -98,6 +98,11 @@ type OfficialPriceEvidence struct {
 	RawCurrency    string                  `json:"raw_currency"`
 	RawUnit        string                  `json:"raw_unit"`
 	RawValue       string                  `json:"raw_value"`
+	// FX 元数据只在原始组件明确提供时记录；不得从当前汇率配置反推历史换算。
+	FXRate       float64 `json:"fx_rate,omitempty"`
+	FXSource     string  `json:"fx_source,omitempty"`
+	FXTimestamp  int64   `json:"fx_timestamp,omitempty"`
+	CurrencyInferred bool `json:"currency_inferred,omitempty"`
 	NormalizedUSD  string                  `json:"normalized_usd"`
 	Status         PriceVerificationStatus `json:"status"`
 	Region         string                  `json:"region,omitempty"`
