@@ -257,9 +257,14 @@ func billingUsageBreakdownFromUsage(usage *dto.Usage) map[string]any {
 		return nil
 	}
 	canonical := *usage
-	canonical.PromptTokensDetails = usage.PromptTokensDetails.Clone()
-	if usage.InputTokensDetails != nil {
-		inputDetails := usage.InputTokensDetails.Clone()
+	if usage.BillingUsage != nil {
+		if canonicalUsage, ok := usage.BillingUsage.CanonicalUsage(); ok && canonicalUsage != nil {
+			canonical = *canonicalUsage
+		}
+	}
+	canonical.PromptTokensDetails = canonical.PromptTokensDetails.Clone()
+	if canonical.InputTokensDetails != nil {
+		inputDetails := canonical.InputTokensDetails.Clone()
 		canonical.InputTokensDetails = &inputDetails
 	}
 	canonical.NormalizeCacheTokens()
