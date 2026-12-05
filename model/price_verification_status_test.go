@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package model
 
 import (
+	"math"
 	"os"
 	"strings"
 	"testing"
