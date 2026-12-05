@@ -147,7 +147,7 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			}
 		}
 		reportUterAPIExpiredPrices(channel.Id, channel.GetOtherSettings().PricingMode, now)
-		written, _, _, _, syncErr := RefreshUterAPIChannelPricing(ctx, channel, group)
+		written, _, _, _, syncErr := RefreshUterAPIChannelPricing(withPriceUpdateRunID(ctx, run.RunID), channel, group)
 		if syncErr != nil {
 			trackFailure("FETCH_SOURCE", syncErr)
 			common.SysError(common.LogText("Uter.api scheduled price sync failed: channel_id=%d, error=%v", channel.Id, syncErr))
