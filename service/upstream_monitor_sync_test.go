@@ -401,3 +401,60 @@ func TestResolveUpstreamEndpoint_ChannelBacked(t *testing.T) {
 	require.ErrorContains(t, err, "channel-backed monitor task")
 	assert.Nil(t, endpoint)
 }
+
+
+// Channel reconciliation must preserve the operator-selected key slot instead
+// of silently moving paid probes to key zero after any channel edit.
+func TestSyncChannelMonitorPreservesSelectedMultiKeySlot(t *testing.T) {
+	setupSyncTestDB(t)
+	channel := newSyncChannel(90, "multi-key", "default", "https://api.example.com", "model-a", "")
+	channel.Keys = []string{"sk-key-zero", "sk-key-one"}
+	_, err := SyncChannelMonitor(channel)
+	require.NoError(t, err)
+
+	task, err := model.GetUpstreamMonitorTaskByChannelID(90)
+	require.NoError(t, err)
+	require.NotNil(t, task)
+	require.NoError(t, model.UpdateUpstreamMonitorTask(task, map[string]any{"channel_key_index": 1}))
+
+	channel.Name = "multi-key-renamed"
+	_, err = SyncChannelMonitor(channel)
+	require.NoError(t, err)
+
+	updated, err := model.GetUpstreamMonitorTaskByChannelID(90)
+	require.NoError(t, err)
+	require.NotNil(t, updated)
+	assert.Equal(t, 1, updated.ChannelKeyIndex)
+	assert.Equal(t, UpstreamAPIKeyFingerprint("sk-key-one"), updated.APIKeyFingerprint)
+	key, err := DecryptUpstreamAPIKey(updated.APIKeyEncrypted)
+	require.NoError(t, err)
+	assert.Equal(t, "sk-key-one", key)
+}
+
+// If the operator-selected slot disappears, reconciliation must stop the
+// monitor rather than silently substituting a different upstream account.
+func TestSyncChannelMonitorDisablesWhenSelectedKeySlotDisappears(t *testing.T) {
+	setupSyncTestDB(t)
+	channel := newSyncChannel(91, "multi-key-removed", "default", "https://api.example.com", "model-a", "")
+	channel.Keys = []string{"sk-key-zero", "sk-key-one"}
+	_, err := SyncChannelMonitor(channel)
+	require.NoError(t, err)
+
+	task, err := model.GetUpstreamMonitorTaskByChannelID(91)
+	require.NoError(t, err)
+	require.NotNil(t, task)
+	require.NoError(t, model.UpdateUpstreamMonitorTask(task, map[string]any{
+		"channel_key_index": 1, "enabled": true,
+	}))
+
+	channel.Keys = []string{"sk-key-zero"}
+	action, err := SyncChannelMonitor(channel)
+	require.NoError(t, err)
+	assert.Equal(t, "disabled", action)
+
+	updated, err := model.GetUpstreamMonitorTaskByChannelID(91)
+	require.NoError(t, err)
+	require.NotNil(t, updated)
+	assert.Equal(t, 1, updated.ChannelKeyIndex, "do not silently rewrite the operator's selected slot")
+	assert.False(t, updated.Enabled)
+}
