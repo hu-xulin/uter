@@ -1219,7 +1219,7 @@ scanLoop:
 		}
 	}
 
-	if report != nil && (ctx == nil || ctx.Err() == nil) {
+	if report != nil && (ctx == nil || ctx.Err() == nil) && fatalError == "" {
 		report(int(totalChannels), int(totalChannels)) // mark complete only when the full scan finished
 	}
 
