@@ -114,3 +114,22 @@ func TestSeedUterAPIPreviewPricingLimitsRowsToSelectedModels(t *testing.T) {
 	require.Len(t, rows, 1)
 	require.Equal(t, selected, rows[0].ModelName)
 }
+
+
+// Uter.api preview rows are keyed by upstream catalogue IDs. A channel alias
+// must receive a copied row under the served name, including mapping chains;
+// cyclic or missing targets must not be assigned an arbitrary quote.
+func TestMapPreviewRecordsToSellingModels(t *testing.T) {
+	records := []model.ChannelOfficialPricingRecord{
+		{ModelName: "upstream-model", OfficialPricing: `{"input":1}`},
+		{ModelName: "other-model", OfficialPricing: `{"input":2}`},
+	}
+	mapped := mapPreviewRecordsToSellingModels(
+		records,
+		[]string{"selling-alias", "missing-alias", "cycle-a"},
+		`{"selling-alias":"middle-alias","middle-alias":"upstream-model","cycle-a":"cycle-b","cycle-b":"cycle-a","missing-alias":"not-in-catalog"}`,
+	)
+	require.Len(t, mapped, 1)
+	require.Equal(t, "selling-alias", mapped[0].ModelName)
+	require.Equal(t, records[0].OfficialPricing, mapped[0].OfficialPricing)
+}
