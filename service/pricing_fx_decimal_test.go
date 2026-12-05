@@ -142,7 +142,7 @@ func TestBailianPricingRejectsUnsupportedSourceCurrency(t *testing.T) {
 			}},
 		}},
 	}
-	view := bailianOfficialPricing(item, BailianRegionBeijing, 7.2, 1730000000)
+	view := bailianOfficialPricing(item, BailianRegionBeijing, 7.2, time.Now().Unix())
 	require.True(t, view.NeedsReview)
 	require.Equal(t, "EUR", view.SourceCurrency)
 	require.Empty(t, view.NormalizedCurrency)
