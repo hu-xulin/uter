@@ -240,6 +240,28 @@ func TestChannelConfigFingerprintIncludesMappingAndMultiKeyAuthorization(t *test
 	channel.ChannelInfo.MultiKeyStatusList = map[int]int{0: 1, 1: 2}
 	assert.NotEqual(t, original, ChannelConfigFingerprint(channel),
 		"disabling one key changes the set of credentials allowed to fetch prices")
+	channel.ChannelInfo.MultiKeyStatusList = map[int]int{0: 1, 1: 1}
+
+	channel.Type = 99
+	assert.NotEqual(t, original, ChannelConfigFingerprint(channel),
+		"changing provider type changes the catalog identity")
+	channel.Type = 0
+
+	channel.Group = "premium"
+	assert.NotEqual(t, original, ChannelConfigFingerprint(channel),
+		"changing the channel group changes the price identity")
+	channel.Group = ""
+
+	setting := `{"workspace_id":"workspace-a"}`
+	channel.Setting = &setting
+	assert.NotEqual(t, original, ChannelConfigFingerprint(channel),
+		"changing provider workspace settings changes the price identity")
+	channel.Setting = nil
+
+	headerOverride := `{"Authorization":"Bearer rotated"}`
+	channel.HeaderOverride = &headerOverride
+	assert.NotEqual(t, original, ChannelConfigFingerprint(channel),
+		"changing provider authorization headers changes the price identity")
 }
 
 func TestActivateVerifiedBailianChannelPreservesOriginallyDisabledStatus(t *testing.T) {
