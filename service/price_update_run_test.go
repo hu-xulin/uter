@@ -272,3 +272,22 @@ func TestMarkPriceUpdateRunAwaitingApproval(t *testing.T) {
 		))
 	})
 }
+
+
+// Exchange-rate changes must invalidate a frozen run even when the channel
+// itself serves USD-normalized prices. The old implementation resolved a
+// hard-coded USD currency and therefore always recorded identity:USD.
+func TestPriceUpdateSnapshotTracksFXInvalidationEpoch(t *testing.T) {
+	withPriceUpdateRunDB(t, func() {
+		channel := priceRunChannel(12, []string{"model-a"}, []string{"key-1"})
+		before, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+		model.InvalidateCacheDimension(model.CacheDimFX)
+		after, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+		require.NotEqual(t, before.ExchangeRateVersion, after.ExchangeRateVersion,
+			"an FX source update must invalidate a run snapshot independently of channel currency")
+		require.NotEqual(t, before.ConfigHash, after.ConfigHash,
+			"the config drift gate must detect FX updates")
+	})
+}
