@@ -255,6 +255,47 @@ func monitorEndpointIdentity(channelID int, endpoint *ResolvedUpstreamEndpoint) 
 	))
 }
 
+func monitorSourceIdentity(
+	task *model.UpstreamMonitorTask,
+	endpoint *ResolvedUpstreamEndpoint,
+	uterBaseURL, uterToken string,
+) string {
+	if task == nil || endpoint == nil {
+		return ""
+	}
+	endpointIdentity := monitorEndpointIdentity(task.ChannelId, endpoint)
+	if endpointIdentity == "" {
+		return ""
+	}
+	config, err := common.Marshal(struct {
+		Protocol                  string  `json:"protocol"`
+		ProbeDepth                string  `json:"probe_depth"`
+		ChannelGroup              string  `json:"channel_group"`
+		UterBaseURL               string  `json:"uter_base_url"`
+		UterTokenHash             string  `json:"uter_token_hash"`
+		AllowUnknownPricePaidProbe bool    `json:"allow_unknown_price_paid_probe"`
+		PerRequestBudgetUSD       float64 `json:"per_request_budget_usd"`
+		PerModelBudgetUSD         float64 `json:"per_model_budget_usd"`
+		ChannelBudgetUSD          float64 `json:"channel_budget_usd"`
+		TaskBudgetUSD             float64 `json:"task_budget_usd"`
+		DailyBudgetUSD            float64 `json:"daily_budget_usd"`
+	}{
+		Protocol: task.Protocol, ProbeDepth: task.ProbeDepth,
+		ChannelGroup: task.ChannelGroup, UterBaseURL: strings.TrimSpace(uterBaseURL),
+		UterTokenHash: stableDigest(strings.TrimSpace(uterToken)),
+		AllowUnknownPricePaidProbe: task.AllowUnknownPricePaidProbe,
+		PerRequestBudgetUSD: task.ProbePerRequestBudgetUSD,
+		PerModelBudgetUSD: task.ProbePerModelBudgetUSD,
+		ChannelBudgetUSD: task.ProbeChannelBudgetUSD,
+		TaskBudgetUSD: task.ProbeTaskBudgetUSD,
+		DailyBudgetUSD: task.ProbeDailyBudgetUSD,
+	})
+	if err != nil {
+		return ""
+	}
+	return stableDigest(endpointIdentity + "|" + string(config))
+}
+
 // RunAndPersistUpstreamMonitorScoped runs a task with an optional one-off model
 // scope. The scope is applied AFTER the task∩channel reconciliation so it can
 // only narrow the models that were already admissible, never authorize a model
@@ -272,10 +313,6 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 	endpoint, err := resolveUpstreamEndpoint(task)
 	if err != nil {
 		return nil, err
-	}
-	sourceIdentity := monitorEndpointIdentity(task.ChannelId, endpoint)
-	if sourceIdentity == "" {
-		return nil, fmt.Errorf("monitor endpoint identity is incomplete")
 	}
 	models := endpoint.Models
 	if len(models) == 0 {
@@ -300,6 +337,10 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 	// configured probe token the report is static-only and says so explicitly.
 	// 按渠道取用户配置的探针令牌：一个渠道一个密钥，探测时调用对应渠道的密钥。
 	uterBase, uterToken := UpstreamBillingProbeCredentialsForChannel(task.ChannelId)
+	sourceIdentity := monitorSourceIdentity(task, endpoint, uterBase, uterToken)
+	if sourceIdentity == "" {
+		return nil, fmt.Errorf("monitor source identity is incomplete")
+	}
 
 	// 正式售卖计费监测（通过 Uter 网关计费腿）只能覆盖当前有效售卖模型。
 	// 资格真源与 Relay 结算共用 ResolveEffectiveChannelPricing，渠道停用、
