@@ -19,15 +19,15 @@ type UpstreamMonitorTask struct {
 	// the probe resolves base_url/key/models from the live channel; a missing
 	// channel or revoked key stops the probe and never revives this encrypted
 	// snapshot. ChannelId == 0 marks a legacy task with its own credentials.
-	ChannelId              int    `json:"channel_id" gorm:"column:channel_id;not null;default:0;index"`
-	ChannelName            string `json:"channel_name" gorm:"column:channel_name;type:varchar(128);not null;default:''"`
-	ChannelGroup           string `json:"channel_group" gorm:"column:channel_group;type:varchar(64);not null;default:''"`
-	ChannelKeyIndex        int    `json:"channel_key_index" gorm:"column:channel_key_index;not null;default:0"`
-	BaseURL                string `json:"base_url" gorm:"type:varchar(512);not null"`
-	APIKeyEncrypted        string `json:"-" gorm:"column:api_key_encrypted;type:text;not null"`
-	APIKeyFingerprint      string `json:"api_key_fingerprint" gorm:"type:varchar(32)"`
-	Model                  string `json:"model" gorm:"type:varchar(256);not null"`
-	Models                 string `json:"models" gorm:"type:text"`
+	ChannelId         int    `json:"channel_id" gorm:"column:channel_id;not null;default:0;index"`
+	ChannelName       string `json:"channel_name" gorm:"column:channel_name;type:varchar(128);not null;default:''"`
+	ChannelGroup      string `json:"channel_group" gorm:"column:channel_group;type:varchar(64);not null;default:''"`
+	ChannelKeyIndex   int    `json:"channel_key_index" gorm:"column:channel_key_index;not null;default:0"`
+	BaseURL           string `json:"base_url" gorm:"type:varchar(512);not null"`
+	APIKeyEncrypted   string `json:"-" gorm:"column:api_key_encrypted;type:text;not null"`
+	APIKeyFingerprint string `json:"api_key_fingerprint" gorm:"type:varchar(32)"`
+	Model             string `json:"model" gorm:"type:varchar(256);not null"`
+	Models            string `json:"models" gorm:"type:text"`
 	// FollowChannelModels means the configured model set tracks every current
 	// selling model. When false, SyncChannelMonitor only prunes models removed
 	// from the channel and never auto-adds newly discovered models.
