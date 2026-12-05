@@ -595,6 +595,13 @@ func ChannelVerificationStateOf(channel *Channel) dto.ChannelVerificationState {
 // ChannelConfigFingerprint hashes the channel identity that determines an
 // upstream catalog and its price identity, including provider settings and
 // authorization state. Secrets are hashed, never stored in the fingerprint.
+func channelConfigString(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return strings.TrimSpace(*value)
+}
+
 func ChannelConfigFingerprint(channel *Channel) string {
 	if channel == nil {
 		return ""
@@ -621,9 +628,9 @@ func ChannelConfigFingerprint(channel *Channel) string {
 		Models:         strings.TrimSpace(channel.Models),
 		ModelMapping:   strings.TrimSpace(channel.GetModelMapping()),
 		Group:          strings.TrimSpace(channel.Group),
-		Setting:        stringValue(channel.Setting),
-		ParamOverride:  stringValue(channel.ParamOverride),
-		HeaderOverride: stringValue(channel.HeaderOverride),
+		Setting:        channelConfigString(channel.Setting),
+		ParamOverride:  channelConfigString(channel.ParamOverride),
+		HeaderOverride: channelConfigString(channel.HeaderOverride),
 		// Only authorization-relevant multi-key state belongs in this
 		// fingerprint. PollingIndex and last-disabled timestamps can change
 		// during ordinary traffic and must not invalidate an in-flight fetch.
