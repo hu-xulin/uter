@@ -285,12 +285,17 @@ func ApplyBailianCatalog(c *gin.Context) {
 		return
 	}
 	catalog.ChannelID = channel.Id
+	configFingerprint := model.ChannelConfigFingerprint(channel)
+	if strings.TrimSpace(catalog.ChannelConfigFingerprint) == "" ||
+		catalog.ChannelConfigFingerprint != configFingerprint {
+		common.ApiErrorMsg(c, "Bailian catalog snapshot does not match the current channel credentials or model mapping; refresh the catalog first")
+		return
+	}
 	pricingBase, baseErr := service.CaptureUterRoutePricingBase(channel.Id)
 	if baseErr != nil {
 		common.ApiErrorMsg(c, baseErr.Error())
 		return
 	}
-	configFingerprint := model.ChannelConfigFingerprint(channel)
 	// The persisted snapshot stores model identities, not the in-memory
 	// help-center price index. Re-read the authoritative price page before
 	// writing pricing rows so models outside the scoped catalog API (for
@@ -906,6 +911,7 @@ func syncBailianAfterCreate(channelID int) {
 	} else {
 		status.PricingRecords = records
 		mark("apply_prices", "ok", "")
+		catalog.ChannelConfigFingerprint = guard.Fingerprint
 		if saveErr := service.SaveBailianCatalogSnapshot(catalog); saveErr != nil {
 			mark("save_catalog_snapshot", "failed", saveErr.Error())
 			verificationFailure(status, "save_catalog_snapshot", saveErr.Error())
@@ -1044,6 +1050,7 @@ func syncBailianPricingAfterUpdate(channelID int) {
 		mark("failed", "Bailian channel configuration changed after price commit")
 		return
 	}
+	catalog.ChannelConfigFingerprint = startFingerprint
 	if saveErr := service.SaveBailianCatalogSnapshot(catalog); saveErr != nil {
 		common.SysError(common.LogText("bailian update snapshot failed for channel %d: %s", channelID, saveErr.Error()))
 		mark("failed", saveErr.Error())
