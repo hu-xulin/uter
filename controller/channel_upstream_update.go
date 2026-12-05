@@ -316,25 +316,25 @@ func channelModelUpdateFingerprint(channel *model.Channel) string {
 		return ""
 	}
 	payload, err := common.Marshal(struct {
-		ID                  int    `json:"id"`
-		Type                int    `json:"type"`
-		Name                string `json:"name"`
-		Group               string `json:"group"`
-		Key                 string `json:"key"`
-		BaseURL             string `json:"base_url"`
-		Models              string `json:"models"`
-		ModelMapping        string `json:"model_mapping"`
-		Setting             string `json:"setting"`
-		OtherSettings       string `json:"other_settings"`
-		ChannelInfo         any    `json:"channel_info"`
-		HeaderOverride      string `json:"header_override"`
+		ID                   int    `json:"id"`
+		Type                 int    `json:"type"`
+		Name                 string `json:"name"`
+		Group                string `json:"group"`
+		Key                  string `json:"key"`
+		BaseURL              string `json:"base_url"`
+		Models               string `json:"models"`
+		ModelMapping         string `json:"model_mapping"`
+		Setting              string `json:"setting"`
+		OtherSettings        string `json:"other_settings"`
+		ChannelInfo          any    `json:"channel_info"`
+		HeaderOverride       string `json:"header_override"`
 		UpstreamBillingGroup string `json:"upstream_billing_group"`
 	}{
 		ID: channel.Id, Type: channel.Type, Name: channel.Name, Group: channel.Group,
 		Key: channel.Key, BaseURL: channel.GetBaseURL(), Models: channel.Models,
 		ModelMapping: channel.GetModelMapping(), Setting: valueOrEmpty(channel.Setting),
 		OtherSettings: channel.OtherSettings, ChannelInfo: channel.ChannelInfo,
-		HeaderOverride: valueOrEmpty(channel.HeaderOverride),
+		HeaderOverride:       valueOrEmpty(channel.HeaderOverride),
 		UpstreamBillingGroup: service.GetGenericUpstreamBillingGroup(channel.Id),
 	})
 	if err != nil {
