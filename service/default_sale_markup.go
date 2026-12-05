@@ -149,8 +149,18 @@ func scaleUsagePriceBranches(expr string, factor decimal.Decimal) (string, bool)
 // fail closed and leave the price unconfigured rather than charge an
 // unscaled branch.
 func scaleBillingExprByFactor(expr string, factor float64) (string, bool) {
+	if factor <= 0 || math.IsNaN(factor) || math.IsInf(factor, 0) {
+		return "", false
+	}
+	return scaleBillingExprByDecimal(expr, decimal.NewFromFloat(factor))
+}
+
+// scaleBillingExprByDecimal scales monetary coefficients without a float64
+// round-trip. FX conversion calls this path so its serialized expression is
+// derived from the exact decimal exchange-rate factor.
+func scaleBillingExprByDecimal(expr string, factor decimal.Decimal) (string, bool) {
 	raw := strings.TrimSpace(expr)
-	if raw == "" || factor <= 0 || math.IsNaN(factor) || math.IsInf(factor, 0) {
+	if raw == "" || !factor.IsPositive() {
 		return "", false
 	}
 	if uterRouteScientificNotation.MatchString(raw) {
@@ -161,12 +171,12 @@ func scaleBillingExprByFactor(expr string, factor float64) (string, bool) {
 	if len(uterRouteFixedPriceDiscount.FindAllString(raw, -1)) > 0 {
 		scaled = uterRouteFixedPriceDiscount.ReplaceAllStringFunc(scaled, func(term string) string {
 			match := uterRouteFixedPriceDiscount.FindStringSubmatch(term)
-			value, err := strconv.ParseFloat(match[1], 64)
+			value, err := decimal.NewFromString(match[1])
 			if err != nil {
 				return term
 			}
 			scaledAny = true
-			return "fixed(" + strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64) + ")"
+			return "fixed(" + value.Mul(factor).Round(10).String() + ")"
 		})
 	}
 	// Duration prices are written as `(…duration…) * <usd_per_second>` or
@@ -177,12 +187,12 @@ func scaleBillingExprByFactor(expr string, factor float64) (string, bool) {
 	// billing engine rejects ordinary multipliers around fixed() charges.
 	scaled = uterRouteExprDurationTerm.ReplaceAllStringFunc(scaled, func(term string) string {
 		match := uterRouteExprDurationTerm.FindStringSubmatch(term)
-		value, err := strconv.ParseFloat(match[2], 64)
+		value, err := decimal.NewFromString(match[2])
 		if err != nil {
 			return term
 		}
 		scaledAny = true
-		scaledValue := strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64)
+		scaledValue := value.Mul(factor).Round(10).String()
 		if match[1] == "" {
 			return "duration * " + scaledValue
 		}
@@ -201,12 +211,12 @@ func scaleBillingExprByFactor(expr string, factor float64) (string, bool) {
 		if match[1] == "duration" {
 			return term
 		}
-		value, err := strconv.ParseFloat(match[2], 64)
+		value, err := decimal.NewFromString(match[2])
 		if err != nil {
 			return term
 		}
 		scaledAny = true
-		return match[1] + " * " + strconv.FormatFloat(roundRatioValue(value*factor), 'f', -1, 64)
+		return match[1] + " * " + value.Mul(factor).Round(10).String()
 	})
 	if !scaledAny {
 		return "", false
