@@ -154,12 +154,15 @@ func PreviewChannelPriceRows(
 		if len(targets) == 0 {
 			targets = GenericModelNames(payload.Data)
 		}
-		records := GenericChannelPricingRecordsWithQuota(
+		records := GenericChannelPricingRecordsWithMapping(
 			0,
 			targets,
 			payload.Data,
 			time.Now().UTC(),
 			genericQuotaPerUnit(GenericPricingEntry{}, payload),
+			true,
+			"newapi-compatible",
+			input.ModelMapping,
 		)
 		if group := strings.TrimSpace(input.Group); group != "" {
 			if ratio := payload.GroupRatio[group]; ratio > 0 && ratio != 1 {
