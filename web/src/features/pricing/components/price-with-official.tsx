@@ -64,6 +64,8 @@ export type PriceMetricOfficialProps = {
   officialPreset?: Record<string, number>
   /** 后端统一比较结果；价格行折扣/溢价只从它读取，禁止本地重算。 */
   comparison?: PricingComparisonResult
+  /** Show verification/freshness metadata; compact table cells should opt out. */
+  showOfficialMeta?: boolean
   className?: string
 }
 
@@ -223,7 +225,7 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
         </span>{' '}
         {props.unit}
       </span>
-      {officialComparable && official !== '-' && (
+      {props.showOfficialMeta !== false && officialComparable && official !== '-' && (
         <span className='text-muted-foreground text-xs' data-testid='official-price-meta'>
           {t('Official price status')}: {officialStatusLabel(t, props.model.channel_official_verification_status)}
           {freshnessLabel}

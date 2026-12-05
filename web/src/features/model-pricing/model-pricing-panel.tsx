@@ -329,6 +329,7 @@ function CurrentBillingSection(props: {
               // Two aligned rows: Uter prices on top, official prices below.
               layout: 'rows',
             }}
+            showOfficialMeta
             showExpression={false}
           />
         </div>

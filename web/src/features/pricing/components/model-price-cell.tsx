@@ -66,6 +66,8 @@ export function ModelPriceCell(props: {
   model: PricingModel
   options?: ModelPriceCellOptions
   showExpression?: boolean
+  /** Detailed panels opt in; compact tables omit repeated verification metadata. */
+  showOfficialMeta?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const currency = useSystemConfigStore((state) => state.config.currency)
@@ -366,6 +368,7 @@ export function ModelPriceCell(props: {
               selectedGroup={options.selectedGroup}
               officialPreset={officialPreset}
               comparison={comparison}
+              showOfficialMeta={props.showOfficialMeta ?? false}
             />
           ))}
         </>
@@ -384,6 +387,7 @@ export function ModelPriceCell(props: {
           selectedGroup={options.selectedGroup}
           officialPreset={officialPreset}
           comparison={comparison}
+              showOfficialMeta={props.showOfficialMeta ?? false}
         />
       )
       caption = `${currencyLabel} / ${t('request')}`
