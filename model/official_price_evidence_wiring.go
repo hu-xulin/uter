@@ -301,9 +301,9 @@ func buildOfficialPriceEvidence(
 			// 留空 fail-closed：不得用 ExpressionHash 等近似字段伪造记录 ID。
 			SourceRecordID: "",
 			FetchedAt:      fetchedAt,
-			// 官方发布即生效：抓取时间是唯一可证实的生效起点，不能用
-			// 客户端时间或当前时间伪造 effective_from。
-			EffectiveFrom: fetchedAt,
+			// 抓取时间仅表示观察时间，不等于价格生效时间。只有来源明确
+			// 声明的 effective_from 才能进入证据；未声明保持 0。
+			EffectiveFrom: view.EffectiveFrom,
 			// §3.3：来源明示失效期时透传；未声明保持 0（无限期恒成立），不臆造。
 			EffectiveUntil: view.EffectiveUntil,
 			// SourceVersion 表示来源内容版本，取原始响应哈希。ExpressionHash
