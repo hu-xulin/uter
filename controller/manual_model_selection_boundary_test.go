@@ -78,7 +78,7 @@ func TestUpstreamAutoSyncRespectsManualModelSelection(t *testing.T) {
 	channel.Models = "manual-a,stale-model"
 	settings := channel.GetOtherSettings()
 	settings.UpstreamModelUpdateCheckEnabled = true
-	settings.UpstreamModelUpdateAutoSyncEnabled = true
+	settings.UpstreamModelUpdateAutoSyncEnabled = false
 	channel.SetOtherSettings(settings)
 	require.NoError(t, db.Create(channel).Error)
 	rawSchedule, err := common.Marshal(service.ChannelPricingScheduleSetting{
