@@ -39,7 +39,7 @@ func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthor
 	}
 	return &ProbeCostAuthorization{
 		AllowUnknownPrice:   task.AllowUnknownPricePaidProbe,
-		PerRequestBudgetUSD: task.ProbePerRequestBudgetUSD,
+		PerRequestBudgetUSD:        task.ProbePerRequestBudgetUSD,
 		ModelBudgetUSD:      task.ProbePerModelBudgetUSD,
 		ChannelBudgetUSD:    task.ProbeChannelBudgetUSD,
 		TaskBudgetUSD:       task.ProbeTaskBudgetUSD,
@@ -268,27 +268,27 @@ func monitorSourceIdentity(
 		return ""
 	}
 	config, err := common.Marshal(struct {
-		Protocol                  string  `json:"protocol"`
-		ProbeDepth                string  `json:"probe_depth"`
-		ChannelGroup              string  `json:"channel_group"`
-		UterBaseURL               string  `json:"uter_base_url"`
-		UterTokenHash             string  `json:"uter_token_hash"`
+		Protocol                   string  `json:"protocol"`
+		ProbeDepth                 string  `json:"probe_depth"`
+		ChannelGroup               string  `json:"channel_group"`
+		UterBaseURL                string  `json:"uter_base_url"`
+		UterTokenHash              string  `json:"uter_token_hash"`
 		AllowUnknownPricePaidProbe bool    `json:"allow_unknown_price_paid_probe"`
-		PerRequestBudgetUSD       float64 `json:"per_request_budget_usd"`
-		PerModelBudgetUSD         float64 `json:"per_model_budget_usd"`
-		ChannelBudgetUSD          float64 `json:"channel_budget_usd"`
-		TaskBudgetUSD             float64 `json:"task_budget_usd"`
-		DailyBudgetUSD            float64 `json:"daily_budget_usd"`
+		PerRequestBudgetUSD        float64 `json:"per_request_budget_usd"`
+		PerModelBudgetUSD          float64 `json:"per_model_budget_usd"`
+		ChannelBudgetUSD           float64 `json:"channel_budget_usd"`
+		TaskBudgetUSD              float64 `json:"task_budget_usd"`
+		DailyBudgetUSD             float64 `json:"daily_budget_usd"`
 	}{
 		Protocol: task.Protocol, ProbeDepth: task.ProbeDepth,
 		ChannelGroup: task.ChannelGroup, UterBaseURL: strings.TrimSpace(uterBaseURL),
-		UterTokenHash: stableDigest(strings.TrimSpace(uterToken)),
+		UterTokenHash:              stableDigest(strings.TrimSpace(uterToken)),
 		AllowUnknownPricePaidProbe: task.AllowUnknownPricePaidProbe,
 		PerRequestBudgetUSD: task.ProbePerRequestBudgetUSD,
-		PerModelBudgetUSD: task.ProbePerModelBudgetUSD,
-		ChannelBudgetUSD: task.ProbeChannelBudgetUSD,
-		TaskBudgetUSD: task.ProbeTaskBudgetUSD,
-		DailyBudgetUSD: task.ProbeDailyBudgetUSD,
+		PerModelBudgetUSD:          task.ProbePerModelBudgetUSD,
+		ChannelBudgetUSD:           task.ProbeChannelBudgetUSD,
+		TaskBudgetUSD:              task.ProbeTaskBudgetUSD,
+		DailyBudgetUSD:             task.ProbeDailyBudgetUSD,
 	})
 	if err != nil {
 		return ""
