@@ -999,7 +999,6 @@ func TestSubtractModelNamesRemovesAnnotatedAdditionsOnly(t *testing.T) {
 	assert.Equal(t, []string{"gpt-old"}, pendingRemove)
 }
 
-
 // The scheduler must not report a successful model-update run when only part
 // of the channel scan completed or when its lease context was cancelled.
 func TestModelUpdateTaskErrorReflectsPartialAndInterruptedRuns(t *testing.T) {
@@ -1025,7 +1024,6 @@ func TestModelUpdateTaskErrorReflectsPartialAndInterruptedRuns(t *testing.T) {
 		})
 	}
 }
-
 
 // A model discovery request can overlap an operator edit. The fetched result
 // must be discarded rather than writing stale model names/settings over the
@@ -1068,7 +1066,6 @@ func TestUpstreamModelDiscoveryDiscardsConcurrentChannelEdit(t *testing.T) {
 	assert.Empty(t, reloaded.GetOtherSettings().UpstreamModelUpdateLastDetectedModels,
 		"stale discovery must not persist candidate model names")
 }
-
 
 // Model-list HTTP requests must honor the scheduled task context so a lost
 // lease/cancelled run does not continue an upstream request in the background.
