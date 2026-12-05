@@ -568,9 +568,9 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 			"gone": {price: 1, version: "v1"},
 		},
 		map[string]genericPricePoint{
-			"same": {price: 1, hasPrice: true, version: "v1"},
+			"same":  {price: 1, hasPrice: true, version: "v1"},
 			"moved": {price: 1.2, hasPrice: true, version: "v2"},
-			"new": {price: 2, hasPrice: true, version: "v1"},
+			"new":   {price: 2, hasPrice: true, version: "v1"},
 		}, now)
 	require.Len(t, changes, 2)
 	byModel := make(map[string]UpstreamPriceChange, len(changes))
@@ -597,11 +597,11 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 func TestGenericPriceChangesDetectsNonPrimaryDimensionsAndZeroPriceTransitions(t *testing.T) {
 	now := time.Unix(2000, 0)
 	before := map[string]genericPricePoint{
-		"output-only": {price: 1, hasPrice: true, fingerprint: "input=1;output=2", version: "v1"},
+		"output-only":  {price: 1, hasPrice: true, fingerprint: "input=1;output=2", version: "v1"},
 		"free-to-paid": {price: 0, hasPrice: true, fingerprint: "input=0;output=2", version: "v1"},
 	}
 	after := map[string]genericPricePoint{
-		"output-only": {price: 1, hasPrice: true, fingerprint: "input=1;output=3", version: "v2"},
+		"output-only":  {price: 1, hasPrice: true, fingerprint: "input=1;output=3", version: "v2"},
 		"free-to-paid": {price: 1, hasPrice: true, fingerprint: "input=1;output=2", version: "v2"},
 	}
 	changes := genericPriceChanges(7, before, after, now)
