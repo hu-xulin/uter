@@ -116,7 +116,7 @@ authoritative = OfficialPriceCurrentVerified(
 GET {baseURL}/api/pricing
   → genericOfficialPricing(entry)
       · 有 billing_expr  → PriceKind=BILLING_EXPRESSION，只写 ChannelPrice，Tiers 留空
-      · 有 official_ratio → PriceKind=OFFICIAL_RATIO
+      · 有 official_ratio → PriceKind=CHANNEL_RATIO（仍是上游账户报价）
       · 只有 model_ratio  → PriceKind=CHANNEL_RATIO
   → applyAuthoritativeOfficialReference(&official, name, officialRefs)
       · 仅当 Tiers 为空时，用全局参考链补一个 tier
