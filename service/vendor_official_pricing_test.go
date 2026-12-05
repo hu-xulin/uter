@@ -414,10 +414,10 @@ func TestOfficialPricingDocumentRejectsOversizedResponse(t *testing.T) {
 // prices even though the document-level evidence gate later marks them stale.
 func TestParseOfficialMoneyPreservesExplicitCurrency(t *testing.T) {
 	cases := []struct {
-		cell           string
+		cell            string
 		defaultCurrency string
 		wantCurrency    string
-		wantOK         bool
+		wantOK          bool
 	}{
 		{"¥2.4", "CNY", "CNY", true},
 		{"¥2.4", "JPY", "JPY", true},
