@@ -620,19 +620,28 @@ func channelOfficialPriceSnapshot(channelID int) map[string]channelOfficialPrice
 	out := make(map[string]channelOfficialPricePoint, len(rows))
 	for _, row := range rows {
 		var view model.ChannelOfficialPricing
-		if common.UnmarshalJsonStr(row.NormalizedPricing, &view) != nil || len(view.Tiers) == 0 {
+		if common.UnmarshalJsonStr(row.NormalizedPricing, &view) != nil {
 			continue
 		}
-		// channelPricePoint's headline amounts remain the single tier for the
-		// legacy numeric fallback, but its fingerprint must cover the full
-		// quote (multiple ChannelPriceTiers, discount ratio, tiered expression)
-		// so a tiers-only upstream change is detected and repriced.
+		// Expression-only, channel-quote-only and component-only models are
+		// billable contracts too. Requiring an official absolute tier here
+		// silently omitted them from change detection and left their sale prices
+		// stale when the executable quote changed.
+		if len(view.Tiers) == 0 && view.ChannelPrice == nil &&
+			len(view.ChannelPriceTiers) == 0 && len(view.ComponentPrices) == 0 &&
+			strings.TrimSpace(view.BillingExpr) == "" && view.RatioBasis == nil {
+			continue
+		}
 		channelPrimary := view.ChannelPrice
 		if channelPrimary == nil && len(view.ChannelPriceTiers) > 0 {
 			channelPrimary = &view.ChannelPriceTiers[0]
 		}
+		var officialPrimary *model.ChannelPricingTier
+		if len(view.Tiers) > 0 {
+			officialPrimary = &view.Tiers[0]
+		}
 		out[row.ModelName] = channelOfficialPricePoint{
-			official:    officialTierPrimaryUSD(&view.Tiers[0]),
+			official:    officialTierPrimaryUSD(officialPrimary),
 			channel:     officialTierPrimaryUSD(channelPrimary),
 			fingerprint: channelOfficialPriceFingerprintFull(view),
 		}
