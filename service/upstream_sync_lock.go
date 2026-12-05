@@ -43,10 +43,11 @@ func AcquireUterRouteUpstreamSyncLock(ctx context.Context) (func(), bool, error)
 }
 
 // acquireUpstreamSyncLock prevents duplicate provider syncs across instances.
-// It prefers Redis but falls back to the durable system_task_locks table when
-// Redis is unavailable. Both are cross-instance locks; a process-local mutex
-// is never accepted as a substitute. Only when neither backend is usable does
-// it fail closed with ErrUpstreamSyncLockUnavailable.
+// It uses Redis when Redis is configured, otherwise the durable
+// system_task_locks table. A Redis command error is fail-closed rather than
+// falling back: the command may have acquired the Redis lease despite a lost
+// response, and switching to DB could admit a second writer. A process-local
+// mutex is never accepted as a cross-instance substitute.
 func acquireUpstreamSyncLock(ctx context.Context, name string) (func(), bool, error) {
 	if common.RedisEnabled && common.RDB != nil {
 		raw := make([]byte, 16)
