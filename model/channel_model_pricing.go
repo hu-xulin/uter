@@ -259,6 +259,9 @@ type ChannelOfficialPricing struct {
 	UpstreamGroupRatio *float64 `json:"upstream_group_ratio,omitempty"`
 	Source             string   `json:"source"`
 	FetchedAt          int64    `json:"fetched_at"`
+	// EffectiveFrom 是官方来源明确声明的生效时间（Unix 秒）。0 表示来源未声明；
+	// 抓取时间只表示观察时间，不得冒充价格生效时间。
+	EffectiveFrom int64 `json:"effective_from,omitempty"`
 	// EffectiveUntil 是官方价来源明示的失效时间（Unix 秒）。0 表示来源未声明
 	// 失效期（无限期），由证据层按 0 处理；有值时由 §3.3 证据链透传，不臆造。
 	EffectiveUntil int64 `json:"effective_until,omitempty"`
