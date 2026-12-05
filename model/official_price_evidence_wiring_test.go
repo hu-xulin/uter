@@ -1046,3 +1046,22 @@ func TestOfficialEvidenceCacheWriteComponentCannotMatchCacheRead(t *testing.T) {
 	require.False(t, officialRawComponentMatchesDimension(write, DimensionCacheRead))
 	require.True(t, officialRawComponentMatchesDimension(write, DimensionCacheWrite))
 }
+
+func TestOfficialPriceEvidenceCurrentHonorsEffectiveWindow(t *testing.T) {
+	now := time.Now().Unix()
+	record := attestedVendorRecord(now)
+	view, err := readOfficialEvidenceView(record.NormalizedPricing)
+	require.NoError(t, err)
+	view.Reference = record.OfficialReference
+	view.PriceKind = "OFFICIAL_LIST"
+	view.VerificationStatus = "VERIFIED"
+	view.FreshnessState = "CURRENT_VERIFIED"
+
+	view.EffectiveFrom = now + 3600
+	require.False(t, officialPriceEvidenceCurrent(view), "future effective prices must not be current")
+	view.EffectiveFrom = 0
+	view.EffectiveUntil = now - 1
+	require.False(t, officialPriceEvidenceCurrent(view), "expired effective prices must not be current")
+	view.EffectiveUntil = 0
+	require.True(t, officialPriceEvidenceCurrent(view), "a currently effective verified vendor page remains eligible")
+}
