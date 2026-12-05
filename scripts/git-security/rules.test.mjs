@@ -19,7 +19,7 @@ test('detects quoted high-entropy credential literals', () => {
 });
 
 test('detects unquoted high-entropy credential literals', () => {
-  const secret = 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6';
+  const secret = ['a1B2c3D4e5F6g7H8', 'i9J0k1L2m3N4o5P6'].join('');
   assert.equal(assignmentFindings(`client_secret: ${secret}\n`).length, 1);
 });
 
