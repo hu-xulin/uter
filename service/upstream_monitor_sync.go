@@ -160,21 +160,21 @@ func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask,
 		return nil, err
 	}
 	return &model.UpstreamMonitorTask{
-		Name:                channel.Name,
-		ChannelId:           channel.Id,
-		ChannelName:         channel.Name,
-		ChannelGroup:        channel.Group,
-		ChannelKeyIndex:     0,
-		BaseURL:             strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"),
-		APIKeyEncrypted:     encrypted,
-		APIKeyFingerprint:   UpstreamAPIKeyFingerprint(apiKey),
-		Model:               models[0],
-		Models:              string(modelsJSON),
+		Name:                   channel.Name,
+		ChannelId:              channel.Id,
+		ChannelName:            channel.Name,
+		ChannelGroup:           channel.Group,
+		ChannelKeyIndex:        0,
+		BaseURL:                strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"),
+		APIKeyEncrypted:        encrypted,
+		APIKeyFingerprint:      UpstreamAPIKeyFingerprint(apiKey),
+		Model:                  models[0],
+		Models:                 string(modelsJSON),
 		FollowChannelModels:    true,
 		FollowChannelModelsSet: true,
 		Protocol:               UpstreamProtocolForChannel(channel.Type),
-		CheckIntervalMinute: defaultMonitorCheckInterval,
-		ProbeDepth:          UpstreamDepthStandard,
+		CheckIntervalMinute:    defaultMonitorCheckInterval,
+		ProbeDepth:             UpstreamDepthStandard,
 		// Monitoring is opt-in: auto-created tasks stay disabled until an
 		// operator explicitly enables them, so channel discovery never burns
 		// tokens on an unattended schedule.
@@ -279,18 +279,18 @@ func SyncChannelMonitor(channel *model.Channel) (string, error) {
 		desired.Model = models[0]
 	}
 	updates := map[string]any{
-		"name":                  desired.Name,
-		"channel_name":          desired.ChannelName,
-		"channel_group":         desired.ChannelGroup,
-		"channel_key_index":     desired.ChannelKeyIndex,
-		"base_url":              desired.BaseURL,
-		"api_key_encrypted":     desired.APIKeyEncrypted,
-		"api_key_fingerprint":   desired.APIKeyFingerprint,
-		"model":                 desired.Model,
-		"models":                desired.Models,
+		"name":                      desired.Name,
+		"channel_name":              desired.ChannelName,
+		"channel_group":             desired.ChannelGroup,
+		"channel_key_index":         desired.ChannelKeyIndex,
+		"base_url":                  desired.BaseURL,
+		"api_key_encrypted":         desired.APIKeyEncrypted,
+		"api_key_fingerprint":       desired.APIKeyFingerprint,
+		"model":                     desired.Model,
+		"models":                    desired.Models,
 		"follow_channel_models":     desired.FollowChannelModels,
 		"follow_channel_models_set": true,
-		"protocol":              desired.Protocol,
+		"protocol":                  desired.Protocol,
 	}
 	if len(models) == 0 {
 		// Every manually selected model disappeared from the selling set. Keep
