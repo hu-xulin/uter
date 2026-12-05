@@ -321,3 +321,19 @@ func TestRunUpstreamMonitor_HonestChineseAnswerNoInflationFalsePositive(t *testi
 	}
 	assert.True(t, inflationProbePassed, "诚实回答不应触发 token 膨胀假阳性失败")
 }
+
+
+// Monitoring's direct upstream leg must resolve the complete redirect chain,
+// not just one hop, so it tests the model the relay actually invokes.
+func TestUpstreamModelNameResolvesMappingChains(t *testing.T) {
+	mapping := map[string]string{
+		"selling-alias": "middle-alias",
+		"middle-alias":  "upstream-model",
+		"cycle-a":       "cycle-b",
+		"cycle-b":       "cycle-a",
+	}
+	assert.Equal(t, "upstream-model", upstreamModelName(mapping, "selling-alias"))
+	assert.Equal(t, "cycle-a", upstreamModelName(mapping, "cycle-a"),
+		"cyclic mappings retain relay's request-name fallback")
+	assert.Equal(t, "plain-model", upstreamModelName(nil, "plain-model"))
+}
