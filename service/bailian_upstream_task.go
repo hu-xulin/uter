@@ -346,10 +346,6 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				fail(errors.New("Bailian channel configuration changed during catalog fetch"))
 				continue
 			}
-			if saveErr := SaveBailianCatalogSnapshot(catalog); saveErr != nil {
-				fail(saveErr)
-				continue
-			}
 			if _, applyErr := ApplyBailianCatalog(catalog, channel.GetModels()); applyErr != nil {
 				fail(applyErr)
 				continue
@@ -379,6 +375,14 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				})
 			if len(verified) == 0 && len(records) > 0 {
 				fail(fmt.Errorf("all %d Bailian price records failed second verification; nothing written", len(records)))
+				continue
+			}
+			// Persist only the catalog whose official/channel quotes passed the
+			// independent second verification. Saving before this point let the
+			// periodic reapply path publish an unverified snapshot after a failed
+			// verification run.
+			if saveErr := SaveBailianCatalogSnapshot(catalog); saveErr != nil {
+				fail(saveErr)
 				continue
 			}
 			identityModels := seenModels
