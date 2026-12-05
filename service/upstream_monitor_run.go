@@ -176,7 +176,12 @@ func monitorResultFromReport(report *model.UpstreamMonitorReport) *UpstreamMonit
 
 // reusableMonitorResult returns a recent report for this task/model, or nil
 // when nothing within the TTL can be reused (including unreadable reports).
-func reusableMonitorResult(taskID int, modelName string, now time.Time) *UpstreamMonitorResult {
+func reusableMonitorResult(
+	taskID, channelID int,
+	modelName string,
+	now time.Time,
+	requireCurrentPriceVersion bool,
+) *UpstreamMonitorResult {
 	report, err := model.GetLatestUpstreamMonitorReportForModel(taskID, modelName)
 	if err != nil || report == nil {
 		return nil
@@ -184,7 +189,40 @@ func reusableMonitorResult(taskID int, modelName string, now time.Time) *Upstrea
 	if report.CreatedAt <= 0 || now.Sub(time.Unix(report.CreatedAt, 0)) >= monitorReportReuseTTL {
 		return nil
 	}
+	if requireCurrentPriceVersion && !monitorReportMatchesCurrentPriceVersion(report, channelID, modelName) {
+		return nil
+	}
 	return monitorResultFromReport(report)
+}
+
+// A cached report's billing verdict is valid only for the exact channel price
+// version that produced it. A five-minute TTL alone is insufficient: a price
+// publish, manual edit or FX-driven rewrite can happen inside that window.
+func monitorReportMatchesCurrentPriceVersion(report *model.UpstreamMonitorReport, channelID int, modelName string) bool {
+	if report == nil || channelID <= 0 || strings.TrimSpace(modelName) == "" || model.DB == nil {
+		return false
+	}
+	row, err := model.GetChannelModelPricing(channelID, modelName)
+	if err != nil || row == nil || strings.TrimSpace(row.PricingVersion) == "" {
+		return false
+	}
+	var verdicts []DimensionVerdictDetail
+	if strings.TrimSpace(report.DimensionVerdicts) == "" ||
+		common.UnmarshalJsonStr(report.DimensionVerdicts, &verdicts) != nil {
+		return false
+	}
+	foundVersion := false
+	for _, verdict := range verdicts {
+		version := strings.TrimSpace(verdict.PriceVersion)
+		if version == "" {
+			continue
+		}
+		foundVersion = true
+		if version != strings.TrimSpace(row.PricingVersion) {
+			return false
+		}
+	}
+	return foundVersion
 }
 
 // RunAndPersistUpstreamMonitorScoped runs a task with an optional one-off model
@@ -285,7 +323,10 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 				return
 			}
 			if !opts.ForceRefresh {
-				if reused := reusableMonitorResult(task.Id, name, probeStartedAt); reused != nil {
+				if reused := reusableMonitorResult(
+					task.Id, task.ChannelId, name, probeStartedAt,
+					strings.TrimSpace(uterToken) != "" && endpoint.FromChannel && task.ChannelId > 0,
+				); reused != nil {
 					probes[index] = modelProbe{model: name, result: reused, cached: true}
 					return
 				}
