@@ -12,6 +12,7 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"gorm.io/gorm"
 )
 
 const (
@@ -76,8 +77,14 @@ var bailianSchemaReapply sync.Once
 // reapplyBailianCatalogPricing rewrites stored prices from the saved catalog
 // snapshot. Operator prices survive because only catalog fields are written.
 func reapplyBailianCatalogPricing(channel *model.Channel) {
+	if channel == nil || channel.Id <= 0 {
+		return
+	}
 	catalog := LoadBailianCatalogSnapshotForChannel(channel.Id)
-	if catalog == nil {
+	if catalog == nil || strings.TrimSpace(catalog.ChannelConfigFingerprint) == "" ||
+		catalog.ChannelConfigFingerprint != model.ChannelConfigFingerprint(channel) {
+		// Legacy/unbound snapshots and snapshots from a previous credential,
+		// mapping or key-authorization set are never allowed to publish.
 		return
 	}
 	catalog.ChannelID = channel.Id
@@ -92,13 +99,24 @@ func reapplyBailianCatalogPricing(channel *model.Channel) {
 		return
 	}
 	identityModels := BailianSeenChannelModels(catalog, channel.GetModels())
-	if _, err := CommitAutomaticPricingVersion(
+	identityCommit := func(tx *gorm.DB) (map[string]string, error) {
+		var live model.Channel
+		if err := tx.First(&live, "id = ?", channel.Id).Error; err != nil {
+			return nil, err
+		}
+		if model.ChannelConfigFingerprint(&live) != catalog.ChannelConfigFingerprint {
+			return nil, errors.New("Bailian catalog snapshot belongs to a different channel configuration")
+		}
+		return nil, nil
+	}
+	if _, err := CommitAutomaticPricingVersionWithOptions(
 		channel.Id,
 		"bailian-catalog-reapply",
 		automaticPricingVersionLabel("bailian-catalog", catalog.FetchedAt),
 		baseVersion,
 		records,
 		identityModels,
+		AutomaticPricingCommitOptions{IdentityCommit: identityCommit},
 	); err != nil {
 		common.SysError(common.LogText("bailian catalog reapply failed for channel %d: %s", channel.Id, err.Error()))
 	}
@@ -151,6 +169,10 @@ func reapplyBailianCatalogPricingIfStale(channel *model.Channel) {
 		served[strings.TrimSpace(name)] = true
 	}
 	catalog := LoadBailianCatalogSnapshotForChannel(channel.Id)
+	if catalog == nil || strings.TrimSpace(catalog.ChannelConfigFingerprint) == "" ||
+		catalog.ChannelConfigFingerprint != model.ChannelConfigFingerprint(channel) {
+		return
+	}
 	currentSource := bailianCatalogSource
 	if catalog != nil && strings.TrimSpace(catalog.OfficialPricingSource) != "" {
 		currentSource = catalog.OfficialPricingSource
@@ -167,6 +189,17 @@ func reapplyBailianCatalogPricingIfStale(channel *model.Channel) {
 			return
 		}
 	}
+}
+
+// bailianChannelConfigFingerprintStillCurrent checks the live persisted
+// identity after network fetches; the commit transaction repeats this check
+// atomically to close the final time-of-check/time-of-use window.
+func bailianChannelConfigFingerprintStillCurrent(channelID int, expected string) bool {
+	if channelID <= 0 || strings.TrimSpace(expected) == "" {
+		return false
+	}
+	channel, err := model.GetChannelById(channelID, true)
+	return err == nil && channel != nil && model.ChannelConfigFingerprint(channel) == expected
 }
 
 // RunBailianUpstreamSync forces a full sync when force is true.
@@ -298,6 +331,7 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 			}
 			catalog.ChannelID = channel.Id
 			catalog.Region = BailianRegionOf(channel.GetBaseURL())
+			catalog.ChannelConfigFingerprint = model.ChannelConfigFingerprint(channel)
 			if priceErr := ApplyBailianOfficialPricingPage(ctx, catalog); priceErr != nil {
 				fail(priceErr)
 				continue
@@ -308,6 +342,10 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 			changes := bailianCatalogChanges(previous, catalog, channel.GetModels())
 			status.Changes += len(changes)
 			status.Models = len(catalog.Models)
+			if !bailianChannelConfigFingerprintStillCurrent(channel.Id, catalog.ChannelConfigFingerprint) {
+				fail(errors.New("Bailian channel configuration changed during catalog fetch"))
+				continue
+			}
 			if saveErr := SaveBailianCatalogSnapshot(catalog); saveErr != nil {
 				fail(saveErr)
 				continue
@@ -347,13 +385,24 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 			if len(identityModels) == 0 {
 				identityModels = channel.GetModels()
 			}
-			written, recordErr := CommitAutomaticPricingVersion(
+			identityCommit := func(tx *gorm.DB) (map[string]string, error) {
+				var live model.Channel
+				if err := tx.First(&live, "id = ?", channel.Id).Error; err != nil {
+					return nil, err
+				}
+				if model.ChannelConfigFingerprint(&live) != catalog.ChannelConfigFingerprint {
+					return nil, errors.New("Bailian channel configuration changed during pricing verification")
+				}
+				return nil, nil
+			}
+			written, recordErr := CommitAutomaticPricingVersionWithOptions(
 				channel.Id,
 				"bailian-upstream",
 				automaticPricingVersionLabel("bailian-upstream", catalog.FetchedAt),
 				baseVersion,
 				verified,
 				identityModels,
+				AutomaticPricingCommitOptions{IdentityCommit: identityCommit},
 			)
 			if recordErr != nil {
 				fail(recordErr)
