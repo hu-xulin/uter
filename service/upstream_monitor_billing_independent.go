@@ -167,29 +167,53 @@ func independentTokenParamsFromUsage(usage map[string]any, used map[string]bool,
 		return billingexpr.TokenParams{}, err
 	}
 	c, err := read("completion_tokens", "output_tokens", "text_output_tokens")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	cr, err := read("cache_read_tokens", "cached_tokens")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	ccTotal, err := read("cache_creation_tokens", "cache_write_tokens", "cc")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	cc5m, err := read("cache_creation_5m_tokens")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	cc1hRaw, err := read("cache_creation_1h_tokens", "cc1h")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	cc12hRaw, err := read("cache_creation_12h_tokens", "cc12h")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	img, err := read("image_tokens", "input_image_tokens")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	imgCacheRaw, err := read("image_cache_tokens", "img_cr")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	imgO, err := read("image_output_tokens")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	ai, err := read("audio_input_tokens")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	ao, err := read("audio_output_tokens")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	rt, err := read("thinking_output_tokens", "reasoning_tokens", "reasoning_output_tokens")
-	if err != nil { return billingexpr.TokenParams{}, err }
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
 	isClaude := semantic == model.UsageSemanticAnthropic
