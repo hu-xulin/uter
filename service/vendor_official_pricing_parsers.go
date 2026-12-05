@@ -1500,7 +1500,7 @@ func collectVendorModelDetailsWithProfile(
 			if fetchErr == nil {
 				// 详情页就是这个模型真正的一手出处：URL 与文档哈希必须指向这一页，
 				// 而不是汇总价表，否则管理端点开的链接与官方价证据不同源。
-				page, pageOK = latestOfficialFetchEvidenceSince(mark)
+				page, pageOK = latestOfficialFetchEvidenceSince(mark, candidate)
 				break
 			}
 		}
