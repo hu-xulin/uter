@@ -25,7 +25,9 @@ import (
 	"strings"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
+	"gorm.io/gorm"
 )
 
 // PricingVersionCatalogBinding ties a committed price version to the exact
@@ -252,7 +254,7 @@ func CommitUterRoutePricingVersionWithIdentity(
 			if err := tx.First(&live, "id = ?", channelID).Error; err != nil {
 				return nil, err
 			}
-			if live.Type != model.ChannelTypeUterRoute ||
+			if live.Type != constant.ChannelTypeUterRoute ||
 				model.ChannelConfigFingerprint(&live) != expectedIdentity {
 				return nil, errors.New("Uter Route channel identity changed during pricing fetch")
 			}
