@@ -75,3 +75,19 @@ paths = [
   # Issue 模板中的站点 URL 被 jwt/aws 规则误判
   '''^\.github/ISSUE_TEMPLATE/''',
 ]
+
+
+# 2026-12-05：仅对历史提交中的两行合成扫描器测试夹具做精确豁免。
+# 当前测试已改为 String.fromCharCode，不再提交高熵字面量；历史提交无法在不重写
+# 10k+ commit 历史的前提下清除，因此只匹配该文件中的确切 fixture 行。
+# condition=AND 同时要求路径和整行文本匹配；同文件任何其他密钥仍必须被检出。
+[[allowlists]]
+description = "Historical synthetic high-entropy scanner fixtures only; not production credentials (reviewed 2026-12-05)"
+condition = "AND"
+regexTarget = "line"
+regexes = [
+  '''^\\s*const secret = \\['a1B2c3D4e5F6g7H8', 'i9J0k1L2m3N4o5P6'\\]\\.join\\(''\\);$''',
+]
+paths = [
+  '''^scripts/git-security/rules\\.test\\.mjs$''',
+]
