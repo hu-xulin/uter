@@ -82,8 +82,9 @@ func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
 		ModelName:         "deepseek-test",
 		Currency:          "CNY",
 		Source:            "vendor-official",
-		SourceURL:         "https://vendor.example/pricing",
-		FetchedAt:         1730000000,
+		SourceURL:          "https://vendor.example/pricing",
+		SourceDocumentHash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		FetchedAt:          1730000000,
 		OfficialPricing:   raw,
 		NormalizedPricing: normalized,
 	}
@@ -107,7 +108,9 @@ func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
 	require.Equal(t, int64(1729999900), evidence.FXTimestamp)
 	require.NotEqual(t, evidence.RawValue, evidence.NormalizedUSD)
 	require.Equal(t, ComputeRawHash(raw), evidence.RawHash)
-	require.Equal(t, evidence.RawHash, evidence.SourceVersion, "内容版本来自原始响应哈希")
+	require.Equal(t, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", evidence.SourceDocumentHash)
+	require.Equal(t, evidence.SourceDocumentHash, evidence.SourceVersion, "发布页版本必须使用文档哈希，而不是模型级记录哈希")
+	require.NotEqual(t, evidence.RawHash, evidence.SourceDocumentHash, "模型级报价哈希与发布页哈希必须分离")
 	require.Empty(t, evidence.SourceRecordID, "无上游真实记录 ID 时不得伪造")
 	require.Zero(t, evidence.EffectiveUntil, "来源未声明失效期时不得伪造")
 	require.Zero(t, evidence.EffectiveFrom, "抓取时间不得冒充来源生效时间")
