@@ -190,9 +190,11 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 
 	cacheRead := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
 	cacheWrite := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
+	cacheWrite1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
+	cacheWrite12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
 	rawInput := inputTokens
-	if rawInput >= cacheRead+cacheWrite {
-		rawInput -= cacheRead + cacheWrite
+	if rawInput >= cacheRead+cacheWrite+cacheWrite1h+cacheWrite12h {
+		rawInput -= cacheRead + cacheWrite + cacheWrite1h + cacheWrite12h
 	}
 
 	dimensions := []purchaseCostDimension{
@@ -200,6 +202,11 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 		{"output", usageQuantity(usage, "completion_tokens", "output_tokens"), purchaseUnitMillionTokens, prices.output},
 		{"cache_read", cacheRead, purchaseUnitMillionTokens, prices.cacheRead},
 		{"cache_write", cacheWrite, purchaseUnitMillionTokens, prices.cacheWrite},
+		// ChannelInternalPricing has no 1h/12h purchase fields yet. Keep these
+		// quantities out of plain input and emit explicit purchase_missing rows
+		// rather than silently valuing them at the ordinary input price.
+		{"cache_write_1h", cacheWrite1h, purchaseUnitMillionTokens, nil},
+		{"cache_write_12h", cacheWrite12h, purchaseUnitMillionTokens, nil},
 		{"audio_input", usageQuantity(usage, "audio_input_tokens"), purchaseUnitMillionTokens, prices.audioInput},
 		{"audio_output", usageQuantity(usage, "audio_output_tokens"), purchaseUnitMillionTokens, prices.audioOutput},
 		{"thinking_input", usageQuantity(usage, "thinking_input_tokens"), purchaseUnitMillionTokens, prices.thinkingIn},
@@ -420,6 +427,7 @@ func tokenParamsFromUsageFacts(usage map[string]any, used map[string]bool) billi
 	cr := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
 	cc := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
 	cc1h := usageQuantity(usage, "cache_creation_1h_tokens")
+	cc12h := usageQuantity(usage, "cache_creation_12h_tokens")
 	img := usageQuantity(usage, "image_tokens")
 	imgO := usageQuantity(usage, "image_output_tokens")
 	ai := usageQuantity(usage, "audio_input_tokens")
@@ -435,6 +443,9 @@ func tokenParamsFromUsageFacts(usage map[string]any, used map[string]bool) billi
 	}
 	if used["cc1h"] {
 		p -= cc1h
+	}
+	if used["cc12h"] {
+		p -= cc12h
 	}
 	if used["img"] {
 		p -= img
@@ -455,7 +466,7 @@ func tokenParamsFromUsageFacts(usage map[string]any, used map[string]bool) billi
 		c = 0
 	}
 	return billingexpr.TokenParams{
-		P: p, C: c, Len: inputLen, CR: cr, CC: cc, CC1h: cc1h,
+		P: p, C: c, Len: inputLen, CR: cr, CC: cc, CC1h: cc1h, CC12h: cc12h,
 		Img: img, ImgO: imgO, AI: ai, AO: ao, RT: rt,
 	}
 }
