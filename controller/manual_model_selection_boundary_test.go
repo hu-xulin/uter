@@ -86,7 +86,7 @@ func TestUpstreamAutoSyncRespectsManualModelSelection(t *testing.T) {
 			fmt.Sprintf("%d", channel.Id): {
 				Enabled: true, ApplyOnSync: true,
 				Basis: service.BatchPricingBasisOfficial,
-				Mode: service.BatchPricingModeMultiply, Value: 0.6,
+				Mode:  service.BatchPricingModeMultiply, Value: 0.6,
 				ModelListMode: service.ChannelModelListModeManual,
 			},
 		},
