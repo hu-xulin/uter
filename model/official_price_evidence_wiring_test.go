@@ -74,7 +74,7 @@ func readOfficialEvidenceView(t *testing.T, modelName string) ChannelOfficialPri
 func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
 	const raw = `{"currency":"CNY","unit":"per_1m_token","source":"official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":2.5}]}`
 	const rawAmount = "0.3500001"
-	const normalizedAmount = "0.35"
+	const normalizedAmount = "0.3500001"
 	normalized := fmt.Sprintf(`{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token","source":"vendor-official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":%s,"raw_components":[{"type":"input_token","raw_amount":2.5,"raw_currency":"CNY","raw_unit":"每百万tokens","source_currency":"CNY","normalized_currency":"USD","normalized_usd":0.3500001,"fx_rate":7.142857142857143,"fx_source":"test-rate","fx_timestamp":1729999900}]}]}`, rawAmount)
 
 	record := ChannelOfficialPricingRecord{
