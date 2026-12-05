@@ -469,6 +469,9 @@ type frozenRatioPricingContract struct {
 	CacheCreationRatio5m  *float64
 	CacheCreationRatio1h  *float64
 	CacheCreationRatio12h *float64
+	ImageRatio            *float64
+	AudioRatio            *float64
+	AudioCompletionRatio  *float64
 }
 
 // decodeFrozenRatioPricingContract accepts the production snake_case contract
@@ -537,6 +540,15 @@ func decodeFrozenRatioPricingContract(raw string) (frozenRatioPricingContract, e
 	if pricing.CacheCreationRatio12h, err = readFloat("cache_creation_ratio_12h", "CacheCreationRatio12h", "CacheCreation12hRatio"); err != nil {
 		return pricing, err
 	}
+	if pricing.ImageRatio, err = readFloat("image_ratio", "ImageRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.AudioRatio, err = readFloat("audio_ratio", "AudioRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.AudioCompletionRatio, err = readFloat("audio_completion_ratio", "AudioCompletionRatio"); err != nil {
+		return pricing, err
+	}
 	if pricing.UsePrice, err = readBool("use_price", "UsePrice"); err != nil {
 		return pricing, err
 	}
@@ -571,7 +583,8 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 		return 0, false
 	}
 	if params.P < 0 || params.C < 0 || params.CR < 0 ||
-		params.CC < 0 || params.CC1h < 0 || params.CC12h < 0 {
+		params.CC < 0 || params.CC1h < 0 || params.CC12h < 0 ||
+		params.Img < 0 || params.AI < 0 || params.AO < 0 {
 		return 0, false
 	}
 	if params.P <= 0 && params.C <= 0 && params.CR <= 0 &&
@@ -614,6 +627,24 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 			baseTokens -= includedCache
 		}
 	}
+	// The ratio contract freezes ImageRatio, so input images can be
+	// recomputed independently. Audio input is settled from an external
+	// per-model price that is not frozen in PriceContract; fail closed instead
+	// of silently pricing it as ordinary text.
+	if params.AI > 0 || params.AO > 0 || usageNumber(usage, "image_output_tokens") > 0 {
+		return 0, false
+	}
+	imageQuota := decimal.Zero
+	if params.Img > 0 {
+		if pricing.ImageRatio == nil {
+			return 0, false
+		}
+		baseTokens -= params.Img
+		if baseTokens < 0 {
+			baseTokens = 0
+		}
+		imageQuota = decimal.NewFromFloat(params.Img).Mul(decimal.NewFromFloat(*pricing.ImageRatio))
+	}
 	cacheWrite := decimal.Zero
 	if semantic == model.UsageSemanticAnthropic {
 		cache5m := usageNumber(usage, "cache_creation_5m_tokens")
@@ -655,7 +686,7 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	base := decimal.NewFromFloat(baseTokens)
 	cacheRead := decimal.NewFromFloat(params.CR).Mul(cacheRatio)
 	completion := decimal.NewFromFloat(params.C).Mul(completionRatio)
-	total := base.Add(cacheRead).Add(cacheWrite).Add(completion).Mul(modelRatio).Mul(groupRatio)
+	total := base.Add(cacheRead).Add(cacheWrite).Add(imageQuota).Add(completion).Mul(modelRatio).Mul(groupRatio)
 	quota, _ := common.QuotaFromDecimalChecked(total)
 	if quota <= 0 {
 		quota = 1
