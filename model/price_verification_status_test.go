@@ -104,6 +104,25 @@ func TestEvidenceIsPublishableMatrix(t *testing.T) {
 		{"原始币种缺失", func(e *OfficialPriceEvidence) { e.RawCurrency = "" }, false},
 		{"原始单位缺失", func(e *OfficialPriceEvidence) { e.RawUnit = "" }, false},
 		{"发布页文档哈希缺失", func(e *OfficialPriceEvidence) { e.SourceDocumentHash = "" }, false},
+		{"非USD缺少汇率", func(e *OfficialPriceEvidence) { e.RawCurrency = "CNY" }, false},
+		{"非USD缺少汇率来源", func(e *OfficialPriceEvidence) {
+			e.RawCurrency = "CNY"
+			e.FXRate = 7.2
+			e.FXTimestamp = 1
+		}, false},
+		{"非USD完整汇率证据", func(e *OfficialPriceEvidence) {
+			e.RawCurrency = "CNY"
+			e.FXRate = 7.2
+			e.FXSource = "system:USDExchangeRate"
+			e.FXTimestamp = 1
+		}, true},
+		{"非USD无效汇率", func(e *OfficialPriceEvidence) {
+			e.RawCurrency = "CNY"
+			e.FXRate = math.NaN()
+			e.FXSource = "system:USDExchangeRate"
+			e.FXTimestamp = 1
+		}, false},
+		{"币种推断", func(e *OfficialPriceEvidence) { e.CurrencyInferred = true }, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
