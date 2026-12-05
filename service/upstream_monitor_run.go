@@ -64,6 +64,13 @@ func modelAuthorizationForProbe(base *ProbeCostAuthorization, model string, mode
 	if modelCount < 1 {
 		modelCount = 1
 	}
+	// PerModelBudgetUSD is the persisted task-level setting; ModelBudgetUSD is
+	// the effective per-model ceiling consumed by authorizationBudgetsRemaining.
+	// Materialize it here so a configured task budget cannot become a zero-value
+	// denial at the paid-probe gate.
+	if auth.ModelBudgetUSD <= 0 && auth.PerModelBudgetUSD > 0 {
+		auth.ModelBudgetUSD = auth.PerModelBudgetUSD
+	}
 	// Each model owns a private accumulator, but channel/task/daily ceilings
 	// are shared totals. Allocate those totals across the models selected for
 	// this run; copying the full shared limits into every concurrent model
