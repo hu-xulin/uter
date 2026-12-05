@@ -21,6 +21,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -94,36 +95,43 @@ func classifyUterRouteEdit(updated *PatchChannel, origin *model.Channel, request
 // automatic billing. Manual prices are kept for audit but made non-billable;
 // auto-derived values are cleared so a stale snapshot cannot revive them.
 func applyUterRouteEditPriceGuard(channelID int, reason string) error {
-	if channelID <= 0 || model.DB == nil {
-		return errors.New("Uter Route pricing guard requires a channel and database")
+	if channelID <= 0 {
+		return errors.New("Uter Route pricing guard requires a channel")
 	}
-	// Disable routing first. If any subsequent read/write fails, the channel
-	// remains parked and cannot continue using the old supplier's purchase cost.
+	if model.DB == nil {
+		return errors.New("Uter Route pricing guard database is unavailable")
+	}
+
+	var failures []error
+	// These are independent containment controls. A failure to disable the
+	// channel row must not short-circuit the ability disable attempt, and a
+	// pricing-row read failure must never prevent either routing control.
 	if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
 		Update("status", common.ChannelStatusUnknown).Error; err != nil {
-		return err
+		failures = append(failures, fmt.Errorf("disable Uter Route channel: %w", err))
 	}
 	if err := model.UpdateAbilityStatus(channelID, false); err != nil {
-		return err
+		failures = append(failures, fmt.Errorf("disable Uter Route abilities: %w", err))
 	}
 	model.InitChannelCache()
 
 	rows, err := model.ListChannelModelPricing(channelID)
 	if err != nil {
-		return err
-	}
-	names := make([]string, 0, len(rows))
-	for _, row := range rows {
-		if name := strings.TrimSpace(row.ModelName); name != "" {
-			names = append(names, name)
+		failures = append(failures, fmt.Errorf("list Uter Route channel pricing: %w", err))
+	} else {
+		names := make([]string, 0, len(rows))
+		for _, row := range rows {
+			if name := strings.TrimSpace(row.ModelName); name != "" {
+				names = append(names, name)
+			}
+		}
+		if len(names) > 0 {
+			if _, markErr := model.MarkChannelPricingNeedsReviewForModels(channelID, names, reason); markErr != nil {
+				failures = append(failures, fmt.Errorf("mark Uter Route prices for review: %w", markErr))
+			}
 		}
 	}
-	if len(names) > 0 {
-		if _, err := model.MarkChannelPricingNeedsReviewForModels(channelID, names, reason); err != nil {
-			return err
-		}
-	}
-	return nil
+	return errors.Join(failures...)
 }
 
 // syncUterRoutePricingAfterEdit re-identifies the upstream after an address
