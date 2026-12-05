@@ -26,6 +26,14 @@ import (
 // in the channel; set it to "false" to keep the old workspace-only list.
 const bailianIncludeCatalogModelsKey = "BailianIncludeCatalogModels"
 
+// shouldRefreshBailianPricingAfterEdit scopes the post-edit catalog refresh to
+// actual Model Studio endpoints. ChannelTypeAli is shared by non-Bailian
+// providers; using the type alone made every such edit start a Bailian fetch
+// and made the UI wait for a verification that could never succeed.
+func shouldRefreshBailianPricingAfterEdit(channelType int, baseURL string) bool {
+	return channelType == constant.ChannelTypeAli && service.IsBailianBaseURL(baseURL)
+}
+
 // bailianCatalogModelsEnabled reports whether catalog-only models should be
 // merged into the channel's model list. Default on; only an explicit "false"
 // disables it.
