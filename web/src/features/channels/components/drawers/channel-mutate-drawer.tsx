@@ -152,21 +152,21 @@ import {
   getChannelModelPricing,
   getChannelPricingSchedule,
   getChannelUpstreamBillingGroup,
-  getChannelUpstreamReconciliation,
   getGroups,
   getPrefillGroups,
   probeChannelModelSubstitutions,
   type ModelSubstitution,
   getUterAPIPricePreview,
   getUterAPIPricingGroups,
-  seedUterAPIPricePreview,
   getTaskPluginOptions,
   getUterRouteEndpoint,
+  previewChannelPrices,
   syncUterRouteUpstream,
   refreshBailianCatalog,
   refreshCodexCredential,
   saveChannelBatchPricingConfig,
   type ChannelBatchPricingConfig,
+  type ChannelPricingSchedule,
   saveChannelUpstreamConsoleCredentials,
   setChannelPricingSchedule,
   syncChannelUpstreamPrices,
@@ -229,12 +229,9 @@ import {
   hasModelConfigChanged,
   findMissingModelsInMapping,
   validateModelMappingJson,
-  prepareUterAPIPriceSeed,
 } from '../../lib'
-import { bailianAutoPriceKey } from '../../lib/bailian-auto-price'
 import { invalidatePricingQueries } from '../../lib/channel-actions'
 import { fetchModelsWithCurrentAddress } from '../../lib/channel-address-refresh'
-import { runChannelAutoProvision } from '../../lib/channel-auto-provision'
 import {
   getChannelConfigurationSection,
   getChannelConfigurationState,
@@ -265,7 +262,6 @@ import {
   type CredentialSlot,
 } from '../../lib/credential-slots'
 import {
-  filterModelsWithBillablePrice,
   modelPriceAnomalies,
   selectPricingRowsForReadiness,
   summarizeSelectedPricingReadiness,
@@ -287,7 +283,7 @@ import {
   isUterRouteBaseUrl,
   isUterRouteConfiguredBaseUrl,
 } from '../../lib/uterroute'
-import type { Channel } from '../../types'
+import type { Channel, ChannelModelPricingRecord } from '../../types'
 import { BailianChannelPanel } from '../bailian-channel-panel'
 import { ChannelBrandingEditor } from '../channel-branding-editor'
 import { ChannelConsoleCredentialsSection } from '../channel-console-credentials-section'
@@ -306,7 +302,10 @@ import {
   type PassthroughKind,
 } from '../dialogs/passthrough-warning-dialog'
 import { StatusCodeRiskDialog } from '../dialogs/status-code-risk-dialog'
-import { FetchedPricePreview } from '../fetched-price-preview'
+import {
+  FetchedPricePreview,
+  PricePreviewTable,
+} from '../fetched-price-preview'
 import {
   ModelMappingBatchDialog,
   type ModelMappingBatchResult,
@@ -528,16 +527,6 @@ function credentialModeDescriptionKey(mode: CredentialKeyMode): string {
   return 'Only the first key is used for a single-key channel'
 }
 
-type AutoProvisionStep = 'idle' | 'running' | 'done' | 'error'
-type AutoProvisionState = {
-  models: AutoProvisionStep
-  prices: AutoProvisionStep
-  verification: 'idle' | 'passed' | 'attention' | 'error'
-  modelsCount: number
-  priceCount: number
-  error?: string
-}
-
 export function ChannelMutateDrawer({
   open,
   onOpenChange,
@@ -610,23 +599,9 @@ export function ChannelMutateDrawer({
   if (draftIdempotencyKeyRef.current === null) {
     draftIdempotencyKeyRef.current = crypto.randomUUID()
   }
-  // Draft creation is part of the normal flow, so its progress and failure are
-  // surfaced inline instead of asking the operator to trigger it.
-  const [draftSetupState, setDraftSetupState] = useState<
-    'idle' | 'creating' | 'failed'
-  >('idle')
-  const [draftSetupError, setDraftSetupError] = useState<string | null>(null)
-  const autoDraftRef = useRef(false)
-  const [autoPriceState, setAutoPriceState] = useState<
-    'idle' | 'running' | 'done' | 'failed'
-  >('idle')
-  // Tracks which (channel, model set) has been auto-priced. The model set is
-  // part of the key so that selecting more models after an initial catalog
-  // apply re-runs the sync: BailianPricingRecords only writes rows for the
-  // models passed at apply time, so a 62-model apply followed by "select all
-  // 278" must apply again or 216 models stay permanently unpriced. Uter Route
-  // keys on channel id only because its models come from the upstream catalog.
-  const autoPriceChannelRef = useRef<string | null>(null)
+  // Draft creation only happens inside the submit pipeline now, so its
+  // progress and failure are surfaced there instead of being pre-created while
+  // the operator fills the form.
   const effectiveChannelId = channelId ?? draftChannelId
   const sensitiveLocked = isEditing && !canEditSensitive
   useEffect(() => {
@@ -635,31 +610,11 @@ export function ChannelMutateDrawer({
       draftChannelIdRef.current = null
       draftPromiseRef.current = null
       draftIdempotencyKeyRef.current = crypto.randomUUID()
-      draftProviderRef.current = null
-      setDraftSetupState('idle')
-      setDraftSetupError(null)
-      autoDraftRef.current = false
-      setAutoPriceState('idle')
-      autoPriceChannelRef.current = null
-      setAutoProvision({
-        models: 'idle',
-        prices: 'idle',
-        verification: 'idle',
-        modelsCount: 0,
-        priceCount: 0,
-      })
       autoDiscoverySignatureRef.current = ''
-      autoProvisionChannelRef.current = null
     }
   }, [open, isEditing])
   const [providerTarget, setProviderTarget] =
     useState<ChannelProviderTarget | null>(null)
-  // Once a provider is chosen, create the disabled draft channel immediately so
-  // the pricing and automatic-update steps are editable from the first visit,
-  // exactly like the edit flow. Tracked by provider identity so switching
-  // providers refreshes the same draft instead of stacking new rows; createDraft
-  // is idempotent (PUT refresh + in-flight dedupe).
-  const draftProviderRef = useRef<ChannelProviderTarget | null>(null)
   const managedCredentialsRef = useRef(false)
   managedCredentialsRef.current =
     providerTarget?.kind === 'uterapi' && !isEditing
@@ -688,6 +643,34 @@ export function ChannelMutateDrawer({
     },
     []
   )
+  // Automatic-update cadence is staged locally and committed with the channel
+  // save. Editing must not write it earlier, and creation has no row yet.
+  const scheduleDraftRef = useRef<ChannelPricingSchedule | null>(null)
+  const handleScheduleSnapshot = useCallback(
+    (schedule: ChannelPricingSchedule) => {
+      scheduleDraftRef.current = schedule
+    },
+    []
+  )
+  // Strict save mode stages Apply instead of rewriting price rows. The parent
+  // runs it right after the channel update succeeds.
+  const pendingPricingApplyRef = useRef<Parameters<
+    typeof batchChannelModelPricing
+  >[1] | null>(null)
+  const handleDeferPricingApply = useCallback(
+    (payload: Parameters<typeof batchChannelModelPricing>[1]) => {
+      pendingPricingApplyRef.current = payload
+    },
+    []
+  )
+  // Console login credentials are encrypted by their dedicated endpoint, so
+  // they cannot ride on the generic channel PUT. Editing stages them here and
+  // writes only when the operator saves the channel.
+  const consoleCredentialsDraftRef = useRef<{
+    login_url: string
+    username: string
+    password: string
+  } | null>(null)
   const isBailianTarget =
     providerTarget?.kind === 'builtin' &&
     providerTarget.type === CHANNEL_TYPE_ALI
@@ -732,15 +715,7 @@ export function ChannelMutateDrawer({
   useEffect(() => {
     if (open) setPricingSubmitBlocked(false)
   }, [open])
-  const [autoProvision, setAutoProvision] = useState<AutoProvisionState>({
-    models: 'idle',
-    prices: 'idle',
-    verification: 'idle',
-    modelsCount: 0,
-    priceCount: 0,
-  })
   const autoDiscoverySignatureRef = useRef('')
-  const autoProvisionChannelRef = useRef<number | null>(null)
   // Editing keeps the saved-settings discovery path until the operator
   // confirms a different provider on the picker. Remember the type loaded from
   // the channel so merely opening/closing the drawer never changes that path.
@@ -1982,10 +1957,10 @@ export function ChannelMutateDrawer({
   const [savingConsoleCredentials, setSavingConsoleCredentials] =
     useState(false)
 
-  // Create-wizard "save credentials" step: persist the console login triple on
-  // the draft row so the following cross-check / upstream-login steps can use
-  // them before the whole channel is submitted. In edit mode the row already
-  // exists, so the same endpoint simply refreshes the stored credentials.
+  // Create-wizard "save credentials" step: persist the console login triple so
+  // the following cross-check / upstream-login steps can use them before the
+  // whole channel is submitted. In edit mode nothing may be written before the
+  // operator presses Update, so the triple is staged instead.
   const handleSaveConsoleCredentials = useCallback(async () => {
     const values = form.getValues()
     const loginUrl = values.console_login_url?.trim() || ''
@@ -1994,22 +1969,39 @@ export function ChannelMutateDrawer({
       toast.error(t('Enter console login URL and username before saving'))
       return
     }
+    const credentials = {
+      login_url: loginUrl,
+      username,
+      password: values.console_password || '',
+    }
+    if (isEditing) {
+      consoleCredentialsDraftRef.current = credentials
+      toast.success(
+        t('Console credentials staged; they are saved with the channel')
+      )
+      return
+    }
     setSavingConsoleCredentials(true)
     try {
-      let channelId = effectiveChannelId
-      if (!channelId) channelId = await createDraftChannel()
-      await saveChannelUpstreamConsoleCredentials(channelId, {
-        login_url: loginUrl,
-        username,
-        password: values.console_password || '',
-      })
+      // The draft row only exists after the operator presses Create; before
+      // that there is nothing to write, so the form value is the source of
+      // truth and the submit pipeline persists it with the channel.
+      const channelId = effectiveChannelId
+      if (!channelId) {
+        consoleCredentialsDraftRef.current = credentials
+        toast.success(
+          t('Console credentials staged; they are saved with the channel')
+        )
+        return
+      }
+      await saveChannelUpstreamConsoleCredentials(channelId, credentials)
       toast.success(t('Console credentials saved'))
     } catch (error) {
       handleServerError(error, t('Failed to save console credentials'))
     } finally {
       setSavingConsoleCredentials(false)
     }
-  }, [form, effectiveChannelId, createDraftChannel, t])
+  }, [form, effectiveChannelId, isEditing, t])
 
   // 三类托管渠道在 System Settings → Channels 里各有一个分组。按钮触发时
   // 明文连接信息直接填入，密钥走绑定 option key 的 step-up 揭示后填入。
@@ -2148,21 +2140,22 @@ export function ChannelMutateDrawer({
         }
       }
 
-      // 统一契约：填入即落库。已有渠道（编辑态）在填入成功后立即持久化，
-      // 避免"填了但没保存 → 刷新后清空"；草稿渠道尚无真实 id，随渠道
-      // 最终保存时由 buildSettingsJSON 一并落库（见 channel-form.ts）。
+      // 严格保存契约：编辑态只把凭据暂存到表单，随「更新渠道」一并加密落库，
+      // 填入动作本身绝不改写正在运行的渠道。创建态在提交时才生成渠道行，
+      // 同样由提交管线落库。
+      const values = form.getValues()
+      const staged = {
+        login_url: values.console_login_url?.trim() || '',
+        username: values.console_username?.trim() || '',
+        password: values.console_password || '',
+      }
       if (channelId) {
-        const values = form.getValues()
-        await saveChannelUpstreamConsoleCredentials(channelId, {
-          login_url: values.console_login_url?.trim() || '',
-          username: values.console_username?.trim() || '',
-          password: values.console_password || '',
-        })
-        await queryClient.invalidateQueries({
-          queryKey: channelsQueryKeys.detail(channelId),
-        })
-        toast.success(t('Console credentials saved'))
+        consoleCredentialsDraftRef.current = staged
+        toast.success(
+          t('Console credentials staged; they are saved with the channel')
+        )
       } else {
+        consoleCredentialsDraftRef.current = staged
         toast.success(t('Console credentials filled from System Settings'))
       }
     } finally {
@@ -2509,9 +2502,9 @@ export function ChannelMutateDrawer({
     discoveryFetchModels,
   ])
 
-  // Creating a channel runs the upstream pipeline automatically: discover the
-  // catalogue, create the disabled draft, sync and verify prices. Only the
-  // credentials stay manual. Tests drive each step explicitly.
+  // The create wizard never persists a channel before the operator presses
+  // Create. Prices are read through the read-only preview endpoint, so this
+  // effect only discovers the catalogue (a preview request, no channel row).
   const autoProvisionRuntime = process.env.NODE_ENV !== 'test'
   useEffect(() => {
     if (!autoProvisionRuntime || !canAutoProvision) return
@@ -2532,316 +2525,86 @@ export function ChannelMutateDrawer({
     discoveryFetchModels,
   ])
 
-  useEffect(() => {
-    if (!autoProvisionRuntime || !canAutoProvision) return
-    if (configurationSection !== 'models') return
-    if (discovery.status !== 'success' || discovery.models.length === 0) return
-    if (autoProvisionChannelRef.current !== null) return
-    autoProvisionChannelRef.current = -1
-    const discovered = discovery.models
-    const run = async () => {
-      try {
-        const result = await runChannelAutoProvision({
-          createDraft: createDraftChannel,
-          syncPrices: syncChannelUpstreamPrices,
-          getReconciliation: getChannelUpstreamReconciliation,
-          onPricesStarted: () =>
-            setAutoProvision({
-              models: 'done',
-              modelsCount: discovered.length,
-              prices: 'running',
-              verification: 'idle',
-              priceCount: 0,
-            }),
-        })
-        // Only models with a billable price may enter the selection list. A
-        // failed pricing lookup is fail-closed: no model is offered instead of
-        // letting the operator pick one every relay call would reject.
-        const pricedResponse = await getChannelModelPricing(
-          result.channelId
-        ).catch(() => null)
-        const pricedModels = pricedResponse?.success
-          ? filterModelsWithBillablePrice(
-              pricedResponse.data?.items ?? [],
-              discovered,
-              form.getValues('model_mapping')
-            )
-          : []
-        if (currentModelsArray.length === 0) {
-          updateModels(pricedModels)
-        }
-        autoProvisionChannelRef.current = result.channelId
-        setAutoProvision({
-          models: 'done',
-          modelsCount: pricedModels.length,
-          prices: 'done',
-          priceCount: result.written,
-          verification: result.verification,
-        })
-        void queryClient.invalidateQueries({
-          queryKey: ['channel-model-pricing', result.channelId],
-        })
-        void queryClient.invalidateQueries({
-          queryKey: ['channel-upstream-reconciliation', result.channelId],
-        })
-      } catch (error) {
-        autoProvisionChannelRef.current = null
-        setAutoProvision((previous) => ({
-          ...previous,
-          prices: 'error',
-          verification: 'error',
-          error: getServerErrorMessage(error, t('Automatic sync failed')),
-        }))
-      }
-    }
-    void run()
-  }, [
-    autoProvisionRuntime,
-    canAutoProvision,
-    configurationSection,
-    discovery.status,
-    discovery.models,
-    effectiveChannelId,
-    currentModelsArray.length,
-    createDraftChannel,
-    updateModels,
-    queryClient,
-    form,
-    t,
-  ])
-
-  // The draft channel is an internal prerequisite for channel-scoped pricing.
-  // For providers whose prices/upstream can be configured during creation, it
-  // is created as soon as the provider is chosen so every configuration step
-  // (prices, automatic updates) is editable from the first visit, matching the
-  // edit flow. The draft is disabled/hidden until the final Create action.
+  // The create wizard has no draft channel before the final Create action.
+  // Pricing and automatic-update controls therefore stay local: their rules are
+  // snapshotted and written only when the operator submits.
   const requiresDraftForPricing =
     !isEditing &&
     (isUterApiTarget ||
       isBailianProvider ||
       canAutoProvision ||
       isUterRouteProvider)
-  const prepareDraftChannel = useCallback(() => {
-    setDraftSetupState('creating')
-    setDraftSetupError(null)
-    createDraftChannel()
-      .then(() => {
-        // Close the one-shot latch only after success so a failure can be
-        // retried when credentials or the selected section change.
-        autoDraftRef.current = true
-        setDraftSetupState('idle')
+
+  // Provider catalogues and prices are no longer fetched while creating: there
+  // is no channel row to write them to, and the wizard must not create one.
+  // The read-only preview endpoint renders the same numbers, and the
+  // authoritative sync runs inside the submit pipeline right after the draft
+  // is created.
+  const [pricePreview, setPricePreview] = useState<{
+    status: 'idle' | 'loading' | 'done' | 'error'
+    items: ChannelModelPricingRecord[]
+    error?: string
+  }>({ status: 'idle', items: [] })
+  const pricePreviewSignatureRef = useRef('')
+  useEffect(() => {
+    if (isEditing || !providerTarget) return
+    if (configurationSection !== 'pricing_fetch') return
+    if (!requiresDraftForPricing) return
+    const models = currentModelsArray
+    if (models.length === 0) {
+      setPricePreview({ status: 'idle', items: [] })
+      return
+    }
+    const key = currentKey.trim()
+    const needsKey = !isUterApiTarget && !isUterRouteProvider
+    if (needsKey && !key) {
+      setPricePreview({ status: 'idle', items: [] })
+      return
+    }
+    const signature = [
+      currentType,
+      currentBaseUrl,
+      isUterApiTarget ? selectedUterapiGroupKey : '',
+      isUterApiTarget ? '' : key,
+      models.join(','),
+      currentModelMapping,
+    ].join('|')
+    if (pricePreviewSignatureRef.current === signature) return
+    pricePreviewSignatureRef.current = signature
+    setPricePreview({ status: 'loading', items: [] })
+    void previewChannelPrices({
+      type: currentType,
+      base_url: currentBaseUrl,
+      key: isUterApiTarget || isUterRouteProvider ? undefined : key,
+      group: isUterApiTarget ? selectedUterapiGroupKey : undefined,
+      models,
+      model_mapping: currentModelMapping,
+    })
+      .then((items) => {
+        if (pricePreviewSignatureRef.current !== signature) return
+        setPricePreview({ status: 'done', items })
       })
       .catch((error) => {
-        autoDraftRef.current = false
-        setDraftSetupState('failed')
-        setDraftSetupError(
-          getServerErrorMessage(error, t('Failed to prepare the draft channel'))
-        )
+        if (pricePreviewSignatureRef.current !== signature) return
+        setPricePreview({
+          status: 'error',
+          items: [],
+          error: getServerErrorMessage(error, t('Failed to fetch prices')),
+        })
       })
-  }, [createDraftChannel, t])
-
-  // 草稿渠道是渠道级定价 / 自动更新控件的落库载体，只有进入这些步骤才需要
-  // channelId。此前这里仅凭选中供应商就落库：用户在「连接」步骤刚点完类型、
-  // 还没填任何凭证时就创建一条无 key / 无 models / 无 base_url 的空草稿，
-  // 取消向导后要等 24h 过期清理才消失。步骤守卫把创建推迟到真正需要它的
-  // 时刻，创建 / 编辑与定价能力不变；ref 仍保证每个供应商只建一次，切换
-  // 供应商走 PUT 刷新同一行而不是叠加草稿。
-  const needsDraftChannelId =
-    configurationSection === 'models' ||
-    configurationSection === 'pricing' ||
-    configurationSection === 'pricing_fetch' ||
-    configurationSection === 'pricing_config' ||
-    configurationSection === 'auto_update'
-  useEffect(() => {
-    if (!autoProvisionRuntime) return
-    if (!requiresDraftForPricing || !providerTarget) return
-    if (!needsDraftChannelId) return
-    const draftAlreadyReady =
-      effectiveChannelId != null || draftProviderRef.current === providerTarget
-    if (draftAlreadyReady) return
-    draftProviderRef.current = providerTarget
-    prepareDraftChannel()
   }, [
-    autoProvisionRuntime,
-    requiresDraftForPricing,
+    isEditing,
     providerTarget,
-    needsDraftChannelId,
-    effectiveChannelId,
-    prepareDraftChannel,
-  ])
-
-  const runBailianAutoFetch = useCallback(
-    async (id: number) => {
-      setAutoPriceState('running')
-      try {
-        const refreshed = await refreshBailianCatalog(id)
-        if (refreshed && refreshed.success === false) {
-          throw new Error(
-            refreshed.message || t('Failed to sync channel catalog')
-          )
-        }
-        const applied = await applyBailianCatalog(id)
-        if (applied && applied.success === false) {
-          throw new Error(
-            applied.message || t('Failed to apply catalog metadata')
-          )
-        }
-        setAutoPriceState('done')
-      } catch {
-        setAutoPriceState('failed')
-      } finally {
-        void queryClient.invalidateQueries({
-          queryKey: ['channel-model-pricing', id],
-        })
-        void queryClient.invalidateQueries({
-          queryKey: ['bailian-sync-status'],
-        })
-      }
-    },
-    [queryClient, t]
-  )
-
-  const runUterRouteAutoFetch = useCallback(
-    async (id: number) => {
-      setAutoPriceState('running')
-      try {
-        await syncUterRouteUpstream(id, currentBaseUrl || undefined)
-        setAutoPriceState('done')
-      } catch {
-        setAutoPriceState('failed')
-      } finally {
-        void queryClient.invalidateQueries({
-          queryKey: ['channel-model-pricing', id],
-        })
-        void queryClient.invalidateQueries({
-          queryKey: ['uterroute-upstream-snapshot', id],
-        })
-      }
-    },
-    [currentBaseUrl, queryClient]
-  )
-
-  // Uter Route publishes machine-readable ratios and discount groups. Read the
-  // catalog once a draft exists so the pricing step is never empty.
-  useEffect(() => {
-    if (!autoProvisionRuntime || isEditing || !isUterRouteProvider) return
-    if (effectiveChannelId == null) return
-    const priceKey = `uterroute:${effectiveChannelId}`
-    if (autoPriceChannelRef.current === priceKey) return
-    autoPriceChannelRef.current = priceKey
-    void (async () => {
-      try {
-        await createDraftChannel()
-      } catch {
-        // The inline setup error already explains a failed draft refresh.
-      }
-      await runUterRouteAutoFetch(effectiveChannelId)
-    })()
-  }, [
-    autoProvisionRuntime,
-    isEditing,
-    isUterRouteProvider,
-    effectiveChannelId,
-    runUterRouteAutoFetch,
-    createDraftChannel,
-  ])
-
-  // Bailian prices come from the official catalog, but applying the catalog
-  // only writes rows for models the channel already serves. Wait until the
-  // operator has selected at least one model; applying earlier writes an empty
-  // price table and makes the discovered models look unpriced forever.
-  useEffect(() => {
-    if (!autoProvisionRuntime || isEditing || !isBailianProvider) return
-    if (effectiveChannelId == null) return
-    if (currentModelsArray.length === 0) {
-      // Clearing the model selection invalidates the previous price snapshot;
-      // a later re-selection (even of the identical set) must apply again.
-      autoPriceChannelRef.current = null
-      return
-    }
-    // Re-apply whenever the served model set changes. Selecting more models
-    // (for example "select all 278") after an earlier 62-model apply must
-    // re-run the catalog sync, otherwise the extra models have no price rows.
-    const priceKey = bailianAutoPriceKey(effectiveChannelId, currentModelsArray)
-    if (autoPriceChannelRef.current === priceKey) return
-    autoPriceChannelRef.current = priceKey
-    void (async () => {
-      try {
-        await createDraftChannel()
-      } catch {
-        // The inline setup error already explains a failed draft refresh.
-      }
-      await runBailianAutoFetch(effectiveChannelId)
-    })()
-  }, [
-    autoProvisionRuntime,
-    isEditing,
-    isBailianProvider,
-    effectiveChannelId,
+    configurationSection,
+    requiresDraftForPricing,
     currentModelsArray,
-    runBailianAutoFetch,
-    createDraftChannel,
-  ])
-
-  // Uter.api prices are shown from a read-only catalogue preview before the
-  // channel is created. Batch pricing reads persisted channel rows, so
-  // materialize the selected group/models into the draft first; otherwise
-  // applying a rule reports "0 models" although the preview shows prices.
-  const uterApiPricingSeedRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (!autoProvisionRuntime || isEditing || !isUterApiTarget) return
-    if (effectiveChannelId == null || effectiveChannelId <= 0) return
-    const seed = prepareUterAPIPriceSeed(
-      effectiveChannelId,
-      selectedUterapiGroupKey,
-      currentModelsArray
-    )
-    if (!seed) {
-      uterApiPricingSeedRef.current = null
-      return
-    }
-    if (uterApiPricingSeedRef.current === seed.signature) return
-    // Selecting a dozen models fires one form update per model; debounce so
-    // the catalogue is materialized once the selection settles.
-    const timer = window.setTimeout(() => {
-      if (uterApiPricingSeedRef.current === seed.signature) return
-      uterApiPricingSeedRef.current = seed.signature
-      void (async () => {
-        try {
-          // The selected models only live in the form until the draft is
-          // refreshed; the seed endpoint now receives them explicitly.
-          await createDraftChannel()
-          const result = await seedUterAPIPricePreview(
-            effectiveChannelId,
-            selectedUterapiGroupKey,
-            seed.models
-          )
-          if (result.success === false) {
-            throw new Error(
-              result.message || t('Failed to sync channel prices')
-            )
-          }
-        } catch {
-          // The authoritative create-time sync still writes and verifies the
-          // billable prices; this seed only enables the draft pricing step.
-          uterApiPricingSeedRef.current = null
-        } finally {
-          void queryClient.invalidateQueries({
-            queryKey: ['channel-model-pricing', effectiveChannelId],
-          })
-        }
-      })()
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [
-    autoProvisionRuntime,
-    isEditing,
+    currentKey,
+    currentType,
+    currentBaseUrl,
+    currentModelMapping,
     isUterApiTarget,
-    effectiveChannelId,
+    isUterRouteProvider,
     selectedUterapiGroupKey,
-    currentModelsArray,
-    createDraftChannel,
-    queryClient,
     t,
   ])
 
@@ -3218,6 +2981,45 @@ export function ChannelMutateDrawer({
     }
   }, [])
 
+  // The create wizard persists nothing until the operator presses Create. The
+  // draft is created at that moment, and this pipeline writes the catalogue
+  // prices the publish gate requires before the row is enabled. A failure keeps
+  // the draft (visible in the list) so the operator can retry instead of losing
+  // the whole configuration.
+  const provisionCreatedChannel = useCallback(
+    async (draftId: number) => {
+      if (isBailianProvider) {
+        const refreshed = await refreshBailianCatalog(draftId)
+        if (refreshed && refreshed.success === false) {
+          throw new Error(
+            refreshed.message || t('Failed to sync channel catalog')
+          )
+        }
+        const applied = await applyBailianCatalog(draftId)
+        if (applied && applied.success === false) {
+          throw new Error(
+            applied.message || t('Failed to apply catalog metadata')
+          )
+        }
+        return
+      }
+      if (isUterRouteProvider) {
+        await syncUterRouteUpstream(draftId, currentBaseUrl || undefined)
+        return
+      }
+      if (canAutoProvision) {
+        await syncChannelUpstreamPrices(draftId)
+      }
+    },
+    [
+      isBailianProvider,
+      isUterRouteProvider,
+      canAutoProvision,
+      currentBaseUrl,
+      t,
+    ]
+  )
+
   // Uter.api creates its final channel(s) through the dedicated batch endpoint,
   // which cannot reuse the wizard draft's channel id. The dedicated endpoint's
   // price sync derives an AUTO sale price at x1.0, so the operator's Configure
@@ -3228,14 +3030,24 @@ export function ChannelMutateDrawer({
   // Upstream official/channel quotes written by the dedicated endpoint stay
   // untouched: batch pricing only re-derives the sale price from them.
   const copyDraftPricingToChannels = useCallback(
-    async (targetIds: number[], sourceChannelId: number | null) => {
+    async (
+      targetIds: number[],
+      sourceChannelId: number | null,
+      localConfig?: ChannelBatchPricingConfig | null,
+      localSchedule?: ChannelPricingSchedule | null
+    ) => {
       if (targetIds.length === 0) return
+      // The create wizard has no draft channel anymore, so the operator's rule
+      // and cadence come from the local snapshots it staged.
       const [batchConfig, scheduleResponse] = sourceChannelId
         ? await Promise.all([
             getChannelBatchPricingConfig(sourceChannelId).catch(() => null),
             getChannelPricingSchedule(sourceChannelId).catch(() => null),
           ])
-        : [null, null]
+        : [
+            localConfig ?? null,
+            localSchedule ? { schedule: localSchedule } : null,
+          ]
 
       // Honor the operator's wizard rule when present; otherwise fall back to
       // the product default (official × 0.6). The draft panel seeds the same
@@ -3388,7 +3200,12 @@ export function ChannelMutateDrawer({
             const createdIds = (response.data?.channels ?? [])
               .map((channel) => channel.channel_id)
               .filter((id): id is number => typeof id === 'number' && id > 0)
-            await copyDraftPricingToChannels(createdIds, effectiveChannelId)
+            await copyDraftPricingToChannels(
+              createdIds,
+              effectiveChannelId,
+              pricingConfigSnapshotRef.current,
+              scheduleDraftRef.current
+            )
             // No promoted draft: the batch endpoint wrote new rows, so the
             // wizard draft is retired here instead of lingering in the list.
             await handleSuccess()
@@ -3559,13 +3376,74 @@ export function ChannelMutateDrawer({
         // 必须在主保存之前写入，这样 UpdateChannel 读取的 origin 已是最新
         // 规则，preserveBatchPricingConfigOnUpdate 恢复时不会回退旧值。
         const pricingSnapshot = pricingConfigSnapshotRef.current
-        if (effectiveChannelId != null && pricingSnapshot) {
-          await saveChannelBatchPricingConfig(
-            effectiveChannelId,
-            pricingSnapshot
-          )
+        const scheduleSnapshot = scheduleDraftRef.current
+
+        if (isEditing) {
+          // Strict save: every deferred write lands on the persisted channel
+          // only now, immediately before the channel update itself.
+          if (channelId != null) {
+            if (pricingSnapshot) {
+              await saveChannelBatchPricingConfig(channelId, pricingSnapshot)
+            }
+            if (scheduleSnapshot) {
+              await setChannelPricingSchedule(channelId, scheduleSnapshot)
+            }
+            const pendingApply = pendingPricingApplyRef.current
+            if (pendingApply) {
+              await batchChannelModelPricing(channelId, {
+                ...pendingApply,
+                dry_run: false,
+              })
+              pendingPricingApplyRef.current = null
+            }
+            const stagedConsole = consoleCredentialsDraftRef.current
+            if (stagedConsole) {
+              await saveChannelUpstreamConsoleCredentials(
+                channelId,
+                stagedConsole
+              )
+              consoleCredentialsDraftRef.current = null
+            }
+          }
+          await channelMutation.mutateAsync({ data })
+          return
         }
-        await channelMutation.mutateAsync(data)
+
+        // Create: the draft channel is generated here, not while the operator
+        // fills the wizard. A failed sync keeps the draft for a retry.
+        let draftId: number
+        try {
+          draftId = draftChannelIdRef.current ?? (await createDraftChannel())
+          await provisionCreatedChannel(draftId)
+          if (pricingSnapshot) {
+            await saveChannelBatchPricingConfig(draftId, pricingSnapshot)
+          }
+          const pendingApply = pendingPricingApplyRef.current
+          if (pendingApply) {
+            await batchChannelModelPricing(draftId, {
+              ...pendingApply,
+              dry_run: false,
+            })
+            pendingPricingApplyRef.current = null
+          }
+          if (scheduleSnapshot) {
+            await setChannelPricingSchedule(draftId, scheduleSnapshot)
+          }
+          const stagedConsole = consoleCredentialsDraftRef.current
+          if (stagedConsole) {
+            await saveChannelUpstreamConsoleCredentials(draftId, stagedConsole)
+            consoleCredentialsDraftRef.current = null
+          }
+        } catch (error) {
+          // The draft row stays in the list so the operator can retry; the
+          // wizard keeps its idempotency key and reuses it on the next submit.
+          handleServerError(
+            error,
+            t('Failed to sync prices; the draft channel was kept for retry')
+          )
+          return
+        }
+        await channelMutation.mutateAsync({ data, draftChannelId: draftId })
       } catch {
         // The mutation reports the server error; keep the draft open for correction.
       }
@@ -3580,6 +3458,8 @@ export function ChannelMutateDrawer({
       confirmStatusCodeRisk,
       channelMutation,
       copyDraftPricingToChannels,
+      createDraftChannel,
+      provisionCreatedChannel,
       handleSuccess,
       effectiveChannelId,
       channelId,
@@ -5035,119 +4915,22 @@ export function ChannelMutateDrawer({
     modelSyncBadgeVariant = 'warning'
   }
 
-  let provisionModelsText = t('Waiting for a key')
-  if (autoProvision.models === 'running') {
-    provisionModelsText = t('Fetching models')
-  } else if (autoProvision.models === 'done') {
-    provisionModelsText = t('{{count}} models fetched', {
-      count: autoProvision.modelsCount,
-    })
-  } else if (autoProvision.models === 'error') {
-    provisionModelsText = t('Fetch failed')
-  }
-  let provisionPricesText = t('Waiting for the model catalog')
-  if (autoProvision.prices === 'running') {
-    provisionPricesText = t('Syncing upstream prices')
-  } else if (autoProvision.prices === 'done') {
-    provisionPricesText = t('{{count}} prices synced', {
-      count: autoProvision.priceCount,
-    })
-  } else if (autoProvision.prices === 'error') {
-    provisionPricesText = t('Sync failed')
-  }
-  let provisionVerificationText = t('Waiting for the price sync')
-  if (autoProvision.verification === 'passed') {
-    provisionVerificationText = t('Prices verified and billing rules applied')
-  } else if (autoProvision.verification === 'attention') {
-    provisionVerificationText = t('Needs review — see pricing details below')
-  } else if (autoProvision.verification === 'error') {
-    provisionVerificationText = t('Verification failed')
-  }
-  let verificationStep: AutoProvisionStep = 'done'
-  if (autoProvision.verification === 'idle') {
-    verificationStep = 'idle'
-  } else if (autoProvision.verification === 'error') {
-    verificationStep = 'error'
-  }
-  const provisionRows = [
-    {
-      id: 'models',
-      label: t('Model catalog'),
-      text: provisionModelsText,
-      step: autoProvision.models,
-      attention: false,
-    },
-    {
-      id: 'prices',
-      label: t('Upstream prices'),
-      text: provisionPricesText,
-      step: autoProvision.prices,
-      attention: false,
-    },
-    {
-      id: 'verification',
-      label: t('Price check & billing rules'),
-      text: provisionVerificationText,
-      step: verificationStep,
-      attention: autoProvision.verification === 'attention',
-    },
-  ]
-
-  const provisionBadge = (row: (typeof provisionRows)[number]) => {
-    if (row.step === 'error') {
-      return {
-        variant: 'destructive' as const,
-        label: t('Failed'),
-      }
-    }
-    if (row.attention) {
-      return {
-        variant: 'warning' as const,
-        label: t('Needs review'),
-      }
-    }
-    if (row.step === 'done') {
-      return { variant: 'default' as const, label: t('Ready') }
-    }
-    if (row.step === 'running') {
-      return { variant: 'secondary' as const, label: t('Running') }
-    }
-    return { variant: 'secondary' as const, label: t('Pending') }
-  }
-
+  // Nothing is fetched, written or verified before the operator presses
+  // Create. This panel states the pipeline that will run at submit time
+  // instead of showing live progress for a draft that no longer exists.
   const autoProvisionPanel = canAutoProvision ? (
     <section
       aria-live='polite'
       className='border-border/60 bg-muted/10 space-y-3 rounded-lg border p-4'
     >
       <div className='space-y-1'>
-        <p className='font-medium'>{t('Automatic setup')}</p>
+        <p className='font-medium'>{t('Automatic setup on create')}</p>
         <p className='text-muted-foreground text-sm'>
           {t(
-            'Models, upstream prices, price reconciliation and billing rules are fetched, applied and verified automatically.'
+            'Model catalogue, upstream prices, price reconciliation and billing rules are fetched, applied and verified when you press Create Channel. Nothing is written before that.'
           )}
         </p>
       </div>
-      <dl className='space-y-2'>
-        {provisionRows.map((row) => {
-          const badge = provisionBadge(row)
-          return (
-            <div
-              key={row.id}
-              className='flex flex-wrap items-center justify-between gap-2 text-sm'
-            >
-              <dt className='text-muted-foreground'>{row.label}</dt>
-              <dd className='flex items-center gap-2'>
-                <span className='font-medium'>{row.text}</span>
-                <Badge variant={badge.variant}>{badge.label}</Badge>
-              </dd>
-            </div>
-          )
-        })}
-      </dl>
-      {autoProvision.error ? (
-        <p className='text-destructive text-sm'>{autoProvision.error}</p>
-      ) : null}
     </section>
   ) : null
 
@@ -7325,22 +7108,12 @@ export function ChannelMutateDrawer({
       </div>
     )
   }
-  const retryPriceFetch = () => {
-    if (!effectiveChannelId) return undefined
-    if (isBailianProvider) {
-      return () => {
-        autoPriceChannelRef.current = null
-        void runBailianAutoFetch(effectiveChannelId)
-      }
-    }
-    if (isUterRouteProvider) {
-      return () => {
-        autoPriceChannelRef.current = null
-        void runUterRouteAutoFetch(effectiveChannelId)
-      }
-    }
-    return undefined
-  }
+  // Editing must never sync prices before the operator presses Update: the
+  // form selection and billing group are not committed yet, so an immediate
+  // sync would rewrite the live channel behind an unsaved draft. The create
+  // wizard has no channel row at all; its prices come from the read-only
+  // preview endpoint above and are written by the submit pipeline.
+  const retryPriceFetch = () => undefined
 
   function renderManagedKeyHint(
     hintText: string,
@@ -7377,26 +7150,55 @@ export function ChannelMutateDrawer({
     )
   }
 
+  const createPricePreviewBody = (() => {
+    if (pricePreview.status === 'loading') {
+      return (
+        <p className='text-muted-foreground text-sm'>{t('Fetching...')}</p>
+      )
+    }
+    if (pricePreview.status === 'error') {
+      return (
+        <p className='text-destructive text-sm'>
+          {pricePreview.error || t('Failed to fetch prices')}
+        </p>
+      )
+    }
+    if (pricePreview.items.length === 0) {
+      return (
+        <p className='text-muted-foreground rounded-lg border border-dashed p-4 text-sm'>
+          {t(
+            'Fill the connection step and select models to preview official and channel prices. Nothing is saved until you create the channel.'
+          )}
+        </p>
+      )
+    }
+    return <PricePreviewTable items={pricePreview.items} />
+  })()
+
   const pricingFetchSection = (
     <div className='space-y-4'>
       {pricingFetchBase}
       {uterApiPreview}
-      {requiresDraftForPricing || effectiveChannelId ? (
+      {isEditing && effectiveChannelId != null ? (
         <FetchedPricePreview
-          channelId={effectiveChannelId ?? 0}
+          channelId={effectiveChannelId}
           modelMapping={formValues.model_mapping || ''}
           models={currentModelsArray}
-          setupState={draftSetupState}
-          setupError={draftSetupError}
-          fetchState={
-            isBailianProvider || isUterRouteProvider ? autoPriceState : 'idle'
-          }
-          onRetrySetup={() => {
-            autoDraftRef.current = false
-            prepareDraftChannel()
-          }}
+          fetchState='idle'
           onRetryFetch={retryPriceFetch()}
         />
+      ) : requiresDraftForPricing ? (
+        <section className='space-y-2' aria-live='polite'>
+          <div>
+            <Label>{t('Fetched prices')}</Label>
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.'
+              )}
+            </p>
+          </div>
+          {createPricePreviewBody}
+        </section>
       ) : null}
     </div>
   )
@@ -7407,6 +7209,8 @@ export function ChannelMutateDrawer({
         channelId={effectiveChannelId}
         baseUrl={form.watch('base_url') ?? ''}
         channelType={currentType}
+        deferSave
+        onScheduleSnapshot={handleScheduleSnapshot}
       />
       {upstreamModelDetectionFields}
       <div className='space-y-2 rounded-lg border p-4'>
@@ -7583,54 +7387,31 @@ export function ChannelMutateDrawer({
   )
 
   let pricingSection: ReactNode
-  if (effectiveChannelId || showDraftPricing) {
+  if (effectiveChannelId || showDraftPricing || requiresDraftForPricing) {
     pricingSection = (
       <div className='space-y-3'>
         <PricingReadinessSummary
           readiness={pricingReadiness}
           blocked={pricingSubmitBlocked}
         />
+        {!effectiveChannelId ? (
+          <div className='space-y-2 rounded-lg border p-4'>
+            <p className='font-medium'>
+              {t('Pricing is saved with the channel')}
+            </p>
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.'
+              )}
+            </p>
+          </div>
+        ) : null}
         <ChannelPricingPanel
           channelId={effectiveChannelId}
           baseUrl={form.watch('base_url') ?? ''}
-          onCreateDraft={isEditing ? undefined : createDraftChannel}
           configureOnly
-          channelType={currentType}
-          modelMapping={reviewMapping}
-          onConfigSnapshot={handlePricingConfigSnapshot}
-          publishedModels={
-            Array.isArray(reviewModels)
-              ? reviewModels
-              : parseModelsString(reviewModels || '')
-          }
-          selectedModels={
-            Array.isArray(reviewModels)
-              ? reviewModels
-              : parseModelsString(reviewModels || '')
-          }
-        />
-      </div>
-    )
-  } else if (canAutoProvision) {
-    // The catalogue and prices are fetched automatically, but the price
-    // configuration controls (batch rule, dimensions, per-tier rules) must stay
-    // visible during creation. The panel supports a null channel id and shows a
-    // "create draft" hint until the automatic draft exists.
-    pricingSection = (
-      <div className='space-y-3'>
-        <div className='space-y-2 rounded-lg border p-4'>
-          <p className='font-medium'>{t('Pricing completes automatically')}</p>
-          <p className='text-muted-foreground text-sm'>
-            {t(
-              'A disabled draft channel is created automatically after the model catalog is fetched; upstream prices, price reconciliation and billing rules are then applied without extra steps.'
-            )}
-          </p>
-        </div>
-        <ChannelPricingPanel
-          channelId={effectiveChannelId}
-          baseUrl={form.watch('base_url') ?? ''}
-          onCreateDraft={isEditing ? undefined : createDraftChannel}
-          configureOnly
+          deferSave
+          onDeferApply={handleDeferPricingApply}
           channelType={currentType}
           modelMapping={reviewMapping}
           onConfigSnapshot={handlePricingConfigSnapshot}

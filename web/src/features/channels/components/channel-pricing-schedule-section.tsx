@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, Save } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -110,6 +110,15 @@ type ChannelPricingScheduleSectionProps = {
   show?: boolean
   /** Channel type drives the default model-list mode (Uter-owned channels mirror upstream). */
   channelType?: number | null
+  /**
+   * Local-only mode: the cadence is editable but never written here. The
+   * parent commits the snapshot when the operator saves the channel. Used by
+   * both the create wizard (no channel row yet) and the edit drawer (strict
+   * "write only on Update").
+   */
+  deferSave?: boolean
+  /** Reports the current cadence so the parent can commit it on save. */
+  onScheduleSnapshot?: (schedule: ChannelPricingSchedule) => void
 }
 
 // The schedule only refreshes upstream catalog and official/channel price
@@ -177,15 +186,40 @@ export function ChannelPricingScheduleSection(
     }
   }
 
+  // A schedule can be prepared before the channel row exists (create wizard)
+  // and must not be written before the operator saves (edit drawer). Both
+  // cases keep the controls editable and report the value to the parent.
+  const localOnly = props.channelId == null || props.deferSave === true
+  const schedulePayload: ChannelPricingSchedule = {
+    ...schedule,
+    official_sync_interval_minutes: Number(officialInterval),
+    channel_sync_interval_minutes: Number(channelInterval),
+    interval_minutes: 5,
+  }
+  const snapshotRef = useRef(props.onScheduleSnapshot)
+  const payloadRef = useRef(schedulePayload)
+  useEffect(() => {
+    snapshotRef.current = props.onScheduleSnapshot
+    payloadRef.current = schedulePayload
+  })
+  const scheduleSignature = JSON.stringify(schedulePayload)
+  useEffect(() => {
+    if (!localOnly) return
+    snapshotRef.current?.(payloadRef.current)
+  }, [localOnly, scheduleSignature])
+
   const saveSchedule = useMutation({
-    mutationFn: () =>
-      setChannelPricingSchedule(props.channelId ?? 0, {
-        ...schedule,
-        official_sync_interval_minutes: Number(officialInterval),
-        channel_sync_interval_minutes: Number(channelInterval),
-        interval_minutes: 5,
-      }),
+    mutationFn: () => {
+      if (localOnly) return Promise.resolve(null)
+      return setChannelPricingSchedule(props.channelId ?? 0, schedulePayload)
+    },
     onSuccess: () => {
+      if (localOnly) {
+        toast.success(
+          t('Cadence staged; it is saved when you save the channel')
+        )
+        return
+      }
       toast.success(t('Automatic update cadence saved'))
       void queryClient.invalidateQueries({
         queryKey: ['channel-pricing-schedule', props.channelId],
@@ -199,7 +233,14 @@ export function ChannelPricingScheduleSection(
   })
 
   const runNow = useMutation({
-    mutationFn: () => runChannelPricingUpdateNow(props.channelId ?? 0),
+    mutationFn: () => {
+      if (localOnly) {
+        return Promise.reject(
+          new Error(t('Save the channel before running an update'))
+        )
+      }
+      return runChannelPricingUpdateNow(props.channelId ?? 0)
+    },
     onSuccess: () => {
       toast.success(t('Automatic update completed'))
       void queryClient.invalidateQueries({
@@ -224,7 +265,8 @@ export function ChannelPricingScheduleSection(
     syncSummaryQuery.data?.price_changes
   )
 
-  const disabled = props.channelId == null
+  const disabled = false
+  const canRunNow = !localOnly
   const valid =
     intervalValid(officialInterval) && intervalValid(channelInterval)
 
@@ -336,20 +378,32 @@ export function ChannelPricingScheduleSection(
             onClick={() => saveSchedule.mutate()}
           >
             <Save className='size-4' />
-            {t('Save schedule')}
+            {localOnly ? t('Stage cadence') : t('Save schedule')}
           </Button>
           <Button
             type='button'
             size='sm'
             variant='outline'
-            disabled={disabled || runNow.isPending}
+            disabled={!canRunNow || runNow.isPending}
             onClick={() => runNow.mutate()}
+            title={
+              canRunNow
+                ? undefined
+                : t('Save the channel before running an update')
+            }
           >
             <RefreshCw
               className={runNow.isPending ? 'size-4 animate-spin' : 'size-4'}
             />
             {runNow.isPending ? t('Updating...') : t('Update now')}
           </Button>
+          {!canRunNow ? (
+            <p className='text-muted-foreground w-full text-sm'>
+              {t(
+                'The cadence is saved with the channel. Run an update after saving.'
+              )}
+            </p>
+          ) : null}
         </div>
       </div>
 

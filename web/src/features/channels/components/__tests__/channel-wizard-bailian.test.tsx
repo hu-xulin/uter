@@ -186,7 +186,7 @@ test('百炼创建态支持三种密钥添加模式', async () => {
   ).toBeVisible()
 })
 
-test('百炼多密钥草稿价格目录为空时，从上游获取仍展示已发现模型', async () => {
+test('百炼多密钥向导尚无价格行时，从上游获取仍展示已发现模型', async () => {
   const user = userEvent.setup()
   mocks.postSpy.mockImplementation(async (url: string) => {
     if (url === '/api/channel/draft') {
@@ -214,15 +214,28 @@ test('百炼多密钥草稿价格目录为空时，从上游获取仍展示已�
     { target: { value: 'sk-ws-a\nsk-ws-b\nsk-ws-c' } }
   )
 
-  // The Bailian wizard exposes draft creation from the pricing step, not the
-  // Uter Route-specific "Prepare draft channel" button.
-  await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
-  await user.click(
-    await screen.findByRole('button', { name: 'Configure pricing now' })
-  )
-  await user.click(
-    await screen.findByRole('button', { name: 'Create draft channel' })
-  )
+  // The wizard no longer creates a draft from the pricing step. Discovery
+  // must work with no persisted price row at all.
+  expect(
+    mocks.postSpy.mock.calls.filter(
+      (call: unknown[]) => call[0] === '/api/channel/draft'
+    )
+  ).toHaveLength(0)
+
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await user.click(screen.getByRole('button', { name: 'Fetch from Upstream' }))
+
+  // No channel row means the Bailian catalogue has not written any price row.
+  // That must not turn a successful upstream discovery into "no models".
+  expect(
+    await screen.findByRole('checkbox', { name: 'upstream-model' })
+  ).toBeVisible()
+  expect(screen.queryByText('No models returned by the upstream')).toBeNull()
+
+  // The multi-key configuration still reaches the draft created at submit.
+  await user.click(screen.getByRole('checkbox', { name: 'upstream-model' }))
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
   await waitFor(() =>
     expect(mocks.postSpy).toHaveBeenCalledWith(
       '/api/channel/draft',
@@ -234,17 +247,6 @@ test('百炼多密钥草稿价格目录为空时，从上游获取仍展示已�
       expect.anything()
     )
   )
-
-  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
-  await user.click(screen.getByRole('button', { name: 'Fetch from Upstream' }))
-
-  // The draft has no selected models yet, so the Bailian catalogue has not
-  // written any price row. That must not turn a successful upstream
-  // discovery into "the upstream returned no models".
-  expect(
-    await screen.findByRole('checkbox', { name: 'upstream-model' })
-  ).toBeVisible()
-  expect(screen.queryByText('No models returned by the upstream')).toBeNull()
 })
 
 test('百炼编辑态价格目录为空时，从上游获取仍展示已发现模型', async () => {

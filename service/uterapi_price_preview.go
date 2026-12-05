@@ -148,8 +148,15 @@ func PreviewRecordToPricingRow(record model.ChannelOfficialPricingRecord) model.
 	if pricingStatus == model.ChannelPricingStatusNeedsReview {
 		internalPricing = ""
 	}
+	// Provider follows the record: the same preview path now serves Bailian,
+	// Uter Route and generic upstreams. Uter.api records keep the historical
+	// "uterapi" fallback so its existing view output does not change.
+	provider := strings.TrimSpace(record.Provider)
+	if provider == "" {
+		provider = "uterapi"
+	}
 	return model.ChannelModelPricing{
-		ChannelId: 0, Provider: "uterapi", ModelName: record.ModelName,
+		ChannelId: 0, Provider: provider, ModelName: record.ModelName,
 		Currency: "USD", OfficialPricing: record.OfficialPricing,
 		NormalizedPricing: record.NormalizedPricing,
 		InternalPricing:   internalPricing,

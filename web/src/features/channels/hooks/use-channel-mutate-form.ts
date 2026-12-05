@@ -57,6 +57,17 @@ type UseChannelMutateFormParams = {
   onSuccess: (promotedDraftId?: number) => void
 }
 
+/**
+ * The create wizard materialises the draft inside the submit pipeline. React
+ * state set in that same event has not necessarily flushed when the mutation
+ * starts, so the submitter passes the id explicitly; relying on the prop alone
+ * makes the mutation create a second channel and leave the draft behind.
+ */
+type ChannelMutationVariables = {
+  data: ChannelFormValues
+  draftChannelId?: number | null
+}
+
 const SENSITIVE_UPDATE_FIELDS = [
   'type',
   'key',
@@ -111,9 +122,14 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
   )
 
   return useMutation({
-    mutationFn: async (
-      data: ChannelFormValues
-    ): Promise<{ messageKey: string; promotedDraftId?: number }> => {
+    mutationFn: async ({
+      data,
+      draftChannelId,
+    }: ChannelMutationVariables): Promise<{
+      messageKey: string
+      promotedDraftId?: number
+    }> => {
+      const effectiveDraftId = draftChannelId ?? props.draftChannelId
       if (props.isEditing && props.currentRow) {
         const payload: ChannelUpdatePayload = transformFormDataToUpdatePayload(
           data,
@@ -162,8 +178,8 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
         return { messageKey: SUCCESS_MESSAGES.UPDATED }
       }
 
-      if (props.draftChannelId) {
-        const draftID = props.draftChannelId
+      if (effectiveDraftId) {
+        const draftID = effectiveDraftId
         const payload = transformFormDataToUpdatePayload(data, draftID)
         if (!data.key?.trim()) {
           delete payload.key

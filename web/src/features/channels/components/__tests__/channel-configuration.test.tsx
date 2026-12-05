@@ -581,8 +581,14 @@ async function openAutoUpdateStep(user: ReturnType<typeof userEvent.setup>) {
 }
 
 test('selecting a plugin opens a prefilled channel and creates its explicit binding', async () => {
-  const post = vi
-    .spyOn(api, 'post')
+  const post = vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
+    if (url === '/api/channel/draft') {
+      return { data: { success: true, data: { id: 88 } } } as never
+    }
+    return { data: { success: true } } as never
+  })
+  const put = vi
+    .spyOn(api, 'put')
     .mockResolvedValue({ data: { success: true } })
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
@@ -602,23 +608,27 @@ test('selecting a plugin opens a prefilled channel and creates its explicit bind
     target: { value: 'channel-secret' },
   })
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
-  await waitFor(() => expect(post).toHaveBeenCalled())
-  const [url, payload] = post.mock.calls[0]
-  expect(url).toBe('/api/channel')
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/channel/draft/88/publish',
+      expect.anything(),
+      expect.anything()
+    )
+  )
+  const draftUpdate = put.mock.calls.find(([url]) => url === '/api/channel/')
+  expect(draftUpdate).toBeDefined()
+  const payload = draftUpdate?.[1]
   expect(payload).toMatchObject({
     mode: 'single',
-    channel: {
-      name: 'Video A',
-      type: 61,
-      key: 'channel-secret',
-      models: 'video-a-1',
-      base_url: 'https://a.example',
-      group: 'default',
-    },
+    name: 'Video A',
+    type: 61,
+    key: 'channel-secret',
+    models: 'video-a-1',
+    base_url: 'https://a.example',
+    group: 'default',
   })
   expect(
-    JSON.parse((payload as { channel: { setting: string } }).channel.setting)
-      .task_plugin_key
+    JSON.parse((payload as { setting: string }).setting).task_plugin_key
   ).toBe('video-a')
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -778,8 +788,14 @@ test('plugin loading failure can be retried while built-in providers remain sele
 
 test('creating a migrated provider uses its plugin binding instead of the legacy type', async () => {
   pluginOptions = [soraPlugin]
-  const post = vi
-    .spyOn(api, 'post')
+  vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
+    if (url === '/api/channel/draft') {
+      return { data: { success: true, data: { id: 88 } } } as never
+    }
+    return { data: { success: true } } as never
+  })
+  const put = vi
+    .spyOn(api, 'put')
     .mockResolvedValue({ data: { success: true } })
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
@@ -793,16 +809,16 @@ test('creating a migrated provider uses its plugin binding instead of the legacy
   })
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
   await waitFor(() =>
-    expect(post).toHaveBeenCalledWith(
-      '/api/channel',
-      expect.objectContaining({
-        channel: expect.objectContaining({ type: 61 }),
-      }),
+    expect(put).toHaveBeenCalledWith(
+      '/api/channel/',
+      expect.objectContaining({ type: 61 }),
       expect.anything()
     )
   )
-  const payload = post.mock.calls[0]?.[1] as { channel: { setting: string } }
-  expect(JSON.parse(payload.channel.setting)).toMatchObject({
+  const payload = put.mock.calls.find(
+    ([url]) => url === '/api/channel/'
+  )?.[1] as { setting: string }
+  expect(JSON.parse(payload.setting)).toMatchObject({
     task_plugin_key: 'sora',
   })
 })
@@ -830,9 +846,12 @@ test.each(['create', 'edit'])(
       ...editingChannel,
       model_mapping: '{"custom-model":"upstream-model"}',
     }
-    const post = vi
-      .spyOn(api, 'post')
-      .mockResolvedValue({ data: { success: true } })
+    vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
+      if (url === '/api/channel/draft') {
+        return { data: { success: true, data: { id: 88 } } } as never
+      }
+      return { data: { success: true } } as never
+    })
     const put = vi
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
@@ -906,26 +925,22 @@ test.each(['create', 'edit'])(
     await user.click(screen.getByRole('button', { name: submitLabel }))
     if (mode === 'create') {
       await waitFor(() =>
-        expect(post).toHaveBeenCalledWith(
-          '/api/channel',
+        expect(put).toHaveBeenCalledWith(
+          '/api/channel/',
           expect.objectContaining({
-            channel: expect.objectContaining({
-              type: 1,
-              name: 'Combined channel',
-              base_url: 'https://channel.example',
-              key: 'channel-key',
-              models: 'sora-2',
-            }),
+            type: 1,
+            name: 'Combined channel',
+            base_url: 'https://channel.example',
+            key: 'channel-key',
+            models: 'sora-2',
           }),
           expect.anything()
         )
       )
-      const payload = post.mock.calls[0]?.[1] as {
-        channel: { setting: string }
-      }
-      expect(JSON.parse(payload.channel.setting)).not.toHaveProperty(
-        'task_plugin_key'
-      )
+      const payload = put.mock.calls.find(
+        ([url]) => url === '/api/channel/'
+      )?.[1] as { setting: string }
+      expect(JSON.parse(payload.setting)).not.toHaveProperty('task_plugin_key')
     } else {
       await waitFor(() =>
         expect(put).toHaveBeenCalledWith(
@@ -1086,8 +1101,14 @@ test.each([
   ['batch', 'Batch Add (one key per line)'],
   ['multi_to_single', 'Multi-Key Mode (multiple keys, one channel)'],
 ])('plugin creation preserves the %s request contract', async (mode, label) => {
-  const post = vi
-    .spyOn(api, 'post')
+  vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
+    if (url === '/api/channel/draft') {
+      return { data: { success: true, data: { id: 88 } } } as never
+    }
+    return { data: { success: true } } as never
+  })
+  const put = vi
+    .spyOn(api, 'put')
     .mockResolvedValue({ data: { success: true } })
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
@@ -1099,14 +1120,12 @@ test.each([
   })
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
   await waitFor(() =>
-    expect(post).toHaveBeenCalledWith(
-      '/api/channel',
+    expect(put).toHaveBeenCalledWith(
+      '/api/channel/',
       expect.objectContaining({
         mode,
-        channel: expect.objectContaining({
-          key: 'first-key\nsecond-key',
-          type: 61,
-        }),
+        key: 'first-key\nsecond-key',
+        type: 61,
       }),
       expect.anything()
     )
@@ -1292,8 +1311,18 @@ test('quick options and detailed settings share changes across the steps and sav
     quickAgain.getByRole('switch', { name: 'Responses WebSocket' })
   ).not.toBeChecked()
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
-  await waitFor(() => expect(put).toHaveBeenCalled())
-  const payload = put.mock.calls[0]?.[1] as {
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/api/channel/',
+      expect.anything(),
+      expect.anything()
+    )
+  )
+  // Staged pricing writes also use PUT; the channel update is the call that
+  // carries the form configuration.
+  const payload = put.mock.calls.find(
+    ([url]) => url === '/api/channel/'
+  )?.[1] as {
     auto_ban: number
     setting: string
     settings: string
@@ -1980,10 +2009,10 @@ test('create runs six fixed steps and keeps advanced settings on the last step',
   expect(screen.getByText('Model information sync')).toBeVisible()
 
   await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
-  expect(screen.getByText('Automatic setup')).toBeVisible()
+  expect(screen.getByText('Automatic setup on create')).toBeVisible()
 
   await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
-  expect(screen.getByText('Pricing completes automatically')).toBeVisible()
+  expect(screen.getByText('Pricing is saved with the channel')).toBeVisible()
   expect(
     screen.queryByRole('button', { name: 'Configure pricing now' })
   ).toBeNull()

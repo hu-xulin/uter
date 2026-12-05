@@ -336,7 +336,7 @@ test('编辑态托管渠道自动获取：系统设置在编辑态也会加载�
   )
 })
 
-test('统一契约：自动填入控制台信息后自动落库，刷新前已持久化', async () => {
+test('统一契约：自动填入控制台信息先暂存，点更新渠道后才落库', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
     type: CHANNEL_TYPE_UTER_ROUTE,
@@ -372,6 +372,15 @@ test('统一契约：自动填入控制台信息后自动落库，刷新前已�
   await screen.findByDisplayValue('Uter Route existing')
 
   await user.click(await screen.findByTestId('console-autofill-button'))
+
+  // Strict save: filling credentials must not silently write to the live
+  // channel. The form keeps them until the operator presses Update Channel.
+  expect(api.post).not.toHaveBeenCalledWith(
+    `/api/channel/${row.id}/upstream_console/credentials`,
+    expect.anything(),
+    expect.anything()
+  )
+  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
 
   await waitFor(() =>
     expect(api.post).toHaveBeenCalledWith(

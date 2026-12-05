@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { useHydratedValue } from '@/hooks'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -226,6 +227,14 @@ type ChannelPricingPanelProps = {
    * 立刻点保存/关抽屉"时，防抖尚未触发、规则从未写入后端的缺口。
    */
   onConfigSnapshot?: (config: ChannelBatchPricingConfig) => void
+  /**
+   * Strict "write only on save" mode. The rule stays local: the debounced
+   * auto-save is disabled and Apply is staged for the parent to run after the
+   * channel is saved. Used by the edit drawer.
+   */
+  deferSave?: boolean
+  /** Receives the staged Apply payload when `deferSave` is set. */
+  onDeferApply?: (payload: Parameters<typeof batchChannelModelPricing>[1]) => void
 }
 
 const MODEL_CATEGORY_LABELS: Record<string, string> = {
@@ -468,9 +477,6 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     retry: false,
     meta: { errorToast: false },
   })
-  // 只在每个 channel id 首次拿到保存值时 hydrate 一次，后续 refetch 不会
-  // 覆盖操作员正在输入的值；reset 放进 effect，避免在渲染体里反复重置。
-  const lastHydratedChannelRef = useRef<number | null>(null)
   const saved = savedConfigQuery.data
   // 已保存基线直接由查询缓存派生：PUT 成功后 saveConfig 会写回同一份缓存，
   // 因此不需要再维护一份容易漂移的 lastSavedSignature state。
@@ -481,31 +487,17 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     }
     return null
   }, [saved, savedConfigQuery.isSuccess])
-  // Hydration 每个 channel id 只做一次：reset 后查询缓存已经代表已保存基线，
-  // 让后面的 refetch 不会覆盖操作员正在输入的值。
-  // 订阅 isDirty：查询可能在操作员已经开始选择/输入之后才返回。此时无条件
-  // reset 会把 basis/mode/value 全部打回服务端旧值（用户看到「选了却不回显」），
-  // 并可能在 auto-save 之前丢失整次编辑。脏表单必须保留，随后由 auto-save
-  // 把当前规则写入并把 query cache 同步为新基线。
-  const formIsDirty = form.formState.isDirty
-  useEffect(() => {
-    if (
-      props.channelId == null ||
-      lastHydratedChannelRef.current === props.channelId
-    ) {
-      return
-    }
-    if (saved) {
-      if (!formIsDirty) {
-        form.reset(normalizeConfig(saved))
-      }
-      lastHydratedChannelRef.current = props.channelId
-    } else if (savedConfigQuery.isSuccess) {
-      // A channel with no saved rule starts from the same defaults. 这里不
-      // reset：沿用原实现，保留操作员在回显之前可能已经输入的值。
-      lastHydratedChannelRef.current = props.channelId
-    }
-  }, [props.channelId, saved, savedConfigQuery.isSuccess, form, formIsDirty])
+  // 统一回显仲裁：每渠道只 hydrate 一次，refetch 不覆盖；查询晚于用户编辑
+  // 到达时置位锁定但不采纳（dirty 优先），避免把 basis/mode/value 打回旧值。
+  // dirty 语义与替换前的手写 lastHydratedChannelRef 守卫严格等价。
+  useHydratedValue({
+    entityKey: props.channelId,
+    data: saved,
+    normalize: normalizeConfig,
+    onAdopt: (value) => form.reset(value),
+    dirty: form.formState.isDirty,
+    querySucceeded: savedConfigQuery.isSuccess,
+  })
 
   // Persist every manual rule edit, not only an explicit Apply: the operator
   // expects each configured control to survive a reload. Debounced so typing
@@ -710,6 +702,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   useAutoSave({
     enabled:
       props.channelId != null &&
+      // Strict save mode: the rule is committed by the channel save, never by
+      // a debounce behind the operator's back.
+      !props.deferSave &&
       // 查询成功即代表已拿到该渠道的保存基线；hydrate effect 在本 hook 之前
       // 先执行，历史缺声明配置会先归一成 UNSPECIFIED，不会被默认值抢先回写。
       savedConfigQuery.isSuccess &&
@@ -744,64 +739,68 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     form.setValue('dimension_values', nextValues, { shouldDirty: true })
   }
 
+  const buildBatchPricingPayload = (dryRun: boolean) => {
+    let tierRules: ReturnType<typeof parseTierRules>
+    try {
+      tierRules = parseTierRules(tierRulesText)
+    } catch {
+      throw new Error(t('Tier rules must be a JSON array.'))
+    }
+    return {
+      basis,
+      base_price_kind: basePriceKind,
+      mode,
+      value: parsedValue,
+      models:
+        scope === 'models' && selectedModels.length > 0
+          ? selectedModels
+          : undefined,
+      model_prefixes:
+        scope === 'prefix'
+          ? prefixes
+              .split(',')
+              .map((item) => item.trim())
+              .filter(Boolean)
+          : undefined,
+      model_categories: scope === 'category' ? [category] : undefined,
+      providers: splitFilterList(filterProviders),
+      regions: splitFilterList(filterRegions),
+      deployments: splitFilterList(filterDeployments),
+      pricing_sources: splitFilterList(filterSources),
+      modes: splitFilterList(filterModes),
+      overwrite_manual: overwriteManual,
+      dimensions: dimensions.length > 0 ? dimensions : undefined,
+      dimension_values:
+        Object.keys(dimensionValues).length > 0 ? dimensionValues : undefined,
+      min_margin_rate:
+        minMarginValue === undefined ? undefined : minMarginValue / 100,
+      protection_mode: protectionMode,
+      approval_note:
+        protectionMode === 'approval' ? approvalNote.trim() : undefined,
+      dry_run: dryRun,
+      expected_rule_hash:
+        !dryRun && preview && preview.dry_run ? preview.rule_hash : undefined,
+      versions:
+        !dryRun && preview && preview.dry_run
+          ? Object.fromEntries(
+              preview.items
+                .filter((item) => item.version)
+                .map((item) => [
+                  `${item.model_name}|${item.provider ?? ''}|${item.region ?? ''}|${item.deployment_id ?? ''}`,
+                  item.version as string,
+                ])
+            )
+          : undefined,
+      tier_rules: tierRules,
+    }
+  }
+
   const batch = useMutation({
-    mutationFn: (dryRun: boolean) => {
-      let tierRules: ReturnType<typeof parseTierRules>
-      try {
-        tierRules = parseTierRules(tierRulesText)
-      } catch {
-        throw new Error(t('Tier rules must be a JSON array.'))
-      }
-      return batchChannelModelPricing(props.channelId ?? 0, {
-        basis,
-        base_price_kind: basePriceKind,
-        mode,
-        value: parsedValue,
-        models:
-          scope === 'models' && selectedModels.length > 0
-            ? selectedModels
-            : undefined,
-        model_prefixes:
-          scope === 'prefix'
-            ? prefixes
-                .split(',')
-                .map((item) => item.trim())
-                .filter(Boolean)
-            : undefined,
-        model_categories: scope === 'category' ? [category] : undefined,
-        providers: splitFilterList(filterProviders),
-        regions: splitFilterList(filterRegions),
-        deployments: splitFilterList(filterDeployments),
-        pricing_sources: splitFilterList(filterSources),
-        modes: splitFilterList(filterModes),
-        overwrite_manual: overwriteManual,
-        dimensions: dimensions.length > 0 ? dimensions : undefined,
-        dimension_values:
-          Object.keys(dimensionValues).length > 0 ? dimensionValues : undefined,
-        min_margin_rate:
-          minMarginValue === undefined ? undefined : minMarginValue / 100,
-        protection_mode: protectionMode,
-        approval_note:
-          protectionMode === 'approval' ? approvalNote.trim() : undefined,
-        dry_run: dryRun,
-        expected_rule_hash:
-          !dryRun && preview && preview.dry_run
-            ? preview.rule_hash
-            : undefined,
-        versions:
-          !dryRun && preview && preview.dry_run
-            ? Object.fromEntries(
-                preview.items
-                  .filter((item) => item.version)
-                  .map((item) => [
-                    `${item.model_name}|${item.provider ?? ''}|${item.region ?? ''}|${item.deployment_id ?? ''}`,
-                    item.version as string,
-                  ])
-              )
-            : undefined,
-        tier_rules: tierRules,
-      })
-    },
+    mutationFn: (dryRun: boolean) =>
+      batchChannelModelPricing(
+        props.channelId ?? 0,
+        buildBatchPricingPayload(dryRun)
+      ),
     onSuccess: (result, dryRun) => {
       setPreview(result)
       if (!dryRun) {
@@ -821,8 +820,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
           queryKey: ['channel-model-pricing', props.channelId],
         })
         // Persist immediately on Apply as well (the debounced auto-save would
-        // otherwise wait). A failed save must not undo applied prices.
-        if (props.channelId != null) {
+        // otherwise wait). A failed save must not undo applied prices. Strict
+        // save mode stages Apply instead, so it must not write here.
+        if (props.channelId != null && !props.deferSave) {
           inFlightSignatureRef.current = configSignature
           saveConfig.mutate(configFromState)
         }
@@ -907,6 +907,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   else if (isBailian) capabilityLabel = 'Automatic official prices'
 
   const disabled = props.channelId == null
+  // With no channel row, Apply is still meaningful when the parent stages it:
+  // the rule is applied to the prices synced right after the channel is saved.
+  // Preview needs a real row and stays disabled in the create wizard.
+  const applyDisabled =
+    disabled && !(props.deferSave && props.onDeferApply)
   const authorityText = (value: string) => {
     if (value === 'channel_model_pricing') {
       return t('Channel pricing table')
@@ -1010,7 +1015,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         <div className='bg-muted/20 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm'>
           <span className='text-muted-foreground'>
             {t(
-              'Create a draft channel to configure pricing before final creation. The draft stays disabled until you finish.'
+              'A saved channel is required to apply pricing. The rule you configure here is saved together with the channel.'
             )}
           </span>
           {props.onCreateDraft ? (
@@ -1685,8 +1690,26 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             <Button
               type='button'
               size='sm'
-              disabled={disabled || !canRun || batch.isPending}
-              onClick={() => batch.mutate(false)}
+              disabled={applyDisabled || !canRun || batch.isPending}
+              onClick={() => {
+                if (props.deferSave) {
+                  try {
+                    props.onDeferApply?.(buildBatchPricingPayload(false))
+                    toast.success(
+                      t(
+                        'Pricing rule staged; it is applied when you save the channel'
+                      )
+                    )
+                  } catch (error) {
+                    handleServerError(
+                      error,
+                      t('Failed to apply batch pricing')
+                    )
+                  }
+                  return
+                }
+                batch.mutate(false)
+              }}
             >
               {t('Apply')}
             </Button>

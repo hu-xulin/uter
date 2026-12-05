@@ -1624,7 +1624,11 @@ func UterRouteChannelPricingRecordsWithMapping(
 	billingGroup string,
 	modelMapping string,
 ) ([]model.ChannelOfficialPricingRecord, error) {
-	if snapshot == nil || channelID <= 0 {
+	// Channel id 0 is the read-only preview used by the create wizard, which
+	// must show real official/channel prices before any channel row exists.
+	// The id is only written into the row and never used as a lookup here, so
+	// a negative id stays invalid while 0 is safe.
+	if snapshot == nil || channelID < 0 {
 		return nil, errors.New("uterroute snapshot and channel id are required")
 	}
 

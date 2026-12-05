@@ -75,14 +75,19 @@ async function openBailian(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('tab', { name: /Fetch models/ })
 }
 
+// The draft is no longer created from the pricing step. Drive the wizard to
+// the real Create action and read the payload it sends at that moment, so the
+// name/key matrix still checks what is actually persisted.
 async function createDraft(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
-  await user.click(
-    await screen.findByRole('button', { name: 'Configure pricing now' })
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await user.type(
+    screen.getByRole('combobox', {
+      name: 'Select models or add custom ones',
+    }),
+    'bailian-matrix-model{enter}'
   )
-  await user.click(
-    await screen.findByRole('button', { name: 'Create draft channel' })
-  )
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
   await waitFor(() =>
     expect(mocks.postSpy).toHaveBeenCalledWith(
       '/api/channel/draft',

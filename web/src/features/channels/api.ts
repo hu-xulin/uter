@@ -1660,6 +1660,28 @@ export async function runChannelPricingUpdateNow(channelId: number) {
   }
 }
 
+export type ChannelPricePreviewInput = {
+  type: number
+  base_url?: string
+  key?: string
+  group?: string
+  discount_group?: string
+  models?: string[]
+  model_mapping?: string
+}
+
+/**
+ * Read-only official/channel price preview for an unsaved channel. The create
+ * wizard needs real prices before it can configure pricing, and it must not
+ * persist a draft row just to read them. Nothing is written server-side.
+ */
+export async function previewChannelPrices(
+  input: ChannelPricePreviewInput
+): Promise<ChannelModelPricingRecord[]> {
+  const res = await api.post('/api/channel/price-preview', input)
+  return requireServerSuccess(res.data).data?.items ?? []
+}
+
 export async function createChannelDraft(payload: {
   name?: string
   type: number

@@ -75,6 +75,10 @@ var channelPermissionRoutes = []permissionRoute{
 	{method: http.MethodGet, path: "/update_balance", permission: authz.ChannelOperate, handler: controller.UpdateAllChannelsBalance},
 	{method: http.MethodGet, path: "/update_balance/:id", permission: authz.ChannelOperate, handler: controller.UpdateChannelBalance},
 	{method: http.MethodPost, path: "/", permission: authz.ChannelSensitiveWrite, handler: controller.AddChannel},
+	// Read-only price preview for an unsaved channel. The create wizard needs
+	// official/channel prices before it can configure pricing, and it must not
+	// persist a draft row just to read them.
+	{method: http.MethodPost, path: "/price-preview", permission: authz.ChannelRead, handler: controller.PreviewChannelPrices},
 	{method: http.MethodPost, path: "/uterapi", permission: authz.ChannelSensitiveWrite, handler: controller.CreateUterAPIChannels},
 	{method: http.MethodGet, path: "/uterapi/groups", permission: authz.ChannelRead, handler: controller.GetUterAPIPricingGroups},
 	{method: http.MethodGet, path: "/uterapi/price-preview", permission: authz.ChannelRead, handler: controller.GetUterAPIPricePreview},

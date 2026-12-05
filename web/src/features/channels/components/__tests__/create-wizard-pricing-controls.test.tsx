@@ -73,8 +73,8 @@ test('新建渠道的“配置价格”步骤展示真实批量定价控件，�
   expect(await screen.findByText('Batch pricing')).toBeVisible()
   expect(screen.getByText('Price basis')).toBeVisible()
   expect(screen.getByText('2. Price dimensions')).toBeVisible()
-  // 自动完成的说明仍保留，但不是唯一内容。
-  expect(screen.getByText('Pricing completes automatically')).toBeVisible()
+  // 规则不再静默自动落库，而是随渠道创建一并保存。
+  expect(screen.getByText('Pricing is saved with the channel')).toBeVisible()
 })
 
 test('新建渠道的“自动更新”步骤展示真实定时设置控件，而非仅占位文案', async () => {
@@ -83,11 +83,14 @@ test('新建渠道的“自动更新”步骤展示真实定时设置控件，�
 
   await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
 
-  // 回归点：创建态此前只显示“先创建渠道”占位，定时/启停/立即更新设置全部消失。
+  // 回归点：创建态仍展示完整定时控件，但没有渠道行可写，按钮改为暂存并
+  // 随「创建渠道」一起落库；Update now 必须禁用，不能触发无渠道的立即同步。
   expect(
-    await screen.findByRole('button', { name: 'Save schedule' })
+    await screen.findByRole('button', { name: 'Stage cadence' })
   ).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Update now' })).toBeVisible()
+  const updateNow = screen.getByRole('button', { name: 'Update now' })
+  expect(updateNow).toBeVisible()
+  expect((updateNow as HTMLButtonElement).disabled).toBe(true)
   expect(screen.getByText('Official price interval (minutes)')).toBeVisible()
   expect(screen.getByText('Channel price interval (minutes)')).toBeVisible()
 })

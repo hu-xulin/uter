@@ -51,11 +51,48 @@ vi.setConfig({ testTimeout: 60_000 })
 
 let mocks: WizardMockState
 
-// The automatic draft provisioning is intentionally gated behind the runtime
-// flag so ordinary wizard tests can drive each step explicitly. This suite
-// turns it on to verify the production behaviour end-to-end.
+const previewRows = [
+  {
+    channel_id: 0,
+    model_name: 'gpt-test',
+    provider: 'openai',
+    region: '',
+    deployment_id: '',
+    currency: 'USD',
+    pricing_source: 'newapi:/api/pricing',
+    pricing_status: 'official_only',
+    pricing_version: '',
+    price_supported: true,
+    fetched_at: 1,
+    updated_at: 1,
+    stale: false,
+    fetched_age_hours: 0,
+    official: {
+      currency: 'USD',
+      unit: 'per_1m_token',
+      tiers: [
+        {
+          range_name: 'base',
+          unit: 'per_1m_token',
+          input_per_million_usd: 10,
+          output_per_million_usd: 50,
+        },
+      ],
+      source: 'newapi:/api/pricing',
+      fetched_at: 1,
+    },
+    upstream_quote: {
+      price_basis: 'CHANNEL_DISCOUNT',
+      currency: 'USD',
+      unit: 'per_1m_token',
+      input_per_million_usd: 25,
+      output_per_million_usd: 125,
+      source: 'channel-discount',
+    },
+  },
+]
+
 beforeEach(() => {
-  vi.stubEnv('NODE_ENV', 'production')
   mocks = setupWizardApiMocks({
     extraGet: (url) => {
       if (typeof url === 'string' && url.includes('/model_pricing/schedule')) {
@@ -67,6 +104,9 @@ beforeEach(() => {
   mocks.postSpy.mockImplementation(async (url: string) => {
     if (url === '/api/channel/draft') {
       return { data: { success: true, data: { id: 99 } } }
+    }
+    if (url === '/api/channel/price-preview') {
+      return { data: { success: true, data: { items: previewRows } } }
     }
     return { data: { success: true, data: { created: 1 } } }
   })
@@ -76,19 +116,32 @@ afterEach(() => {
   cleanup()
   mocks.client.clear()
   useAuthStore.setState({ auth: wizardOriginalAuth })
-  vi.unstubAllEnvs()
   vi.restoreAllMocks()
   vi.clearAllMocks()
 })
+
+function postCalls(url: string) {
+  return mocks.postSpy.mock.calls.filter((call: unknown[]) => call[0] === url)
+}
+
+function expectNoDraft() {
+  expect(postCalls('/api/channel/draft')).toHaveLength(0)
+  expect(postCalls('/api/channel/99/uterapi/price-preview/seed')).toHaveLength(0)
+}
+
+async function selectProvider(
+  user: ReturnType<typeof userEvent.setup>,
+  name: RegExp
+) {
+  render(<WizardHarness client={mocks.client} />)
+  await user.click(await screen.findByRole('option', { name }))
+}
 
 async function openOpenAiWizard(
   user: ReturnType<typeof userEvent.setup>,
   options: { enterModels?: boolean } = {}
 ) {
-  render(<WizardHarness client={mocks.client} />)
-  await user.click(
-    await screen.findByRole('option', { name: 'OpenAI Type #1' })
-  )
+  await selectProvider(user, /OpenAI Type #1/)
   if (options.enterModels !== false) {
     await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
   }
@@ -98,204 +151,265 @@ async function openUterApiWizard(
   user: ReturnType<typeof userEvent.setup>,
   options: { enterModels?: boolean } = {}
 ) {
-  render(<WizardHarness client={mocks.client} />)
-  await user.click(
-    await screen.findByRole('option', { name: /Uter\.api.*#64/i })
-  )
+  await selectProvider(user, /Uter\.api.*#64/i)
   if (options.enterModels !== false) {
     await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
   }
 }
 
-function expectOneDraftCall() {
-  const draftCalls = mocks.postSpy.mock.calls.filter(
-    (call: unknown[]) => call[0] === '/api/channel/draft'
+async function fillConnectionAndModels(
+  user: ReturnType<typeof userEvent.setup>,
+  keyLabel: string,
+  modelName: string
+) {
+  fireEvent.change(screen.getByLabelText(keyLabel), {
+    target: { value: 'test-key' },
+  })
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await user.type(
+    screen.getByRole('combobox', {
+      name: 'Select models or add custom ones',
+    }),
+    `${modelName}{enter}`
   )
-  expect(draftCalls).toHaveLength(1)
 }
 
-test('仅进入模型步骤后创建草稿，连接步骤选类型不落库', async () => {
+async function submitWizard(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+}
+
+test('连接步骤选择类型不建草稿，也不触发任何写请求', async () => {
   const user = userEvent.setup()
   await openOpenAiWizard(user, { enterModels: false })
-  // 草稿是渠道级定价的载体。停留在连接步骤时落库只会产生无 key / 无模型 /
-  // 无 base_url 的空草稿，取消向导后要等 24h 过期清理才消失。
-  expect(
-    mocks.postSpy.mock.calls.filter(
-      (call: unknown[]) => call[0] === '/api/channel/draft'
-    )
-  ).toHaveLength(0)
 
-  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
-  await waitFor(() => {
-    expectOneDraftCall()
-  })
+  expectNoDraft()
+  expect(mocks.postSpy).not.toHaveBeenCalled()
+  expect(mocks.putSpy).not.toHaveBeenCalled()
+  expect(mocks.deleteSpy).not.toHaveBeenCalled()
 })
 
-test('自动创建的草稿请求携带非空幂等键（跨刷新重试可复用草稿）', async () => {
+test('逐步骤走完创建向导全程零落库', async () => {
   const user = userEvent.setup()
-  await openOpenAiWizard(user)
+  await openOpenAiWizard(user, { enterModels: false })
 
-  await waitFor(() => {
-    expectOneDraftCall()
-  })
-  const draftCall = mocks.postSpy.mock.calls.find(
-    (call: unknown[]) => call[0] === '/api/channel/draft'
+  for (const tab of [
+    'Fetch models',
+    'Fetch prices',
+    'Configure prices',
+    'Automatic updates',
+    'Other settings',
+  ]) {
+    await user.click(screen.getByRole('tab', { name: new RegExp(tab) }))
+  }
+
+  expectNoDraft()
+  expect(postCalls('/api/channel/99/upstream/prices/sync')).toHaveLength(0)
+  expect(mocks.putSpy).not.toHaveBeenCalled()
+  expect(mocks.deleteSpy).not.toHaveBeenCalled()
+})
+
+test('获取价格步骤用只读预览展示官方价、渠道价和渠道折扣', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user, { enterModels: false })
+  await fillConnectionAndModels(user, 'API Key *', 'gpt-test')
+  await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
+
+  await waitFor(() =>
+    expect(postCalls('/api/channel/price-preview')).toHaveLength(1)
   )
-  expect(draftCall).toBeDefined()
-  const body = draftCall?.[1] as Record<string, unknown>
+  expect(screen.getByText('Official price')).toBeVisible()
+  expect(screen.getByText('Channel price')).toBeVisible()
+  expect(screen.getByText('Channel discount')).toBeVisible()
+  expect(screen.getAllByText('gpt-test').length).toBeGreaterThan(0)
+  expectNoDraft()
+})
+
+test('价格预览请求携带类型、密钥和模型，但不写任何渠道', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user, { enterModels: false })
+  fireEvent.change(screen.getByLabelText('API Key *'), {
+    target: { value: 'test-key' },
+  })
+  fireEvent.change(screen.getByLabelText('Base URL'), {
+    target: { value: 'https://preview.example' },
+  })
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await user.type(
+    screen.getByRole('combobox', {
+      name: 'Select models or add custom ones',
+    }),
+    'gpt-test{enter}'
+  )
+  await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
+
+  await waitFor(() =>
+    expect(postCalls('/api/channel/price-preview')).toHaveLength(1)
+  )
+  const body = postCalls('/api/channel/price-preview')[0][1] as Record<
+    string,
+    unknown
+  >
+  expect(body).toMatchObject({
+    key: 'test-key',
+    base_url: 'https://preview.example',
+    models: ['gpt-test'],
+  })
+  expect(body.type).toBe(1)
+  expectNoDraft()
+})
+
+test('点击 Create Channel 后才建草稿并原地发布', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user, { enterModels: false })
+  await fillConnectionAndModels(user, 'API Key *', 'gpt-test')
+  await submitWizard(user)
+
+  await waitFor(() => expect(postCalls('/api/channel/draft')).toHaveLength(1))
+  const body = postCalls('/api/channel/draft')[0][1] as Record<string, unknown>
   expect(typeof body.idempotency_key).toBe('string')
   expect((body.idempotency_key as string).length).toBeGreaterThan(0)
+  await waitFor(() =>
+    expect(postCalls('/api/channel/draft/99/publish')).toHaveLength(1)
+  )
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('Channel created successfully')
+  )
 })
 
-test('草稿就绪后自动更新步骤的定时控件可编辑', async () => {
+test('配置价格步骤的 Apply 先暂存，提交后才重算价格', async () => {
   const user = userEvent.setup()
-  await openOpenAiWizard(user)
+  await openOpenAiWizard(user, { enterModels: false })
+  await fillConnectionAndModels(user, 'API Key *', 'gpt-test')
+  await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
+  await screen.findByText('Batch pricing')
+  await user.click(screen.getByRole('button', { name: 'Apply' }))
 
-  await waitFor(() => {
-    expectOneDraftCall()
-  })
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith(
+      'Pricing rule staged; it is applied when you save the channel'
+    )
+  )
+  expect(postCalls('/api/channel/99/model_pricing/batch')).toHaveLength(0)
+  await submitWizard(user)
+  await waitFor(() =>
+    expect(postCalls('/api/channel/99/model_pricing/batch')).toHaveLength(1)
+  )
+})
 
+test('自动更新步骤在向导内只暂存计划且 Update now 禁用', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user, { enterModels: false })
   await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
-  const saveSchedule = await screen.findByRole('button', {
-    name: 'Save schedule',
-  })
-  expect(saveSchedule).toBeVisible()
-  expect((saveSchedule as HTMLButtonElement).disabled).toBe(false)
+
   expect(
-    (
-      screen.getByRole('button', {
-        name: 'Update now',
-      }) as HTMLButtonElement
-    ).disabled
-  ).toBe(false)
+    await screen.findByRole('button', { name: 'Stage cadence' })
+  ).toBeVisible()
+  expect(
+    (screen.getByRole('button', { name: 'Update now' }) as HTMLButtonElement)
+      .disabled
+  ).toBe(true)
+  expect(mocks.putSpy).not.toHaveBeenCalled()
 })
 
-test('草稿就绪后配置价格步骤的批量定价控件可编辑', async () => {
+test('创建提交时先同步价格和暂存规则，再发布草稿', async () => {
   const user = userEvent.setup()
-  await openOpenAiWizard(user)
-
-  await waitFor(() => {
-    expectOneDraftCall()
+  const order: string[] = []
+  mocks.postSpy.mockImplementation(async (url: string) => {
+    if (url === '/api/channel/draft') {
+      order.push('draft')
+      return { data: { success: true, data: { id: 99 } } }
+    }
+    if (url === '/api/channel/price-preview') {
+      return { data: { success: true, data: { items: previewRows } } }
+    }
+    if (url === '/api/channel/99/upstream/prices/sync') order.push('sync')
+    if (url === '/api/channel/draft/99/publish') order.push('publish')
+    return { data: { success: true, data: { created: 1 } } }
+  })
+  mocks.putSpy.mockImplementation(async (url: string) => {
+    order.push(url)
+    return { data: { success: true } }
   })
 
+  await openOpenAiWizard(user, { enterModels: false })
+  await fillConnectionAndModels(user, 'API Key *', 'gpt-test')
   await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
   await screen.findByText('Batch pricing')
-  // 草稿就绪后手动创建草稿按钮消失，批量定价 Apply/Preview 可用。
-  expect(
-    screen.queryByRole('button', { name: 'Create draft channel' })
-  ).toBeNull()
-  expect(
-    (screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement)
-      .disabled
-  ).toBe(false)
-  expect(
-    (screen.getByRole('button', { name: 'Preview' }) as HTMLButtonElement)
-      .disabled
-  ).toBe(false)
+  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
+  await screen.findByRole('button', { name: 'Stage cadence' })
+  await submitWizard(user)
+
+  await waitFor(() => expect(order).toContain('publish'))
+  expect(order).toEqual([
+    'draft',
+    'sync',
+    '/api/channel/99/model_pricing/batch_config',
+    '/api/channel/99/model_pricing/schedule',
+    '/api/channel/',
+    'publish',
+  ])
 })
 
-test('Uter.api 选类型后自动建草稿，配置价格步骤显示完整批量定价控件', async () => {
+test('提交后同步失败保留草稿，不发布也不删除', async () => {
   const user = userEvent.setup()
-  await openUterApiWizard(user)
-
-  await waitFor(() => {
-    expectOneDraftCall()
-  })
-
-  await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
-  await screen.findByText('Batch pricing')
-  expect(
-    (screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement)
-      .disabled
-  ).toBe(false)
-})
-
-test('Uter.api 草稿选定分组和模型后落库预览价格，使批量定价有可更新行', async () => {
-  mocks = setupWizardApiMocks({
-    extraGet: (url) => {
-      if (
-        typeof url === 'string' &&
-        url.startsWith('/api/channel/fetch_models/')
-      ) {
-        return ['seed-model-a', 'seed-model-b']
-      }
-      if (typeof url === 'string' && url.includes('/model_pricing/schedule')) {
-        return { enabled: false }
-      }
-      return undefined
-    },
-  })
   mocks.postSpy.mockImplementation(async (url: string) => {
     if (url === '/api/channel/draft') {
       return { data: { success: true, data: { id: 99 } } }
     }
-    if (url.includes('/uterapi/price-preview/seed')) {
-      return {
-        data: {
-          success: true,
-          data: { channel_id: 99, seeded: 2 },
-        },
-      }
+    if (url === '/api/channel/price-preview') {
+      return { data: { success: true, data: { items: previewRows } } }
+    }
+    if (url === '/api/channel/99/upstream/prices/sync') {
+      throw new Error('sync unavailable')
     }
     return { data: { success: true, data: { created: 1 } } }
   })
 
+  await openOpenAiWizard(user, { enterModels: false })
+  await fillConnectionAndModels(user, 'API Key *', 'gpt-test')
+  await submitWizard(user)
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith('sync unavailable')
+  )
+  expect(postCalls('/api/channel/draft')).toHaveLength(1)
+  expect(postCalls('/api/channel/draft/99/publish')).toHaveLength(0)
+  expect(mocks.deleteSpy).not.toHaveBeenCalled()
+})
+
+test('未提交就取消向导不产生任何草稿回收删除', async () => {
   const user = userEvent.setup()
-  render(<WizardHarness client={mocks.client} />)
-  await user.click(
-    await screen.findByRole('option', { name: /Uter\.api.*#64/i })
-  )
+  await openOpenAiWizard(user)
+  await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
+  await user.keyboard('{Escape}')
 
-  await user.click(screen.getByRole('combobox', { name: 'Group' }))
-  await user.click(
-    await screen.findByRole('option', { name: 'Claude Standard' })
-  )
+  expectNoDraft()
+  expect(mocks.deleteSpy).not.toHaveBeenCalled()
+})
 
+test('取消后重开向导不复用草稿，因为从未创建过草稿', async () => {
+  const user = userEvent.setup()
+  await openOpenAiWizard(user)
+  await user.keyboard('{Escape}')
+
+  await user.click(screen.getByRole('button', { name: 'Open channel' }))
+  await user.click(await screen.findByRole('option', { name: 'OpenAI Type #1' }))
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
-  await waitFor(() => {
-    expectOneDraftCall()
-  })
-  const modelsInput = screen.getByRole('combobox', {
-    name: 'Select models or add custom ones',
-  })
-  await user.type(modelsInput, 'seed-model-a{enter}')
-  await user.type(modelsInput, 'seed-model-b{enter}')
 
-  await waitFor(() => {
-    const seedCalls = mocks.postSpy.mock.calls.filter(
-      (call: unknown[]) =>
-        typeof call[0] === 'string' &&
-        call[0] === '/api/channel/99/uterapi/price-preview/seed'
-    )
-    expect(seedCalls.length).toBe(1)
-    expect(seedCalls[0][1]).toMatchObject({ group: 'Claude-max' })
-  })
+  expectNoDraft()
+  expect(mocks.deleteSpy).not.toHaveBeenCalled()
 })
 
-test('Uter.api 自动更新步骤显示完整定时控件且可编辑', async () => {
+test('Uter.api 走专用批量端点，创建全程不建草稿也不删渠道', async () => {
   const user = userEvent.setup()
-  await openUterApiWizard(user)
-
-  await waitFor(() => {
-    expectOneDraftCall()
-  })
-
-  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
-  const saveSchedule = await screen.findByRole('button', {
-    name: 'Save schedule',
-  })
-  expect((saveSchedule as HTMLButtonElement).disabled).toBe(false)
-})
-
-// Uter.api 的正式渠道由专用批量接口新插行，草稿不会被原地升级；若不回收，
-// 每次成功创建都在渠道列表里留下一个残留行，直到 24h 过期清理才消失。
-test('Uter.api 创建成功后回收向导草稿，渠道列表只剩正式渠道', async () => {
-  const user = userEvent.setup()
-  // 共享调用序列：草稿必须等新渠道的定价规则落库后才被删除。
   const order: string[] = []
   mocks.postSpy.mockImplementation(async (url: string) => {
     if (url === '/api/channel/draft') {
       return { data: { success: true, data: { id: 99 } } }
+    }
+    if (url === '/api/channel/price-preview') {
+      return { data: { success: true, data: { items: previewRows } } }
     }
     if (url === '/api/channel/uterapi') {
       return {
@@ -317,149 +431,72 @@ test('Uter.api 创建成功后回收向导草稿，渠道列表只剩正式渠�
     if (url === '/api/channel/9100/model_pricing/batch') order.push('pricing')
     return { data: { success: true, data: { created: 1 } } }
   })
-  mocks.deleteSpy.mockImplementation(async () => {
-    order.push('draft-delete')
-    return { data: { success: true } } as never
-  })
-
   await openUterApiWizard(user, { enterModels: false })
   await user.click(screen.getByRole('combobox', { name: 'Group' }))
   await user.click(
     await screen.findByRole('option', { name: 'Claude Standard' })
   )
   fireEvent.change(screen.getByLabelText('API keys'), {
-    target: { value: 'sk-ok' },
+    target: { value: 'test-key' },
   })
-  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
-  await waitFor(() => expectOneDraftCall())
-
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
-  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+  await submitWizard(user)
 
   await waitFor(() =>
     expect(toast.success).toHaveBeenCalledWith('Uter.api channel created')
   )
-  // 草稿是批量定价规则的载体，必须先把它复制到新渠道再删除。
-  await waitFor(() => expect(order).toEqual(['pricing', 'draft-delete']))
-  expect(mocks.deleteSpy).toHaveBeenCalledWith(
-    '/api/channel/99',
-    expect.anything()
-  )
-})
-
-// 常规创建走 publish：草稿行原地升级为正式渠道，id 就是新渠道，删除会毁掉刚
-// 建好的渠道。回收逻辑必须只针对没有被升级的草稿。
-test('publish 原地升级草稿后不得删除该渠道', async () => {
-  const user = userEvent.setup()
-  await openOpenAiWizard(user, { enterModels: false })
-  fireEvent.change(screen.getByLabelText('API Key *'), {
-    target: { value: 'sk-ok' },
-  })
-  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
-  await waitFor(() => expectOneDraftCall())
-  const modelsInput = screen.getByRole('combobox', {
-    name: 'Select models or add custom ones',
-  })
-  await user.type(modelsInput, 'gpt-test{enter}')
-
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
-  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
-
-  await waitFor(() =>
-    expect(mocks.postSpy).toHaveBeenCalledWith(
-      '/api/channel/draft/99/publish',
-      expect.anything(),
-      expect.anything()
-    )
-  )
-  await waitFor(() =>
-    expect(toast.success).toHaveBeenCalledWith('Channel created successfully')
-  )
+  expect(order).toEqual(['pricing'])
+  expectNoDraft()
   expect(mocks.deleteSpy).not.toHaveBeenCalled()
 })
 
-// 草稿是定价载体的内部行，不该在渠道列表里留下幽灵渠道。用户进入模型
-// 步骤触发自动建草稿后直接取消向导，必须回收该草稿；否则每次放弃创建
-// 都会残留一条禁用渠道，只能等 24h 过期清理或手动批量删除。
-test('取消向导时回收自动创建的草稿，渠道列表不留幽灵渠道', async () => {
-  const user = userEvent.setup()
-  await openOpenAiWizard(user)
-  await waitFor(() => expectOneDraftCall())
-
-  // 未提交，按 Escape 关闭创建向导
-  await user.keyboard('{Escape}')
-
-  await waitFor(() => {
-    expect(mocks.deleteSpy).toHaveBeenCalledWith(
-      '/api/channel/99',
-      expect.anything()
-    )
+test('Uter.api 在获取价格步骤用只读端点，不产生 seed 落库', async () => {
+  mocks = setupWizardApiMocks({
+    extraGet: (url) => {
+      if (
+        typeof url === 'string' &&
+        url.startsWith('/api/channel/fetch_models/')
+      ) {
+        return ['seed-model-a']
+      }
+      if (typeof url === 'string' && url.includes('/model_pricing/schedule')) {
+        return { enabled: false }
+      }
+      return undefined
+    },
   })
-})
-
-// 停留在连接步骤时尚未建草稿，关闭不应产生任何删除请求（避免误删
-// 其他渠道或重复清理）。
-test('未创建草稿时关闭向导不触发删除', async () => {
-  const user = userEvent.setup()
-  await openOpenAiWizard(user, { enterModels: false })
-  expect(
-    mocks.postSpy.mock.calls.filter(
-      (call: unknown[]) => call[0] === '/api/channel/draft'
-    )
-  ).toHaveLength(0)
-
-  await user.keyboard('{Escape}')
-
-  expect(mocks.deleteSpy).not.toHaveBeenCalled()
-})
-
-// 取消按钮走 SheetClose，与 Escape 共用关闭路径；也必须回收草稿。
-test('点击 Cancel 关闭向导同样回收自动创建的草稿', async () => {
-  const user = userEvent.setup()
-  await openOpenAiWizard(user)
-  await waitFor(() => expectOneDraftCall())
-
-  await user.click(screen.getByRole('button', { name: 'Cancel' }))
-
-  await waitFor(() => {
-    expect(mocks.deleteSpy).toHaveBeenCalledWith(
-      '/api/channel/99',
-      expect.anything()
-    )
-  })
-})
-
-// 取消后重开向导必须轮换幂等键，避免后端复用已经被删除的草稿 id；
-// 同时旧草稿只能回收一次，不能因为重复关闭产生对同一 id 的多次删除。
-test('取消后重开向导生成新的草稿，不复用已回收的 id', async () => {
-  const user = userEvent.setup()
-  await openOpenAiWizard(user)
-  await waitFor(() => expectOneDraftCall())
-  await user.keyboard('{Escape}')
-  await waitFor(() => {
-    expect(mocks.deleteSpy).toHaveBeenCalledWith(
-      '/api/channel/99',
-      expect.anything()
-    )
+  mocks.postSpy.mockImplementation(async (url: string) => {
+    if (url === '/api/channel/draft') {
+      return { data: { success: true, data: { id: 99 } } }
+    }
+    if (url === '/api/channel/price-preview') {
+      return { data: { success: true, data: { items: previewRows } } }
+    }
+    return { data: { success: true, data: { created: 1 } } }
   })
 
-  // 重新打开并进入模型步骤
-  await user.click(screen.getByRole('button', { name: 'Open channel' }))
-  await user.click(await screen.findByRole('option', { name: 'OpenAI Type #1' }))
-  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
-
-  await waitFor(() => {
-    const draftCalls = mocks.postSpy.mock.calls.filter(
-      (call: unknown[]) => call[0] === '/api/channel/draft'
-    )
-    expect(draftCalls).toHaveLength(2)
-  })
-  const draftCalls = mocks.postSpy.mock.calls.filter(
-    (call: unknown[]) => call[0] === '/api/channel/draft'
+  const user = userEvent.setup()
+  await selectProvider(user, /Uter\.api.*#64/i)
+  await user.click(screen.getByRole('combobox', { name: 'Group' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Claude Standard' })
   )
-  const firstKey = (draftCalls[0][1] as Record<string, unknown>).idempotency_key
-  const secondKey = (draftCalls[1][1] as Record<string, unknown>).idempotency_key
-  expect(firstKey).toBeTruthy()
-  expect(secondKey).toBeTruthy()
-  expect(secondKey).not.toBe(firstKey)
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await user.type(
+    screen.getByRole('combobox', {
+      name: 'Select models or add custom ones',
+    }),
+    'seed-model-a{enter}'
+  )
+  await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
+
+  await waitFor(() =>
+    expect(postCalls('/api/channel/price-preview')).toHaveLength(1)
+  )
+  const body = postCalls('/api/channel/price-preview')[0][1] as Record<
+    string,
+    unknown
+  >
+  expect(body).toMatchObject({ group: 'Claude-max' })
+  expect(postCalls('/api/channel/99/uterapi/price-preview/seed')).toHaveLength(0)
+  expectNoDraft()
 })
