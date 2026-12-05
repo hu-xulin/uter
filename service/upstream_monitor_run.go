@@ -28,7 +28,7 @@ func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthor
 	}
 	if task.ProbePerRequestBudgetUSD <= 0 {
 		return &ProbeCostAuthorization{
-			AllowUnknownPrice:   true,
+			AllowUnknownPrice:   task.AllowUnknownPricePaidProbe,
 			PerRequestBudgetUSD: probeCostCapVideoUSD,
 			ModelBudgetUSD:      probeCostCapVideoUSD,
 			ChannelBudgetUSD:    probeCostCapVideoUSD,

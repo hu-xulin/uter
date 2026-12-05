@@ -30,7 +30,32 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/uter-ai/uter/model"
 )
+
+func TestLegacyMonitorTaskDoesNotImplicitlyAuthorizeUnknownPrice(t *testing.T) {
+	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{})
+
+	task := &model.UpstreamMonitorTask{}
+	auth := probeAuthorizationForTask(task)
+	require.NotNil(t, auth)
+	assert.False(t, auth.AllowUnknownPrice,
+		"legacy zero-budget tasks must not gain unknown-price permission implicitly")
+	require.Positive(t, auth.PerRequestBudgetUSD,
+		"the legacy compatibility envelope remains bounded for known-price probes")
+
+	budget, allowed := probePromptBudget(UpstreamProbeConfig{
+		Model: "never-seen-text", Depth: UpstreamDepthStandard, CostAuthorization: auth,
+	}, "hi", 64)
+	assert.False(t, allowed, "unknown-price paid probes require explicit task authorization")
+	assert.Zero(t, budget)
+
+	task.AllowUnknownPricePaidProbe = true
+	authorized := probeAuthorizationForTask(task)
+	require.True(t, authorized.AllowUnknownPrice,
+		"the explicit task setting must remain the only way to grant unknown-price probes")
+}
 
 func TestClassifyProbeModality(t *testing.T) {
 	cases := []struct {
