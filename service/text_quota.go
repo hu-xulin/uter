@@ -488,16 +488,33 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		"completion_tokens":     summary.CompletionTokens,
 		"total_tokens":          summary.TotalTokens,
 		"cache_read_tokens":     summary.CacheTokens,
+		"cached_tokens":         summary.CacheTokens,
 		"cache_creation_tokens": summary.CacheCreationTokens,
 	}
+	if summary.CacheCreationTokens5m > 0 {
+		usageBreakdown["cache_creation_5m_tokens"] = summary.CacheCreationTokens5m
+	}
+	if summary.CacheCreationTokens1h > 0 {
+		usageBreakdown["cache_creation_1h_tokens"] = summary.CacheCreationTokens1h
+	}
+	if summary.CacheCreationTokens12h > 0 {
+		usageBreakdown["cache_creation_12h_tokens"] = summary.CacheCreationTokens12h
+	}
 	if summary.ImageTokens != 0 {
-		usageBreakdown["image_tokens"] = summary.ImageTokens
+		usageBreakdown["image_output_tokens"] = summary.ImageTokens
 	}
 	if summary.AudioTokens != 0 {
-		usageBreakdown["audio_tokens"] = summary.AudioTokens
+		usageBreakdown["audio_input_tokens"] = summary.AudioTokens
+	}
+	semantic := summary.UsageSemantic
+	if semantic == "" && summary.IsClaudeUsageSemantic {
+		semantic = "anthropic"
+	}
+	if semantic != "" {
+		usageBreakdown["usage_semantic"] = semantic
 	}
 	relayInfo.BillingUsageBreakdown = usageBreakdown
-	relayInfo.BillingUsageSemantic = summary.UsageSemantic
+	relayInfo.BillingUsageSemantic = semantic
 
 	var other *model.LogOther
 	if summary.IsClaudeUsageSemantic {
