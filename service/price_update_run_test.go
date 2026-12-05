@@ -180,6 +180,28 @@ func TestGuardActiveRunBeforePublishNoRunIsLegacyPath(t *testing.T) {
 	})
 }
 
+func TestStartPriceUpdateRunCreatesUniqueIDsAndPersistsSnapshotIdentity(t *testing.T) {
+	withPriceUpdateRunDB(t, func() {
+		channel := priceRunChannel(901, []string{"model-a"}, []string{"key-1"})
+
+		first, err := StartPriceUpdateRun(channel, "same-task", "interval")
+		require.NoError(t, err)
+		second, err := StartPriceUpdateRun(channel, "same-task", "interval")
+		require.NoError(t, err)
+		require.NotEqual(t, first.RunID, second.RunID,
+			"two starts in the same second must not collide on the unique run_id index")
+
+		for _, run := range []*model.PriceUpdateRun{first, second} {
+			persisted, err := model.GetPriceUpdateRun(model.DB, run.RunID)
+			require.NoError(t, err)
+			snapshot, err := persisted.DecodeSnapshot()
+			require.NoError(t, err)
+			require.Equal(t, run.RunID, snapshot.RunID,
+				"the frozen snapshot must carry the exact persisted run identity")
+		}
+	})
+}
+
 func TestAdvancePriceUpdateRunSequence(t *testing.T) {
 	withPriceUpdateRunDB(t, func() {
 		channel := priceRunChannel(14, []string{"model-a"}, []string{"key-1"})
