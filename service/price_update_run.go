@@ -74,14 +74,18 @@ func CollectPriceUpdateSnapshot(channel *model.Channel) (model.PriceUpdateSnapsh
 		snapshot.PricingRuleVersion = ruleVersion
 	}
 
-	fxCurrency := channelPriceSnapshotCurrency(channel)
-	fx, err := ResolveExchangeRateAt(fxCurrency, time.Now().Unix())
-	if err != nil {
-		// 汇率缺失不能静默用 identity=1 代替：留空并在发布门禁 fail-closed。
-		snapshot.ExchangeRateVersion = ""
-	} else {
-		snapshot.ExchangeRateVersion = fx.Version
-	}
+	// A channel can contain multiple models/dimensions whose source quotes use
+	// different currencies. Resolving one channel-level currency (historically
+	// hard-coded to USD) silently reduced every FX snapshot to identity:USD.
+	// Freeze the shared cache epoch plus the local FX dimension generation:
+	// exchange-rate writes bump both, and remote instances observe the shared
+	// epoch before a stale run is allowed to publish.
+	cacheSnapshot := model.CurrentCacheInvalidationSnapshot()
+	fxDimensionVersion := cacheSnapshot.Versions[model.CacheDimFX]
+	snapshot.ExchangeRateVersion = fmt.Sprintf(
+		"fx-dimension:%d|shared-pricing-epoch:%d",
+		fxDimensionVersion, model.PricingCacheEpoch(),
+	)
 
 	snapshot.OfficialPricePolicyVersion = officialPolicyVersion()
 	snapshot.ChannelPricePolicyVersion = channelPricePolicyVersion(channel)
@@ -102,13 +106,6 @@ func ResolveChannelPricingSnapshot(channelID int) (ChannelPricingSchedule, bool)
 func stableDigest(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
-}
-
-func channelPriceSnapshotCurrency(channel *model.Channel) string {
-	if channel == nil {
-		return "USD"
-	}
-	return "USD"
 }
 
 func officialPolicyVersion() string {
