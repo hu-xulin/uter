@@ -48,6 +48,7 @@ func TestAcquireUpstreamSyncLockRejectsSecondInstanceAndReleases(t *testing.T) {
 }
 
 func TestUpstreamSyncLockFailsClosedWhenAllBackendsMissing(t *testing.T) {
+	model.WaitCacheSyncForTest()
 	previousEnabled, previousRDB := common.RedisEnabled, common.RDB
 	common.RedisEnabled = false
 	common.RDB = nil
@@ -56,6 +57,7 @@ func TestUpstreamSyncLockFailsClosedWhenAllBackendsMissing(t *testing.T) {
 	require.NoError(t, err)
 	model.DB = db
 	t.Cleanup(func() {
+		model.WaitCacheSyncForTest()
 		common.RedisEnabled = previousEnabled
 		common.RDB = previousRDB
 		model.DB = previousDB
