@@ -64,6 +64,12 @@ func modelAuthorizationForProbe(base *ProbeCostAuthorization, model string, mode
 	if modelCount < 1 {
 		modelCount = 1
 	}
+	// Materialize the persisted per-model setting into the effective ceiling
+	// consumed by authorizationBudgetsRemaining. Keep an explicit effective
+	// value authoritative when callers provide one.
+	if auth.ModelBudgetUSD <= 0 && auth.PerModelBudgetUSD > 0 {
+		auth.ModelBudgetUSD = auth.PerModelBudgetUSD
+	}
 	// Each model owns a private accumulator, but channel/task/daily ceilings
 	// are shared totals. Allocate those totals across the models selected for
 	// this run; copying the full shared limits into every concurrent model
