@@ -84,7 +84,7 @@ export const RULES = [
 // Only inspect literal assignment values. The old optional-quote capture also
 // matched expressions such as strings.TrimSpace(apiKey), creating a high-
 // entropy false positive from source code rather than a credential value.
-const ASSIGNMENT = /(?:api[_-]?key|secret|token|password|passwd|authorization|private[_-]?key|client[_-]?secret|webhook[_-]?secret)\s*[:=]\s*(?:"([^"\r\n]{24,})"|'([^'\r\n]{24,})'|`([^`\r\n]{24,})`|([A-Za-z0-9_+/=-]{24,}))/i;
+const ASSIGNMENT = /(?:api[_-]?key|api[_-]?token|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer[_-]?token|session[_-]?token|id[_-]?token|oauth[_-]?token|csrf[_-]?token|secret|password|passwd|authorization|private[_-]?key|client[_-]?secret|webhook[_-]?secret)\s*[:=]\s*(?:"([^"\r\n]{24,})"|'([^'\r\n]{24,})'|`([^`\r\n]{24,})`|((?=[A-Za-z0-9_+/=-]{24,})(?=[A-Za-z0-9_+/=-]*[0-9_+/=-])[A-Za-z0-9_+/=-]{24,}))/i;
 
 export function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
