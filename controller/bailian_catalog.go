@@ -969,6 +969,9 @@ func syncBailianPricingAfterUpdate(channelID int) {
 	if err != nil || channel == nil || channel.Type != constant.ChannelTypeAli {
 		return
 	}
+	// Price-only re-verification must restore the channel's pre-refresh status,
+	// not assume every existing Bailian channel should be enabled.
+	targetStatus := channel.Status
 	mark := func(state, message string) {
 		_ = service.UpdateBailianSyncStatus(channelID, func(status *service.BailianSyncStatus) {
 			if status.Steps == nil {
