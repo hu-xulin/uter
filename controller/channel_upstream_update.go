@@ -983,17 +983,13 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 		return false, 0, fetchErr
 	}
 
-	// The operator's manual model selection is the routing boundary. Scheduled
-	// updates may refresh prices for exactly those models, but must never add
-	// upstream discoveries to the channel (that silently expanded a 31-model
-	// selection to the whole 278-model catalogue) nor remove a chosen model.
-	// New names are staged for explicit approval via applyChannelUpstreamModelUpdates.
-	// The one exception requires TWO independent explicit per-channel opt-ins:
-	//  1. "mirror upstream model list" in the Automatic updates panel
-	//     (ChannelAutoModelListSyncEnabled), and
-	//  2. "Auto Sync Upstream Models" in the upstream detection panel
-	//     (UpstreamModelUpdateAutoSyncEnabled).
-	// Both must be on; either one off keeps the staged-review boundary.
+	// MANUAL keeps the operator's selected set as the upper bound: newly
+	// discovered upstream models remain staged for review and are never added
+	// automatically. A selected model that is absent from a successfully fetched
+	// authoritative catalogue is different: when scheduled auto-sync is enabled,
+	// remove that stale selection so it cannot remain routable as a dead model.
+	// FOLLOW_ALL additionally permits additions, but only with the explicit
+	// "mirror upstream model list" opt-in in the Automatic updates panel.
 	settings.UpstreamModelUpdateLastDetectedModels = pendingAddModels
 	settings.UpstreamModelUpdateLastRemovedModels = pendingRemoveModels
 
@@ -1001,11 +997,19 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 		return false, autoAdded, err
 	}
 
+	schedule, scheduleExplicit := service.GetChannelPricingSchedule(channel.Id)
+	autoRemoveMissing := scheduleExplicit && schedule.Enabled
+	autoMirrorUpstream := service.ChannelAutoModelListSyncEnabled(channel.Id)
+	shouldApplyRemovals := autoRemoveMissing && len(pendingRemoveModels) > 0
+	shouldApplyAdditions := autoMirrorUpstream && len(pendingAddModels) > 0
 	if allowAutoApply && settings.UpstreamModelUpdateAutoSyncEnabled &&
-		service.ChannelAutoModelListSyncEnabled(channel.Id) &&
-		(len(pendingAddModels) > 0 || len(pendingRemoveModels) > 0) {
+		(shouldApplyRemovals || shouldApplyAdditions) {
+		additions := pendingAddModels
+		if !autoMirrorUpstream {
+			additions = nil
+		}
 		added, _, _, _, changed, applyErr := applyChannelUpstreamModelUpdates(
-			channel, pendingAddModels, nil, pendingRemoveModels,
+			channel, additions, nil, pendingRemoveModels,
 		)
 		if applyErr != nil {
 			return false, autoAdded, applyErr
