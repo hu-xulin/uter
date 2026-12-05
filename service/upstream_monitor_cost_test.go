@@ -167,6 +167,35 @@ func TestProbePromptBudgetScalesWithOfficialUnitPrice(t *testing.T) {
 	assert.False(t, ok, "连输入成本都超限时必须拒绝发起请求")
 }
 
+func TestProbePromptBudgetHonorsSharedRunBudgetsAcrossModels(t *testing.T) {
+	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
+		"priced-model": {"model_ratio": 0.5, "completion_ratio": 2},
+	})
+	base := &ProbeCostAuthorization{
+		PerRequestBudgetUSD: 0.001,
+		ModelBudgetUSD:      0.001,
+		ChannelBudgetUSD:    0.0004,
+		TaskBudgetUSD:       0.0004,
+		DailyBudgetUSD:      0.0004,
+	}
+	first := modelAuthorizationForProbe(base, "priced-model", 2)
+	second := modelAuthorizationForProbe(base, "other-model", 2)
+	require.Equal(t, 0.0002, first.ChannelBudgetUSD)
+	require.Equal(t, 0.0002, second.ChannelBudgetUSD)
+	require.Equal(t, 0.0002, probeModelRunBudgetCeiling(first))
+
+	budget, ok := probePromptBudget(UpstreamProbeConfig{
+		Model: "priced-model", Depth: UpstreamDepthStandard,
+		CostAuthorization: first,
+	}, "hi", 128)
+	require.True(t, ok)
+	require.Greater(t, budget, 0)
+	perCallCostCeiling := probeModelRunBudgetCeiling(first) / float64(probeExpectedCalls(UpstreamDepthStandard))
+	require.LessOrEqual(t, perCallCostCeiling*float64(probeExpectedCalls(UpstreamDepthStandard)),
+		first.ChannelBudgetUSD+1e-12,
+		"the maximum planned spend for one model must stay inside its allocated channel share")
+}
+
 func TestProbePromptBudgetHonorsModalityCapsAndPerCallPrice(t *testing.T) {
 	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
 		"qwen-image-2.0": {"model_ratio": 0.5, "completion_ratio": 2},
