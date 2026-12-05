@@ -60,8 +60,11 @@ type PricingVersionCheck struct {
 type PricingVersionCandidate struct {
 	ChannelID int    `json:"channel_id"`
 	Version   string `json:"version"`
-	// TaskID 关联触发本次发布的同步任务，写入 PricingRelease 作为审计线索。
+	// TaskID identifies the scheduler/task family recorded on the release.
 	TaskID string `json:"task_id,omitempty"`
+	// SourceRunID is the unique PriceUpdateRun.RunID for this exact execution.
+	// It is deliberately separate from TaskID: task family names are not run IDs.
+	SourceRunID string `json:"source_run_id,omitempty"`
 	// BaseVersion is the active version the candidate was prepared against.
 	// When non-empty, activation is a compare-and-swap: it succeeds only if the
 	// durable active version is still BaseVersion at commit time. This prevents
