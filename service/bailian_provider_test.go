@@ -1599,11 +1599,9 @@ func TestBailianUnconfirmedCurrencyNeedsReview(t *testing.T) {
 	assert.Contains(t, noRate.ReviewReasons, "CNY quote has no valid USD exchange rate")
 }
 
-// Regression: a model can publish both a 5-minute and a 1-hour explicit
-// cache-creation price (qwen4-max: 12.5 and 20 CNY/M). The design says the
-// 5-minute price is the executable default and the 1-hour price stays visible
-// as a raw component; the two differing values must not mark the whole row
-// needs_review and kill its channel price.
+// Regression: a model can publish multiple explicit cache-creation TTLs.
+// The 5-minute price is the executable default, while 1h/12h remain separate
+// dimensions and raw components; different TTL prices must not conflict.
 func TestBailianCacheCreation5mPreferredOver1h(t *testing.T) {
 	previousRate := operation_setting.USDExchangeRate
 	operation_setting.USDExchangeRate = 1
@@ -1623,7 +1621,9 @@ func TestBailianCacheCreation5mPreferredOver1h(t *testing.T) {
 	require.Len(t, bailianTestTiers(view), 1)
 	tier := bailianTestTiers(view)[0]
 	require.NotNil(t, tier.CreateCachePerMillionUSD)
+	require.NotNil(t, tier.CreateCache1hPerMillionUSD)
 	assert.InDelta(t, 12.5, tier.CreateCachePerMillionUSD.Float64(), 1e-9, "5m is the executable default")
+	assert.InDelta(t, 20, tier.CreateCache1hPerMillionUSD.Float64(), 1e-9, "1h remains a separate dimension")
 	assert.Len(t, tier.RawComponents, 4, "both cache-creation prices stay auditable")
 
 	internal := bailianInternalPricing(view)
