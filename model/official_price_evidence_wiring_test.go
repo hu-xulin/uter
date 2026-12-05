@@ -299,6 +299,7 @@ func TestOfficialEvidenceStatusMatrix(t *testing.T) {
 		name           string
 		eligible       bool
 		fetchedAt      int64
+		effectiveFrom  int64
 		effectiveUntil int64
 		modelKey       string
 		source         string
@@ -333,6 +334,34 @@ func TestOfficialEvidenceStatusMatrix(t *testing.T) {
 			rawHash:        "abc123",
 			normalized:     "1.25",
 			want:           PriceVerificationVerified,
+		},
+		{
+			name:           "来源未来生效，当前不得发布",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveFrom:  now + 3600,
+			effectiveUntil: 0,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationStale,
+		},
+		{
+			name:           "来源生效时间为负数",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveFrom:  -1,
+			effectiveUntil: 0,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
 		},
 		{
 			name:           "来源失效时间已经过去",
@@ -522,6 +551,7 @@ func TestOfficialEvidenceStatusMatrix(t *testing.T) {
 			got := officialEvidenceStatus(
 				tc.eligible,
 				tc.fetchedAt,
+				tc.effectiveFrom,
 				tc.effectiveUntil,
 				tc.modelKey,
 				tc.source,
