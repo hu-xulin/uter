@@ -54,3 +54,16 @@ func TestChannelPricingSyncLockIsExclusiveAndReleasable(t *testing.T) {
 		releaseAgain()
 	}
 }
+
+func TestChannelPricingSyncLockFailsClosedWhenBackendMissing(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	release, acquired, err := acquireChannelPricingSyncLock(42)
+	require.ErrorIs(t, err, ErrChannelPricingLockUnavailable)
+	require.False(t, acquired)
+	require.Nil(t, release)
+}
