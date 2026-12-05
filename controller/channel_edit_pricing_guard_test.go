@@ -13,9 +13,9 @@ import (
 func TestParkChannelForPricingReverificationDisablesChannelAndAbilities(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
 	channel := &model.Channel{
-		Name: "edit-pricing-guard",
-		Type: constant.ChannelTypeUterRoute,
-		Key: "old-key",
+		Name:   "edit-pricing-guard",
+		Type:   constant.ChannelTypeUterRoute,
+		Key:    "old-key",
 		Models: "qwen-plus",
 		Status: common.ChannelStatusEnabled,
 	}
@@ -38,7 +38,7 @@ func TestParkChannelForPricingReverificationDisablesChannelAndAbilities(t *testi
 func TestUterRouteEditGuardParksChannelBeforePriceReadFailure(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
 	channel := &model.Channel{
-		Name: "uterroute-edit-guard",
+		Name:   "uterroute-edit-guard",
 		Type: constant.ChannelTypeUterRoute,
 		Key: "old-key",
 		Models: "qwen-plus",
