@@ -53,6 +53,9 @@ jobs:
       - name: Check formal assets are not ignored
         run: node scripts/git-security/check-formal-assets.mjs
 
+      - name: Test credential scanner rules
+        run: node --test scripts/git-security/rules.test.mjs
+
       # 存量已复核误报通过带 reviewer/expiry 的指纹基线排除；任何新增秘密仍会阻断。
       # 基线不含秘密原文，条目到期自动失效需重新复核。
       - name: Scan workspace files and archives
