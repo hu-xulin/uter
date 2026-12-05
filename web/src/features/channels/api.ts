@@ -62,9 +62,10 @@ function withNewestModelsFirst(
   return { ...response, data: sortModelsByVersionDesc(response.data) }
 }
 
-type ChannelUpdatePayload = Partial<Channel> & {
+export type ChannelUpdatePayload = Partial<Channel> & {
   mode?: AddChannelRequest['mode']
   multi_key_mode?: AddChannelRequest['multi_key_mode']
+  upstream_billing_group?: string
 }
 
 const channelActionConfig = (
@@ -355,7 +356,13 @@ export async function seedUterAPIPricePreview(
 export async function updateChannel(
   id: number,
   data: ChannelUpdatePayload
-): Promise<{ success: boolean; message?: string; data?: Channel }> {
+): Promise<{
+  success: boolean
+  message?: string
+  data?: Channel
+  pricing_verification_pending?: boolean
+  pricing_verification_status?: string
+}> {
   const res = await api.put(
     '/api/channel/',
     { id, ...data },
@@ -1865,6 +1872,7 @@ export type ChannelSyncDiagnostics = {
   checked_at: number
   models: ChannelSyncDiagnosticCheck
   official_pricing: ChannelSyncDiagnosticCheck
+  official_resolution?: ChannelSyncDiagnosticCheck
   channel_pricing: ChannelSyncDiagnosticCheck
   warnings?: string[]
   warning_codes?: string[]

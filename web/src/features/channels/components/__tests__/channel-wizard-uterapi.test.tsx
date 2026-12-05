@@ -711,18 +711,28 @@ test('Uter.api 编辑态展示并可修改分组，PUT 保存分组绑定，保�
   // The stored key is masked until reveal; assert the key textarea by name.
   expect(screen.getByRole('textbox', { name: 'API Key' })).toBeVisible()
 
-  // 改选另一个分组并提交，必须用专用端点保存分组绑定。
+  // 改选另一个分组并提交：分组身份必须随主渠道 PUT 一次提交，不能再在保存后
+  // 追加专用端点写入，否则重验可能读到旧分组。
   await user.click(groupCombo)
   await user.click(
     await screen.findByRole('option', { name: /Claude Standard/i })
   )
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
-  const groupPut = mocks.putSpy.mock.calls.find(
-    (call: unknown[]) => call[0] === '/api/channel/4242/upstream_billing_group'
+  const channelPut = mocks.putSpy.mock.calls.find(
+    (call: unknown[]) => call[0] === '/api/channel/'
   )
-  expect(groupPut).toBeDefined()
+  expect(channelPut).toBeDefined()
   // 保存的是纯分组 key（Claude-max），不是下拉 value 的 Uter.api- 前缀形式。
-  expect(groupPut?.[1]).toEqual({ group: 'Claude-max' })
+  expect(channelPut?.[1]).toMatchObject({
+    id: 4242,
+    upstream_billing_group: 'Claude-max',
+  })
+  expect(
+    mocks.putSpy.mock.calls.some(
+      (call: unknown[]) =>
+        call[0] === '/api/channel/4242/upstream_billing_group'
+    )
+  ).toBe(false)
   expect(mocks.postSpy).not.toHaveBeenCalled()
 
   // 保存后重新打开编辑抽屉：下拉框必须回显刚保存的分组 label，

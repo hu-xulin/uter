@@ -169,7 +169,6 @@ import {
   type ChannelBatchPricingConfig,
   saveChannelUpstreamConsoleCredentials,
   setChannelPricingSchedule,
-  setChannelUpstreamBillingGroup,
   syncChannelUpstreamPrices,
   updateChannel,
 } from '../../api'
@@ -3289,6 +3288,8 @@ export function ChannelMutateDrawer({
     isEditing,
     isMultiKeyChannel,
     draftChannelId,
+    upstreamBillingGroup: editingBillingGroup,
+    upstreamBillingGroupTouched: editingBillingGroupTouched.current,
     onSuccess: handleSuccess,
   })
 
@@ -3565,31 +3566,6 @@ export function ChannelMutateDrawer({
           )
         }
         await channelMutation.mutateAsync(data)
-        // Editing a Uter.api channel: persist a changed upstream billing group
-        // through its dedicated endpoint. The group lives in the backend's
-        // GenericUpstreamBillingGroups option, not on the channel row, so the
-        // normal channel PUT cannot carry it. Only write on an explicit change.
-        if (
-          isEditing &&
-          isUterApiTarget &&
-          channelId != null &&
-          editingBillingGroupTouched.current
-        ) {
-          const result = await setChannelUpstreamBillingGroup(
-            channelId,
-            editingBillingGroup
-          )
-          if (result.success === false) {
-            toast.error(
-              result.message || t('Failed to save the upstream billing group')
-            )
-          } else {
-            await queryClient.invalidateQueries({
-              queryKey: ['channel-upstream-billing-group', channelId],
-            })
-            editingBillingGroupTouched.current = false
-          }
-        }
       } catch {
         // The mutation reports the server error; keep the draft open for correction.
       }

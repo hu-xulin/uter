@@ -554,3 +554,90 @@ describe('parseTierRules', () => {
     expect(result?.[0].range_name).toBe('long')
   })
 })
+
+test('sync diagnostics keep upstream official fields and official price origin apart', async () => {
+  const user = userEvent.setup()
+  let resolution: {
+    status: string
+    code: string
+    count: number
+    details: Record<string, number>
+  } = {
+    status: 'OK',
+    code: 'vendor_page',
+    count: 3,
+    details: { total: 11, vendor_page: 3 },
+  }
+  let warnings: string[] = []
+  let warningCodes: string[] = []
+  const postSpy = vi
+    .spyOn(api, 'post')
+    .mockImplementation(async () =>
+      ({
+        data: {
+          success: true,
+          data: {
+            channel_id: 7,
+            channel_name: 'Claude-Basic',
+            checked_at: 1,
+            models: { status: 'FETCHED', code: 'discovered', count: 42 },
+            official_pricing: {
+              status: 'UNSUPPORTED',
+              code: 'no_upstream_official_field',
+              count: 0,
+            },
+            official_resolution: resolution,
+            channel_pricing: {
+              status: 'OFFICIAL_ONLY',
+              code: 'records',
+              count: 11,
+              details: {
+                total: 11,
+                configured: 0,
+                official_only: 11,
+                needs_review: 0,
+              },
+            },
+            warnings,
+            warning_codes: warningCodes,
+          },
+        },
+      }) as never
+    )
+
+  renderPanel()
+  await user.click(
+    await screen.findByRole('button', { name: 'Run diagnostics' })
+  )
+  expect(
+    await screen.findByText('3 of 11 rows use the vendor list price')
+  ).toBeVisible()
+  // 上游文档没声明官方字段，但参考链已落库厂商标价：不得再报「官方价格不可用」。
+  expect(
+    screen.queryByText(
+      'Official pricing is unavailable; do not treat it as verified.'
+    )
+  ).not.toBeInTheDocument()
+
+  resolution = {
+    status: 'DERIVED',
+    code: 'ratio_only',
+    count: 11,
+    details: { total: 11, ratio_only: 11 },
+  }
+  warnings = [
+    'Official amounts are converted from ratios, not published as a vendor list price; they stay UNVERIFIED.',
+  ]
+  warningCodes = ['official_pricing_derived']
+  await user.click(screen.getByRole('button', { name: 'Run diagnostics' }))
+  expect(
+    await screen.findByText('11 of 11 rows are converted from ratios')
+  ).toBeVisible()
+  expect(
+    screen.getByText(
+      'Official amounts are converted from ratios, not published as a vendor list price; they stay UNVERIFIED.'
+    )
+  ).toBeVisible()
+
+  postSpy.mockRestore()
+})

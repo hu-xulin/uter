@@ -319,6 +319,19 @@ export function setupWizardApiMocks(
         const group = (payload as { group?: string } | undefined)?.group ?? ''
         billingGroupByChannel.set(Number(billingGroupMatch[1]), group)
       }
+      const channelPutBody = payload as
+        | { id?: number; upstream_billing_group?: string }
+        | undefined
+      if (
+        url === '/api/channel/' &&
+        typeof channelPutBody?.id === 'number' &&
+        typeof channelPutBody.upstream_billing_group === 'string'
+      ) {
+        billingGroupByChannel.set(
+          channelPutBody.id,
+          channelPutBody.upstream_billing_group
+        )
+      }
       return { data: { success: true } }
     })
   const deleteSpy = vi

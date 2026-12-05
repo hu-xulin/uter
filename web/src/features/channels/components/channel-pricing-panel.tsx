@@ -284,7 +284,7 @@ function diagnosticMessage(
     error?: string
     details?: Record<string, unknown>
   },
-  kind: 'models' | 'official' | 'channel',
+  kind: 'models' | 'official' | 'resolution' | 'channel',
   t: (key: string, options?: Record<string, unknown>) => string
 ) {
   if (check.error) return check.error
@@ -300,6 +300,28 @@ function diagnosticMessage(
       })
     case 'catalog':
       return t('Catalog contains {{count}} model(s)', { count: check.count })
+    case 'vendor_page':
+      return t('{{count}} of {{total}} rows use the vendor list price', {
+        count: check.count,
+        total: number('total') || check.count,
+      })
+    case 'upstream':
+      return t('{{count}} of {{total}} rows use the upstream price document', {
+        count: check.count,
+        total: number('total') || check.count,
+      })
+    case 'aggregate':
+      return t('{{count}} of {{total}} rows use a third-party compilation', {
+        count: check.count,
+        total: number('total') || check.count,
+      })
+    case 'ratio_only':
+      return t('{{count}} of {{total}} rows are converted from ratios', {
+        count: check.count,
+        total: number('total') || check.count,
+      })
+    case 'none':
+      return t('No row carries an official price tier yet')
     case 'records':
       return t(
         '{{total}} records: {{configured}} configured, {{officialOnly}} official-only, {{needsReview}} needs review',
@@ -311,7 +333,9 @@ function diagnosticMessage(
         }
       )
     case 'not_configured':
-      return t('No catalog synced yet.')
+      return kind === 'resolution'
+        ? t('No pricing rows synced yet.')
+        : t('No catalog synced yet.')
     default:
       break
   }
@@ -331,6 +355,14 @@ function diagnosticWarning(
       return t('Model discovery failed; check Base URL, key and channel type.')
     case 'official_pricing_unavailable':
       return t('Official pricing is unavailable; do not treat it as verified.')
+    case 'official_pricing_derived':
+      return t(
+        'Official amounts are converted from ratios, not published as a vendor list price; they stay UNVERIFIED.'
+      )
+    case 'official_pricing_third_party':
+      return t(
+        'Official amounts come from a third-party compilation, not the model vendor\'s own page.'
+      )
     case 'channel_pricing_failed':
       return t('Channel pricing failed; existing prices were not changed.')
     default:
@@ -2021,6 +2053,15 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                       check: diagnostics.data.official_pricing,
                       kind: 'official' as const,
                     },
+                    ...(diagnostics.data.official_resolution
+                      ? [
+                          {
+                            label: t('Official source'),
+                            check: diagnostics.data.official_resolution,
+                            kind: 'resolution' as const,
+                          },
+                        ]
+                      : []),
                     {
                       label: t('Channel price'),
                       check: diagnostics.data.channel_pricing,

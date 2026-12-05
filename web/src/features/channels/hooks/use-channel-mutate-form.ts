@@ -29,10 +29,17 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { createChannel, publishChannelDraft, updateChannel } from '../api'
+import {
+  createChannel,
+  getChannel,
+  publishChannelDraft,
+  updateChannel,
+  type ChannelUpdatePayload,
+} from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
   buildDraftCredentialUpdateFields,
+  channelPricingVerificationState,
   invalidatePricingQueries,
   transformFormDataToCreatePayload,
   transformFormDataToUpdatePayload,
@@ -45,6 +52,8 @@ type UseChannelMutateFormParams = {
   isEditing: boolean
   isMultiKeyChannel: boolean
   draftChannelId?: number | null
+  upstreamBillingGroup?: string
+  upstreamBillingGroupTouched?: boolean
   onSuccess: (promotedDraftId?: number) => void
 }
 
@@ -59,6 +68,37 @@ const SENSITIVE_UPDATE_FIELDS = [
   'settings',
   'other',
 ] satisfies (keyof Channel)[]
+
+const PRICING_VERIFICATION_TIMEOUT_MS = 120_000
+const PRICING_VERIFICATION_POLL_MS = 500
+
+/**
+ * A managed-channel edit is accepted while its price rows are re-verified in
+ * the background. Keep the drawer open until the channel row reports a final
+ * pricing mode; otherwise the operator sees "saved" for a channel that is
+ * still PENDING and may stay disabled.
+ */
+async function waitForPricingVerification(
+  channelId: number,
+  fallbackMessage: string
+): Promise<void> {
+  const deadline = Date.now() + PRICING_VERIFICATION_TIMEOUT_MS
+  while (Date.now() < deadline) {
+    const detail = await getChannel(channelId)
+    if (!detail.success || !detail.data) {
+      throw createServerError(detail, fallbackMessage)
+    }
+    const state = channelPricingVerificationState(detail.data)
+    if (state === 'passed') return
+    if (state === 'failed') {
+      throw new Error(fallbackMessage)
+    }
+    await new Promise((resolve) =>
+      window.setTimeout(resolve, PRICING_VERIFICATION_POLL_MS)
+    )
+  }
+  throw new Error(fallbackMessage)
+}
 
 export function useChannelMutateForm(props: UseChannelMutateFormParams) {
   const { t } = useTranslation()
@@ -75,7 +115,7 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
       data: ChannelFormValues
     ): Promise<{ messageKey: string; promotedDraftId?: number }> => {
       if (props.isEditing && props.currentRow) {
-        const payload = transformFormDataToUpdatePayload(
+        const payload: ChannelUpdatePayload = transformFormDataToUpdatePayload(
           data,
           props.currentRow.id
         )
@@ -86,6 +126,12 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
           for (const field of SENSITIVE_UPDATE_FIELDS) {
             delete payload[field]
           }
+        }
+        if (
+          props.upstreamBillingGroupTouched &&
+          props.upstreamBillingGroup !== undefined
+        ) {
+          payload.upstream_billing_group = props.upstreamBillingGroup
         }
         const payloadWithKeyMode =
           canEditSensitive &&
@@ -106,6 +152,12 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
         })
         if (!response.success) {
           throw createServerError(response, t(ERROR_MESSAGES.UPDATE_FAILED))
+        }
+        if (response.pricing_verification_pending) {
+          await waitForPricingVerification(
+            props.currentRow.id,
+            t(ERROR_MESSAGES.UPDATE_FAILED)
+          )
         }
         return { messageKey: SUCCESS_MESSAGES.UPDATED }
       }
