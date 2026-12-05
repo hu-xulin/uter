@@ -672,6 +672,70 @@ func officialPriceEvidenceCurrent(
 	)
 }
 
+// channelEvidenceState 是一条官方价记录自身携带的证据状态元数据。
+//
+// 它与「该记录能否作为当前官方基准」是两个独立事实：状态必须如实回报，
+// 即使来源身份或档位不足以参与比较，也不能把真实状态抹成空值。下游
+// resolvedComparisonState 对空状态按 UNVERIFIED fail-closed，因此「未回报
+// 状态」会被当成「未验证」，让本应可见的角标永久消失。
+type channelEvidenceState struct {
+	verificationStatus string
+	freshnessState     string
+	effectiveFrom      int64
+	sourceURL          string
+}
+
+// channelEvidenceStateFrom 只提取状态元数据，不判断来源身份或档位可用性。
+func channelEvidenceStateFrom(view ChannelOfficialPricing) channelEvidenceState {
+	state := channelEvidenceState{
+		verificationStatus: strings.TrimSpace(view.VerificationStatus),
+		freshnessState:     strings.TrimSpace(view.FreshnessState),
+		sourceURL:          strings.TrimSpace(view.SourceURL),
+	}
+	// 生效时间只能来自来源明确声明的逐维证据；FetchedAt 是观察时间，
+	// 不能作为生效时间的回退值。来源未声明时保持 0，不显示伪造日期。
+	if evidence, ok := firstEvidenceForDimension(view.Evidence, DimensionInput); ok {
+		if evidence.EffectiveFrom > 0 {
+			state.effectiveFrom = evidence.EffectiveFrom
+		}
+		if url := strings.TrimSpace(evidence.SourceURL); url != "" {
+			state.sourceURL = url
+		}
+	}
+	return state
+}
+
+// channelPricingEvidenceState 只读取状态元数据，不经过档位提升与来源身份
+// 门禁。BILLING_EXPRESSION / RATIO_ONLY 等没有 tiers 的行同样能回报真实
+// 状态，而不是被当成「状态缺失」。
+func channelPricingEvidenceState(raw string) (channelEvidenceState, error) {
+	if strings.TrimSpace(raw) == "" {
+		return channelEvidenceState{}, errors.New("normalized pricing is empty")
+	}
+	var view ChannelOfficialPricing
+	if err := common.UnmarshalJsonStr(raw, &view); err != nil {
+		return channelEvidenceState{}, err
+	}
+	return channelEvidenceStateFrom(view), nil
+}
+
+// applyChannelEvidenceState 把状态元数据写入显示契约载体。
+//
+// 状态与来源 URL 无条件回报（它们是事实，不是可见性开关）；officialSource
+// 仍只在已验证时由调用方写入，防止渠道报价冒充官方来源。这与
+// controller/pricing_comparison.go#applyComparisonChannelPrice 的赋值语义
+// 保持同构，避免主列表与比较 API 对同一行给出不同状态。
+func applyChannelEvidenceState(entry *channelInternalPrice, raw string) {
+	state, err := channelPricingEvidenceState(raw)
+	if err != nil {
+		return
+	}
+	entry.officialStatus = state.verificationStatus
+	entry.officialFreshness = state.freshnessState
+	entry.officialEffective = state.effectiveFrom
+	entry.officialSourceURL = state.sourceURL
+}
+
 func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 	if strings.TrimSpace(raw) == "" {
 		return channelOfficialView{}, errors.New("normalized pricing is empty")
@@ -814,6 +878,7 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 			break
 		}
 	}
+	state := channelEvidenceStateFrom(view)
 	result := channelOfficialView{
 		tier:               &tier,
 		unit:               unit,
@@ -821,20 +886,10 @@ func channelPricingOfficialView(raw string) (channelOfficialView, error) {
 		authoritative:      authoritative,
 		bailianEvidence:    hasBailianHelpCenterEvidence(view),
 		source:             view.Source,
-		verificationStatus: strings.TrimSpace(view.VerificationStatus),
-		freshnessState:     strings.TrimSpace(view.FreshnessState),
-		effectiveFrom:      0,
-		sourceURL:          strings.TrimSpace(view.SourceURL),
-	}
-	// 生效时间只能来自来源明确声明的逐维证据；FetchedAt 是观察时间，
-	// 不能作为生效时间的回退值。来源未声明时保持 0，不显示伪造日期。
-	if evidence, ok := firstEvidenceForDimension(view.Evidence, DimensionInput); ok {
-		if evidence.EffectiveFrom > 0 {
-			result.effectiveFrom = evidence.EffectiveFrom
-		}
-		if url := strings.TrimSpace(evidence.SourceURL); url != "" {
-			result.sourceURL = url
-		}
+		verificationStatus: state.verificationStatus,
+		freshnessState:     state.freshnessState,
+		effectiveFrom:      state.effectiveFrom,
+		sourceURL:          state.sourceURL,
 	}
 	return result, nil
 }
@@ -901,6 +956,13 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 		common.SysLog(common.LogText("load channel internal prices failed: %v", err))
 		return nil, nil, nil, nil
 	}
+	return buildChannelInternalPriceViews(channelNames, rows)
+}
+
+// buildChannelInternalPriceViews 是装载逻辑的纯函数部分：调用方负责取数，
+// 这里只做转换。测试可以注入行数据，不必替换全局 DB——替换全局库会让
+// 其它模块的后台缓存刷新读到一张不存在的表，产生与本次改动无关的偶发红。
+func buildChannelInternalPriceViews(channelNames map[int]string, rows []ChannelModelPricing) (map[string]channelInternalPrice, map[string]map[string]channelInternalPrice, map[string]map[int]channelInternalPrice, map[string]map[string]channelInternalPrice) {
 	best := make(map[string]channelInternalPrice)
 	byChannel := make(map[string]map[string]channelInternalPrice)
 	// byChannelID is the stable identity view. Display names are mutable and
@@ -937,10 +999,16 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 				entry.officialUnit = view.unit
 				entry.officialTiers = view.official
 				entry.officialVerified = view.authoritative
+				if view.authoritative {
+					entry.officialSource = view.source
+				}
 				if view.tier != nil {
 					entry.tier = officialTierLabel(view.tier.RangeName)
 				}
 			}
+			// 状态元数据与档位可用性解耦：没有 tiers 的行同样要回报真实状态，
+			// 否则下游会把「未回报」当成「未验证」而永久隐藏角标。
+			applyChannelEvidenceState(&entry, row.NormalizedPricing)
 			setChannelPriceViews(byChannel, byChannelID, byIdentity, row.ModelName, channelName, entry)
 			continue
 		}
@@ -958,10 +1026,16 @@ func loadChannelInternalPrices(abilities []AbilityWithChannel) (map[string]chann
 			candidate.officialUnit = view.unit
 			candidate.officialTiers = view.official
 			candidate.officialVerified = view.authoritative
+			if view.authoritative {
+				candidate.officialSource = view.source
+			}
 			if view.tier != nil {
 				candidate.tier = officialTierLabel(view.tier.RangeName)
 			}
 		}
+		// 状态元数据与档位可用性解耦：没有 tiers 的行同样要回报真实状态，
+		// 否则下游会把「未回报」当成「未验证」而永久隐藏角标。
+		applyChannelEvidenceState(&candidate, row.NormalizedPricing)
 		switch internal.Mode {
 		case ChannelPricingModeTieredTable:
 			// A tiered_table row stores one sale price per context range. The
