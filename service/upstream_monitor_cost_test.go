@@ -34,6 +34,25 @@ import (
 	"github.com/uter-ai/uter/model"
 )
 
+func TestPartialProbeBudgetDoesNotExpandToLegacyDefault(t *testing.T) {
+	task := &model.UpstreamMonitorTask{
+		ProbePerModelBudgetUSD: 0.001,
+		ProbeChannelBudgetUSD:  0.002,
+		ProbeTaskBudgetUSD:     0.003,
+		ProbeDailyBudgetUSD:    0.004,
+	}
+	auth := probeAuthorizationForTask(task)
+	require.NotNil(t, auth)
+	assert.Zero(t, auth.PerRequestBudgetUSD,
+		"an explicitly partial budget must not be replaced with the legacy default")
+	assert.InDelta(t, 0.001, auth.ModelBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.002, auth.ChannelBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.003, auth.TaskBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.004, auth.DailyBudgetUSD, 1e-12)
+	assert.False(t, authorizationBudgetsRemaining(auth),
+		"missing per-request authorization must remain exhausted/fail-closed")
+}
+
 func TestLegacyMonitorTaskDoesNotImplicitlyAuthorizeUnknownPrice(t *testing.T) {
 	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{})
 
