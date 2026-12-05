@@ -650,3 +650,19 @@ func TestFailedPricingReleaseDoesNotPublishCacheVersion(t *testing.T) {
 	assert.Equal(t, "INVALIDATED", after.CacheStatus,
 		"failed release must not publish a new cache status")
 }
+
+func TestUterRouteLegacyPricingCommitWrappersFailClosed(t *testing.T) {
+	setupBatchPricingDB(t)
+	snapshot := &UpstreamSnapshot{
+		ProviderID: "uterroute", PricingVersion: "legacy",
+		Models: []UpstreamModelRecord{{ProviderID: "uterroute", UpstreamModelID: "m", ModelName: "m"}},
+	}
+	records := round2VersionRecords(t, 91, "m", "legacy")
+	err := CommitUterRoutePricingVersion(91, snapshot, records, "")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "pre-fetch channel identity")
+
+	err = CommitUterRoutePricingVersionWithOptions(91, snapshot, records, "", map[string]string{"group": "default"})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "pre-fetch channel identity")
+}
