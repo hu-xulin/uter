@@ -692,6 +692,22 @@ func channelBailianPriceSnapshotID(tx *gorm.DB, channelID int, models []string) 
 // persisted generation, configuration fingerprint and price snapshot; a stale
 // task is rejected even if it carries an ACTIVE settings payload.
 func ActivateVerifiedBailianChannel(channelID int, settings string, guard ChannelActivationGuard) error {
+	return ActivateVerifiedBailianChannelWithStatus(channelID, settings, guard, common.ChannelStatusEnabled)
+}
+
+// ActivateVerifiedBailianChannelWithStatus activates verified pricing while
+// preserving the operator's pre-edit channel status. A successful price
+// re-verification must not silently re-enable a channel that was disabled
+// before its key/workspace was changed.
+func ActivateVerifiedBailianChannelWithStatus(
+	channelID int,
+	settings string,
+	guard ChannelActivationGuard,
+	targetStatus int,
+) error {
+	if targetStatus != common.ChannelStatusUnknown && targetStatus != common.ChannelStatusEnabled {
+		return fmt.Errorf("bailian activation target status is invalid")
+	}
 	if !strings.Contains(strings.ToUpper(settings), dto.ChannelPricingModeScopedActive) {
 		return fmt.Errorf("bailian activation requires active channel-scoped pricing mode")
 	}
@@ -703,7 +719,7 @@ func ActivateVerifiedBailianChannel(channelID int, settings string, guard Channe
 		payload.SnapshotID != guard.SnapshotID || payload.Status != dto.ChannelVerificationActive {
 		return fmt.Errorf("bailian activation settings do not match the verification guard")
 	}
-	return activateVerifiedChannel(channelID, settings, &guard)
+	return activateVerifiedChannelWithStatus(channelID, settings, &guard, targetStatus)
 }
 
 // activationSettingsKeys are the settings the verification pipeline owns: the
@@ -737,6 +753,13 @@ func mergeActivationSettings(stored string, incoming string) string {
 }
 
 func activateVerifiedChannel(channelID int, settings string, guard *ChannelActivationGuard) error {
+	return activateVerifiedChannelWithStatus(channelID, settings, guard, common.ChannelStatusEnabled)
+}
+
+func activateVerifiedChannelWithStatus(channelID int, settings string, guard *ChannelActivationGuard, targetStatus int) error {
+	if targetStatus != common.ChannelStatusUnknown && targetStatus != common.ChannelStatusEnabled {
+		return fmt.Errorf("verified channel activation target status is invalid")
+	}
 	if channelID <= 0 {
 		return fmt.Errorf("channel id is required")
 	}
@@ -786,7 +809,7 @@ func activateVerifiedChannel(channelID int, settings string, guard *ChannelActiv
 			return fmt.Errorf("bailian activation rejected: verified price snapshot changed")
 		}
 	}
-	updates := map[string]any{"status": common.ChannelStatusEnabled}
+	updates := map[string]any{"status": targetStatus}
 	if strings.TrimSpace(settings) != "" {
 		// The row was just read under a write lock, so it is authoritative for
 		// everything except the two keys this activation owns. Writing the caller's
@@ -799,15 +822,16 @@ func activateVerifiedChannel(channelID int, settings string, guard *ChannelActiv
 		tx.Rollback()
 		return err
 	}
+	abilitiesEnabled := targetStatus == common.ChannelStatusEnabled
 	if err := tx.Model(&Ability{}).Where("channel_id = ?", channelID).
-		Update("enabled", true).Error; err != nil {
+		Update("enabled", abilitiesEnabled).Error; err != nil {
 		tx.Rollback()
 		return err
 	}
 	if err := tx.Commit().Error; err != nil {
 		return err
 	}
-	channel.Status = common.ChannelStatusEnabled
+	channel.Status = targetStatus
 	if strings.TrimSpace(settings) != "" {
 		channel.OtherSettings = settings
 	}
