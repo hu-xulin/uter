@@ -73,7 +73,7 @@ func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
 	const raw = `{"currency":"CNY","unit":"per_1m_token","source":"official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":2.5}]}`
 	const rawAmount = "0.3500001"
 	const normalizedAmount = "0.35"
-	normalized := fmt.Sprintf(`{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token","source":"vendor-official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":%s}]}`, rawAmount)
+	normalized := fmt.Sprintf(`{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token","source":"vendor-official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":%s,"raw_components":[{"type":"input_token","raw_amount":"2.5","raw_currency":"CNY","raw_unit":"每百万tokens","source_currency":"CNY","normalized_currency":"USD","normalized_usd":"0.3500001","fx_rate":7.142857142857143,"fx_source":"test-rate","fx_timestamp":1729999900}]}]}`, rawAmount)
 
 	record := ChannelOfficialPricingRecord{
 		ChannelId:         100,
@@ -99,8 +99,12 @@ func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
 	require.Equal(t, "vendor-official", evidence.SourceType)
 	require.Equal(t, "https://vendor.example/pricing", evidence.SourceURL)
 	require.Equal(t, "CNY", evidence.RawCurrency)
-	require.Equal(t, rawAmount, evidence.RawValue)
+	require.Equal(t, "2.5", evidence.RawValue, "RawValue must come from the original vendor component")
 	require.Equal(t, normalizedAmount, evidence.NormalizedUSD)
+	require.Equal(t, "每百万tokens", evidence.RawUnit)
+	require.InDelta(t, 7.142857142857143, evidence.FXRate, 0.000000001)
+	require.Equal(t, "test-rate", evidence.FXSource)
+	require.Equal(t, int64(1729999900), evidence.FXTimestamp)
 	require.NotEqual(t, evidence.RawValue, evidence.NormalizedUSD)
 	require.Equal(t, ComputeRawHash(raw), evidence.RawHash)
 	require.Equal(t, evidence.RawHash, evidence.SourceVersion, "内容版本来自原始响应哈希")
@@ -709,4 +713,22 @@ func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 	input, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
 	require.True(t, ok)
 	require.Equal(t, effectiveFrom, input.EffectiveFrom)
+}
+
+
+// 跨币种记录缺少逐维原始组件时，不能把标准化 USD 金额冒充原始币种金额。
+func TestCrossCurrencyOfficialEvidenceRequiresRawComponent(t *testing.T) {
+	now := time.Now().Unix()
+	normalized := fmt.Sprintf(`{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token","source":"official","fetched_at":%d,"tiers":[{"range_name":"default","input_per_million_usd":0.35}]}`, now)
+	record := ChannelOfficialPricingRecord{
+		ChannelId: 912, Provider: "test-provider", ModelProvider: "qwen",
+		ModelName: "qwen-missing-raw-component", Currency: "CNY",
+		OfficialPricing: `{"input":2.5,"currency":"CNY"}`,
+		NormalizedPricing: normalized, Source: "official", FetchedAt: now,
+	}
+	applyOfficialPriceEvidence(&record, nil)
+	var view ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
+	_, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
+	require.False(t, ok, "cross-currency normalized price without raw component must not create publishable evidence")
 }
