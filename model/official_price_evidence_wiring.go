@@ -583,12 +583,20 @@ func officialRawComponentPriority(component ChannelPricingRawComponent, dimensio
 }
 
 func rawComponentForOfficialView(view ChannelOfficialPricing, dimension OfficialPriceDimension, amount *Money) *ChannelPricingRawComponent {
+	var selected *ChannelPricingRawComponent
+	matches := 0
 	for i := range view.Tiers {
 		if component := rawComponentForOfficialDimension(view.Tiers[i], dimension, amount); component != nil {
-			return component
+			selected = component
+			matches++
 		}
 	}
-	return nil
+	// ComponentPrices has no tier/range identity. If multiple raw rows match,
+	// selecting the first one would attach arbitrary provenance to the component.
+	if matches != 1 {
+		return nil
+	}
+	return selected
 }
 
 func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, dimension OfficialPriceDimension) bool {
