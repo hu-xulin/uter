@@ -409,9 +409,9 @@ func TestOfficialPricingDocumentRejectsOversizedResponse(t *testing.T) {
 	require.Empty(t, last.ResponseHash)
 }
 
-// Explicit currency labels must survive parsing. Treating JPY/EUR as the
-// page's default CNY/USD currency would create plausible but false official
-// prices even though the document-level evidence gate later marks them stale.
+// Explicit currency labels must survive parsing, including Chinese currency
+// units. Treating JPY/CNY as the page's default currency creates plausible but
+// false official prices even though the document-level evidence gate later marks them stale.
 func TestParseOfficialMoneyPreservesExplicitCurrency(t *testing.T) {
 	cases := []struct {
 		cell            string
@@ -423,7 +423,9 @@ func TestParseOfficialMoneyPreservesExplicitCurrency(t *testing.T) {
 		{"¥2.4", "JPY", "JPY", true},
 		{"¥2.4", "USD", "", false},
 		{"2.4日元", "CNY", "JPY", true},
+		{"2.4 日元", "CNY", "JPY", true},
 		{"2.4人民币", "USD", "CNY", true},
+		{"2.4 人民币", "USD", "CNY", true},
 		{"2.4元", "USD", "CNY", true},
 		{"EUR 2.4", "USD", "EUR", true},
 		{"2.4 EUR", "USD", "EUR", true},
