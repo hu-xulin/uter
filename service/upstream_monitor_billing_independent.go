@@ -220,9 +220,16 @@ func independentTokenParamsFromUsage(usage map[string]any, used map[string]bool,
 	}
 
 	// Some providers omit prompt_tokens while still returning total_tokens.
-	// Recover the input side only when the prompt field is absent/zero; otherwise
-	// the explicit prompt count remains authoritative.
-	if p == 0 && totalTokens > 0 {
+	// An explicitly reported zero is a real value, not a missing field: only
+	// infer input from total_tokens when every supported prompt key is absent.
+	promptPresent := false
+	for _, key := range []string{"prompt_tokens", "input_tokens", "text_input_tokens"} {
+		if _, ok := usage[key]; ok {
+			promptPresent = true
+			break
+		}
+	}
+	if !promptPresent && p == 0 && totalTokens > 0 {
 		if totalTokens < c {
 			return billingexpr.TokenParams{}, fmt.Errorf("total_tokens is smaller than completion_tokens")
 		}
