@@ -224,7 +224,9 @@ func TestTheoreticalQuotaFromRatioContractAppliesClaudeCacheTTLRatios(t *testing
 func TestTheoreticalQuotaFromRatioContractAppliesAggregate12hCacheRatio(t *testing.T) {
 	contract := `{"mode":"per_1m_token","model_ratio":1,"completion_ratio":1,"cache_ratio":1,"cache_creation_ratio":2,"cache_creation_ratio_12h":5,"use_price":false}`
 	usage := `{"prompt_tokens":100,"completion_tokens":0,"cache_creation_tokens":30,"cache_creation_12h_tokens":10,"usage_semantic":"openai"}`
-	got, ok := theoreticalQuotaFromSnapshot(ratioSnapshot(contract, usage, 1, common.QuotaPerUnit))
+	snapshot := ratioSnapshot(contract, usage, 1, common.QuotaPerUnit)
+	snapshot.UsageSemantic = "openai"
+	got, ok := theoreticalQuotaFromSnapshot(snapshot)
 	require.True(t, ok)
 	assert.Equal(t, 160, got, "70 base + 20*2 + 10*5")
 }
@@ -236,4 +238,22 @@ func TestTheoreticalQuotaFromRatioContractDecodesSnakeCaseFixedPrice(t *testing.
 	got, ok := theoreticalQuotaFromSnapshot(ratioSnapshot(contract, usage, 1, common.QuotaPerUnit))
 	require.True(t, ok)
 	assert.Equal(t, 1000, got)
+}
+
+func TestTheoreticalQuotaFromRatioContractRejectsCacheTTLWithWrongSemantic(t *testing.T) {
+	contract := `{"mode":"per_1m_token","model_ratio":1,"completion_ratio":1,"cache_creation_ratio":1,"cache_creation_ratio_1h":2,"cache_creation_ratio_12h":3,"use_price":false}`
+
+	claudeWith12h := ratioSnapshot(contract,
+		`{"prompt_tokens":10,"completion_tokens":0,"cache_creation_tokens":5,"cache_creation_12h_tokens":2}`,
+		1, common.QuotaPerUnit)
+	claudeWith12h.UsageSemantic = model.UsageSemanticAnthropic
+	_, ok := theoreticalQuotaFromSnapshot(claudeWith12h)
+	assert.False(t, ok, "Anthropic snapshot must not contain OpenAI 12h cache writes")
+
+	openAIWith1h := ratioSnapshot(contract,
+		`{"prompt_tokens":10,"completion_tokens":0,"cache_creation_tokens":5,"cache_creation_1h_tokens":2}`,
+		1, common.QuotaPerUnit)
+	openAIWith1h.UsageSemantic = "openai"
+	_, ok = theoreticalQuotaFromSnapshot(openAIWith1h)
+	assert.False(t, ok, "aggregate snapshot must not contain Anthropic 1h cache writes")
 }
