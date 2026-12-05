@@ -107,6 +107,21 @@ func classifyProbeModality(model string) probeModality {
 	return probeModalityText
 }
 
+// classifyProbeConfigModality considers both the public selling alias and
+// the real upstream model ID. An alias must never hide an image/video/audio
+// per-call modality from the probe budget guard.
+func classifyProbeConfigModality(cfg UpstreamProbeConfig) probeModality {
+	platform := classifyProbeModality(cfg.Model)
+	upstream := classifyProbeModality(cfg.UpstreamModel)
+	if platform == probeModalityVideo || upstream == probeModalityVideo {
+		return probeModalityVideo
+	}
+	if platform == probeModalityImage || upstream == probeModalityImage {
+		return probeModalityImage
+	}
+	return probeModalityText
+}
+
 func probeCostCapUSD(modality probeModality) float64 {
 	if cap, ok := probeCostTestPreconditions[modality]; ok {
 		return cap
@@ -292,7 +307,7 @@ func probeModelRunBudgetCeiling(auth *ProbeCostAuthorization) float64 {
 // probeCostCeiling returns the effective per-call ceiling for this model: the
 // modality hard cap, further tightened by an operator-configured budget.
 func probeCostCeiling(cfg UpstreamProbeConfig) float64 {
-	ceiling := probeCostCapUSD(classifyProbeModality(cfg.Model))
+	ceiling := probeCostCapUSD(classifyProbeConfigModality(cfg))
 	if auth := cfg.CostAuthorization; auth != nil && auth.PerRequestBudgetUSD > 0 {
 		ceiling = min(ceiling, auth.PerRequestBudgetUSD)
 	}
@@ -350,25 +365,28 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 		return 0, false
 	}
 	if !known {
-		// 治理模式（生产任务始终带授权信封）：未知价必须显式 AllowUnknownPrice
-		// 且分摊后的各层预算仍有额度，否则 fail-closed。
+		// max_tokens does not constrain per-call image/video/audio charges.
+		// An unknown task price therefore cannot be made safe by shrinking the
+		// completion budget; only the verified zero-cost purchase contract above
+		// can authorize this path.
+		if classifyProbeConfigModality(cfg) != probeModalityText {
+			return 0, false
+		}
+		// Unknown-price text probes require an explicit, non-exhausted budget
+		// envelope in production. Legacy callers remain capped at four tokens.
 		if auth != nil {
 			if !auth.AllowUnknownPrice || !authorizationBudgetsRemaining(auth) ||
 				probeModelRunBudgetCeiling(auth) <= 0 {
 				return 0, false
 			}
-			return min(requested, probeUnknownPriceOutputBudget), true
 		}
-		// 兼容模式（直接构造、未接入预算治理的调用方）：沿用最小化探测，
-		// 但调用方的大预算仍被压缩到受控最小值，绝不放宽。生产路径不会走到
-		// 这里——probeAuthorizationForTask 始终注入授权信封。
 		return min(requested, probeUnknownPriceOutputBudget), true
 	}
 	// 已知价格：若提供了授权信封，任何一层预算耗尽都必须停止付费探针。
 	if auth != nil && !authorizationBudgetsRemaining(auth) {
 		return 0, false
 	}
-	modality := classifyProbeModality(cfg.Model)
+	modality := classifyProbeConfigModality(cfg)
 	perCallCap := probeCostCeiling(cfg)
 	if modality == probeModalityText {
 		// A text model's modality cap is a whole-run ceiling, split over the

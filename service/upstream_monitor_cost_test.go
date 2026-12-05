@@ -285,9 +285,32 @@ func TestProbePromptBudgetFailsClosedOnUnknownPrice(t *testing.T) {
 	assert.Equal(t, probeUnknownPriceOutputBudget, text, "unknown price must collapse to the strict budget")
 	assert.Less(t, text, 256, "the caller's large budget must not survive an unknown price")
 
-	image, ok := probePromptBudget(UpstreamProbeConfig{Model: "mystery-image", Depth: UpstreamDepthStandard, CostAuthorization: auth}, "hi", 16)
-	require.True(t, ok, "authorized non-chat model can still be recognized")
-	assert.Equal(t, probeUnknownPriceOutputBudget, image)
+	// Explicit authorization does not make an unknown per-call task price
+	// safe: max_tokens cannot cap image/video/audio task charges.
+	for _, model := range []string{"mystery-image", "mystery-video", "mystery-tts"} {
+		budget, allowed := probePromptBudget(UpstreamProbeConfig{
+			Model: model, Depth: UpstreamDepthStandard, CostAuthorization: auth,
+		}, "hi", 16)
+		require.False(t, allowed, "unknown per-call task price must fail closed: %s", model)
+		require.Zero(t, budget)
+	}
+
+	// A platform alias must not hide the real upstream task modality.
+	for _, upstreamModel := range []string{"dall-e-mystery", "veo-mystery", "tts-mystery"} {
+		budget, allowed := probePromptBudget(UpstreamProbeConfig{
+			Model: "customer-friendly-alias", UpstreamModel: upstreamModel,
+			Depth: UpstreamDepthStandard, CostAuthorization: auth,
+		}, "hi", 16)
+		require.False(t, allowed, "unknown upstream per-call task price must fail closed behind an alias: %s", upstreamModel)
+		require.Zero(t, budget)
+	}
+
+	// The same rule applies to legacy callers without an authorization envelope.
+	budget, allowed := probePromptBudget(UpstreamProbeConfig{
+		Model: "mystery-image", Depth: UpstreamDepthStandard,
+	}, "hi", 16)
+	require.False(t, allowed, "unknown task price must not pass via the legacy path")
+	require.Zero(t, budget)
 }
 
 func TestMonitorProbeReferenceCandidatesNormalizeAliases(t *testing.T) {
