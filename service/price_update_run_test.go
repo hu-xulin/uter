@@ -147,7 +147,8 @@ func TestGuardRunSnapshotBeforePublishLoadsChannelKey(t *testing.T) {
 
 		updated, err := model.GetPriceUpdateRun(model.DB, run.RunID)
 		require.NoError(t, err)
-		require.Equal(t, model.RunChangeDetected, updated.Status)
+		require.Equal(t, model.RunRunning, updated.Status,
+			"snapshot validation alone must not claim that source data was fetched")
 	})
 }
 
@@ -204,6 +205,10 @@ func TestBeginAndFinishPriceUpdateRunTracking(t *testing.T) {
 		require.NotEmpty(t, run.RunID)
 
 		current, err := model.GetPriceUpdateRun(model.DB, run.RunID)
+		require.NoError(t, err)
+		require.Equal(t, model.RunRunning, current.Status)
+		require.NoError(t, GuardActiveRunBeforeAutomaticPublish(channel.Id))
+		current, err = model.GetPriceUpdateRun(model.DB, run.RunID)
 		require.NoError(t, err)
 		require.Equal(t, model.RunChangeDetected, current.Status)
 
