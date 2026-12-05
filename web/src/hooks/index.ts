@@ -28,5 +28,12 @@ export { useNotifications } from './use-notifications'
 // Utils
 export { useDebounce } from './use-debounce'
 
+// Hydration
+export { useHydratedValue } from './use-hydrated-value'
+export type {
+  HydratedEntityKey,
+  UseHydratedValueOptions,
+} from './use-hydrated-value'
+
 // Media Query
 export { useMediaQuery } from './use-media-query'
