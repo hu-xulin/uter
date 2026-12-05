@@ -86,10 +86,10 @@ func PreviewChannelPriceRows(
 		if err != nil {
 			return nil, err
 		}
-		return filterPreviewRowsToModels(
-			previewRowsFromRecords(preview.Records),
-			models,
-		), nil
+		rows := previewRowsFromRecords(mapPreviewRecordsToSellingModels(
+			preview.Records, models, input.ModelMapping,
+		))
+		return filterPreviewRowsToModels(rows, models), nil
 
 	case input.Type == constant.ChannelTypeAli && IsBailianBaseURL(baseURL):
 		if len(keys) == 0 {
