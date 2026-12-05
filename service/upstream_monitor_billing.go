@@ -274,6 +274,13 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		recon.Notes = "USAGE_MISMATCH: " + mismatch
 		return recon
 	}
+	// A numerically matching total is not a full billing verification when the
+	// frozen usage itself is missing, estimated, invalid or only partially
+	// understood. Keep the amount comparison visible, but never emit MATCH/PASS
+	// until the usage evidence quality is VERIFIED.
+	if blockBillingMatchOnUsageQuality(&recon) {
+		return recon
+	}
 	recon.QuotaDelta = recon.UterActualQuota - recon.TheoreticalQuota
 	recon.Match = withinTolerance(recon.UterActualQuota, recon.TheoreticalQuota)
 	if recon.Match {
@@ -291,6 +298,27 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 		recon = rejectSubstitutedModel(recon, fact)
 	}
 	return recon
+}
+
+// blockBillingMatchOnUsageQuality prevents incomplete frozen usage from
+// being promoted to a full billing PASS merely because the total quota happens
+// to match. It leaves the computed amounts intact for operator review.
+func blockBillingMatchOnUsageQuality(recon *BillingReconciliation) bool {
+	if recon == nil {
+		return true
+	}
+	quality := relaydto.UsageQuality(strings.TrimSpace(recon.UsageQuality))
+	if !relaydto.UsageQualityBlocksPass(quality) {
+		return false
+	}
+	recon.Status = BillingReconUnverified
+	recon.Match = false
+	recon.Derivation = BillingDerivationUnverified
+	recon.Notes = fmt.Sprintf(
+		"USAGE_QUALITY_BLOCKED: frozen usage quality %q is not sufficient for a full billing match",
+		quality,
+	)
+	return true
 }
 
 // rejectSubstitutedModel is the pure final gate for upstream model substitution.
