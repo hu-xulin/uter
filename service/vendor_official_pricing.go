@@ -954,13 +954,13 @@ const (
 	FXDirectionMismatch OfficialPriceFXStatus = "FX_DIRECTION_MISMATCH"
 	FXAmountParseFailed OfficialPriceFXStatus = "AMOUNT_PARSE_FAILED"
 	FXCurrencyUnknown   OfficialPriceFXStatus = "CURRENCY_UNKNOWN"
+	FXUnsupportedCurrency OfficialPriceFXStatus = "FX_UNSUPPORTED_CURRENCY"
 )
 
-// toUSDAmountDecimal converts a non-USD amount into USD with exact decimal
-// arithmetic. rate must be the quoted USD→source rate, i.e. 1 USD = rate
-// source-currency units (operation_setting.USDExchangeRate is USD→CNY). CNY is
-// divided by that rate; USD passes through. A non-USD amount with no positive
-// rate returns a status instead of a zero amount.
+// toUSDAmountDecimal converts supported source currencies into USD with exact
+// decimal arithmetic. operation_setting.USDExchangeRate is specifically USD→CNY,
+// not a universal FX rate. Unsupported currencies must never be divided by the
+// CNY rate; they return a status until a currency-specific FX source is wired.
 func toUSDAmountDecimal(
 	value decimal.Decimal,
 	currency string,
@@ -976,10 +976,13 @@ func toUSDAmountDecimal(
 	if currency == "USD" {
 		return value, FXOK
 	}
+	if currency != "CNY" && currency != "RMB" {
+		return decimal.Zero, FXUnsupportedCurrency
+	}
 	if !rate.IsPositive() {
 		return decimal.Zero, FXMissing
 	}
-	// 方向：rate 是 USD→currency（1 USD = rate 单位本币），故本币金额除以 rate。
+	// 方向：rate 是 USD→CNY（1 USD = rate 元），故人民币金额除以该汇率。
 	return value.Div(rate), FXOK
 }
 
