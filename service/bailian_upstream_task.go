@@ -406,7 +406,7 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				baseVersion,
 				verified,
 				identityModels,
-				AutomaticPricingCommitOptions{IdentityCommit: identityCommit},
+				AutomaticPricingCommitOptions{IdentityCommit: identityCommit, SourceRunID: run.RunID},
 			)
 			if recordErr != nil {
 				fail(recordErr)
