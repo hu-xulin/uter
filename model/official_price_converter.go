@@ -33,6 +33,7 @@ const (
 	OfficialConverterImage       OfficialPriceConverterID = "image"
 	OfficialConverterLongContext OfficialPriceConverterID = "long_context"
 	OfficialConverterPerSecond   OfficialPriceConverterID = "per_second"
+	OfficialConverterPerMinute   OfficialPriceConverterID = "per_minute"
 	OfficialConverterPerImage    OfficialPriceConverterID = "per_image"
 	OfficialConverterPerCall     OfficialPriceConverterID = "per_call"
 )
@@ -176,7 +177,7 @@ func (tokenOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
 }
 func (tokenOfficialPriceConverter) Convert(view ChannelOfficialPricing) OfficialPriceConversion {
 	return OfficialPriceConversion{
-		Converter:        OfficialConverterToken,
+		Converter: OfficialConverterToken,
 		Dimensions: []OfficialPriceDimension{
 			DimensionInput, DimensionOutput, DimensionThinkingInput, DimensionThinkingOutput,
 			DimensionMultiInputOutput, DimensionThinkingMultiOutput,
@@ -208,7 +209,7 @@ func (cacheTTLOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
 }
 func (cacheTTLOfficialPriceConverter) Convert(view ChannelOfficialPricing) OfficialPriceConversion {
 	return OfficialPriceConversion{
-		Converter:        OfficialConverterCacheTTL,
+		Converter: OfficialConverterCacheTTL,
 		Dimensions: []OfficialPriceDimension{
 			DimensionCacheRead, DimensionCacheWrite, DimensionCacheWrite5m,
 			DimensionCacheWrite1h, DimensionCacheWrite12h,
@@ -269,7 +270,7 @@ func (imageOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
 }
 func (imageOfficialPriceConverter) Convert(view ChannelOfficialPricing) OfficialPriceConversion {
 	return OfficialPriceConversion{
-		Converter:        OfficialConverterImage,
+		Converter: OfficialConverterImage,
 		Dimensions: []OfficialPriceDimension{
 			DimensionImageInput, DimensionImageOutput, DimensionImageCache, DimensionThinkingImageInput,
 		},
