@@ -749,6 +749,20 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 	assert.Equal(t, float64(1000000), anthropicParams.P,
 		"Anthropic cache creation is separate from the text-only prompt count")
 
+	imageFacts := map[string]any{
+		"usage_semantic": "openai",
+		"prompt_tokens": float64(1000),
+		"cache_read_tokens": float64(100),
+		"image_tokens": float64(50),
+		"image_cache_tokens": float64(20),
+	}
+	imageParams := tokenParamsFromUsageFacts(imageFacts, map[string]bool{"cr": true, "img": true, "img_cr": true})
+	assert.Equal(t, float64(80), imageParams.CR)
+	assert.Equal(t, float64(30), imageParams.Img)
+	assert.Equal(t, float64(20), imageParams.ImgCR)
+	assert.Equal(t, float64(870), imageParams.P,
+		"image-cache tokens must be removed from both aggregate dimensions before expression evaluation")
+
 	smallUsage := map[string]any{
 		"usage_semantic": "openai",
 		"prompt_tokens": float64(100),
