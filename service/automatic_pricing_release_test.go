@@ -171,7 +171,7 @@ func TestAutomaticSyncWritersUseVersionedCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(controllerRaw), "model.UpsertChannelOfficialPricing(",
 		"bailian controller apply path must not bypass the versioned release ledger")
-	assert.Contains(t, string(controllerRaw), "service.CommitAutomaticPricingVersion(")
+	assert.Contains(t, string(controllerRaw), "service.CommitAutomaticPricingVersionWithOptions(")
 }
 
 func TestAutomaticPricingReleaseLedgerRecordsHashesAndResult(t *testing.T) {
