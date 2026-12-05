@@ -104,8 +104,8 @@ func TestEvaluateRuntimeProfitGuardCacheDimensions(t *testing.T) {
 		name  string
 		usage map[string]any
 	}{
-		{name: "cache read", usage: map[string]any{"cache_read_tokens": 100000, "prompt_tokens": 0}},
-		{name: "cache write", usage: map[string]any{"cache_creation_tokens": 100000, "prompt_tokens": 0}},
+		{name: "cache read", usage: map[string]any{"cache_read_tokens": 100000, "prompt_tokens": 0, "usage_semantic": "openai"}},
+		{name: "cache write", usage: map[string]any{"cache_creation_tokens": 100000, "prompt_tokens": 0, "usage_semantic": "openai"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
