@@ -38,7 +38,9 @@ import (
 // ---------------- shared parsing helpers ----------------
 
 var (
-	officialSymbolMoneyPattern  = regexp.MustCompile(`(?:US\$|\\\$|\$|¥|￥)\s*([0-9]+(?:\.[0-9]+)?)`)
+	officialSymbolMoneyPattern  = regexp.MustCompile(`(?i)(?:US\$|HK\$|C\$|A\$|S\$|€|£|₹|₩|₽|¥|￥|\\\$|\$)\s*([0-9]+(?:\.[0-9]+)?)`)
+	officialCurrencyCodePrefix  = regexp.MustCompile(`(?i)\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b\s*([0-9]+(?:\.[0-9]+)?)`)
+	officialCurrencyCodeSuffix  = regexp.MustCompile(`(?i)([0-9]+(?:\.[0-9]+)?)\s*\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b`)
 	officialUnitMoneyPattern    = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*(?:元|美元)`)
 	officialPlainMoneyPattern   = regexp.MustCompile(`\b([0-9]+(?:\.[0-9]+)?)\b`)
 	officialSeparatorPattern    = regexp.MustCompile(`^:?-{3,}:?$`)
@@ -94,15 +96,67 @@ func parseOfficialMoney(cell, defaultCurrency string) (float64, string, bool) {
 		}
 		return 0, "", false
 	}
+	if matches := officialCurrencyCodePrefix.FindAllStringSubmatch(trimmed, -1); len(matches) > 0 {
+		last := matches[len(matches)-1]
+		value, err := strconv.ParseFloat(last[2], 64)
+		if err != nil {
+			return 0, "", false
+		}
+		return value, normalizeOfficialCurrencyCode(last[1]), true
+	}
+	if matches := officialCurrencyCodeSuffix.FindAllStringSubmatch(trimmed, -1); len(matches) > 0 {
+		last := matches[len(matches)-1]
+		value, err := strconv.ParseFloat(last[1], 64)
+		if err != nil {
+			return 0, "", false
+		}
+		return value, normalizeOfficialCurrencyCode(last[2]), true
+	}
 	if matches := officialSymbolMoneyPattern.FindAllStringSubmatch(trimmed, -1); len(matches) > 0 {
 		last := matches[len(matches)-1][0]
 		value, err := strconv.ParseFloat(matches[len(matches)-1][1], 64)
 		if err != nil {
 			return 0, "", false
 		}
-		currency := "USD"
-		if strings.Contains(last, "¥") || strings.Contains(last, "￥") {
-			currency = "CNY"
+		currency := ""
+		switch {
+		case strings.Contains(last, "US$"):
+			currency = "USD"
+		case strings.Contains(last, "HK$"):
+			currency = "HKD"
+		case strings.Contains(last, "C$"):
+			currency = "CAD"
+		case strings.Contains(last, "A$"):
+			currency = "AUD"
+		case strings.Contains(last, "S$"):
+			currency = "SGD"
+		case strings.Contains(last, "€"):
+			currency = "EUR"
+		case strings.Contains(last, "£"):
+			currency = "GBP"
+		case strings.Contains(last, "₹"):
+			currency = "INR"
+		case strings.Contains(last, "₩"):
+			currency = "KRW"
+		case strings.Contains(last, "₽"):
+			currency = "RUB"
+		case strings.Contains(last, "¥") || strings.Contains(last, "￥"):
+			switch {
+			case strings.Contains(trimmed, "日元") || strings.EqualFold(defaultCurrency, "JPY"):
+				currency = "JPY"
+			case strings.Contains(trimmed, "人民币") || strings.EqualFold(defaultCurrency, "CNY") || strings.EqualFold(defaultCurrency, "RMB"):
+				currency = "CNY"
+			default:
+				return 0, "", false // ¥ is ambiguous without an explicit source currency.
+			}
+		default:
+			currency = strings.ToUpper(strings.TrimSpace(defaultCurrency))
+			switch currency {
+			case "USD", "CAD", "AUD", "SGD", "HKD", "NZD":
+				// The page currency disambiguates a bare dollar sign.
+			default:
+				currency = "USD"
+			}
 		}
 		return value, currency, true
 	}
@@ -111,9 +165,16 @@ func parseOfficialMoney(cell, defaultCurrency string) (float64, string, bool) {
 		if err != nil {
 			return 0, "", false
 		}
-		currency := "CNY"
-		if strings.Contains(trimmed, "美元") {
+		currency := strings.ToUpper(strings.TrimSpace(defaultCurrency))
+		switch {
+		case strings.Contains(trimmed, "美元"):
 			currency = "USD"
+		case strings.Contains(trimmed, "日元"):
+			currency = "JPY"
+		case strings.Contains(trimmed, "人民币"), strings.Contains(trimmed, "元"):
+			currency = "CNY"
+		case currency == "":
+			currency = "CNY"
 		}
 		return value, currency, true
 	}
@@ -125,6 +186,14 @@ func parseOfficialMoney(cell, defaultCurrency string) (float64, string, bool) {
 		return value, defaultCurrency, true
 	}
 	return 0, "", false
+}
+
+func normalizeOfficialCurrencyCode(currency string) string {
+	currency = strings.ToUpper(strings.TrimSpace(currency))
+	if currency == "RMB" {
+		return "CNY"
+	}
+	return currency
 }
 
 func splitOfficialTableRows(doc string) [][]string {
@@ -1544,7 +1613,7 @@ func collectVendorModelDetailsWithProfile(
 	return out, refs, nil
 }
 
-// parseOpenAIModelID reads the canonical `Model ID: \`...\“ line used by the
+// parseOpenAIModelID reads the canonical `Model ID: `...\“ line used by the
 // OpenAI model detail pages.
 func parseOpenAIModelID(doc string) string {
 	if m := anthropicDetailModelIDPattern.FindStringSubmatch(doc); len(m) > 1 {

@@ -20,6 +20,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -126,4 +129,33 @@ func TestPreviewRecordToPricingRowProviderFollowsRecord(t *testing.T) {
 	})
 	assert.Equal(t, "uterapi", fallback.Provider)
 	assert.Equal(t, "uterapi:/api/pricing", fallback.PricingSource)
+}
+
+// Generic create preview must resolve channel aliases to upstream catalogue
+// names, then return rows keyed by the alias the relay will bill against.
+func TestPreviewChannelPriceRowsResolvesGenericModelMapping(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/api/pricing", r.URL.Path)
+		require.Equal(t, "Bearer preview-key", r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(GenericPricingPayload{
+			Data: []GenericPricingEntry{{
+				ModelName:  "upstream-model",
+				ModelRatio: 1, CompletionRatio: 2,
+				BillingMode: "per_token",
+			}},
+			QuotaPerUnit: func() *float64 { v := 500000.0; return &v }(),
+		})
+	}))
+	defer server.Close()
+
+	rows, err := PreviewChannelPriceRows(context.Background(), ChannelPricePreviewInput{
+		Type: 1, BaseURL: server.URL, Keys: []string{"preview-key"},
+		Models:       []string{"selling-alias"},
+		ModelMapping: `{"selling-alias":"upstream-model"}`,
+	})
+	require.NoError(t, err)
+	require.Len(t, rows, 1, "a mapped selling model must not disappear from the create preview")
+	assert.Equal(t, "selling-alias", rows[0].ModelName)
+	assert.Equal(t, 0, rows[0].ChannelId)
 }

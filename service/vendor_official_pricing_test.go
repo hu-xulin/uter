@@ -408,3 +408,39 @@ func TestOfficialPricingDocumentRejectsOversizedResponse(t *testing.T) {
 	require.Contains(t, last.Reason, "exceeds 16 MiB")
 	require.Empty(t, last.ResponseHash)
 }
+
+// Explicit currency labels must survive parsing. Treating JPY/EUR as the
+// page's default CNY/USD currency would create plausible but false official
+// prices even though the document-level evidence gate later marks them stale.
+func TestParseOfficialMoneyPreservesExplicitCurrency(t *testing.T) {
+	cases := []struct {
+		cell            string
+		defaultCurrency string
+		wantCurrency    string
+		wantOK          bool
+	}{
+		{"¥2.4", "CNY", "CNY", true},
+		{"¥2.4", "JPY", "JPY", true},
+		{"¥2.4", "USD", "", false},
+		{"2.4日元", "CNY", "JPY", true},
+		{"2.4人民币", "USD", "CNY", true},
+		{"2.4元", "USD", "CNY", true},
+		{"EUR 2.4", "USD", "EUR", true},
+		{"2.4 EUR", "USD", "EUR", true},
+		{"£2.4", "USD", "GBP", true},
+		{"₹2.4", "USD", "INR", true},
+		{"$2.4", "USD", "USD", true},
+		{"$2.4", "JPY", "USD", true},
+		{"2.4", "CNY", "CNY", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.cell+"/"+tc.defaultCurrency, func(t *testing.T) {
+			amount, currency, ok := parseOfficialMoney(tc.cell, tc.defaultCurrency)
+			require.Equal(t, tc.wantOK, ok)
+			if ok {
+				require.Equal(t, tc.wantCurrency, currency)
+				require.Equal(t, 2.4, amount)
+			}
+		})
+	}
+}

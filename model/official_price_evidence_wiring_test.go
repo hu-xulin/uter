@@ -213,7 +213,6 @@ func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceStale(t *testing.T) {
 		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 		// 完整的证据链要求来源文档哈希；缺失时新门禁会把状态压成 UNVERIFIED，
 		// 掩盖本用例要验证的 effective_until 过期语义。
-		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 	}
 
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
@@ -1050,9 +1049,9 @@ func TestOfficialEvidenceCacheWriteComponentCannotMatchCacheRead(t *testing.T) {
 
 func TestOfficialPriceEvidenceCurrentHonorsEffectiveWindow(t *testing.T) {
 	now := time.Now().Unix()
-	record := attestedVendorRecord(now)
+	record := attestedVendorRecord("effective-window", OfficialReferenceVendorPage)
 	var view ChannelOfficialPricing
-	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
 	view.Reference = record.OfficialReference
 	view.PriceKind = "OFFICIAL_LIST"
 	view.VerificationStatus = "VERIFIED"
@@ -1076,7 +1075,7 @@ func TestOfficialEvidenceDoesNotSynthesizeRawQuoteFromNormalizedValue(t *testing
 		NormalizedPricing: `{"price_kind":"OFFICIAL_LIST","currency":"USD","unit":"per_1m_token","source":"official","fetched_at":` + strconv.FormatInt(now, 10) + `,"tiers":[{"range_name":"default","input_per_million_usd":1.25}]}`,
 	}
 	var view ChannelOfficialPricing
-	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
 	evidence := buildOfficialPriceEvidence(record, view, officialEvidenceSourceEligible(record, view))
 	var input *OfficialPriceEvidence
 	for _, item := range evidence {

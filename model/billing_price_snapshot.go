@@ -330,16 +330,13 @@ func GetBillingPriceSnapshot(requestId, taskId, modelName string) (*BillingPrice
 // frozen contract written when the task first became durable; later rows from
 // re-priced attempts must not overwrite it.
 //
-// channelId <= 0 removes the channel filter; the caller still re-checks the
-// channel before reusing the price (fail-closed on a channel change).
+// Channel identity is exact, including zero for legacy/unbound tasks. Removing
+// this filter for channelId=0 could reuse a different channel's frozen contract.
 func GetBillingPriceSnapshotForTaskRetry(taskId string, channelId int, modelName string) (*BillingPriceSnapshot, error) {
 	if strings.TrimSpace(taskId) == "" || strings.TrimSpace(modelName) == "" {
 		return nil, ErrBillingSnapshotNotFound
 	}
-	query := DB.Where("task_id = ? AND model_name = ?", taskId, modelName)
-	if channelId > 0 {
-		query = query.Where("channel_id = ?", channelId)
-	}
+	query := DB.Where("task_id = ? AND channel_id = ? AND model_name = ?", taskId, channelId, modelName)
 	var snapshot BillingPriceSnapshot
 	if err := query.Order("id asc").First(&snapshot).Error; err != nil {
 		return nil, err

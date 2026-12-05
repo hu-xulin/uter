@@ -86,10 +86,10 @@ func PreviewChannelPriceRows(
 		if err != nil {
 			return nil, err
 		}
-		return filterPreviewRowsToModels(
-			previewRowsFromRecords(preview.Records),
-			models,
-		), nil
+		rows := previewRowsFromRecords(mapPreviewRecordsToSellingModels(
+			preview.Records, models, input.ModelMapping,
+		))
+		return filterPreviewRowsToModels(rows, models), nil
 
 	case input.Type == constant.ChannelTypeAli && IsBailianBaseURL(baseURL):
 		if len(keys) == 0 {
@@ -110,7 +110,7 @@ func PreviewChannelPriceRows(
 			targets = bailianCatalogModelNames(catalog)
 		}
 		return previewRowsFromRecords(
-			BailianPricingRecords(catalog, targets),
+			BailianPricingRecords(catalog, targets, input.ModelMapping),
 		), nil
 
 	case input.Type == constant.ChannelTypeUterRoute || IsUterRouteHost(baseURL):
@@ -154,12 +154,15 @@ func PreviewChannelPriceRows(
 		if len(targets) == 0 {
 			targets = GenericModelNames(payload.Data)
 		}
-		records := GenericChannelPricingRecordsWithQuota(
+		records := GenericChannelPricingRecordsWithMapping(
 			0,
 			targets,
 			payload.Data,
 			time.Now().UTC(),
 			genericQuotaPerUnit(GenericPricingEntry{}, payload),
+			true,
+			"newapi-compatible",
+			input.ModelMapping,
 		)
 		if group := strings.TrimSpace(input.Group); group != "" {
 			if ratio := payload.GroupRatio[group]; ratio > 0 && ratio != 1 {

@@ -82,7 +82,7 @@ func reapplyBailianCatalogPricing(channel *model.Channel) {
 	}
 	catalog.ChannelID = channel.Id
 	augmentBailianCatalogWithStoredModels(catalog, channel.Id)
-	records := BailianPricingRecords(catalog, channel.GetModels())
+	records := BailianPricingRecords(catalog, channel.GetModels(), channel.GetModelMapping())
 	if len(records) == 0 {
 		return
 	}
@@ -337,7 +337,7 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 						return nil, err
 					}
 					fresh.ReferencePrice = NormalizeBailianPrices(fresh)
-					return BailianPricingRecords(fresh, channel.GetModels()), nil
+					return BailianPricingRecords(fresh, channel.GetModels(), channel.GetModelMapping()), nil
 				})
 			if len(verified) == 0 && len(records) > 0 {
 				fail(fmt.Errorf("all %d Bailian price records failed second verification; nothing written", len(records)))

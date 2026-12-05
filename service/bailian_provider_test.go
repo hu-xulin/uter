@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -279,12 +280,27 @@ func TestBailianPricingRecordsStayChannelScoped(t *testing.T) {
 	assert.False(t, normalized.NeedsReview)
 }
 
+func TestBailianPricingEvidenceUsesFetchedMarkdownURLForHTMLDisplayRows(t *testing.T) {
+	catalog := &BailianCatalog{
+		OfficialPricingSourceURL: bailianOfficialPricingMarkdownURLForTest,
+		OfficialPricingHash:      strings.Repeat("d", 64),
+	}
+	item := BailianModel{Prices: []BailianPriceRange{{Prices: []BailianPrice{{
+		Type: "input_token", Price: "2", PriceUnit: "每百万tokens",
+		Source: bailianOfficialPricingPageURL,
+	}}}}}
+	sourceURL, sourceHash := bailianPricingEvidenceSource(catalog, item)
+	assert.Equal(t, bailianOfficialPricingMarkdownURLForTest, sourceURL)
+	assert.Equal(t, strings.Repeat("d", 64), sourceHash,
+		"the hash belongs to the Markdown representation actually fetched and parsed")
+}
+
 func TestBailianPricingRecordsDoNotReuseAggregateHashForHappyHorseSource(t *testing.T) {
 	catalog := &BailianCatalog{
 		ChannelID: 8, Region: BailianRegionBeijing,
-		FetchedAt: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
+		FetchedAt:                time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
 		OfficialPricingSourceURL: "https://help.aliyun.com/zh/model-studio/model-pricing",
-		OfficialPricingHash: strings.Repeat("a", 64),
+		OfficialPricingHash:      strings.Repeat("a", 64),
 		Models: []BailianModel{{
 			Model: "happyhorse-1.1-t2v", Provider: "happyhorse",
 			Prices: []BailianPriceRange{{RangeName: "Default", Prices: []BailianPrice{{
@@ -300,7 +316,7 @@ func TestBailianPricingRecordsDoNotReuseAggregateHashForHappyHorseSource(t *test
 		"the aggregate model-pricing page hash must not attest a separate HappyHorse model-info page")
 	var view model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
-	evidence, ok := lookupEvidenceForDimension(view.Evidence, model.DimensionPerSecond)
+	evidence, ok := bailianEvidenceForDimension(view.Evidence, model.DimensionPerSecond)
 	require.True(t, ok)
 	assert.Equal(t, model.PriceVerificationUnverifiedValue, evidence.Status)
 	assert.False(t, evidence.IsPublishable())
@@ -1886,4 +1902,46 @@ func TestBailianThinkingCacheTTLDoesNotMaskNormalCacheTTL(t *testing.T) {
 	assert.InDelta(t, 4, tier.ThinkingCreateCachePerMillionUSD.Float64(), 1e-9)
 	assert.InDelta(t, 20, tier.CreateCache1hPerMillionUSD.Float64(), 1e-9)
 	assert.InDelta(t, 20, tier.CreateCachePerMillionUSD.Float64(), 1e-9)
+}
+
+func bailianEvidenceForDimension(evidence map[string]model.OfficialPriceEvidence, dimension model.OfficialPriceDimension) (model.OfficialPriceEvidence, bool) {
+	for _, item := range evidence {
+		if item.Dimension == dimension {
+			return item, true
+		}
+	}
+	return model.OfficialPriceEvidence{}, false
+}
+
+// Bailian price rows must be keyed by the served alias while the quote is
+// sourced from the final upstream model identity in model_mapping.
+func TestBailianPricingRecordsResolvesChannelModelMapping(t *testing.T) {
+	catalog := &BailianCatalog{
+		ChannelID: 31, Region: BailianRegionBeijing,
+		FetchedAt: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
+		Models: []BailianModel{{
+			Model: "qwen-plus", Provider: "qwen",
+			Prices: []BailianPriceRange{{
+				RangeName: "Default",
+				Prices: []BailianPrice{{
+					Type: "input_token", Price: "2.5",
+					PriceUnit: "每百万tokens", Currency: "CNY",
+				}},
+			}},
+		}},
+	}
+	records := BailianPricingRecords(
+		catalog,
+		[]string{"selling-alias"},
+		`{"selling-alias":"middle-alias","middle-alias":"qwen-plus"}`,
+	)
+	require.Len(t, records, 1, "a mapped selling alias must retain its upstream price")
+	assert.Equal(t, "selling-alias", records[0].ModelName)
+	assert.Equal(t, "qwen", records[0].ModelProvider)
+	assert.Contains(t, records[0].OfficialPricing, "qwen-plus",
+		"raw source data must preserve the actual upstream catalogue identity")
+	var view model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
+	require.NotEmpty(t, view.Tiers)
+	require.NotNil(t, view.Tiers[0].InputPerMillionUSD)
 }

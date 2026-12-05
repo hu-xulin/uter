@@ -566,7 +566,7 @@ func ApplyBailianCatalog(catalog *BailianCatalog, channelModels []string) (*Bail
 // Alibaba-owned models its price is the vendor list price, while third-party
 // models resold by Bailian publish a channel price. Only models the channel
 // actually serves are written; the untouched source payload is preserved.
-func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []model.ChannelOfficialPricingRecord {
+func BailianPricingRecords(catalog *BailianCatalog, channelModels []string, modelMappings ...string) []model.ChannelOfficialPricingRecord {
 	if catalog == nil || len(channelModels) == 0 {
 		return nil
 	}
@@ -576,6 +576,11 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 		return nil
 	}
 	byName, byAlias := bailianCatalogIndex(catalog)
+	modelMapping := ""
+	if len(modelMappings) > 0 {
+		modelMapping = strings.TrimSpace(modelMappings[0])
+	}
+	mapping := parseChannelModelMapping(modelMapping)
 	rate := operation_setting.USDExchangeRate
 	if !validBailianFXRate(rate) {
 		rate = operation_setting.DefaultUSDExchangeRate
@@ -588,28 +593,31 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 			continue
 		}
 		seen[name] = true
-		item, ok := resolveBailianCatalogItem(name, byName, byAlias)
+		upstreamName, cyclic := followUterRouteModelMapping(mapping, name)
+		if cyclic || strings.TrimSpace(upstreamName) == "" {
+			// Relay-compatible cycle handling: the request name remains the
+			// effective upstream identity when a redirect chain is unusable.
+			upstreamName = name
+		}
+		item, ok := resolveBailianCatalogItem(upstreamName, byName, byAlias)
 		if !ok {
 			// The help-center price document is authoritative even for models
 			// the inference-provider-scoped catalog API omits. Third-party
-			// models resold by Bailian (MiniMax, Kimi, GLM, ...) publish a
-			// channel quote there; synthesize the price-bearing row instead of
-			// dropping the model as unmatched.
-			if ranges, pageOk := catalog.officialPagePriceRanges(name); pageOk {
-				item = BailianModel{Model: name, Prices: ranges}
+			// models resold by Bailian publish channel quotes there.
+			if ranges, pageOk := catalog.officialPagePriceRanges(upstreamName); pageOk {
+				item = BailianModel{Model: upstreamName, Prices: ranges}
 				ok = true
 			}
 		}
 		if !ok {
-			if !isBailianTaskPluginModel(name) {
+			if !isBailianTaskPluginModel(upstreamName) && !isBailianTaskPluginModel(name) {
 				continue
 			}
 			// A plugin-declared model can be callable even when neither the
 			// catalog nor the help page publishes a price. Keep an explicit
-			// review row instead of silently dropping the model: operators can
-			// see why no price was adopted.
+			// review row instead of silently dropping the served model.
 			item = BailianModel{
-				Model:             name,
+				Model:             upstreamName,
 				InferenceProvider: "aliyun-bailian",
 			}
 		}
@@ -676,7 +684,11 @@ func bailianPricingEvidenceSource(catalog *BailianCatalog, item BailianModel) (s
 	if mixedSources {
 		return priceSource, ""
 	}
-	if pageURL != "" && strings.EqualFold(priceSource, pageURL) {
+	// Bailian's parsed price rows keep the public HTML URL for display,
+	// while the fetcher hashes the authoritative Markdown sibling. They are
+	// two representations of the same operator-authorized document.
+	if pageURL != "" && (strings.EqualFold(priceSource, pageURL) ||
+		strings.EqualFold(priceSource, bailianOfficialPricingPageURL)) {
 		return pageURL, pageHash
 	}
 	// A distinct source URL is preserved for audit, but the aggregate page hash

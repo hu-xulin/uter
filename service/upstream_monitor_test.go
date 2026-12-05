@@ -20,7 +20,8 @@ func TestSelectUpstreamKey(t *testing.T) {
 	assert.Equal(t, "first-key", selectUpstreamKey(keys, 0))
 	assert.Equal(t, "second-key", selectUpstreamKey(keys, 1))
 	assert.Equal(t, "third-key", selectUpstreamKey(keys, 2))
-	assert.Equal(t, "first-key", selectUpstreamKey(keys, -1), "negative index falls back to first")
+	assert.Empty(t, selectUpstreamKey(keys, -1), "negative index must not silently switch credentials")
+	assert.Empty(t, selectUpstreamKey(keys, len(keys)), "out-of-range index must not silently switch credentials")
 	assert.Equal(t, "first-key", selectUpstreamKey(keys, 99), "out-of-range index falls back to first")
 	assert.Empty(t, selectUpstreamKey(nil, 0))
 }
@@ -319,4 +320,19 @@ func TestRunUpstreamMonitor_HonestChineseAnswerNoInflationFalsePositive(t *testi
 		}
 	}
 	assert.True(t, inflationProbePassed, "诚实回答不应触发 token 膨胀假阳性失败")
+}
+
+// Monitoring's direct upstream leg must resolve the complete redirect chain,
+// not just one hop, so it tests the model the relay actually invokes.
+func TestUpstreamModelNameResolvesMappingChains(t *testing.T) {
+	mapping := map[string]string{
+		"selling-alias": "middle-alias",
+		"middle-alias":  "upstream-model",
+		"cycle-a":       "cycle-b",
+		"cycle-b":       "cycle-a",
+	}
+	assert.Equal(t, "upstream-model", upstreamModelName(mapping, "selling-alias"))
+	assert.Equal(t, "cycle-a", upstreamModelName(mapping, "cycle-a"),
+		"cyclic mappings retain relay's request-name fallback")
+	assert.Equal(t, "plain-model", upstreamModelName(nil, "plain-model"))
 }

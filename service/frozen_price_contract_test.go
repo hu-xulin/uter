@@ -270,3 +270,20 @@ func TestFrozenContractRejectsChannelAndModelChange(t *testing.T) {
 	_, ok = LoadFrozenTaskPriceContract(frozenTaskInfo("task_guard", "req_b", 7, "gpt-other"))
 	assert.False(t, ok, "换模型必须重新定价")
 }
+
+// A legacy/unbound task (channel_id=0) must not borrow a channel-backed
+// snapshot. Treating zero as "no channel filter" can reuse another channel's
+// price contract when task IDs collide or data is imported incorrectly.
+func TestFrozenContractDoesNotCrossIntoUnboundChannel(t *testing.T) {
+	setupFrozenPriceDB(t)
+	seedFrozenSnapshot(t, model.BillingPriceSnapshot{
+		RequestId: "req-a", TaskId: "task-channel-scope", ModelName: "gpt-a", ChannelId: 7,
+		BillingExpression: `tier("base", duration * 0.5)`,
+		PriceContract:     `{"mode":"per_second"}`,
+		PreConsumedQuota:  100, SettleStatus: model.BillingSnapshotStatusPending,
+	})
+	_, ok := LoadFrozenTaskPriceContract(
+		frozenTaskInfo("task-channel-scope", "req-b", 0, "gpt-a"),
+	)
+	require.False(t, ok, "channel_id=0 must not match a snapshot from channel 7")
+}

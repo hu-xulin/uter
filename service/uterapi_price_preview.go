@@ -172,11 +172,60 @@ func PreviewRecordToPricingRow(record model.ChannelOfficialPricingRecord) model.
 // wizard reports "0 models" even though the operator selected a full
 // catalogue. Only selected models are written; the create-time sync keeps
 // operator, batch and approved sale prices untouched.
+// mapPreviewRecordsToSellingModels re-keys upstream catalogue rows to the
+// aliases this channel actually serves. A declared mapping is authoritative:
+// missing/cyclic targets are omitted rather than assigned an unrelated price.
+func mapPreviewRecordsToSellingModels(
+	records []model.ChannelOfficialPricingRecord,
+	servedModels []string,
+	modelMapping string,
+) []model.ChannelOfficialPricingRecord {
+	if len(servedModels) == 0 {
+		return records
+	}
+	mapping := parseChannelModelMapping(modelMapping)
+	byUpstream := make(map[string]model.ChannelOfficialPricingRecord, len(records))
+	for _, record := range records {
+		name := strings.TrimSpace(record.ModelName)
+		if name != "" {
+			byUpstream[name] = record
+		}
+	}
+	mapped := make([]model.ChannelOfficialPricingRecord, 0, len(servedModels))
+	for _, served := range normalizePreviewModelNames(servedModels) {
+		upstream, cyclic := followUterRouteModelMapping(mapping, served)
+		if cyclic || strings.TrimSpace(upstream) == "" {
+			continue
+		}
+		record, ok := byUpstream[strings.TrimSpace(upstream)]
+		if !ok {
+			continue
+		}
+		record.ModelName = served
+		mapped = append(mapped, record)
+	}
+	return mapped
+}
+
+// Compatibility wrapper for callers without model aliases.
 func SeedUterAPIPreviewPricing(
 	ctx context.Context,
 	channelID int,
 	baseURL, group string,
 	models []string,
+	keys ...string,
+) (int, error) {
+	return SeedUterAPIPreviewPricingWithMapping(ctx, channelID, baseURL, group, models, "", keys...)
+}
+
+// SeedUterAPIPreviewPricingWithMapping preserves the request-name identity
+// used by relay billing even when the upstream catalogue exposes another ID.
+func SeedUterAPIPreviewPricingWithMapping(
+	ctx context.Context,
+	channelID int,
+	baseURL, group string,
+	models []string,
+	modelMapping string,
 	keys ...string,
 ) (int, error) {
 	if channelID <= 0 {
@@ -201,8 +250,9 @@ func SeedUterAPIPreviewPricing(
 	if len(wanted) == 0 {
 		return 0, nil
 	}
-	records := make([]model.ChannelOfficialPricingRecord, 0, len(preview.Records))
-	for _, record := range preview.Records {
+	previewRecords := mapPreviewRecordsToSellingModels(preview.Records, models, modelMapping)
+	records := make([]model.ChannelOfficialPricingRecord, 0, len(previewRecords))
+	for _, record := range previewRecords {
 		record.ModelName = strings.TrimSpace(record.ModelName)
 		if len(wanted) > 0 && !wanted[record.ModelName] {
 			continue

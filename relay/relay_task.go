@@ -283,24 +283,26 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	pricingIdentity := service.ChannelPricingIdentityForRequest(channelType, channelBaseURL, deploymentID, modelName)
 	pricingIdentity.ChannelId = info.GetChannelID()
 	channelPricing := model.ResolveEffectiveChannelPricingFor(pricingIdentity)
-	if channelPricing.Exists && channelPricing.Reason != "" {
-		return nil, service.TaskErrorWrapper(fmt.Errorf(
-			"channel %d model %s pricing identity unmatched: %s", pricingIdentity.ChannelId, modelName, channelPricing.Reason,
-		), "model_price_error", http.StatusBadRequest)
-	}
-	pricingMode := ""
-	if info.ChannelMeta != nil {
-		pricingMode = info.ChannelMeta.ChannelOtherSettings.PricingMode
-	}
-	if !channelPricing.Exists && model.ChannelScopedPricingRequired(pricingIdentity.ChannelId, pricingMode) {
-		return nil, service.TaskErrorWrapper(fmt.Errorf(
-			"channel %d model %s has no channel-scoped price", pricingIdentity.ChannelId, modelName,
-		), "model_price_error", http.StatusBadRequest)
-	}
-	// §9.2：同一任务在同一渠道同一计费模型上的重试必须复用创建时冻结的
-	// 价格契约，避免一次价格变更让预扣与结算落在两份不同契约上。首次尝试
-	// 快照尚不存在，仍然走下面的正常定价路径；换渠道/换模型不复用。
+	// §9.2：先查任务创建时冻结的契约，再验证当前渠道价格。只要 task/channel/
+	// billing model 身份仍一致，重试就必须沿用原快照；当前价格被下架、过期或
+	// 切换到新版本，都不能在同一任务重试时反向改写它的计费基准。
 	frozenPrice, frozenOK := service.LoadFrozenTaskPriceContract(info)
+	if !frozenOK {
+		if channelPricing.Exists && channelPricing.Reason != "" {
+			return nil, service.TaskErrorWrapper(fmt.Errorf(
+				"channel %d model %s pricing identity unmatched: %s", pricingIdentity.ChannelId, modelName, channelPricing.Reason,
+			), "model_price_error", http.StatusBadRequest)
+		}
+		pricingMode := ""
+		if info.ChannelMeta != nil {
+			pricingMode = info.ChannelMeta.ChannelOtherSettings.PricingMode
+		}
+		if !channelPricing.Exists && model.ChannelScopedPricingRequired(pricingIdentity.ChannelId, pricingMode) {
+			return nil, service.TaskErrorWrapper(fmt.Errorf(
+				"channel %d model %s has no channel-scoped price", pricingIdentity.ChannelId, modelName,
+			), "model_price_error", http.StatusBadRequest)
+		}
+	}
 	if frozenOK {
 		// 冻结契约连同当时的 GroupRatioInfo 一起恢复；不得再用当前请求的
 		// 分组倍率覆盖，否则重试时折扣变化会改动结算金额（§9.2）。
