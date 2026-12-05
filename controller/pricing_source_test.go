@@ -287,30 +287,29 @@ func TestResolveOfficialPricesConcurrentCalls(t *testing.T) {
 	assert.NotContains(t, official, "extra")
 }
 
-// TestMergeOfficialPriceSourcesFillsDimensionsByModel documents the
-// gemini-4-neon regression: the high-priority catalogue resolved the model but
-// carried no audio_ratio, while the sibling official preset (synced from the
-// admin pricing tables) did. A model-granular merge discarded the whole
-// sibling entry, so the plaza showed a "-" official price for Audio Input even
-// though a synced official basis existed. Dimensions must be filled by key,
-// never by whole model, without overwriting the higher-priority winner.
+// Relative dimensions may be filled by a lower-priority source only when
+// that source's model_ratio is on the same input-price basis. This preserves
+// complementary coverage without grafting a different provider's multipliers.
 func TestMergeOfficialPriceSourcesFillsDimensionsByModel(t *testing.T) {
 	catalogue := map[string]map[string]float64{
 		"gemini-4-neon": {"model_ratio": 2.7, "completion_ratio": 5, "cache_ratio": 0.05},
 	}
 	fallback := map[string]map[string]float64{
-		"gemini-4-neon": {"model_ratio": 1.5, "audio_ratio": 1, "create_cache_1h_ratio": 3},
+		"gemini-4-neon": {
+			"model_ratio": 2.7, "audio_ratio": 1, "create_cache_1h_ratio": 3,
+			"image_ratio": 0.4, "audio_completion_ratio": 1.2,
+		},
 	}
 	channel := map[string]map[string]float64{}
 
 	merged := mergeOfficialPriceSources(catalogue, channel, fallback)
 	entry := merged["gemini-4-neon"]
-	// Higher-priority values must survive unchanged.
 	assert.Equal(t, 2.7, entry["model_ratio"])
 	assert.Equal(t, 5.0, entry["completion_ratio"])
-	// Genuinely missing dimensions come from the complementary preset.
 	assert.Equal(t, 1.0, entry["audio_ratio"])
 	assert.Equal(t, 3.0, entry["create_cache_1h_ratio"])
+	assert.Equal(t, 0.4, entry["image_ratio"])
+	assert.Equal(t, 1.2, entry["audio_completion_ratio"])
 	// The sources themselves must stay untouched (shared cache safety).
 	assert.NotContains(t, catalogue["gemini-4-neon"], "audio_ratio")
 	assert.Len(t, catalogue["gemini-4-neon"], 3)
@@ -335,11 +334,19 @@ func TestMergeOfficialPriceSourcesRejectsForeignBasisTokenRatios(t *testing.T) {
 	}
 	fallback := map[string]map[string]float64{
 		// z.ai $1.4/$0.26 basis: the cache ratio is foreign to glm-5.1.
-		"glm-5.1": {"model_ratio": 0.7, "completion_ratio": 3.14, "cache_ratio": 0.1857142857142857, "create_cache_ratio": 3.14},
+		"glm-5.1": {
+			"model_ratio": 0.7, "completion_ratio": 3.14, "cache_ratio": 0.1857142857142857,
+			"create_cache_ratio": 3.14, "audio_ratio": 1.1, "image_ratio": 0.8,
+			"create_cache_1h_ratio": 2.5, "create_cache_12h_ratio": 3.5,
+		},
 		// Channel snapshot of the same quote, precision-drifted (<1%).
-		"glm-5.4": {"model_ratio": 0.595, "cache_ratio": 0.25, "create_cache_ratio": 1},
+		"glm-5.4": {
+			"model_ratio": 0.595, "cache_ratio": 0.25, "create_cache_ratio": 1,
+			"audio_ratio": 1.2, "image_ratio": 0.4, "create_cache_1h_ratio": 2,
+			"create_cache_12h_ratio": 3,
+		},
 		// A ratio without its own input basis is unknowable -> fail closed.
-		"glm-5.5": {"cache_ratio": 0.1857142857142857},
+		"glm-5.5": {"cache_ratio": 0.1857142857142857, "image_ratio": 0.4, "audio_ratio": 1.2},
 	}
 	channel := map[string]map[string]float64{}
 
@@ -350,14 +357,24 @@ func TestMergeOfficialPriceSourcesRejectsForeignBasisTokenRatios(t *testing.T) {
 	assert.Equal(t, 3.5, glm51["completion_ratio"], "resolved dimensions must win")
 	assert.NotContains(t, glm51, "cache_ratio", "foreign-basis cache ratio must not be grafted")
 	assert.NotContains(t, glm51, "create_cache_ratio")
+	assert.NotContains(t, glm51, "audio_ratio")
+	assert.NotContains(t, glm51, "image_ratio")
+	assert.NotContains(t, glm51, "create_cache_1h_ratio")
+	assert.NotContains(t, glm51, "create_cache_12h_ratio")
 
 	glm54 := merged["glm-5.4"]
 	assert.Equal(t, 0.5988023952095809, glm54["model_ratio"])
 	assert.InDelta(t, 0.25, glm54["cache_ratio"], 1e-12, "matching basis must still fill")
 	assert.InDelta(t, 1.0, glm54["create_cache_ratio"], 1e-12)
+	assert.InDelta(t, 1.2, glm54["audio_ratio"], 1e-12)
+	assert.InDelta(t, 0.4, glm54["image_ratio"], 1e-12)
+	assert.InDelta(t, 2.0, glm54["create_cache_1h_ratio"], 1e-12)
+	assert.InDelta(t, 3.0, glm54["create_cache_12h_ratio"], 1e-12)
 
 	assert.NotContains(t, merged["glm-5.5"], "cache_ratio",
 		"a source without its own model_ratio must not contribute relative dimensions")
+	assert.NotContains(t, merged["glm-5.5"], "image_ratio")
+	assert.NotContains(t, merged["glm-5.5"], "audio_ratio")
 	// Inputs stay unmutated (shared preset cache safety).
 	assert.Len(t, catalogue["glm-5.1"], 2)
 	assert.Len(t, fallback["glm-5.4"], 3)
