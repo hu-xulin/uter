@@ -658,6 +658,22 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 	case DimensionCacheWrite12h:
 		return !has("thinking") && !has("image") && !has("audio") &&
 			has("cache") && (has("creation") || has("write")) && has("12h")
+	case DimensionImageCache:
+		return has("image") && has("cache")
+	case DimensionThinkingInput:
+		return has("thinking") && has("input") && !has("cache") && !has("image") && !has("audio")
+	case DimensionThinkingOutput:
+		return has("thinking") && has("output") && !has("cache") && !has("image") && !has("audio")
+	case DimensionThinkingCacheRead:
+		return has("thinking") && has("cache") && (has("read") || name == "thinking_input_token_cache")
+	case DimensionThinkingCacheWrite:
+		return has("thinking") && has("cache") && (has("creation") || has("write"))
+	case DimensionThinkingImageInput:
+		return has("thinking") && has("image") && has("input")
+	case DimensionMultiInputOutput:
+		return !has("thinking") && strings.Contains(name, "multiin") && has("output")
+	case DimensionThinkingMultiOutput:
+		return has("thinking") && strings.Contains(name, "multiin") && has("output")
 	case DimensionAudioInput:
 		return has("audio") && has("input")
 	case DimensionAudioOutput:
@@ -668,6 +684,8 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 		return has("image") && has("output")
 	case DimensionPerSecond:
 		return has("per_second") || strings.Contains(rawUnit, "秒") || strings.Contains(rawUnit, "second")
+	case DimensionPerMinute:
+		return has("per_minute") || strings.Contains(rawUnit, "分钟") || strings.Contains(rawUnit, "minute")
 	case DimensionPerImage:
 		return has("per_image") || strings.Contains(rawUnit, "张") || strings.Contains(rawUnit, "image")
 	case DimensionPerCall:
