@@ -170,6 +170,7 @@ func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask,
 		APIKeyFingerprint:   UpstreamAPIKeyFingerprint(apiKey),
 		Model:               models[0],
 		Models:              string(modelsJSON),
+		FollowChannelModels: true,
 		Protocol:            UpstreamProtocolForChannel(channel.Type),
 		CheckIntervalMinute: defaultMonitorCheckInterval,
 		ProbeDepth:          UpstreamDepthStandard,
@@ -180,6 +181,38 @@ func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask,
 		Status:      "unknown",
 		LastVerdict: "unknown",
 	}, nil
+}
+
+func sameMonitorModelSet(a, b []string) bool {
+	left := normalizeChannelMonitorModels(a)
+	right := normalizeChannelMonitorModels(b)
+	if len(left) != len(right) {
+		return false
+	}
+	set := make(map[string]struct{}, len(left))
+	for _, modelName := range left {
+		set[modelName] = struct{}{}
+	}
+	for _, modelName := range right {
+		if _, ok := set[modelName]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func intersectMonitorModels(selected, current []string) []string {
+	allowed := make(map[string]struct{}, len(current))
+	for _, modelName := range normalizeChannelMonitorModels(current) {
+		allowed[modelName] = struct{}{}
+	}
+	result := make([]string, 0, len(selected))
+	for _, modelName := range normalizeChannelMonitorModels(selected) {
+		if _, ok := allowed[modelName]; ok {
+			result = append(result, modelName)
+		}
+	}
+	return result
 }
 
 // SyncChannelMonitor reconciles the automatic monitor task for one channel.
@@ -220,17 +253,41 @@ func SyncChannelMonitor(channel *model.Channel) (string, error) {
 		return "created", nil
 	}
 
+	// Preserve an operator's explicit model subset. Old auto-created tasks
+	// predate FollowChannelModels; if their saved set equals the live channel
+	// set, safely migrate them to follow-all semantics.
+	followModels := existing.FollowChannelModels || sameMonitorModelSet(existing.MonitorModels(), desired.MonitorModels())
+	models := desired.MonitorModels()
+	if !followModels {
+		models = intersectMonitorModels(existing.MonitorModels(), desired.MonitorModels())
+	}
+	modelsJSON, err := common.Marshal(models)
+	if err != nil {
+		return "", err
+	}
+	desired.Models = string(modelsJSON)
+	desired.FollowChannelModels = followModels
+	desired.Model = ""
+	if len(models) > 0 {
+		desired.Model = models[0]
+	}
 	updates := map[string]any{
-		"name":                desired.Name,
-		"channel_name":        desired.ChannelName,
-		"channel_group":       desired.ChannelGroup,
-		"channel_key_index":   desired.ChannelKeyIndex,
-		"base_url":            desired.BaseURL,
-		"api_key_encrypted":   desired.APIKeyEncrypted,
-		"api_key_fingerprint": desired.APIKeyFingerprint,
-		"model":               desired.Model,
-		"models":              desired.Models,
-		"protocol":            desired.Protocol,
+		"name":                  desired.Name,
+		"channel_name":          desired.ChannelName,
+		"channel_group":         desired.ChannelGroup,
+		"channel_key_index":     desired.ChannelKeyIndex,
+		"base_url":              desired.BaseURL,
+		"api_key_encrypted":     desired.APIKeyEncrypted,
+		"api_key_fingerprint":   desired.APIKeyFingerprint,
+		"model":                 desired.Model,
+		"models":                desired.Models,
+		"follow_channel_models": desired.FollowChannelModels,
+		"protocol":              desired.Protocol,
+	}
+	if len(models) == 0 {
+		// Every manually selected model disappeared from the selling set. Keep
+		// the task for operator review, but disable scheduled probes immediately.
+		updates["enabled"] = false
 	}
 	if err := model.UpdateUpstreamMonitorTask(existing, updates); err != nil {
 		return "", err
