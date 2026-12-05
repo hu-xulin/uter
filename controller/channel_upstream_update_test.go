@@ -41,6 +41,18 @@ func newAdvancedCustomModelListChannel(baseURL string, key string, upstreamPath 
 	return channel
 }
 
+func TestRequireAuthoritativeUpstreamModelIDsRejectsEmptyCatalog(t *testing.T) {
+	for _, models := range [][]string{nil, {}, {"", "  "}} {
+		got, err := requireAuthoritativeUpstreamModelIDs(models)
+		require.ErrorContains(t, err, "refusing model removals")
+		require.Nil(t, got)
+	}
+
+	got, err := requireAuthoritativeUpstreamModelIDs([]string{" model-a ", "model-a", "model-b"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"model-a", "model-b"}, got)
+}
+
 func TestParseOpenAIModelIDsStrictResponseContract(t *testing.T) {
 	tests := []struct {
 		name      string
