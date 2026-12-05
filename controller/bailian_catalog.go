@@ -285,6 +285,12 @@ func ApplyBailianCatalog(c *gin.Context) {
 		return
 	}
 	catalog.ChannelID = channel.Id
+	pricingBase, baseErr := service.CaptureUterRoutePricingBase(channel.Id)
+	if baseErr != nil {
+		common.ApiErrorMsg(c, baseErr.Error())
+		return
+	}
+	configFingerprint := model.ChannelConfigFingerprint(channel)
 	// The persisted snapshot stores model identities, not the in-memory
 	// help-center price index. Re-read the authoritative price page before
 	// writing pricing rows so models outside the scoped catalog API (for
@@ -293,12 +299,18 @@ func ApplyBailianCatalog(c *gin.Context) {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
+	if !bailianChannelConfigFingerprintStillCurrent(channel.Id, configFingerprint) {
+		common.ApiErrorMsg(c, "Bailian channel configuration changed while refreshing prices; retry the apply operation")
+		return
+	}
 	result, err := service.ApplyBailianCatalog(catalog, channel.GetModels())
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
-	pricingRecords, pricingErr := applyBailianChannelPricing(catalog, channel.GetModels(), channel.GetModelMapping())
+	pricingRecords, pricingErr := applyBailianChannelPricing(
+		catalog, channel.GetModels(), channel.GetModelMapping(), pricingBase, configFingerprint,
+	)
 	if pricingErr != nil {
 		common.SysError("persist bailian channel pricing: " + pricingErr.Error())
 	}
