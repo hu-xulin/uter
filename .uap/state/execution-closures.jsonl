@@ -957,3 +957,6 @@
 {"execution_id":"UAP-EXEC-20261204190729-84ce9de5","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261204190730-82f170f0","closed_at":"2026-12-04T19:07:30.439Z"}
 {"execution_id":"UAP-EXEC-20261204190730-82f170f0","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261204190759-49e5d367","closed_at":"2026-12-04T19:07:59.132Z"}
 {"execution_id":"UAP-EXEC-20261204190759-49e5d367","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261204190925-e2369a0d","closed_at":"2026-12-04T19:09:25.690Z"}
+{"execution_id":"UAP-EXEC-20261204190925-e2369a0d","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261205023714-c9c0ea02","closed_at":"2026-12-05T02:37:14.732Z"}
+{"execution_id":"UAP-EXEC-20261205023714-c9c0ea02","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261205024013-7ba13a21","closed_at":"2026-12-05T02:40:13.259Z"}
+{"execution_id":"UAP-EXEC-20261205024013-7ba13a21","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261205024040-72939579","closed_at":"2026-12-05T02:40:41.042Z"}
