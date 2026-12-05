@@ -265,6 +265,15 @@ func GuardPriceWriteBySource(field, source, owner string) error {
 	)
 }
 
+// alibabaOwnedBailianProviders 是目录 Provider 的封闭白名单；模型名称不参与身份判定。
+var alibabaOwnedBailianProviders = map[string]bool{
+	"qwen":              true,
+	"qwen-domain-model": true,
+	"wan":               true,
+	"happyhorse":        true,
+	"happyoyster":       true,
+}
+
 // IsAlibabaOwnedBailianModel 判定一个百炼模型是否属于阿里自有家族。
 // 只有上游模型目录明确给出的 Provider 才能建立供应商身份；Provider 缺失或未知时
 // 一律返回 false。模型名称是可配置别名，不是供应商身份凭证，不能用 qwen/wan 等
