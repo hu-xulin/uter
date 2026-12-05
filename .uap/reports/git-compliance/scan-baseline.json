@@ -7041,6 +7041,24 @@
       "reason": "Reviewed historical false positive (see git-history-audit.md section 2): CSS tokens / image tag / model ID / variable assignment / API doc example / redacted review snippet",
       "reviewer": "git-history-audit-2026-12-03",
       "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "6bdb46747a0a9b7daef69681e56b8b720ef490e2:scripts/git-security/rules.test.mjs:generic-api-key:17",
+      "file": "scripts/git-security/rules.test.mjs",
+      "line": 17,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Synthetic high-entropy scanner test fixture in historical commits; no production credential. Current test constructs the value at runtime. Reviewed 2026-12-05.",
+      "reviewer": "git-history-audit-2026-12-05",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "6bdb46747a0a9b7daef69681e56b8b720ef490e2:scripts/git-security/rules.test.mjs:generic-api-key:22",
+      "file": "scripts/git-security/rules.test.mjs",
+      "line": 22,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Synthetic high-entropy scanner test fixture in historical commits; no production credential. Current test constructs the value at runtime. Reviewed 2026-12-05.",
+      "reviewer": "git-history-audit-2026-12-05",
+      "expires": "2027-06-30"
     }
   ]
 }
