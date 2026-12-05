@@ -387,7 +387,6 @@ func TestChannelModelPricingViewExposesConfirmedAbsenceAnomalies(t *testing.T) {
 	}, view.PriceAnomalies)
 }
 
-
 // Persisted channel pricing must be marked stale relative to its configured
 // official refresh cadence, not a global 48-hour constant. Otherwise a default
 // 10-minute schedule can display nearly two days of missing updates as fresh.
@@ -401,7 +400,6 @@ func TestChannelModelPricingViewUsesConfiguredStalenessWindow(t *testing.T) {
 	customCadence := channelModelPricingToViewWithStaleAfter(row, 40*time.Minute)
 	require.False(t, customCadence.Stale, "25 minutes is within two 20-minute refresh intervals")
 }
-
 
 // A recently refreshed channel quote must not mask an older official source
 // snapshot stored in the same normalized pricing row.
