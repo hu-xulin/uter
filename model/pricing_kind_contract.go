@@ -312,7 +312,7 @@ var ErrOfficialFieldIdentity = errors.New("official field write carries an uncla
 //   - 官方标价（OFFICIAL_PRICE）：允许；
 //   - 上游报价（UPSTREAM_QUOTE，含 OFFICIAL_RATIO / RATIO_ONLY /
 //     BILLING_EXPRESSION / CHANNEL_QUOTE）：允许写入参考价视图。Uter Route 等
-     自营上游的目录价本身即上游报价，它是销售价规则 basis=channel 的合法基准，
+//     自营上游的目录价本身即上游报价，它是销售价规则 basis=channel 的合法基准，
 //     也是历史存储契约；这类价格不会被标成官方 VERIFIED（证据层已按
 //     OfficialEligible 判 UNVERIFIED），因此不构成晋升。
 //
