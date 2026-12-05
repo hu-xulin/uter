@@ -292,3 +292,34 @@ func TestReusableMonitorResultRejectsStalePriceVersion(t *testing.T) {
 	reused := reusableMonitorResult(taskID, channelID, modelName, now, true, "source-v1")
 	require.NotNil(t, reused, "a recent report on the current price and endpoint versions may be reused")
 }
+
+
+// Cached monitor reports must be invalidated when the probe depth, billing
+// token or operator cost envelope changes, not only when the upstream key moves.
+func TestMonitorSourceIdentityIncludesProbeAndBillingAuthorization(t *testing.T) {
+	task := &model.UpstreamMonitorTask{
+		Id: 7, ChannelId: 8, Protocol: "openai", ProbeDepth: "standard",
+		ChannelGroup: "default", ProbePerRequestBudgetUSD: 0.001,
+		ProbePerModelBudgetUSD: 0.01, ProbeChannelBudgetUSD: 0.02,
+		ProbeTaskBudgetUSD: 0.03, ProbeDailyBudgetUSD: 0.04,
+	}
+	endpoint := &ResolvedUpstreamEndpoint{
+		BaseURL: "https://upstream.example/v1", APIKey: "sk-upstream",
+		Models: []string{"model-a"}, ChannelGroup: "default",
+		ModelMapping: map[string]string{"alias-a": "model-a"},
+	}
+	original := monitorSourceIdentity(task, endpoint, "https://uter.example", "uter-token-a")
+	require.NotEmpty(t, original)
+
+	rotatedToken := monitorSourceIdentity(task, endpoint, "https://uter.example", "uter-token-b")
+	assert.NotEqual(t, original, rotatedToken, "changing the Uter billing probe token invalidates cached billing")
+
+	task.ProbeDepth = "full"
+	fullDepth := monitorSourceIdentity(task, endpoint, "https://uter.example", "uter-token-a")
+	assert.NotEqual(t, original, fullDepth, "changing probe depth invalidates cached quality results")
+
+	task.ProbeDepth = "standard"
+	task.ProbeTaskBudgetUSD = 0.02
+	budgetChanged := monitorSourceIdentity(task, endpoint, "https://uter.example", "uter-token-a")
+	assert.NotEqual(t, original, budgetChanged, "changing the cost envelope invalidates cached probe results")
+}
