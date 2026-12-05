@@ -1849,13 +1849,15 @@ func UpdateChannel(c *gin.Context) {
 		}
 		channel.Status = common.ChannelStatusUnknown
 	}
-	if uterRouteEditImpactValue == uterRouteEditIdentityChanged ||
-		uterRouteEditImpactValue == uterRouteEditCredentialOnly {
-		reason := uterRouteCredentialReviewReason
-		if uterRouteEditImpactValue == uterRouteEditIdentityChanged {
-			reason = uterRouteIdentityChangeReason
-		}
-		if err := applyUterRouteEditPriceGuard(channel.Id, reason); err != nil {
+	// Only a supplier identity change invalidates the previous supplier's
+	// purchase prices and suspends billing. A key rotation on the same upstream
+	// is an authorization re-check: the async syncUterRoutePricingAfterEdit path
+	// handles it without parking. Parking here would set status=Unknown, which
+	// makes RunUterRouteUpstreamSyncForChannel unable to find the channel
+	// (it only selects enabled channels), so the re-verification fails closed
+	// and leaves a valid operator price marked needs_review forever.
+	if uterRouteEditImpactValue == uterRouteEditIdentityChanged {
+		if err := applyUterRouteEditPriceGuard(channel.Id, uterRouteIdentityChangeReason); err != nil {
 			common.ApiError(c, err)
 			return
 		}

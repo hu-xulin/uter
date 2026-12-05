@@ -81,7 +81,7 @@ const (
 )
 
 var (
-	probeVideoMarkers = []string{"video", "seedance", "kling", "sora", "wan2", "wan3"}
+	probeVideoMarkers = []string{"video", "seedance", "kling", "sora", "wan2", "wan3", "veo"}
 	probeImageMarkers = []string{"image", "dall-e", "flux", "stable-diffusion", "z-image"}
 	probeAudioMarkers = []string{"tts", "speech", "music", "audio", "asr"}
 )
