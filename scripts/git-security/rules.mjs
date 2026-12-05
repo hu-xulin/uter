@@ -81,7 +81,10 @@ export const RULES = [
   },
 ];
 
-const ASSIGNMENT = /(?:api[_-]?key|secret|token|password|passwd|authorization|private[_-]?key|client[_-]?secret|webhook[_-]?secret)\s*[:=]\s*["']?([^"'\s,;}]{24,})/i;
+// Only inspect literal assignment values. The old optional-quote capture also
+// matched expressions such as strings.TrimSpace(apiKey), creating a high-
+// entropy false positive from source code rather than a credential value.
+const ASSIGNMENT = /(?:api[_-]?key|secret|token|password|passwd|authorization|private[_-]?key|client[_-]?secret|webhook[_-]?secret)\s*[:=]\s*(?:"([^"\r\n]{24,})"|'([^'\r\n]{24,})'|`([^`\r\n]{24,})`|([A-Za-z0-9_+/=-]{24,}))/i;
 
 export function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
@@ -172,14 +175,15 @@ export function scanText(text, file, startLine = 1) {
   for (let i = 0; i < lines.length; i += 1) {
     const lineText = lines[i];
     const match = ASSIGNMENT.exec(lineText);
-    if (!match || isPlaceholder(match[1]) || inlineAllowlist(lineText)) continue;
-    if (shannonEntropy(match[1]) < 3.6) continue;
+    const assignedValue = match?.[1] ?? match?.[2] ?? match?.[3] ?? match?.[4];
+    if (!assignedValue || isPlaceholder(assignedValue) || inlineAllowlist(lineText)) continue;
+    if (shannonEntropy(assignedValue) < 3.6) continue;
     findings.push(makeFinding({
       rule: { id: 'UTER-HIGH-ENTROPY-ASSIGNMENT', severity: 'MAJOR', kind: 'high_entropy' },
       file,
       line: startLine + i,
-      value: match[1],
-      column: lineText.indexOf(match[1]) + 1,
+      value: assignedValue,
+      column: lineText.indexOf(assignedValue) + 1,
     }));
   }
 
