@@ -83,11 +83,11 @@ func TestApplyUterAPICreditExchangeRateScalesChannelPriceOnly(t *testing.T) {
 				InputPerMillionUSD: model.MoneyFromFloatPtr(fxTestFloat(2)),
 			}},
 			ChannelPrice: &model.ChannelPricingTier{
-				InputPerMillionUSD:         model.MoneyFromFloatPtr(fxTestFloat(0.8)),
-				CreateCache1hPerMillionUSD: model.MoneyFromFloatPtr(fxTestFloat(3.5)),
+				InputPerMillionUSD:          model.MoneyFromFloatPtr(fxTestFloat(0.8)),
+				CreateCache1hPerMillionUSD:  model.MoneyFromFloatPtr(fxTestFloat(3.5)),
 				CreateCache12hPerMillionUSD: model.MoneyFromFloatPtr(fxTestFloat(4.5)),
-				ImageOutputPerMillionUSD:   model.MoneyFromFloatPtr(fxTestFloat(0.9)),
-				ImageCachePerMillionUSD:    model.MoneyFromFloatPtr(fxTestFloat(0.4)),
+				ImageOutputPerMillionUSD:    model.MoneyFromFloatPtr(fxTestFloat(0.9)),
+				ImageCachePerMillionUSD:     model.MoneyFromFloatPtr(fxTestFloat(0.4)),
 			},
 		},
 	)
