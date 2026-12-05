@@ -638,9 +638,11 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 	has := func(part string) bool { return strings.Contains(name, part) }
 	switch dimension {
 	case DimensionInput:
-		return (has("input") || name == "combined_input_output") && !has("cache") && !has("batch") && !has("image") && !has("audio")
+		return (has("input") || name == "combined_input_output") && !has("cache") && !has("batch") &&
+			!has("image") && !has("audio") && name != "thinking_input_token"
 	case DimensionOutput:
-		return (has("output") || name == "combined_input_output") && !has("cache") && !has("batch") && !has("image") && !has("audio")
+		return (has("output") || name == "combined_input_output") && !has("cache") && !has("batch") &&
+			!has("image") && !has("audio") && name != "thinking_output_token"
 	case DimensionCacheRead:
 		// Only the exact implicit cache-hit types are defaults. A substring
 		// match would also classify input_token_cache_creation as a cache read.
@@ -663,9 +665,9 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 	case DimensionImageCache:
 		return !has("thinking") && (has("image") || has("vision")) && has("cache")
 	case DimensionThinkingInput:
-		return has("thinking") && has("input") && !has("cache") && !has("image") && !has("audio")
+		return name == "thinking_input_token"
 	case DimensionThinkingOutput:
-		return has("thinking") && has("output") && !has("cache") && !has("image") && !has("audio")
+		return name == "thinking_output_token"
 	case DimensionThinkingCacheRead:
 		return has("thinking") && has("cache") && (has("read") || name == "thinking_input_token_cache")
 	case DimensionThinkingCacheWrite:
