@@ -370,7 +370,9 @@ func fetchAuthoritativeChannelUpstreamModelIDs(ctx context.Context, channel *mod
 		ctx = context.Background()
 	}
 	if channel.Type == constant.ChannelTypeUterRoute {
-		snapshot, err := service.FetchUterRouteUpstream(ctx, channel.GetBaseURL())
+		requestCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		snapshot, err := service.FetchUterRouteUpstream(requestCtx, channel.GetBaseURL())
 		if err != nil {
 			return nil, err
 		}
