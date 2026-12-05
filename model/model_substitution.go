@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package model
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/uter-ai/uter/common"
@@ -113,9 +114,12 @@ func GetResponseModelFactByRequest(requestID string) (ResponseModelFact, bool) {
 // observed on real charges for a channel. Only mismatching observations count;
 // a single substitution is enough to flag the sold model as unreliable. The
 // limit bounds the scan so a busy log table cannot stall a form render.
-func ListChannelModelSubstitutions(channelID int, limit int) []ModelSubstitution {
-	if LOG_DB == nil || channelID <= 0 {
-		return nil
+func ListChannelModelSubstitutionsWithError(channelID int, limit int) ([]ModelSubstitution, error) {
+	if channelID <= 0 {
+		return nil, fmt.Errorf("channel id is required")
+	}
+	if LOG_DB == nil {
+		return nil, fmt.Errorf("log database is unavailable")
 	}
 	if limit <= 0 || limit > 2000 {
 		limit = 500
@@ -124,7 +128,7 @@ func ListChannelModelSubstitutions(channelID int, limit int) []ModelSubstitution
 	err := LOG_DB.Where("channel_id = ? AND type = ?", channelID, LogTypeConsume).
 		Order("id desc").Limit(limit).Find(&logs).Error
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("list channel %d consume logs for model substitutions: %w", channelID, err)
 	}
 	seen := make(map[string]struct{})
 	result := make([]ModelSubstitution, 0)
@@ -146,5 +150,12 @@ func ListChannelModelSubstitutions(channelID int, limit int) []ModelSubstitution
 			SourceRequestID: entry.RequestId,
 		})
 	}
+	return result, nil
+}
+
+// ListChannelModelSubstitutions preserves the best-effort legacy read contract.
+// Safety-sensitive callers must use ListChannelModelSubstitutionsWithError.
+func ListChannelModelSubstitutions(channelID int, limit int) []ModelSubstitution {
+	result, _ := ListChannelModelSubstitutionsWithError(channelID, limit)
 	return result
 }

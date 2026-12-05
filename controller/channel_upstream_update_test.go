@@ -978,6 +978,17 @@ func TestAnnotatedModelNamesFromAllThreeSources(t *testing.T) {
 	}, got)
 }
 
+func TestAnnotatedModelNamesFailsClosedWhenPricingTableIsUnavailable(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}))
+	require.NoError(t, db.Migrator().DropTable(&model.ChannelModelPricing{}))
+
+	annotated, err := annotatedModelNames(42)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "load channel 42 pricing annotations")
+	assert.Nil(t, annotated, "a failed price lookup must not be interpreted as no exclusions")
+}
+
 func TestAnnotatedModelNamesFromIgnoresUnconfirmedAbsence(t *testing.T) {
 	// 一个未 fetched 的官方条目不能被当作"确认无价"——失败查询绝不能标注。
 	rows := []model.ChannelModelPricing{{

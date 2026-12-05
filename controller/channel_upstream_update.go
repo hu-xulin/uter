@@ -290,20 +290,24 @@ func annotatedModelNamesFrom(
 }
 
 // annotatedModelNames reads the three annotation sources for a saved channel.
-// Missing log DB or a pricing lookup failure degrades to "no annotation" so a
-// transient storage error can never block normal auto-update detection.
-func annotatedModelNames(channelID int) []string {
+// A failed pricing or substitution read must fail closed: without those rows we
+// cannot know whether an upstream model is excluded or awaiting price review.
+func annotatedModelNames(channelID int) ([]string, error) {
 	if channelID <= 0 {
-		return nil
+		return nil, fmt.Errorf("channel id is required")
+	}
+	if model.DB == nil {
+		return nil, fmt.Errorf("pricing database is unavailable")
 	}
 	rows, err := model.ListChannelModelPricing(channelID)
 	if err != nil {
-		rows = nil
+		return nil, fmt.Errorf("load channel %d pricing annotations: %w", channelID, err)
 	}
-	return annotatedModelNamesFrom(
-		model.ListChannelModelSubstitutions(channelID, 500),
-		rows,
-	)
+	substitutions, err := model.ListChannelModelSubstitutionsWithError(channelID, 500)
+	if err != nil {
+		return nil, fmt.Errorf("load channel %d model substitution annotations: %w", channelID, err)
+	}
+	return annotatedModelNamesFrom(substitutions, rows), nil
 }
 
 // channelModelUpdateFingerprint binds a discovery result to every channel
@@ -394,7 +398,11 @@ func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel 
 	// 所有自动更新入口（单渠道 detect、detect_all、定时任务、apply_all）
 	// 都经过此函数，因此一处收窄即覆盖全部路径。
 	if len(pendingAddModels) > 0 {
-		pendingAddModels = subtractModelNames(pendingAddModels, annotatedModelNames(channel.Id))
+		annotated, annotationErr := annotatedModelNames(channel.Id)
+		if annotationErr != nil {
+			return nil, nil, annotationErr
+		}
+		pendingAddModels = subtractModelNames(pendingAddModels, annotated)
 	}
 	return pendingAddModels, pendingRemoveModels, nil
 }

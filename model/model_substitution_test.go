@@ -125,6 +125,16 @@ func TestSubstitutionAnnotationSubjectContract(t *testing.T) {
 		"a configured mapping A->B that served B is expected behaviour, not a substitution")
 }
 
+func TestListChannelModelSubstitutionsWithErrorFailsWhenLogDBUnavailable(t *testing.T) {
+	original := LOG_DB
+	LOG_DB = nil
+	defer func() { LOG_DB = original }()
+
+	items, err := ListChannelModelSubstitutionsWithError(7, 500)
+	assert.ErrorContains(t, err, "log database is unavailable")
+	assert.Nil(t, items)
+}
+
 func TestResponseModelFromLogOther(t *testing.T) {
 	cases := []struct {
 		name string
