@@ -181,8 +181,11 @@ func CanCompareOfficialAndChannelPrice(
 		(official.EffectiveUntil > 0 && official.EffectiveUntil <= official.FetchedAt) {
 		return errors.New(PriceCompareOfficialPriceStale)
 	}
-	if strings.TrimSpace(official.RawUnit) == "" || strings.TrimSpace(channel.Unit) == "" ||
-		normalizeDimensionValue(official.RawUnit) != normalizeDimensionValue(channel.Unit) {
+	// RawUnit preserves the vendor's literal unit (e.g. "每百万tokens") for
+	// provenance. Comparability must use the separately normalized BillingUnit;
+	// comparing the raw label to channel.Unit rejects valid cross-language quotes.
+	if strings.TrimSpace(official.BillingUnit) == "" || strings.TrimSpace(channel.Unit) == "" ||
+		normalizeDimensionValue(official.BillingUnit) != normalizeDimensionValue(channel.Unit) {
 		return errors.New(PricingCompareUnitMismatch)
 	}
 	// NormalizedUSD 为空说明金额没有完成可信币种标准化；不能用原始金额
