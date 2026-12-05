@@ -997,13 +997,21 @@ func genericExpressionInternalPricing(entry GenericPricingEntry, updatedAt int64
 // list prices, so promoting its official_price field into Tiers would invent an
 // official reference and contaminate every downstream comparison view.
 func rewriteGatewayOfficialPrice(view *model.ChannelOfficialPricing) {
-	if view == nil || view.PriceKind != "OFFICIAL_ABSOLUTE" || len(view.Tiers) == 0 {
+	if view == nil || len(view.Tiers) == 0 {
 		return
 	}
-	tier := view.Tiers[0]
-	view.PriceKind = "CHANNEL_QUOTE"
-	view.ChannelPrice = &tier
-	view.Tiers = nil
+	// Every amount parsed from a gateway's /api/pricing payload is an upstream
+	// account quote, including fields named official_price/official_ratio and
+	// model_ratio-derived tiers. Keep it on the channel side so the independent
+	// vendor reference chain can populate Tiers without being blocked by a
+	// non-vendor tier that merely happened to arrive first.
+	switch view.PriceKind {
+	case "OFFICIAL_ABSOLUTE", "OFFICIAL_RATIO", "CHANNEL_RATIO", "CHANNEL_QUOTE":
+		tier := view.Tiers[0]
+		view.PriceKind = "CHANNEL_QUOTE"
+		view.ChannelPrice = &tier
+		view.Tiers = nil
+	}
 }
 
 func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPerUnit float64) (model.ChannelOfficialPricing, bool, []string) {
