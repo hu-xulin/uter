@@ -671,12 +671,12 @@ func TestPreviewUterAPIPriceCatalogUsesDocumentQuotaBasis(t *testing.T) {
 	setupUterAPIFixDB(t)
 	payload := `{"success":true,"data":[{"model_name":"ratio-model","enable_groups":["Group A"],"model_ratio":1,"completion_ratio":2}],"group_ratio":{"Group A":1},"quota_per_unit":500000}`
 	server := newUterAPIFixServer(t,
-		map[string]string{"sk-fix": payload},
-		map[string][]string{"sk-fix": {"ratio-model"}},
+		map[string]string{"sk-preview-document-basis": payload},
+		map[string][]string{"sk-preview-document-basis": {"ratio-model"}},
 	)
 	common.OptionMap[UterAPIUpstreamURLOption] = server.URL
 
-	preview, err := PreviewUterAPIPriceCatalog(context.Background(), "Group A", "sk-fix")
+	preview, err := PreviewUterAPIPriceCatalog(context.Background(), "Group A", "sk-preview-document-basis")
 	require.NoError(t, err)
 	require.Len(t, preview.Records, 1)
 	var view model.ChannelOfficialPricing

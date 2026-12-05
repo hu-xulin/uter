@@ -389,6 +389,10 @@ func buildOfficialPriceEvidence(
 		if rawValue == "NaN" {
 			rawValue = ""
 		}
+		if rawValue == "" {
+			rawCurrency = ""
+			rawUnit = ""
+		}
 		condition := OfficialPriceCondition{
 			Region:      identity.region,
 			Deployment:  identity.deployment,

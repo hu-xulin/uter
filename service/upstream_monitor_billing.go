@@ -336,8 +336,12 @@ func frozenUsageHasInconsistency(snapshot *model.BillingPriceSnapshot) bool {
 		return true
 	}
 	imageCache := usageNumber(usage, "image_cache_tokens", "img_cr")
-	if imageCache > usageNumber(usage, "cache_read_tokens", "cached_tokens") ||
-		imageCache > usageNumber(usage, "image_tokens", "input_image_tokens") {
+	if imageCache > 0 && semantic == model.UsageSemanticAnthropic {
+		return true
+	}
+	if semantic != model.UsageSemanticAnthropic &&
+		(imageCache > usageNumber(usage, "cache_read_tokens", "cached_tokens") ||
+			imageCache > usageNumber(usage, "image_tokens", "input_image_tokens")) {
 		return true
 	}
 	return false

@@ -233,7 +233,7 @@ func independentTokenParamsFromUsage(usage map[string]any, used map[string]bool,
 	if semantic == "" && cr+ccTotal+cc1hRaw+cc12hRaw+imgCacheRaw > 0 {
 		return billingexpr.TokenParams{}, fmt.Errorf("cache usage has no frozen usage semantic")
 	}
-	if (cc1hRaw > 0 && !isClaude) || (cc12hRaw > 0 && isClaude) {
+	if ((cc5m > 0 || cc1hRaw > 0) && !isClaude) || (cc12hRaw > 0 && isClaude) {
 		return billingexpr.TokenParams{}, fmt.Errorf("cache TTL dimensions conflict with frozen usage semantic")
 	}
 	if inconsistent, ok := usage["usage_inconsistent"].(bool); ok && inconsistent {
