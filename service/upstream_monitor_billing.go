@@ -586,6 +586,12 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	if cacheWriteTotal > 0 && splitTotal > cacheWriteTotal {
 		return 0, false
 	}
+	if semantic == model.UsageSemanticAnthropic && params.CC12h > 0 {
+		return 0, false
+	}
+	if semantic != model.UsageSemanticAnthropic && params.CC1h > 0 {
+		return 0, false
+	}
 
 	modelRatio := decimal.NewFromFloat(pricing.ModelRatio)
 	completionRatio := ratioOrDefault(pricing.CompletionRatio)
@@ -607,6 +613,9 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	cacheWrite := decimal.Zero
 	if semantic == model.UsageSemanticAnthropic {
 		cache5m := usageNumber(usage, "cache_creation_5m_tokens")
+		if cache5m > 0 && semantic != model.UsageSemanticAnthropic {
+			return 0, false
+		}
 		cache1h := params.CC1h
 		if cache5m < 0 || cache1h < 0 || cache5m+cache1h > cacheWriteTotal {
 			return 0, false
@@ -626,6 +635,9 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 			cacheWrite = cacheWrite.Add(decimal.NewFromFloat(cache1h).Mul(decimal.NewFromFloat(*pricing.CacheCreationRatio1h)))
 		}
 	} else {
+		if usageNumber(usage, "cache_creation_5m_tokens") > 0 {
+			return 0, false
+		}
 		cache12h := params.CC12h
 		if cache12h > 0 && pricing.CacheCreationRatio12h == nil {
 			return 0, false
