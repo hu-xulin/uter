@@ -416,7 +416,7 @@ func TestParseOfficialMoneyPreservesExplicitCurrency(t *testing.T) {
 	cases := []struct {
 		cell           string
 		defaultCurrency string
-		wantCurrency   string
+		wantCurrency    string
 		wantOK         bool
 	}{
 		{"¥2.4", "CNY", "CNY", true},
