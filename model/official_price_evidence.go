@@ -150,7 +150,7 @@ func (e OfficialPriceEvidence) IsPublishable() bool {
 		return false
 	}
 	rawValue, err := decimal.NewFromString(strings.TrimSpace(e.RawValue))
-	if err != nil || rawValue.IsNegative() {
+	if err != nil || !rawValue.IsPositive() {
 		return false
 	}
 	// A non-USD raw amount is publishable only when its actual conversion
