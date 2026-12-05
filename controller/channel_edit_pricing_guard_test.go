@@ -39,8 +39,8 @@ func TestUterRouteEditGuardParksChannelBeforePriceReadFailure(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
 	channel := &model.Channel{
 		Name:   "uterroute-edit-guard",
-		Type: constant.ChannelTypeUterRoute,
-		Key: "old-key",
+		Type:   constant.ChannelTypeUterRoute,
+		Key:    "old-key",
 		Models: "qwen-plus",
 		Status: common.ChannelStatusEnabled,
 	}
