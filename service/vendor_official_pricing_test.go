@@ -409,7 +409,6 @@ func TestOfficialPricingDocumentRejectsOversizedResponse(t *testing.T) {
 	require.Empty(t, last.ResponseHash)
 }
 
-
 // Explicit currency labels must survive parsing. Treating JPY/EUR as the
 // page's default CNY/USD currency would create plausible but false official
 // prices even though the document-level evidence gate later marks them stale.
