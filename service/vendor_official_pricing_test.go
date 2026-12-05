@@ -342,6 +342,7 @@ func TestContainsNonUSDPriceCurrency(t *testing.T) {
 	for _, body := range []string{
 		"Input: $2.4 / 1M tokens",
 		"Input: USD 2.4 / 1M tokens",
+		"Audio input price: $0.2 per second",
 	} {
 		require.False(t, containsNonUSDPriceCurrency(body), "body=%q", body)
 	}
