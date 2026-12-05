@@ -1116,7 +1116,7 @@ func syncBailianPricingAfterUpdate(channelID int) {
 			verificationFailure(activationStatus, "activate", message)
 		} else {
 			guard.SnapshotID = snapshotID
-			activateVerifiedBailianChannel(channelID, activationStatus, guard)
+			activateVerifiedBailianChannel(channelID, activationStatus, guard, targetStatus)
 		}
 		_ = service.UpdateBailianSyncStatus(channelID, func(status *service.BailianSyncStatus) {
 			for name, step := range activationStatus.Steps {
