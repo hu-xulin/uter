@@ -459,12 +459,12 @@ func tokenParamsFromUsageFacts(usage map[string]any, used map[string]bool) billi
 		cc1h = float64(split1h)
 	}
 
-	img := usageQuantity(usage, "image_tokens")
+	img := usageQuantity(usage, "image_tokens", "input_image_tokens")
 	imgCR := float64(0)
 	imgO := usageQuantity(usage, "image_output_tokens")
 	ai := usageQuantity(usage, "audio_input_tokens")
 	ao := usageQuantity(usage, "audio_output_tokens")
-	rt := usageQuantity(usage, "thinking_output_tokens")
+	rt := usageQuantity(usage, "thinking_output_tokens", "reasoning_tokens", "reasoning_output_tokens")
 
 	if used["img_cr"] && !isClaude {
 		imgCR = usageQuantity(usage, "image_cache_tokens", "img_cr")
