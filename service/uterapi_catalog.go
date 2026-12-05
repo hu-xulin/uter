@@ -284,19 +284,22 @@ func syncUterAPIChannelPricing(
 		return 0, nil, 0, "", baseErr
 	}
 	now := time.Now().UTC()
-	keys := enabledUterAPIKeys(channel)
-	// P0-1: snapshot the authorization identity at task start from the SAME
-	// authoritative source used by the pre-write guard below. Callers pass a
-	// channel object whose Key may be masked or a plain join (creation falls
-	// back to the in-memory row), so deriving the scope from that object and
-	// then comparing to GetChannelById(id, true) would report a false "auth
-	// changed" even though nothing changed. Both sides use the full DB row.
+	// The persisted channel row is the sole authority for endpoint, enabled
+	// credentials, model selection and mapping. Callers may pass a masked
+	// channel projection; using its Key while freezing identity from the DB
+	// could fetch prices with one account and commit them under another.
 	scopeChannel, scopeErr := model.GetChannelById(channel.Id, true)
-	if scopeErr != nil || scopeChannel == nil {
-		scopeChannel = channel
+	if scopeErr != nil {
+		return 0, nil, 0, "", fmt.Errorf("load authoritative Uter.api channel %d: %w", channel.Id, scopeErr)
+	}
+	if scopeChannel == nil {
+		return 0, nil, 0, "", fmt.Errorf("authoritative Uter.api channel %d not found", channel.Id)
 	}
 	scopeEndpoint := scopeChannel.GetBaseURL()
 	scopeKeys := enabledUterAPIKeys(scopeChannel)
+	if len(scopeKeys) == 0 {
+		return 0, nil, 0, "", errors.New("Uter.api channel has no usable API key")
+	}
 	startScope := BeginPricingSync(
 		channel.Id, "uterapi", scopeEndpoint, scopeKeys, group, now.Unix(),
 	)
@@ -308,15 +311,15 @@ func syncUterAPIChannelPricing(
 	if deriveSalePrice {
 		// Creation and automatic model adoption must prove every enabled key
 		// can serve the model before a billable price is derived.
-		payloads, ratio, allowed, err = fetchUterAPIAuthorizedCatalog(ctx, channel.GetBaseURL(), group, keys)
+		payloads, ratio, allowed, err = fetchUterAPIAuthorizedCatalog(ctx, scopeEndpoint, group, scopeKeys)
 		if err == nil {
-			visible, err = discoverUterAPIModelIDsWithKeys(ctx, channel.GetBaseURL(), keys)
+			visible, err = discoverUterAPIModelIDsWithKeys(ctx, scopeEndpoint, scopeKeys)
 		}
 	} else {
 		// An established channel may refresh from a recorded healthy subset,
 		// but only when that subset still agrees on authorization and models.
 		payloads, ratio, allowed, visible, err = fetchUterAPIRefreshCatalogWithKeyHealth(
-			ctx, channel.Id, channel.GetBaseURL(), group, keys, now,
+			ctx, channel.Id, scopeEndpoint, group, scopeKeys, now,
 		)
 	}
 	if err != nil {
@@ -329,7 +332,7 @@ func syncUterAPIChannelPricing(
 	}
 
 	var mapping map[string]string
-	if raw := strings.TrimSpace(channel.GetModelMapping()); raw != "" {
+	if raw := strings.TrimSpace(scopeChannel.GetModelMapping()); raw != "" {
 		_ = common.UnmarshalJsonStr(raw, &mapping)
 	}
 	upstreamName := func(requestName string) string {
@@ -341,7 +344,7 @@ func syncUterAPIChannelPricing(
 
 	// Re-check group authorization on every refresh. A model that lost its
 	// enable_groups declaration must not keep a discounted, auto-derived price.
-	servedModels := channel.GetModels()
+	servedModels := scopeChannel.GetModels()
 	authorizedServed := make([]string, 0, len(servedModels))
 	unauthorized := make([]string, 0)
 	servedUpstream := make(map[string]bool, len(servedModels))
@@ -393,7 +396,7 @@ func syncUterAPIChannelPricing(
 	quota := genericQuotaPerUnit(GenericPricingEntry{}, payload)
 	records := GenericChannelPricingRecordsWithMapping(
 		channel.Id, authorizedServed, payload.Data, now,
-		quota, deriveSalePrice, "uterapi", channel.GetModelMapping(),
+		quota, deriveSalePrice, "uterapi", scopeChannel.GetModelMapping(),
 	)
 	if len(records) == 0 {
 		return 0, discovered, ratio, groupName, errors.New("no pricing entries matched the channel models")
