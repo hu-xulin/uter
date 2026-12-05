@@ -336,6 +336,14 @@ func buildOfficialPriceEvidence(
 		}
 	}
 
+	hasRawComponents := false
+	for _, tier := range view.Tiers {
+		if len(tier.RawComponents) > 0 {
+			hasRawComponents = true
+			break
+		}
+	}
+
 	add := func(dimension OfficialPriceDimension, amount *Money, identity evidenceIdentity, rawComponent *ChannelPricingRawComponent) {
 		if amount == nil || amount.IsZero() {
 			return
@@ -367,8 +375,11 @@ func buildOfficialPriceEvidence(
 			}
 			fxRate, fxSource, fxTimestamp = rawComponent.FXRate, strings.TrimSpace(rawComponent.FXSource), rawComponent.FXTimestamp
 			currencyInferred = rawComponent.CurrencyInferred
-		} else if strings.TrimSpace(view.NormalizedCurrency) == "" || strings.EqualFold(currency, strings.TrimSpace(view.NormalizedCurrency)) {
-			// 同币种旧记录不涉及 FX；保留兼容，但不能据此推断跨币种原始金额。
+		} else if !record.OfficialReference.IsVendorPage() && !hasRawComponents &&
+			(strings.TrimSpace(view.NormalizedCurrency) == "" || strings.EqualFold(currency, strings.TrimSpace(view.NormalizedCurrency))) {
+			// 仅无原始组件的历史同币种记录保留兼容。只要来源声称是一手厂商页，
+			// 或本记录已有逐项原始组件，就必须找到同维度组件；不能拿标准化金额
+			// 反向伪造原始金额/单位。
 			rawValue = strings.TrimSpace(amount.String())
 		}
 		if rawValue == "" || rawValue == "NaN" {
@@ -487,9 +498,21 @@ func buildOfficialPriceEvidence(
 		add(DimensionAudioOutput, tier.AudioOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionAudioOutput, tier.AudioOutputPerMillionUSD))
 		add(DimensionImageInput, tier.ImageInputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageInput, tier.ImageInputPerMillionUSD))
 		add(DimensionImageOutput, tier.ImageOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageOutput, tier.ImageOutputPerMillionUSD))
+		switch strings.ToLower(strings.TrimSpace(tier.Unit)) {
+		case "per_second":
+			add(DimensionPerSecond, tier.PerUnitUSD, identity, rawComponentForOfficialDimension(tier, DimensionPerSecond, tier.PerUnitUSD))
+		case "per_image":
+			add(DimensionPerImage, tier.PerUnitUSD, identity, rawComponentForOfficialDimension(tier, DimensionPerImage, tier.PerUnitUSD))
+		case "per_call":
+			add(DimensionPerCall, tier.PerUnitUSD, identity, rawComponentForOfficialDimension(tier, DimensionPerCall, tier.PerUnitUSD))
+		}
 	}
 	for _, component := range view.ComponentPrices {
 		componentType := strings.ToLower(strings.TrimSpace(component.Type))
+		componentUnit := strings.ToLower(strings.TrimSpace(component.Unit))
+		if componentUnit == "" {
+			componentUnit = componentType
+		}
 		identity := evidenceIdentity{
 			tierKey:     "component:" + componentType,
 			unit:        strings.TrimSpace(component.Unit),
@@ -500,13 +523,13 @@ func buildOfficialPriceEvidence(
 		if identity.unit == "" {
 			identity.unit = strings.TrimSpace(view.Unit)
 		}
-		switch componentType {
+		switch componentUnit {
 		case "per_second", "per-second":
-			add(DimensionPerSecond, &component.USD, identity, nil)
+			add(DimensionPerSecond, &component.USD, identity, rawComponentForOfficialView(view, DimensionPerSecond, &component.USD))
 		case "per_image", "per-image":
-			add(DimensionPerImage, &component.USD, identity, nil)
+			add(DimensionPerImage, &component.USD, identity, rawComponentForOfficialView(view, DimensionPerImage, &component.USD))
 		case "per_call", "per-call":
-			add(DimensionPerCall, &component.USD, identity, nil)
+			add(DimensionPerCall, &component.USD, identity, rawComponentForOfficialView(view, DimensionPerCall, &component.USD))
 		}
 	}
 	return evidence
@@ -522,15 +545,25 @@ func rawComponentForOfficialDimension(tier ChannelPricingTier, dimension Officia
 		if component.NormalizedUSD.IsZero() || component.NormalizedUSD.String() != amount.String() {
 			continue
 		}
-		if officialRawComponentMatchesDimension(component.Type, dimension) {
+		if officialRawComponentMatchesDimension(*component, dimension) {
 			return component
 		}
 	}
 	return nil
 }
 
-func officialRawComponentMatchesDimension(rawType string, dimension OfficialPriceDimension) bool {
-	name := strings.ToLower(strings.NewReplacer("-", "_", " ", "_").Replace(strings.TrimSpace(rawType)))
+func rawComponentForOfficialView(view ChannelOfficialPricing, dimension OfficialPriceDimension, amount *Money) *ChannelPricingRawComponent {
+	for i := range view.Tiers {
+		if component := rawComponentForOfficialDimension(view.Tiers[i], dimension, amount); component != nil {
+			return component
+		}
+	}
+	return nil
+}
+
+func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, dimension OfficialPriceDimension) bool {
+	name := strings.ToLower(strings.NewReplacer("-", "_", " ", "_").Replace(strings.TrimSpace(component.Type)))
+	rawUnit := strings.ToLower(strings.TrimSpace(component.RawUnit))
 	has := func(part string) bool { return strings.Contains(name, part) }
 	switch dimension {
 	case DimensionInput:
@@ -538,9 +571,11 @@ func officialRawComponentMatchesDimension(rawType string, dimension OfficialPric
 	case DimensionOutput:
 		return (has("output") || name == "combined_input_output") && !has("cache") && !has("batch") && !has("image") && !has("audio")
 	case DimensionCacheRead:
-		return has("cache") && (has("read") || has("hit") || has("input_token_cache"))
+		return !has("thinking") && !has("image") && !has("audio") &&
+			has("cache") && (has("read") || has("hit") || has("input_token_cache"))
 	case DimensionCacheWrite, DimensionCacheWrite5m:
-		return has("cache") && (has("creation") || has("write")) && !has("1h") && !has("12h")
+		return !has("thinking") && !has("image") && !has("audio") &&
+			has("cache") && (has("creation") || has("write")) && !has("1h") && !has("12h")
 	case DimensionCacheWrite1h:
 		return has("cache") && (has("creation") || has("write")) && has("1h")
 	case DimensionCacheWrite12h:
@@ -553,6 +588,12 @@ func officialRawComponentMatchesDimension(rawType string, dimension OfficialPric
 		return has("image") && has("input")
 	case DimensionImageOutput:
 		return has("image") && has("output")
+	case DimensionPerSecond:
+		return has("per_second") || strings.Contains(rawUnit, "秒") || strings.Contains(rawUnit, "second")
+	case DimensionPerImage:
+		return has("per_image") || strings.Contains(rawUnit, "张") || strings.Contains(rawUnit, "image")
+	case DimensionPerCall:
+		return has("per_call") || strings.Contains(rawUnit, "次") || strings.Contains(rawUnit, "call") || strings.Contains(rawUnit, "request")
 	default:
 		return false
 	}
