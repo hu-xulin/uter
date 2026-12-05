@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package service
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -172,9 +173,16 @@ func StartPriceUpdateRun(channel *model.Channel, taskID, triggerReason string) (
 	if err != nil {
 		return nil, err
 	}
-	// StartedAt is second-resolution for display, but run identity must be unique
-	// for repeated/manual concurrent syncs of the same channel and task.
-	runID := fmt.Sprintf("pur-%d-%d-%s", channel.Id, time.Now().UnixNano(), stableDigest(taskID)[:12])
+	runID, err := newPriceUpdateRunID(channel.Id, snapshot.StartedAt, taskID)
+	if err != nil {
+		return nil, err
+	}
+	// The persisted run and its frozen snapshot must share the same identity.
+	snapshot.RunID = runID
+	raw, err = common.Marshal(snapshot)
+	if err != nil {
+		return nil, err
+	}
 	run := model.PriceUpdateRun{
 		RunID:         runID,
 		ChannelID:     channel.Id,
@@ -193,6 +201,20 @@ func StartPriceUpdateRun(channel *model.Channel, taskID, triggerReason string) (
 	}
 	run.Status = model.RunRunning
 	return &run, nil
+}
+
+// newPriceUpdateRunID adds cryptographic uniqueness to the channel/time/task
+// identity. Scheduled and manual triggers can legitimately start the same
+// channel/task within one second, so a seconds-only identifier is insufficient.
+func newPriceUpdateRunID(channelID int, startedAt int64, taskID string) (string, error) {
+	if channelID <= 0 {
+		return "", errors.New("channel id is required for price update run id")
+	}
+	var nonce [8]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return "", fmt.Errorf("generate price update run id entropy: %w", err)
+	}
+	return fmt.Sprintf("pur-%d-%d-%s-%s", channelID, startedAt, stableDigest(taskID)[:12], hex.EncodeToString(nonce[:])), nil
 }
 
 // AdvancePriceUpdateRun 推进一次运行状态，失败时 fail-closed。
