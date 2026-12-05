@@ -666,7 +666,7 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		releaseRecords := append([]model.ChannelOfficialPricingRecord(nil), candidate.Records...)
 		for i := range releaseRecords {
 			releaseRecords[i].ReleaseID = publishedRelease.ReleaseID
-			releaseRecords[i].SourceRunID = strings.TrimSpace(candidate.TaskID)
+			releaseRecords[i].SourceRunID = strings.TrimSpace(candidate.SourceRunID)
 			releaseRecords[i].FXVersion = publishedRelease.FXVersion
 			releaseRecords[i].BillingRuleVersion = billingRuleVersion
 		}
