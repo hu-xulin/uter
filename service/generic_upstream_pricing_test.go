@@ -564,9 +564,9 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 	now := time.Unix(1000, 0)
 	changes := genericPriceChanges(7,
 		map[string]genericPricePoint{
-			"same": {price: 1, hasPrice: true, version: "v1"},
+			"same":  {price: 1, hasPrice: true, version: "v1"},
 			"moved": {price: 1, hasPrice: true, version: "v1"},
-			"gone": {price: 1, hasPrice: true, version: "v1"},
+			"gone":  {price: 1, hasPrice: true, version: "v1"},
 		},
 		map[string]genericPricePoint{
 			"same":  {price: 1, hasPrice: true, version: "v1"},
