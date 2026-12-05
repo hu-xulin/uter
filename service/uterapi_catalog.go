@@ -631,7 +631,7 @@ func applyGroupRatioToRecord(record *model.ChannelOfficialPricingRecord, group s
 			quoteExpr = originalExpr
 		}
 		if official.Source == officialReferencePricingSource && len(official.Tiers) > 0 &&
-			uterAPIExpressionIsAliasQuote(quoteExpr, official.Tiers[0]) {
+			strings.TrimSpace(quoteExpr) != "" && uterAPIExpressionIsAliasQuote(quoteExpr, official.Tiers[0]) {
 			// The upstream catalogue may publish an alias under another model's
 			// expression (GPT-luna carries the sol p*5 coefficients while the
 			// gated reference says 0.2). For such placeholders the discounted
@@ -647,6 +647,14 @@ func applyGroupRatioToRecord(record *model.ChannelOfficialPricingRecord, group s
 			official.VerificationStatus = string(model.PriceVerificationUnverifiedValue)
 		} else if quoteExpr != "" {
 			setChannelPriceFromExpression(&official, quoteExpr, ratio)
+		} else if official.ChannelPrice != nil {
+			// Ratio-only catalogue rows have no executable expression. Their
+			// upstream quote was already separated into ChannelPrice by
+			// rewriteGatewayOfficialPrice; scale that quote directly rather than
+			// substituting the vendor's official tier (or leaving it undiscounted).
+			tier := scaledOfficialReferenceTier(*official.ChannelPrice, ratio)
+			tier.RangeName = "channel"
+			official.ChannelPrice = &tier
 		}
 		official.DiscountGroup = group
 		official.DiscountRatio = &ratio
