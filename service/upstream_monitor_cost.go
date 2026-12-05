@@ -350,13 +350,6 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 		return 0, false
 	}
 	if !known {
-		// Unknown per-call modalities cannot be bounded by max_tokens: an image,
-		// audio or video request may incur a fixed charge even with a tiny text
-		// response. Only a verified zero-cost purchase contract may authorize
-		// those probes (handled above).
-		if classifyProbeModality(cfg.Model) != probeModalityText {
-			return 0, false
-		}
 		// 治理模式（生产任务始终带授权信封）：未知价必须显式 AllowUnknownPrice
 		// 且分摊后的各层预算仍有额度，否则 fail-closed。
 		if auth != nil {
@@ -377,11 +370,16 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 	}
 	modality := classifyProbeModality(cfg.Model)
 	perCallCap := probeCostCeiling(cfg)
+	if modality == probeModalityText {
+		// A text model's modality cap is a whole-run ceiling, split over the
+		// maximum number of chargeable requests at this depth.
+		perCallCap /= float64(probeExpectedCalls(cfg.Depth))
+	}
 	if auth != nil {
-		// Split the model's total authorized spend across the maximum number of
-		// chargeable requests at this depth, then apply the independent
-		// per-request ceiling. This enforces model/channel/task/daily budgets
-		// without relying on upstream-reported token usage as a hard stop.
+		// Split shared channel/task/daily ceilings across selected models above,
+		// then split each model's allocation across this run's chargeable calls.
+		// This enforces the operator's actual cumulative envelope without using
+		// untrusted upstream-reported usage as an immediate hard stop.
 		runBudget := probeModelRunBudgetCeiling(auth)
 		if runBudget <= 0 {
 			return 0, false
