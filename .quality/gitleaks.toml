@@ -86,7 +86,19 @@ description = "Historical synthetic high-entropy scanner fixtures only; not prod
 condition = "AND"
 regexTarget = "line"
 regexes = [
-  '''^\\s*const secret = \\['a1B2c3D4e5F6g7H8', 'i9J0k1L2m3N4o5P6'\\]\\.join\\(''\\);$''',
+  '''^\s*const secret = \['a1B2c3D4e5F6g7H8', 'i9J0k1L2m3N4o5P6'\]\.join\(''\);
+]
+paths = [
+  '''^scripts/git-security/rules\.test\.mjs
+]
+'',
+]
+paths = [
+  '''^scripts/git-security/rules\\.test\\.mjs$''',
+]
+'',
+]
+'',
 ]
 paths = [
   '''^scripts/git-security/rules\\.test\\.mjs$''',
