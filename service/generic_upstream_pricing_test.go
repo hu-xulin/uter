@@ -581,6 +581,39 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 	assert.Equal(t, "v2", changes[0].PricingVersion)
 }
 
+// A primary input price can stay unchanged while output/cache/component
+// dimensions move. The sync must still reprice the model from the complete
+// normalized quote fingerprint; zero is a valid published price, not absence.
+func TestGenericPriceChangesDetectsNonPrimaryDimensionsAndZeroPriceTransitions(t *testing.T) {
+	now := time.Unix(2000, 0)
+	before := map[string]genericPricePoint{
+		"output-only": {price: 1, hasPrice: true, fingerprint: "input=1;output=2", version: "v1"},
+		"free-to-paid": {price: 0, hasPrice: true, fingerprint: "input=0;output=2", version: "v1"},
+	}
+	after := map[string]genericPricePoint{
+		"output-only": {price: 1, hasPrice: true, fingerprint: "input=1;output=3", version: "v2"},
+		"free-to-paid": {price: 1, hasPrice: true, fingerprint: "input=1;output=2", version: "v2"},
+	}
+	changes := genericPriceChanges(7, before, after, now)
+	require.Len(t, changes, 2)
+	byModel := make(map[string]UpstreamPriceChange, len(changes))
+	for _, change := range changes {
+		byModel[change.ModelID] = change
+	}
+	output := byModel["output-only"]
+	require.Equal(t, "pricing_contract", output.Field)
+	require.Nil(t, output.Old, "unchanged primary input must not be presented as a numeric movement")
+	require.Nil(t, output.New)
+	require.NotEmpty(t, output.OldText)
+	require.NotEmpty(t, output.NewText)
+	free := byModel["free-to-paid"]
+	require.Equal(t, "primary_price_usd", free.Field)
+	require.NotNil(t, free.Old)
+	require.NotNil(t, free.New)
+	assert.InDelta(t, 0, *free.Old, 1e-9)
+	assert.InDelta(t, 1, *free.New, 1e-9)
+}
+
 func TestMergeUpstreamHistoryKeepsNewestEntries(t *testing.T) {
 	old := &UpstreamPriceHistory{ProviderID: "newapi-compatible", Entries: []UpstreamPriceChange{
 		{ModelID: "a"}, {ModelID: "b"},
