@@ -573,7 +573,7 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 			"moved": {price: 1.2, hasPrice: true, version: "v2"},
 			"new":   {price: 2, hasPrice: true, version: "v1"},
 		}, now)
-	require.Len(t, changes, 3)
+	require.Len(t, changes, 2)
 	byModel := make(map[string]UpstreamPriceChange, len(changes))
 	for _, change := range changes {
 		byModel[change.ModelID] = change
@@ -589,11 +589,8 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 	assert.Equal(t, "model_added", added.Kind)
 	assert.Nil(t, added.Old)
 	require.NotNil(t, added.New)
-	removed := byModel["gone"]
-	assert.Equal(t, "model_removed", removed.Kind)
-	assert.NotNil(t, removed.Old)
-	assert.Nil(t, removed.New)
 	assert.NotContains(t, byModel, "same", "unchanged price and contract must not produce an event")
+	assert.NotContains(t, byModel, "gone", "catalog removals are handled by model-list lifecycle, not price history")
 	assert.InDelta(t, 2, *added.New, 1e-9)
 }
 
