@@ -20,10 +20,22 @@ package model
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// sourcePriorityTestNow anchors these fixtures around the real clock.
+// IsPublishable() (used by ArbitrateOfficialEvidence) evaluates EffectiveUntil
+// against time.Now(), so a fixed 1970-era timestamp is always expired. Mapping
+// the historical 500/1000/400 fixtures relative to now preserves their original
+// "reference / valid / expired" semantics.
+var sourcePriorityTestNow = time.Now().Unix()
+
+func fixtureUntil(until int64) int64 {
+	return sourcePriorityTestNow + (until - 500)
+}
 
 func officialEvidenceFixture(source, usd string, until int64) OfficialPriceEvidence {
 	e := OfficialPriceEvidence{
@@ -38,7 +50,7 @@ func officialEvidenceFixture(source, usd string, until int64) OfficialPriceEvide
 		RawHash:        "hash-" + source + "-" + usd,
 		Status:         PriceVerificationVerified,
 		EffectiveFrom:  1,
-		EffectiveUntil: until,
+		EffectiveUntil: fixtureUntil(until),
 		SourceVersion:  "v1",
 		RawEvidenceRef: "https://vendor.example/pricing",
 	}
@@ -77,7 +89,7 @@ func TestDerivedCandidateCannotOverrideVerifiedVendorEvidence(t *testing.T) {
 	existing := officialEvidenceFixture("official_api", "1.00", 1000)
 	incoming := derivedCandidateFixture("0.10")
 
-	decision, err := ArbitrateOfficialEvidence(incoming, &existing, 500)
+	decision, err := ArbitrateOfficialEvidence(incoming, &existing, sourcePriorityTestNow)
 	require.Error(t, err)
 	assert.Equal(t, OfficialEvidenceRejectLower, decision)
 }
@@ -85,7 +97,7 @@ func TestDerivedCandidateCannotOverrideVerifiedVendorEvidence(t *testing.T) {
 // 第 1 章 D.2：三层都不可用时，第四级候选只能以候选身份进入（NEEDS_REVIEW）。
 func TestDerivedCandidateAcceptedOnlyAsCandidateWhenNoHigherTier(t *testing.T) {
 	incoming := derivedCandidateFixture("0.10")
-	decision, err := ArbitrateOfficialEvidence(incoming, nil, 500)
+	decision, err := ArbitrateOfficialEvidence(incoming, nil, sourcePriorityTestNow)
 	require.NoError(t, err)
 	assert.Equal(t, OfficialEvidenceAcceptDerived, decision)
 	assert.Equal(t, PriceVerificationNeedsReview, DerivedCandidateStatus())
@@ -122,7 +134,7 @@ func TestDerivedCandidateRequiresRawEvidence(t *testing.T) {
 func TestArbitrateRejectsIncompleteDerivedCandidate(t *testing.T) {
 	incoming := derivedCandidateFixture("0.10")
 	incoming.RawEvidenceRef = ""
-	decision, err := ArbitrateOfficialEvidence(incoming, nil, 500)
+	decision, err := ArbitrateOfficialEvidence(incoming, nil, sourcePriorityTestNow)
 	assert.Error(t, err)
 	assert.Equal(t, OfficialEvidenceRejectInvalid, decision)
 }
@@ -132,7 +144,7 @@ func TestSameTierConflictingValuesCreateConflict(t *testing.T) {
 	existing := officialEvidenceFixture("official_api", "1.00", 1000)
 	incoming := officialEvidenceFixture("official_api", "1.20", 1000)
 
-	decision, err := ArbitrateOfficialEvidence(incoming, &existing, 500)
+	decision, err := ArbitrateOfficialEvidence(incoming, &existing, sourcePriorityTestNow)
 	assert.ErrorIs(t, err, ErrOfficialEvidenceConflict)
 	assert.Equal(t, OfficialEvidenceConflict, decision)
 }
@@ -142,7 +154,7 @@ func TestSameTierSameValueIsNotOverwritten(t *testing.T) {
 	existing := officialEvidenceFixture("official_api", "1.00", 1000)
 	incoming := officialEvidenceFixture("official_api", "1.00", 1000)
 
-	decision, err := ArbitrateOfficialEvidence(incoming, &existing, 500)
+	decision, err := ArbitrateOfficialEvidence(incoming, &existing, sourcePriorityTestNow)
 	assert.ErrorIs(t, err, ErrOfficialEvidenceAlreadyVerified)
 	assert.Equal(t, OfficialEvidenceRejectLower, decision)
 }
@@ -152,7 +164,7 @@ func TestLowerPriorityNeverOverwritesEvenWhenExistingExpired(t *testing.T) {
 	existing := officialEvidenceFixture("official_api", "1.00", 400) // 已过期
 	incoming := officialEvidenceFixture("litellm", "0.90", 1000)
 
-	decision, err := ArbitrateOfficialEvidence(incoming, &existing, 500)
+	decision, err := ArbitrateOfficialEvidence(incoming, &existing, sourcePriorityTestNow)
 	assert.ErrorIs(t, err, ErrOfficialEvidenceLowerPriority)
 	assert.Equal(t, OfficialEvidenceRejectLower, decision)
 }
@@ -162,7 +174,7 @@ func TestHigherPriorityReplacesLower(t *testing.T) {
 	existing := officialEvidenceFixture("litellm", "0.90", 1000)
 	incoming := officialEvidenceFixture("official_api", "1.00", 1000)
 
-	decision, err := ArbitrateOfficialEvidence(incoming, &existing, 500)
+	decision, err := ArbitrateOfficialEvidence(incoming, &existing, sourcePriorityTestNow)
 	require.NoError(t, err)
 	assert.Equal(t, OfficialEvidenceAccept, decision)
 }
@@ -171,13 +183,13 @@ func TestHigherPriorityReplacesLower(t *testing.T) {
 func TestRefreshMustNotExtendExpiryWithoutNewEvidence(t *testing.T) {
 	previous := officialEvidenceFixture("official_api", "1.00", 400)
 	same := previous
-	same.EffectiveUntil = 900
+	same.EffectiveUntil = fixtureUntil(1000)
 	assert.True(t, RefreshMustNotExtendExpiry(previous, same),
 		"相同内容不得延长有效期")
 
 	fresh := previous
 	fresh.RawHash = "new-hash"
-	fresh.EffectiveUntil = 900
+	fresh.EffectiveUntil = fixtureUntil(1000)
 	assert.False(t, RefreshMustNotExtendExpiry(previous, fresh),
 		"拿到新证据才允许设置新的有效期")
 
@@ -189,13 +201,13 @@ func TestRefreshMustNotExtendExpiryWithoutNewEvidence(t *testing.T) {
 // 空来源与不可发布证据必须拒绝，不得静默进入候选集。
 func TestArbitrateRejectsInvalidIncoming(t *testing.T) {
 	emptySource := officialEvidenceFixture("", "1.00", 1000)
-	decision, err := ArbitrateOfficialEvidence(emptySource, nil, 500)
+	decision, err := ArbitrateOfficialEvidence(emptySource, nil, sourcePriorityTestNow)
 	assert.ErrorIs(t, err, ErrOfficialEvidenceSourceMissing)
 	assert.Equal(t, OfficialEvidenceRejectInvalid, decision)
 
 	unverified := officialEvidenceFixture("official_api", "1.00", 1000)
 	unverified.Status = PriceVerificationUnverifiedValue
-	decision, err = ArbitrateOfficialEvidence(unverified, nil, 500)
+	decision, err = ArbitrateOfficialEvidence(unverified, nil, sourcePriorityTestNow)
 	assert.ErrorIs(t, err, ErrOfficialEvidenceNotPublishable)
 	assert.Equal(t, OfficialEvidenceRejectInvalid, decision)
 }

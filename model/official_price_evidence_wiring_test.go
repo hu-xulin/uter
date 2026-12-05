@@ -262,7 +262,7 @@ func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceLastKnownGood(t *testing.
 			Currency:        "USD",
 			OfficialPricing: `{"input":1.25,"output":5}`,
 			NormalizedPricing: fmt.Sprintf(
-				`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"effective_until":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"output_per_million_usd":5}]}`,
+				`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"effective_until":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"output_per_million_usd":5,"raw_components":[{"type":"input_token","raw_amount":1.25,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":1.25},{"type":"output_token","raw_amount":5,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":5}]}]}`,
 				fetchedAt, effectiveUntil),
 			Source:    "official",
 			FetchedAt: fetchedAt,
@@ -649,7 +649,11 @@ func TestOfficialEvidenceSeparatesCacheTTLDimensions(t *testing.T) {
 	now := time.Now().Unix()
 	normalized := `{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":` +
 		fmt.Sprint(now) + `,"tiers":[{"range_name":"default","input_per_million_usd":1,` +
-		`"create_cache_per_million_usd":1.25,"create_cache_1h_per_million_usd":2,"create_cache_12h_per_million_usd":3}]}`
+		`"create_cache_per_million_usd":1.25,"create_cache_1h_per_million_usd":2,"create_cache_12h_per_million_usd":3,` +
+		`"raw_components":[{"type":"input_token","raw_amount":1,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":1},` +
+		`{"type":"cache_creation_5m","raw_amount":1.25,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":1.25},` +
+		`{"type":"cache_creation_1h","raw_amount":2,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":2},` +
+		`{"type":"cache_creation_12h","raw_amount":3,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":3}]}]}`
 	record := ChannelOfficialPricingRecord{
 		ChannelId: 911, Provider: "test-provider", ModelProvider: "qwen", ModelName: "qwen-cache-ttl",
 		Currency: "USD", OfficialPricing: `{}`, NormalizedPricing: normalized,
@@ -884,8 +888,14 @@ func TestCrossCurrencyOfficialEvidenceRequiresRawComponent(t *testing.T) {
 	applyOfficialPriceEvidence(&record, nil)
 	var view ChannelOfficialPricing
 	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
-	_, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
-	require.False(t, ok, "cross-currency normalized price without raw component must not create publishable evidence")
+	ev, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
+	// A cross-currency normalized price with no raw component is kept as an
+	// UNVERIFIED evidence row for cold-write conflict detection, but it must
+	// never become publishable or acquire a fabricated raw amount.
+	require.True(t, ok, "the unverified row must be retained for conflict detection")
+	assert.Equal(t, PriceVerificationUnverifiedValue, ev.Status)
+	assert.Empty(t, ev.RawValue, "no raw amount may be fabricated from a normalized cross-currency price")
+	assert.False(t, ev.IsPublishable())
 }
 
 func TestOfficialEvidenceWithSourceURLRequiresDocumentHash(t *testing.T) {
@@ -895,8 +905,12 @@ func TestOfficialEvidenceWithSourceURLRequiresDocumentHash(t *testing.T) {
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
 	require.NoError(t, err)
 	view := readOfficialEvidenceView(t, "qwen-source-hash-missing")
-	_, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
-	require.False(t, ok, "a source URL without the source document hash cannot produce raw-price evidence")
+	ev, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
+	// The row is retained UNVERIFIED for conflict detection, but a source URL
+	// with no document hash must never be publishable as raw-price evidence.
+	require.True(t, ok, "the unverified row must be retained for conflict detection")
+	assert.Equal(t, PriceVerificationUnverifiedValue, ev.Status)
+	assert.False(t, ev.IsPublishable())
 	assert.Equal(t, string(PriceVerificationUnverifiedValue), view.VerificationStatus,
 		"a source URL without the source document hash must remain unverified")
 }
@@ -978,8 +992,16 @@ func TestOfficialEvidenceDoesNotFallbackWhenRawComponentDoesNotMatchDimension(t 
 		}},
 	}
 	evidence := buildOfficialPriceEvidence(record, view, true)
-	_, inputOK := lookupEvidenceForDimension(evidence, DimensionInput)
-	require.False(t, inputOK, "normalized input price cannot be used as a substitute for missing raw input evidence")
+	inputEvidence, inputOK := lookupEvidenceForDimension(evidence, DimensionInput)
+	// A raw-component-less input dimension may be retained as an UNVERIFIED row
+	// for conflict detection, but the normalized input amount must never be
+	// promoted into its raw value.
+	if inputOK {
+		assert.Equal(t, PriceVerificationUnverifiedValue, inputEvidence.Status)
+		assert.Empty(t, inputEvidence.RawValue,
+			"normalized input price cannot be used as a substitute for missing raw input evidence")
+		assert.False(t, inputEvidence.IsPublishable())
+	}
 	cacheEvidence, cacheOK := lookupEvidenceForDimension(evidence, DimensionCacheRead)
 	require.True(t, cacheOK)
 	require.Equal(t, "0.5", cacheEvidence.RawValue)

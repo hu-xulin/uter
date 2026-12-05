@@ -21,6 +21,7 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -49,6 +50,75 @@ func lookupEvidenceForDimension(evidence map[string]OfficialPriceEvidence, dimen
 	return firstEvidenceForDimension(evidence, dimension)
 }
 
+// tiersWithRawComponents backfills per-dimension raw_components for fixture
+// tiers that only carry normalized amounts. Production evidence status requires
+// a matching raw component (currency/unit/amount) before a dimension can be
+// VERIFIED; these fixtures predate that contract. Tests that intentionally
+// exercise a missing/mismatched raw component pass tiers that already contain
+// raw_components and are left untouched.
+func tiersWithRawComponents(tiersJSON string) string {
+	var tiers []map[string]any
+	if err := json.Unmarshal([]byte(tiersJSON), &tiers); err != nil {
+		return tiersJSON
+	}
+	// field -> raw component type; only the normalized USD amount is present in
+	// the fixture, so the raw amount is the same USD figure.
+	fields := []struct{ field, compType string }{
+		{"input_per_million_usd", "input_token"},
+		{"output_per_million_usd", "output_token"},
+		{"cache_per_million_usd", "input_token_cache"},
+		{"create_cache_per_million_usd", "input_token_cache_creation"},
+	}
+	for i := range tiers {
+		tier := tiers[i]
+		if _, exists := tier["raw_components"]; exists {
+			continue
+		}
+		unit := "per_1m_token"
+		if u, ok := tier["unit"].(string); ok && strings.TrimSpace(u) != "" {
+			unit = u
+		}
+		components := make([]map[string]any, 0, len(fields))
+		for _, f := range fields {
+			amount, ok := tier[f.field]
+			if !ok || amount == nil {
+				continue
+			}
+			components = append(components, map[string]any{
+				"type": f.compType, "raw_amount": amount,
+				"raw_currency": "USD", "raw_unit": unit,
+				"normalized_usd": amount,
+			})
+		}
+		// Per-second/minute/image/call tiers carry a single per_unit_usd.
+		if amount, ok := tier["per_unit_usd"]; ok && amount != nil {
+			compType := "per_call"
+			switch strings.ToLower(strings.TrimSpace(unit)) {
+			case "per_second":
+				compType = "per_second"
+			case "per_minute":
+				compType = "per_minute"
+			case "per_image":
+				compType = "per_image"
+			}
+			components = append(components, map[string]any{
+				"type": compType, "raw_amount": amount,
+				"raw_currency": "USD", "raw_unit": unit,
+				"normalized_usd": amount,
+			})
+		}
+		if len(components) == 0 {
+			continue
+		}
+		tier["raw_components"] = components
+	}
+	out, err := json.Marshal(tiers)
+	if err != nil {
+		return tiersJSON
+	}
+	return string(out)
+}
+
 func officialIdentityRecord(modelName string, tiersJSON string, now int64) ChannelOfficialPricingRecord {
 	return ChannelOfficialPricingRecord{
 		ChannelId:         911,
@@ -57,7 +127,7 @@ func officialIdentityRecord(modelName string, tiersJSON string, now int64) Chann
 		ModelName:         modelName,
 		Currency:          "USD",
 		OfficialPricing:   `{"source":"official"}`,
-		NormalizedPricing: `{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":` + fmt.Sprint(now) + `,"tiers":` + tiersJSON + `}`,
+		NormalizedPricing: `{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":` + fmt.Sprint(now) + `,"tiers":` + tiersWithRawComponents(tiersJSON) + `}`,
 		Source:            "official",
 		FetchedAt:         now,
 	}
