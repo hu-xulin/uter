@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -192,6 +193,13 @@ func TestCommitPricingVersionUsesDurableBaseNotOptionCache(t *testing.T) {
 	t.Cleanup(func() { common.OptionMap = previous })
 
 	channelID := 9
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}))
+	channel := &model.Channel{
+		Id: channelID, Type: constant.ChannelTypeUterRoute,
+		Key: "test-key", Models: "m-durable",
+	}
+	require.NoError(t, model.DB.Create(channel).Error)
+	expectedIdentity := model.ChannelConfigFingerprint(channel)
 	input := model.MoneyFromFloat(1)
 	tier := model.ChannelPricingTier{
 		RangeName:          "Default",
@@ -229,7 +237,9 @@ func TestCommitPricingVersionUsesDurableBaseNotOptionCache(t *testing.T) {
 		}},
 	}
 
-	require.NoError(t, CommitUterRoutePricingVersion(channelID, snapshot, records, ""))
+	require.NoError(t, CommitUterRoutePricingVersionWithIdentity(
+		channelID, snapshot, records, "", nil, expectedIdentity,
+	))
 	durable, err := durableActiveVersion(model.DB, channelID)
 	require.NoError(t, err)
 	assert.Equal(t, "flow-v1", durable, "fresh database must commit against an empty durable base")
