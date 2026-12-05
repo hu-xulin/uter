@@ -495,9 +495,19 @@ func buildOfficialPriceEvidence(
 		add(DimensionAudioOutput, tier.AudioOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionAudioOutput, tier.AudioOutputPerMillionUSD))
 		add(DimensionImageInput, tier.ImageInputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageInput, tier.ImageInputPerMillionUSD))
 		add(DimensionImageOutput, tier.ImageOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageOutput, tier.ImageOutputPerMillionUSD))
+		add(DimensionImageCache, tier.ImageCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageCache, tier.ImageCachePerMillionUSD))
+		add(DimensionThinkingInput, tier.ThinkingInputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingInput, tier.ThinkingInputPerMillionUSD))
+		add(DimensionThinkingOutput, tier.ThinkingOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingOutput, tier.ThinkingOutputPerMillionUSD))
+		add(DimensionThinkingCacheRead, tier.ThinkingCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingCacheRead, tier.ThinkingCachePerMillionUSD))
+		add(DimensionThinkingCacheWrite, tier.ThinkingCreateCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingCacheWrite, tier.ThinkingCreateCachePerMillionUSD))
+		add(DimensionThinkingImageInput, tier.ThinkingImageInputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingImageInput, tier.ThinkingImageInputPerMillionUSD))
+		add(DimensionMultiInputOutput, tier.MultiInputOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionMultiInputOutput, tier.MultiInputOutputPerMillionUSD))
+		add(DimensionThinkingMultiOutput, tier.ThinkingMultiInputOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingMultiOutput, tier.ThinkingMultiInputOutputPerMillionUSD))
 		switch strings.ToLower(strings.TrimSpace(tier.Unit)) {
 		case "per_second":
 			add(DimensionPerSecond, tier.PerUnitUSD, identity, rawComponentForOfficialDimension(tier, DimensionPerSecond, tier.PerUnitUSD))
+		case "per_minute":
+			add(DimensionPerMinute, tier.PerUnitUSD, identity, rawComponentForOfficialDimension(tier, DimensionPerMinute, tier.PerUnitUSD))
 		case "per_image":
 			add(DimensionPerImage, tier.PerUnitUSD, identity, rawComponentForOfficialDimension(tier, DimensionPerImage, tier.PerUnitUSD))
 		case "per_call":
@@ -523,6 +533,8 @@ func buildOfficialPriceEvidence(
 		switch componentUnit {
 		case "per_second", "per-second":
 			add(DimensionPerSecond, &component.USD, identity, rawComponentForOfficialView(view, DimensionPerSecond, &component.USD))
+		case "per_minute", "per-minute":
+			add(DimensionPerMinute, &component.USD, identity, rawComponentForOfficialView(view, DimensionPerMinute, &component.USD))
 		case "per_image", "per-image":
 			add(DimensionPerImage, &component.USD, identity, rawComponentForOfficialView(view, DimensionPerImage, &component.USD))
 		case "per_call", "per-call":
