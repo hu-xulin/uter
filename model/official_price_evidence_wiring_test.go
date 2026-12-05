@@ -1094,7 +1094,6 @@ func TestOfficialEvidenceDoesNotSynthesizeRawQuoteFromNormalizedValue(t *testing
 	assert.False(t, input.IsPublishable())
 }
 
-
 // Thinking-cache TTL rows must never be attached to normal cache-write evidence.
 func TestOfficialEvidenceDoesNotMixThinkingCacheTTL(t *testing.T) {
 	for _, tc := range []struct {
@@ -1116,7 +1115,6 @@ func TestOfficialEvidenceDoesNotMixThinkingCacheTTL(t *testing.T) {
 	}
 }
 
-
 // An upstream that publishes only 1h cache creation must not create a
 // fabricated 5m evidence dimension from the executable fallback field.
 func TestOfficialEvidenceDoesNotInventFiveMinuteCacheFromOneHourFallback(t *testing.T) {
@@ -1132,7 +1130,7 @@ func TestOfficialEvidenceDoesNotInventFiveMinuteCacheFromOneHourFallback(t *test
 	record := &ChannelOfficialPricingRecord{
 		ModelProvider: "qwen", ModelName: "qwen-cache-1h-only",
 		Currency: "USD", Source: "bailian-channel",
-		SourceURL: "https://vendor.example/pricing",
+		SourceURL:          "https://vendor.example/pricing",
 		SourceDocumentHash: docHash, FetchedAt: now,
 		OfficialPricing: `{"cache_creation_1h":"20"}`,
 		OfficialReference: &OfficialReferenceProvenance{
@@ -1146,9 +1144,9 @@ func TestOfficialEvidenceDoesNotInventFiveMinuteCacheFromOneHourFallback(t *test
 		PriceKind: "OFFICIAL_LIST", Source: "bailian-channel",
 		Tiers: []ChannelPricingTier{{
 			RangeName: "default", Unit: "per_1m_tokens",
-			CreateCachePerMillionUSD: &amount,
+			CreateCachePerMillionUSD:   &amount,
 			CreateCache1hPerMillionUSD: &amount,
-			RawComponents: []ChannelPricingRawComponent{raw},
+			RawComponents:              []ChannelPricingRawComponent{raw},
 		}},
 	}
 	evidence := buildOfficialPriceEvidence(record, view, true)
@@ -1162,7 +1160,6 @@ func TestOfficialEvidenceDoesNotInventFiveMinuteCacheFromOneHourFallback(t *test
 	_, fiveMinuteExists := lookupEvidenceForDimension(evidence, DimensionCacheWrite5m)
 	require.False(t, fiveMinuteExists, "a 1h-only quote must never be relabeled as 5m")
 }
-
 
 // The evidence layer must cover every distinct billable tier field. These raw
 // type names are emitted by the upstream parsers and must not disappear merely
