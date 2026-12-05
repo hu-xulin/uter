@@ -1915,7 +1915,8 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 				SourceCurrency: sourceCurrency, NormalizedCurrency: normalizedCurrency,
 				NormalizedUSD: model.MoneyFromFloat(usd), FXRate: result.FXRateToUSD, FXSource: result.FXSource,
 				FXTimestamp: result.FXTimestamp, CurrencyInferred: currencyInferred,
-				PriceSource: bailianCatalogSource, EffectiveAt: fetchedAt,
+				// fetchedAt 是观察时间，不是价格生效时间；百炼当前响应未提供逐价格生效时间。
+				PriceSource: bailianCatalogSource, EffectiveAt: 0,
 			})
 			// Batch endpoints publish their own discounted price. They are a
 			// separate service, not the standard realtime price, so they must not
