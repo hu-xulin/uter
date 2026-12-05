@@ -274,12 +274,19 @@ func authorizationBudgetsRemaining(auth *ProbeCostAuthorization) bool {
 	if auth == nil {
 		return false
 	}
-	// 累计花费由 chargeProbeUsage 记录，供审计与后续门禁使用。这里不因累计
-	// 值硬停探测：上游可能短提示却上报巨量 input token（实测 70887），首次请求
-	// 之后就硬停会让 math / 注入 / 计费对账全部无法执行，监测功能被完全破坏。
-	// 单次成本仍由 probePromptBudget 在发请求前按模态上限夹紧。
 	return auth.PerRequestBudgetUSD > 0 && auth.ModelBudgetUSD > 0 &&
 		auth.ChannelBudgetUSD > 0 && auth.TaskBudgetUSD > 0 && auth.DailyBudgetUSD > 0
+}
+
+// probeModelRunBudgetCeiling returns the strictest cumulative ceiling allocated
+// to one model for this run. Shared channel/task/daily budgets have already
+// been divided across selected models by modelAuthorizationForProbe.
+func probeModelRunBudgetCeiling(auth *ProbeCostAuthorization) float64 {
+	if auth == nil || auth.ModelBudgetUSD <= 0 || auth.ChannelBudgetUSD <= 0 ||
+		auth.TaskBudgetUSD <= 0 || auth.DailyBudgetUSD <= 0 {
+		return 0
+	}
+	return min(auth.ModelBudgetUSD, min(auth.ChannelBudgetUSD, min(auth.TaskBudgetUSD, auth.DailyBudgetUSD)))
 }
 
 // probeCostCeiling returns the effective per-call ceiling for this model: the
@@ -343,10 +350,18 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 		return 0, false
 	}
 	if !known {
+		// Unknown per-call modalities cannot be bounded by max_tokens: an image,
+		// audio or video request may incur a fixed charge even with a tiny text
+		// response. Only a verified zero-cost purchase contract may authorize
+		// those probes (handled above).
+		if classifyProbeModality(cfg.Model) != probeModalityText {
+			return 0, false
+		}
 		// 治理模式（生产任务始终带授权信封）：未知价必须显式 AllowUnknownPrice
-		// 且各层预算未耗尽，否则 fail-closed。
+		// 且分摊后的各层预算仍有额度，否则 fail-closed。
 		if auth != nil {
-			if !auth.AllowUnknownPrice || !authorizationBudgetsRemaining(auth) {
+			if !auth.AllowUnknownPrice || !authorizationBudgetsRemaining(auth) ||
+				probeModelRunBudgetCeiling(auth) <= 0 {
 				return 0, false
 			}
 			return min(requested, probeUnknownPriceOutputBudget), true
@@ -361,18 +376,25 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 		return 0, false
 	}
 	modality := classifyProbeModality(cfg.Model)
-	modalityCap := probeCostCapUSD(modality)
-	if auth != nil && auth.PerRequestBudgetUSD > 0 {
-		modalityCap = min(modalityCap, auth.PerRequestBudgetUSD)
+	perCallCap := probeCostCeiling(cfg)
+	if auth != nil {
+		// Split the model's total authorized spend across the maximum number of
+		// chargeable requests at this depth, then apply the independent
+		// per-request ceiling. This enforces model/channel/task/daily budgets
+		// without relying on upstream-reported token usage as a hard stop.
+		runBudget := probeModelRunBudgetCeiling(auth)
+		if runBudget <= 0 {
+			return 0, false
+		}
+		perCallCap = min(perCallCap, runBudget/float64(probeExpectedCalls(cfg.Depth)))
 	}
-	// 按次计费（图片/视频/音频）单次费用超过每次授权预算即拒绝；
+	// 按次计费（图片/视频/音频）单次费用超过有效单次预算即拒绝；
 	// max_tokens 无法约束按次费用，必须在调用前拦截。
 	// 同时强制计费测试前提：单次调用价必须严格低于模态上限（等于上限也拒绝）。
 	if price.perCallUSD > 0 &&
-		(price.perCallUSD > modalityCap || !probeCostPreconditionMet(modality, price.perCallUSD)) {
+		(price.perCallUSD > perCallCap || !probeCostPreconditionMet(modality, price.perCallUSD)) {
 		return 0, false
 	}
-	perCallCap := modalityCap / float64(probeExpectedCalls(cfg.Depth))
 	inputCost := float64(upstreamEstimateTokens(prompt)) * price.inputUSDPerToken
 	if inputCost >= perCallCap {
 		return 0, false
