@@ -1835,7 +1835,6 @@ func TestBailianVideoResolutionTiersAreNotFalseReview(t *testing.T) {
 	assert.Contains(t, internal.BillingExpr, `u("resolution")`)
 }
 
-
 // Thinking-cache TTL prices must not suppress normal cache-write dimensions.
 func TestBailianThinkingCacheTTLDoesNotMaskNormalCacheTTL(t *testing.T) {
 	item := BailianModel{
