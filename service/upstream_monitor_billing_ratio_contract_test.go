@@ -198,3 +198,42 @@ func TestTheoreticalQuotaFromExpressionPathUnaffected(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, 1_500_000, got)
 }
+
+// Production snapshots are serialized with snake_case JSON tags. The monitor
+// must decode those keys rather than silently reading zero values from
+// model.ChannelBillingPricing (whose runtime struct has no matching JSON tags).
+func TestTheoreticalQuotaFromRatioContractDecodesProductionSnakeCase(t *testing.T) {
+	contract := `{"mode":"per_1m_token","model_ratio":1,"completion_ratio":2,"cache_ratio":0.5,"cache_creation_ratio":3,"use_price":false}`
+	usage := `{"prompt_tokens":45,"completion_tokens":5,"cache_read_tokens":30,"cache_creation_tokens":10,"total_tokens":50}`
+	got, ok := theoreticalQuotaFromSnapshot(ratioSnapshot(contract, usage, 1, common.QuotaPerUnit))
+	require.True(t, ok)
+	assert.Equal(t, 100, got)
+}
+
+// Claude's 5m/1h cache creation tiers have distinct ratios in the settlement
+// path. The monitor must freeze and replay each split exactly once.
+func TestTheoreticalQuotaFromRatioContractAppliesClaudeCacheTTLRatios(t *testing.T) {
+	contract := `{"mode":"per_1m_token","model_ratio":1,"completion_ratio":1,"cache_ratio":1,"cache_creation_ratio":1,"cache_creation_ratio_5m":2,"cache_creation_ratio_1h":3,"use_price":false}`
+	usage := `{"prompt_tokens":100,"completion_tokens":0,"cache_creation_tokens":100,"cache_creation_5m_tokens":40,"cache_creation_1h_tokens":20,"usage_semantic":"anthropic"}`
+	got, ok := theoreticalQuotaFromSnapshot(ratioSnapshot(contract, usage, 1, common.QuotaPerUnit))
+	require.True(t, ok)
+	assert.Equal(t, 280, got, "100 base + 40*2 + 20*3 + 40*1")
+}
+
+// OpenAI's 12h writes are a subset of the aggregate and have their own rate.
+func TestTheoreticalQuotaFromRatioContractAppliesAggregate12hCacheRatio(t *testing.T) {
+	contract := `{"mode":"per_1m_token","model_ratio":1,"completion_ratio":1,"cache_ratio":1,"cache_creation_ratio":2,"cache_creation_ratio_12h":5,"use_price":false}`
+	usage := `{"prompt_tokens":100,"completion_tokens":0,"cache_creation_tokens":30,"cache_creation_12h_tokens":10,"usage_semantic":"openai"}`
+	got, ok := theoreticalQuotaFromSnapshot(ratioSnapshot(contract, usage, 1, common.QuotaPerUnit))
+	require.True(t, ok)
+	assert.Equal(t, 160, got, "70 base + 20*2 + 10*5")
+}
+
+// Fixed-price snapshots use the same snake_case production contract.
+func TestTheoreticalQuotaFromRatioContractDecodesSnakeCaseFixedPrice(t *testing.T) {
+	contract := `{"mode":"per_call","model_price":0.002,"use_price":true}`
+	usage := `{"prompt_tokens":0,"completion_tokens":0,"total_tokens":0}`
+	got, ok := theoreticalQuotaFromSnapshot(ratioSnapshot(contract, usage, 1, common.QuotaPerUnit))
+	require.True(t, ok)
+	assert.Equal(t, 1000, got)
+}
