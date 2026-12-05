@@ -67,6 +67,7 @@ func SyncUterRouteUpstream(c *gin.Context) {
 	var channelModels []string
 	var modelMapping string
 	var targetChannel *model.Channel
+	expectedIdentity := ""
 	// P0-02: capture the durable active price version at task start, before the
 	// network fetch below. This is the CAS base the candidate is prepared
 	// against; a base read at commit time would let a slow sync overwrite a
@@ -114,6 +115,7 @@ func SyncUterRouteUpstream(c *gin.Context) {
 		}
 		defer release()
 		targetChannel = channel
+		expectedIdentity = model.ChannelConfigFingerprint(channel)
 		channelModels = channel.GetModels()
 		modelMapping = channel.GetModelMapping()
 		discountGroup = service.GetUterRouteDiscountGroup(req.ChannelID)
@@ -200,7 +202,7 @@ func SyncUterRouteUpstream(c *gin.Context) {
 			extraOptions = groupOption
 		}
 		written, repriced, commitErr := service.CommitUterRoutePricingVersionAndReprice(
-			targetChannel.Id, channelModels, snapshot, records, expectedBase, extraOptions,
+			targetChannel.Id, channelModels, snapshot, records, expectedBase, extraOptions, expectedIdentity,
 		)
 		if commitErr != nil {
 			common.ApiErrorMsg(c, commitErr.Error())
