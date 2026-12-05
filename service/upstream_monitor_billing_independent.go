@@ -92,7 +92,7 @@ func theoreticalQuotaDetailedWithSemantic(snapshot *model.BillingPriceSnapshot, 
 		(usageNumber(usage, "duration") > 0 || usageNumber(usage, "image_count") > 0) {
 		return failedTheoreticalQuota("ratio contract cannot price duration or image_count usage")
 	}
-	quota, ok := theoreticalQuotaFromRatioContract(snapshot, params, semantic)
+	quota, ok := theoreticalQuotaFromRatioContract(snapshot, params, semantic, usage)
 	if !ok || quota <= 0 {
 		return failedTheoreticalQuota("frozen ratio contract is unavailable or unreadable")
 	}
@@ -103,8 +103,8 @@ func snapshotPriceContractUsesFixedPrice(snapshot *model.BillingPriceSnapshot) b
 	if snapshot == nil || strings.TrimSpace(snapshot.PriceContract) == "" {
 		return false
 	}
-	var pricing model.ChannelBillingPricing
-	if err := common.UnmarshalJsonStr(snapshot.PriceContract, &pricing); err != nil {
+	pricing, err := decodeFrozenRatioPricingContract(snapshot.PriceContract)
+	if err != nil {
 		return false
 	}
 	return pricing.UsePrice
