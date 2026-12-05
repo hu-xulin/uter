@@ -332,7 +332,9 @@ func frozenUsageHasInconsistency(snapshot *model.BillingPriceSnapshot) bool {
 		return true
 	}
 	if (semantic == model.UsageSemanticAnthropic && usageNumber(usage, "cache_creation_12h_tokens", "cc12h") != 0) ||
-		(semantic != "" && semantic != model.UsageSemanticAnthropic && usageNumber(usage, "cache_creation_1h_tokens", "cc1h") != 0) {
+		(semantic != "" && semantic != model.UsageSemanticAnthropic &&
+			(usageNumber(usage, "cache_creation_1h_tokens", "cc1h") != 0 ||
+				usageNumber(usage, "cache_creation_5m_tokens") != 0)) {
 		return true
 	}
 	imageCache := usageNumber(usage, "image_cache_tokens", "img_cr")
