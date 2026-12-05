@@ -520,7 +520,7 @@ func TestBatchPricingRuleFingerprintCoversEveryRuleField(t *testing.T) {
 		DimensionValues: map[string]float64{
 			"input": 0.8,
 		},
-		TierRules:       []BatchTierRule{{RangeName: "long", Mode: BatchPricingModeMultiply, Value: 0.5}},
+		TierRules: []BatchTierRule{{RangeName: "long", Mode: BatchPricingModeMultiply, Value: 0.5}},
 
 		OverwriteManual: false,
 		ProtectionMode:  BatchProtectionModePartial,
