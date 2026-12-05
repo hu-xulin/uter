@@ -424,6 +424,7 @@ func TestParseOfficialMoneyPreservesExplicitCurrency(t *testing.T) {
 		{"¥2.4", "USD", "", false},
 		{"2.4日元", "CNY", "JPY", true},
 		{"2.4人民币", "USD", "CNY", true},
+		{"2.4 日元", "CNY", "JPY", true},
 		{"2.4元", "USD", "CNY", true},
 		{"EUR 2.4", "USD", "EUR", true},
 		{"2.4 EUR", "USD", "EUR", true},
