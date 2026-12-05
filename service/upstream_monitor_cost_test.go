@@ -30,6 +30,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/uter-ai/uter/model"
 )
 
 func TestClassifyProbeModality(t *testing.T) {
@@ -297,6 +299,55 @@ func TestProbePromptBudgetFailsClosedOnUnknownPrice(t *testing.T) {
 		require.False(t, allowed, "unknown upstream task price must fail closed behind alias: %s", upstreamModel)
 		require.Zero(t, budget)
 	}
+}
+
+
+func TestPartialProbeBudgetDoesNotExpandToLegacyDefault(t *testing.T) {
+	task := &model.UpstreamMonitorTask{
+		ProbePerModelBudgetUSD: 0.001,
+		ProbeChannelBudgetUSD:  0.002,
+		ProbeTaskBudgetUSD:     0.003,
+		ProbeDailyBudgetUSD:    0.004,
+	}
+	auth := probeAuthorizationForTask(task)
+	require.NotNil(t, auth)
+	assert.Zero(t, auth.PerRequestBudgetUSD,
+		"an explicitly partial budget must not be replaced with the legacy default")
+	assert.InDelta(t, 0.001, auth.PerModelBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.002, auth.ChannelBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.003, auth.TaskBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.004, auth.DailyBudgetUSD, 1e-12)
+	assert.False(t, authorizationBudgetsRemaining(auth),
+		"missing per-request authorization must remain exhausted/fail-closed")
+}
+
+func TestLegacyMonitorTaskDoesNotImplicitlyAuthorizeUnknownPrice(t *testing.T) {
+	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{})
+	task := &model.UpstreamMonitorTask{}
+	auth := probeAuthorizationForTask(task)
+	require.NotNil(t, auth)
+	assert.False(t, auth.AllowUnknownPrice,
+		"legacy zero-budget tasks must not gain unknown-price permission implicitly")
+	require.Positive(t, auth.PerRequestBudgetUSD,
+		"the legacy compatibility envelope remains bounded for known-price probes")
+	budget, allowed := probePromptBudget(UpstreamProbeConfig{
+		Model: "never-seen-text", Depth: UpstreamDepthStandard, CostAuthorization: auth,
+	}, "hi", 64)
+	assert.False(t, allowed, "unknown-price paid probes require explicit task authorization")
+	assert.Zero(t, budget)
+	task.AllowUnknownPricePaidProbe = true
+	authorized := probeAuthorizationForTask(task)
+	require.True(t, authorized.AllowUnknownPrice,
+		"the explicit task setting must remain the only way to grant unknown-price probes")
+}
+
+func TestNegativeMonitorProbeBudgetFailsClosed(t *testing.T) {
+	task := &model.UpstreamMonitorTask{ProbePerRequestBudgetUSD: -0.001}
+	auth := probeAuthorizationForTask(task)
+	require.NotNil(t, auth)
+	assert.False(t, auth.AllowUnknownPrice)
+	assert.False(t, authorizationBudgetsRemaining(auth),
+		"negative persisted budgets must never trigger legacy default authorization")
 }
 
 func TestMonitorProbeReferenceCandidatesNormalizeAliases(t *testing.T) {
