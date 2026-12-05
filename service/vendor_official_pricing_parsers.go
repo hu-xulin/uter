@@ -151,7 +151,10 @@ func parseOfficialMoney(cell, defaultCurrency string) (float64, string, bool) {
 			}
 		default:
 			currency = strings.ToUpper(strings.TrimSpace(defaultCurrency))
-			if currency == "" {
+			switch currency {
+			case "USD", "CAD", "AUD", "SGD", "HKD", "NZD":
+				// The page currency disambiguates a bare dollar sign.
+			default:
 				currency = "USD"
 			}
 		}
@@ -168,7 +171,7 @@ func parseOfficialMoney(cell, defaultCurrency string) (float64, string, bool) {
 			currency = "USD"
 		case strings.Contains(trimmed, "日元"):
 			currency = "JPY"
-		case strings.Contains(trimmed, "人民币"):
+		case strings.Contains(trimmed, "人民币"), strings.Contains(trimmed, "元"):
 			currency = "CNY"
 		case currency == "":
 			currency = "CNY"
