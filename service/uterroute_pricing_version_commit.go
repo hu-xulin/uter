@@ -218,6 +218,7 @@ func CommitUterRoutePricingVersionWithIdentity(
 	expectedBase string,
 	extraOptions map[string]string,
 	expectedIdentity string,
+	sourceRunIDs ...string,
 ) error {
 	if channelID <= 0 {
 		return errors.New("channel id is required")
@@ -241,6 +242,7 @@ func CommitUterRoutePricingVersionWithIdentity(
 		ChannelID:    channelID,
 		Version:      snapshot.PricingVersion,
 		BaseVersion:  expectedBase,
+		SourceRunID:  firstNonEmptyRunID(sourceRunIDs),
 		Records:      records,
 		Checks:       checks,
 		PreparedAt:   common.GetTimestamp(),
