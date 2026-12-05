@@ -202,6 +202,23 @@ func CommitUterRoutePricingVersionWithOptions(
 	expectedBase string,
 	extraOptions map[string]string,
 ) error {
+	return CommitUterRoutePricingVersionWithIdentity(
+		channelID, snapshot, records, expectedBase, extraOptions, "",
+	)
+}
+
+// CommitUterRoutePricingVersionWithIdentity adds an in-transaction CAS for the
+// channel identity captured before the upstream fetch. The run snapshot guard
+// catches drift before publish; this hook closes the final race between that
+// guard and the price-row activation transaction.
+func CommitUterRoutePricingVersionWithIdentity(
+	channelID int,
+	snapshot *UpstreamSnapshot,
+	records []model.ChannelOfficialPricingRecord,
+	expectedBase string,
+	extraOptions map[string]string,
+	expectedIdentity string,
+) error {
 	if channelID <= 0 {
 		return errors.New("channel id is required")
 	}
@@ -228,6 +245,19 @@ func CommitUterRoutePricingVersionWithOptions(
 		Checks:       checks,
 		PreparedAt:   common.GetTimestamp(),
 		ExtraOptions: extraOptions,
+	}
+	if strings.TrimSpace(expectedIdentity) != "" {
+		candidate.IdentityCommit = func(tx *gorm.DB) (map[string]string, error) {
+			var live model.Channel
+			if err := tx.First(&live, "id = ?", channelID).Error; err != nil {
+				return nil, err
+			}
+			if live.Type != model.ChannelTypeUterRoute ||
+				model.ChannelConfigFingerprint(&live) != expectedIdentity {
+				return nil, errors.New("Uter Route channel identity changed during pricing fetch")
+			}
+			return nil, nil
+		}
 	}
 	if strings.TrimSpace(candidate.Version) == "" {
 		candidate.Version = candidateVersionID(records)
