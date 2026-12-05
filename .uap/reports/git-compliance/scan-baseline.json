@@ -7047,7 +7047,7 @@
       "file": "service/bailian_catalog.go",
       "line": 110,
       "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
-      "reason": "Reviewed false positive: apiKey = strings.TrimSpace(apiKey) normalizes the supplied credential; the right-hand side is a function expression, not a hard-coded secret. Keep the high-entropy rule enabled for actual literals.",
+      "reason": "Reviewed false positive: the flagged source line trims whitespace from an existing caller-supplied credential; no credential literal is present. Keep the high-entropy rule enabled for literal assignments.",
       "reviewer": "git-compliance-audit-2026-12-05",
       "expires": "2027-06-30"
     }
