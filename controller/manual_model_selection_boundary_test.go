@@ -229,7 +229,6 @@ func TestUserInitiatedApplyStillExpandsSelection(t *testing.T) {
 	assert.Equal(t, "manual-a,upstream-x", reloaded.Models)
 }
 
-
 // A scoped channel may not activate a newly discovered model merely because
 // the operator approved the model-list change. Its channel-specific sale price
 // must already be billable; otherwise the model remains pending and unsold.
