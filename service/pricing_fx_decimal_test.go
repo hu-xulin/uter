@@ -167,9 +167,10 @@ func TestBailianOfficialPricingPreservesExactDecimalThroughFX(t *testing.T) {
 		Provider: "qwen",
 		Prices: []BailianPriceRange{{
 			RangeName: "Default",
-			Prices: []BailianPrice{{
-				Type: "input_token", Price: "0.00000001", PriceUnit: "每百万tokens", Currency: "CNY",
-			}},
+			Prices: []BailianPrice{
+				{Type: "input_token", Price: "0.00000001", PriceUnit: "每百万tokens", Currency: "CNY"},
+				{Type: "output_token", Price: "0.00000004", PriceUnit: "每百万tokens", Currency: "CNY"},
+			},
 		}},
 	}
 	view := bailianOfficialPricing(item, BailianRegionBeijing, 7.2, 1730000000)
@@ -177,7 +178,8 @@ func TestBailianOfficialPricingPreservesExactDecimalThroughFX(t *testing.T) {
 	require.Len(t, view.Tiers, 1)
 	expected := decimal.RequireFromString("0.00000001").Div(decimal.NewFromFloat(7.2))
 	require.True(t, view.Tiers[0].InputPerMillionUSD.Decimal().Equal(expected))
-	require.Len(t, view.Tiers[0].RawComponents, 1)
+	require.True(t, view.Tiers[0].OutputPerMillionUSD.Decimal().Equal(decimal.RequireFromString("0.00000004").Div(decimal.NewFromFloat(7.2))))
+	require.Len(t, view.Tiers[0].RawComponents, 2)
 	raw := view.Tiers[0].RawComponents[0]
 	require.True(t, raw.RawAmount.Decimal().Equal(decimal.RequireFromString("0.00000001")))
 	require.True(t, raw.NormalizedUSD.Decimal().Equal(expected))
