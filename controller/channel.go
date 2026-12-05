@@ -1797,10 +1797,12 @@ func UpdateChannel(c *gin.Context) {
 	// produced its price rows. Changing either invalidates the snapshot: park
 	// the channel disabled and PENDING until the edit sync re-verifies it.
 	var bailianEditPending bool
+	var bailianEditRestoreStatus int
 	var pricingVerificationPending bool
 	if keptType == constant.ChannelTypeAli && channel.Id > 0 && service.IsBailianBaseURL(channel.GetBaseURL()) &&
 		bailianPricingInputsChanged(&channel.Channel, originChannel, requestData) {
 		bailianEditPending = true
+		bailianEditRestoreStatus = originChannel.Status
 		// The edit payload often carries no settings block: starting from the
 		// stored settings keeps the draft marker that publish requires.
 		settings := originChannel.GetOtherSettings()
@@ -1837,6 +1839,26 @@ func UpdateChannel(c *gin.Context) {
 	// carries a settings snapshot taken before that rule was edited, so never
 	// let the snapshot rewrite the stored rule.
 	preserveBatchPricingConfigOnUpdate(&channel.Channel, originChannel, settingsProvided)
+	// Park the old route BEFORE persisting any new supplier/credential
+	// identity. Otherwise requests can still be routed with the new key or
+	// workspace while the old purchase-price snapshot remains billable.
+	if uterAPIEditPending || bailianEditPending {
+		if err := parkChannelForPricingReverification(channel.Id); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
+	if uterRouteEditImpactValue == uterRouteEditIdentityChanged ||
+		uterRouteEditImpactValue == uterRouteEditCredentialOnly {
+		reason := uterRouteCredentialReviewReason
+		if uterRouteEditImpactValue == uterRouteEditIdentityChanged {
+			reason = uterRouteIdentityChangeReason
+		}
+		if err := applyUterRouteEditPriceGuard(channel.Id, reason); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
 	// Keep the draft heartbeat fresh while the operator is still editing it.
 	touchDraftLastActive(&channel.Channel, originChannel)
 	err = channel.Update()
@@ -1884,10 +1906,6 @@ func UpdateChannel(c *gin.Context) {
 		}
 	}
 	if uterRouteEditImpactValue == uterRouteEditIdentityChanged {
-		if guardErr := applyUterRouteEditPriceGuard(channel.Id, uterRouteIdentityChangeReason); guardErr != nil {
-			common.SysError(common.LogText(
-				"Uter Route upstream identity guard failed: channel_id=%d, error=%v", channel.Id, guardErr))
-		}
 		pricingVerificationPending = true
 		goControllerTask(func() {
 			syncUterRoutePricingAfterEdit(c.Request.Context(), channel.Id,
@@ -1897,19 +1915,10 @@ func UpdateChannel(c *gin.Context) {
 		pricingVerificationPending = true
 		goControllerTask(func() {
 			syncUterRoutePricingAfterEdit(c.Request.Context(), channel.Id,
-				0, uterRouteCredentialReviewReason)
+				uterRouteEditRestoreStatus, uterRouteCredentialReviewReason)
 		})
 	}
 	if uterAPIEditPending {
-		// Status is a read-only request field, so the normal update cannot
-		// disable the channel. Force the same unverified state used by create.
-		if err := model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).
-			Update("status", 0).Error; err != nil {
-			common.SysError(common.LogText("disable Uter.api channel for price re-verification failed: channel_id=%d, error=%v", channel.Id, err))
-		}
-		if err := model.UpdateAbilityStatus(channel.Id, false); err != nil {
-			common.SysError(common.LogText("disable Uter.api abilities for price re-verification failed: channel_id=%d, error=%v", channel.Id, err))
-		}
 		pricingVerificationPending = true
 		goControllerTask(func() {
 			syncUterAPIPricingAfterEdit(c.Request.Context(), channel.Id,
@@ -1917,19 +1926,10 @@ func UpdateChannel(c *gin.Context) {
 		})
 	}
 	if bailianEditPending {
-		// Status is read-only in the edit payload; force the disabled,
-		// unverified state and re-run the full create verification pipeline.
-		if err := model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).
-			Update("status", 0).Error; err != nil {
-			common.SysError(common.LogText("disable Bailian channel for re-verification failed: channel_id=%d, error=%v", channel.Id, err))
-		}
-		if err := model.UpdateAbilityStatus(channel.Id, false); err != nil {
-			common.SysError(common.LogText("disable Bailian abilities for re-verification failed: channel_id=%d, error=%v", channel.Id, err))
-		}
 		invalidateBailianVerification(channel.Id, "key or workspace changed")
 		pricingVerificationPending = true
 		goControllerTask(func() {
-			syncBailianAfterCreate(channel.Id)
+			syncBailianAfterCreate(channel.Id, bailianEditRestoreStatus)
 		})
 	}
 	if proxyChanged {
@@ -3080,4 +3080,22 @@ func OllamaVersion(c *gin.Context) {
 			"version": version,
 		},
 	})
+}
+
+func parkChannelForPricingReverification(channelID int) error {
+	if channelID <= 0 {
+		return errors.New("channel ID is required to park pricing verification")
+	}
+	if model.DB == nil {
+		return errors.New("database is unavailable while parking channel pricing verification")
+	}
+	if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
+		Update("status", common.ChannelStatusUnknown).Error; err != nil {
+		return fmt.Errorf("disable channel before pricing re-verification: %w", err)
+	}
+	if err := model.UpdateAbilityStatus(channelID, false); err != nil {
+		return fmt.Errorf("disable channel abilities before pricing re-verification: %w", err)
+	}
+	model.InitChannelCache()
+	return nil
 }
