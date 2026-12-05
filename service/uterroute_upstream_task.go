@@ -268,15 +268,30 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 	// reading it at commit time would let a slow task that fetched an old
 	// catalogue pass the CAS using a fast task's newer version as its base.
 	pricingBases := make(map[int]string, len(dueChannels))
+	baseReady := make([]uterRouteDueChannel, 0, len(dueChannels))
 	for _, due := range dueChannels {
 		base, baseErr := CaptureUterRoutePricingBase(due.channel.Id)
 		if baseErr != nil {
 			trackFailure(due.channel.Id, "LOAD_SCOPE", baseErr)
 			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", due.channel.Id, baseErr))
-			saveUterRouteUpstreamSyncStatus(status)
-			return status, baseErr
+			stateKey := fmt.Sprintf("%d", due.channel.Id)
+			state := states.Channels[stateKey]
+			advanceUterRouteChannelSyncState(&state, false, now)
+			states.Channels[stateKey] = state
+			RecordChannelSyncOutcome(due.channel.Id, "uterroute", now.Unix(), 0, 0, 0, 0, "", baseErr, model.ChannelSyncTypePrices)
+			continue
 		}
 		pricingBases[due.channel.Id] = base
+		baseReady = append(baseReady, due)
+	}
+	dueChannels = baseReady
+	status.DueChannels = len(dueChannels)
+	if len(dueChannels) == 0 {
+		saveUterRouteChannelSyncState(states)
+		status.FinishedAt = time.Now().UTC()
+		status.Success = len(status.Errors) == 0
+		saveUterRouteUpstreamSyncStatus(status)
+		return status, errors.Join(errors.New("no Uter Route channel had a valid pricing base"), errors.Join(parseSyncErrors(status.Errors)...))
 	}
 
 	snapshot, err := FetchUterRouteUpstream(ctx, "")
