@@ -739,7 +739,7 @@ func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 		ModelName: "qwen-effective-from", Currency: "USD",
 		OfficialPricing:   `{"input":1.25,"output":5}`,
 		NormalizedPricing: normalized, Source: "official",
-		FetchedAt: now, SourceURL:          "https://vendor.example/pricing",
+		FetchedAt: now, SourceURL: "https://vendor.example/pricing",
 	}
 
 	applyOfficialPriceEvidence(&record, nil)
@@ -952,7 +952,7 @@ func TestOfficialEvidenceDoesNotFallbackWhenRawComponentDoesNotMatchDimension(t 
 	record := &ChannelOfficialPricingRecord{
 		ModelProvider: "qwen", ModelName: "qwen-cache-test",
 		Currency: "USD", Source: "bailian-channel",
-		SourceURL: "https://vendor.example/pricing",
+		SourceURL:          "https://vendor.example/pricing",
 		SourceDocumentHash: docHash, FetchedAt: now,
 		OfficialPricing: `{"input":"1","cache":"0.5"}`,
 		OfficialReference: &OfficialReferenceProvenance{
@@ -1035,10 +1035,10 @@ func TestOfficialEvidenceRejectsAmbiguousRawComponentMatch(t *testing.T) {
 // not cache-read evidence. Dimension matching must be semantic, not substring-only.
 func TestOfficialEvidenceCacheWriteComponentCannotMatchCacheRead(t *testing.T) {
 	write := ChannelPricingRawComponent{
-		Type: "input_token_cache_creation",
-		RawAmount: MoneyFromFloat(2.5),
+		Type:        "input_token_cache_creation",
+		RawAmount:   MoneyFromFloat(2.5),
 		RawCurrency: "CNY",
-		RawUnit: "元/百万tokens",
+		RawUnit:     "元/百万tokens",
 	}
 	require.False(t, officialRawComponentMatchesDimension(write, DimensionCacheRead))
 	require.True(t, officialRawComponentMatchesDimension(write, DimensionCacheWrite))
