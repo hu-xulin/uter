@@ -41,6 +41,13 @@ import (
 // identityModels is the model-name set observed in the upstream catalogue that
 // produced the rows. It is mandatory: an auto sync must never publish a row
 // that cannot be traced back to what the upstream actually returned.
+func firstNonEmptyRunID(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(values[0])
+}
+
 func CommitAutomaticPricingVersion(
 	channelID int,
 	taskID string,
@@ -48,6 +55,7 @@ func CommitAutomaticPricingVersion(
 	expectedBase string,
 	records []model.ChannelOfficialPricingRecord,
 	identityModels []string,
+	sourceRunIDs ...string,
 ) (int, error) {
 	if channelID <= 0 {
 		return 0, errors.New("channel id is required")
@@ -77,6 +85,7 @@ func CommitAutomaticPricingVersion(
 		ChannelID:   channelID,
 		Version:     candidateVersion,
 		TaskID:      taskID,
+		SourceRunID: firstNonEmptyRunID(sourceRunIDs),
 		BaseVersion: expectedBase,
 		Records:     records,
 		Checks:      checks,
@@ -101,6 +110,8 @@ func CommitAutomaticPricingVersion(
 // and PricingRelease ledger, instead of the old direct-write path that bypassed
 // the release ledger entirely.
 type AutomaticPricingCommitOptions struct {
+	// SourceRunID links every row in this release to the exact PriceUpdateRun.
+	SourceRunID string
 	// IdentityCommit performs the provider authorization CAS inside the
 	// activation transaction and returns option values to publish after commit.
 	IdentityCommit func(tx *gorm.DB) (map[string]string, error)
@@ -151,6 +162,7 @@ func CommitAutomaticPricingVersionWithOptions(
 		ChannelID:      channelID,
 		Version:        candidateVersion,
 		TaskID:         taskID,
+		SourceRunID:    strings.TrimSpace(options.SourceRunID),
 		BaseVersion:    expectedBase,
 		Records:        records,
 		Checks:         checks,
