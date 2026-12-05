@@ -370,22 +370,22 @@ func TestRejectSubstitutedModelFailClosed(t *testing.T) {
 // cache a second time.
 func TestTokenParamsFromUsageCountsUniqueCacheTokensForContextLength(t *testing.T) {
 	claude := tokenParamsFromUsage(map[string]any{
-		"prompt_tokens": 100,
-		"cache_read_tokens": 20,
-		"cache_creation_tokens": 30,
+		"prompt_tokens":            100,
+		"cache_read_tokens":        20,
+		"cache_creation_tokens":    30,
 		"cache_creation_1h_tokens": 10,
-		"usage_semantic": "anthropic",
+		"usage_semantic":           "anthropic",
 	})
 	assert.Equal(t, float64(150), claude.Len, "Claude prompt excludes cache; aggregate cache creation must be counted once")
 	assert.Equal(t, float64(30), claude.CC, "CC remains the aggregate cache-write quantity used by the ratio contract")
 	assert.Equal(t, float64(10), claude.CC1h, "TTL split remains available for consistency checks")
 
 	openAI := tokenParamsFromUsage(map[string]any{
-		"prompt_tokens": 150,
-		"cache_read_tokens": 20,
-		"cache_creation_tokens": 30,
+		"prompt_tokens":             150,
+		"cache_read_tokens":         20,
+		"cache_creation_tokens":     30,
 		"cache_creation_12h_tokens": 10,
-		"usage_semantic": "openai",
+		"usage_semantic":            "openai",
 	})
 	assert.Equal(t, float64(150), openAI.Len, "aggregate prompt already includes cache dimensions")
 	assert.Equal(t, float64(30), openAI.CC)
