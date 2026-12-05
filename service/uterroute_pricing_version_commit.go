@@ -190,7 +190,7 @@ func CommitUterRoutePricingVersion(
 	records []model.ChannelOfficialPricingRecord,
 	expectedBase string,
 ) error {
-	return CommitUterRoutePricingVersionWithOptions(channelID, snapshot, records, expectedBase, nil)
+	return errors.New("Uter Route pricing commit requires a pre-fetch channel identity; use CommitUterRoutePricingVersionWithIdentity")
 }
 
 // CommitUterRoutePricingVersionWithOptions is the group-switch form. The
@@ -204,14 +204,7 @@ func CommitUterRoutePricingVersionWithOptions(
 	expectedBase string,
 	extraOptions map[string]string,
 ) error {
-	channel, err := model.GetChannelById(channelID, true)
-	if err != nil || channel == nil {
-		return errors.New("Uter Route channel identity is unavailable for pricing commit")
-	}
-	return CommitUterRoutePricingVersionWithIdentity(
-		channelID, snapshot, records, expectedBase, extraOptions,
-		model.ChannelConfigFingerprint(channel),
-	)
+	return errors.New("Uter Route pricing commit requires a pre-fetch channel identity; use CommitUterRoutePricingVersionWithIdentity")
 }
 
 // CommitUterRoutePricingVersionWithIdentity adds an in-transaction CAS for the
