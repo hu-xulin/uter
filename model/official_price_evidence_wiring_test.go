@@ -978,3 +978,28 @@ func TestOfficialEvidenceCacheReadPrefersImplicitRawComponent(t *testing.T) {
 	require.Equal(t, "input_token_cache", selected.Type)
 	require.Equal(t, "0.5", selected.RawAmount.String())
 }
+
+
+// Two raw rows that normalize to the same amount but disagree on original
+// currency/amount are ambiguous provenance; response order must not choose one.
+func TestOfficialEvidenceRejectsAmbiguousRawComponentMatch(t *testing.T) {
+	amount := MoneyFromFloat(0.5)
+	tier := ChannelPricingTier{
+		RawComponents: []ChannelPricingRawComponent{
+			{
+				Type: "input_token", RawAmount: MoneyFromFloat(0.5),
+				RawCurrency: "USD", RawUnit: "每百万tokens",
+				NormalizedCurrency: "USD", NormalizedUSD: amount,
+			},
+			{
+				Type: "input_token", RawAmount: MoneyFromFloat(3.6),
+				RawCurrency: "CNY", RawUnit: "每百万tokens",
+				SourceCurrency: "CNY", NormalizedCurrency: "USD",
+				NormalizedUSD: amount, FXRate: 7.2,
+				FXSource: "system:USDExchangeRate", FXTimestamp: 1730000000,
+			},
+		},
+	}
+	require.Nil(t, rawComponentForOfficialDimension(tier, DimensionInput, &amount),
+		"conflicting raw evidence must not be selected by response order")
+}
