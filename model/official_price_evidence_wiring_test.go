@@ -106,6 +106,7 @@ func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
 	require.Equal(t, evidence.RawHash, evidence.SourceVersion, "内容版本来自原始响应哈希")
 	require.Empty(t, evidence.SourceRecordID, "无上游真实记录 ID 时不得伪造")
 	require.Zero(t, evidence.EffectiveUntil, "来源未声明失效期时不得伪造")
+	require.Zero(t, evidence.EffectiveFrom, "抓取时间不得冒充来源生效时间")
 }
 
 // 官方价同步入口必须把逐维证据随 NormalizedPricing 落库，不能只留一个模型级
@@ -682,4 +683,30 @@ func TestPartialInputOnlySyncDoesNotPublishIncompleteBatch(t *testing.T) {
 	require.NoError(t, DB.Where("channel_id = ? AND model_name = ?", 911, "qwen-partial").First(&row).Error)
 	assert.Equal(t, ChannelPricingStatusNeedsReview, row.PricingStatus,
 		"an incomplete price batch must not stay billable")
+}
+
+
+// 官方生效时间只能来自来源明确声明的字段；抓取时间只代表观察时间。
+func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
+	now := time.Now().Unix()
+	effectiveFrom := now - 3600
+	normalized := fmt.Sprintf(
+		`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"effective_from":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"output_per_million_usd":5}]}`,
+		now, effectiveFrom,
+	)
+	record := ChannelOfficialPricingRecord{
+		ChannelId: 911, Provider: "test-provider", ModelProvider: "qwen",
+		ModelName: "qwen-effective-from", Currency: "USD",
+		OfficialPricing: `{"input":1.25,"output":5}`,
+		NormalizedPricing: normalized, Source: "official",
+		FetchedAt: now, SourceURL: "https://vendor.example/pricing",
+	}
+
+	applyOfficialPriceEvidence(&record, nil)
+
+	var view ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
+	input, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
+	require.True(t, ok)
+	require.Equal(t, effectiveFrom, input.EffectiveFrom)
 }
