@@ -838,11 +838,6 @@ func syncBailianAfterCreate(channelID int) {
 		return
 	}
 	catalog.ReferencePrice = service.NormalizeBailianPrices(catalog)
-	if err := service.SaveBailianCatalogSnapshot(catalog); err != nil {
-		mark("fetch_catalog", "failed", err.Error())
-		verificationFailure(status, "fetch_catalog", err.Error())
-		return
-	}
 	// The first catalog read may seed a channel that had no manual selection.
 	// Any later read is price-only: it must never re-expand a human's selection.
 	if initialModelsEmpty && bailianCatalogModelsEnabled() {
@@ -899,6 +894,10 @@ func syncBailianAfterCreate(channelID int) {
 	} else {
 		status.PricingRecords = records
 		mark("apply_prices", "ok", "")
+		if saveErr := service.SaveBailianCatalogSnapshot(catalog); saveErr != nil {
+			mark("save_catalog_snapshot", "failed", saveErr.Error())
+			verificationFailure(status, "save_catalog_snapshot", saveErr.Error())
+		}
 	}
 	goControllerTask(func() {
 		syncLocalizedDescriptions(context.Background(), channel.GetModels())
@@ -945,31 +944,61 @@ func syncBailianPricingAfterUpdate(channelID int) {
 	}
 	mark := func(state, message string) {
 		_ = service.UpdateBailianSyncStatus(channelID, func(status *service.BailianSyncStatus) {
+			if status.Steps == nil {
+				status.Steps = map[string]service.BailianSyncStep{}
+			}
 			status.Steps["pricing_refresh"] = service.BailianSyncStep{
 				Status: state, Message: message, Finished: time.Now().UTC(),
 			}
 		})
 	}
-	// The drawer invalidates `bailian-sync-status` after a save. Without a
-	// step update here the panel kept showing the post-create result even
-	// though this edit refreshed a different model set.
 	mark("running", "")
-	key, _, err := channel.GetNextEnabledKey()
+
+	// Freeze both the durable pricing version and the full channel identity
+	// before any network fetch. A one-key refresh or a base captured after fetch
+	// could publish another credential's quote over a newer release.
+	pricingBase, err := service.CaptureUterRoutePricingBase(channelID)
 	if err != nil {
-		message := strings.TrimSpace(err.Error())
-		if message == "" {
-			message = "no enabled API key"
-		}
-		common.SysError(common.LogText("bailian update pricing skipped for channel %d: %s", channelID, message))
-		mark("failed", message)
-		return
-	}
-	catalog, err := service.FetchBailianCatalog(ctx, channel.GetBaseURL(), strings.TrimSpace(key))
-	if err != nil {
-		common.SysError(common.LogText("bailian update catalog failed for channel %d: %s", channelID, err.Error()))
 		mark("failed", err.Error())
 		return
 	}
+	startFingerprint := model.ChannelConfigFingerprint(channel)
+	state := model.ChannelVerificationStateOf(channel)
+	verification := &service.BailianSyncStatus{
+		ChannelID: channelID,
+		Steps:     map[string]service.BailianSyncStep{},
+	}
+	guard := model.ChannelActivationGuard{
+		Generation: state.Generation,
+		Fingerprint: startFingerprint,
+	}
+	catalog, keysOK := verifyBailianKeys(ctx, channel, verification, guard)
+	persistKeyChecks := func() {
+		_ = service.UpdateBailianSyncStatus(channelID, func(status *service.BailianSyncStatus) {
+			status.KeyVerifications = verification.KeyVerifications
+			if status.Steps == nil {
+				status.Steps = map[string]service.BailianSyncStep{}
+			}
+			for name, step := range verification.Steps {
+				status.Steps[name] = step
+			}
+		})
+	}
+	if !keysOK {
+		persistKeyChecks()
+		message := verification.FailureReason
+		if message == "" {
+			message = "one or more enabled Bailian keys failed catalogue verification"
+		}
+		mark("failed", message)
+		return
+	}
+	persistKeyChecks()
+	if !bailianChannelConfigFingerprintStillCurrent(channelID, startFingerprint) {
+		mark("failed", "Bailian channel configuration changed during key verification")
+		return
+	}
+
 	catalog.ChannelID = channelID
 	catalog.Region = service.BailianRegionOf(channel.GetBaseURL())
 	if err := service.ApplyBailianOfficialPricingPage(ctx, catalog); err != nil {
@@ -978,19 +1007,34 @@ func syncBailianPricingAfterUpdate(channelID int) {
 		return
 	}
 	catalog.ReferencePrice = service.NormalizeBailianPrices(catalog)
-	if err := service.SaveBailianCatalogSnapshot(catalog); err != nil {
-		common.SysError(common.LogText("bailian update snapshot failed for channel %d: %s", channelID, err.Error()))
-		mark("failed", err.Error())
+	if !bailianChannelConfigFingerprintStillCurrent(channelID, startFingerprint) {
+		mark("failed", "Bailian channel configuration changed before pricing apply")
 		return
 	}
+
 	applyResult, metadataErr := service.ApplyBailianCatalog(catalog, channel.GetModels())
 	if metadataErr != nil {
 		common.SysError(common.LogText("bailian update metadata failed for channel %d: %s", channelID, metadataErr.Error()))
 	}
-	pricingRecords, pricingErr := applyBailianChannelPricing(catalog, channel.GetModels(), channel.GetModelMapping())
+	if !bailianChannelConfigFingerprintStillCurrent(channelID, startFingerprint) {
+		mark("failed", "Bailian channel configuration changed before price commit")
+		return
+	}
+	pricingRecords, pricingErr := applyBailianChannelPricing(
+		catalog, channel.GetModels(), channel.GetModelMapping(), pricingBase, startFingerprint,
+	)
 	if pricingErr != nil {
 		common.SysError(common.LogText("bailian update prices failed for channel %d: %s", channelID, pricingErr.Error()))
 		mark("failed", pricingErr.Error())
+		return
+	}
+	if !bailianChannelConfigFingerprintStillCurrent(channelID, startFingerprint) {
+		mark("failed", "Bailian channel configuration changed after price commit")
+		return
+	}
+	if saveErr := service.SaveBailianCatalogSnapshot(catalog); saveErr != nil {
+		common.SysError(common.LogText("bailian update snapshot failed for channel %d: %s", channelID, saveErr.Error()))
+		mark("failed", saveErr.Error())
 		return
 	}
 	matched := service.BailianSeenChannelModels(catalog, channel.GetModels())
@@ -1059,6 +1103,17 @@ func syncBailianPricingAfterUpdate(channelID int) {
 	}
 }
 
+// bailianChannelConfigFingerprintStillCurrent is the optimistic identity guard
+// for a price-only refresh. It intentionally compares the full persisted
+// channel fingerprint rather than trusting the caller's possibly stale struct.
+func bailianChannelConfigFingerprintStillCurrent(channelID int, expected string) bool {
+	if channelID <= 0 || strings.TrimSpace(expected) == "" {
+		return false
+	}
+	channel, err := model.GetChannelById(channelID, true)
+	return err == nil && channel != nil && model.ChannelConfigFingerprint(channel) == expected
+}
+
 func errorText(err error) string {
 	if err == nil {
 		return ""
@@ -1092,7 +1147,7 @@ func applyBailianChannelPricing(
 		}
 		if expectedConfigFingerprint != "" &&
 			model.ChannelConfigFingerprint(&live) != expectedConfigFingerprint {
-			return nil, errors.New("Bailian channel configuration changed during pricing fetch; refusing stale publish")
+			return nil, fmt.Errorf("Bailian channel configuration changed during pricing fetch; refusing stale publish")
 		}
 		return nil, nil
 	}
