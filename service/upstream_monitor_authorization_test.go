@@ -12,12 +12,12 @@ import (
 
 func TestModelAuthorizationForProbeMaterializesConfiguredPerModelBudget(t *testing.T) {
 	base := &ProbeCostAuthorization{
-		AllowUnknownPrice: true,
+		AllowUnknownPrice:   true,
 		PerRequestBudgetUSD: 0.01,
-		PerModelBudgetUSD: 0.02,
-		ChannelBudgetUSD: 0.03,
-		TaskBudgetUSD: 0.04,
-		DailyBudgetUSD: 0.05,
+		PerModelBudgetUSD:   0.02,
+		ChannelBudgetUSD:    0.03,
+		TaskBudgetUSD:       0.04,
+		DailyBudgetUSD:      0.05,
 	}
 
 	got := modelAuthorizationForProbe(base, "model-a", 1)
