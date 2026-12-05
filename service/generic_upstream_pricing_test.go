@@ -72,14 +72,17 @@ func TestGenericChannelPricingRecordsPreserveShapes(t *testing.T) {
 	}
 
 	token := byName["token-a"]
-	require.Len(t, token.Tiers, 1)
-	require.Equal(t, 5.0, token.Tiers[0].InputPerMillionUSD.Float64())
-	require.Equal(t, 25.0, token.Tiers[0].OutputPerMillionUSD.Float64())
-	require.Equal(t, 0.5, token.Tiers[0].CachePerMillionUSD.Float64())
+	require.Empty(t, token.Tiers, "generic upstream ratios must not populate official tiers")
+	require.NotNil(t, token.ChannelPrice)
+	require.Equal(t, 5.0, token.ChannelPrice.InputPerMillionUSD.Float64())
+	require.Equal(t, 25.0, token.ChannelPrice.OutputPerMillionUSD.Float64())
+	require.Equal(t, 0.5, token.ChannelPrice.CachePerMillionUSD.Float64())
 
 	call := byName["call-a"]
 	require.Equal(t, "per_call", call.Unit)
-	require.Equal(t, 0.04, call.Tiers[0].PerUnitUSD.Float64())
+	require.Empty(t, call.Tiers)
+	require.NotNil(t, call.ChannelPrice)
+	require.Equal(t, 0.04, call.ChannelPrice.PerUnitUSD.Float64())
 
 	tiered := byName["tiered-a"]
 	require.True(t, tiered.NeedsReview)
@@ -576,8 +579,9 @@ func TestGenericRatioUsesUpstreamQuotaPerUnit(t *testing.T) {
 		var view model.ChannelOfficialPricing
 		require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
 		require.False(t, view.NeedsReview)
-		require.Len(t, view.Tiers, 1)
-		assert.InDelta(t, tc.want, view.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
+		require.Empty(t, view.Tiers)
+		require.NotNil(t, view.ChannelPrice)
+		assert.InDelta(t, tc.want, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
 		assert.InDelta(t, tc.quota, 1000000/view.RatioBasis.BasisUSDPerMillion.Float64(), 1e-6)
 	}
 }
