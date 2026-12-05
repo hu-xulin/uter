@@ -193,7 +193,7 @@ func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceStale(t *testing.T) {
 	effectiveUntil := now - 1
 
 	normalized := fmt.Sprintf(
-		`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"effective_until":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"output_per_million_usd":5}]}`,
+		`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"effective_until":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"output_per_million_usd":5,"raw_components":[{"type":"input_token","raw_amount":1.25,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":1.25},{"type":"output_token","raw_amount":5,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":5}]}]}`,
 		now,
 		effectiveUntil,
 	)
@@ -209,6 +209,7 @@ func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceStale(t *testing.T) {
 		Source:            "official",
 		FetchedAt:         now,
 		SourceURL:         "https://example.com/pricing",
+		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 		// 完整的证据链要求来源文档哈希；缺失时新门禁会把状态压成 UNVERIFIED，
 		// 掩盖本用例要验证的 effective_until 过期语义。
 		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
@@ -617,12 +618,13 @@ func TestOfficialEvidenceFillsProvenanceFields(t *testing.T) {
 	now := time.Now().Unix()
 	until := now + 86400
 	normalized := `{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":` +
-		fmt.Sprint(now) + `,"effective_until":` + fmt.Sprint(until) + `,"tiers":[{"range_name":"default","input_per_million_usd":0.123456789,"output_per_million_usd":0.5}]}`
+		fmt.Sprint(now) + `,"effective_until":` + fmt.Sprint(until) + `,"tiers":[{"range_name":"default","input_per_million_usd":0.123456789,"output_per_million_usd":0.5,"raw_components":[{"type":"input_token","raw_amount":0.123456789,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":0.123456789},{"type":"output_token","raw_amount":0.5,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":0.5}]}]}`
 	record := ChannelOfficialPricingRecord{
 		ChannelId: 911, Provider: "test-provider", ModelProvider: "qwen", ModelName: "qwen-provenance",
 		Currency: "USD", OfficialPricing: `{"input":0.123456789,"output":0.5}`,
 		NormalizedPricing: normalized, Source: "official", FetchedAt: now,
 		SourceURL: "https://example.com/pricing", ServiceTier: "standard",
+		SourceDocumentHash: "a1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 	}
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
 	require.NoError(t, err)
@@ -705,7 +707,7 @@ func TestPartialInputOnlySyncDoesNotPublishIncompleteBatch(t *testing.T) {
 		ModelName:         "qwen-partial",
 		Currency:          "USD",
 		OfficialPricing:   `{"input":1.25}`,
-		NormalizedPricing: fmt.Sprintf(`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25}]}`, now),
+		NormalizedPricing: fmt.Sprintf(`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"raw_components":[{"type":"input_token","raw_amount":1.25,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":1.25}]}]}`, now),
 		Source:            "official",
 		FetchedAt:         now,
 	}
@@ -740,6 +742,7 @@ func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 		OfficialPricing:   `{"input":1.25,"output":5}`,
 		NormalizedPricing: normalized, Source: "official",
 		FetchedAt: now, SourceURL: "https://vendor.example/pricing",
+		SourceDocumentHash: "b1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 	}
 
 	applyOfficialPriceEvidence(&record, nil)
