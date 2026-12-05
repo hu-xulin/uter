@@ -274,12 +274,12 @@ func TestReusableMonitorResultRejectsStalePriceVersion(t *testing.T) {
 		Score: 100, Verdict: UpstreamVerdictPass,
 		Dimensions: `[]`, Metrics: `{}`, Probes: `[]`,
 		Billing: `{"mode":"full_chain","pricing_version":"price-v1"}`,
-		DimensionVerdicts: string(encoded), CreatedAt: time.Now().Unix(),
+		DimensionVerdicts: string(encoded), SourceIdentity: "source-v1", CreatedAt: time.Now().Unix(),
 	}
 	require.NoError(t, model.CreateUpstreamMonitorReport(report))
 
 	now := time.Now()
-	require.Nil(t, reusableMonitorResult(taskID, channelID, modelName, now, true),
+	require.Nil(t, reusableMonitorResult(taskID, channelID, modelName, now, true, "source-v1"),
 		"a cached PASS for price-v1 must not be reused after price-v2 is active")
 
 	verdicts[0].PriceVersion = "price-v2"
@@ -287,6 +287,8 @@ func TestReusableMonitorResultRejectsStalePriceVersion(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, db.Model(&model.UpstreamMonitorReport{}).
 		Where("id = ?", report.Id).Update("dimension_verdicts", string(encoded)).Error)
-	reused := reusableMonitorResult(taskID, channelID, modelName, now, true)
-	require.NotNil(t, reused, "a recent report on the current price version may be reused")
+	require.Nil(t, reusableMonitorResult(taskID, channelID, modelName, now, true, "source-v2"),
+		"a report from a previous endpoint or credential must not be reused")
+	reused := reusableMonitorResult(taskID, channelID, modelName, now, true, "source-v1")
+	require.NotNil(t, reused, "a recent report on the current price and endpoint versions may be reused")
 }
