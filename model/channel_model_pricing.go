@@ -795,6 +795,9 @@ type ChannelOfficialPricingRecord struct {
 	// SourceURL 是这条官方价的原始发布页，用于证据链复现。历史同步器不填，
 	// 证据字段保持为空而不是伪造 URL。
 	SourceURL string
+	// SourceDocumentHash 是发布页/源文档的原始内容哈希；与每模型 OfficialPricing
+	// 哈希分开保存，二者不可互相替代。
+	SourceDocumentHash string `json:"-"`
 	// ServiceTier 是官方发布的服务等级（standard/batch/priority/flex）。
 	// 上游没有明确声明时留空，禁止猜测。
 	ServiceTier string
