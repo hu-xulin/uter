@@ -340,3 +340,39 @@ func TestContainsNonUSDPriceCurrency(t *testing.T) {
 		require.False(t, containsNonUSDPriceCurrency(body), "body=%q", body)
 	}
 }
+
+
+// The bounded audit ring must not break source provenance after its first 128
+// fetches, and concurrent vendors must never borrow each other's page hash.
+func TestOfficialFetchEvidenceUsesMonotonicSequenceAndRequestedURL(t *testing.T) {
+	resetOfficialFetchEvidenceForTest()
+	t.Cleanup(resetOfficialFetchEvidenceForTest)
+
+	for i := 0; i < officialFetchEvidenceLimit; i++ {
+		recordOfficialFetchEvidence(OfficialFetchEvidence{
+			URL: "https://vendor.example/old",
+			ResponseHash: "old-hash",
+			FetchedAt: 1730000000,
+		})
+	}
+	mark := officialFetchEvidenceMark()
+
+	recordOfficialFetchEvidence(OfficialFetchEvidence{
+		URL: "https://other-vendor.example/pricing",
+		ResponseHash: "other-hash",
+		FetchedAt: 1730000001,
+	})
+	_, ok := latestOfficialFetchEvidenceSince(mark, "https://vendor.example/pricing")
+	require.False(t, ok, "a concurrent source's document must not be attached to this vendor")
+
+	recordOfficialFetchEvidence(OfficialFetchEvidence{
+		URL: "https://vendor.example/pricing.md",
+		ResponseHash: "matching-hash",
+		FetchedAt: 1730000002,
+	})
+	got, ok := latestOfficialFetchEvidenceSince(mark, "https://vendor.example/pricing")
+	require.True(t, ok, "a request after ring-buffer rollover must still be discoverable")
+	require.Equal(t, "https://vendor.example/pricing.md", got.URL)
+	require.Equal(t, "matching-hash", got.ResponseHash)
+	require.Greater(t, got.Sequence, mark)
+}
