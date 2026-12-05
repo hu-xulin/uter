@@ -193,10 +193,10 @@ func CommitUterRoutePricingVersion(
 	return errors.New("Uter Route pricing commit requires a pre-fetch channel identity; use CommitUterRoutePricingVersionWithIdentity")
 }
 
-// CommitUterRoutePricingVersionWithOptions is the group-switch form. The
-// discount-group option map (and any other coupled option) is committed inside
-// the SAME activation transaction as the price rows, ACTIVE version and catalogue
-// binding. A group switch can therefore never be active against old prices.
+// CommitUterRoutePricingVersionWithOptions is retained as a compatibility
+// shim for older callers. It intentionally refuses to publish because it
+// cannot prove which channel identity was used BEFORE the network fetch.
+// New callers must use CommitUterRoutePricingVersionWithIdentity.
 func CommitUterRoutePricingVersionWithOptions(
 	channelID int,
 	snapshot *UpstreamSnapshot,
