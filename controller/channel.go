@@ -1466,6 +1466,43 @@ func parkChannelForPricingEdit(channelID int, settings dto.ChannelOtherSettings)
 	model.InitChannelCache()
 }
 
+// inheritOmittedChannelFields makes partial channel updates validate against
+// the persisted provider configuration. Explicitly present empty values are
+// preserved so callers cannot bypass required-field validation by omitting
+// only the type while attempting to clear a provider endpoint.
+func inheritOmittedChannelFields(channel *PatchChannel, origin *model.Channel, requestData map[string]any) {
+	if channel == nil || origin == nil {
+		return
+	}
+	if channel.Type == 0 {
+		channel.Type = origin.Type
+	}
+	if _, ok := requestData["name"]; !ok {
+		channel.Name = origin.Name
+	}
+	if _, ok := requestData["base_url"]; !ok {
+		channel.BaseURL = origin.BaseURL
+	}
+	if _, ok := requestData["key"]; !ok {
+		channel.Key = origin.Key
+	}
+	if _, ok := requestData["models"]; !ok {
+		channel.Models = origin.Models
+	}
+	if _, ok := requestData["group"]; !ok {
+		channel.Group = origin.Group
+	}
+	if _, ok := requestData["other"]; !ok {
+		channel.Other = origin.Other
+	}
+	if _, ok := requestData["setting"]; !ok {
+		channel.Setting = origin.Setting
+	}
+	if _, ok := requestData["settings"]; !ok {
+		channel.OtherSettings = origin.OtherSettings
+	}
+}
+
 func UpdateChannel(c *gin.Context) {
 	channel := PatchChannel{}
 	rawBody, err := c.GetRawData()
@@ -1504,36 +1541,7 @@ func UpdateChannel(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid channel type")
 		return
 	}
-	if channel.Type == 0 {
-		channel.Type = originChannel.Type
-	}
-	// Merge only omitted fields for validation and downstream type-specific
-	// handling. Explicitly supplied empty values remain explicit and are
-	// validated as such; omitted values inherit the persisted configuration.
-	if _, ok := requestData["name"]; !ok {
-		channel.Name = originChannel.Name
-	}
-	if _, ok := requestData["base_url"]; !ok {
-		channel.BaseURL = originChannel.BaseURL
-	}
-	if _, ok := requestData["key"]; !ok {
-		channel.Key = originChannel.Key
-	}
-	if _, ok := requestData["models"]; !ok {
-		channel.Models = originChannel.Models
-	}
-	if _, ok := requestData["group"]; !ok {
-		channel.Group = originChannel.Group
-	}
-	if _, ok := requestData["other"]; !ok {
-		channel.Other = originChannel.Other
-	}
-	if _, ok := requestData["setting"]; !ok {
-		channel.Setting = originChannel.Setting
-	}
-	if _, ok := requestData["settings"]; !ok {
-		channel.OtherSettings = originChannel.OtherSettings
-	}
+	inheritOmittedChannelFields(&channel, originChannel, requestData)
 
 	if channel.Type == constant.ChannelTypeTaskPlugin &&
 		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.TaskPluginBind) {
