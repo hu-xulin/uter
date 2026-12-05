@@ -203,6 +203,15 @@ func TestPriceUpdateRunIDsAreUniqueWithinSameSecond(t *testing.T) {
 		var count int64
 		require.NoError(t, model.DB.Model(&model.PriceUpdateRun{}).Where("channel_id = ?", channel.Id).Count(&count).Error)
 		require.EqualValues(t, 2, count)
+
+		for _, run := range []*model.PriceUpdateRun{first, second} {
+			persisted, err := model.GetPriceUpdateRun(model.DB, run.RunID)
+			require.NoError(t, err)
+			snapshot, err := persisted.DecodeSnapshot()
+			require.NoError(t, err)
+			require.Equal(t, run.RunID, snapshot.RunID,
+				"the frozen snapshot must carry the exact persisted run identity")
+		}
 	})
 }
 
