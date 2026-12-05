@@ -63,14 +63,12 @@ func upstreamModelName(mapping map[string]string, model string) string {
 	return model
 }
 
-// selectUpstreamKey picks a key by index, falling back to the first key for
-// out-of-range indices so a deleted key never breaks a monitor task.
+// selectUpstreamKey selects exactly the requested credential. An invalid or
+// stale index must not silently switch a monitor/model-substitution probe to a
+// different upstream account, which can have different access and billing.
 func selectUpstreamKey(keys []string, keyIndex int) string {
-	if len(keys) == 0 {
-		return ""
-	}
 	if keyIndex < 0 || keyIndex >= len(keys) {
-		keyIndex = 0
+		return ""
 	}
 	return keys[keyIndex]
 }
@@ -92,6 +90,9 @@ func ChannelEndpoint(channelID, keyIndex int) (*ResolvedUpstreamEndpoint, error)
 	keys := channel.GetKeys()
 	if len(keys) == 0 {
 		return nil, fmt.Errorf("channel %d has no API key", channelID)
+	}
+	if keyIndex < 0 || keyIndex >= len(keys) {
+		return nil, fmt.Errorf("channel %d key index %d is out of range (available keys: %d)", channelID, keyIndex, len(keys))
 	}
 	apiKey := strings.TrimSpace(selectUpstreamKey(keys, keyIndex))
 	if apiKey == "" {
