@@ -38,17 +38,17 @@ import (
 // ---------------- shared parsing helpers ----------------
 
 var (
-	officialSymbolMoneyPattern  = regexp.MustCompile(`(?i)(?:US\$|HK\$|C\$|A\$|S\$|€|£|₹|₩|₽|¥|￥|\\\$|\$)\s*([0-9]+(?:\.[0-9]+)?)`)
-	officialCurrencyCodePrefix  = regexp.MustCompile(`(?i)\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b\s*([0-9]+(?:\.[0-9]+)?)`)
-	officialCurrencyCodeSuffix  = regexp.MustCompile(`(?i)([0-9]+(?:\.[0-9]+)?)\s*\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b`)
-	officialUnitMoneyPattern    = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*(?:元|美元)`)
+	officialSymbolMoneyPattern        = regexp.MustCompile(`(?i)(?:US\$|HK\$|C\$|A\$|S\$|€|£|₹|₩|₽|¥|￥|\\\$|\$)\s*([0-9]+(?:\.[0-9]+)?)`)
+	officialCurrencyCodePrefix        = regexp.MustCompile(`(?i)\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b\s*([0-9]+(?:\.[0-9]+)?)`)
+	officialCurrencyCodeSuffix        = regexp.MustCompile(`(?i)([0-9]+(?:\.[0-9]+)?)\s*\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b`)
+	officialUnitMoneyPattern          = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*(?:元|美元)`)
 	// Explicit localized currency words outrank a contradictory page default or
 	// trailing ISO code. A cell such as `2.4日元/CNY` is JPY, not CNY.
 	officialLocalizedUnitMoneyPattern = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*(日元|人民币|美元|元)`)
-	officialPlainMoneyPattern   = regexp.MustCompile(`\b([0-9]+(?:\.[0-9]+)?)\b`)
-	officialSeparatorPattern    = regexp.MustCompile(`^:?-{3,}:?$`)
-	offiicalMarkupPattern       = regexp.MustCompile("[`*\\[\\]()]")
-	officialGenericModelPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._\- ]{2,}`)
+	officialPlainMoneyPattern         = regexp.MustCompile(`\b([0-9]+(?:\.[0-9]+)?)\b`)
+	officialSeparatorPattern          = regexp.MustCompile(`^:?-{3,}:?$`)
+	offiicalMarkupPattern             = regexp.MustCompile("[`*\\[\\]()]")
+	officialGenericModelPattern       = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._\- ]{2,}`)
 )
 
 func normalizeOfficialModelName(raw string) string {
