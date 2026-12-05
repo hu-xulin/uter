@@ -224,9 +224,10 @@ func intersectMonitorModels(selected, current []string) []string {
 }
 
 // SyncChannelMonitor reconciles the automatic monitor task for one channel.
-// It returns "created", "updated", "removed" or "skipped". Operator-owned
-// monitor settings (check interval, probe depth, enabled) are preserved on
-// update; only channel-derived fields are refreshed.
+// It returns "created", "updated", "removed", "disabled" or "skipped".
+// Operator-owned settings (key slot, check interval, probe depth and enabled)
+// are preserved; a removed selected key disables the task instead of switching
+// it to a different upstream account.
 func SyncChannelMonitor(channel *model.Channel) (string, error) {
 	if channel == nil || channel.Id <= 0 {
 		return "skipped", nil
