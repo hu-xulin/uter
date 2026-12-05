@@ -151,3 +151,29 @@ func TestBailianPricingRejectsUnsupportedSourceCurrency(t *testing.T) {
 	require.Equal(t, "EUR", view.Tiers[0].RawComponents[0].RawCurrency)
 	require.Zero(t, view.Tiers[0].RawComponents[0].NormalizedUSD.Float64())
 }
+
+
+// The executable Bailian pricing record must use Decimal end-to-end; keeping
+// PriceDecimal only in the sidecar while converting the tier through float64
+// would still lose precision in the price actually used by Uter.
+func TestBailianOfficialPricingPreservesExactDecimalThroughFX(t *testing.T) {
+	item := BailianModel{
+		Model:    "qwen-decimal-fx",
+		Provider: "qwen",
+		Prices: []BailianPriceRange{{
+			RangeName: "Default",
+			Prices: []BailianPrice{{
+				Type: "input_token", Price: "0.00000001", PriceUnit: "每百万tokens", Currency: "CNY",
+			}},
+		}},
+	}
+	view := bailianOfficialPricing(item, BailianRegionBeijing, 7.2, 1730000000)
+	require.False(t, view.NeedsReview)
+	require.Len(t, view.Tiers, 1)
+	expected := decimal.RequireFromString("0.00000001").Div(decimal.NewFromFloat(7.2))
+	require.True(t, view.Tiers[0].InputPerMillionUSD.Decimal().Equal(expected))
+	require.Len(t, view.Tiers[0].RawComponents, 1)
+	raw := view.Tiers[0].RawComponents[0]
+	require.True(t, raw.RawAmount.Decimal().Equal(decimal.RequireFromString("0.00000001")))
+	require.True(t, raw.NormalizedUSD.Decimal().Equal(expected))
+}
