@@ -527,7 +527,12 @@ func rebindBailianVerification(channelID int, generation int64, status *service.
 // the exact price snapshot, then commits status=1, the ACTIVE pricing mode and
 // enabled abilities in one transaction. Any failure leaves the channel
 // disabled and CHANNEL_SCOPED_PENDING, so no global price can be fallback.
-func activateVerifiedBailianChannel(channelID int, status *service.BailianSyncStatus, guard model.ChannelActivationGuard) {
+func activateVerifiedBailianChannel(
+	channelID int,
+	status *service.BailianSyncStatus,
+	guard model.ChannelActivationGuard,
+	targetStatus int,
+) {
 	channel, err := model.GetChannelById(channelID, true)
 	if err != nil || channel == nil {
 		markBailianStep(status, "activate", "failed", "channel not found")
@@ -572,7 +577,7 @@ func activateVerifiedBailianChannel(channelID int, status *service.BailianSyncSt
 		verificationFailure(status, "activate", message)
 		return
 	}
-	if err := model.ActivateVerifiedBailianChannel(channelID, string(raw), guard); err != nil {
+	if err := model.ActivateVerifiedBailianChannelWithStatus(channelID, string(raw), guard, targetStatus); err != nil {
 		message := common.LogText("activate verified channel failed: %v", err)
 		markBailianStep(status, "activate", "failed", message)
 		verificationFailure(status, "activate", message)
@@ -726,7 +731,11 @@ func verifyBailianKeys(ctx context.Context, channel *model.Channel, status *serv
 // activates it. A failure at any step leaves the channel disabled and keeps
 // the pending pricing mode, so the request router never falls back to a global
 // price. Historical prices are never cleared on failure.
-func syncBailianAfterCreate(channelID int) {
+func syncBailianAfterCreate(channelID int, restoreStatus ...int) {
+	targetStatus := common.ChannelStatusEnabled
+	if len(restoreStatus) > 0 {
+		targetStatus = restoreStatus[0]
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	status := &service.BailianSyncStatus{
@@ -942,7 +951,7 @@ func syncBailianAfterCreate(channelID int) {
 			return
 		}
 		guard.SnapshotID = snapshotID
-		activateVerifiedBailianChannel(channelID, status, guard)
+		activateVerifiedBailianChannel(channelID, status, guard, targetStatus)
 	}
 }
 
