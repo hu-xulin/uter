@@ -268,8 +268,10 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 	// reading it at commit time would let a slow task that fetched an old
 	// catalogue pass the CAS using a fast task's newer version as its base.
 	pricingBases := make(map[int]string, len(dueChannels))
+	channelIdentity := make(map[int]string, len(dueChannels))
 	baseReady := make([]uterRouteDueChannel, 0, len(dueChannels))
 	for _, due := range dueChannels {
+		channelIdentity[due.channel.Id] = model.ChannelConfigFingerprint(due.channel)
 		base, baseErr := CaptureUterRoutePricingBase(due.channel.Id)
 		if baseErr != nil {
 			trackFailure(due.channel.Id, "LOAD_SCOPE", baseErr)
@@ -401,7 +403,9 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			// The scheduled task commits through the same pricing version
 			// state machine as the manual sync. A failed candidate is recorded
 			// as FAILED and leaves the active version untouched.
-			if versionErr := CommitUterRoutePricingVersion(channel.Id, snapshot, records, pricingBases[channel.Id]); versionErr != nil {
+			if versionErr := CommitUterRoutePricingVersionWithIdentity(
+				channel.Id, snapshot, records, pricingBases[channel.Id], nil, channelIdentity[channel.Id],
+			); versionErr != nil {
 				trackFailure(channel.Id, "PUBLISH", versionErr)
 				status.Errors = append(status.Errors,
 					fmt.Sprintf("channel %d pricing version: %v", channel.Id, versionErr))
