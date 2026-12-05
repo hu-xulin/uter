@@ -568,6 +568,7 @@ func syncUterAPIChannelPricing(
 		AutomaticPricingCommitOptions{
 			IdentityCommit: identityHook,
 			ForceRewrite:   deriveSalePrice,
+			SourceRunID:    priceUpdateRunIDFromContext(ctx),
 		},
 	)
 	if commitErr != nil {
