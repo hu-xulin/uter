@@ -537,4 +537,32 @@ func TestUterRouteEditFlow_StepByStep(t *testing.T) {
 	assert.True(t, preserved, "operator sale price must survive a catalogue re-sync")
 }
 
+func TestApplyUterRouteEditPriceGuardDisablesWhenPricingLookupFails(t *testing.T) {
+	db := setupUterRouteFlowTestDB(t)
+	channel := model.Channel{
+		Type: constant.ChannelTypeUterRoute, Name: "guard failure",
+		Status: common.ChannelStatusEnabled, BaseURL: ptrStr("https://route.example"),
+		Key: "sk-test", Models: "billable-a", Group: "default",
+	}
+	require.NoError(t, db.Create(&channel).Error)
+	ability := model.Ability{
+		Group: "default", Model: "billable-a", ChannelId: channel.Id, Enabled: true,
+	}
+	require.NoError(t, db.Create(&ability).Error)
+
+	// Force the pricing-row lookup to fail. The guard must still attempt both
+	// independent containment controls instead of returning before disabling.
+	require.NoError(t, db.Migrator().DropTable(&model.ChannelModelPricing{}))
+	err := applyUterRouteEditPriceGuard(channel.Id, uterRouteIdentityChangeReason)
+	require.Error(t, err, "the failed pricing lookup must remain visible to the caller")
+
+	var saved model.Channel
+	require.NoError(t, db.First(&saved, channel.Id).Error)
+	assert.Equal(t, 0, saved.Status, "channel must be disabled even when pricing lookup fails")
+
+	var savedAbility model.Ability
+	require.NoError(t, db.Where("channel_id = ? AND model = ?", channel.Id, "billable-a").First(&savedAbility).Error)
+	assert.False(t, savedAbility.Enabled, "ability must be disabled even when pricing lookup fails")
+}
+
 func ptrStr(s string) *string { return &s }
