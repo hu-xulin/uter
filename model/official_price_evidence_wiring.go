@@ -543,6 +543,7 @@ func rawComponentForOfficialDimension(tier ChannelPricingTier, dimension Officia
 	}
 	var selected *ChannelPricingRawComponent
 	selectedPriority := 0
+	ambiguous := false
 	for i := range tier.RawComponents {
 		component := &tier.RawComponents[i]
 		if component.NormalizedUSD.IsZero() || component.NormalizedUSD.String() != amount.String() ||
@@ -553,9 +554,23 @@ func rawComponentForOfficialDimension(tier ChannelPricingTier, dimension Officia
 		if priority > selectedPriority {
 			selected = component
 			selectedPriority = priority
+			ambiguous = false
+		} else if priority == selectedPriority && selected != nil && !sameRawComponentEvidence(*selected, *component) {
+			ambiguous = true
 		}
 	}
+	if ambiguous {
+		return nil
+	}
 	return selected
+}
+
+func sameRawComponentEvidence(a, b ChannelPricingRawComponent) bool {
+	return a.RawAmount.String() == b.RawAmount.String() &&
+		strings.EqualFold(strings.TrimSpace(a.RawCurrency), strings.TrimSpace(b.RawCurrency)) &&
+		strings.TrimSpace(a.RawUnit) == strings.TrimSpace(b.RawUnit) &&
+		a.FXRate == b.FXRate && strings.TrimSpace(a.FXSource) == strings.TrimSpace(b.FXSource) &&
+		a.FXTimestamp == b.FXTimestamp && a.CurrencyInferred == b.CurrencyInferred
 }
 
 func officialRawComponentPriority(component ChannelPricingRawComponent, dimension OfficialPriceDimension) int {
