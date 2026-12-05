@@ -329,8 +329,15 @@ func billingUsageBreakdownFromUsage(usage *dto.Usage) map[string]any {
 		cache12h = details.CacheWriteTokensDetails.TTL12hTokens
 	}
 	cacheCreationTotal := details.CacheCreationTokensTotal()
-	if splitTotal := cache5m + cache1h + cache12h; cacheCreationTotal < splitTotal {
+	splitTotal := cache5m + cache1h + cache12h
+	usageInconsistent := cache5m < 0 || cache1h < 0 || cache12h < 0 || cacheCreationTotal < 0
+	if cacheCreationTotal == 0 && splitTotal > 0 {
 		cacheCreationTotal = splitTotal
+	} else if splitTotal > cacheCreationTotal {
+		usageInconsistent = true
+	}
+	if cacheCreationTotal < 0 {
+		cacheCreationTotal = 0
 	}
 
 	imageCacheTokens := 0
@@ -371,6 +378,9 @@ func billingUsageBreakdownFromUsage(usage *dto.Usage) map[string]any {
 	}
 	if semantic != "" {
 		breakdown["usage_semantic"] = semantic
+	}
+	if usageInconsistent {
+		breakdown["usage_inconsistent"] = true
 	}
 	if source := strings.TrimSpace(canonical.UsageSource); source != "" {
 		breakdown["usage_source"] = source
