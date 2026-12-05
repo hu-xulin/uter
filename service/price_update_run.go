@@ -175,7 +175,7 @@ func StartPriceUpdateRun(channel *model.Channel, taskID, triggerReason string) (
 	}
 	// The persisted run and its frozen snapshot must share the same identity.
 	snapshot.RunID = runID
-	raw, err = common.Marshal(snapshot)
+	raw, err := common.Marshal(snapshot)
 	if err != nil {
 		return nil, err
 	}
