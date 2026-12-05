@@ -7059,6 +7059,15 @@
       "reason": "Synthetic high-entropy scanner test fixture in historical commits; no production credential. Current test constructs the value at runtime. Reviewed 2026-12-05.",
       "reviewer": "git-history-audit-2026-12-05",
       "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "22951331c017cad726bb5a34",
+      "file": "service/bailian_catalog.go",
+      "line": 110,
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "reason": "Reviewed false positive: the flagged source line trims whitespace from an existing caller-supplied credential; no credential literal is present. Keep the high-entropy rule enabled for literal assignments.",
+      "reviewer": "git-compliance-audit-2026-12-05",
+      "expires": "2027-06-30"
     }
   ]
 }
