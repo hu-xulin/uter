@@ -439,36 +439,34 @@ func mergeOfficialPriceSourcesForSource(
 	return mergeOfficialPriceSources(catalogue, channel, fallback)
 }
 
-// officialTokenDimensionKeys are ratios expressed against the model_ratio
-// (input price) of the SAME source: completion_ratio = output/input,
-// cache_ratio and create_cache_ratio = cache/input. A ratio carried over from a
-// source whose input basis differs prices the dimension against the wrong
-// price, which is exactly how the glm-5.1 card ended up with a bigmodel-¥
-// input (0.5988) and a z.ai-USD cache ratio (0.1857). Audio/image/1h/12h
-// dimensions are deliberately NOT gated: models.dev and the admin preset
-// publish them as vendor-confirmed coverage gaps over deliberately different
-// input bases, and TestMergeOfficialPriceSourcesFillsDimensionsByModel locks
-// that contract.
+// officialTokenDimensionKeys contains every token-price multiplier expressed
+// against model_ratio (the source's input-price basis). Mixing image/audio or
+// cache-TTL ratios from another source is just as incorrect as mixing output
+// or cache-read ratios: all of them would be multiplied by the wrong base.
 var officialTokenDimensionKeys = map[string]bool{
-	"completion_ratio":   true,
-	"cache_ratio":        true,
-	"create_cache_ratio": true,
+	"completion_ratio":       true,
+	"cache_ratio":            true,
+	"create_cache_ratio":     true,
+	"create_cache_1h_ratio":  true,
+	"create_cache_12h_ratio": true,
+	"image_ratio":            true,
+	"image_output_ratio":     true,
+	"image_cache_ratio":      true,
+	"audio_ratio":            true,
+	"audio_completion_ratio": true,
 }
 
 // officialDimensionFillAllowed reports whether a lower-priority source may fill
-// a relative token dimension into an already-started entry. The source must
-// carry its own positive model_ratio (otherwise the ratio's basis is unknowable
-// and the fill is rejected), and any input already resolved by a
-// higher-priority source must match that basis within the shared tolerance.
-// When no input has been resolved yet the source's own model_ratio will land
-// in the same pass, so the fill stays consistent with the entry basis.
+// a relative token dimension into an already-started entry. Both source and
+// resolved input bases must be finite and positive, and must match within the
+// shared tolerance. Without a source basis the relative dimension is unusable.
 func officialDimensionFillAllowed(entry, sourceRatios map[string]float64) bool {
 	sourceBase := sourceRatios["model_ratio"]
-	if sourceBase <= 0 {
+	if sourceBase <= 0 || math.IsNaN(sourceBase) || math.IsInf(sourceBase, 0) {
 		return false
 	}
 	if resolved, defined := entry["model_ratio"]; defined {
-		if resolved <= 0 {
+		if resolved <= 0 || math.IsNaN(resolved) || math.IsInf(resolved, 0) {
 			return false
 		}
 		return math.Abs(resolved-sourceBase)/resolved <= officialBasisTolerance
@@ -502,6 +500,10 @@ func mergeOfficialPriceSources(catalogue, channel, fallback map[string]map[strin
 				merged[modelName] = entry
 			}
 			for key, value := range ratios {
+				if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 ||
+					(key == "model_ratio" && value <= 0) {
+					continue
+				}
 				if _, defined := entry[key]; defined {
 					continue
 				}

@@ -43,7 +43,7 @@ func dimensionTier(unit string) ChannelPricingTier {
 func dimensionEvidence(
 	dimension OfficialPriceDimension, unit, region, serviceTier, condition string,
 ) OfficialPriceEvidence {
-	return OfficialPriceEvidence{
+	evidence := OfficialPriceEvidence{
 		ModelKey:           "model-a",
 		Dimension:          dimension,
 		SourceType:         "official-doc",
@@ -57,11 +57,14 @@ func dimensionEvidence(
 		RawUnit:            unit,
 		RawValue:           "1",
 		NormalizedUSD:      "1",
+		BillingUnit:        unit,
 		Status:             PriceVerificationVerified,
 		Region:             region,
 		ServiceTier:        serviceTier,
 		ConditionKey:       condition,
 	}
+	evidence.EvidenceKey = OfficialEvidenceKeyFromEvidence(evidence)
+	return evidence
 }
 
 // D01-D15: every case asserts the reason code, not only a boolean, so a
@@ -160,6 +163,20 @@ func TestPriceDimensionComparisonMatrix(t *testing.T) {
 	require.NoError(t, CanCompareOfficialAndChannelPrice(
 		dimensionEvidence(DimensionInput, "per_1m_token", "region-a", "standard", "standard-v1"),
 		channel, identity))
+
+	// Raw vendor units remain literal provenance; the normalized billing unit
+	// is what makes a Chinese source label comparable to the channel's unit.
+	localizedUnit := dimensionEvidence(DimensionInput, "per_1m_token", "region-a", "standard", "standard-v1")
+	localizedUnit.RawUnit = "每百万tokens"
+	localizedUnit.BillingUnit = "per_1m_token"
+	require.NoError(t, CanCompareOfficialAndChannelPrice(localizedUnit, channel, identity))
+
+	// An evidence row with a forged/stale key is not comparable even if its
+	// scalar fields look complete.
+	badEvidenceKey := dimensionEvidence(DimensionInput, "per_1m_token", "region-a", "standard", "standard-v1")
+	badEvidenceKey.EvidenceKey = "forged-key"
+	require.EqualError(t, CanCompareOfficialAndChannelPrice(badEvidenceKey, channel, identity),
+		PriceCompareOfficialEvidenceMissing)
 
 	// D15: a different deployment is a different record and must not be
 	// overwritten, even when the price amounts are identical.

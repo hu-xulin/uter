@@ -23,22 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 import { getPriceUpdateOverview, type PriceUpdateOverview } from '../api'
-
-// All timestamps are displayed in Beijing time (UTC+8) per chapter 15 §15.13.D;
-// the database keeps the project-standard Unix seconds unchanged.
-export function formatBeijingTime(unixSeconds: number): string {
-  if (!unixSeconds) return '-'
-  return new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(new Date(unixSeconds * 1000))
-}
+import { formatBeijingTime } from './price-update-overview-utils'
 
 interface MetricProps {
   label: string
@@ -48,14 +33,13 @@ interface MetricProps {
 }
 
 function Metric({ label, value, icon, tone = 'default' }: MetricProps) {
-  const toneClass =
-    tone === 'danger'
-      ? 'text-destructive'
-      : tone === 'warning'
-        ? 'text-warning'
-        : tone === 'success'
-          ? 'text-success'
-          : 'text-foreground'
+  const toneClassByTone = {
+    default: 'text-foreground',
+    warning: 'text-warning',
+    danger: 'text-destructive',
+    success: 'text-success',
+  } as const
+  const toneClass = toneClassByTone[tone]
   return (
     <div className="flex items-center gap-3 rounded-lg border border-border p-3">
       <span className={toneClass} aria-hidden="true">

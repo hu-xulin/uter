@@ -509,8 +509,8 @@ func TestBailianThinkingPricesBecomeReasoningAware(t *testing.T) {
 	require.NotEmpty(t, internal)
 	var pricing model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(internal, &pricing))
-	assert.Contains(t, pricing.BillingExpr, "c * (rt > 0 ? 8 : 2)")
-	assert.Contains(t, pricing.BillingExpr, "cr * (rt > 0 ? 0.32 : 0.16)")
+	assert.Contains(t, pricing.BillingExpr, "c * (rt > 0 ? 8.0000000000000000 : 2.0000000000000000)")
+	assert.Contains(t, pricing.BillingExpr, "cr * (rt > 0 ? 0.3200000000000000 : 0.1600000000000000)")
 }
 
 func TestBailianPerCallServiceNextToTokenPrice(t *testing.T) {
@@ -693,7 +693,7 @@ func TestBailianImplicitCacheHitWinsOverExplicitRead(t *testing.T) {
 				{Type: "thinking_input_token_cache", Price: "0.32", PriceUnit: "每百万tokens"},
 			},
 			wantCache: 0.4, wantThinking: 0.32,
-			wantExpr: `cr * (rt > 0 ? 0.32 : 0.4)`,
+			wantExpr: `cr * (rt > 0 ? 0.3200000000000000 : 0.4000000000000000)`,
 		},
 		{
 			name: "implicit cache published first",
@@ -844,7 +844,7 @@ func TestBailianVideoResolutionPricesBecomeUsageExpression(t *testing.T) {
 	var pricing model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(internal, &pricing))
 	assert.Equal(t, model.ChannelPricingModeTieredExpr, pricing.Mode)
-	assert.Contains(t, pricing.BillingExpr, `u("resolution") == "720P" ? 0.6 : 1`)
+	assert.Contains(t, pricing.BillingExpr, `u("resolution") == "720P" ? 0.6000000000000000 : 1.0000000000000000`)
 	_, err := billingexpr.CompileFromCache(pricing.BillingExpr)
 	require.NoError(t, err)
 
@@ -861,8 +861,8 @@ func TestBailianVideoResolutionPricesBecomeUsageExpression(t *testing.T) {
 	internal = bailianInternalPricing(view)
 	require.NotEmpty(t, internal)
 	require.NoError(t, common.UnmarshalJsonStr(internal, &pricing))
-	assert.Contains(t, pricing.BillingExpr, `u("audio") ? 0.5 : 0.25`)
-	assert.Contains(t, pricing.BillingExpr, `u("audio") ? 0.3 : 0.15`)
+	assert.Contains(t, pricing.BillingExpr, `u("audio") ? 0.5000000000000000 : 0.2500000000000000`)
+	assert.Contains(t, pricing.BillingExpr, `u("audio") ? 0.3000000000000000 : 0.1500000000000000`)
 	_, err = billingexpr.CompileFromCache(pricing.BillingExpr)
 	require.NoError(t, err)
 
@@ -878,7 +878,7 @@ func TestBailianVideoResolutionPricesBecomeUsageExpression(t *testing.T) {
 	require.NotEmpty(t, internal, "happyhorse is in the alibaba task plugin and gets a per-second expression")
 	require.NoError(t, common.UnmarshalJsonStr(internal, &pricing))
 	assert.Equal(t, model.ChannelPricingModeTieredExpr, pricing.Mode)
-	assert.Contains(t, pricing.BillingExpr, `u("resolution") == "720P" ? 0.9 : 1.2`)
+	assert.Contains(t, pricing.BillingExpr, `u("resolution") == "720P" ? 0.9000000000000000 : 1.2000000000000000`)
 	_, err = billingexpr.CompileFromCache(pricing.BillingExpr)
 	require.NoError(t, err)
 

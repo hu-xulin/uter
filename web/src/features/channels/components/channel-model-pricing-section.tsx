@@ -56,6 +56,9 @@ import type {
   ChannelModelPricingRecord,
   ChannelOfficialPricingTier,
 } from '../types'
+import {
+  summarizePricingByIdentity,
+} from './channel-model-pricing-utils'
 
 type EditDraft = {
   mode:
@@ -145,49 +148,6 @@ function statusVariant(
   if (status === 'configured') return 'default'
   if (status === 'needs_review') return 'warning'
   return 'secondary'
-}
-
-/** 记录级身份：同名的不同 Provider / Region / Deployment 是不同价格记录。 */
-export function channelModelPricingIdentityKey(
-  item: ChannelModelPricingRecord
-): string {
-  return [
-    item.provider ?? '',
-    item.region ?? '',
-    item.deployment_id ?? '',
-    item.model_name,
-  ].join('\u0000')
-}
-
-/** 按完整价格身份统计，禁止把同名模型的多个身份合并成一个状态。 */
-export function summarizePricingByIdentity(
-  items: ChannelModelPricingRecord[]
-): { total: number; configured: number; review: number; officialOnly: number } {
-  const rank = (status: string) => {
-    if (status === 'needs_review') return 2
-    if (status === 'configured') return 1
-    return 0
-  }
-  const byIdentity = new Map<string, string>()
-  for (const item of items) {
-    const key = channelModelPricingIdentityKey(item)
-    const previous = byIdentity.get(key)
-    if (previous === undefined || rank(item.pricing_status) > rank(previous)) {
-      byIdentity.set(key, item.pricing_status)
-    }
-  }
-  let configured = 0
-  let review = 0
-  for (const status of byIdentity.values()) {
-    if (status === 'configured') configured++
-    else if (status === 'needs_review') review++
-  }
-  return {
-    total: byIdentity.size,
-    configured,
-    review,
-    officialOnly: byIdentity.size - configured - review,
-  }
 }
 
 type ChannelModelPricingSectionProps = {

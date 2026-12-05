@@ -178,10 +178,46 @@ func purchasePriceBookFor(pricing model.ChannelInternalPricing, inputTokens floa
 // contract frozen at submit time. A dimension the contract does not price is
 // reported as purchase_missing with a zero amount instead of being silently
 // billed at the sale price.
+func usageHasInvalidDimensionValues(usage map[string]any) bool {
+	for key, value := range usage {
+		if !strings.HasSuffix(key, "_tokens") &&
+			key != "image_count" && key != "duration_seconds" && key != "duration_minutes" {
+			continue
+		}
+		switch number := value.(type) {
+		case float64:
+			if math.IsNaN(number) || math.IsInf(number, 0) {
+				return true
+			}
+		case float32:
+			if math.IsNaN(float64(number)) || math.IsInf(float64(number), 0) {
+				return true
+			}
+		}
+		number, ok := independentNumberFromAny(value)
+		if !ok || number.IsNegative() {
+			return true
+		}
+	}
+	return false
+}
+
 func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.BillingCostBreakdown, bool) {
 	cost := model.ParseChannelPurchaseCost(contract)
 	if cost == nil {
 		return nil, false
+	}
+	if inconsistent, ok := usage["usage_inconsistent"].(bool); (ok && inconsistent) || usageHasInvalidDimensionValues(usage) {
+		if strings.TrimSpace(cost.Pricing.BillingExpr) == "" && cost.Pricing.Mode != model.ChannelPricingModeTieredExpr {
+			return []model.BillingCostBreakdown{{
+				Dimension: "usage", Source: cost.Source,
+				Issue: "purchase_usage_inconsistent", Verified: false,
+			}}, false
+		}
+		row := expressionPurchaseCostRow(cost, usage)
+		row.Issue = "purchase_usage_inconsistent"
+		row.Verified = false
+		return []model.BillingCostBreakdown{row}, false
 	}
 	if strings.TrimSpace(cost.Pricing.BillingExpr) != "" || cost.Pricing.Mode == model.ChannelPricingModeTieredExpr {
 		row := expressionPurchaseCostRow(cost, usage)
@@ -192,19 +228,38 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 
 	cacheReadTotal := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
 	cacheWriteTotal := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
+	cacheWrite5m := usageQuantity(usage, "cache_creation_5m_tokens")
 	cacheWrite1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
 	cacheWrite12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
 	imageTokens := usageQuantity(usage, "image_tokens", "input_image_tokens")
+	imageOutputTokens := usageQuantity(usage, "image_output_tokens")
 	imageCache := usageQuantity(usage, "image_cache_tokens", "img_cr")
+	audioInputTokens := usageQuantity(usage, "audio_input_tokens")
+	audioOutputTokens := usageQuantity(usage, "audio_output_tokens")
+	thinkingInputTokens := usageQuantity(usage, "thinking_input_tokens", "reasoning_input_tokens")
+	thinkingOutputTokens := usageQuantity(usage, "thinking_output_tokens", "reasoning_tokens", "reasoning_output_tokens")
 	semantic, _ := usage["usage_semantic"].(string)
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
+	if semantic == "anthropic" && imageCache > 0 {
+		return []model.BillingCostBreakdown{{
+			Dimension: "image_cache_tokens", Source: cost.Source,
+			Issue: "purchase_usage_inconsistent", Verified: false,
+		}}, false
+	}
 	if semantic == "anthropic" {
 		imageCache = 0
 	}
-	if semantic == "" && cacheReadTotal+cacheWriteTotal+cacheWrite1h+cacheWrite12h+imageCache > 0 {
+	if semantic == "" && cacheReadTotal+cacheWriteTotal+cacheWrite5m+cacheWrite1h+cacheWrite12h+imageCache > 0 {
 		return []model.BillingCostBreakdown{{
 			Dimension: "usage_semantic", Source: cost.Source,
 			Issue: "purchase_usage_semantic_missing", Verified: false,
+		}}, false
+	}
+	if (semantic == "anthropic" && cacheWrite12h > 0) ||
+		(semantic != "" && semantic != "anthropic" && (cacheWrite1h > 0 || cacheWrite5m > 0)) {
+		return []model.BillingCostBreakdown{{
+			Dimension: "cache_creation", Source: cost.Source,
+			Issue: "purchase_usage_inconsistent", Verified: false,
 		}}, false
 	}
 	if imageCache > cacheReadTotal || imageCache > imageTokens {
@@ -215,11 +270,17 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	}
 	cacheRead := cacheReadTotal - imageCache
 	imageTokens -= imageCache
-	if splitCacheWrite := cacheWrite1h + cacheWrite12h; cacheWriteTotal < splitCacheWrite {
-		// Some upstream usage payloads expose the TTL splits but omit the
-		// aggregate cache_creation_tokens field. Reconstruct the minimum total
-		// so these tokens are not accidentally charged again as plain input.
+	splitCacheWrite := cacheWrite5m + cacheWrite1h + cacheWrite12h
+	if cacheWriteTotal == 0 && splitCacheWrite > 0 {
+		// Some upstream usage payloads expose TTL splits but omit the aggregate
+		// cache_creation_tokens field. Reconstruct only when the aggregate is
+		// absent; a contradictory non-zero aggregate must fail closed.
 		cacheWriteTotal = splitCacheWrite
+	} else if cacheWriteTotal > 0 && splitCacheWrite > cacheWriteTotal {
+		return []model.BillingCostBreakdown{{
+			Dimension: "cache_creation", Source: cost.Source,
+			Issue: "purchase_usage_inconsistent", Verified: false,
+		}}, false
 	}
 	cacheWrite := cacheWriteTotal - cacheWrite1h - cacheWrite12h
 	if cacheWrite < 0 {
@@ -231,13 +292,22 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	if semantic != "anthropic" {
 		rawInput -= cacheRead + cacheWriteTotal
 	}
+	// These modality/reasoning dimensions are subsets of prompt/completion
+	// totals when the provider reports aggregate token counts. They are priced
+	// separately below, so remove them from the base dimensions exactly once.
+	rawInput -= imageTokens + imageCache + audioInputTokens + thinkingInputTokens
 	if rawInput < 0 {
 		rawInput = 0
+	}
+	rawOutput := usageQuantity(usage, "completion_tokens", "output_tokens") -
+		audioOutputTokens - thinkingOutputTokens - imageOutputTokens
+	if rawOutput < 0 {
+		rawOutput = 0
 	}
 
 	dimensions := []purchaseCostDimension{
 		{"input", rawInput, purchaseUnitMillionTokens, prices.input},
-		{"output", usageQuantity(usage, "completion_tokens", "output_tokens"), purchaseUnitMillionTokens, prices.output},
+		{"output", rawOutput, purchaseUnitMillionTokens, prices.output},
 		{"cache_read", cacheRead, purchaseUnitMillionTokens, prices.cacheRead},
 		{"cache_write", cacheWrite, purchaseUnitMillionTokens, prices.cacheWrite},
 		// ChannelInternalPricing has no 1h/12h purchase fields yet. Keep these
@@ -246,16 +316,18 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 		{"cache_write_1h", cacheWrite1h, purchaseUnitMillionTokens, nil},
 		{"cache_write_12h", cacheWrite12h, purchaseUnitMillionTokens, nil},
 		{"image_cache_tokens", imageCache, purchaseUnitMillionTokens, nil},
-		{"audio_input", usageQuantity(usage, "audio_input_tokens"), purchaseUnitMillionTokens, prices.audioInput},
-		{"audio_output", usageQuantity(usage, "audio_output_tokens"), purchaseUnitMillionTokens, prices.audioOutput},
-		{"thinking_input", usageQuantity(usage, "thinking_input_tokens"), purchaseUnitMillionTokens, prices.thinkingIn},
-		{"thinking_output", usageQuantity(usage, "thinking_output_tokens"), purchaseUnitMillionTokens, prices.thinkingOut},
+		{"audio_input", audioInputTokens, purchaseUnitMillionTokens, prices.audioInput},
+		{"audio_output", audioOutputTokens, purchaseUnitMillionTokens, prices.audioOutput},
+		{"thinking_input", thinkingInputTokens, purchaseUnitMillionTokens, prices.thinkingIn},
+		{"thinking_output", thinkingOutputTokens, purchaseUnitMillionTokens, prices.thinkingOut},
+		// No separate image-output purchase field exists yet; never fold output
+		// image tokens into ordinary text output or silently omit their cost.
+		{"image_output", imageOutputTokens, purchaseUnitMillionTokens, nil},
 	}
 	if images := usageQuantity(usage, "image_count"); images > 0 {
 		dimensions = append(dimensions, purchaseCostDimension{"image", images, purchaseUnitImage, prices.perImage})
-	} else {
-		dimensions = append(dimensions, purchaseCostDimension{"image_tokens", imageTokens, purchaseUnitMillionTokens, prices.imageInput})
 	}
+	dimensions = append(dimensions, purchaseCostDimension{"image_tokens", imageTokens, purchaseUnitMillionTokens, prices.imageInput})
 	if seconds := usageQuantity(usage, "seconds", "duration_seconds", "duration"); seconds > 0 {
 		dimensions = append(dimensions, purchaseCostDimension{"duration", seconds, purchaseUnitSecond, prices.perSecond})
 	}
@@ -441,15 +513,26 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 		return row
 	}
 	used := validation.UsedVars
+	if inconsistent, ok := usage["usage_inconsistent"].(bool); (ok && inconsistent) || usageHasInvalidDimensionValues(usage) {
+		row.Issue = "purchase_usage_inconsistent"
+		row.Verified = false
+		return row
+	}
 	semantic, _ := usage["usage_semantic"].(string)
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
+	cc5m := usageQuantity(usage, "cache_creation_5m_tokens")
 	cc1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
 	cc12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
 	cacheRead := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
 	cacheWrite := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
 	imageCache := usageQuantity(usage, "image_cache_tokens", "img_cr")
-	if (cc1h > 0 || cc12h > 0 || cacheRead > 0 || cacheWrite > 0 || imageCache > 0) && semantic == "" {
+	if (cc5m > 0 || cc1h > 0 || cc12h > 0 || cacheRead > 0 || cacheWrite > 0 || imageCache > 0) && semantic == "" {
 		row.Issue = "purchase_usage_semantic_missing"
+		row.Verified = false
+		return row
+	}
+	if semantic == "anthropic" && imageCache > 0 {
+		row.Issue = "purchase_usage_inconsistent"
 		row.Verified = false
 		return row
 	}
@@ -459,7 +542,7 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 		row.Verified = false
 		return row
 	}
-	if (cc1h > 0 && semantic != "anthropic") || (cc12h > 0 && semantic == "anthropic") {
+	if ((cc5m > 0 || cc1h > 0) && semantic != "anthropic") || (cc12h > 0 && semantic == "anthropic") {
 		row.Issue = "purchase_usage_semantic_mismatch"
 		row.Verified = false
 		return row

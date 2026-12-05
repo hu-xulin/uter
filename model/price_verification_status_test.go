@@ -23,6 +23,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -93,6 +94,12 @@ func TestEvidenceIsPublishableMatrix(t *testing.T) {
 		wantPublic bool
 	}{
 		{"完整已验证", func(e *OfficialPriceEvidence) {}, true},
+		{"生效时间在未来", func(e *OfficialPriceEvidence) { e.EffectiveFrom = time.Now().Add(time.Hour).Unix() }, false},
+		{"有效期已过", func(e *OfficialPriceEvidence) { e.EffectiveUntil = time.Now().Add(-time.Minute).Unix() }, false},
+		{"有效期区间无效", func(e *OfficialPriceEvidence) {
+			now := time.Now().Unix()
+			e.EffectiveFrom, e.EffectiveUntil = now+3600, now+1800
+		}, false},
 		{"状态STALE", func(e *OfficialPriceEvidence) { e.Status = PriceVerificationStale }, false},
 		{"状态UNVERIFIED", func(e *OfficialPriceEvidence) { e.Status = PriceVerificationUnverifiedValue }, false},
 		{"状态NEEDS_REVIEW", func(e *OfficialPriceEvidence) { e.Status = PriceVerificationNeedsReview }, false},
@@ -100,8 +107,11 @@ func TestEvidenceIsPublishableMatrix(t *testing.T) {
 		{"维度空", func(e *OfficialPriceEvidence) { e.Dimension = "" }, false},
 		{"来源缺失", func(e *OfficialPriceEvidence) { e.SourceType = "" }, false},
 		{"标准化值缺失", func(e *OfficialPriceEvidence) { e.NormalizedUSD = "" }, false},
+		{"标准化值非法", func(e *OfficialPriceEvidence) { e.NormalizedUSD = "NaN" }, false},
+		{"标准化值为零", func(e *OfficialPriceEvidence) { e.NormalizedUSD = "0" }, false},
 		{"哈希缺失", func(e *OfficialPriceEvidence) { e.RawHash = "" }, false},
 		{"原始金额缺失", func(e *OfficialPriceEvidence) { e.RawValue = "" }, false},
+		{"原始金额为零", func(e *OfficialPriceEvidence) { e.RawValue = "0" }, false},
 		{"原始币种缺失", func(e *OfficialPriceEvidence) { e.RawCurrency = "" }, false},
 		{"原始单位缺失", func(e *OfficialPriceEvidence) { e.RawUnit = "" }, false},
 		{"发布页文档哈希缺失", func(e *OfficialPriceEvidence) { e.SourceDocumentHash = "" }, false},

@@ -88,6 +88,7 @@ var officialPriceConverters = []OfficialPriceConverter{
 	audioOfficialPriceConverter{},
 	imageOfficialPriceConverter{},
 	perSecondOfficialPriceConverter{},
+	perMinuteOfficialPriceConverter{},
 	perImageOfficialPriceConverter{},
 	perCallOfficialPriceConverter{},
 }
@@ -164,7 +165,10 @@ type tokenOfficialPriceConverter struct{}
 func (tokenOfficialPriceConverter) ID() OfficialPriceConverterID { return OfficialConverterToken }
 func (tokenOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
 	for _, tier := range view.Tiers {
-		if moneyPositive(tier.InputPerMillionUSD) || moneyPositive(tier.OutputPerMillionUSD) {
+		if moneyPositive(tier.InputPerMillionUSD) || moneyPositive(tier.OutputPerMillionUSD) ||
+			moneyPositive(tier.ThinkingInputPerMillionUSD) || moneyPositive(tier.ThinkingOutputPerMillionUSD) ||
+			moneyPositive(tier.MultiInputOutputPerMillionUSD) ||
+			moneyPositive(tier.ThinkingMultiInputOutputPerMillionUSD) {
 			return true
 		}
 	}
@@ -173,7 +177,10 @@ func (tokenOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
 func (tokenOfficialPriceConverter) Convert(view ChannelOfficialPricing) OfficialPriceConversion {
 	return OfficialPriceConversion{
 		Converter:        OfficialConverterToken,
-		Dimensions:       []OfficialPriceDimension{DimensionInput, DimensionOutput},
+		Dimensions: []OfficialPriceDimension{
+			DimensionInput, DimensionOutput, DimensionThinkingInput, DimensionThinkingOutput,
+			DimensionMultiInputOutput, DimensionThinkingMultiOutput,
+		},
 		OfficialEligible: true,
 		Meta: OfficialPriceConverterMeta{
 			BillingUnit:            "per_1m_token",
@@ -192,7 +199,8 @@ func (cacheTTLOfficialPriceConverter) ID() OfficialPriceConverterID { return Off
 func (cacheTTLOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
 	for _, tier := range view.Tiers {
 		if moneyPositive(tier.CachePerMillionUSD) || moneyPositive(tier.CreateCachePerMillionUSD) ||
-			moneyPositive(tier.CreateCache1hPerMillionUSD) || moneyPositive(tier.CreateCache12hPerMillionUSD) {
+			moneyPositive(tier.CreateCache1hPerMillionUSD) || moneyPositive(tier.CreateCache12hPerMillionUSD) ||
+			moneyPositive(tier.ThinkingCachePerMillionUSD) || moneyPositive(tier.ThinkingCreateCachePerMillionUSD) {
 			return true
 		}
 	}
@@ -201,7 +209,11 @@ func (cacheTTLOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
 func (cacheTTLOfficialPriceConverter) Convert(view ChannelOfficialPricing) OfficialPriceConversion {
 	return OfficialPriceConversion{
 		Converter:        OfficialConverterCacheTTL,
-		Dimensions:       []OfficialPriceDimension{DimensionCacheRead, DimensionCacheWrite, DimensionCacheWrite1h, DimensionCacheWrite12h},
+		Dimensions: []OfficialPriceDimension{
+			DimensionCacheRead, DimensionCacheWrite, DimensionCacheWrite5m,
+			DimensionCacheWrite1h, DimensionCacheWrite12h,
+			DimensionThinkingCacheRead, DimensionThinkingCacheWrite,
+		},
 		OfficialEligible: true,
 		Meta: OfficialPriceConverterMeta{
 			BillingUnit:            "per_1m_token",
@@ -248,7 +260,8 @@ type imageOfficialPriceConverter struct{}
 func (imageOfficialPriceConverter) ID() OfficialPriceConverterID { return OfficialConverterImage }
 func (imageOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
 	for _, tier := range view.Tiers {
-		if moneyPositive(tier.ImageInputPerMillionUSD) || moneyPositive(tier.ImageOutputPerMillionUSD) {
+		if moneyPositive(tier.ImageInputPerMillionUSD) || moneyPositive(tier.ImageOutputPerMillionUSD) ||
+			moneyPositive(tier.ImageCachePerMillionUSD) || moneyPositive(tier.ThinkingImageInputPerMillionUSD) {
 			return true
 		}
 	}
@@ -257,7 +270,9 @@ func (imageOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
 func (imageOfficialPriceConverter) Convert(view ChannelOfficialPricing) OfficialPriceConversion {
 	return OfficialPriceConversion{
 		Converter:        OfficialConverterImage,
-		Dimensions:       []OfficialPriceDimension{DimensionImageInput, DimensionImageOutput},
+		Dimensions: []OfficialPriceDimension{
+			DimensionImageInput, DimensionImageOutput, DimensionImageCache, DimensionThinkingImageInput,
+		},
 		OfficialEligible: true,
 		Meta: OfficialPriceConverterMeta{
 			BillingUnit:            "per_1m_token",
@@ -289,6 +304,30 @@ func (perSecondOfficialPriceConverter) Convert(view ChannelOfficialPricing) Offi
 			Repeatable:             false,
 			RequiresOfficialSource: true,
 			SupportsMultiTier:      false,
+			AbsoluteAmount:         true,
+		},
+	}
+}
+
+type perMinuteOfficialPriceConverter struct{}
+
+func (perMinuteOfficialPriceConverter) ID() OfficialPriceConverterID {
+	return OfficialConverterPerMinute
+}
+func (perMinuteOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
+	return hasComponentType(view, "per_minute", "per-minute") || hasTierUnit(view, "per_minute", "per-minute")
+}
+func (perMinuteOfficialPriceConverter) Convert(view ChannelOfficialPricing) OfficialPriceConversion {
+	return OfficialPriceConversion{
+		Converter:        OfficialConverterPerMinute,
+		Dimensions:       []OfficialPriceDimension{DimensionPerMinute},
+		OfficialEligible: true,
+		Meta: OfficialPriceConverterMeta{
+			BillingUnit:            "per_minute",
+			TierAware:              true,
+			Repeatable:             false,
+			RequiresOfficialSource: true,
+			SupportsMultiTier:      true,
 			AbsoluteAmount:         true,
 		},
 	}

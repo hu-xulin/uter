@@ -650,6 +650,13 @@ type channelOfficialView struct {
 func officialPriceEvidenceCurrent(
 	view ChannelOfficialPricing,
 ) bool {
+	now := time.Now().Unix()
+	if view.EffectiveFrom < 0 || view.EffectiveUntil < 0 ||
+		(view.EffectiveFrom > 0 && view.EffectiveUntil > 0 && view.EffectiveFrom >= view.EffectiveUntil) ||
+		(view.EffectiveFrom > 0 && now < view.EffectiveFrom) ||
+		(view.EffectiveUntil > 0 && now >= view.EffectiveUntil) {
+		return false
+	}
 	return OfficialPriceCurrentVerified(
 		channelOfficialReferenceAvailable(view),
 		view.VerificationStatus,

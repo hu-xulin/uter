@@ -364,3 +364,82 @@ func TestRejectSubstitutedModelFailClosed(t *testing.T) {
 		})
 	}
 }
+
+// Cache totals already include their TTL-specific splits. Tier selection must
+// count unique input tokens, and aggregate prompt conventions must not add
+// cache a second time.
+func TestTokenParamsFromUsageCountsUniqueCacheTokensForContextLength(t *testing.T) {
+	claude := tokenParamsFromUsage(map[string]any{
+		"prompt_tokens":            100,
+		"cache_read_tokens":        20,
+		"cache_creation_tokens":    30,
+		"cache_creation_1h_tokens": 10,
+		"usage_semantic":           "anthropic",
+	})
+	assert.Equal(t, float64(150), claude.Len, "Claude prompt excludes cache; aggregate cache creation must be counted once")
+	assert.Equal(t, float64(30), claude.CC, "CC remains the aggregate cache-write quantity used by the ratio contract")
+	assert.Equal(t, float64(10), claude.CC1h, "TTL split remains available for consistency checks")
+
+	openAI := tokenParamsFromUsage(map[string]any{
+		"prompt_tokens":             150,
+		"cache_read_tokens":         20,
+		"cache_creation_tokens":     30,
+		"cache_creation_12h_tokens": 10,
+		"usage_semantic":            "openai",
+	})
+	assert.Equal(t, float64(150), openAI.Len, "aggregate prompt already includes cache dimensions")
+	assert.Equal(t, float64(30), openAI.CC)
+	assert.Equal(t, float64(10), openAI.CC12h)
+}
+
+// A settlement voucher marked inconsistent by the billing path cannot be
+// upgraded to MATCH merely because its frozen expression reproduces the charge.
+func TestReconcileBillingInconsistentFrozenUsageNeverMatches(t *testing.T) {
+	setupMonitorBillingDB(t)
+	const requestID = "probe-req-inconsistent-usage"
+	const expr = `tier("base", p * 2 + c * 10)`
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId:             requestID,
+		ModelName:             "test-model",
+		BillingMode:           "tiered_expr",
+		BillingExpression:     expr,
+		BillingExpressionHash: billingexpr.ExprHashString(expr),
+		GroupRatio:            1,
+		QuotaPerUnit:          common.QuotaPerUnit,
+		UsageBreakdown:        `{"prompt_tokens":100,"completion_tokens":50,"usage_inconsistent":true}`,
+		SettledQuota:          350,
+		SettleStatus:          model.BillingSnapshotStatusSettled,
+		PricingVersion:        "sale-inconsistent",
+	}))
+	server := mockUterProbeServer(t, requestID,
+		`{"choices":[{"message":{"content":"391"}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`)
+
+	recon := reconcileBilling(context.Background(), UpstreamProbeConfig{
+		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe", ChannelID: 1391,
+	}, 8, 2, 2)
+
+	assert.Equal(t, BillingReconUnverified, recon.Status)
+	assert.Equal(t, BillingDerivationUnverified, recon.Derivation)
+	assert.False(t, recon.Match)
+	assert.Contains(t, recon.Notes, "USAGE_INCONSISTENT")
+}
+
+func TestFrozenUsageHasInconsistencyRejectsSemanticAndNegativeDimensions(t *testing.T) {
+	anthropicImageCache := &model.BillingPriceSnapshot{
+		UsageSemantic:  model.UsageSemanticAnthropic,
+		UsageBreakdown: `{"prompt_tokens":100,"cache_read_tokens":10,"image_tokens":5,"image_cache_tokens":2}`,
+	}
+	assert.True(t, frozenUsageHasInconsistency(anthropicImageCache))
+
+	openAIWithFiveMinuteCache := &model.BillingPriceSnapshot{
+		UsageSemantic:  "openai",
+		UsageBreakdown: `{"prompt_tokens":100,"cache_creation_tokens":2,"cache_creation_5m_tokens":2}`,
+	}
+	assert.True(t, frozenUsageHasInconsistency(openAIWithFiveMinuteCache))
+
+	negativeImageUsage := &model.BillingPriceSnapshot{
+		UsageSemantic:  "openai",
+		UsageBreakdown: `{"prompt_tokens":100,"image_tokens":-1}`,
+	}
+	assert.True(t, frozenUsageHasInconsistency(negativeImageUsage))
+}

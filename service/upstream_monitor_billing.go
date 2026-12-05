@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -225,6 +226,17 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 	}
 	recon.UterActualQuota = int(snapshot.SettledQuota)
 
+	// A frozen voucher explicitly marked inconsistent is not a valid billing
+	// basis. Do not let an expression recomputation turn contradictory cache
+	// totals/splits into a MATCH, even when the arithmetic happens to agree.
+	if frozenUsageHasInconsistency(snapshot) {
+		recon.Status = BillingReconUnverified
+		recon.Match = false
+		recon.Derivation = BillingDerivationUnverified
+		recon.Notes = "USAGE_INCONSISTENT: frozen usage contains contradictory token dimensions"
+		return recon
+	}
+
 	// The log marker is only a compatibility source for historical vouchers
 	// written before UsageSemantic existed. A frozen field always wins.
 	legacyUsageSemantic, _ := model.GetUsageSemanticByRequest(requestID)
@@ -295,6 +307,57 @@ func rejectSubstitutedModel(recon BillingReconciliation, fact model.ResponseMode
 		"MODEL_SUBSTITUTED: upstream returned %q for requested %q (upstream target %q); charge cannot be reconciled as the sold model",
 		fact.ReturnedModel, fact.RequestedModel, fact.UpstreamModel)
 	return recon
+}
+
+// frozenUsageNumber reads the first present usage alias. A present zero is
+// authoritative and must not be replaced by a later alias.
+func frozenUsageNumber(usage map[string]any, keys ...string) float64 {
+	for _, key := range keys {
+		if _, ok := usage[key]; ok {
+			return usageNumber(usage, key)
+		}
+	}
+	return 0
+}
+
+// frozenUsageHasInconsistency reports a contradiction already detected by
+// the settlement path. Such a voucher is evidence of a bad usage snapshot, not
+// a valid basis for a successful monitor reconciliation.
+func frozenUsageHasInconsistency(snapshot *model.BillingPriceSnapshot) bool {
+	if snapshot == nil {
+		return false
+	}
+	usage := map[string]any{}
+	if strings.TrimSpace(snapshot.UsageBreakdown) == "" || common.UnmarshalJsonStr(snapshot.UsageBreakdown, &usage) != nil {
+		return false
+	}
+	if inconsistent, ok := usage["usage_inconsistent"].(bool); (ok && inconsistent) || usageHasInvalidDimensionValues(usage) {
+		return true
+	}
+	semantic := frozenUsageSemantic(snapshot, "")
+	cacheWrite := frozenUsageNumber(usage, "cache_creation_tokens", "cache_write_tokens")
+	cacheWriteSplit := frozenUsageNumber(usage, "cache_creation_5m_tokens") +
+		frozenUsageNumber(usage, "cache_creation_1h_tokens", "cc1h") +
+		frozenUsageNumber(usage, "cache_creation_12h_tokens", "cc12h")
+	if cacheWrite > 0 && cacheWriteSplit > cacheWrite {
+		return true
+	}
+	if (semantic == model.UsageSemanticAnthropic && frozenUsageNumber(usage, "cache_creation_12h_tokens", "cc12h") != 0) ||
+		(semantic != "" && semantic != model.UsageSemanticAnthropic &&
+			(frozenUsageNumber(usage, "cache_creation_1h_tokens", "cc1h") != 0 ||
+				frozenUsageNumber(usage, "cache_creation_5m_tokens") != 0)) {
+		return true
+	}
+	imageCache := frozenUsageNumber(usage, "image_cache_tokens", "img_cr")
+	if imageCache > 0 && semantic == model.UsageSemanticAnthropic {
+		return true
+	}
+	if semantic != model.UsageSemanticAnthropic &&
+		(imageCache > frozenUsageNumber(usage, "cache_read_tokens", "cached_tokens") ||
+			imageCache > frozenUsageNumber(usage, "image_tokens", "input_image_tokens")) {
+		return true
+	}
+	return false
 }
 
 // cacheDimensionsFromUsage reads the cache dimensions from a frozen usage
@@ -410,6 +473,16 @@ func frozenUsageSemantic(snapshot *model.BillingPriceSnapshot, fallback string) 
 		if semantic := strings.ToLower(strings.TrimSpace(snapshot.UsageSemantic)); semantic != "" {
 			return semantic
 		}
+		if strings.TrimSpace(snapshot.UsageBreakdown) != "" {
+			usage := map[string]any{}
+			if err := common.UnmarshalJsonStr(snapshot.UsageBreakdown, &usage); err == nil {
+				if raw, ok := usage["usage_semantic"].(string); ok {
+					if semantic := strings.ToLower(strings.TrimSpace(raw)); semantic != "" {
+						return semantic
+					}
+				}
+			}
+		}
 	}
 	return strings.ToLower(strings.TrimSpace(fallback))
 }
@@ -425,21 +498,119 @@ func frozenUsageSemantic(snapshot *model.BillingPriceSnapshot, fallback string) 
 // aggregate (OpenAI/Gemini) semantics fold cache into prompt_tokens, so the
 // frozen cache dimensions are subtracted before applying their own ratios.
 // The semantic comes from the frozen voucher; a missing semantic fails closed.
-func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, params billingexpr.TokenParams, semantic string) (int, bool) {
+type frozenRatioPricingContract struct {
+	ModelRatio            float64
+	ModelPrice            float64
+	UsePrice              bool
+	CompletionRatio       *float64
+	CacheRatio            *float64
+	CreateCacheRatio      *float64
+	CacheCreationRatio5m  *float64
+	CacheCreationRatio1h  *float64
+	CacheCreationRatio12h *float64
+	ImageRatio            *float64
+	AudioRatio            *float64
+	AudioCompletionRatio  *float64
+}
+
+// decodeFrozenRatioPricingContract accepts the production snake_case contract
+// and legacy CamelCase snapshots. ChannelBillingPricing has no JSON tags, so
+// unmarshalling snake_case into it silently zeroes every multiplier.
+func decodeFrozenRatioPricingContract(raw string) (frozenRatioPricingContract, error) {
+	fields := map[string]json.RawMessage{}
+	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
+		return frozenRatioPricingContract{}, err
+	}
+	readFloat := func(keys ...string) (*float64, error) {
+		for _, key := range keys {
+			value, ok := fields[key]
+			if !ok || string(value) == "null" {
+				continue
+			}
+			var number float64
+			if err := json.Unmarshal(value, &number); err != nil {
+				return nil, err
+			}
+			return &number, nil
+		}
+		return nil, nil
+	}
+	readBool := func(keys ...string) (bool, error) {
+		for _, key := range keys {
+			value, ok := fields[key]
+			if !ok || string(value) == "null" {
+				continue
+			}
+			var flag bool
+			if err := json.Unmarshal(value, &flag); err != nil {
+				return false, err
+			}
+			return flag, nil
+		}
+		return false, nil
+	}
+	var pricing frozenRatioPricingContract
+	if value, err := readFloat("model_ratio", "ModelRatio"); err != nil {
+		return pricing, err
+	} else if value != nil {
+		pricing.ModelRatio = *value
+	}
+	if value, err := readFloat("model_price", "ModelPrice"); err != nil {
+		return pricing, err
+	} else if value != nil {
+		pricing.ModelPrice = *value
+	}
+	var err error
+	if pricing.CompletionRatio, err = readFloat("completion_ratio", "CompletionRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.CacheRatio, err = readFloat("cache_ratio", "CacheRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.CreateCacheRatio, err = readFloat("cache_creation_ratio", "create_cache_ratio", "CreateCacheRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.CacheCreationRatio5m, err = readFloat("cache_creation_ratio_5m", "CacheCreationRatio5m", "CacheCreation5mRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.CacheCreationRatio1h, err = readFloat("cache_creation_ratio_1h", "CacheCreationRatio1h", "CacheCreation1hRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.CacheCreationRatio12h, err = readFloat("cache_creation_ratio_12h", "CacheCreationRatio12h", "CacheCreation12hRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.ImageRatio, err = readFloat("image_ratio", "ImageRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.AudioRatio, err = readFloat("audio_ratio", "AudioRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.AudioCompletionRatio, err = readFloat("audio_completion_ratio", "AudioCompletionRatio"); err != nil {
+		return pricing, err
+	}
+	if pricing.UsePrice, err = readBool("use_price", "UsePrice"); err != nil {
+		return pricing, err
+	}
+	return pricing, nil
+}
+
+// theoreticalQuotaFromRatioContract independently replays the frozen ratio
+// contract, including provider-specific cache TTL prices. Split cache writes
+// are subsets of the aggregate and must be weighted exactly once.
+func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, params billingexpr.TokenParams, semantic string, usage map[string]any) (int, bool) {
 	contract := strings.TrimSpace(snapshot.PriceContract)
 	if contract == "" {
 		return 0, false
 	}
-	var pricing model.ChannelBillingPricing
-	if err := common.UnmarshalJsonStr(contract, &pricing); err != nil {
+	pricing, err := decodeFrozenRatioPricingContract(contract)
+	if err != nil {
 		return 0, false
 	}
 	groupRatio := decimal.NewFromFloat(snapshot.GroupRatio)
 	if snapshot.GroupRatio == 0 {
-		groupRatio = decimal.NewFromFloat(1)
+		groupRatio = decimal.NewFromInt(1)
 	}
 	if pricing.UsePrice {
-		// Fixed per-call price: quota = modelPrice * quotaPerUnit * groupRatio.
 		quotaPerUnit := decimal.NewFromFloat(snapshot.QuotaPerUnit)
 		if snapshot.QuotaPerUnit <= 0 {
 			quotaPerUnit = decimal.NewFromFloat(common.QuotaPerUnit)
@@ -450,10 +621,34 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	if pricing.ModelRatio <= 0 {
 		return 0, false
 	}
+	if params.P < 0 || params.C < 0 || params.CR < 0 ||
+		params.CC < 0 || params.CC1h < 0 || params.CC12h < 0 ||
+		params.Img < 0 || params.AI < 0 || params.AO < 0 {
+		return 0, false
+	}
+	if params.P <= 0 && params.C <= 0 && params.CR <= 0 &&
+		params.CC <= 0 && params.CC1h <= 0 && params.CC12h <= 0 {
+		return 0, false
+	}
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
 	if semantic == "" {
 		return 0, false
 	}
+	cacheWriteTotal := params.CC
+	splitTotal := params.CC1h + params.CC12h
+	if cacheWriteTotal == 0 && splitTotal > 0 {
+		cacheWriteTotal = splitTotal
+	}
+	if cacheWriteTotal > 0 && splitTotal > cacheWriteTotal {
+		return 0, false
+	}
+	if semantic == model.UsageSemanticAnthropic && params.CC12h != 0 {
+		return 0, false
+	}
+	if semantic != model.UsageSemanticAnthropic && params.CC1h != 0 {
+		return 0, false
+	}
+
 	modelRatio := decimal.NewFromFloat(pricing.ModelRatio)
 	completionRatio := ratioOrDefault(pricing.CompletionRatio)
 	cacheRatio := ratioOrDefault(pricing.CacheRatio)
@@ -462,14 +657,8 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	baseTokens := params.P
 	if semantic != model.UsageSemanticAnthropic {
 		// Aggregate conventions include cache in prompt_tokens. The gateway
-		// subtracts those dimensions before charging the base price, so the
-		// independent recompute must do the same. Split 1h/12h writes are an
-		// alternative representation of the same total, never an extra charge.
-		cacheCreation := params.CC
-		if split := params.CC1h + params.CC12h; split > cacheCreation {
-			cacheCreation = split
-		}
-		includedCache := params.CR + cacheCreation
+		// removes the aggregate cache total before applying the two write rates.
+		includedCache := params.CR + cacheWriteTotal
 		if includedCache > 0 {
 			if baseTokens+1e-6 < includedCache {
 				return 0, false
@@ -477,16 +666,67 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 			baseTokens -= includedCache
 		}
 	}
+	// The ratio contract freezes ImageRatio, so input images can be
+	// recomputed independently. Audio input is settled from an external
+	// per-model price that is not frozen in PriceContract; fail closed instead
+	// of silently pricing it as ordinary text.
+	if params.AI > 0 || params.AO > 0 || usageNumber(usage, "image_output_tokens") > 0 {
+		return 0, false
+	}
+	imageQuota := decimal.Zero
+	if params.Img > 0 {
+		if pricing.ImageRatio == nil {
+			return 0, false
+		}
+		baseTokens -= params.Img
+		if baseTokens < 0 {
+			baseTokens = 0
+		}
+		imageQuota = decimal.NewFromFloat(params.Img).Mul(decimal.NewFromFloat(*pricing.ImageRatio))
+	}
+	cacheWrite := decimal.Zero
+	if semantic == model.UsageSemanticAnthropic {
+		cache5m := usageNumber(usage, "cache_creation_5m_tokens")
+		cache1h := params.CC1h
+		if cache5m < 0 || cache1h < 0 || cache5m+cache1h > cacheWriteTotal {
+			return 0, false
+		}
+		remaining := cacheWriteTotal - cache5m - cache1h
+		cacheWrite = decimal.NewFromFloat(remaining).Mul(createCacheRatio)
+		if cache5m > 0 {
+			if pricing.CacheCreationRatio5m == nil {
+				return 0, false
+			}
+			cacheWrite = cacheWrite.Add(decimal.NewFromFloat(cache5m).Mul(decimal.NewFromFloat(*pricing.CacheCreationRatio5m)))
+		}
+		if cache1h > 0 {
+			if pricing.CacheCreationRatio1h == nil {
+				return 0, false
+			}
+			cacheWrite = cacheWrite.Add(decimal.NewFromFloat(cache1h).Mul(decimal.NewFromFloat(*pricing.CacheCreationRatio1h)))
+		}
+	} else {
+		if usageNumber(usage, "cache_creation_5m_tokens") > 0 {
+			return 0, false
+		}
+		cache12h := params.CC12h
+		if cache12h > 0 && pricing.CacheCreationRatio12h == nil {
+			return 0, false
+		}
+		remaining := cacheWriteTotal - cache12h
+		if remaining < 0 {
+			return 0, false
+		}
+		cacheWrite = decimal.NewFromFloat(remaining).Mul(createCacheRatio)
+		if cache12h > 0 {
+			cacheWrite = cacheWrite.Add(decimal.NewFromFloat(cache12h).Mul(decimal.NewFromFloat(*pricing.CacheCreationRatio12h)))
+		}
+	}
 	base := decimal.NewFromFloat(baseTokens)
-	cacheRead := decimal.NewFromInt(int64(params.CR)).Mul(cacheRatio)
-	cacheWrite := decimal.NewFromInt(int64(params.CC)).Mul(createCacheRatio)
-	completion := decimal.NewFromInt(int64(params.C)).Mul(completionRatio)
-
-	promptQuota := base.Add(cacheRead).Add(cacheWrite)
-	total := promptQuota.Add(completion).Mul(modelRatio).Mul(groupRatio)
+	cacheRead := decimal.NewFromFloat(params.CR).Mul(cacheRatio)
+	completion := decimal.NewFromFloat(params.C).Mul(completionRatio)
+	total := base.Add(cacheRead).Add(cacheWrite).Add(imageQuota).Add(completion).Mul(modelRatio).Mul(groupRatio)
 	quota, _ := common.QuotaFromDecimalChecked(total)
-	// Mirror the gateway floor: a non-zero ratio with billable usage never
-	// settles at 0 (service/text_quota.go sets quota=1 in that case).
 	if quota <= 0 {
 		quota = 1
 	}
@@ -528,16 +768,25 @@ func tokenParamsFromUsage(usage map[string]any) billingexpr.TokenParams {
 	c := num("completion_tokens", "output_tokens", "text_output_tokens")
 	cr := num("cached_tokens", "cache_read_tokens")
 	cc := num("cache_creation_tokens", "cache_write_tokens", "cc")
+	cc5m := num("cache_creation_5m_tokens")
 	cc1h := num("cache_creation_1h_tokens", "cc1h")
 	cc12h := num("cache_creation_12h_tokens", "cc12h")
+	if split := cc5m + cc1h + cc12h; cc == 0 && split > 0 {
+		cc = split
+	}
 	img := num("image_tokens", "input_image_tokens")
 	ai := num("audio_input_tokens")
 	ao := num("audio_output_tokens")
 	rt := num("reasoning_tokens", "reasoning_output_tokens")
-	// Len is the total input context length for tier selection. Non-Claude
-	// usage already folds everything into prompt_tokens; adding the separately
-	// recorded cache dimensions keeps Claude tier thresholds correct.
-	length := p + cr + cc + cc1h + cc12h + img + ai
+	// Len is the number of unique input tokens used for tier selection.
+	// Aggregate (non-Claude) prompt_tokens already includes cache; Claude prompt_tokens
+	// excludes cache, so add its cache-read and aggregate cache-creation totals once.
+	// The 1h/12h fields are subsets of cache_creation_tokens, never extra tokens.
+	length := p
+	semantic, _ := usage["usage_semantic"].(string)
+	if strings.EqualFold(strings.TrimSpace(semantic), model.UsageSemanticAnthropic) {
+		length += cr + cc
+	}
 	if length <= 0 {
 		length = num("total_tokens")
 	}

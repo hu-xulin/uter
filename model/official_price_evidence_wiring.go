@@ -336,21 +336,15 @@ func buildOfficialPriceEvidence(
 		}
 	}
 
-	hasRawComponents := false
-	for _, tier := range view.Tiers {
-		if len(tier.RawComponents) > 0 {
-			hasRawComponents = true
-			break
-		}
-	}
-
 	add := func(dimension OfficialPriceDimension, amount *Money, identity evidenceIdentity, rawComponent *ChannelPricingRawComponent) {
 		if amount == nil || amount.IsZero() {
 			return
 		}
 		// NormalizedUSD 来自标准化价格；RawValue / RawCurrency / RawUnit
 		// 必须来自同一计费维度的原始组件。跨币种但无原始组件时 fail-closed。
-		normalized := strings.TrimSpace(amount.Decimal().Round(6).String())
+		// Money is exact decimal data. Rounding to six places silently changes
+		// low-priced models and breaks parity with the published source quote.
+		normalized := strings.TrimSpace(amount.Decimal().String())
 		if normalized == "" || normalized == "NaN" {
 			return
 		}
@@ -375,16 +369,16 @@ func buildOfficialPriceEvidence(
 			}
 			fxRate, fxSource, fxTimestamp = rawComponent.FXRate, strings.TrimSpace(rawComponent.FXSource), rawComponent.FXTimestamp
 			currencyInferred = rawComponent.CurrencyInferred
-		} else if !record.OfficialReference.IsVendorPage() && !hasRawComponents &&
-			strings.TrimSpace(record.SourceURL) == "" && strings.TrimSpace(record.SourceDocumentHash) == "" &&
-			(strings.TrimSpace(view.NormalizedCurrency) == "" || strings.EqualFold(currency, strings.TrimSpace(view.NormalizedCurrency))) {
-			// 仅无原始组件的历史同币种记录保留兼容。只要来源声称是一手厂商页，
-			// 或本记录已有逐项原始组件，就必须找到同维度组件；不能拿标准化金额
-			// 反向伪造原始金额/单位。
-			rawValue = strings.TrimSpace(amount.String())
 		}
-		if rawValue == "" || rawValue == "NaN" {
-			return
+		// 原始组件缺失或与标准化金额无法匹配时，仍保留该维度的
+		// UNVERIFIED 证据行。否则新金额会被静默丢弃，冷写比较无法发现
+		// 与 last-known-good 的冲突，也无法把该维度明确标记为待复核。
+		if rawValue == "NaN" {
+			rawValue = ""
+		}
+		if rawValue == "" {
+			rawCurrency = ""
+			rawUnit = ""
 		}
 		condition := OfficialPriceCondition{
 			Region:      identity.region,
@@ -416,10 +410,10 @@ func buildOfficialPriceEvidence(
 			identity.tierKey, identity.tierMin, identity.tierMax,
 			unit, identity.region, identity.deployment, identity.serviceTier, conditionKey)
 		status := officialEvidenceStatus(
-			eligible, fetchedAt, view.EffectiveUntil, modelKey, sourceLabel,
+			eligible, fetchedAt, view.EffectiveFrom, view.EffectiveUntil, modelKey, sourceLabel,
 			currency, unit, sourceVersion, normalized,
 		)
-		if rawComponent != nil && (rawCurrency == "" || rawUnit == "" || currencyInferred) {
+		if rawValue == "" || rawCurrency == "" || rawUnit == "" || currencyInferred {
 			status = PriceVerificationUnverifiedValue
 		}
 		if sourceURL != "" && sourceDocumentHash == "" {
@@ -488,10 +482,12 @@ func buildOfficialPriceEvidence(
 		add(DimensionOutput, tier.OutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionOutput, tier.OutputPerMillionUSD))
 		add(DimensionCacheRead, tier.CachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheRead, tier.CachePerMillionUSD))
 		add(DimensionCacheWrite, tier.CreateCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite, tier.CreateCachePerMillionUSD))
-		// 当上游把缓存写入按 TTL 分档发布时，默认缓存写入价就是 5m 档，
-		// 必须单独成维；只有默认价时不额外产出一个语义重复的维度。
+		// 只有确实存在 5m 原始报价时才建立 5m 维度。仅有 1h/12h 报价时，
+		// CreateCachePerMillionUSD 可能是执行默认回退值，不能把它伪装成 5m。
 		if tier.CreateCache1hPerMillionUSD != nil || tier.CreateCache12hPerMillionUSD != nil {
-			add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite5m, tier.CreateCachePerMillionUSD))
+			if raw5m := rawComponentForOfficialDimension(tier, DimensionCacheWrite5m, tier.CreateCachePerMillionUSD); raw5m != nil {
+				add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD, identity, raw5m)
+			}
 		}
 		add(DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD))
 		add(DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD))
@@ -499,9 +495,19 @@ func buildOfficialPriceEvidence(
 		add(DimensionAudioOutput, tier.AudioOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionAudioOutput, tier.AudioOutputPerMillionUSD))
 		add(DimensionImageInput, tier.ImageInputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageInput, tier.ImageInputPerMillionUSD))
 		add(DimensionImageOutput, tier.ImageOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageOutput, tier.ImageOutputPerMillionUSD))
+		add(DimensionImageCache, tier.ImageCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionImageCache, tier.ImageCachePerMillionUSD))
+		add(DimensionThinkingInput, tier.ThinkingInputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingInput, tier.ThinkingInputPerMillionUSD))
+		add(DimensionThinkingOutput, tier.ThinkingOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingOutput, tier.ThinkingOutputPerMillionUSD))
+		add(DimensionThinkingCacheRead, tier.ThinkingCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingCacheRead, tier.ThinkingCachePerMillionUSD))
+		add(DimensionThinkingCacheWrite, tier.ThinkingCreateCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingCacheWrite, tier.ThinkingCreateCachePerMillionUSD))
+		add(DimensionThinkingImageInput, tier.ThinkingImageInputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingImageInput, tier.ThinkingImageInputPerMillionUSD))
+		add(DimensionMultiInputOutput, tier.MultiInputOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionMultiInputOutput, tier.MultiInputOutputPerMillionUSD))
+		add(DimensionThinkingMultiOutput, tier.ThinkingMultiInputOutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionThinkingMultiOutput, tier.ThinkingMultiInputOutputPerMillionUSD))
 		switch strings.ToLower(strings.TrimSpace(tier.Unit)) {
 		case "per_second":
 			add(DimensionPerSecond, tier.PerUnitUSD, identity, rawComponentForOfficialDimension(tier, DimensionPerSecond, tier.PerUnitUSD))
+		case "per_minute":
+			add(DimensionPerMinute, tier.PerUnitUSD, identity, rawComponentForOfficialDimension(tier, DimensionPerMinute, tier.PerUnitUSD))
 		case "per_image":
 			add(DimensionPerImage, tier.PerUnitUSD, identity, rawComponentForOfficialDimension(tier, DimensionPerImage, tier.PerUnitUSD))
 		case "per_call":
@@ -527,6 +533,8 @@ func buildOfficialPriceEvidence(
 		switch componentUnit {
 		case "per_second", "per-second":
 			add(DimensionPerSecond, &component.USD, identity, rawComponentForOfficialView(view, DimensionPerSecond, &component.USD))
+		case "per_minute", "per-minute":
+			add(DimensionPerMinute, &component.USD, identity, rawComponentForOfficialView(view, DimensionPerMinute, &component.USD))
 		case "per_image", "per-image":
 			add(DimensionPerImage, &component.USD, identity, rawComponentForOfficialView(view, DimensionPerImage, &component.USD))
 		case "per_call", "per-call":
@@ -576,22 +584,32 @@ func sameRawComponentEvidence(a, b ChannelPricingRawComponent) bool {
 func officialRawComponentPriority(component ChannelPricingRawComponent, dimension OfficialPriceDimension) int {
 	name := strings.ToLower(strings.NewReplacer("-", "_", " ", "_").Replace(strings.TrimSpace(component.Type)))
 	switch dimension {
-	case DimensionCacheRead:
+	case DimensionCacheRead, DimensionThinkingCacheRead:
 		// The implicit cache-hit price is the executable default. An explicit
 		// cache_control read price is only the fallback when the implicit row is
 		// absent; response order must never decide which raw quote is attached.
-		if name == "input_token_cache" || name == "omni_input_token_cache" {
+		if name == "input_token_cache" || name == "omni_input_token_cache" ||
+			name == "thinking_input_token_cache" {
 			return 3
 		}
-		if name == "input_token_cache_read" || name == "omni_input_token_cache_read" {
+		if name == "input_token_cache_read" || name == "omni_input_token_cache_read" ||
+			name == "thinking_input_token_cache_read" {
 			return 2
 		}
+	case DimensionCacheWrite, DimensionThinkingCacheWrite:
+		if strings.Contains(name, "5m") {
+			return 4
+		}
+		if strings.Contains(name, "1h") {
+			return 3
+		}
+		if strings.Contains(name, "12h") {
+			return 2
+		}
+		return 1
 	case DimensionCacheWrite5m:
 		if strings.Contains(name, "5m") {
-			return 3
-		}
-		if !strings.Contains(name, "1h") && !strings.Contains(name, "12h") {
-			return 2
+			return 1
 		}
 	}
 	return 1
@@ -620,29 +638,58 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 	has := func(part string) bool { return strings.Contains(name, part) }
 	switch dimension {
 	case DimensionInput:
-		return (has("input") || name == "combined_input_output") && !has("cache") && !has("batch") && !has("image") && !has("audio")
+		return (has("input") || name == "combined_input_output") && !has("cache") && !has("batch") &&
+			!has("image") && !has("audio") && name != "thinking_input_token"
 	case DimensionOutput:
-		return (has("output") || name == "combined_input_output") && !has("cache") && !has("batch") && !has("image") && !has("audio")
+		return (has("output") || name == "combined_input_output") && !has("cache") && !has("batch") &&
+			!has("image") && !has("audio") && name != "thinking_output_token"
 	case DimensionCacheRead:
+		// Only the exact implicit cache-hit types are defaults. A substring
+		// match would also classify input_token_cache_creation as a cache read.
+		implicitHit := name == "input_token_cache" || name == "omni_input_token_cache"
+		explicitHit := has("cache") && (has("read") || has("hit"))
 		return !has("thinking") && !has("image") && !has("audio") &&
-			has("cache") && (has("read") || has("hit") || has("input_token_cache"))
-	case DimensionCacheWrite, DimensionCacheWrite5m:
+			(implicitHit || explicitHit)
+	case DimensionCacheWrite:
 		return !has("thinking") && !has("image") && !has("audio") &&
-			has("cache") && (has("creation") || has("write")) && !has("1h") && !has("12h")
+			has("cache") && (has("creation") || has("write"))
+	case DimensionCacheWrite5m:
+		return !has("thinking") && !has("image") && !has("audio") &&
+			has("cache") && (has("creation") || has("write")) && has("5m")
 	case DimensionCacheWrite1h:
-		return has("cache") && (has("creation") || has("write")) && has("1h")
+		return !has("thinking") && !has("image") && !has("audio") &&
+			has("cache") && (has("creation") || has("write")) && has("1h")
 	case DimensionCacheWrite12h:
-		return has("cache") && (has("creation") || has("write")) && has("12h")
+		return !has("thinking") && !has("image") && !has("audio") &&
+			has("cache") && (has("creation") || has("write")) && has("12h")
+	case DimensionImageCache:
+		return !has("thinking") && (has("image") || has("vision")) && has("cache")
+	case DimensionThinkingInput:
+		return name == "thinking_input_token"
+	case DimensionThinkingOutput:
+		return name == "thinking_output_token"
+	case DimensionThinkingCacheRead:
+		return has("thinking") && has("cache") && (has("read") || name == "thinking_input_token_cache")
+	case DimensionThinkingCacheWrite:
+		return has("thinking") && has("cache") && (has("creation") || has("write"))
+	case DimensionThinkingImageInput:
+		return has("thinking") && (has("image") || has("vision")) && has("input")
+	case DimensionMultiInputOutput:
+		return !has("thinking") && strings.Contains(name, "multiin") && has("output")
+	case DimensionThinkingMultiOutput:
+		return has("thinking") && strings.Contains(name, "multiin") && has("output")
 	case DimensionAudioInput:
 		return has("audio") && has("input")
 	case DimensionAudioOutput:
 		return has("audio") && has("output")
 	case DimensionImageInput:
-		return has("image") && has("input")
+		return !has("thinking") && (has("image") || has("vision")) && has("input")
 	case DimensionImageOutput:
-		return has("image") && has("output")
+		return !has("thinking") && (has("image") || has("vision")) && has("output")
 	case DimensionPerSecond:
 		return has("per_second") || strings.Contains(rawUnit, "秒") || strings.Contains(rawUnit, "second")
+	case DimensionPerMinute:
+		return has("per_minute") || strings.Contains(rawUnit, "分钟") || strings.Contains(rawUnit, "minute")
 	case DimensionPerImage:
 		return has("per_image") || strings.Contains(rawUnit, "张") || strings.Contains(rawUnit, "image")
 	case DimensionPerCall:
@@ -665,10 +712,11 @@ func formatEvidenceBoundary(v int64) string {
 func officialEvidenceStatus(
 	eligible bool,
 	fetchedAt int64,
+	effectiveFrom int64,
 	effectiveUntil int64,
 	modelKey, source, currency, unit, rawHash, normalized string,
 ) PriceVerificationStatus {
-	if !eligible || fetchedAt <= 0 || effectiveUntil < 0 ||
+	if !eligible || fetchedAt <= 0 || effectiveFrom < 0 || effectiveUntil < 0 ||
 		strings.TrimSpace(modelKey) == "" ||
 		strings.TrimSpace(source) == "" ||
 		strings.TrimSpace(currency) == "" ||
@@ -687,8 +735,11 @@ func officialEvidenceStatus(
 		return PriceVerificationUnverifiedValue
 	}
 
-	// 来源明确声明的失效时间具有优先约束力。
-	// 到达失效时间的瞬间即失效，不能继续作为当前官方价。
+	// 来源明确声明的生效时间具有优先约束力。尚未生效的未来价格不能
+	// 提前作为当前官方价发布；到达失效时间的瞬间同样立即失效。
+	if effectiveFrom > 0 && nowUnix < effectiveFrom {
+		return PriceVerificationStale
+	}
 	if effectiveUntil > 0 && nowUnix >= effectiveUntil {
 		return PriceVerificationStale
 	}

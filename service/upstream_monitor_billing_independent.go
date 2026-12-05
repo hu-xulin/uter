@@ -26,6 +26,7 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
+	hosttypes "github.com/uter-ai/uter/types"
 )
 
 // 推导来源必须随监测结果输出。共享结算引擎（SHARED_ENGINE）不能给监测提供
@@ -71,19 +72,264 @@ func theoreticalQuotaDetailedWithSemantic(snapshot *model.BillingPriceSnapshot, 
 	if err := common.UnmarshalJsonStr(snapshot.UsageBreakdown, &usage); err != nil {
 		return failedTheoreticalQuota("unreadable frozen usage breakdown")
 	}
-	params := tokenParamsFromUsage(usage)
-	if params.P <= 0 && params.C <= 0 {
-		return failedTheoreticalQuota("no billable prompt/completion token dimensions")
-	}
-
+	semantic := frozenUsageSemantic(snapshot, fallbackSemantic)
 	if expr := strings.TrimSpace(snapshot.BillingExpression); expr != "" {
+		if semantic != "" {
+			usage["usage_semantic"] = semantic
+		}
+		usedVars, err := independentExpressionUsedVars(expr)
+		if err != nil {
+			return failedTheoreticalQuota("independent expression variable scan failed: " + err.Error())
+		}
+		params, err := independentTokenParamsFromUsage(usage, usedVars, semantic)
+		if err != nil {
+			return failedTheoreticalQuota("independent usage normalization failed: " + err.Error())
+		}
 		return independentQuotaFromExpression(snapshot, expr, params, usage)
 	}
-	quota, ok := theoreticalQuotaFromRatioContract(snapshot, params, frozenUsageSemantic(snapshot, fallbackSemantic))
+	params := tokenParamsFromUsage(usage)
+	if !snapshotPriceContractUsesFixedPrice(snapshot) &&
+		(usageNumber(usage, "duration") > 0 || usageNumber(usage, "image_count") > 0) {
+		return failedTheoreticalQuota("ratio contract cannot price duration or image_count usage")
+	}
+	quota, ok := theoreticalQuotaFromRatioContract(snapshot, params, semantic, usage)
 	if !ok || quota <= 0 {
 		return failedTheoreticalQuota("frozen ratio contract is unavailable or unreadable")
 	}
 	return theoreticalQuotaResult{quota: quota, derivation: BillingDerivationIndependent, ok: true}
+}
+
+func snapshotPriceContractUsesFixedPrice(snapshot *model.BillingPriceSnapshot) bool {
+	if snapshot == nil || strings.TrimSpace(snapshot.PriceContract) == "" {
+		return false
+	}
+	pricing, err := decodeFrozenRatioPricingContract(snapshot.PriceContract)
+	if err != nil {
+		return false
+	}
+	return pricing.UsePrice
+}
+
+func usageNumber(usage map[string]any, key string) float64 {
+	value, ok := independentNumberFromAny(usage[key])
+	if !ok {
+		return 0
+	}
+	number, _ := value.Float64()
+	return number
+}
+
+func independentExpressionUsedVars(expr string) (map[string]bool, error) {
+	body := strings.TrimSpace(expr)
+	if strings.HasPrefix(body, "v1:") {
+		body = strings.TrimSpace(body[3:])
+	}
+	tokens, err := tokenizeIndependentExpr(body)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{
+		"p": true, "c": true, "len": true, "cr": true, "cc": true,
+		"cc1h": true, "cc12h": true, "img": true, "img_cr": true,
+		"img_o": true, "ai": true, "ao": true, "rt": true,
+	}
+	used := make(map[string]bool)
+	for _, token := range tokens {
+		if token.kind != independentTokenIdentifier {
+			continue
+		}
+		name := strings.ToLower(token.text)
+		if known[name] {
+			used[name] = true
+		}
+	}
+	return used, nil
+}
+
+func independentTokenParamsFromUsage(usage map[string]any, used map[string]bool, semantic string) (billingexpr.TokenParams, error) {
+	read := func(keys ...string) (float64, error) {
+		for _, key := range keys {
+			raw, ok := usage[key]
+			if !ok {
+				continue
+			}
+			number, ok := independentNumberFromAny(raw)
+			if !ok || number.IsNegative() {
+				return 0, fmt.Errorf("frozen usage dimension %q is not a non-negative number", key)
+			}
+			value, _ := number.Float64()
+			return value, nil
+		}
+		return 0, nil
+	}
+	p, err := read("prompt_tokens", "input_tokens", "text_input_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	totalTokens, err := read("total_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	c, err := read("completion_tokens", "output_tokens", "text_output_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	cr, err := read("cache_read_tokens", "cached_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	ccTotal, err := read("cache_creation_tokens", "cache_write_tokens", "cc")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	cc5m, err := read("cache_creation_5m_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	cc1hRaw, err := read("cache_creation_1h_tokens", "cc1h")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	cc12hRaw, err := read("cache_creation_12h_tokens", "cc12h")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	img, err := read("image_tokens", "input_image_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	imgCacheRaw, err := read("image_cache_tokens", "img_cr")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	imgO, err := read("image_output_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	ai, err := read("audio_input_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	ao, err := read("audio_output_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+	rt, err := read("thinking_output_tokens", "reasoning_tokens", "reasoning_output_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
+
+	// Some providers omit prompt_tokens while still returning total_tokens.
+	// Recover the input side only when the prompt field is absent/zero; otherwise
+	// the explicit prompt count remains authoritative.
+	if p == 0 && totalTokens > 0 {
+		if totalTokens < c {
+			return billingexpr.TokenParams{}, fmt.Errorf("total_tokens is smaller than completion_tokens")
+		}
+		p = totalTokens - c
+	}
+	semantic = strings.ToLower(strings.TrimSpace(semantic))
+	isClaude := semantic == model.UsageSemanticAnthropic
+	if semantic == "" && cr+ccTotal+cc1hRaw+cc12hRaw+imgCacheRaw > 0 {
+		return billingexpr.TokenParams{}, fmt.Errorf("cache usage has no frozen usage semantic")
+	}
+	if ((cc5m > 0 || cc1hRaw > 0) && !isClaude) || (cc12hRaw > 0 && isClaude) {
+		return billingexpr.TokenParams{}, fmt.Errorf("cache TTL dimensions conflict with frozen usage semantic")
+	}
+	if inconsistent, ok := usage["usage_inconsistent"].(bool); ok && inconsistent {
+		return billingexpr.TokenParams{}, fmt.Errorf("frozen cache usage dimensions are inconsistent")
+	}
+
+	cc, cc1h, cc12h := ccTotal, float64(0), float64(0)
+	if isClaude {
+		if ccTotal > 0 && cc5m+cc1hRaw > ccTotal {
+			return billingexpr.TokenParams{}, fmt.Errorf("Claude cache TTL splits exceed aggregate cache creation")
+		}
+		remainder := ccTotal - cc5m - cc1hRaw
+		if remainder < 0 {
+			remainder = 0
+		}
+		cc = cc5m + remainder
+		cc1h = cc1hRaw
+	} else {
+		if ccTotal > 0 && cc12hRaw > ccTotal {
+			return billingexpr.TokenParams{}, fmt.Errorf("12h cache writes exceed aggregate cache creation")
+		}
+		if ccTotal == 0 {
+			ccTotal = cc12hRaw
+		}
+		cc = ccTotal - cc12hRaw
+		cc12h = cc12hRaw
+	}
+
+	imgCR := float64(0)
+	if used["img_cr"] && !isClaude {
+		if imgCacheRaw > cr || imgCacheRaw > img {
+			return billingexpr.TokenParams{}, fmt.Errorf("image-cache tokens exceed cached or image tokens")
+		}
+		imgCR = imgCacheRaw
+		cr -= imgCR
+		img -= imgCR
+	}
+
+	inputLen := p
+	if isClaude {
+		inputLen = p + cr + cc + cc1h
+		if !used["cr"] {
+			p += cr
+		}
+		if !used["cc1h"] {
+			cc += cc1h * hosttypes.ClaudeCacheCreation1hMultiplier
+			cc1h = 0
+		}
+		if !used["cc"] {
+			p += cc
+			cc = 0
+		}
+	} else {
+		if used["cr"] {
+			p -= cr
+		}
+		ccTokens := cc
+		if used["cc12h"] {
+			p -= cc12h
+		} else {
+			ccTokens += cc12h
+			cc += cc12h * hosttypes.OpenAICacheCreation12hMultiplier
+			cc12h = 0
+		}
+		if used["cc"] {
+			p -= ccTokens
+		} else {
+			p += cc - ccTokens
+			cc = 0
+		}
+		if used["img"] {
+			p -= img
+		}
+		if used["img_cr"] {
+			p -= imgCR
+		}
+		if used["ai"] {
+			p -= ai
+		}
+		if used["img_o"] {
+			c -= imgO
+		}
+		if used["ao"] {
+			c -= ao
+		}
+	}
+	if p < 0 {
+		p = 0
+	}
+	if c < 0 {
+		c = 0
+	}
+	return billingexpr.TokenParams{
+		P: p, C: c, Len: inputLen, CR: cr, CC: cc, CC1h: cc1h, CC12h: cc12h,
+		Img: img, ImgCR: imgCR, ImgO: imgO, AI: ai, AO: ao, RT: rt,
+	}, nil
 }
 
 // independentQuotaFromExpression 独立解析冻结表达式的 v1 语义。

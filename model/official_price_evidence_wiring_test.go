@@ -21,6 +21,7 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -73,7 +74,7 @@ func readOfficialEvidenceView(t *testing.T, modelName string) ChannelOfficialPri
 func TestOfficialEvidencePreservesRawAndNormalizedValues(t *testing.T) {
 	const raw = `{"currency":"CNY","unit":"per_1m_token","source":"official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":2.5}]}`
 	const rawAmount = "0.3500001"
-	const normalizedAmount = "0.35"
+	const normalizedAmount = "0.3500001"
 	normalized := fmt.Sprintf(`{"currency":"CNY","normalized_currency":"USD","unit":"per_1m_token","source":"vendor-official","fetched_at":1730000000,"tiers":[{"range_name":"default","unit":"per_1m_token","input_per_million_usd":%s,"raw_components":[{"type":"input_token","raw_amount":2.5,"raw_currency":"CNY","raw_unit":"每百万tokens","source_currency":"CNY","normalized_currency":"USD","normalized_usd":0.3500001,"fx_rate":7.142857142857143,"fx_source":"test-rate","fx_timestamp":1729999900}]}]}`, rawAmount)
 
 	record := ChannelOfficialPricingRecord{
@@ -193,22 +194,23 @@ func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceStale(t *testing.T) {
 	effectiveUntil := now - 1
 
 	normalized := fmt.Sprintf(
-		`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"effective_until":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"output_per_million_usd":5}]}`,
+		`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"effective_until":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"output_per_million_usd":5,"raw_components":[{"type":"input_token","raw_amount":1.25,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":1.25},{"type":"output_token","raw_amount":5,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":5}]}]}`,
 		now,
 		effectiveUntil,
 	)
 
 	record := ChannelOfficialPricingRecord{
-		ChannelId:         911,
-		Provider:          "test-provider",
-		ModelProvider:     "qwen",
-		ModelName:         "qwen-effective-until-expired",
-		Currency:          "USD",
-		OfficialPricing:   `{"input":1.25,"output":5}`,
-		NormalizedPricing: normalized,
-		Source:            "official",
-		FetchedAt:         now,
-		SourceURL:         "https://example.com/pricing",
+		ChannelId:          911,
+		Provider:           "test-provider",
+		ModelProvider:      "qwen",
+		ModelName:          "qwen-effective-until-expired",
+		Currency:           "USD",
+		OfficialPricing:    `{"input":1.25,"output":5}`,
+		NormalizedPricing:  normalized,
+		Source:             "official",
+		FetchedAt:          now,
+		SourceURL:          "https://example.com/pricing",
+		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 		// 完整的证据链要求来源文档哈希；缺失时新门禁会把状态压成 UNVERIFIED，
 		// 掩盖本用例要验证的 effective_until 过期语义。
 		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
@@ -299,6 +301,7 @@ func TestOfficialEvidenceStatusMatrix(t *testing.T) {
 		name           string
 		eligible       bool
 		fetchedAt      int64
+		effectiveFrom  int64
 		effectiveUntil int64
 		modelKey       string
 		source         string
@@ -333,6 +336,34 @@ func TestOfficialEvidenceStatusMatrix(t *testing.T) {
 			rawHash:        "abc123",
 			normalized:     "1.25",
 			want:           PriceVerificationVerified,
+		},
+		{
+			name:           "来源未来生效，当前不得发布",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveFrom:  now + 3600,
+			effectiveUntil: 0,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationStale,
+		},
+		{
+			name:           "来源生效时间为负数",
+			eligible:       true,
+			fetchedAt:      now,
+			effectiveFrom:  -1,
+			effectiveUntil: 0,
+			modelKey:       "qwen/qwen-plus",
+			source:         "official",
+			currency:       "USD",
+			unit:           "per_1m_token",
+			rawHash:        "abc123",
+			normalized:     "1.25",
+			want:           PriceVerificationUnverifiedValue,
 		},
 		{
 			name:           "来源失效时间已经过去",
@@ -522,6 +553,7 @@ func TestOfficialEvidenceStatusMatrix(t *testing.T) {
 			got := officialEvidenceStatus(
 				tc.eligible,
 				tc.fetchedAt,
+				tc.effectiveFrom,
 				tc.effectiveUntil,
 				tc.modelKey,
 				tc.source,
@@ -587,12 +619,13 @@ func TestOfficialEvidenceFillsProvenanceFields(t *testing.T) {
 	now := time.Now().Unix()
 	until := now + 86400
 	normalized := `{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":` +
-		fmt.Sprint(now) + `,"effective_until":` + fmt.Sprint(until) + `,"tiers":[{"range_name":"default","input_per_million_usd":0.123456789,"output_per_million_usd":0.5}]}`
+		fmt.Sprint(now) + `,"effective_until":` + fmt.Sprint(until) + `,"tiers":[{"range_name":"default","input_per_million_usd":0.123456789,"output_per_million_usd":0.5,"raw_components":[{"type":"input_token","raw_amount":0.123456789,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":0.123456789},{"type":"output_token","raw_amount":0.5,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":0.5}]}]}`
 	record := ChannelOfficialPricingRecord{
 		ChannelId: 911, Provider: "test-provider", ModelProvider: "qwen", ModelName: "qwen-provenance",
 		Currency: "USD", OfficialPricing: `{"input":0.123456789,"output":0.5}`,
 		NormalizedPricing: normalized, Source: "official", FetchedAt: now,
 		SourceURL: "https://example.com/pricing", ServiceTier: "standard",
+		SourceDocumentHash: "a1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 	}
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
 	require.NoError(t, err)
@@ -675,7 +708,7 @@ func TestPartialInputOnlySyncDoesNotPublishIncompleteBatch(t *testing.T) {
 		ModelName:         "qwen-partial",
 		Currency:          "USD",
 		OfficialPricing:   `{"input":1.25}`,
-		NormalizedPricing: fmt.Sprintf(`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25}]}`, now),
+		NormalizedPricing: fmt.Sprintf(`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"official","fetched_at":%d,"tiers":[{"range_name":"default","input_per_million_usd":1.25,"raw_components":[{"type":"input_token","raw_amount":1.25,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":1.25}]}]}`, now),
 		Source:            "official",
 		FetchedAt:         now,
 	}
@@ -709,7 +742,8 @@ func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 		ModelName: "qwen-effective-from", Currency: "USD",
 		OfficialPricing:   `{"input":1.25,"output":5}`,
 		NormalizedPricing: normalized, Source: "official",
-		FetchedAt: now, SourceURL:          "https://vendor.example/pricing",
+		FetchedAt: now, SourceURL: "https://vendor.example/pricing",
+		SourceDocumentHash: "b1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 	}
 
 	applyOfficialPriceEvidence(&record, nil)
@@ -922,7 +956,7 @@ func TestOfficialEvidenceDoesNotFallbackWhenRawComponentDoesNotMatchDimension(t 
 	record := &ChannelOfficialPricingRecord{
 		ModelProvider: "qwen", ModelName: "qwen-cache-test",
 		Currency: "USD", Source: "bailian-channel",
-		SourceURL: "https://vendor.example/pricing",
+		SourceURL:          "https://vendor.example/pricing",
 		SourceDocumentHash: docHash, FetchedAt: now,
 		OfficialPricing: `{"input":"1","cache":"0.5"}`,
 		OfficialReference: &OfficialReferenceProvenance{
@@ -999,4 +1033,170 @@ func TestOfficialEvidenceRejectsAmbiguousRawComponentMatch(t *testing.T) {
 	}
 	require.Nil(t, rawComponentForOfficialDimension(tier, DimensionInput, &amount),
 		"conflicting raw evidence must not be selected by response order")
+}
+
+// Cache creation/write component names contain "input_token_cache" but are
+// not cache-read evidence. Dimension matching must be semantic, not substring-only.
+func TestOfficialEvidenceCacheWriteComponentCannotMatchCacheRead(t *testing.T) {
+	write := ChannelPricingRawComponent{
+		Type:        "input_token_cache_creation",
+		RawAmount:   MoneyFromFloat(2.5),
+		RawCurrency: "CNY",
+		RawUnit:     "元/百万tokens",
+	}
+	require.False(t, officialRawComponentMatchesDimension(write, DimensionCacheRead))
+	require.True(t, officialRawComponentMatchesDimension(write, DimensionCacheWrite))
+}
+
+func TestOfficialPriceEvidenceCurrentHonorsEffectiveWindow(t *testing.T) {
+	now := time.Now().Unix()
+	record := attestedVendorRecord(now)
+	var view ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
+	view.Reference = record.OfficialReference
+	view.PriceKind = "OFFICIAL_LIST"
+	view.VerificationStatus = "VERIFIED"
+	view.FreshnessState = "CURRENT_VERIFIED"
+
+	view.EffectiveFrom = now + 3600
+	require.False(t, officialPriceEvidenceCurrent(view), "future effective prices must not be current")
+	view.EffectiveFrom = 0
+	view.EffectiveUntil = now - 1
+	require.False(t, officialPriceEvidenceCurrent(view), "expired effective prices must not be current")
+	view.EffectiveUntil = 0
+	require.True(t, officialPriceEvidenceCurrent(view), "a currently effective verified vendor page remains eligible")
+}
+
+func TestOfficialEvidenceDoesNotSynthesizeRawQuoteFromNormalizedValue(t *testing.T) {
+	now := time.Now().Unix()
+	record := &ChannelOfficialPricingRecord{
+		ChannelId: 99, ModelName: "legacy-no-raw-quote",
+		Source: "official", FetchedAt: now,
+		OfficialPricing:   `{"input":1.25}`,
+		NormalizedPricing: `{"price_kind":"OFFICIAL_LIST","currency":"USD","unit":"per_1m_token","source":"official","fetched_at":` + strconv.FormatInt(now, 10) + `,"tiers":[{"range_name":"default","input_per_million_usd":1.25}]}`,
+	}
+	var view ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
+	evidence := buildOfficialPriceEvidence(record, view, officialEvidenceSourceEligible(record, view))
+	var input *OfficialPriceEvidence
+	for _, item := range evidence {
+		if item.Dimension == DimensionInput {
+			copy := item
+			input = &copy
+			break
+		}
+	}
+	require.NotNil(t, input)
+	assert.Empty(t, input.RawValue, "normalized USD must never be copied into raw quote evidence")
+	assert.Empty(t, input.RawCurrency)
+	assert.Empty(t, input.RawUnit)
+	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status)
+	assert.False(t, input.IsPublishable())
+}
+
+// Thinking-cache TTL rows must never be attached to normal cache-write evidence.
+func TestOfficialEvidenceDoesNotMixThinkingCacheTTL(t *testing.T) {
+	for _, tc := range []struct {
+		rawType   string
+		dimension OfficialPriceDimension
+	}{
+		{"thinking_input_token_cache_creation_1h", DimensionCacheWrite1h},
+		{"thinking_input_token_cache_creation_12h", DimensionCacheWrite12h},
+	} {
+		t.Run(tc.rawType, func(t *testing.T) {
+			component := ChannelPricingRawComponent{
+				Type: tc.rawType, RawAmount: MoneyFromFloat(4),
+				RawCurrency: "USD", RawUnit: "每百万tokens",
+				NormalizedCurrency: "USD", NormalizedUSD: MoneyFromFloat(4),
+			}
+			assert.False(t, officialRawComponentMatchesDimension(component, tc.dimension),
+				"thinking cache price must not be presented as a normal cache TTL price")
+		})
+	}
+}
+
+// An upstream that publishes only 1h cache creation must not create a
+// fabricated 5m evidence dimension from the executable fallback field.
+func TestOfficialEvidenceDoesNotInventFiveMinuteCacheFromOneHourFallback(t *testing.T) {
+	now := time.Now().Unix()
+	docHash := strings.Repeat("c", 64)
+	amount := MoneyFromFloat(20)
+	raw := ChannelPricingRawComponent{
+		Type: "input_token_cache_creation_1h", RawAmount: amount,
+		RawCurrency: "USD", RawUnit: "每百万tokens",
+		SourceCurrency: "USD", NormalizedCurrency: "USD",
+		NormalizedUSD: amount, PriceSource: "bailian-channel",
+	}
+	record := &ChannelOfficialPricingRecord{
+		ModelProvider: "qwen", ModelName: "qwen-cache-1h-only",
+		Currency: "USD", Source: "bailian-channel",
+		SourceURL:          "https://vendor.example/pricing",
+		SourceDocumentHash: docHash, FetchedAt: now,
+		OfficialPricing: `{"cache_creation_1h":"20"}`,
+		OfficialReference: &OfficialReferenceProvenance{
+			Origin: OfficialReferenceVendorPage, SourceID: "qwen",
+			SourceURL: "https://vendor.example/pricing", ContentHash: docHash,
+			FetchedAt: now, AbsoluteAmounts: true,
+		},
+	}
+	view := ChannelOfficialPricing{
+		Currency: "USD", NormalizedCurrency: "USD",
+		PriceKind: "OFFICIAL_LIST", Source: "bailian-channel",
+		Tiers: []ChannelPricingTier{{
+			RangeName: "default", Unit: "per_1m_tokens",
+			CreateCachePerMillionUSD:   &amount,
+			CreateCache1hPerMillionUSD: &amount,
+			RawComponents:              []ChannelPricingRawComponent{raw},
+		}},
+	}
+	evidence := buildOfficialPriceEvidence(record, view, true)
+	defaultWrite, ok := lookupEvidenceForDimension(evidence, DimensionCacheWrite)
+	require.True(t, ok)
+	require.Equal(t, "20", defaultWrite.RawValue)
+	require.Equal(t, "input_token_cache_creation_1h", raw.Type)
+	oneHour, ok := lookupEvidenceForDimension(evidence, DimensionCacheWrite1h)
+	require.True(t, ok)
+	require.Equal(t, "20", oneHour.RawValue)
+	_, fiveMinuteExists := lookupEvidenceForDimension(evidence, DimensionCacheWrite5m)
+	require.False(t, fiveMinuteExists, "a 1h-only quote must never be relabeled as 5m")
+}
+
+// The evidence layer must cover every distinct billable tier field. These raw
+// type names are emitted by the upstream parsers and must not disappear merely
+// because the model also has ordinary input/output prices.
+func TestOfficialEvidenceRawDimensionCoverage(t *testing.T) {
+	cases := []struct {
+		name      string
+		rawType   string
+		rawUnit   string
+		dimension OfficialPriceDimension
+	}{
+		{"vision input", "vision_input_token", "每百万tokens", DimensionImageInput},
+		{"image cache", "image_token_cache", "每百万tokens", DimensionImageCache},
+		{"thinking input", "thinking_input_token", "每百万tokens", DimensionThinkingInput},
+		{"thinking output", "thinking_output_token", "每百万tokens", DimensionThinkingOutput},
+		{"thinking cache read", "thinking_input_token_cache_read", "每百万tokens", DimensionThinkingCacheRead},
+		{"thinking cache write", "thinking_input_token_cache_creation_5m", "每百万tokens", DimensionThinkingCacheWrite},
+		{"thinking vision input", "thinking_vision_input_token", "每百万tokens", DimensionThinkingImageInput},
+		{"multi input output", "multiin_text_output_token", "每百万tokens", DimensionMultiInputOutput},
+		{"thinking multi input output", "thinking_multiin_text_output_token", "每百万tokens", DimensionThinkingMultiOutput},
+		{"per minute", "per_minute", "每分钟", DimensionPerMinute},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			component := ChannelPricingRawComponent{
+				Type: tc.rawType, RawAmount: MoneyFromFloat(1),
+				RawCurrency: "USD", RawUnit: tc.rawUnit,
+				NormalizedCurrency: "USD", NormalizedUSD: MoneyFromFloat(1),
+			}
+			assert.True(t, officialRawComponentMatchesDimension(component, tc.dimension),
+				"raw component %q must map to %s", tc.rawType, tc.dimension)
+		})
+	}
+
+	// Thinking-specific price rows must not be selected as ordinary input/output
+	// or image-input evidence when their normalized amounts happen to be equal.
+	assert.False(t, officialRawComponentMatchesDimension(ChannelPricingRawComponent{Type: "thinking_input_token"}, DimensionInput))
+	assert.False(t, officialRawComponentMatchesDimension(ChannelPricingRawComponent{Type: "thinking_output_token"}, DimensionOutput))
+	assert.False(t, officialRawComponentMatchesDimension(ChannelPricingRawComponent{Type: "thinking_vision_input_token"}, DimensionImageInput))
 }

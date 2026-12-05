@@ -26,6 +26,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/shopspring/decimal"
 )
 
 // OfficialPriceDimension 是官方价必须逐维记录证据的计费维度（方案 §3.3）。
@@ -33,24 +35,33 @@ import (
 type OfficialPriceDimension string
 
 const (
-	DimensionInput         OfficialPriceDimension = "input"
-	DimensionOutput        OfficialPriceDimension = "output"
-	DimensionCacheRead     OfficialPriceDimension = "cache_read"
-	DimensionCacheWrite    OfficialPriceDimension = "cache_write"
-	DimensionCacheWrite5m  OfficialPriceDimension = "cache_write_5m"
-	DimensionCacheWrite1h  OfficialPriceDimension = "cache_write_1h"
-	DimensionCacheWrite12h OfficialPriceDimension = "cache_write_12h"
-	DimensionAudioInput    OfficialPriceDimension = "audio_input"
-	DimensionAudioOutput   OfficialPriceDimension = "audio_output"
-	DimensionImageInput    OfficialPriceDimension = "image_input"
-	DimensionImageOutput   OfficialPriceDimension = "image_output"
-	DimensionPerSecond     OfficialPriceDimension = "per_second"
-	DimensionPerImage      OfficialPriceDimension = "per_image"
-	DimensionPerCall       OfficialPriceDimension = "per_call"
-	DimensionLongContext   OfficialPriceDimension = "long_context"
-	DimensionBatch         OfficialPriceDimension = "batch"
-	DimensionPriority      OfficialPriceDimension = "priority"
-	DimensionUnknown       OfficialPriceDimension = "unknown"
+	DimensionInput               OfficialPriceDimension = "input"
+	DimensionOutput              OfficialPriceDimension = "output"
+	DimensionCacheRead           OfficialPriceDimension = "cache_read"
+	DimensionCacheWrite          OfficialPriceDimension = "cache_write"
+	DimensionCacheWrite5m        OfficialPriceDimension = "cache_write_5m"
+	DimensionCacheWrite1h        OfficialPriceDimension = "cache_write_1h"
+	DimensionCacheWrite12h       OfficialPriceDimension = "cache_write_12h"
+	DimensionAudioInput          OfficialPriceDimension = "audio_input"
+	DimensionAudioOutput         OfficialPriceDimension = "audio_output"
+	DimensionImageInput          OfficialPriceDimension = "image_input"
+	DimensionImageOutput         OfficialPriceDimension = "image_output"
+	DimensionImageCache          OfficialPriceDimension = "image_cache"
+	DimensionThinkingInput       OfficialPriceDimension = "thinking_input"
+	DimensionThinkingOutput      OfficialPriceDimension = "thinking_output"
+	DimensionThinkingCacheRead   OfficialPriceDimension = "thinking_cache_read"
+	DimensionThinkingCacheWrite  OfficialPriceDimension = "thinking_cache_write"
+	DimensionThinkingImageInput  OfficialPriceDimension = "thinking_image_input"
+	DimensionMultiInputOutput    OfficialPriceDimension = "multi_input_output"
+	DimensionThinkingMultiOutput OfficialPriceDimension = "thinking_multi_input_output"
+	DimensionPerSecond           OfficialPriceDimension = "per_second"
+	DimensionPerMinute           OfficialPriceDimension = "per_minute"
+	DimensionPerImage            OfficialPriceDimension = "per_image"
+	DimensionPerCall             OfficialPriceDimension = "per_call"
+	DimensionLongContext         OfficialPriceDimension = "long_context"
+	DimensionBatch               OfficialPriceDimension = "batch"
+	DimensionPriority            OfficialPriceDimension = "priority"
+	DimensionUnknown             OfficialPriceDimension = "unknown"
 )
 
 // OfficialPriceCondition 是一条官方价的完整计费条件（施工单 §10.2）。
@@ -122,6 +133,13 @@ type OfficialPriceEvidence struct {
 // 除原有完整性门禁外，§10 要求身份完整：EvidenceKey、BillingUnit 必须存在
 // 且与证据字段一致，缺身份的历史证据不能冒充可发布价格。
 func (e OfficialPriceEvidence) IsPublishable() bool {
+	now := time.Now().Unix()
+	if e.EffectiveFrom < 0 || e.EffectiveUntil < 0 ||
+		(e.EffectiveFrom > 0 && e.EffectiveUntil > 0 && e.EffectiveFrom >= e.EffectiveUntil) ||
+		(e.EffectiveFrom > 0 && now < e.EffectiveFrom) ||
+		(e.EffectiveUntil > 0 && now >= e.EffectiveUntil) {
+		return false
+	}
 	if !e.Status.CanPublish() ||
 		e.Dimension == DimensionUnknown || e.Dimension == "" ||
 		strings.TrimSpace(e.SourceType) == "" ||
@@ -134,6 +152,14 @@ func (e OfficialPriceEvidence) IsPublishable() bool {
 		strings.TrimSpace(e.RawValue) == "" ||
 		(strings.TrimSpace(e.SourceURL) != "" && strings.TrimSpace(e.SourceDocumentHash) == "") ||
 		(strings.TrimSpace(e.SourceURL) == "" && strings.TrimSpace(e.RawEvidenceRef) == "") {
+		return false
+	}
+	normalizedUSD, err := decimal.NewFromString(strings.TrimSpace(e.NormalizedUSD))
+	if err != nil || !normalizedUSD.IsPositive() {
+		return false
+	}
+	rawValue, err := decimal.NewFromString(strings.TrimSpace(e.RawValue))
+	if err != nil || !rawValue.IsPositive() {
 		return false
 	}
 	// A non-USD raw amount is publishable only when its actual conversion
