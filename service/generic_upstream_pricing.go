@@ -1461,8 +1461,10 @@ func genericPrimaryPriceUSD(view model.ChannelOfficialPricing) (float64, bool) {
 }
 
 type genericPricePoint struct {
-	price   float64
-	version string
+	price       float64
+	hasPrice    bool
+	fingerprint string
+	version     string
 }
 
 func genericChannelPriceSnapshot(channelID int) map[string]genericPricePoint {
@@ -1476,8 +1478,11 @@ func genericChannelPriceSnapshot(channelID int) map[string]genericPricePoint {
 		if common.UnmarshalJsonStr(row.NormalizedPricing, &view) != nil {
 			continue
 		}
-		if price, ok := genericPrimaryPriceUSD(view); ok && price > 0 {
-			out[row.ModelName] = genericPricePoint{price: price, version: row.PricingVersion}
+		price, hasPrice := genericPrimaryPriceUSD(view)
+		out[row.ModelName] = genericPricePoint{
+			price: price, hasPrice: hasPrice,
+			fingerprint: channelOfficialPriceFingerprintFull(view),
+			version: row.PricingVersion,
 		}
 	}
 	return out
@@ -1487,17 +1492,29 @@ func genericPriceChanges(channelID int, before, after map[string]genericPricePoi
 	changes := make([]UpstreamPriceChange, 0)
 	for name, newPoint := range after {
 		oldPoint, ok := before[name]
-		if !ok || oldPoint.price <= 0 || math.Abs(newPoint.price-oldPoint.price) < 1e-12 {
+		if !ok {
 			continue
 		}
-		oldValue, newValue := oldPoint.price, newPoint.price
-		changes = append(changes, UpstreamPriceChange{
+		fingerprintChanged := oldPoint.fingerprint != "" && newPoint.fingerprint != "" &&
+			oldPoint.fingerprint != newPoint.fingerprint
+		primaryChanged := oldPoint.hasPrice != newPoint.hasPrice ||
+			(oldPoint.hasPrice && newPoint.hasPrice && math.Abs(newPoint.price-oldPoint.price) >= 1e-12)
+		if !fingerprintChanged && !primaryChanged {
+			continue
+		}
+		change := UpstreamPriceChange{
 			ProviderID: "newapi-compatible", ModelID: name,
-			Kind: "price_changed", Field: "input_per_million_usd",
-			Old: &oldValue, New: &newValue,
-			OldText: oldPoint.version, NewText: newPoint.version,
+			Kind: "price_changed", Field: "pricing_contract",
+			OldText: stableDigest(oldPoint.fingerprint),
+			NewText: stableDigest(newPoint.fingerprint),
 			PricingVersion: newPoint.version, DetectedAt: now,
-		})
+		}
+		if oldPoint.hasPrice && newPoint.hasPrice && math.Abs(newPoint.price-oldPoint.price) >= 1e-12 {
+			oldValue, newValue := oldPoint.price, newPoint.price
+			change.Field = "primary_price_usd"
+			change.Old, change.New = &oldValue, &newValue
+		}
+		changes = append(changes, change)
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].ModelID < changes[j].ModelID })
 	return changes
