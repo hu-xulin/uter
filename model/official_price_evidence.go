@@ -127,7 +127,12 @@ func (e OfficialPriceEvidence) IsPublishable() bool {
 		strings.TrimSpace(e.NormalizedUSD) == "" ||
 		strings.TrimSpace(e.RawHash) == "" ||
 		strings.TrimSpace(e.EvidenceKey) == "" ||
-		strings.TrimSpace(e.BillingUnit) == "" {
+		strings.TrimSpace(e.BillingUnit) == "" ||
+		strings.TrimSpace(e.RawCurrency) == "" ||
+		strings.TrimSpace(e.RawUnit) == "" ||
+		strings.TrimSpace(e.RawValue) == "" ||
+		(strings.TrimSpace(e.SourceURL) != "" && strings.TrimSpace(e.SourceDocumentHash) == "") ||
+		(strings.TrimSpace(e.SourceURL) == "" && strings.TrimSpace(e.RawEvidenceRef) == "") {
 		return false
 	}
 	return e.EvidenceKey == OfficialEvidenceKeyFromEvidence(e)
