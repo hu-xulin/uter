@@ -246,6 +246,7 @@ func TestMarkPriceUpdateRunFailureTracksStage(t *testing.T) {
 		require.NoError(t, model.DB.Create(channel).Error)
 		run, err := BeginPriceUpdateRun(channel, "task-partial", "interval")
 		require.NoError(t, err)
+		require.NoError(t, GuardActiveRunBeforeAutomaticPublish(channel.Id))
 		require.NoError(t, MarkPriceUpdatePublished(run.RunID))
 		require.NoError(t, MarkPriceUpdateRunFailure(run.RunID, "POST_PUBLISH_VERIFY", errors.New("verification failed")))
 		current, err := model.GetPriceUpdateRun(model.DB, run.RunID)
