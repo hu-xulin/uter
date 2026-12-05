@@ -1397,7 +1397,15 @@ func applyChannelUpstreamModelUpdates(
 	settings := channel.GetOtherSettings()
 	pendingAddModels := normalizeModelNames(settings.UpstreamModelUpdateLastDetectedModels)
 	pendingRemoveModels := normalizeModelNames(settings.UpstreamModelUpdateLastRemovedModels)
-	addModels := intersectModelNames(addModelsInput, pendingAddModels)
+	requestedAddModels := intersectModelNames(addModelsInput, pendingAddModels)
+	// A channel already using isolated pricing must never start selling a newly
+	// discovered model before that exact channel has a billable sale-price row.
+	// Keep blocked names in the pending list so the operator can configure their
+	// prices and retry; legacy GLOBAL pricing channels retain their old flow.
+	addModels := requestedAddModels
+	if model.ChannelScopedPricingRequired(channel.Id, settings.PricingMode) {
+		addModels = subtractModelNames(requestedAddModels, unbillableChannelModels(channel.Id, requestedAddModels))
+	}
 	ignoreModels := intersectModelNames(ignoreModelsInput, pendingAddModels)
 	removeModels := intersectModelNames(removeModelsInput, pendingRemoveModels)
 	removeModels = subtractModelNames(removeModels, addModels)
