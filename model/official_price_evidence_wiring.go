@@ -376,6 +376,7 @@ func buildOfficialPriceEvidence(
 			fxRate, fxSource, fxTimestamp = rawComponent.FXRate, strings.TrimSpace(rawComponent.FXSource), rawComponent.FXTimestamp
 			currencyInferred = rawComponent.CurrencyInferred
 		} else if !record.OfficialReference.IsVendorPage() && !hasRawComponents &&
+			strings.TrimSpace(record.SourceURL) == "" && strings.TrimSpace(record.SourceDocumentHash) == "" &&
 			(strings.TrimSpace(view.NormalizedCurrency) == "" || strings.EqualFold(currency, strings.TrimSpace(view.NormalizedCurrency))) {
 			// 仅无原始组件的历史同币种记录保留兼容。只要来源声称是一手厂商页，
 			// 或本记录已有逐项原始组件，就必须找到同维度组件；不能拿标准化金额
