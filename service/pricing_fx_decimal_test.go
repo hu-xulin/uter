@@ -152,27 +152,3 @@ func TestBailianPricingRejectsUnsupportedSourceCurrency(t *testing.T) {
 	require.Equal(t, "EUR", view.Tiers[0].RawComponents[0].RawCurrency)
 	require.Zero(t, view.Tiers[0].RawComponents[0].NormalizedUSD.Float64())
 }
-
-
-// Unknown currencies are not treated as USD merely because the channel region
-// usually defaults to CNY or USD.
-func TestBailianPricingRejectsUnsupportedSourceCurrency(t *testing.T) {
-	item := BailianModel{
-		Model: "qwen-eur",
-		Provider: "qwen",
-		Prices: []BailianPriceRange{{
-			RangeName: "Default",
-			Prices: []BailianPrice{{
-				Type: "input_token", Price: "10", PriceUnit: "每百万tokens", Currency: "EUR",
-			}},
-		}},
-	}
-	view := bailianOfficialPricing(item, BailianRegionBeijing, 7.2, 1730000000)
-	require.True(t, view.NeedsReview)
-	require.Equal(t, "EUR", view.SourceCurrency)
-	require.Empty(t, view.NormalizedCurrency)
-	require.Len(t, view.Tiers, 1)
-	require.Nil(t, view.Tiers[0].InputPerMillionUSD)
-	require.Equal(t, "EUR", view.Tiers[0].RawComponents[0].RawCurrency)
-	require.Zero(t, view.Tiers[0].RawComponents[0].NormalizedUSD.Float64())
-}
