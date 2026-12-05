@@ -403,6 +403,32 @@ func TestResolveUpstreamEndpoint_ChannelBacked(t *testing.T) {
 }
 
 
+// A saved monitor key slot is not authorization to keep using a key after
+// the channel administrator disables it. The monitor must fail closed instead
+// of probing through a credential that live relay traffic would no longer use.
+func TestChannelEndpointRejectsDisabledMultiKeySlot(t *testing.T) {
+	db := setupSyncTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Channel{}))
+	baseURL := "https://api.example.com/v1"
+	require.NoError(t, db.Create(&model.Channel{
+		Id: 62, Name: "disabled-monitor-key", Type: constant.ChannelTypeOpenAI,
+		Key: "sk-enabled\nsk-disabled", BaseURL: &baseURL, Models: "model-a",
+		ChannelInfo: model.ChannelInfo{
+			IsMultiKey: true, MultiKeySize: 2,
+			MultiKeyStatusList: map[int]int{1: 2},
+		},
+	}).Error)
+
+	endpoint, err := ChannelEndpoint(62, 1)
+	require.ErrorContains(t, err, "key 1 is disabled")
+	assert.Nil(t, endpoint)
+
+	endpoint, err = ChannelEndpoint(62, 0)
+	require.NoError(t, err)
+	require.NotNil(t, endpoint)
+	assert.Equal(t, "sk-enabled", endpoint.APIKey)
+}
+
 // Channel reconciliation must preserve the operator-selected key slot instead
 // of silently moving paid probes to key zero after any channel edit.
 func TestSyncChannelMonitorPreservesSelectedMultiKeySlot(t *testing.T) {
