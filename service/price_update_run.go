@@ -169,10 +169,6 @@ func StartPriceUpdateRun(channel *model.Channel, taskID, triggerReason string) (
 	if err != nil {
 		return nil, err
 	}
-	raw, err := common.Marshal(snapshot)
-	if err != nil {
-		return nil, err
-	}
 	runID, err := newPriceUpdateRunID(channel.Id, snapshot.StartedAt, taskID)
 	if err != nil {
 		return nil, err
