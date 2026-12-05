@@ -1905,7 +1905,7 @@ func TestBailianThinkingCacheTTLDoesNotMaskNormalCacheTTL(t *testing.T) {
 }
 
 
-func bailianEvidenceForDimension(evidence []model.OfficialPriceEvidence, dimension model.OfficialPriceDimension) (model.OfficialPriceEvidence, bool) {
+func bailianEvidenceForDimension(evidence map[string]model.OfficialPriceEvidence, dimension model.OfficialPriceDimension) (model.OfficialPriceEvidence, bool) {
 	for _, item := range evidence {
 		if item.Dimension == dimension {
 			return item, true
