@@ -7043,30 +7043,30 @@
       "expires": "2027-06-30"
     },
     {
-      "fingerprint": "6bdb46747a0a9b7daef69681e56b8b720ef490e2:scripts/git-security/rules.test.mjs:generic-api-key:17",
-      "file": "scripts/git-security/rules.test.mjs",
-      "line": 17,
-      "rule_id": "GITLEAKS:generic-api-key",
-      "reason": "Synthetic high-entropy scanner test fixture in historical commits; no production credential. Current test constructs the value at runtime. Reviewed 2026-12-05.",
-      "reviewer": "git-history-audit-2026-12-05",
-      "expires": "2027-06-30"
-    },
-    {
-      "fingerprint": "6bdb46747a0a9b7daef69681e56b8b720ef490e2:scripts/git-security/rules.test.mjs:generic-api-key:22",
-      "file": "scripts/git-security/rules.test.mjs",
-      "line": 22,
-      "rule_id": "GITLEAKS:generic-api-key",
-      "reason": "Synthetic high-entropy scanner test fixture in historical commits; no production credential. Current test constructs the value at runtime. Reviewed 2026-12-05.",
-      "reviewer": "git-history-audit-2026-12-05",
-      "expires": "2027-06-30"
-    },
-    {
       "fingerprint": "22951331c017cad726bb5a34",
       "file": "service/bailian_catalog.go",
       "line": 110,
       "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
       "reason": "Reviewed false positive: the flagged source line trims whitespace from an existing caller-supplied credential; no credential literal is present. Keep the high-entropy rule enabled for literal assignments.",
       "reviewer": "git-compliance-audit-2026-12-05",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "7e9d542bbf39c5e39bb09572",
+      "file": "scripts/git-security/rules.test.mjs",
+      "line": 17,
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "reason": "Synthetic high-entropy scanner test fixture in historical commits; no production credential. Current test constructs the value at runtime. Reviewed 2026-12-05.",
+      "reviewer": "git-history-audit-2026-12-05",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "250f6dc95e5058d993e74cfc",
+      "file": "scripts/git-security/rules.test.mjs",
+      "line": 22,
+      "rule_id": "UTER-HIGH-ENTROPY-ASSIGNMENT",
+      "reason": "Synthetic high-entropy scanner test fixture in historical commits; no production credential. Current test constructs the value at runtime. Reviewed 2026-12-05.",
+      "reviewer": "git-history-audit-2026-12-05",
       "expires": "2027-06-30"
     }
   ]
