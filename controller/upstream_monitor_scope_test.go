@@ -90,7 +90,6 @@ func TestNormalizeUpstreamMonitorRequestTrimsBeforeScopeCheck(t *testing.T) {
 	assert.True(t, strings.TrimSpace(req.Models[0]) == "sold-a")
 }
 
-
 // Explicit false keeps a fixed selection even when it currently contains all
 // models; later channel additions must not silently expand that selection.
 func TestNormalizeUpstreamMonitorRequestPreservesExplicitFollowFalse(t *testing.T) {

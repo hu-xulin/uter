@@ -16,33 +16,33 @@ type UpstreamMonitorTask struct {
 	Id   int    `json:"id" gorm:"primaryKey"`
 	Name string `json:"name" gorm:"type:varchar(128);not null"`
 	// ChannelId references a channel managed in channel management. When set,
-	// the probe resolves base_url/key/models from the live channel; BaseURL and
-	// APIKeyEncrypted are kept as a snapshot fallback for deleted channels.
-	// ChannelId == 0 marks a legacy task with its own embedded credentials.
-	ChannelId           int    `json:"channel_id" gorm:"column:channel_id;not null;default:0;index"`
-	ChannelName         string `json:"channel_name" gorm:"column:channel_name;type:varchar(128);not null;default:''"`
-	ChannelGroup        string `json:"channel_group" gorm:"column:channel_group;type:varchar(64);not null;default:''"`
-	ChannelKeyIndex     int    `json:"channel_key_index" gorm:"column:channel_key_index;not null;default:0"`
-	BaseURL             string `json:"base_url" gorm:"type:varchar(512);not null"`
-	APIKeyEncrypted     string `json:"-" gorm:"column:api_key_encrypted;type:text;not null"`
-	APIKeyFingerprint   string `json:"api_key_fingerprint" gorm:"type:varchar(32)"`
-	Model               string `json:"model" gorm:"type:varchar(256);not null"`
-	Models              string `json:"models" gorm:"type:text"`
+	// the probe resolves base_url/key/models from the live channel; a missing
+	// channel or revoked key stops the probe and never revives this encrypted
+	// snapshot. ChannelId == 0 marks a legacy task with its own credentials.
+	ChannelId              int    `json:"channel_id" gorm:"column:channel_id;not null;default:0;index"`
+	ChannelName            string `json:"channel_name" gorm:"column:channel_name;type:varchar(128);not null;default:''"`
+	ChannelGroup           string `json:"channel_group" gorm:"column:channel_group;type:varchar(64);not null;default:''"`
+	ChannelKeyIndex        int    `json:"channel_key_index" gorm:"column:channel_key_index;not null;default:0"`
+	BaseURL                string `json:"base_url" gorm:"type:varchar(512);not null"`
+	APIKeyEncrypted        string `json:"-" gorm:"column:api_key_encrypted;type:text;not null"`
+	APIKeyFingerprint      string `json:"api_key_fingerprint" gorm:"type:varchar(32)"`
+	Model                  string `json:"model" gorm:"type:varchar(256);not null"`
+	Models                 string `json:"models" gorm:"type:text"`
 	// FollowChannelModels means the configured model set tracks every current
 	// selling model. When false, SyncChannelMonitor only prunes models removed
 	// from the channel and never auto-adds newly discovered models.
 	FollowChannelModels    bool   `json:"follow_channel_models" gorm:"not null;default:false"`
 	FollowChannelModelsSet bool   `json:"-" gorm:"not null;default:false"`
-	Protocol            string `json:"protocol" gorm:"type:varchar(32);not null"`
-	CheckIntervalMinute int    `json:"check_interval_minute" gorm:"not null;default:43200"`
-	ProbeDepth          string `json:"probe_depth" gorm:"type:varchar(32);not null;default:standard"`
-	Enabled             bool   `json:"enabled" gorm:"not null"`
-	Status              string `json:"status" gorm:"type:varchar(32);not null;default:unknown"`
-	LastScore           int    `json:"last_score" gorm:"not null;default:0"`
-	LastVerdict         string `json:"last_verdict" gorm:"type:varchar(32);not null;default:unknown"`
-	LastRunAt           int64  `json:"last_run_at" gorm:"bigint;not null;default:0"`
-	CreatedAt           int64  `json:"created_at" gorm:"bigint;not null;index"`
-	UpdatedAt           int64  `json:"updated_at" gorm:"bigint;not null;index"`
+	Protocol               string `json:"protocol" gorm:"type:varchar(32);not null"`
+	CheckIntervalMinute    int    `json:"check_interval_minute" gorm:"not null;default:43200"`
+	ProbeDepth             string `json:"probe_depth" gorm:"type:varchar(32);not null;default:standard"`
+	Enabled                bool   `json:"enabled" gorm:"not null"`
+	Status                 string `json:"status" gorm:"type:varchar(32);not null;default:unknown"`
+	LastScore              int    `json:"last_score" gorm:"not null;default:0"`
+	LastVerdict            string `json:"last_verdict" gorm:"type:varchar(32);not null;default:unknown"`
+	LastRunAt              int64  `json:"last_run_at" gorm:"bigint;not null;default:0"`
+	CreatedAt              int64  `json:"created_at" gorm:"bigint;not null;index"`
+	UpdatedAt              int64  `json:"updated_at" gorm:"bigint;not null;index"`
 
 	// Paid-probe cost authorization. All budgets are remaining ceilings for the
 	// run; zero means "not configured". Historical tasks keep zero and therefore
