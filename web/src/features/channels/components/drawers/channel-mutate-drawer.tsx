@@ -2170,7 +2170,6 @@ export function ChannelMutateDrawer({
     form,
     handleRevealProviderCredential,
     channelId,
-    queryClient,
     t,
   ])
 
@@ -3462,6 +3461,7 @@ export function ChannelMutateDrawer({
       provisionCreatedChannel,
       handleSuccess,
       effectiveChannelId,
+      channelId,
       pricingReadinessQuery.data,
       pricingRows,
       credentialSlots,
@@ -7175,7 +7175,7 @@ export function ChannelMutateDrawer({
     <div className='space-y-4'>
       {pricingFetchBase}
       {uterApiPreview}
-      {isEditing && effectiveChannelId != null ? (
+      {isEditing && effectiveChannelId != null && (
         <FetchedPricePreview
           channelId={effectiveChannelId}
           modelMapping={formValues.model_mapping || ''}
@@ -7183,7 +7183,8 @@ export function ChannelMutateDrawer({
           fetchState='idle'
           onRetryFetch={retryPriceFetch()}
         />
-      ) : requiresDraftForPricing ? (
+      )}
+      {!isEditing && requiresDraftForPricing && (
         <section className='space-y-2' aria-live='polite'>
           <div>
             <Label>{t('Fetched prices')}</Label>
@@ -7195,7 +7196,7 @@ export function ChannelMutateDrawer({
           </div>
           {createPricePreviewBody}
         </section>
-      ) : null}
+      )}
     </div>
   )
 
