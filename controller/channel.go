@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"runtime"
 	"slices"
@@ -1388,9 +1389,10 @@ func DeleteChannelBatch(c *gin.Context) {
 
 type PatchChannel struct {
 	model.Channel
-	Mode         string  `json:"mode"`
-	MultiKeyMode *string `json:"multi_key_mode"`
-	KeyMode      *string `json:"key_mode"` // 多key模式下密钥覆盖或者追加
+	Mode                 string  `json:"mode"`
+	MultiKeyMode         *string `json:"multi_key_mode"`
+	KeyMode              *string `json:"key_mode"` // 多key模式下密钥覆盖或者追加
+	UpstreamBillingGroup *string `json:"upstream_billing_group"`
 }
 
 type ChannelStatusRequest struct {
@@ -1400,6 +1402,68 @@ type ChannelStatusRequest struct {
 type ChannelStatusBatchRequest struct {
 	Ids    []int `json:"ids"`
 	Status int   `json:"status"`
+}
+
+func pricingModelNameSet(models []string) map[string]struct{} {
+	set := make(map[string]struct{})
+	for _, name := range normalizeModelNames(models) {
+		set[name] = struct{}{}
+	}
+	return set
+}
+
+// channelEditPricingIdentityChanged reports whether a saved edit really changed
+// the names a request can bill against. The final form resends models and
+// model_mapping on every save, so field presence alone must not suspend a
+// channel; only the persisted values are authoritative for the pricing gate.
+func channelEditPricingIdentityChanged(requestData map[string]any, saved, origin *model.Channel) bool {
+	if saved == nil || origin == nil {
+		return false
+	}
+	if _, provided := requestData["models"]; provided &&
+		!maps.Equal(pricingModelNameSet(saved.GetModels()), pricingModelNameSet(origin.GetModels())) {
+		return true
+	}
+	if _, provided := requestData["model_mapping"]; provided &&
+		!maps.Equal(normalizeChannelModelMapping(saved), normalizeChannelModelMapping(origin)) {
+		return true
+	}
+	return false
+}
+
+// publishedChannelEditPricingBlockers reuses the draft publish gate for edits
+// that change the served models of a channel-scoped channel. Managed upstreams
+// are excluded by the caller because their own re-verification derives prices
+// from the authoritative catalogue after the edit.
+func publishedChannelEditPricingBlockers(channelID int, models []string, settings dto.ChannelOtherSettings) []string {
+	if settings.Draft || !model.ChannelScopedPricingRequired(channelID, settings.PricingMode) {
+		return nil
+	}
+	rows, err := model.ListChannelModelPricing(channelID)
+	if err != nil {
+		return []string{"PRICE_CHECK_UNAVAILABLE"}
+	}
+	return draftPublishBlockers(rows, models)
+}
+
+// parkChannelForPricingEdit makes a failed edit fail closed: the new model
+// list is kept for audit but the channel and its abilities are disabled until
+// an operator supplies a billable channel-scoped price.
+func parkChannelForPricingEdit(channelID int, settings dto.ChannelOtherSettings) {
+	settings.PricingMode = dto.ChannelPricingModeScopedPending
+	raw, err := common.Marshal(settings)
+	if err == nil {
+		if updateErr := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
+			Updates(map[string]any{"status": 0, "settings": string(raw)}).Error; updateErr != nil {
+			common.SysError(common.LogText("park channel after failed pricing edit failed: channel_id=%d, error=%v", channelID, updateErr))
+		}
+	} else {
+		common.SysError(common.LogText("encode parked pricing settings failed: channel_id=%d, error=%v", channelID, err))
+	}
+	if err := model.UpdateAbilityStatus(channelID, false); err != nil {
+		common.SysError(common.LogText("disable abilities after failed pricing edit failed: channel_id=%d, error=%v", channelID, err))
+	}
+	model.InitChannelCache()
 }
 
 func UpdateChannel(c *gin.Context) {
@@ -1453,6 +1517,22 @@ func UpdateChannel(c *gin.Context) {
 	keptType := channel.Type
 	if keptType == 0 {
 		keptType = originChannel.Type
+	}
+	// Uter.api stores the procurement group outside the channel row. Accepting
+	// it on the channel PUT makes "edit group + edit model/key" one submission
+	// and lets the pricing re-verification use the final group instead of
+	// racing a later option write.
+	upstreamBillingGroupProvided := channel.UpstreamBillingGroup != nil
+	requestedUpstreamBillingGroup := ""
+	if upstreamBillingGroupProvided {
+		requestedUpstreamBillingGroup = strings.TrimSpace(*channel.UpstreamBillingGroup)
+	}
+	currentUpstreamBillingGroup := strings.TrimSpace(service.GetGenericUpstreamBillingGroup(channel.Id))
+	upstreamBillingGroupChanged := upstreamBillingGroupProvided &&
+		requestedUpstreamBillingGroup != currentUpstreamBillingGroup
+	effectiveUterAPIGroup := currentUpstreamBillingGroup
+	if upstreamBillingGroupProvided {
+		effectiveUterAPIGroup = requestedUpstreamBillingGroup
 	}
 	if keptType == constant.ChannelTypeTaskPlugin {
 		checked := channel.Channel
@@ -1654,7 +1734,7 @@ func UpdateChannel(c *gin.Context) {
 	var uterAPIEditRestoreStatus int
 	if keptType == constant.ChannelTypeUterAPI && channel.Id > 0 &&
 		!originChannel.GetOtherSettings().Draft &&
-		uterAPIPricingInputsChanged(&channel, originChannel, requestData) {
+		(upstreamBillingGroupChanged || uterAPIPricingInputsChanged(&channel, originChannel, requestData)) {
 		uterAPIEditPending = true
 		uterAPIEditRestoreStatus = originChannel.Status
 		settings := originChannel.GetOtherSettings()
@@ -1668,6 +1748,7 @@ func UpdateChannel(c *gin.Context) {
 	// produced its price rows. Changing either invalidates the snapshot: park
 	// the channel disabled and PENDING until the edit sync re-verifies it.
 	var bailianEditPending bool
+	var pricingVerificationPending bool
 	if keptType == constant.ChannelTypeAli && channel.Id > 0 && service.IsBailianBaseURL(channel.GetBaseURL()) &&
 		bailianPricingInputsChanged(&channel.Channel, originChannel, requestData) {
 		bailianEditPending = true
@@ -1714,17 +1795,57 @@ func UpdateChannel(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	// Persist the group option before any re-verification starts. A failed
+	// write must not leave a channel enabled with prices derived from another
+	// group, so the pending state written above remains authoritative.
+	if upstreamBillingGroupProvided && keptType == constant.ChannelTypeUterAPI {
+		if groupErr := service.SetGenericUpstreamBillingGroup(channel.Id, requestedUpstreamBillingGroup); groupErr != nil {
+			common.ApiError(c, groupErr)
+			return
+		}
+	}
+	// The editor resends models and model_mapping even when neither value
+	// changed. Read back the persisted row so the gate compares identities,
+	// not the presence of a submitted field.
+	savedChannel, savedErr := model.GetChannelById(channel.Id, true)
+	if savedErr != nil {
+		common.ApiError(c, savedErr)
+		return
+	}
+	pricingIdentityChanged := channelEditPricingIdentityChanged(requestData, savedChannel, originChannel)
 	model.InitChannelCache()
+	if !originChannel.GetOtherSettings().Draft && !uterAPIEditPending && !bailianEditPending &&
+		keptType != constant.ChannelTypeUterRoute &&
+		pricingIdentityChanged {
+		if blockers := publishedChannelEditPricingBlockers(channel.Id, channel.GetModels(), channel.GetOtherSettings()); len(blockers) > 0 {
+			parkChannelForPricingEdit(channel.Id, channel.GetOtherSettings())
+			common.ApiErrorStatus(
+				c,
+				http.StatusOK,
+				common.NewMessage(
+					"Set a billable sale price for {{models}} before saving",
+					map[string]any{"models": strings.Join(blockers, "; ")},
+				),
+				gin.H{
+					"code": "CHANNEL_EDIT_PRICING_NOT_BILLABLE",
+					"data": gin.H{"models": blockers},
+				},
+			)
+			return
+		}
+	}
 	if uterRouteEditImpactValue == uterRouteEditIdentityChanged {
 		if guardErr := applyUterRouteEditPriceGuard(channel.Id, uterRouteIdentityChangeReason); guardErr != nil {
 			common.SysError(common.LogText(
 				"Uter Route upstream identity guard failed: channel_id=%d, error=%v", channel.Id, guardErr))
 		}
+		pricingVerificationPending = true
 		goControllerTask(func() {
 			syncUterRoutePricingAfterEdit(c.Request.Context(), channel.Id,
 				uterRouteEditRestoreStatus, uterRouteIdentityChangeReason)
 		})
 	} else if uterRouteEditImpactValue == uterRouteEditCredentialOnly {
+		pricingVerificationPending = true
 		goControllerTask(func() {
 			syncUterRoutePricingAfterEdit(c.Request.Context(), channel.Id,
 				0, uterRouteCredentialReviewReason)
@@ -1740,8 +1861,10 @@ func UpdateChannel(c *gin.Context) {
 		if err := model.UpdateAbilityStatus(channel.Id, false); err != nil {
 			common.SysError(common.LogText("disable Uter.api abilities for price re-verification failed: channel_id=%d, error=%v", channel.Id, err))
 		}
+		pricingVerificationPending = true
 		goControllerTask(func() {
-			syncUterAPIPricingAfterEdit(c.Request.Context(), channel.Id, uterAPIEditRestoreStatus)
+			syncUterAPIPricingAfterEdit(c.Request.Context(), channel.Id,
+				uterAPIEditRestoreStatus, effectiveUterAPIGroup)
 		})
 	}
 	if bailianEditPending {
@@ -1755,6 +1878,7 @@ func UpdateChannel(c *gin.Context) {
 			common.SysError(common.LogText("disable Bailian abilities for re-verification failed: channel_id=%d, error=%v", channel.Id, err))
 		}
 		invalidateBailianVerification(channel.Id, "key or workspace changed")
+		pricingVerificationPending = true
 		goControllerTask(func() {
 			syncBailianAfterCreate(channel.Id)
 		})
@@ -1769,6 +1893,7 @@ func UpdateChannel(c *gin.Context) {
 	// the workspace model list. Re-price the saved model list without changing
 	// it, so plugin extensions get official/channel prices immediately.
 	if keptType == constant.ChannelTypeAli && channel.Id > 0 {
+		pricingVerificationPending = true
 		goControllerTask(func() {
 			syncBailianPricingAfterUpdate(channel.Id)
 		})
@@ -1786,6 +1911,24 @@ func UpdateChannel(c *gin.Context) {
 			common.SysError(common.LogText("Uter Route alias pricing after edit unresolved: channel_id=%d, aliases=%s", channel.Id, strings.Join(unresolved, ",")))
 		} else if created > 0 {
 			model.InitChannelCache()
+		}
+		if !originChannel.GetOtherSettings().Draft && pricingIdentityChanged {
+			if blockers := publishedChannelEditPricingBlockers(channel.Id, channel.GetModels(), channel.GetOtherSettings()); len(blockers) > 0 {
+				parkChannelForPricingEdit(channel.Id, channel.GetOtherSettings())
+				common.ApiErrorStatus(
+					c,
+					http.StatusOK,
+					common.NewMessage(
+						"Set a billable sale price for {{models}} before saving",
+						map[string]any{"models": strings.Join(blockers, "; ")},
+					),
+					gin.H{
+						"code": "CHANNEL_EDIT_PRICING_NOT_BILLABLE",
+						"data": gin.H{"models": blockers},
+					},
+				)
+				return
+			}
 		}
 	}
 	// 记录变更的字段名（语言无关的字段标识），密钥仅记录"已更换"绝不记录内容。
@@ -1816,11 +1959,16 @@ func UpdateChannel(c *gin.Context) {
 	recordManageAudit(c, "channel.update", updateAudit)
 	channel.Key = ""
 	clearChannelInfo(&channel.Channel)
-	c.JSON(http.StatusOK, gin.H{
+	response := gin.H{
 		"success": true,
 		"message": "",
 		"data":    channel,
-	})
+	}
+	if pricingVerificationPending {
+		response["pricing_verification_pending"] = true
+		response["pricing_verification_status"] = dto.ChannelVerificationPending
+	}
+	c.JSON(http.StatusOK, response)
 	return
 }
 

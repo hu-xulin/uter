@@ -637,7 +637,7 @@ func channelKeyCredentialChanged(next, previous string) bool {
 // is disabled before this runs, and is restored only when every served model
 // still has a configured channel-scoped price. No refresh re-derives a sale
 // price from the upstream document, so operator-edited prices are preserved.
-func syncUterAPIPricingAfterEdit(parent context.Context, channelID, restoreStatus int) {
+func syncUterAPIPricingAfterEdit(parent context.Context, channelID, restoreStatus int, group string) {
 	_ = parent // request contexts are cancelled when the handler returns
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -646,7 +646,13 @@ func syncUterAPIPricingAfterEdit(parent context.Context, channelID, restoreStatu
 	if err != nil || channel == nil {
 		return
 	}
-	group := strings.TrimSpace(service.GetGenericUpstreamBillingGroup(channelID))
+	// The caller passes the group committed with this edit. Reading the shared
+	// option here would make a concurrent group change silently swap the
+	// authorization scope after the channel row was already saved.
+	group = strings.TrimSpace(group)
+	if group == "" {
+		group = strings.TrimSpace(service.GetGenericUpstreamBillingGroup(channelID))
+	}
 	if group == "" {
 		common.SysError(common.LogText("Uter.api edit re-verification aborted: channel_id=%d, no recorded billing group", channelID))
 		return

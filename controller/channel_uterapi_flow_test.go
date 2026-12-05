@@ -20,6 +20,7 @@ For commercial licensing, please contact support@uter.ai
 package controller
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"testing"
@@ -363,4 +364,169 @@ func TestUterAPIEditRepricingKeepsAutoPriceAndRestoresEnabled(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, row.InternalPricing, "编辑重定价不应清除可计费售价")
 	assert.Equal(t, model.ChannelPricingOwnerAuto, row.PricingOwner)
+}
+
+// A group change is a pricing identity change even when the channel row itself
+// is untouched. The new group must be committed before re-verification starts;
+// keeping the old claude-key while moving to Codex Pro must therefore fail
+// closed instead of silently reusing the old group's prices. "Nonexistent" is
+// deliberately absent from the catalog: under the old group it would pass.
+func TestUpdateChannelUterAPIGroupChangeRepricesWithNewGroup(t *testing.T) {
+	setupUterAPIRecipeDB(t)
+	newUterAPISlotServer(t)
+
+	created := runUterAPICreate(t, `{"slots":[{"name":"group-change","group":"Claude-max","keys":["claude-key"]}],"group":"default","models":"claude-a"}`)
+	require.Contains(t, created.Body.String(), `"created":1`)
+
+	all, err := model.GetAllChannels(0, 100, true, true)
+	require.NoError(t, err)
+	var ch *model.Channel
+	for _, candidate := range all {
+		if candidate.Name == "group-change" {
+			ch = candidate
+			break
+		}
+	}
+	require.NotNil(t, ch)
+	assert.Equal(t, "Claude-max", service.GetGenericUpstreamBillingGroup(ch.Id))
+
+	base := ""
+	if ch.BaseURL != nil {
+		base = *ch.BaseURL
+	}
+	recorder := putUpdateChannel(t, 1, common.RoleRootUser, `{"id":`+strconv.Itoa(ch.Id)+
+		`,"name":"group-change","type":64,"base_url":"`+base+
+		`","models":"claude-a","group":"default","upstream_billing_group":"Nonexistent"}`)
+	var response struct {
+		Success                    bool `json:"success"`
+		PricingVerificationPending bool `json:"pricing_verification_pending"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	assert.True(t, response.Success, recorder.Body.String())
+	assert.True(t, response.PricingVerificationPending,
+		"group-only edit must report that price verification is pending")
+
+	waitForControllerBackgroundTasks(t)
+	assert.Equal(t, "Nonexistent", service.GetGenericUpstreamBillingGroup(ch.Id),
+		"the new group must be committed before re-verification reads it")
+
+	after, err := model.GetChannelById(ch.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, 0, after.Status,
+		"old key is not authorized for the new group; channel must stay disabled")
+	assert.Equal(t, dto.ChannelPricingModeScopedPending, after.GetOtherSettings().PricingMode)
+}
+
+// Editing a channel-scoped channel to serve an unpriced model must fail the
+// same billable-price gate used by draft publishing, and must park the channel
+// instead of returning success with a model the relay cannot bill.
+func TestUpdateChannelModelAdditionRequiresBillablePrice(t *testing.T) {
+	setupUterAPIRecipeDB(t)
+	baseURL := "https://api.example.com/v1"
+	channel := &model.Channel{
+		Name:    "scoped edit",
+		Type:    constant.ChannelTypeOpenAI,
+		BaseURL: &baseURL,
+		Key:     "api-key",
+		Models:  "priced",
+		Group:   "default",
+		Status:  common.ChannelStatusEnabled,
+	}
+	settings := dto.ChannelOtherSettings{PricingMode: dto.ChannelPricingModeScopedActive}
+	channel.SetOtherSettings(settings)
+	require.NoError(t, model.DB.Create(channel).Error)
+
+	row := billableDraftPricingRow(t, "priced")
+	row.ChannelId = channel.Id
+	require.NoError(t, model.DB.Create(&row).Error)
+
+	body, err := json.Marshal(map[string]any{
+		"id":       channel.Id,
+		"name":     "scoped edit",
+		"type":     constant.ChannelTypeOpenAI,
+		"base_url": baseURL,
+		"key":      "api-key",
+		"models":   "priced,unpriced",
+		"group":    "default",
+		"settings": `{"pricing_mode":"CHANNEL_SCOPED_ACTIVE"}`,
+	})
+	require.NoError(t, err)
+
+	recorder := putUpdateChannel(t, 1, common.RoleRootUser, string(body))
+	var response struct {
+		Success bool   `json:"success"`
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	assert.False(t, response.Success, recorder.Body.String())
+	assert.Equal(t, "CHANNEL_EDIT_PRICING_NOT_BILLABLE", response.Code)
+	assert.Contains(t, response.Message, "unpriced")
+
+	after, err := model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, 0, after.Status, "a failed pricing edit must fail closed")
+	assert.Equal(t, dto.ChannelPricingModeScopedPending, after.GetOtherSettings().PricingMode)
+}
+
+// The final editor form resends models and model_mapping on every save. The
+// pricing gate must compare persisted identities, not field presence, and must
+// treat model order and duplicate whitespace as the same billable name set.
+func TestChannelEditPricingIdentityChangedComparesPersistedValues(t *testing.T) {
+	mapping := func(value string) *string { return &value }
+	tests := []struct {
+		name          string
+		request       map[string]any
+		savedModels   string
+		originModels  string
+		savedMapping  *string
+		originMapping *string
+		want          bool
+	}{
+		{
+			name:         "modelsresentunchanged",
+			request:      map[string]any{"models": "model-a,model-b"},
+			savedModels:  "model-a,model-b",
+			originModels: " model-a , model-b ",
+		},
+		{
+			name:         "modelsreorderedwithoutidentitychange",
+			request:      map[string]any{"models": "model-b,model-a"},
+			savedModels:  "model-b,model-a",
+			originModels: "model-a,model-b",
+		},
+		{
+			name:         "modeladded",
+			request:      map[string]any{"models": "model-a,model-b"},
+			savedModels:  "model-a,model-b",
+			originModels: "model-a",
+			want:         true,
+		},
+		{
+			name:          "mappingresentunchanged",
+			request:       map[string]any{"model_mapping": `{"alias":"upstream"}`},
+			savedMapping:  mapping(`{"alias":"upstream"}`),
+			originMapping: mapping(`{"alias":"upstream"}`),
+		},
+		{
+			name:          "mappingchanged",
+			request:       map[string]any{"model_mapping": `{"alias":"upstream-v2"}`},
+			savedMapping:  mapping(`{"alias":"upstream-v2"}`),
+			originMapping: mapping(`{"alias":"upstream"}`),
+			want:          true,
+		},
+		{
+			name:         "operationalfieldsonly",
+			request:      map[string]any{"priority": 5},
+			savedModels:  "model-b",
+			originModels: "model-a",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			saved := &model.Channel{Models: test.savedModels, ModelMapping: test.savedMapping}
+			origin := &model.Channel{Models: test.originModels, ModelMapping: test.originMapping}
+			assert.Equal(t, test.want, channelEditPricingIdentityChanged(test.request, saved, origin))
+		})
+	}
 }

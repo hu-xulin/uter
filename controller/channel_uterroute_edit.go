@@ -25,6 +25,7 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/service"
 )
 
@@ -35,6 +36,27 @@ const (
 	uterRouteIdentityChangeReason   = "UPTER_ROUTE_UPSTREAM_IDENTITY_CHANGED"
 	uterRouteCredentialReviewReason = "UPTER_ROUTE_CREDENTIAL_REAUTHORIZED"
 )
+
+// setUterRouteEditPricingMode keeps the edit verification state observable on
+// the channel row. Without this, an async failure only marked price rows and
+// left the channel ACTIVE while disabled, so a waiting editor could not tell
+// failure from a successful save.
+func setUterRouteEditPricingMode(channelID int, mode string) {
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		return
+	}
+	settings := channel.GetOtherSettings()
+	settings.PricingMode = mode
+	raw, err := common.Marshal(settings)
+	if err != nil {
+		return
+	}
+	if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
+		Update("settings", string(raw)).Error; err != nil {
+		common.SysError(common.LogText("Uter Route edit pricing mode persist failed: channel_id=%d, error=%v", channelID, err))
+	}
+}
 
 type uterRouteEditImpact int
 
@@ -108,6 +130,7 @@ func syncUterRoutePricingAfterEdit(parent context.Context, channelID, restoreSta
 
 	fail := func(format string, args ...any) {
 		common.SysError(common.LogText(format, args...))
+		setUterRouteEditPricingMode(channelID, dto.ChannelPricingModeScopedPending)
 		models := []string{}
 		if channel, err := model.GetChannelById(channelID, true); err == nil && channel != nil {
 			models = channel.GetModels()
@@ -163,6 +186,7 @@ func syncUterRoutePricingAfterEdit(parent context.Context, channelID, restoreSta
 		fail("Uter Route edit review clearance failed: channel_id=%d, error=%v", channelID, err)
 		return
 	}
+	setUterRouteEditPricingMode(channelID, dto.ChannelPricingModeScopedActive)
 	if restoreStatus > 0 {
 		if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
 			Update("status", restoreStatus).Error; err != nil {
