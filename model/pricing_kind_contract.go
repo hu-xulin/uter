@@ -265,20 +265,11 @@ func GuardPriceWriteBySource(field, source, owner string) error {
 	)
 }
 
-// alibabaOwnedBailianProviders 是阿里自有模型家族的目录级真源（方案 §5.3）。
-// 百炼帮助中心对第三方模型发布的是百炼渠道报价，不能因为页面来自阿里云就
-// 晋升为第三方模型的官方价。
-var alibabaOwnedBailianProviders = map[string]bool{
-	"qwen":              true,
-	"qwen-domain-model": true,
-	"wan":               true,
-	"happyhorse":        true,
-	"happyoyster":       true,
-}
-
 // IsAlibabaOwnedBailianModel 判定一个百炼模型是否属于阿里自有家族。
-// Provider 存在时以目录 Provider 为准；仅历史快照缺少 Provider 时才用模型名
-// 前缀兜底。未知来源一律返回 false，避免第三方模型自动晋升官方价。
+// 只有上游模型目录明确给出的 Provider 才能建立供应商身份；Provider 缺失或未知时
+// 一律返回 false。模型名称是可配置别名，不是供应商身份凭证，不能用 qwen/wan 等
+// 名称前缀推断所有权，否则第三方别名可被伪装成阿里官方模型（fail-closed）。
+//
 // IsBailianHelpCenterOfficialSource 判定官方价证据是否来自百炼帮助中心页面。
 // 该页面对阿里自有模型是厂商官方价，对第三方模型只是渠道报价（方案 §5.3）。
 func IsBailianHelpCenterOfficialSource(source string) bool {
@@ -288,23 +279,12 @@ func IsBailianHelpCenterOfficialSource(source string) bool {
 		strings.Contains(lower, "alibabacloud.com/help")
 }
 
-func IsAlibabaOwnedBailianModel(modelName, provider string) bool {
+func IsAlibabaOwnedBailianModel(_ string, provider string) bool {
 	owner := strings.ToLower(strings.TrimSpace(provider))
-	if owner != "" {
-		if owner == "aliyun-bailian" {
-			return false
-		}
-		return alibabaOwnedBailianProviders[owner]
+	if owner == "" || owner == "aliyun-bailian" {
+		return false
 	}
-	lower := strings.ToLower(strings.TrimSpace(modelName))
-	for _, prefix := range []string{
-		"qwen", "qwq", "qvq", "wan", "wanx", "tongyi", "happyhorse", "happyoyster",
-	} {
-		if strings.HasPrefix(lower, prefix) {
-			return true
-		}
-	}
-	return false
+	return alibabaOwnedBailianProviders[owner]
 }
 
 // ErrOfficialFieldIdentity 表示一次官方字段写入携带了无法归类的价格身份。
@@ -323,7 +303,7 @@ var ErrOfficialFieldIdentity = errors.New("official field write carries an uncla
 //   - 官方标价（OFFICIAL_PRICE）：允许；
 //   - 上游报价（UPSTREAM_QUOTE，含 OFFICIAL_RATIO / RATIO_ONLY /
 //     BILLING_EXPRESSION / CHANNEL_QUOTE）：允许写入参考价视图。Uter Route 等
-//     自营上游的目录价本身即上游报价，它是销售价规则 basis=channel 的合法基准，
+     自营上游的目录价本身即上游报价，它是销售价规则 basis=channel 的合法基准，
 //     也是历史存储契约；这类价格不会被标成官方 VERIFIED（证据层已按
 //     OfficialEligible 判 UNVERIFIED），因此不构成晋升。
 //
