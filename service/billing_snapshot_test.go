@@ -416,7 +416,7 @@ func TestBillingFinancialsBookCostByDimension(t *testing.T) {
 	}
 	usage := `{"prompt_tokens":1000000,"completion_tokens":500000,` +
 		`"cache_read_tokens":100000,"cache_creation_tokens":50000,` +
-		`"audio_input_tokens":10000,"audio_output_tokens":5000}`
+		`"audio_input_tokens":10000,"audio_output_tokens":5000,"usage_semantic":"openai"}`
 
 	recordRequestFinancials(snapshot, usage, 1_000_000, 0)
 
@@ -428,9 +428,9 @@ func TestBillingFinancialsBookCostByDimension(t *testing.T) {
 		byDimension[row.Dimension] = row
 	}
 	// prompt(1M) 扣掉 cache 读写后按纯 input 计价。
-	assert.InDelta(t, 850_000, byDimension["input"].Quantity, 1e-6)
-	assert.InDelta(t, 0.85, byDimension["input"].AmountUSD.Float64(), 1e-9)
-	assert.InDelta(t, 1.0, byDimension["output"].AmountUSD.Float64(), 1e-9)
+	assert.InDelta(t, 840_000, byDimension["input"].Quantity, 1e-6)
+	assert.InDelta(t, 0.84, byDimension["input"].AmountUSD.Float64(), 1e-9)
+	assert.InDelta(t, 0.99, byDimension["output"].AmountUSD.Float64(), 1e-9)
 	assert.InDelta(t, 0.01, byDimension["cache_read"].AmountUSD.Float64(), 1e-9)
 	assert.InDelta(t, 0.0625, byDimension["cache_write"].AmountUSD.Float64(), 1e-9)
 	assert.InDelta(t, 0.03, byDimension["audio_input"].AmountUSD.Float64(), 1e-9)
@@ -442,11 +442,11 @@ func TestBillingFinancialsBookCostByDimension(t *testing.T) {
 
 	summary, err := model.SummarizeBillingFinancials("req-fin-1", "", "gpt-a")
 	require.NoError(t, err)
-	// 1,000,000 quota = $2.00 sale; cost 1.9825.
+	// 1,000,000 quota = $2.00 sale; audio tokens are separated from aggregate text tokens; cost 1.9625.
 	assert.InDelta(t, 2.0, summary.SaleUSD.Float64(), 1e-9)
 	assert.Zero(t, summary.RefundUSD)
-	assert.InDelta(t, 1.9825, summary.CostUSD.Float64(), 1e-9)
-	assert.InDelta(t, 0.0175, summary.GrossProfitUSD.Float64(), 1e-9)
+	assert.InDelta(t, 1.9625, summary.CostUSD.Float64(), 1e-9)
+	assert.InDelta(t, 0.0375, summary.GrossProfitUSD.Float64(), 1e-9)
 	assert.True(t, summary.CostVerified)
 	assert.Equal(t, model.BillingLedgerStatusVerified, summary.GrossProfitState)
 
@@ -461,7 +461,7 @@ func TestBillingFinancialsBookCostByDimension(t *testing.T) {
 	summary, err = model.SummarizeBillingFinancials("req-fin-1", "", "gpt-a")
 	require.NoError(t, err)
 	assert.InDelta(t, 2.0, summary.RefundUSD.Float64(), 1e-9)
-	assert.InDelta(t, -1.9825, summary.GrossProfitUSD.Float64(), 1e-9)
+	assert.InDelta(t, -1.9625, summary.GrossProfitUSD.Float64(), 1e-9)
 }
 
 func TestBillingFinancialsFlagMissingPurchaseDimension(t *testing.T) {
@@ -849,4 +849,66 @@ func TestBillingUsageBreakdownFromUsagePreservesCacheAndModalityDimensions(t *te
 	legacyBreakdown := billingUsageBreakdownFromUsage(legacyInputDetailsUsage)
 	assert.Equal(t, 20, legacyBreakdown["cache_creation_tokens"])
 	assert.Equal(t, 10, legacyBreakdown["cache_creation_12h_tokens"])
+}
+
+func TestBillingFinancialsSeparatesImageAndReasoningDimensions(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{}, &model.BillingFinancialLedger{}))
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	snapshot := &model.BillingPriceSnapshot{
+		RequestId: "req-fin-modal", ModelName: "multimodal-model",
+		UsageSemantic: "openai",
+		PurchaseContract: `{"pricing":{"mode":"per_1m_token",
+			"input_per_million_usd":1,"output_per_million_usd":2,
+			"image_input_per_million_usd":4,
+			"audio_input_per_million_usd":3,"audio_output_per_million_usd":6,
+			"thinking_input_per_million_usd":0.5,"thinking_output_per_million_usd":0.7},
+			"verified":true,"source":"contract"}`,
+	}
+	usage := `{"prompt_tokens":1000000,"completion_tokens":500000,
+		"image_tokens":20000,"audio_input_tokens":10000,"audio_output_tokens":5000,
+		"thinking_input_tokens":30000,"reasoning_tokens":10000,"usage_semantic":"openai"}`
+	recordRequestFinancials(snapshot, usage, 2_000_000, 0)
+
+	rows, err := model.ListBillingCostBreakdowns("req-fin-modal", "", "multimodal-model")
+	require.NoError(t, err)
+	require.Len(t, rows, 7)
+	byDimension := map[string]model.BillingCostBreakdown{}
+	for _, row := range rows {
+		byDimension[row.Dimension] = row
+		assert.True(t, row.Verified, row.Dimension)
+		assert.Empty(t, row.Issue, row.Dimension)
+	}
+	assert.InDelta(t, 940000, byDimension["input"].Quantity, 1e-6)
+	assert.InDelta(t, 485000, byDimension["output"].Quantity, 1e-6)
+	assert.InDelta(t, 20000, byDimension["image_tokens"].Quantity, 1e-6)
+	assert.InDelta(t, 0.94, byDimension["input"].AmountUSD.Float64(), 1e-9)
+	assert.InDelta(t, 0.97, byDimension["output"].AmountUSD.Float64(), 1e-9)
+	assert.InDelta(t, 0.08, byDimension["image_tokens"].AmountUSD.Float64(), 1e-9)
+	assert.InDelta(t, 0.03, byDimension["audio_input"].AmountUSD.Float64(), 1e-9)
+	assert.InDelta(t, 0.03, byDimension["audio_output"].AmountUSD.Float64(), 1e-9)
+	assert.InDelta(t, 0.015, byDimension["thinking_input"].AmountUSD.Float64(), 1e-9)
+	assert.InDelta(t, 0.007, byDimension["thinking_output"].AmountUSD.Float64(), 1e-9)
+}
+
+func TestBillingFinancialsDoesNotIgnoreUnpricedImageOutput(t *testing.T) {
+	contract := `{"pricing":{"mode":"per_1m_token","input_per_million_usd":1,"output_per_million_usd":2},"verified":true,"source":"contract"}`
+	usage := map[string]any{"prompt_tokens":10, "completion_tokens":10, "image_output_tokens":2, "usage_semantic":"openai"}
+	rows, verified := buildPurchaseCostRows(contract, usage)
+	require.Len(t, rows, 3)
+	assert.False(t, verified)
+	var imageOutput *model.BillingCostBreakdown
+	for i := range rows {
+		if rows[i].Dimension == "image_output" {
+			imageOutput = &rows[i]
+			break
+		}
+	}
+	require.NotNil(t, imageOutput)
+	assert.Equal(t, "purchase_missing", imageOutput.Issue)
+	assert.False(t, imageOutput.Verified)
 }
