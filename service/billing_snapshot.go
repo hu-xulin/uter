@@ -496,36 +496,36 @@ func ratioBillingMode(info *relaycommon.RelayInfo) string {
 func ratioBillingContractFor(info *relaycommon.RelayInfo) any {
 	price := info.PriceData
 	return struct {
-		Mode                 string  `json:"mode"`
-		ModelRatio           float64 `json:"model_ratio"`
-		ModelPrice           float64 `json:"model_price,omitempty"`
-		CompletionRatio      float64 `json:"completion_ratio"`
-		CacheRatio           float64 `json:"cache_ratio"`
-		CacheCreationRatio      float64 `json:"cache_creation_ratio"`
-		CacheCreationRatio5m    float64 `json:"cache_creation_ratio_5m"`
-		CacheCreationRatio1h    float64 `json:"cache_creation_ratio_1h"`
-		CacheCreationRatio12h   float64 `json:"cache_creation_ratio_12h"`
-		ImageRatio              float64 `json:"image_ratio"`
-		AudioRatio           float64 `json:"audio_ratio"`
-		AudioCompletionRatio float64 `json:"audio_completion_ratio"`
-		GroupRatio           float64 `json:"group_ratio"`
-		UserPricingRatio     float64 `json:"user_pricing_ratio,omitempty"`
-		UsePrice             bool    `json:"use_price,omitempty"`
+		Mode                  string  `json:"mode"`
+		ModelRatio            float64 `json:"model_ratio"`
+		ModelPrice            float64 `json:"model_price,omitempty"`
+		CompletionRatio       float64 `json:"completion_ratio"`
+		CacheRatio            float64 `json:"cache_ratio"`
+		CacheCreationRatio    float64 `json:"cache_creation_ratio"`
+		CacheCreationRatio5m  float64 `json:"cache_creation_ratio_5m"`
+		CacheCreationRatio1h  float64 `json:"cache_creation_ratio_1h"`
+		CacheCreationRatio12h float64 `json:"cache_creation_ratio_12h"`
+		ImageRatio            float64 `json:"image_ratio"`
+		AudioRatio            float64 `json:"audio_ratio"`
+		AudioCompletionRatio  float64 `json:"audio_completion_ratio"`
+		GroupRatio            float64 `json:"group_ratio"`
+		UserPricingRatio      float64 `json:"user_pricing_ratio,omitempty"`
+		UsePrice              bool    `json:"use_price,omitempty"`
 	}{
-		Mode:                 ratioBillingMode(info),
-		ModelRatio:           price.ModelRatio,
-		ModelPrice:           price.ModelPrice,
-		CompletionRatio:      price.CompletionRatio,
-		CacheRatio:           price.CacheRatio,
+		Mode:                  ratioBillingMode(info),
+		ModelRatio:            price.ModelRatio,
+		ModelPrice:            price.ModelPrice,
+		CompletionRatio:       price.CompletionRatio,
+		CacheRatio:            price.CacheRatio,
 		CacheCreationRatio:    price.CacheCreationRatio,
 		CacheCreationRatio5m:  price.CacheCreation5mRatio,
 		CacheCreationRatio1h:  price.CacheCreation1hRatio,
 		CacheCreationRatio12h: price.CacheCreation12hRatio,
 		ImageRatio:            price.ImageRatio,
-		AudioRatio:           price.AudioRatio,
-		AudioCompletionRatio: price.AudioCompletionRatio,
-		GroupRatio:           price.GroupRatioInfo.GroupRatio,
-		UserPricingRatio:     info.UserPricingRatio,
-		UsePrice:             price.UsePrice,
+		AudioRatio:            price.AudioRatio,
+		AudioCompletionRatio:  price.AudioCompletionRatio,
+		GroupRatio:            price.GroupRatioInfo.GroupRatio,
+		UserPricingRatio:      info.UserPricingRatio,
+		UsePrice:              price.UsePrice,
 	}
 }
