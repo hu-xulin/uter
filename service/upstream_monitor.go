@@ -97,6 +97,12 @@ func ChannelEndpoint(channelID, keyIndex int) (*ResolvedUpstreamEndpoint, error)
 	if keyIndex < 0 || keyIndex >= len(keys) {
 		return nil, fmt.Errorf("channel %d key index %d is out of range (available keys: %d)", channelID, keyIndex, len(keys))
 	}
+	if channel.ChannelInfo.IsMultiKey {
+		if status, ok := channel.ChannelInfo.MultiKeyStatusList[keyIndex]; ok &&
+			status != common.ChannelStatusEnabled {
+			return nil, fmt.Errorf("channel %d key %d is disabled", channelID, keyIndex)
+		}
+	}
 	apiKey := strings.TrimSpace(selectUpstreamKey(keys, keyIndex))
 	if apiKey == "" {
 		return nil, fmt.Errorf("channel %d key %d is empty", channelID, keyIndex)
