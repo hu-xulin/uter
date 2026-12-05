@@ -559,7 +559,8 @@ func tokenParamsFromUsage(usage map[string]any) billingexpr.TokenParams {
 	// excludes cache, so add its cache-read and aggregate cache-creation totals once.
 	// The 1h/12h fields are subsets of cache_creation_tokens, never extra tokens.
 	length := p
-	if strings.EqualFold(strings.TrimSpace(func() string { v, _ := usage["usage_semantic"].(string); return v }()), model.UsageSemanticAnthropic) {
+	semantic, _ := usage["usage_semantic"].(string)
+	if strings.EqualFold(strings.TrimSpace(semantic), model.UsageSemanticAnthropic) {
 		length += cr + cc
 	}
 	if length <= 0 {
