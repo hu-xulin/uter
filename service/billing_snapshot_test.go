@@ -912,3 +912,27 @@ func TestBillingFinancialsDoesNotIgnoreUnpricedImageOutput(t *testing.T) {
 	assert.Equal(t, "purchase_missing", imageOutput.Issue)
 	assert.False(t, imageOutput.Verified)
 }
+
+func TestBillingFinancialsRejectsUnsupportedImageCacheAndTTLDimensions(t *testing.T) {
+	contract := `{"pricing":{"mode":"per_1m_token","input_per_million_usd":1,"output_per_million_usd":2},"verified":true,"source":"contract"}`
+
+	anthropicImageCache := map[string]any{
+		"prompt_tokens": 100, "completion_tokens": 0,
+		"cache_read_tokens": 2, "image_tokens": 2, "image_cache_tokens": 2,
+		"usage_semantic": "anthropic",
+	}
+	rows, verified := buildPurchaseCostRows(contract, anthropicImageCache)
+	require.Len(t, rows, 1)
+	assert.False(t, verified)
+	assert.Equal(t, "purchase_usage_inconsistent", rows[0].Issue)
+
+	openAIWithFiveMinuteCache := map[string]any{
+		"prompt_tokens": 100, "completion_tokens": 0,
+		"cache_creation_tokens": 10, "cache_creation_5m_tokens": 10,
+		"usage_semantic": "openai",
+	}
+	rows, verified = buildPurchaseCostRows(contract, openAIWithFiveMinuteCache)
+	require.Len(t, rows, 1)
+	assert.False(t, verified)
+	assert.Equal(t, "purchase_usage_inconsistent", rows[0].Issue)
+}
