@@ -762,3 +762,26 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 			"cache dimensions exceeding prompt tokens must clamp residual input to zero")
 	}
 }
+
+func TestBillingFinancialsExpressionRequiresTTLUsageSemantic(t *testing.T) {
+	cost := &model.ChannelPurchaseCost{
+		Pricing: model.ChannelInternalPricing{
+			Mode: model.ChannelPricingModeTieredExpr,
+			BillingExpr: `tier("base", p * 1 + cc1h * 2)`,
+		},
+		Verified: true, Source: "contract-ttl-expression",
+	}
+	usage := map[string]any{
+		"prompt_tokens": float64(1000),
+		"cache_creation_tokens": float64(100),
+		"cache_creation_1h_tokens": float64(100),
+	}
+	row := expressionPurchaseCostRow(cost, usage)
+	assert.Equal(t, "purchase_usage_semantic_missing", row.Issue)
+	assert.False(t, row.Verified)
+
+	usage["usage_semantic"] = "anthropic"
+	row = expressionPurchaseCostRow(cost, usage)
+	assert.Empty(t, row.Issue)
+	assert.True(t, row.Verified)
+}
