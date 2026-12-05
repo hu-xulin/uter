@@ -194,6 +194,12 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	cacheWriteTotal := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
 	cacheWrite1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
 	cacheWrite12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
+	if splitCacheWrite := cacheWrite1h + cacheWrite12h; cacheWriteTotal < splitCacheWrite {
+		// Some upstream usage payloads expose the TTL splits but omit the
+		// aggregate cache_creation_tokens field. Reconstruct the minimum total
+		// so these tokens are not accidentally charged again as plain input.
+		cacheWriteTotal = splitCacheWrite
+	}
 	cacheWrite := cacheWriteTotal - cacheWrite1h - cacheWrite12h
 	if cacheWrite < 0 {
 		cacheWrite = 0
