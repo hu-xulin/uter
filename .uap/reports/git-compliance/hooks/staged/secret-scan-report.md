@@ -3,9 +3,9 @@
 - 状态：PASS
 - 扫描模式：staged
 - 规则版本：1.0.0
-- HEAD：85f350f064126ee5f3ad4863c29ff47810a1977a
+- HEAD：9089c60164a366361dda209540744241e38a82bb
 - 分支：main
-- 扫描文件数：2
+- 扫描文件数：18
 - 扫描提交数：不适用
 
 ## 执行命令
@@ -13,7 +13,7 @@
 | 命令 | 退出码 | 结果 |
 | --- | ---: | --- |
 | git diff --cached --check | 0 | - |
-| gitleaks git --staged --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-89836-1796439547892.json . | 0 | no findings |
+| gitleaks git --staged --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-89896-1796439552435.json . | 0 | no findings |
 
 ## 发现
 
@@ -30,10 +30,12 @@
 ```json
 {
   "categories": {
-    "C": 2
+    "C": 13,
+    "A": 4,
+    "E": 1
   },
   "archive_entries": 0,
-  "staged_files": 2,
+  "staged_files": 18,
   "workspace_files": 0
 }
 ```
