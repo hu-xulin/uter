@@ -947,13 +947,13 @@ func looksLikeNonPricingErrorPage(contentType, body string) string {
 type OfficialPriceFXStatus string
 
 const (
-	FXOK                OfficialPriceFXStatus = "FX_OK"
-	FXMissing           OfficialPriceFXStatus = "FX_MISSING"
-	FXExpired           OfficialPriceFXStatus = "FX_EXPIRED"
-	FXSourceUnverified  OfficialPriceFXStatus = "FX_SOURCE_UNVERIFIED"
-	FXDirectionMismatch OfficialPriceFXStatus = "FX_DIRECTION_MISMATCH"
-	FXAmountParseFailed OfficialPriceFXStatus = "AMOUNT_PARSE_FAILED"
-	FXCurrencyUnknown   OfficialPriceFXStatus = "CURRENCY_UNKNOWN"
+	FXOK                  OfficialPriceFXStatus = "FX_OK"
+	FXMissing             OfficialPriceFXStatus = "FX_MISSING"
+	FXExpired             OfficialPriceFXStatus = "FX_EXPIRED"
+	FXSourceUnverified    OfficialPriceFXStatus = "FX_SOURCE_UNVERIFIED"
+	FXDirectionMismatch   OfficialPriceFXStatus = "FX_DIRECTION_MISMATCH"
+	FXAmountParseFailed   OfficialPriceFXStatus = "AMOUNT_PARSE_FAILED"
+	FXCurrencyUnknown     OfficialPriceFXStatus = "CURRENCY_UNKNOWN"
 	FXUnsupportedCurrency OfficialPriceFXStatus = "FX_UNSUPPORTED_CURRENCY"
 )
 
