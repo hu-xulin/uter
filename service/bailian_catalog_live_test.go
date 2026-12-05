@@ -53,6 +53,7 @@ func TestPullBailianCatalogLive(t *testing.T) {
 	require.NoError(t, err)
 	catalog.ChannelID = channelID
 	catalog.Region = BailianRegionOf(channel.GetBaseURL())
+	catalog.ChannelConfigFingerprint = model.ChannelConfigFingerprint(channel)
 	catalog.ReferencePrice = NormalizeBailianPrices(catalog)
 	require.NoError(t, SaveBailianCatalogSnapshot(catalog))
 
