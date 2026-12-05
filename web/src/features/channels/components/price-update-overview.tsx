@@ -129,7 +129,7 @@ export function PriceUpdateOverviewPanel() {
             tone={data.cache_invalidation_pending > 0 ? 'warning' : 'default'}
           />
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {t('Status counts')}:{' '}
           {Object.entries(data.status_counts ?? {})
             .map(([status, count]) => `${status}: ${count}`)
