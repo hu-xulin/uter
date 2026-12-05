@@ -102,6 +102,8 @@ Rules:
 - Do not skip the Read because a previous turn mentioned AGENTS.md.
 - Do not replace the Read with a grep, glob, or partial skim.
 - After reading, follow every rule in `AGENTS.md` for the rest of the work.
+- Then Read `.agents/context/PROJECT-CONTEXT.md` (the only git-tracked project memory, shared across all AI accounts and clients). Load `.agents/context/PROJECT-CONTEXT-DETAIL.md` only for entries marked "details". Account-private memories are local caches, not project facts.
+- Run the state handshake: `git status --short` (identify concurrent WIP; never fold it into your work) and `./uap status`.
 - If the task touches `web/`, also Read `web/AGENTS.md` before editing frontend files.
 - If the task touches billing as defined under **Billing rules (mandatory read gate)** in `AGENTS.md`, also Read `.agents/rules/billing.md` in full before planning or editing. Tasks outside that definition may skip it.
 

@@ -2,6 +2,7 @@
 # Git 提交安全门禁：先扫描暂存区，再交回仓库既有 pre-commit 门禁链。
 set -u
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 2
+"$ROOT/scripts/verify-ai-context.sh" >/dev/null 2>&1 || { echo "pre-commit: AI 上下文一致性门禁失败，请运行 scripts/verify-ai-context.sh" >&2; exit 1; }
 node "$ROOT/scripts/git-security/hooks.mjs" pre-commit "$@" || exit $?
 if [ -x "$ROOT/.git/hooks/pre-commit" ]; then
   exec "$ROOT/.git/hooks/pre-commit" "$@"

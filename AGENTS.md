@@ -172,6 +172,7 @@ right scope every time:
 | Scope | Authoritative file |
 |---|---|
 | Repository-wide | `AGENTS.md` (this file) |
+| Shared project context (all AI accounts and clients) | `.agents/context/PROJECT-CONTEXT.md` (index) + `.agents/context/PROJECT-CONTEXT-DETAIL.md` (on demand) — the only git-tracked project memory; account-private memories are local caches, not facts |
 | Frontend (`web/`) | `web/AGENTS.md` |
 | Design system / typography / color / components / interaction | `docs/design-system/00-UTER-DESIGN-SYSTEM-OVERVIEW.md` + `docs/design-system/TOKEN-MANIFEST.json` + `docs/design-system/35-DESIGN-GOVERNANCE-STANDARD.md` (**UDS 8.0.0 is the sole design-system authority**, `ACCEPTANCE_READY`, `accepted: false`; do not claim final acceptance. There is no parallel design-system authority or second Token source; all UI follows UDS 8.0.0 and the TOKEN-MANIFEST-derived `--ds-*` bridge) |
 | Domain standards (product / architecture / API / database / payment / billing / security / cross-platform / delivery / lifecycle) | `.uap/SPECIFICATION-INDEX.md` + the applicable registered specification in `.uap/config/specification-registry.yaml` |
@@ -181,6 +182,26 @@ Re-read them when you **start a new session**, **switch to a different task**,
 or **descend into a subdirectory that has its own `AGENTS.md`**. Never rely on
 recollection of rules from a previous session — context is rebuilt fresh each
 time, and remembered rules are exactly how regressions get reintroduced.
+
+**Shared startup handshake (mandatory for every AI account and client —
+WorkBuddy, Claude Code, Qoder, and others).** All clients must reach the same
+project facts from repository-tracked files, not from account-private memory:
+
+1. Read this `AGENTS.md` in full with the Read tool (never rely on `@AGENTS.md`
+   inlining, a summary, or recollection).
+2. Read `.agents/context/PROJECT-CONTEXT.md`; load
+   `.agents/context/PROJECT-CONTEXT-DETAIL.md` only for entries marked "details".
+3. Run the state handshake: `git status --short` (identify concurrent WIP; never
+   fold it into your work) and `./uap status` (governance state).
+4. Read `web/AGENTS.md` before touching `web/`, and `.agents/rules/billing.md`
+   before billing/payment work.
+
+Client entry points mirror this order: `CLAUDE.md` (Claude Code) and
+`.qoder/rules/uter-context.md` (Qoder). Account-private stores — WorkBuddy cloud
+profile, `~/.workbuddy/user-*/MEMORY.md`, `.workbuddy/memory/`,
+`.workbuddy-ai/memory/`, Qoder Memory (`~/.qoder/memory/`) — are local caches
+only and MUST NOT be treated as the source of project facts. They contain
+redacted-only credentials and commercial terms that must never enter git.
 
 **Specification routing (mandatory).** UAP is the current formal engineering
 governance and execution system: `.uap/` owns domain specifications, machine
