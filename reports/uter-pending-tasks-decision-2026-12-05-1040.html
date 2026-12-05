@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uter 未完成任务决策清单 · 2026-12-05 10:40 时点</title>
+<style>
+  :root {
+    --bg:#f4f6fa; --card:#fff; --ink:#1f2937; --muted:#6b7280; --border:#e5e7eb;
+    --brand:#2563eb; --brand-soft:#eff6ff;
+    --green:#059669; --green-soft:#ecfdf5; --green-line:#a7f3d0;
+    --red:#dc2626; --red-soft:#fef2f2; --red-line:#fecaca;
+    --amber:#d97706; --amber-soft:#fffbeb; --amber-line:#fde68a;
+    --purple:#7c3aed; --purple-soft:#f5f3ff; --purple-line:#ddd6fe;
+    --slate:#475569; --slate-soft:#f1f5f9;
+    --shadow:0 1px 3px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.04);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:14px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  a{color:var(--brand)}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 20px 140px}
+  header.hero{background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 55%,#4f46e5 100%);
+    color:#fff;border-radius:18px;padding:30px 32px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  header.hero::after{content:"";position:absolute;right:-60px;top:-80px;width:280px;height:280px;
+    background:radial-gradient(circle,rgba(255,255,255,.14),transparent 70%)}
+  .hero h1{margin:0 0 6px;font-size:25px;letter-spacing:.3px}
+  .hero .sub{opacity:.92;font-size:13px}
+  .hero .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}
+  .hero .chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.24);
+    padding:5px 12px;border-radius:999px;font-size:12px;backdrop-filter:blur(4px)}
+
+  .notice{background:#fff;border:1px solid var(--amber-line);border-left:4px solid var(--amber);
+    border-radius:12px;padding:16px 18px;margin:18px 0;box-shadow:var(--shadow)}
+  .notice h3{margin:0 0 8px;font-size:15px;color:var(--amber)}
+  .notice ul{margin:6px 0 0;padding-left:20px}
+  .notice li{margin:4px 0;font-size:13px}
+  .notice code{background:var(--slate-soft);padding:1px 5px;border-radius:4px;font-size:12px}
+
+  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:18px 0 8px}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+  .stat .n{font-size:24px;font-weight:700;line-height:1.1}
+  .stat .l{color:var(--muted);font-size:12px;margin-top:4px}
+  .stat.red .n{color:var(--red)} .stat.amber .n{color:var(--amber)}
+  .stat.purple .n{color:var(--purple)} .stat.blue .n{color:var(--brand)}
+  .stat.green .n{color:var(--green)} .stat.slate .n{color:var(--slate)}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);
+    border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:18px 0;
+    box-shadow:var(--shadow);position:sticky;top:10px;z-index:20}
+  .toolbar .title{font-weight:600;margin-right:6px}
+  .toolbar button,.toolbar select{font:inherit;font-size:13px;padding:7px 13px;border-radius:8px;
+    border:1px solid var(--border);background:#fff;color:var(--ink);cursor:pointer;transition:.15s}
+  .toolbar button:hover,.toolbar select:hover{border-color:var(--brand);color:var(--brand)}
+  .toolbar button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .toolbar button.primary:hover{background:#1d4ed8;color:#fff}
+  .toolbar .spacer{flex:1}
+  .toolbar .progress{font-size:12px;color:var(--muted)}
+  .toolbar .progress b{color:var(--brand)}
+
+  .cat{margin:26px 0 8px}
+  .cat-head{display:flex;align-items:center;gap:10px;padding:8px 4px 12px;border-bottom:2px solid var(--border);margin-bottom:14px}
+  .cat-head .idx{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:700;color:#fff;font-size:14px}
+  .cat-head h2{font-size:17px;margin:0;flex:1}
+  .cat-head .desc{color:var(--muted);font-size:12px}
+
+  .task{background:var(--card);border:1px solid var(--border);border-radius:12px;
+    margin:12px 0;box-shadow:var(--shadow);overflow:hidden;scroll-margin-top:80px}
+  .task-head{display:flex;align-items:flex-start;gap:12px;padding:15px 18px 12px;border-bottom:1px solid var(--border)}
+  .task-no{font-weight:700;color:var(--brand);font-size:13px;background:var(--brand-soft);
+    padding:3px 9px;border-radius:7px;flex:none}
+  .task-title{font-weight:600;font-size:15px;flex:1;min-width:0}
+  .task-title .src{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:3px}
+  .badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;flex:none}
+  .badge.blocked{background:var(--red-soft);color:var(--red);border:1px solid var(--red-line)}
+  .badge.env{background:var(--amber-soft);color:var(--amber);border:1px solid var(--amber-line)}
+  .badge.auth{background:var(--purple-soft);color:var(--purple);border:1px solid var(--purple-line)}
+  .badge.done{background:var(--green-soft);color:var(--green);border:1px solid var(--green-line)}
+  .badge.info{background:var(--slate-soft);color:var(--slate);border:1px solid var(--border)}
+  .task-body{padding:14px 18px 16px}
+  .why{font-size:13px;color:var(--slate)}
+  .why b{color:var(--ink)}
+  .rec{margin-top:10px;background:var(--brand-soft);border:1px solid #bfdbfe;border-radius:9px;
+    padding:10px 12px;font-size:13px}
+  .rec .tag{display:inline-block;background:var(--brand);color:#fff;font-size:11px;font-weight:600;
+    padding:1px 7px;border-radius:5px;margin-right:7px}
+  .decided{margin-top:10px;background:var(--green-soft);border:1px solid var(--green-line);border-radius:9px;
+    padding:9px 12px;font-size:13px;color:#065f46}
+  .decided .tag{display:inline-block;background:var(--green);color:#fff;font-size:11px;font-weight:600;
+    padding:1px 7px;border-radius:5px;margin-right:7px}
+  .risk{margin-top:8px;background:var(--red-soft);border:1px solid var(--red-line);border-radius:9px;
+    padding:9px 12px;font-size:12px;color:#991b1b}
+  .opts{margin-top:12px;display:grid;gap:8px}
+  .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:9px;
+    padding:10px 12px;cursor:pointer;transition:.15s;background:#fff}
+  .opt:hover{border-color:var(--brand);background:#fafcff}
+  .opt input{margin-top:3px;flex:none}
+  .opt .ot{font-weight:600;font-size:13px}
+  .opt .od{color:var(--muted);font-size:12px;display:block;margin-top:2px}
+  .rec-mini{color:var(--brand);font-size:11px;font-weight:600}
+  .chosen{margin-top:10px;font-size:12px;color:var(--green);font-weight:600;min-height:16px}
+  .ev{margin-top:10px;font-size:11px;color:var(--muted);border-top:1px dashed var(--border);padding-top:8px}
+  .ev code{background:var(--slate-soft);padding:1px 5px;border-radius:4px}
+
+  .order{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow)}
+  .order ol{margin:8px 0 0;padding-left:22px}
+  .order li{margin:8px 0}
+  .order .step{font-weight:600}
+  footer{margin-top:30px;text-align:center;color:var(--muted);font-size:12px}
+
+  @media(max-width:900px){
+    .stats{grid-template-columns:repeat(3,1fr)}
+  }
+  @media(max-width:560px){
+    .wrap{padding:16px 12px 120px}
+    .hero h1{font-size:20px}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .cat-head{flex-wrap:wrap}
+    .cat-head .desc{width:100%;padding-left:40px}
+    .toolbar{position:static}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>Uter 未完成任务决策清单</h1>
+  <div class="sub">当前时点 2026-12-05 10:40 · 基于真实 git / UAP / 数据库 / 测试证据梳理 · 每项给出推荐方案供决策</div>
+  <div class="meta">
+    <span class="chip">HEAD b2381ab79</span>
+    <span class="chip">基线 02:00 报告 + 24 项决策</span>
+    <span class="chip">工作区 2 M + 5 ??</span>
+    <span class="chip">UAP 34/37 验证器 · 0/598 需求 verified</span>
+    <span class="chip">本会话三项改造已提交</span>
+  </div>
+</header>
+
+<div class="notice">
+  <h3>⚠️ 时点变化提示（相对于 02:00 版决策报告）</h3>
+  <ul>
+    <li><b>并发会话已执行 rebase + stash</b>：10:38 将大量治理 WIP 归档到 <code>stash@{0} pre-rebase-WIP-20261205-103814</code>（712 个未跟踪文件、47k+ 行），HEAD 推进至 <code>b2381ab79</code>。当前工作区仅剩 2 个修改 + 5 个未跟踪，均为并发会话产物。</li>
+    <li><b>数据库已非上一轮会话所见的库</b>：当前 <code>one-api.db</code>（111M）仅 <b>3 个渠道</b>（id 22/23/1439）、23 用户、795 条日志；上一轮"存量模型清理"所依据的 5 个 xxapi 渠道（1391/1393/1399/1400/1401）与 15 个被替换模型实例<b>均已不存在</b>，该清理任务的前提已消失（见 N01）。</li>
+    <li><b>本会话三项改造已落地并提交</b>：三类标注模型禁选/自动排除（<code>1f6f7d85f</code>）、草稿幽灵回收（<code>d4437af50</code>）、组织表单响应式（历史提交）。均无需再决策。</li>
+    <li><b>i18n 门禁已转绿</b>：<code>i18n:check</code> 现在通过（8378 静态键 + 701 登记键 × 7 语言），02:00 报告中"30 个缺键"已由并发会话修复，T20 现状需重新评估（见 N04）。</li>
+  </ul>
+</div>
+
+<div class="stats">
+  <div class="stat red"><div class="n">4</div><div class="l">外部授权阻塞</div></div>
+  <div class="stat amber"><div class="n">4</div><div class="l">生产写 / 环境阻塞</div></div>
+  <div class="stat purple"><div class="n">2</div><div class="l">待裁决 / 偏离推荐</div></div>
+  <div class="stat blue"><div class="n">4</div><div class="l">时点变化新增项</div></div>
+  <div class="stat green"><div class="n">14</div><div class="l">已完成 / 已裁定</div></div>
+  <div class="stat slate"><div class="n">24+4</div><div class="l">任务总数</div></div>
+</div>
+
+<div class="toolbar">
+  <span class="title">决策记录</span>
+  <button class="primary" onclick="exportDecisions()">导出决策 JSON</button>
+  <button onclick="copyDecisions()">复制决策摘要</button>
+  <button onclick="resetDecisions()">清空</button>
+  <select id="filter" onchange="applyFilter()">
+    <option value="all">全部任务</option>
+    <option value="undecided">仅未决策</option>
+    <option value="auth">外部授权</option>
+    <option value="env">环境 / 生产写</option>
+    <option value="decide">需裁决</option>
+    <option value="new">时点新增</option>
+    <option value="done">已完成 / 已裁定</option>
+  </select>
+  <span class="spacer"></span>
+  <span class="progress">已决策 <b id="decidedCount">0</b> / <span id="totalCount">0</span></span>
+</div>
+
+<!-- ============ A 外部授权阻塞 ============ -->
+<div class="cat" data-cat="auth">
+  <div class="cat-head">
+    <span class="idx" style="background:var(--red)">A</span>
+    <h2>外部授权阻塞（代码无法解决，需你提供凭据 / 审批）</h2>
+    <span class="desc">4 项 · 你已决策"授权"，但尚未提供凭据，故仍为 BLOCKED</span>
+  </div>
+
+  <div class="task" data-id="T01" data-group="auth">
+    <div class="task-head"><span class="task-no">T01</span>
+      <div class="task-title">真实上游账单 / 账户余额证据（全链路计费核验）<span class="src">第 9/12/13/14/16/17/18 章共同根本阻塞</span></div>
+      <span class="badge blocked">BLOCKED</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>四级证据链 Stage3 供应商账单、Stage4 隔离账户流水取不到真实数据；第 17 章"上游实际扣费验证"只能 L3 理论推算。代码与测试已就位，缺真实账号凭据与账单读取授权。禁自生成密钥、禁回显凭据。</div>
+      <div class="decided"><span class="tag">你的决策</span>授权只读账号与账单访问，隔离环境跑真实对账 —— 尚未提供凭据，未执行。</div>
+      <div class="rec"><span class="tag">推荐</span>立即提供只读测试账号 + 账单读取权限，在隔离环境跑一次真实对账；这是解锁 VERIFIED 的唯一途径。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T01" value="提供只读账号与账单访问，隔离环境真实对账"><span><span class="ot">提供只读账号 + 账单访问</span><span class="od">凭据仅内存使用、不落盘不回显，跑一次 L1 全链路核验。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="T01" value="维持 PARTIALLY_VERIFIED，暂不提供凭据"><span><span class="ot">维持现状</span><span class="od">继续标注 AUTHORIZATION_REQUIRED，对外不宣称已验证。</span></span></label>
+        <label class="opt"><input type="radio" name="T01" value="降级披露为 NOT_VERIFIED"><span><span class="ot">降级披露</span><span class="od">在报告与页面明确标注全链路计费未验证；影响上线判断。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T01"></div>
+      <div class="ev">证据：<code>reports/uter-pending-tasks-decision-2026-12-05.html</code> T01 · <code>reports/uter-decisions-2026-12-05.json</code></div>
+    </div>
+  </div>
+
+  <div class="task" data-id="T02" data-group="auth">
+    <div class="task-head"><span class="task-no">T02</span>
+      <div class="task-title">真实审批人操作验证（发布审批链）<span class="src">第 15 章自动更新引擎、第 18 章发布审批</span></div>
+      <span class="badge blocked">BLOCKED</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>防自审批、RBAC 权限、审批哈希绑定均有代码与单测，但没有真实审批人账号走一遍"提交→通过/驳回→发布"，多实例审批状态未经真实验证。</div>
+      <div class="decided"><span class="tag">你的决策</span>隔离环境创建审批人账号，走端到端审批 —— 尚未执行。</div>
+      <div class="rec"><span class="tag">推荐</span>用现有测试环境创建审批人角色账号，在隔离实例走一遍端到端审批；不碰生产账号与权限配置。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T02" value="隔离环境创建审批人账号，走端到端审批"><span><span class="ot">隔离环境端到端审批</span><span class="od">覆盖提交/通过/驳回/发布全路径。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="T02" value="维持单测覆盖，暂不做真实审批"><span><span class="ot">维持单测覆盖</span><span class="od">标注真实审批链未验证。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T02"></div>
+    </div>
+  </div>
+
+  <div class="task" data-id="T03" data-group="auth">
+    <div class="task-head"><span class="task-no">T03</span>
+      <div class="task-title">监测付费探针的资金隔离授权<span class="src">第 12 章 §12.4 throughUterChat 用 pin token 发真实扣费</span></div>
+      <span class="badge blocked">BLOCKED</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>监测通过 Uter 网关计费腿发真实请求产生真实扣费，资金隔离证据缺失。当前监测任务只读、不写正式账单，但付费探针扣费归属尚无隔离证据。</div>
+      <div class="decided"><span class="tag">你的决策</span>隔离账户 + 预算上限验证资金隔离 —— 尚未执行。</div>
+      <div class="rec"><span class="tag">推荐</span>保持监测只读、不改资金链路；用隔离账户 + 预设预算上限跑付费探针，扣费标记为监测审计而非用户账单。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T03" value="隔离账户+预算上限验证资金隔离"><span><span class="ot">隔离账户 + 预算上限</span><span class="od">付费探针扣费标记监测审计，不污染用户账单。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="T03" value="维持监测只读，暂不跑付费探针"><span><span class="ot">维持只读，暂不跑探针</span><span class="od">不产生真实扣费，资金隔离维持未验证。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T03"></div>
+    </div>
+  </div>
+
+  <div class="task" data-id="T04" data-group="auth">
+    <div class="task-head"><span class="task-no">T04</span>
+      <div class="task-title">专用渠道真实接口测试<span class="src">第 13 章渠道采购价格获取</span></div>
+      <span class="badge blocked">BLOCKED</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>账号指纹、分层账号验证、安全更新门禁有单测，但未对专用渠道（Uter.api / Uter Route / 百炼）真实接口取价与账单返回做实测。</div>
+      <div class="decided"><span class="tag">你的决策</span>随 T01 授权一并做真实接口实测 —— 尚未执行。</div>
+      <div class="rec"><span class="tag">推荐</span>复用 T01 授权，在隔离环境对已绑定渠道各跑一次真实取价 + 账号身份核验，凭据仅内存使用。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T04" value="随 T01 授权一并做真实接口实测"><span><span class="ot">并入 T01 授权批次</span><span class="od">一次授权覆盖账单与接口实测。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="T04" value="暂缓，仅保留单测"><span><span class="ot">暂缓实测</span><span class="od">维持当前单测覆盖。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T04"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ B 生产写/环境阻塞 ============ -->
+<div class="cat" data-cat="env">
+  <div class="cat-head">
+    <span class="idx" style="background:var(--amber)">B</span>
+    <h2>生产写 / 环境阻塞（需授权写操作或补齐环境）</h2>
+    <span class="desc">4 项 · 均已有明确执行路径，待环境 / 授权</span>
+  </div>
+
+  <div class="task" data-id="T05" data-group="env">
+    <div class="task-head"><span class="task-no">T05</span>
+      <div class="task-title">生产数据库迁移 + 历史 96 条 legacy 价格处理<span class="src">第 9/13/16 章 + 历史数据兼容</span></div>
+      <span class="badge env">production_write deny</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>新增字段/表迁移代码已就位（维度键、汇率 Decimal、价格版本账本、不可变守卫），生产库迁移未执行；本地库 96 条价格无新状态契约（7 条 legacy verified 已标待核验、89 条未验证）。</div>
+      <div class="decided"><span class="tag">你的决策</span>隔离库演练通过后申请受控生产写窗口 —— 尚未执行。</div>
+      <div class="rec"><span class="tag">推荐</span>先在隔离库副本完整演练迁移与回滚，确认幂等与兼容性后，再申请受控生产写窗口；历史 96 条只标记待核验，不强制失效。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T05" value="隔离库演练通过后申请受控生产写窗口"><span><span class="ot">隔离库演练 → 受控写窗口</span><span class="od">先验证幂等/回滚，再申请生产写。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="T05" value="仅在隔离库演练，暂不申请生产写"><span><span class="ot">仅隔离库演练</span><span class="od">生产迁移继续挂起。</span></span></label>
+        <label class="opt"><input type="radio" name="T05" value="立即授权生产写（跳过演练）"><span><span class="ot">立即授权生产写</span><span class="od">风险：未演练回滚路径。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T05"></div>
+    </div>
+  </div>
+
+  <div class="task" data-id="T06" data-group="env">
+    <div class="task-head"><span class="task-no">T06</span>
+      <div class="task-title">多数据库迁移实跑（MySQL 8.0 / PostgreSQL 16）<span class="src">第 4/13 章 + AGENTS.md 三库兼容要求</span></div>
+      <span class="badge env">ENVIRONMENT_UNAVAILABLE</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>迁移测试代码已写，但本机 3306/5432 未开、DSN 未配置，测试会 SKIP；当前只在 SQLite 上验证。项目要求三库都支持。</div>
+      <div class="decided"><span class="tag">你的决策</span>Docker 起临时容器跑三库迁移测试 —— 尚未执行。</div>
+      <div class="rec"><span class="tag">推荐</span>用 Docker 起临时 MySQL/PostgreSQL 容器跑迁移测试（不碰生产端口），验证通过即闭合；纯环境准备，不涉及生产写。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T06" value="Docker 起临时容器跑三库迁移测试"><span><span class="ot">Docker 临时容器</span><span class="od">独立端口，跑完即销毁。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="T06" value="维持 SQLite-only 验证"><span><span class="ot">维持 SQLite-only</span><span class="od">三库兼容声明维持未验证。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T06"></div>
+    </div>
+  </div>
+
+  <div class="task" data-id="T07" data-group="env">
+    <div class="task-head"><span class="task-no">T07</span>
+      <div class="task-title">浏览器端到端 / 页面截图验收<span class="src">第 9/12/13/16 章 + 第 10 章逐卡片验收</span></div>
+      <span class="badge env">NOT_EXECUTED</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>D10 页面截图、浏览器逐卡片验收、H5 端到端未做；本地 3000 是 launchd 托管的旧二进制，不加载新代码，红线禁止 restart/kill 3000/3200/6379。</div>
+      <div class="decided"><span class="tag">你的决策</span>隔离实例 + 浏览器逐卡片验收 —— 尚未执行。</div>
+      <div class="rec"><span class="tag">推荐</span>用隔离实例（独立端口 + DB 副本 + 禁 Redis）做浏览器验证，不碰 3000/3200/6379；逐卡片核对监测页、定价页、发布审批页。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T07" value="隔离实例+浏览器做逐卡片验收与截图"><span><span class="ot">隔离实例验收</span><span class="od">独立端口/DB 副本，不碰生产端口。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="T07" value="维持组件契约测试覆盖"><span><span class="ot">维持契约测试</span><span class="od">不做浏览器实机验证。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T07"></div>
+    </div>
+  </div>
+
+  <div class="task" data-id="T08" data-group="env">
+    <div class="task-head"><span class="task-no">T08</span>
+      <div class="task-title">多实例缓存一致性 E2E<span class="src">第 15 章自动更新引擎（缓存 epoch 多实例可见性）</span></div>
+      <span class="badge blocked">BLOCKED</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>缓存版本号已持久化到表单行原子递增，单实例 1 秒内可见有单测；多实例并发一致性未做真实验证，缺多实例测试环境。</div>
+      <div class="decided"><span class="tag">你的决策</span>双隔离实例做缓存一致性专项测试 —— 尚未执行。</div>
+      <div class="rec"><span class="tag">推荐</span>起两个隔离实例共享同一 Redis/DB，验证价格更新后 1 秒内两实例缓存都失效；独立专项，不阻塞主流程。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T08" value="双隔离实例做缓存一致性专项测试"><span><span class="ot">双隔离实例专项</span><span class="od">验证 1 秒内跨实例失效。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="T08" value="维持单实例验证"><span><span class="ot">维持单实例</span><span class="od">多实例一致性维持未验证。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T08"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ E 需裁决 ============ -->
+<div class="cat" data-cat="decide">
+  <div class="cat-head">
+    <span class="idx" style="background:var(--purple)">C</span>
+    <h2>需你裁决的设计冲突（超出当前授权，需明确取舍）</h2>
+    <span class="desc">2 项 · 你已决策但偏离推荐，需复核风险</span>
+  </div>
+
+  <div class="task" data-id="T19" data-group="decide">
+    <div class="task-head"><span class="task-no">T19</span>
+      <div class="task-title">历史 96 条 legacy 价格强制失效<span class="src">第 13 章 / 历史数据兼容 · 偏离推荐</span></div>
+      <span class="badge auth">需复核</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>本地库曾记录 96 条价格（7 条 legacy verified 标待核验、89 条未验证）。按"不伪造证据、不删历史、不升级估算"只做标记。注意：<b>当前数据库已被替换，仅剩 3 个渠道、无相关价格行</b>，本项的前提需重新核实。</div>
+      <div class="decided"><span class="tag">你的决策</span>授权强制失效并批量重定价 —— 偏离推荐，执行守卫：先隔离库演练 + 备份，生产部分纳入 T05 受控写窗口。</div>
+      <div class="risk">风险：影响既有计费数据；生产写入受 permission-policy deny 约束。当前库已变更，原 96 条数据不在库中。</div>
+      <div class="rec"><span class="tag">推荐</span>先核实当前库是否仍存在需处理的历史价格行；若不存在，本项随数据库替换自然闭合。若存在，仍按隔离库演练 → 受控写窗口执行，不直写生产库。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T19" value="先核实当前库，不存在则关闭任务"><span><span class="ot">先核实当前库状态</span><span class="od">不存在历史价格行则关闭；存在则走 T05 窗口。</span><span class="rec-mini">✓ 推荐（时点更新）</span></span></label>
+        <label class="opt"><input type="radio" name="T19" value="维持强制失效并批量重定价决策"><span><span class="ot">维持原决策</span><span class="od">按隔离库演练 → 受控写窗口执行。</span></span></label>
+        <label class="opt"><input type="radio" name="T19" value="改为不强制失效，靠门禁逐步收敛"><span><span class="ot">回退到推荐方案</span><span class="od">保留标记 + 待核验，靠 needs_review 不计费收敛。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T19"></div>
+    </div>
+  </div>
+
+  <div class="task" data-id="T20" data-group="decide">
+    <div class="task-head"><span class="task-no">T20</span>
+      <div class="task-title">全仓历史翻译占位补齐<span class="src">PHASE-10 遗留 · 偏离推荐 · i18n 门禁现已转绿</span></div>
+      <span class="badge info">需复核</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状更新：</b>02:00 报告记为"30 个缺键"，你的决策是"单开任务全量补齐"。但当前实测 <code>i18n:check</code> <b>exit 0</b>（8378 静态键 + 701 登记键 × 7 语言全部存在），说明并发会话已补齐，本项可能已闭合。</div>
+      <div class="decided"><span class="tag">你的决策</span>单开任务全量补齐 —— 偏离推荐（推荐为记为技术债）。</div>
+      <div class="rec"><span class="tag">推荐</span>以当前 <code>i18n:check</code> 绿灯为准关闭本项；如仍需处理"值==键"的专有名词占位，另开独立任务，避开 i18n 文件并发写入。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="T20" value="以 i18n:check 绿灯关闭本项"><span><span class="ot">关闭本项</span><span class="od">门禁已通过，无待补键。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="T20" value="单开任务全量补齐专有名词占位"><span><span class="ot">维持原决策</span><span class="od">逐语言补齐"值==键"占位，工作量大。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-T20"></div>
+      <div class="ev">证据：<code>bun run i18n:check</code> → exit 0（2026-12-05 10:40 实测）</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ D 时点新增 ============ -->
+<div class="cat" data-cat="new">
+  <div class="cat-head">
+    <span class="idx" style="background:var(--red)">D</span>
+    <h2>时点变化新增项（本轮核查发现，需你决策）</h2>
+    <span class="desc">4 项 · 由并发会话 rebase / 数据库变更引发</span>
+  </div>
+
+  <div class="task" data-id="N01" data-group="new">
+    <div class="task-head"><span class="task-no">N01</span>
+      <div class="task-title">存量标注模型清理任务的前提消失<span class="src">上一轮（12-05 凌晨）已授权"备份后执行清理"但被中断</span></div>
+      <span class="badge blocked">前提消失</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>上一轮扫描出 5 个 xxapi 渠道（1391/1393/1399/1400/1401）共 15 个模型实例命中"被替换"，你已授权"备份后执行清理"，但执行到登录 API 步骤时被中断。当前数据库仅剩 3 个渠道（22、23、1439），上述渠道与模型均不存在，备份文件也已被清理。<b>代码侧禁选与自动排除已提交生效，无需再动。</b></div>
+      <div class="rec"><span class="tag">推荐</span>关闭该存量清理任务——清理对象已不在库中，代码侧防线已生效；如后续重新导入旧库，再在新库上重扫并执行清理。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="N01" value="关闭清理任务，对象已不在库中"><span><span class="ot">关闭清理任务</span><span class="od">代码侧防线已生效，无存量对象需处理。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="N01" value="在新库上重新扫描三类标注模型"><span><span class="ot">新库重扫</span><span class="od">对当前 3 个渠道的存量模型再扫一遍三类标注。</span></span></label>
+        <label class="opt"><input type="radio" name="N01" value="恢复旧库后再执行原清理计划"><span><span class="ot">恢复旧库后清理</span><span class="od">需先确认旧库来源与恢复路径。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-N01"></div>
+      <div class="ev">证据：<code>sqlite3 one-api.db "SELECT COUNT(*) FROM channels"</code> → 3；<code>SELECT id FROM channels</code> → 22/23/1439（10:39 实测）</div>
+    </div>
+  </div>
+
+  <div class="task" data-id="N02" data-group="new">
+    <div class="task-head"><span class="task-no">N02</span>
+      <div class="task-title">stash@{0} 大量 WIP 是否恢复<span class="src">10:38 pre-rebase-WIP-20261205-103814</span></div>
+      <span class="badge auth">需决策</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>并发会话在 rebase 前将治理 WIP 归档到 <code>stash@{0}</code>：23 个跟踪文件（47k+ 行，主要是 <code>.uap/state/tasks.json</code> 39k 行、events/evidence/reports）+ 712 个未跟踪文件（31k 行）。当前工作区干净（仅 2 M + 5 ??）。</div>
+      <div class="rec"><span class="tag">推荐</span>暂不恢复——该 stash 为治理产物/证据快照，非业务代码；如 02:00 的 24 项决策中涉及的业务改动确在其中，应先在隔离 worktree 查看再决定是否 pop，避免污染当前干净工作区。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="N02" value="暂不恢复 stash，保留备份"><span><span class="ot">暂不恢复</span><span class="od">stash 保留为备份，工作区维持干净。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="N02" value="在隔离 worktree 查看后决定"><span><span class="ot">隔离查看后再定</span><span class="od">用独立 worktree 检查 stash 内容，不污染当前区。</span></span></label>
+        <label class="opt"><input type="radio" name="N02" value="立即 git stash pop 恢复"><span><span class="ot">立即恢复</span><span class="od">风险：712 个未跟踪文件可能覆盖现有文件。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-N02"></div>
+      <div class="ev">证据：<code>git stash show --stat stash@{0}</code> → 23 files / 46927 insertions；<code>git show --stat stash@{0}^3</code> → 712 files</div>
+    </div>
+  </div>
+
+  <div class="task" data-id="N03" data-group="new">
+    <div class="task-head"><span class="task-no">N03</span>
+      <div class="task-title">确认当前数据库是否为预期工作库<span class="src">one-api.db 111M / 3 渠道 / 795 日志</span></div>
+      <span class="badge env">需确认</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b>当前 <code>one-api.db</code>（111M，WAL 4.1M）含 3 个渠道（id 22 内部渠道、23 内部渠道·Groq、1439 Uter.api）、23 用户、795 条日志，最大渠道 id=1439。与上一轮会话记录的 1440+ 渠道、59M 库、历史备份（bak-annotated-deselect-*）不一致。原因未查明，可能是并发会话切换了库。</div>
+      <div class="rec"><span class="tag">推荐</span>先确认这是有意切换的测试库还是误覆盖；如为误覆盖，立即从备份恢复并核对渠道数据。在确认前，不在此库上执行任何清理/迁移写操作。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="N03" value="确认是有意切换的工作库，继续后续任务"><span><span class="ot">确认是预期库</span><span class="od">后续任务基于当前库执行。</span><span class="rec-mini">✓ 推荐（如符合预期）</span></span></label>
+        <label class="opt"><input type="radio" name="N03" value="追查库变更原因，必要时从备份恢复"><span><span class="ot">追查并可能恢复</span><span class="od">先定位替换来源，再决定是否恢复旧库。</span></span></label>
+        <label class="opt"><input type="radio" name="N03" value="暂不操作，仅记录现状"><span><span class="ot">仅记录现状</span><span class="od">不做写操作，等待进一步信息。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-N03"></div>
+      <div class="ev">证据：<code>sqlite3 one-api.db</code> → channels=3, users=23, logs=795, max(id)=1439（10:39 实测）</div>
+    </div>
+  </div>
+
+  <div class="task" data-id="N04" data-group="new">
+    <div class="task-head"><span class="task-no">N04</span>
+      <div class="task-title">UAP 治理状态：34/37 验证器、0/598 需求 verified<span class="src">./uap status 实测（02:37 生成）</span></div>
+      <span class="badge info">部分执行</span></div>
+    <div class="task-body">
+      <div class="why"><b>现状：</b><code>./uap status</code> 显示 UAP 1.1.0 = IMPLEMENTED_NOT_VERIFIED（0/598 requirements verified，claim_allowed=false）；runtime NOT_FULLY_VERIFIED（34/37 validators）；uter_compliance NOT_FULLY_VERIFIED（6/7）。<code>./uap validate --all</code> 实测 exit 1：<b>34 PASS / 2 FAIL / 1 BLOCKED</b>。三项均为可审计解释，未改状态字段造绿：① <code>development.dependency_integrity</code> FAIL = Knip 报 2 个未使用导出（<code>fetchChannelModelSubstitutions</code>/<code>setChannelUpstreamBillingGroup</code> + 2 个 shadow 常量）；② <code>quality.qe_validation_integrity</code> FAIL = 7 份 QE 报告仍绑定旧 execution（UAP-EXEC-20261204185748），与当前批次不一致；③ <code>cross_platform.web_integrity</code> BLOCKED = build/test 执行证据绑定旧批次，不可判 PASS。</div>
+      <div class="decided"><span class="tag">你的决策</span>专项查清 3 个失败验证器并修复/解释 —— 已定位原因，但状态字段未变绿。</div>
+      <div class="rec"><span class="tag">推荐</span>维持现状：不通过堆文档改状态字段"变绿"；将 0/598 如实作为治理口径。如要闭合，需按 UAP 流程逐条跑真实验证并落证，工作量大且与本轮业务无关。</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="N04" value="维持现状，如实标注 0/598 口径"><span><span class="ot">维持现状</span><span class="od">不造绿，治理状态如实标注。</span><span class="rec-mini">✓ 推荐</span></span></label>
+        <label class="opt"><input type="radio" name="N04" value="启动 UAP 专项，逐条验证 598 项需求"><span><span class="ot">启动专项验证</span><span class="od">按 UAP 流程逐条落证，工作量大。</span></span></label>
+      </div>
+      <div class="chosen" id="chosen-N04"></div>
+      <div class="ev">证据：<code>./uap status</code> → 40/40 registry、7/7 specs、34/37 validators、0/598 requirements；<code>./uap validate --all</code> → exit 1（34/2/1，10:43 实测）</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ F 已完成 / 已裁定（仅知悉） ============ -->
+<div class="cat" data-cat="done">
+  <div class="cat-head">
+    <span class="idx" style="background:var(--green)">E</span>
+    <h2>已完成 / 已裁定（仅知悉，通常无需决策）</h2>
+    <span class="desc">14 项 · 列此供复核，如有异议可要求调整</span>
+  </div>
+
+  <div class="order">
+    <ol>
+      <li><span class="step">T09 账单快照三版本字段</span> — 已修复：ReleaseID/SourceRunID/FXVersion/BillingRuleVersion 同事务贯通。</li>
+      <li><span class="step">T10 回滚审计事件接入 controller</span> — 已修复：强制哈希校验 + 结构化审计。</li>
+      <li><span class="step">T11 发布门禁接线 HTTP/UI</span> — 你的决策：暂不接线，待授权后灰度接入（MANUAL → AUTO）。</li>
+      <li><span class="step">T12 价格行/release run_id 关联</span> — 已修复：带索引 SourceRunID + 迁移 + 反查测试。</li>
+      <li><span class="step">T13 全量 Go 门禁失败</span> — 已修复：并发停写后真实通过（go build/test/vet 全绿）。</li>
+      <li><span class="step">T14 image-tier-badge 角标失败</span> — 已修复：variant 表达式守卫覆盖。</li>
+      <li><span class="step">T15 QE 证据批次 COHERENT_VERIFIED</span> — 已修复：源码指纹稳定后完成证据链。</li>
+      <li><span class="step">T17 未提交文件提交策略</span> — 你的决策：按章节分批显式清单提交；当前工作区已被并发会话 stash/rebase，需结合 N02 一并处理。</li>
+      <li><span class="step">T18 全仓金额类型重构</span> — 你的决策：维持不做（避免破坏 JSON 契约）。</li>
+      <li><span class="step">T21 官方缓存维度显示缺失</span> — 你的决策：维持现状，不自动推导缓存价。</li>
+      <li><span class="step">T22 监测发现 P0 后自动降级价格行</span> — 你的决策：维持监测只读，不自动改价。</li>
+      <li><span class="step">T23 v2.0 剩余 DEFINED_ONLY 项</span> — 你的决策：维持 DEFINED_ONLY 口径，不因报告措辞升级。</li>
+      <li><span class="step">T24 设计冲突历史项（Logo 缺失态 / 逐维倍率 UI）</span> — 已处理。</li>
+      <li><span class="step">本会话三项改造</span> — 已提交：三类标注禁选/自动排除（1f6f7d85f）、草稿幽灵回收（d4437af50）、组织表单响应式（历史提交）。</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ============ 推荐执行顺序 ============ -->
+<div class="cat">
+  <div class="cat-head">
+    <span class="idx" style="background:var(--brand)">✓</span>
+    <h2>推荐执行顺序（供参考，可按你的决策调整）</h2>
+  </div>
+  <div class="order">
+    <ol>
+      <li><b>先厘清事实前提</b>：N03（确认当前库）→ N01（清理任务是否关闭）→ N02（stash 是否恢复）。这三项决定后续任务在哪个库/工作区上执行，必须优先。</li>
+      <li><b>关闭已闭环项</b>：T20（i18n 门禁已绿）、T19（原 96 条价格已不在库中），避免把已完成事项继续挂在待办。</li>
+      <li><b>补齐环境（无生产写风险）</b>：T06（Docker 三库迁移）→ T07（隔离实例浏览器验收）→ T08（双实例缓存一致性）。</li>
+      <li><b>申请外部授权</b>：T01（只读账密）为 T04 前置，一并申请；T02（审批人账号）、T03（隔离账户预算上限）并行。</li>
+      <li><b>受控生产写窗口</b>：T05（隔离库演练 → 受控迁移）；T19 若维持原决策，纳入同一窗口。</li>
+      <li><b>治理口径</b>：N04 维持如实标注 0/598；除非你另开专项，不投入 598 项逐条验证。</li>
+    </ol>
+  </div>
+</div>
+
+<footer>
+  本报告基于 2026-12-05 10:40 真实状态生成 · 数据来源：git 状态/日志、./uap status、sqlite3 只读查询、vitest/typecheck/i18n:check 实测<br>
+  决策仅保存在本地浏览器（localStorage），导出 JSON 后可归档；不自动执行任何操作。
+</footer>
+
+</div>
+
+<script>
+(function(){
+  var STORAGE_NAMESPACE='uter.pending-decisions.v1';
+  var saved={};
+  try{saved=JSON.parse(localStorage.getItem(STORAGE_NAMESPACE)||'{}')}catch(e){saved={}}
+  var tasks=[].slice.call(document.querySelectorAll('.task'));
+  document.getElementById('totalCount').textContent=tasks.length;
+
+  function refresh(){
+    var n=0;
+    tasks.forEach(function(t){
+      var id=t.getAttribute('data-id');
+      var checked=t.querySelector('input[type=radio]:checked');
+      var c=document.getElementById('chosen-'+id);
+      if(checked&&c){c.textContent='✓ 已选：'+checked.value;n++}
+      else if(c){c.textContent=''}
+    });
+    document.getElementById('decidedCount').textContent=n;
+  }
+  function persist(){
+    var out={};
+    tasks.forEach(function(t){
+      var id=t.getAttribute('data-id');
+      var v=t.querySelector('input[type=radio]:checked');
+      if(v)out[id]=v.value;
+    });
+    localStorage.setItem(STORAGE_NAMESPACE,JSON.stringify(out));
+    refresh();
+    return out;
+  }
+  tasks.forEach(function(t){
+    var id=t.getAttribute('data-id');
+    if(saved[id]){
+      var r=t.querySelector('input[type=radio][value="'+CSS.escape(saved[id])+'"]');
+      if(r)r.checked=true;
+    }
+    t.querySelectorAll('input[type=radio]').forEach(function(r){
+      r.addEventListener('change',persist);
+    });
+  });
+  function applyFilter(){
+    var f=document.getElementById('filter').value;
+    tasks.forEach(function(t){
+      var g=t.getAttribute('data-group')||'';
+      var checked=!!t.querySelector('input[type=radio]:checked');
+      var show = f==='all' || (f==='undecided'&&!checked) || g===f;
+      t.style.display=show?'':'none';
+    });
+  }
+  window.applyFilter=applyFilter;
+  window.exportDecisions=function(){
+    var d=persist();
+    var payload={generated_at:new Date().toISOString(),baseline:'2026-12-05T10:40+08:00',head:'b2381ab79',decisions:d};
+    var blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='uter-pending-decisions-20261205-1040.json';
+    a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+  };
+  window.copyDecisions=function(){
+    var d=persist();
+    var lines=Object.keys(d).sort().map(function(k){return k+' → '+d[k]});
+    var text='Uter 未完成任务决策（2026-12-05 10:40）\n'+lines.join('\n');
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){alert('决策摘要已复制')});
+    }else{
+      var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);
+      ta.select();document.execCommand('copy');document.body.removeChild(ta);alert('决策摘要已复制');
+    }
+  };
+  window.resetDecisions=function(){
+    if(!confirm('确认清空所有本地决策？'))return;
+    localStorage.removeItem(STORAGE_NAMESPACE);
+    tasks.forEach(function(t){t.querySelectorAll('input[type=radio]').forEach(function(r){r.checked=false})});
+    refresh();
+  };
+  refresh();
+})();
+</script>
+</body>
+</html>
