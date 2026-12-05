@@ -12,6 +12,7 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
+	"github.com/uter-ai/uter/relaykit/dto"
 	relaycommon "github.com/uter-ai/uter/relay/common"
 )
 
@@ -799,4 +800,38 @@ func TestBillingFinancialsExpressionRequiresTTLUsageSemantic(t *testing.T) {
 	row = expressionPurchaseCostRow(cost, usage)
 	assert.Empty(t, row.Issue)
 	assert.True(t, row.Verified)
+}
+
+func TestBillingUsageBreakdownFromUsagePreservesCacheAndModalityDimensions(t *testing.T) {
+	imageCacheTokens := 7
+	usage := &dto.Usage{
+		PromptTokens: 100, CompletionTokens: 20, TotalTokens: 120,
+		UsageSemantic: "openai", UsageSource: "provider",
+		PromptTokensDetails: dto.InputTokenDetails{
+			CachedTokens: 30, CacheWriteTokens: 50, ImageTokens: 15, AudioTokens: 4, TextTokens: 11,
+			CacheWriteTokensDetails: &dto.CacheWriteTokenDetails{TTL12hTokens: 20},
+			CachedTokensDetails: &dto.CachedTokenDetails{ImageTokens: &imageCacheTokens},
+		},
+		CompletionTokenDetails: dto.OutputTokenDetails{TextTokens: 12, AudioTokens: 3, ImageTokens: 2, ReasoningTokens: 5},
+	}
+	breakdown := billingUsageBreakdownFromUsage(usage)
+	assert.Equal(t, 100, breakdown["prompt_tokens"])
+	assert.Equal(t, 20, breakdown["completion_tokens"])
+	assert.Equal(t, 50, breakdown["cache_creation_tokens"])
+	assert.Equal(t, 20, breakdown["cache_creation_12h_tokens"])
+	assert.Equal(t, 30, breakdown["cache_read_tokens"])
+	assert.Equal(t, 7, breakdown["image_cache_tokens"])
+	assert.Equal(t, 15, breakdown["image_tokens"])
+	assert.Equal(t, 5, breakdown["reasoning_tokens"])
+	assert.Equal(t, "openai", breakdown["usage_semantic"])
+
+	inputDetailsUsage := &dto.Usage{
+		PromptTokens: 100, UsageSemantic: "anthropic",
+		InputTokensDetails: &dto.InputTokenDetails{
+			CacheReadInputTokens: 20, CacheCreationInputTokens: 10,
+		},
+	}
+	inputBreakdown := billingUsageBreakdownFromUsage(inputDetailsUsage)
+	assert.Equal(t, 20, inputBreakdown["cache_read_tokens"])
+	assert.Equal(t, 10, inputBreakdown["cache_creation_tokens"])
 }
