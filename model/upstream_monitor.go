@@ -124,8 +124,12 @@ type UpstreamMonitorReport struct {
 	// stored/reloaded report keeps the same independent conclusions as the run
 	// that produced it. Without it, reload silently drops the six-state output.
 	DimensionVerdicts string `json:"dimension_verdicts" gorm:"type:text"`
-	Error             string `json:"error" gorm:"type:text"`
-	CreatedAt         int64  `json:"created_at" gorm:"bigint;not null;index"`
+	// SourceIdentity binds a reusable report to the exact endpoint, credential,
+	// model mapping and model scope that produced it. Secrets are hashed before
+	// persistence; the raw API key is never stored in a report.
+	SourceIdentity string `json:"source_identity" gorm:"type:varchar(64);index"`
+	Error          string `json:"error" gorm:"type:text"`
+	CreatedAt      int64  `json:"created_at" gorm:"bigint;not null;index"`
 }
 
 func (report *UpstreamMonitorReport) BeforeCreate(_ *gorm.DB) error {
