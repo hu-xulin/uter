@@ -321,6 +321,34 @@ func TestPartialProbeBudgetDoesNotExpandToLegacyDefault(t *testing.T) {
 		"missing per-request authorization must remain exhausted/fail-closed")
 }
 
+func TestModelAuthorizationForProbeMaterializesConfiguredPerModelBudget(t *testing.T) {
+	base := &ProbeCostAuthorization{
+		AllowUnknownPrice: true, PerRequestBudgetUSD: 0.01,
+		PerModelBudgetUSD: 0.02, ChannelBudgetUSD: 0.03,
+		TaskBudgetUSD: 0.04, DailyBudgetUSD: 0.05,
+		EstimatedReferenceUSD: 0.006, ActualPurchaseUSD: 0.007,
+	}
+	got := modelAuthorizationForProbe(base, "model-a", 1)
+	require.NotNil(t, got)
+	assert.InDelta(t, 0.02, got.ModelBudgetUSD, 1e-12,
+		"the persisted per-model budget must reach the effective paid-probe gate")
+	assert.True(t, authorizationBudgetsRemaining(got))
+	assert.Zero(t, got.EstimatedReferenceUSD)
+	assert.Zero(t, got.ActualPurchaseUSD)
+
+	multi := modelAuthorizationForProbe(base, "model-b", 2)
+	require.NotNil(t, multi)
+	assert.InDelta(t, 0.02, multi.ModelBudgetUSD, 1e-12,
+		"the per-model ceiling is not divided by model count")
+	assert.InDelta(t, 0.015, multi.ChannelBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.02, multi.TaskBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.025, multi.DailyBudgetUSD, 1e-12)
+	assert.InDelta(t, 0.03, base.ChannelBudgetUSD, 1e-12,
+		"allocating a model must not mutate the shared task template")
+	assert.InDelta(t, 0.006, base.EstimatedReferenceUSD, 1e-12,
+		"per-model accumulators must not reset the task template")
+}
+
 func TestLegacyMonitorTaskDoesNotImplicitlyAuthorizeUnknownPrice(t *testing.T) {
 	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{})
 	task := &model.UpstreamMonitorTask{}
