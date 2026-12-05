@@ -986,10 +986,10 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 	// MANUAL keeps the operator's selected set as the upper bound: newly
 	// discovered upstream models remain staged for review and are never added
 	// automatically. A selected model that is absent from a successfully fetched
-	// authoritative catalogue is different: when scheduled auto-sync is enabled,
-	// remove that stale selection so it cannot remain routable as a dead model.
-	// FOLLOW_ALL additionally permits additions, but only with the explicit
-	// "mirror upstream model list" opt-in in the Automatic updates panel.
+	// authoritative catalogue is different: when the channel's update schedule
+	// is enabled, remove that stale selection so it cannot remain routable as a
+	// dead model. FOLLOW_ALL additions require both the explicit "mirror upstream
+	// model list" setting and the separate upstream auto-sync opt-in.
 	settings.UpstreamModelUpdateLastDetectedModels = pendingAddModels
 	settings.UpstreamModelUpdateLastRemovedModels = pendingRemoveModels
 
