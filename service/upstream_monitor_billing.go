@@ -570,6 +570,10 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	if pricing.ModelRatio <= 0 {
 		return 0, false
 	}
+	if params.P < 0 || params.C < 0 || params.CR < 0 ||
+		params.CC < 0 || params.CC1h < 0 || params.CC12h < 0 {
+		return 0, false
+	}
 	if params.P <= 0 && params.C <= 0 && params.CR <= 0 &&
 		params.CC <= 0 && params.CC1h <= 0 && params.CC12h <= 0 {
 		return 0, false
@@ -586,10 +590,10 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	if cacheWriteTotal > 0 && splitTotal > cacheWriteTotal {
 		return 0, false
 	}
-	if semantic == model.UsageSemanticAnthropic && params.CC12h > 0 {
+	if semantic == model.UsageSemanticAnthropic && params.CC12h != 0 {
 		return 0, false
 	}
-	if semantic != model.UsageSemanticAnthropic && params.CC1h > 0 {
+	if semantic != model.UsageSemanticAnthropic && params.CC1h != 0 {
 		return 0, false
 	}
 
