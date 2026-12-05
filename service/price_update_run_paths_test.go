@@ -18,11 +18,13 @@ import (
 // 「只有 generic 有 run、其它路径裸发布」的回退。
 func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 	cases := []struct {
-		file    string
-		markers []string
+		file              string
+		markers           []string
+		runIdentityMarker string
 	}{
 		{
 			file: "generic_upstream_pricing.go",
+			runIdentityMarker: "withPriceUpdateRunID(ctx, run.RunID)",
 			markers: []string{
 				"BeginPriceUpdateRun(",
 				"MarkPriceUpdatePublished(",
@@ -32,6 +34,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 		},
 		{
 			file: "uterapi_upstream_task.go",
+			runIdentityMarker: "withPriceUpdateRunID(ctx, run.RunID)",
 			markers: []string{
 				"BeginPriceUpdateRun(",
 				"MarkPriceUpdatePublished(",
@@ -41,6 +44,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 		},
 		{
 			file: "bailian_upstream_task.go",
+			runIdentityMarker: "SourceRunID: run.RunID",
 			markers: []string{
 				"BeginPriceUpdateRun(",
 				"MarkPriceUpdatePublished(",
@@ -50,6 +54,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 		},
 		{
 			file: "uterroute_upstream_task.go",
+			runIdentityMarker: "runs[channel.Id].RunID",
 			markers: []string{
 				"BeginPriceUpdateRun(",
 				"MarkPriceUpdatePublished(",
@@ -66,7 +71,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 			for _, marker := range tt.markers {
 				require.Contains(t, source, marker)
 			}
-			require.Contains(t, source, "run.RunID", "sync task must pass its exact run identity to the price writer")
+			require.Contains(t, source, tt.runIdentityMarker, "sync task must pass its exact run identity to the price writer")
 		})
 	}
 	// Uter Route uses a provider-specific activation transaction, so it must
