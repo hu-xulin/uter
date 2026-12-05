@@ -2022,10 +2022,9 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 			case strings.Contains(priceType, "cache") && strings.Contains(priceType, "creation"):
 				// The catalog can publish both a 5-minute and a 1-hour explicit
 				// cache-creation price for the same model (qwen4-max: 12.5 and 20
-				// CNY/M). The 5-minute price is the executable default; the 1-hour
-				// price stays auditable in RawComponents but must not overwrite the
-				// default or mark the row needs_review and kill the channel price.
-				// Order-independent: a 1h seen before 5m is also replaced.
+				// CNY/M). TTL precedence is 5m > 1h > 12h > unqualified. Keep 1h/12h
+				// in dedicated dimensions while choosing one executable default,
+				// independent of the order in which the upstream returns the rows.
 				thinkingCreation := strings.Contains(priceType, "thinking")
 				shortCreation := strings.Contains(priceType, "_5m") || strings.Contains(priceType, "_5M")
 				longCreation1h := strings.Contains(priceType, "_1h") || strings.Contains(priceType, "_1H")
