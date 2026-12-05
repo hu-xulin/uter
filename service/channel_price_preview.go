@@ -110,7 +110,7 @@ func PreviewChannelPriceRows(
 			targets = bailianCatalogModelNames(catalog)
 		}
 		return previewRowsFromRecords(
-			BailianPricingRecords(catalog, targets),
+			BailianPricingRecords(catalog, targets, input.ModelMapping),
 		), nil
 
 	case input.Type == constant.ChannelTypeUterRoute || IsUterRouteHost(baseURL):
