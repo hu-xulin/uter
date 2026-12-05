@@ -64,7 +64,10 @@ const originalGet = apiClient.get
 const originalPost = apiClient.post
 let renderedDrawer: RenderedDrawer | null = null
 
-function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
+function installApiFixtures(
+  createdPayloads: Array<Record<string, unknown>>,
+  channels: string[] = ['Claude-Max', 'GPT-Pro']
+) {
   apiClient.get = async (url) => {
     switch (url) {
       case '/api/status':
@@ -90,7 +93,7 @@ function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
           },
         }
       case '/api/user/self/channels':
-        return { data: { success: true, data: ['Claude-Max', 'GPT-Pro'] } }
+        return { data: { success: true, data: channels } }
       default:
         throw new Error(`Unexpected GET ${url}`)
     }
@@ -476,5 +479,41 @@ describe('API keys mutate drawer required markers', () => {
       ),
     ].find((candidate) => candidate.textContent?.includes('Select a channel'))
     expect(channelTrigger).toHaveAttribute('aria-required', 'true')
+  })
+})
+
+describe('API keys mutate drawer channel option order', () => {
+  test('渠道下拉按定价页左侧固定渠道顺序置顶，其余按名称排序', async () => {
+    const createdPayloads: Array<Record<string, unknown>> = []
+    installApiFixtures(createdPayloads, [
+      '普通渠道Z',
+      'GPT-Pro',
+      '优特-百炼',
+      'Alpha 渠道',
+      'Claude-Basic',
+      '优特-精选',
+    ])
+    await renderCreateDrawer()
+
+    const user = userEvent.setup()
+    const channelTrigger = [
+      ...document.querySelectorAll<HTMLButtonElement>('button[role="combobox"]'),
+    ].find((candidate) => candidate.textContent?.includes('Select a channel'))
+    if (!channelTrigger) {
+      throw new Error('Expected channel combobox')
+    }
+    await user.click(channelTrigger)
+
+    const optionLabels = [
+      ...document.querySelectorAll<HTMLElement>('[data-slot="command-item"]'),
+    ].map((item) => item.querySelector('.font-medium')?.textContent ?? '')
+    expect(optionLabels).toEqual([
+      '优特-精选',
+      '优特-百炼',
+      'Claude-Basic',
+      'GPT-Pro',
+      'Alpha 渠道',
+      '普通渠道Z',
+    ])
   })
 })

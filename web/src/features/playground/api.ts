@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { api } from '@/lib/api'
+import { sortByPinnedChannelOrder } from '@/lib/channel-order'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { API_ENDPOINTS } from './constants'
@@ -73,7 +74,14 @@ export async function getUserChannels(): Promise<ChannelOption[]> {
     return []
   }
 
-  return data.data.map((channel: string) => ({
+  // 与定价页左侧渠道使用同一固定顺序真源；该接口只返回渠道名（无模型数），
+  // 未列入固定顺序的渠道按名称兜底，避免沿用后端返回顺序造成两处下拉不一致。
+  const names = sortByPinnedChannelOrder(
+    data.data as string[],
+    (name) => name,
+    () => 0
+  )
+  return names.map((channel) => ({
     label: channel,
     value: channel,
   }))

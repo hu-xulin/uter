@@ -65,7 +65,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { RelatedPolicyLink } from '@/features/system-settings/request-policies/related-policy-link'
 import { useStatus } from '@/hooks/use-status'
 import { getUserModels, getUserGroups } from '@/lib/api'
-import { channelHasModelFallback } from '@/lib/channel-order'
+import {
+  channelHasModelFallback,
+  sortByPinnedChannelOrder,
+} from '@/lib/channel-order'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
@@ -191,22 +194,23 @@ export function ApiKeysMutateDrawer({
   const fallbackChannelWarning = t(
     'This channel may occasionally be unstable and use other models from the same channel instead.'
   )
-  const channelOptions = useMemo<ApiKeyGroupOption[]>(
-    () =>
-      (channelsData?.data ?? [])
-        .map((name) => ({
-          value: name,
-          label: name,
-          warning: channelHasModelFallback(name)
-            ? fallbackChannelWarning
-            : undefined,
-        }))
-        .filter(
-          (option, index, list) =>
-            list.findIndex((item) => item.value === option.value) === index
-        ),
-    [channelsData, fallbackChannelWarning]
-  )
+  const channelOptions = useMemo<ApiKeyGroupOption[]>(() => {
+    // 与定价页左侧渠道使用同一固定顺序真源：业务指定渠道置顶，其余按名称。
+    // getUserChannels 只返回渠道展示名（无模型数），因此未列入固定顺序的
+    // 渠道按名称兜底，保证两处下拉的可见顺序一致。
+    const names = [...new Set(channelsData?.data ?? [])]
+    return sortByPinnedChannelOrder(
+      names,
+      (name) => name,
+      () => 0
+    ).map((name) => ({
+      value: name,
+      label: name,
+      warning: channelHasModelFallback(name)
+        ? fallbackChannelWarning
+        : undefined,
+    }))
+  }, [channelsData, fallbackChannelWarning])
   const backendHasAuto = groups.some((g) => g.value === 'auto')
   const availableAutoGroupNames = useMemo(
     () => groups.filter((group) => group.value !== 'auto').map((g) => g.value),
