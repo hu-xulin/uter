@@ -214,3 +214,31 @@ func TestActivateVerifiedUterAPIChannelUpdatesStatusSettingsAndAbilitiesTogether
 		assert.True(t, ability.Enabled)
 	}
 }
+
+
+// Bailian's verification guard must be invalidated by model mapping and
+// per-key authorization changes, not only raw API key/base URL/model strings.
+func TestChannelConfigFingerprintIncludesMappingAndMultiKeyAuthorization(t *testing.T) {
+	baseURL := "https://ws-a.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+	mappingA := `{"alias-a":"qwen-plus"}`
+	channel := &Channel{
+		Key: "sk-a\nsk-b", BaseURL: &baseURL, Models: "alias-a",
+		ModelMapping: &mappingA,
+		ChannelInfo: ChannelInfo{
+			IsMultiKey: true, MultiKeySize: 2,
+			MultiKeyStatusList: map[int]int{0: 1, 1: 1},
+		},
+	}
+	original := ChannelConfigFingerprint(channel)
+	require.NotEmpty(t, original)
+
+	mappingB := `{"alias-a":"qwen-max"}`
+	channel.ModelMapping = &mappingB
+	assert.NotEqual(t, original, ChannelConfigFingerprint(channel),
+		"changing a model alias target changes the quote identity")
+	channel.ModelMapping = &mappingA
+
+	channel.ChannelInfo.MultiKeyStatusList = map[int]int{0: 1, 1: 2}
+	assert.NotEqual(t, original, ChannelConfigFingerprint(channel),
+		"disabling one key changes the set of credentials allowed to fetch prices")
+}
