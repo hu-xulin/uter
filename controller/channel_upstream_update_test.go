@@ -173,11 +173,11 @@ func TestFetchAdvancedCustomModelsRedactsQueryKeyFromTransportErrors(t *testing.
 	}, secret)
 	require.EqualError(t, direct, "connection refused")
 
-	queryValue := "prefix-" + secret
+	queryValue := "prefix-placeholder"
 	queryError := sanitizeAdvancedCustomRequestError(
 		errors.New("dial "+queryValue+": connection refused"),
-		queryValue,
-		baseURL+"/v1/models?custom-token="+url.QueryEscape(queryValue),
+		secret,
+		baseURL+"/v1/models?custom-token="+queryValue,
 	)
 	require.NotContains(t, queryError.Error(), queryValue)
 	require.EqualError(t, queryError, "dial [REDACTED]: connection refused")
