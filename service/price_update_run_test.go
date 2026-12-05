@@ -327,3 +327,25 @@ func TestPriceUpdateSnapshotTracksProviderGroupAndModelMapping(t *testing.T) {
 			"changing an alias target must invalidate an in-flight pricing run")
 	})
 }
+
+
+// A multi-key channel can keep the same key strings while its enabled-key set
+// changes. That is an account identity change and must invalidate a run.
+func TestPriceUpdateSnapshotTracksMultiKeyAuthorizationChanges(t *testing.T) {
+	withPriceUpdateRunDB(t, func() {
+		channel := priceRunChannel(14, []string{"model-a"}, []string{"sk-a", "sk-b"})
+		channel.Type = constant.ChannelTypeAli
+		channel.ChannelInfo.IsMultiKey = true
+		channel.ChannelInfo.MultiKeySize = 2
+		channel.ChannelInfo.MultiKeyStatusList = map[int]int{1: 2}
+		before, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+
+		channel.ChannelInfo.MultiKeyStatusList = map[int]int{}
+		after, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+		require.NotEqual(t, before.ChannelAccountVersion, after.ChannelAccountVersion)
+		require.NotEqual(t, before.ConfigHash, after.ConfigHash,
+			"enabling/disabling a credential must invalidate the in-flight pricing run")
+	})
+}
