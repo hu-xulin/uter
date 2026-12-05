@@ -1002,10 +1002,10 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 	autoMirrorUpstream := service.ChannelAutoModelListSyncEnabled(channel.Id)
 	shouldApplyRemovals := autoRemoveMissing && len(pendingRemoveModels) > 0
 	shouldApplyAdditions := autoMirrorUpstream && len(pendingAddModels) > 0
-	if allowAutoApply && settings.UpstreamModelUpdateAutoSyncEnabled &&
-		(shouldApplyRemovals || shouldApplyAdditions) {
+	if allowAutoApply &&
+		(shouldApplyRemovals || (settings.UpstreamModelUpdateAutoSyncEnabled && shouldApplyAdditions)) {
 		additions := pendingAddModels
-		if !autoMirrorUpstream {
+		if !settings.UpstreamModelUpdateAutoSyncEnabled || !autoMirrorUpstream {
 			additions = nil
 		}
 		added, _, _, _, changed, applyErr := applyChannelUpstreamModelUpdates(
