@@ -1482,7 +1482,7 @@ func genericChannelPriceSnapshot(channelID int) map[string]genericPricePoint {
 		out[row.ModelName] = genericPricePoint{
 			price: price, hasPrice: hasPrice,
 			fingerprint: channelOfficialPriceFingerprintFull(view),
-			version: row.PricingVersion,
+			version:     row.PricingVersion,
 		}
 	}
 	return out
@@ -1503,7 +1503,7 @@ func genericPriceChanges(channelID int, before, after map[string]genericPricePoi
 			change := UpstreamPriceChange{
 				ProviderID: "newapi-compatible", ModelID: name,
 				Kind: "model_added", Field: "pricing_contract",
-				NewText: stableDigest(newPoint.fingerprint),
+				NewText:        stableDigest(newPoint.fingerprint),
 				PricingVersion: newPoint.version, DetectedAt: now,
 			}
 			if newPoint.hasPrice {
@@ -1524,8 +1524,8 @@ func genericPriceChanges(channelID int, before, after map[string]genericPricePoi
 		change := UpstreamPriceChange{
 			ProviderID: "newapi-compatible", ModelID: name,
 			Kind: "price_changed", Field: "pricing_contract",
-			OldText: stableDigest(oldPoint.fingerprint),
-			NewText: stableDigest(newPoint.fingerprint),
+			OldText:        stableDigest(oldPoint.fingerprint),
+			NewText:        stableDigest(newPoint.fingerprint),
 			PricingVersion: newPoint.version, DetectedAt: now,
 		}
 		if oldPoint.hasPrice && newPoint.hasPrice && math.Abs(newPoint.price-oldPoint.price) >= 1e-12 {
