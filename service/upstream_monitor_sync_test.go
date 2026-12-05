@@ -402,7 +402,6 @@ func TestResolveUpstreamEndpoint_ChannelBacked(t *testing.T) {
 	assert.Nil(t, endpoint)
 }
 
-
 // A saved monitor key slot is not authorization to keep using a key after
 // the channel administrator disables it. The monitor must fail closed instead
 // of probing through a credential that live relay traffic would no longer use.
