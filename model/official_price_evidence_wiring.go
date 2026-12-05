@@ -482,12 +482,11 @@ func buildOfficialPriceEvidence(
 		add(DimensionOutput, tier.OutputPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionOutput, tier.OutputPerMillionUSD))
 		add(DimensionCacheRead, tier.CachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheRead, tier.CachePerMillionUSD))
 		add(DimensionCacheWrite, tier.CreateCachePerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite, tier.CreateCachePerMillionUSD))
-		// 只有确实存在 5m 原始报价时才建立 5m 维度。仅有 1h/12h 报价时，
-		// CreateCachePerMillionUSD 可能是执行默认回退值，不能把它伪装成 5m。
-		if tier.CreateCache1hPerMillionUSD != nil || tier.CreateCache12hPerMillionUSD != nil {
-			if raw5m := rawComponentForOfficialDimension(tier, DimensionCacheWrite5m, tier.CreateCachePerMillionUSD); raw5m != nil {
-				add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD, identity, raw5m)
-			}
+		// The explicit 5m dimension exists whenever the source publishes a 5m
+		// component, including the common case where 5m is the only TTL. Do not
+		// require 1h/12h siblings: that dropped the sole 5m quote from evidence.
+		if raw5m := rawComponentForOfficialDimension(tier, DimensionCacheWrite5m, tier.CreateCachePerMillionUSD); raw5m != nil {
+			add(DimensionCacheWrite5m, tier.CreateCachePerMillionUSD, identity, raw5m)
 		}
 		add(DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite1h, tier.CreateCache1hPerMillionUSD))
 		add(DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD, identity, rawComponentForOfficialDimension(tier, DimensionCacheWrite12h, tier.CreateCache12hPerMillionUSD))
