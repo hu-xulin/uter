@@ -348,6 +348,35 @@ func TestAutomaticVersionChecksAcceptPriceContractForms(t *testing.T) {
 	}
 }
 
+// A valid Uter sale expression is not evidence of an upstream account quote.
+// Keep sale-price ownership independent from channel-cost and discount gates.
+func TestAutomaticVersionDoesNotUseSalePriceAsChannelQuote(t *testing.T) {
+	input, output := 1.0, 2.0
+	internal, err := common.Marshal(model.ChannelInternalPricing{
+		Mode:                model.ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion:  model.MoneyFromFloatPtr(&input),
+		OutputUSDPerMillion: model.MoneyFromFloatPtr(&output),
+		Source:              "operator",
+	})
+	require.NoError(t, err)
+	normalized, err := common.Marshal(model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "unknown",
+	})
+	require.NoError(t, err)
+	records := []model.ChannelOfficialPricingRecord{{
+		ChannelId: 92, Provider: "test", ModelProvider: "test", ModelName: "sale-only",
+		Currency: "USD", NormalizedPricing: string(normalized),
+		InternalPricing: string(internal), Source: "operator",
+	}}
+	checks := buildAutomaticVersionChecks(records, map[string]bool{"sale-only": true})
+	assert.True(t, automaticVersionCheckByName(checks, "billing_expr").Passed,
+		"the sale expression itself is valid")
+	assert.False(t, automaticVersionCheckByName(checks, "upstream_discount").Passed,
+		"sale price cannot stand in for an upstream quote")
+	assert.False(t, automaticVersionCheckByName(checks, "channel_price").Passed,
+		"sale price cannot stand in for a channel quote")
+}
+
 func TestAutomaticVersionValidatesPreparedPurchaseContract(t *testing.T) {
 	records := automaticVersionRecords(t, 91, "m-cost", "test")
 	valid, err := common.Marshal(model.ChannelPurchaseCost{
