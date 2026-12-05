@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -9,6 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
 )
 
 func TestAcquireUpstreamSyncLockRejectsSecondInstanceAndReleases(t *testing.T) {
@@ -42,4 +45,25 @@ func TestAcquireUpstreamSyncLockRejectsSecondInstanceAndReleases(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok, "released lock must be reusable")
 	release()
+}
+
+func TestUpstreamSyncLockFailsClosedWhenAllBackendsMissing(t *testing.T) {
+	previousEnabled, previousRDB := common.RedisEnabled, common.RDB
+	common.RedisEnabled = false
+	common.RDB = nil
+	previousDB := model.DB
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	model.DB = db
+	t.Cleanup(func() {
+		common.RedisEnabled = previousEnabled
+		common.RDB = previousRDB
+		model.DB = previousDB
+	})
+
+	release, acquired, err := acquireUpstreamSyncLock(context.Background(), "missing-backend")
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ErrUpstreamSyncLockUnavailable))
+	require.False(t, acquired)
+	require.Nil(t, release)
 }
