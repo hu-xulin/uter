@@ -1199,3 +1199,46 @@ func TestOfficialEvidenceRawDimensionCoverage(t *testing.T) {
 	assert.False(t, officialRawComponentMatchesDimension(ChannelPricingRawComponent{Type: "thinking_output_token"}, DimensionOutput))
 	assert.False(t, officialRawComponentMatchesDimension(ChannelPricingRawComponent{Type: "thinking_vision_input_token"}, DimensionImageInput))
 }
+
+
+// A source that publishes only 5m cache creation still has an explicit TTL
+// dimension. It must not disappear merely because no 1h/12h sibling exists.
+func TestOfficialEvidencePreservesSoleFiveMinuteCacheWrite(t *testing.T) {
+	now := time.Now().Unix()
+	docHash := strings.Repeat("c", 64)
+	amount := MoneyFromFloat(0.5)
+	record := &ChannelOfficialPricingRecord{
+		ModelProvider: "qwen", ModelName: "qwen-cache-5m-only",
+		Currency: "USD", Source: "bailian-channel",
+		SourceURL: "https://vendor.example/pricing",
+		SourceDocumentHash: docHash, FetchedAt: now,
+		OfficialPricing: `{"cache_creation_5m":"0.5"}`,
+		OfficialReference: &OfficialReferenceProvenance{
+			Origin: OfficialReferenceVendorPage, SourceID: "qwen",
+			SourceURL: "https://vendor.example/pricing", ContentHash: docHash,
+			FetchedAt: now, AbsoluteAmounts: true,
+		},
+	}
+	view := ChannelOfficialPricing{
+		Currency: "USD", NormalizedCurrency: "USD",
+		Unit: "per_1m_token", PriceKind: "OFFICIAL_LIST",
+		Source: "bailian-channel",
+		Tiers: []ChannelPricingTier{{
+			RangeName: "default", Unit: "per_1m_token",
+			CreateCachePerMillionUSD: &amount,
+			RawComponents: []ChannelPricingRawComponent{{
+				Type: "input_token_cache_creation_5m",
+				RawAmount: amount, RawCurrency: "USD",
+				RawUnit: "每百万tokens", SourceCurrency: "USD",
+				NormalizedCurrency: "USD", NormalizedUSD: amount,
+			}},
+		}},
+	}
+	evidence := buildOfficialPriceEvidence(record, view, true)
+	cache5m, ok := lookupEvidenceForDimension(evidence, DimensionCacheWrite5m)
+	require.True(t, ok, "a sole 5m quote must produce the explicit 5m dimension")
+	require.Equal(t, "0.5", cache5m.RawValue)
+	require.Equal(t, "USD", cache5m.RawCurrency)
+	require.Equal(t, "每百万tokens", cache5m.RawUnit)
+	require.True(t, cache5m.IsPublishable())
+}
