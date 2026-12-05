@@ -18,6 +18,7 @@ import (
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/service"
+	"gorm.io/gorm"
 )
 
 // bailianIncludeCatalogModelsKey controls whether the official model catalog
@@ -768,6 +769,15 @@ func syncBailianAfterCreate(channelID int) {
 	if !guardOK {
 		return
 	}
+	// Capture the price-version base before any catalog/key network request.
+	// Capturing immediately before commit would let a slow stale fetch overwrite
+	// a newer price release that completed while this task was in flight.
+	pricingBase, baseErr := service.CaptureUterRoutePricingBase(channelID)
+	if baseErr != nil {
+		mark("capture_price_version", "failed", baseErr.Error())
+		verificationFailure(status, "capture_price_version", baseErr.Error())
+		return
+	}
 
 	// Every enabled key is probed independently. A partial key set is never
 	// merged into one authoritative catalogue: any 401, 403 or model-set
@@ -881,7 +891,9 @@ func syncBailianAfterCreate(channelID int) {
 		verificationFailure(status, "apply_metadata", err.Error())
 		return
 	}
-	if records, pricingErr := applyBailianChannelPricing(catalog, channel.GetModels(), channel.GetModelMapping()); pricingErr != nil {
+	if records, pricingErr := applyBailianChannelPricing(
+		catalog, channel.GetModels(), channel.GetModelMapping(), pricingBase, guard.Fingerprint,
+	); pricingErr != nil {
 		mark("apply_prices", "failed", pricingErr.Error())
 		verificationFailure(status, "apply_prices", pricingErr.Error())
 	} else {
@@ -1058,32 +1070,40 @@ func errorText(err error) string {
 // the channel-isolated pricing table and then automatically configures every
 // model that has one unambiguous price, so no operator click is required.
 // Operator, batch and scheduled prices are never overwritten.
-func applyBailianChannelPricing(catalog *service.BailianCatalog, channelModels []string, modelMapping string) (int, error) {
+func applyBailianChannelPricing(
+	catalog *service.BailianCatalog,
+	channelModels []string,
+	modelMapping string,
+	expectedBase string,
+	expectedConfigFingerprint string,
+) (int, error) {
 	records := service.BailianPricingRecords(catalog, channelModels, modelMapping)
 	if len(records) == 0 {
 		return 0, nil
-	}
-	// P0-1: the controller-driven "apply catalog" path must use the same
-	// versioned release ledger as the scheduled Bailian sync. It previously
-	// called model.UpsertChannelOfficialPricing directly, which wrote price
-	// rows with no release record, no CAS and no rollback. Capture the durable
-	// base immediately before the (synchronous, already-fetched) commit so a
-	// concurrent newer publish is rejected instead of overwritten.
-	base, baseErr := service.CaptureUterRoutePricingBase(catalog.ChannelID)
-	if baseErr != nil {
-		return 0, baseErr
 	}
 	identityModels := service.BailianSeenChannelModels(catalog, channelModels)
 	if len(identityModels) == 0 {
 		identityModels = channelModels
 	}
-	written, err := service.CommitAutomaticPricingVersion(
+	identityCommit := func(tx *gorm.DB) (map[string]string, error) {
+		var live model.Channel
+		if err := tx.First(&live, "id = ?", catalog.ChannelID).Error; err != nil {
+			return nil, err
+		}
+		if expectedConfigFingerprint != "" &&
+			model.ChannelConfigFingerprint(&live) != expectedConfigFingerprint {
+			return nil, errors.New("Bailian channel configuration changed during pricing fetch; refusing stale publish")
+		}
+		return nil, nil
+	}
+	written, err := service.CommitAutomaticPricingVersionWithOptions(
 		catalog.ChannelID,
 		"bailian-catalog-apply",
 		service.AutomaticPricingVersionLabel("bailian-catalog-apply", catalog.FetchedAt),
-		base,
+		expectedBase,
 		records,
 		identityModels,
+		service.AutomaticPricingCommitOptions{IdentityCommit: identityCommit},
 	)
 	if err != nil {
 		return 0, err
