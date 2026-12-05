@@ -934,6 +934,9 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 
 	beforeFingerprint := channelModelUpdateFingerprint(channel)
 	pendingAddModels, pendingRemoveModels, fetchErr := collectPendingUpstreamModelChangesWithContext(ctx, channel, *settings)
+	if ctx != nil && ctx.Err() != nil {
+		return false, 0, ctx.Err()
+	}
 	// Re-read after network I/O. The channel may have been edited while the
 	// upstream request was in flight; never persist its stale model list or
 	// stale settings over the operator's newer save.
