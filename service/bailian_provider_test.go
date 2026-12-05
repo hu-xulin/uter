@@ -316,10 +316,13 @@ func TestBailianPricingRecordsDoNotReuseAggregateHashForHappyHorseSource(t *test
 		"the aggregate model-pricing page hash must not attest a separate HappyHorse model-info page")
 	var view model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
-	evidence, ok := bailianEvidenceForDimension(view.Evidence, model.DimensionPerSecond)
-	require.True(t, ok)
-	assert.Equal(t, model.PriceVerificationUnverifiedValue, evidence.Status)
-	assert.False(t, evidence.IsPublishable())
+	assert.Equal(t, "CHANNEL_QUOTE", view.PriceKind,
+		"Alibaba-hosted third-party prices must remain channel quotes, not official list evidence")
+	assert.Empty(t, view.Evidence, "a channel quote must not be promoted into official-price evidence")
+	require.Len(t, view.ChannelPriceTiers, 1)
+	assert.Equal(t, "per_second", view.ChannelPriceTiers[0].Unit)
+	require.NotNil(t, view.ChannelPriceTiers[0].PerUnitUSD)
+	assert.Equal(t, happyhorseOfficialRateSource, records[0].SourceURL)
 }
 
 func TestBailianPricingRecordsPreserveTiersAndRanges(t *testing.T) {
