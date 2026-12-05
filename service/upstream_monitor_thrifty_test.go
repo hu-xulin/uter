@@ -276,7 +276,7 @@ func TestReusableMonitorResultRejectsStalePriceVersion(t *testing.T) {
 		Billing: `{"mode":"full_chain","pricing_version":"price-v1"}`,
 		DimensionVerdicts: string(encoded), CreatedAt: time.Now().Unix(),
 	}
-	require.NoError(t, model.CreateUpstreamMonitorReport(report).Error)
+	require.NoError(t, model.CreateUpstreamMonitorReport(report))
 
 	now := time.Now()
 	require.Nil(t, reusableMonitorResult(taskID, channelID, modelName, now, true),
