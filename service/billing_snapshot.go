@@ -28,9 +28,9 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
-	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/pkg/billingexpr"
 	relaycommon "github.com/uter-ai/uter/relay/common"
+	"github.com/uter-ai/uter/relaykit/dto"
 )
 
 // billingSnapshotWriteAttempts bounds the synchronous retries for the
@@ -343,18 +343,18 @@ func billingUsageBreakdownFromUsage(usage *dto.Usage) map[string]any {
 	}
 
 	breakdown := map[string]any{
-		"prompt_tokens":       promptTokens,
-		"completion_tokens":   completionTokens,
-		"total_tokens":        totalTokens,
-		"text_input_tokens":   details.TextTokens,
-		"text_output_tokens":  canonical.CompletionTokenDetails.TextTokens,
-		"audio_input_tokens":  details.AudioTokens,
-		"audio_output_tokens": canonical.CompletionTokenDetails.AudioTokens,
-		"image_tokens":        details.ImageTokens,
-		"image_output_tokens": canonical.CompletionTokenDetails.ImageTokens,
-		"reasoning_tokens":    canonical.CompletionTokenDetails.ReasoningTokens,
-		"cached_tokens":       details.CachedTokens,
-		"cache_read_tokens":   details.CachedTokens,
+		"prompt_tokens":         promptTokens,
+		"completion_tokens":     completionTokens,
+		"total_tokens":          totalTokens,
+		"text_input_tokens":     details.TextTokens,
+		"text_output_tokens":    canonical.CompletionTokenDetails.TextTokens,
+		"audio_input_tokens":    details.AudioTokens,
+		"audio_output_tokens":   canonical.CompletionTokenDetails.AudioTokens,
+		"image_tokens":          details.ImageTokens,
+		"image_output_tokens":   canonical.CompletionTokenDetails.ImageTokens,
+		"reasoning_tokens":      canonical.CompletionTokenDetails.ReasoningTokens,
+		"cached_tokens":         details.CachedTokens,
+		"cache_read_tokens":     details.CachedTokens,
 		"cache_creation_tokens": cacheCreationTotal,
 	}
 	if cache5m > 0 {
