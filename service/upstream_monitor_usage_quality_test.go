@@ -112,3 +112,69 @@ func TestReconcileBillingExposesUsageQuality(t *testing.T) {
 	assert.Equal(t, string(relaydto.UsageQualityVerified), recon.UsageQuality)
 	assert.Equal(t, BillingReconMatched, recon.Status)
 }
+
+
+// A matching total quota must not promote estimated/partial/missing/invalid
+// usage into a full billing PASS.
+func TestBillingMatchBlockedByNonVerifiedUsageQuality(t *testing.T) {
+	cases := []struct {
+		name    string
+		quality relaydto.UsageQuality
+		blocked bool
+	}{
+		{name: "verified", quality: relaydto.UsageQualityVerified, blocked: false},
+		{name: "partial", quality: relaydto.UsageQualityPartial, blocked: true},
+		{name: "estimated", quality: relaydto.UsageQualityEstimated, blocked: true},
+		{name: "missing", quality: relaydto.UsageQualityMissing, blocked: true},
+		{name: "invalid", quality: relaydto.UsageQualityInvalid, blocked: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			recon := BillingReconciliation{
+				Status: BillingReconMatched, Match: true,
+				Derivation: BillingDerivationIndependent,
+				UsageQuality: string(tc.quality),
+			}
+			blocked := blockBillingMatchOnUsageQuality(&recon)
+			assert.Equal(t, tc.blocked, blocked)
+			if tc.blocked {
+				assert.Equal(t, BillingReconUnverified, recon.Status)
+				assert.False(t, recon.Match)
+				assert.Equal(t, BillingDerivationUnverified, recon.Derivation)
+				assert.Contains(t, recon.Notes, "USAGE_QUALITY_BLOCKED")
+			} else {
+				assert.Equal(t, BillingReconMatched, recon.Status)
+				assert.True(t, recon.Match)
+			}
+		})
+	}
+}
+
+func TestReconcileBillingDoesNotPassWithEstimatedFrozenUsage(t *testing.T) {
+	setupMonitorBillingDB(t)
+	const requestID = "probe-req-estimated-usage"
+	const expr = `tier("base", p * 2 + c * 10)`
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId:             requestID,
+		ModelName:             "test-model",
+		BillingMode:           "tiered_expr",
+		BillingExpression:     expr,
+		BillingExpressionHash: billingexpr.ExprHashString(expr),
+		GroupRatio:            1,
+		QuotaPerUnit:          common.QuotaPerUnit,
+		UsageBreakdown:        `{"prompt_tokens":100,"completion_tokens":50,"estimated":true}`,
+		SettledQuota:          350,
+		SettleStatus:          model.BillingSnapshotStatusSettled,
+		PricingVersion:        "sale-v9",
+	}))
+	server := mockUterProbeServer(t, requestID,
+		`{"choices":[{"message":{"content":"391"}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`)
+
+	recon := reconcileBilling(context.Background(), UpstreamProbeConfig{
+		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe", ChannelID: 1392,
+	}, 8, 2, 2)
+	assert.Equal(t, string(relaydto.UsageQualityEstimated), recon.UsageQuality)
+	assert.Equal(t, BillingReconUnverified, recon.Status)
+	assert.False(t, recon.Match)
+	assert.Contains(t, recon.Notes, "USAGE_QUALITY_BLOCKED")
+}
