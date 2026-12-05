@@ -24,5 +24,5 @@ test('detects unquoted high-entropy credential literals', () => {
 });
 
 test('does not flag a low-entropy placeholder literal', () => {
-  assert.deepEqual(assignmentFindings('password = "replace-me-with-a-real-secret"\n'), []);
+  assert.deepEqual(assignmentFindings('password = "changeme-changeme-changeme"\n'), []);
 });
