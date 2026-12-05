@@ -172,9 +172,7 @@ func CanCompareOfficialAndChannelPrice(
 	channel ChannelPricingTier,
 	channelIdentity ...ChannelPricingDimensions,
 ) error {
-	if official.Status != PriceVerificationVerified ||
-		official.Dimension == "" || official.Dimension == DimensionUnknown ||
-		strings.TrimSpace(official.SourceType) == "" || strings.TrimSpace(official.RawHash) == "" {
+	if !official.IsPublishable() {
 		return errors.New(PriceCompareOfficialEvidenceMissing)
 	}
 	if official.FetchedAt <= 0 ||
