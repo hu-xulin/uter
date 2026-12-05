@@ -444,16 +444,16 @@ func mergeOfficialPriceSourcesForSource(
 // cache-TTL ratios from another source is just as incorrect as mixing output
 // or cache-read ratios: all of them would be multiplied by the wrong base.
 var officialTokenDimensionKeys = map[string]bool{
-	"completion_ratio":        true,
-	"cache_ratio":             true,
-	"create_cache_ratio":      true,
-	"create_cache_1h_ratio":   true,
-	"create_cache_12h_ratio":  true,
-	"image_ratio":             true,
-	"image_output_ratio":      true,
-	"image_cache_ratio":       true,
-	"audio_ratio":             true,
-	"audio_completion_ratio":  true,
+	"completion_ratio":       true,
+	"cache_ratio":            true,
+	"create_cache_ratio":     true,
+	"create_cache_1h_ratio":  true,
+	"create_cache_12h_ratio": true,
+	"image_ratio":            true,
+	"image_output_ratio":     true,
+	"image_cache_ratio":      true,
+	"audio_ratio":            true,
+	"audio_completion_ratio": true,
 }
 
 // officialDimensionFillAllowed reports whether a lower-priority source may fill
