@@ -897,7 +897,7 @@ func TestBillingFinancialsSeparatesImageAndReasoningDimensions(t *testing.T) {
 
 func TestBillingFinancialsDoesNotIgnoreUnpricedImageOutput(t *testing.T) {
 	contract := `{"pricing":{"mode":"per_1m_token","input_per_million_usd":1,"output_per_million_usd":2},"verified":true,"source":"contract"}`
-	usage := map[string]any{"prompt_tokens":10, "completion_tokens":10, "image_output_tokens":2, "usage_semantic":"openai"}
+	usage := map[string]any{"prompt_tokens": 10, "completion_tokens": 10, "image_output_tokens": 2, "usage_semantic": "openai"}
 	rows, verified := buildPurchaseCostRows(contract, usage)
 	require.Len(t, rows, 3)
 	assert.False(t, verified)
