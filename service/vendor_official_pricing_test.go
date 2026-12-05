@@ -20,7 +20,11 @@ For commercial licensing, please contact support@uter.ai
 package service
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -373,4 +377,31 @@ func TestOfficialFetchEvidenceUsesMonotonicSequenceAndRequestedURL(t *testing.T)
 	require.Equal(t, "https://vendor.example/pricing.md", got.URL)
 	require.Equal(t, "matching-hash", got.ResponseHash)
 	require.Greater(t, got.Sequence, mark)
+}
+
+
+// A document larger than the parser limit must be rejected instead of parsing
+// a 16 MiB prefix and attesting it as a complete vendor price list.
+func TestOfficialPricingDocumentRejectsOversizedResponse(t *testing.T) {
+	resetOfficialFetchEvidenceForTest()
+	t.Cleanup(resetOfficialFetchEvidenceForTest)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/markdown")
+		_, _ = w.Write([]byte(strings.Repeat("x", officialPricingDocumentMaxBytes+1)))
+	}))
+	defer server.Close()
+
+	mark := officialFetchEvidenceMark()
+	_, err := fetchOfficialPricingDocumentOnce(context.Background(), server.URL)
+	require.ErrorContains(t, err, "exceeds")
+	_, ok := latestOfficialFetchEvidenceSince(mark, server.URL)
+	require.False(t, ok, "truncated bytes must never become successful provenance")
+
+	officialFetchEvidenceMu.Lock()
+	defer officialFetchEvidenceMu.Unlock()
+	require.NotEmpty(t, officialFetchEvidence)
+	last := officialFetchEvidence[len(officialFetchEvidence)-1]
+	require.Contains(t, last.Reason, "exceeds 16 MiB")
+	require.Empty(t, last.ResponseHash)
 }
