@@ -74,7 +74,6 @@ func TestChannelOfficialPriceSnapshotCapturesChannelPriceTiers(t *testing.T) {
 		"a ChannelPriceTiers-only upstream change must be detected as a price change")
 }
 
-
 // The shared sync fingerprint must include non-token billable components and
 // effective/FX/source contract fields, not only input/output tier headlines.
 func TestChannelOfficialPriceFingerprintIncludesComponentsAndSourceContract(t *testing.T) {
@@ -113,7 +112,6 @@ func TestChannelOfficialPriceFingerprintIncludesComponentsAndSourceContract(t *t
 		channelOfficialPriceFingerprintFull(effectiveAfter),
 		"effective-date changes must be part of the pricing fingerprint")
 }
-
 
 // Expression-only and channel-quote-only rows must participate in Uter Route
 // change detection even when no absolute official tier is published.
