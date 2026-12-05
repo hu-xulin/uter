@@ -255,13 +255,9 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 			Issue: "purchase_usage_semantic_missing", Verified: false,
 		}}, false
 	}
-	if (semantic == "anthropic" && cacheWrite12h > 0) ||
-		(semantic != "" && semantic != "anthropic" && (cacheWrite1h > 0 || cacheWrite5m > 0)) {
-		return []model.BillingCostBreakdown{{
-			Dimension: "cache_creation", Source: cost.Source,
-			Issue: "purchase_usage_inconsistent", Verified: false,
-		}}, false
-	}
+	// TTL-specific cache writes remain separate unpriced dimensions until a
+	// purchase contract explicitly covers them. Do not discard otherwise valid
+	// input/output cost rows because one TTL dimension is unsupported.
 	if imageCache > cacheReadTotal || imageCache > imageTokens {
 		return []model.BillingCostBreakdown{{
 			Dimension: "image_cache_tokens", Source: cost.Source,
@@ -282,7 +278,7 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 			Issue: "purchase_usage_inconsistent", Verified: false,
 		}}, false
 	}
-	cacheWrite := cacheWriteTotal - cacheWrite1h - cacheWrite12h
+	cacheWrite := cacheWriteTotal - cacheWrite5m - cacheWrite1h - cacheWrite12h
 	if cacheWrite < 0 {
 		cacheWrite = 0
 	}
@@ -310,9 +306,10 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 		{"output", rawOutput, purchaseUnitMillionTokens, prices.output},
 		{"cache_read", cacheRead, purchaseUnitMillionTokens, prices.cacheRead},
 		{"cache_write", cacheWrite, purchaseUnitMillionTokens, prices.cacheWrite},
-		// ChannelInternalPricing has no 1h/12h purchase fields yet. Keep these
-		// quantities out of plain input and emit explicit purchase_missing rows
-		// rather than silently valuing them at the ordinary input price.
+		// ChannelInternalPricing has no TTL-specific purchase fields yet. Keep
+		// every TTL quantity out of ordinary cache-write/input pricing and emit
+		// explicit purchase_missing rows rather than silently reusing a base rate.
+		{"cache_write_5m", cacheWrite5m, purchaseUnitMillionTokens, nil},
 		{"cache_write_1h", cacheWrite1h, purchaseUnitMillionTokens, nil},
 		{"cache_write_12h", cacheWrite12h, purchaseUnitMillionTokens, nil},
 		{"image_cache_tokens", imageCache, purchaseUnitMillionTokens, nil},
