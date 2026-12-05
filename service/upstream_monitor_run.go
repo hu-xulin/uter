@@ -40,7 +40,7 @@ func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthor
 	}
 	return &ProbeCostAuthorization{
 		AllowUnknownPrice:   task.AllowUnknownPricePaidProbe,
-		PerRequestBudgetUSD:        task.ProbePerRequestBudgetUSD,
+		PerRequestBudgetUSD: task.ProbePerRequestBudgetUSD,
 		ModelBudgetUSD:      task.ProbePerModelBudgetUSD,
 		ChannelBudgetUSD:    task.ProbeChannelBudgetUSD,
 		TaskBudgetUSD:       task.ProbeTaskBudgetUSD,
@@ -285,7 +285,7 @@ func monitorSourceIdentity(
 		ChannelGroup: task.ChannelGroup, UterBaseURL: strings.TrimSpace(uterBaseURL),
 		UterTokenHash:              stableDigest(strings.TrimSpace(uterToken)),
 		AllowUnknownPricePaidProbe: task.AllowUnknownPricePaidProbe,
-		PerRequestBudgetUSD: task.ProbePerRequestBudgetUSD,
+		PerRequestBudgetUSD:        task.ProbePerRequestBudgetUSD,
 		PerModelBudgetUSD:          task.ProbePerModelBudgetUSD,
 		ChannelBudgetUSD:           task.ProbeChannelBudgetUSD,
 		TaskBudgetUSD:              task.ProbeTaskBudgetUSD,
