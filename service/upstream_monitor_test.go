@@ -20,7 +20,8 @@ func TestSelectUpstreamKey(t *testing.T) {
 	assert.Equal(t, "first-key", selectUpstreamKey(keys, 0))
 	assert.Equal(t, "second-key", selectUpstreamKey(keys, 1))
 	assert.Equal(t, "third-key", selectUpstreamKey(keys, 2))
-	assert.Equal(t, "first-key", selectUpstreamKey(keys, -1), "negative index falls back to first")
+	assert.Empty(t, selectUpstreamKey(keys, -1), "negative index must not silently switch credentials")
+	assert.Empty(t, selectUpstreamKey(keys, len(keys)), "out-of-range index must not silently switch credentials")
 	assert.Equal(t, "first-key", selectUpstreamKey(keys, 99), "out-of-range index falls back to first")
 	assert.Empty(t, selectUpstreamKey(nil, 0))
 }
