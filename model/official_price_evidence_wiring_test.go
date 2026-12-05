@@ -36,7 +36,7 @@ func setupOfficialEvidenceDB(t *testing.T) {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&ChannelModelPricing{}))
+	require.NoError(t, db.AutoMigrate(&ChannelModelPricing{}, &Option{}, &PricingCacheEpochRow{}))
 	previous := DB
 	DB = db
 	t.Cleanup(func() { DB = previous })
@@ -44,8 +44,8 @@ func setupOfficialEvidenceDB(t *testing.T) {
 
 func officialEvidenceRecord(source, modelName, provider string, inputUSD float64) ChannelOfficialPricingRecord {
 	now := time.Now().Unix()
-	normalized := fmt.Sprintf(`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":%q,"fetched_at":%d,"tiers":[{"range_name":"default","input_per_million_usd":%g,"output_per_million_usd":%g}]}`,
-		source, now, inputUSD, inputUSD*4)
+	normalized := fmt.Sprintf(`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":%q,"fetched_at":%d,"tiers":[{"range_name":"default","input_per_million_usd":%g,"output_per_million_usd":%g,"raw_components":[{"type":"input_token","raw_amount":%g,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":%g},{"type":"output_token","raw_amount":%g,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":%g}]}]}`,
+		source, now, inputUSD, inputUSD*4, inputUSD, inputUSD, inputUSD*4, inputUSD*4)
 	return ChannelOfficialPricingRecord{
 		ChannelId:         911,
 		Provider:          "test-provider",
@@ -611,8 +611,8 @@ func TestOfficialSyncRejectsBailianThirdPartyEvidence(t *testing.T) {
 }
 
 // TestOfficialEvidenceFillsProvenanceFields 锁定 §3.3 的来源可复现字段：
-// SourceURL/EffectiveFrom 必须来自同步记录，RawValue 必须保留来源精度，
-// 不能与标准化值写成同一个字符串。
+// SourceURL/EffectiveFrom 必须来自同步记录，RawValue 必须保留来源精度；
+// USD 原价已经标准化，金额应保持精确，不得为了展示而四舍五入。
 func TestOfficialEvidenceFillsProvenanceFields(t *testing.T) {
 	setupOfficialEvidenceDB(t)
 	now := time.Now().Unix()
@@ -637,10 +637,9 @@ func TestOfficialEvidenceFillsProvenanceFields(t *testing.T) {
 		"来源未声明 effective_from 时保持 0，抓取时间不得冒充生效时间")
 	assert.Equal(t, until, input.EffectiveUntil, "来源明示的失效期必须透传到证据链（§3.3）")
 	assert.Equal(t, "standard", input.ServiceTier)
-	assert.NotEqual(t, input.RawValue, input.NormalizedUSD,
-		"RawValue 保留来源精度，NormalizedUSD 是标准化展示值，两者不能相同")
 	assert.Equal(t, "0.123456789", input.RawValue)
-	assert.Equal(t, "0.123457", input.NormalizedUSD)
+	assert.Equal(t, "0.123456789", input.NormalizedUSD,
+		"USD source amounts are already normalized and must retain exact decimal precision")
 }
 
 // TestOfficialEvidenceSeparatesCacheTTLDimensions 证明按 TTL 分档的缓存写入
@@ -759,7 +758,7 @@ func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 // 官方侧金额来自采集链解析的 Anthropic 官网页面，出处断言随本次写入传递。
 func attestedVendorRecord(modelName string, origin OfficialReferenceOrigin) ChannelOfficialPricingRecord {
 	now := time.Now().Unix()
-	normalized := fmt.Sprintf(`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"https://docs.anthropic.com/en/docs/about-claude/pricing","source_url":"https://docs.anthropic.com/en/docs/about-claude/pricing","fetched_at":%d,"tiers":[{"range_name":"Default","unit":"per_1m_token","input_per_million_usd":3,"output_per_million_usd":15,"raw_components":[{"type":"input_token","raw_amount":3,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":3,"price_source":"uter-official-reference"}]}]}`, now)
+	normalized := fmt.Sprintf(`{"currency":"USD","unit":"per_1m_token","price_kind":"OFFICIAL_LIST","source":"https://docs.anthropic.com/en/docs/about-claude/pricing","source_url":"https://docs.anthropic.com/en/docs/about-claude/pricing","fetched_at":%d,"tiers":[{"range_name":"Default","unit":"per_1m_token","input_per_million_usd":3,"output_per_million_usd":15,"raw_components":[{"type":"input_token","raw_amount":3,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":3,"price_source":"uter-official-reference"},{"type":"output_token","raw_amount":15,"raw_currency":"USD","raw_unit":"per_1m_token","normalized_usd":15,"price_source":"uter-official-reference"}]}]}`, now)
 	record := ChannelOfficialPricingRecord{
 		ChannelId:         1438,
 		Provider:          "uterapi",
