@@ -64,8 +64,15 @@ func CollectPriceUpdateSnapshot(channel *model.Channel) (model.PriceUpdateSnapsh
 		keys = enabledUterAPIKeys(channel)
 	}
 	sort.Strings(keys)
-	snapshot.ChannelAccountVersion = stableDigest(fmt.Sprintf("%s|%d|%s",
-		channel.GetBaseURL(), len(keys), strings.Join(keys, "\n")))
+	keyAuthorization, _ := common.Marshal(struct {
+		IsMultiKey bool        `json:"is_multi_key"`
+		Statuses   map[int]int `json:"statuses"`
+	}{
+		IsMultiKey: channel.ChannelInfo.IsMultiKey,
+		Statuses:   channel.ChannelInfo.MultiKeyStatusList,
+	})
+	snapshot.ChannelAccountVersion = stableDigest(fmt.Sprintf("%s|%d|%s|%s",
+		channel.GetBaseURL(), len(keys), strings.Join(keys, "\n"), string(keyAuthorization)))
 
 	schedule, _ := ResolveChannelPricingSnapshot(channel.Id)
 	snapshot.ModelSelectionMode = normalizeChannelModelListMode(schedule.ModelListMode)
