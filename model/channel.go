@@ -592,9 +592,9 @@ func ChannelVerificationStateOf(channel *Channel) dto.ChannelVerificationState {
 	return channelVerificationState(channel.OtherSettings)
 }
 
-// ChannelConfigFingerprint hashes the configuration that determines a
-// Bailian catalog and its price identity. The API key is hashed, never stored;
-// the returned value is safe to persist in an ordinary option row.
+// ChannelConfigFingerprint hashes the channel identity that determines an
+// upstream catalog and its price identity, including provider settings and
+// authorization state. Secrets are hashed, never stored in the fingerprint.
 func ChannelConfigFingerprint(channel *Channel) string {
 	if channel == nil {
 		return ""
