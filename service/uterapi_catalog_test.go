@@ -215,3 +215,58 @@ func TestUterAPIGenericSyncRequiresBillingGroup(t *testing.T) {
 	_, _, err := SyncGenericChannelPricingWithModels(context.Background(), channel)
 	require.ErrorContains(t, err, "no upstream billing group")
 }
+
+
+// A ratio from the gateway is a channel quote, not an official tier. Moving it
+// first allows the independently attested vendor list price to populate Tiers;
+// the group ratio must then scale only the upstream ChannelPrice.
+func TestUterAPIRatioOnlyQuoteStaysSeparateFromVendorOfficialPrice(t *testing.T) {
+	entry := GenericPricingEntry{
+		ModelName: "ratio-only",
+		ModelRatio: 1,
+		CompletionRatio: 4,
+	}
+	view, needsReview, _ := genericOfficialPricing(entry, 1000, 500000)
+	require.False(t, needsReview)
+	rewriteGatewayOfficialPrice(&view)
+	require.Empty(t, view.Tiers, "gateway ratio must not occupy the official-price tier")
+	require.Equal(t, "CHANNEL_QUOTE", view.PriceKind)
+	require.NotNil(t, view.ChannelPrice)
+	require.InDelta(t, 2, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+
+	refs := map[string]map[string]float64{
+		"ratio-only": {
+			officialInputPer1MField:  3,
+			officialOutputPer1MField: 12,
+		},
+	}
+	provenance := &model.OfficialReferenceProvenance{
+		Origin: model.OfficialReferenceVendorPage,
+		SourceID: "test-vendor",
+		SourceURL: "https://vendor.example/pricing",
+		ContentHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		FetchedAt: 1730000000,
+		AbsoluteAmounts: true,
+	}
+	require.True(t, applyAuthoritativeOfficialReference(&view, "ratio-only", refs, provenance))
+	require.Equal(t, "OFFICIAL_LIST", view.PriceKind)
+	require.Len(t, view.Tiers, 1)
+	require.InDelta(t, 3, view.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
+
+	normalized, err := common.Marshal(view)
+	require.NoError(t, err)
+	record := model.ChannelOfficialPricingRecord{
+		ModelName: "ratio-only",
+		NormalizedPricing: string(normalized),
+	}
+	applyGroupRatioToRecord(&record, "group-a", 0.5)
+
+	var got model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &got))
+	require.InDelta(t, 3, got.Tiers[0].InputPerMillionUSD.Float64(), 1e-9,
+		"group discount must never alter the vendor official tier")
+	require.NotNil(t, got.ChannelPrice)
+	require.InDelta(t, 1, got.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9,
+		"group discount must scale the upstream ratio quote")
+	require.InDelta(t, 4, got.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+}
