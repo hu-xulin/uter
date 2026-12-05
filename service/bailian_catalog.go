@@ -66,9 +66,9 @@ type BailianModel struct {
 
 // BailianCatalog is the persisted snapshot of the official catalog.
 type BailianCatalog struct {
-	FetchedAt                time.Time               `json:"fetched_at"`
-	ChannelID                int                     `json:"channel_id"`
-	BaseURL                  string                  `json:"base_url"`
+	FetchedAt time.Time `json:"fetched_at"`
+	ChannelID int       `json:"channel_id"`
+	BaseURL   string    `json:"base_url"`
 	// ChannelConfigFingerprint binds a persisted catalog to the endpoint,
 	// credentials, model mapping and enabled-key set that produced it.
 	ChannelConfigFingerprint string                  `json:"channel_config_fingerprint,omitempty"`
