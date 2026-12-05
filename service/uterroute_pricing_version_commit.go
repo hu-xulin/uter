@@ -204,8 +204,13 @@ func CommitUterRoutePricingVersionWithOptions(
 	expectedBase string,
 	extraOptions map[string]string,
 ) error {
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil {
+		return errors.New("Uter Route channel identity is unavailable for pricing commit")
+	}
 	return CommitUterRoutePricingVersionWithIdentity(
-		channelID, snapshot, records, expectedBase, extraOptions, "",
+		channelID, snapshot, records, expectedBase, extraOptions,
+		model.ChannelConfigFingerprint(channel),
 	)
 }
 
@@ -248,18 +253,19 @@ func CommitUterRoutePricingVersionWithIdentity(
 		PreparedAt:   common.GetTimestamp(),
 		ExtraOptions: extraOptions,
 	}
-	if strings.TrimSpace(expectedIdentity) != "" {
-		candidate.IdentityCommit = func(tx *gorm.DB) (map[string]string, error) {
-			var live model.Channel
-			if err := tx.First(&live, "id = ?", channelID).Error; err != nil {
-				return nil, err
-			}
-			if live.Type != constant.ChannelTypeUterRoute ||
-				model.ChannelConfigFingerprint(&live) != expectedIdentity {
-				return nil, errors.New("Uter Route channel identity changed during pricing fetch")
-			}
-			return nil, nil
+	if strings.TrimSpace(expectedIdentity) == "" {
+		return errors.New("Uter Route pricing commit requires a pre-fetch channel identity")
+	}
+	candidate.IdentityCommit = func(tx *gorm.DB) (map[string]string, error) {
+		var live model.Channel
+		if err := tx.First(&live, "id = ?", channelID).Error; err != nil {
+			return nil, err
 		}
+		if live.Type != constant.ChannelTypeUterRoute ||
+			model.ChannelConfigFingerprint(&live) != expectedIdentity {
+			return nil, errors.New("Uter Route channel identity changed during pricing fetch")
+		}
+		return nil, nil
 	}
 	if strings.TrimSpace(candidate.Version) == "" {
 		candidate.Version = candidateVersionID(records)
