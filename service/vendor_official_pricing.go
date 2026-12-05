@@ -895,11 +895,23 @@ func containsNonUSDPriceCurrency(body string) bool {
 	lower := strings.ToLower(body)
 	for _, marker := range []string{
 		"¥", "￥", "&yen;", "&#165;", "&#x00a5;", "&#20803;",
-		"元", "\\u5143", "元/百万", "元／百万", "元 / 百万", "cny", "rmb", "yuan",
-		"€", "£", "₹", "₩", "₽", "eur", "gbp", "jpy", "krw", "inr",
-		"aud", "cad", "sgd", "hkd", "chf", "brl", "mxn", "nzd", "twd", "thb", "idr", "myr", "php",
+		"元", "\\u5143", "元/百万", "元／百万", "元 / 百万",
+		"€", "£", "₹", "₩", "₽", "hk$", "s$", "a$", "c$",
 	} {
 		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	// Match currency codes as whole alphabetic tokens. A substring check for
+	// "AUD", for example, would incorrectly classify ordinary "audio" pricing
+	// documentation as non-USD.
+	for _, token := range strings.FieldsFunc(lower, func(r rune) bool {
+		return r < 'a' || r > 'z'
+	}) {
+		switch token {
+		case "cny", "rmb", "yuan", "eur", "gbp", "jpy", "krw", "inr",
+			"aud", "cad", "sgd", "hkd", "chf", "brl", "mxn", "nzd",
+			"twd", "thb", "idr", "myr", "php":
 			return true
 		}
 	}
