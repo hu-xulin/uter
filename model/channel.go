@@ -607,7 +607,7 @@ func ChannelConfigFingerprint(channel *Channel) string {
 		return ""
 	}
 	payload, err := common.Marshal(struct {
-		Type           int `json:"type"`
+		Type           int    `json:"type"`
 		Key            string `json:"key"`
 		Base           string `json:"base"`
 		Models         string `json:"models"`
