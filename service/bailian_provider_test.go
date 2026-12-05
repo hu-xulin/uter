@@ -282,7 +282,7 @@ func TestBailianPricingRecordsStayChannelScoped(t *testing.T) {
 func TestBailianPricingEvidenceUsesFetchedMarkdownURLForHTMLDisplayRows(t *testing.T) {
 	catalog := &BailianCatalog{
 		OfficialPricingSourceURL: bailianOfficialPricingMarkdownURLForTest,
-		OfficialPricingHash: strings.Repeat("d", 64),
+		OfficialPricingHash:      strings.Repeat("d", 64),
 	}
 	item := BailianModel{Prices: []BailianPriceRange{{Prices: []BailianPrice{{
 		Type: "input_token", Price: "2", PriceUnit: "每百万tokens",
@@ -297,9 +297,9 @@ func TestBailianPricingEvidenceUsesFetchedMarkdownURLForHTMLDisplayRows(t *testi
 func TestBailianPricingRecordsDoNotReuseAggregateHashForHappyHorseSource(t *testing.T) {
 	catalog := &BailianCatalog{
 		ChannelID: 8, Region: BailianRegionBeijing,
-		FetchedAt: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
+		FetchedAt:                time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
 		OfficialPricingSourceURL: "https://help.aliyun.com/zh/model-studio/model-pricing",
-		OfficialPricingHash: strings.Repeat("a", 64),
+		OfficialPricingHash:      strings.Repeat("a", 64),
 		Models: []BailianModel{{
 			Model: "happyhorse-1.1-t2v", Provider: "happyhorse",
 			Prices: []BailianPriceRange{{RangeName: "Default", Prices: []BailianPrice{{
