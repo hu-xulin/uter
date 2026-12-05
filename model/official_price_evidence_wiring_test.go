@@ -868,3 +868,88 @@ func TestOfficialEvidenceWithSourceURLRequiresDocumentHash(t *testing.T) {
 	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status, "a source URL without the source document hash is not a complete evidence chain")
 	assert.False(t, input.IsPublishable())
 }
+
+
+// Vendor per-unit dimensions must use their matching raw source component.
+// Falling back to the normalized amount would lose the published unit (e.g.
+// 每张) and falsely claim it was the original quote.
+func TestOfficialEvidencePerUnitUsesRawComponent(t *testing.T) {
+	now := time.Now().Unix()
+	docHash := strings.Repeat("a", 64)
+	amount := MoneyFromFloat(0.2)
+	rawComponent := ChannelPricingRawComponent{
+		Type: "image_output", Name: "image output",
+		RawAmount: amount, RawCurrency: "USD", RawUnit: "每张",
+		SourceCurrency: "USD", NormalizedCurrency: "USD",
+		NormalizedUSD: amount, PriceSource: "bailian-channel",
+	}
+	record := &ChannelOfficialPricingRecord{
+		ModelProvider: "qwen", ModelName: "qwen-image",
+		Currency: "USD", Source: "bailian-channel",
+		SourceURL: "https://vendor.example/pricing",
+		SourceDocumentHash: docHash, FetchedAt: now,
+		OfficialPricing: `{"image_output":"0.2"}`,
+		OfficialReference: &OfficialReferenceProvenance{
+			Origin: OfficialReferenceVendorPage, SourceID: "qwen",
+			SourceURL: "https://vendor.example/pricing", ContentHash: docHash,
+			FetchedAt: now, AbsoluteAmounts: true,
+		},
+	}
+	view := ChannelOfficialPricing{
+		Currency: "USD", NormalizedCurrency: "USD",
+		PriceKind: "OFFICIAL_LIST", Source: "bailian-channel",
+		Tiers: []ChannelPricingTier{{
+			RangeName: "default", Unit: "per_image",
+			PerUnitUSD: &amount, RawComponents: []ChannelPricingRawComponent{rawComponent},
+		}},
+	}
+	evidence := buildOfficialPriceEvidence(record, view, true)
+	perImage, ok := lookupEvidenceForDimension(evidence, DimensionPerImage)
+	require.True(t, ok, "per-image tier must create dimension evidence")
+	require.Equal(t, "0.2", perImage.RawValue)
+	require.Equal(t, "USD", perImage.RawCurrency)
+	require.Equal(t, "每张", perImage.RawUnit)
+	require.True(t, perImage.IsPublishable())
+}
+
+// If a row has raw components but none matches a normalized dimension, the
+// builder must omit that dimension rather than reverse-engineer a fake raw
+// amount/unit from the already-normalized tier.
+func TestOfficialEvidenceDoesNotFallbackWhenRawComponentDoesNotMatchDimension(t *testing.T) {
+	now := time.Now().Unix()
+	docHash := strings.Repeat("b", 64)
+	input := MoneyFromFloat(1)
+	cache := MoneyFromFloat(0.5)
+	record := &ChannelOfficialPricingRecord{
+		ModelProvider: "qwen", ModelName: "qwen-cache-test",
+		Currency: "USD", Source: "bailian-channel",
+		SourceURL: "https://vendor.example/pricing",
+		SourceDocumentHash: docHash, FetchedAt: now,
+		OfficialPricing: `{"input":"1","cache":"0.5"}`,
+		OfficialReference: &OfficialReferenceProvenance{
+			Origin: OfficialReferenceVendorPage, SourceID: "qwen",
+			SourceURL: "https://vendor.example/pricing", ContentHash: docHash,
+			FetchedAt: now, AbsoluteAmounts: true,
+		},
+	}
+	view := ChannelOfficialPricing{
+		Currency: "USD", NormalizedCurrency: "USD",
+		PriceKind: "OFFICIAL_LIST", Source: "bailian-channel",
+		Tiers: []ChannelPricingTier{{
+			RangeName: "default", Unit: "per_1m_tokens",
+			InputPerMillionUSD: &input, CachePerMillionUSD: &cache,
+			RawComponents: []ChannelPricingRawComponent{{
+				Type: "input_token_cache_read", RawAmount: cache,
+				RawCurrency: "USD", RawUnit: "每百万tokens",
+				SourceCurrency: "USD", NormalizedCurrency: "USD",
+				NormalizedUSD: cache, PriceSource: "bailian-channel",
+			}},
+		}},
+	}
+	evidence := buildOfficialPriceEvidence(record, view, true)
+	_, inputOK := lookupEvidenceForDimension(evidence, DimensionInput)
+	require.False(t, inputOK, "normalized input price cannot be used as a substitute for missing raw input evidence")
+	cacheEvidence, cacheOK := lookupEvidenceForDimension(evidence, DimensionCacheRead)
+	require.True(t, cacheOK)
+	require.Equal(t, "0.5", cacheEvidence.RawValue)
+}
