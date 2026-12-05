@@ -90,7 +90,7 @@ func normalizeUpstreamMonitorRequest(req *upstreamMonitorTaskRequest) error {
 		if req.FollowChannelModels != nil {
 			follow = *req.FollowChannelModels
 		} else {
-			follow = len(selected) == 0 || sameMonitorModelSet(selected, endpoint.Models)
+			follow = len(selected) == 0 || service.SameMonitorModelSet(selected, endpoint.Models)
 		}
 		if follow {
 			req.Models = normalizeUpstreamMonitorModels(endpoint.Models, "")

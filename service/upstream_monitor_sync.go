@@ -183,7 +183,10 @@ func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask,
 	}, nil
 }
 
-func sameMonitorModelSet(a, b []string) bool {
+// SameMonitorModelSet compares two model lists as unordered sets after channel
+// normalization. Exported so controller can apply the identical follow-all
+// detection rule without duplicating the normalization semantics.
+func SameMonitorModelSet(a, b []string) bool {
 	left := normalizeChannelMonitorModels(a)
 	right := normalizeChannelMonitorModels(b)
 	if len(left) != len(right) {
@@ -256,7 +259,7 @@ func SyncChannelMonitor(channel *model.Channel) (string, error) {
 	// Preserve an operator's explicit model subset. Old auto-created tasks
 	// predate FollowChannelModels; if their saved set equals the live channel
 	// set, safely migrate them to follow-all semantics.
-	followModels := existing.FollowChannelModels || sameMonitorModelSet(existing.MonitorModels(), desired.MonitorModels())
+	followModels := existing.FollowChannelModels || SameMonitorModelSet(existing.MonitorModels(), desired.MonitorModels())
 	models := desired.MonitorModels()
 	if !followModels {
 		models = intersectMonitorModels(existing.MonitorModels(), desired.MonitorModels())
