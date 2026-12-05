@@ -26,6 +26,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/shopspring/decimal"
 )
 
 // OfficialPriceDimension 是官方价必须逐维记录证据的计费维度（方案 §3.3）。
@@ -141,6 +143,14 @@ func (e OfficialPriceEvidence) IsPublishable() bool {
 		strings.TrimSpace(e.RawValue) == "" ||
 		(strings.TrimSpace(e.SourceURL) != "" && strings.TrimSpace(e.SourceDocumentHash) == "") ||
 		(strings.TrimSpace(e.SourceURL) == "" && strings.TrimSpace(e.RawEvidenceRef) == "") {
+		return false
+	}
+	normalizedUSD, err := decimal.NewFromString(strings.TrimSpace(e.NormalizedUSD))
+	if err != nil || !normalizedUSD.IsPositive() {
+		return false
+	}
+	rawValue, err := decimal.NewFromString(strings.TrimSpace(e.RawValue))
+	if err != nil || rawValue.IsNegative() {
 		return false
 	}
 	// A non-USD raw amount is publishable only when its actual conversion
