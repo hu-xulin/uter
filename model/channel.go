@@ -600,20 +600,30 @@ func ChannelConfigFingerprint(channel *Channel) string {
 		return ""
 	}
 	payload, err := common.Marshal(struct {
-		Key          string `json:"key"`
-		Base         string `json:"base"`
-		Models       string `json:"models"`
-		ModelMapping string `json:"model_mapping"`
-		MultiKey     struct {
+		Type          int    `json:"type"`
+		Key           string `json:"key"`
+		Base          string `json:"base"`
+		Models        string `json:"models"`
+		ModelMapping  string `json:"model_mapping"`
+		Group         string `json:"group"`
+		Setting       string `json:"setting"`
+		ParamOverride string `json:"param_override"`
+		HeaderOverride string `json:"header_override"`
+		MultiKey      struct {
 			Enabled bool        `json:"enabled"`
 			Size    int         `json:"size"`
 			Status  map[int]int `json:"status"`
 		} `json:"multi_key"`
 	}{
-		Key:          strings.TrimSpace(channel.Key),
-		Base:         strings.TrimSpace(channel.GetBaseURL()),
-		Models:       strings.TrimSpace(channel.Models),
-		ModelMapping: strings.TrimSpace(channel.GetModelMapping()),
+		Type:           channel.Type,
+		Key:            strings.TrimSpace(channel.Key),
+		Base:           strings.TrimSpace(channel.GetBaseURL()),
+		Models:         strings.TrimSpace(channel.Models),
+		ModelMapping:   strings.TrimSpace(channel.GetModelMapping()),
+		Group:          strings.TrimSpace(channel.Group),
+		Setting:        stringValue(channel.Setting),
+		ParamOverride:  stringValue(channel.ParamOverride),
+		HeaderOverride: stringValue(channel.HeaderOverride),
 		// Only authorization-relevant multi-key state belongs in this
 		// fingerprint. PollingIndex and last-disabled timestamps can change
 		// during ordinary traffic and must not invalidate an in-flight fetch.
