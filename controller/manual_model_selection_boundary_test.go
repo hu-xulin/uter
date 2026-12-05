@@ -66,6 +66,8 @@ func TestBailianEmptySelectionCanBeInitialized(t *testing.T) {
 // review, but never writes them into the operator's channel model list.
 func TestUpstreamAutoSyncRespectsManualModelSelection(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
+	previousOptions := common.OptionMap
+	t.Cleanup(func() { common.OptionMap = previousOptions })
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"data":[{"id":"manual-a"},{"id":"upstream-x"},{"id":"upstream-y"}]}`))
 	}))
@@ -73,24 +75,36 @@ func TestUpstreamAutoSyncRespectsManualModelSelection(t *testing.T) {
 
 	channel := newAdvancedCustomModelListChannel(server.URL, "secret-key", "/v1/models", nil)
 	channel.Name = "manual selection boundary"
-	channel.Models = "manual-a"
+	channel.Models = "manual-a,stale-model"
 	settings := channel.GetOtherSettings()
 	settings.UpstreamModelUpdateCheckEnabled = true
 	settings.UpstreamModelUpdateAutoSyncEnabled = true
 	channel.SetOtherSettings(settings)
 	require.NoError(t, db.Create(channel).Error)
+	rawSchedule, err := common.Marshal(service.ChannelPricingScheduleSetting{
+		Channels: map[string]service.ChannelPricingSchedule{
+			fmt.Sprintf("%d", channel.Id): {
+				Enabled: true, ApplyOnSync: true,
+				Basis: service.BatchPricingBasisOfficial,
+				Mode: service.BatchPricingModeMultiply, Value: 0.6,
+				ModelListMode: service.ChannelModelListModeManual,
+			},
+		},
+	})
+	require.NoError(t, err)
+	common.OptionMap = map[string]string{service.ChannelPricingScheduleKey: string(rawSchedule)}
 
 	modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, true, true)
 	require.NoError(t, err)
-	assert.False(t, modelsChanged, "scheduled sync must not change a manual selection")
-	assert.Zero(t, autoAdded)
+	assert.True(t, modelsChanged, "a selected model absent from the authoritative catalogue must be removed")
+	assert.Zero(t, autoAdded, "manual mode must never auto-add newly discovered models")
 	assert.ElementsMatch(t, []string{"upstream-x", "upstream-y"},
 		settings.UpstreamModelUpdateLastDetectedModels,
-		"new upstream models are reported for the operator to review")
+		"new upstream models remain staged for explicit review")
 
 	reloaded, err := model.GetChannelById(channel.Id, true)
 	require.NoError(t, err)
-	assert.Equal(t, "manual-a", reloaded.Models)
+	assert.Equal(t, "manual-a", reloaded.Models, "only the vanished selected model is removed")
 }
 
 // TestMirrorUpstreamModelListModeAppliesDetectedChanges locks the explicit
