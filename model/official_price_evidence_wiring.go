@@ -336,14 +336,6 @@ func buildOfficialPriceEvidence(
 		}
 	}
 
-	hasRawComponents := false
-	for _, tier := range view.Tiers {
-		if len(tier.RawComponents) > 0 {
-			hasRawComponents = true
-			break
-		}
-	}
-
 	add := func(dimension OfficialPriceDimension, amount *Money, identity evidenceIdentity, rawComponent *ChannelPricingRawComponent) {
 		if amount == nil || amount.IsZero() {
 			return
