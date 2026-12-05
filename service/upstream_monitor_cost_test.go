@@ -285,9 +285,18 @@ func TestProbePromptBudgetFailsClosedOnUnknownPrice(t *testing.T) {
 	assert.Equal(t, probeUnknownPriceOutputBudget, text, "unknown price must collapse to the strict budget")
 	assert.Less(t, text, 256, "the caller's large budget must not survive an unknown price")
 
-	image, ok := probePromptBudget(UpstreamProbeConfig{Model: "mystery-image", Depth: UpstreamDepthStandard, CostAuthorization: auth}, "hi", 16)
-	require.True(t, ok, "authorized non-chat model can still be recognized")
-	assert.Equal(t, probeUnknownPriceOutputBudget, image)
+	// Unknown per-call task prices cannot be bounded by max_tokens, even
+	// when the operator explicitly authorizes unknown-price text probes.
+	for _, model := range []string{"mystery-image", "mystery-video", "mystery-tts"} {
+		budget, allowed := probePromptBudget(UpstreamProbeConfig{Model: model, Depth: UpstreamDepthStandard, CostAuthorization: auth}, "hi", 16)
+		require.False(t, allowed, "unknown task price must fail closed: %s", model)
+		require.Zero(t, budget)
+	}
+	for _, upstreamModel := range []string{"dall-e-mystery", "veo-mystery", "tts-mystery"} {
+		budget, allowed := probePromptBudget(UpstreamProbeConfig{Model: "friendly-alias", UpstreamModel: upstreamModel, Depth: UpstreamDepthStandard, CostAuthorization: auth}, "hi", 16)
+		require.False(t, allowed, "unknown upstream task price must fail closed behind alias: %s", upstreamModel)
+		require.Zero(t, budget)
+	}
 }
 
 func TestMonitorProbeReferenceCandidatesNormalizeAliases(t *testing.T) {

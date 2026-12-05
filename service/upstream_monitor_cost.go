@@ -107,6 +107,20 @@ func classifyProbeModality(model string) probeModality {
 	return probeModalityText
 }
 
+// classifyProbeConfigModality considers both the public selling alias and the
+// real upstream model ID. An alias must never hide an image/video/audio task.
+func classifyProbeConfigModality(cfg UpstreamProbeConfig) probeModality {
+	platform := classifyProbeModality(cfg.Model)
+	upstream := classifyProbeModality(cfg.UpstreamModel)
+	if platform == probeModalityVideo || upstream == probeModalityVideo {
+		return probeModalityVideo
+	}
+	if platform == probeModalityImage || upstream == probeModalityImage {
+		return probeModalityImage
+	}
+	return probeModalityText
+}
+
 func probeCostCapUSD(modality probeModality) float64 {
 	if cap, ok := probeCostTestPreconditions[modality]; ok {
 		return cap
@@ -292,7 +306,7 @@ func probeModelRunBudgetCeiling(auth *ProbeCostAuthorization) float64 {
 // probeCostCeiling returns the effective per-call ceiling for this model: the
 // modality hard cap, further tightened by an operator-configured budget.
 func probeCostCeiling(cfg UpstreamProbeConfig) float64 {
-	ceiling := probeCostCapUSD(classifyProbeModality(cfg.Model))
+	ceiling := probeCostCapUSD(classifyProbeConfigModality(cfg))
 	if auth := cfg.CostAuthorization; auth != nil && auth.PerRequestBudgetUSD > 0 {
 		ceiling = min(ceiling, auth.PerRequestBudgetUSD)
 	}
@@ -350,7 +364,13 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 		return 0, false
 	}
 	if !known {
-		// 治理模式（生产任务始终带授权信封）：未知价必须显式 AllowUnknownPrice
+		// max_tokens cannot bound per-call image/video/audio charges. Unknown
+		// task prices are therefore never authorized by a smaller token cap.
+		if classifyProbeConfigModality(cfg) != probeModalityText {
+			return 0, false
+		}
+		// Unknown-price text probes require explicit authorization and budget.
+		// Governance mode (production always has an authorization envelope):
 		// 且分摊后的各层预算仍有额度，否则 fail-closed。
 		if auth != nil {
 			if !auth.AllowUnknownPrice || !authorizationBudgetsRemaining(auth) ||
@@ -368,7 +388,7 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 	if auth != nil && !authorizationBudgetsRemaining(auth) {
 		return 0, false
 	}
-	modality := classifyProbeModality(cfg.Model)
+	modality := classifyProbeConfigModality(cfg)
 	perCallCap := probeCostCeiling(cfg)
 	if modality == probeModalityText {
 		// A text model's modality cap is a whole-run ceiling, split over the
