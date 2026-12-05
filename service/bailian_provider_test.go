@@ -279,6 +279,21 @@ func TestBailianPricingRecordsStayChannelScoped(t *testing.T) {
 	assert.False(t, normalized.NeedsReview)
 }
 
+func TestBailianPricingEvidenceUsesFetchedMarkdownURLForHTMLDisplayRows(t *testing.T) {
+	catalog := &BailianCatalog{
+		OfficialPricingSourceURL: bailianOfficialPricingMarkdownURLForTest,
+		OfficialPricingHash: strings.Repeat("d", 64),
+	}
+	item := BailianModel{Prices: []BailianPriceRange{{Prices: []BailianPrice{{
+		Type: "input_token", Price: "2", PriceUnit: "每百万tokens",
+		Source: bailianOfficialPricingPageURL,
+	}}}}}
+	sourceURL, sourceHash := bailianPricingEvidenceSource(catalog, item)
+	assert.Equal(t, bailianOfficialPricingMarkdownURLForTest, sourceURL)
+	assert.Equal(t, strings.Repeat("d", 64), sourceHash,
+		"the hash belongs to the Markdown representation actually fetched and parsed")
+}
+
 func TestBailianPricingRecordsDoNotReuseAggregateHashForHappyHorseSource(t *testing.T) {
 	catalog := &BailianCatalog{
 		ChannelID: 8, Region: BailianRegionBeijing,
