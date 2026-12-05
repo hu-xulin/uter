@@ -48,15 +48,21 @@ type syncDiagnosticCheck struct {
 }
 
 type channelSyncDiagnostics struct {
-	ChannelID    int                      `json:"channel_id"`
-	ChannelName  string                   `json:"channel_name"`
-	Provider     service.UpstreamProvider `json:"provider"`
-	CheckedAt    int64                    `json:"checked_at"`
-	Models       syncDiagnosticCheck      `json:"models"`
-	Official     syncDiagnosticCheck      `json:"official_pricing"`
-	ChannelPrice syncDiagnosticCheck      `json:"channel_pricing"`
-	Warnings     []string                 `json:"warnings,omitempty"`
-	WarningCodes []string                 `json:"warning_codes,omitempty"`
+	ChannelID   int                      `json:"channel_id"`
+	ChannelName string                   `json:"channel_name"`
+	Provider    service.UpstreamProvider `json:"provider"`
+	CheckedAt   int64                    `json:"checked_at"`
+	Models      syncDiagnosticCheck      `json:"models"`
+	Official    syncDiagnosticCheck      `json:"official_pricing"`
+	// OfficialResolution 回答「已落库的官方侧金额是从哪里解析出来的」
+	// （UPSTREAM / VENDOR_PAGE / AGGREGATE / RATIO_ONLY / NONE）。它与 Official
+	// （上游定价文档是否声明官方价字段）是两个正交事实，必须分开报告：
+	// 网关没有 official_price 字段不代表这一行没有厂商页面标价，反之倍率换算价
+	// 也不能被上游字段名当成官方标价。
+	OfficialResolution syncDiagnosticCheck `json:"official_resolution"`
+	ChannelPrice       syncDiagnosticCheck `json:"channel_pricing"`
+	Warnings           []string            `json:"warnings,omitempty"`
+	WarningCodes       []string            `json:"warning_codes,omitempty"`
 }
 
 // ChannelSyncDiagnostics probes the real model and price sources of one
@@ -120,6 +126,7 @@ func ChannelSyncDiagnostics(c *gin.Context) {
 	default:
 		result.Official, result.ChannelPrice = genericPriceDiagnostics(c, channel)
 	}
+	result.OfficialResolution = officialResolutionCheck(channel.Id)
 	if records := channelPricingCheck(channel.Id); records != nil {
 		result.ChannelPrice.Details = records
 		applyChannelPricingStatus(&result.ChannelPrice, records)
@@ -129,9 +136,22 @@ func ChannelSyncDiagnostics(c *gin.Context) {
 		result.Warnings = append(result.Warnings, "Model discovery failed; check Base URL, key and channel type.")
 		result.WarningCodes = append(result.WarningCodes, "model_discovery_failed")
 	}
-	if result.Official.Status == "UNSUPPORTED" || result.Official.Status == "FAILED" {
+	// 「上游没有声明官方价字段」只有在官方侧真的没有金额时才是问题。倍率换算与
+	// 第三方汇编都各自有独立提示，不再共用 official_pricing_unavailable，避免把
+	// 已经落库的厂商页面价误报成「官方价格不可用」。
+	switch {
+	case result.OfficialResolution.Code == "none" &&
+		(result.Official.Status == "UNSUPPORTED" || result.Official.Status == "FAILED"):
 		result.Warnings = append(result.Warnings, "Official pricing is unavailable; do not treat it as verified.")
 		result.WarningCodes = append(result.WarningCodes, "official_pricing_unavailable")
+	case result.OfficialResolution.Code == "ratio_only":
+		result.Warnings = append(result.Warnings,
+			"Official amounts are converted from ratios, not published as a vendor list price; they stay UNVERIFIED.")
+		result.WarningCodes = append(result.WarningCodes, "official_pricing_derived")
+	case result.OfficialResolution.Code == "aggregate":
+		result.Warnings = append(result.Warnings,
+			"Official amounts come from a third-party compilation, not the model vendor's own page.")
+		result.WarningCodes = append(result.WarningCodes, "official_pricing_third_party")
 	}
 	if result.ChannelPrice.Status == "FAILED" {
 		result.Warnings = append(result.Warnings, "Channel pricing failed; existing prices were not changed.")
@@ -165,7 +185,11 @@ func uterRouteDiagnostics() (syncDiagnosticCheck, syncDiagnosticCheck) {
 	official.Count = withPrice
 	official.FetchedAt = snapshot.FetchedAt.Unix()
 	official.Message = fmt.Sprintf("%d of %d models expose an official price", withPrice, len(snapshot.Models))
-	official.Details = map[string]any{"derived_from_ratios": derived, "total": len(snapshot.Models)}
+	official.Details = map[string]any{
+		"upstream_official_fields": withPrice,
+		"derived_from_ratios":      derived,
+		"total":                    len(snapshot.Models),
+	}
 	return official, channel
 }
 
@@ -219,10 +243,14 @@ func genericPriceDiagnostics(c *gin.Context, channel *model.Channel) (syncDiagno
 	channelCheck.Message = fmt.Sprintf("Fetched %d pricing entries", total)
 	official.Status = "FETCHED"
 	official.Count = officialCount
+	official.Details = map[string]any{"upstream_official_fields": officialCount, "total": total}
 	official.Message = fmt.Sprintf("%d of %d entries expose an official price", officialCount, total)
 	if officialCount == 0 {
+		// 这只说明「上游文档没有声明官方价字段」。这一行是否仍有官方金额，
+		// 由 official_resolution 检查独立报告（参考链可能已写入厂商页面标价）。
 		official.Status = "UNSUPPORTED"
-		official.Message = "The upstream pricing payload has no official_price/official_ratio."
+		official.Code = "no_upstream_official_field"
+		official.Message = "The upstream pricing payload declares no official_price/official_ratio field."
 	}
 	return official, channelCheck
 }
@@ -251,6 +279,81 @@ func channelPricingCheck(channelID int) map[string]any {
 		"official_only": officialOnly,
 		"needs_review":  needsReview,
 	}
+}
+
+// officialResolutionCheck 统计该渠道已落库价格行的官方金额出处分布。多行渠道
+// 取占比最高的一档作为该渠道的口径；并列时按可靠性顺序取更可靠的一档。没有
+// 任何官方档位时才是 none——「上游没声明字段」与「金额是倍率换算」都不算缺失。
+func officialResolutionCheck(channelID int) syncDiagnosticCheck {
+	check := syncDiagnosticCheck{Source: "channel_model_pricing"}
+	rows, err := model.ListChannelModelPricing(channelID)
+	if err != nil {
+		check.Status = "FAILED"
+		check.Code = "none"
+		check.Error = err.Error()
+		return check
+	}
+	counts := map[model.OfficialPriceResolution]int{}
+	for _, row := range rows {
+		var view model.ChannelOfficialPricing
+		if common.UnmarshalJsonStr(row.NormalizedPricing, &view) != nil ||
+			len(view.Tiers) == 0 {
+			counts[model.OfficialResolutionNone]++
+			continue
+		}
+		counts[model.ResolveOfficialPriceResolution(view)]++
+	}
+	order := []model.OfficialPriceResolution{
+		model.OfficialResolutionVendorPage, model.OfficialResolutionUpstream,
+		model.OfficialResolutionAggregate, model.OfficialResolutionRatioOnly,
+	}
+	resolution := model.OfficialResolutionNone
+	best := 0
+	for _, candidate := range order {
+		if counts[candidate] > best {
+			resolution, best = candidate, counts[candidate]
+		}
+	}
+	status := map[model.OfficialPriceResolution]string{
+		model.OfficialResolutionVendorPage: "OK",
+		model.OfficialResolutionUpstream:   "OK",
+		model.OfficialResolutionAggregate:  "THIRD_PARTY",
+		model.OfficialResolutionRatioOnly:  "DERIVED",
+		model.OfficialResolutionNone:       "NONE",
+	}
+	code := map[model.OfficialPriceResolution]string{
+		model.OfficialResolutionVendorPage: "vendor_page",
+		model.OfficialResolutionUpstream:   "upstream",
+		model.OfficialResolutionAggregate:  "aggregate",
+		model.OfficialResolutionRatioOnly:  "ratio_only",
+		model.OfficialResolutionNone:       "none",
+	}
+	message := map[model.OfficialPriceResolution]string{
+		model.OfficialResolutionVendorPage: "Official amounts are the model vendor's published list price.",
+		model.OfficialResolutionUpstream:   "Official amounts come from the upstream pricing document.",
+		model.OfficialResolutionAggregate:  "Official amounts come from a third-party compilation.",
+		model.OfficialResolutionRatioOnly:  "Official amounts are converted from ratios, not a published list price.",
+		model.OfficialResolutionNone:       "No channel row carries an official price tier yet.",
+	}
+	check.Status = status[resolution]
+	check.Code = code[resolution]
+	if resolution == model.OfficialResolutionNone {
+		best = counts[model.OfficialResolutionNone]
+	}
+	check.Count = best
+	check.Message = message[resolution]
+	if len(rows) == 0 {
+		check.Status = "NOT_CONFIGURED"
+	}
+	check.Details = map[string]any{
+		"total":       len(rows),
+		"vendor_page": counts[model.OfficialResolutionVendorPage],
+		"upstream":    counts[model.OfficialResolutionUpstream],
+		"aggregate":   counts[model.OfficialResolutionAggregate],
+		"ratio_only":  counts[model.OfficialResolutionRatioOnly],
+		"none":        counts[model.OfficialResolutionNone],
+	}
+	return check
 }
 
 func applyChannelPricingStatus(check *syncDiagnosticCheck, details map[string]any) {
