@@ -55,6 +55,7 @@ func setupModelListControllerTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.AutoMigrate(
 		&model.User{}, &model.Channel{}, &model.Ability{}, &model.Model{}, &model.Vendor{},
 		&model.SystemTaskLock{}, &model.ChannelSyncState{}, &model.Option{}, &model.PricingRelease{},
+		&model.ChannelModelPricing{}, &model.Log{},
 	))
 
 	t.Cleanup(func() {
