@@ -997,3 +997,30 @@ func TestSubtractModelNamesRemovesAnnotatedAdditionsOnly(t *testing.T) {
 	// 移除路径不受标注影响：已配置的坏模型仍可被自动移除。
 	assert.Equal(t, []string{"gpt-old"}, pendingRemove)
 }
+
+
+// The scheduler must not report a successful model-update run when only part
+// of the channel scan completed or when its lease context was cancelled.
+func TestModelUpdateTaskErrorReflectsPartialAndInterruptedRuns(t *testing.T) {
+	tests := []struct {
+		name    string
+		summary upstreamModelUpdateSummary
+		wantErr string
+	}{
+		{name: "complete scan", summary: upstreamModelUpdateSummary{}},
+		{name: "per-channel failures", summary: upstreamModelUpdateSummary{FailedChannels: 2}, wantErr: "2 channel(s)"},
+		{name: "database query failure", summary: upstreamModelUpdateSummary{FatalError: "database unavailable"}, wantErr: "database unavailable"},
+		{name: "lease cancellation", summary: upstreamModelUpdateSummary{Interrupted: true}, wantErr: "context canceled"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := modelUpdateTaskError(tc.summary)
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			require.Contains(t, err.Error(), tc.wantErr)
+		})
+	}
+}
