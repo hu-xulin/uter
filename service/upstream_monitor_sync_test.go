@@ -282,9 +282,9 @@ func TestReconcileChannelMonitors(t *testing.T) {
 
 func ptr(s string) *string { return &s }
 
-// A channel-backed task probes with the channel's LIVE base URL and key, so an
-// edit to the channel takes effect even before the snapshot is refreshed. When
-// the channel is deleted, the encrypted snapshot keeps the monitor running.
+// A channel-backed task always uses the channel's LIVE base URL and key.
+// Deletion or key removal must stop the probe instead of reviving the encrypted
+// snapshot, which may contain a revoked credential.
 func TestResolveUpstreamEndpoint_ChannelBacked(t *testing.T) {
 	db := setupSyncTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.Channel{}))
@@ -314,11 +314,9 @@ func TestResolveUpstreamEndpoint_ChannelBacked(t *testing.T) {
 	assert.Empty(t, endpoint.Models,
 		"models removed from the channel must not be monitored as valid sales")
 
-	// After the channel is removed, the monitor falls back to its snapshot.
+	// After deletion, the stale encrypted snapshot must never be used.
 	require.NoError(t, db.Delete(&model.Channel{}, 60).Error)
 	endpoint, err = resolveUpstreamEndpoint(task)
-	require.NoError(t, err)
-	assert.False(t, endpoint.FromChannel)
-	assert.Equal(t, "https://snapshot.example.com/v1", endpoint.BaseURL)
-	assert.Equal(t, "sk-snapshot", endpoint.APIKey)
+	require.ErrorContains(t, err, "channel-backed monitor task")
+	assert.Nil(t, endpoint)
 }
