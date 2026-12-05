@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-
 // All timestamps are displayed in Beijing time (UTC+8); stored Unix seconds
 // remain unchanged.
 export function formatBeijingTime(unixSeconds: number): string {
