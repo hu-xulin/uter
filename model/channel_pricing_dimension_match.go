@@ -188,6 +188,12 @@ func CanCompareOfficialAndChannelPrice(
 	channel ChannelPricingTier,
 	channelIdentity ...ChannelPricingDimensions,
 ) error {
+	// Report a missing USD normalization as its own blocking reason. IsPublishable
+	// also checks NormalizedUSD, so checking it first is required to keep this
+	// specific diagnostic reachable without ever allowing the comparison.
+	if strings.TrimSpace(official.NormalizedUSD) == "" {
+		return errors.New(PriceCompareCurrencyNotNormalized)
+	}
 	if !official.IsPublishable() {
 		return errors.New(PriceCompareOfficialEvidenceMissing)
 	}
@@ -201,11 +207,6 @@ func CanCompareOfficialAndChannelPrice(
 	if strings.TrimSpace(official.BillingUnit) == "" || strings.TrimSpace(channel.Unit) == "" ||
 		normalizeDimensionValue(official.BillingUnit) != normalizeDimensionValue(channel.Unit) {
 		return errors.New(PricingCompareUnitMismatch)
-	}
-	// NormalizedUSD 为空说明金额没有完成可信币种标准化；不能用原始金额
-	// 直接参与比较，也不能把它当作 0。
-	if strings.TrimSpace(official.NormalizedUSD) == "" {
-		return errors.New(PriceCompareCurrencyNotNormalized)
 	}
 
 	if len(channelIdentity) == 0 {
