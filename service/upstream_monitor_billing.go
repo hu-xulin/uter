@@ -547,7 +547,7 @@ func tokenParamsFromUsage(usage map[string]any) billingexpr.TokenParams {
 	cc := num("cache_creation_tokens", "cache_write_tokens", "cc")
 	cc1h := num("cache_creation_1h_tokens", "cc1h")
 	cc12h := num("cache_creation_12h_tokens", "cc12h")
-	if split := cc1h + cc12h; cc < split {
+	if split := cc1h + cc12h; cc == 0 && split > 0 {
 		cc = split
 	}
 	img := num("image_tokens", "input_image_tokens")
