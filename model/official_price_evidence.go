@@ -95,6 +95,7 @@ type OfficialPriceEvidence struct {
 	EffectiveUntil int64                   `json:"effective_until,omitempty"`
 	SourceVersion  string                  `json:"source_version,omitempty"`
 	RawHash        string                  `json:"raw_hash,omitempty"`
+	SourceDocumentHash string `json:"source_document_hash,omitempty"`
 	RawCurrency    string                  `json:"raw_currency"`
 	RawUnit        string                  `json:"raw_unit"`
 	RawValue       string                  `json:"raw_value"`
