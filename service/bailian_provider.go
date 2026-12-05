@@ -634,8 +634,10 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 			Currency:          normalized.Currency,
 			OfficialPricing:   string(raw),
 			NormalizedPricing: string(encoded),
-			Source:            normalized.Source,
-			FetchedAt:         catalog.FetchedAt.Unix(),
+			Source:              normalized.Source,
+			SourceURL:           catalog.OfficialPricingSourceURL,
+			SourceDocumentHash:  catalog.OfficialPricingHash,
+			FetchedAt:           catalog.FetchedAt.Unix(),
 		})
 	}
 	return records
