@@ -322,7 +322,6 @@ func TestRunUpstreamMonitor_HonestChineseAnswerNoInflationFalsePositive(t *testi
 	assert.True(t, inflationProbePassed, "诚实回答不应触发 token 膨胀假阳性失败")
 }
 
-
 // Monitoring's direct upstream leg must resolve the complete redirect chain,
 // not just one hop, so it tests the model the relay actually invokes.
 func TestUpstreamModelNameResolvesMappingChains(t *testing.T) {
