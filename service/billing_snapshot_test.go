@@ -680,3 +680,58 @@ func TestBillingFinancialsCostUsesDecimalForTokenPrices(t *testing.T) {
 	assert.Equal(t, "0.3", summary.CostUSD.String())
 	assert.Equal(t, "-0.3", summary.GrossProfitUSD.String())
 }
+
+// Long-TTL cache writes are separate metered dimensions. Until a purchase
+// contract can price them explicitly, they must be purchase_missing rather
+// than being silently counted as ordinary input tokens.
+func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{}, &model.BillingFinancialLedger{}))
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	snapshot := &model.BillingPriceSnapshot{
+		RequestId: "req-fin-ttl", ModelName: "qwen-cache-ttl",
+		PurchaseContract: `{"pricing":{"mode":"per_1m_token","input_per_million_usd":1,` +
+			`"output_per_million_usd":2,"cache_per_million_usd":0.1,` +
+			`"create_cache_per_million_usd":1.25},"verified":true,"source":"contract-ttl"}`,
+	}
+	usage := `{"prompt_tokens":1000000,"completion_tokens":1000,"cache_read_tokens":100000,` +
+		`"cache_creation_tokens":50000,"cache_creation_1h_tokens":20000,` +
+		`"cache_creation_12h_tokens":30000}`
+	recordRequestFinancials(snapshot, usage, 1_000_000, 0)
+
+	rows, err := model.ListBillingCostBreakdowns("req-fin-ttl", "", "qwen-cache-ttl")
+	require.NoError(t, err)
+	byDimension := make(map[string]model.BillingCostBreakdown, len(rows))
+	for _, row := range rows {
+		byDimension[row.Dimension] = row
+	}
+	require.Contains(t, byDimension, "input")
+	assert.InDelta(t, 800000, byDimension["input"].Quantity, 1e-6,
+		"cache read, default cache write, 1h and 12h writes must not be double-counted as input")
+	for _, dimension := range []string{"cache_write_1h", "cache_write_12h"} {
+		row, ok := byDimension[dimension]
+		require.True(t, ok, dimension)
+		assert.False(t, row.Verified, dimension)
+		assert.Equal(t, "purchase_missing", row.Issue, dimension)
+		assert.True(t, row.AmountUSD.IsZero(), dimension)
+	}
+	summary, err := model.SummarizeBillingFinancials("req-fin-ttl", "", "qwen-cache-ttl")
+	require.NoError(t, err)
+	assert.False(t, summary.CostVerified)
+	assert.Equal(t, model.BillingLedgerStatusPendingPurchase, summary.GrossProfitState)
+
+	facts := map[string]any{
+		"prompt_tokens": float64(1000000),
+		"cache_creation_1h_tokens": float64(20000),
+		"cache_creation_12h_tokens": float64(30000),
+	}
+	params := tokenParamsFromUsageFacts(facts, map[string]bool{"cc1h": true, "cc12h": true})
+	assert.Equal(t, float64(20000), params.CC1h)
+	assert.Equal(t, float64(30000), params.CC12h)
+	assert.Equal(t, float64(950000), params.P,
+		"expression billing must subtract both 1h and 12h cache writes when those variables are used")
+}
