@@ -73,3 +73,43 @@ func TestChannelOfficialPriceSnapshotCapturesChannelPriceTiers(t *testing.T) {
 		channelOfficialPriceChanged(before, after, []string{modelName}),
 		"a ChannelPriceTiers-only upstream change must be detected as a price change")
 }
+
+
+// The shared sync fingerprint must include non-token billable components and
+// effective/FX/source contract fields, not only input/output tier headlines.
+func TestChannelOfficialPriceFingerprintIncludesComponentsAndSourceContract(t *testing.T) {
+	input, output := model.MoneyFromFloat(1), model.MoneyFromFloat(2)
+	componentBefore := model.ChannelOfficialPricing{
+		Currency: "CNY", SourceCurrency: "CNY", NormalizedCurrency: "USD",
+		FXRateToUSD: 0.14, FXSource: "official-fx", FXTimestamp: 100,
+		Unit: "per_1m_token", Source: "vendor-a",
+		Tiers: []model.ChannelPricingTier{{
+			RangeName: "default", InputPerMillionUSD: &input,
+			OutputPerMillionUSD: &output, Unit: "per_1m_token",
+		}},
+		ComponentPrices: []model.ChannelPricingComponent{{
+			Type: "audio_generation", Unit: "per_call", USD: model.MoneyFromFloat(0.1),
+		}},
+		EffectiveFrom: 1000, EffectiveUntil: 2000,
+	}
+	componentAfter := componentBefore
+	componentAfter.ComponentPrices = []model.ChannelPricingComponent{{
+		Type: "audio_generation", Unit: "per_call", USD: model.MoneyFromFloat(0.2),
+	}}
+	require.NotEqual(t, channelOfficialPriceFingerprintFull(componentBefore),
+		channelOfficialPriceFingerprintFull(componentAfter),
+		"per-call component price changes must be visible to automatic repricing")
+
+	fxAfter := componentBefore
+	fxAfter.FXRateToUSD = 0.15
+	fxAfter.FXTimestamp = 101
+	require.NotEqual(t, channelOfficialPriceFingerprintFull(componentBefore),
+		channelOfficialPriceFingerprintFull(fxAfter),
+		"source FX changes must be part of the pricing fingerprint")
+
+	effectiveAfter := componentBefore
+	effectiveAfter.EffectiveFrom = 1100
+	require.NotEqual(t, channelOfficialPriceFingerprintFull(componentBefore),
+		channelOfficialPriceFingerprintFull(effectiveAfter),
+		"effective-date changes must be part of the pricing fingerprint")
+}
