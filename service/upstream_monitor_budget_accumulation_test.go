@@ -78,15 +78,18 @@ func TestModelAuthorizationForProbeIsolated(t *testing.T) {
 		ActualUsageUSD:      0.5,
 	}
 
-	text := modelAuthorizationForProbe(base, "claude-opus-5-5")
+	text := modelAuthorizationForProbe(base, "claude-opus-5-5", 2)
 	require.NotNil(t, text)
 	assert.NotSame(t, base, text, "each model must own its envelope")
 	assert.Zero(t, text.ActualUsageUSD)
 	assert.Equal(t, base.ModelBudgetUSD, text.ModelBudgetUSD)
+	assert.Equal(t, base.ChannelBudgetUSD/2, text.ChannelBudgetUSD)
+	assert.Equal(t, base.TaskBudgetUSD/2, text.TaskBudgetUSD)
+	assert.Equal(t, base.DailyBudgetUSD/2, text.DailyBudgetUSD)
 
 	// Spend must not leak between models.
 	text.ActualUsageUSD = 0.0005
-	other := modelAuthorizationForProbe(base, "claude-sonnet-5")
+	other := modelAuthorizationForProbe(base, "claude-sonnet-5", 2)
 	assert.Zero(t, other.ActualUsageUSD)
 	assert.Equal(t, 0.5, base.ActualUsageUSD, "the task template must stay untouched")
 }
