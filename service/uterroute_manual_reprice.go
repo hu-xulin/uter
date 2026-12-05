@@ -86,9 +86,12 @@ func CommitUterRoutePricingVersionAndReprice(
 	records []model.ChannelOfficialPricingRecord,
 	expectedBase string,
 	extraOptions map[string]string,
+	expectedIdentity string,
 ) (written int, repriced int, err error) {
 	before := channelOfficialPriceSnapshot(channelID)
-	if err := CommitUterRoutePricingVersionWithOptions(channelID, snapshot, records, expectedBase, extraOptions); err != nil {
+	if err := CommitUterRoutePricingVersionWithIdentity(
+		channelID, snapshot, records, expectedBase, extraOptions, expectedIdentity,
+	); err != nil {
 		return 0, 0, err
 	}
 	written = len(records)
