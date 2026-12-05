@@ -311,14 +311,17 @@ func channelModelPricingToViewWithStaleAfter(row model.ChannelModelPricing, stal
 		LastSeenAt:       row.LastSeenAt,
 		MissingSyncCount: row.MissingSyncCount,
 	}
-	if row.FetchedAt > 0 {
-		age := time.Since(time.Unix(row.FetchedAt, 0))
-		view.FetchedAgeHours = int64(age / time.Hour)
-		view.Stale = age > staleAfter
-	}
+	freshnessAt := row.FetchedAt
 	if strings.TrimSpace(row.NormalizedPricing) != "" {
 		var official model.ChannelOfficialPricing
 		if err := common.UnmarshalJsonStr(row.NormalizedPricing, &official); err == nil {
+			// The row timestamp can be refreshed by a channel-quote sync while
+			// the official page snapshot remains old. Aggregate freshness must use
+			// the oldest known source timestamp so one fast leg cannot mask a stale
+			// independent leg.
+			if official.FetchedAt > 0 && (freshnessAt <= 0 || official.FetchedAt < freshnessAt) {
+				freshnessAt = official.FetchedAt
+			}
 			view.Official = &official
 			view.PriceShape, view.PriceSupported = classifyOfficialPricingShape(&official)
 			view.PriceAnomalies = channelPricingAnomalies(row, &official)
@@ -332,6 +335,11 @@ func channelModelPricingToViewWithStaleAfter(row model.ChannelModelPricing, stal
 				view.VerificationState = string(model.PriceVerificationNeedsReview)
 			}
 		}
+	}
+	if freshnessAt > 0 {
+		age := time.Since(time.Unix(freshnessAt, 0))
+		view.FetchedAgeHours = int64(age / time.Hour)
+		view.Stale = age > staleAfter
 	}
 	view.UpstreamQuote = channelUpstreamQuote(row, view.Official)
 	if strings.TrimSpace(row.InternalPricing) != "" {
