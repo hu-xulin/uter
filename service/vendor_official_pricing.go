@@ -883,7 +883,7 @@ func containsNonUSDPriceCurrency(body string) bool {
 	lower := strings.ToLower(body)
 	for _, marker := range []string{
 		"¥", "￥", "&yen;", "&#165;", "&#x00a5;", "&#20803;",
-		"元/百万", "元／百万", "元 / 百万", "cny", "rmb",
+		"元", "元/百万", "元／百万", "元 / 百万", "cny", "rmb", "yuan",
 	} {
 		if strings.Contains(lower, marker) {
 			return true
