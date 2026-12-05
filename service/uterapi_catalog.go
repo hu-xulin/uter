@@ -474,7 +474,7 @@ func syncUterAPIChannelPricing(
 					verifyKeys = healthy
 				}
 			}
-			freshPayloads, freshErr := fetchUterAPIPricingPayloads(vctx, channel.GetBaseURL(), verifyKeys)
+			freshPayloads, freshErr := fetchUterAPIPricingPayloads(vctx, scopeEndpoint, verifyKeys)
 			if freshErr != nil {
 				return nil, freshErr
 			}
@@ -495,7 +495,7 @@ func syncUterAPIChannelPricing(
 			fresh := GenericChannelPricingRecordsWithMapping(
 				channel.Id, freshAuthorized, freshPayloads[0].Data, now,
 				genericQuotaPerUnit(GenericPricingEntry{}, freshPayloads[0]),
-				deriveSalePrice, "uterapi", channel.GetModelMapping(),
+				deriveSalePrice, "uterapi", scopeChannel.GetModelMapping(),
 			)
 			if freshRatio != 1 {
 				for i := range fresh {
@@ -523,7 +523,7 @@ func syncUterAPIChannelPricing(
 	// The group cost contract is part of the same verified candidate. Attach it
 	// before the single transaction and before the digest so a cost change can
 	// never publish under an identity digest from the previous contract.
-	attachGenericGroupPurchaseCost(channel.Id, group, payload, verified, channel.GetModelMapping(), 1/operation_setting.USDExchangeRate)
+	attachGenericGroupPurchaseCost(channel.Id, group, payload, verified, scopeChannel.GetModelMapping(), 1/operation_setting.USDExchangeRate)
 	// P0-03: re-read the channel RIGHT BEFORE the commit so a key rotation or
 	// endpoint change that happened during the fetch is observed by the CAS.
 	// Using the channel loaded before verification would let a task fetched
