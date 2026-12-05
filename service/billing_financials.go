@@ -190,18 +190,31 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	inputTokens := usageQuantity(usage, "prompt_tokens", "input_tokens")
 	prices := purchasePriceBookFor(cost.Pricing, inputTokens)
 
-	cacheRead := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
+	cacheReadTotal := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
 	cacheWriteTotal := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
 	cacheWrite1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
 	cacheWrite12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
+	imageTokens := usageQuantity(usage, "image_tokens", "input_image_tokens")
+	imageCache := usageQuantity(usage, "image_cache_tokens", "img_cr")
 	semantic, _ := usage["usage_semantic"].(string)
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
-	if semantic == "" && cacheRead+cacheWriteTotal+cacheWrite1h+cacheWrite12h > 0 {
+	if semantic == "anthropic" {
+		imageCache = 0
+	}
+	if semantic == "" && cacheReadTotal+cacheWriteTotal+cacheWrite1h+cacheWrite12h+imageCache > 0 {
 		return []model.BillingCostBreakdown{{
 			Dimension: "usage_semantic", Source: cost.Source,
 			Issue: "purchase_usage_semantic_missing", Verified: false,
 		}}, false
 	}
+	if imageCache > cacheReadTotal || imageCache > imageTokens {
+		return []model.BillingCostBreakdown{{
+			Dimension: "image_cache_tokens", Source: cost.Source,
+			Issue: "purchase_usage_inconsistent", Verified: false,
+		}}, false
+	}
+	cacheRead := cacheReadTotal - imageCache
+	imageTokens -= imageCache
 	if splitCacheWrite := cacheWrite1h + cacheWrite12h; cacheWriteTotal < splitCacheWrite {
 		// Some upstream usage payloads expose the TTL splits but omit the
 		// aggregate cache_creation_tokens field. Reconstruct the minimum total
@@ -232,6 +245,7 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 		// rather than silently valuing them at the ordinary input price.
 		{"cache_write_1h", cacheWrite1h, purchaseUnitMillionTokens, nil},
 		{"cache_write_12h", cacheWrite12h, purchaseUnitMillionTokens, nil},
+		{"image_cache_tokens", imageCache, purchaseUnitMillionTokens, nil},
 		{"audio_input", usageQuantity(usage, "audio_input_tokens"), purchaseUnitMillionTokens, prices.audioInput},
 		{"audio_output", usageQuantity(usage, "audio_output_tokens"), purchaseUnitMillionTokens, prices.audioOutput},
 		{"thinking_input", usageQuantity(usage, "thinking_input_tokens"), purchaseUnitMillionTokens, prices.thinkingIn},
@@ -240,7 +254,7 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	if images := usageQuantity(usage, "image_count"); images > 0 {
 		dimensions = append(dimensions, purchaseCostDimension{"image", images, purchaseUnitImage, prices.perImage})
 	} else {
-		dimensions = append(dimensions, purchaseCostDimension{"image_tokens", usageQuantity(usage, "image_tokens"), purchaseUnitMillionTokens, prices.imageInput})
+		dimensions = append(dimensions, purchaseCostDimension{"image_tokens", imageTokens, purchaseUnitMillionTokens, prices.imageInput})
 	}
 	if seconds := usageQuantity(usage, "seconds", "duration_seconds", "duration"); seconds > 0 {
 		dimensions = append(dimensions, purchaseCostDimension{"duration", seconds, purchaseUnitSecond, prices.perSecond})
@@ -436,6 +450,12 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 	imageCache := usageQuantity(usage, "image_cache_tokens", "img_cr")
 	if (cc1h > 0 || cc12h > 0 || cacheRead > 0 || cacheWrite > 0 || imageCache > 0) && semantic == "" {
 		row.Issue = "purchase_usage_semantic_missing"
+		row.Verified = false
+		return row
+	}
+	if used["img_cr"] && semantic != "anthropic" &&
+		(imageCache > cacheRead || imageCache > usageQuantity(usage, "image_tokens", "input_image_tokens")) {
+		row.Issue = "purchase_usage_inconsistent"
 		row.Verified = false
 		return row
 	}
