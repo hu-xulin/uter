@@ -600,13 +600,20 @@ func ChannelConfigFingerprint(channel *Channel) string {
 		return ""
 	}
 	payload, err := common.Marshal(struct {
-		Key    string `json:"key"`
-		Base   string `json:"base"`
-		Models string `json:"models"`
+		Key          string      `json:"key"`
+		Base         string      `json:"base"`
+		Models       string      `json:"models"`
+		ModelMapping string      `json:"model_mapping"`
+		ChannelInfo  ChannelInfo `json:"channel_info"`
 	}{
-		Key:    strings.TrimSpace(channel.Key),
-		Base:   strings.TrimSpace(channel.GetBaseURL()),
-		Models: strings.TrimSpace(channel.Models),
+		Key:          strings.TrimSpace(channel.Key),
+		Base:         strings.TrimSpace(channel.GetBaseURL()),
+		Models:       strings.TrimSpace(channel.Models),
+		ModelMapping: strings.TrimSpace(channel.GetModelMapping()),
+		// Multi-key status/mode determines which credentials are actually
+		// authorized to fetch the catalog. Hashing only the raw Key string
+		// missed enable/disable and polling-mode changes during a verification.
+		ChannelInfo: channel.ChannelInfo,
 	})
 	if err != nil {
 		return ""
