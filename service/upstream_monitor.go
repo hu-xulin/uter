@@ -57,9 +57,12 @@ func parseChannelModelMapping(raw string) map[string]string {
 // It never widens an explicit mapping and falls back to the alias when none
 // exists, preserving legacy channels where alias == upstream model id.
 func upstreamModelName(mapping map[string]string, model string) string {
-	if real, ok := mapping[strings.TrimSpace(model)]; ok && real != "" {
-		return real
+	resolved, cyclic := followUterRouteModelMapping(mapping, strings.TrimSpace(model))
+	if !cyclic && strings.TrimSpace(resolved) != "" {
+		return resolved
 	}
+	// Match relay semantics for malformed/cyclic redirect chains: do not send
+	// an arbitrary intermediate hop; retain the original request identity.
 	return model
 }
 
