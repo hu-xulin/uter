@@ -295,6 +295,12 @@ func recordRequestFinancials(snapshot *model.BillingPriceSnapshot, usageJSON str
 			usage = map[string]any{}
 		}
 	}
+	// UsageSemantic is frozen alongside the breakdown, not guaranteed to be
+	// duplicated inside its JSON map. Inject it before expression normalization
+	// so purchase-cost replay uses the same Claude/OpenAI token convention.
+	if semantic := strings.ToLower(strings.TrimSpace(snapshot.UsageSemantic)); semantic != "" {
+		usage["usage_semantic"] = semantic
+	}
 
 	keyPrefix := snapshot.RequestId + "|" + snapshot.TaskId + "|" + snapshot.ModelName
 	now := time.Now().Unix()
