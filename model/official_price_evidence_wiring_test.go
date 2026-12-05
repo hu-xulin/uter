@@ -1069,13 +1069,15 @@ func TestOfficialPriceEvidenceCurrentHonorsEffectiveWindow(t *testing.T) {
 
 func TestOfficialEvidenceDoesNotSynthesizeRawQuoteFromNormalizedValue(t *testing.T) {
 	now := time.Now().Unix()
-	record := ChannelOfficialPricing{
+	record := &ChannelOfficialPricingRecord{
 		ChannelId: 99, ModelName: "legacy-no-raw-quote",
 		Source: "official", FetchedAt: now,
 		OfficialPricing: `{"input":1.25}`,
 		NormalizedPricing: `{"price_kind":"OFFICIAL_LIST","currency":"USD","unit":"per_1m_token","source":"official","fetched_at":` + strconv.FormatInt(now, 10) + `,"tiers":[{"range_name":"default","input_per_million_usd":1.25}]}`,
 	}
-	evidence := buildOfficialPriceEvidence(record)
+	var view ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
+	evidence := buildOfficialPriceEvidence(record, view, officialEvidenceSourceEligible(record, view))
 	var input *OfficialPriceEvidence
 	for _, item := range evidence {
 		if item.Dimension == DimensionInput {
