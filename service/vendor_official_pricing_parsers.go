@@ -38,7 +38,9 @@ import (
 // ---------------- shared parsing helpers ----------------
 
 var (
-	officialSymbolMoneyPattern  = regexp.MustCompile(`(?:US\$|\\\$|\$|¥|￥)\s*([0-9]+(?:\.[0-9]+)?)`)
+	officialSymbolMoneyPattern  = regexp.MustCompile(\`(?i)(?:US\$|HK\$|C\$|A\$|S\$|€|£|₹|₩|₽|¥|￥|\\\$|\$)\s*([0-9]+(?:\.[0-9]+)?)\`)
+	officialCurrencyCodePrefix = regexp.MustCompile(\`(?i)\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b\s*([0-9]+(?:\.[0-9]+)?)\`)
+	officialCurrencyCodeSuffix = regexp.MustCompile(\`(?i)([0-9]+(?:\.[0-9]+)?)\s*\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b\`)
 	officialUnitMoneyPattern    = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*(?:元|美元)`)
 	officialPlainMoneyPattern   = regexp.MustCompile(`\b([0-9]+(?:\.[0-9]+)?)\b`)
 	officialSeparatorPattern    = regexp.MustCompile(`^:?-{3,}:?$`)
