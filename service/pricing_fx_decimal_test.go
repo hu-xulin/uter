@@ -152,7 +152,6 @@ func TestBailianPricingRejectsUnsupportedSourceCurrency(t *testing.T) {
 	require.Zero(t, view.Tiers[0].RawComponents[0].NormalizedUSD.Float64())
 }
 
-
 // The executable Bailian pricing record must use Decimal end-to-end; keeping
 // PriceDecimal only in the sidecar while converting the tier through float64
 // would still lose precision in the price actually used by Uter.
