@@ -118,8 +118,11 @@ type ProbeCostAuthorization struct {
 	TaskBudgetUSD       float64 `json:"task_budget_usd"`
 	DailyBudgetUSD      float64 `json:"daily_budget_usd"`
 	MaxConcurrency      int     `json:"max_concurrency"`
-	ActualUsageUSD      float64 `json:"actual_usage_usd"`
-	ActualPurchaseUSD   float64 `json:"actual_purchase_usd"`
+	// ActualUsageUSD is retained as a deprecated zero-valued JSON compatibility field.
+	// Reference-price estimates are not actual supplier spend.
+	ActualUsageUSD        float64 `json:"actual_usage_usd"`
+	EstimatedReferenceUSD float64 `json:"estimated_reference_usd"`
+	ActualPurchaseUSD     float64 `json:"actual_purchase_usd"`
 }
 
 type UpstreamDimension struct {

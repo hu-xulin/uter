@@ -308,8 +308,9 @@ func probeUsageAnomaly(actualCostUSD float64, verified bool, ceiling float64) bo
 	return verified && ceiling > 0 && actualCostUSD >= ceiling
 }
 
-// chargeProbeUsage debits one paid probe from the model's authorization
-// envelope using the same official price basis that sized its max_tokens.
+// chargeProbeUsage records a reference-price estimate for budget observability.
+// It deliberately does not populate ActualPurchaseUSD: reference prices and token
+// estimates are not supplier purchase-cost evidence.
 // The grant is per-model (see modelAuthorizationForProbe), so this accumulator
 // needs no cross-goroutine lock.
 func chargeProbeUsage(cfg UpstreamProbeConfig, promptTokens, completionTokens int) {
@@ -326,8 +327,7 @@ func chargeProbeUsage(cfg UpstreamProbeConfig, promptTokens, completionTokens in
 	if cost <= 0 {
 		return
 	}
-	auth.ActualUsageUSD += cost
-	auth.ActualPurchaseUSD += cost
+	auth.EstimatedReferenceUSD += cost
 }
 
 func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (int, bool) {

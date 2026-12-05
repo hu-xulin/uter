@@ -72,6 +72,7 @@ func modelAuthorizationForProbe(base *ProbeCostAuthorization, model string, mode
 	auth.TaskBudgetUSD /= float64(modelCount)
 	auth.DailyBudgetUSD /= float64(modelCount)
 	auth.ActualUsageUSD = 0
+	auth.EstimatedReferenceUSD = 0
 	auth.ActualPurchaseUSD = 0
 	return &auth
 }
