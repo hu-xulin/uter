@@ -42,6 +42,9 @@ var (
 	officialCurrencyCodePrefix  = regexp.MustCompile(`(?i)\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b\s*([0-9]+(?:\.[0-9]+)?)`)
 	officialCurrencyCodeSuffix  = regexp.MustCompile(`(?i)([0-9]+(?:\.[0-9]+)?)\s*\b(USD|CNY|RMB|JPY|EUR|GBP|KRW|INR|AUD|CAD|SGD|HKD|CHF|BRL|MXN|NZD|TWD|THB|IDR|MYR|PHP|RUB)\b`)
 	officialUnitMoneyPattern    = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*(?:元|美元)`)
+	// Explicit localized currency words outrank a contradictory page default or
+	// trailing ISO code. A cell such as `2.4日元/CNY` is JPY, not CNY.
+	officialLocalizedUnitMoneyPattern = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*(日元|人民币|美元|元)`)
 	officialPlainMoneyPattern   = regexp.MustCompile(`\b([0-9]+(?:\.[0-9]+)?)\b`)
 	officialSeparatorPattern    = regexp.MustCompile(`^:?-{3,}:?$`)
 	offiicalMarkupPattern       = regexp.MustCompile("[`*\\[\\]()]")
@@ -95,6 +98,22 @@ func parseOfficialMoney(cell, defaultCurrency string) (float64, string, bool) {
 			}
 		}
 		return 0, "", false
+	}
+	// A localized currency word belongs to the amount itself and is more
+	// authoritative than a conflicting page currency or stray ISO suffix.
+	if matches := officialLocalizedUnitMoneyPattern.FindAllStringSubmatch(trimmed, -1); len(matches) > 0 {
+		last := matches[len(matches)-1]
+		value, err := strconv.ParseFloat(last[1], 64)
+		if err != nil {
+			return 0, "", false
+		}
+		currency := "CNY"
+		if strings.Contains(last[2], "日元") {
+			currency = "JPY"
+		} else if strings.Contains(last[2], "美元") {
+			currency = "USD"
+		}
+		return value, currency, true
 	}
 	if matches := officialCurrencyCodePrefix.FindAllStringSubmatch(trimmed, -1); len(matches) > 0 {
 		last := matches[len(matches)-1]
