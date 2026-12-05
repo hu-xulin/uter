@@ -406,7 +406,7 @@ func TestBillingFinancialsBookCostByDimension(t *testing.T) {
 
 	snapshot := &model.BillingPriceSnapshot{
 		RequestId: "req-fin-1", ModelName: "gpt-a", ChannelId: 5, UserId: 7,
-		PriceSource: "contract-a",
+		PriceSource: "contract-a", UsageSemantic: "openai",
 		PurchaseContract: `{"pricing":{"mode":"per_1m_token",` +
 			`"input_per_million_usd":1,"output_per_million_usd":2,` +
 			`"cache_per_million_usd":0.1,"create_cache_per_million_usd":1.25,` +
@@ -693,7 +693,7 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 	t.Cleanup(func() { model.DB = previous })
 
 	snapshot := &model.BillingPriceSnapshot{
-		RequestId: "req-fin-ttl", ModelName: "qwen-cache-ttl",
+		RequestId: "req-fin-ttl", ModelName: "qwen-cache-ttl", UsageSemantic: "openai",
 		PurchaseContract: `{"pricing":{"mode":"per_1m_token","input_per_million_usd":1,` +
 			`"output_per_million_usd":2,"cache_per_million_usd":0.1,` +
 			`"create_cache_per_million_usd":1.25},"verified":true,"source":"contract-ttl"}`,
@@ -750,6 +750,7 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 		"Anthropic cache creation is separate from the text-only prompt count")
 
 	smallUsage := map[string]any{
+		"usage_semantic": "openai",
 		"prompt_tokens": float64(100),
 		"cache_read_tokens": float64(80),
 		"cache_creation_tokens": float64(50),
