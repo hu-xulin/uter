@@ -23,6 +23,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/shopspring/decimal"
 
 	"github.com/uter-ai/uter/pkg/billingexpr"
 )
@@ -79,4 +80,17 @@ func TestScaleBillingExprFlatImageUsagePrice(t *testing.T) {
 	scaled, ok = scaleBillingExprByFactor(ternary, 0.5)
 	require.True(t, ok)
 	assert.Equal(t, `tier("official-image-2tier", u("image_count") * (u("output_image_type") == "qima_output_2k" ? 0.0374812594 : 0.0187406297))`, scaled)
+}
+
+
+// FX conversion must preserve the decimal factor through expression rewriting;
+// no intermediate Float64 conversion is permitted on this path.
+func TestScaleBillingExprByDecimalPreservesFXPrecision(t *testing.T) {
+	factor, err := decimal.NewFromString("0.123456789012345678")
+	require.NoError(t, err)
+
+	scaled, ok := scaleBillingExprByDecimal(`tier("fx", fixed(0.123456789012345678))`, factor)
+	require.True(t, ok)
+	require.Equal(t, `tier("fx", fixed(0.0152415788))`, scaled)
+	require.True(t, NormalizeUpstreamExpression(scaled).Executable)
 }
