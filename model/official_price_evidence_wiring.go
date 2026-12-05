@@ -416,7 +416,7 @@ func buildOfficialPriceEvidence(
 			identity.tierKey, identity.tierMin, identity.tierMax,
 			unit, identity.region, identity.deployment, identity.serviceTier, conditionKey)
 		status := officialEvidenceStatus(
-			eligible, fetchedAt, view.EffectiveUntil, modelKey, sourceLabel,
+			eligible, fetchedAt, view.EffectiveFrom, view.EffectiveUntil, modelKey, sourceLabel,
 			currency, unit, sourceVersion, normalized,
 		)
 		if rawComponent != nil && (rawCurrency == "" || rawUnit == "" || currencyInferred) {
@@ -665,10 +665,11 @@ func formatEvidenceBoundary(v int64) string {
 func officialEvidenceStatus(
 	eligible bool,
 	fetchedAt int64,
+	effectiveFrom int64,
 	effectiveUntil int64,
 	modelKey, source, currency, unit, rawHash, normalized string,
 ) PriceVerificationStatus {
-	if !eligible || fetchedAt <= 0 || effectiveUntil < 0 ||
+	if !eligible || fetchedAt <= 0 || effectiveFrom < 0 || effectiveUntil < 0 ||
 		strings.TrimSpace(modelKey) == "" ||
 		strings.TrimSpace(source) == "" ||
 		strings.TrimSpace(currency) == "" ||
@@ -687,8 +688,11 @@ func officialEvidenceStatus(
 		return PriceVerificationUnverifiedValue
 	}
 
-	// 来源明确声明的失效时间具有优先约束力。
-	// 到达失效时间的瞬间即失效，不能继续作为当前官方价。
+	// 来源明确声明的生效时间具有优先约束力。尚未生效的未来价格不能
+	// 提前作为当前官方价发布；到达失效时间的瞬间同样立即失效。
+	if effectiveFrom > 0 && nowUnix < effectiveFrom {
+		return PriceVerificationStale
+	}
 	if effectiveUntil > 0 && nowUnix >= effectiveUntil {
 		return PriceVerificationStale
 	}
