@@ -257,3 +257,28 @@ func TestTheoreticalQuotaFromRatioContractRejectsCacheTTLWithWrongSemantic(t *te
 	_, ok = theoreticalQuotaFromSnapshot(openAIWith1h)
 	assert.False(t, ok, "aggregate snapshot must not contain Anthropic 1h cache writes")
 }
+
+func TestTheoreticalQuotaFromRatioContractAppliesInputImageRatio(t *testing.T) {
+	contract := `{"mode":"per_1m_token","model_ratio":1,"completion_ratio":1,"cache_creation_ratio":1,"image_ratio":0.2,"use_price":false}`
+	usage := `{"prompt_tokens":100,"completion_tokens":0,"image_tokens":20,"usage_semantic":"anthropic"}`
+	snapshot := ratioSnapshot(contract, usage, 1, common.QuotaPerUnit)
+	got, ok := theoreticalQuotaFromSnapshot(snapshot)
+	require.True(t, ok)
+	assert.Equal(t, 84, got, "80 base text + 20*0.2 input image")
+}
+
+func TestTheoreticalQuotaFromRatioContractFailsClosedOnUnfrozenAudioAndOutputImage(t *testing.T) {
+	contract := `{"mode":"per_1m_token","model_ratio":1,"completion_ratio":1,"audio_ratio":0.5,"audio_completion_ratio":0.7,"image_ratio":0.2,"use_price":false}`
+
+	audio := ratioSnapshot(contract,
+		`{"prompt_tokens":10,"completion_tokens":0,"audio_input_tokens":5}`,
+		1, common.QuotaPerUnit)
+	_, ok := theoreticalQuotaFromSnapshot(audio)
+	assert.False(t, ok, "audio input uses a separately configured price that is not frozen in this contract")
+
+	outputImage := ratioSnapshot(contract,
+		`{"prompt_tokens":10,"completion_tokens":0,"image_output_tokens":3}`,
+		1, common.QuotaPerUnit)
+	_, ok = theoreticalQuotaFromSnapshot(outputImage)
+	assert.False(t, ok, "ratio contract has no independent output-image price")
+}
