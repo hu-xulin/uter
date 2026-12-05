@@ -70,12 +70,11 @@ func TestBailianPriceDecimalPreserved(t *testing.T) {
 	require.True(t, foundReview, "unparsable price must be flagged for review, not dropped")
 }
 
-
 // CNY values must never be published as USD when the configured FX rate is
 // zero, negative, NaN or infinite. Raw values remain available for review.
 func TestBailianPricingRejectsInvalidFXRate(t *testing.T) {
 	item := BailianModel{
-		Model: "qwen-invalid-fx",
+		Model:    "qwen-invalid-fx",
 		Provider: "qwen",
 		Prices: []BailianPriceRange{{
 			RangeName: "Default",
@@ -106,7 +105,7 @@ func TestBailianPricingRejectsInvalidFXRate(t *testing.T) {
 // blocked for review because the current record contract has one currency.
 func TestBailianPricingNormalizesMixedCurrenciesPerComponentAndBlocksPublish(t *testing.T) {
 	item := BailianModel{
-		Model: "qwen-mixed-currency",
+		Model:    "qwen-mixed-currency",
 		Provider: "qwen",
 		Prices: []BailianPriceRange{{
 			RangeName: "Default",
@@ -134,7 +133,7 @@ func TestBailianPricingNormalizesMixedCurrenciesPerComponentAndBlocksPublish(t *
 
 func TestBailianPricingRejectsUnsupportedSourceCurrency(t *testing.T) {
 	item := BailianModel{
-		Model: "qwen-eur",
+		Model:    "qwen-eur",
 		Provider: "qwen",
 		Prices: []BailianPriceRange{{
 			RangeName: "Default",
