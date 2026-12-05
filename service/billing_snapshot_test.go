@@ -12,8 +12,8 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
-	"github.com/uter-ai/uter/relaykit/dto"
 	relaycommon "github.com/uter-ai/uter/relay/common"
+	"github.com/uter-ai/uter/relaykit/dto"
 )
 
 // TestTieredBillingSnapshotRejectsExpressionContractMismatch locks the
@@ -726,9 +726,9 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 	assert.Equal(t, model.BillingLedgerStatusPendingPurchase, summary.GrossProfitState)
 
 	openAIFacts := map[string]any{
-		"usage_semantic": "openai",
-		"prompt_tokens": float64(1000000),
-		"cache_creation_tokens": float64(100000),
+		"usage_semantic":            "openai",
+		"prompt_tokens":             float64(1000000),
+		"cache_creation_tokens":     float64(100000),
 		"cache_creation_12h_tokens": float64(30000),
 	}
 	openAIParams := tokenParamsFromUsageFacts(openAIFacts, map[string]bool{"cc": true, "cc12h": true})
@@ -738,9 +738,9 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 		"12h writes must be removed from the aggregate cc count before expression evaluation")
 
 	anthropicFacts := map[string]any{
-		"usage_semantic": "anthropic",
-		"prompt_tokens": float64(1000000),
-		"cache_creation_tokens": float64(50000),
+		"usage_semantic":           "anthropic",
+		"prompt_tokens":            float64(1000000),
+		"cache_creation_tokens":    float64(50000),
 		"cache_creation_5m_tokens": float64(30000),
 		"cache_creation_1h_tokens": float64(20000),
 	}
@@ -751,10 +751,10 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 		"Anthropic cache creation is separate from the text-only prompt count")
 
 	imageFacts := map[string]any{
-		"usage_semantic": "openai",
-		"prompt_tokens": float64(1000),
-		"cache_read_tokens": float64(100),
-		"image_tokens": float64(50),
+		"usage_semantic":     "openai",
+		"prompt_tokens":      float64(1000),
+		"cache_read_tokens":  float64(100),
+		"image_tokens":       float64(50),
 		"image_cache_tokens": float64(20),
 	}
 	imageParams := tokenParamsFromUsageFacts(imageFacts, map[string]bool{"cr": true, "img": true, "img_cr": true})
@@ -765,11 +765,11 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 		"image-cache tokens must be removed from both aggregate dimensions before expression evaluation")
 
 	smallUsage := map[string]any{
-		"usage_semantic": "openai",
-		"prompt_tokens": float64(100),
-		"cache_read_tokens": float64(80),
-		"cache_creation_tokens": float64(50),
-		"cache_creation_1h_tokens": float64(20),
+		"usage_semantic":            "openai",
+		"prompt_tokens":             float64(100),
+		"cache_read_tokens":         float64(80),
+		"cache_creation_tokens":     float64(50),
+		"cache_creation_1h_tokens":  float64(20),
 		"cache_creation_12h_tokens": float64(30),
 	}
 	smallRows, _ := buildPurchaseCostRows(snapshot.PurchaseContract, smallUsage)
@@ -782,14 +782,14 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 func TestBillingFinancialsExpressionRequiresTTLUsageSemantic(t *testing.T) {
 	cost := &model.ChannelPurchaseCost{
 		Pricing: model.ChannelInternalPricing{
-			Mode: model.ChannelPricingModeTieredExpr,
+			Mode:        model.ChannelPricingModeTieredExpr,
 			BillingExpr: `tier("base", p * 1 + cc1h * 2)`,
 		},
 		Verified: true, Source: "contract-ttl-expression",
 	}
 	usage := map[string]any{
-		"prompt_tokens": float64(1000),
-		"cache_creation_tokens": float64(100),
+		"prompt_tokens":            float64(1000),
+		"cache_creation_tokens":    float64(100),
 		"cache_creation_1h_tokens": float64(100),
 	}
 	row := expressionPurchaseCostRow(cost, usage)
@@ -810,7 +810,7 @@ func TestBillingUsageBreakdownFromUsagePreservesCacheAndModalityDimensions(t *te
 		PromptTokensDetails: dto.InputTokenDetails{
 			CachedTokens: 30, CacheWriteTokens: 50, ImageTokens: 15, AudioTokens: 4, TextTokens: 11,
 			CacheWriteTokensDetails: &dto.CacheWriteTokenDetails{TTL12hTokens: 20},
-			CachedTokensDetails: &dto.CachedTokenDetails{ImageTokens: &imageCacheTokens},
+			CachedTokensDetails:     &dto.CachedTokenDetails{ImageTokens: &imageCacheTokens},
 		},
 		CompletionTokenDetails: dto.OutputTokenDetails{TextTokens: 12, AudioTokens: 3, ImageTokens: 2, ReasoningTokens: 5},
 	}
@@ -842,7 +842,7 @@ func TestBillingUsageBreakdownFromUsagePreservesCacheAndModalityDimensions(t *te
 	legacyInputDetailsUsage := &dto.Usage{
 		PromptTokens: 100,
 		InputTokensDetails: &dto.InputTokenDetails{
-			CacheWriteTokens: 20,
+			CacheWriteTokens:        20,
 			CacheWriteTokensDetails: &dto.CacheWriteTokenDetails{TTL12hTokens: 10},
 		},
 	}
