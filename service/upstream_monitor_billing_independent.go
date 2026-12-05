@@ -166,6 +166,10 @@ func independentTokenParamsFromUsage(usage map[string]any, used map[string]bool,
 	if err != nil {
 		return billingexpr.TokenParams{}, err
 	}
+	totalTokens, err := read("total_tokens")
+	if err != nil {
+		return billingexpr.TokenParams{}, err
+	}
 	c, err := read("completion_tokens", "output_tokens", "text_output_tokens")
 	if err != nil {
 		return billingexpr.TokenParams{}, err
@@ -215,6 +219,15 @@ func independentTokenParamsFromUsage(usage map[string]any, used map[string]bool,
 		return billingexpr.TokenParams{}, err
 	}
 
+	// Some providers omit prompt_tokens while still returning total_tokens.
+	// Recover the input side only when the prompt field is absent/zero; otherwise
+	// the explicit prompt count remains authoritative.
+	if p == 0 && totalTokens > 0 {
+		if totalTokens < c {
+			return billingexpr.TokenParams{}, fmt.Errorf("total_tokens is smaller than completion_tokens")
+		}
+		p = totalTokens - c
+	}
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
 	isClaude := semantic == model.UsageSemanticAnthropic
 	if semantic == "" && cr+ccTotal+cc1hRaw+cc12hRaw+imgCacheRaw > 0 {
