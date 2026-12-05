@@ -198,6 +198,29 @@ func TestNormalizeParityRowsForChannelResolvesAliasesForUterAPI(t *testing.T) {
 	assert.Equal(t, "alias-a", rows[0].ModelName, "an audit must not mutate stored pricing rows")
 }
 
+// Service callers may pass an API response projection with the secret Key
+// masked. The sync must load endpoint and enabled keys from the persisted row,
+// then fetch and commit under that same identity snapshot.
+func TestUterAPISyncUsesPersistedKeyWhenCallerProjectionIsMasked(t *testing.T) {
+	db := setupUterAPIFixDB(t)
+	server := newUterAPIFixServer(t,
+		map[string]string{"sk-fix": uterAPIFixPricing},
+		map[string][]string{"sk-fix": {"model-a", "model-b"}},
+	)
+	common.OptionMap[UterAPIUpstreamURLOption] = server.URL
+	channel := newUterAPIFixChannel(db, server.URL, "model-a", "Group A")
+
+	masked := *channel
+	masked.Key = ""
+	written, _, _, err := SyncUterAPIChannelPricing(context.Background(), &masked, "Group A")
+	require.NoError(t, err)
+	require.Equal(t, 1, written)
+	rows, err := model.ListChannelModelPricing(channel.Id)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "model-a", rows[0].ModelName)
+}
+
 func TestUterAPIRefreshKeepsOfficialOnlyWhenSalePriceWasRemoved(t *testing.T) {
 	db := setupUterAPIFixDB(t)
 	server := newUterAPIFixServer(t,
