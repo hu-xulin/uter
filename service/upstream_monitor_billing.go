@@ -613,9 +613,6 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	cacheWrite := decimal.Zero
 	if semantic == model.UsageSemanticAnthropic {
 		cache5m := usageNumber(usage, "cache_creation_5m_tokens")
-		if cache5m > 0 && semantic != model.UsageSemanticAnthropic {
-			return 0, false
-		}
 		cache1h := params.CC1h
 		if cache5m < 0 || cache1h < 0 || cache5m+cache1h > cacheWriteTotal {
 			return 0, false
