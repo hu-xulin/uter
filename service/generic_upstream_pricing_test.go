@@ -568,17 +568,27 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 			"gone": {price: 1, version: "v1"},
 		},
 		map[string]genericPricePoint{
-			"same": {price: 1, version: "v1"}, "moved": {price: 1.2, version: "v2"},
-			"new": {price: 2, version: "v1"},
+			"same": {price: 1, hasPrice: true, version: "v1"},
+			"moved": {price: 1.2, hasPrice: true, version: "v2"},
+			"new": {price: 2, hasPrice: true, version: "v1"},
 		}, now)
-	require.Len(t, changes, 1)
-	assert.Equal(t, "moved", changes[0].ModelID)
-	assert.Equal(t, "price_changed", changes[0].Kind)
-	require.NotNil(t, changes[0].Old)
-	require.NotNil(t, changes[0].New)
-	assert.InDelta(t, 1, *changes[0].Old, 1e-9)
-	assert.InDelta(t, 1.2, *changes[0].New, 1e-9)
-	assert.Equal(t, "v2", changes[0].PricingVersion)
+	require.Len(t, changes, 2)
+	byModel := make(map[string]UpstreamPriceChange, len(changes))
+	for _, change := range changes {
+		byModel[change.ModelID] = change
+	}
+	moved := byModel["moved"]
+	assert.Equal(t, "price_changed", moved.Kind)
+	require.NotNil(t, moved.Old)
+	require.NotNil(t, moved.New)
+	assert.InDelta(t, 1, *moved.Old, 1e-9)
+	assert.InDelta(t, 1.2, *moved.New, 1e-9)
+	assert.Equal(t, "v2", moved.PricingVersion)
+	added := byModel["new"]
+	assert.Equal(t, "model_added", added.Kind)
+	assert.Nil(t, added.Old)
+	require.NotNil(t, added.New)
+	assert.InDelta(t, 2, *added.New, 1e-9)
 }
 
 // A primary input price can stay unchanged while output/cache/component
