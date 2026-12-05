@@ -33,6 +33,12 @@ func TestToUSDAmountDecimal(t *testing.T) {
 	require.Equal(t, FXCurrencyUnknown, status)
 	_, status = toUSDAmountDecimal(decimal.NewFromInt(20), "CNY", decimal.Zero)
 	require.Equal(t, FXMissing, status)
+
+	// USD→CNY is not a universal FX rate. JPY/EUR must never be divided by it.
+	for _, currency := range []string{"JPY", "EUR", "GBP", "HKD"} {
+		_, status = toUSDAmountDecimal(decimal.NewFromInt(20), currency, decimal.RequireFromString("7.2"))
+		require.Equal(t, FXUnsupportedCurrency, status, "currency=%s", currency)
+	}
 }
 
 func TestBailianPriceDecimalPreserved(t *testing.T) {
