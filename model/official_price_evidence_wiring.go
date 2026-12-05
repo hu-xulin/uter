@@ -540,16 +540,45 @@ func rawComponentForOfficialDimension(tier ChannelPricingTier, dimension Officia
 	if amount == nil {
 		return nil
 	}
+	var selected *ChannelPricingRawComponent
+	selectedPriority := 0
 	for i := range tier.RawComponents {
 		component := &tier.RawComponents[i]
-		if component.NormalizedUSD.IsZero() || component.NormalizedUSD.String() != amount.String() {
+		if component.NormalizedUSD.IsZero() || component.NormalizedUSD.String() != amount.String() ||
+			!officialRawComponentMatchesDimension(*component, dimension) {
 			continue
 		}
-		if officialRawComponentMatchesDimension(*component, dimension) {
-			return component
+		priority := officialRawComponentPriority(*component, dimension)
+		if priority > selectedPriority {
+			selected = component
+			selectedPriority = priority
 		}
 	}
-	return nil
+	return selected
+}
+
+func officialRawComponentPriority(component ChannelPricingRawComponent, dimension OfficialPriceDimension) int {
+	name := strings.ToLower(strings.NewReplacer("-", "_", " ", "_").Replace(strings.TrimSpace(component.Type)))
+	switch dimension {
+	case DimensionCacheRead:
+		// The implicit cache-hit price is the executable default. An explicit
+		// cache_control read price is only the fallback when the implicit row is
+		// absent; response order must never decide which raw quote is attached.
+		if name == "input_token_cache" || name == "omni_input_token_cache" {
+			return 3
+		}
+		if name == "input_token_cache_read" || name == "omni_input_token_cache_read" {
+			return 2
+		}
+	case DimensionCacheWrite5m:
+		if strings.Contains(name, "5m") {
+			return 3
+		}
+		if !strings.Contains(name, "1h") && !strings.Contains(name, "12h") {
+			return 2
+		}
+	}
+	return 1
 }
 
 func rawComponentForOfficialView(view ChannelOfficialPricing, dimension OfficialPriceDimension, amount *Money) *ChannelPricingRawComponent {
