@@ -244,6 +244,15 @@ func CommitUterRoutePricingVersionWithOptions(
 		PricingVersion:   candidateVersionID(records),
 		BoundAt:          common.GetTimestamp(),
 	}
+	// Uter Route uses a provider-specific version transaction rather than
+	// CommitAutomaticPricingVersion. It must still enforce the frozen run
+	// snapshot (channel identity, model scope, rule and FX versions) at the
+	// publish boundary; otherwise an edit during the network fetch could let
+	// an old supplier snapshot overwrite the new channel configuration.
+	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
+		markPricingVersionFailed(candidate, err)
+		return err
+	}
 	return ActivatePricingVersion(candidate)
 }
 
