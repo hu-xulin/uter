@@ -8,6 +8,7 @@ import { scanText } from './rules.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const SCANNER = path.join(HERE, 'scan.mjs');
+const BASELINE = path.join(ROOT, '.uap/reports/git-compliance/scan-baseline.json');
 const HOOK_REPORT_DIR = path.join(ROOT, '.uap/reports/git-compliance/hooks');
 
 function fail(message, code = 2) {
@@ -18,7 +19,10 @@ function fail(message, code = 2) {
 function runScanner(mode, extraArgs = []) {
   const output = path.join(HOOK_REPORT_DIR, mode);
   fs.mkdirSync(output, { recursive: true });
-  const result = spawnSync(process.execPath, [SCANNER, `--root=${ROOT}`, `--output=${output}`, `--mode=${mode}`, '--quiet', ...extraArgs], {
+  // scan.mjs implements reviewed-false-positive suppression, but it only takes
+  // effect when the baseline path is passed explicitly. Without this flag the
+  // pre-commit/pre-push hooks report every already-reviewed HEAD finding again.
+  const result = spawnSync(process.execPath, [SCANNER, `--root=${ROOT}`, `--output=${output}`, `--baseline=${BASELINE}`, `--mode=${mode}`, '--quiet', ...extraArgs], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 600000,
