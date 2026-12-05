@@ -225,6 +225,17 @@ func reconcileBilling(ctx context.Context, cfg UpstreamProbeConfig, upstreamProm
 	}
 	recon.UterActualQuota = int(snapshot.SettledQuota)
 
+	// A frozen voucher explicitly marked inconsistent is not a valid billing
+	// basis. Do not let an expression recomputation turn contradictory cache
+	// totals/splits into a MATCH, even when the arithmetic happens to agree.
+	if frozenUsageHasInconsistency(snapshot.UsageBreakdown) {
+		recon.Status = BillingReconUnverified
+		recon.Match = false
+		recon.Derivation = BillingDerivationUnverified
+		recon.Notes = "USAGE_INCONSISTENT: frozen usage contains contradictory token dimensions"
+		return recon
+	}
+
 	// The log marker is only a compatibility source for historical vouchers
 	// written before UsageSemantic existed. A frozen field always wins.
 	legacyUsageSemantic, _ := model.GetUsageSemanticByRequest(requestID)
@@ -295,6 +306,18 @@ func rejectSubstitutedModel(recon BillingReconciliation, fact model.ResponseMode
 		"MODEL_SUBSTITUTED: upstream returned %q for requested %q (upstream target %q); charge cannot be reconciled as the sold model",
 		fact.ReturnedModel, fact.RequestedModel, fact.UpstreamModel)
 	return recon
+}
+
+// frozenUsageHasInconsistency reports a contradiction already detected by
+// the settlement path. Such a voucher is evidence of a bad usage snapshot, not
+// a valid basis for a successful monitor reconciliation.
+func frozenUsageHasInconsistency(usageBreakdown string) bool {
+	usage := map[string]any{}
+	if strings.TrimSpace(usageBreakdown) == "" || common.UnmarshalJsonStr(usageBreakdown, &usage) != nil {
+		return false
+	}
+	inconsistent, _ := usage["usage_inconsistent"].(bool)
+	return inconsistent
 }
 
 // cacheDimensionsFromUsage reads the cache dimensions from a frozen usage
