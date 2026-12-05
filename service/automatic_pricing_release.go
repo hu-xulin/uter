@@ -230,8 +230,8 @@ func buildAutomaticVersionChecks(
 
 	return []PricingVersionCheck{
 		check("official_price", officialOK, "every row must carry a parsed official/reference or upstream quote contract"),
-		check("upstream_discount", discountOK, "every billable row must resolve an upstream quote/discount basis; review rows may defer"),
-		check("channel_price", channelOK, "every billable row must carry a channel quote or compiled sale contract; review rows may defer"),
+		check("upstream_discount", discountOK, "every billable row must resolve an upstream quote/discount basis; a Uter sale-price contract cannot substitute; review rows may defer"),
+		check("channel_price", channelOK, "every billable row must carry an upstream channel quote or compiled upstream expression; a sale-price contract cannot substitute; review rows may defer"),
 		// Automatic sync commits official/channel quotes only. Sale prices are
 		// derived afterwards by the operator's saved rule; the deferred writer
 		// is guarded by repriceChangedChannel and must never be skipped by the
