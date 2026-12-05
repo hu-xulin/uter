@@ -1493,6 +1493,25 @@ func genericPriceChanges(channelID int, before, after map[string]genericPricePoi
 	for name, newPoint := range after {
 		oldPoint, ok := before[name]
 		if !ok {
+			// A newly published upstream quote is a price change too: in
+			// follow-all mode it needs an initial Uter sale price from the saved
+			// rule. The caller intersects this with the channel's actual served
+			// model set, so unrelated catalogue models remain excluded.
+			if !newPoint.hasPrice && newPoint.fingerprint == "" {
+				continue
+			}
+			change := UpstreamPriceChange{
+				ProviderID: "newapi-compatible", ModelID: name,
+				Kind: "model_added", Field: "pricing_contract",
+				NewText: stableDigest(newPoint.fingerprint),
+				PricingVersion: newPoint.version, DetectedAt: now,
+			}
+			if newPoint.hasPrice {
+				newValue := newPoint.price
+				change.Field = "primary_price_usd"
+				change.New = &newValue
+			}
+			changes = append(changes, change)
 			continue
 		}
 		fingerprintChanged := oldPoint.fingerprint != "" && newPoint.fingerprint != "" &&
