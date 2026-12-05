@@ -74,6 +74,7 @@ func publishableEvidence() OfficialPriceEvidence {
 		ModelKey: "gpt-6-luna", Dimension: DimensionInput,
 		TierKey: "default", BillingUnit: "per_1m_token",
 		SourceType: "official_vendor_page", SourceURL: "https://example.com/pricing",
+		SourceDocumentHash: ComputeRawHash(`{"page":"pricing"}`),
 		FetchedAt: 1, RawHash: ComputeRawHash(`{"input":2}`),
 		RawCurrency: "USD", RawUnit: "per_1m_token", RawValue: "2",
 		NormalizedUSD: "2", Status: PriceVerificationVerified,
@@ -99,6 +100,10 @@ func TestEvidenceIsPublishableMatrix(t *testing.T) {
 		{"来源缺失", func(e *OfficialPriceEvidence) { e.SourceType = "" }, false},
 		{"标准化值缺失", func(e *OfficialPriceEvidence) { e.NormalizedUSD = "" }, false},
 		{"哈希缺失", func(e *OfficialPriceEvidence) { e.RawHash = "" }, false},
+		{"原始金额缺失", func(e *OfficialPriceEvidence) { e.RawValue = "" }, false},
+		{"原始币种缺失", func(e *OfficialPriceEvidence) { e.RawCurrency = "" }, false},
+		{"原始单位缺失", func(e *OfficialPriceEvidence) { e.RawUnit = "" }, false},
+		{"发布页文档哈希缺失", func(e *OfficialPriceEvidence) { e.SourceDocumentHash = "" }, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
