@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Input-space matrix for substitution classification. A dated/variant alias of
@@ -152,4 +153,14 @@ func TestResponseModelFromLogOther(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestListChannelModelSubstitutionsCheckedFailsClosedWithoutLogDB(t *testing.T) {
+	previous := LOG_DB
+	LOG_DB = nil
+	t.Cleanup(func() { LOG_DB = previous })
+
+	items, err := ListChannelModelSubstitutionsChecked(42, 100)
+	require.ErrorContains(t, err, "log database is not initialized")
+	require.Nil(t, items)
 }
