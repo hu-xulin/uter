@@ -24,6 +24,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -38,6 +39,7 @@ import (
 // contains the math result, and records the exact prompts sent upstream.
 func thriftyProbeServer(t *testing.T, chatCalls *[]string, promptTokens int) *httptest.Server {
 	t.Helper()
+	var chatCallsMu sync.Mutex
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -45,7 +47,9 @@ func thriftyProbeServer(t *testing.T, chatCalls *[]string, promptTokens int) *ht
 			_, _ = w.Write([]byte(`{"data":[{"id":"probe-model"}]}`))
 		case "/v1/chat/completions":
 			body, _ := io.ReadAll(r.Body)
+			chatCallsMu.Lock()
 			*chatCalls = append(*chatCalls, string(body))
+			chatCallsMu.Unlock()
 			response := map[string]any{
 				"id": "probe",
 				"choices": []any{map[string]any{
