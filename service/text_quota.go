@@ -510,7 +510,9 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		usageBreakdown["cache_creation_12h_tokens"] = summary.CacheCreationTokens12h
 	}
 	if summary.ImageTokens != 0 {
-		usageBreakdown["image_output_tokens"] = summary.ImageTokens
+		// PromptTokensDetails.ImageTokens are input image tokens. Keep them
+		// distinct from CompletionTokenDetails.ImageTokens (image output).
+		usageBreakdown["image_tokens"] = summary.ImageTokens
 	}
 	if summary.AudioTokens != 0 {
 		usageBreakdown["audio_input_tokens"] = summary.AudioTokens
