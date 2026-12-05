@@ -462,10 +462,10 @@ func syncUterAPIChannelPricing(
 			// duplicated by a verification probe. A refresh may legitimately
 			// run on a healthy key subset; probing with a degraded key would
 			// fail for auth reasons and look like a price mismatch.
-			verifyKeys := keys
+			verifyKeys := scopeKeys
 			if health := loadUterAPIKeyHealth(channel.Id); len(health) > 0 {
-				healthy := make([]string, 0, len(keys))
-				for _, key := range keys {
+				healthy := make([]string, 0, len(scopeKeys))
+				for _, key := range scopeKeys {
 					if state, ok := health[uterAPIKeyFingerprint(key)]; ok && state.Status == uterAPIKeyHealthy {
 						healthy = append(healthy, key)
 					}
