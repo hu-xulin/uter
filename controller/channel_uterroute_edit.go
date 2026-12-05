@@ -20,6 +20,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -93,6 +94,20 @@ func classifyUterRouteEdit(updated *PatchChannel, origin *model.Channel, request
 // automatic billing. Manual prices are kept for audit but made non-billable;
 // auto-derived values are cleared so a stale snapshot cannot revive them.
 func applyUterRouteEditPriceGuard(channelID int, reason string) error {
+	if channelID <= 0 || model.DB == nil {
+		return errors.New("Uter Route pricing guard requires a channel and database")
+	}
+	// Disable routing first. If any subsequent read/write fails, the channel
+	// remains parked and cannot continue using the old supplier's purchase cost.
+	if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
+		Update("status", common.ChannelStatusUnknown).Error; err != nil {
+		return err
+	}
+	if err := model.UpdateAbilityStatus(channelID, false); err != nil {
+		return err
+	}
+	model.InitChannelCache()
+
 	rows, err := model.ListChannelModelPricing(channelID)
 	if err != nil {
 		return err
@@ -108,14 +123,6 @@ func applyUterRouteEditPriceGuard(channelID int, reason string) error {
 			return err
 		}
 	}
-	if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
-		Update("status", 0).Error; err != nil {
-		return err
-	}
-	if err := model.UpdateAbilityStatus(channelID, false); err != nil {
-		return err
-	}
-	model.InitChannelCache()
 	return nil
 }
 
