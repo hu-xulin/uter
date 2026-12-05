@@ -301,15 +301,14 @@ func TestAlibabaVendorQwenMaxCNYConverted(t *testing.T) {
 	require.Less(t, entry["model_ratio"], 0.5, "qwen-max official ratio must be CNY-converted, not inflated")
 }
 
-
 // A converted CNY/RMB amount is not the raw USD amount published by the vendor.
 // Until the parser carries per-dimension raw currency and FX evidence, it must
 // remain a reference-only value and cannot acquire the VENDOR_PAGE attestation.
 func TestOfficialReferenceProvenanceRejectsConvertedNonUSDAmounts(t *testing.T) {
 	doc := OfficialFetchEvidence{
-		URL: "https://bigmodel.cn/pricing",
-		ResponseHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		FetchedAt: 1730000000,
+		URL:                         "https://bigmodel.cn/pricing",
+		ResponseHash:                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		FetchedAt:                   1730000000,
 		NonUSDPriceCurrencyDetected: true,
 	}
 	entry := map[string]float64{officialInputPer1MField: 0.35}
@@ -341,7 +340,6 @@ func TestContainsNonUSDPriceCurrency(t *testing.T) {
 	}
 }
 
-
 // The bounded audit ring must not break source provenance after its first 128
 // fetches, and concurrent vendors must never borrow each other's page hash.
 func TestOfficialFetchEvidenceUsesMonotonicSequenceAndRequestedURL(t *testing.T) {
@@ -350,25 +348,25 @@ func TestOfficialFetchEvidenceUsesMonotonicSequenceAndRequestedURL(t *testing.T)
 
 	for i := 0; i < officialFetchEvidenceLimit; i++ {
 		recordOfficialFetchEvidence(OfficialFetchEvidence{
-			URL: "https://vendor.example/old",
+			URL:          "https://vendor.example/old",
 			ResponseHash: "old-hash",
-			FetchedAt: 1730000000,
+			FetchedAt:    1730000000,
 		})
 	}
 	mark := officialFetchEvidenceMark()
 
 	recordOfficialFetchEvidence(OfficialFetchEvidence{
-		URL: "https://other-vendor.example/pricing",
+		URL:          "https://other-vendor.example/pricing",
 		ResponseHash: "other-hash",
-		FetchedAt: 1730000001,
+		FetchedAt:    1730000001,
 	})
 	_, ok := latestOfficialFetchEvidenceSince(mark, "https://vendor.example/pricing")
 	require.False(t, ok, "a concurrent source's document must not be attached to this vendor")
 
 	recordOfficialFetchEvidence(OfficialFetchEvidence{
-		URL: "https://vendor.example/pricing.md",
+		URL:          "https://vendor.example/pricing.md",
 		ResponseHash: "matching-hash",
-		FetchedAt: 1730000002,
+		FetchedAt:    1730000002,
 	})
 	got, ok := latestOfficialFetchEvidenceSince(mark, "https://vendor.example/pricing")
 	require.True(t, ok, "a request after ring-buffer rollover must still be discoverable")
