@@ -1050,9 +1050,9 @@ func TestOfficialEvidenceCacheWriteComponentCannotMatchCacheRead(t *testing.T) {
 
 func TestOfficialPriceEvidenceCurrentHonorsEffectiveWindow(t *testing.T) {
 	now := time.Now().Unix()
-	record := attestedVendorRecord(now)
+	record := attestedVendorRecord("effective-window", OfficialReferenceVendorPage)
 	var view ChannelOfficialPricing
-	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
 	view.Reference = record.OfficialReference
 	view.PriceKind = "OFFICIAL_LIST"
 	view.VerificationStatus = "VERIFIED"
@@ -1076,7 +1076,7 @@ func TestOfficialEvidenceDoesNotSynthesizeRawQuoteFromNormalizedValue(t *testing
 		NormalizedPricing: `{"price_kind":"OFFICIAL_LIST","currency":"USD","unit":"per_1m_token","source":"official","fetched_at":` + strconv.FormatInt(now, 10) + `,"tiers":[{"range_name":"default","input_per_million_usd":1.25}]}`,
 	}
 	var view ChannelOfficialPricing
-	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
+	require.NoError(t, json.Unmarshal([]byte(record.NormalizedPricing), &view))
 	evidence := buildOfficialPriceEvidence(record, view, officialEvidenceSourceEligible(record, view))
 	var input *OfficialPriceEvidence
 	for _, item := range evidence {
