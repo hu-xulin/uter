@@ -35,15 +35,15 @@ import (
 type OfficialPriceDimension string
 
 const (
-	DimensionInput         OfficialPriceDimension = "input"
-	DimensionOutput        OfficialPriceDimension = "output"
-	DimensionCacheRead     OfficialPriceDimension = "cache_read"
-	DimensionCacheWrite    OfficialPriceDimension = "cache_write"
-	DimensionCacheWrite5m  OfficialPriceDimension = "cache_write_5m"
-	DimensionCacheWrite1h  OfficialPriceDimension = "cache_write_1h"
-	DimensionCacheWrite12h OfficialPriceDimension = "cache_write_12h"
-	DimensionAudioInput    OfficialPriceDimension = "audio_input"
-	DimensionAudioOutput   OfficialPriceDimension = "audio_output"
+	DimensionInput               OfficialPriceDimension = "input"
+	DimensionOutput              OfficialPriceDimension = "output"
+	DimensionCacheRead           OfficialPriceDimension = "cache_read"
+	DimensionCacheWrite          OfficialPriceDimension = "cache_write"
+	DimensionCacheWrite5m        OfficialPriceDimension = "cache_write_5m"
+	DimensionCacheWrite1h        OfficialPriceDimension = "cache_write_1h"
+	DimensionCacheWrite12h       OfficialPriceDimension = "cache_write_12h"
+	DimensionAudioInput          OfficialPriceDimension = "audio_input"
+	DimensionAudioOutput         OfficialPriceDimension = "audio_output"
 	DimensionImageInput          OfficialPriceDimension = "image_input"
 	DimensionImageOutput         OfficialPriceDimension = "image_output"
 	DimensionImageCache          OfficialPriceDimension = "image_cache"
@@ -58,10 +58,10 @@ const (
 	DimensionPerMinute           OfficialPriceDimension = "per_minute"
 	DimensionPerImage            OfficialPriceDimension = "per_image"
 	DimensionPerCall             OfficialPriceDimension = "per_call"
-	DimensionLongContext   OfficialPriceDimension = "long_context"
-	DimensionBatch         OfficialPriceDimension = "batch"
-	DimensionPriority      OfficialPriceDimension = "priority"
-	DimensionUnknown       OfficialPriceDimension = "unknown"
+	DimensionLongContext         OfficialPriceDimension = "long_context"
+	DimensionBatch               OfficialPriceDimension = "batch"
+	DimensionPriority            OfficialPriceDimension = "priority"
+	DimensionUnknown             OfficialPriceDimension = "unknown"
 )
 
 // OfficialPriceCondition 是一条官方价的完整计费条件（施工单 §10.2）。
