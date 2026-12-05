@@ -600,12 +600,10 @@ func applyGroupRatioToRecord(record *model.ChannelOfficialPricingRecord, group s
 	if record == nil || ratio <= 0 || ratio == 1 {
 		return
 	}
-	originalExpr := ""
 	if strings.TrimSpace(record.InternalPricing) != "" {
 		var internal model.ChannelInternalPricing
 		if common.UnmarshalJsonStr(record.InternalPricing, &internal) == nil &&
 			strings.TrimSpace(internal.BillingExpr) != "" {
-			originalExpr = internal.BillingExpr
 			expr := fmt.Sprintf("(%s) * %s", strings.TrimSpace(internal.BillingExpr), strconv.FormatFloat(ratio, 'f', -1, 64))
 			if NormalizeUpstreamExpression(expr).Executable {
 				internal.BillingExpr = expr
@@ -626,10 +624,11 @@ func applyGroupRatioToRecord(record *model.ChannelOfficialPricingRecord, group s
 		// never the operator sale price. Use the official upstream expression
 		// as the base; the internal expression already carries Uter's markup
 		// and would contaminate the quote (e.g. 10 -> 11 before the discount).
+		// Only the provider-published expression is a valid source for the
+		// upstream quote. InternalPricing may be a sale expression derived from
+		// the official reference; using it here would overwrite a real ChannelPrice
+		// with an official-list-derived amount.
 		quoteExpr := official.BillingExpr
-		if strings.TrimSpace(quoteExpr) == "" {
-			quoteExpr = originalExpr
-		}
 		if official.Source == officialReferencePricingSource && len(official.Tiers) > 0 &&
 			strings.TrimSpace(quoteExpr) != "" && uterAPIExpressionIsAliasQuote(quoteExpr, official.Tiers[0]) {
 			// The upstream catalogue may publish an alias under another model's
