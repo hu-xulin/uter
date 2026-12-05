@@ -1240,9 +1240,10 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		return 0, nil, ErrPricingSyncInProgress
 	}
 	defer release()
-	// Capture the durable active version BEFORE any network fetch. A slow task
-	// that returns after a newer sync committed must fail its CAS instead of
-	// overwriting that newer price batch.
+	// Capture both the durable active version and channel identity BEFORE
+	// any network fetch. A slow task must not publish prices for a key,
+	// endpoint, model map or selected model set that changed while it waited.
+	initialIdentity := model.ChannelConfigFingerprint(channel)
 	baseVersion, err := CaptureUterRoutePricingBase(channel.Id)
 	if err != nil {
 		return 0, nil, err
@@ -1263,6 +1264,14 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		if err != nil {
 			return 0, nil, err
 		}
+		liveChannel, err := model.GetChannelById(channel.Id, true)
+		if err != nil || liveChannel == nil {
+			return 0, nil, errors.New("Uter Route channel disappeared during pricing fetch")
+		}
+		if model.ChannelConfigFingerprint(liveChannel) != initialIdentity {
+			return 0, nil, errors.New("Uter Route channel identity changed during pricing fetch")
+		}
+		channel = liveChannel
 		models := make([]string, 0, len(snapshot.Models))
 		for _, item := range snapshot.Models {
 			if name := strings.TrimSpace(item.ModelName); name != "" {
