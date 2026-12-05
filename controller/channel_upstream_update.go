@@ -1068,12 +1068,30 @@ func buildUpstreamModelUpdateTaskNotificationContent(
 }
 
 type upstreamModelUpdateSummary struct {
-	CheckedChannels      int `json:"checked_channels"`
-	ChangedChannels      int `json:"changed_channels"`
-	DetectedAddModels    int `json:"detected_add_models"`
-	DetectedRemoveModels int `json:"detected_remove_models"`
-	FailedChannels       int `json:"failed_channels"`
-	AutoAddedModels      int `json:"auto_added_models"`
+	CheckedChannels      int    `json:"checked_channels"`
+	ChangedChannels      int    `json:"changed_channels"`
+	DetectedAddModels    int    `json:"detected_add_models"`
+	DetectedRemoveModels int    `json:"detected_remove_models"`
+	FailedChannels       int    `json:"failed_channels"`
+	AutoAddedModels      int    `json:"auto_added_models"`
+	Interrupted          bool   `json:"interrupted,omitempty"`
+	FatalError           string `json:"fatal_error,omitempty"`
+}
+
+// modelUpdateTaskError prevents the scheduler from recording a partial or
+// interrupted model scan as a successful run. Per-channel failures remain in
+// the result payload, while the task history also gets a truthful failed state.
+func modelUpdateTaskError(summary upstreamModelUpdateSummary) error {
+	if summary.Interrupted {
+		return context.Canceled
+	}
+	if message := strings.TrimSpace(summary.FatalError); message != "" {
+		return errors.New(message)
+	}
+	if summary.FailedChannels > 0 {
+		return fmt.Errorf("upstream model update failed for %d channel(s)", summary.FailedChannels)
+	}
+	return nil
 }
 
 // runChannelUpstreamModelUpdateTaskOnce runs one synchronous upstream model
@@ -1096,6 +1114,7 @@ func runChannelUpstreamModelUpdateTaskOnce(ctx context.Context, force bool, allo
 	addModelSamples := make([]string, 0)
 	removeModelSamples := make([]string, 0)
 	refreshNeeded := false
+	fatalError := ""
 
 	// Count the enabled channels up front so progress can be reported as a
 	// percentage; a count error is non-fatal (progress just won't show a %).
@@ -1122,6 +1141,7 @@ scanLoop:
 		}
 		err := query.Find(&channels).Error
 		if err != nil {
+			fatalError = err.Error()
 			common.SysLog(common.LogText("upstream model update task query failed: %v", err))
 			break
 		}
@@ -1214,6 +1234,8 @@ scanLoop:
 		DetectedRemoveModels: detectedRemoveModels,
 		FailedChannels:       failedChannels,
 		AutoAddedModels:      autoAddedModels,
+		Interrupted:          ctx != nil && ctx.Err() != nil,
+		FatalError:           fatalError,
 	}
 
 	if checkedChannels > 0 || common.DebugEnabled {
