@@ -734,4 +734,17 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 	assert.Equal(t, float64(30000), params.CC12h)
 	assert.Equal(t, float64(950000), params.P,
 		"expression billing must subtract both 1h and 12h cache writes when those variables are used")
+
+	smallUsage := map[string]any{
+		"prompt_tokens": float64(100),
+		"cache_read_tokens": float64(80),
+		"cache_creation_tokens": float64(50),
+		"cache_creation_1h_tokens": float64(20),
+		"cache_creation_12h_tokens": float64(30),
+	}
+	smallRows, _ := buildPurchaseCostRows(snapshot.PurchaseContract, smallUsage)
+	for _, row := range smallRows {
+		assert.NotEqual(t, "input", row.Dimension,
+			"cache dimensions exceeding prompt tokens must clamp residual input to zero")
+	}
 }
