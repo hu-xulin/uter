@@ -438,7 +438,7 @@ func TestFrozenUsageHasInconsistencyRejectsSemanticAndNegativeDimensions(t *test
 	assert.True(t, frozenUsageHasInconsistency(openAIWithFiveMinuteCache))
 
 	negativeImageUsage := &model.BillingPriceSnapshot{
-		UsageSemantic: "openai",
+		UsageSemantic:  "openai",
 		UsageBreakdown: `{"prompt_tokens":100,"image_tokens":-1}`,
 	}
 	assert.True(t, frozenUsageHasInconsistency(negativeImageUsage))
