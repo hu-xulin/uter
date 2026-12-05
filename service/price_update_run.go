@@ -272,6 +272,22 @@ func MarkPriceUpdateRunAwaitingApproval(runID string) error {
 		return err
 	}
 	switch status {
+	case model.RunRunning:
+		// Approval is requested only after the caller has fetched and validated
+		// its candidate. Record those completed stages at this boundary.
+		for _, step := range []struct {
+			from model.PriceUpdateRunStatus
+			to   model.PriceUpdateRunStatus
+		}{
+			{model.RunRunning, model.RunFetched},
+			{model.RunFetched, model.RunValidated},
+			{model.RunValidated, model.RunChangeDetected},
+		} {
+			if err := AdvancePriceUpdateRun(runID, step.from, step.to, nil); err != nil {
+				return err
+			}
+		}
+		return AdvancePriceUpdateRun(runID, model.RunChangeDetected, model.RunAwaitingApproval, nil)
 	case model.RunChangeDetected:
 		return AdvancePriceUpdateRun(runID, status, model.RunAwaitingApproval, nil)
 	case model.RunAwaitingApproval:
