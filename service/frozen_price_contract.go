@@ -98,7 +98,7 @@ func LoadFrozenTaskPriceContract(info *relaycommon.RelayInfo) (FrozenTaskPriceCo
 		status != model.BillingSnapshotStatusSettleFailed {
 		return FrozenTaskPriceContract{}, false
 	}
-	if snapshot.ChannelId > 0 && info.GetChannelID() > 0 && snapshot.ChannelId != info.GetChannelID() {
+	if snapshot.ChannelId != info.GetChannelID() {
 		return FrozenTaskPriceContract{}, false
 	}
 	if strings.TrimSpace(snapshot.ModelName) != "" &&
