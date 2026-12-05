@@ -1200,7 +1200,6 @@ func TestOfficialEvidenceRawDimensionCoverage(t *testing.T) {
 	assert.False(t, officialRawComponentMatchesDimension(ChannelPricingRawComponent{Type: "thinking_vision_input_token"}, DimensionImageInput))
 }
 
-
 // A source that publishes only 5m cache creation still has an explicit TTL
 // dimension. It must not disappear merely because no 1h/12h sibling exists.
 func TestOfficialEvidencePreservesSoleFiveMinuteCacheWrite(t *testing.T) {
@@ -1210,7 +1209,7 @@ func TestOfficialEvidencePreservesSoleFiveMinuteCacheWrite(t *testing.T) {
 	record := &ChannelOfficialPricingRecord{
 		ModelProvider: "qwen", ModelName: "qwen-cache-5m-only",
 		Currency: "USD", Source: "bailian-channel",
-		SourceURL: "https://vendor.example/pricing",
+		SourceURL:          "https://vendor.example/pricing",
 		SourceDocumentHash: docHash, FetchedAt: now,
 		OfficialPricing: `{"cache_creation_5m":"0.5"}`,
 		OfficialReference: &OfficialReferenceProvenance{
@@ -1227,7 +1226,7 @@ func TestOfficialEvidencePreservesSoleFiveMinuteCacheWrite(t *testing.T) {
 			RangeName: "default", Unit: "per_1m_token",
 			CreateCachePerMillionUSD: &amount,
 			RawComponents: []ChannelPricingRawComponent{{
-				Type: "input_token_cache_creation_5m",
+				Type:      "input_token_cache_creation_5m",
 				RawAmount: amount, RawCurrency: "USD",
 				RawUnit: "每百万tokens", SourceCurrency: "USD",
 				NormalizedCurrency: "USD", NormalizedUSD: amount,
