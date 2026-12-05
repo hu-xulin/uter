@@ -391,3 +391,35 @@ func TestTokenParamsFromUsageCountsUniqueCacheTokensForContextLength(t *testing.
 	assert.Equal(t, float64(30), openAI.CC)
 	assert.Equal(t, float64(10), openAI.CC12h)
 }
+
+// A settlement voucher marked inconsistent by the billing path cannot be
+// upgraded to MATCH merely because its frozen expression reproduces the charge.
+func TestReconcileBillingInconsistentFrozenUsageNeverMatches(t *testing.T) {
+	setupMonitorBillingDB(t)
+	const requestID = "probe-req-inconsistent-usage"
+	const expr = `tier("base", p * 2 + c * 10)`
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId:             requestID,
+		ModelName:             "test-model",
+		BillingMode:           "tiered_expr",
+		BillingExpression:     expr,
+		BillingExpressionHash: billingexpr.ExprHashString(expr),
+		GroupRatio:            1,
+		QuotaPerUnit:          common.QuotaPerUnit,
+		UsageBreakdown:        `{"prompt_tokens":100,"completion_tokens":50,"usage_inconsistent":true}`,
+		SettledQuota:          350,
+		SettleStatus:          model.BillingSnapshotStatusSettled,
+		PricingVersion:        "sale-inconsistent",
+	}))
+	server := mockUterProbeServer(t, requestID,
+		`{"choices":[{"message":{"content":"391"}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`)
+
+	recon := reconcileBilling(context.Background(), UpstreamProbeConfig{
+		Model: "test-model", UterBaseURL: server.URL, UterToken: "sk-probe", ChannelID: 1391,
+	}, 8, 2, 2)
+
+	assert.Equal(t, BillingReconUnverified, recon.Status)
+	assert.Equal(t, BillingDerivationUnverified, recon.Derivation)
+	assert.False(t, recon.Match)
+	assert.Contains(t, recon.Notes, "USAGE_INCONSISTENT")
+}
