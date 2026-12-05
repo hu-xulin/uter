@@ -241,3 +241,23 @@ func TestChannelConfigFingerprintIncludesMappingAndMultiKeyAuthorization(t *test
 	assert.NotEqual(t, original, ChannelConfigFingerprint(channel),
 		"disabling one key changes the set of credentials allowed to fetch prices")
 }
+
+func TestActivateVerifiedBailianChannelPreservesOriginallyDisabledStatus(t *testing.T) {
+	stored, guard, activeSettings := setupBailianActivationFixture(t)
+
+	require.NoError(t, ActivateVerifiedBailianChannelWithStatus(
+		stored.Id, activeSettings, guard, common.ChannelStatusUnknown,
+	))
+	var current Channel
+	require.NoError(t, DB.First(&current, "id = ?", stored.Id).Error)
+	assert.Equal(t, common.ChannelStatusUnknown, current.Status,
+		"successful re-verification must not re-enable an operator-disabled channel")
+	assert.Equal(t, dto.ChannelPricingModeScopedActive, current.GetOtherSettings().PricingMode)
+
+	var abilities []Ability
+	require.NoError(t, DB.Where("channel_id = ?", stored.Id).Find(&abilities).Error)
+	require.NotEmpty(t, abilities)
+	for _, ability := range abilities {
+		assert.False(t, ability.Enabled)
+	}
+}
