@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/service"
 )
 
@@ -226,4 +227,37 @@ func TestUserInitiatedApplyStillExpandsSelection(t *testing.T) {
 	reloaded, err := model.GetChannelById(channel.Id, true)
 	require.NoError(t, err)
 	assert.Equal(t, "manual-a,upstream-x", reloaded.Models)
+}
+
+
+// A scoped channel may not activate a newly discovered model merely because
+// the operator approved the model-list change. Its channel-specific sale price
+// must already be billable; otherwise the model remains pending and unsold.
+func TestScopedChannelModelApplyRequiresBillableChannelPrice(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}))
+
+	channel := newAdvancedCustomModelListChannel("https://api.example.com", "secret-key", "/v1/models", nil)
+	channel.Name = "scoped model price gate"
+	channel.Models = "manual-a"
+	settings := channel.GetOtherSettings()
+	settings.PricingMode = dto.ChannelPricingModeScopedActive
+	settings.UpstreamModelUpdateLastDetectedModels = []string{"upstream-x"}
+	channel.SetOtherSettings(settings)
+	require.NoError(t, db.Create(channel).Error)
+
+	added, removed, remaining, remainingRemoved, changed, err := applyChannelUpstreamModelUpdates(
+		channel, []string{"upstream-x"}, nil, nil,
+	)
+	require.NoError(t, err)
+	assert.Empty(t, added, "an unpriced model must not be activated")
+	assert.Empty(t, removed)
+	assert.Equal(t, []string{"upstream-x"}, remaining,
+		"the model remains pending until a channel-scoped billable price exists")
+	assert.Empty(t, remainingRemoved)
+	assert.False(t, changed)
+
+	reloaded, err := model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, "manual-a", reloaded.Models)
 }
