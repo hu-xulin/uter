@@ -1839,6 +1839,15 @@ func UpdateChannel(c *gin.Context) {
 	preserveBatchPricingConfigOnUpdate(&channel.Channel, originChannel, settingsProvided)
 	// Keep the draft heartbeat fresh while the operator is still editing it.
 	touchDraftLastActive(&channel.Channel, originChannel)
+	// A supplier identity change must be contained before the new BaseURL is
+	// persisted. If any pricing/disable control fails, abort the edit while the
+	// old supplier identity is still in place; never continue into async refresh.
+	if uterRouteEditImpactValue == uterRouteEditIdentityChanged {
+		if guardErr := applyUterRouteEditPriceGuard(channel.Id, uterRouteIdentityChangeReason); guardErr != nil {
+			common.ApiError(c, guardErr)
+			return
+		}
+	}
 	err = channel.Update()
 	if err != nil {
 		common.ApiError(c, err)
@@ -1884,10 +1893,6 @@ func UpdateChannel(c *gin.Context) {
 		}
 	}
 	if uterRouteEditImpactValue == uterRouteEditIdentityChanged {
-		if guardErr := applyUterRouteEditPriceGuard(channel.Id, uterRouteIdentityChangeReason); guardErr != nil {
-			common.SysError(common.LogText(
-				"Uter Route upstream identity guard failed: channel_id=%d, error=%v", channel.Id, guardErr))
-		}
 		pricingVerificationPending = true
 		goControllerTask(func() {
 			syncUterRoutePricingAfterEdit(c.Request.Context(), channel.Id,
