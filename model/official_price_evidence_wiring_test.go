@@ -1050,8 +1050,8 @@ func TestOfficialEvidenceCacheWriteComponentCannotMatchCacheRead(t *testing.T) {
 func TestOfficialPriceEvidenceCurrentHonorsEffectiveWindow(t *testing.T) {
 	now := time.Now().Unix()
 	record := attestedVendorRecord(now)
-	view, err := readOfficialEvidenceView(record.NormalizedPricing)
-	require.NoError(t, err)
+	var view ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &view))
 	view.Reference = record.OfficialReference
 	view.PriceKind = "OFFICIAL_LIST"
 	view.VerificationStatus = "VERIFIED"
