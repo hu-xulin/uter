@@ -710,8 +710,8 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 		byDimension[row.Dimension] = row
 	}
 	require.Contains(t, byDimension, "input")
-	assert.InDelta(t, 800000, byDimension["input"].Quantity, 1e-6,
-		"cache read, default cache write, 1h and 12h writes must not be double-counted as input")
+	assert.InDelta(t, 850000, byDimension["input"].Quantity, 1e-6,
+		"cache read and the aggregate cache-write total must be removed from input exactly once")
 	for _, dimension := range []string{"cache_write_1h", "cache_write_12h"} {
 		row, ok := byDimension[dimension]
 		require.True(t, ok, dimension)
@@ -724,16 +724,30 @@ func TestBillingFinancialsKeepLongTTLCacheWritesOutOfInput(t *testing.T) {
 	assert.False(t, summary.CostVerified)
 	assert.Equal(t, model.BillingLedgerStatusPendingPurchase, summary.GrossProfitState)
 
-	facts := map[string]any{
+	openAIFacts := map[string]any{
+		"usage_semantic": "openai",
 		"prompt_tokens": float64(1000000),
-		"cache_creation_1h_tokens": float64(20000),
+		"cache_creation_tokens": float64(100000),
 		"cache_creation_12h_tokens": float64(30000),
 	}
-	params := tokenParamsFromUsageFacts(facts, map[string]bool{"cc1h": true, "cc12h": true})
-	assert.Equal(t, float64(20000), params.CC1h)
-	assert.Equal(t, float64(30000), params.CC12h)
-	assert.Equal(t, float64(950000), params.P,
-		"expression billing must subtract both 1h and 12h cache writes when those variables are used")
+	openAIParams := tokenParamsFromUsageFacts(openAIFacts, map[string]bool{"cc": true, "cc12h": true})
+	assert.Equal(t, float64(70000), openAIParams.CC)
+	assert.Equal(t, float64(30000), openAIParams.CC12h)
+	assert.Equal(t, float64(900000), openAIParams.P,
+		"12h writes must be removed from the aggregate cc count before expression evaluation")
+
+	anthropicFacts := map[string]any{
+		"usage_semantic": "anthropic",
+		"prompt_tokens": float64(1000000),
+		"cache_creation_tokens": float64(50000),
+		"cache_creation_5m_tokens": float64(30000),
+		"cache_creation_1h_tokens": float64(20000),
+	}
+	anthropicParams := tokenParamsFromUsageFacts(anthropicFacts, map[string]bool{"cc": true, "cc1h": true})
+	assert.Equal(t, float64(30000), anthropicParams.CC)
+	assert.Equal(t, float64(20000), anthropicParams.CC1h)
+	assert.Equal(t, float64(1000000), anthropicParams.P,
+		"Anthropic cache creation is separate from the text-only prompt count")
 
 	smallUsage := map[string]any{
 		"prompt_tokens": float64(100),
