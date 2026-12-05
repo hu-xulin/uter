@@ -698,13 +698,17 @@ func TestGenericSyncPrunesUterRouteModelsWithoutVendor(t *testing.T) {
 
 	base := server.URL
 	channel := &model.Channel{
-		Type: constant.ChannelTypeOpenAI, Name: "Uter Route", BaseURL: &base,
+		Type: constant.ChannelTypeUterRoute, Name: "Uter Route", BaseURL: &base,
 		Key: "sk-test", Models: "visible-a,hidden-a", Group: "default", Status: 1,
 	}
 	require.NoError(t, db.Create(channel).Error)
 	require.NoError(t, db.Create(&model.ChannelModelPricing{
 		ChannelId: channel.Id, ModelName: "hidden-a", Provider: "uterroute", PricingStatus: model.ChannelPricingStatusConfigured,
 	}).Error)
+	// The sync captures a pre-fetch channel fingerprint and compares it with
+	// the persisted row. Use the persisted row so gorm's normalization of empty
+	// settings is identical on both sides of the guard.
+	require.NoError(t, db.First(channel, channel.Id).Error)
 
 	written, _, err := SyncGenericChannelPricingWithModels(context.Background(), channel)
 	require.NoError(t, err)
@@ -829,7 +833,7 @@ func TestUterAITypeNeverWritesGenericPricingRows(t *testing.T) {
 
 	base := server.URL
 	channel := &model.Channel{
-		Type: constant.ChannelTypeUter, Name: "uter-ai", BaseURL: &base,
+		Type: constant.ChannelTypeUterRoute, Name: "uter-ai", BaseURL: &base,
 		Key: "sk-test", Models: "m-a", Group: "default", Status: 1,
 	}
 	require.NoError(t, db.Create(channel).Error)
@@ -838,6 +842,9 @@ func TestUterAITypeNeverWritesGenericPricingRows(t *testing.T) {
 		ChannelId: channel.Id, Provider: "newapi-compatible", ModelName: "m-a", Currency: "USD",
 		OfficialPricing: `{"model_name":"m-a"}`, PricingSource: "newapi:/api/pricing", PricingStatus: "configured",
 	}).Error)
+	// Compare the pre-fetch identity against the same persisted representation
+	// the sync reads back; gorm may normalize empty settings on insert.
+	require.NoError(t, db.First(channel, channel.Id).Error)
 
 	written, models, err := SyncGenericChannelPricingWithModels(context.Background(), channel)
 	require.NoError(t, err)
