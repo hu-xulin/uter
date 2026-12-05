@@ -190,6 +190,62 @@ func TestSyncChannelMonitorCreateAndUpdate(t *testing.T) {
 	assert.Equal(t, int64(1), count)
 }
 
+func TestSyncChannelMonitorPreservesManualModelSelection(t *testing.T) {
+	setupSyncTestDB(t)
+	channel := newSyncChannel(70, "manual-selection", "default", "https://api.example.com", "model-a,model-b", "")
+	_, err := SyncChannelMonitor(channel)
+	require.NoError(t, err)
+
+	task, err := model.GetUpstreamMonitorTaskByChannelID(70)
+	require.NoError(t, err)
+	require.NotNil(t, task)
+	require.True(t, task.FollowChannelModels, "new auto task initially follows all sold models")
+
+	modelsJSON, err := common.Marshal([]string{"model-b"})
+	require.NoError(t, err)
+	require.NoError(t, model.UpdateUpstreamMonitorTask(task, map[string]any{
+		"models": string(modelsJSON), "model": "model-b", "follow_channel_models": false, "enabled": true,
+	}))
+
+	channel.Models = "model-a,model-b,model-c"
+	action, err := SyncChannelMonitor(channel)
+	require.NoError(t, err)
+	require.Equal(t, "updated", action)
+
+	updated, err := model.GetUpstreamMonitorTaskByChannelID(70)
+	require.NoError(t, err)
+	require.NotNil(t, updated)
+	assert.Equal(t, []string{"model-b"}, updated.MonitorModels(),
+		"new channel models must not expand an operator's explicit monitor selection")
+	assert.False(t, updated.FollowChannelModels)
+	assert.True(t, updated.Enabled)
+}
+
+func TestSyncChannelMonitorPrunesRemovedManualModelsAndDisablesEmptyTask(t *testing.T) {
+	setupSyncTestDB(t)
+	channel := newSyncChannel(71, "manual-prune", "default", "https://api.example.com", "model-a,model-b", "")
+	_, err := SyncChannelMonitor(channel)
+	require.NoError(t, err)
+
+	task, err := model.GetUpstreamMonitorTaskByChannelID(71)
+	require.NoError(t, err)
+	require.NotNil(t, task)
+	modelsJSON, err := common.Marshal([]string{"removed-model"})
+	require.NoError(t, err)
+	require.NoError(t, model.UpdateUpstreamMonitorTask(task, map[string]any{
+		"models": string(modelsJSON), "model": "removed-model", "follow_channel_models": false, "enabled": true,
+	}))
+
+	_, err = SyncChannelMonitor(channel)
+	require.NoError(t, err)
+	updated, err := model.GetUpstreamMonitorTaskByChannelID(71)
+	require.NoError(t, err)
+	require.NotNil(t, updated)
+	assert.Empty(t, updated.MonitorModels(), "a model no longer sold must be pruned")
+	assert.Empty(t, updated.Model)
+	assert.False(t, updated.Enabled, "a task with no remaining selected models must be disabled")
+}
+
 func TestSyncChannelMonitorRemovesWhenChannelBecomesInternal(t *testing.T) {
 	setupSyncTestDB(t)
 	channel := newSyncChannel(11, "Claude", "default", "https://api.example.com", "m1", "")
