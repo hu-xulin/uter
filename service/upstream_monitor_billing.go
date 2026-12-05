@@ -309,6 +309,17 @@ func rejectSubstitutedModel(recon BillingReconciliation, fact model.ResponseMode
 	return recon
 }
 
+// frozenUsageNumber reads the first present usage alias. A present zero is
+// authoritative and must not be replaced by a later alias.
+func frozenUsageNumber(usage map[string]any, keys ...string) float64 {
+	for _, key := range keys {
+		if _, ok := usage[key]; ok {
+			return usageNumber(usage, key)
+		}
+	}
+	return 0
+}
+
 // frozenUsageHasInconsistency reports a contradiction already detected by
 // the settlement path. Such a voucher is evidence of a bad usage snapshot, not
 // a valid basis for a successful monitor reconciliation.
@@ -323,27 +334,27 @@ func frozenUsageHasInconsistency(snapshot *model.BillingPriceSnapshot) bool {
 	if inconsistent, ok := usage["usage_inconsistent"].(bool); (ok && inconsistent) || usageHasInvalidDimensionValues(usage) {
 		return true
 	}
-	semantic := frozenUsageSemantic(snapshot, usage)
-	cacheWrite := usageNumber(usage, "cache_creation_tokens", "cache_write_tokens")
-	cacheWriteSplit := usageNumber(usage, "cache_creation_5m_tokens") +
-		usageNumber(usage, "cache_creation_1h_tokens", "cc1h") +
-		usageNumber(usage, "cache_creation_12h_tokens", "cc12h")
+	semantic := frozenUsageSemantic(snapshot, "")
+	cacheWrite := frozenUsageNumber(usage, "cache_creation_tokens", "cache_write_tokens")
+	cacheWriteSplit := frozenUsageNumber(usage, "cache_creation_5m_tokens") +
+		frozenUsageNumber(usage, "cache_creation_1h_tokens", "cc1h") +
+		frozenUsageNumber(usage, "cache_creation_12h_tokens", "cc12h")
 	if cacheWrite > 0 && cacheWriteSplit > cacheWrite {
 		return true
 	}
-	if (semantic == model.UsageSemanticAnthropic && usageNumber(usage, "cache_creation_12h_tokens", "cc12h") != 0) ||
+	if (semantic == model.UsageSemanticAnthropic && frozenUsageNumber(usage, "cache_creation_12h_tokens", "cc12h") != 0) ||
 		(semantic != "" && semantic != model.UsageSemanticAnthropic &&
-			(usageNumber(usage, "cache_creation_1h_tokens", "cc1h") != 0 ||
-				usageNumber(usage, "cache_creation_5m_tokens") != 0)) {
+			(frozenUsageNumber(usage, "cache_creation_1h_tokens", "cc1h") != 0 ||
+				frozenUsageNumber(usage, "cache_creation_5m_tokens") != 0)) {
 		return true
 	}
-	imageCache := usageNumber(usage, "image_cache_tokens", "img_cr")
+	imageCache := frozenUsageNumber(usage, "image_cache_tokens", "img_cr")
 	if imageCache > 0 && semantic == model.UsageSemanticAnthropic {
 		return true
 	}
 	if semantic != model.UsageSemanticAnthropic &&
-		(imageCache > usageNumber(usage, "cache_read_tokens", "cached_tokens") ||
-			imageCache > usageNumber(usage, "image_tokens", "input_image_tokens")) {
+		(imageCache > frozenUsageNumber(usage, "cache_read_tokens", "cached_tokens") ||
+			imageCache > frozenUsageNumber(usage, "image_tokens", "input_image_tokens")) {
 		return true
 	}
 	return false
