@@ -53,11 +53,13 @@ func ApplyModelSelection(
 		}
 		sort.Strings(ids)
 		for _, id := range ids {
-			result.Selected = append(result.Selected, id)
 			if _, ok := upstreamByID[id]; !ok {
+				// The upstream source model is gone: report it and prune it from
+				// the effective manual selection. New upstream IDs are never added.
 				result.Missing = append(result.Missing, id)
 				continue
 			}
+			result.Selected = append(result.Selected, id)
 			if _, ok := previousUpstreamByID[id]; ok {
 				continue
 			}
