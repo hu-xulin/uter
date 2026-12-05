@@ -183,6 +183,13 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	if cost == nil {
 		return nil, false
 	}
+	if inconsistent, ok := usage["usage_inconsistent"].(bool); ok && inconsistent &&
+		strings.TrimSpace(cost.Pricing.BillingExpr) == "" && cost.Pricing.Mode != model.ChannelPricingModeTieredExpr {
+		return []model.BillingCostBreakdown{{
+			Dimension: "cache_creation", Source: cost.Source,
+			Issue: "purchase_usage_inconsistent", Verified: false,
+		}}, false
+	}
 	if strings.TrimSpace(cost.Pricing.BillingExpr) != "" || cost.Pricing.Mode == model.ChannelPricingModeTieredExpr {
 		row := expressionPurchaseCostRow(cost, usage)
 		return []model.BillingCostBreakdown{row}, cost.Verified && row.Issue == ""
@@ -441,6 +448,11 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 		return row
 	}
 	used := validation.UsedVars
+	if inconsistent, ok := usage["usage_inconsistent"].(bool); ok && inconsistent {
+		row.Issue = "purchase_usage_inconsistent"
+		row.Verified = false
+		return row
+	}
 	semantic, _ := usage["usage_semantic"].(string)
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
 	cc1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
