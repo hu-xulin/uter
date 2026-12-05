@@ -160,20 +160,21 @@ func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask,
 		return nil, err
 	}
 	return &model.UpstreamMonitorTask{
-		Name:                channel.Name,
-		ChannelId:           channel.Id,
-		ChannelName:         channel.Name,
-		ChannelGroup:        channel.Group,
-		ChannelKeyIndex:     0,
-		BaseURL:             strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"),
-		APIKeyEncrypted:     encrypted,
-		APIKeyFingerprint:   UpstreamAPIKeyFingerprint(apiKey),
-		Model:               models[0],
-		Models:              string(modelsJSON),
-		FollowChannelModels: true,
-		Protocol:            UpstreamProtocolForChannel(channel.Type),
-		CheckIntervalMinute: defaultMonitorCheckInterval,
-		ProbeDepth:          UpstreamDepthStandard,
+		Name:                   channel.Name,
+		ChannelId:              channel.Id,
+		ChannelName:            channel.Name,
+		ChannelGroup:           channel.Group,
+		ChannelKeyIndex:        0,
+		BaseURL:                strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"),
+		APIKeyEncrypted:        encrypted,
+		APIKeyFingerprint:      UpstreamAPIKeyFingerprint(apiKey),
+		Model:                  models[0],
+		Models:                 string(modelsJSON),
+		FollowChannelModels:    true,
+		FollowChannelModelsSet: true,
+		Protocol:               UpstreamProtocolForChannel(channel.Type),
+		CheckIntervalMinute:    defaultMonitorCheckInterval,
+		ProbeDepth:             UpstreamDepthStandard,
 		// Monitoring is opt-in: auto-created tasks stay disabled until an
 		// operator explicitly enables them, so channel discovery never burns
 		// tokens on an unattended schedule.
@@ -259,7 +260,12 @@ func SyncChannelMonitor(channel *model.Channel) (string, error) {
 	// Preserve an operator's explicit model subset. Old auto-created tasks
 	// predate FollowChannelModels; if their saved set equals the live channel
 	// set, safely migrate them to follow-all semantics.
-	followModels := existing.FollowChannelModels || SameMonitorModelSet(existing.MonitorModels(), desired.MonitorModels())
+	followModels := existing.FollowChannelModels
+	if !existing.FollowChannelModelsSet && SameMonitorModelSet(existing.MonitorModels(), desired.MonitorModels()) {
+		// Migrate legacy auto-created tasks (which had no selection-mode field)
+		// to follow-all. Explicit false from a new client is never overridden.
+		followModels = true
+	}
 	models := desired.MonitorModels()
 	if !followModels {
 		models = intersectMonitorModels(existing.MonitorModels(), desired.MonitorModels())
@@ -270,22 +276,24 @@ func SyncChannelMonitor(channel *model.Channel) (string, error) {
 	}
 	desired.Models = string(modelsJSON)
 	desired.FollowChannelModels = followModels
+	desired.FollowChannelModelsSet = true
 	desired.Model = ""
 	if len(models) > 0 {
 		desired.Model = models[0]
 	}
 	updates := map[string]any{
-		"name":                  desired.Name,
-		"channel_name":          desired.ChannelName,
-		"channel_group":         desired.ChannelGroup,
-		"channel_key_index":     desired.ChannelKeyIndex,
-		"base_url":              desired.BaseURL,
-		"api_key_encrypted":     desired.APIKeyEncrypted,
-		"api_key_fingerprint":   desired.APIKeyFingerprint,
-		"model":                 desired.Model,
-		"models":                desired.Models,
-		"follow_channel_models": desired.FollowChannelModels,
-		"protocol":              desired.Protocol,
+		"name":                      desired.Name,
+		"channel_name":              desired.ChannelName,
+		"channel_group":             desired.ChannelGroup,
+		"channel_key_index":         desired.ChannelKeyIndex,
+		"base_url":                  desired.BaseURL,
+		"api_key_encrypted":         desired.APIKeyEncrypted,
+		"api_key_fingerprint":       desired.APIKeyFingerprint,
+		"model":                     desired.Model,
+		"models":                    desired.Models,
+		"follow_channel_models":     desired.FollowChannelModels,
+		"follow_channel_models_set": true,
+		"protocol":                  desired.Protocol,
 	}
 	if len(models) == 0 {
 		// Every manually selected model disappeared from the selling set. Keep

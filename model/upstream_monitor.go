@@ -31,7 +31,8 @@ type UpstreamMonitorTask struct {
 	// FollowChannelModels means the configured model set tracks every current
 	// selling model. When false, SyncChannelMonitor only prunes models removed
 	// from the channel and never auto-adds newly discovered models.
-	FollowChannelModels bool   `json:"follow_channel_models" gorm:"not null;default:false"`
+	FollowChannelModels    bool   `json:"follow_channel_models" gorm:"not null;default:false"`
+	FollowChannelModelsSet bool   `json:"-" gorm:"not null;default:false"`
 	Protocol            string `json:"protocol" gorm:"type:varchar(32);not null"`
 	CheckIntervalMinute int    `json:"check_interval_minute" gorm:"not null;default:43200"`
 	ProbeDepth          string `json:"probe_depth" gorm:"type:varchar(32);not null;default:standard"`
