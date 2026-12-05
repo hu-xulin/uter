@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package service
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -36,6 +37,29 @@ import (
 // priceUpdateRunActor 是自动更新运行阶段变更的唯一系统身份。
 // 所有由调度器产生的状态迁移都记录这个身份，人工恢复使用操作者本人身份。
 const priceUpdateRunActor = "price-update-scheduler"
+
+type priceUpdateRunContextKey struct{}
+
+// withPriceUpdateRunID carries the exact durable run identity through provider
+// sync kernels without changing their public method signatures.
+func withPriceUpdateRunID(ctx context.Context, runID string) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if strings.TrimSpace(runID) == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, priceUpdateRunContextKey{}, strings.TrimSpace(runID))
+}
+
+func priceUpdateRunIDFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	runID, _ := ctx.Value(priceUpdateRunContextKey{}).(string)
+	return strings.TrimSpace(runID)
+}
+
 
 var (
 	ErrPriceUpdateRunConfigDrift = errors.New("price update run config drift: run invalidated")
