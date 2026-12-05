@@ -144,7 +144,7 @@ export function usePricingColumns(
           </div>
         ),
         cell: ({ row }) => (
-          <ModelPriceCell model={row.original} options={cellOptions} />
+          <ModelPriceCell model={row.original} options={cellOptions} showOfficialMeta />
         ),
         size: 180,
         enableSorting: false,
