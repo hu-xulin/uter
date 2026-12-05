@@ -257,7 +257,9 @@ func TestUterAPIRatioOnlyQuoteStaysSeparateFromVendorOfficialPrice(t *testing.T)
 	record := model.ChannelOfficialPricingRecord{
 		ModelName:         "ratio-only",
 		NormalizedPricing: string(normalized),
+		InternalPricing:   officialReferenceExpression(view, 1000, "uterapi"),
 	}
+	require.NotEmpty(t, record.InternalPricing)
 	applyGroupRatioToRecord(&record, "group-a", 0.5)
 
 	var got model.ChannelOfficialPricing
