@@ -44,9 +44,9 @@ func dimensionEvidence(
 	dimension OfficialPriceDimension, unit, region, serviceTier, condition string,
 ) OfficialPriceEvidence {
 	return OfficialPriceEvidence{
-		ModelKey:      "model-a",
-		Dimension:     dimension,
-		SourceType:    "official-doc",
+		ModelKey:           "model-a",
+		Dimension:          dimension,
+		SourceType:         "official-doc",
 		SourceURL:          "https://example.invalid/pricing",
 		SourceDocumentHash: ComputeRawHash(`{"page":"pricing"}`),
 		FetchedAt:          100,
