@@ -863,10 +863,10 @@ func TestOfficialEvidenceWithSourceURLRequiresDocumentHash(t *testing.T) {
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
 	require.NoError(t, err)
 	view := readOfficialEvidenceView(t, "qwen-source-hash-missing")
-	input, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
-	require.True(t, ok)
-	assert.Equal(t, PriceVerificationUnverifiedValue, input.Status, "a source URL without the source document hash is not a complete evidence chain")
-	assert.False(t, input.IsPublishable())
+	_, ok := lookupEvidenceForDimension(view.Evidence, DimensionInput)
+	require.False(t, ok, "a source URL without the source document hash cannot produce raw-price evidence")
+	assert.Equal(t, string(PriceVerificationUnverifiedValue), view.VerificationStatus,
+		"a source URL without the source document hash must remain unverified")
 }
 
 
