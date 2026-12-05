@@ -1030,3 +1030,16 @@ func TestOfficialEvidenceRejectsAmbiguousRawComponentMatch(t *testing.T) {
 	require.Nil(t, rawComponentForOfficialDimension(tier, DimensionInput, &amount),
 		"conflicting raw evidence must not be selected by response order")
 }
+
+// Cache creation/write component names contain "input_token_cache" but are
+// not cache-read evidence. Dimension matching must be semantic, not substring-only.
+func TestOfficialEvidenceCacheWriteComponentCannotMatchCacheRead(t *testing.T) {
+	write := ChannelPricingRawComponent{
+		Type: "input_token_cache_creation",
+		RawAmount: MoneyFromFloat(2.5),
+		RawCurrency: "CNY",
+		RawUnit: "元/百万tokens",
+	}
+	require.False(t, officialRawComponentMatchesDimension(write, DimensionCacheRead))
+	require.True(t, officialRawComponentMatchesDimension(write, DimensionCacheWrite))
+}
