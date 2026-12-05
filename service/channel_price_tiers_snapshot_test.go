@@ -113,3 +113,41 @@ func TestChannelOfficialPriceFingerprintIncludesComponentsAndSourceContract(t *t
 		channelOfficialPriceFingerprintFull(effectiveAfter),
 		"effective-date changes must be part of the pricing fingerprint")
 }
+
+
+// Expression-only and channel-quote-only rows must participate in Uter Route
+// change detection even when no absolute official tier is published.
+func TestChannelOfficialPriceSnapshotTracksExpressionOnlyRows(t *testing.T) {
+	setupBatchPricingDB(t)
+
+	const channelID = 1
+	const modelName = "expression-only-model"
+	write := func(expression string) {
+		view := model.ChannelOfficialPricing{
+			Unit: "tiered_expr", BillingMode: "tiered_expr",
+			BillingExpr: expression, ExpressionStatus: "EXECUTABLE",
+			ChannelPrice: &model.ChannelPricingTier{
+				RangeName: "default", Unit: "tiered_expr",
+			},
+		}
+		encoded, err := common.Marshal(view)
+		require.NoError(t, err)
+		_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
+			ChannelId: channelID, Provider: "uterroute", ModelName: modelName,
+			Currency: "USD", OfficialPricing: `{}`,
+			NormalizedPricing: string(encoded), Source: "uterroute", FetchedAt: 100,
+		}})
+		require.NoError(t, err)
+	}
+
+	write(`tier("base", p * 0.000001)`)
+	before := channelOfficialPriceSnapshot(channelID)
+	require.Contains(t, before, modelName)
+	write(`tier("base", p * 0.000002)`)
+	after := channelOfficialPriceSnapshot(channelID)
+	require.Contains(t, after, modelName)
+	require.NotEqual(t, before[modelName].fingerprint, after[modelName].fingerprint)
+	require.Equal(t, []string{modelName},
+		channelOfficialPriceChanged(before, after, []string{modelName}),
+		"an expression-only quote change must trigger sale-price recalculation")
+}
