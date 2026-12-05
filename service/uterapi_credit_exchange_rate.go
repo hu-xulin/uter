@@ -98,8 +98,7 @@ func applyUterAPICreditFXToRecordWithChannelFactor(
 			// valid for fixed() charges and would leave mixed branches
 			// unconverted; the shared helper handles both token and fixed
 			// leaves and verifies the result is executable.
-			exprFactor, _ := factor.Float64()
-			converted, ok := scaleBillingExprByFactor(expr, exprFactor)
+			converted, ok := scaleBillingExprByDecimal(expr, factor)
 			if !ok {
 				return fmt.Errorf("%s: FX-converted billing expression is not executable", record.ModelName)
 			}
