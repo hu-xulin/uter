@@ -59,13 +59,15 @@ type OfficialFetchEvidence struct {
 	ParsedModelCount            int    `json:"parsed_model_count"`
 	NonUSDPriceCurrencyDetected bool   `json:"non_usd_price_currency_detected,omitempty"`
 	Reason                      string `json:"reason,omitempty"` // non-empty means rejected
+	Sequence                    uint64 `json:"sequence,omitempty"`
 }
 
 const officialFetchEvidenceLimit = 128
 
 var (
-	officialFetchEvidenceMu sync.Mutex
-	officialFetchEvidence   []OfficialFetchEvidence
+	officialFetchEvidenceMu       sync.Mutex
+	officialFetchEvidence         []OfficialFetchEvidence
+	officialFetchEvidenceSequence uint64
 )
 
 // recordOfficialFetchEvidence appends one immutable fetch record, keeping only
@@ -73,6 +75,8 @@ var (
 func recordOfficialFetchEvidence(e OfficialFetchEvidence) {
 	officialFetchEvidenceMu.Lock()
 	defer officialFetchEvidenceMu.Unlock()
+	officialFetchEvidenceSequence++
+	e.Sequence = officialFetchEvidenceSequence
 	officialFetchEvidence = append(officialFetchEvidence, e)
 	if len(officialFetchEvidence) > officialFetchEvidenceLimit {
 		officialFetchEvidence = append([]OfficialFetchEvidence(nil), officialFetchEvidence[len(officialFetchEvidence)-officialFetchEvidenceLimit:]...)
@@ -91,24 +95,36 @@ func resetOfficialFetchEvidenceForTest() {
 	officialFetchEvidenceMu.Lock()
 	defer officialFetchEvidenceMu.Unlock()
 	officialFetchEvidence = nil
+	officialFetchEvidenceSequence = 0
 }
 
-// officialFetchEvidenceMark 返回当前证据环长度，供采集层界定「本次解析新增的
-// 抓取记录」，从而把一份价格绑定到它真正读取的那份文档。
-func officialFetchEvidenceMark() int {
+// officialFetchEvidenceMark 返回单调递增的抓取序号，而不是有界切片长度。
+// 环形证据列表达到上限后仍保持正确的 since 语义。
+func officialFetchEvidenceMark() uint64 {
 	officialFetchEvidenceMu.Lock()
 	defer officialFetchEvidenceMu.Unlock()
-	return len(officialFetchEvidence)
+	return officialFetchEvidenceSequence
 }
 
-// latestOfficialFetchEvidenceSince 返回自 since 条以来最近一次成功抓取（无拒绝
-// 原因且带响应哈希）。桩化 fetch 函数不产生抓取记录时返回 false，出处断言随即
-// fail-closed：价格仍可用于展示，但不会被晋升为已验证官方价。
-func latestOfficialFetchEvidenceSince(since int) (OfficialFetchEvidence, bool) {
+// latestOfficialFetchEvidenceSince 返回 since 之后、与本次请求 URL 对应的最近
+// 一次成功抓取。URL 过滤可避免并发采集不同厂商时，把另一厂商的文档哈希/URL
+// 错配给当前模型；同时接受 fetchOfficialPricingDocument 的 .md 优先 URL。
+func latestOfficialFetchEvidenceSince(since uint64, requestedURL string) (OfficialFetchEvidence, bool) {
 	officialFetchEvidenceMu.Lock()
 	defer officialFetchEvidenceMu.Unlock()
-	for i := len(officialFetchEvidence) - 1; i >= since; i-- {
+	requestedURL = strings.TrimSpace(requestedURL)
+	markdownURL := requestedURL
+	if requestedURL != "" && !strings.HasSuffix(strings.ToLower(requestedURL), ".md") {
+		markdownURL += ".md"
+	}
+	for i := len(officialFetchEvidence) - 1; i >= 0; i-- {
 		ev := officialFetchEvidence[i]
+		if ev.Sequence <= since {
+			continue
+		}
+		if ev.URL != requestedURL && ev.URL != markdownURL {
+			continue
+		}
 		if strings.TrimSpace(ev.Reason) == "" && strings.TrimSpace(ev.ResponseHash) != "" &&
 			strings.TrimSpace(ev.URL) != "" && ev.FetchedAt > 0 {
 			return ev, true
@@ -482,7 +498,7 @@ func refreshOfficialSource(
 		if fetchErr != nil || len(found) == 0 {
 			continue
 		}
-		doc, docOK := latestOfficialFetchEvidenceSince(mark)
+		doc, docOK := latestOfficialFetchEvidenceSince(mark, u)
 		if docOK {
 			lastDoc, haveDoc = doc, true
 		}
