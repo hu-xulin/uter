@@ -180,6 +180,27 @@ func TestGuardActiveRunBeforePublishNoRunIsLegacyPath(t *testing.T) {
 	})
 }
 
+// Multiple sync triggers can arrive in the same second for the same channel/task.
+// Run identity must not collapse them into one unique-index value.
+func TestPriceUpdateRunIDsAreUniqueWithinSameSecond(t *testing.T) {
+	withPriceUpdateRunDB(t, func() {
+		channel := priceRunChannel(45, []string{"model-a"}, []string{"key-1"})
+		require.NoError(t, model.DB.Create(channel).Error)
+
+		first, err := BeginPriceUpdateRun(channel, "same-task", "manual")
+		require.NoError(t, err)
+		second, err := BeginPriceUpdateRun(channel, "same-task", "manual")
+		require.NoError(t, err)
+		require.NotEmpty(t, first.RunID)
+		require.NotEmpty(t, second.RunID)
+		require.NotEqual(t, first.RunID, second.RunID)
+
+		var count int64
+		require.NoError(t, model.DB.Model(&model.PriceUpdateRun{}).Where("channel_id = ?", channel.Id).Count(&count).Error)
+		require.EqualValues(t, 2, count)
+	})
+}
+
 func TestAdvancePriceUpdateRunSequence(t *testing.T) {
 	withPriceUpdateRunDB(t, func() {
 		channel := priceRunChannel(14, []string{"model-a"}, []string{"key-1"})
