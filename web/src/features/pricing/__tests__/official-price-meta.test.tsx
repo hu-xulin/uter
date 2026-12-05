@@ -20,6 +20,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { PriceMetricOfficial } from '../components/price-with-official'
+import { ModelPriceCell } from '../components/model-price-cell'
 import type { PricingComparisonResult, PricingModel } from '../types'
 
 // 方案 §13.3：每张定价卡片必须显示官方价来源状态与生效时间。
@@ -65,6 +66,20 @@ function renderWithComparison(
     />
   )
 }
+
+describe('ModelPriceCell official metadata density', () => {
+  it('hides repeated verification metadata in compact cells and allows detail panels to opt in', () => {
+    const pricingModel = model({
+      channel_official_verification_status: 'VERIFIED',
+      channel_official_freshness_state: 'CURRENT_VERIFIED',
+    })
+    const { rerender } = render(<ModelPriceCell model={pricingModel} />)
+    expect(screen.queryByTestId('official-price-meta')).toBeNull()
+
+    rerender(<ModelPriceCell model={pricingModel} showOfficialMeta />)
+    expect(screen.getAllByTestId('official-price-meta')).toHaveLength(2)
+  })
+})
 
 describe('官方价卡片来源状态与生效时间', () => {
   it('显示已验证状态、新鲜度与生效时间', () => {

@@ -330,6 +330,7 @@ function CurrentBillingSection(props: {
               layout: 'rows',
             }}
             showExpression={false}
+            showOfficialMeta
           />
         </div>
         {isDynamicPricingModel(effectivePricing) ? (
