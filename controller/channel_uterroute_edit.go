@@ -20,6 +20,8 @@ package controller
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -93,30 +95,40 @@ func classifyUterRouteEdit(updated *PatchChannel, origin *model.Channel, request
 // automatic billing. Manual prices are kept for audit but made non-billable;
 // auto-derived values are cleared so a stale snapshot cannot revive them.
 func applyUterRouteEditPriceGuard(channelID int, reason string) error {
+	var failures []error
+
 	rows, err := model.ListChannelModelPricing(channelID)
 	if err != nil {
-		return err
-	}
-	names := make([]string, 0, len(rows))
-	for _, row := range rows {
-		if name := strings.TrimSpace(row.ModelName); name != "" {
-			names = append(names, name)
+		failures = append(failures, fmt.Errorf("list channel pricing: %w", err))
+	} else {
+		names := make([]string, 0, len(rows))
+		for _, row := range rows {
+			if name := strings.TrimSpace(row.ModelName); name != "" {
+				names = append(names, name)
+			}
+		}
+		if len(names) > 0 {
+			if _, markErr := model.MarkChannelPricingNeedsReviewForModels(channelID, names, reason); markErr != nil {
+				failures = append(failures, fmt.Errorf("mark channel pricing for review: %w", markErr))
+			}
 		}
 	}
-	if len(names) > 0 {
-		if _, err := model.MarkChannelPricingNeedsReviewForModels(channelID, names, reason); err != nil {
-			return err
-		}
-	}
-	if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
+
+	// Do not let a pricing-row read/write failure short-circuit the independent
+	// safety controls. The caller will refuse to change the supplier identity
+	// when any control fails, but both channel and ability disable attempts must
+	// still run so a partial database failure cannot skip every containment step.
+	if model.DB == nil {
+		failures = append(failures, errors.New("database is not initialized"))
+	} else if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
 		Update("status", 0).Error; err != nil {
-		return err
+		failures = append(failures, fmt.Errorf("disable channel: %w", err))
 	}
 	if err := model.UpdateAbilityStatus(channelID, false); err != nil {
-		return err
+		failures = append(failures, fmt.Errorf("disable channel abilities: %w", err))
 	}
 	model.InitChannelCache()
-	return nil
+	return errors.Join(failures...)
 }
 
 // syncUterRoutePricingAfterEdit re-identifies the upstream after an address
