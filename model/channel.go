@@ -616,7 +616,7 @@ func ChannelConfigFingerprint(channel *Channel) string {
 		Setting        string `json:"setting"`
 		ParamOverride  string `json:"param_override"`
 		HeaderOverride string `json:"header_override"`
-		MultiKey      struct {
+		MultiKey       struct {
 			Enabled bool        `json:"enabled"`
 			Size    int         `json:"size"`
 			Status  map[int]int `json:"status"`
