@@ -188,12 +188,17 @@ func reusableMonitorResult(
 	modelName string,
 	now time.Time,
 	requireCurrentPriceVersion bool,
+	expectedSourceIdentity string,
 ) *UpstreamMonitorResult {
 	report, err := model.GetLatestUpstreamMonitorReportForModel(taskID, modelName)
 	if err != nil || report == nil {
 		return nil
 	}
 	if report.CreatedAt <= 0 || now.Sub(time.Unix(report.CreatedAt, 0)) >= monitorReportReuseTTL {
+		return nil
+	}
+	if strings.TrimSpace(expectedSourceIdentity) == "" ||
+		strings.TrimSpace(report.SourceIdentity) != strings.TrimSpace(expectedSourceIdentity) {
 		return nil
 	}
 	if requireCurrentPriceVersion && !monitorReportMatchesCurrentPriceVersion(report, channelID, modelName) {
@@ -232,6 +237,24 @@ func monitorReportMatchesCurrentPriceVersion(report *model.UpstreamMonitorReport
 	return foundVersion
 }
 
+// monitorEndpointIdentity binds report reuse to the live endpoint and
+// authorization inputs. The key itself is never persisted; only its digest is.
+func monitorEndpointIdentity(channelID int, endpoint *ResolvedUpstreamEndpoint) string {
+	if endpoint == nil || strings.TrimSpace(endpoint.BaseURL) == "" {
+		return ""
+	}
+	mapping, _ := common.Marshal(endpoint.ModelMapping)
+	return stableDigest(fmt.Sprintf(
+		"channel=%d|base=%s|key=%s|models=%s|group=%s|mapping=%s",
+		channelID,
+		strings.TrimSpace(endpoint.BaseURL),
+		stableDigest(strings.TrimSpace(endpoint.APIKey)),
+		strings.Join(endpoint.Models, "\n"),
+		strings.TrimSpace(endpoint.ChannelGroup),
+		string(mapping),
+	))
+}
+
 // RunAndPersistUpstreamMonitorScoped runs a task with an optional one-off model
 // scope. The scope is applied AFTER the task∩channel reconciliation so it can
 // only narrow the models that were already admissible, never authorize a model
@@ -249,6 +272,10 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 	endpoint, err := resolveUpstreamEndpoint(task)
 	if err != nil {
 		return nil, err
+	}
+	sourceIdentity := monitorEndpointIdentity(task.ChannelId, endpoint)
+	if sourceIdentity == "" {
+		return nil, fmt.Errorf("monitor endpoint identity is incomplete")
 	}
 	models := endpoint.Models
 	if len(models) == 0 {
@@ -333,6 +360,7 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 				if reused := reusableMonitorResult(
 					task.Id, task.ChannelId, name, probeStartedAt,
 					strings.TrimSpace(uterToken) != "" && endpoint.FromChannel && task.ChannelId > 0,
+					sourceIdentity,
 				); reused != nil {
 					probes[index] = modelProbe{model: name, result: reused, cached: true}
 					return
@@ -403,6 +431,7 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 				Billing:           string(billingJSON),
 				AsyncTask:         string(asyncTaskJSON),
 				DimensionVerdicts: string(dimensionVerdictsJSON),
+				SourceIdentity:    sourceIdentity,
 				Error:             result.Error,
 			}
 			if err := model.CreateUpstreamMonitorReport(report); err != nil {
