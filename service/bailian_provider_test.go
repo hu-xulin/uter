@@ -1642,6 +1642,7 @@ func TestBailianCacheCreationOrderIndependent(t *testing.T) {
 		Prices: []BailianPrice{
 			{Type: "input_token", Price: "10", PriceUnit: "每百万tokens"},
 			{Type: "output_token", Price: "30", PriceUnit: "每百万tokens"},
+			{Type: "input_token_cache_creation_12h", Price: "30", PriceUnit: "每百万tokens"},
 			{Type: "input_token_cache_creation_1h", Price: "20", PriceUnit: "每百万tokens"},
 			{Type: "input_token_cache_creation_5m", Price: "12.5", PriceUnit: "每百万tokens"},
 		},
@@ -1649,7 +1650,12 @@ func TestBailianCacheCreationOrderIndependent(t *testing.T) {
 	view := bailianOfficialPricing(item, BailianRegionBeijing, 1, 100)
 	require.False(t, view.NeedsReview)
 	require.NotNil(t, bailianTestTiers(view)[0].CreateCachePerMillionUSD)
-	assert.InDelta(t, 12.5, bailianTestTiers(view)[0].CreateCachePerMillionUSD.Float64(), 1e-9)
+	tier := bailianTestTiers(view)[0]
+	assert.InDelta(t, 12.5, tier.CreateCachePerMillionUSD.Float64(), 1e-9)
+	require.NotNil(t, tier.CreateCache1hPerMillionUSD)
+	require.NotNil(t, tier.CreateCache12hPerMillionUSD)
+	assert.InDelta(t, 20, tier.CreateCache1hPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 30, tier.CreateCache12hPerMillionUSD.Float64(), 1e-9)
 	assert.NotEmpty(t, bailianInternalPricing(view))
 }
 
