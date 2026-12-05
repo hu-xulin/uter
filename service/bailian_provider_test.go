@@ -1834,3 +1834,30 @@ func TestBailianVideoResolutionTiersAreNotFalseReview(t *testing.T) {
 	require.NoError(t, common.UnmarshalJsonStr(encoded, &internal))
 	assert.Contains(t, internal.BillingExpr, `u("resolution")`)
 }
+
+
+// Thinking-cache TTL prices must not suppress normal cache-write dimensions.
+func TestBailianThinkingCacheTTLDoesNotMaskNormalCacheTTL(t *testing.T) {
+	item := BailianModel{
+		Model: "qwen-thinking-cache",
+		Prices: []BailianPriceRange{{
+			RangeName: "Default",
+			Prices: []BailianPrice{
+				{Type: "input_token", Price: "10", PriceUnit: "每百万tokens"},
+				{Type: "output_token", Price: "30", PriceUnit: "每百万tokens"},
+				{Type: "thinking_input_token_cache_creation_5m", Price: "4", PriceUnit: "每百万tokens"},
+				{Type: "input_token_cache_creation_1h", Price: "20", PriceUnit: "每百万tokens"},
+			},
+		}},
+	}
+	view := bailianOfficialPricing(item, BailianRegionBeijing, 1, 100)
+	require.False(t, view.NeedsReview)
+	require.Len(t, bailianTestTiers(view), 1)
+	tier := bailianTestTiers(view)[0]
+	require.NotNil(t, tier.ThinkingCreateCachePerMillionUSD)
+	require.NotNil(t, tier.CreateCache1hPerMillionUSD)
+	require.NotNil(t, tier.CreateCachePerMillionUSD)
+	assert.InDelta(t, 4, tier.ThinkingCreateCachePerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 20, tier.CreateCache1hPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 20, tier.CreateCachePerMillionUSD.Float64(), 1e-9)
+}
