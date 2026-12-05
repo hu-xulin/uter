@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
@@ -298,4 +299,44 @@ func TestAlibabaVendorQwenMaxCNYConverted(t *testing.T) {
 	// 上界 0.5 远低于错误值 5.87，能稳定识别"CNY 当 USD"的回归。
 	require.Greater(t, entry["model_ratio"], 0.0)
 	require.Less(t, entry["model_ratio"], 0.5, "qwen-max official ratio must be CNY-converted, not inflated")
+}
+
+
+// A converted CNY/RMB amount is not the raw USD amount published by the vendor.
+// Until the parser carries per-dimension raw currency and FX evidence, it must
+// remain a reference-only value and cannot acquire the VENDOR_PAGE attestation.
+func TestOfficialReferenceProvenanceRejectsConvertedNonUSDAmounts(t *testing.T) {
+	doc := OfficialFetchEvidence{
+		URL: "https://bigmodel.cn/pricing",
+		ResponseHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		FetchedAt: 1730000000,
+		NonUSDPriceCurrencyDetected: true,
+	}
+	entry := map[string]float64{officialInputPer1MField: 0.35}
+	provenance := officialReferenceProvenance(
+		model.OfficialReferenceVendorPage, "zai", "glm-5", entry, doc, true,
+	)
+	require.NotNil(t, provenance)
+	require.False(t, provenance.AbsoluteAmounts)
+	require.False(t, provenance.IsVendorPage(),
+		"normalized USD must not be mislabeled as the vendor's original raw currency amount")
+}
+
+func TestContainsNonUSDPriceCurrency(t *testing.T) {
+	for _, body := range []string{
+		"¥2.4 / 1M tokens",
+		"￥2.4 / 1M tokens",
+		"2.4 元/百万 tokens",
+		"Price: CNY 2.4",
+		"Price: RMB 2.4",
+		"price: &yen;2.4",
+	} {
+		require.True(t, containsNonUSDPriceCurrency(body), "body=%q", body)
+	}
+	for _, body := range []string{
+		"Input: $2.4 / 1M tokens",
+		"Input: USD 2.4 / 1M tokens",
+	} {
+		require.False(t, containsNonUSDPriceCurrency(body), "body=%q", body)
+	}
 }
