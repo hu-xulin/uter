@@ -83,7 +83,11 @@ func TestApplyUterAPICreditExchangeRateScalesChannelPriceOnly(t *testing.T) {
 				InputPerMillionUSD: model.MoneyFromFloatPtr(fxTestFloat(2)),
 			}},
 			ChannelPrice: &model.ChannelPricingTier{
-				InputPerMillionUSD: model.MoneyFromFloatPtr(fxTestFloat(0.8)),
+				InputPerMillionUSD:         model.MoneyFromFloatPtr(fxTestFloat(0.8)),
+				CreateCache1hPerMillionUSD: model.MoneyFromFloatPtr(fxTestFloat(3.5)),
+				CreateCache12hPerMillionUSD: model.MoneyFromFloatPtr(fxTestFloat(4.5)),
+				ImageOutputPerMillionUSD:   model.MoneyFromFloatPtr(fxTestFloat(0.9)),
+				ImageCachePerMillionUSD:    model.MoneyFromFloatPtr(fxTestFloat(0.4)),
 			},
 		},
 	)
@@ -103,6 +107,12 @@ func TestApplyUterAPICreditExchangeRateScalesChannelPriceOnly(t *testing.T) {
 	// Real channel price = credit-dollar quote ÷ FX × recharge cost rate.
 	// internal_pricing carries FX only; the surcharge never reaches billing.
 	require.InDelta(t, 0.164864, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
+	// Extended dimensions must use the same credit→USD and recharge-cost
+	// factor; leaving any of these in credit dollars corrupts model pricing.
+	require.InDelta(t, 3.5*0.20608, official.ChannelPrice.CreateCache1hPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 4.5*0.20608, official.ChannelPrice.CreateCache12hPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.9*0.20608, official.ChannelPrice.ImageOutputPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.4*0.20608, official.ChannelPrice.ImageCachePerMillionUSD.Float64(), 1e-12)
 }
 
 func TestApplyUterAPICreditExchangeRateRejectsInvalidCostRate(t *testing.T) {
