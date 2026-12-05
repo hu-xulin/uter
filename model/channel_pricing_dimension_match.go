@@ -136,7 +136,23 @@ func tierDimensionPrice(tier ChannelPricingTier, dimension OfficialPriceDimensio
 		return tier.ImageInputPerMillionUSD
 	case DimensionImageOutput:
 		return tier.ImageOutputPerMillionUSD
-	case DimensionPerSecond, DimensionPerImage, DimensionPerCall:
+	case DimensionImageCache:
+		return tier.ImageCachePerMillionUSD
+	case DimensionThinkingInput:
+		return tier.ThinkingInputPerMillionUSD
+	case DimensionThinkingOutput:
+		return tier.ThinkingOutputPerMillionUSD
+	case DimensionThinkingCacheRead:
+		return tier.ThinkingCachePerMillionUSD
+	case DimensionThinkingCacheWrite:
+		return tier.ThinkingCreateCachePerMillionUSD
+	case DimensionThinkingImageInput:
+		return tier.ThinkingImageInputPerMillionUSD
+	case DimensionMultiInputOutput:
+		return tier.MultiInputOutputPerMillionUSD
+	case DimensionThinkingMultiOutput:
+		return tier.ThinkingMultiInputOutputPerMillionUSD
+	case DimensionPerSecond, DimensionPerMinute, DimensionPerImage, DimensionPerCall:
 		return tier.PerUnitUSD
 	default:
 		return nil
