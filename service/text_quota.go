@@ -483,13 +483,22 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		extraContent = append(extraContent, common.NewMessage("Model {{model}}", map[string]any{"model": summary.ModelName}))
 	}
 
+	cacheCreationTotal := summary.CacheCreationTokens
+	cacheSplitTotal := summary.CacheCreationTokens5m + summary.CacheCreationTokens1h + summary.CacheCreationTokens12h
+	usageInconsistent := summary.CacheCreationTokens < 0 || summary.CacheCreationTokens5m < 0 ||
+		summary.CacheCreationTokens1h < 0 || summary.CacheCreationTokens12h < 0
+	if cacheCreationTotal == 0 && cacheSplitTotal > 0 {
+		cacheCreationTotal = cacheSplitTotal
+	} else if cacheSplitTotal > cacheCreationTotal {
+		usageInconsistent = true
+	}
 	usageBreakdown := map[string]any{
 		"prompt_tokens":         summary.PromptTokens,
 		"completion_tokens":     summary.CompletionTokens,
 		"total_tokens":          summary.TotalTokens,
 		"cache_read_tokens":     summary.CacheTokens,
 		"cached_tokens":         summary.CacheTokens,
-		"cache_creation_tokens": summary.CacheCreationTokens,
+		"cache_creation_tokens": cacheCreationTotal,
 	}
 	if summary.CacheCreationTokens5m > 0 {
 		usageBreakdown["cache_creation_5m_tokens"] = summary.CacheCreationTokens5m
@@ -512,6 +521,9 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	}
 	if semantic != "" {
 		usageBreakdown["usage_semantic"] = semantic
+	}
+	if usageInconsistent {
+		usageBreakdown["usage_inconsistent"] = true
 	}
 	relayInfo.BillingUsageBreakdown = usageBreakdown
 	relayInfo.BillingUsageSemantic = semantic
