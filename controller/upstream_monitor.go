@@ -349,24 +349,24 @@ func CreateUpstreamMonitorTask(c *gin.Context) {
 		channelName = endpoint.ChannelName
 	}
 	task := &model.UpstreamMonitorTask{
-		Name:                req.Name,
-		ChannelId:           req.ChannelID,
-		ChannelName:         channelName,
-		ChannelGroup:        req.ChannelGroup,
-		ChannelKeyIndex:     req.ChannelKeyIndex,
-		BaseURL:             req.BaseURL,
-		APIKeyEncrypted:     encrypted,
-		APIKeyFingerprint:   service.UpstreamAPIKeyFingerprint(req.APIKey),
-		Model:               req.Model,
-		Models:              modelsJSON,
+		Name:                   req.Name,
+		ChannelId:              req.ChannelID,
+		ChannelName:            channelName,
+		ChannelGroup:           req.ChannelGroup,
+		ChannelKeyIndex:        req.ChannelKeyIndex,
+		BaseURL:                req.BaseURL,
+		APIKeyEncrypted:        encrypted,
+		APIKeyFingerprint:      service.UpstreamAPIKeyFingerprint(req.APIKey),
+		Model:                  req.Model,
+		Models:                 modelsJSON,
 		FollowChannelModels:    req.FollowChannelModels != nil && *req.FollowChannelModels,
 		FollowChannelModelsSet: true,
 		Protocol:               req.Protocol,
-		CheckIntervalMinute: req.CheckIntervalMinute,
-		ProbeDepth:          req.ProbeDepth,
-		Enabled:             *req.Enabled,
-		Status:              "unknown",
-		LastVerdict:         "unknown",
+		CheckIntervalMinute:    req.CheckIntervalMinute,
+		ProbeDepth:             req.ProbeDepth,
+		Enabled:                *req.Enabled,
+		Status:                 "unknown",
+		LastVerdict:            "unknown",
 	}
 	if err := model.CreateUpstreamMonitorTask(task); err != nil {
 		common.ApiError(c, err)
@@ -427,20 +427,20 @@ func UpdateUpstreamMonitorTask(c *gin.Context) {
 		channelName = endpoint.ChannelName
 	}
 	updates := map[string]any{
-		"name":                  req.Name,
-		"channel_id":            req.ChannelID,
-		"channel_name":          channelName,
-		"channel_group":         req.ChannelGroup,
-		"channel_key_index":     req.ChannelKeyIndex,
-		"base_url":              req.BaseURL,
-		"model":                 req.Model,
-		"models":                modelsJSON,
+		"name":                      req.Name,
+		"channel_id":                req.ChannelID,
+		"channel_name":              channelName,
+		"channel_group":             req.ChannelGroup,
+		"channel_key_index":         req.ChannelKeyIndex,
+		"base_url":                  req.BaseURL,
+		"model":                     req.Model,
+		"models":                    modelsJSON,
 		"follow_channel_models":     req.FollowChannelModels != nil && *req.FollowChannelModels,
 		"follow_channel_models_set": true,
-		"protocol":              req.Protocol,
-		"check_interval_minute": req.CheckIntervalMinute,
-		"probe_depth":           req.ProbeDepth,
-		"enabled":               *req.Enabled,
+		"protocol":                  req.Protocol,
+		"check_interval_minute":     req.CheckIntervalMinute,
+		"probe_depth":               req.ProbeDepth,
+		"enabled":                   *req.Enabled,
 	}
 	if !legacyKeepKey {
 		encrypted, err := service.EncryptUpstreamAPIKey(req.APIKey)
