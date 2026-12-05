@@ -192,9 +192,9 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	cacheWrite := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
 	cacheWrite1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
 	cacheWrite12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
-	rawInput := inputTokens
-	if rawInput >= cacheRead+cacheWrite+cacheWrite1h+cacheWrite12h {
-		rawInput -= cacheRead + cacheWrite + cacheWrite1h + cacheWrite12h
+	rawInput := inputTokens - cacheRead - cacheWrite - cacheWrite1h - cacheWrite12h
+	if rawInput < 0 {
+		rawInput = 0
 	}
 
 	dimensions := []purchaseCostDimension{
