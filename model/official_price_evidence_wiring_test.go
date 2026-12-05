@@ -953,3 +953,28 @@ func TestOfficialEvidenceDoesNotFallbackWhenRawComponentDoesNotMatchDimension(t 
 	require.True(t, cacheOK)
 	require.Equal(t, "0.5", cacheEvidence.RawValue)
 }
+
+
+// When implicit and explicit cache-read rows normalize to the same amount,
+// evidence must still follow the executable implicit row, not response order.
+func TestOfficialEvidenceCacheReadPrefersImplicitRawComponent(t *testing.T) {
+	amount := MoneyFromFloat(0.5)
+	tier := ChannelPricingTier{
+		RawComponents: []ChannelPricingRawComponent{
+			{
+				Type: "input_token_cache_read", RawAmount: MoneyFromFloat(3.6),
+				RawCurrency: "CNY", RawUnit: "元/百万",
+				NormalizedCurrency: "USD", NormalizedUSD: amount,
+			},
+			{
+				Type: "input_token_cache", RawAmount: amount,
+				RawCurrency: "USD", RawUnit: "每百万tokens",
+				NormalizedCurrency: "USD", NormalizedUSD: amount,
+			},
+		},
+	}
+	selected := rawComponentForOfficialDimension(tier, DimensionCacheRead, &amount)
+	require.NotNil(t, selected)
+	require.Equal(t, "input_token_cache", selected.Type)
+	require.Equal(t, "0.5", selected.RawAmount.String())
+}
