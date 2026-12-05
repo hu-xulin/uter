@@ -1763,20 +1763,20 @@ func validBailianFXRate(rate float64) bool {
 // bailianPriceToUSD refuses to label an unsupported currency or an invalid
 // CNY exchange rate as USD. The caller preserves the raw component and marks
 // the row for review instead of silently publishing an unconverted amount.
-func bailianPriceToUSD(value float64, unit, currency string, rate float64) (float64, bool) {
+func bailianPriceToUSD(value decimal.Decimal, unit, currency string, rate float64) (decimal.Decimal, bool) {
 	switch strings.ToUpper(strings.TrimSpace(currency)) {
 	case "USD":
 		// No FX conversion required.
 	case "CNY":
 		if !validBailianFXRate(rate) {
-			return 0, false
+			return decimal.Zero, false
 		}
-		value /= rate
+		value = value.Div(decimal.NewFromFloat(rate))
 	default:
-		return 0, false
+		return decimal.Zero, false
 	}
 	if unit == "per_1k_tokens" {
-		value *= 1000
+		value = value.Mul(decimal.NewFromInt(1000))
 	}
 	return value, true
 }
@@ -1897,28 +1897,28 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 		}
 	}
 
-	setTokenPrice := func(target **model.Money, usd float64, label string) {
+	setTokenPrice := func(target **model.Money, usd decimal.Decimal, label string) {
 		if *target == nil {
-			value := model.MoneyFromFloat(usd)
+			value := model.MoneyFromDecimal(usd)
 			*target = &value
 			return
 		}
-		if !(*target).Decimal().Equal(model.MoneyFromFloat(usd).Decimal()) {
+		if !(*target).Decimal().Equal(usd) {
 			result.ReviewReasons = append(result.ReviewReasons, "multiple "+label+" prices")
 		}
 	}
-	addPerUnitPrice := func(tier *model.ChannelPricingTier, unit string, usd float64, price BailianPrice, priceType string) {
+	addPerUnitPrice := func(tier *model.ChannelPricingTier, unit string, usd decimal.Decimal, price BailianPrice, priceType string) {
 		if tier.PerUnitUSD == nil {
-			value := model.MoneyFromFloat(usd)
+			value := model.MoneyFromDecimal(usd)
 			tier.PerUnitUSD = &value
 			tier.Unit = unit
 			result.Unit = unit
 			componentByTier[tier] = model.ChannelPricingComponent{
-				Name: price.PriceName, Type: priceType, Unit: unit, USD: model.MoneyFromFloat(usd),
+				Name: price.PriceName, Type: priceType, Unit: unit, USD: model.MoneyFromDecimal(usd),
 			}
 			return
 		}
-		if tier.PerUnitUSD.Float64() != usd {
+		if !tier.PerUnitUSD.Decimal().Equal(usd) {
 			result.ReviewReasons = append(result.ReviewReasons, "multiple per-unit prices")
 		}
 	}
@@ -1955,8 +1955,8 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 				tiers[key] = tier
 				order = append(order, key)
 			}
-			value, err := strconv.ParseFloat(strings.TrimSpace(price.Price), 64)
-			if err != nil || value < 0 {
+			value, err := decimal.NewFromString(strings.TrimSpace(price.Price))
+			if err != nil || value.IsNegative() {
 				continue
 			}
 			normalizedUnit, normalizedUnitOK := normalizeBailianPriceUnit(price.PriceUnit)
@@ -1981,13 +1981,13 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 				priceFXTimestamp = fetchedAt
 			}
 			usd, priceFXOK := bailianPriceToUSD(value, normalizedUnit, priceCurrency, rate)
-			normalizedUSD := model.MoneyFromFloat(0)
+			normalizedUSD := model.MoneyFromDecimal(decimal.Zero)
 			if priceFXOK {
-				normalizedUSD = model.MoneyFromFloat(usd)
+				normalizedUSD = model.MoneyFromDecimal(usd)
 			}
 			tier.RawComponents = append(tier.RawComponents, model.ChannelPricingRawComponent{
 				Type: priceType, Name: price.PriceName,
-				RawAmount: model.MoneyFromFloat(value), RawCurrency: priceCurrency, RawUnit: price.PriceUnit,
+				RawAmount: model.MoneyFromDecimal(value), RawCurrency: priceCurrency, RawUnit: price.PriceUnit,
 				SourceCurrency: priceCurrency, NormalizedCurrency: priceNormalizedCurrency,
 				NormalizedUSD: normalizedUSD, FXRate: priceFXRate, FXSource: priceFXSource,
 				FXTimestamp: priceFXTimestamp, CurrencyInferred: priceCurrencyInferred,
@@ -2030,7 +2030,7 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 					// 5m is authoritative: overwrite any 1h fallback written
 					// first, without a review reason.
 					cacheCreation5m[tier] = true
-					value := model.MoneyFromFloat(usd)
+					value := model.MoneyFromDecimal(usd)
 					*target = &value
 				case longCreation:
 					// 1h stays in RawComponents only once a 5m price exists;
@@ -2038,7 +2038,7 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 					if cacheCreation5m[tier] || *target != nil {
 						continue
 					}
-					value := model.MoneyFromFloat(usd)
+					value := model.MoneyFromDecimal(usd)
 					*target = &value
 				default:
 					// Existing behaviour for untagged creation prices is kept.
@@ -2124,7 +2124,7 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 					// Implicit is authoritative: overwrite any explicit value
 					// written first, without a review reason.
 					implicitThinkingCacheHit[tier] = true
-					value := model.MoneyFromFloat(usd)
+					value := model.MoneyFromDecimal(usd)
 					tier.ThinkingCachePerMillionUSD = &value
 				} else if !implicitThinkingCacheHit[tier] && tier.ThinkingCachePerMillionUSD == nil {
 					setTokenPrice(&tier.ThinkingCachePerMillionUSD, usd, "thinking cache read")
@@ -2140,7 +2140,7 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 					// Implicit is authoritative: overwrite any explicit value
 					// written first, without a review reason.
 					implicitCacheHit[tier] = true
-					value := model.MoneyFromFloat(usd)
+					value := model.MoneyFromDecimal(usd)
 					tier.CachePerMillionUSD = &value
 				} else if !implicitCacheHit[tier] && tier.CachePerMillionUSD == nil {
 					setTokenPrice(&tier.CachePerMillionUSD, usd, "cache read")
@@ -2162,7 +2162,7 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 				case "per_call":
 					addPerUnitPrice(tier, "per_call", usd, price, priceType)
 				case "per_10k_chars":
-					perMillion := usd * 100
+					perMillion := usd.Mul(decimal.NewFromInt(100))
 					setTokenPrice(&tier.InputPerMillionUSD, perMillion, "input token")
 					tier.Unit = "per_1m_tokens"
 					result.Unit = "per_1m_token"
@@ -2173,14 +2173,14 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 				// Qwen-Image3's task plugin reports output_image_type and
 				// input_image_count, so the tiered per-image prices are exact.
 				result.ComponentPrices = append(result.ComponentPrices, model.ChannelPricingComponent{
-					Name: price.PriceName, Type: priceType, Unit: "per_image", USD: model.MoneyFromFloat(usd),
+					Name: price.PriceName, Type: priceType, Unit: "per_image", USD: model.MoneyFromDecimal(usd),
 				})
 				result.Unit = "per_image"
 			case priceType == "image_standard" || priceType == "image_thinking":
 				// Z-Image's plugin reports prompt_extend, which selects between
 				// the standard and thinking per-image price.
 				result.ComponentPrices = append(result.ComponentPrices, model.ChannelPricingComponent{
-					Name: price.PriceName, Type: priceType, Unit: "per_image", USD: model.MoneyFromFloat(usd),
+					Name: price.PriceName, Type: priceType, Unit: "per_image", USD: model.MoneyFromDecimal(usd),
 				})
 				result.Unit = "per_image"
 			case supportsVideoResolution && normalizedUnit == "per_second" && bailianVideoResolutionPriceType(priceType):
@@ -2189,7 +2189,7 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 				// can be selected exactly instead of being treated as a
 				// conflicting flat per-second price.
 				result.ComponentPrices = append(result.ComponentPrices, model.ChannelPricingComponent{
-					Name: price.PriceName, Type: priceType, Unit: "per_second", USD: model.MoneyFromFloat(usd),
+					Name: price.PriceName, Type: priceType, Unit: "per_second", USD: model.MoneyFromDecimal(usd),
 				})
 				result.Unit = "per_second"
 				tier.Unit = "per_second"
