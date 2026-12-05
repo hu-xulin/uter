@@ -259,10 +259,14 @@ func pricingVersionRowContract(view model.ChannelOfficialPricing, internalRaw st
 		}
 	}
 
+	// A sale-price expression is a separate contract. It must never satisfy
+	// the upstream-discount or channel-quote gates; otherwise an operator sale
+	// price can masquerade as upstream purchase evidence when ChannelPrice is
+	// missing. Review-only rows may defer these gates but remain non-billable.
 	return pricingVersionRowEvidence{
 		official:     hasOfficialTier || hasRatioBasis || hasExecutableExpr || hasChannelQuote,
-		upstream:     hasChannelQuote || hasRatioBasis || hasExecutableExpr || saleContractOK || view.NeedsReview,
-		channel:      hasChannelQuote || hasExecutableExpr || saleContractOK || view.NeedsReview,
+		upstream:     hasChannelQuote || hasRatioBasis || hasExecutableExpr || view.NeedsReview,
+		channel:      hasChannelQuote || hasExecutableExpr || view.NeedsReview,
 		saleContract: saleContractOK,
 	}
 }
