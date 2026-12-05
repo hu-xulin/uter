@@ -826,12 +826,16 @@ func TestBillingUsageBreakdownFromUsagePreservesCacheAndModalityDimensions(t *te
 	assert.Equal(t, "openai", breakdown["usage_semantic"])
 
 	inputDetailsUsage := &dto.Usage{
-		PromptTokens: 100, UsageSemantic: "anthropic",
+		PromptTokens: 100,
 		InputTokensDetails: &dto.InputTokenDetails{
 			CacheReadInputTokens: 20, CacheCreationInputTokens: 10,
+			CacheWriteTokensDetails: &dto.CacheWriteTokenDetails{TTL12hTokens: 10},
 		},
 	}
+	inputDetailsUsage.BillingUsage = dto.NewOpenAIResponsesBillingUsage(inputDetailsUsage)
 	inputBreakdown := billingUsageBreakdownFromUsage(inputDetailsUsage)
 	assert.Equal(t, 20, inputBreakdown["cache_read_tokens"])
 	assert.Equal(t, 10, inputBreakdown["cache_creation_tokens"])
+	assert.Equal(t, 10, inputBreakdown["cache_creation_12h_tokens"])
+	assert.Equal(t, "openai", inputBreakdown["usage_semantic"])
 }
