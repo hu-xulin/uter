@@ -28,6 +28,8 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
+	"github.com/uter-ai/uter/relaykit/relayconvert"
+	hosttypes "github.com/uter-ai/uter/types"
 
 	"github.com/shopspring/decimal"
 )
@@ -189,10 +191,16 @@ func buildPurchaseCostRows(contract string, usage map[string]any) ([]model.Billi
 	prices := purchasePriceBookFor(cost.Pricing, inputTokens)
 
 	cacheRead := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
-	cacheWrite := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
+	cacheWriteTotal := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
 	cacheWrite1h := usageQuantity(usage, "cache_creation_1h_tokens", "cc1h")
 	cacheWrite12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
-	rawInput := inputTokens - cacheRead - cacheWrite - cacheWrite1h - cacheWrite12h
+	cacheWrite := cacheWriteTotal - cacheWrite1h - cacheWrite12h
+	if cacheWrite < 0 {
+		cacheWrite = 0
+	}
+	// cache_creation_tokens is the total cache-write quantity. Subtract it
+	// once from prompt; split 1h/12h into their own rows below.
+	rawInput := inputTokens - cacheRead - cacheWriteTotal
 	if rawInput < 0 {
 		rawInput = 0
 	}
@@ -426,38 +434,96 @@ func tokenParamsFromUsageFacts(usage map[string]any, used map[string]bool) billi
 	c := usageQuantity(usage, "completion_tokens", "output_tokens")
 	cr := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
 	cc := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
-	cc1h := usageQuantity(usage, "cache_creation_1h_tokens")
-	cc12h := usageQuantity(usage, "cache_creation_12h_tokens")
+	usageSemantic, _ := usage["usage_semantic"].(string)
+	isClaude := strings.EqualFold(strings.TrimSpace(usageSemantic), "anthropic")
+	cc1h := float64(0)
+	cc12h := float64(0)
+	if isClaude {
+		total := int(cc)
+		fiveMinute := int(usageQuantity(usage, "cache_creation_5m_tokens"))
+		oneHour := int(usageQuantity(usage, "cache_creation_1h_tokens", "cc1h"))
+		split5m, split1h := relayconvert.NormalizeCacheCreationSplit(total, fiveMinute, oneHour)
+		cc = float64(split5m)
+		cc1h = float64(split1h)
+	}
+
 	img := usageQuantity(usage, "image_tokens")
+	imgCR := float64(0)
 	imgO := usageQuantity(usage, "image_output_tokens")
 	ai := usageQuantity(usage, "audio_input_tokens")
 	ao := usageQuantity(usage, "audio_output_tokens")
 	rt := usageQuantity(usage, "thinking_output_tokens")
 
+	if used["img_cr"] && !isClaude {
+		imgCR = usageQuantity(usage, "image_cache_tokens", "img_cr")
+		if imgCR < 0 {
+			imgCR = 0
+		}
+		if imgCR > cr {
+			imgCR = cr
+		}
+		if imgCR > img {
+			imgCR = img
+		}
+		cr -= imgCR
+		img -= imgCR
+	}
+
 	inputLen := p
-	if used["cr"] {
-		p -= cr
-	}
-	if used["cc"] {
-		p -= cc
-	}
-	if used["cc1h"] {
-		p -= cc1h
-	}
-	if used["cc12h"] {
-		p -= cc12h
-	}
-	if used["img"] {
-		p -= img
-	}
-	if used["ai"] {
-		p -= ai
-	}
-	if used["img_o"] {
-		c -= imgO
-	}
-	if used["ao"] {
-		c -= ao
+	if isClaude {
+		inputLen = p + cr + cc + cc1h
+		if !used["cr"] {
+			p += cr
+		}
+		if !used["cc1h"] {
+			cc += cc1h * hosttypes.ClaudeCacheCreation1hMultiplier
+			cc1h = 0
+		}
+		if !used["cc"] {
+			p += cc
+			cc = 0
+		}
+	} else {
+		if used["cr"] {
+			p -= cr
+		}
+		cc12h = usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
+		cc -= cc12h
+		if cc < 0 {
+			cc = 0
+		}
+		ccTokens := cc
+		if used["cc12h"] {
+			p -= cc12h
+		} else {
+			ccTokens += cc12h
+			cc += cc12h * hosttypes.OpenAICacheCreation12hMultiplier
+			cc12h = 0
+		}
+		if used["cc"] {
+			p -= ccTokens
+		} else {
+			p += cc - ccTokens
+			cc = 0
+		}
+		if used["cc1h"] {
+			p -= cc1h
+		}
+		if used["img"] {
+			p -= img
+		}
+		if used["img_cr"] {
+			p -= imgCR
+		}
+		if used["ai"] {
+			p -= ai
+		}
+		if used["img_o"] {
+			c -= imgO
+		}
+		if used["ao"] {
+			c -= ao
+		}
 	}
 	if p < 0 {
 		p = 0
@@ -467,6 +533,6 @@ func tokenParamsFromUsageFacts(usage map[string]any, used map[string]bool) billi
 	}
 	return billingexpr.TokenParams{
 		P: p, C: c, Len: inputLen, CR: cr, CC: cc, CC1h: cc1h, CC12h: cc12h,
-		Img: img, ImgO: imgO, AI: ai, AO: ao, RT: rt,
+		Img: img, ImgCR: imgCR, ImgO: imgO, AI: ai, AO: ao, RT: rt,
 	}
 }
