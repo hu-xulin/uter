@@ -450,6 +450,10 @@ func theoreticalQuotaFromRatioContract(snapshot *model.BillingPriceSnapshot, par
 	if pricing.ModelRatio <= 0 {
 		return 0, false
 	}
+	if params.P <= 0 && params.C <= 0 && params.CR <= 0 &&
+		params.CC <= 0 && params.CC1h <= 0 && params.CC12h <= 0 {
+		return 0, false
+	}
 	semantic = strings.ToLower(strings.TrimSpace(semantic))
 	if semantic == "" {
 		return 0, false
