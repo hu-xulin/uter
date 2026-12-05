@@ -676,7 +676,11 @@ func bailianPricingEvidenceSource(catalog *BailianCatalog, item BailianModel) (s
 	if mixedSources {
 		return priceSource, ""
 	}
-	if pageURL != "" && strings.EqualFold(priceSource, pageURL) {
+	// Bailian's parsed price rows keep the public HTML URL for display,
+	// while the fetcher hashes the authoritative Markdown sibling. They are
+	// two representations of the same operator-authorized document.
+	if pageURL != "" && (strings.EqualFold(priceSource, pageURL) ||
+		strings.EqualFold(priceSource, bailianOfficialPricingPageURL)) {
 		return pageURL, pageHash
 	}
 	// A distinct source URL is preserved for audit, but the aggregate page hash
