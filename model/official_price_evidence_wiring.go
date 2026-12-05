@@ -584,17 +584,19 @@ func sameRawComponentEvidence(a, b ChannelPricingRawComponent) bool {
 func officialRawComponentPriority(component ChannelPricingRawComponent, dimension OfficialPriceDimension) int {
 	name := strings.ToLower(strings.NewReplacer("-", "_", " ", "_").Replace(strings.TrimSpace(component.Type)))
 	switch dimension {
-	case DimensionCacheRead:
+	case DimensionCacheRead, DimensionThinkingCacheRead:
 		// The implicit cache-hit price is the executable default. An explicit
 		// cache_control read price is only the fallback when the implicit row is
 		// absent; response order must never decide which raw quote is attached.
-		if name == "input_token_cache" || name == "omni_input_token_cache" {
+		if name == "input_token_cache" || name == "omni_input_token_cache" ||
+			name == "thinking_input_token_cache" {
 			return 3
 		}
-		if name == "input_token_cache_read" || name == "omni_input_token_cache_read" {
+		if name == "input_token_cache_read" || name == "omni_input_token_cache_read" ||
+			name == "thinking_input_token_cache_read" {
 			return 2
 		}
-	case DimensionCacheWrite:
+	case DimensionCacheWrite, DimensionThinkingCacheWrite:
 		if strings.Contains(name, "5m") {
 			return 4
 		}
@@ -659,7 +661,7 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 		return !has("thinking") && !has("image") && !has("audio") &&
 			has("cache") && (has("creation") || has("write")) && has("12h")
 	case DimensionImageCache:
-		return has("image") && has("cache")
+		return (has("image") || has("vision")) && has("cache")
 	case DimensionThinkingInput:
 		return has("thinking") && has("input") && !has("cache") && !has("image") && !has("audio")
 	case DimensionThinkingOutput:
@@ -669,7 +671,7 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 	case DimensionThinkingCacheWrite:
 		return has("thinking") && has("cache") && (has("creation") || has("write"))
 	case DimensionThinkingImageInput:
-		return has("thinking") && has("image") && has("input")
+		return has("thinking") && (has("image") || has("vision")) && has("input")
 	case DimensionMultiInputOutput:
 		return !has("thinking") && strings.Contains(name, "multiin") && has("output")
 	case DimensionThinkingMultiOutput:
@@ -679,9 +681,9 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 	case DimensionAudioOutput:
 		return has("audio") && has("output")
 	case DimensionImageInput:
-		return has("image") && has("input")
+		return (has("image") || has("vision")) && has("input")
 	case DimensionImageOutput:
-		return has("image") && has("output")
+		return (has("image") || has("vision")) && has("output")
 	case DimensionPerSecond:
 		return has("per_second") || strings.Contains(rawUnit, "秒") || strings.Contains(rawUnit, "second")
 	case DimensionPerMinute:
