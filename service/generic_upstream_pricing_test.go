@@ -564,15 +564,16 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 	now := time.Unix(1000, 0)
 	changes := genericPriceChanges(7,
 		map[string]genericPricePoint{
-			"same": {price: 1, version: "v1"}, "moved": {price: 1, version: "v1"},
-			"gone": {price: 1, version: "v1"},
+			"same": {price: 1, hasPrice: true, version: "v1"},
+			"moved": {price: 1, hasPrice: true, version: "v1"},
+			"gone": {price: 1, hasPrice: true, version: "v1"},
 		},
 		map[string]genericPricePoint{
 			"same":  {price: 1, hasPrice: true, version: "v1"},
 			"moved": {price: 1.2, hasPrice: true, version: "v2"},
 			"new":   {price: 2, hasPrice: true, version: "v1"},
 		}, now)
-	require.Len(t, changes, 2)
+	require.Len(t, changes, 3)
 	byModel := make(map[string]UpstreamPriceChange, len(changes))
 	for _, change := range changes {
 		byModel[change.ModelID] = change
@@ -588,6 +589,11 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 	assert.Equal(t, "model_added", added.Kind)
 	assert.Nil(t, added.Old)
 	require.NotNil(t, added.New)
+	removed := byModel["gone"]
+	assert.Equal(t, "model_removed", removed.Kind)
+	assert.NotNil(t, removed.Old)
+	assert.Nil(t, removed.New)
+	assert.NotContains(t, byModel, "same", "unchanged price and contract must not produce an event")
 	assert.InDelta(t, 2, *added.New, 1e-9)
 }
 
