@@ -200,16 +200,16 @@ func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceStale(t *testing.T) {
 	)
 
 	record := ChannelOfficialPricingRecord{
-		ChannelId:         911,
-		Provider:          "test-provider",
-		ModelProvider:     "qwen",
-		ModelName:         "qwen-effective-until-expired",
-		Currency:          "USD",
-		OfficialPricing:   `{"input":1.25,"output":5}`,
-		NormalizedPricing: normalized,
-		Source:            "official",
-		FetchedAt:         now,
-		SourceURL:         "https://example.com/pricing",
+		ChannelId:          911,
+		Provider:           "test-provider",
+		ModelProvider:      "qwen",
+		ModelName:          "qwen-effective-until-expired",
+		Currency:           "USD",
+		OfficialPricing:    `{"input":1.25,"output":5}`,
+		NormalizedPricing:  normalized,
+		Source:             "official",
+		FetchedAt:          now,
+		SourceURL:          "https://example.com/pricing",
 		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 		// 完整的证据链要求来源文档哈希；缺失时新门禁会把状态压成 UNVERIFIED，
 		// 掩盖本用例要验证的 effective_until 过期语义。
@@ -1072,7 +1072,7 @@ func TestOfficialEvidenceDoesNotSynthesizeRawQuoteFromNormalizedValue(t *testing
 	record := &ChannelOfficialPricingRecord{
 		ChannelId: 99, ModelName: "legacy-no-raw-quote",
 		Source: "official", FetchedAt: now,
-		OfficialPricing: `{"input":1.25}`,
+		OfficialPricing:   `{"input":1.25}`,
 		NormalizedPricing: `{"price_kind":"OFFICIAL_LIST","currency":"USD","unit":"per_1m_token","source":"official","fetched_at":` + strconv.FormatInt(now, 10) + `,"tiers":[{"range_name":"default","input_per_million_usd":1.25}]}`,
 	}
 	var view ChannelOfficialPricing
