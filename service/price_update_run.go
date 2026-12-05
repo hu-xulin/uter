@@ -193,27 +193,11 @@ func currentPriceUpdateRunStatus(runID string) (model.PriceUpdateRunStatus, erro
 	return run.Status, nil
 }
 
-// BeginPriceUpdateRun 建立 run 并把调度前置阶段推进到 CHANGE_DETECTED。
-// 后续来源抓取仍由各同步路径执行；本函数不伪造抓取或验证结果。
+// BeginPriceUpdateRun only freezes the input snapshot and creates RUNNING.
+// FETCHED / VALIDATED / CHANGE_DETECTED are written at the publish boundary,
+// after the source data and candidate have actually been fetched and checked.
 func BeginPriceUpdateRun(channel *model.Channel, taskID, triggerReason string) (*model.PriceUpdateRun, error) {
-	run, err := StartPriceUpdateRun(channel, taskID, triggerReason)
-	if err != nil || run == nil || run.RunID == "" {
-		return run, err
-	}
-	steps := []struct {
-		from model.PriceUpdateRunStatus
-		to   model.PriceUpdateRunStatus
-	}{
-		{model.RunRunning, model.RunFetched},
-		{model.RunFetched, model.RunValidated},
-		{model.RunValidated, model.RunChangeDetected},
-	}
-	for _, step := range steps {
-		if err := AdvancePriceUpdateRun(run.RunID, step.from, step.to, nil); err != nil {
-			return nil, err
-		}
-	}
-	return run, nil
+	return StartPriceUpdateRun(channel, taskID, triggerReason)
 }
 
 // MarkPriceUpdatePublished 在唯一发布入口成功后推进到 PUBLISHED，
@@ -359,10 +343,30 @@ func GuardActiveRunBeforeAutomaticPublish(channelID int) error {
 	if run == nil {
 		return nil
 	}
+	if err := GuardRunSnapshotBeforePublish(run.RunID, nil); err != nil {
+		return err
+	}
 	switch run.Status {
+	case model.RunRunning:
+		// The unique commit boundary is reached only after the caller has
+		// fetched its source and built the candidate/check set. Record the real
+		// lifecycle here instead of pre-marking these stages at task start.
+		steps := []struct {
+			from model.PriceUpdateRunStatus
+			to   model.PriceUpdateRunStatus
+		}{
+			{model.RunRunning, model.RunFetched},
+			{model.RunFetched, model.RunValidated},
+			{model.RunValidated, model.RunChangeDetected},
+		}
+		for _, step := range steps {
+			if err := AdvancePriceUpdateRun(run.RunID, step.from, step.to, nil); err != nil {
+				return fmt.Errorf("%w: advance run %s to %s: %v", ErrPriceUpdateRunAborted, run.RunID, step.to, err)
+			}
+		}
 	case model.RunChangeDetected, model.RunAwaitingApproval, model.RunPublishing:
 	default:
 		return fmt.Errorf("%w: run %s in stage %s", ErrPriceUpdateRunAborted, run.RunID, run.Status)
 	}
-	return GuardRunSnapshotBeforePublish(run.RunID, nil)
+	return nil
 }
