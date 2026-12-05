@@ -226,7 +226,7 @@ it('多档官方价逐档展示证据条件与来源', () => {
   ]
   renderCard(model)
   const row = screen.getByTestId('official-multi-tier-row')
-  const titles = Array.from(row.querySelectorAll('[title]'))
+  const titles = [...row.querySelectorAll('[title]')]
     .map((element) => element.getAttribute('title') ?? '')
     .filter((title) => title.includes('condition='))
   expect(titles).toHaveLength(2)

@@ -22,10 +22,8 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { getChannelBillingSnapshots, getChannelModelPricing } from '../../api'
-import {
-  ChannelModelPricingSection,
-  summarizePricingByIdentity,
-} from '../channel-model-pricing-section'
+import { ChannelModelPricingSection } from '../channel-model-pricing-section'
+import { summarizePricingByIdentity } from '../channel-model-pricing-utils'
 
 vi.mock('../../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api')>()

@@ -28,7 +28,7 @@ import {
   type PriceUpdateEvidenceView,
 } from '../api'
 
-import { formatBeijingTime } from './price-update-overview'
+import { formatBeijingTime } from './price-update-overview-utils'
 
 function evidenceLabel(evidence: PriceUpdateEvidenceView, t: (key: string) => string): string {
   const parts: string[] = []
@@ -128,8 +128,8 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
           <div className='font-medium'>{t('Diff details')}</div>
           {detail.changes.length ? (
             <ul className='text-muted-foreground space-y-1'>
-              {detail.changes.map((change, index) => (
-                <li key={`${change.run_id}-${change.model_id}-${change.dimension}-${index}`}>
+              {detail.changes.map((change) => (
+                <li key={JSON.stringify([change.run_id, change.model_id, change.dimension, change.change_type, change.old_value, change.new_value])}>
                   {change.model_id} · {change.change_type} · {change.dimension || '-'} ·{' '}
                   {change.old_value || '-'} → {change.new_value || '-'} ·{' '}
                   {t('Ratio')}: {change.change_ratio || '-'}
