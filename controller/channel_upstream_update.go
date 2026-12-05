@@ -356,6 +356,17 @@ func collectPendingUpstreamModelChanges(channel *model.Channel, settings dto.Cha
 	return collectPendingUpstreamModelChangesWithContext(context.Background(), channel, settings)
 }
 
+// requireAuthoritativeUpstreamModelIDs prevents an empty or malformed catalogue
+// from being interpreted as proof that every local model was removed. Provider
+// outages, empty pages and group-filter mismatches must never mass-prune a channel.
+func requireAuthoritativeUpstreamModelIDs(models []string) ([]string, error) {
+	normalized := normalizeModelNames(models)
+	if len(normalized) == 0 {
+		return nil, errors.New("upstream model discovery returned no valid model IDs; refusing model removals")
+	}
+	return normalized, nil
+}
+
 func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel *model.Channel, settings dto.ChannelOtherSettings) (pendingAddModels []string, pendingRemoveModels []string, err error) {
 	var upstreamModels []string
 	if channel.Type == constant.ChannelTypeUterAPI {
@@ -382,6 +393,10 @@ func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel 
 		} else {
 			upstreamModels = service.FilterModelNamesByChannelName(channel.Name, upstreamModels)
 		}
+	}
+	upstreamModels, err = requireAuthoritativeUpstreamModelIDs(upstreamModels)
+	if err != nil {
+		return nil, nil, err
 	}
 	pendingAddModels, pendingRemoveModels = collectPendingUpstreamModelChangesFromModels(
 		channel.GetModels(),
