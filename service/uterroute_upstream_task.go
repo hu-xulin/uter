@@ -291,7 +291,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 		status.FinishedAt = time.Now().UTC()
 		status.Success = len(status.Errors) == 0
 		saveUterRouteUpstreamSyncStatus(status)
-		return status, errors.Join(errors.New("no Uter Route channel had a valid pricing base"), errors.Join(parseSyncErrors(status.Errors)...))
+		return status, errors.New("no Uter Route channel had a valid pricing base")
 	}
 
 	snapshot, err := FetchUterRouteUpstream(ctx, "")
