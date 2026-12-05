@@ -20,9 +20,8 @@ const upstreamMonitorModelConcurrency = 4
 // persisted task budgets. A task with no configured budgets gets nil, which
 // makes unknown-price paid probes fail closed rather than run unmetered.
 func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthorization {
-	// 未配置预算的老任务仍可执行监测，但只授予硬上限内的最小化授权：
-	// 未知价允许探测（用于识别非 chat 模型），预算压缩由 modality cap 决定。
-	// 这既保护已有功能，又让所有真实探针都在显式预算信封内运行。
+	// 未配置预算的老任务仍可执行已知价格探针，但未知价格付费探针必须显式授权。
+	// 部分预算配置不回退为默认预算；任何缺失/非法的预算层都由后续门禁拒绝。
 	if task == nil {
 		return nil
 	}
