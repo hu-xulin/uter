@@ -213,7 +213,6 @@ func TestOfficialSyncMarksEffectiveUntilExpiredEvidenceStale(t *testing.T) {
 		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 		// 完整的证据链要求来源文档哈希；缺失时新门禁会把状态压成 UNVERIFIED，
 		// 掩盖本用例要验证的 effective_until 过期语义。
-		SourceDocumentHash: "d1e2f3a4b5c6d7e8f90123456789abcd0123456789abcdef0123456789abcdef",
 	}
 
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{record})
