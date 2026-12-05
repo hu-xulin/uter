@@ -322,6 +322,9 @@ func buildOfficialPriceEvidence(
 		if rawComponent != nil && (rawCurrency == "" || rawUnit == "" || currencyInferred) {
 			status = PriceVerificationUnverifiedValue
 		}
+		if sourceURL != "" && sourceDocumentHash == "" {
+			status = PriceVerificationUnverifiedValue
+		}
 		evidence[evidenceKey] = OfficialPriceEvidence{
 			EvidenceKey: evidenceKey,
 			TierKey:     identity.tierKey,
