@@ -97,7 +97,7 @@ func TestModelAuthorizationForProbeIsolated(t *testing.T) {
 // TestChargeProbeUsageAccumulatesObservableSpend pins the debit side of the
 // envelope. The price basis is the same official reference used to size the
 // max_tokens, so the accumulator and the pre-flight clamp stay consistent.
-func TestChargeProbeUsageAccumulatesObservableSpend(t *testing.T) {
+func TestChargeProbeUsageRecordsReferenceEstimateSeparatelyFromPurchaseCost(t *testing.T) {
 	entry := monitorProbeReference
 	monitorProbeReference = func(model string) map[string]float64 {
 		if model == "priced-model" {
@@ -118,15 +118,19 @@ func TestChargeProbeUsageAccumulatesObservableSpend(t *testing.T) {
 
 	chargeProbeUsage(cfg, 1000, 100)
 	// input $1/M -> 1000 tokens = 0.001; output $2/M -> 100 tokens = 0.0002.
-	assert.InDelta(t, 0.0012, auth.ActualUsageUSD, 1e-9)
-	assert.InDelta(t, auth.ActualUsageUSD, auth.ActualPurchaseUSD, 1e-9)
+	assert.InDelta(t, 0.0012, auth.EstimatedReferenceUSD, 1e-9)
+	assert.Zero(t, auth.ActualUsageUSD,
+		"legacy actual_usage_usd must remain zero because reference estimates are not actual spend")
+	assert.Zero(t, auth.ActualUsageUSD, "legacy actual_usage_usd must remain zero")
+	assert.Zero(t, auth.ActualPurchaseUSD,
+		"official reference-price estimates must never be reported as actual supplier purchase cost")
 	assert.True(t, authorizationBudgetsRemaining(auth),
 		"recorded spend is audited without aborting remaining probes")
 
 	chargeProbeUsage(cfg, 0, 0)
-	assert.InDelta(t, 0.0012, auth.ActualUsageUSD, 1e-9)
+	assert.InDelta(t, 0.0012, auth.EstimatedReferenceUSD, 1e-9)
 
 	unknown := &ProbeCostAuthorization{ModelBudgetUSD: 0.001}
 	chargeProbeUsage(UpstreamProbeConfig{Model: "not-priced", CostAuthorization: unknown}, 1000, 100)
-	assert.Zero(t, unknown.ActualUsageUSD, "unknown price must not fabricate a debit")
+	assert.Zero(t, unknown.EstimatedReferenceUSD, "unknown price must not fabricate a debit")
 }
