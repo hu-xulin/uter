@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -1066,4 +1067,29 @@ func TestUpstreamModelDiscoveryDiscardsConcurrentChannelEdit(t *testing.T) {
 		"stale upstream discovery must not overwrite the operator's edit")
 	assert.Empty(t, reloaded.GetOtherSettings().UpstreamModelUpdateLastDetectedModels,
 		"stale discovery must not persist candidate model names")
+}
+
+
+// Model-list HTTP requests must honor the scheduled task context so a lost
+// lease/cancelled run does not continue an upstream request in the background.
+func TestFetchModelsResponseBodyHonorsContextCancellation(t *testing.T) {
+	started := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	channel := &model.Channel{}
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() {
+		_, err := getFetchModelsResponseBody(ctx, http.MethodGet, server.URL, channel, make(http.Header))
+		result <- err
+	}()
+	<-started
+	cancel()
+	err := <-result
+	require.Error(t, err)
+	assert.ErrorIs(t, err, context.Canceled)
 }
