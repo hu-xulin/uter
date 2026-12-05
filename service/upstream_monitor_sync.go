@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
