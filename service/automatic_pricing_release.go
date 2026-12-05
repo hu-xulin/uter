@@ -52,10 +52,6 @@ func CommitAutomaticPricingVersion(
 	if channelID <= 0 {
 		return 0, errors.New("channel id is required")
 	}
-	// §15.4：发布前校验运行快照漂移，配置变化必须阻断，禁止静默用新配置发布旧结果。
-	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
-		return 0, err
-	}
 	if len(records) == 0 {
 		return 0, errors.New("refusing to activate an empty automatic price version")
 	}
@@ -85,6 +81,18 @@ func CommitAutomaticPricingVersion(
 		Records:     records,
 		Checks:      checks,
 		PreparedAt:  time.Now().Unix(),
+	}
+	// Only now has the source payload been fetched, parsed and converted
+	// into a candidate with its complete validation set. Advancing the run
+	// before this point would make a network failure appear as CHANGE_DETECTED.
+	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
+		return 0, err
+	}
+	// Only now has the source payload been fetched, parsed and converted
+	// into a candidate with its complete validation set. Advancing the run
+	// before this point would make a network failure appear as CHANGE_DETECTED.
+	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
+		return 0, err
 	}
 	if err := ActivatePricingVersion(candidate); err != nil {
 		return 0, err
@@ -125,10 +133,6 @@ func CommitAutomaticPricingVersionWithOptions(
 ) (int, error) {
 	if channelID <= 0 {
 		return 0, errors.New("channel id is required")
-	}
-	// §15.4：与 CommitAutomaticPricingVersion 同构的发布前快照门禁。
-	if err := GuardActiveRunBeforeAutomaticPublish(channelID); err != nil {
-		return 0, err
 	}
 	if len(records) == 0 {
 		return 0, errors.New("refusing to activate an empty automatic price version")
