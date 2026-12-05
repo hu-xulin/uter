@@ -289,9 +289,9 @@ func annotatedModelNamesFrom(
 	return annotated
 }
 
-// annotatedModelNames reads the three annotation sources for a saved channel.
-// Missing log DB or a pricing lookup failure degrades to "no annotation" so a
-// transient storage error can never block normal auto-update detection.
+// annotatedModelNames reads the annotation sources for a saved channel.
+// Storage failures are returned to the caller: auto-add must fail closed when
+// it cannot prove that no substitution or pricing anomaly is attached.
 func annotatedModelNames(channelID int) ([]string, error) {
 	if channelID <= 0 {
 		return nil, errors.New("channel ID is required to load model safety annotations")
