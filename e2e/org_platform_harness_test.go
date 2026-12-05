@@ -45,6 +45,7 @@ import (
 const (
 	orgE2EPassword = "Test1234!"
 	orgE2EModel    = "gpt-4o-org-e2e"
+	orgE2EChannel  = "e2e-upstream"
 )
 
 type orgPlatformEnv struct {
@@ -351,7 +352,7 @@ func (env *orgPlatformEnv) seedChannel(t *testing.T, upstreamURL string) {
 	url := upstreamURL
 	channel := model.Channel{
 		Type:    constant.ChannelTypeOpenAI,
-		Name:    "e2e-upstream",
+		Name:    orgE2EChannel,
 		Key:     "sk-e2e-upstream",
 		BaseURL: &url,
 		Status:  common.ChannelStatusEnabled,
@@ -384,7 +385,8 @@ const e2eTokenQuota = 100_000_000
 func (env *orgPlatformEnv) createToken(t *testing.T, actor, name string) string {
 	t.Helper()
 	body := `{"name":"` + name + `","unlimited_quota":false,"remain_quota":` +
-		strconv.Itoa(e2eTokenQuota) + `,"expired_time":-1,"model_limits_enabled":false}`
+		strconv.Itoa(e2eTokenQuota) + `,"expired_time":-1,"model_limits_enabled":false,` +
+		`"channel_limits":["` + orgE2EChannel + `"]}`
 	recorder := env.call(t, http.MethodPost, "/api/token/", actor, body)
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 	require.True(t, decodeSuccess(recorder.Body.Bytes()), recorder.Body.String())
@@ -397,6 +399,8 @@ func (env *orgPlatformEnv) createToken(t *testing.T, actor, name string) string 
 	// 「鉴权失败用例」，而不是计费用例。任何让令牌重新变得不可用的改动
 	// 都必须在这里失败，而不是在后面某个计费断言上表现成「额度不符」。
 	require.Equal(t, common.TokenStatusEnabled, token.Status, "令牌状态必须为启用")
+	require.Equal(t, []string{orgE2EChannel}, token.GetChannelLimits(),
+		"令牌必须绑定可见渠道，否则创建接口会按 fail-closed 契约拒绝")
 	require.Positive(t, token.RemainQuota, "令牌必须有正数剩余额度，否则鉴权阶段即被拒")
 	env.apiKey[actor] = token.Key
 	return token.Key

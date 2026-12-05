@@ -380,6 +380,8 @@ func TestOrgSelfEndpoint(t *testing.T) {
 func TestOrgTokenIsolation(t *testing.T) {
 	env := newOrgPlatformEnv(t)
 	env.seedOrganization(t)
+	server := env.upstreamServer(t)
+	env.seedChannel(t, server.URL)
 
 	env.createToken(t, "m1", "m1-token")
 
