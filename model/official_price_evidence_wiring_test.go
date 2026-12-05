@@ -869,7 +869,6 @@ func TestOfficialEvidenceWithSourceURLRequiresDocumentHash(t *testing.T) {
 		"a source URL without the source document hash must remain unverified")
 }
 
-
 // Vendor per-unit dimensions must use their matching raw source component.
 // Falling back to the normalized amount would lose the published unit (e.g.
 // 每张) and falsely claim it was the original quote.
@@ -886,7 +885,7 @@ func TestOfficialEvidencePerUnitUsesRawComponent(t *testing.T) {
 	record := &ChannelOfficialPricingRecord{
 		ModelProvider: "qwen", ModelName: "qwen-image",
 		Currency: "USD", Source: "bailian-channel",
-		SourceURL: "https://vendor.example/pricing",
+		SourceURL:          "https://vendor.example/pricing",
 		SourceDocumentHash: docHash, FetchedAt: now,
 		OfficialPricing: `{"image_output":"0.2"}`,
 		OfficialReference: &OfficialReferenceProvenance{
@@ -954,7 +953,6 @@ func TestOfficialEvidenceDoesNotFallbackWhenRawComponentDoesNotMatchDimension(t 
 	require.Equal(t, "0.5", cacheEvidence.RawValue)
 }
 
-
 // When implicit and explicit cache-read rows normalize to the same amount,
 // evidence must still follow the executable implicit row, not response order.
 func TestOfficialEvidenceCacheReadPrefersImplicitRawComponent(t *testing.T) {
@@ -978,7 +976,6 @@ func TestOfficialEvidenceCacheReadPrefersImplicitRawComponent(t *testing.T) {
 	require.Equal(t, "input_token_cache", selected.Type)
 	require.Equal(t, "0.5", selected.RawAmount.String())
 }
-
 
 // Two raw rows that normalize to the same amount but disagree on original
 // currency/amount are ambiguous provenance; response order must not choose one.
