@@ -709,7 +709,7 @@ func TestOfficialEvidenceUsesOnlySourceDeclaredEffectiveFrom(t *testing.T) {
 		ModelName: "qwen-effective-from", Currency: "USD",
 		OfficialPricing:   `{"input":1.25,"output":5}`,
 		NormalizedPricing: normalized, Source: "official",
-		FetchedAt: now, SourceURL: "https://vendor.example/pricing",
+		FetchedAt: now, SourceURL:          "https://vendor.example/pricing",
 	}
 
 	applyOfficialPriceEvidence(&record, nil)
