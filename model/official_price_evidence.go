@@ -21,6 +21,7 @@ package model
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -133,6 +134,18 @@ func (e OfficialPriceEvidence) IsPublishable() bool {
 		strings.TrimSpace(e.RawValue) == "" ||
 		(strings.TrimSpace(e.SourceURL) != "" && strings.TrimSpace(e.SourceDocumentHash) == "") ||
 		(strings.TrimSpace(e.SourceURL) == "" && strings.TrimSpace(e.RawEvidenceRef) == "") {
+		return false
+	}
+	// A non-USD raw amount is publishable only when its actual conversion
+	// snapshot is present. Never let a CNY/EUR amount acquire VERIFIED status
+	// merely because NormalizedUSD contains a number. Inferred currencies are
+	// also never sufficient for an official-price attestation.
+	if e.CurrencyInferred {
+		return false
+	}
+	if !strings.EqualFold(strings.TrimSpace(e.RawCurrency), "USD") &&
+		(e.FXRate <= 0 || math.IsNaN(e.FXRate) || math.IsInf(e.FXRate, 0) ||
+			strings.TrimSpace(e.FXSource) == "" || e.FXTimestamp <= 0) {
 		return false
 	}
 	return e.EvidenceKey == OfficialEvidenceKeyFromEvidence(e)
