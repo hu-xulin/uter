@@ -266,6 +266,31 @@ func billingUsageBreakdownFromUsage(usage *dto.Usage) map[string]any {
 	if canonical.InputTokensDetails != nil {
 		inputDetails := canonical.InputTokensDetails.Clone()
 		canonical.InputTokensDetails = &inputDetails
+		details := &canonical.PromptTokensDetails
+		if details.CachedTokens == 0 {
+			details.CachedTokens = inputDetails.CachedTokens
+		}
+		if details.CachedCreationTokens == 0 {
+			details.CachedCreationTokens = inputDetails.CachedCreationTokens
+		}
+		if details.CacheWriteTokens == 0 {
+			details.CacheWriteTokens = inputDetails.CacheWriteTokens
+		}
+		if details.CacheWriteTokensDetails == nil {
+			details.CacheWriteTokensDetails = inputDetails.CacheWriteTokensDetails
+		}
+		if details.CachedTokensDetails == nil {
+			details.CachedTokensDetails = inputDetails.CachedTokensDetails
+		}
+		if details.TextTokens == 0 {
+			details.TextTokens = inputDetails.TextTokens
+		}
+		if details.AudioTokens == 0 {
+			details.AudioTokens = inputDetails.AudioTokens
+		}
+		if details.ImageTokens == 0 {
+			details.ImageTokens = inputDetails.ImageTokens
+		}
 	}
 	canonical.NormalizeCacheTokens()
 
