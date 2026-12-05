@@ -27,6 +27,7 @@ func TestActivatePricingVersionFreezesReleaseContextInPriceRows(t *testing.T) {
 		ChannelID:    channelID,
 		Version:      "v-ctx-1",
 		TaskID:       "run-ctx-1",
+		SourceRunID:  "run-ctx-1",
 		Records:      round2VersionRecords(t, channelID, "ctx-model", "uterroute"),
 		Checks:       round2PassingVersionChecks(),
 		FXVersion:    "fx-ctx-1",
