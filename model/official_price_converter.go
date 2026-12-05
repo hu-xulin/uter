@@ -88,6 +88,7 @@ var officialPriceConverters = []OfficialPriceConverter{
 	audioOfficialPriceConverter{},
 	imageOfficialPriceConverter{},
 	perSecondOfficialPriceConverter{},
+	perMinuteOfficialPriceConverter{},
 	perImageOfficialPriceConverter{},
 	perCallOfficialPriceConverter{},
 }
@@ -289,6 +290,30 @@ func (perSecondOfficialPriceConverter) Convert(view ChannelOfficialPricing) Offi
 			Repeatable:             false,
 			RequiresOfficialSource: true,
 			SupportsMultiTier:      false,
+			AbsoluteAmount:         true,
+		},
+	}
+}
+
+type perMinuteOfficialPriceConverter struct{}
+
+func (perMinuteOfficialPriceConverter) ID() OfficialPriceConverterID {
+	return OfficialConverterPerMinute
+}
+func (perMinuteOfficialPriceConverter) Detect(view ChannelOfficialPricing) bool {
+	return hasComponentType(view, "per_minute", "per-minute") || hasTierUnit(view, "per_minute", "per-minute")
+}
+func (perMinuteOfficialPriceConverter) Convert(view ChannelOfficialPricing) OfficialPriceConversion {
+	return OfficialPriceConversion{
+		Converter:        OfficialConverterPerMinute,
+		Dimensions:       []OfficialPriceDimension{DimensionPerMinute},
+		OfficialEligible: true,
+		Meta: OfficialPriceConverterMeta{
+			BillingUnit:            "per_minute",
+			TierAware:              true,
+			Repeatable:             false,
+			RequiresOfficialSource: true,
+			SupportsMultiTier:      true,
 			AbsoluteAmount:         true,
 		},
 	}
