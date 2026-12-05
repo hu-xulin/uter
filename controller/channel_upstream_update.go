@@ -2,6 +2,8 @@ package controller
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -302,6 +304,51 @@ func annotatedModelNames(channelID int) []string {
 		model.ListChannelModelSubstitutions(channelID, 500),
 		rows,
 	)
+}
+
+// channelModelUpdateFingerprint binds a discovery result to every channel
+// input that can change the upstream model set. The background scan may spend
+// seconds fetching /models; if an operator edits the endpoint, credentials,
+// model mapping, headers, provider settings or billing group meanwhile, the
+// stale result must not overwrite the newer channel configuration.
+func channelModelUpdateFingerprint(channel *model.Channel) string {
+	if channel == nil {
+		return ""
+	}
+	payload, err := common.Marshal(struct {
+		ID                  int    `json:"id"`
+		Type                int    `json:"type"`
+		Name                string `json:"name"`
+		Group               string `json:"group"`
+		Key                 string `json:"key"`
+		BaseURL             string `json:"base_url"`
+		Models              string `json:"models"`
+		ModelMapping        string `json:"model_mapping"`
+		Setting             string `json:"setting"`
+		OtherSettings       string `json:"other_settings"`
+		ChannelInfo         any    `json:"channel_info"`
+		HeaderOverride      string `json:"header_override"`
+		UpstreamBillingGroup string `json:"upstream_billing_group"`
+	}{
+		ID: channel.Id, Type: channel.Type, Name: channel.Name, Group: channel.Group,
+		Key: channel.Key, BaseURL: channel.GetBaseURL(), Models: channel.Models,
+		ModelMapping: channel.GetModelMapping(), Setting: channel.Setting,
+		OtherSettings: channel.OtherSettings, ChannelInfo: channel.ChannelInfo,
+		HeaderOverride: valueOrEmpty(channel.HeaderOverride),
+		UpstreamBillingGroup: service.GetGenericUpstreamBillingGroup(channel.Id),
+	})
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:])
+}
+
+func valueOrEmpty(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }
 
 func collectPendingUpstreamModelChanges(channel *model.Channel, settings dto.ChannelOtherSettings) (pendingAddModels []string, pendingRemoveModels []string, err error) {
@@ -885,7 +932,20 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 		}
 	}
 
+	beforeFingerprint := channelModelUpdateFingerprint(channel)
 	pendingAddModels, pendingRemoveModels, fetchErr := collectPendingUpstreamModelChangesWithContext(ctx, channel, *settings)
+	// Re-read after network I/O. The channel may have been edited while the
+	// upstream request was in flight; never persist its stale model list or
+	// stale settings over the operator's newer save.
+	currentChannel, reloadErr := model.GetChannelById(channel.Id, true)
+	if reloadErr != nil {
+		return false, 0, reloadErr
+	}
+	if currentChannel == nil || channelModelUpdateFingerprint(currentChannel) != beforeFingerprint {
+		return false, 0, errors.New("channel configuration changed during upstream model discovery; stale result discarded")
+	}
+	channel = currentChannel
+	*settings = channel.GetOtherSettings()
 	settings.UpstreamModelUpdateLastCheckTime = now
 	if fetchErr != nil {
 		if err = updateChannelUpstreamModelSettings(channel, *settings, false); err != nil {
