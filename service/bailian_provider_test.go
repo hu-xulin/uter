@@ -235,9 +235,11 @@ func TestBailianPricingRecordsStayChannelScoped(t *testing.T) {
 	t.Cleanup(func() { operation_setting.USDExchangeRate = previousRate })
 
 	catalog := &BailianCatalog{
-		ChannelID: 5,
-		Region:    BailianRegionBeijing,
-		FetchedAt: time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC),
+		ChannelID:                5,
+		Region:                   BailianRegionBeijing,
+		FetchedAt:                time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC),
+		OfficialPricingSourceURL: "https://help.aliyun.com/zh/model-studio/getting-started/models",
+		OfficialPricingHash:      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		Models: []BailianModel{
 			{
 				Model: "qwen-plus", Provider: "qwen", InferenceProvider: "aliyun-bailian",
@@ -259,6 +261,8 @@ func TestBailianPricingRecordsStayChannelScoped(t *testing.T) {
 	assert.Equal(t, 5, records[0].ChannelId)
 	assert.Equal(t, "alibaba-bailian", records[0].Provider)
 	assert.Equal(t, "qwen", records[0].ModelProvider)
+	assert.Equal(t, "https://help.aliyun.com/zh/model-studio/getting-started/models", records[0].SourceURL)
+	assert.Equal(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", records[0].SourceDocumentHash)
 	assert.Contains(t, records[0].OfficialPricing, "qwen-plus")
 	assert.Empty(t, records[0].InternalPricing, "official sync must not create a sale price")
 
