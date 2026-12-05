@@ -115,7 +115,6 @@ func TestSeedUterAPIPreviewPricingLimitsRowsToSelectedModels(t *testing.T) {
 	require.Equal(t, selected, rows[0].ModelName)
 }
 
-
 // Uter.api preview rows are keyed by upstream catalogue IDs. A channel alias
 // must receive a copied row under the served name, including mapping chains;
 // cyclic or missing targets must not be assigned an arbitrary quote.
