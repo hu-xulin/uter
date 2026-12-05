@@ -433,7 +433,8 @@ func expressionPurchaseCostRow(cost *model.ChannelPurchaseCost, usage map[string
 	cc12h := usageQuantity(usage, "cache_creation_12h_tokens", "cc12h")
 	cacheRead := usageQuantity(usage, "cache_read_tokens", "cached_tokens")
 	cacheWrite := usageQuantity(usage, "cache_creation_tokens", "cache_write_tokens")
-	if (cc1h > 0 || cc12h > 0 || cacheRead > 0 || cacheWrite > 0) && semantic == "" {
+	imageCache := usageQuantity(usage, "image_cache_tokens", "img_cr")
+	if (cc1h > 0 || cc12h > 0 || cacheRead > 0 || cacheWrite > 0 || imageCache > 0) && semantic == "" {
 		row.Issue = "purchase_usage_semantic_missing"
 		row.Verified = false
 		return row
