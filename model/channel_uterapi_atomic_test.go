@@ -215,7 +215,6 @@ func TestActivateVerifiedUterAPIChannelUpdatesStatusSettingsAndAbilitiesTogether
 	}
 }
 
-
 // Bailian's verification guard must be invalidated by model mapping and
 // per-key authorization changes, not only raw API key/base URL/model strings.
 func TestChannelConfigFingerprintIncludesMappingAndMultiKeyAuthorization(t *testing.T) {
