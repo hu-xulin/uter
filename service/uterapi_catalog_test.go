@@ -216,14 +216,13 @@ func TestUterAPIGenericSyncRequiresBillingGroup(t *testing.T) {
 	require.ErrorContains(t, err, "no upstream billing group")
 }
 
-
 // A ratio from the gateway is a channel quote, not an official tier. Moving it
 // first allows the independently attested vendor list price to populate Tiers;
 // the group ratio must then scale only the upstream ChannelPrice.
 func TestUterAPIRatioOnlyQuoteStaysSeparateFromVendorOfficialPrice(t *testing.T) {
 	entry := GenericPricingEntry{
-		ModelName: "ratio-only",
-		ModelRatio: 1,
+		ModelName:       "ratio-only",
+		ModelRatio:      1,
 		CompletionRatio: 4,
 	}
 	view, needsReview, _ := genericOfficialPricing(entry, 1000, 500000)
@@ -241,11 +240,11 @@ func TestUterAPIRatioOnlyQuoteStaysSeparateFromVendorOfficialPrice(t *testing.T)
 		},
 	}
 	provenance := &model.OfficialReferenceProvenance{
-		Origin: model.OfficialReferenceVendorPage,
-		SourceID: "test-vendor",
-		SourceURL: "https://vendor.example/pricing",
-		ContentHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		FetchedAt: 1730000000,
+		Origin:          model.OfficialReferenceVendorPage,
+		SourceID:        "test-vendor",
+		SourceURL:       "https://vendor.example/pricing",
+		ContentHash:     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		FetchedAt:       1730000000,
 		AbsoluteAmounts: true,
 	}
 	require.True(t, applyAuthoritativeOfficialReference(&view, "ratio-only", refs, provenance))
@@ -256,7 +255,7 @@ func TestUterAPIRatioOnlyQuoteStaysSeparateFromVendorOfficialPrice(t *testing.T)
 	normalized, err := common.Marshal(view)
 	require.NoError(t, err)
 	record := model.ChannelOfficialPricingRecord{
-		ModelName: "ratio-only",
+		ModelName:         "ratio-only",
 		NormalizedPricing: string(normalized),
 	}
 	applyGroupRatioToRecord(&record, "group-a", 0.5)
