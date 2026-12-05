@@ -559,7 +559,7 @@ func TestBillingFinancialsPriceExpressionPurchaseContract(t *testing.T) {
 		RequestId: "req-cost-expr", ModelName: "gpt-a",
 		PurchaseContract: `{"pricing":{"mode":"tiered_expr","billing_expr":"tier(\"base\", p * 1 + c * 2 + cr * 0.1)"},"verified":true,"source":"contract"}`,
 	}
-	recordRequestFinancials(tokenContract, `{"prompt_tokens":1000,"completion_tokens":500,"cache_read_tokens":200}`, 2_000, 0)
+	recordRequestFinancials(tokenContract, `{"prompt_tokens":1000,"completion_tokens":500,"cache_read_tokens":200,"usage_semantic":"openai"}`, 2_000, 0)
 	rows, err := model.ListBillingCostBreakdowns("req-cost-expr", "", "gpt-a")
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
