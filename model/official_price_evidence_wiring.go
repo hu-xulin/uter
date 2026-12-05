@@ -383,8 +383,11 @@ func buildOfficialPriceEvidence(
 			// 反向伪造原始金额/单位。
 			rawValue = strings.TrimSpace(amount.String())
 		}
-		if rawValue == "" || rawValue == "NaN" {
-			return
+		// 原始组件缺失或与标准化金额无法匹配时，仍保留该维度的
+		// UNVERIFIED 证据行。否则新金额会被静默丢弃，冷写比较无法发现
+		// 与 last-known-good 的冲突，也无法把该维度明确标记为待复核。
+		if rawValue == "NaN" {
+			rawValue = ""
 		}
 		condition := OfficialPriceCondition{
 			Region:      identity.region,
@@ -419,7 +422,7 @@ func buildOfficialPriceEvidence(
 			eligible, fetchedAt, view.EffectiveFrom, view.EffectiveUntil, modelKey, sourceLabel,
 			currency, unit, sourceVersion, normalized,
 		)
-		if rawComponent != nil && (rawCurrency == "" || rawUnit == "" || currencyInferred) {
+		if rawValue == "" || rawCurrency == "" || rawUnit == "" || currencyInferred {
 			status = PriceVerificationUnverifiedValue
 		}
 		if sourceURL != "" && sourceDocumentHash == "" {
