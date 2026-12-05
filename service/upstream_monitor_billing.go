@@ -348,6 +348,7 @@ func frozenUsageHasInconsistency(snapshot *model.BillingPriceSnapshot) bool {
 	}
 	return false
 }
+
 // cacheDimensionsFromUsage reads the cache dimensions from a frozen usage
 // breakdown. Missing or unreadable dimensions yield zero; the caller must not
 // treat zero as proof that no cache was used, only as "not recorded".
