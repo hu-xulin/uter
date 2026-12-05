@@ -1488,6 +1488,53 @@ func UpdateChannel(c *gin.Context) {
 	}
 	clearChannelReadOnlyFields(&channel, requestData)
 
+	// Load the persisted channel before validation. UpdateChannel accepts partial
+	// payloads, so validating the zero-value request alone can skip provider-
+	// specific checks when "type" or base_url is omitted.
+	originChannel, err := model.GetChannelById(channel.Id, true)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if originChannel == nil {
+		common.ApiErrorT(c, "Channel not found")
+		return
+	}
+	if _, typeProvided := requestData["type"]; typeProvided && channel.Type == 0 {
+		common.ApiErrorT(c, "Invalid channel type")
+		return
+	}
+	if channel.Type == 0 {
+		channel.Type = originChannel.Type
+	}
+	// Merge only omitted fields for validation and downstream type-specific
+	// handling. Explicitly supplied empty values remain explicit and are
+	// validated as such; omitted values inherit the persisted configuration.
+	if _, ok := requestData["name"]; !ok {
+		channel.Name = originChannel.Name
+	}
+	if _, ok := requestData["base_url"]; !ok {
+		channel.BaseURL = originChannel.BaseURL
+	}
+	if _, ok := requestData["key"]; !ok {
+		channel.Key = originChannel.Key
+	}
+	if _, ok := requestData["models"]; !ok {
+		channel.Models = originChannel.Models
+	}
+	if _, ok := requestData["group"]; !ok {
+		channel.Group = originChannel.Group
+	}
+	if _, ok := requestData["other"]; !ok {
+		channel.Other = originChannel.Other
+	}
+	if _, ok := requestData["setting"]; !ok {
+		channel.Setting = originChannel.Setting
+	}
+	if _, ok := requestData["settings"]; !ok {
+		channel.OtherSettings = originChannel.OtherSettings
+	}
+
 	if channel.Type == constant.ChannelTypeTaskPlugin &&
 		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.TaskPluginBind) {
 		c.JSON(http.StatusOK, gin.H{
@@ -1499,14 +1546,8 @@ func UpdateChannel(c *gin.Context) {
 
 	baseURLFromPluginDefault := channel.Type == constant.ChannelTypeTaskPlugin &&
 		(channel.BaseURL == nil || strings.TrimSpace(*channel.BaseURL) == "")
-	// 使用统一的校验函数
+	// Validate the effective channel, not a zero-value partial request.
 	if err := validateChannel(&channel.Channel, false); err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	// Preserve existing ChannelInfo to ensure multi-key channels keep correct state even if the client does not send ChannelInfo in the request.
-	originChannel, err := model.GetChannelById(channel.Id, true)
-	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
