@@ -543,24 +543,52 @@ func channelOfficialPriceFingerprint(official, channel *model.ChannelPricingTier
 // sale price and discount. This full fingerprint is used by the sync snapshot
 // to close that gap.
 func channelOfficialPriceFingerprintFull(view model.ChannelOfficialPricing) string {
+	// Include every field that can change a billable quote or its source
+	// contract. Fetch timestamps and display-only review prose are excluded so
+	// an unchanged upstream price does not trigger a needless sale-price write.
 	encoded, err := common.Marshal(struct {
-		Unit          string                     `json:"unit,omitempty"`
-		Tiers         []model.ChannelPricingTier `json:"tiers,omitempty"`
-		BillingMode   string                     `json:"billing_mode,omitempty"`
-		BillingExpr   string                     `json:"billing_expr,omitempty"`
-		PriceKind     string                     `json:"price_kind,omitempty"`
-		ChannelPrice  *model.ChannelPricingTier  `json:"channel_price,omitempty"`
-		ChannelTiers  []model.ChannelPricingTier `json:"channel_tiers,omitempty"`
-		DiscountRatio *float64                   `json:"discount_ratio,omitempty"`
+		Currency            string                            `json:"currency,omitempty"`
+		SourceCurrency      string                            `json:"source_currency,omitempty"`
+		NormalizedCurrency  string                            `json:"normalized_currency,omitempty"`
+		CurrencyInferred    bool                              `json:"currency_inferred,omitempty"`
+		FXRateToUSD         float64                           `json:"fx_rate_to_usd,omitempty"`
+		FXSource            string                            `json:"fx_source,omitempty"`
+		FXTimestamp         int64                             `json:"fx_timestamp,omitempty"`
+		Unit                string                            `json:"unit,omitempty"`
+		Tiers               []model.ChannelPricingTier        `json:"tiers,omitempty"`
+		BillingMode         string                            `json:"billing_mode,omitempty"`
+		BillingExpr         string                            `json:"billing_expr,omitempty"`
+		ExpressionHash      string                            `json:"expression_hash,omitempty"`
+		ExpressionStatus    string                            `json:"expression_status,omitempty"`
+		PriceKind           string                            `json:"price_kind,omitempty"`
+		ChannelPrice        *model.ChannelPricingTier         `json:"channel_price,omitempty"`
+		ChannelTiers        []model.ChannelPricingTier        `json:"channel_tiers,omitempty"`
+		ComponentPrices     []model.ChannelPricingComponent   `json:"component_prices,omitempty"`
+		RatioBasis          *model.ChannelRatioBasis          `json:"ratio_basis,omitempty"`
+		DiscountGroup       string                            `json:"discount_group,omitempty"`
+		DiscountModelGroup  string                            `json:"discount_model_group,omitempty"`
+		DiscountRatio       *float64                          `json:"discount_ratio,omitempty"`
+		UpstreamGroupRatio  *float64                          `json:"upstream_group_ratio,omitempty"`
+		EffectiveFrom       int64                             `json:"effective_from,omitempty"`
+		EffectiveUntil      int64                             `json:"effective_until,omitempty"`
+		Source              string                            `json:"source,omitempty"`
+		SourceURL           string                            `json:"source_url,omitempty"`
+		Derivation          string                            `json:"derivation,omitempty"`
+		NeedsReview         bool                              `json:"needs_review,omitempty"`
 	}{
-		Unit:          view.Unit,
-		Tiers:         view.Tiers,
-		BillingMode:   view.BillingMode,
-		BillingExpr:   view.BillingExpr,
-		PriceKind:     view.PriceKind,
-		ChannelPrice:  view.ChannelPrice,
-		ChannelTiers:  view.ChannelPriceTiers,
-		DiscountRatio: view.DiscountRatio,
+		Currency: view.Currency, SourceCurrency: view.SourceCurrency,
+		NormalizedCurrency: view.NormalizedCurrency, CurrencyInferred: view.CurrencyInferred,
+		FXRateToUSD: view.FXRateToUSD, FXSource: view.FXSource, FXTimestamp: view.FXTimestamp,
+		Unit: view.Unit, Tiers: view.Tiers, BillingMode: view.BillingMode,
+		BillingExpr: view.BillingExpr, ExpressionHash: view.ExpressionHash,
+		ExpressionStatus: view.ExpressionStatus, PriceKind: view.PriceKind,
+		ChannelPrice: view.ChannelPrice, ChannelTiers: view.ChannelPriceTiers,
+		ComponentPrices: view.ComponentPrices, RatioBasis: view.RatioBasis,
+		DiscountGroup: view.DiscountGroup, DiscountModelGroup: view.DiscountModelGroup,
+		DiscountRatio: view.DiscountRatio, UpstreamGroupRatio: view.UpstreamGroupRatio,
+		EffectiveFrom: view.EffectiveFrom, EffectiveUntil: view.EffectiveUntil,
+		Source: view.Source, SourceURL: view.SourceURL, Derivation: view.Derivation,
+		NeedsReview: view.NeedsReview,
 	})
 	if err != nil {
 		return ""
