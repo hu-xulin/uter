@@ -249,3 +249,44 @@ func TestMonitorResultFromReportRoundTrip(t *testing.T) {
 		"unreadable cached reports must not be reused")
 	assert.Equal(t, 5*time.Minute, monitorReportReuseTTL)
 }
+
+
+// Cached full-chain billing results must be tied to the currently published
+// channel price version, even when the report is younger than the reuse TTL.
+func TestReusableMonitorResultRejectsStalePriceVersion(t *testing.T) {
+	db := setupUterAPIFixDB(t)
+	require.NoError(t, db.AutoMigrate(&model.UpstreamMonitorReport{}))
+	const taskID, channelID = 91, 92
+	const modelName = "cached-price-model"
+	require.NoError(t, db.Create(&model.ChannelModelPricing{
+		ChannelId: channelID, ModelName: modelName, PricingVersion: "price-v2",
+		Currency: "USD", NormalizedPricing: `{"currency":"USD","tiers":[]}`,
+	}).Error)
+
+	verdicts := []DimensionVerdictDetail{{
+		Dimension: DimensionBilling, Verdict: DimensionVerdictPass,
+		PriceVersion: "price-v1", PriceStatus: string(model.PriceVerificationVerified),
+	}}
+	encoded, err := common.Marshal(verdicts)
+	require.NoError(t, err)
+	report := &model.UpstreamMonitorReport{
+		TaskId: taskID, Model: modelName, RunId: "monitor-price-v1",
+		Score: 100, Verdict: UpstreamVerdictPass,
+		Dimensions: `[]`, Metrics: `{}`, Probes: `[]`,
+		Billing: `{"mode":"full_chain","pricing_version":"price-v1"}`,
+		DimensionVerdicts: string(encoded), CreatedAt: time.Now().Unix(),
+	}
+	require.NoError(t, model.CreateUpstreamMonitorReport(report).Error)
+
+	now := time.Now()
+	require.Nil(t, reusableMonitorResult(taskID, channelID, modelName, now, true),
+		"a cached PASS for price-v1 must not be reused after price-v2 is active")
+
+	verdicts[0].PriceVersion = "price-v2"
+	encoded, err = common.Marshal(verdicts)
+	require.NoError(t, err)
+	require.NoError(t, db.Model(&model.UpstreamMonitorReport{}).
+		Where("id = ?", report.Id).Update("dimension_verdicts", string(encoded)).Error)
+	reused := reusableMonitorResult(taskID, channelID, modelName, now, true)
+	require.NotNil(t, reused, "a recent report on the current price version may be reused")
+}
