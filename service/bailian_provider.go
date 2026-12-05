@@ -628,16 +628,16 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string) []mo
 			// model family the operator sees. InferenceProvider is always
 			// aliyun-bailian and must only be a fallback, otherwise every family
 			// collapses into one indistinguishable value.
-			ModelProvider:     firstNonEmpty(item.Provider, item.InferenceProvider, "aliyun-bailian"),
-			Region:            string(catalog.Region),
-			ModelName:         name,
-			Currency:          normalized.Currency,
-			OfficialPricing:   string(raw),
-			NormalizedPricing: string(encoded),
-			Source:              normalized.Source,
-			SourceURL:           catalog.OfficialPricingSourceURL,
-			SourceDocumentHash:  catalog.OfficialPricingHash,
-			FetchedAt:           catalog.FetchedAt.Unix(),
+			ModelProvider:      firstNonEmpty(item.Provider, item.InferenceProvider, "aliyun-bailian"),
+			Region:             string(catalog.Region),
+			ModelName:          name,
+			Currency:           normalized.Currency,
+			OfficialPricing:    string(raw),
+			NormalizedPricing:  string(encoded),
+			Source:             normalized.Source,
+			SourceURL:          catalog.OfficialPricingSourceURL,
+			SourceDocumentHash: catalog.OfficialPricingHash,
+			FetchedAt:          catalog.FetchedAt.Unix(),
 		})
 	}
 	return records
