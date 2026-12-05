@@ -170,8 +170,9 @@ func channelMonitorSnapshot(channel *model.Channel) (*model.UpstreamMonitorTask,
 		APIKeyFingerprint:   UpstreamAPIKeyFingerprint(apiKey),
 		Model:               models[0],
 		Models:              string(modelsJSON),
-		FollowChannelModels: true,
-		Protocol:            UpstreamProtocolForChannel(channel.Type),
+		FollowChannelModels:    true,
+		FollowChannelModelsSet: true,
+		Protocol:               UpstreamProtocolForChannel(channel.Type),
 		CheckIntervalMinute: defaultMonitorCheckInterval,
 		ProbeDepth:          UpstreamDepthStandard,
 		// Monitoring is opt-in: auto-created tasks stay disabled until an
@@ -256,7 +257,12 @@ func SyncChannelMonitor(channel *model.Channel) (string, error) {
 	// Preserve an operator's explicit model subset. Old auto-created tasks
 	// predate FollowChannelModels; if their saved set equals the live channel
 	// set, safely migrate them to follow-all semantics.
-	followModels := existing.FollowChannelModels || sameMonitorModelSet(existing.MonitorModels(), desired.MonitorModels())
+	followModels := existing.FollowChannelModels
+	if !existing.FollowChannelModelsSet && sameMonitorModelSet(existing.MonitorModels(), desired.MonitorModels()) {
+		// Migrate legacy auto-created tasks (which had no selection-mode field)
+		// to follow-all. Explicit false from a new client is never overridden.
+		followModels = true
+	}
 	models := desired.MonitorModels()
 	if !followModels {
 		models = intersectMonitorModels(existing.MonitorModels(), desired.MonitorModels())
@@ -267,6 +273,7 @@ func SyncChannelMonitor(channel *model.Channel) (string, error) {
 	}
 	desired.Models = string(modelsJSON)
 	desired.FollowChannelModels = followModels
+	desired.FollowChannelModelsSet = true
 	desired.Model = ""
 	if len(models) > 0 {
 		desired.Model = models[0]
@@ -281,7 +288,8 @@ func SyncChannelMonitor(channel *model.Channel) (string, error) {
 		"api_key_fingerprint":   desired.APIKeyFingerprint,
 		"model":                 desired.Model,
 		"models":                desired.Models,
-		"follow_channel_models": desired.FollowChannelModels,
+		"follow_channel_models":     desired.FollowChannelModels,
+		"follow_channel_models_set": true,
 		"protocol":              desired.Protocol,
 	}
 	if len(models) == 0 {
