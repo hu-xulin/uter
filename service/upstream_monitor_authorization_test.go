@@ -18,6 +18,9 @@ func TestModelAuthorizationForProbeMaterializesConfiguredPerModelBudget(t *testi
 		ChannelBudgetUSD:    0.03,
 		TaskBudgetUSD:       0.04,
 		DailyBudgetUSD:      0.05,
+		// Simulate a shared task template that already carries an accumulated
+		// reference estimate; per-model copies must not reset the template.
+		EstimatedReferenceUSD: 0.006,
 	}
 
 	got := modelAuthorizationForProbe(base, "model-a", 1)
