@@ -19,11 +19,21 @@ For commercial licensing, please contact support@uter.ai
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test, vi } from 'vitest'
+import i18next from 'i18next'
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 
+import en from '@/i18n/locales/en.json'
+import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 
 import { ChannelPricingPanel } from '../channel-pricing-panel'
+
+// 全局 setup 用空字典初始化 i18next 以隔离无关测试；本文件断言真实渲染文案，
+// 必须在这里加载 en 资源，否则 t(枚举键) 会直接回显 "OFFICIAL_PRICE"。
+beforeAll(() => {
+  i18next.addResourceBundle('en', 'translation', en.translation, true, true)
+  i18next.addResourceBundle('zh', 'translation', zh.translation, true, true)
+})
 
 let storedConfig: {
   basis: string
@@ -508,4 +518,30 @@ test('legacy config without base_price_kind stays unspecified and is not auto-sa
     )
   )
   expect(api.put).not.toHaveBeenCalled()
+})
+
+test('中文界面基准价格类型下拉与两字段分工文案均显示真实译文', async () => {
+  await i18next.changeLanguage('zh')
+  try {
+    const user = userEvent.setup()
+    renderPanel()
+    // 分工文案：价格基准=选执行来源，基准价格类型=fail-closed 安全确认。
+    expect(
+      screen.getByText(/选择实际用于计算销售价的价格来源/)
+    ).toBeVisible()
+    expect(screen.getByText(/仅作安全确认，不参与计算/)).toBeVisible()
+    await screen.findByLabelText('基准价格类型')
+    await user.click(screen.getByLabelText('基准价格类型'))
+    for (const name of [
+      '未指定 - 请选择基准',
+      '官方价格',
+      '上游报价',
+      '采购成本',
+      '手工基准价',
+    ]) {
+      expect(await screen.findByRole('option', { name }), `${name} 未显示`).toBeVisible()
+    }
+  } finally {
+    await i18next.changeLanguage('en')
+  }
 })

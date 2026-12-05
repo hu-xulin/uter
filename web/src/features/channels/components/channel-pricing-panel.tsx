@@ -85,13 +85,17 @@ const SALE_PRICE_BASE_KINDS: SalePriceBaseKind[] = [
   'MANUAL_BASE_PRICE',
 ]
 
-/** 枚举值 → 可读标签的 i18n key，界面不直接展示大写枚举。 */
+/**
+ * 枚举值 → 可读标签的 i18n key，界面不直接展示大写枚举。
+ * 这里必须是枚举名（语言包登记键），不能写英文句子：英文句子只有
+ * "Official price" 恰好在别处登记过，其余会在中文环境下 fallback 成英文。
+ */
 const SALE_PRICE_BASE_KIND_LABELS: Record<SalePriceBaseKind, string> = {
-  UNSPECIFIED: 'Unspecified - choose a base',
-  OFFICIAL_PRICE: 'Official price',
-  UPSTREAM_QUOTE: 'Upstream quote',
-  PURCHASE_COST: 'Purchase cost',
-  MANUAL_BASE_PRICE: 'Manual base price',
+  UNSPECIFIED: 'UNSPECIFIED',
+  OFFICIAL_PRICE: 'OFFICIAL_PRICE',
+  UPSTREAM_QUOTE: 'UPSTREAM_QUOTE',
+  PURCHASE_COST: 'PURCHASE_COST',
+  MANUAL_BASE_PRICE: 'MANUAL_BASE_PRICE',
 }
 
 /** basis → 基准类型的等价映射，用于历史配置与 basis 切换时的默认声明。 */
@@ -1116,7 +1120,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               </SelectContent>
             </Select>
             <p className='text-muted-foreground text-sm'>
-              {t('Price basis hint')}
+              {t('Price basis role hint')}
             </p>
           </div>
           <div className='space-y-1.5'>
@@ -1149,9 +1153,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               </SelectContent>
             </Select>
             <p className='text-muted-foreground text-sm'>
-              {t(
-                'The sale price rule must declare which price it is based on. A missing base price fails closed instead of switching to another source.'
-              )}
+              {t('Base price kind role hint')}
             </p>
           </div>
           <div className='space-y-1.5'>
