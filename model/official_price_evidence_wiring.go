@@ -624,8 +624,12 @@ func officialRawComponentMatchesDimension(component ChannelPricingRawComponent, 
 	case DimensionOutput:
 		return (has("output") || name == "combined_input_output") && !has("cache") && !has("batch") && !has("image") && !has("audio")
 	case DimensionCacheRead:
+		// Only the exact implicit cache-hit types are defaults. A substring
+		// match would also classify input_token_cache_creation as a cache read.
+		implicitHit := name == "input_token_cache" || name == "omni_input_token_cache"
+		explicitHit := has("cache") && (has("read") || has("hit"))
 		return !has("thinking") && !has("image") && !has("audio") &&
-			has("cache") && (has("read") || has("hit") || has("input_token_cache"))
+			(implicitHit || explicitHit)
 	case DimensionCacheWrite, DimensionCacheWrite5m:
 		return !has("thinking") && !has("image") && !has("audio") &&
 			has("cache") && (has("creation") || has("write")) && !has("1h") && !has("12h")
