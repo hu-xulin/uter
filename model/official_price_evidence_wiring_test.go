@@ -1196,4 +1196,10 @@ func TestOfficialEvidenceRawDimensionCoverage(t *testing.T) {
 				"raw component %q must map to %s", tc.rawType, tc.dimension)
 		})
 	}
+
+	// Thinking-specific price rows must not be selected as ordinary input/output
+	// or image-input evidence when their normalized amounts happen to be equal.
+	assert.False(t, officialRawComponentMatchesDimension(ChannelPricingRawComponent{Type: "thinking_input_token"}, DimensionInput))
+	assert.False(t, officialRawComponentMatchesDimension(ChannelPricingRawComponent{Type: "thinking_output_token"}, DimensionOutput))
+	assert.False(t, officialRawComponentMatchesDimension(ChannelPricingRawComponent{Type: "thinking_vision_input_token"}, DimensionImageInput))
 }
