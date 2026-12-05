@@ -54,7 +54,7 @@ func TestModelSelectionMatrix(t *testing.T) {
 			name: "manual upstream missing", mode: ChannelModelListModeManual,
 			selected:     map[string]string{"a": "model-a", "b": "model-b"},
 			upstream:     map[string]string{"a": "model-a"},
-			wantSelected: []string{"a", "b"}, wantMissing: []string{"b"},
+			wantSelected: []string{"a"}, wantMissing: []string{"b"},
 		},
 		{
 			name: "manual recovered", mode: ChannelModelListModeManual,
@@ -72,13 +72,13 @@ func TestModelSelectionMatrix(t *testing.T) {
 			name: "manual similar name different id", mode: ChannelModelListModeManual,
 			selected:     map[string]string{"id-1": "model-a"},
 			upstream:     map[string]string{"id-2": "model-a"},
-			wantSelected: []string{"id-1"}, wantMissing: []string{"id-1"},
+			wantSelected: []string{}, wantMissing: []string{"id-1"},
 		},
 		{
 			name: "manual id changed", mode: ChannelModelListModeManual,
 			selected:     map[string]string{"id-old": "model-a"},
 			upstream:     map[string]string{"id-new": "model-a"},
-			wantSelected: []string{"id-old"}, wantMissing: []string{"id-old"},
+			wantSelected: []string{}, wantMissing: []string{"id-old"},
 		},
 		{
 			name: "manual renamed same id", mode: ChannelModelListModeManual,
