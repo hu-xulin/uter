@@ -28,6 +28,7 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/pkg/billingexpr"
 	relaycommon "github.com/uter-ai/uter/relay/common"
 )
@@ -248,6 +249,91 @@ func validateBillingSnapshotExpressionContract(snapshot *model.BillingPriceSnaps
 // billingSnapshotUsage prefers the settled metered quantities (which cover
 // token, cache, image, audio and thinking dimensions) over the pre-consume
 // estimate stored on the tiered snapshot.
+// billingUsageBreakdownFromUsage freezes every billable dimension used by
+// settlement. Snapshot replay must not reconstruct TTL or modality splits from
+// prompt_tokens after the original provider details have been discarded.
+func billingUsageBreakdownFromUsage(usage *dto.Usage) map[string]any {
+	if usage == nil {
+		return nil
+	}
+	canonical := *usage
+	canonical.PromptTokensDetails = usage.PromptTokensDetails.Clone()
+	if usage.InputTokensDetails != nil {
+		inputDetails := usage.InputTokensDetails.Clone()
+		canonical.InputTokensDetails = &inputDetails
+	}
+	canonical.NormalizeCacheTokens()
+
+	promptTokens := canonical.PromptTokens
+	if promptTokens == 0 {
+		promptTokens = canonical.InputTokens
+	}
+	completionTokens := canonical.CompletionTokens
+	if completionTokens == 0 {
+		completionTokens = canonical.OutputTokens
+	}
+	totalTokens := canonical.TotalTokens
+	if totalTokens == 0 {
+		totalTokens = promptTokens + completionTokens
+	}
+
+	details := canonical.PromptTokensDetails
+	cache5m := canonical.ClaudeCacheCreation5mTokens
+	cache1h := canonical.ClaudeCacheCreation1hTokens
+	cache12h := 0
+	if details.CacheWriteTokensDetails != nil {
+		cache12h = details.CacheWriteTokensDetails.TTL12hTokens
+	}
+	cacheCreationTotal := details.CacheCreationTokensTotal()
+	if splitTotal := cache5m + cache1h + cache12h; cacheCreationTotal < splitTotal {
+		cacheCreationTotal = splitTotal
+	}
+
+	imageCacheTokens := 0
+	if details.CachedTokensDetails != nil && details.CachedTokensDetails.ImageTokens != nil {
+		imageCacheTokens = *details.CachedTokensDetails.ImageTokens
+	}
+	semantic := strings.ToLower(strings.TrimSpace(canonical.UsageSemantic))
+	if semantic == "" && canonical.BillingUsage != nil {
+		semantic = strings.ToLower(strings.TrimSpace(canonical.BillingUsage.Semantic))
+	}
+
+	breakdown := map[string]any{
+		"prompt_tokens":       promptTokens,
+		"completion_tokens":   completionTokens,
+		"total_tokens":        totalTokens,
+		"text_input_tokens":   details.TextTokens,
+		"text_output_tokens":  canonical.CompletionTokenDetails.TextTokens,
+		"audio_input_tokens":  details.AudioTokens,
+		"audio_output_tokens": canonical.CompletionTokenDetails.AudioTokens,
+		"image_tokens":        details.ImageTokens,
+		"image_output_tokens": canonical.CompletionTokenDetails.ImageTokens,
+		"reasoning_tokens":    canonical.CompletionTokenDetails.ReasoningTokens,
+		"cached_tokens":       details.CachedTokens,
+		"cache_read_tokens":   details.CachedTokens,
+		"cache_creation_tokens": cacheCreationTotal,
+	}
+	if cache5m > 0 {
+		breakdown["cache_creation_5m_tokens"] = cache5m
+	}
+	if cache1h > 0 {
+		breakdown["cache_creation_1h_tokens"] = cache1h
+	}
+	if cache12h > 0 {
+		breakdown["cache_creation_12h_tokens"] = cache12h
+	}
+	if imageCacheTokens > 0 {
+		breakdown["image_cache_tokens"] = imageCacheTokens
+	}
+	if semantic != "" {
+		breakdown["usage_semantic"] = semantic
+	}
+	if source := strings.TrimSpace(canonical.UsageSource); source != "" {
+		breakdown["usage_source"] = source
+	}
+	return breakdown
+}
+
 func billingSnapshotUsage(info *relaycommon.RelayInfo) string {
 	if len(info.BillingUsageBreakdown) > 0 {
 		if encoded, err := common.Marshal(info.BillingUsageBreakdown); err == nil {
