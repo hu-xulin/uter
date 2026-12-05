@@ -4,11 +4,11 @@
   "rule_version": "1.0.0",
   "status": "PASS",
   "mode": "staged",
-  "started_at": "2026-12-05T02:59:12.030Z",
-  "ended_at": "2026-12-05T02:59:12.711Z",
-  "git_head": "9089c60164a366361dda209540744241e38a82bb",
+  "started_at": "2026-12-05T05:01:49.198Z",
+  "ended_at": "2026-12-05T05:01:49.533Z",
+  "git_head": "dc6aaf1bfb7d62572e58633a90062b8da756aadc",
   "branch": "main",
-  "scanned_files": 18,
+  "scanned_files": 1,
   "scanned_commits": null,
   "commands": [
     {
@@ -19,7 +19,7 @@
       "passed": true
     },
     {
-      "command": "gitleaks git --staged --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-89896-1796439552435.json .",
+      "command": "gitleaks git --staged --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-41818-1796446909273.json .",
       "exit_code": 0,
       "result": "no findings"
     }
@@ -29,12 +29,14 @@
   "unverified": [],
   "stats": {
     "categories": {
-      "C": 13,
-      "A": 4,
       "E": 1
     },
     "archive_entries": 0,
-    "staged_files": 18,
-    "workspace_files": 0
+    "staged_files": 1,
+    "workspace_files": 0,
+    "baseline_entries": 782,
+    "baseline_active": 775,
+    "baseline_expired": 0,
+    "suppressed_findings": 0
   }
 }
