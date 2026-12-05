@@ -202,3 +202,27 @@ func containsString(values []string, want string) bool {
 	}
 	return false
 }
+
+
+// The post-edit refresh must be limited to recognised Bailian endpoints.
+// ChannelTypeAli is shared by non-Bailian integrations and is not sufficient
+// evidence to invoke the Model Studio catalog API or hold the edit drawer open.
+func TestShouldRefreshBailianPricingAfterEdit(t *testing.T) {
+	validBailianURL := "https://ws-a.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+	cases := []struct {
+		name     string
+		channelType int
+		baseURL  string
+		want     bool
+	}{
+		{name: "real Bailian", channelType: constant.ChannelTypeAli, baseURL: validBailianURL, want: true},
+		{name: "other Ali provider", channelType: constant.ChannelTypeAli, baseURL: "https://example.com/v1", want: false},
+		{name: "Bailian URL on another channel type", channelType: constant.ChannelTypeOpenAI, baseURL: validBailianURL, want: false},
+		{name: "empty endpoint", channelType: constant.ChannelTypeAli, baseURL: "", want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, shouldRefreshBailianPricingAfterEdit(tc.channelType, tc.baseURL))
+		})
+	}
+}
