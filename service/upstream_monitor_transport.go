@@ -485,6 +485,15 @@ func parseUpstreamSSE(reader io.Reader, protocol string, start time.Time, result
 		if payload == "" {
 			continue
 		}
+		// Anthropic's native /v1/messages stream has no [DONE] sentinel: it
+		// terminates with `event: message_stop` / `data: {"type":"message_stop"}`.
+		// Treat that frame as the native equivalent of [DONE] so a healthy native
+		// stream is not scored as "missing termination" (streaming loses 50 pts).
+		// Keep this strictly protocol-scoped: an OpenAI stream still needs [DONE],
+		// and a native stream cut off before message_stop stays SSEEnded=false.
+		if protocol == UpstreamProtocolAnthropic && isAnthropicMessageStopFrame([]byte(payload)) {
+			result.SSEEnded = true
+		}
 		delta, finish, usage, err := parseUpstreamSSEFrame([]byte(payload), protocol)
 		if err != nil {
 			continue // a malformed frame is itself a signal, counted via Chunks below
@@ -518,6 +527,19 @@ func parseUpstreamSSE(reader io.Reader, protocol string, start time.Time, result
 		result.TTFT = result.Duration
 	}
 	return nil
+}
+
+// isAnthropicMessageStopFrame reports whether a native Anthropic SSE data
+// frame is the terminal `{"type":"message_stop"}` event. It intentionally
+// parses only the top-level type so cache/usage frames are unaffected.
+func isAnthropicMessageStopFrame(payload []byte) bool {
+	var frame struct {
+		Type string `json:"type"`
+	}
+	if common.Unmarshal(payload, &frame) != nil {
+		return false
+	}
+	return frame.Type == "message_stop"
 }
 
 // parseUpstreamSSEFrame returns delta text, finish reason and optionally [prompt,
