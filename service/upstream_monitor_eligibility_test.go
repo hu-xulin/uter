@@ -202,3 +202,55 @@ func TestFilterEligibleMonitorModelsPreservesOrder(t *testing.T) {
 	assert.Equal(t, MonitoringReasonPricingNotBillable, skipped[0].Reason)
 	assert.Contains(t, firstMonitoringSkipReason(skipped), "drop:"+MonitoringReasonPricingNotBillable)
 }
+
+// 管理-监测必须把可售价格行的完整条件身份声明给对账器；缺口径保持 nil，
+// 不得回退成 standard/default，也不得从冻结快照反推。
+func TestDeclaredPricingDimensionsForMonitorMatrix(t *testing.T) {
+	notBatch := false
+	complete := model.ChannelPricingDimensions{
+		Region:         "us-east-1",
+		ServiceTier:    "standard",
+		ConditionKey:   "standard-v1",
+		Batch:          &notBatch,
+		LongContext:    &notBatch,
+		Unit:           "per_1m_tokens",
+		Currency:       "USD",
+		PriceDimension: "input",
+	}
+	cases := []struct {
+		name     string
+		channel  int
+		model    string
+		resolve  func(int, string) model.EffectiveChannelPricing
+		wantNil  bool
+		wantDims model.ChannelPricingDimensions
+	}{
+		{name: "渠道 ID 缺失", channel: 0, model: "m", resolve: func(int, string) model.EffectiveChannelPricing { return billablePricing("v") }, wantNil: true},
+		{name: "模型名缺失", channel: 7, model: "  ", resolve: func(int, string) model.EffectiveChannelPricing { return billablePricing("v") }, wantNil: true},
+		{name: "没有价格行", channel: 7, model: "m", resolve: func(int, string) model.EffectiveChannelPricing { return model.EffectiveChannelPricing{} }, wantNil: true},
+		{name: "条件缺单位", channel: 7, model: "m", resolve: func(int, string) model.EffectiveChannelPricing {
+			dims := complete
+			dims.Unit = ""
+			return model.EffectiveChannelPricing{Pricing: &model.ChannelBillingPricing{Dimensions: dims}}
+		}, wantNil: true},
+		{name: "条件缺价格维度", channel: 7, model: "m", resolve: func(int, string) model.EffectiveChannelPricing {
+			dims := complete
+			dims.PriceDimension = ""
+			return model.EffectiveChannelPricing{Pricing: &model.ChannelBillingPricing{Dimensions: dims}}
+		}, wantNil: true},
+		{name: "完整声明", channel: 7, model: "m", resolve: func(int, string) model.EffectiveChannelPricing {
+			return model.EffectiveChannelPricing{Pricing: &model.ChannelBillingPricing{Dimensions: complete}}
+		}, wantDims: complete},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := declaredPricingDimensionsForMonitorWithResolver(tc.channel, tc.model, tc.resolve)
+			if tc.wantNil {
+				assert.Nil(t, got)
+				return
+			}
+			require.NotNil(t, got)
+			assert.Equal(t, tc.wantDims, *got)
+		})
+	}
+}
