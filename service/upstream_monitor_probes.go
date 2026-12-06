@@ -114,6 +114,28 @@ func probeRateLimit(ctx context.Context, cfg UpstreamProbeConfig) (bool, error) 
 	return rateLimited, nil
 }
 
+// probeTaskPayload returns the smallest billable payload for a task model.
+// 图片用 1 张小图，视频用 1 秒最低分辨率，音频用 1 秒；这些参数只用于
+// 方案 B 的轻量覆盖，不用于生成完整质量素材。
+func probeTaskPayload(cfg UpstreamProbeConfig) map[string]any {
+	payload := map[string]any{
+		"model":  cfg.Model,
+		"prompt": "a small red dot moving slowly",
+	}
+	switch classifyProbeConfigKind(cfg) {
+	case probeKindImageTask:
+		payload["n"] = 1
+		payload["size"] = "256x256"
+	case probeKindVideoTask:
+		payload["n"] = 1
+		payload["duration"] = 1
+		payload["resolution"] = "480p"
+	case probeKindAudioTask:
+		payload["duration"] = 1
+	}
+	return payload
+}
+
 // probeAsyncTask probes the upstream's task endpoints for a non-chat model.
 // It submits a minimal task, polls once, then lists artifacts. Applicable is
 // false for chat models or when the task endpoint is not reachable.
@@ -124,16 +146,15 @@ func probeAsyncTask(ctx context.Context, cfg UpstreamProbeConfig) *AsyncTaskProb
 		return probe
 	}
 	probe.Applicable = true
-	if _, allowed := probePromptBudget(cfg, "a red dot", 0); !allowed {
-		probe.Detail = "probe cost cap exceeded for this task model"
+	payload := probeTaskPayload(cfg)
+	if _, allowed := probePromptBudget(cfg, payload["prompt"].(string), 0); !allowed {
+		probe.Detail = "probe budget exhausted or price evidence incomplete for this task model"
 		return probe
 	}
 	base := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/"), "/v1")
 	submitPath, pollPath, artifactPath := taskEndpointsForModel(cfg.Model, base)
 
-	status, body, err := upstreamPostRaw(ctx, cfg, submitPath, map[string]any{
-		"model": cfg.Model, "prompt": "a red dot",
-	})
+	status, body, err := upstreamPostRaw(ctx, cfg, submitPath, payload)
 	if err != nil || status < 200 || status >= 300 {
 		probe.Detail = "task submission failed or endpoint unavailable"
 		return probe
