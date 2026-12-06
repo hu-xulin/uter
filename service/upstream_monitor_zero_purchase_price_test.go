@@ -99,8 +99,8 @@ func TestMonitorZeroPurchasePriceFailsClosed(t *testing.T) {
 			budget, allowed := probePromptBudget(
 				UpstreamProbeConfig{ChannelID: tc.channelID, Model: tc.model},
 				"1+1=", probeBudgetChatStandard)
-			assert.Equal(t, probeUnknownPriceOutputBudget, budget, tc.name)
-			assert.True(t, allowed, "兼容模式未知价仍按 4 token 最小化探测")
+			assert.Equal(t, probeBudgetChatStandard, budget, tc.name)
+			assert.True(t, allowed, "方案 B：未知价由累计预算约束，不再压缩到 4 token")
 		})
 	}
 }
