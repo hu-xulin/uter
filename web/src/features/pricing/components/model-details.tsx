@@ -1242,7 +1242,7 @@ function ProviderGroupPricingSection(
         <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
         {officialDynamicSummary?.primaryEntries.length ? (
           <p className='text-muted-foreground text-sm tabular-nums'>
-            {t('Official price (1x)')}:{' '}
+            {t('Uter price (1x)')}:{' '}
             {officialDynamicSummary.primaryEntries
               .slice(0, 2)
               .map((e) =>
@@ -1444,7 +1444,7 @@ function ProviderGroupPricingSection(
       <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
       {isTokenBased ? (
         <p className='text-muted-foreground text-sm tabular-nums'>
-          {t('Official price (1x)')}: {t('Input')}{' '}
+          {t('Uter price (1x)')}: {t('Input')}{' '}
           {formatOfficialPrice(
             props.model,
             'input',
@@ -1466,7 +1466,7 @@ function ProviderGroupPricingSection(
         </p>
       ) : (
         <p className='text-muted-foreground text-sm tabular-nums'>
-          {t('Official price (1x)')}:{' '}
+          {t('Uter price (1x)')}:{' '}
           {formatOfficialRequestPrice(
             props.model,
             showRechargePrice,
