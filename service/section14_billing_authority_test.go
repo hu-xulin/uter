@@ -74,8 +74,12 @@ func TestBillingVerificationChainRejectsFixtureOnlyEvidence(t *testing.T) {
 	// 这会掩盖 invoice 分支本身的行为。另三维用真实凭证形状填满，确保
 	// FullyVerified 的唯一缺口确实是供应商账单。
 	snapshot := &model.BillingPriceSnapshot{
+		RequestId:        recon.UterRequestID,
 		SettleStatus:     model.BillingSnapshotStatusSettled,
 		PurchaseVerified: true,
+		// 夹具文本本身不是证据；这里补的是同请求冻结凭证里的 usage，
+		// 用来单独验证「缺真实账单行」这一条 fail-closed 分支。
+		UsageBreakdown: `{"prompt_tokens":100,"completion_tokens":50}`,
 	}
 	costRows := []model.BillingCostBreakdown{{
 		RequestId: "fixture-req-001", AmountUSD: model.MoneyFromFloat(0.001), Verified: true,
