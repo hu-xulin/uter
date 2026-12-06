@@ -115,3 +115,48 @@ test('历史误报基线：合成凭证夹具的 Gitleaks 指纹完整', () => {
     assert.ok(entry.expires >= today, 'baseline entry must not be expired');
   }
 });
+
+test('确定性钩子报告：同一暂存内容两次扫描字节一致', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'uter-git-deterministic-'));
+  try {
+    fs.cpSync(SECURITY_DIR, path.join(temp, 'scripts/git-security'), { recursive: true });
+    fs.mkdirSync(path.join(temp, '.quality'), { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, '.quality/gitleaks.toml'), path.join(temp, '.quality/gitleaks.toml'));
+    for (const args of [
+      ['init', '-q'],
+      ['config', 'user.email', 'security@example.invalid'],
+      ['config', 'user.name', 'Security Test'],
+    ]) {
+      assert.equal(spawnSync('git', args, { cwd: temp, encoding: 'utf8' }).status, 0, args.join(' '));
+    }
+    assert.equal(spawnSync('git', ['commit', '--allow-empty', '-q', '-m', 'init'], {
+      cwd: temp,
+      encoding: 'utf8',
+    }).status, 0);
+    fs.writeFileSync(path.join(temp, 'notes.txt'), 'normal content\n');
+    assert.equal(spawnSync('git', ['add', 'notes.txt'], { cwd: temp, encoding: 'utf8' }).status, 0);
+
+    const snapshots = [];
+    for (const [index, output] of [path.join(temp, 'out-1'), path.join(temp, 'out-2')].entries()) {
+      const result = spawnSync(process.execPath, [
+        path.join(temp, 'scripts/git-security/scan.mjs'),
+        `--root=${temp}`,
+        `--output=${output}`,
+        '--mode=staged',
+        '--quiet',
+        '--deterministic',
+      ], { cwd: temp, encoding: 'utf8', timeout: 600000 });
+      assert.equal(result.status, 0, `${index}: ${result.stderr ?? ''}`);
+      snapshots.push([
+        fs.readFileSync(path.join(output, 'scan-results.json'), 'utf8'),
+        fs.readFileSync(path.join(output, 'secret-scan-report.md'), 'utf8'),
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.equal(snapshots[0][0], snapshots[1][0], 'JSON 报告必须字节一致');
+    assert.equal(snapshots[0][1], snapshots[1][1], 'Markdown 报告必须字节一致');
+    assert.ok(snapshots[0][0].includes('<hook-deterministic>'), '确定性报告应包含占位符');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
