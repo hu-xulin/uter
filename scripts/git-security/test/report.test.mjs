@@ -35,3 +35,24 @@ test('writeReports writes a report that passes the no-blank-line-at-EOF invarian
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('确定性报告：结束时间与开始时间一致，不写入当前时间', () => {
+  const placeholder = '<hook-deterministic>';
+  const report = buildReport({
+    mode: 'staged',
+    started_at: placeholder,
+    ended_at: placeholder,
+    git_head: placeholder,
+    deterministic: true,
+    findings: [],
+    blocked: [],
+    unverified: [],
+    commands: [],
+    stats: {},
+  });
+  assert.equal(report.deterministic, true);
+  assert.equal(report.started_at, placeholder);
+  assert.equal(report.ended_at, placeholder);
+  assert.equal(report.git_head, placeholder);
+  assert.ok(renderMarkdown(report).includes('确定性报告：是'));
+});
