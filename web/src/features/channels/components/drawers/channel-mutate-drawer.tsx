@@ -3174,6 +3174,7 @@ export function ChannelMutateDrawer({
     currentRow,
     isEditing,
     isMultiKeyChannel,
+    isUterApiChannel: isUterApiTarget,
     draftChannelId,
     upstreamBillingGroup: editingBillingGroup,
     upstreamBillingGroupTouched: editingBillingGroupTouched,
