@@ -44,19 +44,11 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 		result.Probes[len(result.Probes)-1].Skipped = true
 	}
 
-	probeMax := probeBudgetChatStandard
-	if cfg.Depth == UpstreamDepthFull {
-		probeMax = probeBudgetChatFull
-	}
-
-	// Minimal chat feeds dimensions 1/3/4/5/6. standard 深度把数学判定并入
-	// 同一请求，避免为单个短答案再付一次完整请求的 input 成本；full 深度
-	// 保留独立数学探针，供一致性与高级能力复核使用。
-	chatPrompt := upstreamProbePromptChat
-	if cfg.Depth != UpstreamDepthFull {
-		chatPrompt = upstreamProbePromptChatCombined
-	}
-	chat, chatErr := upstreamChat(ctx, cfg, chatPrompt, probeMax, true)
+	// Minimal chat feeds dimensions 1/3/4/5/6. 方案 B 按模型类型选择最短
+	// 可判定 prompt：任务型/embedding 只用 OK 预检，文本与视觉 chat 才使用
+	// 身份+数学合并 prompt，避免给非 chat 模型浪费长 prompt token。
+	chatPlan := probeChatPlanFor(cfg)
+	chat, chatErr := upstreamChat(ctx, cfg, chatPlan.Prompt, chatPlan.MaxTokens, true)
 	if chatErr != nil {
 		// An alias and its mapped upstream id may each carry a different
 		// non-chat marker (sf-bge-m3 -> BAAI/bge-m3), so judge both names.
@@ -148,7 +140,7 @@ func RunUpstreamMonitor(ctx context.Context, cfg UpstreamProbeConfig) *UpstreamM
 	scoreCapabilities(ctx, cfg, result, chat, mathChat, mathOK, mathSkipped)
 	scoreLatency(ctx, cfg, result, chat)
 	scoreStability(ctx, cfg, result)
-	scoreBilling(ctx, cfg, result, chat, probeMax)
+	scoreBilling(ctx, cfg, result, chat, chatPlan.MaxTokens)
 	scoreErrors(ctx, cfg, result)
 	scoreAsyncTask(ctx, cfg, result, cfg.Depth == UpstreamDepthFull)
 	scoreIdentity(result, chat, mathOK, mathSkipped)
