@@ -19,30 +19,41 @@ For commercial licensing, please contact support@uter.ai
 package service
 
 import (
-	"math"
 	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
 
-// Probe cost ceilings (USD) for a single model in a single monitor run.
-// 这些上限同时是监测模块对大模型做计费与账单验证的【测试前提】：单个模型
-// 单次调用成本必须严格低于对应模态上限。Monitoring is an opt-in, low-cost
-// health check, never a benchmark: each probe must stay strictly inside these
-// caps so an unattended or repeated run cannot turn into a billing event.
-// Text is chat-token metered; image/video task models are per-call metered and
-// are additionally de-duplicated by vendor/version before probing.
+// quota 是监测预算的唯一真值；USD 只由 common.QuotaPerUnit 换算得到。
+// 方案 B 不再用「单次调用美元上限」在请求前拦截正常模型：调用是否能继续，
+// 由任务/渠道/日累计预算决定；真实结算超预算只作为审计 anomaly。
 const (
-	probeCostCapTextUSD  = 0.001
-	probeCostCapImageUSD = 0.01
-	probeCostCapVideoUSD = 0.1
+	probeLegacyTextBudgetQuota  = 500
+	probeLegacyImageBudgetQuota = 5000
+	// 原视频档预算 0.1 USD 在默认 QuotaPerUnit=500000 下等于 50000 quota。
+	// 老任务未配置预算时继续沿用这一宽松默认，避免正常任务型模型被饿死。
+	probeDefaultRunBudgetQuota = 50_000
 )
 
-// probeCostTestPreconditions 是计费/账单验证「单次调用成本上限」测试前提的
-// 单一真源：键为模态，值为严格上限（strictly less than）。任何付费探针在
-// 发起请求前都必须满足该前提，否则 fail-closed。
+func probeQuotaToUSD(quota int64) float64 {
+	if common.QuotaPerUnit <= 0 {
+		return 0
+	}
+	return float64(quota) / common.QuotaPerUnit
+}
+
+// 以下变量只用于历史报告兼容与审计阈值，不再作为单次调用的价格硬门禁。
+var (
+	probeCostCapTextUSD  = probeQuotaToUSD(probeLegacyTextBudgetQuota)
+	probeCostCapImageUSD = probeQuotaToUSD(probeLegacyImageBudgetQuota)
+	probeCostCapVideoUSD = probeQuotaToUSD(probeDefaultRunBudgetQuota)
+)
+
+// probeCostTestPreconditions 保留历史「成本前提」映射，供审计与旧报告解释使用；
+// 请求前门禁不再调用它来拒绝单次价格较高的模型。
 var probeCostTestPreconditions = map[probeModality]float64{
 	probeModalityText:  probeCostCapTextUSD,
 	probeModalityImage: probeCostCapImageUSD,
@@ -91,43 +102,101 @@ const (
 
 var (
 	probeVideoMarkers = []string{"video", "seedance", "kling", "sora", "wan2", "wan3", "veo"}
-	probeImageMarkers = []string{"image", "dall-e", "flux", "stable-diffusion", "z-image"}
 	probeAudioMarkers = []string{"tts", "speech", "music", "audio", "asr"}
 )
 
-func classifyProbeModality(model string) probeModality {
+// probeModelKind 是方案 B 的模型类型分类。不同类别使用不同的轻量探针和
+// 任务参数；任务型模型不再先用长 chat prompt 探测，避免无效 token 消耗。
+type probeModelKind int
+
+const (
+	probeKindText probeModelKind = iota
+	probeKindVisionChat
+	probeKindImageTask
+	probeKindVideoTask
+	probeKindAudioTask
+	probeKindEmbedding
+)
+
+var (
+	probeEmbeddingMarkers = []string{"embedding", "rerank", "bge-", "text2vec"}
+	probeVisionMarkers    = []string{"vision", "-vl", "vl-", "image-chat"}
+	probeImageTaskMarkers = []string{
+		"dall-e", "flux", "stable-diffusion", "z-image", "qwen-image",
+		"wan2.7-image", "image-generation", "imagegen",
+	}
+)
+
+func classifyProbeModelKind(model string) probeModelKind {
 	lower := strings.ToLower(strings.TrimSpace(model))
+	if lower == "" {
+		return probeKindText
+	}
 	for _, marker := range probeVideoMarkers {
 		if strings.Contains(lower, marker) {
-			return probeModalityVideo
+			return probeKindVideoTask
 		}
 	}
 	for _, marker := range probeAudioMarkers {
 		if strings.Contains(lower, marker) {
-			// Audio task calls are per-call like images; use the image cap.
-			return probeModalityImage
+			return probeKindAudioTask
 		}
 	}
-	for _, marker := range probeImageMarkers {
+	for _, marker := range probeEmbeddingMarkers {
 		if strings.Contains(lower, marker) {
-			return probeModalityImage
+			return probeKindEmbedding
 		}
 	}
-	return probeModalityText
+	for _, marker := range probeImageTaskMarkers {
+		if strings.Contains(lower, marker) {
+			return probeKindImageTask
+		}
+	}
+	for _, marker := range probeVisionMarkers {
+		if strings.Contains(lower, marker) {
+			return probeKindVisionChat
+		}
+	}
+	// 裸 image 名称通常是任务型生图模型；显式视觉 chat 已在上面处理。
+	if strings.Contains(lower, "image") {
+		return probeKindImageTask
+	}
+	return probeKindText
 }
 
-// classifyProbeConfigModality considers both the public selling alias and the
-// real upstream model ID. An alias must never hide an image/video/audio task.
-func classifyProbeConfigModality(cfg UpstreamProbeConfig) probeModality {
-	platform := classifyProbeModality(cfg.Model)
-	upstream := classifyProbeModality(cfg.UpstreamModel)
-	if platform == probeModalityVideo || upstream == probeModalityVideo {
+func classifyProbeConfigKind(cfg UpstreamProbeConfig) probeModelKind {
+	platformKind := classifyProbeModelKind(cfg.Model)
+	upstreamKind := classifyProbeModelKind(cfg.UpstreamModel)
+	// 任务型身份优先，避免平台别名是文本名、上游真实模型却是生图/视频。
+	for _, kind := range []probeModelKind{platformKind, upstreamKind} {
+		switch kind {
+		case probeKindVideoTask, probeKindAudioTask, probeKindImageTask, probeKindEmbedding:
+			return kind
+		}
+	}
+	if platformKind == probeKindVisionChat || upstreamKind == probeKindVisionChat {
+		return probeKindVisionChat
+	}
+	return probeKindText
+}
+
+func probeModalityForKind(kind probeModelKind) probeModality {
+	switch kind {
+	case probeKindVideoTask:
 		return probeModalityVideo
-	}
-	if platform == probeModalityImage || upstream == probeModalityImage {
+	case probeKindImageTask, probeKindAudioTask:
 		return probeModalityImage
+	default:
+		return probeModalityText
 	}
-	return probeModalityText
+}
+
+func classifyProbeModality(model string) probeModality {
+	return probeModalityForKind(classifyProbeModelKind(model))
+}
+
+func classifyProbeConfigModality(cfg UpstreamProbeConfig) probeModality {
+	return probeModalityForKind(classifyProbeConfigKind(cfg))
 }
 
 func probeCostCapUSD(modality probeModality) float64 {
@@ -276,8 +345,7 @@ func probeExpectedCalls(depth string) int {
 	}
 	// standard makes four chargeable calls: the main streaming chat, the math
 	// probe, the through-Uter reconciliation chat, and the injection probe.
-	// Dividing the per-model ceiling by three let the four calls spend up to
-	// 4/3 of the text cap; observed runs exceeded $0.001.
+	// 方案 B 保留调用次数用于累计预算展示；单次输出预算不再按调用次数压缩。
 	return 4
 }
 
@@ -317,14 +385,45 @@ func probeModelRunBudgetCeiling(auth *ProbeCostAuthorization) float64 {
 	return min(auth.ModelBudgetUSD, min(auth.ChannelBudgetUSD, min(auth.TaskBudgetUSD, auth.DailyBudgetUSD)))
 }
 
-// probeCostCeiling returns the effective per-call ceiling for this model: the
-// modality hard cap, further tightened by an operator-configured budget.
+// probeCostCeiling returns the cumulative run budget used for anomaly auditing.
+// 方案 B 不再给单次调用设置美元硬上限；真实结算达到累计预算才标 anomaly。
 func probeCostCeiling(cfg UpstreamProbeConfig) float64 {
-	ceiling := probeCostCapUSD(classifyProbeConfigModality(cfg))
-	if auth := cfg.CostAuthorization; auth != nil && auth.PerRequestBudgetUSD > 0 {
-		ceiling = min(ceiling, auth.PerRequestBudgetUSD)
+	if auth := cfg.CostAuthorization; auth != nil {
+		if runBudget := probeModelRunBudgetCeiling(auth); runBudget > 0 {
+			return runBudget
+		}
+		if auth.PerRequestBudgetUSD > 0 {
+			return auth.PerRequestBudgetUSD
+		}
 	}
-	return ceiling
+	return probeQuotaToUSD(probeDefaultRunBudgetQuota)
+}
+
+// probeBudgetConsumedUSD returns the largest observed spend counter. Estimated
+// reference spend and real settled spend are both cumulative gates; neither is
+// allowed to be replaced by untrusted upstream-reported token counts.
+func probeBudgetConsumedUSD(auth *ProbeCostAuthorization) float64 {
+	if auth == nil {
+		return 0
+	}
+	return max(auth.EstimatedReferenceUSD, max(auth.ActualUsageUSD, auth.ActualPurchaseUSD))
+}
+
+// probeCumulativeBudgetRemaining blocks only when the run budget is exhausted.
+// It is checked before the next paid request, never after a response has
+// already been received, so a real overrun is audited rather than hidden.
+func probeCumulativeBudgetRemaining(auth *ProbeCostAuthorization) bool {
+	if auth == nil {
+		return true
+	}
+	runBudget := probeModelRunBudgetCeiling(auth)
+	if runBudget <= 0 {
+		runBudget = auth.PerRequestBudgetUSD
+	}
+	if runBudget <= 0 {
+		return true
+	}
+	return probeBudgetConsumedUSD(auth) < runBudget
 }
 
 // probeUsageAnomaly reports whether a call's REAL settled cost reached the
@@ -362,90 +461,26 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 	if requested < 0 {
 		return 0, false
 	}
-	price, known, incomplete := monitorProbePriceForModel(cfg.Model)
-	// 渠道运营确认的零采购价优先于「未知官方价」：它不是官方价，不参与
-	// 价格展示或对账，只是证明本次探针不会产生费用，因此可以解除 4 token 上限。
-	if !known {
-		purchasePrice, purchaseKnown := monitorProbePurchasePrice(cfg.ChannelID, cfg.Model)
-		if purchaseKnown && purchasePrice.zeroCost {
-			return requested, true
-		}
-	}
-	auth := cfg.CostAuthorization
-	// 有价格条目但维度残缺时不可信：无法确定 output 成本，禁止作为预算依据。
-	// 这与"完全没有价格"不同——后者仅被压缩到最小预算，不会被伪造维度。
+	_, _, incomplete := monitorProbePriceForModel(cfg.Model)
+	// 价格条目存在但维度残缺不可信，无法判定预算证据；请求前 fail-closed。
+	// 完全没有价格不是残缺：方案 B 允许在累计预算内做轻量探测。
 	if incomplete {
 		return 0, false
 	}
-	if !known {
-		// max_tokens cannot bound per-call image/video/audio charges. Unknown
-		// task prices are therefore never authorized by a smaller token cap.
-		if classifyProbeConfigModality(cfg) != probeModalityText {
-			return 0, false
-		}
-		// Unknown-price text probes require explicit authorization and budget.
-		// Governance mode (production always has an authorization envelope):
-		// 且分摊后的各层预算仍有额度，否则 fail-closed。
-		if auth != nil {
-			if !auth.AllowUnknownPrice || !authorizationBudgetsRemaining(auth) ||
-				probeModelRunBudgetCeiling(auth) <= 0 {
-				return 0, false
-			}
-			return min(requested, probeUnknownPriceOutputBudget), true
-		}
-		// 兼容模式（直接构造、未接入预算治理的调用方）：沿用最小化探测，
-		// 但调用方的大预算仍被压缩到受控最小值，绝不放宽。生产路径不会走到
-		// 这里——probeAuthorizationForTask 始终注入授权信封。
-		return min(requested, probeUnknownPriceOutputBudget), true
-	}
-	// 已知价格：若提供了授权信封，任何一层预算耗尽都必须停止付费探针。
+	auth := cfg.CostAuthorization
+	// 任一累计预算层耗尽都停止下一次付费调用；不在收到响应后硬停。
 	if auth != nil && !authorizationBudgetsRemaining(auth) {
 		return 0, false
 	}
-	modality := classifyProbeConfigModality(cfg)
-	perCallCap := probeCostCeiling(cfg)
-	if modality == probeModalityText {
-		// A text model's modality cap is a whole-run ceiling, split over the
-		// maximum number of chargeable requests at this depth.
-		perCallCap /= float64(probeExpectedCalls(cfg.Depth))
-	}
-	if auth != nil {
-		// Split shared channel/task/daily ceilings across selected models above,
-		// then split each model's allocation across this run's chargeable calls.
-		// This enforces the operator's actual cumulative envelope without using
-		// untrusted upstream-reported usage as an immediate hard stop.
-		runBudget := probeModelRunBudgetCeiling(auth)
-		if runBudget <= 0 {
-			return 0, false
-		}
-		perCallCap = min(perCallCap, runBudget/float64(probeExpectedCalls(cfg.Depth)))
-	}
-	// 按次计费（图片/视频/音频）单次费用超过有效单次预算即拒绝；
-	// max_tokens 无法约束按次费用，必须在调用前拦截。
-	// 同时强制计费测试前提：单次调用价必须严格低于模态上限（等于上限也拒绝）。
-	if price.perCallUSD > 0 &&
-		(price.perCallUSD > perCallCap || !probeCostPreconditionMet(modality, price.perCallUSD)) {
+	if !probeCumulativeBudgetRemaining(auth) {
 		return 0, false
 	}
-	inputCost := float64(upstreamEstimateTokens(prompt)) * price.inputUSDPerToken
-	maxByCost := 0
-	if price.outputUSDPerToken > 0 {
-		maxByCost = int(math.Floor((perCallCap - inputCost) / price.outputUSDPerToken))
-	}
-	if modality != probeModalityText && maxByCost < 1 {
-		return 0, false
-	}
-	// A list-price estimate is not the settled cost: xxapi folds cached context
-	// into prompt_tokens and settles far below the full-price estimate. Keep a
-	// useful floor so identity/math/injection probes still return content and
-	// the billing leg can be paired; overrun is audited from real settlement.
-	if modality == probeModalityText && maxByCost < probeTextOutputBudgetFloor {
-		maxByCost = probeTextOutputBudgetFloor
-	}
+	// 方案 B：输出预算由 probeChatPlan / 各探针常量决定，不再按官方标价
+	// 反推 max_tokens。标价估算不是真实结算，不能饿死正文或拦截任务模型。
 	if requested == 0 {
 		return 0, true
 	}
-	return min(requested, maxByCost), true
+	return requested, true
 }
 
 func probePromptText(messages []upstreamMsg) string {
