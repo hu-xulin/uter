@@ -29,6 +29,15 @@ func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthor
 		task.ProbePerRequestBudgetUSD, task.ProbePerModelBudgetUSD,
 		task.ProbeChannelBudgetUSD, task.ProbeTaskBudgetUSD, task.ProbeDailyBudgetUSD,
 	}
+	quotaBudgets := []int64{
+		task.ProbePerRequestBudgetQuota, task.ProbePerModelBudgetQuota,
+		task.ProbeChannelBudgetQuota, task.ProbeTaskBudgetQuota, task.ProbeDailyBudgetQuota,
+	}
+	for i, quota := range quotaBudgets {
+		if quota > 0 {
+			budgets[i] = probeQuotaToUSD(quota)
+		}
+	}
 	for _, budget := range budgets {
 		if budget < 0 {
 			// 负预算是配置错误，不得按「老任务未配置」回退到默认授权。
@@ -58,11 +67,11 @@ func probeAuthorizationForTask(task *model.UpstreamMonitorTask) *ProbeCostAuthor
 	// authorizationBudgetsRemaining 中 fail-closed。
 	return &ProbeCostAuthorization{
 		AllowUnknownPrice:   task.AllowUnknownPricePaidProbe,
-		PerRequestBudgetUSD: task.ProbePerRequestBudgetUSD,
-		PerModelBudgetUSD:   task.ProbePerModelBudgetUSD,
-		ChannelBudgetUSD:    task.ProbeChannelBudgetUSD,
-		TaskBudgetUSD:       task.ProbeTaskBudgetUSD,
-		DailyBudgetUSD:      task.ProbeDailyBudgetUSD,
+		PerRequestBudgetUSD: budgets[0],
+		PerModelBudgetUSD:   budgets[1],
+		ChannelBudgetUSD:    budgets[2],
+		TaskBudgetUSD:       budgets[3],
+		DailyBudgetUSD:      budgets[4],
 		MaxConcurrency:      task.ProbeMaxConcurrency,
 	}
 }
