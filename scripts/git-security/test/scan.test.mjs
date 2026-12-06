@@ -92,3 +92,26 @@ test('真实 Git 暂存扫描：合成秘密导致非零退出且不回显', () 
     fs.rmSync(temp, { recursive: true, force: true });
   }
 });
+
+test('历史误报基线：合成凭证夹具的 Gitleaks 指纹完整', () => {
+  const baselinePath = path.join(REPO_ROOT, '.uap/reports/git-compliance/scan-baseline.json');
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+  const today = new Date().toISOString().slice(0, 10);
+  const commit = '6bdb46747a0a9b7daef69681e56b8b720ef490e2';
+  const required = [17, 22].map((line) => ({
+    line,
+    fingerprint: `${commit}:scripts/git-security/rules.test.mjs:generic-api-key:${line}`,
+  }));
+
+  assert.ok(Array.isArray(baseline.entries));
+  for (const expected of required) {
+    const entries = baseline.entries.filter((entry) => entry.fingerprint === expected.fingerprint);
+    assert.equal(entries.length, 1, `missing baseline fingerprint: ${expected.fingerprint}`);
+    const entry = entries[0];
+    assert.equal(entry.file, 'scripts/git-security/rules.test.mjs');
+    assert.equal(entry.line, expected.line);
+    assert.equal(entry.rule_id, 'GITLEAKS:generic-api-key');
+    assert.ok(entry.reviewer, 'baseline entry must have a reviewer');
+    assert.ok(entry.expires >= today, 'baseline entry must not be expired');
+  }
+});

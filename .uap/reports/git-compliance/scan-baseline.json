@@ -7068,6 +7068,24 @@
       "reason": "Synthetic high-entropy scanner test fixture in historical commits; no production credential. Current test constructs the value at runtime. Reviewed 2026-12-05.",
       "reviewer": "git-history-audit-2026-12-05",
       "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "6bdb46747a0a9b7daef69681e56b8b720ef490e2:scripts/git-security/rules.test.mjs:generic-api-key:17",
+      "file": "scripts/git-security/rules.test.mjs",
+      "line": 17,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive: Gitleaks reclassified the synthetic scanner fixture from commit 6bdb46747 as generic-api-key. No production credential; current test constructs the value at runtime.",
+      "reviewer": "git-history-audit-2026-12-06",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "6bdb46747a0a9b7daef69681e56b8b720ef490e2:scripts/git-security/rules.test.mjs:generic-api-key:22",
+      "file": "scripts/git-security/rules.test.mjs",
+      "line": 22,
+      "rule_id": "GITLEAKS:generic-api-key",
+      "reason": "Reviewed historical false positive: Gitleaks reclassified the synthetic scanner fixture from commit 6bdb46747 as generic-api-key. No production credential; current test constructs the value at runtime.",
+      "reviewer": "git-history-audit-2026-12-06",
+      "expires": "2027-06-30"
     }
   ]
 }
