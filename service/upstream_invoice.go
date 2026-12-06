@@ -379,21 +379,17 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 }
 
 // verifyImportedInvoiceCost 把真实账单导入结果接上 §4.6 成本验证引擎。
-// 余额变化只能由操作员在取得真实账户授权后显式提供；缺失即 BLOCKED/UNVERIFIED，
-// 不得用账单金额自身充当余额变化，也不得用夹具冒充真实账单。
+// 余额变化必须由服务端凭据登录真实上游、读取真实用量账本独立推导；推导失败
+// 即 BLOCKED/UNVERIFIED，不得采信请求体金额，也不得用账单金额自身充当余额变化。
 func verifyImportedInvoiceCost(
 	channel *model.Channel,
 	req UpstreamInvoiceImportRequest,
 	rows []UpstreamInvoiceRow,
 	theoreticalUSD, billUSD float64,
 ) CostVerificationResult {
-	// 导入接口不授予成本验证授权。请求体里的 CostVerificationAuthorized /
-	// SupplierAccount / BalanceDeltaUSD 只是操作员填报的审计证据，服务端没有
-	// 验证真实账户凭据或账单签名；若据此置 HasAuthority=true，夹具即可自证
-	// VERIFIED，违反 H7。真正取得服务端凭据的调用方才可向引擎传入授权。
-	hasAuthority := false
-	_ = channel
-	_ = req.CostVerificationAuthorized
+	// 请求体里的 CostVerificationAuthorized / SupplierAccount / BalanceDeltaUSD
+	// 只作为操作员填报的审计证据保留，不参与授权判定。服务端必须用自身持有的
+	// 订阅账户凭据登录真实上游、读取用量账本，才能授予成本验证权限。
 	systemUsage := invoiceSystemUsageFromSnapshots(rows)
 	var billUsage float64
 	for i := range rows {
@@ -401,15 +397,39 @@ func verifyImportedInvoiceCost(
 		billUsage += sample.InputTokens + sample.OutputTokens + sample.CacheReadTokens +
 			sample.CacheCreationTokens + sample.DurationSeconds + float64(sample.ImageCount)
 	}
-	return (ChannelCostVerificationEngine{}).Verify(CostVerificationInput{
-		HasAuthority:       hasAuthority,
+	authority := serverUpstreamAccountAuthority(channel.Id, upstreamInvoiceAuthorityIDs(rows))
+	engine := ChannelCostVerificationEngine{}
+	if !authority.HasAuthority {
+		return engine.Verify(CostVerificationInput{})
+	}
+	verified := engine.Verify(CostVerificationInput{
+		HasAuthority:       true,
 		TheoreticalCostUSD: decimal.NewFromFloat(theoreticalUSD).String(),
 		BillAmountUSD:      decimal.NewFromFloat(billUSD).String(),
-		BalanceDeltaUSD:    decimal.NewFromFloat(req.BalanceDeltaUSD).String(),
+		BalanceDeltaUSD:    authority.BalanceDeltaUSD.String(),
 		SystemUsage:        decimal.NewFromFloat(systemUsage).String(),
 		BillUsage:          decimal.NewFromFloat(billUsage).String(),
 		Tolerance:          decimal.NewFromFloat(0.05),
 	})
+	verified.AuthorityEvidence = authority.Evidence
+	verified.BalanceDeltaUSD = authority.BalanceDeltaUSD.String()
+	verified.VerifiedAt = authority.VerifiedAt
+	return verified
+}
+
+// upstreamInvoiceAuthorityIDs collects the exact request/billing identities a
+// server-side account check must prove. A row without any identity cannot be
+// tied to the real ledger, so it never contributes to authorization.
+func upstreamInvoiceAuthorityIDs(rows []UpstreamInvoiceRow) []string {
+	ids := make([]string, 0, len(rows))
+	for i := range rows {
+		id := strings.TrimSpace(rows[i].RequestId)
+		if id == "" {
+			id = strings.TrimSpace(rows[i].BillingLineId)
+		}
+		ids = append(ids, id)
+	}
+	return upstreamAuthorityRequestIDs(ids)
 }
 
 // supplierInvoiceEvidenceForRequest 返回同一 request id 命中的、已通过逐维
@@ -434,8 +454,9 @@ func supplierInvoiceEvidenceForRequest(channelID int, requestID string) (Upstrea
 }
 
 // costVerificationFromMonitorEvidence 把监测同一请求已冻结的价格快照、发票行
-// 和操作员授权的余额变化交给 §4.6 引擎做独立验证。余额证据来自发票头里持久化
-// 的真实账户数据；缺失时引擎返回 BLOCKED，绝不用账单金额冒充余额变化。
+// 和服务端独立校验出的真实账户余额变化交给 §4.6 引擎做独立验证。余额必须由
+// 服务端凭据登录真实上游、读取真实用量账本推导；请求体/发票头里的授权布尔和
+// 金额只是审计证据，缺失服务端授权时一律 BLOCKED。
 // costRows 是生产结算落库的成本行，仅作审计旁证保留在签名中，不参与 VERIFIED
 // 判定——理论成本只从冻结快照独立重算，避免自我验证。
 func costVerificationFromMonitorEvidence(
@@ -447,11 +468,14 @@ func costVerificationFromMonitorEvidence(
 ) CostVerificationResult {
 	_ = costRows // audit-side evidence only; never a source of theoretical cost
 	engine := ChannelCostVerificationEngine{}
-	// 发票头里的授权布尔来自导入请求，属于审计证据而非服务端认证；监测侧
-	// 不得把它当作真实账户凭据。只有持有服务端凭据的生产调用方才能授权。
-	hasAuthority := false
 	if snapshot == nil {
-		return engine.Verify(CostVerificationInput{HasAuthority: hasAuthority})
+		return engine.Verify(CostVerificationInput{})
+	}
+	// 发票头里的授权布尔和余额来自导入请求，属于审计证据而非服务端认证。
+	// 只有服务端用自身凭据登录真实上游、读到同一 request id 的账本行后才授权。
+	authority := serverUpstreamAccountAuthority(invoice.ChannelId, []string{requestID})
+	if !authority.HasAuthority {
+		return engine.Verify(CostVerificationInput{})
 	}
 
 	// §4.6/§5.2 独立验证原则：理论采购成本必须由监测侧独立重算，绝不能读
@@ -474,15 +498,19 @@ func costVerificationFromMonitorEvidence(
 	}
 
 	semantic, _ := model.GetUsageSemanticByRequest(requestID)
-	return engine.Verify(CostVerificationInput{
-		HasAuthority:       hasAuthority,
+	verified := engine.Verify(CostVerificationInput{
+		HasAuthority:       true,
 		TheoreticalCostUSD: theoreticalCostUSD,
 		BillAmountUSD:      decimal.NewFromFloat(invoiceRow.UpstreamCostUSD).String(),
-		BalanceDeltaUSD:    decimal.NewFromFloat(invoice.BalanceDeltaUSD).String(),
+		BalanceDeltaUSD:    authority.BalanceDeltaUSD.String(),
 		SystemUsage:        decimal.NewFromFloat(normalizedUsageTotalFromBreakdown(snapshot.UsageBreakdown, semantic)).String(),
 		BillUsage:          decimal.NewFromFloat(normalizedUsageTotalFromSample(invoiceRow.UpstreamBillingSample, semantic)).String(),
 		Tolerance:          decimal.NewFromFloat(0.05),
 	})
+	verified.AuthorityEvidence = authority.Evidence
+	verified.BalanceDeltaUSD = authority.BalanceDeltaUSD.String()
+	verified.VerifiedAt = authority.VerifiedAt
+	return verified
 }
 
 // normalizedUsageTotalFromBreakdown 按冻结 usage 的语义归一化输入维度：
