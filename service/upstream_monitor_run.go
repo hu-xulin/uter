@@ -120,6 +120,33 @@ func probeConcurrencyForTask(task *model.UpstreamMonitorTask) int {
 	return min(task.ProbeMaxConcurrency, upstreamMonitorModelConcurrency)
 }
 
+// declaredPricingDimensionsForMonitor 从监测实际使用的可售价格行声明价格条件。
+// 声明必须独立于冻结快照，缺口径时返回 nil，让对账器 fail-closed。
+func declaredPricingDimensionsForMonitor(channelID int, name string) *model.ChannelPricingDimensions {
+	return declaredPricingDimensionsForMonitorWithResolver(channelID, name, model.ResolveEffectiveChannelPricing)
+}
+
+// declaredPricingDimensionsForMonitorWithResolver 是注入价格真源后的纯判定体，
+// 供矩阵测试覆盖缺失、不完整和完整声明；生产调用只允许走上面的入口。
+func declaredPricingDimensionsForMonitorWithResolver(
+	channelID int,
+	name string,
+	resolve func(int, string) model.EffectiveChannelPricing,
+) *model.ChannelPricingDimensions {
+	if channelID <= 0 || strings.TrimSpace(name) == "" || resolve == nil {
+		return nil
+	}
+	effective := resolve(channelID, name)
+	if effective.Pricing == nil {
+		return nil
+	}
+	dims := effective.Pricing.Dimensions
+	if strings.TrimSpace(dims.Unit) == "" || strings.TrimSpace(dims.PriceDimension) == "" {
+		return nil
+	}
+	return &dims
+}
+
 // RunAndPersistUpstreamMonitor runs a task over its full configured model set.
 // Scheduled runs have no operator scope and must never narrow themselves.
 func RunAndPersistUpstreamMonitor(ctx context.Context, task *model.UpstreamMonitorTask) (*UpstreamMonitorRunSummary, error) {
@@ -445,6 +472,9 @@ func RunAndPersistUpstreamMonitorScopedWithOptions(ctx context.Context, task *mo
 			cfg := baseCfg
 			cfg.CostAuthorization = modelAuthorizationForProbe(baseCfg.CostAuthorization, name, len(models)) // git-sec-allow: cost_authorization_struct_not_secret,owner=lincolnhu,expires=2026-12-31
 			cfg.Model = name
+			if endpoint.FromChannel && task.ChannelId > 0 {
+				cfg.PricingDimensions = declaredPricingDimensionsForMonitor(task.ChannelId, name)
+			}
 			// Direct probes must use the upstream model id; the through-Uter
 			// billing leg keeps the platform alias. Legacy channels without a
 			// mapping fall back to the alias unchanged.
