@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/glebarez/sqlite"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -36,6 +37,9 @@ import (
 // 已落库的同 request id 冻结成本行、发票行和余额证据验证接线；发票头里的
 // 请求授权布尔不算服务端凭据，因此监测侧必须保持 BLOCKED。
 func TestMonitorCostVerificationUsesStoredInvoiceEvidence(t *testing.T) {
+	withUpstreamAuthorityVerifier(t, func(int, []string) (UpstreamAccountAuthority, error) {
+		return UpstreamAccountAuthority{}, nil
+	})
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
@@ -140,6 +144,9 @@ func TestMonitorCostVerificationProductionWiring(t *testing.T) {
 // 不能标记 VERIFIED。这是方案 §4.6/H7 的核心护栏：禁止把请求布尔或夹具
 // 当成真实采购成本验证授权。
 func TestMonitorCostVerificationWithoutServerAuthorityIsBlocked(t *testing.T) {
+	withUpstreamAuthorityVerifier(t, func(int, []string) (UpstreamAccountAuthority, error) {
+		return UpstreamAccountAuthority{}, nil
+	})
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
@@ -186,6 +193,82 @@ func TestMonitorCostVerificationWithoutServerAuthorityIsBlocked(t *testing.T) {
 	assert.Equal(t, CostVerificationBlocked, got.Outcome,
 		"without server-side account authority, cost verification must be BLOCKED")
 	assert.False(t, got.IsVerified(), "a fixture with no independent contract must never be VERIFIED")
+}
+
+// 服务端真实账户授权成功后，监测侧必须只用服务端推导的余额变化；发票头里
+// 的旧余额和请求授权布尔不能改变结论，也不能被回显为成本验证依据。
+func TestMonitorCostVerificationWithServerAuthorityIgnoresStoredBalance(t *testing.T) {
+	requestID := "monitor-server-authority-req"
+	expectedChannelID := 0
+	withUpstreamAuthorityVerifier(t, func(channelID int, ids []string) (UpstreamAccountAuthority, error) {
+		assert.Equal(t, expectedChannelID, channelID)
+		assert.Equal(t, []string{requestID}, ids)
+		return UpstreamAccountAuthority{
+			HasAuthority:    true,
+			BalanceDeltaUSD: decimal.NewFromFloat(0.004),
+			Evidence:        upstreamAccountAuthorityEvidence,
+			VerifiedAt:      456,
+		}, nil
+	})
+
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(
+		&model.Channel{}, &model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{},
+		&model.UpstreamBillingInvoice{},
+	))
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	channel := model.Channel{Name: "monitor-server-authority", Type: 58}
+	require.NoError(t, db.Create(&channel).Error)
+	expectedChannelID = channel.Id
+
+	contract, err := common.Marshal(model.ChannelBillingPricing{ModelRatio: 1, UsePrice: false})
+	require.NoError(t, err)
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId:      requestID,
+		ModelName:      "gpt-a",
+		ChannelId:      channel.Id,
+		UsageBreakdown: `{"prompt_tokens":1000,"completion_tokens":0}`,
+		PriceContract:  string(contract),
+		UsageSemantic:  "openai",
+		GroupRatio:     1,
+		QuotaPerUnit:   250000,
+		SettleStatus:   model.BillingSnapshotStatusSettled,
+	}))
+	rows := []UpstreamInvoiceRow{{
+		UpstreamBillingSample: UpstreamBillingSample{
+			ModelName: "gpt-a", RequestId: requestID,
+			InputTokens: 1000, OutputTokens: 0, UpstreamCostUSD: 0.004,
+		},
+		Status: UpstreamSampleMatched,
+	}}
+	encoded, err := common.Marshal(rows)
+	require.NoError(t, err)
+	fingerprint := "monitor-server-authority-fp"
+	invoice := model.UpstreamBillingInvoice{
+		ChannelId: channel.Id, Fingerprint: &fingerprint,
+		SupplierAccount: "acct-real", Source: "supplier.csv",
+		CostVerificationAuthorized: true, BalanceDeltaUSD: 0.009,
+		Rows: string(encoded),
+	}
+	require.NoError(t, db.Create(&invoice).Error)
+
+	row, storedInvoice, matched := supplierInvoiceEvidenceForRequest(channel.Id, requestID)
+	require.True(t, matched)
+	snapshot, err := model.GetBillingPriceSnapshotByRequest(requestID, "gpt-a")
+	require.NoError(t, err)
+	got := costVerificationFromMonitorEvidence(requestID, snapshot, nil, row, storedInvoice)
+	assert.Equal(t, CostVerificationVerified, got.Outcome)
+	assert.True(t, got.IsVerified())
+	assert.True(t, got.TheoreticalVsBill)
+	assert.True(t, got.BillVsBalance)
+	assert.True(t, got.UsageVsBill)
+	assert.Equal(t, upstreamAccountAuthorityEvidence, got.AuthorityEvidence)
+	assert.Equal(t, "0.004", got.BalanceDeltaUSD)
+	assert.Equal(t, int64(456), got.VerifiedAt)
 }
 
 // 逐维六态结论必须随报告落库并可恢复，否则从报告重建的结果会静默丢失
