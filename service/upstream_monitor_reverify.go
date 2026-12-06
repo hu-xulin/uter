@@ -72,7 +72,7 @@ func ReverifyReportBillingChain(reportID int) (*BillingVerificationChain, error)
 	if channelID <= 0 {
 		return nil, fmt.Errorf("snapshot for request %s has no channel id", requestID)
 	}
-	_, _, invoiceMatched := supplierInvoiceEvidenceForRequest(channelID, requestID)
+	invoiceRow, invoice, invoiceMatched := supplierInvoiceEvidenceForRequest(channelID, requestID)
 	if !invoiceMatched {
 		return nil, fmt.Errorf("no matched supplier invoice line for request %s", requestID)
 	}
@@ -88,6 +88,11 @@ func ReverifyReportBillingChain(reportID int) (*BillingVerificationChain, error)
 		return nil, fmt.Errorf("report %d billing payload is unreadable: %w", reportID, err)
 	}
 	stored["verification"] = chain
+	// 成本验证也必须随同一冻结凭证重算：报告生成时服务端账户校验可能尚未
+	// 接入或未授权，旧快照里的 BLOCKED 不能因为四级链闭合而被永久固化。
+	stored["cost_verification"] = costVerificationFromMonitorEvidence(
+		requestID, snapshot, costRows, invoiceRow, invoice,
+	)
 	stored["billing_stages"] = stages
 	stored["settlement_isolation"] = isolation
 	stored["reverified_at"] = time.Now().Unix()
