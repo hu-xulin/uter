@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/glebarez/sqlite"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -59,6 +60,16 @@ func TestReverifyReportBillingChainClosesLateSupplierInvoice(t *testing.T) {
 		modelName = "claude-opus-5-5"
 		requestID = "req-reverify-ok"
 	)
+	withUpstreamAuthorityVerifier(t, func(gotChannelID int, ids []string) (UpstreamAccountAuthority, error) {
+		assert.Equal(t, channelID, gotChannelID)
+		assert.Equal(t, []string{requestID}, ids)
+		return UpstreamAccountAuthority{
+			HasAuthority:    true,
+			BalanceDeltaUSD: decimal.NewFromFloat(0.01),
+			Evidence:        upstreamAccountAuthorityEvidence,
+			VerifiedAt:      123,
+		}, nil
+	})
 	recon := BillingReconciliation{
 		Mode:             "full_chain",
 		Status:           BillingReconMatched,
@@ -72,6 +83,7 @@ func TestReverifyReportBillingChainClosesLateSupplierInvoice(t *testing.T) {
 		UterActualQuota:  36,
 		Match:            true,
 		QuotaDelta:       0,
+		CostVerification: (ChannelCostVerificationEngine{}).Verify(CostVerificationInput{}),
 	}
 	// 生成时账单行还没到，快照里 supplier_invoice 必然未闭合。
 	recon.Verification = buildBillingVerificationChain(recon, nil, nil, false)
@@ -81,6 +93,8 @@ func TestReverifyReportBillingChainClosesLateSupplierInvoice(t *testing.T) {
 		Id: reportID, TaskId: 46, Model: modelName, RunId: "run-reverify-ok",
 		Score: 89, Verdict: "pass", Billing: string(billing),
 	}).Error)
+	contract, err := common.Marshal(model.ChannelBillingPricing{ModelRatio: 1, UsePrice: false})
+	require.NoError(t, err)
 	require.NoError(t, db.Create(&model.BillingPriceSnapshot{
 		RequestId:        requestID,
 		ModelName:        modelName,
@@ -88,6 +102,10 @@ func TestReverifyReportBillingChainClosesLateSupplierInvoice(t *testing.T) {
 		SettleStatus:     model.BillingSnapshotStatusSettled,
 		PurchaseVerified: true,
 		UsageBreakdown:   `{"prompt_tokens":100,"completion_tokens":20}`,
+		PriceContract:    string(contract),
+		UsageSemantic:    "openai",
+		GroupRatio:       1,
+		QuotaPerUnit:     12000,
 	}).Error)
 	require.NoError(t, model.SaveBillingCostBreakdowns([]model.BillingCostBreakdown{
 		{
@@ -97,7 +115,8 @@ func TestReverifyReportBillingChainClosesLateSupplierInvoice(t *testing.T) {
 	}))
 	encodedRows, err := common.Marshal([]UpstreamInvoiceRow{{
 		UpstreamBillingSample: UpstreamBillingSample{
-			ModelName: modelName, RequestId: requestID, UpstreamCostUSD: 0.01,
+			ModelName: modelName, RequestId: requestID,
+			InputTokens: 100, OutputTokens: 20, UpstreamCostUSD: 0.01,
 		},
 		Status: UpstreamSampleMatched,
 	}})
@@ -128,6 +147,13 @@ func TestReverifyReportBillingChainClosesLateSupplierInvoice(t *testing.T) {
 	verification, ok := updated["verification"].(map[string]any)
 	require.True(t, ok)
 	assert.Equal(t, true, verification["fully_verified"])
+
+	costVerification, ok := updated["cost_verification"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "VERIFIED", costVerification["outcome"])
+	assert.Equal(t, upstreamAccountAuthorityEvidence, costVerification["authority_evidence"])
+	assert.Equal(t, "0.01", costVerification["balance_delta_usd"])
+	assert.Equal(t, float64(123), costVerification["verified_at"])
 }
 
 // 任何前置凭证缺失都必须拒绝重算，不能把生成时的旧链照抄成通过，
