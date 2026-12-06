@@ -663,6 +663,12 @@ export function ChannelMutateDrawer({
     },
     []
   )
+  // The operator may change the rule after pressing Apply but before saving
+  // the channel. Drop the stale staged payload so the save executes exactly
+  // the rule that is persisted, not an earlier one.
+  const handlePricingRuleInvalidated = useCallback(() => {
+    pendingPricingApplyRef.current = null
+  }, [])
   // Console login credentials are encrypted by their dedicated endpoint, so
   // they cannot ride on the generic channel PUT. Editing stages them here and
   // writes only when the operator saves the channel.
@@ -7409,6 +7415,7 @@ export function ChannelMutateDrawer({
           configureOnly
           deferSave
           onDeferApply={handleDeferPricingApply}
+          onRuleInvalidated={handlePricingRuleInvalidated}
           channelType={currentType}
           modelMapping={reviewMapping}
           onConfigSnapshot={handlePricingConfigSnapshot}

@@ -141,7 +141,8 @@ function renderPanel(
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   }),
-  onConfigSnapshot?: (config: { value: string }) => void
+  onConfigSnapshot?: (config: { value: string }) => void,
+  onRuleInvalidated?: () => void
 ) {
   return render(
     <QueryClientProvider client={client}>
@@ -150,6 +151,7 @@ function renderPanel(
         baseUrl='https://example.com'
         configureOnly
         onConfigSnapshot={onConfigSnapshot}
+        onRuleInvalidated={onRuleInvalidated}
       />
     </QueryClientProvider>
   )
@@ -520,6 +522,21 @@ test('legacy config without base_price_kind stays unspecified and is not auto-sa
   expect(api.put).not.toHaveBeenCalled()
 })
 
+test('editing a rule invalidates any staged Apply so save cannot execute a stale rule', async () => {
+  const onRuleInvalidated = vi.fn()
+  renderPanel(undefined, undefined, onRuleInvalidated)
+
+  const valueInput = await screen.findByLabelText('Value')
+  await waitFor(() => expect(valueInput).toHaveValue('0.42'))
+  // 初始配置加载不算用户变更；清掉挂载期的调用，只断言之后的编辑。
+  onRuleInvalidated.mockClear()
+
+  await userEvent.clear(valueInput)
+  await userEvent.type(valueInput, '0.55')
+
+  await waitFor(() => expect(onRuleInvalidated).toHaveBeenCalled())
+})
+
 test('中文界面基准价格类型下拉与两字段分工文案均显示真实译文', async () => {
   await i18next.changeLanguage('zh')
   try {
@@ -544,4 +561,21 @@ test('中文界面基准价格类型下拉与两字段分工文案均显示真�
   } finally {
     await i18next.changeLanguage('en')
   }
+})
+
+test('选择折扣加点规则时基准与基准类型联动到渠道价，避免后端 fail-closed 全量跳过', async () => {
+  const user = userEvent.setup({ delay: null })
+  renderPanel()
+  await screen.findByLabelText('Pricing rule')
+  expect(storedConfig.basis).toBe('official')
+  expect(storedConfig.base_price_kind).toBe('OFFICIAL_PRICE')
+
+  await user.click(screen.getByLabelText('Pricing rule'))
+  await user.click(await screen.findByRole('option', { name: 'Discount plus' }))
+
+  // 折扣加点 = 渠道价 + 官方价 × value，后端强制 ruleBasis=channel。
+  // 基准必须联动到 channel / UPSTREAM_QUOTE，否则声明与规则基准冲突被拒。
+  await waitFor(() => expect(storedConfig.basis).toBe('channel'))
+  await waitFor(() => expect(storedConfig.base_price_kind).toBe('UPSTREAM_QUOTE'))
+  expect(screen.getByLabelText('Pricing rule')).toHaveTextContent('Discount plus')
 })

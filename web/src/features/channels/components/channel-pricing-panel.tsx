@@ -240,6 +240,13 @@ type ChannelPricingPanelProps = {
   deferSave?: boolean
   /** Receives the staged Apply payload when `deferSave` is set. */
   onDeferApply?: (payload: Parameters<typeof batchChannelModelPricing>[1]) => void
+  /**
+   * Fired when the operator changes any rule field after a staged Apply.
+   * The parent must drop the staged payload: saving a different rule config
+   * while executing the old staged Apply would persist one rule and apply
+   * another (e.g. config=official but prices derived from channel).
+   */
+  onRuleInvalidated?: () => void
 }
 
 const MODEL_CATEGORY_LABELS: Record<string, string> = {
@@ -624,6 +631,17 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     setLastRuleSignature(ruleSignature)
     setPreview(null)
   }
+  // Drop any staged Apply whenever the rule changes. The drawer stages Apply
+  // on "Apply" and executes it on channel save; without this invalidation a
+  // later rule edit would still execute the OLD staged payload at save time,
+  // persisting one config while applying another.
+  const onRuleInvalidatedRef = useRef(props.onRuleInvalidated)
+  useEffect(() => {
+    onRuleInvalidatedRef.current = props.onRuleInvalidated
+  }, [props.onRuleInvalidated])
+  useEffect(() => {
+    onRuleInvalidatedRef.current?.()
+  }, [ruleSignature])
 
   const parsedValue = Number(value)
   const valueEmpty = value.trim() === ''
@@ -1174,9 +1192,15 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               onValueChange={(next) => {
                 if (!next) return
                 form.setValue('mode', next, { shouldDirty: true })
-                // 折扣加点以渠道价与官方价两个基准计算，与现价基准互斥。
-                if (next === 'discount_plus' && basis === 'current') {
-                  form.setValue('basis', 'official', { shouldDirty: true })
+                // 折扣加点 = 渠道价 + 官方价 × value，后端强制 ruleBasis=channel，
+                // 且 fail-closed 校验要求声明的 base_price_kind 与规则基准一致。
+                // 因此选它时基准必须联动到 channel / UPSTREAM_QUOTE，否则
+                // OFFICIAL_PRICE 声明会与 channel 规则冲突而全量跳过（零结果）。
+                if (next === 'discount_plus') {
+                  form.setValue('basis', 'channel', { shouldDirty: true })
+                  form.setValue('base_price_kind', 'UPSTREAM_QUOTE', {
+                    shouldDirty: true,
+                  })
                 }
               }}
             >
