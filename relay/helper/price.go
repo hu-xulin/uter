@@ -36,6 +36,21 @@ func modelPriceNotConfiguredError(c *gin.Context, modelName string, userId int) 
 	return errors.New(i18n.T(c, key, map[string]any{"Model": modelName}))
 }
 
+// SetChannelPricingDimensions carries the selected price row's full condition
+// identity into the runtime. An incomplete declaration stays empty so the
+// billing snapshot and the monitor dimension guard fail closed instead of
+// assuming standard/batch conditions.
+func SetChannelPricingDimensions(info *relaycommon.RelayInfo, dims model.ChannelPricingDimensions) {
+	if info == nil || strings.TrimSpace(dims.Unit) == "" || strings.TrimSpace(dims.PriceDimension) == "" {
+		return
+	}
+	encoded, err := common.Marshal(dims)
+	if err != nil {
+		return
+	}
+	info.ChannelPricingDimensionsJSON = string(encoded)
+}
+
 // channelPriceNotConfiguredError blocks a channel with an official-only or
 // needs-review record from silently falling back to the global model price.
 func channelPriceNotConfiguredError(c *gin.Context, channelId int, modelName string) error {
@@ -240,6 +255,7 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 		if encoded, err := common.Marshal(channelPricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}
+		SetChannelPricingDimensions(info, channelPricing.Dimensions)
 	}
 	modelPrice, usePrice := ratio_setting.GetModelPrice(billingModelName, false)
 	if hasChannelPricing {
@@ -469,6 +485,7 @@ func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hostt
 		if encoded, err := common.Marshal(channelPricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}
+		SetChannelPricingDimensions(info, channelPricing.Dimensions)
 	}
 	groupRatioInfo := HandleGroupRatio(c, info)
 
