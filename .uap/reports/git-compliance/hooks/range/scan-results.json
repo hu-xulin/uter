@@ -4,15 +4,16 @@
   "rule_version": "1.0.0",
   "status": "PASS",
   "mode": "range",
-  "started_at": "2026-12-06T07:23:35.545Z",
-  "ended_at": "2026-12-06T07:23:35.816Z",
-  "git_head": "019a41b8c902add4ea839e153e9b1fce6afc85be",
+  "started_at": "<hook-deterministic>",
+  "ended_at": "<hook-deterministic>",
+  "git_head": "<hook-deterministic>",
+  "deterministic": true,
   "branch": "main",
   "scanned_files": 0,
   "scanned_commits": null,
   "commands": [
     {
-      "command": "gitleaks git --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-30511-1796541815576.json --log-opts=refs/heads/main..refs/heads/main .",
+      "command": "gitleaks git --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=<hook-deterministic> --log-opts=<hook-deterministic> .",
       "exit_code": 0,
       "result": "no findings"
     }
@@ -25,8 +26,8 @@
     "archive_entries": 0,
     "staged_files": 0,
     "workspace_files": 0,
-    "baseline_entries": 785,
-    "baseline_active": 778,
+    "baseline_entries": 787,
+    "baseline_active": 780,
     "baseline_expired": 0,
     "suppressed_findings": 0
   }
