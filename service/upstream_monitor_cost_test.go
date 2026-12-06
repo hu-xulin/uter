@@ -31,6 +31,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -153,21 +154,20 @@ func TestProbePromptBudgetKeepsTextProbeUseful(t *testing.T) {
 
 	cheap, ok := probePromptBudget(UpstreamProbeConfig{Model: "cheap", Depth: UpstreamDepthStandard}, "hi", 128)
 	require.True(t, ok)
-	// 低价模型按标价分摊后仍有 124 token，保留原有预算，不做无谓压缩。
-	assert.Equal(t, 124, cheap, "低价模型不应被无谓压低到失去探测能力")
+	assert.Equal(t, 128, cheap, "方案 B 不按标价压缩输出预算")
 
 	expensive, ok := probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthStandard}, "hi", 128)
 	require.True(t, ok)
-	assert.Equal(t, probeTextOutputBudgetFloor, expensive,
+	assert.Equal(t, probeBudgetChatStandard, expensive,
 		"标价估算不得把文本探针压到只有思考、没有正文的区间；超额由真实结算审计")
 
 	expensiveFull, ok := probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthFull}, "hi", 128)
 	require.True(t, ok, "full 深度也必须保留可用的探测预算，不能因标价估算破坏 full_chain")
-	assert.Equal(t, probeTextOutputBudgetFloor, expensiveFull)
+	assert.Equal(t, 128, expensiveFull, "probePromptBudget 保留调用方预算，full 由 probeChatPlanFor 提供 256")
 
 	longInput, ok := probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthStandard}, strings.Repeat("hello ", 100), 128)
 	require.True(t, ok, "标价估算的输入超额不得硬停；真实结算超额只审计")
-	assert.Equal(t, probeTextOutputBudgetFloor, longInput)
+	assert.Equal(t, 128, longInput)
 }
 
 func TestProbePromptBudgetHonorsSharedRunBudgetsAcrossModels(t *testing.T) {
@@ -215,11 +215,13 @@ func TestProbePromptBudgetHonorsModalityCapsAndPerCallPrice(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, 16, video)
 
-	_, ok = probePromptBudget(UpstreamProbeConfig{Model: "pricey-image", Depth: UpstreamDepthStandard}, "hi", 16)
-	assert.False(t, ok, "图片单次调用价超过 0.01 美元上限时必须拒绝")
+	priceyImage, ok := probePromptBudget(UpstreamProbeConfig{Model: "pricey-image", Depth: UpstreamDepthStandard}, "hi", 16)
+	require.True(t, ok, "方案 B 不在请求前因标价估算拦截任务模型")
+	assert.Equal(t, 16, priceyImage)
 
-	_, ok = probePromptBudget(UpstreamProbeConfig{Model: "pricey-video", Depth: UpstreamDepthStandard}, "hi", 16)
-	assert.True(t, ok, "视频单次调用价在 0.1 美元上限内应放行")
+	priceyVideo, ok := probePromptBudget(UpstreamProbeConfig{Model: "pricey-video", Depth: UpstreamDepthStandard}, "hi", 16)
+	require.True(t, ok, "高价视频模型同样由累计预算和真实结算审计约束")
+	assert.Equal(t, 16, priceyVideo)
 }
 
 func TestUpstreamChatKeepsUsefulBudgetAndFailsClosedOnIncompletePrice(t *testing.T) {
@@ -264,8 +266,8 @@ func TestUpstreamChatKeepsUsefulBudgetAndFailsClosedOnIncompletePrice(t *testing
 	mu.Lock()
 	defer mu.Unlock()
 	require.Len(t, budgets, 2, "维度残缺的价格必须在请求前 fail-closed")
-	assert.Equal(t, []int{probeTextOutputBudgetFloor, probeTextOutputBudgetFloor}, budgets,
-		"高价/长提示的文本探针都保留可用预算；成本超支只审计，不饿死探针")
+	assert.Equal(t, []int{probeBudgetChatStandard, probeBudgetChatStandard}, budgets,
+		"高价/长提示的文本探针保留调用方预算；成本超支只审计，不饿死探针")
 }
 
 // TestKnownPriceTextProbeStillReturnsContent 锁住本次 full_chain 失效的根因：
@@ -306,50 +308,41 @@ func TestKnownPriceTextProbeStillReturnsContent(t *testing.T) {
 	result, err := upstreamChat(context.Background(), cfg, upstreamProbePromptChatCombined, probeBudgetChatStandard, false)
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	assert.Equal(t, probeTextOutputBudgetFloor, sentMaxTokens)
+	assert.Equal(t, probeBudgetChatStandard, sentMaxTokens)
 	assert.NotEmpty(t, result.Content, "正文不能因标价估算被压成空内容")
 }
 
-// Unknown price must never be treated as cheap, and paid probes must be
-// fail-closed without an explicit cost authorization. With an authorization,
-// the budget collapses to the strict minimum.
+// 方案 B：未知价不再把探针压到 4 token；只要累计预算有效就按调用方预算
+// 执行轻量探测，真实结算进入审计。累计预算耗尽仍必须 fail-closed。
 func TestProbePromptBudgetFailsClosedOnUnknownPrice(t *testing.T) {
 	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{})
 
-	// Governance mode: an authorization envelope that does not allow unknown
-	// prices refuses every paid probe regardless of modality.
-	noUnknown := &ProbeCostAuthorization{
-		AllowUnknownPrice: false, PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
-		ChannelBudgetUSD: 1, TaskBudgetUSD: 1, DailyBudgetUSD: 1,
-	}
-	for _, model := range []string{"never-seen-text", "mystery-image", "mystery-video", "mystery-tts"} {
-		budget, ok := probePromptBudget(UpstreamProbeConfig{Model: model, Depth: UpstreamDepthStandard, CostAuthorization: noUnknown}, "hi", 256)
-		require.False(t, ok, "governed probe without unknown-price grant must be refused: %s", model)
-		require.Zero(t, budget)
-	}
-
-	// Explicit authorization permits only the strict minimal budget.
 	auth := &ProbeCostAuthorization{
-		AllowUnknownPrice: true, PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
+		PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
 		ChannelBudgetUSD: 1, TaskBudgetUSD: 1, DailyBudgetUSD: 1,
 	}
 	text, ok := probePromptBudget(UpstreamProbeConfig{Model: "never-seen-text", Depth: UpstreamDepthStandard, CostAuthorization: auth}, "hi", 256)
-	require.True(t, ok, "authorized text probe stays possible")
-	assert.Equal(t, probeUnknownPriceOutputBudget, text, "unknown price must collapse to the strict budget")
-	assert.Less(t, text, 256, "the caller's large budget must not survive an unknown price")
+	require.True(t, ok, "未知价但有累计预算时允许轻量文本探测")
+	assert.Equal(t, 256, text, "输出预算由探针计划决定，不再压缩到 4 token")
 
-	// Unknown per-call task prices cannot be bounded by max_tokens, even
-	// when the operator explicitly authorizes unknown-price text probes.
 	for _, model := range []string{"mystery-image", "mystery-video", "mystery-tts"} {
 		budget, allowed := probePromptBudget(UpstreamProbeConfig{Model: model, Depth: UpstreamDepthStandard, CostAuthorization: auth}, "hi", 16)
-		require.False(t, allowed, "unknown task price must fail closed: %s", model)
-		require.Zero(t, budget)
+		require.True(t, allowed, "未知价任务模型由累计预算约束: %s", model)
+		assert.Equal(t, 16, budget)
 	}
 	for _, upstreamModel := range []string{"dall-e-mystery", "veo-mystery", "tts-mystery"} {
 		budget, allowed := probePromptBudget(UpstreamProbeConfig{Model: "friendly-alias", UpstreamModel: upstreamModel, Depth: UpstreamDepthStandard, CostAuthorization: auth}, "hi", 16)
-		require.False(t, allowed, "unknown upstream task price must fail closed behind alias: %s", upstreamModel)
-		require.Zero(t, budget)
+		require.True(t, allowed, "平台别名不得隐藏任务模型身份: %s", upstreamModel)
+		assert.Equal(t, 16, budget)
 	}
+
+	exhausted := &ProbeCostAuthorization{
+		PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
+		ChannelBudgetUSD: 1, TaskBudgetUSD: 1, DailyBudgetUSD: 1,
+		EstimatedReferenceUSD: 1,
+	}
+	_, ok = probePromptBudget(UpstreamProbeConfig{Model: "never-seen-text", Depth: UpstreamDepthStandard, CostAuthorization: exhausted}, "hi", 256)
+	require.False(t, ok, "累计预算耗尽后未知价探针必须停止")
 }
 
 func TestPartialProbeBudgetDoesNotExpandToLegacyDefault(t *testing.T) {
@@ -404,4 +397,80 @@ func TestMonitorProbeReferenceCandidatesNormalizeAliases(t *testing.T) {
 	candidates := monitorProbeReferenceCandidates("cmaas-qwen3.8-flash-2026-04-25")
 	assert.Contains(t, candidates, "cmaas-qwen3.8-flash-2026-04-25")
 	assert.Contains(t, candidates, "qwen3.8-flash")
+}
+
+func TestClassifyProbeModelKindCoversAllFamilies(t *testing.T) {
+	cases := []struct {
+		model string
+		want  probeModelKind
+	}{
+		{"claude-opus-5-5", probeKindText},
+		{"qwen-vl-max", probeKindVisionChat},
+		{"qwen-image-3.0", probeKindImageTask},
+		{"wan2.7-t2v", probeKindVideoTask},
+		{"qwen-tts-flash", probeKindAudioTask},
+		{"bge-large-zh", probeKindEmbedding},
+	}
+	for _, tc := range cases {
+		assert.Equal(t, tc.want, classifyProbeModelKind(tc.model), tc.model)
+	}
+}
+
+func TestProbeChatPlanUsesShortProfileForTaskModels(t *testing.T) {
+	textPlan := probeChatPlanFor(UpstreamProbeConfig{Model: "claude-opus-5-5", Depth: UpstreamDepthStandard})
+	assert.Equal(t, upstreamProbePromptChatCombined, textPlan.Prompt)
+	assert.Equal(t, probeBudgetChatStandard, textPlan.MaxTokens)
+
+	fullPlan := probeChatPlanFor(UpstreamProbeConfig{Model: "claude-opus-5-5", Depth: UpstreamDepthFull})
+	assert.Equal(t, upstreamProbePromptChat, fullPlan.Prompt)
+	assert.Equal(t, probeBudgetChatFull, fullPlan.MaxTokens)
+
+	imagePlan := probeChatPlanFor(UpstreamProbeConfig{Model: "qwen-image-3.0", Depth: UpstreamDepthFull})
+	assert.Equal(t, upstreamProbePromptTaskPrecheck, imagePlan.Prompt)
+	assert.Equal(t, probeBudgetTaskPrecheck, imagePlan.MaxTokens)
+	precheckTokens := upstreamEstimateTokens(imagePlan.Prompt)
+	assert.GreaterOrEqual(t, precheckTokens, 4)
+	assert.LessOrEqual(t, precheckTokens, 8)
+
+	payload := probeTaskPayload(UpstreamProbeConfig{Model: "qwen-image-3.0"})
+	assert.Equal(t, 1, payload["n"])
+	assert.Equal(t, "256x256", payload["size"])
+	taskTokens := upstreamEstimateTokens(payload["prompt"].(string))
+	assert.GreaterOrEqual(t, taskTokens, 8)
+	assert.LessOrEqual(t, taskTokens, 16)
+
+	videoPayload := probeTaskPayload(UpstreamProbeConfig{Model: "wan2.7-t2v"})
+	assert.Equal(t, 1, videoPayload["n"])
+	assert.Equal(t, 1, videoPayload["duration"])
+	assert.Equal(t, "480p", videoPayload["resolution"])
+}
+
+func TestProbeAuthorizationQuotaFieldsOverrideLegacyUSD(t *testing.T) {
+	previous := common.QuotaPerUnit
+	common.QuotaPerUnit = 500000
+	t.Cleanup(func() { common.QuotaPerUnit = previous })
+
+	task := &model.UpstreamMonitorTask{
+		ProbePerRequestBudgetUSD:   0.999,
+		ProbePerRequestBudgetQuota: 256,
+	}
+	auth := probeAuthorizationForTask(task)
+	require.NotNil(t, auth)
+	assert.InDelta(t, 256/common.QuotaPerUnit, auth.PerRequestBudgetUSD, 1e-12)
+}
+
+func TestProbeCumulativeBudgetGatesNextCallOnly(t *testing.T) {
+	active := &ProbeCostAuthorization{
+		PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
+		ChannelBudgetUSD: 1, TaskBudgetUSD: 1, DailyBudgetUSD: 1,
+	}
+	assert.True(t, probeCumulativeBudgetRemaining(active))
+
+	estimated := *active
+	estimated.EstimatedReferenceUSD = 1
+	assert.False(t, probeCumulativeBudgetRemaining(&estimated))
+
+	actual := *active
+	actual.ActualUsageUSD = 1
+	assert.False(t, probeCumulativeBudgetRemaining(&actual))
 }
