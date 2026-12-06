@@ -313,17 +313,96 @@ func TestMarkPriceUpdateRunAwaitingApproval(t *testing.T) {
 // itself serves USD-normalized prices. The old implementation resolved a
 // hard-coded USD currency and therefore always recorded identity:USD.
 func TestPriceUpdateSnapshotTracksFXInvalidationEpoch(t *testing.T) {
+	previousOptions := common.OptionMap
+	common.OptionMap = map[string]string{
+		"USDExchangeRate": "6.69",
+		"Price":           "6.89",
+	}
+	t.Cleanup(func() { common.OptionMap = previousOptions })
 	withPriceUpdateRunDB(t, func() {
 		channel := priceRunChannel(12, []string{"model-a"}, []string{"key-1"})
 		before, err := CollectPriceUpdateSnapshot(channel)
 		require.NoError(t, err)
+		// A real FX sync bumps the FX dimension AND writes the persisted rate
+		// values. The snapshot keys off the rate values so that an unrelated
+		// full cache invalidation (price writes) cannot forge an FX change.
 		model.InvalidateCacheDimension(model.CacheDimFX)
+		common.OptionMap["USDExchangeRate"] = "7.05"
+		common.OptionMap["Price"] = "7.25"
 		after, err := CollectPriceUpdateSnapshot(channel)
 		require.NoError(t, err)
 		require.NotEqual(t, before.ExchangeRateVersion, after.ExchangeRateVersion,
 			"an FX source update must invalidate a run snapshot independently of channel currency")
 		require.NotEqual(t, before.ConfigHash, after.ConfigHash,
 			"the config drift gate must detect FX updates")
+	})
+}
+
+// A pricing sync writes price rows, which invalidates the OFFICIAL/QUOTE/
+// EXPRESSION dimensions and bumps the shared pricing epoch. The frozen run's
+// exchange_rate identity must NOT follow that epoch: otherwise every automatic
+// update invalidates its own run between freeze and publish (observed as
+// "config drift: run invalidated: exchange_rate" on every "Update now").
+// Only a real FX change may rotate the exchange_rate version.
+func TestPriceUpdateSnapshotIgnoresUnrelatedPricingEpochBumps(t *testing.T) {
+	withPriceUpdateRunDB(t, func() {
+		channel := priceRunChannel(12, []string{"model-a"}, []string{"key-1"})
+		before, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+
+		// The FX identity must be built from the persisted rate values only.
+		// Any cache-dimension version (including FX) is bumped by the full
+		// InvalidatePricingCache() that follows every price-row write, so
+		// including it makes a sync invalidate its own frozen run at publish.
+		require.NotContains(t, before.ExchangeRateVersion, "shared-pricing-epoch",
+			"exchange_rate version must not depend on the global pricing epoch")
+		require.NotContains(t, before.ExchangeRateVersion, "fx-dimension",
+			"exchange_rate version must not depend on cache dimensions")
+
+		// A full pricing-cache invalidation is exactly what a sync performs
+		// between the freeze and the publish of one run. It must leave the FX
+		// identity and config hash untouched.
+		model.InvalidatePricingCache()
+		after, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+		require.Equal(t, before.ExchangeRateVersion, after.ExchangeRateVersion,
+			"unrelated pricing writes must not rotate the exchange_rate version")
+		require.Equal(t, before.ConfigHash, after.ConfigHash,
+			"a run must not be invalidated by its own price writes")
+	})
+}
+
+// A persisted exchange-rate update (A/B rate or its sync timestamp) must
+// rotate the FX identity even without a local dimension bump — this is how a
+// different instance's FX sync is observed before a stale run may publish.
+func TestPriceUpdateSnapshotTracksPersistedExchangeRateOptions(t *testing.T) {
+	previousOptions := common.OptionMap
+	common.OptionMap = map[string]string{
+		"USDExchangeRate":          "6.69",
+		"Price":                    "6.89",
+		"USDExchangeRateUpdatedAt": "1796539767",
+	}
+	t.Cleanup(func() { common.OptionMap = previousOptions })
+	withPriceUpdateRunDB(t, func() {
+		channel := priceRunChannel(12, []string{"model-a"}, []string{"key-1"})
+		before, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+
+		// A background tick that only refreshes the sync timestamp must NOT
+		// invalidate a frozen run — the rate itself did not change.
+		common.OptionMap["USDExchangeRateUpdatedAt"] = "1796549999"
+		tick, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+		require.Equal(t, before.ExchangeRateVersion, tick.ExchangeRateVersion,
+			"a timestamp-only sync tick must not rotate the FX identity")
+
+		common.OptionMap["USDExchangeRate"] = "7.10"
+		common.OptionMap["Price"] = "7.30"
+		after, err := CollectPriceUpdateSnapshot(channel)
+		require.NoError(t, err)
+		require.NotEqual(t, before.ExchangeRateVersion, after.ExchangeRateVersion,
+			"a real exchange-rate change must invalidate a frozen run")
+		require.NotEqual(t, before.ConfigHash, after.ConfigHash)
 	})
 }
 

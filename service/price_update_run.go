@@ -116,15 +116,27 @@ func CollectPriceUpdateSnapshot(channel *model.Channel) (model.PriceUpdateSnapsh
 	// A channel can contain multiple models/dimensions whose source quotes use
 	// different currencies. Resolving one channel-level currency (historically
 	// hard-coded to USD) silently reduced every FX snapshot to identity:USD.
-	// Freeze the shared cache epoch plus the local FX dimension generation:
-	// exchange-rate writes bump both, and remote instances observe the shared
-	// epoch before a stale run is allowed to publish.
-	cacheSnapshot := model.CurrentCacheInvalidationSnapshot()
-	fxDimensionVersion := cacheSnapshot.Versions[model.CacheDimFX]
-	snapshot.ExchangeRateVersion = fmt.Sprintf(
-		"fx-dimension:%d|shared-pricing-epoch:%d",
-		fxDimensionVersion, model.PricingCacheEpoch(),
+	//
+	// The FX identity must change on an FX source update and ONLY on an FX
+	// source update. It is a digest of the persisted rate values A/B
+	// (USDExchangeRate / Price), which SyncExchangeRateOnce writes only when
+	// the fetched rate actually changes and which are shared across instances
+	// through the option table.
+	//
+	// Do NOT use the local FX dimension or the global pricing epoch here:
+	// InvalidatePricingCache() bumps ALL eight dimensions (including FX) after
+	// every price-row write, so a sync would invalidate its own frozen run at
+	// publish time with "config drift: exchange_rate". Price writes are already
+	// represented by the quote/expression dimensions and the run's before/after
+	// price set.
+	//
+	// Do NOT use USDExchangeRateUpdatedAt: it is refreshed on EVERY successful
+	// sync tick even when the rate is unchanged.
+	fxOptions := fmt.Sprintf("A=%s|B=%s",
+		common.GetOption("USDExchangeRate"),
+		common.GetOption("Price"),
 	)
+	snapshot.ExchangeRateVersion = stableDigest(fxOptions)
 
 	snapshot.OfficialPricePolicyVersion = officialPolicyVersion()
 	snapshot.ChannelPricePolicyVersion = channelPricePolicyVersion(channel)
