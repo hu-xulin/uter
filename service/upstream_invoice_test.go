@@ -239,6 +239,9 @@ func TestReconcileUpstreamBillingMatchesRequestSnapshotCost(t *testing.T) {
 // 证据，不能替代服务端真实账户认证；即使账单与理论成本完全吻合，导入接口
 // 本身也不得把成本验证标成 VERIFIED。
 func TestImportUpstreamBillingInvoiceRunsCostVerification(t *testing.T) {
+	withUpstreamAuthorityVerifier(t, func(int, []string) (UpstreamAccountAuthority, error) {
+		return UpstreamAccountAuthority{}, nil
+	})
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
@@ -305,6 +308,61 @@ func TestImportUpstreamBillingInvoiceRunsCostVerification(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 服务端授权成功后，账单导入必须用服务端推导的余额变化完成对账；请求体里的
+// 授权布尔与旧余额只保留为审计证据，不能把 MISMATCH 伪装成 VERIFIED。
+func TestImportedInvoiceCostVerificationUsesServerAuthority(t *testing.T) {
+	requestID := "import-server-authority-req"
+	expectedChannelID := 0
+	withUpstreamAuthorityVerifier(t, func(channelID int, ids []string) (UpstreamAccountAuthority, error) {
+		assert.Equal(t, expectedChannelID, channelID)
+		assert.Equal(t, []string{requestID}, ids)
+		return UpstreamAccountAuthority{
+			HasAuthority:    true,
+			BalanceDeltaUSD: decimal.NewFromFloat(0.004),
+			Evidence:        upstreamAccountAuthorityEvidence,
+			VerifiedAt:      789,
+		}, nil
+	})
+
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{}))
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	channel := model.Channel{Name: "invoice-server-authority", Type: 58}
+	require.NoError(t, db.Create(&channel).Error)
+	expectedChannelID = channel.Id
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId:      requestID,
+		ModelName:      "gpt-a",
+		ChannelId:      channel.Id,
+		UsageBreakdown: `{"prompt_tokens":1000,"completion_tokens":0}`,
+		SettleStatus:   model.BillingSnapshotStatusSettled,
+	}))
+
+	rows := []UpstreamInvoiceRow{{
+		UpstreamBillingSample: UpstreamBillingSample{
+			ModelName: "gpt-a", RequestId: requestID,
+			InputTokens: 1000, UpstreamCostUSD: 0.004,
+		},
+		Status: UpstreamSampleMatched,
+	}}
+	got := verifyImportedInvoiceCost(&channel, UpstreamInvoiceImportRequest{
+		CostVerificationAuthorized: true,
+		BalanceDeltaUSD:            0.009,
+	}, rows, 0.004, 0.004)
+	assert.Equal(t, CostVerificationVerified, got.Outcome)
+	assert.True(t, got.IsVerified())
+	assert.True(t, got.TheoreticalVsBill)
+	assert.True(t, got.BillVsBalance)
+	assert.True(t, got.UsageVsBill)
+	assert.Equal(t, upstreamAccountAuthorityEvidence, got.AuthorityEvidence)
+	assert.Equal(t, "0.004", got.BalanceDeltaUSD)
+	assert.Equal(t, int64(789), got.VerifiedAt)
 }
 
 func TestUterAPICreditUSDToRealUSDFactorFailClosed(t *testing.T) {
