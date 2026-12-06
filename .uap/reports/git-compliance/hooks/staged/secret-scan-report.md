@@ -3,9 +3,10 @@
 - 状态：PASS
 - 扫描模式：staged
 - 规则版本：1.0.0
-- HEAD：1348abe9e500161f7e2c130de775d3ee96b3c3e8
+- 确定性报告：是
+- HEAD：<hook-deterministic>
 - 分支：main
-- 扫描文件数：2
+- 扫描文件数：1
 - 扫描提交数：不适用
 
 ## 执行命令
@@ -13,7 +14,7 @@
 | 命令 | 退出码 | 结果 |
 | --- | ---: | --- |
 | git diff --cached --check | 0 | - |
-| gitleaks git --staged --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=/Users/lincolnhu/uter/.uap/reports/git-compliance/.gitleaks-29617-1796541656075.json . | 0 | no findings |
+| gitleaks git --staged --no-banner --no-color --config=/Users/lincolnhu/uter/.quality/gitleaks.toml --redact=100 --max-archive-depth=3 --max-target-megabytes=64 --report-format=json --report-path=<hook-deterministic> . | 0 | no findings |
 
 ## 发现
 
@@ -30,13 +31,13 @@
 ```json
 {
   "categories": {
-    "A": 2
+    "C": 1
   },
   "archive_entries": 0,
-  "staged_files": 2,
+  "staged_files": 1,
   "workspace_files": 0,
-  "baseline_entries": 785,
-  "baseline_active": 778,
+  "baseline_entries": 787,
+  "baseline_active": 780,
   "baseline_expired": 0,
   "suppressed_findings": 0
 }
