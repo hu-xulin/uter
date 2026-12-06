@@ -775,6 +775,10 @@ type ChannelBillingPricing struct {
 	// used to convert it, so a historical bill can be reproduced.
 	Currency string
 	FXRate   float64
+	// Dimensions carries the full price-condition identity of the selected row
+	// to the runtime. json:"-" keeps the legacy price-contract JSON byte-stable;
+	// dimensions are frozen separately into the billing snapshot.
+	Dimensions ChannelPricingDimensions `json:"-"`
 	// ReleaseID / SourceRunID / FXVersion / BillingRuleVersion 是本行价格
 	// 在版本化发布时冻结的账本身份。空值表示未记录，绝不回退到当前 release。
 	ReleaseID          string
@@ -3069,6 +3073,13 @@ func loadChannelPricingFor(identity ChannelPricingIdentity) (*ChannelBillingPric
 			pricing.SourceRunID = row.SourceRunID
 			pricing.FXVersion = row.FXVersion
 			pricing.BillingRuleVersion = row.BillingRuleVersion
+			// 价格条件身份必须跟随实际选中的价格行一路冻结。缺字段保持
+			// UNKNOWN，禁止从模型名或金额推断；unit/dimension 缺口径由后续
+			// 比较器 fail-closed，不能在这里伪装成标准价。
+			pricing.Dimensions = channelPricingRowDimensions(*row)
+			if strings.TrimSpace(pricing.Dimensions.PriceDimension) == "" {
+				pricing.Dimensions.PriceDimension = "MULTI"
+			}
 			pricing.PurchaseUSD = channelPurchasePrimaryUSD(row.NormalizedPricing)
 			if cost := ParseChannelPurchaseCost(row.PurchasePricing); cost != nil {
 				if primary := PurchaseCostPrimaryUSD(row.PurchasePricing); primary != nil {
@@ -3093,7 +3104,22 @@ func loadChannelPricingFor(identity ChannelPricingIdentity) (*ChannelBillingPric
 				if err := common.UnmarshalJsonStr(row.NormalizedPricing, &view); err == nil {
 					pricing.Currency = view.Currency
 					pricing.FXRate = view.FXRateToUSD
+					if strings.TrimSpace(pricing.Dimensions.Currency) == "" {
+						pricing.Dimensions.Currency = strings.TrimSpace(view.SourceCurrency)
+						if pricing.Dimensions.Currency == "" {
+							pricing.Dimensions.Currency = strings.TrimSpace(view.Currency)
+						}
+					}
+					if strings.TrimSpace(pricing.Dimensions.NormalizedCurrency) == "" {
+						pricing.Dimensions.NormalizedCurrency = strings.TrimSpace(view.NormalizedCurrency)
+					}
+					if strings.TrimSpace(pricing.Dimensions.Unit) == "" {
+						pricing.Dimensions.Unit = strings.TrimSpace(view.Unit)
+					}
 				}
+			}
+			if strings.TrimSpace(pricing.Dimensions.Unit) == "" {
+				pricing.Dimensions.Unit = pricing.Mode
 			}
 			entry.pricing = pricing
 		}
