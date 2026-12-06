@@ -35,30 +35,33 @@ import (
 // 冻结的契约，而不是按当前渠道行重新取价——否则一次价格变更就会让同一
 // 任务的预扣与结算落在两份不同契约上。
 type FrozenTaskPriceContract struct {
-	Quota              int
-	PreConsumedQuota   int64
-	ChannelID          int
-	ModelName          string
-	BillingMode        string
-	BillingExpression  string
-	ExpressionHash     string
-	PriceContract      string
-	PurchaseContract   string
-	UsageSemantic      string
-	GroupRatio         float64
-	Currency           string
-	FXRate             float64
-	PriceSource        string
-	PricingVersion     string
-	ReleaseID          string
-	SourceRunID        string
-	FXVersion          string
-	BillingRuleVersion string
-	PurchaseUSD        *model.Money
-	PurchaseVerified   bool
-	PurchaseSource     string
-	PurchaseVersion    string
-	UserPricingRatio   float64
+	Quota             int
+	PreConsumedQuota  int64
+	ChannelID         int
+	ModelName         string
+	BillingMode       string
+	BillingExpression string
+	ExpressionHash    string
+	PriceContract     string
+	PurchaseContract  string
+	// PricingDimensionsJSON is the frozen price-condition identity of the
+	// task's first attempt. A retry must reuse the same declaration.
+	PricingDimensionsJSON string
+	UsageSemantic         string
+	GroupRatio            float64
+	Currency              string
+	FXRate                float64
+	PriceSource           string
+	PricingVersion        string
+	ReleaseID             string
+	SourceRunID           string
+	FXVersion             string
+	BillingRuleVersion    string
+	PurchaseUSD           *model.Money
+	PurchaseVerified      bool
+	PurchaseSource        string
+	PurchaseVersion       string
+	UserPricingRatio      float64
 }
 
 // LoadFrozenTaskPriceContract 读取同一任务在同一渠道同一计费模型上已冻结的
@@ -114,30 +117,31 @@ func LoadFrozenTaskPriceContract(info *relaycommon.RelayInfo) (FrozenTaskPriceCo
 		return FrozenTaskPriceContract{}, false
 	}
 	return FrozenTaskPriceContract{
-		Quota:              int(snapshot.PreConsumedQuota),
-		PreConsumedQuota:   snapshot.PreConsumedQuota,
-		ChannelID:          snapshot.ChannelId,
-		ModelName:          snapshot.ModelName,
-		BillingMode:        snapshot.BillingMode,
-		BillingExpression:  expression,
-		ExpressionHash:     snapshot.BillingExpressionHash,
-		PriceContract:      contract,
-		PurchaseContract:   snapshot.PurchaseContract,
-		UsageSemantic:      snapshot.UsageSemantic,
-		GroupRatio:         snapshot.GroupRatio,
-		Currency:           snapshot.Currency,
-		FXRate:             snapshot.FXRate,
-		PriceSource:        snapshot.PriceSource,
-		PricingVersion:     snapshot.PricingVersion,
-		ReleaseID:          snapshot.ReleaseID,
-		SourceRunID:        snapshot.SourceRunID,
-		FXVersion:          snapshot.FXVersion,
-		BillingRuleVersion: snapshot.BillingRuleVersion,
-		PurchaseUSD:        snapshot.PurchaseUSD,
-		PurchaseVerified:   snapshot.PurchaseVerified,
-		PurchaseSource:     snapshot.PurchaseSource,
-		PurchaseVersion:    snapshot.PurchaseVersion,
-		UserPricingRatio:   snapshot.UserPricingRatio,
+		Quota:                 int(snapshot.PreConsumedQuota),
+		PreConsumedQuota:      snapshot.PreConsumedQuota,
+		ChannelID:             snapshot.ChannelId,
+		ModelName:             snapshot.ModelName,
+		BillingMode:           snapshot.BillingMode,
+		BillingExpression:     expression,
+		ExpressionHash:        snapshot.BillingExpressionHash,
+		PriceContract:         contract,
+		PurchaseContract:      snapshot.PurchaseContract,
+		PricingDimensionsJSON: strings.TrimSpace(snapshot.PricingDimensions),
+		UsageSemantic:         snapshot.UsageSemantic,
+		GroupRatio:            snapshot.GroupRatio,
+		Currency:              snapshot.Currency,
+		FXRate:                snapshot.FXRate,
+		PriceSource:           snapshot.PriceSource,
+		PricingVersion:        snapshot.PricingVersion,
+		ReleaseID:             snapshot.ReleaseID,
+		SourceRunID:           snapshot.SourceRunID,
+		FXVersion:             snapshot.FXVersion,
+		BillingRuleVersion:    snapshot.BillingRuleVersion,
+		PurchaseUSD:           snapshot.PurchaseUSD,
+		PurchaseVerified:      snapshot.PurchaseVerified,
+		PurchaseSource:        snapshot.PurchaseSource,
+		PurchaseVersion:       snapshot.PurchaseVersion,
+		UserPricingRatio:      snapshot.UserPricingRatio,
 	}, true
 }
 
@@ -158,6 +162,7 @@ func RestoreFrozenTaskPrice(info *relaycommon.RelayInfo, frozen FrozenTaskPriceC
 	}
 	info.ChannelPricingContractJSON = frozen.PriceContract
 	info.ChannelPricingPurchaseContract = frozen.PurchaseContract
+	info.ChannelPricingDimensionsJSON = frozen.PricingDimensionsJSON
 	info.ChannelPricingCurrency = frozen.Currency
 	info.ChannelPricingFXRate = frozen.FXRate
 	info.ChannelPricingVersion = frozen.PricingVersion
