@@ -2438,3 +2438,40 @@ func TestPrimaryAmountStringTieredExprUsesComparableInput(t *testing.T) {
 	}
 	assert.Empty(t, fixed.PrimaryAmountString())
 }
+
+// 价格条件身份必须跟随实际选中的渠道价格行进入运行时，供快照冻结和
+// 管理-监测声明使用；不能靠模型名或金额事后推断。
+func TestResolveEffectiveChannelPricingCarriesFullDimensions(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&ChannelModelPricing{}))
+	previous := DB
+	DB = db
+	t.Cleanup(func() { DB = previous })
+
+	dims := testDimensions()
+	row := dimensionTestRow(7771, "dimension-carrier-model", dims)
+	internal, err := common.Marshal(ChannelInternalPricing{
+		Mode:                ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion:  MoneyFromFloatPtr(floatPtr(1)),
+		OutputUSDPerMillion: MoneyFromFloatPtr(floatPtr(2)),
+		Source:              "operator",
+	})
+	require.NoError(t, err)
+	normalized, err := common.Marshal(ChannelOfficialPricing{
+		Currency:           "USD",
+		SourceCurrency:     "USD",
+		NormalizedCurrency: "USD",
+		Unit:               dims.Unit,
+	})
+	require.NoError(t, err)
+	row.InternalPricing = string(internal)
+	row.NormalizedPricing = string(normalized)
+	row.PricingVersion = "dimension-v1"
+	require.NoError(t, db.Create(&row).Error)
+
+	effective := ResolveEffectiveChannelPricing(row.ChannelId, row.ModelName)
+	require.NotNil(t, effective.Pricing)
+	want := dims
+	assert.Equal(t, want, effective.Pricing.Dimensions)
+}
