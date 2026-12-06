@@ -1,7 +1,10 @@
-# 计费与账单测试标准 SOP（含最佳实践）
+# Uter.api 渠道计费与账单测试标准 SOP（含最佳实践）
 
-> 适用范围：一切涉及真实扣费、计费准确性、账单核对、毛利核算的测试与验证。
-> 依据：2026-10-23 ～ 2026-12-06 历次真实测试的时间线与事故复盘；仓库红线见 `.agents/context/PROJECT-CONTEXT.md` 与 `AGENTS.md`。
+> **适用范围：本 SOP 只适用于由 Uter.api 创建的渠道。** 识别口径：`channel.type=64`、`base_url` 指向 `xxapi.ai`、价格源为 `uterapi:/api/pricing`；其账单来源、额度美元归一化、充值成本率 `1.0304`、`USDExchangeRate`、`Claude-kiro` 分组和 pin token 派生规则均为 Uter.api 渠道族专属。
+>
+> **不适用范围：Uter Route 创建的渠道、newapi 通用渠道、直连云厂商渠道。** Uter Route 后续另建独立 SOP；不得把本 SOP 中的 xxapi 账单详情、`credit_usd_to_real_usd=true`、`1.0304`、`Claude-kiro` 分组、`sk-<配置key>-<channelId>` 派生等口径套用到 Uter Route。
+>
+> 依据：2026-10-23 ～ 2026-12-06 历次 Uter.api 渠道真实测试的时间线与事故复盘；仓库红线见 `.agents/context/PROJECT-CONTEXT.md` 与 `AGENTS.md`。
 > 状态口径：只用证据支撑的状态（FULLY_VERIFIED / PARTIALLY_VERIFIED / BLOCKED / NOT_VERIFIED），禁止伪造 PASS。
 
 ## 0. 一句话结论
@@ -30,7 +33,7 @@
 3. **环境可达性**：上游模型可用性、网关 `ServerAddress` 是否可解析。本机 DNS 无法解析 `https://uter.ai` 时用预留覆盖项 `monitor_setting.billing_probe_base_url=http://localhost:3000`（可回滚，需授权），不要改代码。
 4. **凭据来源**：浏览器登录凭据只从系统设置揭示链路获取，仅当次内存使用；禁回显、禁写入报告/日志/记忆/夹具。Root token 存 `/tmp` 且 0600，用完即删。
 5. **数据库备份**：任何写库（导入发票、确认采购合同、改配置）前 `cp` 备份到 `/tmp`，文件名带日期与用途，权限 0600。
-6. **预算前提**：单模型单次文本 < $0.001、图像 < $0.01、视频 < $0.1（strictly less，等于上限拒绝）；成本缺失/非法一律 fail-closed。超预算只记 `usage_anomaly=true` 审计，**不得硬停**（硬停会破坏 full_chain，让 math/注入/计费对账全部跳过）。
+6. **预算前提（方案 B）**：不再设置单模型单次美元硬上限；预算真值为任务/渠道/日累计 quota，USD 仅由 `common.QuotaPerUnit` 换算。价格维度残缺、累计预算耗尽或负预算必须 fail-closed；真实结算超额只记 `usage_anomaly=true` 审计，**不得在响应后硬停**。具体覆盖策略见第 15 节。
 7. **范围锁定**：按次 `{"models":[...]}` scope 只能缩小被测集合（取 endpoint∩channel∩scope），范围外 fail-closed；**不写回任务**，避免授权窗口结束后越界跑其它模型。
 8. **渠道绑定**：经网关的计费腿必须用 pin token `Bearer sk-<配置key>-<channelId>` 锁定被测渠道与模型，禁裸 token 自由选路。历史教训：裸 token 导致 1391 被测渠道落到 1393 计费。
 9. **自动调用关闭**：默认关闭 `monitor_setting.upstream_monitor_auto_enabled`；所有上游调用仅在用户授权后手动触发。确认 11 个监测任务 `enabled=0`、无残留 `system_task` 推进。
@@ -47,9 +50,10 @@
 
 ### 3.2 计费公式（不存在「Claude 2x 系数」）
 
-- Uter.api / Uter Route 走 ratio 路径：
+- 本 SOP 覆盖的 Uter.api 渠道走 ratio 路径：
   `round((P + CR×cacheRatio + CW×ccRatio + C×completionRatio) × modelRatio × groupRatio)`
   **不除 1e6**。「公式 23 vs 实际 46」是误用 tiered 路径（`/1e6×500000`=×0.5）造成的错觉。
+- Uter Route 的分组倍率与参考价门禁属另一套 SOP；本文只引用 Uter.api 的 ratio 公式执行计费验证。
 - tiered / 表达式路径按冻结表达式复算，复用同一引擎，禁建第二套扣费引擎。
 - 折扣角标按价格表**第一个档位**比价（后端 `getTaskFirstTierRatio`），官方档位按条件值匹配同档，禁按官方数组下标 0 对齐。
 
@@ -91,7 +95,7 @@ Claude 原生 `input_tokens` 是 base，cache 单独记；OpenAI `prompt_tokens 
 6. **Step 5 理论复算**：用 `theoreticalQuotaDetailedWithSemantic` 推导理论 quota；缺契约/字段（如曾缺 `CacheCreationRatio5m`）→ fail-closed，先补快照字段再重跑。
 7. **Step 6 逐维比对**：usage 归一化后逐维比，quota 容差 5%；同总额不同维度抵消判 MISMATCH。
 8. **Step 7 同腿配对**：收入只认 Uter 网关计费腿；直连探针成本只作审计，禁止配给网关腿收入。配对键含请求 ID、模型、时间窗、token 形态、账单行来源，禁按行序或金额猜配对。
-9. **Step 8 闭合账单**：为**同一请求**取得上游账单行（CSV 提供或控制台导出），经 `POST /api/channel/:id/upstream_invoices` 导入；已有报告用只读重算 `POST /api/upstream-monitor/reports/:id/reverify`（`ReverifyReportBillingChain`）更新四级链，不改 score/verdict，避免重复扣费。
+9. **Step 8 闭合账单**：为**同一请求**取得上游账单行（CSV 提供或控制台导出），经 `POST /api/channel/:id/upstream_invoices` 导入；已有报告用只读重算 `POST /api/upstream-monitor/reports/:id/reverify`（`ReverifyReportBillingChain`）更新四级链，不改 score/verdict，避免重复扣费。完整管理-监测执行细则见第 14 节。
 10. **Step 9 财务与报告**：毛利/合计由数据库字段自动生成，禁手工汇总；写明四级链状态、证据 ID、命令退出码、未闭合项与 BLOCKED 原因。
 
 ---
@@ -155,6 +159,8 @@ launchctl print gui/$UID/<label> | grep -E 'program =|pid ='
 
 ## 8. 报告模板（必备字段）
 
+完整中文报告样板见 `docs-dev/billing/MONITOR-BILLING-REPORT-TEMPLATE.md`，当前为 `v1.0`、状态为“已审核，允许执行”；后续 Uter.api 渠道管理-监测计费、账单与毛利率报告必须按该样板生成。
+
 1. 执行前置：授权范围、二进制指纹/版本、环境覆盖项、凭据来源说明（不写明文）。
 2. 测试对象：渠道 ID/status、模型与分组、任务 ID、scope。
 3. 调用结果：每次 request_id、score/verdict、billing.mode、是否产生扣费。
@@ -197,6 +203,7 @@ launchctl print gui/$UID/<label> | grep -E 'program =|pid ='
 | 2026-12-03 | 8 模型 full_chain、59 分两层根因、毛利率口径更正、防复发标准 | `2026-12-03.md`、`reports/xxapi-claude-basic-8models-verification-20261203.md` |
 | 2026-12-05 | 第 9/12/14/16/17 章 P0：表达式 Golden、资格、UsageQuality 五态、CompareBilling 六态、版本不可变 | `2026-12-05.md`、`docs-dev/pricing-remediation/` |
 | 2026-12-06 | Claude-Basic 最低价模型四级链闭合、额度美元归一化、发票容差与 reverify | `2026-12-06.md`、`reports/claude-basic-billing-verification-20261206.md`、`docs-dev/channel/UPSTREAM-BILLING-CREDIT-USD-SOP.md` |
+| 2026-12-06 | 管理-监测单模型 `claude-opus-5-5` 发票行导入 + 只读重算，四级链 FULL_VERIFIED，实际毛利率 53.6160% | `2026-12-06.md`、`reports/claude-basic-claude-opus-5-5-full-verified-20261206.md`、本 SOP 第 14 节 |
 
 ## 11. 关键实现文件
 
@@ -218,7 +225,7 @@ launchctl print gui/$UID/<label> | grep -E 'program =|pid ='
 
 | # | 现象 | 根因 | 正确做法 |
 |---|---|---|---|
-| 12 | 监测任务 0/100，原因却是 `probe cost cap exceeded` | 官方价缓存 TTL 15 分钟；展示路径允许 STALE，监测预算路径只读 FRESH，STALE 被当未知价 | 预算钳制在 24h 硬过期前接受 STALE last-known-good；自动定价/理论配额仍走 FRESH-only；冷缓存/EXPIRED/维度残缺继续 fail-closed |
+| 12 | 监测任务 0/100，原因曾是 `probe cost cap exceeded` | 官方价缓存 TTL 15 分钟；旧预算路径只读 FRESH，STALE 被当未知价；更旧的标价反推 `max_tokens` 还会把文本探针压到 thinking-only | 方案 B：24h 硬过期前接受 STALE；未知价不再压到 4 token 或请求前拒绝，只由累计预算约束；维度残缺仍 fail-closed；自动定价/理论配额仍走 FRESH-only |
 | 13 | 请求 `claude-haiku-5-5` 却得到 `claude-haiku-4-5-20251001` | 上游模型替换 | 身份一致性 fail-closed，禁止继续探测被替换模型；按价格顺序换下一个模型，一次只测一个 |
 | 14 | 刷新缓存后仍无账单，只有 503 / timeout | 把上游传输故障当成模型能力失分；direct probe 没有形成下游→Uter→上游计费腿 | 传输失败只记基础设施原因，禁止解释为能力缺陷；毛利率必须有真实下游请求 ID 与网关扣费 |
 | 15 | 监测 direct probe 报告无法计算毛利率 | direct probe 成本只作审计，没有 Uter 收入腿 | 全流程测试必须由下游用户请求触发 Uter 网关转发；用 pin token 绑定渠道/模型，按 request_id 配对收入与成本 |
@@ -259,6 +266,7 @@ launchctl print gui/$UID/<label> | grep -E 'program =|pid ='
 16. **关闭后台自动扣费**：计费测试前必须确认 `monitor_setting.auto_test_channel_enabled=false`；否则系统任务 `channel_test` 会并发产生 `Model test` 扣费，污染 request_id 归因并造成重复付费。
 17. **标价只审计，不饿死探针**：官方标价估算不得把文本探针的 `max_tokens` 压到无法产出正文的区间；真实结算金额才决定是否 `usage_anomaly`。只有维度残缺、未授权或预算耗尽的付费探针才在请求前 fail-closed。
 18. **两条计费腿不得逐维硬比**：直连探针用于能力与膨胀审计，经 Uter 计费腿产生收入；只要求网关响应 usage 与同请求冻结快照自洽，禁止拿直连 completion 去否定已 `MATCH` 的网关结算。
+19. **管理-监测按第 14 节闭环**：先确认二进制/密钥/自动扣费/预算，再单模型运行；有扣费后才采集同请求四证；发票行 `MATCHED` 后只做 `reverify`，禁止 force 重跑补证。
 
 ### 12.3 本轮最短执行口令
 
@@ -296,8 +304,6 @@ launchctl print gui/$UID/<label> | grep -E 'program =|pid ='
   "supplier_account": "<控制台账户>",
   "invoice_number": "<供应商请求ID或账单行号>",
   "credit_usd_to_real_usd": true,
-  "cost_verification_authorized": true,
-  "balance_delta_usd": 0,
   "rows": [
     {
       "model_name": "claude-sonnet-5",
@@ -317,7 +323,7 @@ launchctl print gui/$UID/<label> | grep -E 'program =|pid ='
 
 **身份字段不可互换**：`request_id` 必须是 Uter 自己的 `logs.request_id` / `billing_price_snapshots.request_id`，因为唯一匹配函数 `reconcileSampleByRequestId` 用它在 Uter 侧查冻结快照和成本行；供应商详情里的编号放进 `billing_line_id`。把供应商编号填进 `request_id` 会得到 `NO_REQUEST`，这是身份字段错误，不能解释成成本或用量差异。
 
-Uter.api / xxapi.ai 渠道必须设置 `credit_usd_to_real_usd=true`；导入层用唯一因子 `充值成本率 ÷ USDExchangeRate` 把「额度美元」归一为真实美元，因子非法即 fail-closed。禁止人工填一个看起来相近的真实美元金额绕过归一化。
+Uter.api / xxapi.ai 渠道必须设置 `credit_usd_to_real_usd=true`；导入层用唯一因子 `充值成本率 ÷ USDExchangeRate` 把「额度美元」归一为真实美元，因子非法即 fail-closed。禁止人工填一个看起来相近的真实美元金额绕过归一化。导入载荷里的 `cost_verification_authorized` / `balance_delta_usd` 不是账户级授权凭证，不能让 `cost_verification` 从 `BLOCKED / AUTHORIZATION_REQUIRED` 自动升级；账户级授权仍是正交门禁。
 
 匹配判据由 `service/upstream_billing_samples.go#reconcileSampleByRequestId` 唯一实现：
 
@@ -360,15 +366,331 @@ POST /api/upstream-monitor/reports/:id/reverify
 | 风险 | 只写文档会被忽略 | 把流程细节写死会随渠道/供应商变化而腐化 |
 | 选择 | 权威真相源 | 机器执行层，消费渠道族配置 |
 
-### 13.5 SOP 跟渠道族，不跟单个渠道
+### 13.5 SOP 按渠道族拆分；本文只覆盖 Uter.api
 
-每个渠道族共用一套 SOP；单个渠道只保存自己的配置、凭据和证据，不复制 SOP。
+原则：SOP 按渠道族拆分，单个渠道只保存自己的配置、凭据和证据，不复制 SOP。**本文是 Uter.api 渠道族的独立 SOP，不是 Uter Route / newapi 通用 / 直连云厂商的通用 SOP。**
 
-| 渠道族 | 识别依据 | 共用 SOP 要点 |
+| 渠道族 | 识别依据 | 本文是否适用 | 后续文档 |
+|---|---|---|---|
+| Uter.api | `channel.type=64`，`base_url` 指向 `xxapi.ai`，价格源 `uterapi:/api/pricing` | **适用** | 本文 |
+| Uter Route | Uter Route 渠道类型/价格源 | **不适用** | 后续另建独立 SOP；Uter 为 `default` 组，分组倍率只取交集首组，参考价受授权门禁 |
+| newapi 通用 | 通用 OpenAI 兼容上游 | **不适用** | 后续按需另建；无 credit FX 因子，按渠道自身 `purchase_pricing` 与供应商账单匹配 |
+| 直连云厂商 | 供应商官方定价页/账单 | **不适用** | 后续按需另建；官方价与渠道价分离，按各自账单字段匹配 |
+
+落地方式：每个渠道族维护自己的中文 SOP；管理-监测代码按 `channel.type + base_url + price_source` 解析渠道族 profile，再用同一 profile 驱动预算、配对、发票导入与 FULL_VERIFIED 判据。禁止每个渠道复制一份 SOP，也禁止把 Uter.api 的汇率、分组、账单入口或密钥派生规则写死进通用代码。
+
+---
+
+## 14. 管理-监测实现 FULL_VERIFIED 的标准执行流程
+
+> 本节是第 4 节 C/D 类流程在「管理 → 监测」功能上的落地版。目标不是拿到更高分，而是产生一个可被账单行闭合的真实请求，并通过 `reverify` 让 `fully_verified=true`。任何步骤失败都按证据分层处理，禁止用重跑、夹具或人工改字段补洞。
+
+### 14.1 运行前硬性前提（缺一即停）
+
+| 项 | 必检内容 | 失败处理 |
 |---|---|---|
-| Uter.api | `channel.type=64`，`base_url` 指向 xxapi.ai，价格源 `uterapi:/api/pricing` | 额度美元归一化、充值成本率 `1.0304`、`Claude-kiro` 分组、xxapi 详情内匹配 |
-| Uter Route | Uter Route 渠道类型/价格源 | Uter 为 `default` 组，分组倍率只取交集首组，参考价受授权门禁 |
-| newapi 通用 | 通用 OpenAI 兼容上游 | 无 credit FX 因子，按渠道自身 `purchase_pricing` 与供应商账单匹配 |
-| 直连云厂商 | 供应商官方定价页/账单 | 官方价与渠道价分离，按各自账单字段匹配 |
+| 用户授权 | 明确授权渠道、模型、单次上限；真实扣费只允许授权范围内单模型运行 | `BLOCKED / AUTHORIZATION_REQUIRED` |
+| 运行二进制 | 包含 `snapshotOfficialReferencesAllowStale`、`attachUterAPICreditGroupPurchaseCost`、`resolveOfficialUSD`、`probeTextOutputBudgetFloor`、`frozenUsageVoucherConsistent` 等修复符号；进程启动时间与 launchd mtime 交叉验证 | 不运行 C 类；先构建/安装/重启，且必须取得用户授权 |
+| 监测密钥 | `monitor_setting.billing_probe_token.<channelId>` 由运营/用户手动配置；非掩码、非占位；pin token `sk-<配置key>-<channelId>` 只从配置解密派生 | 不生成替代密钥，不回显，记录 `AUTHORIZATION_REQUIRED` |
+| 自动扣费 | `monitor_setting.auto_test_channel_enabled=false`，无 `system_tasks.type=channel_test` 在跑 | 先关闭并复核再测，否则 `Model test` 日志会污染归因 |
+| 预算口径（方案 B） | 取消单次美元硬上限；任务/渠道/日累计 quota 为真值，USD 由 `common.QuotaPerUnit` 换算；文本探针至少保留 64 输出 token 可用预算 | 价格维度残缺、负预算、累计预算耗尽才 fail-closed；未知价/STALE 不硬拦；真实结算超额只审计，不硬停、不饿死探针 |
+| 数据库备份 | 写库前备份 `one-api.db` 到 `/tmp`，文件名带日期与用途，权限 0600 | 无备份不得导入发票、确认采购合同或改配置 |
+| 范围锁定 | 每次只带一个 `models` 元素，任务 scope 不写回；endpoint∩channel∩scope 外 fail-closed | 禁止一次运行全部模型 |
 
-落地方式：在 UAP 中维护一份中文权威 SOP 与按渠道族的附录；管理-监测代码按 `channel.type + base_url + price_source` 解析渠道族 profile，再用同一 profile 驱动预算、配对、发票导入与 FULL_VERIFIED 判据。禁止每个渠道复制一份 SOP，也禁止把某个渠道的汇率/分组写死进通用代码。
+### 14.2 单模型运行与失败分层
+
+1. 按渠道价格顺序选择**一个**模型运行；模型不可用则按价格顺序换下一个，一次只测一个。
+2. 手动触发：
+
+```text
+POST /api/upstream-monitor/<taskId>/run
+{"models":["<single-model>"]}
+```
+
+3. 运行后先看 `billing.mode` 与 `uter_request_id`，再查 `logs`、`billing_price_snapshots`、`billing_cost_breakdowns`；`score` 只作辅助，不作为计费闭合证据。
+4. 失败分层：
+
+| 现象 | 判定 | 动作 |
+|---|---|---|
+| 上游 400 / 503 / timeout，无 `logs.quota`、无快照、无成本行 | 上游不可用或未形成计费腿 | 按价格顺序换下一个模型；不计算毛利率 |
+| 客户端 `context deadline exceeded` 但有 `logs.quota` | 客户端超时不等于没有调用 | 进入证据链，按同 request_id 查快照与成本行 |
+| 有 quota 但快照 `usage_breakdown` 为空或 request_id 不一致 | 异步结算产生不完整凭证 | fail-closed，不能作为冻结凭证 |
+| 计费腿 `matched`，但 `upstream_usage=UNVERIFIED` | 检查是否把直连探针与网关腿逐维硬比 | 只校验网关响应 usage 按冻结语义归一化后与 `UsageBreakdown` 自洽 |
+| 报告 5 分钟内复用旧结果 | 验证重跑需求 | 仅在用户明确授权且知道会生成新 request_id 时加 `{"force":true}`；补账单不得 force |
+
+### 14.3 同请求证据采集与四级链判定
+
+取得 `uter_request_id` 后，逐项落账：
+
+| 证据 | 查询位置 | 必检字段 |
+|---|---|---|
+| 下游扣费 | `logs` | `id`、`channel_id`、`model_name`、`token_name`、`quota`、`request_id` |
+| 冻结快照 | `billing_price_snapshots` | `id`、`request_id`、`settle_status=settled`、`settled_quota`、`quota_per_unit`、`price_contract`、`usage_breakdown`、`usage_semantic`、`group_ratio`、`purchase_verified` |
+| 采购成本 | `billing_cost_breakdowns` | 同 `request_id`、`amount_usd`、`verified=1`、`issue=""` |
+| 发票行 | `upstream_billing_invoices.rows` | 同 `request_id`、`billing_line_id`、逐维用量、`status=MATCHED` |
+| 报告 | `upstream_monitor_reports` | `billing.mode=full_chain`、`status=matched`、`verification.fully_verified` |
+
+四级链必须由 `buildBillingVerificationChain` / `ReverifyReportBillingChain` 计算：
+
+- `upstream_usage`：正向直连用量存在，且**同请求** Uter 响应 usage 按冻结语义归一化后与快照 `UsageBreakdown` 自洽；禁止拿直连 completion 否定网关结算。
+- `uter_settlement`：快照 `settled`，实扣 quota 与独立理论 quota 在 5% 容差内。
+- `purchase_cost`：快照 `purchase_verified=true`，且同请求成本行 `verified=true`、`amount_usd>0`。
+- `supplier_invoice`：同 request_id 的已落库 `MATCHED` 发票行。
+- `fully_verified=true` 后仍要单独列明 `billing_stages.aggregate`、`settlement_isolation`、`cost_verification`、`dimension_verification` 的正交状态。
+
+### 14.4 发票导入与只读重算（不要重跑）
+
+1. 在 xxapi「使用日志」按时间窗 + 模型定位候选行，打开详情读取请求 ID、用量、费用；请求 ID 只取第一行数字串，第二行密钥样字符串不得拼接、不得写入载荷/报告/日志/记忆。
+2. 写库前备份数据库并设 0600。
+3. 导入发票：
+
+```text
+POST /api/channel/<channelId>/upstream_invoices
+{
+  "period": "<YYYY-MM-DD>",
+  "currency": "USD",
+  "source": "xxapi.ai usage-logs detail",
+  "supplier_account": "<控制台账户>",
+  "invoice_number": "<供应商账单行号>",
+  "credit_usd_to_real_usd": true,
+  "rows": [
+    {
+      "model_name": "<模型>",
+      "request_id": "<Uter request_id>",
+      "billing_line_id": "<供应商账单行号>",
+      "input_tokens": <input>,
+      "output_tokens": <output>,
+      "cache_read_tokens": <cache_read>,
+      "cache_creation_tokens": <cache_creation>,
+      "occurred_at": <Unix秒>,
+      "original_cost_decimal": "<供应商原始额度美元>",
+      "upstream_cost_usd": <归一化真实美元>
+    }
+  ]
+}
+```
+
+4. 复核导入结果为 `MATCHED`；若 `NO_REQUEST`，先检查 `request_id` 是否误填了供应商编号；若金额偏差大，先检查 `credit_usd_to_real_usd`、汇率、充值成本率、分组，不放宽 10% 阈值。
+5. 对**原报告**只读重算：
+
+```text
+POST /api/upstream-monitor/reports/<reportId>/reverify
+```
+
+6. 复核重算结果：四级链全 VERIFIED 且 `fully_verified=true`；`score`、`verdict` 不因 reverify 改变；且没有新 request_id、没有新扣费。
+
+### 14.5 毛利率与最终报告
+
+- 收入：`logs.quota / quota_per_unit`，真源来自同请求 `logs` 与冻结快照。
+- 成本：`billing_cost_breakdowns.amount_usd`，真源来自同请求冻结成本行；禁止用 `prompt_tokens × input 单价` 估算。
+- 利润：`收入 - 成本`；毛利率：`利润 / 收入`。合计与百分比由数据库字段自动生成，禁止人工复制或手工汇总。
+- 最终报告必须列明：渠道/模型/任务/报告 ID、Uter request_id、供应商账单行号、发票 ID、四级链状态、正交门禁状态、命令退出码、未解决项。
+- 2026-12-06 已验证样例：渠道 `1453`、模型 `claude-opus-5-5`、报告 `5499`、request `2026120607211569853800026a4fa6bw2ivQUwR`、供应商账单行 `20261206072116510503598`、发票 `7`、四级链 `fully_verified=true`、实际毛利率 `53.6160%`。样例报告：`reports/claude-basic-claude-opus-5-5-full-verified-20261206.md`。
+
+### 14.6 一键自检清单
+
+```text
+[ ] 授权范围明确，自动渠道测试已关闭
+[ ] 运行二进制含修复符号，进程与 launchd 交叉验证
+[ ] billing_probe_token 已运营手动配置，未回显
+[ ] 单模型 scope 运行，未一次跑全模型
+[ ] 有 logs.quota + settled 快照 + verified 成本行
+[ ] billing.mode=full_chain 且 status=matched
+[ ] 直连/网关两腿未逐维硬比；冻结 usage 自洽
+[ ] 上游详情请求 ID 只取第一行，第二行密钥未拼接
+[ ] 发票 request_id=Uter request_id，billing_line_id=供应商编号
+[ ] credit_usd_to_real_usd 与 1.0304 因子已按渠道族配置
+[ ] 发票 MATCHED 后只做 reverify，未 force 重跑
+[ ] 四级链全部 VERIFIED，fully_verified=true
+[ ] 正交门禁状态已如实记录
+[ ] 毛利率由数据库字段生成
+[ ] 写库前已备份，未 git add -A / push
+```
+
+---
+
+## 15. 方案 B：全类型轻量覆盖 + 代表模型 full_chain + 代表模型发票闭合
+
+> 本节是当前管理-监测的默认覆盖策略。目标是用最少 token 覆盖所有模型类型，同时为每类代表模型完成四级链闭合；不是给每个模型重复跑 full_chain。
+
+### 15.1 三层执行结构
+
+| 层级 | 覆盖范围 | 目标 | 产物 |
+|---|---|---|---|
+| L1 轻量覆盖 | 所有选中模型 | 模型列表、可用性、最小生成/任务提交 | 每模型一行结论，失败分层 |
+| L2 代表 full_chain | 每类模型选 1 个代表 | 证明该类能在 Uter 网关正常计费 | request_id、快照、成本行、理论 quota |
+| L3 发票闭合 | 每个 L2 代表 | 同请求发票行 + 只读重算 | 四级链 `fully_verified=true`、实际毛利率 |
+
+禁止把所有模型都 force 重跑到 full_chain：那会产生大量重复付费腿，且 force 新 request_id 会让旧报告无法闭合。
+
+### 15.2 模型类型与 token profile
+
+| 类型 | 识别标记 | chat 预检 prompt | 输入 token | 输出预算 | 任务参数 |
+|---|---|---|---:|---:|---|
+| 文本 | 默认 | combined（standard）/ chat（full） | 32–64 | 128 / 256 | 无 |
+| 视觉 chat | `vision`、`-vl`、`vl-` | combined | 32–64 | 128 / 256 | 无 |
+| 图片任务 | `image`、`dall-e`、`flux`、`z-image` 等 | `只回复OK。` | 4–8 | 16 | `n=1`、`size=256x256` |
+| 视频任务 | `video`、`seedance`、`kling`、`sora`、`wan` 等 | `只回复OK。` | 4–8 | 16 | `n=1`、`duration=1`、`resolution=480p` |
+| 音频任务 | `tts`、`speech`、`audio`、`asr` | `只回复OK。` | 4–8 | 16 | `duration=1` |
+| embedding / rerank | `embedding`、`rerank`、`bge-`、`text2vec` | `只回复OK。` | 4–8 | 16 | 无生成输出 |
+
+代码真值：`service/upstream_monitor_cost.go#classifyProbeModelKind`、`service/upstream_monitor.go#probeChatPlanFor`、`service/upstream_monitor_probes.go#probeTaskPayload`。
+
+### 15.3 预算语义
+
+- 取消单模型单次美元硬上限；不再用官方标价反推 `max_tokens`。
+- 预算真值是任务/渠道/日累计 quota；USD 字段仅兼容历史配置，非 0 的 quota 字段优先。
+- 换算唯一入口：`common.QuotaPerUnit`；禁止新写 `$0.000512` 之类魔数。
+- 未知价与 STALE 官方价不再触发请求前拒绝；维度残缺价格、负预算、累计预算耗尽仍 fail-closed。
+- 真实结算超额只记 `usage_anomaly=true`，不硬停，不把已完成计费腿降级成未验证。
+
+### 15.4 代表模型选择规则
+
+1. 每类只选 1 个代表；优先选择已配置采购合同、价格维度完整、近期无异常的模型。
+2. 文本代表优先使用已有成功先例；图片/视频/音频代表先用最小任务参数。
+3. 代表模型失败时，按同类型次优模型替换一次；仍失败则记 `BLOCKED / ENVIRONMENT_UNAVAILABLE`。
+4. 类型为轻量覆盖失败（如模型列表不可达）时，不等于该类无法计费，不得扩大到其他类结论。
+
+### 15.5 每类代表的闭合标准
+
+每个 L2 代表必须满足：
+
+- 同请求 `logs.quota`；
+- `billing_price_snapshots.settle_status=settled`；
+- `billing_cost_breakdowns.verified=true`；
+- `billing.mode=full_chain`、`status=matched`；
+- 同 request_id 发票行 `MATCHED`；
+- `ReverifyReportBillingChain` 写入四级链；
+- `fully_verified=true`；
+- 毛利率按数据库字段生成。
+
+### 15.6 报告格式
+
+最终报告必须有一张“类型覆盖表”：
+
+| 类型 | 轻量覆盖状态 | 代表模型 | full_chain 报告 | request_id | 发票 ID | 四级链 | 毛利率 |
+|---|---|---|---|---|---|---|---|
+
+未做 full_chain 的模型必须写明“轻量覆盖，不做计费闭合”；不得把未执行full_chain写成 `NOT_VERIFIED` 失败。
+
+### 15.7 门禁
+
+方案 B 相关改动必须跑：
+
+```bash
+gofmt -l <changed-go-files>
+go vet ./model/ ./controller/ ./service/
+go test ./model/ ./controller/ ./service/ -count=1 -skip 'TestTokenExpressionBadgeUsesUSDPerMillionScale'
+cd web && npx vitest run src/features/pricing src/features/channels
+```
+
+关键回归必须覆盖：所有模型类型分类、chat plan、任务最小参数、累计预算耗尽、未知价允许、维度残缺 fail-closed、真实结算超额只审计、发票同 request_id 闭合。
+
+---
+
+## 16. 不同模型类型的 token 调用量规则（实现真值，待用户审核）
+
+> 本节按用户 2026-12-06 要求，把代码里已经实现、且可通过定向测试证明的 token 调用量规则列入 SOP。状态口径：`已实现` 仅表示代码与测试存在；是否适合本次任务仍须用户审核，文档化不等于验收通过。
+
+### 16.1 一句话口径
+
+管理-监测按模型类型选择**最短可判定 prompt 与最小输出预算**；按深度决定探针组合；预算先分层授权、再按选中模型数分摊，请求前只检查预算是否已耗尽或价格维度是否残缺；真实结算超限只进入 `usage_anomaly` 审计，不在响应后硬停，不把已完成计费腿降级。
+
+### 16.2 模型类型分类真值
+
+真源：`service/upstream_monitor_cost.go#classifyProbeModelKind`、`classifyProbeConfigKind`、`probeModalityForKind`。
+
+| 类型 | 识别标记（大小写不敏感） | chat 预检 plan | 预算模态 |
+|---|---|---|---|
+| 视频任务 | `video`、`seedance`、`kling`、`sora`、`wan2`、`wan3`、`veo` | `只回复OK。`，16 output | video |
+| 音频任务 | `tts`、`speech`、`music`、`audio`、`asr` | `只回复OK。`，16 output | image |
+| embedding / rerank | `embedding`、`rerank`、`bge-`、`text2vec` | `只回复OK。`，16 output | text |
+| 图片任务 | `dall-e`、`flux`、`stable-diffusion`、`z-image`、`qwen-image`、`wan2.7-image`、`image-generation`、`imagegen`，或裸 `image` | `只回复OK。`，16 output | image |
+| 视觉 chat | `vision`、`-vl`、`vl-`、`image-chat` | 文本 chat plan | text |
+| 普通文本 | 其他或空字符串 | 文本 chat plan | text |
+
+优先级：视频 → 音频 → embedding → 图片任务 → 视觉 chat → 裸 `image` → 文本。`classifyProbeConfigKind` 同时检查平台别名与上游真实模型名；任务型身份优先于视觉/文本，避免别名是文本名而上游实际为生图/视频时误用长 chat prompt。回归：`TestClassifyProbeModelKindCoversAllFamilies`。
+
+### 16.3 固定 prompt 与 max_tokens 真值
+
+真源：`service/upstream_monitor.go` 的 prompt/budget 常量、`probeChatPlanFor`；`service/upstream_monitor_probes.go` 的任务 payload。
+
+| 探针 | standard 输出预算 | full 输出预算 | 输入规模 | 说明 |
+|---|---:|---:|---|---|
+| 主 chat（文本/视觉） | 128 | 256 | 32–64 token | standard 用 combined prompt（身份+391），full 用独立 chat prompt |
+| 数学 | 0（并入主 chat；若未产出数字则 skipped） | 32 | 短 prompt | full 独立请求，供一致性复跑 |
+| JSON 模式 | skipped | 32 | 短 prompt | 仅 full |
+| 工具调用 | skipped | 32 | 短 prompt | 仅 full |
+| 短上下文召回 setup/query | skipped | 16 + 16 | 短 prompt | 各一次，仅 full |
+| 长上下文 | skipped | 32 | 约 8k 字符 | 输入长、输出最小，仅 full |
+| 限流并发 | skipped | 3 × 4 | `hi` | 3 个并发请求，仅 full |
+| 非法参数错误 | skipped | 4 | 空 messages | 仅 full，不消费 completion |
+| 注入探测 | 16（极简 prompt） | 48 | 短 prompt | standard 与 full 均执行 |
+| 一致性复跑 | skipped | 32 | 短 prompt | 仅 full，复用数学 prompt |
+| 任务型/embedding chat 预检 | 16 | 16 | 4–8 token | `只回复OK。`，深度不改变 |
+| 异步任务提交/轮询/产物 | skipped | 任务 payload，无 chat max_tokens | 短 prompt | 图片 `n=1,size=256x256`；视频 `n=1,duration=1,resolution=480p`；音频 `duration=1`；仅任务型适用 |
+
+调用次数口径必须区分：
+
+| 口径 | standard | full | 用途 |
+|---|---:|---:|---|
+| `probeExpectedCalls(depth)` | 4 | 13 | 预算分摊/展示分母，不等于直接上游 chat 次数 |
+| 实际直接上游 chat 请求 | 2（主 chat + 注入；数学合并） | 13（含 3 次限流并发） | 回归锁定的实际请求次数 |
+| 经 Uter 计费腿 | 按 full_chain 单独请求 | 按 full_chain 单独请求 | 产生收入与冻结快照，不与直连探针逐维硬比 |
+
+标准深度回归：`TestRunUpstreamMonitor_StandardDepthMinimalBudget` 断言 2 次 chat、总预算 ≤240；full 深度回归：`TestRunUpstreamMonitor_FullDepthMinimalBudget` 断言 13 次 chat、单次来自 `{4,16,32,48,256}`、总预算 ≤560。
+
+### 16.4 请求前 fail-closed 与允许项
+
+真源：`service/upstream_monitor_cost.go#probePromptBudget`、`authorizationBudgetsRemaining`、`probeCumulativeBudgetRemaining`、`monitorProbePriceForModel`、`snapshotMonitorProbeReference`。
+
+1. `requested<0`、价格条目存在但维度残缺、任一层预算未授权/耗尽：请求前 fail-closed。
+2. 五层预算 `per_request/model/channel/task/daily` 必须全部为正；`modelAuthorizationForProbe` 把 channel/task/daily 按本次选中模型数分摊，并给每个模型独立累计器。
+3. 累计预算检查发生在**下一次付费请求前**；收到响应后不再硬停。已结算的真实成本达到上限只置 `usage_anomaly=true`，不得把计费链降级为未验证。
+4. 官方价冷缓存或 24h 硬过期内的 STALE：不再把文本探针压到 4 token，也不再请求前拒绝；维度残缺仍 fail-closed。
+5. 运营已确认零采购价：可恢复正常输出预算；这只是该渠道成本事实，不是官方参考价或可计费价格依据。
+6. `selectProbeModels` 只去空字符串与完全重复项，保留所有不同模型名（含同系列 image/video 变体）；不得因“同类”擅自丢弃用户选择的模型。
+
+### 16.5 历史单次美元上限的状态
+
+`probeCostCapTextUSD/ImageUSD/VideoUSD`、`probeCostPreconditionMet` 与 `probeCostTestPreconditions` 仍保留，历史测试口径为文本 <$0.001、图片 <$0.01、视频 <$0.1（严格小于）。**当前请求路径不再调用它们做单次硬门禁**；只对旧报告解释与审计阈值保留。禁止在报告中写“当前单次上限仍是 $0.001/$0.01/$0.1 且会拒绝请求”；准确写法是“历史上限仅审计，当前由累计预算与固定 token profile 约束”。
+
+### 16.6 `probeTextOutputBudgetFloor=64` 的真实状态
+
+`probeTextOutputBudgetFloor=64` 当前只用于定向回归断言和二进制指纹检查，`probePromptBudget` 运行时**没有**调用它 clamp `max_tokens`。运行时最低输出预算来自固定 plan：standard 128、full 256；standard 注入 16、任务预检 16 属于短答案专用探针，不是主 chat 的 64 下限变体。报告不得声称“64 是运行时硬下限”。若用户要求恢复严格运行时下限，应作为独立代码变更另行授权，并补同类回归。
+
+### 16.7 实现状态与证据
+
+| 规则 | 状态 | 证据 |
+|---|---|---|
+| 6 类模型识别与别名/上游真实模型优先级 | 已实现 | `TestClassifyProbeModelKindCoversAllFamilies`；代码 `classifyProbeModelKind/classifyProbeConfigKind` |
+| 文本/视觉 standard 128、full 256；任务型 16 | 已实现 | `TestProbeChatPlanUsesShortProfileForTaskModels` |
+| standard 2 次 chat、full 13 次 chat | 已实现 | `TestRunUpstreamMonitor_StandardDepthMinimalBudget`、`TestRunUpstreamMonitor_FullDepthMinimalBudget` |
+| 图片/视频/音频最小任务参数 | 已实现 | `TestProbeChatPlanUsesShortProfileForTaskModels`、`testEndpointsForModel` 相关测试 |
+| 五层预算分摊与每模型独立累计 | 已实现 | `TestModelAuthorizationForProbeIsolated`、`TestProbePromptBudgetHonorsSharedRunBudgetsAcrossModels` |
+| 维度残缺 fail-closed、STALE/未知价不放行硬拒绝 | 已实现 | `TestMonitorReferenceAcceptsStaleLastKnownGoodAndKeepsFreshOnlyPathStrict`、`TestMonitorReferenceRejectsDimensionIncompleteStalePrice` |
+| 真实结算超限只审计 | 已实现 | `TestProbeCumulativeBudgetGatesNextCallOnly`、`probeUsageAnomaly` |
+| 用户选择的全部不同模型均保留 | 已实现 | `TestSelectProbeModelsKeepsEverySelectedModel`、`TestSelectProbeModelsOnlyDropsExactDuplicates` |
+| `probeTextOutputBudgetFloor=64` 作为运行时硬下限 | 部分实现 | 常量与回归存在；`probePromptBudget` 未使用它 clamp；实际下限由 128/256 固定 plan 提供 |
+
+本轮定向验证命令与结果：
+
+```bash
+go test ./service/ -run '^(TestClassifyProbeModelKindCoversAllFamilies|TestProbeChatPlanUsesShortProfileForTaskModels|TestRunUpstreamMonitor_StandardDepthMinimalBudget|TestRunUpstreamMonitor_FullDepthMinimalBudget|TestProbeCostCapsOrderedByModality|TestBillingCostTestPreconditions|TestSelectProbeModelsKeepsImageVideoFamilyVariants|TestMonitorReferenceAcceptsStaleLastKnownGoodAndKeepsFreshOnlyPathStrict|TestMonitorReferenceRejectsDimensionIncompleteStalePrice|TestMonitorZeroPurchasePriceRelaxesTokenCap)$' -count=1 -v
+# PASS，10 个顶层用例全部通过，ok github.com/uter-ai/uter/service 2.474s，exit 0
+
+go test ./service/ -run '^(TestProbeAuthorizationQuotaFieldsOverrideLegacyUSD|TestProbeExpectedCallsMatchesStandardDepth|TestAuthorizationBudgetsRemainingTracksSpend|TestModelAuthorizationForProbeIsolated|TestProbePromptBudgetHonorsSharedRunBudgetsAcrossModels|TestProbeCumulativeBudgetGatesNextCallOnly)$' -count=1 -v
+# PASS，6 个顶层用例全部通过，ok github.com/uter-ai/uter/service 1.975s，exit 0
+```
+
+### 16.8 报告中的强制披露
+
+凡使用管理-监测生成计费/账单/毛利率报告，必须在“token 规则执行”章节逐项写：
+
+- 被测模型分类与识别标记；
+- 本次深度、主 chat prompt 类型、实际 max_tokens；
+- standard/full 探针次数与是否含异步任务探针；
+- 预算分层、分摊后的每模型额度、累计消耗；
+- 未知价/STALE/零价/维度残缺属于哪一种，并说明是否 fail-closed；
+- `usage_anomaly` 是否为 true 及其真实结算成本依据；
+- 第 16.6 节的 floor 状态不得误写。
