@@ -15,9 +15,9 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
 const DEFAULT_OUTPUT = path.join(DEFAULT_ROOT, '.uap/reports/git-compliance');
 const GITLEAKS_CONFIG = path.join(DEFAULT_ROOT, '.quality/gitleaks.toml');
 const GITLEAKS_TIMEOUT_MS = 600000;
-// 钩子生成的报告是仓库内受版本控制文件。时间戳、HEAD 与临时报告路径会让
-// 同一份扫描结果每次都不同，导致提交/推送后工作区立即变脏。钩子模式使用
-// 固定占位符；真实值只保留在当次进程日志，不写入可提交的报告。
+// 钩子生成的报告是本地运行产物，不入库（.gitignore 已忽略报告目录）。即便
+// 如此仍使用固定占位符：时间戳、HEAD 与临时报告路径会让同一份扫描结果每次
+// 都不同，本机重复运行难以 diff。真实值只保留在当次进程日志，不写入报告。
 const VOLATILE_PLACEHOLDER = '<hook-deterministic>';
 // 全历史扫描需要遍历所有 refs 的 patch，10 分钟对大型仓库偏短。
 // 单独放宽 history 模式，仍保留硬超时，超时即 BLOCKED（绝不伪造 PASS）。

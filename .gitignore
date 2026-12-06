@@ -156,3 +156,12 @@ Thumbs.db
 .uap/reports/UAP-FINAL-REMEDIATION-LOGS/
 # QE 覆盖率原始产物（每次覆盖生成，可重建）。
 .uap/state/qe-cover.out
+# Git 钩子、UAP 校验器与 git-sync 的扫描报告是每次运行的瞬时产物：
+# scanned_files/stats 随本次暂存或推送范围变化，入库必然导致「提交后工作区恒脏」
+# 的循环提交（历史上多次 chore: 同步安全扫描报告 就是在反复追这个尾巴）。
+# 报告仍写在本机同一路径供查阅；只忽略这些运行产物，同级的正式审计资产、
+# scan-baseline.json、history-scan/ 与 workspace-scan/ 结论继续跟踪。
+.uap/reports/git-compliance/hooks/
+.uap/reports/git-compliance/scan-results.json
+.uap/reports/git-compliance/secret-scan-report.md
+.uap/reports/git-submission-validator/
