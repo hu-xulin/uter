@@ -1810,6 +1810,48 @@ func batchBaseFromOfficialReference(modelName string, refs map[string]map[string
 	return base, true
 }
 
+// realChannelExprFactor returns the factor that turns a vendor official
+// billing expression into the channel's REAL quote. Some managed gateways
+// (Uter.api / xxapi.ai) persist the group-quote in `channel_price` after
+// converting credit dollars into real USD (official × group ratio × 充值成本率
+// ÷ USD rate). The group `discount_ratio` alone is not that factor: it omits
+// the currency conversion. When the real quote is present we derive the factor
+// from it (channel input ÷ official expression input) so every dimension keeps
+// the upstream proportions. Returns ok=false when no trustworthy converted
+// quote exists, so callers keep the legacy discount-ratio path and never guess.
+func realChannelExprFactor(expr string, official model.ChannelOfficialPricing) (float64, bool) {
+	var channelInput float64
+	switch {
+	case official.ChannelPrice != nil && official.ChannelPrice.InputPerMillionUSD != nil &&
+		official.ChannelPrice.InputPerMillionUSD.Decimal().IsPositive():
+		channelInput = official.ChannelPrice.InputPerMillionUSD.Float64()
+	case len(official.ChannelPriceTiers) > 0 &&
+		official.ChannelPriceTiers[0].InputPerMillionUSD != nil &&
+		official.ChannelPriceTiers[0].InputPerMillionUSD.Decimal().IsPositive():
+		channelInput = official.ChannelPriceTiers[0].InputPerMillionUSD.Float64()
+	default:
+		return 0, false
+	}
+	officialTier, ok := upstreamExpressionTier(expr, 1, "base")
+	if !ok || officialTier.InputPerMillionUSD == nil ||
+		!officialTier.InputPerMillionUSD.Decimal().IsPositive() {
+		return 0, false
+	}
+	officialInput := officialTier.InputPerMillionUSD.Float64()
+	if officialInput <= 0 || math.IsNaN(channelInput) || math.IsInf(channelInput, 0) ||
+		math.IsNaN(officialInput) || math.IsInf(officialInput, 0) {
+		return 0, false
+	}
+	factor := channelInput / officialInput
+	if factor <= 0 || factor >= 1 {
+		// A channel quote must be below the vendor list price. A factor >= 1
+		// means the two fields are not in the same unit; fail closed rather
+		// than silently inflating the sale price.
+		return 0, false
+	}
+	return factor, true
+}
+
 func resolveBatchBasePriceWithReferences(
 	row model.ChannelModelPricing,
 	basis string,
@@ -1878,13 +1920,29 @@ func resolveBatchBasePriceWithReferences(
 			return batchBasePrice{}, "official basis unavailable: upstream channel expression is not a vendor official price"
 		}
 		expr := strings.TrimSpace(official.BillingExpr)
-		if basis == BatchPricingBasisChannel && official.DiscountRatio != nil &&
-			*official.DiscountRatio > 0 && *official.DiscountRatio != 1 {
-			scaled, ok := uterRouteScaleExpr(expr, *official.DiscountRatio)
-			if !ok {
-				return batchBasePrice{}, "channel discount could not be applied to the billing expression"
+		if basis == BatchPricingBasisChannel {
+			// A channel quote that was materialized as a real channel price
+			// (Uter.api / xxapi.ai: official × group ratio × 充值成本率 ÷ USD
+			// rate) is authoritative. Scaling the official expression by the
+			// group ratio alone would drop the credit-dollar→USD conversion and
+			// derive the sale price from ~6.5x the actual channel cost. Derive
+			// the factor from the converted quote instead. Rows without a
+			// separate channel price (e.g. UterRoute) keep the discount-ratio
+			// behaviour below.
+			if factor, ok := realChannelExprFactor(expr, official); ok {
+				scaled, scaledOK := uterRouteScaleExpr(expr, factor)
+				if !scaledOK {
+					return batchBasePrice{}, "channel price could not be applied to the billing expression"
+				}
+				expr = scaled
+			} else if official.DiscountRatio != nil &&
+				*official.DiscountRatio > 0 && *official.DiscountRatio != 1 {
+				scaled, ok := uterRouteScaleExpr(expr, *official.DiscountRatio)
+				if !ok {
+					return batchBasePrice{}, "channel discount could not be applied to the billing expression"
+				}
+				expr = scaled
 			}
-			expr = scaled
 		}
 		return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
 	}
