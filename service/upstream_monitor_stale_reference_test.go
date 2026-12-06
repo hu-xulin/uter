@@ -95,8 +95,9 @@ func TestMonitorReferenceRejectsExpiredCache(t *testing.T) {
 	_, known, incomplete := monitorProbePriceForModel(modelName)
 	assert.False(t, known)
 	assert.False(t, incomplete)
-	_, allowed := probePromptBudget(probeBudgetForKnownModelTest(modelName), upstreamProbePromptChatCombined, probeBudgetChatStandard)
-	assert.False(t, allowed)
+	budget, allowed := probePromptBudget(probeBudgetForKnownModelTest(modelName), upstreamProbePromptChatCombined, probeBudgetChatStandard)
+	assert.True(t, allowed, "方案 B：硬过期价格未知但累计预算有效时仍可轻量探测")
+	assert.Equal(t, probeBudgetChatStandard, budget)
 }
 
 func TestMonitorReferenceRejectsDimensionIncompleteStalePrice(t *testing.T) {
