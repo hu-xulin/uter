@@ -147,6 +147,19 @@ func recordBillingPriceSnapshot(info *relaycommon.RelayInfo, taskID string, othe
 			modelFallback = string(encoded)
 		}
 	}
+	// 价格条件身份是冻结凭证的一部分：只接受运行时从实际选中价格行带来的
+	// 声明；损坏的声明必须阻断凭证写入，不能静默留下「未声明」的假凭证。
+	pricingDimensions := strings.TrimSpace(info.ChannelPricingDimensionsJSON)
+	if pricingDimensions != "" {
+		var dims model.ChannelPricingDimensions
+		if err := common.UnmarshalJsonStr(pricingDimensions, &dims); err != nil {
+			markBillingSnapshotError(other, info, fmt.Errorf("invalid frozen pricing dimensions: %w", err))
+			return
+		}
+		if encoded, err := common.Marshal(dims); err == nil {
+			pricingDimensions = string(encoded)
+		}
+	}
 	row := model.BillingPriceSnapshot{
 		RequestId:             info.RequestId,
 		TaskId:                taskID,
@@ -181,6 +194,7 @@ func recordBillingPriceSnapshot(info *relaycommon.RelayInfo, taskID string, othe
 		QuotaPerUnit:          common.QuotaPerUnit,
 		UsageSemantic:         billingUsageSemanticFromInfo(info, other),
 		UsageBreakdown:        usage,
+		PricingDimensions:     pricingDimensions,
 		PreConsumedQuota:      preConsumed,
 		SettledQuota:          settled,
 		RefundQuota:           refund,
