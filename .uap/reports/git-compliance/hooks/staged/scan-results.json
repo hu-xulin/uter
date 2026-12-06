@@ -9,7 +9,7 @@
   "git_head": "<hook-deterministic>",
   "deterministic": true,
   "branch": "main",
-  "scanned_files": 2,
+  "scanned_files": 7,
   "scanned_commits": null,
   "commands": [
     {
@@ -30,10 +30,12 @@
   "unverified": [],
   "stats": {
     "categories": {
-      "C": 2
+      "C": 3,
+      "A": 3,
+      "E": 1
     },
     "archive_entries": 0,
-    "staged_files": 2,
+    "staged_files": 7,
     "workspace_files": 0,
     "baseline_entries": 787,
     "baseline_active": 780,
