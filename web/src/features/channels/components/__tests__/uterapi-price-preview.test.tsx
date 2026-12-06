@@ -271,6 +271,32 @@ test.each(previewSelectionCases)(
   }
 )
 
+test('选中模型缺少目录价格时明确提示数量，不再静默隐藏', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        group: 'Codex',
+        group_name: 'Codex · Standard',
+        ratio: 0.5,
+        currency: 'USD',
+        fetched_at: 1,
+        authenticated: true,
+        items: catalogModels,
+      },
+    },
+  })
+
+  renderPreview('Codex', {
+    models: ['claude-sonnet-4-6', 'model-without-any-price'],
+  })
+
+  expect(await screen.findByText('claude-sonnet-4-6')).toBeVisible()
+  expect(
+    await screen.findByText(/selected models without a price: 1/i)
+  ).toBeVisible()
+})
+
 test('Uter.api 目录预览在传空 models 时保持旧行为：展示整个目录', async () => {
   // models 属性缺省的调用方（创建向导以外）不应因新参数而改变行为。
   vi.spyOn(api, 'get').mockResolvedValue({

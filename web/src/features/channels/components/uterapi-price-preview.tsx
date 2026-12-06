@@ -102,8 +102,25 @@ export function UterApiPricePreview({
   }
 
   const preview = query.data?.data
+  // An operator can select a model that the upstream catalogue does not price
+  // (custom model, revoked group authorization, stale catalogue). The table
+  // intentionally lists only priced rows, so surface the gap explicitly;
+  // otherwise the operator cannot tell why a selected model has no price.
+  const selectedNames = new Set(
+    (models ?? []).map((name) => String(name).trim()).filter(Boolean)
+  )
+  const missingPriceCount = [...selectedNames].filter(
+    (name) => !items.some((row) => row.model_name === name)
+  ).length
   return (
     <section className='space-y-2' aria-live='polite'>
+      {missingPriceCount > 0 ? (
+        <p className='border-warning-soft bg-warning-soft text-warning-soft-foreground rounded-lg border p-2 text-sm'>
+          {t('Selected models without a price: {{count}}', {
+            count: missingPriceCount,
+          })}
+        </p>
+      ) : null}
       <div>
         <Label>{t('Fetched prices')}</Label>
         <p className='text-muted-foreground text-sm'>
