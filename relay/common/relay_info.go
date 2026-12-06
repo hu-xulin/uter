@@ -139,6 +139,10 @@ type RelayInfo struct {
 	// produced the charge. It is persisted verbatim into the immutable billing
 	// snapshot so a later price edit cannot rewrite what was sold.
 	ChannelPricingContractJSON string
+	// ChannelPricingDimensionsJSON freezes the full price-condition identity
+	// of the selected channel price row. It is carried separately from the
+	// price contract so the contract JSON stays byte-stable for legacy rows.
+	ChannelPricingDimensionsJSON string
 	// User pricing policy actually applied by this request.
 	UserPricingApplied        bool
 	UserPricingRatio          float64
