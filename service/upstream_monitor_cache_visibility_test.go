@@ -81,12 +81,13 @@ func TestCacheDimensionsFromUsageMatrix(t *testing.T) {
 	}
 }
 
-// TestCostCeilingUsesModalityAndOperatorBudget pins the ceiling used by the
-// real-settlement anomaly check.
+// TestCostCeilingUsesCumulativeBudget pins the ceiling used by the
+// real-settlement anomaly check. 方案 B 不再按模态设置单次美元上限。
 func TestCostCeilingUsesModalityAndOperatorBudget(t *testing.T) {
-	assert.Equal(t, 0.001, probeCostCeiling(UpstreamProbeConfig{Model: "claude-opus-5-5"}))
-	assert.Equal(t, 0.01, probeCostCeiling(UpstreamProbeConfig{Model: "qwen-image-3.0"}))
-	assert.Equal(t, 0.1, probeCostCeiling(UpstreamProbeConfig{Model: "wan2.2-s2v"}))
+	defaultCeiling := probeQuotaToUSD(probeDefaultRunBudgetQuota)
+	assert.Equal(t, defaultCeiling, probeCostCeiling(UpstreamProbeConfig{Model: "claude-opus-5-5"}))
+	assert.Equal(t, defaultCeiling, probeCostCeiling(UpstreamProbeConfig{Model: "qwen-image-3.0"}))
+	assert.Equal(t, defaultCeiling, probeCostCeiling(UpstreamProbeConfig{Model: "wan2.2-s2v"}))
 	assert.Equal(t, 0.0005, probeCostCeiling(UpstreamProbeConfig{
 		Model:             "claude-opus-5-5",
 		CostAuthorization: &ProbeCostAuthorization{PerRequestBudgetUSD: 0.0005}, // git-sec-allow: cost_authorization_struct_not_secret,owner=lincolnhu,expires=2026-12-31
