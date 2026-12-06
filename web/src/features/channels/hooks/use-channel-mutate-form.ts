@@ -51,6 +51,7 @@ type UseChannelMutateFormParams = {
   currentRow?: Channel | null
   isEditing: boolean
   isMultiKeyChannel: boolean
+  isUterApiChannel?: boolean
   draftChannelId?: number | null
   upstreamBillingGroup?: string
   upstreamBillingGroupTouched?: boolean
@@ -82,6 +83,25 @@ const SENSITIVE_UPDATE_FIELDS = [
 
 const PRICING_VERIFICATION_TIMEOUT_MS = 120_000
 const PRICING_VERIFICATION_POLL_MS = 500
+
+/**
+ * Uter.api re-verification happens in the same PUT as the channel edit. The
+ * async worker must receive the group committed with that edit; relying on a
+ * separately written option can race the worker and leaves the channel parked
+ * in CHANNEL_SCOPED_PENDING forever. An untouched Uter.api edit therefore still
+ * carries the group read back from the server. Explicit operator changes —
+ * including clearing the group — are always carried.
+ */
+export function shouldCarryUpstreamBillingGroup(params: {
+  isUterApiChannel?: boolean
+  upstreamBillingGroup?: string
+  upstreamBillingGroupTouched?: boolean
+}): boolean {
+  if (params.upstreamBillingGroupTouched) return true
+  return Boolean(
+    params.isUterApiChannel && params.upstreamBillingGroup?.trim()
+  )
+}
 
 /**
  * A managed-channel edit is accepted while its price rows are re-verified in
@@ -144,7 +164,11 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
           }
         }
         if (
-          props.upstreamBillingGroupTouched &&
+          shouldCarryUpstreamBillingGroup({
+            isUterApiChannel: props.isUterApiChannel,
+            upstreamBillingGroup: props.upstreamBillingGroup,
+            upstreamBillingGroupTouched: props.upstreamBillingGroupTouched,
+          }) &&
           props.upstreamBillingGroup !== undefined
         ) {
           payload.upstream_billing_group = props.upstreamBillingGroup
