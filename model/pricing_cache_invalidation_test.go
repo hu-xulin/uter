@@ -84,6 +84,22 @@ func TestInvalidatePricingCacheBumpsAllDimensions(t *testing.T) {
 	assert.True(t, before.IsStaleRelativeTo(after), "全量失效后旧快照必须过期")
 }
 
+// TestInvalidateSalePriceCachesDoesNotTouchOfficialIdentity 锁定官方价缓存
+// 分区：售价写入必须失效售价维度，但不得让官方价三维快照过期。
+func TestInvalidateSalePriceCachesDoesNotTouchOfficialIdentity(t *testing.T) {
+	officialBefore := OfficialPricingCacheInvalidationSnapshot()
+	fullBefore := CurrentCacheInvalidationSnapshot()
+
+	InvalidateSalePriceCaches()
+
+	officialAfter := OfficialPricingCacheInvalidationSnapshot()
+	fullAfter := CurrentCacheInvalidationSnapshot()
+	assert.False(t, officialBefore.IsStaleRelativeTo(officialAfter),
+		"售价写入不得递增官方价三维")
+	assert.True(t, fullBefore.IsStaleRelativeTo(fullAfter),
+		"售价写入仍必须失效售价相关维度")
+}
+
 // TestOfficialSyncWriteInvalidatesOnlyCarriedDimensions 锁定方案 §11 的单维
 // 生产者：官方同步批次必须失效官方源维度；只有实际携带渠道报价或表达式时
 // 才递增对应维度，避免无关批次让比较缓存无谓抖动。

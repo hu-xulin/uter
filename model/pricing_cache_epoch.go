@@ -44,7 +44,8 @@ type PricingCacheEpochRow struct {
 func (PricingCacheEpochRow) TableName() string { return "pricing_cache_epochs" }
 
 const (
-	pricingCacheEpochKey = "pricing"
+	pricingCacheEpochKey         = "pricing"
+	officialPricingCacheEpochKey = "official_pricing"
 	// sharedEpochReadInterval 限制每实例读取持久版本的频率；失效写入仍立即
 	// 递增本地 atomic，所以本实例不会因这个读取间隔而延迟失效。
 	sharedEpochReadInterval = time.Second
@@ -54,19 +55,21 @@ const (
 )
 
 var (
-	sharedEpochValue  atomic.Uint64
-	sharedEpochReadAt atomic.Int64
+	sharedEpochValue          atomic.Uint64
+	sharedEpochReadAt         atomic.Int64
+	officialSharedEpochValue  atomic.Uint64
+	officialSharedEpochReadAt atomic.Int64
 )
 
-// BumpPersistedPricingCacheEpochWithError 在 DB 中原子递增共享版本并返回错误。
+// bumpPersistedCacheEpochWithError 在 DB 中原子递增指定共享版本并返回错误。
 // 单维失效也必须调用它，否则其它实例在单维变化后不会重新计算派生缓存。
 // 调用方必须感知错误：写失败意味着跨实例通知未发出，不能报告完整成功。
-func BumpPersistedPricingCacheEpochWithError() error {
+func bumpPersistedCacheEpochWithError(key string) error {
 	if DB == nil {
 		return errors.New("database is not initialized")
 	}
 	result := DB.Model(&PricingCacheEpochRow{}).
-		Where("key = ?", pricingCacheEpochKey).
+		Where("key = ?", key).
 		UpdateColumn("value", gorm.Expr("value + 1"))
 	if result.Error != nil {
 		return result.Error
@@ -76,12 +79,12 @@ func BumpPersistedPricingCacheEpochWithError() error {
 		// 可能已先插入，唯一键冲突时 Create 失败，必须回源做真正的原子递增；
 		// 若失败来自表不可用等其它原因，回源同样会失败并如实返回，
 		// 绝不把冲突或错误误报成版本已成功递增。
-		row := PricingCacheEpochRow{Key: pricingCacheEpochKey, Value: 1}
+		row := PricingCacheEpochRow{Key: key, Value: 1}
 		if createErr := DB.Create(&row).Error; createErr == nil {
 			return nil // 本实例创建基线行，Value=1 即一次有效递增
 		}
 		retry := DB.Model(&PricingCacheEpochRow{}).
-			Where("key = ?", pricingCacheEpochKey).
+			Where("key = ?", key).
 			UpdateColumn("value", gorm.Expr("value + 1"))
 		if retry.Error != nil {
 			return retry.Error
@@ -93,11 +96,29 @@ func BumpPersistedPricingCacheEpochWithError() error {
 	return nil
 }
 
+// BumpPersistedPricingCacheEpochWithError 递增全价格共享版本。
+func BumpPersistedPricingCacheEpochWithError() error {
+	return bumpPersistedCacheEpochWithError(pricingCacheEpochKey)
+}
+
+// BumpPersistedOfficialPricingCacheEpochWithError 只递增官方价共享版本。
+// 渠道售价写入不会触碰它，因此不会把官方价展示缓存冲成不稳定快照。
+func BumpPersistedOfficialPricingCacheEpochWithError() error {
+	return bumpPersistedCacheEpochWithError(officialPricingCacheEpochKey)
+}
+
 // BumpPersistedPricingCacheEpoch 是兼容包装：旧调用方保持无返回值签名，
 // 但持久化失败必须记录可观测日志，不再静默吞掉。
 func BumpPersistedPricingCacheEpoch() {
 	if err := BumpPersistedPricingCacheEpochWithError(); err != nil {
 		common.SysError(common.LogText("failed to bump shared pricing cache epoch: %s", err.Error()))
+	}
+}
+
+// BumpPersistedOfficialPricingCacheEpoch 是官方价版本的兼容包装。
+func BumpPersistedOfficialPricingCacheEpoch() {
+	if err := BumpPersistedOfficialPricingCacheEpochWithError(); err != nil {
+		common.SysError(common.LogText("failed to bump shared official pricing cache epoch: %s", err.Error()))
 	}
 }
 
@@ -130,4 +151,38 @@ func SyncSharedPricingCacheEpoch() {
 			break
 		}
 	}
+}
+
+// SyncSharedOfficialPricingCacheEpoch 只刷新官方价共享版本。
+func SyncSharedOfficialPricingCacheEpoch() {
+	if DB == nil {
+		return
+	}
+	now := time.Now().UnixNano()
+	last := officialSharedEpochReadAt.Load()
+	if now-last < int64(sharedEpochReadInterval) && last > 0 {
+		return
+	}
+	if !officialSharedEpochReadAt.CompareAndSwap(last, now) {
+		return
+	}
+	var row PricingCacheEpochRow
+	if err := DB.Where("key = ?", officialPricingCacheEpochKey).First(&row).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			common.SysError(common.LogText("failed to read shared official pricing cache epoch: %s", err.Error()))
+		}
+		return
+	}
+	for {
+		current := officialSharedEpochValue.Load()
+		if row.Value <= current || officialSharedEpochValue.CompareAndSwap(current, row.Value) {
+			break
+		}
+	}
+}
+
+// OfficialPricingCacheEpoch 返回本实例看到的最新官方价共享版本。
+func OfficialPricingCacheEpoch() uint64 {
+	SyncSharedOfficialPricingCacheEpoch()
+	return officialSharedEpochValue.Load()
 }

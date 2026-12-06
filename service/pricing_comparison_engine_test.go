@@ -565,6 +565,12 @@ func TestTokenExpressionBadgeUsesUSDPerMillionScale(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			// 角标可见性有单一状态门禁：可见必须同时是 VERIFIED + CURRENT_VERIFIED。
+			// 本用例验证的是 USD/1M 换算法则，因此按契约补齐已验证证据；
+			// task_expression_is_fail_closed 仍会因表达式不可归因而隐藏。
+			tc.view.ChannelOfficialVerificationStatus = string(model.PriceVerificationVerified)
+			tc.view.ChannelOfficialFreshnessState = string(model.PriceFreshnessCurrentVerified)
+
 			got := engine.CompareFromPricingView(&tc.view, tc.official, 1, "", tc.at)
 			if tc.wantHidden {
 				assert.False(t, got.Badge.Visible)
@@ -573,6 +579,8 @@ func TestTokenExpressionBadgeUsesUSDPerMillionScale(t *testing.T) {
 				return
 			}
 			require.True(t, got.Badge.Visible)
+			assert.Equal(t, string(model.PriceVerificationVerified), got.VerificationStatus)
+			assert.Equal(t, string(model.PriceFreshnessCurrentVerified), got.FreshnessStatus)
 			assert.Equal(t, tc.wantRatio, got.Badge.Ratio)
 			assert.Equal(t, tc.wantBasis, got.Badge.Basis)
 			if tc.wantInputUSD == "" && tc.wantOfficialUSD == "" {

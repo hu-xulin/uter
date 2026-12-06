@@ -703,7 +703,7 @@ func SetChannelPurchaseCostFor(identity ChannelPricingIdentity, cost ChannelPurc
 	}
 	invalidateChannelPricingCache(row.ChannelId, row.ModelName)
 	InvalidateCacheDimension(CacheDimPurchaseCost)
-	InvalidatePricingCache()
+	InvalidateSalePriceCaches()
 	return nil
 }
 
@@ -731,7 +731,7 @@ func ClearChannelPurchaseCostFor(identity ChannelPricingIdentity) error {
 	}
 	invalidateChannelPricingCache(row.ChannelId, row.ModelName)
 	InvalidateCacheDimension(CacheDimPurchaseCost)
-	InvalidatePricingCache()
+	InvalidateSalePriceCaches()
 	return nil
 }
 
@@ -2325,7 +2325,10 @@ func InvalidateChannelPricingWriteCaches(records []ChannelOfficialPricingRecord,
 		}
 	}
 	InvalidateChannelPricingCache()
-	InvalidatePricingCache()
+	// 售价写入只失效售价派生缓存；官方价三维只在 records 确实携带官方
+	// 同步数据时由上面的 CacheDimOfficialSource 失效，避免无关写价冲掉
+	// `/api/pricing` 官方价快照。
+	InvalidateSalePriceCaches()
 }
 
 func recordsCarryUpstreamQuote(records []ChannelOfficialPricingRecord) bool {
@@ -2394,7 +2397,7 @@ func ClearAutoDerivedChannelPricing(channelId int, sourcePrefix string) (int, er
 	}
 	if cleared > 0 {
 		InvalidateChannelPricingCache()
-		InvalidatePricingCache()
+		InvalidateSalePriceCaches()
 	}
 	return cleared, nil
 }
@@ -2453,7 +2456,7 @@ func MarkChannelPricingNeedsReviewForModels(channelId int, modelNames []string, 
 	}
 	if updated > 0 {
 		InvalidateChannelPricingCache()
-		InvalidatePricingCache()
+		InvalidateSalePriceCaches()
 	}
 	return updated, nil
 }
@@ -2511,7 +2514,7 @@ func ClearChannelPricingReviewForReason(channelID int, modelNames []string, reas
 	}
 	if updated > 0 {
 		InvalidateChannelPricingCache()
-		InvalidatePricingCache()
+		InvalidateSalePriceCaches()
 	}
 	return updated, nil
 }
@@ -2566,7 +2569,7 @@ func SetChannelInternalPricingFor(identity ChannelPricingIdentity, pricing Chann
 	if strings.TrimSpace(pricing.BillingExpr) != "" {
 		InvalidateCacheDimension(CacheDimExpression)
 	}
-	InvalidatePricingCache()
+	InvalidateSalePriceCaches()
 	return nil
 }
 
@@ -2646,7 +2649,7 @@ func SetChannelInternalPricingWithAudit(
 		// 表达式变更会改变可执行计费口径，必须单独失效 comparison 缓存。
 		InvalidateCacheDimension(CacheDimExpression)
 	}
-	InvalidatePricingCache()
+	InvalidateSalePriceCaches()
 	return nil
 }
 
@@ -2713,7 +2716,7 @@ func SetChannelInternalPricingIfVersionFor(
 		// 表达式变更会改变可执行计费口径，必须单独失效 comparison 缓存。
 		InvalidateCacheDimension(CacheDimExpression)
 	}
-	InvalidatePricingCache()
+	InvalidateSalePriceCaches()
 	return nil
 }
 
@@ -2814,7 +2817,7 @@ func ClearAutoDerivedInternalForModels(channelId int, provider string, modelName
 	}
 	if cleared > 0 {
 		invalidateChannelPricingCache(channelId, "")
-		InvalidatePricingCache()
+		InvalidateSalePriceCaches()
 	}
 	return cleared, nil
 }
@@ -2860,7 +2863,7 @@ func EnforcePricingReviewGate() (cleared int, err error) {
 	}
 	if cleared > 0 {
 		InvalidateChannelPricingCache()
-		InvalidatePricingCache()
+		InvalidateSalePriceCaches()
 	}
 	return cleared, nil
 }
@@ -2909,7 +2912,7 @@ func ClearAutoDerivedInternalExcept(channelId int, provider string, keepModels [
 	}
 	if cleared > 0 {
 		invalidateChannelPricingCache(channelId, "")
-		InvalidatePricingCache()
+		InvalidateSalePriceCaches()
 	}
 	return cleared, nil
 }
@@ -3208,7 +3211,7 @@ func ApplyChannelLifecycleSnapshot(channelId int, seenModels []string, now int64
 		return 0, 0, 0, err
 	}
 	InvalidateChannelPricingCache()
-	InvalidatePricingCache()
+	InvalidateSalePriceCaches()
 	return active, missing, disabled, nil
 }
 

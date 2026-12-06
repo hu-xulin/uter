@@ -208,12 +208,13 @@ var officialPricesCache = struct {
 type officialPricesCacheEntry struct {
 	prices    map[string]map[string]float64
 	fetchedAt time.Time
-	// epoch 是写入该缓存时的定价版本号。自动更新落库会递增该版本号，
-	// 使缓存在 TTL 过期前即失效，避免新销售价配旧官方参考价算错折扣。
+	// epoch 是写入该缓存时的官方价共享版本。只有官方源、模型映射、发布版本
+	// 会递增它；渠道售价写入不会让官方价快照失效。
 	epoch uint64
-	// snapshot 记录写入时的 8 维失效版本。任一维度（官方源、上游报价、采购
-	// 成本、规则、汇率、映射、表达式、发布）变化都必须让本条目立即失效，
-	// 不能只靠单一 epoch 或 20s TTL —— 这是 D5 的生产接线点。
+	// catalogVersion 是 catalog 内容指纹，用于校验解析结果没有被半新半旧的
+	// 输入拼出来。它不参与缓存命中判断，避免为了对指纹而重复做完整解析。
+	catalogVersion uint64
+	// snapshot 只记录官方价依赖的三维失效版本。
 	snapshot model.CacheInvalidationSnapshot
 }
 
@@ -235,27 +236,30 @@ var ErrOfficialPricesCacheUnstable = errors.New("official prices cache snapshot 
 // 解析过程中触发版本变化，验证前后快照校验，不必触碰网络请求逻辑。
 var officialPricesResolver = resolveOfficialPrices
 
-// pricingCacheSnapshotEqual 判断两次读取的定价版本快照是否完全一致。
+// pricingCacheSnapshotEqual 判断两次读取的官方价版本身份是否完全一致。
 // 双向检查避免「快照缺失维度」被单向比较误判为相同版本。
 func pricingCacheSnapshotEqual(
 	epochBefore uint64,
 	snapshotBefore model.CacheInvalidationSnapshot,
+	versionBefore uint64,
 	epochAfter uint64,
 	snapshotAfter model.CacheInvalidationSnapshot,
+	versionAfter uint64,
 ) bool {
 	return epochBefore == epochAfter &&
+		versionBefore == versionAfter &&
 		!snapshotBefore.IsStaleRelativeTo(snapshotAfter) &&
 		!snapshotAfter.IsStaleRelativeTo(snapshotBefore)
 }
 
-// cachedResolveOfficialPricesWithError 在解析前后校验版本快照，只有解析
-// 全过程版本稳定时才写入缓存；重试耗尽返回明确错误，不把不确定结果缓存。
+// cachedResolveOfficialPricesWithError 在解析前后校验官方价版本身份，只有
+// 全过程稳定时才写入缓存；重试耗尽返回明确错误，不把不确定结果缓存。
 func cachedResolveOfficialPricesWithError(
 	source string,
 ) (map[string]map[string]float64, error) {
 	key := normalizePricingSource(source)
-	epoch := model.PricingCacheEpoch()
-	snapshot := model.CurrentCacheInvalidationSnapshot()
+	epoch := model.OfficialPricingCacheEpoch()
+	snapshot := model.OfficialPricingCacheInvalidationSnapshot()
 	officialPricesCache.RLock()
 	entry, ok := officialPricesCache.entries[key]
 	officialPricesCache.RUnlock()
@@ -268,20 +272,21 @@ func cachedResolveOfficialPricesWithError(
 
 	const maxResolveAttempts = 3
 	for attempt := 0; attempt < maxResolveAttempts; attempt++ {
-		epochBefore := model.PricingCacheEpoch()
-		snapshotBefore := model.CurrentCacheInvalidationSnapshot()
+		epochBefore := model.OfficialPricingCacheEpoch()
+		snapshotBefore := model.OfficialPricingCacheInvalidationSnapshot()
 
 		prices := officialPricesResolver(key)
+		version := service.OfficialCatalogVersionFromPrices(prices)
 
-		epochAfter := model.PricingCacheEpoch()
-		snapshotAfter := model.CurrentCacheInvalidationSnapshot()
-		if !pricingCacheSnapshotEqual(epochBefore, snapshotBefore, epochAfter, snapshotAfter) {
+		epochAfter := model.OfficialPricingCacheEpoch()
+		snapshotAfter := model.OfficialPricingCacheInvalidationSnapshot()
+		if !pricingCacheSnapshotEqual(epochBefore, snapshotBefore, version, epochAfter, snapshotAfter, version) {
 			continue
 		}
 		// 写入前再次校验：防止较旧的计算在提交缓存时覆盖较新版本。
-		currentEpoch := model.PricingCacheEpoch()
-		currentSnapshot := model.CurrentCacheInvalidationSnapshot()
-		if !pricingCacheSnapshotEqual(epochAfter, snapshotAfter, currentEpoch, currentSnapshot) {
+		currentEpoch := model.OfficialPricingCacheEpoch()
+		currentSnapshot := model.OfficialPricingCacheInvalidationSnapshot()
+		if !pricingCacheSnapshotEqual(epochAfter, snapshotAfter, version, currentEpoch, currentSnapshot, version) {
 			continue
 		}
 
@@ -289,10 +294,11 @@ func cachedResolveOfficialPricesWithError(
 		// 读侧仍保留版本校验，所以锁内写入不视为永久正确；此处只保证
 		// 最后一次检查尽量接近写入时刻，且不在缓存锁内访问数据库。
 		officialPricesCache.entries[key] = officialPricesCacheEntry{
-			prices:    prices,
-			fetchedAt: time.Now(),
-			epoch:     epochAfter,
-			snapshot:  snapshotAfter,
+			prices:         prices,
+			fetchedAt:      time.Now(),
+			epoch:          epochAfter,
+			catalogVersion: version,
+			snapshot:       snapshotAfter,
 		}
 		officialPricesCache.Unlock()
 		return cloneOfficialTopLevel(prices), nil
@@ -361,12 +367,7 @@ func localizePricingDescriptions(pricing []model.Pricing, lang string) []model.P
 // selections. An operator who deliberately picked them keeps that choice; the
 // migration only changes what a fresh or unset installation defaults to.
 func normalizePricingSource(raw string) string {
-	switch raw {
-	case "official", "models.dev", "channel":
-		return raw
-	default:
-		return "models.dev"
-	}
+	return service.NormalizeOfficialCatalogPricingSource(raw)
 }
 
 // 官方参考价的外部来源统一从这里读取。测试通过替换 provider 注入确定性数据，
@@ -377,6 +378,22 @@ var (
 	aggregatedOfficialReferenceProvider = service.CachedAggregatedOfficialReference
 	uterRouteOfficialReferenceProvider  = service.LoadUterRouteOfficialReference
 )
+
+// officialCatalogPresetProvider 把 controller 的内置 preset 缓存注入 service catalog。
+// service 不能反向依赖 controller，preset 读取只能经由这个 provider 进入唯一成品层。
+func officialCatalogPresetProvider(pricingSource string) (reference, fallback map[string]map[string]float64) {
+	pricingSource = normalizePricingSource(pricingSource)
+	referencePresetID := modelsDevPresetID
+	fallbackPresetID := officialRatioPresetID
+	if pricingSource == "official" {
+		referencePresetID, fallbackPresetID = officialRatioPresetID, modelsDevPresetID
+	}
+	return getPresetModelRatiosNonBlocking(referencePresetID), getPresetModelRatiosNonBlocking(fallbackPresetID)
+}
+
+func init() {
+	service.RegisterOfficialCatalogPresetProvider(officialCatalogPresetProvider)
+}
 
 // resolveOfficialPrices builds the per-model reference price map the plaza uses
 // for the strike-through official price and the discount badge.
@@ -413,22 +430,15 @@ func resolveOfficialPricesWithReferences(
 	vendorOfficial, aggregatedOfficial map[string]map[string]float64,
 ) map[string]map[string]float64 {
 	pricingSource = normalizePricingSource(pricingSource)
-	referencePresetID := modelsDevPresetID
-	fallbackPresetID := officialRatioPresetID
-	if pricingSource == "official" {
-		referencePresetID, fallbackPresetID = officialRatioPresetID, modelsDevPresetID
+	presetReference, presetFallback := officialCatalogPresetProvider(pricingSource)
+	inputs := service.OfficialCatalogInputs{
+		VendorOfficial:     vendorOfficial,
+		AggregatedOfficial: aggregatedOfficial,
+		PresetReference:    presetReference,
+		PresetFallback:     presetFallback,
+		ChannelOfficial:    uterRouteOfficialReferenceProvider(),
 	}
-	catalogue := mergeOfficialPriceSources(
-		vendorOfficial,
-		aggregatedOfficial,
-		getPresetModelRatiosNonBlocking(referencePresetID),
-	)
-	return mergeOfficialPriceSourcesForSource(
-		pricingSource,
-		catalogue,
-		uterRouteOfficialReferenceProvider(),
-		getPresetModelRatiosNonBlocking(fallbackPresetID),
-	)
+	return service.ResolveOfficialCatalogWithInputs(pricingSource, service.OfficialDisplay, inputs).Prices
 }
 
 // mergeOfficialPriceSourcesForSource applies the source-independent official
@@ -442,82 +452,10 @@ func mergeOfficialPriceSourcesForSource(
 	return mergeOfficialPriceSources(catalogue, channel, fallback)
 }
 
-// officialTokenDimensionKeys contains every token-price multiplier expressed
-// against model_ratio (the source's input-price basis). Mixing image/audio or
-// cache-TTL ratios from another source is just as incorrect as mixing output
-// or cache-read ratios: all of them would be multiplied by the wrong base.
-var officialTokenDimensionKeys = map[string]bool{
-	"completion_ratio":       true,
-	"cache_ratio":            true,
-	"create_cache_ratio":     true,
-	"create_cache_1h_ratio":  true,
-	"create_cache_12h_ratio": true,
-	"image_ratio":            true,
-	"image_output_ratio":     true,
-	"image_cache_ratio":      true,
-	"audio_ratio":            true,
-	"audio_completion_ratio": true,
-}
-
-// officialDimensionFillAllowed reports whether a lower-priority source may fill
-// a relative token dimension into an already-started entry. Both source and
-// resolved input bases must be finite and positive, and must match within the
-// shared tolerance. Without a source basis the relative dimension is unusable.
-func officialDimensionFillAllowed(entry, sourceRatios map[string]float64) bool {
-	sourceBase := sourceRatios["model_ratio"]
-	if sourceBase <= 0 || math.IsNaN(sourceBase) || math.IsInf(sourceBase, 0) {
-		return false
-	}
-	if resolved, defined := entry["model_ratio"]; defined {
-		if resolved <= 0 || math.IsNaN(resolved) || math.IsInf(resolved, 0) {
-			return false
-		}
-		return math.Abs(resolved-sourceBase)/resolved <= officialBasisTolerance
-	}
-	return true
-}
-
-// mergeOfficialPriceSources applies the primary/fallback priority without
-// mutating any input map. It is kept separate from resolveOfficialPrices so the
-// "catalogue wins over channel" rule can be tested without a live snapshot.
+// mergeOfficialPriceSources 保留测试兼容包装；唯一实现已下沉到 service catalog。
+// 它不产生第二套规则，只是让既有纯函数测试继续验证同一份实现。
 func mergeOfficialPriceSources(catalogue, channel, fallback map[string]map[string]float64) map[string]map[string]float64 {
-	merged := make(map[string]map[string]float64, len(catalogue)+len(channel)+len(fallback))
-	// Official sources have complementary coverage by DIMENSION, not just by
-	// model name. models.dev may resolve gemini-4-neon's input/output/cache
-	// while carrying no audio price, and the sibling local official preset
-	// (synced from the admin pricing tables) holds audio_ratio. Skipping the
-	// whole lower-priority source as soon as the model name exists silently
-	// dropped those dimensions, so the plaza showed a "-" official price for
-	// audio/image/long-cache columns. Fill only genuinely undefined dimensions
-	// and never overwrite a value already resolved by a higher-priority source.
-	// Relative token dimensions additionally require a matching input basis,
-	// so a missing cache price shows as "-" instead of a foreign-source value.
-	// Clone each entry before writing: these maps come from the shared preset
-	// cache, and mutating them would graft one preset's dimensions into another
-	// and corrupt concurrent requests.
-	for _, source := range []map[string]map[string]float64{catalogue, channel, fallback} {
-		for modelName, ratios := range source {
-			entry, exists := merged[modelName]
-			if !exists {
-				entry = make(map[string]float64, len(ratios))
-				merged[modelName] = entry
-			}
-			for key, value := range ratios {
-				if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 ||
-					(key == "model_ratio" && value <= 0) {
-					continue
-				}
-				if _, defined := entry[key]; defined {
-					continue
-				}
-				if officialTokenDimensionKeys[key] && !officialDimensionFillAllowed(entry, ratios) {
-					continue
-				}
-				entry[key] = value
-			}
-		}
-	}
-	return merged
+	return service.MergeOfficialCatalogSources(catalogue, channel, fallback)
 }
 
 // overlayChannelOfficialPrices publishes the SINGLE global official price.
@@ -719,7 +657,7 @@ func cloneOfficialEntry(entry map[string]float64) map[string]float64 {
 // quotes describe the same input price. It absorbs snapshot precision
 // differences (glm-5.3 preset 0.5997001 vs channel 0.595) while rejecting
 // genuinely different official sources.
-const officialBasisTolerance = 0.01
+const officialBasisTolerance = service.OfficialBasisTolerance
 
 // officialBasisWithinTolerance reports whether a resolved official entry and a
 // channel row describe the same input price. Every dimension ratio is relative

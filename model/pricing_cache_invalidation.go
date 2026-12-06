@@ -53,6 +53,41 @@ func allCacheInvalidationDimensions() []CacheInvalidationDimension {
 	}
 }
 
+// officialPricingCacheDimensions 是官方价成品真正依赖的三维。渠道售价写入
+// 不得递增这三维，否则定价页官方价缓存会被无关写操作反复冲掉。
+func officialPricingCacheDimensions() []CacheInvalidationDimension {
+	return []CacheInvalidationDimension{CacheDimOfficialSource, CacheDimModelMapping, CacheDimRelease}
+}
+
+// salePriceCacheDimensions 是售价/渠道价派生缓存依赖、但不影响官方价的维度。
+func salePriceCacheDimensions() []CacheInvalidationDimension {
+	return []CacheInvalidationDimension{
+		CacheDimUpstreamQuote, CacheDimPurchaseCost, CacheDimPricingRule,
+		CacheDimFX, CacheDimExpression,
+	}
+}
+
+// IsOfficialPricingCacheDimension 供调用方判断某次失效是否会触及官方价。
+func IsOfficialPricingCacheDimension(dim CacheInvalidationDimension) bool {
+	for _, known := range officialPricingCacheDimensions() {
+		if known == dim {
+			return true
+		}
+	}
+	return false
+}
+
+// OfficialPricingCacheInvalidationSnapshot 只返回官方价相关三维的版本快照。
+func OfficialPricingCacheInvalidationSnapshot() CacheInvalidationSnapshot {
+	cacheInvalidationMu.RLock()
+	defer cacheInvalidationMu.RUnlock()
+	out := make(map[CacheInvalidationDimension]uint64, len(officialPricingCacheDimensions()))
+	for _, dim := range officialPricingCacheDimensions() {
+		out[dim] = cacheInvalidationVersions[dim]
+	}
+	return CacheInvalidationSnapshot{Versions: out}
+}
+
 // isKnownPricingDimension 拒绝未知维度，防止拼写错误产生一个本地版本却
 // 没有任何派生缓存检查它，形成静默失效。
 func isKnownPricingDimension(dim CacheInvalidationDimension) bool {
@@ -81,6 +116,17 @@ func InvalidateCacheDimension(dim CacheInvalidationDimension) {
 
 	// 单维变化也必须通知其它实例：本地进程内版本无法跨实例传播。
 	BumpPersistedPricingCacheEpoch()
+	if IsOfficialPricingCacheDimension(dim) {
+		BumpPersistedOfficialPricingCacheEpoch()
+	}
+}
+
+// InvalidateSalePriceCaches 只失效渠道售价/优特价派生缓存。它不触碰官方价
+// 三维与官方价共享版本，因此不会让 `/api/pricing` 的官方价快照失效。
+func InvalidateSalePriceCaches() {
+	for _, dim := range salePriceCacheDimensions() {
+		InvalidateCacheDimension(dim)
+	}
 }
 
 // CacheInvalidationSnapshot 是当前所有维度的版本号快照。
@@ -129,7 +175,10 @@ func bumpAllLocalDimensions() {
 // 本地八维一次性递增，持久化 epoch 只发一次通知，供生产发布路径感知失败。
 func BumpAllCacheInvalidationDimensionsWithError() error {
 	bumpAllLocalDimensions()
-	return BumpPersistedPricingCacheEpochWithError()
+	if err := BumpPersistedPricingCacheEpochWithError(); err != nil {
+		return err
+	}
+	return BumpPersistedOfficialPricingCacheEpochWithError()
 }
 
 // BumpAllCacheInvalidationDimensions 是兼容包装：旧调用方保持无返回值签名，
@@ -137,6 +186,7 @@ func BumpAllCacheInvalidationDimensionsWithError() error {
 func BumpAllCacheInvalidationDimensions() {
 	bumpAllLocalDimensions()
 	BumpPersistedPricingCacheEpoch()
+	BumpPersistedOfficialPricingCacheEpoch()
 }
 
 // pricingCacheEpochBumpCounter 仅用于测试断言 InvalidatePricingCache 仍生效（兼容旧 epoch）。

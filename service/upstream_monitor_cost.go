@@ -19,7 +19,6 @@ For commercial licensing, please contact support@uter.ai
 package service
 
 import (
-	"regexp"
 	"sort"
 	"strings"
 
@@ -250,63 +249,24 @@ func monitorProbePurchasePrice(channelID int, modelName string) (monitorProbePri
 	return monitorProbePrice{}, false
 }
 
-// monitorProbeDateSuffixRE strips dated checkpoints (e.g. -2026-04-25, -0813)
-// so a versioned alias can reuse its base model's official reference.
-var monitorProbeDateSuffixRE = regexp.MustCompile(`-(?:20\d{2}-\d{2}-\d{2}|\d{4,})$`)
-
+// monitorProbeReferenceCandidates 保留测试兼容包装；候选规则唯一实现在 catalog。
 func monitorProbeReferenceCandidates(model string) []string {
-	lower := strings.ToLower(strings.TrimSpace(model))
-	if lower == "" {
-		return nil
-	}
-	seen := map[string]struct{}{}
-	candidates := make([]string, 0, 4)
-	add := func(value string) {
-		value = strings.TrimSpace(strings.ToLower(value))
-		if value == "" {
-			return
-		}
-		if _, ok := seen[value]; ok {
-			return
-		}
-		seen[value] = struct{}{}
-		candidates = append(candidates, value)
-	}
-	add(lower)
-	if idx := strings.LastIndex(lower, "/"); idx >= 0 {
-		add(lower[idx+1:])
-	}
-	for _, prefix := range []string{"cmaas-", "aliyun-", "openrouter/"} {
-		if strings.HasPrefix(lower, prefix) {
-			add(strings.TrimPrefix(lower, prefix))
-		}
-	}
-	// Strip dated checkpoints from every candidate, including prefixed ones.
-	for _, candidate := range append([]string(nil), candidates...) {
-		add(monitorProbeDateSuffixRE.ReplaceAllString(candidate, ""))
-	}
-	return candidates
+	return OfficialCatalogReferenceCandidates(model)
 }
 
-// snapshotMonitorProbeReference reads vendor prices first, then the Models.dev /
-// LiteLLM aggregate, matching the global official-price priority. It is a
-// snapshot-only read: a cold cache means "unknown price", never a network call.
-// STALE last-known-good quotes are accepted inside the hard-expiry window:
-// monitor budget clamping needs the last verified price, while a failed
-// background refresh must not make every paid probe look unpriced. EXPIRED
-// entries and cold caches still fail closed. FRESH-only callers (theoretical
-// quota / automatic pricing) keep using snapshotOfficialReferences unchanged.
+// snapshotMonitorProbeReference 读取官方价 catalog 的展示档：vendor 优先于
+// Models.dev / LiteLLM，允许硬过期窗口内的 STALE last-known-good，但模型名
+// 归一化与优先级判定只在 catalog 内实现一次。
+//
+// 监测预算必须保持 snapshot-only：冷缓存就是 unknown price，绝不在请求路径
+// 触发采集刷新；理论配额与自动定价仍走 FRESH-only 权威档。
 func snapshotMonitorProbeReference(model string) map[string]float64 {
-	vendor := snapshotOfficialReferencesAllowStale(vendorOfficialSources, vendorOfficialCache)
-	aggregate := snapshotOfficialReferencesAllowStale(aggregatedPricingSources, aggregatedOfficialCache)
-	for _, candidate := range monitorProbeReferenceCandidates(model) {
-		for _, refs := range []map[string]map[string]float64{vendor, aggregate} {
-			if entry, ok := refs[candidate]; ok && len(entry) > 0 {
-				return entry
-			}
-		}
+	catalog := ResolveOfficialCatalogWithInputs("", OfficialDisplay, SnapshotOfficialCatalogInputsAllowStale())
+	entry, ok := catalog.LookupRaw(model)
+	if !ok {
+		return nil
 	}
-	return nil
+	return entry
 }
 
 // monitorProbePriceForModel returns the price, whether a usable price exists,

@@ -116,8 +116,8 @@ func TestOfficialPriceCacheRejectsStaleResultDuringResolve(t *testing.T) {
 	officialPricesCache.RLock()
 	entry := officialPricesCache.entries[key]
 	officialPricesCache.RUnlock()
-	require.Equal(t, model.PricingCacheEpoch(), entry.epoch,
-		"cached epoch must match the version the prices were resolved against")
+	require.Equal(t, model.OfficialPricingCacheEpoch(), entry.epoch,
+		"cached official epoch must match the version the prices were resolved against")
 	require.Equal(t, float64(20), entry.prices["cache-dim-model"]["model_price"],
 		"old price must never be tagged with the new version")
 }
@@ -145,4 +145,34 @@ func TestOfficialPriceCacheDoesNotStoreUnstableResult(t *testing.T) {
 	entries := len(officialPricesCache.entries)
 	officialPricesCache.RUnlock()
 	require.Zero(t, entries, "unstable result must never be cached")
+}
+
+// TestOfficialPricesCacheIgnoresSalePriceInvalidation 锁定 503 根因修复：
+// 售价写入只失效售价缓存，绝不能让官方价解析快照在 20 秒内反复失效。
+func TestOfficialPricesCacheIgnoresSalePriceInvalidation(t *testing.T) {
+	resetOfficialPricesCache()
+	t.Cleanup(resetOfficialPricesCache)
+
+	seedPresetRatioCache(t, modelsDevPresetID, map[string]map[string]float64{
+		"sale-invalidation-model": {"model_price": 10},
+	})
+	first := cachedResolveOfficialPrices("models.dev")
+	require.Equal(t, float64(10), first["sale-invalidation-model"]["model_price"])
+
+	presetRatioCacheMu.Lock()
+	presetRatioCache[modelsDevPresetID] = &presetRatioCacheEntry{
+		data:      map[string]map[string]float64{"sale-invalidation-model": {"model_price": 30}},
+		fetchedAt: time.Now(),
+	}
+	presetRatioCacheMu.Unlock()
+
+	model.InvalidateSalePriceCaches()
+	stillCached := cachedResolveOfficialPrices("models.dev")
+	require.Equal(t, float64(10), stillCached["sale-invalidation-model"]["model_price"],
+		"售价写入不得冲掉官方价缓存")
+
+	model.InvalidateCacheDimension(model.CacheDimOfficialSource)
+	afterOfficialSource := cachedResolveOfficialPrices("models.dev")
+	require.Equal(t, float64(30), afterOfficialSource["sale-invalidation-model"]["model_price"],
+		"官方源变化仍必须立即重建官方价缓存")
 }

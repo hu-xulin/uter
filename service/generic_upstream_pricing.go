@@ -397,7 +397,7 @@ const officialReferencePricingSource = "uter-official-reference"
 // a sale price. Uses cache.snapshot(), which returns a source only while it is
 // inside the freshness TTL.
 func authoritativeOfficialReferences() map[string]map[string]float64 {
-	return authoritativeOfficialReferenceSnapshot().prices
+	return ResolveOfficialCatalog("", OfficialAuthoritative).Prices
 }
 
 // officialReferenceSnapshot 是官方参考链的价格与逐模型出处断言。出处回答
@@ -426,50 +426,18 @@ func (s officialReferenceSnapshot) provenance(modelName string) *model.OfficialR
 // （ChannelOfficialPricingRecord.OfficialReference 是 json:"-"），落库 JSON 与
 // 客户端都不能自我申报官方来源（缺陷 B 修复）。
 func authoritativeOfficialReferenceSnapshot() officialReferenceSnapshot {
-	out := officialReferenceSnapshot{
-		prices: map[string]map[string]float64{},
-		refs:   map[string]model.OfficialReferenceProvenance{},
+	catalog := ResolveOfficialCatalog("", OfficialAuthoritative)
+	return officialReferenceSnapshot{
+		prices: catalog.Prices,
+		refs:   catalog.Provenance,
 	}
-	for _, layer := range []struct {
-		sources []officialPricingSource
-		cache   *officialReferenceCache
-	}{
-		{vendorOfficialSources, vendorOfficialCache},
-		{aggregatedPricingSources, aggregatedOfficialCache},
-	} {
-		for _, source := range layer.sources {
-			prices, refs := layer.cache.snapshotProvenance(officialSourceKey(source))
-			if len(prices) == 0 {
-				continue
-			}
-			// 先到先得：已被高优先级来源覆盖的模型整体保留原来源，
-			// 出处断言随价格一起定型，绝不出现「价格来自 A、来源写 B」。
-			for name, entry := range prices {
-				if existing, ok := out.prices[name]; ok && len(existing) > 0 {
-					continue
-				}
-				out.prices[name] = entry
-				if ref, ok := refs[name]; ok {
-					out.refs[name] = ref
-				}
-			}
-		}
-	}
-	return out
 }
 
 // authoritativeFreshOfficialReferences merges only FRESH entries from the
 // given sources. STALE/EXPIRED entries are skipped entirely so an auto-pricing
 // run can never price a model from a stale supplier snapshot.
 func authoritativeFreshOfficialReferences(sources []officialPricingSource, cache *officialReferenceCache) map[string]map[string]float64 {
-	out := map[string]map[string]float64{}
-	for _, source := range sources {
-		// cache.snapshot returns prices only when freshness == FRESH.
-		if prices, ok := cache.snapshot(officialSourceKey(source)); ok {
-			mergeOfficialReferences(out, prices)
-		}
-	}
-	return out
+	return FreshOfficialCatalogPricesForSources(sources, cache)
 }
 
 func authoritativeOfficialReference(modelName string, refs map[string]map[string]float64) (map[string]float64, bool) {
