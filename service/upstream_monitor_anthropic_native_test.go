@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -314,4 +315,66 @@ func TestUpstreamChatNativeTimeoutLeavesBudgetForFallback(t *testing.T) {
 	assert.Equal(t, int32(1), fallbackCalls.Load())
 	assert.Equal(t, "391", result.Content)
 	assert.Less(t, elapsed, 1900*time.Millisecond, "native timeout must leave budget for fallback")
+}
+
+// TestNativeAnthropicSSEMessageStopMarksStreamEnded locks the real-wire
+// behaviour: Anthropic's /v1/messages stream terminates with
+// event: message_stop (data: {"type":"message_stop"}) and does NOT emit the
+// OpenAI-style `data: [DONE]` sentinel. A healthy native stream must still be
+// recognised as correctly terminated, otherwise the streaming dimension loses
+// 50 points for a protocol difference rather than a real defect.
+func TestNativeAnthropicSSEMessageStopMarksStreamEnded(t *testing.T) {
+	cases := []struct {
+		name       string
+		protocol   string
+		body       string
+		wantEnded  bool
+		wantChunks int
+	}{
+		{
+			name:     "native message_stop without DONE",
+			protocol: UpstreamProtocolAnthropic,
+			body: "event: message_start\n" +
+				"data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":5,\"output_tokens\":0}}}\n\n" +
+				"event: content_block_delta\n" +
+				"data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"391\"}}\n\n" +
+				"event: message_delta\n" +
+				"data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n" +
+				"event: message_stop\n" +
+				"data: {\"type\":\"message_stop\"}\n\n",
+			wantEnded:  true,
+			wantChunks: 4,
+		},
+		{
+			name:       "native message_stop only",
+			protocol:   UpstreamProtocolAnthropic,
+			body:       "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+			wantEnded:  true,
+			wantChunks: 1,
+		},
+		{
+			name:       "openai DONE sentinel still works",
+			protocol:   UpstreamProtocolOpenAI,
+			body:       "data: {\"choices\":[{\"delta\":{\"content\":\"x\"},\"finish_reason\":null}]}\n\ndata: [DONE]\n\n",
+			wantEnded:  true,
+			wantChunks: 1,
+		},
+		{
+			name:       "native stream cut off without stop stays false",
+			protocol:   UpstreamProtocolAnthropic,
+			body:       "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"391\"}}\n\n",
+			wantEnded:  false,
+			wantChunks: 1,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result := &upstreamChatResponse{}
+			err := parseUpstreamSSE(strings.NewReader(tc.body), tc.protocol, time.Now(), result)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantEnded, result.SSEEnded, "SSEEnded must reflect a real terminator")
+			assert.Equal(t, tc.wantChunks, result.Chunks, "every data frame is still counted")
+		})
+	}
 }
