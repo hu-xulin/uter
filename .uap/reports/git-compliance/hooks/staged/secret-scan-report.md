@@ -6,7 +6,7 @@
 - 确定性报告：是
 - HEAD：<hook-deterministic>
 - 分支：main
-- 扫描文件数：1
+- 扫描文件数：2
 - 扫描提交数：不适用
 
 ## 执行命令
@@ -31,10 +31,10 @@
 ```json
 {
   "categories": {
-    "E": 1
+    "C": 2
   },
   "archive_entries": 0,
-  "staged_files": 1,
+  "staged_files": 2,
   "workspace_files": 0,
   "baseline_entries": 787,
   "baseline_active": 780,
