@@ -53,7 +53,14 @@ type UpstreamMonitorTask struct {
 	ProbeChannelBudgetUSD      float64 `json:"probe_channel_budget_usd" gorm:"not null;default:0"`
 	ProbeTaskBudgetUSD         float64 `json:"probe_task_budget_usd" gorm:"not null;default:0"`
 	ProbeDailyBudgetUSD        float64 `json:"probe_daily_budget_usd" gorm:"not null;default:0"`
-	ProbeMaxConcurrency        int     `json:"probe_max_concurrency" gorm:"not null;default:0"`
+	// quota 字段是方案 B 的预算真值；USD 字段仅为历史兼容。非 0 的 quota
+	// 覆盖对应 USD 字段，换算使用 common.QuotaPerUnit，不在配置层写美元魔数。
+	ProbePerRequestBudgetQuota int64 `json:"probe_per_request_budget_quota" gorm:"not null;default:0"`
+	ProbePerModelBudgetQuota   int64 `json:"probe_per_model_budget_quota" gorm:"not null;default:0"`
+	ProbeChannelBudgetQuota    int64 `json:"probe_channel_budget_quota" gorm:"not null;default:0"`
+	ProbeTaskBudgetQuota       int64 `json:"probe_task_budget_quota" gorm:"not null;default:0"`
+	ProbeDailyBudgetQuota      int64 `json:"probe_daily_budget_quota" gorm:"not null;default:0"`
+	ProbeMaxConcurrency        int   `json:"probe_max_concurrency" gorm:"not null;default:0"`
 }
 
 // MonitorModels returns the model list for a task. Older rows only have the
