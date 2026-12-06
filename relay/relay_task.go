@@ -346,6 +346,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		if encoded, err := common.Marshal(channelPricing.Pricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}
+		helper.SetChannelPricingDimensions(info, channelPricing.Pricing.Dimensions)
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
 		// 渠道售价（PerSecondUSD）已含渠道折扣，不重复乘上游折扣；经唯一入口
 		// 做作用域与数值校验，数值与旧裸乘 groupRatio 完全一致（§4.3/§14）。
@@ -413,6 +414,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		if encoded, err := common.Marshal(channelPricing.Pricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}
+		helper.SetChannelPricingDimensions(info, channelPricing.Pricing.Dimensions)
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
 		// 渠道按次售价（PerCallUSD）已含折扣；经唯一入口校验，不重复乘上游折扣。
 		effectiveGroupRatio, _, ratioErr := model.ComposeLayeredChannelPriceRatio(
@@ -478,6 +480,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		if encoded, err := common.Marshal(channelPricing.Pricing); err == nil {
 			info.ChannelPricingContractJSON = string(encoded)
 		}
+		helper.SetChannelPricingDimensions(info, channelPricing.Pricing.Dimensions)
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
 		// 渠道 BillingExpr 按渠道售价表达，已含折扣；经唯一入口校验，不重复乘。
 		effectiveGroupRatio, _, ratioErr := model.ComposeLayeredChannelPriceRatio(
