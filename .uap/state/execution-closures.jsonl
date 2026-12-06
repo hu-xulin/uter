@@ -983,3 +983,4 @@
 {"execution_id":"UAP-EXEC-20261206085950-c56c154b","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261206100355-aa2578c6","closed_at":"2026-12-06T10:03:55.852Z"}
 {"execution_id":"UAP-EXEC-20261206100355-aa2578c6","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261206112458-ade79c23","closed_at":"2026-12-06T11:24:58.922Z"}
 {"execution_id":"UAP-EXEC-20261206112458-ade79c23","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261206112539-ed8c4f5a","closed_at":"2026-12-06T11:25:39.161Z"}
+{"execution_id":"UAP-EXEC-20261206112539-ed8c4f5a","final_status":"SUPERSEDED","reason":"superseded-by-new-execution: UAP-EXEC-20261206145716-526a5c0f","closed_at":"2026-12-06T14:57:16.863Z"}
