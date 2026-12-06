@@ -48,6 +48,13 @@ type CostVerificationResult struct {
 	BillVsBalance bool `json:"bill_vs_balance"`
 	// UsageVsBill 系统记录用量 ↔ 上游账单用量
 	UsageVsBill bool `json:"usage_vs_bill"`
+	// AuthorityEvidence 是服务端真实账户凭据/账单访问校验的非机密证据标签。
+	// 为空表示没有通过服务端授权。
+	AuthorityEvidence string `json:"authority_evidence,omitempty"`
+	// BalanceDeltaUSD 是服务端从真实上游用量账本独立推导出的余额变化。
+	BalanceDeltaUSD string `json:"balance_delta_usd,omitempty"`
+	// VerifiedAt 是服务端完成真实账户校验的 Unix 秒。
+	VerifiedAt int64 `json:"verified_at,omitempty"`
 }
 
 // IsVerified 只有当三条对账关系全部成立时才返回 true，且必须是真实数据。
