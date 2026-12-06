@@ -451,9 +451,9 @@ func cachedOfficialReferences(
 	return out
 }
 
-// snapshotOfficialReferences reads only already-warmed cache entries and never
-// schedules a refresh. Request-path callers such as the monitor budget clamp
-// use this so a cold cache cannot surprise them with a network fetch.
+// snapshotOfficialReferences reads only already-warmed FRESH cache entries and
+// never schedules a refresh. Theoretical-quota and automatic-pricing callers
+// use this strict path so a stale quote cannot authorize a new charge.
 func snapshotOfficialReferences(
 	sources []officialPricingSource,
 	cache *officialReferenceCache,
@@ -463,6 +463,26 @@ func snapshotOfficialReferences(
 		if prices, ok := cache.snapshot(officialSourceKey(source)); ok {
 			mergeOfficialReferences(out, prices)
 		}
+	}
+	return out
+}
+
+// snapshotOfficialReferencesAllowStale reads already-warmed cache entries and
+// accepts STALE last-known-good quotes inside the hard-expiry window. It never
+// schedules a network refresh: request-path budget clamping must stay offline.
+// A failed background refresh must not turn a known price into "unknown" and
+// hard-block every paid probe, but EXPIRED/cold entries still fail closed.
+func snapshotOfficialReferencesAllowStale(
+	sources []officialPricingSource,
+	cache *officialReferenceCache,
+) map[string]map[string]float64 {
+	out := map[string]map[string]float64{}
+	for _, source := range sources {
+		prices, freshness := cache.snapshotWithFreshness(officialSourceKey(source))
+		if freshness == officialPriceExpired {
+			continue
+		}
+		mergeOfficialReferences(out, prices)
 	}
 	return out
 }

@@ -43,7 +43,7 @@ const pending: SelectedPricingReadiness = {
 }
 
 const readinessLine =
-  'Selected: 2 models; official price fetched: 2; channel price fetched: 1; awaiting price: 2'
+  'Selected: 2 models; official reference synced: 2; channel quote synced: 1; awaiting price: 2'
 
 test('shows a readiness summary only when models are selected', () => {
   const { container } = render(
@@ -60,7 +60,12 @@ test('reports a billable-ready channel without blocking publish', () => {
   expect(screen.getByText('Billing readiness')).toBeTruthy()
   expect(
     screen.getByText(
-      'Selected: 2 models; official price fetched: 2; channel price fetched: 2; awaiting price: 0'
+      'Selected: 2 models; official reference synced: 2; channel quote synced: 2; awaiting price: 0'
+    )
+  ).toBeTruthy()
+  expect(
+    screen.getByText(
+      'Synced means the reference data arrived; it does not guarantee a displayable official price. Check the official-price column for verified absolute prices.'
     )
   ).toBeTruthy()
   expect(screen.queryByText('Publish blocked by pricing')).toBeNull()

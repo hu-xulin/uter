@@ -5,12 +5,15 @@ import (
 	"time"
 
 	"github.com/glebarez/sqlite"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
 func TestImportUpstreamBillingInvoicePersistsReconciliation(t *testing.T) {
@@ -302,4 +305,92 @@ func TestImportUpstreamBillingInvoiceRunsCostVerification(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUterAPICreditUSDToRealUSDFactorFailClosed(t *testing.T) {
+	factor, err := UterAPICreditUSDToRealUSDFactor(6.68, 1.0304)
+	require.NoError(t, err)
+	factorValue, _ := factor.Float64()
+	assert.InDelta(t, 0.154251497005988, factorValue, 1e-12)
+
+	for _, tc := range []struct {
+		name     string
+		rate     float64
+		costRate float64
+	}{
+		{name: "zero exchange rate", rate: 0, costRate: 1.0304},
+		{name: "negative exchange rate", rate: -6.68, costRate: 1.0304},
+		{name: "zero cost rate", rate: 6.68, costRate: 0},
+		{name: "negative cost rate", rate: 6.68, costRate: -1.0304},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := UterAPICreditUSDToRealUSDFactor(tc.rate, tc.costRate)
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestImportUpstreamInvoiceNormalizesUterAPICreditUSD(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(
+		&model.Channel{},
+		&model.BillingPriceSnapshot{},
+		&model.BillingCostBreakdown{},
+		&model.UpstreamBillingInvoice{},
+		&model.BillingFinancialLedger{},
+	))
+	previousDB := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previousDB })
+
+	previousRate := operation_setting.USDExchangeRate
+	previousCostRate := operation_setting.GetUterAPICreditPurchaseCostRate()
+	operation_setting.USDExchangeRate = 6.68
+	operation_setting.SetUterAPICreditPurchaseCostRate(1.0304)
+	t.Cleanup(func() {
+		operation_setting.USDExchangeRate = previousRate
+		operation_setting.SetUterAPICreditPurchaseCostRate(previousCostRate)
+	})
+
+	channel := model.Channel{Name: "credit-usd", Type: constant.ChannelTypeUterAPI}
+	require.NoError(t, db.Create(&channel).Error)
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId: "req-credit-usd", ModelName: "gpt-a", ChannelId: channel.Id,
+		UsageBreakdown: `{"prompt_tokens":1000}`,
+	}))
+	factor, err := UterAPICreditUSDToRealUSDFactor(6.68, 1.0304)
+	require.NoError(t, err)
+	wantRealUSD, _ := decimal.NewFromFloat(0.01).Mul(factor).Float64()
+	require.NoError(t, model.SaveBillingCostBreakdowns([]model.BillingCostBreakdown{
+		{RequestId: "req-credit-usd", ModelName: "gpt-a", ChannelId: channel.Id, Dimension: "input", Quantity: 1000, AmountUSD: model.MoneyFromFloat(wantRealUSD)},
+	}))
+
+	result, err := ImportUpstreamBillingInvoice(&channel, UpstreamInvoiceImportRequest{
+		Period:             "2026-12-06 01:55:43",
+		Currency:           "USD",
+		CreditUSDToRealUSD: true,
+		Source:             "test-credit-usd",
+		InvoiceNumber:      "test-credit-usd:13",
+		Rows: []UpstreamBillingSample{{
+			ModelName:           "gpt-a",
+			RequestId:           "req-credit-usd",
+			InputTokens:         1000,
+			OriginalCostDecimal: "0.01",
+			UpstreamCostUSD:     0.01,
+		}},
+	})
+	require.NoError(t, err)
+	require.Len(t, result.Rows, 1)
+	assert.Equal(t, UpstreamSampleMatched, result.Rows[0].Status)
+	assert.InDelta(t, wantRealUSD, result.Rows[0].UpstreamCostUSD, 1e-12)
+	assert.InDelta(t, 0, result.Rows[0].DifferenceUSD, 1e-12)
+
+	// 非 Uter.api 渠道显式声明额度美元时必须 fail-closed，不能悄悄换算。
+	other := model.Channel{Name: "not-uter-api", Type: 58}
+	_, err = ImportUpstreamBillingInvoice(&other, UpstreamInvoiceImportRequest{
+		Currency: "USD", CreditUSDToRealUSD: true,
+		Rows: []UpstreamBillingSample{{ModelName: "gpt-a", UpstreamCostUSD: 0.01}},
+	})
+	require.Error(t, err)
 }

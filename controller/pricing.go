@@ -107,6 +107,9 @@ func GetPricing(c *gin.Context) {
 	if !fullOfficialPricingRequested(c) {
 		officialPrices = trimOfficialPricesToModels(officialPrices, pricing)
 	}
+	// 官方价绝对美元值只在这里由唯一契约 resolveOfficialUSD 展开一次；定价页
+	// 前端只读 official_usd_* 字段，禁止再自行用 model_ratio × 2 推导第二套。
+	officialPrices = expandOfficialPricesUSD(officialPrices)
 
 	versionMetadata, activeReleaseID := service.CurrentPricingVersionMetadata()
 	c.JSON(200, gin.H{

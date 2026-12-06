@@ -370,6 +370,7 @@ func SetApiRouter(router *gin.Engine) {
 			upstreamMonitorRoute.POST("/:id/run", controller.RunUpstreamMonitorNow)
 			upstreamMonitorRoute.GET("/:id/reports", controller.GetUpstreamMonitorReports)
 			upstreamMonitorRoute.GET("/reports/:id", controller.GetUpstreamMonitorReport)
+			upstreamMonitorRoute.POST("/reports/:id/reverify", controller.ReverifyUpstreamMonitorReport)
 		}
 		requestPluginRoute := apiRouter.Group("/request_plugin")
 		requestPluginRoute.Use(middleware.RootAuth())

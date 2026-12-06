@@ -93,13 +93,18 @@ func enrichChannelPricingOfficial(
 	}
 }
 
-// officialTierFromReference 只转换有明确绝对价格字段的官方参考价。
-// 它保持纯函数，便于在没有实时 preset 缓存时做回归测试。
+// officialTierFromReference converts a resolveOfficialPrices() reference entry
+// into a displayable official tier. It is a pure function so it can be tested
+// without a live preset cache.
 //
-// 第三个返回值 ok 表示参考项含可用的绝对价格；第四个返回值 derived 为兼容
-// 旧签名保留，本函数恒为 false：倍率（model_ratio / completion_ratio /
-// cache_ratio / official_ratio 等）是推导依据，不是厂商发布的绝对标价，
-// 绝不允许换算后写入官方绝对价对象（施工单 §3.2）。
+// 唯一的官方价换算走 resolveOfficialUSD；定价页与渠道价格预览共用该契约，
+// 本函数不再维护第二套字段映射。per_second / per_call / per_image 是独立的
+// 计费形态，没有 token input 基准，按各自绝对价字段处理。
+//
+// 第四个返回值 derived 为兼容旧签名保留，恒为 false：这里只使用官方参考链
+// （厂商详情 / 聚合源）经唯一契约 resolveOfficialUSD 展开的第一手绝对标价，
+// 绝不是上游渠道的计费表达式系数，也不是 preset 的 model_ratio 推导值；
+// 两者都不会进入官方绝对价对象。
 func officialTierFromReference(entry map[string]float64) (model.ChannelPricingTier, string, bool, bool) {
 	if entry == nil {
 		return model.ChannelPricingTier{}, "", false, false
@@ -123,10 +128,32 @@ func officialTierFromReference(entry map[string]float64) (model.ChannelPricingTi
 		}, "per_image", true, false
 	}
 
-	// model_ratio、completion_ratio、cache_ratio 等是倍率或推导依据，
-	// 不是厂商直接发布的绝对价格。不得将 ratio*2 生成的金额写入
-	// view.Official.Tiers；这些值由渠道报价/倍率计算链处理。
-	return model.ChannelPricingTier{}, "", false, false
+	inputUSD, ok := resolveOfficialUSD(entry, officialDimInput)
+	if !ok {
+		return model.ChannelPricingTier{}, "", false, false
+	}
+	tier := model.ChannelPricingTier{
+		RangeName: "Default", Unit: "per_1m_token",
+	}
+	inputMoney := model.MoneyFromFloat(inputUSD)
+	tier.InputPerMillionUSD = &inputMoney
+	if output, ok := resolveOfficialUSD(entry, officialDimOutput); ok {
+		value := model.MoneyFromFloat(output)
+		tier.OutputPerMillionUSD = &value
+	}
+	if cache, ok := resolveOfficialUSD(entry, officialDimCache); ok {
+		value := model.MoneyFromFloat(cache)
+		tier.CachePerMillionUSD = &value
+	}
+	if write, ok := resolveOfficialUSD(entry, officialDimCreateCache); ok {
+		value := model.MoneyFromFloat(write)
+		tier.CreateCachePerMillionUSD = &value
+	}
+	if write1h, ok := resolveOfficialUSD(entry, officialDimCreateCache1h); ok {
+		value := model.MoneyFromFloat(write1h)
+		tier.CreateCache1hPerMillionUSD = &value
+	}
+	return tier, "per_1m_token", true, false
 }
 
 // enrichBailianCatalogChannelQuote makes the help.aliyun.com catalog price

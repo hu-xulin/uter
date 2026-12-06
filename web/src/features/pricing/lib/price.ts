@@ -374,26 +374,6 @@ export function formatOfficialRequestPrice(
 }
 
 /**
- * Official reference ratio (model_ratio) for a model from the selected pricing
- * preset. Used by the plaza discount badge. Returns undefined when the preset
- * has no entry for the model.
- */
-export function getOfficialReferenceRatio(
-  model: PricingModel,
-  officialPrices?: Record<string, Record<string, number>>
-): number | undefined {
-  const ref = officialPrices?.[model.model_name]
-  if (
-    ref &&
-    typeof ref.model_ratio === 'number' &&
-    Number.isFinite(ref.model_ratio)
-  ) {
-    return ref.model_ratio
-  }
-  return undefined
-}
-
-/**
  * `official_prices` 里「美元/秒」官方价的键名，与后端
  * `service.uterroute_sync.go` 的 `officialPerSecondField` 必须逐字一致。
  *
@@ -449,51 +429,38 @@ export function getOfficialPerImageUSD(
 // never from the platform's own prices.
 // ----------------------------------------------------------------------------
 
-/** USD price per 1M tokens for a plaza price type, from preset ratios. */
+/**
+ * `official_prices` 中官方绝对美元价字段名，与后端
+ * `controller/official_price_usd.go#officialUSDField*` 逐字一致。
+ *
+ * 官方价在 Uter 里是唯一、全局、与上游渠道无关的。展开逻辑只存在于后端
+ * resolveOfficialUSD() 一处；前端只读展开后的结果，绝不再自行用
+ * `model_ratio × 2 × 各维度倍率` 推导第二套官方价。任何新增维度都必须先在
+ * 后端唯一函数里注册，再在这里加映射，否则一律按「无官方价」静默处理。
+ */
+export const OFFICIAL_USD_FIELDS: Record<PriceType, string> = {
+  input: 'official_usd_input',
+  output: 'official_usd_output',
+  cache: 'official_usd_cache',
+  create_cache: 'official_usd_create_cache',
+  create_cache_1h: 'official_usd_create_cache_1h',
+  image: 'official_usd_image',
+  audio_input: 'official_usd_audio_input',
+  audio_output: 'official_usd_audio_output',
+}
+
+/** USD price per 1M tokens for a plaza price type, from the backend's
+ * single official-price contract. NaN when the backend did not publish that
+ * dimension, so callers skip rendering rather than inventing a number. */
 export function getOfficialPresetTokenUSD(
   entry: Record<string, number> | undefined,
   type: PriceType
 ): number {
   if (!entry) return Number.NaN
-  const modelRatio = entry.model_ratio
-  if (
-    typeof modelRatio !== 'number' ||
-    !Number.isFinite(modelRatio) ||
-    modelRatio <= 0
-  ) {
-    return Number.NaN
-  }
-  const base = modelRatio * 2
-  const ratioOf = (key: string): number => {
-    const value = entry[key]
-    return typeof value === 'number' && Number.isFinite(value) && value > 0
-      ? value
-      : Number.NaN
-  }
-  switch (type) {
-    case 'input':
-      return base
-    case 'output':
-      return base * ratioOf('completion_ratio')
-    case 'cache':
-      return base * ratioOf('cache_ratio')
-    case 'create_cache':
-      return base * ratioOf('create_cache_ratio')
-    case 'create_cache_1h':
-      return base * ratioOf('create_cache_1h_ratio')
-    case 'image':
-      return base * ratioOf('image_ratio')
-    case 'audio_input':
-      return base * ratioOf('audio_ratio')
-    case 'audio_output': {
-      const audio = ratioOf('audio_ratio')
-      const audioCompletion = ratioOf('audio_completion_ratio')
-      // 与 calculateTokenPrice 的 audio_output 同口径：官方价同样要乘
-      // base(model_ratio×2)。过去这里只返回两个倍率之积，把 $3/M 的官方
-      // 价算成 $0.6/M，凭空放大折扣、压掉溢价角标。
-      return base * audio * audioCompletion
-    }
-  }
+  const value = entry[OFFICIAL_USD_FIELDS[type]]
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : Number.NaN
 }
 
 /** USD price per request from the preset's model_price. NaN when absent. */
@@ -862,7 +829,12 @@ export function getDiscountInfo(
   selectedGroup?: string,
   now: Date = new Date()
 ): DiscountInfo {
-  const official = getOfficialReferenceRatio(model, officialPrices)
+  // 官方价唯一入口：后端展开的 official_usd_input 绝对价。角标与卡片官方
+  // 行必须同源，禁止在这里再用 model_ratio × 2 推导第二套官方价。
+  const officialInputUSD = getOfficialPresetTokenUSD(
+    officialPrices?.[model.model_name],
+    'input'
+  )
   const platform = model.model_ratio
   const displayRatio = getDisplayGroupRatio(model, selectedGroup)
 
@@ -999,12 +971,10 @@ export function getDiscountInfo(
     }
   }
   if (
-    official != null &&
-    Number.isFinite(official) &&
-    official > 0 &&
+    Number.isFinite(officialInputUSD) &&
+    officialInputUSD > 0 &&
     dynamicInputUSD != null
   ) {
-    const officialInputUSD = official * 2
     const effectiveInputUSD = dynamicInputUSD * displayRatio
     if (Number.isFinite(effectiveInputUSD) && effectiveInputUSD > 0) {
       return badgeFromRatio(effectiveInputUSD / officialInputUSD)
@@ -1035,13 +1005,15 @@ export function getDiscountInfo(
   }
 
   if (
-    official != null &&
-    Number.isFinite(official) &&
-    official > 0 &&
+    Number.isFinite(officialInputUSD) &&
+    officialInputUSD > 0 &&
     Number.isFinite(platform) &&
     platform > 0
   ) {
-    return badgeFromRatio((platform * displayRatio) / official)
+    // platform 是美元/1M 倍率基准（model_ratio × 2），乘 2 后才能与后端的
+    // 绝对价字段同单位相比。过去用 (platform/official_ratio) 虽因 ×2 约分
+    // 等价，但那是前端第二套官方价推导；现在统一由绝对价字段定比。
+    return badgeFromRatio((platform * 2 * displayRatio) / officialInputUSD)
   }
 
   // 用户硬约束：角标只能由「优特价 / 官方价」得到。没有唯一官方价时保持

@@ -12,6 +12,7 @@ import (
 
 	"github.com/shopspring/decimal"
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -21,7 +22,13 @@ import (
 // database auto-increment id and the FX rate: re-importing the same file with a
 // re-supplied rate is the SAME invoice and must not book money twice.
 func supplierInvoiceFingerprint(provider string, channelID int, req UpstreamInvoiceImportRequest, rawRows []UpstreamBillingSample) string {
-	material := fmt.Sprintf("%s|%d|%s|%s|%s|%s|%s|%s",
+	// 只有显式启用额度美元归一化时才改变身份；未启用的历史账单保持原指纹，
+	// 避免一次配置升级把老发票误判成新账单而重复入账。
+	creditMarker := ""
+	if req.CreditUSDToRealUSD {
+		creditMarker = "|credit_usd_to_real_usd"
+	}
+	material := fmt.Sprintf("%s|%d|%s|%s|%s|%s|%s|%s%s",
 		provider, channelID,
 		strings.ToUpper(strings.TrimSpace(req.Currency)),
 		strings.TrimSpace(req.Period),
@@ -29,6 +36,7 @@ func supplierInvoiceFingerprint(provider string, channelID int, req UpstreamInvo
 		strings.TrimSpace(req.InvoiceNumber),
 		strings.TrimSpace(req.Source),
 		hashRawInvoiceRows(rawRows),
+		creditMarker,
 	)
 	sum := sha256.Sum256([]byte(material))
 	return hex.EncodeToString(sum[:])
@@ -62,9 +70,30 @@ type UpstreamInvoiceImportRequest struct {
 	InvoiceNumber   string `json:"invoice_number,omitempty"`
 	// CostVerificationAuthorized / BalanceDeltaUSD 只在操作员已取得真实账户
 	// 余额与账单授权后填写。它们是成本验证证据，不参与发票身份指纹。
-	CostVerificationAuthorized bool                    `json:"cost_verification_authorized,omitempty"`
-	BalanceDeltaUSD            float64                 `json:"balance_delta_usd,omitempty"`
-	Rows                       []UpstreamBillingSample `json:"rows"`
+	CostVerificationAuthorized bool    `json:"cost_verification_authorized,omitempty"`
+	BalanceDeltaUSD            float64 `json:"balance_delta_usd,omitempty"`
+	// CreditUSDToRealUSD marks rows whose OriginalCostDecimal/UpstreamCostUSD
+	// are xxapi.ai "credit dollars" (¥1 到账 $1 面值), not real USD. For
+	// Uter.api/xxapi.ai channels the importer converts them with the single
+	// factor 充值成本率 ÷ USDExchangeRate before reconciliation. Invalid rate
+	// or a non-Uter.api channel fails closed.
+	CreditUSDToRealUSD bool                    `json:"credit_usd_to_real_usd,omitempty"`
+	Rows               []UpstreamBillingSample `json:"rows"`
+}
+
+// isUterAPICreditUSDChannel reports whether the channel uses the xxapi.ai
+// "credit dollar" unit. The dedicated Uter.api channel type is authoritative;
+// a generic relay pointed at xxapi.ai is accepted as a defensive fallback so a
+// renamed channel type cannot silently skip the conversion.
+func isUterAPICreditUSDChannel(channel *model.Channel) bool {
+	if channel == nil {
+		return false
+	}
+	if channel.Type == constant.ChannelTypeUterAPI {
+		return true
+	}
+	base := strings.ToLower(strings.TrimSpace(channel.GetBaseURL()))
+	return strings.Contains(base, "xxapi.ai")
 }
 
 // UpstreamInvoiceRow keeps the supplier usage next to Uter's computed charge so
@@ -141,6 +170,37 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 	// re-import would hash already-converted rows and create a duplicate.
 	rawRows := append([]UpstreamBillingSample(nil), req.Rows...)
 	workingRows := append([]UpstreamBillingSample(nil), req.Rows...)
+
+	// xxapi.ai 导出的 $0.0001 是「额度美元」面值，Uter 冻结成本行是真实
+	// 美元。两者必须先归一，否则同一请求会被误判为 84% 成本差异。原始行
+	// 仍保留在 rawRows 中参与幂等指纹，历史发票指纹不受影响。
+	if req.CreditUSDToRealUSD {
+		if !isUterAPICreditUSDChannel(channel) {
+			return result, errors.New("credit_usd_to_real_usd is only allowed for Uter.api/xxapi.ai channels")
+		}
+		factor, factorErr := currentUterAPICreditUSDToRealUSDFactor()
+		if factorErr != nil {
+			return result, factorErr
+		}
+		for i := range workingRows {
+			row := &workingRows[i]
+			amount, parseErr := decimal.NewFromString(strings.TrimSpace(row.OriginalCostDecimal))
+			if strings.TrimSpace(row.OriginalCostDecimal) == "" {
+				amount = decimal.NewFromFloat(row.UpstreamCostUSD)
+				parseErr = nil
+			}
+			if parseErr != nil {
+				return result, fmt.Errorf("invoice row %d original amount is invalid: %w", i, parseErr)
+			}
+			real := amount.Mul(factor)
+			row.OriginalCostDecimal = real.String()
+			row.UpstreamCostDecimal = real.String()
+			row.UpstreamCostUSD, _ = real.Float64()
+			if math.IsNaN(row.UpstreamCostUSD) || math.IsInf(row.UpstreamCostUSD, 0) {
+				return result, fmt.Errorf("invoice row %d normalized amount overflows", i)
+			}
+		}
+	}
 
 	currency := strings.ToUpper(strings.TrimSpace(req.Currency))
 	if currency == "" {

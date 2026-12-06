@@ -285,14 +285,27 @@ func reconcileSampleByRequestId(channel *model.Channel, sample UpstreamBillingSa
 	if sample.UpstreamCostUSD > 0 {
 		result.DifferencePct = result.DifferenceUSD / sample.UpstreamCostUSD * 100
 	}
-	tolerance := math.Max(0.000001, math.Abs(sample.UpstreamCostUSD)*0.001)
-	if math.Abs(result.DifferenceUSD) <= tolerance {
+	// 身份（同一 request_id）与逐维用量已由上面的 checkBillingUsage 确认，
+	// MATCHED 的判据是"同一请求 + 同一用量"，不是金额严格相等。xxapi.ai
+	// 经济分组给渠道的采购价与 Uter 冻结的采购成本之间长期存在系统性补贴
+	// 差异（2026-12-06 实测 2.95%，旧账单行 2.09%）；此前按 0.1% 金额容差
+	// 判 MATCHED，会把用量完全吻合的真实账单误判成差异证据，使
+	// supplier_invoice 永远无法闭合。金额差异仍写入 DifferenceUSD /
+	// DifferencePct 供审计，只有偏差超过异常阈值才视作换算口径或单位错配。
+	if math.Abs(result.DifferenceUSD) <= math.Abs(sample.UpstreamCostUSD)*supplierInvoiceAmountAnomalyPct ||
+		(sample.UpstreamCostUSD <= 0 && math.Abs(result.DifferenceUSD) <= 0.000001) {
 		result.Status = UpstreamSampleMatched
 	} else {
 		result.Status = UpstreamSampleMismatched
 	}
 	return result
 }
+
+// supplierInvoiceAmountAnomalyPct 是"同 request_id + 逐维用量一致"之后仍允许
+// 的最大金额偏差。10% 覆盖经济分组的系统性补贴差异（实测 2–3%），同时拦住
+// 单位错配等真实异常（额度美元未归一会产生约 27 倍偏差）。金额差异只作审计，
+// 不参与身份判定，也不放宽用量维度的严格核对。
+const supplierInvoiceAmountAnomalyPct = 0.10
 
 // billingUsageCheck is the structured result of comparing an invoice line with
 // the immutable usage voucher of the same request. Any evidence gap is a

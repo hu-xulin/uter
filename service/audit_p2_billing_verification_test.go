@@ -211,3 +211,104 @@ func TestSupplierInvoiceReconciledForRequestRequiresMatchedRow(t *testing.T) {
 	matched, _ = supplierInvoiceReconciledForRequest(43, "req-invoice-ok")
 	assert.False(t, matched)
 }
+
+// 2026-12-06 真实缺口回归：直连探针和经 Uter 的计费腿是两次独立付费调用，
+// 提示词、max_tokens 与随机性都不同，逐维相等门禁把正确扣费判成 UNVERIFIED
+// （direct completion=8、gateway completion=3）。证据只要求：直连用量存在，
+// 且 Uter 同请求响应 usage 能按冻结语义归一化回快照。
+func TestFrozenUsageVoucherConsistentMatrix(t *testing.T) {
+	const (
+		usageCacheBoth  = `{"prompt_tokens":5,"completion_tokens":3,"cache_read_tokens":2,"cache_creation_tokens":32,"usage_semantic":"anthropic"}`
+		usageReadOnly   = `{"prompt_tokens":5,"completion_tokens":3,"cache_read_tokens":7}`
+		usageCreateOnly = `{"prompt_tokens":5,"completion_tokens":3,"cache_creation_tokens":7}`
+		usageNoCache    = `{"prompt_tokens":100,"completion_tokens":20}`
+		usageBroken     = `not-json`
+	)
+
+	type usageCase struct {
+		name      string
+		upstreamP int
+		upstreamC int
+		uterP     int
+		uterC     int
+		usage     string
+		noSnap    bool
+		want      bool
+	}
+
+	cases := []usageCase{
+		// 真实形态：原生直连报 base 5 / completion 8，网关响应报 aggregate 39 / 3。
+		{name: "独立计费腿completion不同但冻结凭证自洽", upstreamP: 5, upstreamC: 8, uterP: 39, uterC: 3, usage: usageCacheBoth, want: true},
+		{name: "直连已是aggregate也不影响凭证判定", upstreamP: 39, upstreamC: 9, uterP: 39, uterC: 3, usage: usageCacheBoth, want: true},
+		{name: "仅cache_read折算一致", upstreamP: 5, upstreamC: 8, uterP: 12, uterC: 3, usage: usageReadOnly, want: true},
+		{name: "仅cache_creation折算一致", upstreamP: 5, upstreamC: 8, uterP: 12, uterC: 3, usage: usageCreateOnly, want: true},
+		{name: "无缓存维度凭证自洽", upstreamP: 100, upstreamC: 20, uterP: 100, uterC: 20, usage: usageNoCache, want: true},
+		// fail-closed 边界全部落在同请求凭证上，而不是跨计费腿。
+		{name: "同请求prompt多5判不一致", upstreamP: 100, upstreamC: 20, uterP: 105, uterC: 20, usage: usageNoCache, want: false},
+		{name: "同请求completion多5判不一致", upstreamP: 100, upstreamC: 20, uterP: 100, uterC: 25, usage: usageNoCache, want: false},
+		{name: "快照缺失", upstreamP: 100, upstreamC: 20, uterP: 100, uterC: 20, noSnap: true, want: false},
+		{name: "冻结usage不可读", upstreamP: 100, upstreamC: 20, uterP: 100, uterC: 20, usage: usageBroken, want: false},
+		{name: "直连缺prompt证据", upstreamP: 0, upstreamC: 20, uterP: 100, uterC: 20, usage: usageNoCache, want: false},
+		// 容差边界：差值 1 视为一致，2 视为不一致。
+		{name: "同请求差值1在容差内", upstreamP: 100, upstreamC: 20, uterP: 101, uterC: 20, usage: usageNoCache, want: true},
+		{name: "同请求差值2超出容差", upstreamP: 100, upstreamC: 20, uterP: 102, uterC: 20, usage: usageNoCache, want: false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			recon := BillingReconciliation{
+				UpstreamPrompt:   tc.upstreamP,
+				UpstreamComplete: tc.upstreamC,
+				UterPrompt:       tc.uterP,
+				UterComplete:     tc.uterC,
+			}
+			var snapshot *model.BillingPriceSnapshot
+			if !tc.noSnap {
+				snapshot = &model.BillingPriceSnapshot{UsageBreakdown: tc.usage}
+			}
+			assert.Equal(t, tc.want, frozenUsageVoucherConsistent(recon, snapshot))
+		})
+	}
+}
+
+// 端到端：真实 opus-5-5 形态必须让 upstream_usage 升为 VERIFIED，但采购成本
+// 与供应商账单仍缺证据，因此 FullyVerified 必须保持 false。防止只修一级就把
+// 整链误报为完整验证。
+func TestFourLevelVerificationNormalizesCachedUpstreamUsage(t *testing.T) {
+	recon := BillingReconciliation{
+		Mode:             "full_chain",
+		Status:           BillingReconMatched,
+		UpstreamPrompt:   5,
+		UpstreamComplete: 3,
+		UterPrompt:       39,
+		UterComplete:     3,
+		UterRequestID:    "2026120519301757183500026a4fa6bTXbvfpwj",
+		Match:            true,
+	}
+	snapshot := &model.BillingPriceSnapshot{
+		RequestId:        recon.UterRequestID,
+		ModelName:        "claude-opus-5-5",
+		SettleStatus:     model.BillingSnapshotStatusSettled,
+		PricingVersion:   "pv-opus",
+		UsageSemantic:    model.UsageSemanticAnthropic,
+		UsageBreakdown:   `{"prompt_tokens":5,"completion_tokens":3,"cache_read_tokens":2,"cache_creation_tokens":32,"usage_semantic":"anthropic"}`,
+		PurchaseVerified: false,
+	}
+	rows := []model.BillingCostBreakdown{{
+		RequestId: recon.UterRequestID,
+		ModelName: snapshot.ModelName,
+		Dimension: "input",
+		AmountUSD: model.MoneyFromFloat(0.0000323892215564),
+		Verified:  false,
+		Issue:     "purchase_unverified",
+	}}
+
+	chain := buildBillingVerificationChain(recon, snapshot, rows, false)
+
+	assert.Equal(t, BillingVerifyUpstreamUsageVerified, chain.UpstreamUsage.Status)
+	assert.Equal(t, recon.UterRequestID, chain.UpstreamUsage.EvidenceID)
+	assert.Equal(t, BillingVerifyUterSettlementVerified, chain.UterSettlement.Status)
+	assert.Equal(t, BillingVerifyPurchaseCostUnverified, chain.PurchaseCost.Status)
+	assert.Equal(t, BillingVerifySupplierInvoiceUnreconciled, chain.SupplierInvoice.Status)
+	assert.False(t, chain.FullyVerified, "采购成本与供应商账单未闭合时不得报完整验证")
+}

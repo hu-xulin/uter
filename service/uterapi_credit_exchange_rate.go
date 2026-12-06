@@ -39,13 +39,14 @@ import (
 // converted: the official reference tiers stay exactly as published, so the
 // plaza still compares against the public list price.
 //
-// The displayed channel price additionally carries the real recharge cost:
-// the operator pays ¥51.52 for $50 of credit (¥1.0304 per credit dollar), so
-// ChannelPrice is scaled by UterAPICreditPurchaseCostRate on top of the FX
-// factor. InternalPricing (the billable price) is scaled by FX only — the
-// recharge surcharge is a display/contract figure and must never leak into
-// settlement. PurchaseUSD snapshots read the independent purchase_pricing
-// contract, so they stay on the pre-surcharge basis.
+// The channel price carries the real recharge cost: the operator pays ¥51.52
+// for $50 of credit (¥1.0304 per credit dollar), so ChannelPrice is scaled by
+// UterAPICreditPurchaseCostRate on top of the FX factor. The procurement
+// contract must use the SAME channel factor so PurchaseUSD snapshots match
+// the displayed channel price dimension by dimension; only the downstream
+// InternalPricing/sale-price rule stays on its own configured basis. Invalid
+// inputs fail closed — keeping the previous rows is safer than publishing
+// prices divided by zero or a stale placeholder.
 //
 // The conversion runs on freshly generated records on every sync and preview,
 // so repeating a sync never compounds it. Invalid inputs fail closed —
@@ -67,6 +68,63 @@ func applyUterAPICreditExchangeRate(records []model.ChannelOfficialPricingRecord
 			return err
 		}
 	}
+	return nil
+}
+
+// UterAPICreditUSDToRealUSDFactor returns the single conversion factor from
+// xxapi.ai "credit dollars" to real USD. 充值成本率 comes from System Settings
+// → Channels → Uter订阅 (UterAPICreditPurchaseCostRate, ¥1.0304 per credit
+// dollar实测); USDExchangeRate (A) is the market rate. Both must be finite and
+// positive, otherwise fail-closed — an invalid rate must never turn a real
+// bill into zero, infinity or a guessed number.
+func UterAPICreditUSDToRealUSDFactor(rate float64, costRate float64) (decimal.Decimal, error) {
+	if math.IsNaN(rate) || math.IsInf(rate, 0) || rate <= 0 {
+		return decimal.Zero, fmt.Errorf("invalid USD exchange rate %v; refuse to convert Uter.api credit USD", rate)
+	}
+	if math.IsNaN(costRate) || math.IsInf(costRate, 0) || costRate <= 0 {
+		return decimal.Zero, fmt.Errorf("invalid Uter.api credit purchase cost rate %v; refuse to convert credit USD", costRate)
+	}
+	return decimal.NewFromFloat(costRate).Div(decimal.NewFromFloat(rate)), nil
+}
+
+func currentUterAPICreditUSDToRealUSDFactor() (decimal.Decimal, error) {
+	return UterAPICreditUSDToRealUSDFactor(
+		operation_setting.USDExchangeRate,
+		operation_setting.GetUterAPICreditPurchaseCostRate(),
+	)
+}
+
+// currentUterAPICreditChannelFactor returns the exact factor applied to the
+// Uter.api channel price (credit dollars → real USD, including the operator's
+// 充值成本率). The procurement contract MUST use this same factor so its
+// pricing rule matches the displayed channel price dimension by dimension —
+// splitting into FX-only and FX+surcharge paths silently understated the
+// purchase cost by the recharge rate. Fail closed on an invalid rate.
+func currentUterAPICreditChannelFactor() (decimal.Decimal, error) {
+	factor, err := currentUterAPICreditUSDToRealUSDFactor()
+	if err != nil {
+		return decimal.Zero, err
+	}
+	return factor, nil
+}
+
+// attachUterAPICreditGroupPurchaseCost is the ONLY purchase-cost writer on the
+// Uter.api sync path. It resolves the credit→USD factor from the same settings
+// that scale the channel price, so a later refactor cannot silently fall back
+// to an FX-only factor. Invalid settings fail closed before any contract is
+// written.
+func attachUterAPICreditGroupPurchaseCost(
+	channelID int,
+	group string,
+	payload *GenericPricingPayload,
+	records []model.ChannelOfficialPricingRecord,
+	modelMapping string,
+) error {
+	factor, err := currentUterAPICreditChannelFactor()
+	if err != nil {
+		return err
+	}
+	attachGenericGroupPurchaseCost(channelID, group, payload, records, modelMapping, factor.InexactFloat64())
 	return nil
 }
 

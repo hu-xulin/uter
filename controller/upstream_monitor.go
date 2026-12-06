@@ -574,6 +574,23 @@ func GetUpstreamMonitorReport(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": upstreamMonitorReportToResponse(report)})
 }
 
+// ReverifyUpstreamMonitorReport 用报告里已冻结的同一 request id 重算四级链。
+// 供应商账单行常在报告生成后才导入，而 force=true 每次都会产生新 request id，
+// 重跑永远补不上这一层。这里只读既有凭证重算验证链，不发起新请求、不扣费，
+// 也不改 score/verdict 等原始探测结论。
+func ReverifyUpstreamMonitorReport(c *gin.Context) {
+	id, ok := parseUpstreamMonitorID(c)
+	if !ok {
+		return
+	}
+	chain, err := service.ReverifyReportBillingChain(id)
+	if err != nil {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": chain})
+}
+
 func upstreamMonitorReportToResponse(report *model.UpstreamMonitorReport) gin.H {
 	return gin.H{
 		"id":         report.Id,

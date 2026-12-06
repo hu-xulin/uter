@@ -7068,33 +7068,6 @@
       "reason": "Synthetic high-entropy scanner test fixture in historical commits; no production credential. Current test constructs the value at runtime. Reviewed 2026-12-05.",
       "reviewer": "git-history-audit-2026-12-05",
       "expires": "2027-06-30"
-    },
-    {
-      "fingerprint": "6bdb46747a0a9b7daef69681e56b8b720ef490e2:scripts/git-security/rules.test.mjs:generic-api-key:17",
-      "file": "scripts/git-security/rules.test.mjs",
-      "line": 17,
-      "rule_id": "GITLEAKS:generic-api-key",
-      "reason": "Reviewed historical false positive: runtime-generated synthetic credential fixture in scanner test (commit 59392684b replaced hardcoded literal). No real credential; historical snapshot only. Audit: git-compliance/git-history-audit.md",
-      "reviewer": "git-compliance-audit-2026-12-06",
-      "expires": "2027-06-30"
-    },
-    {
-      "fingerprint": "6bdb46747a0a9b7daef69681e56b8b720ef490e2:scripts/git-security/rules.test.mjs:generic-api-key:22",
-      "file": "scripts/git-security/rules.test.mjs",
-      "line": 22,
-      "rule_id": "GITLEAKS:generic-api-key",
-      "reason": "Reviewed historical false positive: runtime-generated synthetic credential fixture in scanner test (commit 59392684b replaced hardcoded literal). No real credential; historical snapshot only. Audit: git-compliance/git-history-audit.md",
-      "reviewer": "git-compliance-audit-2026-12-06",
-      "expires": "2027-06-30"
-    },
-    {
-      "fingerprint": "64ba959f7c388bcb6bebf52e3d45f6a5bd66b375:reports/uter-pending-tasks-decision-2026-12-05-1040.html:generic-api-key:503",
-      "file": "reports/uter-pending-tasks-decision-2026-12-05-1040.html",
-      "line": 503,
-      "rule_id": "GITLEAKS:generic-api-key",
-      "reason": "Reviewed false positive: localStorage key name 'uter-pending-decisions-20261205-1040' in a historical report HTML, matched by generic-api-key due to the KEY variable name. Not a credential. Audit: git-compliance/git-history-audit.md",
-      "reviewer": "git-compliance-audit-2026-12-06",
-      "expires": "2027-06-30"
     }
   ]
 }

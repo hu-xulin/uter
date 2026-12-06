@@ -19,11 +19,13 @@ For commercial licensing, please contact support@uter.ai
 package controller
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/service"
 )
 
@@ -93,4 +95,78 @@ func splitPreviewChannelKeys(raw string) []string {
 		return nil
 	}
 	return strings.Split(trimmed, "\n")
+}
+
+// PreviewSavedChannelPrices is the edit-mode counterpart of
+// PreviewChannelPrices. The edit drawer only holds a masked key, so the
+// browser must never send credentials for a live channel. This endpoint reads
+// the saved channel server-side (including its plaintext key, which is never
+// returned to the browser), reuses the exact same read-only fetchers and
+// official-price enrichment as the create wizard, and writes nothing: no
+// channel row, no pricing row, no version. It exists so an operator can see
+// the current official/channel prices before pressing Update, without a save
+// rewriting the live channel behind an uncommitted draft.
+type previewSavedChannelPricesRequest struct {
+	Models []string `json:"models"`
+}
+
+func PreviewSavedChannelPrices(c *gin.Context) {
+	channelID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || channelID <= 0 {
+		common.ApiErrorMsg(c, "Invalid channel id")
+		return
+	}
+	saved, err := model.GetChannelById(channelID, true)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var req previewSavedChannelPricesRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	models := append([]string(nil), req.Models...)
+	if len(models) == 0 {
+		models = parseSavedPreviewModels(saved.Models)
+	}
+	input := service.ChannelPricePreviewInput{
+		Type:          saved.Type,
+		BaseURL:       saved.GetBaseURL(),
+		Keys:          splitPreviewChannelKeys(saved.Key),
+		Group:         saved.Group,
+		DiscountGroup: service.GetUterRouteDiscountGroup(channelID),
+		Models:        models,
+		ModelMapping:  saved.GetModelMapping(),
+	}
+	rows, err := service.PreviewChannelPriceRows(c.Request.Context(), input)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	views := make([]channelModelPricingView, 0, len(rows))
+	for _, row := range rows {
+		views = append(views, channelModelPricingToView(row))
+	}
+	enrichChannelPreviewOfficial(views)
+	common.ApiSuccess(c, gin.H{"items": views})
+}
+
+// parseSavedPreviewModels splits a saved channel's newline/comma separated
+// model list. It trims blanks and drops duplicates while preserving order.
+func parseSavedPreviewModels(raw string) []string {
+	fields := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == '\n' || r == ',' || r == ' '
+	})
+	out := make([]string, 0, len(fields))
+	seen := make(map[string]bool, len(fields))
+	for _, field := range fields {
+		modelName := strings.TrimSpace(field)
+		if modelName == "" || seen[modelName] {
+			continue
+		}
+		seen[modelName] = true
+		out = append(out, modelName)
+	}
+	return out
 }

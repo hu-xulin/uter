@@ -8833,7 +8833,6 @@
     "Refresh models from new address": "Обновить модели с нового адреса",
     "Prepare draft channel": "Подготовить черновой канал",
     "Billing readiness": "Готовность к биллингу",
-    "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}": "Выбрано: {{selected}} моделей; получена официальная цена: {{official}}; получена цена канала: {{channel}}; ожидают цены: {{pending}}",
     "{{configured}} of {{selected}} selected models have a billable sale price": "{{configured}} из {{selected}} выбранных моделей имеют тарифицируемую цену продажи",
     "{{configured}} of {{selected}} selected models are ready to bill": "{{configured}} из {{selected}} выбранных моделей готовы к биллингу",
     "Needs a sale price before publishing: {{models}}": "Перед публикацией укажите цену продажи: {{models}}",
@@ -9171,12 +9170,15 @@
     "Fill the connection step and select models to preview official and channel prices. Nothing is saved until you create the channel.": "Заполните шаг подключения и выберите модели, чтобы просмотреть официальные цены и цены канала. До создания канала ничего не сохраняется.",
     "Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.": "Официальные цены и цены канала получаются в реальном времени из каталога поставщика. До создания канала ничего не записывается.",
     "Pricing is saved with the channel": "Цены сохраняются вместе с каналом.",
-    "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "Настройте правило сейчас. При нажатии «Создать» оно записывается вместе с каналом и применяется к ценам, синхронизированным при создании. До этого запись канала не создаётся."
+    "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "Настройте правило сейчас. При нажатии «Создать» оно записывается вместе с каналом и применяется к ценам, синхронизированным при создании. До этого запись канала не создаётся.",
+    "Expression is not executable": "Выражение не выполняется",
+    "Executable expression": "Выражение выполняется",
+    "Official and channel prices fetched live from the upstream catalogue. Nothing is saved until you update the channel.": "Официальные цены и цены канала, полученные в реальном времени из каталога upstream. Ничего не сохраняется, пока вы не обновите канал.",
+    "Selected: {{selected}} models; official reference synced: {{official}}; channel quote synced: {{channel}}; awaiting price: {{pending}}": "Выбрано: {{selected}} моделей; официальная ссылка синхронизирована: {{official}}; котировка канала синхронизирована: {{channel}}; ожидают цены: {{pending}}",
+    "Synced means the reference data arrived; it does not guarantee a displayable official price. Check the official-price column for verified absolute prices.": "« Синхронизировано » означает получение справочных данных, но не гарантирует отображаемую официальную цену. Проверьте столбец «Официальная цена» на наличие проверенных абсолютных цен."
   },
   "Official reference is stale": "Официальная ссылка устарела",
   "Upstream expression only, no verified official source": "Только выражение провайдера, без проверенного официального источника",
   "Official source awaiting verification": "Официальный источник ожидает проверки",
-  "No official reference from any source": "Нет официальной цены ни из одного источника",
-  "Expression is not executable": "Выражение не выполняется",
-  "Executable expression": "Выражение выполняется"
+  "No official reference from any source": "Нет официальной цены ни из одного источника"
 }

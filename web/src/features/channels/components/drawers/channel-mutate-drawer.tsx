@@ -161,6 +161,7 @@ import {
   getTaskPluginOptions,
   getUterRouteEndpoint,
   previewChannelPrices,
+  previewSavedChannelPrices,
   syncUterRouteUpstream,
   refreshBailianCatalog,
   refreshCodexCredential,
@@ -2610,6 +2611,48 @@ export function ChannelMutateDrawer({
     isUterApiTarget,
     isUterRouteProvider,
     selectedUterapiGroupKey,
+    t,
+  ])
+
+  // 编辑态只读官方价预览：与创建态的 pricePreview 完全对称，但走服务端按
+  // channelId 解析已存密钥的只读端点，浏览器只持有掩码密钥、绝不回传凭据。
+  // 它只用于展示当前官方价/渠道价，不写任何价格行或版本，也不触碰表单的
+  // 未提交状态；Uter.api 已有独立的目录预览组件，这里不重复拉取。
+  const [savedPricePreview, setSavedPricePreview] = useState<{
+    status: 'idle' | 'loading' | 'done' | 'error'
+    items: ChannelModelPricingRecord[]
+    error?: string
+  }>({ status: 'idle', items: [] })
+  const savedPricePreviewSignatureRef = useRef('')
+  useEffect(() => {
+    if (!isEditing || effectiveChannelId == null) return
+    if (isUterApiTarget) return
+    if (configurationSection !== 'pricing_fetch') return
+    const signature = [effectiveChannelId, currentModelsArray.join(',')].join(
+      '|'
+    )
+    if (savedPricePreviewSignatureRef.current === signature) return
+    savedPricePreviewSignatureRef.current = signature
+    setSavedPricePreview({ status: 'loading', items: [] })
+    void previewSavedChannelPrices(effectiveChannelId, currentModelsArray)
+      .then((items) => {
+        if (savedPricePreviewSignatureRef.current !== signature) return
+        setSavedPricePreview({ status: 'done', items })
+      })
+      .catch((error) => {
+        if (savedPricePreviewSignatureRef.current !== signature) return
+        setSavedPricePreview({
+          status: 'error',
+          items: [],
+          error: getServerErrorMessage(error, t('Failed to fetch prices')),
+        })
+      })
+  }, [
+    isEditing,
+    effectiveChannelId,
+    isUterApiTarget,
+    configurationSection,
+    currentModelsArray,
     t,
   ])
 
@@ -7152,35 +7195,70 @@ export function ChannelMutateDrawer({
     )
   }
 
-  const createPricePreviewBody = (() => {
-    if (pricePreview.status === 'loading') {
+  const renderPricePreviewBody = (
+    state: {
+      status: 'idle' | 'loading' | 'done' | 'error'
+      items: ChannelModelPricingRecord[]
+      error?: string
+    },
+    emptyMessage: string
+  ) => {
+    if (state.status === 'loading') {
       return (
         <p className='text-muted-foreground text-sm'>{t('Fetching...')}</p>
       )
     }
-    if (pricePreview.status === 'error') {
+    if (state.status === 'error') {
       return (
         <p className='text-destructive text-sm'>
-          {pricePreview.error || t('Failed to fetch prices')}
+          {state.error || t('Failed to fetch prices')}
         </p>
       )
     }
-    if (pricePreview.items.length === 0) {
+    if (state.items.length === 0) {
       return (
         <p className='text-muted-foreground rounded-lg border border-dashed p-4 text-sm'>
-          {t(
-            'Fill the connection step and select models to preview official and channel prices. Nothing is saved until you create the channel.'
-          )}
+          {emptyMessage}
         </p>
       )
     }
-    return <PricePreviewTable items={pricePreview.items} />
-  })()
+    return <PricePreviewTable items={state.items} />
+  }
+  const createPricePreviewBody = renderPricePreviewBody(
+    pricePreview,
+    t(
+      'Fill the connection step and select models to preview official and channel prices. Nothing is saved until you create the channel.'
+    )
+  )
 
   const pricingFetchSection = (
     <div className='space-y-4'>
       {pricingFetchBase}
       {uterApiPreview}
+      {isEditing &&
+        effectiveChannelId != null &&
+        !isUterApiTarget &&
+        (() => {
+          const body = renderPricePreviewBody(
+            savedPricePreview,
+            t(
+              'No prices fetched yet. Sync the channel catalog first.'
+            )
+          )
+          return (
+            <section className='space-y-2' aria-live='polite'>
+              <div>
+                <Label>{t('Fetched prices')}</Label>
+                <p className='text-muted-foreground text-sm'>
+                  {t(
+                    'Official and channel prices fetched live from the upstream catalogue. Nothing is saved until you update the channel.'
+                  )}
+                </p>
+              </div>
+              {body}
+            </section>
+          )
+        })()}
       {isEditing && effectiveChannelId != null && (
         <FetchedPricePreview
           channelId={effectiveChannelId}

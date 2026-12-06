@@ -8833,7 +8833,6 @@
     "Refresh models from new address": "Actualiser les modèles depuis la nouvelle adresse",
     "Prepare draft channel": "Préparer le canal provisoire",
     "Billing readiness": "Prêt pour la facturation",
-    "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}": "Sélectionnés : {{selected}} modèles ; prix officiel récupéré : {{official}} ; prix du canal récupéré : {{channel}} ; en attente de prix : {{pending}}",
     "{{configured}} of {{selected}} selected models have a billable sale price": "{{configured}} sur {{selected}} modèles sélectionnés ont un prix de vente facturable",
     "{{configured}} of {{selected}} selected models are ready to bill": "{{configured}} sur {{selected}} modèles sélectionnés sont prêts à facturer",
     "Needs a sale price before publishing: {{models}}": "Prix de vente à définir avant la publication : {{models}}",
@@ -9171,12 +9170,15 @@
     "Fill the connection step and select models to preview official and channel prices. Nothing is saved until you create the channel.": "Renseignez l’étape de connexion et sélectionnez des modèles pour prévisualiser les prix officiels et ceux du canal. Rien n’est enregistré avant la création du canal.",
     "Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.": "Les prix officiels et ceux du canal sont récupérés en direct depuis le catalogue amont. Rien n’est écrit avant la création du canal.",
     "Pricing is saved with the channel": "La tarification est enregistrée avec le canal.",
-    "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "Configurez la règle maintenant. Lorsque vous cliquez sur « Créer », elle est écrite avec le canal et appliquée aux prix synchronisés à la création. Aucune ligne de canal n’est créée avant cela."
+    "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "Configurez la règle maintenant. Lorsque vous cliquez sur « Créer », elle est écrite avec le canal et appliquée aux prix synchronisés à la création. Aucune ligne de canal n’est créée avant cela.",
+    "Expression is not executable": "Expression non exécutable",
+    "Executable expression": "Expression exécutable",
+    "Official and channel prices fetched live from the upstream catalogue. Nothing is saved until you update the channel.": "Prix officiels et prix du canal récupérés en direct du catalogue amont. Rien n’est enregistré tant que vous ne mettez pas le canal à jour.",
+    "Selected: {{selected}} models; official reference synced: {{official}}; channel quote synced: {{channel}}; awaiting price: {{pending}}": "Sélectionnés : {{selected}} modèles ; référence officielle synchronisée : {{official}} ; devis canal synchronisé : {{channel}} ; prix en attente : {{pending}}",
+    "Synced means the reference data arrived; it does not guarantee a displayable official price. Check the official-price column for verified absolute prices.": "« Synchronisé » signifie que les données de référence sont arrivées ; cela ne garantit pas un prix officiel affichable. Consultez la colonne « Prix officiel » pour les prix absolus vérifiés."
   },
   "Official reference is stale": "Référence officielle obsolète",
   "Upstream expression only, no verified official source": "Expression amont seule, aucune source officielle vérifiée",
   "Official source awaiting verification": "Source officielle en attente de vérification",
-  "No official reference from any source": "Aucune référence officielle disponible",
-  "Expression is not executable": "Expression non exécutable",
-  "Executable expression": "Expression exécutable"
+  "No official reference from any source": "Aucune référence officielle disponible"
 }

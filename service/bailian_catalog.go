@@ -128,19 +128,11 @@ func FetchBailianCatalog(ctx context.Context, baseURL, apiKey string) (*BailianC
 		}
 	}
 
-	// Region defines price identity and currency for every downstream price
-	// producer (official-page matching, billing records, preview rows). Derive
-	// it once from the configured endpoint, not from a fallback host: a
-	// fallback may serve the same catalog from a shared DashScope host while
-	// the channel still belongs to a specific region. An unrecognised host
-	// stays unspecified so callers fail closed instead of assuming Beijing.
-	region := BailianRegionOf(baseURL)
 	var lastErr error
 	for _, base := range candidates {
 		catalog, err := fetchBailianCatalogFromBase(ctx, base, apiKey)
 		if err == nil {
 			catalog.BaseURL = base
-			catalog.Region = region
 			sort.Slice(catalog.Models, func(i, j int) bool {
 				return catalog.Models[i].Model < catalog.Models[j].Model
 			})

@@ -78,6 +78,7 @@
 
 ## 语言与交付
 - 思考过程与全部输出必须简体中文；例外仅限代码、命令、路径、标识符、错误消息原文、无通用中文译名术语、用户明确要求引用的英文原文。每次开始工作自检语言，发现英文立即改正并承认。
+- 🔴 **新增文案/文档必须多语言（2026-12-06 用户明确，写入 `AGENTS.md` Internationalization 段）**：任何新生成的面向用户文案（UI 标签/错误态/不可用原因/toast/枚举文案）与任何新生成的读者文档（报告/SOP/指南/审计/证据）在生成当时就必须覆盖全部支持语言，不留「先英文后补翻译」。UI 走 `web/src/i18n/locales/{en,zh,zh-TW,fr,ru,ja,vi}.json` 七份 + `t()`，门禁 `bun run i18n:check`；后端走 `i18n/` en+zh。缺任一语言即未完成，报告须列改动 locale 文件与门禁退出码。
 - 交付逐项列编号/状态/文件/根因/命令退出码/回归/未解决项；未执行测试标注「未执行」；禁删测试、放宽断言、忽略错误关问题。
 - 改代码不能影响已有功能和数据；有影响必须先取得用户授权。
 
@@ -131,6 +132,11 @@
 - 报告收入/成本/毛利/合计必须由数据库字段自动生成，禁人工复制合计；每次验证须同时记录冻结快照、实扣 quota、上游账单行、配对依据。
 - 监测前必须核对运行二进制含修复符号/指纹，防源码已修但旧二进制生效；监测异常超预算只标 `usage_anomaly=true` 审计，禁硬停破坏 full_chain。
 - 回归门禁固定覆盖 ratio 契约、usage 语义、cache 维度、原生协议回退、真实结算成本异常、注入误报与 token 膨胀；禁删测试或放宽断言使问题消失。任何新对账路径必须补同类矩阵与静态守卫。
+- Uter.api / xxapi.ai 账单的 `$` 是「额度美元」（¥1 到账 $1 面值），不是真实美元；与 `billing_cost_breakdowns.amount_usd` 比较前必须按 `real_usd = credit_usd × 充值成本率 ÷ USDExchangeRate` 归一。充值成本率真源=系统设置→渠道管理→优特订阅（默认 `1.0304`，实测 ¥51.52 到账 $50），汇率真源=`operation_setting.USDExchangeRate`；唯一换算函数 `service/uterapi_credit_exchange_rate.go#UterAPICreditUSDToRealUSDFactor`，零/负/NaN/Inf fail-closed，仅 Uter.api 或 base URL 含 xxapi.ai 的渠道可用。导入开关 `credit_usd_to_real_usd` 只在显式启用时改发票幂等指纹，历史发票身份不变；禁止拿额度美元直接减真实美元、禁止手写换算或为凑 MATCHED 改金额/放宽断言。SOP：`docs-dev/channel/UPSTREAM-BILLING-CREDIT-USD-SOP.md`。
+- 采购合同口径（2026-12-06 用户明确）：采购价目前按渠道价采购，计价规则按上游渠道规则；`channel_model_pricing.purchase_pricing` 是这套渠道价/上游规则的镜像快照，不是另谈的议价合同。`verified` 只表示该镜像已被真实账单证据确认，不得据此另造采购价、改售价或覆盖运营手填价格；确认时必须带证据并保留原价格表达式。`purchase_cost` 闭合仍要求冻结快照 `PurchaseVerified=true` 且成本行 `verified=true`、`issue=""`。
+- 供应商账单行配对判据（2026-12-06 修正）：`reconcileSampleByRequestId` 以**同 request_id + 逐维 token 一致**为 MATCHED 依据，金额差异只写 `DifferenceUSD/DifferencePct` 供审计，不得因系统性补贴差异（实测 2–3%）把真实账单误判为 MISMATCHED；偏差超过 `supplierInvoiceAmountAnomalyPct=10%` 才判异常 fail-closed。禁止为凑 MATCHED 改金额或放宽用量校验。无 request_id 的近似配对仍走严格 0.1% 容差，两套语义不可混用。
+- 报告四级链重算（2026-12-06 新增）：`POST /api/upstream-monitor/reports/:id/reverify` → `service.ReverifyReportBillingChain`，用报告里已冻结的同一 request_id 重读快照/成本行/MATCHED 账单行，只更新 `billing.verification` + `billing_stages`，不改 score/verdict/dimensions。供应商账单行常在报告生成后才到，而 `force=true` 每次生成新 request_id，靠重跑永远补不上 supplier_invoice；必须走重算接口，禁止重跑刷报告或手改数据库。缺快照/成本行/MATCHED 账单行一律 fail-closed。
+- 采购合同确认粒度是**渠道级**（2026-12-06 用户明确：整个 uter.api 渠道采购合同一样，不需要单个大模型确认）：唯一入口 `model.ConfirmChannelPurchaseCostWithAudit` → `POST /api/channel/:id/purchase_cost/confirm`，一次事务覆盖整条渠道带镜像的价格行。金额仍逐行取各自镜像、绝不跨模型复制；每行独立过资格与授权校验，不合格行按原因码 `SKIPPED`；无任何一行可确认时整体回滚且不写成功审计；审计动作 `CHANNEL_MANUAL_CONFIRM` 与单模型 `MANUAL_CONFIRM` 区分。单模型入口仅作例外保留。
 
 ## 手动模型边界与自动定价
 - 手动选择的渠道模型列表是绝对边界：自动/定时/目录同步只能更新已选模型属性，不得增删；例外仅渠道尚无模型给初始值、用户界面主动增删、以及 `schedule.Enabled=true` 且 `ModelListMode=upstream` 的显式 opt-in（真值 `service/channel_batch_pricing.go`）。

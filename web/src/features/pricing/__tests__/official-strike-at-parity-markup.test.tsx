@@ -98,7 +98,7 @@ function renderCard(model: PricingModel, ratio?: number) {
           tokenUnit='M'
           selectedGroup='default'
           pricingSource='models.dev'
-          officialPrices={{ [model.model_name]: { model_ratio: 1 } }}
+          officialPrices={{ [model.model_name]: { model_ratio: 1, official_usd_input: 2 } }}
         />
       </PricingComparisonProvider>
     </QueryClientProvider>
@@ -122,7 +122,7 @@ describe('官方价行在 x1.0 / x1.05 也要划线', () => {
         priceRate={1}
         usdExchangeRate={1}
         selectedGroup='default'
-        officialPreset={{ model_ratio: 1 }}
+        officialPreset={{ model_ratio: 1, official_usd_input: 2 }}
         comparison={comparisonFor(model, ratio)}
       />
     )
@@ -178,7 +178,7 @@ describe('官方价行在 x1.0 / x1.05 也要划线', () => {
         priceRate={1}
         usdExchangeRate={1}
         selectedGroup='default'
-        officialPreset={{ model_ratio: 1 }}
+        officialPreset={{ model_ratio: 1, official_usd_input: 2 }}
       />
     )
     expect(container.textContent).not.toContain('x1.05')

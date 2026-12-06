@@ -63,7 +63,7 @@ export function PricingReadinessSummary({
       </AlertTitle>
       <AlertDescription className='text-xs'>
         {t(
-          'Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}',
+          'Selected: {{selected}} models; official reference synced: {{official}}; channel quote synced: {{channel}}; awaiting price: {{pending}}',
           {
             selected: readiness.selected,
             official: readiness.officialFetched,
@@ -71,6 +71,11 @@ export function PricingReadinessSummary({
             pending: readiness.pending.length,
           }
         )}
+        <p className='mt-1'>
+          {t(
+            'Synced means the reference data arrived; it does not guarantee a displayable official price. Check the official-price column for verified absolute prices.'
+          )}
+        </p>
       </AlertDescription>
     </Alert>
   )

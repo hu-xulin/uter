@@ -27,8 +27,9 @@ function finiteRatio(value: number | undefined): value is number {
 }
 
 // Official reference prices are only meaningful when strictly positive: the
-// plaza's getOfficialPresetTokenUSD treats model_ratio <= 0 as "no official
-// basis" and would drop the whole official column. Preserve that contract.
+// plaza's getOfficialPresetTokenUSD treats a missing/non-positive backend
+// official_usd_* field as "no verified official basis" and drops the column.
+// Preserve that fail-closed contract.
 function positiveRatio(value: number | undefined): value is number {
   return finiteRatio(value) && value > 0
 }

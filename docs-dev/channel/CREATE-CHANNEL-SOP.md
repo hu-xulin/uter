@@ -1,8 +1,8 @@
 # 渠道创建标准操作流程（SOP）
 
 > 适用范围：通过浏览器管理后台创建 Uter.api、Uter Route、阿里百炼渠道
-> 实践依据：2026-12-01 创建 9 个渠道，2026-12-05 按当前界面与后端契约复核并补齐百炼、草稿发布和价格身份隔离流程
-> 状态：`流程已复核`；渠道运营状态以实时 API 为准，`status=3` 为自动禁用，禁止脚本擅自恢复运营状态
+> 实践依据：2026-11-25 至 2026-12-06 的历次创建/编辑全流程测试与真实渠道创建；2026-12-01 首批 9 个渠道批量创建；2026-12-05 草稿发布与 PENDING 修复复核；2026-12-06 最新百炼创建 `no unspecified prices` 根因修复
+> 状态：`流程已复核`；最新百炼创建修复为代码级验证，浏览器端到端复测尚未记录，按 `IMPLEMENTED_NOT_VERIFIED` 管理；渠道运营状态以实时 API 为准，`status=3` 为自动禁用，禁止脚本擅自恢复运营状态
 
 ---
 
@@ -50,7 +50,7 @@
 
 ---
 
-## 3. 本次 9 个渠道的配置规律
+## 3. 首批 9 个渠道的配置规律（2026-12-01）
 
 > 密钥值不在此列出，一律从凭据表读取。下表只列可复用的配置规则。
 
@@ -151,6 +151,7 @@
 14. **不要把计费表达式写成官方价**：`billing_expr` 与官方 Tiers 是不同身份。官方价不可用时要展示不可用原因与独立表达式列，不得把 `factor=1` 或任何表达式系数回填到官方 Tiers。
 15. **PENDING 且不带 draft 的 Uter.api 不能用 publish 修复**：publish 端点只允许 `settings.draft=true` 的草稿。创建时校验失败的 Uter.api 应走批量定价修复，修复后由批量定价边界自动激活；不要直接改数据库状态。
 16. **自动禁用不是创建失败**：`status=3` 表示自动禁用，可能是监测/余额/上游状态变化导致；必须报告并交由运营判断，脚本不得自动恢复。
+17. **百炼目录 Region 必须由 `FetchBailianCatalog` 统一赋值**：创建/预览路径若拿到空 Region，`ApplyBailianOfficialPricingPage` 会报 `bailian official pricing page has no unspecified prices`，`BailianPricingRecords` 在 `Region==Unspecified` 时直接返回 nil，表现为官方价 0、渠道价 0、待配置 280。修复点是 `FetchBailianCatalog` 成功返回前用 `BailianRegionOf(baseURL)` 赋值；未知 host 保持 `Unspecified` fail-closed，禁止猜北京，禁止用手工补价格行绕过。
 
 ---
 
@@ -175,6 +176,7 @@
 - [ ] 步骤 5 自动更新：大模型数量、两个间隔正确（编辑页回查，“暂存更新节奏”已提交）
 - [ ] 获取模型步骤：Uter.api 已选模型数量 == 有渠道价模型数量；Uter Route 全选 85；百炼普通模型 + 插件扩展全部选中
 - [ ] 获取价格步骤：官方价与官网一致，渠道价与上游一致，人民币渠道已换算；官方价不可用时原因明确且表达式单列展示
+- [ ] 百炼获取价格不报 `no unspecified prices`，官方价与渠道价均非 0；若为 0 先查目录 `Region` 与配置指纹，不得直接进入提交或手工补价格行
 - [ ] 价格身份隔离：官方 Tiers 未混入住渠道表达式系数，`billing_expr` 只作独立展示/计费契约
 - [ ] publish 响应体 `success=true`，不是只看 HTTP 200；PENDING 的 Uter.api 修复后批量定价响应 `activated=true`
 - [ ] 发布后 `status=1`、`settings.draft=false/不存在`、`pricing_mode=CHANNEL_SCOPED_ACTIVE`
@@ -182,3 +184,131 @@
 - [ ] 百炼 review-only / official-only 模型不进入当前已选列表，历史价格行未被删除
 - [ ] 定价页卡片：官方价、渠道价、优特价、各维度、logo、折扣与折扣角标正确
 - [ ] `status=3` 渠道单独列为待运营确认项，不由脚本自动恢复
+
+---
+
+## 8. 历次创建流程复盘（2026-11-25 → 2026-12-06）
+
+> 目的：把每次踩过的坑固化成流程，而不是依赖个人记忆。下表只列对当前 SOP 有影响的事实，不追求逐次流水账。
+
+| 时间 | 阶段 | 关键变化 | 沉淀到本 SOP |
+|---|---|---|---|
+| 2026-11-25 | 向导统一 | 创建与编辑统一为同一六步向导，编辑先停在供应商确认页；品牌编辑移到「其他设置」 | 创建/编辑共用同一套步骤与字段，避免两套流程漂移 |
+| 2026-11-26 | 凭据托管 | 系统设置托管凭据、多行密钥、Add Mode 与多密钥模式对齐；创建渠道由服务端自动读取 | 浏览器只持掩码；多密钥模式在草稿创建时确定 |
+| 2026-11-27 | 自动填入 | 连接步骤增加「从系统设置自动填入」与二次验证；Uter Route 目录源改为 `/api/pricing`，修复 85 vs 83 | 密钥字段与目录源按渠道类型区分，不能凭旧选择器硬编码 |
+| 2026-11-28 | 三渠道全流程 | 阿里百炼、Uter.api、Uter Route 创建/编辑全流程测试；Uter.api 创建/编辑进入 pending/disabled + 异步门禁；百炼 base_url 必填；Uter Route 裁剪隐藏模型 | 创建不是「保存成功」即完成，必须经过价格与能力门禁 |
+| 2026-11-29 | 验收口径 | 创建/编辑/定价页验证报告结论为 `PARTIALLY_VERIFIED`；百炼 `OFFICIAL_LIST` 基准修复；上游完整 parity 未闭合 | 代码与展示断言通过 ≠ 上游逐模型对账通过，状态必须如实标注 |
+| 2026-11-30 | 安全边界 | 百炼多 Key、配置版本、原子激活；Uter.api 价格版本身份与同步锁 fail-closed；名称被分组 key 覆盖 bug；三渠道异常流矩阵 | 多 Key、版本、锁、名称都必须有确定性契约，不能静默降级 |
+| 2026-12-01 | 批量创建 | 首批 9 个渠道（7 个 Uter.api、1 个 Uter Route、1 个百炼）；建立本 SOP 与 Uter.api 脚本；`Claude-Standard-Verify` 验证时暴露 `PRICE_MISSING` | 增加「已选 N == 有价 M」、publish 响应体校验、按返回模型名收敛 |
+| 2026-12-05 | 草稿修复 | GPT-Pro 渠道 PENDING 根因修复：批量定价 apply 成功后对可修复的 Uter.api 重新过门禁并原子激活；SOP 按当前契约更新 | PENDING 且无 draft 的 Uter.api 不能调 publish，必须走批量定价修复 |
+| 2026-12-06 | 最新百炼创建 | 创建百炼渠道在「获取价格」阶段报 `no unspecified prices`；根因是 `FetchBailianCatalog` 未设置 Region；代码修复并加矩阵测试，浏览器端到端复测未记录 | 百炼 Region 是目录身份的一部分；价格为 0 先查 Region，不得手工补价 |
+
+**复盘结论**：
+
+1. 流程本身已经稳定为「六步向导 + 草稿 + 发布门禁」，历次问题主要集中在**渠道类型差异、价格身份、凭据/多 Key、目录身份**四类，而不是 UI 步骤本身。
+2. 每次真实创建都会暴露一个或多个「界面看起来正常、后端契约不满足」的边界；因此必须以响应体和发布后审计为准，不能以页面提示或 HTTP 200 为准。
+3. 最新一次百炼创建说明：**目录身份（Region）错误会伪装成价格源缺失**。这类问题必须在目录获取层修复，不能在下游价格行上打补丁。
+
+---
+
+## 9. 标准作业卡（一页版）
+
+> 详细字段映射见第 2–4 节；本节只保留执行顺序与通过条件，适合创建时逐项打勾。
+
+| 阶段 | 必做动作 | 通过条件 |
+|---|---|---|
+| 0. 前置 | 读本 SOP；确认管理员会话；从运营 Excel 逐格读取凭据；确认当前运行版本 | 不靠截图/记忆转录；真实密钥不落盘、不回显 |
+| 1. 连接 | 按 `类型 #N` 选供应商；填名称/密钥/分组；点「自动填入信息」；需要时验证控制台 | 名称非默认名；密钥数量正确；多 Key 模式正确；API 地址已回填 |
+| 2. 模型 | 按类型获取目录；Uter.api 核对 `enable_groups`；百炼普通模型 + 插件扩展全选；Uter Route 用定价目录 | 已选列表就是服务边界；不无条件全选后直接提交 |
+| 3. 价格 | 只读核对官方价/渠道价；记录有价模型数 M；查看不可用原因与独立表达式列 | 已选 N == 有价 M；百炼官方价/渠道价非 0；不把表达式当官方价 |
+| 4. 配置价格 | 选价格基准、基准价格类型、定价规则，填值后点「应用」 | 规则已写入草稿；不是默认值；后端校验通过 |
+| 5. 自动更新 | 选模型数量策略；填两个间隔；点「暂存更新节奏」；保持启用 | 切换 tab 后值仍在；未保存不算完成 |
+| 6. 提交发布 | 回步骤 1 重新「自动填入信息」；点创建；读响应体；失败按错误码修复 | `success=true`；不是只看 HTTP 200；半成品不发布 |
+| 7. 发布后 | 复核状态、草稿标记、`pricing_mode`、价格行、计费审计、重名、编辑页值、定价页卡片 | `status=1`；draft 清除；`CHANNEL_SCOPED_ACTIVE`；全部已选模型 billable |
+
+**发布后最小复核命令/检查面**：
+
+- 渠道详情：`status=1`、`settings.draft=false/不存在`、`settings.pricing_mode=CHANNEL_SCOPED_ACTIVE`。
+- 价格行：每个已选模型唯一、`configured`、有销售价表达式、版本有效。
+- 计费审计：全部已选模型 billable，缺价为 0。
+- 列表：按名称筛选无重复同名渠道。
+- 编辑页：价格基准/基准价格类型/定价规则/值、模型数量策略、两个间隔与 Excel 一致。
+- 定价页：官方价、渠道价、优特价、折扣/角标、logo 与模型维度正确。
+
+---
+
+## 10. 最佳实践
+
+1. **证据优先，不凭记忆操作**：先读本 SOP、当前源码与运营 Excel；选择器、按钮文案、字段结构都可能已变化，旧截图和旧脚本只能参考，不能直接复用。
+2. **三类价格严格隔离**：官方价来自独立官方参考链，渠道价是上游账号报价，售价是规则计算结果；`billing_expr` 是计费契约，永远不能写入官方 Tiers，也不能用表达式「补」官方价。
+3. **人工选择是绝对边界**：已选模型列表是渠道服务范围的唯一真相；自动/定时/目录同步只能更新已选模型属性，不能增删。例外只有初始值、用户显式增删、显式 opt-in。
+4. **以「已选 N == 有价 M」收敛**：不要全选后直接提交；先看价格预览的有价模型数，再取消无价/未授权模型。Uter.api 尤其要先核对计费分组授权。
+5. **草稿先行、发布门禁、幂等重试**：创建时先建/复用草稿，价格规则与调度分别显式保存，最后统一过发布门禁；重试复用幂等键，不重复建渠道。
+6. **HTTP 200 不是成功**：必须读响应体 `success=true`；`CHANNEL_DRAFT_PRICING_NOT_BILLABLE / PRICE_MISSING` 表示仍是草稿，按返回模型名修复，不能放宽门禁。
+7. **显式保存动作不能省**：步骤 4 的「应用」、步骤 5 的「暂存更新节奏」是两个独立保存动作；只填值不保存，创建出来就是默认值。
+8. **按渠道类型执行差异**：Uter.api 看分组授权与 PENDING 修复；Uter Route 用 `/api/pricing` 全量目录；百炼看 Region、插件扩展、review-only 收敛与人民币换算。
+9. **失败先定位根因，不做下游补丁**：价格为 0 先查目录/Region/配置指纹；发布失败先查可计费行与分组授权；不要用「手工造价格行」「改数据库状态」「自动恢复 status=3」掩盖问题。
+10. **创建后必须回查**：列表出现不等于可用；必须同时满足 `status=1`、草稿清除、`CHANNEL_SCOPED_ACTIVE`、全部已选模型 billable，并回编辑页核对值与 Excel 一致。
+11. **凭据最小暴露**：真实密钥只从运营 Excel 当次读入内存，不写入文档、日志、报告、提交信息或项目记忆；浏览器只持掩码。
+12. **最新教训：目录身份也是价格身份**：百炼 Region 错误会让官方价与渠道价同时为 0，表面像「没有价格源」，实质是目录上下文缺失；必须在 `FetchBailianCatalog` 源头赋值并保持未知 host fail-closed。
+
+---
+
+## 11. 常见反模式
+
+- **全选模型后直接提交**：Uter.api 会把未授权模型带入草稿，publish 被 `PRICE_MISSING` 拦截；百炼会把 review-only 行带入，发布前仍需收敛。
+- **只看 HTTP 200 或对话框关闭**：发布失败可能仍返回 200，渠道仍是草稿；必须读响应体与发布后状态。
+- **用 publish 修 PENDING 的 Uter.api**：这类渠道没有 draft 标记，publish 会报 `Only draft channels can be published`；应走批量定价 apply，由边界自动激活。
+- **手工造价格行/改数据库状态**：绕过门禁会让渠道带着错误价格上线；价格行必须由规则与目录生成。
+- **把 `billing_expr` 当官方价**：会造成官方价虚假、折扣角标错误；表达式只能独立展示与计费。
+- **为「同步」删除历史价格行**：历史行应保留，靠当前模型过滤展示；删除会丢失审计证据。
+- **自动恢复 `status=3`**：自动禁用是运营状态，可能由监测/余额/上游触发；脚本不得自动恢复。
+- **用旧截图/旧脚本硬编码选择器**：界面已多次调整（密钥字段、combobox 索引、按钮文案）；复用前必须按当前界面校正。
+- **把真实密钥写进文档或日志**：即使是为了「方便复现」也不允许；只记录字段来源与填写方式。
+
+---
+
+## 12. 最新一次创建复盘：百炼 `no unspecified prices`（2026-12-06）
+
+### 12.1 事实
+
+- 场景：创建阿里百炼渠道，已选 280 个模型，进入「获取价格」步骤。
+- 现象：提示 `bailian official pricing page has no unspecified prices`；官方参考价 0、渠道报价 0、待配置 280，创建无法继续。
+- 影响：这不是「百炼没有价格」或「模型未授权」，而是目录 Region 缺失导致官方页查询与渠道报价同时失效。
+
+### 12.2 根因链
+
+1. `service/bailian_catalog.go#FetchBailianCatalog` 构造 catalog 时从未设置 `Region`；`fetchBailianCatalogFromBase` 也没有设置。
+2. 创建/预览路径 `service/channel_price_preview.go` 直接使用该 catalog；`ApplyBailianOfficialPricingPage` 用空 Region 查官方页，返回 `no unspecified prices`。
+3. 即使跳过官方页，`BailianPricingRecords` 在 `Region==Unspecified` 时直接 `return nil`，渠道报价也为 0。
+4. 前端最终呈现为「官方价 0 / 渠道价 0 / 待配置 280」，看起来像价格源缺失，实际是目录身份缺失。
+
+### 12.3 修复
+
+- 在 `FetchBailianCatalog` 成功返回前，用 `BailianRegionOf(baseURL)` 设置 `catalog.Region`。
+- 基于**规范化后的配置端点**（不是 fallback host），与 coverage / upstream task 路径同源。
+- 未知 host 仍保持 `Unspecified`，fail-closed，不猜北京；不通过手工补价格行、改数据库或放宽门禁绕过。
+
+### 12.4 验证
+
+- 新增 `service/bailian_catalog_region_test.go`，矩阵覆盖：本地/unspecified、`compatible-mode` 后缀、尾斜杠、6 个已知区域端点、legacy dashscope、未知 host fail-closed。
+- `go test ./service -run 'Bailian|bailian'`、controller 百炼专项、controller 全量、`gofmt`、`go vet` 均通过。
+- 提交 `d36f616c6`（隔离 worktree，仅 2 文件 +125 行）；该提交已推送。
+- 既有 `TestTokenExpressionBadgeUsesUSDPerMillionScale` 失败与本修复无关，未删除测试、未放宽断言。
+
+### 12.5 状态与后续
+
+- 代码修复：`IMPLEMENTED_NOT_VERIFIED`（已实现并有定向测试，但最新一次浏览器端到端创建/验收没有留下成功记录）。
+- 不能把「代码修复 + 单元测试通过」写成「渠道创建成功」；最新一次真实创建在修复前是失败的。
+- 复测顺序：重新创建百炼 → 获取价格 → 确认官方价/渠道价均非 0 → 已选 N == 有价 M → 应用规则 → publish → 复核 `status=1`、draft 清除、`CHANNEL_SCOPED_ACTIVE`、全部已选模型 billable。
+- 若复测仍为 0：先查 `FetchBailianCatalog` 返回的 Region、配置端点规范化、channel-scoped catalog 的 `ChannelID / Region / ChannelConfigFingerprint`，不要先动价格行。
+
+---
+
+## 13. 变更记录
+
+| 日期 | 变更 |
+|---|---|
+| 2026-12-01 | 建立本 SOP；沉淀首批 9 个渠道配置规律、六步流程、关键坑与校验清单 |
+| 2026-12-05 | 按当前界面与后端契约更新：16 列表头、基准价格类型、Uter.api 密钥选择器、draft→publish 链路、PENDING 修复、百炼插件/fingerprint/review-only |
+| 2026-12-06 | 增加历次流程复盘、标准作业卡、最佳实践、反模式；补充最新百炼 `no unspecified prices` 根因修复与复测要求 |

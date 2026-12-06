@@ -711,6 +711,61 @@ func SetChannelModelPricing(c *gin.Context) {
 	common.ApiSuccess(c, channelModelPricingToView(*row))
 }
 
+// ConfirmChannelPurchaseCost confirms the purchase contract for every pricing
+// row of one channel in a single transaction.
+//
+// 采购合同按渠道统一：同一上游渠道（如整个 uter.api / xxapi.ai 渠道）的采购
+// 口径相同——按渠道价采购、按上游渠道规则计价，因此运营不需要逐个模型确认。
+// 但每个模型的金额仍取它自己的渠道价镜像，证据、授权与生效窗口是渠道级参数。
+// 逐行仍独立通过资格校验，不合格行以原因码返回，不会被渠道级确认带过去。
+func ConfirmChannelPurchaseCost(c *gin.Context) {
+	channelID, err := strconv.Atoi(c.Param("id"))
+	if err != nil || channelID <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	var req struct {
+		EvidenceID     string   `json:"evidence_id"`
+		EvidenceHash   string   `json:"evidence_hash"`
+		Authorization  string   `json:"authorization"`
+		EffectiveFrom  int64    `json:"effective_from"`
+		EffectiveUntil int64    `json:"effective_until"`
+		ModelNames     []string `json:"model_names"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	// operator 身份来自服务端会话，禁止信任前端传入的 operator ID。
+	operatorID := c.GetInt("id")
+	role := c.GetInt("role")
+	if operatorID <= 0 || !authz.Can(operatorID, role, authz.ChannelSensitiveWrite) {
+		common.ApiErrorMsg(c, model.ErrPurchaseCostPermissionDenied.Error())
+		return
+	}
+	result, err := model.ConfirmChannelPurchaseCostWithAudit(model.ChannelPurchaseCostConfirm{
+		ChannelId:      channelID,
+		OperatorID:     int64(operatorID),
+		EvidenceID:     req.EvidenceID,
+		EvidenceHash:   req.EvidenceHash,
+		Authorization:  req.Authorization,
+		EffectiveFrom:  req.EffectiveFrom,
+		EffectiveUntil: req.EffectiveUntil,
+		ModelNames:     req.ModelNames,
+		Authorize: func(id int) bool {
+			return authz.Can(id, role, authz.ChannelSensitiveWrite)
+		},
+		ChannelScope: func(operatorID, channelID int) bool {
+			return channelID > 0 && authz.Can(operatorID, role, authz.ChannelWrite)
+		},
+	})
+	if err != nil {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
+	common.ApiSuccess(c, result)
+}
+
 // GetChannelBillingSnapshots lists the immutable price contracts recent
 // requests and tasks were billed with, for reconciliation and support.
 func GetChannelBillingSnapshots(c *gin.Context) {

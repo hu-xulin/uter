@@ -34,7 +34,6 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
-	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
 // UterAPIUpstreamURLOption stores the operational endpoint for Uter.api. It is
@@ -523,7 +522,12 @@ func syncUterAPIChannelPricing(
 	// The group cost contract is part of the same verified candidate. Attach it
 	// before the single transaction and before the digest so a cost change can
 	// never publish under an identity digest from the previous contract.
-	attachGenericGroupPurchaseCost(channel.Id, group, payload, verified, scopeChannel.GetModelMapping(), 1/operation_setting.USDExchangeRate)
+	// The purchase contract must use the SAME factor as the channel price —
+	// credit dollars → real USD including 充值成本率 — otherwise procurement
+	// is understated by the surcharge and the pricing rules diverge.
+	if err := attachUterAPICreditGroupPurchaseCost(channel.Id, group, payload, verified, scopeChannel.GetModelMapping()); err != nil {
+		return 0, discovered, ratio, groupName, err
+	}
 	// P0-03: re-read the channel RIGHT BEFORE the commit so a key rotation or
 	// endpoint change that happened during the fetch is observed by the CAS.
 	// Using the channel loaded before verification would let a task fetched

@@ -713,3 +713,28 @@ test('batch preview keeps the relative order of pinned items and normal items', 
     secondNormal,
   ])
 })
+
+// 根因守卫（2026-12-06）：「已同步官方参考数据」与「可展示官方价」是两个
+// 不同语义。就绪度只统计 fetched_at>0（数据到过），即使 official.tiers 为空、
+// 价格是倍率而非绝对价也照常计数；获取价格表的「官方价格」列才要求
+// 已验证的绝对价 tier。两处文案必须区分，不能让运营误读为前后矛盾。
+test('synced count tracks fetched_at even when no displayable official tier exists', () => {
+  const ratioOnly = record('claude-haiku-4-5', 'official_only')
+  ratioOnly.official = {
+    currency: 'USD',
+    unit: 'expression',
+    tiers: [],
+    source: 'uterroute:/api/pricing',
+    fetched_at: 1796466550,
+    verification_status: 'UNVERIFIED',
+    freshness_state: 'STALE',
+  }
+
+  const summary = summarizeSelectedPricingReadiness(
+    [ratioOnly],
+    ['claude-haiku-4-5']
+  )
+
+  expect(summary.officialFetched).toBe(1)
+  expect(summary.officialFetched).toBeGreaterThan(0)
+})

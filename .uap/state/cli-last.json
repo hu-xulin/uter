@@ -1,17 +1,239 @@
 {
   "status": "PASS",
   "exit_code": 0,
-  "summary": "validate: 37/37 validators passed with real checks",
+  "summary": "UAP 1.1.0: IMPLEMENTED_NOT_VERIFIED (0/606 requirements verified), claim_allowed=false, execution=UAP-EXEC-20261205191441-70390ff3",
   "data": {
-    "mode": "all",
-    "total": 37,
-    "pass": 37,
-    "fail": 0,
-    "blocked": 0,
-    "failures": []
+    "platform": "UAP",
+    "version": "1.1.0",
+    "generated_at": "2026-12-05T19:15:26.569Z",
+    "root": "/Users/lincolnhu/uter",
+    "registry": {
+      "ok": true,
+      "summary": "40/40 registry checks passed, 0 blocking findings",
+      "checks_passed": 40,
+      "checks_total": 40,
+      "blocking_findings": 0
+    },
+    "specifications": {
+      "status": "COMPLETE",
+      "checks_passed": 7,
+      "checks_total": 7,
+      "failed_checks": [],
+      "generated_at": "2026-12-05T19:14:41.511Z"
+    },
+    "runtime": {
+      "status": "NOT_FULLY_VERIFIED",
+      "checks": {
+        "health_check_passed": true,
+        "components_healthy": true,
+        "registry_integrity": true,
+        "full_validation_run": true,
+        "no_validator_failure": true,
+        "no_unexplained_block": true,
+        "uap_tests_run": true,
+        "recovery_verified": true
+      },
+      "checks_passed": 8,
+      "checks_total": 8,
+      "all_validators_passed": true,
+      "validators_pass": 37,
+      "validators_total": 37,
+      "restricted_blocked_items": [],
+      "checked_at": "2026-12-05T15:05:25.991Z"
+    },
+    "uter_compliance": {
+      "status": "NOT_FULLY_VERIFIED",
+      "checks": {
+        "audit_executed": true,
+        "defect_registry_built": true,
+        "all_validators_pass": true,
+        "financial_checks_pass": true,
+        "quality_gates_pass": true,
+        "no_open_p0": true,
+        "no_open_p1": true
+      },
+      "checks_passed": 7,
+      "checks_total": 7,
+      "open_p0": 0,
+      "open_p1": 0
+    },
+    "three_independent_results": {
+      "specification_completeness": "COMPLETE",
+      "uap_runtime_capability": "NOT_FULLY_VERIFIED",
+      "uter_real_compliance": "NOT_FULLY_VERIFIED"
+    },
+    "final_status": {
+      "overall_status": "IMPLEMENTED_NOT_VERIFIED",
+      "computed_by": "runtime.status-engine/computeFinalStatus",
+      "computed_at": "2026-12-05T19:14:41.934Z",
+      "execution_id": "UAP-EXEC-20261205191441-70390ff3",
+      "git_head": "968da7c3ee77f946174b5eaf21d4c076d0cc95be",
+      "counts": {
+        "requirements_total": 606,
+        "applicable": 606,
+        "not_applicable": 0,
+        "not_implemented": 0,
+        "partially_implemented": 0,
+        "implemented": 606,
+        "implemented_not_verified": 0,
+        "not_built": 0,
+        "partially_built": 0,
+        "partially_verified": 0,
+        "verified": 0,
+        "blocked_requirements": 0
+      },
+      "capabilities": {
+        "real_code_repair": false,
+        "independent_regression": false,
+        "recovery": false,
+        "e2e": false,
+        "database_integration": false,
+        "financial_integrity": false
+      },
+      "capability_gaps": [
+        "real_code_repair",
+        "independent_regression",
+        "recovery",
+        "e2e",
+        "database_integration",
+        "financial_integrity"
+      ],
+      "reasons": [
+        "stale artefacts not bound to current execution/HEAD: tests,validators",
+        "606/606 applicable requirements lack current valid evidence",
+        "606 requirement(s) have no evidence record",
+        "6 unresolved P0 blocker(s)"
+      ],
+      "claim_allowed": false,
+      "three_independent_results": {
+        "specification_completeness": "COMPLETE",
+        "uap_runtime_capability": "NOT_FULLY_VERIFIED",
+        "uter_real_compliance": "NOT_FULLY_VERIFIED"
+      },
+      "specification_verification": {
+        "verified_specs": 0,
+        "total_specs": 37
+      },
+      "evidence_chain": {
+        "ok": true,
+        "problems": [],
+        "checked": 0
+      },
+      "diagnostics": {
+        "matrix_present": true,
+        "matrix_generated_at": "2026-12-05T14:54:54.029Z",
+        "tests_card_present": true,
+        "tests_card_generated_at": "2026-12-05T15:05:53.251Z",
+        "validation_card_present": true,
+        "validation_card_generated_at": "2026-12-05T15:28:37.498Z",
+        "index_block_present": true,
+        "auto_repair_business_code_untouched": null,
+        "financial_simulated_only": true,
+        "recovery_has_binding": true,
+        "real_repair_e2e_card": false,
+        "independent_regression_e2e_card": false
+      }
+    },
+    "execution": {
+      "execution_id": "UAP-EXEC-20261205191441-70390ff3",
+      "git_head": "968da7c3ee77f946174b5eaf21d4c076d0cc95be",
+      "worktree_fingerprint": "533dcd5cdc8f0874b7fd5e06c1f380efc66ece3f6c360647ffa8448fe675787f",
+      "started_at": "2026-12-05T19:14:41.742Z",
+      "started_by": "code-version-changed",
+      "ledger_entries": 981
+    },
+    "machine_configs": [
+      {
+        "name": "specification-registry",
+        "parsed": true,
+        "bytes": 9542
+      },
+      {
+        "name": "execution-mapping",
+        "parsed": true,
+        "bytes": 4830
+      },
+      {
+        "name": "agent-registry",
+        "parsed": true,
+        "bytes": 6517
+      },
+      {
+        "name": "permission-policy",
+        "parsed": true,
+        "bytes": 2366
+      },
+      {
+        "name": "workflow-registry",
+        "parsed": true,
+        "bytes": 5743
+      },
+      {
+        "name": "validator-registry",
+        "parsed": true,
+        "bytes": 7242
+      },
+      {
+        "name": "qe-registry",
+        "parsed": true,
+        "bytes": 8763
+      }
+    ],
+    "system_entrypoints": [
+      {
+        "name": "AGENTS.md",
+        "exists": true,
+        "has_uap_entry": true
+      },
+      {
+        "name": "CLAUDE.md",
+        "exists": true,
+        "has_uap_entry": true
+      }
+    ],
+    "executors": {
+      "registered": 37,
+      "implemented": 37
+    },
+    "validators": {
+      "registered": 37,
+      "implementation_files_present": 37,
+      "domains": 13,
+      "mapping_complete": true,
+      "generated_at": "2026-12-05T19:14:42.455Z"
+    },
+    "agents": {
+      "registered": 16,
+      "implemented": 16
+    },
+    "workflows": {
+      "registered": 12,
+      "runs": 113
+    },
+    "tasks": {
+      "total": 1369,
+      "by_state": {
+        "RUNNING": 129,
+        "SUCCEEDED": 248,
+        "CREATED": 654,
+        "WAITING_RECOVERY": 192,
+        "CANCELLED": 64,
+        "PAUSED": 64,
+        "FAILED": 18
+      }
+    },
+    "evidence": {
+      "total": 2926,
+      "hash_verified": 2926,
+      "hash_invalid": 0
+    },
+    "reports_present": 18,
+    "reports_total": 18,
+    "reports_missing": [],
+    "defects": 10
   },
-  "command": "validate --all",
-  "duration_ms": 162164,
-  "generated_at": "2026-12-05T15:28:37.542Z",
-  "evidence_ref": "UAP-EV-20261205152837-edc4d405"
+  "command": "status",
+  "duration_ms": 45144,
+  "generated_at": "2026-12-05T19:15:26.585Z",
+  "evidence_ref": "UAP-EV-20261205191526-c38eee9e"
 }

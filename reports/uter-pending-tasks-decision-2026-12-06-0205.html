@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Uter 未完成任务梳理与决策建议 · 2026-12-06 02:05</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --panel:#fff; --fg:#16202e; --muted:#5b6b80; --line:#dce3ed;
+    --brand:#2563eb; --brand-soft:#eff5ff; --red:#dc2626; --red-soft:#fef2f2;
+    --amber:#b45309; --amber-soft:#fffbeb; --green:#15803d; --green-soft:#f0fdf4;
+    --violet:#7c3aed; --violet-soft:#f5f3ff; --radius:10px;
+    --shadow:0 1px 2px rgba(16,24,40,.05),0 4px 16px rgba(16,24,40,.04);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#0f1620;--panel:#151f2b;--fg:#e6edf6;--muted:#9aacbf;--line:#2a394b;
+      --brand:#7aa7ff;--brand-soft:#12213a;--red:#ff8a8a;--red-soft:#2a1618;
+      --amber:#f0b45c;--amber-soft:#2a2113;--green:#6ee7a8;--green-soft:#11291f;
+      --violet:#c4a8ff;--violet-soft:#211a33;--shadow:none;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px}
+  header h1{font-size:26px;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 22px}
+  .pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--muted)}
+  .pill b{color:var(--fg);font-weight:600}
+  .summary{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:18px}
+  .summary h2{font-size:16px;margin:0 0 12px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .kpi{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--bg)}
+  .kpi .n{font-size:22px;font-weight:700;line-height:1.2}
+  .kpi .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .kpi.red .n{color:var(--red)} .kpi.amber .n{color:var(--amber)} .kpi.green .n{color:var(--green)} .kpi.violet .n{color:var(--violet)}
+  .notice{border-left:3px solid var(--brand);background:var(--brand-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px}
+  details.changes{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:0 20px;margin-bottom:18px}
+  details.changes summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:15px}
+  details.changes ul{margin:0 0 16px;padding-left:20px}
+  details.changes li{margin:6px 0}
+  .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0}
+  .toolbar button,.toolbar input,.toolbar .act{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 13px;cursor:pointer}
+  .toolbar button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .toolbar input{flex:1;min-width:180px;cursor:text}
+  .toolbar .act{font-weight:600}
+  .spacer{flex:1}
+  .group-title{font-size:15px;font-weight:700;margin:26px 0 10px;padding-left:8px;border-left:3px solid var(--brand)}
+  .task{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;margin-bottom:12px}
+  .task-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+  .no{font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#fff;background:var(--brand);border-radius:6px;padding:6px 7px}
+  .task-title{font-size:15px;font-weight:700;flex:1;min-width:220px}
+  .tag{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .t-red{color:var(--red);background:var(--red-soft)} .t-amber{color:var(--amber);background:var(--amber-soft)}
+  .t-green{color:var(--green);background:var(--green-soft)} .t-violet{color:var(--violet);background:var(--violet-soft)}
+  .t-gray{color:var(--muted);background:var(--bg);border:1px solid var(--line)}
+  .desc{color:var(--fg);font-size:13px;margin:8px 0}
+  .desc b{color:var(--red)}
+  .ev{color:var(--muted);font-size:12px;margin:8px 0}
+  code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;word-break:break-all}
+  .prior{font-size:12px;background:var(--violet-soft);color:var(--violet);border-radius:6px;padding:7px 10px;margin:8px 0}
+  .rec{font-size:13px;background:var(--brand-soft);border-radius:6px;padding:9px 11px;margin:8px 0}
+  .rec .tag{background:var(--brand);color:#fff;margin-right:6px}
+  .opts{display:grid;gap:7px;margin-top:10px}
+  .opt{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:7px;padding:8px 10px;cursor:pointer;background:var(--bg)}
+  .opt:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+  .opt input{margin-top:4px;accent-color:var(--brand)}
+  .ot{font-weight:600;font-size:13px;display:block}
+  .od{color:var(--muted);font-size:12px;display:block}
+  .mini{font-size:10px;color:var(--green);font-weight:700;margin-left:6px}
+  .chosen{font-size:12px;color:var(--green);margin-top:8px;font-weight:600;min-height:16px}
+  .risk{font-size:12px;color:var(--amber);margin-top:8px}
+  .order{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-top:28px}
+  .order h2{font-size:16px;margin:0 0 12px}
+  .order ol{padding-left:22px;margin:0}
+  .order li{margin:8px 0}
+  .order .phase{font-weight:700;color:var(--brand)}
+  footer{color:var(--muted);font-size:12px;margin-top:30px;border-top:1px solid var(--line);padding-top:14px}
+  .hidden{display:none!important}
+  @media print{.toolbar{position:static}.task{break-inside:avoid}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Uter 未完成任务梳理与推荐方案</h1>
+  <div class="sub">基于仓库真相源、治理状态命令与近期工作日志的时点快照；每项均可选择方案，选择保存在本机浏览器。</div>
+  <div class="meta">
+    <span class="pill">生成时点 <b>2026-12-06 02:05 CST</b></span>
+    <span class="pill">基线 HEAD <b>968da7c3e</b>（与 origin/main 一致）</span>
+    <span class="pill">上一版 <b>2026-12-05 10:40</b> + 你的 24 项决策</span>
+    <span class="pill">工作区 <b>4 个 hook 证据文件 M</b>（机制性循环）</span>
+  </div>
+</header>
+
+<div id="exec-banner" class="notice" style="border-left-color:var(--green);background:var(--green-soft)">
+  <b>决策执行核实（2026-12-06 02:28，基于你导出的 decisions JSON）：</b>
+  21 项选择已收到，T12 你选「三项全修」偏离推荐。只读核实发现三项 P0 在当前 HEAD <code>968da7c3e</code> 均已修复并有回归测试（<code>guardOfficialSyncSalePriceWrite</code> / <code>ActivatePricingRelease</code> 生产接线 / <code>BillingDerivationIndependent</code> 独立引擎且前端消费），三项定向测试 <code>go test ./model ./service -run ...</code> exit 0 —— <b>T12 无需重复施工</b>。
+  T16 核实当前库 legacy=7 条，均为内部渠道 22/23 的运营免费监测行（属豁免、禁止自动订正），非旧版 96 条，<b>不满足「为 0 则关闭」但也不应强制失效</b>，需你裁决。
+  T06 环境已就绪（<code>uter-t06-mysql</code>/<code>uter-t06-pg</code> 容器 Up 22h）但无测试产物；T13 视觉栈完整（脚本/showcase/<code>.env.local</code> 齐备）。
+  见下方逐项状态卡片与文末《决策执行分层》。
+</div>
+<div class="summary">
+  <h2>结论摘要</h2>
+  <div class="kpis">
+    <div class="kpi red"><div class="n">6</div><div class="l">外部授权阻塞（代码无法自行解除）</div></div>
+    <div class="kpi amber"><div class="n">5</div><div class="l">工程质量 / 治理未闭环</div></div>
+    <div class="kpi violet"><div class="n">5</div><div class="l">产品数据 / 运营侧遗留</div></div>
+    <div class="kpi green"><div class="n">7</div><div class="l">已收敛或已裁定（仅知悉）</div></div>
+  </div>
+  <div class="notice"><b>最高优先级：</b>T01 的运行层计费对账已在 12-06 取得 <code>full_chain + matched + delta=0</code> 真实证据，但四级账单链仍为 <b>BLOCKED: AUTHORIZATION_REQUIRED</b>；且 02:05 发现渠道 1442 控制台密码信封密钥已轮换（<code>ErrSecretKeyRotated</code>），需你在渠道管理重新保存密码后才能继续。此项不解决，T01–T04 均无法升到 FULLY_VERIFIED。</div>
+  <div class="notice"><b>治理口径：</b>当前 <code>./uap status</code> 实测 exit 0：<code>IMPLEMENTED_NOT_VERIFIED</code>、<code>0/606 requirements verified</code>、<code>claim_allowed=false</code>、6 项 capability gap（real_code_repair / independent_regression / recovery / e2e / database_integration / financial_integrity）。这是状态引擎按当前 HEAD 证据计算的结果，不能手工改状态或用历史批次证据冒充。</div>
+</div>
+
+<details class="changes">
+  <summary>相对 12-05 的时点变化（已收敛 / 新增 / 状态变更）</summary>
+  <ul>
+    <li><b>已收敛：</b>T17「267 个未提交文件」——12-05 与 12-06 已两次全量提交并推送，HEAD 与 origin/main 一致；当前仅剩 4 个 <code>.uap/reports/git-compliance/hooks/{staged,range}</code> 证据文件为 M，是 pre-commit/pre-push 每次重写时间戳与 HEAD 的<b>机制性循环</b>，不是遗漏，勿反复追加提交。</li>
+    <li><b>状态变更：</b>T01 从「完全无真实证据」升级为「运行层已验证、账单链未闭合」；T20 的 i18n 门禁已转绿（<code>i18n:check</code> exit 0），但你此前选择「单开任务全量补齐」，本版保留该决策供确认。</li>
+    <li><b>前提变化：</b>N01 存量清理对象已不在库（12-05 10:39 仅 3 渠道）；当前库已变为 <b>11 个渠道 / 555 条 channel_model_pricing</b>，T19「历史 96 条 legacy 价格」的数量前提需重新核实后再决定是否执行。</li>
+    <li><b>新增 N05：</b>渠道 1442 上游控制台密码信封指纹 <code>abeea203</code> 与当前密钥 <code>adad6ccc</code> 不一致，<code>DecryptSecret</code> 返回 <code>ErrSecretKeyRotated</code>，已 fail-closed 停止；需用户重新保存密码。</li>
+    <li><b>新增 N06：</b>12-06 角标契约 A 修复后，本地栈 6 组模型比较角标全部不显示（<code>visible=false</code> + <code>UNVERIFIED/STALE</code>），根因是渠道行 <code>channel_official_verification_status/freshness_state=null</code>——属产品数据未验证的预期 fail-closed，非代码错误。</li>
+    <li><b>新增 N10：</b><code>./scripts/verify-all.sh --quick</code> 12-06 实测 exit 1：Go 格式、前端 Lint、设计展示页数据链、格式检查、UAP-QE 批次绑定 5 项 FAIL；「AI 上下文一致性」PASS。失败均为并发 WIP 与批次绑定，需 owner 处理。</li>
+    <li><b>新增 N12：</b>定价治理 v2.0 独立审计（round3/4）标记的 3 项 P0 残留：官方价同步写销售价绕过守卫、原子发布零接线、监测表达式渠道同源自证；裁定维持 <code>PARTIALLY_VERIFIED</code>。</li>
+    <li><b>stash 更新：</b><code>stash@{0}</code> 现为 <code>wip: pricing provenance + channel edit gate (2026-12-05)</code>（含 controller/channel.go 等），与 12-05 版 N02 描述的治理快照已不是同一项。</li>
+  </ul>
+</details>
+
+<div class="toolbar">
+  <button class="on" data-f="all">全部</button>
+  <button data-f="auth">需授权</button>
+  <button data-f="env">环境 / E2E</button>
+  <button data-f="quality">工程质量</button>
+  <button data-f="data">产品数据</button>
+  <button data-f="done">已裁定</button>
+  <input id="q" placeholder="搜索编号、关键词、证据路径…">
+  <span class="spacer"></span>
+  <button class="act" id="save">导出决策 JSON</button>
+  <button class="act" id="copy">复制摘要</button>
+  <span class="pill" id="count">已选 0 / 21</span>
+</div>
+
+<div id="cards"></div>
+
+<div class="order" id="exec-layers">
+  <h2>决策执行分层（基于 21 项选择 + 02:28 运行时核实）</h2>
+  <ol>
+    <li><span class="phase">A · 已由并发会话完成，无需动作：</span>T12（三项 P0 全修：守卫绕过 / 原子发布 / 独立派生，定向测试 exit 0）、T17（267 未提交文件已推送）、T20（跨账号上下文 + 角标 A）、T21（截图 200 张）。这类项以当前 HEAD 为准，不再重复施工。</li>
+    <li><span class="phase">B · 前提变化，需你重新裁决：</span>T16（legacy=7 条内部渠道免费监测豁免行，非 96 条外部价格；「为 0 则关闭」不成立，但按红线禁止强制失效内部渠道）、T15（角标全不显示是数据未验证的预期 fail-closed，需运营补字段而非改代码）。</li>
+    <li><span class="phase">C · 环境已就绪、可执行（需你确认开始）：</span>T06（MySQL/PG 容器已 Up，跑三库迁移实跑并留证据）、T13（视觉回归双轨脚本 + 凭据齐备，本地补跑后交你验收）、T07/T08（隔离实例 E2E 与缓存一致性，注意 3000/3200/6379 不可 kill）。</li>
+    <li><span class="phase">D · 需你提供凭据 / 授权 / 操作（代码无法自行解除）：</span>T01/T04（只读账单权限 + 你先在渠道管理重存渠道 1442 控制台密码，当前 <code>ErrSecretKeyRotated</code>）、T02（隔离审批人账号）、T03（隔离资金账户 + 预算）、T05（隔离库演练后受控写窗口）、T09/T10/T11（涉及计费/发布接线的专项授权与门禁收敛）。</li>
+    <li><span class="phase">E · 无需动作：</span>T18（hook 循环约定，不再追加提交）、T19（保持既有决策）、T22/T23/T24 已在汇总卡片。</li>
+  </ol>
+</div>
+
+<div class="order" id="exec-results">
+  <h2>实际执行结果（2026-12-06 02:28–02:40）</h2>
+  <ol>
+    <li><span class="phase">T13 视觉回归第一轨（showcase + a11y）：</span><code>bun run test:visual</code> → 29/29 PASS / exit 0，报告 <code>/tmp/uter-visual-a11y-report.json</code>。</li>
+    <li><span class="phase">T13 视觉回归第二轨（Playwright E2E）：</span><code>bun run test:visual:e2e</code> → 23 passed / 2 failed / exit 1。失败项为 <code>authed.spec.ts:60</code> 鉴权页面 desktop + mobile 快照，差异 533 px（0.01%）。根因定位：基线快照 <code>playground-{desktop,mobile}.png</code> 捕获了<b>动态默认模型名</b>（expected 显示「模型」，actual 显示「MiniMax-H3」）——快照绑定运行时数据导致漂移，非样式回归。按红线未擅自 <code>--update-snapshots</code> 或改测试，需你授权后修正测试设计（让模型名在截图前稳定为固定值）再更新基线。</li>
+    <li><span class="phase">T12 三项 P0：</span>只读核实 + 定向测试（<code>go test ./model ./service -run 'TestGuardPriceWriteBySource|TestIsOfficialListingSource|TestPricingRelease|TestActivatePricingRelease|TestBillingDerivation|TestIndependent|TestUpsertChannelOfficialPricing' -count=1</code>）→ 两包 ok / exit 0。三项均已在当前 HEAD 修复，无需施工。</li>
+    <li><span class="phase">T16 legacy 核实：</span>当前库 555 行价格中 7 条命中 legacy 口径（<code>verified=true</code> 且无 status 契约），全部是渠道 22/23 的 <code>operator-confirmed-free-monitor</code> 免费监测行（明确标注不参与计费），属内部渠道豁免，未执行任何写操作。</li>
+    <li><span class="phase">T06 环境核实：</span><code>uter-t06-mysql</code>（13306）与 <code>uter-t06-pg</code>（15432）Up 22h，两库均为空库（0 表），无并发使用。未启动迁移写库——需你确认后以隔离 DSN 启动独立实例执行。</li>
+  </ol>
+</div>
+
+<div class="order">
+  <h2>推荐执行顺序（可按你的选择调整）</h2>
+  <ol>
+    <li><span class="phase">阶段 0 · 解锁凭据（你操作）：</span>重新保存渠道 1442 控制台密码（N05）→ 提供只读账单访问（T01）→ 确认是否提供审批人账号与隔离资金账户（T02/T03）。这一步决定其余 5 项授权阻塞能否启动。</li>
+    <li><span class="phase">阶段 1 · 零写入侧清理（可立即执行）：</span>核实 T19 的 legacy 价格数量前提 → 运营补齐 N06 的渠道验证字段 → 对 4 个 hook 报告循环建立豁免或归档约定（N11）→ 关闭 N01、确认 T17。</li>
+    <li><span class="phase">阶段 2 · 质量门禁收敛（需 owner 配合）：</span>并发 WIP 稳定后重跑全量门禁（T13/T14/N10）→ 指纹稳定后跑证据批次（T15）→ 按 UAP-05-005 将设计层策略转为执行层 PASS（T16）。<b>不得降门槛、删测试或伪造证据。</b></li>
+    <li><span class="phase">阶段 3 · 受控写与环境（逐次授权）：</span>隔离库演练 T05/T19 → 申请受控写窗口；Docker 临时容器跑 MySQL/PG 迁移（T06）；隔离实例做 T07/T08 的 E2E 与缓存一致性验证。</li>
+    <li><span class="phase">阶段 4 · 产品与治理跟踪：</span>N09 官方价抓取残留、N12 定价治理 P0、N08 UDS 8.0.0 最终验收——按你的取舍决定是否本期处理或记为技术债。</li>
+  </ol>
+</div>
+
+<footer>
+  <b>证据来源：</b><code>AGENTS.md</code> · <code>.agents/context/PROJECT-CONTEXT.md</code> · <code>./uap status</code>（exit 0）· <code>reports/uter-decisions-2026-12-05.json</code> · <code>reports/claude-basic-billing-verification-20261206.md</code> · <code>reports/pricing-governance-*-audit*.md</code> · <code>.workbuddy/memory/2026-12-0{3,5,6}.md</code> · 实时只读查询（git / sqlite3 / find）。<br>
+  <b>纪律：</b>本文件为决策辅助，不修改任何业务代码、配置或数据库。所有写操作、凭据使用、服务重启均需你逐次授权；凭据与商业条款不写入本报告。
+</footer>
+</div>
+
+<script>
+const BASE='uter-pending-20261206-0205';
+const TASKS=[
+/* ---------- A 需授权 ---------- */
+{g:'auth',id:'T01',t:'真实上游账单 / 账户余额证据（全链路计费核验）',s:'PARTIAL / BLOCKED',c:'red',
+ d:'12-06 01:53 最终重跑已取得运行层 <b>full_chain + matched + delta=0</b>：渠道 1442 / claude-sonnet-5，logs id=10936、quota=17、request_id 可追溯，cost breakdown id=99（$0.000015103293413），预算 $0.001 内。但 <code>UPSTREAM_USAGE_UNVERIFIED</code> / <code>PURCHASE_COST_UNVERIFIED</code> / <code>SUPPLIER_INVOICE_UNRECONCILED</code> 仍 BLOCKED，整体 <code>PARTIALLY_VERIFIED</code>。修复前独立对账因冻结快照缺 <code>CacheCreationRatio5m</code> fail-closed，已由 <code>completeFrozenCacheWriteRatios</code> 修复并随 f2bd8b4d3 提交。',
+ e:'reports/claude-basic-billing-verification-20261206.md §5/§7/§8/§9（最后更新 2026-12-06 02:00）',
+ p:'你 12-05 决策「授权只读账号与账单访问，隔离环境跑真实对账」——部分兑现；凭据仍未到手。',
+ r:'先走 N05 重新保存渠道密码，再用只读账单权限补第四级链；拿到真实账单行前不改 <code>purchase_pricing.verified</code>。',
+ opts:[['提供只读账单权限，补齐四级链（推荐）','凭据仅内存使用、不落盘不回显；隔离环境跑一次真实对账。',1],['维持 PARTIALLY_VERIFIED','如实标注账单链未闭合，不对外宣称 FULLY_VERIFIED。',0],['仅补采购成本行，发票暂缓','缩小授权面，但发票级仍未闭合。',0]],
+ risk:'禁止自生成密钥、禁止回显凭据；生产账户写入受 permission-policy deny 约束。'},
+
+{g:'auth',id:'T02',t:'真实审批人操作验证（发布审批链）',s:'BLOCKED',c:'red',
+ d:'审批状态机、权限守卫与单测已就位，但「提交 → 通过 → 驳回 → 发布」全路径尚未在真实审批人账号下走通；现有结论仅为代码级与单测级。',
+ e:'reports/uter-pending-tasks-decision-2026-12-05.html T02 · reports/pricing-governance-chapter13-acceptance-20261204.md §6',
+ p:'你 12-05 决策「隔离环境创建审批人账号，走端到端审批」——未执行。',
+ r:'在隔离环境创建一次性审批人账号走完整闭环；账号不得进入生产库或报告。',
+ opts:[['隔离环境端到端审批（推荐）','覆盖提交/通过/驳回/发布四条路径。',1],['维持单测覆盖','继续标注真实审批链未验证。',0]],
+ risk:'创建账号需你明确授权；凭据不得写入日志、夹具或提交。'},
+
+{g:'auth',id:'T03',t:'监测付费探针的资金隔离授权',s:'BLOCKED',c:'red',
+ d:'监测预算上限（文本 $0.001 / 图片 $0.01 / 视频 $0.1）与 usage 审计标记已落地；真实付费探针的资金隔离仍缺隔离账户与预算上限实证。T01 的 sonnet-5 真实扣费 $0.0000151 已证明探针可产生实扣，但没有独立隔离账户证明不污染用户账单。',
+ e:'reports/uter-pending-tasks-decision-2026-12-05.html T03 · .agents/context/PROJECT-CONTEXT.md「监测预算」',
+ p:'你 12-05 决策「隔离账户 + 预算上限验证资金隔离」——未执行。',
+ r:'用隔离账户 + 硬预算上限跑一次付费探针，成本仅作监测审计、不配给网关收入腿。',
+ opts:[['隔离账户 + 预算上限验证（推荐）','证明探针扣费不落用户账单。',1],['维持监测只读','不跑付费探针，资金隔离维持未验证。',0]],
+ risk:'禁止把累计花费做成硬停（会破坏 full_chain）；超预算从渠道分组/上游 usage 侧解决。'},
+
+{g:'auth',id:'T04',t:'专用渠道真实接口测试',s:'PARTIAL / BLOCKED',c:'red',
+ d:'百炼 / Uter.api / Uter Route 三套适配器代码级隔离验证已完成；真实账号切换、接口失败、未知字段等场景在 13.6.4 中仍 BLOCKED。T01 已完成一条 Uter 网关计费腿的真实调用，但不覆盖三个专用适配器的全部失败分支。',
+ e:'reports/pricing-governance-chapter13-acceptance-20261204.md §1/§6',
+ p:'你 12-05 决策「随 T01 授权一并做真实接口实测」——部分兑现。',
+ r:'复用 T01 授权，在隔离环境对三个专用渠道各跑一次真实取价与失败分支测试。',
+ opts:[['并入 T01 授权批次（推荐）','一次授权覆盖账单与三渠道接口实测。',1],['暂缓，仅保留单测','维持代码级覆盖，标注真实接口未验证。',0]],
+ risk:'禁代码或 AI 自生成密钥；Uter.api/Uter Route 各有独立授权门禁，不得由 newapi 通用同步覆盖。'},
+
+{g:'auth',id:'T05',t:'生产数据库迁移 + legacy 价格处理',s:'BLOCKED',c:'red',
+ d:'迁移脚本与 fail-closed 门禁已就位，但生产写操作未获授权。更关键的是前提已变化：当前库为 11 渠道 / 555 条价格行，12-05 所说的「96 条 legacy 价格」数量需重新核实，不能沿用旧清单直接执行。',
+ e:'实时只读查询：<code>sqlite3 one-api.db</code> → 11 channels / 555 channel_model_pricing · reports/uter-pending-tasks-decision-2026-12-05-1040.html T05',
+ p:'你 12-05 决策「隔离库演练通过后申请受控生产写窗口」——未执行。',
+ r:'先在隔离库演练幂等与回滚，再重新扫描 price_status 取真实数量，最后申请受控写窗口。',
+ opts:[['隔离库演练 → 受控写窗口（推荐）','先验证回滚路径，再逐次申请生产写。',1],['仅隔离库演练','生产迁移继续挂起，不上线。',0],['立即授权生产写（跳过演练）','风险：未验证回滚与幂等。',0]],
+ risk:'生产数据库写入默认 deny；不得跳过备份、不得自动订正运营手填数据。'},
+
+{g:'auth',id:'T06',t:'多数据库迁移实跑（MySQL 8.0 / PostgreSQL 16）',s:'NOT_EXECUTED',c:'red',
+ d:'项目声明同时支持 SQLite / MySQL ≥5.7.8 / PostgreSQL ≥9.6，但相关迁移与行锁路径目前只有 SQLite 实跑；三库矩阵未执行，数据库兼容性声明处于未验证状态。',
+ e:'reports/pricing-governance-chapter13-acceptance-20261204.md §6.4 · AGENTS.md「Database compatibility」',
+ p:'你 12-05 决策「Docker 起临时容器跑三库迁移测试」——未执行。',
+ r:'Docker 独立端口起 MySQL 8.0 / PG 16 临时容器，跑全新库 + 升级库 + 二次启动幂等三件套，记录版本与命令。',
+ opts:[['Docker 临时容器跑三库（推荐）','独立端口，跑完即销毁，不碰现有容器。',1],['维持 SQLite-only','三库兼容声明继续标注未验证。',0]],
+ risk:'不得 stop/rm 项目现有容器；Redis 容器 uter-redis 保持运行。'},
+
+/* ---------- B 环境 E2E ---------- */
+{g:'env',id:'T07',t:'浏览器端到端 / 页面截图验收',s:'PARTIAL',c:'amber',
+ d:'用户指南截图已覆盖 16 章节 × en/zh × light/dark（200 张 webp），但定价卡片、渠道创建/编辑、角标等动态页面尚未做浏览器实机验收。视觉回归双轨（showcase 哈希 + Playwright 路由 diff）均不进 CI，缺栈时 BLOCKED 而非 PASS。',
+ e:'find web/public/user-guide -name "*.webp" → 200 · AGENTS.md「Design System Enforcement」§视觉回归双轨',
+ p:'你 12-05 决策「隔离实例 + 浏览器做逐卡片验收与截图」——未执行。',
+ r:'在 3001 端口隔离实例逐卡片做计算样式数值化断言；不碰 3000/3200 端口。',
+ opts:[['隔离实例验收（推荐）','独立端口/DB 副本，截图 + getComputedStyle 数值断言。',1],['维持组件契约测试','不做浏览器实机验证，如实标注。',0]],
+ risk:'截图账号必须用隔离栈 U100000004/Test，任何截图不得出现邮箱；禁止用生产或 Test123 账号。'},
+
+{g:'env',id:'T08',t:'多实例缓存一致性 E2E',s:'NOT_EXECUTED',c:'amber',
+ d:'缓存 epoch 表与渠道变更失效 <code>pricing</code> 查询缓存的逻辑已实现，单实例验证通过；跨实例 1 秒内失效尚未用双实例实测。',
+ e:'reports/uter-pending-tasks-decision-2026-12-05.html T08 · .agents/context/PROJECT-CONTEXT.md「渠道变更必失效前端 pricing queries」',
+ p:'你 12-05 决策「双隔离实例做缓存一致性专项测试」——未执行。',
+ r:'双隔离实例 + 共享 Redis，改渠道价后验证另一实例 1 秒内读取新值。',
+ opts:[['双隔离实例专项（推荐）','验证跨实例失效时限与并发写入。',1],['维持单实例','多实例一致性维持未验证。',0]],
+ risk:'不得 kill 本地 3000/3200/6379；用独立端口与独立 DB 副本。'},
+
+/* ---------- C 工程质量 ---------- */
+{g:'quality',id:'T09',t:'账单快照补 release_id / FXVersion / BillingRuleVersion',s:'PARTIALLY_BUILT',c:'amber',
+ d:'冻结快照已补 <code>CacheCreationRatio5m/1h/12h</code>（F1，12-06 已提交），独立对账因此取得 delta=0；但 release_id / FXVersion / BillingRuleVersion 三个版本字段仍未完整冻结，跨版本对账无法唯一回溯。',
+ e:'reports/claude-basic-billing-verification-20261206.md §7 F1 · reports/pricing-governance-chapter13-acceptance-20261204.md §6',
+ p:'你 12-05 决策「补 run_id 字段 + 迁移 + 反查测试」（T12 关联项）——未执行。',
+ r:'与 T12 合并实施：一次性补齐版本字段 + 迁移 + 反查测试，避免多次改快照契约。',
+ opts:[['与 T12 合并一次性补齐（推荐）','同一批次加字段、迁移与反查测试。',1],['分批补，先补 release_id','缩小单次变更面，但多次改快照契约。',0],['维持现状','跨版本对账继续无法唯一回溯。',0]],
+ risk:'快照契约变更必须同时更新独立对账器；禁止用估算值替代真实结算字段。'},
+
+{g:'quality',id:'T10',t:'回滚审计事件接入 controller / 发布门禁接线 HTTP + UI',s:'DEFINED_ONLY',c:'amber',
+ d:'<code>ActivatePricingRelease</code> 的非测试引用仍主要是回滚函数内部自调用，<code>diff_json</code> / <code>rollback_of</code> 零命中；发布门禁与审批链尚未接到真实 HTTP 路由与 UI 入口，状态停留在规范定义层。',
+ e:'reports/pricing-governance-independent-audit-round4-20261204.md（P0-2 原子发布零接线）',
+ p:'你 12-05 决策：T10「接入 controller 回滚入口并补端到端测试」、T11「暂不接线，待授权后灰度接入」。',
+ r:'按你的既有决策：T10 接入 controller 并补 E2E；T11 维持暂缓，待灰度授权后再接 HTTP/UI。',
+ opts:[['按既有决策执行 T10，T11 暂缓（推荐）','只做后端回滚入口 + E2E，不动前端门禁接线。',1],['T10 + T11 一并灰度接线','一次贯通后端与 UI，但变更面更大。',0],['两项均暂缓','继续标注 DEFINED_ONLY。',0]],
+ risk:'新增面板路由必须同步 middleware/access_token_routes.go；不得放宽权限守卫。'},
+
+{g:'quality',id:'T11',t:'全量门禁失败与 QE 证据批次（T13/T14/T15/T16/N10 合并）',s:'OPEN',c:'red',
+ d:'12-06 <code>verify-all.sh --quick</code> exit 1：Go 格式（<code>service/price_update_run.go</code> 等）、前端 Lint、设计展示页数据链、格式检查、UAP-QE 批次绑定 5 项 FAIL；全量 vitest 有 7 个既有失败（control-typography 2、model-listing 5）。<code>./uap validate --all</code> 12-05 实测 34 PASS / 2 FAIL / 1 BLOCKED（dependency_integrity、qe_validation_integrity FAIL；web_integrity BLOCKED）。<code>./uap status</code> 当前 0/606 verified、6 capability gaps。',
+ e:'.workbuddy/memory/2026-12-06.md §跨账号上下文 · reports/UAP-QE-FINAL-ACCEPTANCE.md · .uap/state/cli-last.json',
+ p:'你 12-05 决策：T13「并发稳定后重跑全量门禁取真实结果」、T14「作为独立缺陷排查根因并修复」、T15「指纹稳定后跑证据批次并验证」、T16「专项查清 3 个失败验证器并修复/解释」。',
+ r:'并发 WIP 稳定后按序：修 T14 根因 → 重跑门禁 → 指纹稳定跑 QE 批次 → 查 3 个验证器。全程不改状态引擎、不降门槛、不删测试。',
+ opts:[['按既有决策全量收敛（推荐）','逐项定位根因后重跑，取当前 HEAD 的真实证据。',1],['仅重跑门禁取结果，暂不修复','先拿到真实失败清单再决定是否修。',0],['维持现状并如实标注','继续 IMPLEMENTED_NOT_VERIFIED / claim_allowed=false。',0]],
+ risk:'全量编排器是里程碑门禁（约 10 分钟），不是每次提交的门禁；编排层失败不等于代码回归。'},
+
+{g:'quality',id:'T12',t:'定价治理 v2.0 三项 P0 残留',s:'PARTIALLY_VERIFIED',c:'amber',
+ d:'独立审计 round4 标记：① <code>UpsertChannelOfficialPricingInTx</code> 的 :1427/:1469 直接写 <code>InternalPricing</code>，来源 <code>uterroute-official</code> 不在守卫精确集合内，可绕过 <code>GuardPriceWriteBySource</code>；② 原子发布零接线；③ 监测表达式渠道 <code>monitor_billing:323</code> 与 <code>tiered_settle:262</code> 共用 <code>ComputeTieredQuotaWithRequest</code>，同源自证。裁定维持 PARTIALLY_VERIFIED / PARTIALLY_BUILT。',
+ e:'reports/pricing-governance-independent-audit-round4-20261204.md · reports/pricing-governance-v2-full-audit-20261204.md',
+ p:'此前为「单开任务全量补齐」类残留，尚无逐项授权决策。',
+ r:'优先修 ①（真实绕过路径），②③ 按灰度接线处理；每项复用既有测试矩阵与静态守卫。',
+ opts:[['修绕过路径 ①，②③ 记技术债（推荐）','先堵真实可绕过的写入口，风险收益比最高。',1],['三项全修','工作量较大，需避免与并发 pricing 文件写入冲突。',0],['维持现状，仅记录','继续 PARTIALLY_VERIFIED，不宣称治理完成。',0]],
+ risk:'并发会话同改 pricing 文件：编辑前重读、提交前核对 git log/mtime。'},
+
+{g:'quality',id:'T13',t:'UDS 8.0.0 最终验收与视觉回归双轨',s:'ACCEPTANCE_READY / accepted=false',c:'violet',
+ d:'UDS 8.0.0 是唯一设计系统权威，状态为 ACCEPTANCE_READY、accepted=false；<code>lint:design:strict</code> T1–T18 门禁与 guard 测试已接入，但 showcase 哈希回归与 Playwright 路由 diff 两轨均不进 CI、本地也未见当前 HEAD 的执行证据。',
+ e:'AGENTS.md §1 / §Design System Enforcement · docs/design-system/UDS-8.0.0-FINAL-IMPLEMENTATION-AND-ACCEPTANCE-REPORT.md',
+ p:'此前无逐项决策；按规则「不得宣称最终验收」。',
+ r:'先在本地跑两轨视觉回归取当前 HEAD 证据，再由你做最终验收签字；在此之前维持 accepted=false。',
+ opts:[['本地补跑双轨视觉回归，之后由你验收（推荐）','先取证据再决策，不改 accepted 状态。',1],['维持 ACCEPTANCE_READY 不改','暂不投入视觉回归时间。',0],['直接标 ACCEPTED','不推荐：违反 AGENTS.md 明确约束。',0]],
+ risk:'BLOCKED 表示未执行，不能当作 PASS；像素基线受字体与 GPU 影响，仅本地有效。'},
+
+/* ---------- D 产品数据 ---------- */
+{g:'data',id:'T14',t:'渠道 1442 控制台密码密钥轮换（N05）',s:'NEW / BLOCKED',c:'red',
+ d:'12-06 02:05 尝试用渠道 1442 保存的上游账号/密码登录并探测账单接口：密码信封指纹 <code>abeea203</code> 与当前密钥指纹 <code>adad6ccc</code> 不一致，<code>DecryptSecret</code> 返回 <code>ErrSecretKeyRotated</code>，已按 fail-closed 停止，未回显凭据、未绕过密钥轮换。这是 T01 补账单链的当前直接阻塞点。',
+ e:'reports/claude-basic-billing-verification-20261206.md §9（2026-12-06 02:05）',
+ p:'新增项，无既有决策。',
+ r:'你在渠道管理界面重新保存该渠道控制台密码（走既有加密链路），然后继续 T01 的账单探测。',
+ opts:[['我去渠道管理重新保存密码（推荐）','按既有加密信封链路写入，AI 不接触明文。',1],['暂不重新保存','T01 四级账单链继续 BLOCKED。',0],['换用其他已配置渠道探测','需先确认该渠道有可用账单权限。',0]],
+ risk:'禁止 AI 生成/配置密钥；禁止绕过密钥轮换；凭据只当次内存使用。'},
+
+{g:'data',id:'T15',t:'定价页比较角标全部不显示（渠道验证字段缺失）',s:'NEW / 运营数据',c:'amber',
+ d:'12-06 角标契约 A 修复（单一权威状态源 <code>resolvedComparisonState</code>）后，真实 API 6 组模型结果均为 <code>visible=false</code> + <code>UNVERIFIED/STALE</code> + <code>basis=OFFICIAL_NOT_VERIFIED</code>，契约一致。根因是本地渠道行 <code>channel_official_verification_status</code> / <code>freshness_state=null</code>。按「缺失字段不显示」属预期 fail-closed，不是代码错误。',
+ e:'.workbuddy/memory/2026-12-06.md「定价页角标契约 A」· service/pricing_comparison_badge_contract_test.go（10 项 PASS）',
+ p:'你 12-06 决策：只做 A，B（MiniMax 百炼 x0.8 口径）暂缓，C（多维价格矩阵架构重建）否决。',
+ r:'由运营补齐渠道官方价验证字段；代码侧维持 fail-closed，不因想显示角标而补默认 VERIFIED。',
+ opts:[['运营补齐验证字段（推荐）','按真实来源标注 VERIFIED/CURRENT，角标自然恢复。',1],['维持全部不显示','如实反映数据未验证状态，不补默认。',0],['改代码放宽显示条件','不推荐：会重新引入矛盾契约。',0]],
+ risk:'禁止把 HideReason 当第二权威源；禁止补默认 VERIFIED 制造假通过。'},
+
+{g:'data',id:'T16',t:'历史 legacy 价格数量前提核实（T19 更新）',s:'前提变化',c:'amber',
+ d:'你 12-05 偏离推荐选择「授权强制失效并批量重定价」，执行守卫为先隔离库演练 + 备份。但当前库已不是 12-05 的 3 渠道 / 96 条旧清单，而是 11 渠道 / 555 条价格行；旧渠道 1391/1393/1399/1400/1401 均不存在。继续执行原决策前必须重新扫描并确认对象。',
+ e:'实时查询：<code>sqlite3 one-api.db</code> → channels=11（22/23/1442-1452）、channel_model_pricing=555 · reports/uter-decisions-2026-12-05.json T19',
+ p:'你 12-05 决策「授权强制失效并批量重定价」——偏离推荐，尚未执行。',
+ r:'先只读重扫真实 legacy 数量；为 0 则关闭该项，非 0 则按隔离库演练 → 受控写窗口执行。',
+ opts:[['先核实当前库，为 0 则关闭（推荐）','避免对不存在的对象执行写操作。',1],['维持原决策并立即演练','按隔离库 → 备份 → 受控写窗口推进。',0],['回退为不强制失效','靠 needs_review 与门禁逐步收敛。',0]],
+ risk:'生产写入须纳入 T05 受控写窗口；清理前备份，禁止 hand-craft 价格行。'},
+
+{g:'data',id:'T17',t:'官方价抓取残留与缓存维度缺失',s:'遗留 / 维持现状',c:'violet',
+ d:'官方价详情页抓取已实现 Anthropic/OpenAI/Gemini（36/12/41 模型），但 alibaba-intl / bytedance / meta / tencent 抓到 0 模型；官网结构为纯单页或 JS 渲染。缓存维度缺失（glm-5.3-prime、qwen3.8-max-0902 官方列显示 -）是百炼定价页声明不含缓存单价、规则另在《上下文缓存》页且我方未接该源。',
+ e:'.agents/context/PROJECT-CONTEXT.md「官方价来源唯一 + 详情页抓取」· reports/uter-decisions-2026-12-05.json T21',
+ p:'你 12-05 决策 T21「维持现状，不自动推导（推荐）」；用户 12-03 明确不自动补 preset，等运营在定价配置维护缓存倍率。',
+ r:'维持现状；若确需补齐 4 个厂商，按用户既定策略只修全量维度解析、不引入浏览器渲染。',
+ opts:[['维持现状，等运营维护缓存倍率（推荐）','符合已有决策与数据来源边界。',1],['单开任务补 4 个厂商解析','需先确认官网是否有可解析的静态价格源。',0],['接入 JS 渲染抓取','不推荐：与用户既定策略冲突。',0]],
+ risk:'禁止跨来源拼接官方价维度（整行 first-wins）；禁止按规则自动推导缓存价。'},
+
+{g:'data',id:'T18',t:'hook 证据报告机制性循环（N11）',s:'机制性 / 可归档',c:'gray',
+ d:'<code>.githooks/pre-commit</code> 与 pre-push 每次提交都重写 <code>.uap/reports/git-compliance/hooks/staged|range/{scan-results.json,secret-scan-report.md}</code> 的 started_at/ended_at/git_head/scanned_files，故提交后工作区恒剩这 4 个 M。12-05/12-06 两次提交后均已确认核心业务改动 0 残留。',
+ e:'.workbuddy/memory/2026-12-06.md「hook 固有循环」· git status --short（当前仅这 4 项 M）',
+ p:'新增项，无既有决策。',
+ r:'建立约定：这 4 个文件不纳入下次提交，除非报告内容本身需要更新；避免无限追加提交。',
+ opts:[['确认为机制性循环，不再追加提交（推荐）','下次提交显式 add 业务路径，跳过这 4 个证据文件。',1],['修改 hook 不再重写证据','需评估证据链要求，改动门禁行为。',0],['每次提交都带上它们','会产生永久循环，不建议。',0]],
+ risk:'不得因此关闭或修改 gitleaks / 版权 / 设计门禁；不得使用 --no-verify。'},
+
+/* ---------- E 已裁定 ---------- */
+{g:'done',id:'T19',t:'已收敛 / 已裁定事项汇总（T17/T18/T20/T22-T24/N01/N02/N04）',s:'仅知悉',c:'green',
+ d:'T17「267 未提交文件」已通过两次全量提交推送收敛；T18「全仓金额类型 float→Decimal」维持不做；T20 翻译占位门禁已转绿但你此前选择单开任务全量补齐；T22 监测维持只读、T23 维持 DEFINED_ONLY 口径、T24 设计冲突类历史项已裁定；N01 存量清理前提消失（旧渠道已不在库）；N02 stash@{0} 已换成 pricing provenance WIP，暂不恢复；N04 UAP 状态保持如实口径 0/606。',
+ e:'reports/uter-decisions-2026-12-05.json · .workbuddy/memory/2026-12-05.md §全量提交并推送 · git stash list',
+ p:'你 12-05 已逐项决策，本版不重复征求；仅列出时点变化供知悉。',
+ r:'保持既有决策；如需改变某项，直接在下方选择即可覆盖。',
+ opts:[['保持既有决策（推荐）','不重复执行已收敛或已裁定事项。',1],['重开 T20 全量补齐翻译占位','约 350 占位 × 7 语言，需避开并发写。',0],['重开 T18 金额类型重构','工作量大，会触及资金链路高风险区。',0]],
+ risk:'资金链路重构属高风险，须专项测试 + 独立审查；未经授权不得启动。'},
+
+{g:'done',id:'T20',t:'跨账号 AI 上下文统一与角标 B/C 裁定',s:'已完成 / 已裁定',c:'green',
+ d:'12-06 已将跨账号上下文真相源落到 git 跟踪的 <code>.agents/context/PROJECT-CONTEXT.md</code> + detail，并接入 <code>verify-ai-context.sh</code>（20 项检查，PASS/exit 0）与 quick 门禁/commit hook；commit 283a0fefd 已推送。角标契约 A 修复随 f2bd8b4d3 推送；B（MiniMax 百炼 x0.8）暂缓、C（多维价格矩阵架构重建）否决。',
+ e:'.workbuddy/memory/2026-12-06.md §跨账号上下文 / §角标契约 A · git log -3',
+ p:'你 12-06 决策「只做 A，暂缓 B，否决 C」——已按此执行。',
+ r:'无需动作；保留 B/C 的裁定记录，避免后续会话重复提出。',
+ opts:[['知悉即可（推荐）','保持当前裁定，不重复施工。',1],['重启 B 口径讨论','需先给出 MiniMax 百炼定价原始数据。',0],['重启 C 架构重建','工作量大，需单开方案评审。',0]],
+ risk:'不要为显示角标而补默认 VERIFIED；不要把 HideReason 当第二权威源。'},
+
+{g:'done',id:'T21',t:'用户指南截图覆盖',s:'已完成',c:'green',
+ d:'<code>web/public/user-guide</code> 下 en/zh 各 16 章节 × light/dark，共 200 张 webp；fr/ja/ru/vi 共用 en 图、zh-TW 共用 zh 图的约定保持。截图账号纪律与种子重放规则见项目上下文。',
+ e:'find web/public/user-guide -name "*.webp" → 200 · .agents/context/PROJECT-CONTEXT.md「用户指南截图」',
+ p:'无待决策项。',
+ r:'无需动作；若新增加章节，按既有 slug 顺序真相源补图。',
+ opts:[['确认完成（推荐）','本项关闭。',1],['复查截图账号与邮箱残留','只读抽查，不修改现有图。',0]],
+ risk:'任何截图不得出现邮箱；生产/Test123 账号禁用。'}
+];
+
+const groups={auth:'需外部授权',env:'环境与 E2E',quality:'工程质量与治理',data:'产品数据 / 运营侧',done:'已收敛 / 已裁定'};
+const order=['auth','env','quality','data','done'];
+const host=document.getElementById('cards');
+const KEY=BASE+':decisions';
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return {}}}
+let saved=load();
+function render(filter='all',q=''){
+  host.innerHTML='';
+  order.forEach(g=>{
+    const list=TASKS.filter(t=>t.g===g&&(filter==='all'||t.g===filter)&&(!q||(t.id+t.t+t.d+t.e+t.r).toLowerCase().includes(q.toLowerCase())));
+    if(!list.length)return;
+    const h=document.createElement('div');h.className='group-title';h.textContent=groups[g];host.appendChild(h);
+    list.forEach(t=>{
+      const el=document.createElement('div');el.className='task';el.dataset.group=t.g;el.dataset.text=(t.id+t.t+t.d+t.e+t.r).toLowerCase();
+      const chosen=saved[t.id];
+      el.innerHTML=`<div class="task-head"><span class="no">${t.id}</span><span class="task-title">${t.t}</span><span class="tag t-${t.c}">${t.s}</span></div>
+        <div class="desc">${t.d}</div>
+        <div class="ev">证据：<code>${esc(t.e)}</code></div>
+        <div class="prior"><b>你的既有决策：</b>${t.p}</div>
+        <div class="rec"><span class="tag">推荐</span>${t.r}</div>
+        <div class="opts">${t.opts.map((o,i)=>`<label class="opt"><input type="radio" name="${t.id}" value="${esc(o[0])}" ${chosen===o[0]?'checked':''}><span><span class="ot">${o[0]}${o[2]?'<span class="mini">✓ 推荐</span>':''}</span><span class="od">${o[1]}</span></span></label>`).join('')}</div>
+        <div class="chosen" id="chosen-${t.id}">${chosen?'已选择：'+esc(chosen):''}</div>
+        <div class="risk">⚠ ${t.risk}</div>`;
+      el.querySelectorAll('input[type=radio]').forEach(inp=>inp.addEventListener('change',()=>{
+        saved[t.id]=inp.value;localStorage.setItem(KEY,JSON.stringify(saved));updateCount();
+        document.getElementById('chosen-'+t.id).textContent='已选择：'+inp.value;
+      }));
+      host.appendChild(el);
+    });
+  });
+  updateCount();
+}
+function updateCount(){document.getElementById('count').textContent='已选 '+Object.keys(saved).filter(k=>saved[k]).length+' / '+TASKS.length;}
+document.querySelectorAll('.toolbar button[data-f]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.toolbar button[data-f]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  render(b.dataset.f,document.getElementById('q').value.trim());
+}));
+document.getElementById('q').addEventListener('input',e=>{
+  const f=document.querySelector('.toolbar button[data-f].on').dataset.f;render(f,e.target.value.trim());
+});
+document.getElementById('save').addEventListener('click',()=>{
+  const payload={generated_at:new Date().toISOString(),baseline:'968da7c3e',source:location.pathname.split('/').pop(),decisions:saved,
+    recommendations:TASKS.reduce((a,t)=>(a[t.id]=t.opts.find(o=>o[2])[0],a),{})};
+  const b=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='uter-decisions-2026-12-06.json';a.click();URL.revokeObjectURL(a.href);
+});
+document.getElementById('copy').addEventListener('click',async()=>{
+  const lines=TASKS.map(t=>`${t.id} ${t.t}｜${saved[t.id]?'已选：'+saved[t.id]:'未选择（推荐：'+t.opts.find(o=>o[2])[0]+'）'}`);
+  const txt='Uter 未完成任务决策摘要（2026-12-06 02:05 / HEAD 968da7c3e）\n'+lines.join('\n');
+  try{await navigator.clipboard.writeText(txt);document.getElementById('copy').textContent='已复制';setTimeout(()=>document.getElementById('copy').textContent='复制摘要',1600);}catch(e){alert('浏览器不允许复制，请使用「导出决策 JSON」');}
+});
+render();
+</script>
+</body>
+</html>

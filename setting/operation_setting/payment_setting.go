@@ -215,7 +215,8 @@ var USDExchangeRate = DefaultUSDExchangeRate
 //
 // xxapi.ai 以「¥1 到账 $1 额度美元」售卖，但运营实测充值 ¥51.52 才到账 $50
 // 额度美元（港币/Stripe 通道成本），即每 1 额度美元实际成本 ¥1.0304。渠道价要
-// 展示「真实渠道价」（以真实美元计），必须在 ÷USD 汇率之后再乘该系数：
+// 展示「真实渠道价」（以真实美元计）以及把 xxapi.ai 导出的额度美元账单行
+// 归一化为真实美元时，都必须使用该系数：
 //
 //	真实渠道价 = 官方价(额度美元面值) × 分组倍率 × 充值成本率 ÷ USD 汇率
 //
@@ -224,7 +225,9 @@ var USDExchangeRate = DefaultUSDExchangeRate
 const DefaultUterAPICreditPurchaseCostRate = 1.0304
 
 // UterAPICreditPurchaseCostRate 是 Uter.api 额度美元的真实充值成本率。
-// 仅用于渠道价展示口径（NormalizedPricing.ChannelPrice）换算，不参与计费。
+// 用于渠道价展示口径（NormalizedPricing.ChannelPrice）换算，以及供应商账单
+// 导入时把额度美元归一化为真实美元（service/upstream_invoice.go）；它不改变
+// 实际计费单价，也不允许被用来凭空生成或覆盖采购价。
 var (
 	uterAPICreditPurchaseCostRateMu    sync.RWMutex
 	uterAPICreditPurchaseCostRateState = DefaultUterAPICreditPurchaseCostRate

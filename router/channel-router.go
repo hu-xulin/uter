@@ -79,6 +79,10 @@ var channelPermissionRoutes = []permissionRoute{
 	// official/channel prices before it can configure pricing, and it must not
 	// persist a draft row just to read them.
 	{method: http.MethodPost, path: "/price-preview", permission: authz.ChannelRead, handler: controller.PreviewChannelPrices},
+	// Edit-mode read-only price preview: fetches live official/channel prices for
+	// a saved channel using its server-side credentials. Never writes a row or
+	// returns the key; the edit drawer only holds a masked key.
+	{method: http.MethodPost, path: "/:id/price-preview", permission: authz.ChannelRead, handler: controller.PreviewSavedChannelPrices},
 	{method: http.MethodPost, path: "/uterapi", permission: authz.ChannelSensitiveWrite, handler: controller.CreateUterAPIChannels},
 	{method: http.MethodGet, path: "/uterapi/groups", permission: authz.ChannelRead, handler: controller.GetUterAPIPricingGroups},
 	{method: http.MethodGet, path: "/uterapi/price-preview", permission: authz.ChannelRead, handler: controller.GetUterAPIPricePreview},
@@ -128,6 +132,7 @@ var channelPermissionRoutes = []permissionRoute{
 	{method: http.MethodPost, path: "/:id/sync_diagnostics", permission: authz.ChannelOperate, handler: controller.ChannelSyncDiagnostics},
 	{method: http.MethodGet, path: "/:id/model_pricing", permission: authz.ChannelRead, handler: controller.GetChannelModelPricing},
 	{method: http.MethodPut, path: "/:id/model_pricing", permission: authz.ChannelSensitiveWrite, handler: controller.SetChannelModelPricing},
+	{method: http.MethodPost, path: "/:id/purchase_cost/confirm", permission: authz.ChannelSensitiveWrite, handler: controller.ConfirmChannelPurchaseCost},
 	{method: http.MethodPost, path: "/:id/model_pricing/seed", permission: authz.ChannelSensitiveWrite, handler: controller.SeedChannelModelPricing},
 	{method: http.MethodPost, path: "/:id/model_pricing/import", permission: authz.ChannelSensitiveWrite, handler: controller.ImportChannelModelPricing},
 	{method: http.MethodPost, path: "/:id/model_pricing/batch", permission: authz.ChannelSensitiveWrite, handler: controller.BatchChannelModelPricing},

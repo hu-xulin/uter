@@ -96,12 +96,24 @@ export class AuthedApi {
 
 // 密钥创建统一走这里：保证任何用例创建的资源都被登记进清理清单。
 // POST /api/token/ 只回 {success:true} 不带 id，故按名回查列表定位 id。
+// 令牌创建接口按 fail-closed 契约要求 channel_limits：未绑定可见渠道时返回
+// "Please select a channel"。普通用户无权读取渠道列表，故用环境变量指定
+// 隔离库中已存在的可见渠道名（与 Go E2E cb1e4f04a 的绑定修复对齐）。
+const E2E_VISIBLE_CHANNEL =
+  process.env.E2E_VISIBLE_CHANNEL || 'Claude-Basic'
+
 export async function createToken(
   api: AuthedApi,
   name: string
 ): Promise<number> {
   const res = await api.post('/api/token/', {
-    data: { name, expired_time: -1, remain_quota: 0, unlimited_quota: false },
+    data: {
+      name,
+      expired_time: -1,
+      remain_quota: 0,
+      unlimited_quota: false,
+      channel_limits: [E2E_VISIBLE_CHANNEL],
+    },
   })
   const body = (await res.json()) as { success?: boolean }
   if (!body.success) {

@@ -89,7 +89,7 @@ describe('官方价卡片来源状态与生效时间', () => {
         // 2026-03-08 08:30 UTC
         channel_official_effective_from: 1772953800,
       }),
-      { model_ratio: 1 }
+      { model_ratio: 1, official_usd_input: 2 }
     )
     const meta = screen.getByTestId('official-price-meta')
     expect(meta.textContent).toContain('Official price status')
@@ -103,7 +103,7 @@ describe('官方价卡片来源状态与生效时间', () => {
         channel_official_verification_status: 'VERIFIED',
         channel_official_freshness_state: 'STALE',
       }),
-      { model_ratio: 1 }
+      { model_ratio: 1, official_usd_input: 2 }
     )
     const meta = screen.getByTestId('official-price-meta')
     expect(meta.textContent).toContain('Stale')
@@ -116,7 +116,7 @@ describe('官方价卡片来源状态与生效时间', () => {
         channel_official_verification_status: 'STALE',
         channel_official_freshness_state: 'LAST_KNOWN_GOOD',
       }),
-      { model_ratio: 1 }
+      { model_ratio: 1, official_usd_input: 2 }
     )
     const meta = screen.getByTestId('official-price-meta')
     expect(meta.textContent).toContain('Last known good')
@@ -125,7 +125,7 @@ describe('官方价卡片来源状态与生效时间', () => {
   })
 
   it('状态缺失时 fail-closed 为 Unverified', () => {
-    renderMetric(model(), { model_ratio: 1 })
+    renderMetric(model(), { model_ratio: 1, official_usd_input: 2 })
     expect(screen.getByTestId('official-price-meta').textContent).toContain('Unverified')
   })
 
@@ -158,7 +158,7 @@ describe('官方价卡片来源状态与生效时间', () => {
         channel_official_freshness_state: 'LAST_KNOWN_GOOD',
       }),
       staleComparison,
-      { model_ratio: 1 }
+      { model_ratio: 1, official_usd_input: 2 }
     )
 
     const meta = screen.getByTestId('official-price-meta')
@@ -185,7 +185,7 @@ describe('官方价卡片来源状态与生效时间', () => {
         channel_official_freshness_state: 'CURRENT_VERIFIED',
       }),
       verifiedComparison,
-      { model_ratio: 1 }
+      { model_ratio: 1, official_usd_input: 2 }
     )
     expect(document.body.textContent).toContain('-50%')
   })
@@ -199,7 +199,7 @@ describe('官方价卡片来源状态与生效时间', () => {
         channel_official_verification_status: status,
         channel_official_freshness_state: 'STALE',
       }),
-      { model_ratio: 1 }
+      { model_ratio: 1, official_usd_input: 2 }
     )
     const meta = screen.getByTestId('official-price-meta')
     expect(meta.textContent).toContain(label)

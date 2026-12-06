@@ -96,6 +96,15 @@ var priceWritePathInventory = []priceWritePath{
 		guards:  []string{"ErrPurchaseCostPermissionDenied", "ErrPurchaseCostEvidenceRequired"},
 		comment: "人工确认采购成本必须同时过权限与证据门禁；改价后清空发布绑定",
 	},
+	{
+		file: "purchase_cost_channel_confirm.go", fn: "ConfirmChannelPurchaseCostWithAudit",
+		guards: []string{
+			"ErrPurchaseCostPermissionDenied",
+			"ErrPurchaseCostChannelScopeDenied",
+			"ErrPurchaseCostEvidenceRequired",
+		},
+		comment: "渠道级人工确认整条渠道的采购合同：权限、渠道范围、证据三门禁缺一不可；金额仍逐行取自己的镜像",
+	},
 }
 
 // extractGoFunctionBody 返回以 "func <name>(" 开头的函数体（到下一个顶层 func）。

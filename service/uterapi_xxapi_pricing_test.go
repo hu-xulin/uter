@@ -310,8 +310,9 @@ func TestSyncUterAPIChannelPricingHighClaudeGroupResolvesRedirectAliases(t *test
 	assert.InDelta(t, baseTier.InputPerMillionUSD.Float64()*groupRatio*costRate/fxRate,
 		official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
 
-	// 重定向后仍必须能按别名冻结采购合同。采购快照按独立的 purchase_pricing
-	// 契约走纯汇率换算，充值成本率只影响展示/存储的渠道价，不进入计费快照。
+	// 重定向后仍必须能按别名冻结采购合同。采购合同按用户授权口径必须与
+	// 展示的渠道价同源：credit dollars → 真实美元含充值成本率，再乘分组倍率。
+	// 旧的「纯汇率换算」口径会系统性低估采购成本 3.04%，已废弃。
 	cost := model.ParseChannelPurchaseCost(first.PurchasePricing)
 	require.NotNil(t, cost, "redirected alias must keep a group purchase contract")
 	assert.Contains(t, cost.Pricing.BillingExpr, "* 3.5")
@@ -322,6 +323,6 @@ func TestSyncUterAPIChannelPricingHighClaudeGroupResolvesRedirectAliases(t *test
 	costs, err := model.ListBillingCostBreakdowns(requestID, "", aliases[0])
 	require.NoError(t, err)
 	require.Len(t, costs, 1)
-	expectedCost := baseTier.InputPerMillionUSD.Float64() * groupRatio / fxRate * 1000 / 1_000_000
+	expectedCost := baseTier.InputPerMillionUSD.Float64() * groupRatio * costRate / fxRate * 1000 / 1_000_000
 	assert.InDelta(t, expectedCost, costs[0].AmountUSD.Float64(), 1e-9)
 }

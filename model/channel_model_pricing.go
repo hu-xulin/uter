@@ -496,6 +496,15 @@ func (p ChannelInternalPricing) PrimaryAmountString() string {
 		value = p.PerSecondUSD
 	case ChannelPricingModePerMinute:
 		value = p.PerMinuteUSD
+	case ChannelPricingModeTieredExpr:
+		// 表达式采购合同没有单一金额字段，但人工确认的资格校验需要
+		// 一个可比较的主维度金额。复用定价展示/比较已确认的首档
+		// prompt 系数（USD / 1M input tokens），不另造第二套解析。
+		// 无 token 系数的表达式（fixed/按秒/任务用量）仍返回空，保持
+		// fail-closed，不能用占位金额通过确认。
+		if amount, ok := tieredExprComparableInputUSD(p.BillingExpr); ok {
+			return strconv.FormatFloat(amount, 'f', -1, 64)
+		}
 	}
 	if value == nil {
 		return ""

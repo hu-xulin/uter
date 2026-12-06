@@ -2423,3 +2423,18 @@ func TestUpsertDoesNotOverwriteAnotherDeployment(t *testing.T) {
 		}
 	}
 }
+
+func TestPrimaryAmountStringTieredExprUsesComparableInput(t *testing.T) {
+	pricing := ChannelInternalPricing{
+		Mode:        ChannelPricingModeTieredExpr,
+		BillingExpr: `(tier("standard", p * 0.2994011976 + cr * 0.0299401198 + cc * 0.374251497 + c * 1.497005988)) * 0.9`,
+	}
+	assert.Equal(t, "0.2994011976", pricing.PrimaryAmountString())
+
+	// 没有 prompt token 系数的表达式不能拿占位金额通过采购成本资格校验。
+	fixed := ChannelInternalPricing{
+		Mode:        ChannelPricingModeTieredExpr,
+		BillingExpr: `fixed(0.02)`,
+	}
+	assert.Empty(t, fixed.PrimaryAmountString())
+}

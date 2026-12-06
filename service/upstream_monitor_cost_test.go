@@ -145,7 +145,7 @@ func setMonitorProbeReferenceForTest(t *testing.T, refs map[string]map[string]fl
 	t.Cleanup(func() { monitorProbeReference = previous })
 }
 
-func TestProbePromptBudgetScalesWithOfficialUnitPrice(t *testing.T) {
+func TestProbePromptBudgetKeepsTextProbeUseful(t *testing.T) {
 	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
 		"cheap":     {"model_ratio": 0.5, "completion_ratio": 2},
 		"expensive": {"model_ratio": 15, "completion_ratio": 4},
@@ -153,20 +153,21 @@ func TestProbePromptBudgetScalesWithOfficialUnitPrice(t *testing.T) {
 
 	cheap, ok := probePromptBudget(UpstreamProbeConfig{Model: "cheap", Depth: UpstreamDepthStandard}, "hi", 128)
 	require.True(t, ok)
-	// standard 实际发出 4 次付费请求；单次上限按 4 分摊，因此低价模型从
-	// 128 收到 124，仍能完成探测，但整轮不会越过文本类 $0.001 上限。
+	// 低价模型按标价分摊后仍有 124 token，保留原有预算，不做无谓压缩。
 	assert.Equal(t, 124, cheap, "低价模型不应被无谓压低到失去探测能力")
 
 	expensive, ok := probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthStandard}, "hi", 128)
 	require.True(t, ok)
-	assert.Greater(t, expensive, 0)
-	assert.LessOrEqual(t, expensive, 2, "高价模型的输出预算必须按单价压到美元上限内")
+	assert.Equal(t, probeTextOutputBudgetFloor, expensive,
+		"标价估算不得把文本探针压到只有思考、没有正文的区间；超额由真实结算审计")
 
-	_, ok = probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthFull}, "hi", 128)
-	assert.False(t, ok, "full 深度调用次数更多，同一模型必须进一步收紧")
+	expensiveFull, ok := probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthFull}, "hi", 128)
+	require.True(t, ok, "full 深度也必须保留可用的探测预算，不能因标价估算破坏 full_chain")
+	assert.Equal(t, probeTextOutputBudgetFloor, expensiveFull)
 
-	_, ok = probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthStandard}, strings.Repeat("hello ", 100), 128)
-	assert.False(t, ok, "连输入成本都超限时必须拒绝发起请求")
+	longInput, ok := probePromptBudget(UpstreamProbeConfig{Model: "expensive", Depth: UpstreamDepthStandard}, strings.Repeat("hello ", 100), 128)
+	require.True(t, ok, "标价估算的输入超额不得硬停；真实结算超额只审计")
+	assert.Equal(t, probeTextOutputBudgetFloor, longInput)
 }
 
 func TestProbePromptBudgetHonorsSharedRunBudgetsAcrossModels(t *testing.T) {
@@ -221,9 +222,10 @@ func TestProbePromptBudgetHonorsModalityCapsAndPerCallPrice(t *testing.T) {
 	assert.True(t, ok, "视频单次调用价在 0.1 美元上限内应放行")
 }
 
-func TestUpstreamChatEnforcesDynamicBudgetBeforeSending(t *testing.T) {
+func TestUpstreamChatKeepsUsefulBudgetAndFailsClosedOnIncompletePrice(t *testing.T) {
 	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
-		"expensive": {"model_ratio": 15, "completion_ratio": 4},
+		"expensive":  {"model_ratio": 15, "completion_ratio": 4},
+		"incomplete": {"model_ratio": 15},
 	})
 
 	var mu sync.Mutex
@@ -250,13 +252,62 @@ func TestUpstreamChatEnforcesDynamicBudgetBeforeSending(t *testing.T) {
 	_, err := upstreamChat(context.Background(), cfg, "hi", 128, false)
 	require.NoError(t, err)
 
+	// 标价估算的输入超额也不得硬停：真实结算才有成本判定权。
 	_, err = upstreamChat(context.Background(), cfg, strings.Repeat("hello ", 100), 128, false)
+	require.NoError(t, err)
+
+	incompleteCfg := cfg
+	incompleteCfg.Model = "incomplete"
+	_, err = upstreamChat(context.Background(), incompleteCfg, "hi", 128, false)
 	require.ErrorContains(t, err, "probe cost cap exceeded")
 
 	mu.Lock()
 	defer mu.Unlock()
-	require.Len(t, budgets, 1, "超限探针不得产生任何上游请求")
-	assert.LessOrEqual(t, budgets[0], 2)
+	require.Len(t, budgets, 2, "维度残缺的价格必须在请求前 fail-closed")
+	assert.Equal(t, []int{probeTextOutputBudgetFloor, probeTextOutputBudgetFloor}, budgets,
+		"高价/长提示的文本探针都保留可用预算；成本超支只审计，不饿死探针")
+}
+
+// TestKnownPriceTextProbeStillReturnsContent 锁住本次 full_chain 失效的根因：
+// 按官方标价估算出的 max_tokens 曾被压到 5，xxapi 只返回 thinking 帧，正文为空，
+// 身份/数学/计费配对全部拿不到证据。标价估算不得饿死探针，真实超额只审计。
+func TestKnownPriceTextProbeStillReturnsContent(t *testing.T) {
+	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
+		"expensive": {"model_ratio": 15, "completion_ratio": 4},
+	})
+
+	var sentMaxTokens int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body probeChatBody
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		sentMaxTokens = body.MaxTokens
+		content := "我是测试模型，17×23=391。"
+		if body.MaxTokens < probeTextOutputBudgetFloor {
+			content = "" // 复现 thinking-only：上游先消耗思考 token，没有正文
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{
+				"message":       map[string]any{"content": content},
+				"finish_reason": "stop",
+			}},
+			"usage": map[string]any{"prompt_tokens": 20, "completion_tokens": 9, "total_tokens": 29},
+		})
+	}))
+	defer server.Close()
+
+	cfg := UpstreamProbeConfig{
+		BaseURL: server.URL + "/v1", APIKey: "sk-test", Model: "expensive",
+		Protocol: UpstreamProtocolOpenAI, Depth: UpstreamDepthStandard, Timeout: 5 * time.Second,
+	}
+	result, err := upstreamChat(context.Background(), cfg, upstreamProbePromptChatCombined, probeBudgetChatStandard, false)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	assert.Equal(t, probeTextOutputBudgetFloor, sentMaxTokens)
+	assert.NotEmpty(t, result.Content, "正文不能因标价估算被压成空内容")
 }
 
 // Unknown price must never be treated as cheap, and paid probes must be

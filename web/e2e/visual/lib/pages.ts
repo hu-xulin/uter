@@ -95,7 +95,17 @@ export const AUTHENTICATED_ROUTES: VisualRoute[] = [
   { name: 'wallet', path: '/wallet', ready: 'main, [role="main"]' },
   { name: 'models', path: '/models', ready: 'main, [role="main"]' },
   { name: 'usage-logs', path: '/usage-logs', ready: 'main, [role="main"]' },
-  { name: 'playground', path: '/playground', ready: 'main, [role="main"]' },
+  {
+    name: 'playground',
+    path: '/playground',
+    ready: 'main, [role="main"]',
+    // 输入框底部的模型选择 trigger 显示的是运行时默认模型名（如
+    // MiniMax-H3），随账号配置与定价目录变化，不是 UI 样式。它属于
+    // harness 约定的 volatile 内容：截图时 mask 掉，避免快照绑定动态数据
+    // （2026-12-06 实测 desktop/mobile 各 533px 漂移的根因）。
+    // 只在此页 mask，不影响其他鉴权页的 combobox。
+    mask: ['[role="combobox"]'],
+  },
   // 下面三页是管理员页面：专用测试账号是 role=1 普通用户，基线预期为 403
   // 「禁止访问」空态（三页共用同一组件）。要截真实管理页内容需管理员账号，
   // 属于后续增强，不改变本组用例的门禁语义。

@@ -157,6 +157,15 @@ This is an AI API gateway/proxy built with Go. It aggregates 40+ upstream AI pro
 - Usage: `useTranslation()` hook, call `t('English key')` in components
 - CLI tools: `bun run i18n:sync` (from `web/`)
 
+### Mandatory multilingual rule for every new copy/document (2026-12-06, user directive)
+
+**Every user-visible string or document generated from now on must ship in all supported languages at creation time. A single-language deliverable is incomplete and must not be reported as done.**
+
+- **Scope — UI copy**: every new user-facing string (labels, buttons, tooltips, empty/loading/error states, unavailable-status reasons, toast/notification messages, constants holding enum/status text) must be added to the flat English-source key set in `web/src/i18n/locales/en.json` and rendered through `t()`. All seven locales (`en`, `zh`, `zh-TW`, `fr`, `ru`, `ja`, `vi`) must carry the key before the change is considered complete; never leave translation for a follow-up. Backend user-facing messages must likewise go through `i18n/` (`en` + `zh`).
+- **Scope — documents**: every newly created report, SOP, guide, audit, evidence or other document intended for readers must be multilingual in the same set of languages. If a canonical source document is authored in one language, immediately produce and cross-reference the translated counterparts instead of leaving an English-only artifact. Language-neutral code/README technical identifiers are out of scope, but all prose aimed at an operator or end user is in scope.
+- **Gate**: `bun run lint` (runs `scripts/check-i18n-keys.mjs`) and `bun run i18n:check` must pass for frontend copy; verify the new key exists in all seven locale files. A missing translation is a blocking defect, not a cosmetic follow-up.
+- **Evidence**: report the exact locale files changed and the i18n gate exit code. Do not claim a feature/document complete while any supported language is missing.
+
 ## AI Agent Operating Discipline (Mandatory)
 
 These six rules govern every AI-assisted change in this repository. They bind

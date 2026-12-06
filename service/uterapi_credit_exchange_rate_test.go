@@ -23,8 +23,11 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"strconv"
 	"testing"
 
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 
 	"github.com/uter-ai/uter/common"
@@ -269,4 +272,102 @@ func TestPreviewUterAPIPriceCatalogAppliesCreditPurchaseCostRate(t *testing.T) {
 		actualRecord.InternalPricing,
 		"billing price must stay on the FX-only basis",
 	)
+}
+
+func TestCurrentUterAPICreditChannelFactorIncludesRechargeCost(t *testing.T) {
+	withFXRate(t, 6.68)
+	withCreditCostRate(t, 1.0304)
+
+	factor, err := currentUterAPICreditChannelFactor()
+	require.NoError(t, err)
+	require.InDelta(t, 1.0304/6.68, factor.InexactFloat64(), 1e-12)
+
+	// The same factor must be used for the channel price conversion. Compare by
+	// value: decimal division/multiplication order changes trailing precision.
+	channelFactor := decimal.NewFromInt(1).Div(decimal.NewFromFloat(6.68)).Mul(decimal.NewFromFloat(1.0304))
+	require.InDelta(t, channelFactor.InexactFloat64(), factor.InexactFloat64(), 1e-12)
+}
+
+func TestCurrentUterAPICreditChannelFactorFailsClosed(t *testing.T) {
+	withFXRate(t, 0)
+	withCreditCostRate(t, 1.0304)
+	_, err := currentUterAPICreditChannelFactor()
+	require.Error(t, err)
+
+	withFXRate(t, 6.68)
+	withCreditCostRate(t, 0)
+	_, err = currentUterAPICreditChannelFactor()
+	require.Error(t, err)
+}
+
+// The purchase contract must use the same credit→USD factor as the displayed
+// channel price, otherwise the operator-confirmed cost is understated by the
+// recharge rate. This is the root-cause regression for the Uter.api sync path.
+func TestUterAPIPurchaseCostFactorMatchesChannelPrice(t *testing.T) {
+	withFXRate(t, 6.68)
+	withCreditCostRate(t, 1.0304)
+
+	channelFactor, err := currentUterAPICreditChannelFactor()
+	require.NoError(t, err)
+	fxOnly := 1 / 6.68
+
+	// Prove the two factors are genuinely different — otherwise the test would
+	// pass even if a future regression reverted to the FX-only path.
+	require.Greater(t, channelFactor.InexactFloat64(), fxOnly)
+
+	expr := `tier("base", p * 3 + c * 15)`
+	channelScaled, ok := scaleBillingExprByDecimal(expr, channelFactor)
+	require.True(t, ok)
+	fxOnlyScaled, ok := scaleBillingExprByFactor(expr, fxOnly)
+	require.True(t, ok)
+	require.NotEqual(t, fxOnlyScaled, channelScaled,
+		"purchase expression must not stay on the pre-surcharge FX-only basis")
+}
+
+// End-to-end regression for the exact Uter.api writer: the purchase contract
+// expression must use the same credit→USD factor as the displayed channel
+// price, including 充值成本率. A sync regression that reverts to FX-only will
+// fail here even if the factor helper itself is still correct.
+func TestAttachUterAPICreditGroupPurchaseCostUsesChannelFactor(t *testing.T) {
+	withFXRate(t, 6.68)
+	withCreditCostRate(t, 1.0304)
+
+	const group = "Claude-kiro"
+	payload := &GenericPricingPayload{
+		GroupRatio: map[string]float64{group: 0.9},
+		Data: []GenericPricingEntry{{
+			ModelName:   "claude-sonnet-5",
+			BillingExpr: `tier("base", p * 3 + c * 15)`,
+		}},
+	}
+	records := []model.ChannelOfficialPricingRecord{{
+		ChannelId: 99, Provider: "uterapi", ModelName: "claude-sonnet-5",
+	}}
+
+	require.NoError(t, attachUterAPICreditGroupPurchaseCost(99, group, payload, records, ""))
+	require.NotEmpty(t, records[0].PurchasePricing)
+
+	var cost model.ChannelPurchaseCost
+	require.NoError(t, common.UnmarshalJsonStr(records[0].PurchasePricing, &cost))
+	factor := 1.0304 / 6.68
+	// The scorer rounds serialized coefficients to 10 decimal places. Parse the
+	// generated coefficient instead of comparing decimal string spellings.
+	coeff := regexp.MustCompile(`p \* ([0-9.]+)`).FindStringSubmatch(cost.Pricing.BillingExpr)
+	require.Len(t, coeff, 2, "purchase expression must carry a scaled input coefficient")
+	generated, err := strconv.ParseFloat(coeff[1], 64)
+	require.NoError(t, err)
+	require.InDelta(t, 3*factor, generated, 1e-9,
+		"purchase input coefficient must include the recharge cost rate")
+	require.Contains(t, cost.Pricing.BillingExpr, "0.9",
+		"purchase contract must still carry the upstream group ratio")
+}
+
+func TestAttachUterAPICreditGroupPurchaseCostFailsClosedOnInvalidRate(t *testing.T) {
+	withFXRate(t, 0)
+	withCreditCostRate(t, 1.0304)
+
+	payload := &GenericPricingPayload{GroupRatio: map[string]float64{"g": 1}}
+	records := []model.ChannelOfficialPricingRecord{{ModelName: "m"}}
+	require.Error(t, attachUterAPICreditGroupPurchaseCost(1, "g", payload, records, ""))
+	require.Empty(t, records[0].PurchasePricing)
 }

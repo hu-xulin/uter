@@ -8833,7 +8833,6 @@
     "Refresh models from new address": "从新地址刷新模型",
     "Prepare draft channel": "准备草稿渠道",
     "Billing readiness": "计费就绪度",
-    "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}": "已选：{{selected}} 个模型；已获取官方价：{{official}} 个模型；已获取渠道价：{{channel}} 个模型；待配置价格：{{pending}} 个模型",
     "{{configured}} of {{selected}} selected models have a billable sale price": "已选 {{selected}} 个模型中有 {{configured}} 个已配置可计费售价",
     "{{configured}} of {{selected}} selected models are ready to bill": "已选 {{selected}} 个模型中有 {{configured}} 个可计费",
     "Needs a sale price before publishing: {{models}}": "发布前需配置售价：{{models}}",
@@ -9171,12 +9170,15 @@
     "Fill the connection step and select models to preview official and channel prices. Nothing is saved until you create the channel.": "填写连接步骤并选择模型，即可预览官方价与渠道价。在创建渠道前不会保存任何内容。",
     "Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.": "官方价与渠道价实时取自上游目录。在创建渠道前不会写入任何内容。",
     "Pricing is saved with the channel": "定价随渠道一并保存",
-    "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "现在配置规则。点击「创建」时，规则会随渠道一并写入，并应用到创建时同步的价格。在此之前不会创建渠道记录。"
+    "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "现在配置规则。点击「创建」时，规则会随渠道一并写入，并应用到创建时同步的价格。在此之前不会创建渠道记录。",
+    "Expression is not executable": "表达式不可执行",
+    "Executable expression": "表达式可执行",
+    "Official and channel prices fetched live from the upstream catalogue. Nothing is saved until you update the channel.": "从上游目录实时获取的官方价与渠道价。在您点击更新渠道前不会保存任何内容。",
+    "Selected: {{selected}} models; official reference synced: {{official}}; channel quote synced: {{channel}}; awaiting price: {{pending}}": "已选：{{selected}} 个模型；已同步官方参考数据：{{official}}；已同步渠道报价：{{channel}}；待配置价格：{{pending}} 个模型",
+    "Synced means the reference data arrived; it does not guarantee a displayable official price. Check the official-price column for verified absolute prices.": "「已同步」仅表示参考数据已获取，不代表存在可展示的官方价。请以「官方价格」列中已验证的绝对价格为准。"
   },
   "Official reference is stale": "官方参考价已过期",
   "Upstream expression only, no verified official source": "仅有上游计费表达式，无已核实的官方来源",
   "Official source awaiting verification": "官方来源待核实",
-  "No official reference from any source": "所有来源均无官方参考价",
-  "Expression is not executable": "表达式不可执行",
-  "Executable expression": "表达式可执行"
+  "No official reference from any source": "所有来源均无官方参考价"
 }

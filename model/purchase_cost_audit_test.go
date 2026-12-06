@@ -152,3 +152,21 @@ func TestManualCostAuditSameTransaction(t *testing.T) {
 	require.NoError(t, db.Where("channel_id = ?", 7).First(&stored).Error)
 	assert.Empty(t, stored.PurchasePricing, "cost write must roll back when audit write fails")
 }
+
+func TestConfirmManualPurchaseCostExpressionUsesComparableInput(t *testing.T) {
+	db := setupPurchaseCostAuditDB(t)
+	in := validManualConfirm()
+	in.Cost.Pricing = ChannelInternalPricing{
+		Mode:        ChannelPricingModeTieredExpr,
+		BillingExpr: `(tier("standard", p * 0.2994011976 + cr * 0.0299401198 + cc * 0.374251497 + c * 1.497005988)) * 0.9`,
+	}
+	require.NoError(t, ConfirmManualPurchaseCostWithAudit(in))
+
+	var stored ChannelModelPricing
+	require.NoError(t, db.Where("channel_id = ? AND model_name = ?", 7, "model-a").First(&stored).Error)
+	cost := ParseChannelPurchaseCost(stored.PurchasePricing)
+	require.NotNil(t, cost)
+	assert.True(t, cost.Verified)
+	assert.Equal(t, PurchaseCostManualConfirmed, cost.TruthStatus())
+	assert.Equal(t, "0.2994011976", cost.Pricing.PrimaryAmountString())
+}

@@ -68,6 +68,15 @@ func probeCostPreconditionMet(modality probeModality, estimatedSingleCallUSD flo
 // stays consistent with the monitor's budget contract while bounding worst case.
 const probeUnknownPriceOutputBudget = 4
 
+// probeTextOutputBudgetFloor is the smallest completion allowance that can
+// still yield a billable identity/math answer. Official list-price estimates
+// ignore xxapi cache discounts and must never shrink a text probe to the
+// thinking-only range (5 tokens produced an empty answer and broke full_chain).
+// A real overrun is audited from the settled amount by probeUsageAnomaly, not
+// by starving the probe before it runs. It is a variable so binary fingerprint
+// checks can prove the fix is present in the running process.
+var probeTextOutputBudgetFloor = 64
+
 // probeModality classifies a model into the billing class that decides its
 // cost ceiling. Classification is name-based and deliberately conservative:
 // video/audio markers win over image, and a task-model marker wins over a
@@ -213,9 +222,14 @@ func monitorProbeReferenceCandidates(model string) []string {
 // snapshotMonitorProbeReference reads vendor prices first, then the Models.dev /
 // LiteLLM aggregate, matching the global official-price priority. It is a
 // snapshot-only read: a cold cache means "unknown price", never a network call.
+// STALE last-known-good quotes are accepted inside the hard-expiry window:
+// monitor budget clamping needs the last verified price, while a failed
+// background refresh must not make every paid probe look unpriced. EXPIRED
+// entries and cold caches still fail closed. FRESH-only callers (theoretical
+// quota / automatic pricing) keep using snapshotOfficialReferences unchanged.
 func snapshotMonitorProbeReference(model string) map[string]float64 {
-	vendor := snapshotOfficialReferences(vendorOfficialSources, vendorOfficialCache)
-	aggregate := snapshotOfficialReferences(aggregatedPricingSources, aggregatedOfficialCache)
+	vendor := snapshotOfficialReferencesAllowStale(vendorOfficialSources, vendorOfficialCache)
+	aggregate := snapshotOfficialReferencesAllowStale(aggregatedPricingSources, aggregatedOfficialCache)
 	for _, candidate := range monitorProbeReferenceCandidates(model) {
 		for _, refs := range []map[string]map[string]float64{vendor, aggregate} {
 			if entry, ok := refs[candidate]; ok && len(entry) > 0 {
@@ -414,12 +428,19 @@ func probePromptBudget(cfg UpstreamProbeConfig, prompt string, requested int) (i
 		return 0, false
 	}
 	inputCost := float64(upstreamEstimateTokens(prompt)) * price.inputUSDPerToken
-	if inputCost >= perCallCap {
+	maxByCost := 0
+	if price.outputUSDPerToken > 0 {
+		maxByCost = int(math.Floor((perCallCap - inputCost) / price.outputUSDPerToken))
+	}
+	if modality != probeModalityText && maxByCost < 1 {
 		return 0, false
 	}
-	maxByCost := int(math.Floor((perCallCap - inputCost) / price.outputUSDPerToken))
-	if maxByCost < 1 {
-		return 0, false
+	// A list-price estimate is not the settled cost: xxapi folds cached context
+	// into prompt_tokens and settles far below the full-price estimate. Keep a
+	// useful floor so identity/math/injection probes still return content and
+	// the billing leg can be paired; overrun is audited from real settlement.
+	if modality == probeModalityText && maxByCost < probeTextOutputBudgetFloor {
+		maxByCost = probeTextOutputBudgetFloor
 	}
 	if requested == 0 {
 		return 0, true

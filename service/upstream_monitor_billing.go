@@ -898,6 +898,29 @@ func formatPromptCandidates(candidates []float64) string {
 	return strings.Join(parts, " or ")
 }
 
+// frozenUsageVoucherConsistent 判断同一请求的冻结用量凭证是否自洽：Uter 网关
+// 响应体的 usage 必须能按冻结语义归一化回快照的 UsageBreakdown。
+//
+// 这里刻意不再把「直连探针」与「经 Uter 计费腿」当成同一次请求比较：它们是两条
+// 独立付费调用，提示词、max_tokens 和模型随机性都不同（2026-12-06 实测 direct
+// completion=8、gateway completion=3）。把它们逐维相等作为门禁会把正确扣费误判
+// 成 UNVERIFIED。直连 usage 只用于膨胀审计；收入与成本配对只认 Uter 同请求
+// 快照与真实结算，响应 usage 与冻结凭证的一致性已在 reconcileBilling 中强制。
+func frozenUsageVoucherConsistent(recon BillingReconciliation, snapshot *model.BillingPriceSnapshot) bool {
+	if recon.UpstreamPrompt <= 0 || recon.UpstreamComplete <= 0 {
+		return false
+	}
+	if snapshot == nil || strings.TrimSpace(snapshot.UsageBreakdown) == "" {
+		return false
+	}
+	return responseUsageMismatch(
+		snapshot.UsageBreakdown,
+		recon.UterPrompt,
+		recon.UterComplete,
+		frozenUsageSemantic(snapshot, ""),
+	) == ""
+}
+
 // 审计 F16 观察项：金额对账容差此前内联在 withinTolerance 中，方案 §12 未登记
 // 该数值。提取为具名治理常量，便于集中审阅；数值与语义完全不变。
 const (
@@ -969,8 +992,7 @@ func buildBillingVerificationChain(
 		chain.UpstreamUsage.Reason = "upstream usage lacks positive prompt/completion evidence"
 	} else if !recon.Match || recon.Status != BillingReconMatched {
 		chain.UpstreamUsage.Reason = "upstream usage was not reconciled with the settled Uter request"
-	} else if math.Abs(float64(recon.UpstreamPrompt-recon.UterPrompt)) > 1 ||
-		math.Abs(float64(recon.UpstreamComplete-recon.UterComplete)) > 1 {
+	} else if !frozenUsageVoucherConsistent(recon, snapshot) {
 		chain.UpstreamUsage.Reason = "upstream usage differs from the settled Uter request usage"
 	} else {
 		chain.UpstreamUsage = BillingVerificationLevel{

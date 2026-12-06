@@ -1682,6 +1682,23 @@ export async function previewChannelPrices(
   return requireServerSuccess(res.data).data?.items ?? []
 }
 
+/**
+ * Read-only official/channel price preview for a saved channel being edited.
+ * The browser only holds a masked key, so the server resolves the saved
+ * credentials itself. Nothing is written: no pricing row, no version, and the
+ * edit form's uncommitted state is never touched.
+ */
+export async function previewSavedChannelPrices(
+  channelId: number,
+  models: string[]
+): Promise<ChannelModelPricingRecord[]> {
+  const res = await api.post(
+    `/api/channel/${channelId}/price-preview`,
+    { models }
+  )
+  return requireServerSuccess(res.data).data?.items ?? []
+}
+
 export async function createChannelDraft(payload: {
   name?: string
   type: number

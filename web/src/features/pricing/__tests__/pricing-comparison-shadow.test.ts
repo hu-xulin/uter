@@ -81,13 +81,13 @@ describe('pricing comparison shadow', () => {
   })
 
   it('compares the displayed two-decimal badge ratio', () => {
-    const local = getDiscountInfo(model(), { 'example-model': { model_ratio: 1 } })
+    const local = getDiscountInfo(model(), { 'example-model': { model_ratio: 1, official_usd_input: 2 } })
     expect(compareShadowBadge(local, backend('0.9000')).verdict).toBe('match')
     expect(compareShadowBadge(local, backend('0.8000')).verdict).toBe('mismatch')
   })
 
   it('records backend NOT_COMPARABLE as skipped instead of a fake pass', () => {
-    const local = getDiscountInfo(model(), { 'example-model': { model_ratio: 1 } })
+    const local = getDiscountInfo(model(), { 'example-model': { model_ratio: 1, official_usd_input: 2 } })
     const result = compareShadowBadge(local, {
       ...backend(''),
       badge: { visible: false, basis: 'NOT_COMPARABLE' },
@@ -126,7 +126,7 @@ describe('pricing comparison shadow', () => {
     const { unmount } = renderHook(() =>
       usePricingComparisonShadow(
         [model({ channel_ids: [42] })],
-        { 'example-model': { model_ratio: 1 } },
+        { 'example-model': { model_ratio: 1, official_usd_input: 2 } },
         'all',
         true
       )
@@ -160,7 +160,7 @@ describe('pricing comparison shadow', () => {
     const { unmount } = renderHook(() =>
       usePricingComparisonShadow(
         [model({ channel_ids: [42] })],
-        { 'example-model': { model_ratio: 1 } },
+        { 'example-model': { model_ratio: 1, official_usd_input: 2 } },
         'all',
         true
       )
@@ -192,7 +192,7 @@ describe('pricing comparison shadow', () => {
     const { unmount } = renderHook(() =>
       usePricingComparisonShadow(
         [model({ channel_ids: [42] })],
-        { 'example-model': { model_ratio: 1 } },
+        { 'example-model': { model_ratio: 1, official_usd_input: 2 } },
         'all',
         true
       )

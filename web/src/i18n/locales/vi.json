@@ -8833,7 +8833,6 @@
     "Refresh models from new address": "Làm mới mô hình từ địa chỉ mới",
     "Prepare draft channel": "Chuẩn bị kênh nháp",
     "Billing readiness": "Sẵn sàng thanh toán",
-    "Selected: {{selected}} models; official price fetched: {{official}}; channel price fetched: {{channel}}; awaiting price: {{pending}}": "Đã chọn: {{selected}} mô hình; đã lấy giá chính thức: {{official}}; đã lấy giá kênh: {{channel}}; chờ đặt giá: {{pending}}",
     "{{configured}} of {{selected}} selected models have a billable sale price": "{{configured}} trong {{selected}} mô hình đã chọn có giá bán có thể tính tiền",
     "{{configured}} of {{selected}} selected models are ready to bill": "{{configured}} trong {{selected}} mô hình đã chọn sẵn sàng tính tiền",
     "Needs a sale price before publishing: {{models}}": "Cần đặt giá bán trước khi xuất bản: {{models}}",
@@ -9171,12 +9170,15 @@
     "Fill the connection step and select models to preview official and channel prices. Nothing is saved until you create the channel.": "Điền bước kết nối và chọn mô hình để xem trước giá chính thức và giá kênh. Không có gì được lưu cho đến khi bạn tạo kênh.",
     "Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.": "Giá chính thức và giá kênh được lấy trực tiếp từ danh mục thượng nguồn. Không có gì được ghi cho đến khi bạn tạo kênh.",
     "Pricing is saved with the channel": "Bảng giá được lưu cùng kênh.",
-    "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "Hãy cấu hình quy tắc ngay. Khi bạn nhấn \"Tạo\", quy tắc sẽ được ghi cùng kênh và áp dụng cho giá được đồng bộ lúc tạo. Trước đó không có bản ghi kênh nào được tạo."
+    "Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.": "Hãy cấu hình quy tắc ngay. Khi bạn nhấn \"Tạo\", quy tắc sẽ được ghi cùng kênh và áp dụng cho giá được đồng bộ lúc tạo. Trước đó không có bản ghi kênh nào được tạo.",
+    "Expression is not executable": "Biểu thức không thể thực thi",
+    "Executable expression": "Biểu thức có thể thực thi",
+    "Official and channel prices fetched live from the upstream catalogue. Nothing is saved until you update the channel.": "Giá chính thức và giá kênh được lấy trực tiếp từ danh mục thượng nguồn. Không có gì được lưu cho đến khi bạn cập nhật kênh.",
+    "Selected: {{selected}} models; official reference synced: {{official}}; channel quote synced: {{channel}}; awaiting price: {{pending}}": "Đã chọn: {{selected}} mô hình; tham chiếu chính thức đã đồng bộ: {{official}}; báo giá kênh đã đồng bộ: {{channel}}; chờ giá: {{pending}}",
+    "Synced means the reference data arrived; it does not guarantee a displayable official price. Check the official-price column for verified absolute prices.": "\"Đã đồng bộ\" chỉ có nghĩa là dữ liệu tham chiếu đã đến, không đảm bảo có giá chính thức hiển thị. Hãy kiểm tra cột \"Giá chính thức\" để xem giá tuyệt đối đã xác minh."
   },
   "Official reference is stale": "Tham chiếu chính thức đã cũ",
   "Upstream expression only, no verified official source": "Chỉ có biểu thức thanh toán thượng nguồn, không có nguồn chính thức đã xác minh",
   "Official source awaiting verification": "Nguồn chính thức đang chờ xác minh",
-  "No official reference from any source": "Không có giá tham chiếu chính thức từ bất kỳ nguồn nào",
-  "Expression is not executable": "Biểu thức không thể thực thi",
-  "Executable expression": "Biểu thức có thể thực thi"
+  "No official reference from any source": "Không có giá tham chiếu chính thức từ bất kỳ nguồn nào"
 }
