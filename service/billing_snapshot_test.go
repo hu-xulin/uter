@@ -114,6 +114,7 @@ func TestRecordBillingPriceSnapshotCapturesIdentityAndVersion(t *testing.T) {
 		ChannelPricingCurrency:         "USD",
 		ChannelPricingFXRate:           1,
 		ChannelPricingContractJSON:     `{"mode":"per_million_tokens","input_per_million_usd":1.2,"tiers":[{"range_name":"base","input_per_million_usd":1.2}],"source":"operator"}`,
+		ChannelPricingDimensionsJSON:   `{"region":"us","deployment_id":"dep-1","service_tier":"standard","condition_key":"standard-v1","batch":false,"long_context":false,"unit":"per_1m_tokens","currency":"USD","normalized_currency":"USD","price_dimension":"input"}`,
 		ChannelPricingPurchaseUSD:      snapshotFloatPtr(0.9),
 		ChannelPricingPurchaseVerified: true,
 		ChannelPricingPurchaseSource:   "contract-2026",
@@ -151,11 +152,59 @@ func TestRecordBillingPriceSnapshotCapturesIdentityAndVersion(t *testing.T) {
 	assert.Contains(t, got.UsageBreakdown, `"prompt_tokens":100`)
 	assert.Equal(t, model.UsageSemanticAnthropic, got.UsageSemantic,
 		"token 语义必须和 usage breakdown 同一时刻冻结")
+	notBatch := false
+	guard := model.VerifyBillingDimensions(*got, model.ChannelPricingDimensions{
+		Region:             "us",
+		DeploymentID:       "dep-1",
+		ServiceTier:        "standard",
+		ConditionKey:       "standard-v1",
+		Batch:              &notBatch,
+		LongContext:        &notBatch,
+		Unit:               "per_1m_tokens",
+		Currency:           "USD",
+		NormalizedCurrency: "USD",
+		PriceDimension:     "input",
+	})
+	assert.True(t, guard.Comparable, "冻结价格条件必须与运行时声明一致")
+	assert.Equal(t, model.PricingCompareVerified, guard.Status)
 
 	// A request without channel pricing and without an expression writes nothing.
 	RecordBillingPriceSnapshot(&relaycommon.RelayInfo{RequestId: "plain", OriginModelName: "gpt-a"}, nil)
 	_, err = model.GetBillingPriceSnapshot("plain", "", "gpt-a")
 	require.Error(t, err)
+}
+
+// 损坏的价格条件声明不能静默降级成「未声明」凭证；必须阻断写入并留异常证据。
+func TestRecordBillingPriceSnapshotRejectsCorruptPricingDimensions(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(
+		&model.BillingPriceSnapshot{}, &model.BillingCostBreakdown{},
+		&model.BillingFinancialLedger{}, &model.BillingSnapshotAnomaly{},
+	))
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	info := &relaycommon.RelayInfo{
+		RequestId:                    "req-corrupt-dimensions",
+		OriginModelName:              "gpt-a",
+		ChannelPricingApplied:        true,
+		ChannelPricingContractJSON:   `{"mode":"per_million_tokens","input_per_million_usd":1.2}`,
+		ChannelPricingDimensionsJSON: `{"unit":`,
+		FinalPreConsumedQuota:        100,
+		SettlementRecorded:           true,
+		SettledQuota:                 90,
+	}
+	RecordBillingPriceSnapshot(info, nil)
+
+	_, err = model.GetBillingPriceSnapshot("req-corrupt-dimensions", "", "gpt-a")
+	require.Error(t, err)
+	anomalies, err := model.ListBillingSnapshotAnomalies(10)
+	require.NoError(t, err)
+	require.Len(t, anomalies, 1)
+	assert.Equal(t, model.BillingSnapshotAnomalyWriteFailed, anomalies[0].Reason)
+	assert.Contains(t, anomalies[0].Detail, "pricing dimensions")
 }
 
 // 模型替换后的计费身份必须和替换证据一起冻结。没有这份凭证，监测只能看到
