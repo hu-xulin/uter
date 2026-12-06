@@ -117,6 +117,7 @@ func TestLoadFrozenTaskPriceContractMatrix(t *testing.T) {
 				BillingExpression:     `tier("base", duration * 0.5)`,
 				BillingExpressionHash: "hash",
 				PriceContract:         `{"mode":"per_second"}`,
+				PricingDimensions:     `{"unit":"per_second","price_dimension":"duration"}`,
 				UsageSemantic:         model.UsageSemanticAnthropic,
 				GroupRatio:            1.2,
 				PreConsumedQuota:      100,
@@ -139,6 +140,7 @@ func TestLoadFrozenTaskPriceContractMatrix(t *testing.T) {
 			assert.Equal(t, 100, frozen.Quota)
 			assert.Equal(t, 7, frozen.ChannelID)
 			assert.Equal(t, `tier("base", duration * 0.5)`, frozen.BillingExpression)
+			assert.Equal(t, `{"unit":"per_second","price_dimension":"duration"}`, frozen.PricingDimensionsJSON)
 			assert.InDelta(t, 1.2, frozen.GroupRatio, 1e-9)
 			assert.Equal(t, model.UsageSemanticAnthropic, frozen.UsageSemantic)
 			require.NotNil(t, frozen.PurchaseUSD)
@@ -154,24 +156,25 @@ func TestLoadFrozenTaskPriceContractMatrix(t *testing.T) {
 func TestRestoreFrozenTaskPriceRebuildsSettlementSnapshot(t *testing.T) {
 	info := &relaycommon.RelayInfo{RequestId: "req_a", OriginModelName: "gpt-a"}
 	frozen := FrozenTaskPriceContract{
-		Quota:             120,
-		PreConsumedQuota:  120,
-		ChannelID:         7,
-		ModelName:         "gpt-a",
-		BillingMode:       "tiered_expr",
-		BillingExpression: `tier("base", duration * 0.5)`,
-		ExpressionHash:    "hash",
-		PriceContract:     `{"mode":"per_second"}`,
-		UsageSemantic:     model.UsageSemanticAnthropic,
-		GroupRatio:        1.2,
-		Currency:          "USD",
-		FXRate:            7,
-		PricingVersion:    "v-1",
-		PurchaseUSD:       model.MoneyFromFloatPtr(snapshotFloatPtr(0.42)),
-		PurchaseVerified:  true,
-		PurchaseSource:    "contract-2026",
-		PurchaseVersion:   "cost-v3",
-		UserPricingRatio:  0.9,
+		Quota:                 120,
+		PreConsumedQuota:      120,
+		ChannelID:             7,
+		ModelName:             "gpt-a",
+		BillingMode:           "tiered_expr",
+		BillingExpression:     `tier("base", duration * 0.5)`,
+		ExpressionHash:        "hash",
+		PriceContract:         `{"mode":"per_second"}`,
+		PricingDimensionsJSON: `{"unit":"per_second","price_dimension":"duration"}`,
+		UsageSemantic:         model.UsageSemanticAnthropic,
+		GroupRatio:            1.2,
+		Currency:              "USD",
+		FXRate:                7,
+		PricingVersion:        "v-1",
+		PurchaseUSD:           model.MoneyFromFloatPtr(snapshotFloatPtr(0.42)),
+		PurchaseVerified:      true,
+		PurchaseSource:        "contract-2026",
+		PurchaseVersion:       "cost-v3",
+		UserPricingRatio:      0.9,
 	}
 	priceData := RestoreFrozenTaskPrice(info, frozen)
 
@@ -179,6 +182,8 @@ func TestRestoreFrozenTaskPriceRebuildsSettlementSnapshot(t *testing.T) {
 	assert.Equal(t, 120, priceData.QuotaToPreConsume)
 	assert.True(t, info.ChannelPricingApplied)
 	assert.Equal(t, `{"mode":"per_second"}`, info.ChannelPricingContractJSON)
+	assert.Equal(t, `{"unit":"per_second","price_dimension":"duration"}`, info.ChannelPricingDimensionsJSON,
+		"任务重试必须复用首次冻结的价格条件")
 	assert.Equal(t, "v-1", info.ChannelPricingVersion)
 	assert.Equal(t, "USD", info.ChannelPricingCurrency)
 	assert.Equal(t, model.UsageSemanticAnthropic, info.BillingUsageSemantic)
