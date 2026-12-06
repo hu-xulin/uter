@@ -31,7 +31,7 @@
 ```json
 {
   "categories": {
-    "C": 1
+    "E": 1
   },
   "archive_entries": 0,
   "staged_files": 1,
