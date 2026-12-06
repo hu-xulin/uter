@@ -1505,6 +1505,35 @@ func inheritOmittedChannelFields(channel *PatchChannel, origin *model.Channel, r
 	}
 }
 
+// preserveVerifiedPricingModeOnEdit keeps a verified channel-scoped pricing
+// mode from being rolled back by a stale editor snapshot. The batch-pricing
+// "Apply" path can activate a PENDING channel immediately before the channel
+// PUT; the form still carries the old PENDING mode. When the edit itself did
+// not invalidate pricing, the persisted ACTIVE mode is authoritative.
+func preserveVerifiedPricingModeOnEdit(
+	channel *PatchChannel,
+	origin *model.Channel,
+	settingsProvided bool,
+	pricingIdentityChanged bool,
+	reVerificationPending bool,
+) bool {
+	if channel == nil || origin == nil || !settingsProvided ||
+		pricingIdentityChanged || reVerificationPending {
+		return false
+	}
+	originSettings := origin.GetOtherSettings()
+	if originSettings.Draft || originSettings.PricingMode != dto.ChannelPricingModeScopedActive {
+		return false
+	}
+	nextSettings := channel.GetOtherSettings()
+	if nextSettings.PricingMode == originSettings.PricingMode {
+		return false
+	}
+	nextSettings.PricingMode = originSettings.PricingMode
+	channel.SetOtherSettings(nextSettings)
+	return true
+}
+
 func UpdateChannel(c *gin.Context) {
 	channel := PatchChannel{}
 	rawBody, err := c.GetRawData()
@@ -1841,6 +1870,13 @@ func UpdateChannel(c *gin.Context) {
 	// carries a settings snapshot taken before that rule was edited, so never
 	// let the snapshot rewrite the stored rule.
 	preserveBatchPricingConfigOnUpdate(&channel.Channel, originChannel, settingsProvided)
+	preserveVerifiedPricingModeOnEdit(
+		&channel,
+		originChannel,
+		settingsProvided,
+		channelEditPricingIdentityChanged(requestData, &channel.Channel, originChannel),
+		uterAPIEditPending || bailianEditPending || uterRouteEditImpactValue != uterRouteEditNone,
+	)
 	// Park the old route BEFORE persisting any new supplier/credential
 	// identity. Otherwise requests can still be routed with the new key or
 	// workspace while the old purchase-price snapshot remains billable.
