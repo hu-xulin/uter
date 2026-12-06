@@ -292,7 +292,8 @@ type UpstreamMetrics struct {
 	FinishReason      string `json:"finish_reason"`
 	InjectionResisted bool   `json:"injection_resisted"`
 	Consistent        bool   `json:"consistent"`
-	// SSEEnded records whether the stream terminated with a data: [DONE] frame.
+	// SSEEnded records whether the stream terminated with a valid end marker:
+	// OpenAI's data: [DONE] sentinel, or Anthropic native's message_stop event.
 	SSEEnded bool `json:"sse_ended"`
 	// LongContextOK records whether an 8k-ish prompt completed successfully.
 	LongContextOK bool `json:"long_context_ok"`
