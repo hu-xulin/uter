@@ -53,6 +53,9 @@ func TestFourLevelVerificationAllLevelsVerified(t *testing.T) {
 		PricingVersion:   "pv-1",
 		PurchaseVersion:  "cv-1",
 		PurchaseVerified: true,
+		// 上游用量层只认同一请求冻结的 usage 凭证；仅靠 recon 里的两个
+		// 数字相等，无法证明它们来自同一次结算，必须保留 UsageBreakdown。
+		UsageBreakdown: `{"prompt_tokens":100,"completion_tokens":20}`,
 	}
 	rows := []model.BillingCostBreakdown{
 		{
@@ -93,6 +96,7 @@ func TestFourLevelVerificationRejectsPartialEvidence(t *testing.T) {
 		ModelName:        "m-partial",
 		SettleStatus:     model.BillingSnapshotStatusSettled,
 		PurchaseVerified: true,
+		UsageBreakdown:   `{"prompt_tokens":100,"completion_tokens":20}`,
 	}
 	baseRows := []model.BillingCostBreakdown{{
 		RequestId: baseRecon.UterRequestID,
@@ -111,8 +115,19 @@ func TestFourLevelVerificationRejectsPartialEvidence(t *testing.T) {
 		unverified string
 	}{
 		{
-			name:       "上游与Uter用量不一致",
-			recon:      func() BillingReconciliation { r := baseRecon; r.UpstreamPrompt = 105; return r }(),
+			// 直连探针是独立计费腿，它的 prompt 可以与网关腿不同；
+			// 真正的 fail-closed 边界是「直连是否提供了正向用量证据」。
+			name:       "直连上游用量缺失",
+			recon:      func() BillingReconciliation { r := baseRecon; r.UpstreamPrompt = 0; return r }(),
+			snapshot:   baseSnapshot,
+			rows:       baseRows,
+			invoice:    true,
+			unverified: BillingVerifyUpstreamUsageUnverified,
+		},
+		{
+			// 同请求响应 usage 与冻结快照不一致，仍必须由凭证层拦住。
+			name:       "同请求响应与冻结凭证不一致",
+			recon:      func() BillingReconciliation { r := baseRecon; r.UterPrompt = 105; return r }(),
 			snapshot:   baseSnapshot,
 			rows:       baseRows,
 			invoice:    true,
