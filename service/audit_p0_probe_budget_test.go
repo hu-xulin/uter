@@ -6,43 +6,36 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// P0-B：生产监测任务始终带授权信封。未知价探针只有在授权明确允许
-// AllowUnknownPrice 且预算未耗尽时才放行；治理模式下不允许即 fail-closed。
+// P0-B：方案 B 不再以官方标价未知为由拦住轻量探测；生产监测任务仍必须
+// 带累计预算信封，预算耗尽后才停止下一次付费调用。
 func TestAuditP0UnknownPricePaidProbeNeedsAuthorization(t *testing.T) {
 	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{})
 
-	// 治理模式但有授权信封、未允许未知价：文本/图片/视频探针全部 fail-closed。
-	noUnknown := &ProbeCostAuthorization{
-		AllowUnknownPrice: false, PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
+	active := &ProbeCostAuthorization{
+		PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
 		ChannelBudgetUSD: 1, TaskBudgetUSD: 1, DailyBudgetUSD: 1,
 	}
 	for _, model := range []string{"never-seen-text", "mystery-image", "wan2.7-unknown"} {
 		budget, ok := probePromptBudget(UpstreamProbeConfig{
-			Model: model, Depth: UpstreamDepthStandard, CostAuthorization: noUnknown,
+			Model: model, Depth: UpstreamDepthStandard, CostAuthorization: active,
 		}, "hi", 256)
-		require.False(t, ok, "治理模式下未允许未知价不得发起付费探针: %s", model)
-		require.Zero(t, budget)
+		require.True(t, ok, "未知价但累计预算有效时允许轻量探测: %s", model)
+		require.Equal(t, 256, budget, "输出预算由探针类型决定，不再因未知价压缩到 4 token")
 	}
 
-	// 显式允许未知价：只允许在授权的硬预算内执行。
-	cfg := UpstreamProbeConfig{
-		Model: "never-seen-text", Depth: UpstreamDepthStandard,
-		CostAuthorization: &ProbeCostAuthorization{
-			AllowUnknownPrice:   true,
-			PerRequestBudgetUSD: 0.01,
-			ModelBudgetUSD:      0.1,
-			ChannelBudgetUSD:    1,
-			TaskBudgetUSD:       1,
-			DailyBudgetUSD:      10,
-		},
+	exhausted := &ProbeCostAuthorization{
+		PerRequestBudgetUSD: 1, ModelBudgetUSD: 1,
+		ChannelBudgetUSD: 1, TaskBudgetUSD: 1, DailyBudgetUSD: 1,
+		EstimatedReferenceUSD: 1,
 	}
-	budget, ok := probePromptBudget(cfg, "hi", 256)
-	require.True(t, ok, "显式授权的未知价探针可在硬预算内执行")
-	require.LessOrEqual(t, budget, probeUnknownPriceOutputBudget)
+	_, ok := probePromptBudget(UpstreamProbeConfig{
+		Model: "never-seen-text", Depth: UpstreamDepthStandard, CostAuthorization: exhausted,
+	}, "hi", 256)
+	require.False(t, ok, "累计预算耗尽后必须停止下一次付费探针")
 }
 
-// P0-B：按次计费（图片/视频/音频）不能用 max_tokens 控成本，必须按每次
-// 调用的授权预算独立计算，超出即拒绝。
+// P0-B：方案 B 不在请求前用标价估算拦截高价任务模型；真实结算只审计，
+// 累计预算耗尽才停止后续调用。
 func TestAuditP0PerCallBudgetEnforced(t *testing.T) {
 	setMonitorProbeReferenceForTest(t, map[string]map[string]float64{
 		"pricey-image": {"model_price": 0.5, "model_ratio": 1, "completion_ratio": 1},
@@ -56,7 +49,11 @@ func TestAuditP0PerCallBudgetEnforced(t *testing.T) {
 		},
 	}
 	_, ok := probePromptBudget(cfg, "a red dot", 16)
-	require.False(t, ok, "每次调用费用超过授权预算必须拒绝")
+	require.True(t, ok, "标价估算不得在请求前拦截正常任务模型")
+
+	cfg.CostAuthorization.ActualUsageUSD = 1
+	_, ok = probePromptBudget(cfg, "a red dot", 16)
+	require.False(t, ok, "累计预算耗尽后必须停止")
 }
 
 // P0-B：每日/渠道/任务预算耗尽后，后续付费探针必须停止。
