@@ -22,6 +22,8 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
+import { shouldCarryUpstreamBillingGroup } from '../hooks/use-channel-mutate-form'
+
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const HOOK = join(TEST_DIR, '../hooks/use-channel-mutate-form.ts')
 const DRAWER = join(
@@ -38,7 +40,15 @@ describe('editing a channel submits group and pricing as one operation', () => {
       'payload.upstream_billing_group = props.upstreamBillingGroup'
     )
     expect(drawer).toContain(
-      'upstreamBillingGroupTouched: editingBillingGroupTouched.current'
+      'upstreamBillingGroupTouched: editingBillingGroupTouched'
+    )
+    expect(drawer).toContain('isUterApiChannel: isUterApiTarget')
+  })
+
+  it('carries the loaded Uter.api group even when the operator did not touch it', () => {
+    expect(hook).toContain('shouldCarryUpstreamBillingGroup({')
+    expect(hook).toContain(
+      'params.isUterApiChannel && params.upstreamBillingGroup?.trim()'
     )
   })
 
@@ -49,5 +59,70 @@ describe('editing a channel submits group and pricing as one operation', () => {
   it('waits for background price verification before reporting success', () => {
     expect(hook).toContain('waitForPricingVerification(')
     expect(hook).toContain('response.pricing_verification_pending')
+  })
+})
+
+type GroupCarryCase = {
+  label: string
+  isUterApiChannel?: boolean
+  upstreamBillingGroup?: string
+  upstreamBillingGroupTouched?: boolean
+  expected: boolean
+}
+
+describe('shouldCarryUpstreamBillingGroup', () => {
+  const cases: GroupCarryCase[] = [
+    {
+      label: 'Uter.api 未改动但已读回分组',
+      isUterApiChannel: true,
+      upstreamBillingGroup: 'Claude-福利',
+      upstreamBillingGroupTouched: false,
+      expected: true,
+    },
+    {
+      label: 'Uter.api 未改动且分组尚未读回',
+      isUterApiChannel: true,
+      upstreamBillingGroup: '',
+      upstreamBillingGroupTouched: false,
+      expected: false,
+    },
+    {
+      label: 'Uter.api 空白分组',
+      isUterApiChannel: true,
+      upstreamBillingGroup: '   ',
+      upstreamBillingGroupTouched: false,
+      expected: false,
+    },
+    {
+      label: '用户显式清空分组',
+      isUterApiChannel: true,
+      upstreamBillingGroup: '',
+      upstreamBillingGroupTouched: true,
+      expected: true,
+    },
+    {
+      label: '非 Uter.api 未改动',
+      isUterApiChannel: false,
+      upstreamBillingGroup: 'Claude-福利',
+      upstreamBillingGroupTouched: false,
+      expected: false,
+    },
+    {
+      label: '非 Uter.api 显式改动',
+      isUterApiChannel: false,
+      upstreamBillingGroup: 'Claude-福利',
+      upstreamBillingGroupTouched: true,
+      expected: true,
+    },
+  ]
+
+  it.each(cases)('$label', (testCase) => {
+    expect(
+      shouldCarryUpstreamBillingGroup({
+        isUterApiChannel: testCase.isUterApiChannel,
+        upstreamBillingGroup: testCase.upstreamBillingGroup,
+        upstreamBillingGroupTouched: testCase.upstreamBillingGroupTouched,
+      })
+    ).toBe(testCase.expected)
   })
 })
