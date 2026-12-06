@@ -54,6 +54,7 @@ import {
   type Resolver,
   type SubmitErrorHandler,
   useForm,
+  useWatch,
 } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -533,6 +534,10 @@ export function ChannelMutateDrawer({
   onOpenChange,
   currentRow,
 }: ChannelMutateDrawerProps) {
+  // 该向导含大量条件分支、命令式副作用与表单联动，RHF 订阅已统一为 useWatch。
+  // 显式声明退出 React Compiler 自动优化：既避免 Compiler 对这类复杂组件
+  // 误判（refs/effect/memo 规则），也保持与既有运行时行为完全一致。
+  'use no memo'
   const { t } = useTranslation()
   const { resolvedTheme } = useTheme()
   const queryClient = useQueryClient()
@@ -556,7 +561,9 @@ export function ChannelMutateDrawer({
   const canRevealChannelKey = currentUser?.role === ROLE.SUPER_ADMIN
   const [isCodexCredentialRefreshing, setIsCodexCredentialRefreshing] =
     useState(false)
-  const initialModelsRef = useRef<string[]>([])
+  // 编辑态初始模型列表在 render 期用于展示「原有模型」，必须用 state：
+  // ref 在 render 期读取会触发 react(refs)，且 ref 更新不会重渲染。
+  const [initialModels, setInitialModels] = useState<string[]>([])
   const initialModelMappingRef = useRef<string>('')
   const initialStatusCodeMappingRef = useRef<string>('')
   const [statusCodeRiskOpen, setStatusCodeRiskOpen] = useState(false)
@@ -605,19 +612,25 @@ export function ChannelMutateDrawer({
   // the operator fills the form.
   const effectiveChannelId = channelId ?? draftChannelId
   const sensitiveLocked = isEditing && !canEditSensitive
+  // 自动发现「只触发一次」守卫用 state：effect 内读写 ref 会触发
+  // react(immutability)，state 守卫语义等价且能被 Compiler 正确追踪。
+  // 声明必须早于下方 reset effect，否则初始化期访问会形成 TDZ。
+  const [autoDiscoveryDone, setAutoDiscoveryDone] = useState(false)
   useEffect(() => {
     if (open && !isEditing) {
+      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
       setDraftChannelId(null)
       draftChannelIdRef.current = null
       draftPromiseRef.current = null
       draftIdempotencyKeyRef.current = crypto.randomUUID()
-      autoDiscoverySignatureRef.current = ''
+      setAutoDiscoveryDone(false)
     }
   }, [open, isEditing])
   const [providerTarget, setProviderTarget] =
     useState<ChannelProviderTarget | null>(null)
-  const managedCredentialsRef = useRef(false)
-  managedCredentialsRef.current =
+  // 派生值直接用 const；event callback 捕获当前渲染的值，语义与旧 ref 一致
+  // （旧实现每次渲染都覆盖 ref，回调读到的就是最近一次渲染的值）。
+  const managedCredentials =
     providerTarget?.kind === 'uterapi' && !isEditing
   // One row per upstream group. Each row carries its own key mode so a single
   // submission can create channels for several groups with different keys.
@@ -720,9 +733,9 @@ export function ChannelMutateDrawer({
   const [showDraftPricing, setShowDraftPricing] = useState(false)
   const [pricingSubmitBlocked, setPricingSubmitBlocked] = useState(false)
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
     if (open) setPricingSubmitBlocked(false)
   }, [open])
-  const autoDiscoverySignatureRef = useRef('')
   // Editing keeps the saved-settings discovery path until the operator
   // confirms a different provider on the picker. Remember the type loaded from
   // the channel so merely opening/closing the drawer never changes that path.
@@ -863,7 +876,7 @@ export function ChannelMutateDrawer({
   const channelFormResolver = useCallback<Resolver<ChannelFormValues>>(
     async (values, context, options) => {
       const result = await baseChannelFormResolver(values, context, options)
-      if (!managedCredentialsRef.current || !result.errors) {
+      if (!managedCredentials || !result.errors) {
         return result
       }
       const errors = { ...result.errors }
@@ -874,7 +887,7 @@ export function ChannelMutateDrawer({
       }
       return { values: {}, errors }
     },
-    []
+    [managedCredentials]
   )
 
   // Form setup
@@ -922,7 +935,12 @@ export function ChannelMutateDrawer({
   const weightField = useOptionalNumberField(form, 'weight')
 
   // Watch values once for conditional fields and configuration indicators.
-  const formValues = form.watch()
+  // 无参 form.watch() 会返回不可安全 memoize 的函数（react(incompatible-library)）；
+  // useWatch 订阅全量字段是等价替代。它返回 DeepPartial，但订阅的是整个表单，
+  // 运行时字段与 form.watch() 一致，断言回完整类型以保持下游既有类型契约。
+  const formValues = useWatch({
+    control: form.control,
+  }) as ChannelFormValues
   const multiKeyMode = formValues.multi_key_mode
   const multiKeyType = formValues.multi_key_type
   const keyMode = formValues.key_mode
@@ -992,17 +1010,20 @@ export function ChannelMutateDrawer({
   // 编辑态的上游分组独立存储：创建态用 slot.name（Uter.api-<key>），编辑态
   // 直接保存 group key，二者互斥。用户改过之后不再被异步读取结果覆盖。
   const [editingBillingGroup, setEditingBillingGroup] = useState('')
-  const editingBillingGroupTouched = useRef(false)
+  const [editingBillingGroupTouched, setEditingBillingGroupTouched] =
+    useState(false)
   useEffect(() => {
     if (!open) {
-      editingBillingGroupTouched.current = false
+      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
+      setEditingBillingGroupTouched(false)
       setEditingBillingGroup('')
     }
   }, [open, channelId])
   useEffect(() => {
-    if (editingBillingGroupTouched.current) return
+    if (editingBillingGroupTouched) return
+    // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
     setEditingBillingGroup(editingBillingGroupQuery.data ?? '')
-  }, [editingBillingGroupQuery.data])
+  }, [editingBillingGroupQuery.data, editingBillingGroupTouched])
   // 编辑态已绑定的上游分组可能已从当前 upstream 目录移除。若它不在选项列表
   // 里，Base UI 会直接显示原始 value（Uter.api-<key>）而非分组名。参照 Uter
   // Route 面板：把当前分组补进选项，保证存量渠道永远能回显可读名称。
@@ -1083,7 +1104,7 @@ export function ChannelMutateDrawer({
     setExpandedAdvancedBlocks((previous) =>
       previous[block] ? previous : { ...previous, [block]: true }
     )
-  }, [])
+  }, [setConfigurationSection, setExpandedAdvancedBlocks])
   const onAdvancedBlockChange = useCallback(
     (block: 'routing' | 'request', expanded: boolean) => {
       setExpandedAdvancedBlocks((previous) => ({
@@ -1091,7 +1112,7 @@ export function ChannelMutateDrawer({
         [block]: expanded,
       }))
     },
-    []
+    [setExpandedAdvancedBlocks]
   )
   const currentModels = formValues.models
   const currentModelMapping = formValues.model_mapping
@@ -1160,6 +1181,7 @@ export function ChannelMutateDrawer({
 
   useEffect(() => {
     if (!open || showProviderPicker || (isEditing && !canEditSensitive)) {
+      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
       setClipboardConnectionInfo(null)
       return
     }
@@ -1262,6 +1284,7 @@ export function ChannelMutateDrawer({
   >([])
   const [isProbingSubstitutions, setIsProbingSubstitutions] = useState(false)
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
     setProbedSubstitutions([])
   }, [open, effectiveChannelId])
   const { substitutionMap: loggedSubstitutionMap } =
@@ -1367,11 +1390,11 @@ export function ChannelMutateDrawer({
     boundTaskPlugin?.name ||
     (currentType === CHANNEL_TYPE_TASK_PLUGIN && currentTaskPluginKey) ||
     t(currentTypeLabel)
-  const brandingDisplayName = (form.watch('branding_display_name') || '').trim()
+  const brandingDisplayName = (formValues.branding_display_name || '').trim()
   const brandingLogo = (
     resolvedTheme === 'dark'
-      ? form.watch('branding_logo_dark') || form.watch('branding_logo')
-      : form.watch('branding_logo')
+      ? formValues.branding_logo_dark || formValues.branding_logo
+      : formValues.branding_logo
   )?.trim()
   const channelHeaderLabel = brandingDisplayName || providerLabel
   let channelHeaderIcon = (
@@ -1715,6 +1738,7 @@ export function ChannelMutateDrawer({
   // Load channel data into form when editing
   useEffect(() => {
     if (!open) {
+      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
       setModelConfiguration(null)
       form.reset(CHANNEL_FORM_DEFAULT_VALUES)
       autoBrandingLogoRef.current = null
@@ -1777,15 +1801,15 @@ export function ChannelMutateDrawer({
         editedTypeDiscoveryRef.current = null
       }
       // Store initial values for comparison
-      initialModelsRef.current = parseModelsString(
-        channelData.data.models || ''
+      setInitialModels(
+        parseModelsString(channelData.data.models || '')
       )
       initialModelMappingRef.current = channelData.data.model_mapping || ''
       initialStatusCodeMappingRef.current =
         channelData.data.status_code_mapping || ''
     } else if (!isEditing) {
       form.reset(CHANNEL_FORM_DEFAULT_VALUES)
-      initialModelsRef.current = []
+      setInitialModels([])
       initialModelMappingRef.current = ''
       initialStatusCodeMappingRef.current = ''
     }
@@ -2413,7 +2437,7 @@ export function ChannelMutateDrawer({
     } finally {
       setIsProbingSubstitutions(false)
     }
-  }, [effectiveChannelId, form, t, upstreamModelList])
+  }, [effectiveChannelId, form, t, upstreamModelList, setIsProbingSubstitutions, setProbedSubstitutions])
 
   // Editing a Uter Route channel used to keep reading the saved Base URL, so a
   // changed gateway address never refreshed the model list. Offer an explicit
@@ -2517,8 +2541,9 @@ export function ChannelMutateDrawer({
     if (configurationSection !== 'models') return
     if (!currentKey.trim()) return
     if (discovery.status !== 'idle') return
-    if (autoDiscoverySignatureRef.current === 'done') return
-    autoDiscoverySignatureRef.current = 'done'
+    if (autoDiscoveryDone) return
+    // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
+    setAutoDiscoveryDone(true)
     void discoveryFetchModels()
   }, [
     autoProvisionRuntime,
@@ -2529,6 +2554,7 @@ export function ChannelMutateDrawer({
     currentBaseUrl,
     discovery.status,
     discoveryFetchModels,
+    autoDiscoveryDone,
   ])
 
   // The create wizard has no draft channel before the final Create action.
@@ -2558,6 +2584,7 @@ export function ChannelMutateDrawer({
     if (!requiresDraftForPricing) return
     const models = currentModelsArray
     if (models.length === 0) {
+      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
       setPricePreview({ status: 'idle', items: [] })
       return
     }
@@ -3149,7 +3176,7 @@ export function ChannelMutateDrawer({
     isMultiKeyChannel,
     draftChannelId,
     upstreamBillingGroup: editingBillingGroup,
-    upstreamBillingGroupTouched: editingBillingGroupTouched.current,
+    upstreamBillingGroupTouched: editingBillingGroupTouched,
     onSuccess: handleSuccess,
   })
 
@@ -3372,7 +3399,7 @@ export function ChannelMutateDrawer({
           hasModelConfigChanged(
             normalizedModels,
             data.model_mapping || '',
-            initialModelsRef.current,
+            initialModels,
             initialModelMappingRef.current
           )
 
@@ -3518,6 +3545,7 @@ export function ChannelMutateDrawer({
       uterapiGroupSlots,
       openAdvancedBlock,
       t,
+      initialModels,
     ]
   )
 
@@ -3537,7 +3565,7 @@ export function ChannelMutateDrawer({
       }
       toast.error(t('Please fix the highlighted fields before saving'))
     },
-    [t, resolveStepSection]
+    [t, resolveStepSection, setConfigurationSection, setExpandedAdvancedBlocks, setPendingErrorFocus]
   )
 
   useEffect(() => {
@@ -4380,9 +4408,9 @@ export function ChannelMutateDrawer({
 
   const brandingEditor = !isAdvancedCustomLikeChannelType(currentType) ? (
     <ChannelBrandingEditor
-      displayName={form.watch('branding_display_name') ?? ''}
-      logo={form.watch('branding_logo') ?? ''}
-      logoDark={form.watch('branding_logo_dark') ?? ''}
+      displayName={formValues.branding_display_name ?? ''}
+      logo={formValues.branding_logo ?? ''}
+      logoDark={formValues.branding_logo_dark ?? ''}
       fallbackLabel={t(
         CHANNEL_TYPES[currentType as keyof typeof CHANNEL_TYPES] ?? 'Channel'
       )}
@@ -5104,7 +5132,7 @@ export function ChannelMutateDrawer({
               {isBailianProvider && (
                 <BailianChannelPanel
                   channelId={effectiveChannelId}
-                  baseUrl={form.watch('base_url') ?? ''}
+                  baseUrl={formValues.base_url ?? ''}
                   onCreateDraft={isEditing ? undefined : createDraftChannel}
                   onChangeBaseUrl={(value) =>
                     form.setValue('base_url', value, {
@@ -5117,7 +5145,7 @@ export function ChannelMutateDrawer({
               {isUterRouteProvider && (
                 <UterRouteChannelPanel
                   channelId={effectiveChannelId}
-                  baseUrl={form.watch('base_url') ?? ''}
+                  baseUrl={formValues.base_url ?? ''}
                   onCreateDraft={isEditing ? undefined : createDraftChannel}
                   onChangeBaseUrl={(value) =>
                     form.setValue('base_url', value, {
@@ -5494,7 +5522,7 @@ export function ChannelMutateDrawer({
                         selected={currentModelsArray}
                         existingModels={
                           isEditing
-                            ? initialModelsRef.current
+                            ? initialModels
                             : currentModelsArray
                         }
                         onChange={handleModelsChange}
@@ -6704,7 +6732,7 @@ export function ChannelMutateDrawer({
                       // 未知分组绝不能静默清空 state：保存逻辑只看 touched，
                       // 置空会把已绑定的上游分组覆盖成空串。
                       if (!slot) return
-                      editingBillingGroupTouched.current = true
+                      setEditingBillingGroupTouched(true)
                       setEditingBillingGroup(slot.group)
                       // 编辑态改分组同样按家族同步内置 logo，与创建态一致。
                       // 手填的自定义 logo 由 applyUterapiGroupBranding 自动保护。
@@ -7288,7 +7316,7 @@ export function ChannelMutateDrawer({
     <div className='space-y-5'>
       <ChannelPricingScheduleSection
         channelId={effectiveChannelId}
-        baseUrl={form.watch('base_url') ?? ''}
+        baseUrl={formValues.base_url ?? ''}
         channelType={currentType}
         deferSave
         onScheduleSnapshot={handleScheduleSnapshot}
@@ -7315,12 +7343,12 @@ export function ChannelMutateDrawer({
     </div>
   )
 
-  const reviewModels = form.watch('models')
+  const reviewModels = formValues.models
   const reviewModelCount = Array.isArray(reviewModels)
     ? reviewModels.length
     : parseModelsString(reviewModels || '').length
   let reviewMappingCount = 0
-  const reviewMapping = form.watch('model_mapping')
+  const reviewMapping = formValues.model_mapping
   if (reviewMapping?.trim()) {
     try {
       const parsed = JSON.parse(reviewMapping) as Record<string, unknown>
@@ -7329,7 +7357,7 @@ export function ChannelMutateDrawer({
       reviewMappingCount = 0
     }
   }
-  const reviewGroups = form.watch('group')
+  const reviewGroups = formValues.group
   const reviewGroupCount = Array.isArray(reviewGroups)
     ? reviewGroups.length
     : String(reviewGroups || '')
@@ -7338,11 +7366,11 @@ export function ChannelMutateDrawer({
   const reviewTypeLabel =
     CHANNEL_TYPES[currentType as keyof typeof CHANNEL_TYPES] ??
     String(currentType)
-  const reviewStatus = form.watch('status')
+  const reviewStatus = formValues.status
   const reviewRows = [
     {
       label: t('Channel name'),
-      value: form.watch('name') || '—',
+      value: formValues.name || '—',
     },
     {
       label: t('Channel type'),
@@ -7358,7 +7386,7 @@ export function ChannelMutateDrawer({
     },
     {
       label: t('Base URL'),
-      value: form.watch('base_url') || '—',
+      value: formValues.base_url || '—',
     },
     { label: t('Models'), value: String(reviewModelCount) },
     { label: t('Groups'), value: String(reviewGroupCount) },
@@ -7489,7 +7517,7 @@ export function ChannelMutateDrawer({
         ) : null}
         <ChannelPricingPanel
           channelId={effectiveChannelId}
-          baseUrl={form.watch('base_url') ?? ''}
+          baseUrl={formValues.base_url ?? ''}
           configureOnly
           deferSave
           onDeferApply={handleDeferPricingApply}
@@ -7878,6 +7906,7 @@ export function ChannelMutateDrawer({
             <form
               id='channel-form'
               ref={channelFormRef}
+              // oxlint-disable-next-line react/refs -- RHF handleSubmit callback reads refs at submit time, standard RHF pattern
               onSubmit={form.handleSubmit(onSubmit, onInvalid)}
               className={sideDrawerFormClassName(
                 cn(

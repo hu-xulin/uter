@@ -127,6 +127,11 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
   const formRevisionRef = useRef(0)
   const inFlightRef = useRef(false)
   const [status, setStatus] = useState<AutoSaveStatus>('idle')
+  // isDirty 由 state 驱动，不能在 render 期读 pending/saved ref（React
+  // Compiler 的 react(refs) 规则会在渲染期访问 ref 时报错并使优化失效）。
+  // 所有推进 pending/saved 基线的路径都同步维护它，语义与原
+  // `pending !== null && pending !== saved` 完全一致。
+  const [isDirty, setIsDirty] = useState(false)
   const validateRef = useRef(validate)
   const onStatusRef = useRef(onStatus)
   const modeRef = useRef(mode)
@@ -239,9 +244,11 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
         changeStatus('saved')
         if (pendingRevisionRef.current === pending) {
           pendingRevisionRef.current = null
+          setIsDirty(false)
           return
         }
-        // 保存期间产生了新修订：补存只需一条路径。effect 已为这次编辑
+        // 保存期间产生了新修订：pending 仍在，dirty 保持 true。
+        // 补存只需一条路径。effect 已为这次编辑
         // 排了防抖 timer，先清掉它，再由 flush 的收尾统一补存，避免
         // 80ms retry 与 700ms 防抖各触发一次造成重复 patch。
         if (timerRef.current !== null) {
@@ -276,6 +283,7 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
     if (revision === savedRevisionRef.current) return
 
     pendingRevisionRef.current = revision
+    setIsDirty(true)
     changeStatus('dirty')
 
     // explicit 模式只维护 dirty 状态，不排定时器；写库只由 flush() 触发。
@@ -315,6 +323,7 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
     savedRevisionRef.current = nextRevision
     if (pendingRevisionRef.current === nextRevision) {
       pendingRevisionRef.current = null
+      setIsDirty(false)
     }
     changeStatus('saved')
   }, [changeStatus])
@@ -332,12 +341,9 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
       ? formRevisionRef.current
       : (pendingRevisionRef.current ?? savedRevisionRef.current)
     pendingRevisionRef.current = null
+    setIsDirty(false)
     changeStatus('idle')
   }, [form, changeStatus])
-
-  const isDirty =
-    pendingRevisionRef.current !== null &&
-    pendingRevisionRef.current !== savedRevisionRef.current
 
   return { markSaved, discardPending, flush: flushPending, status, isDirty }
 }

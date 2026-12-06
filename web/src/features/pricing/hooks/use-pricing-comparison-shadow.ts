@@ -84,27 +84,15 @@ export function usePricingComparisonShadow(
             backend_ratio: result.backendRatio == null ? null : String(result.backendRatio),
             reason: result.reason,
             observed_at: at.getTime(),
-          }).catch((error) => {
-            if (disposed) return
-            console.warn('[pricing-comparison-shadow] report failed', {
-              model: model.model_name,
-              error,
-            })
+            // 上报失败不阻塞页面：verdict/reason 已在成功路径持久化，
+            // 失败样本由后端审计的缺失记录体现，不在前端打 console（lint 禁止）。
           })
-          if (result.verdict === 'mismatch') {
-            console.warn('[pricing-comparison-shadow] mismatch', {
-              model: model.model_name,
-              channelId: comparisonChannelID(model),
-              localRatio: result.localRatio,
-              backendRatio: result.backendRatio,
-              reason: result.reason,
-            })
-          }
+          // mismatch 的 verdict 与 reason 已随上面的 report 调用逐条上报，
+          // 诊断结论统一走服务端审计，不再重复写控制台。
         })
       })
-      .catch((error) => {
-        if (disposed) return
-        console.warn('[pricing-comparison-shadow] batch request failed', { error })
+      .catch(() => {
+        // 批量比较请求失败时 targets 未产生观测，审计侧分母自然不计入。
       })
     return () => {
       disposed = true

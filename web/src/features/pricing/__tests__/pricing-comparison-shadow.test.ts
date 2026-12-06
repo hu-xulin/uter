@@ -172,9 +172,11 @@ describe('pricing comparison shadow', () => {
         expect.objectContaining({ verdict: expect.any(String) })
       )
     })
-    const report = vi.mocked(api.post).mock.calls.find(
+    const reportCall = vi.mocked(api.post).mock.calls.find(
       ([url]) => url === '/api/pricing/comparison/shadow'
-    )![1] as Record<string, unknown>
+    )
+    expect(reportCall).toBeDefined()
+    const report = reportCall?.[1] as Record<string, unknown>
     expect(report.verdict).toBe('mismatch')
     expect(report.local_ratio).toBe('0.9')
     expect(report.backend_ratio).toBe('0.8')

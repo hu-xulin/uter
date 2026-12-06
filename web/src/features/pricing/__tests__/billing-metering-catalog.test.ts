@@ -28,7 +28,7 @@ import type { PricingModel } from '../types'
  * 计量口径与价格行单位不产生矛盾组合（2026-12-03 用户要求举一反三）。
  */
 const CATALOG = path.resolve(
-  __dirname,
+  import.meta.dirname,
   '../../../../../docs/audit/evidence/pricing/API-SNAPSHOT.json'
 )
 

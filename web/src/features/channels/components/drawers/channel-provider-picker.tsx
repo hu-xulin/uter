@@ -256,7 +256,11 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         description: t(
           'Uter.api gateway: pick one group per channel and paste its key'
         ),
-        searchText: `uterapi claude gpt ${t('Uter.api gateway: pick one group per channel and paste its key')}`,
+        // Keep the numeric type searchable: the plain built-in entries for
+        // 64/65 are hidden above, so without the type number here the
+        // "type numbers" placeholder would lead to a dead end for exactly
+        // the two Uter-managed channel types.
+        searchText: `${CHANNEL_TYPE_NEW_API} ${CHANNEL_TYPE_UTER_ROUTE} uterapi claude gpt ${t('Uter.api gateway: pick one group per channel and paste its key')}`,
       })
       entries.push({
         id: 'uterroute',
@@ -265,7 +269,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         description: t(
           'Uter Route gateway: connect with one key and the configured endpoint'
         ),
-        searchText: `uterroute route ${t('Uter Route gateway: connect with one key and the configured endpoint')}`,
+        searchText: `${CHANNEL_TYPE_UTER_ROUTE} ${CHANNEL_TYPE_NEW_API} uterroute route ${t('Uter Route gateway: connect with one key and the configured endpoint')}`,
       })
     }
     return entries.filter((entry) =>

@@ -3446,3 +3446,67 @@ describe('provider header display-only by default', () => {
     expect(screen.queryByRole('option', { name: /^OpenAI / })).toBeNull()
   })
 })
+
+describe('provider picker numeric type search', () => {
+  // The placeholder promises "or type numbers". Uter.api (64) and Uter Route
+  // (65) are Uter-managed cards whose plain built-in entries are intentionally
+  // hidden, so their search text must carry the type number explicitly.
+  // Regression: input 64/65 used to return "No matching provider".
+  type NumericSearchCase = {
+    label: string
+    query: string
+    expectedOption: RegExp | null
+  }
+
+  const numericSearchCases: NumericSearchCase[] = [
+    {
+      label: 'Uter.api 类型编号 64',
+      query: '64',
+      expectedOption: /Uter\.api Type #64/,
+    },
+    {
+      label: 'Uter Route 类型编号 65',
+      query: '65',
+      expectedOption: /Uter Route Type #65/,
+    },
+    {
+      label: '未知类型编号走自定义创建',
+      query: '999',
+      expectedOption: /Use channel type 999/,
+    },
+    {
+      label: '无匹配数字返回空态',
+      query: '000000',
+      expectedOption: null,
+    },
+    {
+      label: '前后空格包裹的类型编号',
+      query: '  64  ',
+      expectedOption: /Uter\.api Type #64/,
+    },
+  ]
+
+  test.each(numericSearchCases)(
+    '数字搜索矩阵：$label',
+    async ({ query, expectedOption }) => {
+      render(<ConfigurationHarness />)
+      const search = screen.getByRole('combobox', {
+        name: 'Search providers, plugins, or type numbers',
+      })
+      fireEvent.change(search, { target: { value: query } })
+
+      if (expectedOption === null) {
+        await waitFor(() =>
+          expect(screen.getByText('No matching provider')).toBeVisible()
+        )
+        return
+      }
+      expect(
+        await screen.findByRole('option', { name: expectedOption })
+      ).toBeVisible()
+      // 精确断言：搜索命中的就是目标卡片，不是任意包含数字的项。
+      const options = screen.getAllByRole('option')
+      expect(options.some((o) => expectedOption.test(o.getAttribute('aria-label') || ''))).toBe(true)
+    }
+  )
+})
