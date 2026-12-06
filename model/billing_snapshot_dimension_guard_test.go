@@ -82,3 +82,20 @@ func TestVerifyBillingDimensionsFailsClosedOnMissingIdentity(t *testing.T) {
 	require.False(t, result.Comparable)
 	require.Equal(t, PricingCompareEvidenceUnverified, result.Status)
 }
+
+// 冻结条件与探针声明即使"同样缺失"，也不能因为双方都没有声明就判通过。
+func TestVerifyBillingDimensionsFailsClosedWhenBothSidesOmitUnitOrDimension(t *testing.T) {
+	missingUnit := testDimensions()
+	missingUnit.Unit = ""
+	result := VerifyBillingDimensions(frozenSnapshotWith(missingUnit), missingUnit)
+	require.False(t, result.Comparable)
+	require.NotEmpty(t, result.Status)
+	require.NotEmpty(t, result.Reason)
+
+	missingDimension := testDimensions()
+	missingDimension.PriceDimension = ""
+	result = VerifyBillingDimensions(frozenSnapshotWith(missingDimension), missingDimension)
+	require.False(t, result.Comparable)
+	require.NotEmpty(t, result.Status)
+	require.NotEmpty(t, result.Reason)
+}
