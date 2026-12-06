@@ -22,7 +22,9 @@ function runScanner(mode, extraArgs = []) {
   // scan.mjs implements reviewed-false-positive suppression, but it only takes
   // effect when the baseline path is passed explicitly. Without this flag the
   // pre-commit/pre-push hooks report every already-reviewed HEAD finding again.
-  const result = spawnSync(process.execPath, [SCANNER, `--root=${ROOT}`, `--output=${output}`, `--baseline=${BASELINE}`, `--mode=${mode}`, '--quiet', ...extraArgs], {
+  // 钩子报告是受版本控制文件：必须使用确定性输出，避免时间戳/HEAD/临时路径
+  // 在每次提交或推送后把报告重新标记为未提交。人工独立扫描仍保留完整时间信息。
+  const result = spawnSync(process.execPath, [SCANNER, `--root=${ROOT}`, `--output=${output}`, `--baseline=${BASELINE}`, `--mode=${mode}`, '--quiet', '--deterministic', ...extraArgs], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 600000,
