@@ -15,6 +15,10 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
 const DEFAULT_OUTPUT = path.join(DEFAULT_ROOT, '.uap/reports/git-compliance');
 const GITLEAKS_CONFIG = path.join(DEFAULT_ROOT, '.quality/gitleaks.toml');
 const GITLEAKS_TIMEOUT_MS = 600000;
+// 钩子生成的报告是仓库内受版本控制文件。时间戳、HEAD 与临时报告路径会让
+// 同一份扫描结果每次都不同，导致提交/推送后工作区立即变脏。钩子模式使用
+// 固定占位符；真实值只保留在当次进程日志，不写入可提交的报告。
+const VOLATILE_PLACEHOLDER = '<hook-deterministic>';
 // 全历史扫描需要遍历所有 refs 的 patch，10 分钟对大型仓库偏短。
 // 单独放宽 history 模式，仍保留硬超时，超时即 BLOCKED（绝不伪造 PASS）。
 const GITLEAKS_HISTORY_TIMEOUT_MS = 1800000;
@@ -27,9 +31,11 @@ function parseArgs(argv) {
     range: null,
     baseline: null,
     quiet: false,
+    deterministic: false,
   };
   for (const raw of argv.slice(2)) {
     if (raw === '--quiet') args.quiet = true;
+    else if (raw === '--deterministic') args.deterministic = true;
     else if (raw.startsWith('--mode=')) args.mode = raw.slice('--mode='.length);
     else if (raw.startsWith('--root=')) args.root = path.resolve(raw.slice('--root='.length));
     else if (raw.startsWith('--output=')) args.output = path.resolve(raw.slice('--output='.length));
@@ -118,7 +124,7 @@ function gitleaksCommand(root, mode, range, reportPath, maxTargetMb = 64) {
   return ['dir', ...common, '.'];
 }
 
-function runGitleaks(root, mode, range, commands, maxTargetMb = 64) {
+function runGitleaks(root, mode, range, commands, maxTargetMb = 64, deterministic = false) {
   const reportPath = path.join(root, '.uap/reports/git-compliance', `.gitleaks-${process.pid}-${Date.now()}.json`);
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   fs.rmSync(reportPath, { force: true });
@@ -160,8 +166,15 @@ function runGitleaks(root, mode, range, commands, maxTargetMb = 64) {
   }
 
   fs.rmSync(reportPath, { force: true });
+  const displayArgs = deterministic
+    ? args.map((part) => {
+        if (part.startsWith(`--report-path=${reportPath}`)) return `--report-path=${VOLATILE_PLACEHOLDER}`;
+        if (part.startsWith('--log-opts=')) return `--log-opts=${VOLATILE_PLACEHOLDER}`;
+        return part;
+      })
+    : args;
   commands.push({
-    command: commandText('gitleaks', args),
+    command: commandText('gitleaks', displayArgs),
     exit_code: result.status ?? -1,
     result: result.status === 0 ? 'no findings' : result.status === 1 ? `${findings.length} findings` : 'blocked',
   });
@@ -207,7 +220,7 @@ function loadBaseline(baselinePath) {
 
 async function main() {
   const args = parseArgs(process.argv);
-  const startedAt = new Date().toISOString();
+  const startedAt = args.deterministic ? VOLATILE_PLACEHOLDER : new Date().toISOString();
   const findings = [];
   const blocked = [];
   const unverified = [];
@@ -325,7 +338,7 @@ async function main() {
     // 全历史用有界 blob 上限：超大 blob（数据库快照/巨型报告）由单独的文件类型审计
     // 覆盖，这里跳过并显式登记为 unverified，绝不在超时后伪造 PASS。
     const isHistory = args.mode === 'history';
-    const gl = runGitleaks(args.root, args.mode, args.range, commands, isHistory ? 2 : 64);
+    const gl = runGitleaks(args.root, args.mode, args.range, commands, isHistory ? 2 : 64, args.deterministic);
     findings.push(...gl.findings);
     blocked.push(...gl.blocked);
     if (isHistory && gl.findings.length === 0 && gl.blocked.length === 0) {
@@ -338,7 +351,7 @@ async function main() {
   }
 
   if (args.mode === 'staged') {
-    const gl = runGitleaks(args.root, 'staged', null, commands);
+    const gl = runGitleaks(args.root, 'staged', null, commands, 64, args.deterministic);
     findings.push(...gl.findings);
     blocked.push(...gl.blocked);
   }
@@ -357,7 +370,9 @@ async function main() {
   const report = buildReport({
     mode: args.mode,
     started_at: startedAt,
-    git_head: head,
+    ended_at: args.deterministic ? VOLATILE_PLACEHOLDER : undefined,
+    git_head: args.deterministic ? VOLATILE_PLACEHOLDER : head,
+    deterministic: args.deterministic,
     branch,
     scanned_files: scannedFiles,
     scanned_commits: scannedCommits,
