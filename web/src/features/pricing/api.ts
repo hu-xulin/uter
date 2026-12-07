@@ -89,26 +89,6 @@ export async function getPricingComparisonBatch(params: {
   return Array.isArray(results) ? results : []
 }
 
-export type PricingComparisonShadowReport = {
-  model: string
-  channel_id?: number
-  group: string
-  verdict: 'match' | 'mismatch' | 'skipped'
-  // 方案 §8.1：比例按十进制字符串序列化，避免 JSON number 的浮点近似。
-  local_ratio: string | null
-  backend_ratio: string | null
-  reason: string
-  observed_at: number
-}
-
-/** 阶段一影子比对结论上报：只记录差异供阶段二判据使用，不改变展示结果。 */
-export async function reportPricingComparisonShadow(
-  report: PricingComparisonShadowReport
-): Promise<boolean> {
-  const res = await api.post('/api/pricing/comparison/shadow', report)
-  return res.data?.success === true
-}
-
 // Full locale copies are deliberately split out of the first response: the
 // plaza only needs the visitor's single localized description to paint, and a
 // language switch can hydrate the rest without refetching every price.
