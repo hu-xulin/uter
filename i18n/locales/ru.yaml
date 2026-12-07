@@ -418,6 +418,17 @@ channel.upstream_update_more_omitted: ' ({{.Count}} more omitted)'
 channel.upstream_update_notify_subject: Upstream model check notice
 channel.upstream_update_removed_models: 'Removed model examples (showing {{.Shown}}/{{.Total}}): {{.Models}}'
 channel.upstream_update_summary: 'Upstream model check summary: {{.Checked}} channels checked, {{.Changed}} changed, {{.Added}} models added, {{.Removed}} models removed, {{.AutoAdded}} added automatically, {{.Failed}} failed.'
+channel.pricing_schedule.channel_id_required: "Не указан идентификатор канала."
+channel.pricing_schedule.model_list_mode_invalid: "Режим списка моделей должен быть «вручную» или «как у источника»."
+channel.pricing_schedule.review_mode_invalid: "Режим проверки должен быть «авто» или «вручную»."
+channel.pricing_schedule.threshold_invalid: "Порог должен быть конечным числом от 0 до 100 процентов."
+channel.pricing_schedule.interval_invalid: "Интервал должен быть от 0 до одного года в минутах."
+channel.pricing_schedule.sync_interval_invalid: "Интервалы синхронизации должны быть от 0 до одного года в минутах."
+channel.pricing_schedule.basis_invalid: "База должна быть официальной ценой, официальной ценой Uter, ценой канала, исходной ценой канала или текущей ценой."
+channel.pricing_schedule.discount_plus_basis_invalid: "«Скидка плюс» пересчитывает цену канала от официальной цены; выберите официальную базу или базу канала."
+channel.pricing_schedule.rule_value_invalid: "Значение правила ценообразования недопустимо для этого режима."
+channel.pricing_schedule.rule_mode_unsupported: "Режим ценообразования должен быть: скидка, наценка, скидка плюс, множитель, надбавка, фиксированная цена или без изменений."
+channel.pricing_schedule.min_margin_invalid: "Минимальная маржа должна быть процентом от 0 до 100."
 email.password_reset.greeting: Hello, you are resetting your password for {{.SystemName}}.
 email.password_reset.link: Click <a href='{{.Link}}'>here</a> to reset your password.
 email.password_reset.link_fallback: If the link does not open, copy the link below into your browser:<br> {{.Link}}

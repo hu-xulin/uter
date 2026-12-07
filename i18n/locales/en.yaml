@@ -499,6 +499,17 @@ channel.upstream_update_more_omitted: ' ({{.Count}} more omitted)'
 channel.upstream_update_notify_subject: Upstream model check notice
 channel.upstream_update_removed_models: 'Removed model examples (showing {{.Shown}}/{{.Total}}): {{.Models}}'
 channel.upstream_update_summary: 'Upstream model check summary: {{.Checked}} channels checked, {{.Changed}} changed, {{.Added}} models added, {{.Removed}} models removed, {{.AutoAdded}} added automatically, {{.Failed}} failed.'
+channel.pricing_schedule.channel_id_required: "Channel id is required."
+channel.pricing_schedule.model_list_mode_invalid: "Model list mode must be manual or upstream."
+channel.pricing_schedule.review_mode_invalid: "Review mode must be auto or manual."
+channel.pricing_schedule.threshold_invalid: "Threshold percent must be a finite percentage between 0 and 100."
+channel.pricing_schedule.interval_invalid: "Interval must be between 0 and one year in minutes."
+channel.pricing_schedule.sync_interval_invalid: "Sync intervals must be between 0 and one year in minutes."
+channel.pricing_schedule.basis_invalid: "Basis must be official, uter official, channel, channel original or current."
+channel.pricing_schedule.discount_plus_basis_invalid: "Discount plus rebases the channel price on the official price; choose the official or channel basis."
+channel.pricing_schedule.rule_value_invalid: "The pricing rule value is not valid for this mode."
+channel.pricing_schedule.rule_mode_unsupported: "Pricing mode must be discount, markup, discount plus, multiply, add, fixed or none."
+channel.pricing_schedule.min_margin_invalid: "Minimum margin must be a percentage between 0 and 100."
 notify.quota_low_bark: '{{.Prompt}}, remaining quota: {{.Quota}}. Please top up soon'
 notify.quota_low_email: '{{.Prompt}}. Your remaining quota is {{.Quota}}. Top up soon to keep using the service.<br/>Top-up link: <a href=''{{.Link}}''>{{.Link}}</a>'
 notify.quota_low_gotify: '{{.Prompt}}. Your remaining quota is {{.Quota}}. Please top up soon.'

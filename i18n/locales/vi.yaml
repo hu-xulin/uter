@@ -418,6 +418,17 @@ channel.upstream_update_more_omitted: ' ({{.Count}} more omitted)'
 channel.upstream_update_notify_subject: Upstream model check notice
 channel.upstream_update_removed_models: 'Removed model examples (showing {{.Shown}}/{{.Total}}): {{.Models}}'
 channel.upstream_update_summary: 'Upstream model check summary: {{.Checked}} channels checked, {{.Changed}} changed, {{.Added}} models added, {{.Removed}} models removed, {{.AutoAdded}} added automatically, {{.Failed}} failed.'
+channel.pricing_schedule.channel_id_required: "Thiếu ID kênh."
+channel.pricing_schedule.model_list_mode_invalid: "Chế độ danh sách mô hình phải là thủ công hoặc theo nguồn."
+channel.pricing_schedule.review_mode_invalid: "Chế độ duyệt phải là tự động hoặc thủ công."
+channel.pricing_schedule.threshold_invalid: "Ngưỡng phần trăm phải là số hợp lệ trong khoảng 0 đến 100."
+channel.pricing_schedule.interval_invalid: "Khoảng cập nhật phải nằm trong khoảng 0 đến một năm (tính bằng phút)."
+channel.pricing_schedule.sync_interval_invalid: "Khoảng đồng bộ phải nằm trong khoảng 0 đến một năm (tính bằng phút)."
+channel.pricing_schedule.basis_invalid: "Cơ sở phải là giá chính thức, giá chính thức Uter, giá bán kênh, giá gốc kênh hoặc giá bán Uter."
+channel.pricing_schedule.discount_plus_basis_invalid: "「Giảm giá cộng」tính lại giá kênh dựa trên giá chính thức; hãy chọn cơ sở giá chính thức hoặc giá bán kênh."
+channel.pricing_schedule.rule_value_invalid: "Giá trị quy tắc định giá không hợp lệ cho chế độ này."
+channel.pricing_schedule.rule_mode_unsupported: "Chế độ định giá phải là giảm giá, tăng giá, giảm giá cộng, nhân hệ số, cộng thêm, giá cố định hoặc không đổi."
+channel.pricing_schedule.min_margin_invalid: "Tỷ lệ lợi nhuận tối thiểu phải là phần trăm trong khoảng 0 đến 100."
 email.password_reset.greeting: Hello, you are resetting your password for {{.SystemName}}.
 email.password_reset.link: Click <a href='{{.Link}}'>here</a> to reset your password.
 email.password_reset.link_fallback: If the link does not open, copy the link below into your browser:<br> {{.Link}}

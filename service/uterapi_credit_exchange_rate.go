@@ -73,6 +73,16 @@ func applyUterAPICreditExchangeRateForProvider(records []model.ChannelOfficialPr
 	}
 	factor := decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))
 	channelFactor := factor.Mul(decimal.NewFromFloat(costRate))
+	// ③渠道原始价与④渠道销售价必须由同一个转换入口一起产出。历史实现只在
+	// 保存/同步路径（attachUterAPICreditGroupPurchaseCostForProvider）里推导
+	// ③，创建前的价格预览走不到那条路径，于是六价表格的「渠道原始价」一列
+	// 全部显示「不可用」，而保存后同样的模型却有值 —— 预览与落库不同构。
+	// ③只由②（card_original_price，优特官方价）乘同一个 channelFactor 得到，
+	// 不依赖 group_ratio，所以放在这里既不会与保存路径重复换算（每次都是
+	// 全新 records），也不会被下面的 ChannelPrice 缩放二次污染。
+	if err := setBrandedChannelOriginalPricing(records, channelFactor, provider); err != nil {
+		return err
+	}
 	for i := range records {
 		if err := applyUterAPICreditFXToRecordWithChannelFactor(&records[i], factor, channelFactor); err != nil {
 			return err

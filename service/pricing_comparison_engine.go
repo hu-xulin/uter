@@ -487,21 +487,38 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 		utterInputUSD = dynamic
 	}
 	put("input", decimalString(officialInputUSD), decimalString(utterInputUSD))
+	// output 与 cache 维度在 tiered_expr 行上必须回到表达式求值：这些行的
+	// completion_ratio / cache_ratio 恒为 0 或 nil，按平面倍率相乘会让整维
+	// 变成空值，卡片只剩输入一列、角标也只剩一个维度。
+	utterOutputUSD := utterInputUSD * view.CompletionRatio
+	if dynamic := displayFirstTierTokenDimensionUSD(view, at, "output"); dynamic > 0 {
+		utterOutputUSD = dynamic
+	}
 	put("output",
 		decimalString(officialInputUSD*positiveOr(official["completion_ratio"], view.ChannelOfficialCompletionRatio)),
-		decimalString(utterInputUSD*view.CompletionRatio))
-	if view.CacheRatio != nil {
-		put("cache_read",
-			decimalString(officialInputUSD*positiveOr(official["cache_ratio"], view.ChannelOfficialCacheRatio)),
-			decimalString(utterInputUSD**view.CacheRatio))
+		decimalString(utterOutputUSD))
+	officialCacheReadUSD := officialInputUSD * positiveOr(official["cache_ratio"], view.ChannelOfficialCacheRatio)
+	utterCacheReadUSD := 0.0
+	if dynamic := displayFirstTierTokenDimensionUSD(view, at, "cache_read"); dynamic > 0 {
+		utterCacheReadUSD = dynamic
+	} else if view.CacheRatio != nil {
+		utterCacheReadUSD = utterInputUSD * *view.CacheRatio
+	}
+	if officialCacheReadUSD > 0 || utterCacheReadUSD > 0 {
+		put("cache_read", decimalString(officialCacheReadUSD), decimalString(utterCacheReadUSD))
 	}
 	// 审计 P0-4：cache_write / image / image_output / audio_input / audio_output
 	// 在官方价与显示契约里都有独立倍率，必须逐维独立比较；缺维度的官方价
 	// 不参与，绝不拿 input 折扣代替其他维度。
-	if view.CreateCacheRatio != nil {
-		put("cache_write",
-			decimalString(officialInputUSD*positiveOr(official["create_cache_ratio"], view.ChannelOfficialCreateCacheRatio)),
-			decimalString(utterInputUSD**view.CreateCacheRatio))
+	officialCacheWriteUSD := officialInputUSD * positiveOr(official["create_cache_ratio"], view.ChannelOfficialCreateCacheRatio)
+	utterCacheWriteUSD := 0.0
+	if dynamic := displayFirstTierTokenDimensionUSD(view, at, "cache_write"); dynamic > 0 {
+		utterCacheWriteUSD = dynamic
+	} else if view.CreateCacheRatio != nil {
+		utterCacheWriteUSD = utterInputUSD * *view.CreateCacheRatio
+	}
+	if officialCacheWriteUSD > 0 || utterCacheWriteUSD > 0 {
+		put("cache_write", decimalString(officialCacheWriteUSD), decimalString(utterCacheWriteUSD))
 	}
 	if view.ImageRatio != nil {
 		put("image",
@@ -947,6 +964,75 @@ func displayFirstTierTokenInputUSD(view *model.Pricing, at time.Time) float64 {
 	cost, trace, err := billingexpr.RunExprWithRequestAt(
 		expression,
 		billingexpr.TokenParams{P: 1, Len: 1},
+		billingexpr.RequestInput{},
+		at,
+	)
+	if err != nil || trace.BillingUnit != billingexpr.BillingUnitToken || cost <= 0 ||
+		math.IsNaN(cost) || math.IsInf(cost, 0) {
+		return 0
+	}
+	return cost
+}
+
+// comparisonTokenDimensionParams 把每个 token 价格维度映射成「该维度 1 个
+// token、其余为 0」的求值向量。
+//
+// tiered_expr 的价格全部由 billing_expr 承载，平面字段 model_ratio /
+// completion_ratio / cache_ratio / create_cache_ratio 在这种行上恒为 0 或
+// nil。逐维比较如果仍按平面倍率相乘，output 与 cache 维度会直接算成 0 而
+// 整维缺失（卡片只剩 input 一列，角标也只有一个维度）。因此逐维必须回到
+// 表达式本身求值：系数即 USD/1M，P=1 的求值结果不需要再乘除 1e6。
+func comparisonTokenDimensionParams(key string) (billingexpr.TokenParams, bool) {
+	switch key {
+	case "input":
+		return billingexpr.TokenParams{P: 1, Len: 1}, true
+	case "output":
+		return billingexpr.TokenParams{C: 1, Len: 1}, true
+	case "cache_read":
+		return billingexpr.TokenParams{CR: 1, Len: 1}, true
+	case "cache_write":
+		return billingexpr.TokenParams{CC: 1, Len: 1}, true
+	case "cache_write_1h":
+		return billingexpr.TokenParams{CC1h: 1, Len: 1}, true
+	case "image":
+		return billingexpr.TokenParams{Img: 1, Len: 1}, true
+	case "image_output":
+		return billingexpr.TokenParams{ImgO: 1, Len: 1}, true
+	case "audio_input":
+		return billingexpr.TokenParams{AI: 1, Len: 1}, true
+	case "audio_output":
+		return billingexpr.TokenParams{AO: 1, Len: 1}, true
+	}
+	return billingexpr.TokenParams{}, false
+}
+
+// displayFirstTierTokenDimensionUSD 求某个 token 维度在首档下的 USD/1M 价格。
+// 表达式不可执行、单位不是 token、或命中请求级变量时返回 0，由调用方回退到
+// 平面倍率公式（非表达式模型的行为完全不变）。
+func displayFirstTierTokenDimensionUSD(view *model.Pricing, at time.Time, key string) float64 {
+	if view == nil {
+		return 0
+	}
+	expression := strings.TrimSpace(view.BillingExpr)
+	if expression == "" {
+		return 0
+	}
+	params, ok := comparisonTokenDimensionParams(key)
+	if !ok {
+		return 0
+	}
+	usedVars := billingexpr.UsedVars(expression)
+	if usedVars == nil {
+		return 0
+	}
+	for _, name := range comparisonNonTokenInputVars {
+		if usedVars[name] {
+			return 0
+		}
+	}
+	cost, trace, err := billingexpr.RunExprWithRequestAt(
+		expression,
+		params,
 		billingexpr.RequestInput{},
 		at,
 	)

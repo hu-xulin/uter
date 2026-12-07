@@ -15,8 +15,46 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
+	"github.com/uter-ai/uter/i18n"
 	"github.com/uter-ai/uter/model"
 )
+
+// ChannelPricingScheduleError carries an i18n key for a schedule validation
+// failure. Returning a raw English string here showed English to every
+// non-English dashboard (zh-CN/zh-TW/fr/ru/ja/vi), so the controller now
+// translates the key before responding.
+type ChannelPricingScheduleError struct {
+	Key string
+}
+
+func (e *ChannelPricingScheduleError) Error() string { return e.Key }
+
+// IsChannelPricingScheduleError reports whether err is a schedule validation
+// failure that must be translated rather than echoed.
+func IsChannelPricingScheduleError(err error) (*ChannelPricingScheduleError, bool) {
+	var target *ChannelPricingScheduleError
+	if errors.As(err, &target) {
+		return target, true
+	}
+	return nil, false
+}
+
+func scheduleValidationError(key string) error {
+	return &ChannelPricingScheduleError{Key: key}
+}
+
+// scheduleRuleValidationError maps a validateBatchRule failure onto the i18n
+// key the operator should see. The batch API keeps returning the machine-
+// readable RULE_* form; only the schedule panel is translated.
+func scheduleRuleValidationError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if strings.Contains(err.Error(), RuleReasonModeUnsupported) {
+		return scheduleValidationError(i18n.MsgChannelPricingScheduleRuleModeUnsupported)
+	}
+	return scheduleValidationError(i18n.MsgChannelPricingScheduleRuleValueInvalid)
+}
 
 const (
 	// BatchPricingBasisOfficial is ①官网官方价: the authoritative vendor
@@ -1899,6 +1937,16 @@ func resolveBatchBasePriceWithReferences(
 		if !parsedOfficial || official.CardOriginalPrice == nil {
 			return batchBasePrice{}, "uter official price unavailable"
 		}
+		// ②优特官方价是从 billing_expr 首档系数提取出来的，而表达式本身还
+		// 带着 cache / 1h 缓存 / 图片 / 音频等全部维度。平面 tier 只有
+		// input/output/cache 三档，拿它当基准会把 tiered_expr 降级成
+		// per_1m_token，1h 缓存等维度当场消失（价格维度不齐全）。因此当同一
+		// 行仍带可执行表达式时，用表达式做基准，让倍率缩放每一个系数：
+		// p*2 + cc1h*4 在 0.3 倍率下得到 p*0.6 + cc1h*1.2，维度与比例都不变。
+		if expr := strings.TrimSpace(official.BillingExpr); expr != "" &&
+			official.ExpressionStatus == "EXECUTABLE" {
+			return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
+		}
 		return batchBaseFromTier(*official.CardOriginalPrice)
 	}
 	// ③渠道原价是独立字段，绝不能从官方价或④渠道售价反推；缺失时
@@ -3128,7 +3176,7 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 		}
 		options.TierRules = tierRules
 	}
-	if config.MinMarginPercent != nil {
+	if marginValueConfigured(config.MinMarginPercent) {
 		raw, ok := manualPricingFloat(config.MinMarginPercent)
 		if !ok {
 			// A malformed margin floor must fail closed instead of being
@@ -3144,6 +3192,40 @@ func manualBatchPricingOptions(config channelManualBatchPricingConfig, models []
 		}
 	}
 	return options, true
+}
+
+// marginValueConfigured 判断最低毛利率是否真的填了值。
+//
+// 前端把未填写的数字输入框提交为空字符串 ""。历史实现把 "" 直接交给
+// manualPricingFloat，解析失败即判整条规则无效，于是 manualBatchPricingOptions
+// 返回 false、ScheduledBatchPricingOptions 退回 Mode=none，自动同步永远不应用
+// 运营配好的定价规则 —— 而空毛利率正是默认状态，等于默认关闭了所有渠道的
+// 自动定价。空值必须表示「未设置」，只有非空且无法解析的文本才是非法值。
+func marginValueConfigured(value any) bool {
+	if value == nil {
+		return false
+	}
+	if text, ok := value.(string); ok {
+		return strings.TrimSpace(text) != ""
+	}
+	return true
+}
+
+// ValidateMinMarginPercent 是保存接口的前置校验：非空的最低毛利率必须能解析
+// 成 0..100 的数值。不在保存时拒绝，运营会得到一个「保存成功但自动更新永不
+// 生效」的静默失效，且没有任何错误提示可循。
+func ValidateMinMarginPercent(value any) error {
+	if !marginValueConfigured(value) {
+		return nil
+	}
+	raw, ok := manualPricingFloat(value)
+	if !ok {
+		return scheduleValidationError(i18n.MsgChannelPricingScheduleMinMarginInvalid)
+	}
+	if raw != 0 && (raw < 0 || raw > 100) {
+		return scheduleValidationError(i18n.MsgChannelPricingScheduleMinMarginInvalid)
+	}
+	return nil
 }
 
 // ScheduledBatchPricingOptions returns the only rule an automatic sync may
@@ -3180,6 +3262,86 @@ func automaticChannelSyncAllowed(schedule ChannelPricingSchedule, explicit, forc
 		return true
 	}
 	return !explicit || schedule.Enabled
+}
+
+// ChannelPricingAppliedRuleKey 记录每个渠道「上一次成功应用过的面板定价规则
+// 指纹」。自动同步用它判断规则是否发生变化：只看上游报价差异会漏掉「运营改
+// 了规则、上游价格没变」这一整类场景，导致新规则永远不生效、渠道一直按旧
+// 规则卖。
+const ChannelPricingAppliedRuleKey = "ChannelPricingAppliedRule"
+
+type channelPricingAppliedRuleSetting struct {
+	Channels map[string]string `json:"channels"`
+}
+
+var channelPricingAppliedRuleMutex sync.Mutex
+
+func loadAppliedBatchPricingRule(channelID int) string {
+	if channelID <= 0 {
+		return ""
+	}
+	channelPricingAppliedRuleMutex.Lock()
+	defer channelPricingAppliedRuleMutex.Unlock()
+	raw := strings.TrimSpace(common.GetOption(ChannelPricingAppliedRuleKey))
+	if raw == "" {
+		return ""
+	}
+	var setting channelPricingAppliedRuleSetting
+	if err := common.UnmarshalJsonStr(raw, &setting); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(setting.Channels[fmt.Sprintf("%d", channelID)])
+}
+
+func saveAppliedBatchPricingRule(channelID int, fingerprint string) error {
+	if channelID <= 0 || strings.TrimSpace(fingerprint) == "" {
+		return nil
+	}
+	channelPricingAppliedRuleMutex.Lock()
+	defer channelPricingAppliedRuleMutex.Unlock()
+	setting := channelPricingAppliedRuleSetting{Channels: map[string]string{}}
+	if raw := strings.TrimSpace(common.GetOption(ChannelPricingAppliedRuleKey)); raw != "" {
+		_ = common.UnmarshalJsonStr(raw, &setting)
+		if setting.Channels == nil {
+			setting.Channels = map[string]string{}
+		}
+	}
+	setting.Channels[fmt.Sprintf("%d", channelID)] = strings.TrimSpace(fingerprint)
+	raw, err := common.Marshal(setting)
+	if err != nil {
+		return err
+	}
+	return model.UpdateOption(ChannelPricingAppliedRuleKey, string(raw))
+}
+
+// scheduledRepriceTargets 决定一次自动同步后需要重定价的模型集合，并返回
+// 本次生效的规则指纹（空表示没有可应用的规则）。
+//
+// 历史实现只把「上游报价发生变化」的模型交给重定价，于是运营改了面板定价
+// 规则而上游报价没变时，新规则一次也不会被应用 —— 渠道继续按旧规则出售，
+// 定价页卡片与角标也一直显示旧倍率。规则指纹与上次成功应用的指纹不一致时
+// 必须全量重定价，这是「调整设置后自动更新仍然准确」的唯一保证。
+func scheduledRepriceTargets(channelID int, changedModels, channelModels []string) ([]string, string) {
+	options := ScheduledBatchPricingOptions(channelID, channelModels, ChannelPricingSchedule{})
+	mode := strings.TrimSpace(options.Mode)
+	if mode == "" || mode == BatchPricingModeNone {
+		return changedModels, ""
+	}
+	fingerprint, err := batchPricingRuleFingerprint(channelID, options)
+	if err != nil || strings.TrimSpace(fingerprint) == "" {
+		return changedModels, ""
+	}
+	if loadAppliedBatchPricingRule(channelID) == fingerprint {
+		return changedModels, fingerprint
+	}
+	all := uniqueBatchPricingModels(options.Models)
+	if len(all) == 0 {
+		all = uniqueBatchPricingModels(channelModels)
+	}
+	if len(all) == 0 {
+		return changedModels, fingerprint
+	}
+	return all, fingerprint
 }
 
 // ResolveChannelPricingSchedule returns the effective schedule for a channel.
@@ -3220,7 +3382,7 @@ func ResolveChannelPricingSchedule(channelID int) (ChannelPricingSchedule, bool)
 // SetChannelPricingSchedule validates and persists one channel's schedule.
 func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) error {
 	if channelID <= 0 {
-		return errors.New("channel id is required")
+		return scheduleValidationError(i18n.MsgChannelPricingScheduleChannelIdRequired)
 	}
 	// Validate the raw value before normalization: an unknown mode must be
 	// rejected instead of silently collapsing to the manual default.
@@ -3228,7 +3390,7 @@ func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) e
 	if rawModelListMode != "" &&
 		rawModelListMode != ChannelModelListModeManual &&
 		rawModelListMode != ChannelModelListModeUpstream {
-		return errors.New("model list mode must be manual or upstream")
+		return scheduleValidationError(i18n.MsgChannelPricingScheduleModelListModeInvalid)
 	}
 	channelPricingScheduleMutex.Lock()
 	defer channelPricingScheduleMutex.Unlock()
@@ -3236,31 +3398,34 @@ func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) e
 	// Cadence and review fields are validated even for a disabled schedule:
 	// a later enablement or a panel rule must never inherit stored garbage.
 	if schedule.ReviewMode != "auto" && schedule.ReviewMode != "manual" {
-		return errors.New("review mode must be auto or manual")
+		return scheduleValidationError(i18n.MsgChannelPricingScheduleReviewModeInvalid)
 	}
 	if math.IsNaN(schedule.ThresholdPercent) || math.IsInf(schedule.ThresholdPercent, 0) ||
 		schedule.ThresholdPercent < 0 || schedule.ThresholdPercent > 100 {
-		return errors.New("threshold percent must be a finite percentage between 0 and 100")
+		return scheduleValidationError(i18n.MsgChannelPricingScheduleThresholdInvalid)
 	}
 	if schedule.IntervalMinutes < 0 || schedule.IntervalMinutes > maxChannelPricingIntervalMinutes {
-		return errors.New("interval must be between 0 and one year in minutes")
+		return scheduleValidationError(i18n.MsgChannelPricingScheduleIntervalInvalid)
 	}
 	if schedule.ModelSyncIntervalMinutes < 0 || schedule.ModelSyncIntervalMinutes > maxChannelPricingIntervalMinutes ||
 		schedule.OfficialSyncIntervalMinutes < 0 || schedule.OfficialSyncIntervalMinutes > maxChannelPricingIntervalMinutes ||
 		schedule.ChannelSyncIntervalMinutes < 0 || schedule.ChannelSyncIntervalMinutes > maxChannelPricingIntervalMinutes {
-		return errors.New("sync intervals must be between 0 and one year in minutes")
+		return scheduleValidationError(i18n.MsgChannelPricingScheduleSyncIntervalInvalid)
 	}
 	if schedule.Enabled {
 		if !isValidBatchPricingBasis(schedule.Basis) {
-			return errors.New("basis must be official, uter_official, channel, channel_original or current")
+			return scheduleValidationError(i18n.MsgChannelPricingScheduleBasisInvalid)
 		}
 		if err := validateBatchRule(schedule.Mode, schedule.Value); err != nil {
-			return err
+			// 批量定价接口需要机器可读的 RULE_* 前缀，schedule 接口需要给运营
+			// 看本地化提示。两处共用同一个校验函数，只在返回给面板时换成
+			// i18n 键，不改变校验本身。
+			return scheduleRuleValidationError(err)
 		}
 		// discount_plus rebases the channel quote on the official price, so a
 		// current-price basis is meaningless — mirror the batch engine gate.
 		if schedule.Mode == BatchPricingModeDiscountPlus && schedule.Basis == BatchPricingBasisCurrent {
-			return errors.New("discount plus rebases the channel price on the official price; choose the official or channel basis")
+			return scheduleValidationError(i18n.MsgChannelPricingScheduleDiscountPlusBasisWrong)
 		}
 	}
 	setting := ChannelPricingScheduleSetting{Channels: map[string]ChannelPricingSchedule{}}

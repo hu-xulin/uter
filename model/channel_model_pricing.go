@@ -1316,6 +1316,10 @@ func invalidateChannelPricingCache(channelId int, modelName string) {
 		}
 	}
 	channelPricingCacheMu.Unlock()
+	// 定价行缓存与 /api/pricing 整表快照是两份缓存：只清前者会让定价页和
+	// 折扣角标在最多 60 秒内继续用旧表达式渲染。所有 channel_model_pricing
+	// 写入都经过这里，所以在这里统一清快照，避免每个调用点各自补一遍。
+	dropPricingSnapshot()
 }
 
 // InvalidateChannelPricingCache clears every cached price after a bulk update.
@@ -1323,6 +1327,7 @@ func InvalidateChannelPricingCache() {
 	channelPricingCacheMu.Lock()
 	channelPricingCache = map[string]channelPricingCacheEntry{}
 	channelPricingCacheMu.Unlock()
+	dropPricingSnapshot()
 }
 
 func officialPricingNeedsReview(raw string) bool {
@@ -1740,6 +1745,14 @@ func IsAutoDerivedPricingSource(source string) bool {
 	for _, prefix := range []string{
 		"uterroute-", "bailian-", "newapi-", "newapi:",
 		"generic-", "generic:", "uterapi-", "uterapi:", "apiko-",
+		// 品牌渠道（66 Uter-Claude / 67 Uter-GPT）的自动售价来源是
+		// "uterclaude:/api/pricing#group=..." 与 "utergpt:..."。缺这两条时
+		// PricingOwnerForSource 会把这些自动生成的售价判成 OPERATOR，
+		// PricingOwnerBlocksBatchRule 随即永久阻断批量规则，运营配好的
+		// 倍率一次也应用不上（RULE_MANUAL_PRICE_PROTECTED），售价一直停在
+		// 上游表达式换算值。凡是为某个 provider 新增来源标签，必须同时
+		// 在本白名单登记，否则「自动」会被当成「人工」。
+		"uterclaude-", "uterclaude:", "utergpt-", "utergpt:",
 	} {
 		if strings.HasPrefix(source, prefix) {
 			return true

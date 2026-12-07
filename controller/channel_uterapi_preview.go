@@ -88,7 +88,17 @@ func GetUterAPIPricePreview(c *gin.Context) {
 	}
 	base := uterapiBaseURLForChannelType(channelType)
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
-	preview, err := service.PreviewUterAPIPriceCatalogWithBaseURL(ctx, base, group, keys...)
+	// 预览必须使用渠道自己的 compile-time 身份，与创建/刷新路径一致：
+	// type 66/67 若按 "uterapi" 预览会丢失 card_original_price（优特官方价），
+	// 六价卡片维度不齐。
+	providerID := service.UterAPIProviderID
+	switch channelType {
+	case constant.ChannelTypeUterClaude:
+		providerID = service.UterClaudeProviderID
+	case constant.ChannelTypeUterGPT:
+		providerID = service.UterGPTProviderID
+	}
+	preview, err := service.PreviewUterAPIPriceCatalogWithProvider(ctx, base, group, providerID, keys...)
 	if err != nil {
 		common.ApiError(c, err)
 		return

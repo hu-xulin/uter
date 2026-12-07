@@ -208,6 +208,24 @@ const (
 	MsgChannelGetAvailableFailed = "channel.get_available_failed"
 )
 
+// Channel pricing schedule messages. These are the validation failures an
+// operator sees in the channel create/edit pricing panel; returning the raw
+// English error string showed English to every non-English dashboard, so each
+// rule now carries an i18n key.
+const (
+	MsgChannelPricingScheduleChannelIdRequired      = "channel.pricing_schedule.channel_id_required"
+	MsgChannelPricingScheduleModelListModeInvalid   = "channel.pricing_schedule.model_list_mode_invalid"
+	MsgChannelPricingScheduleReviewModeInvalid      = "channel.pricing_schedule.review_mode_invalid"
+	MsgChannelPricingScheduleThresholdInvalid       = "channel.pricing_schedule.threshold_invalid"
+	MsgChannelPricingScheduleIntervalInvalid        = "channel.pricing_schedule.interval_invalid"
+	MsgChannelPricingScheduleSyncIntervalInvalid    = "channel.pricing_schedule.sync_interval_invalid"
+	MsgChannelPricingScheduleBasisInvalid           = "channel.pricing_schedule.basis_invalid"
+	MsgChannelPricingScheduleDiscountPlusBasisWrong = "channel.pricing_schedule.discount_plus_basis_invalid"
+	MsgChannelPricingScheduleRuleValueInvalid       = "channel.pricing_schedule.rule_value_invalid"
+	MsgChannelPricingScheduleRuleModeUnsupported    = "channel.pricing_schedule.rule_mode_unsupported"
+	MsgChannelPricingScheduleMinMarginInvalid       = "channel.pricing_schedule.min_margin_invalid"
+)
+
 // Model related messages
 const (
 	MsgModelNameEmpty     = "model.name_empty"

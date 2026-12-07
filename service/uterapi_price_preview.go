@@ -63,6 +63,15 @@ func PreviewUterAPIPriceCatalogWithBaseURL(ctx context.Context, baseURL, group s
 	return previewUterCatalogPriceCatalog(ctx, baseURL, group, "uterapi", keys...)
 }
 
+// PreviewUterAPIPriceCatalogWithProvider pins the preview to the channel's own
+// compile-time provider identity. Branded channels (66 Uter-Claude, 67
+// Uter-GPT) must preview under "uterclaude"/"utergpt" so the six-price view
+// carries card_original_price; previewing them under "uterapi" silently drops
+// the 优特官方价 dimension and the create wizard shows an incomplete price card.
+func PreviewUterAPIPriceCatalogWithProvider(ctx context.Context, baseURL, group, provider string, keys ...string) (*UterAPIPricePreview, error) {
+	return previewUterCatalogPriceCatalog(ctx, baseURL, group, provider, keys...)
+}
+
 // previewUterCatalogPriceCatalog is the shared preview kernel. Both Uter-API
 // (64) and UterRoute (65) use it; the provider identity selects the recharge
 // cost rate and the label written on each preview row.
@@ -243,7 +252,14 @@ func SeedUterAPIPreviewPricingWithMapping(
 	if group == "" {
 		return 0, errors.New("billing group is required")
 	}
-	preview, err := PreviewUterAPIPriceCatalogWithBaseURL(ctx, baseURL, group, keys...)
+	// 草稿种子同样按渠道自己的 compile-time 身份预览：type 66/67 若按
+	// "uterapi" 预览，写入草稿的价格行会缺 card_original_price，草稿上的
+	// 批量定价（优特官方价基准）会全量被跳过。
+	providerID := UterAPIProviderID
+	if ch, chErr := model.GetChannelById(channelID, true); chErr == nil && ch != nil {
+		providerID = catalogProviderIDForChannel(ch)
+	}
+	preview, err := PreviewUterAPIPriceCatalogWithProvider(ctx, baseURL, group, providerID, keys...)
 	if err != nil {
 		return 0, err
 	}

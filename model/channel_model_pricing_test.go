@@ -1622,14 +1622,26 @@ func TestPricingOwnerBlocksBatchRule(t *testing.T) {
 // "uterapi:/api/pricing#group=<name>"。它仍是自动价：失去分组授权时必须能被
 // MarkChannelPricingNeedsReviewForModels 清除，不能因来源前缀不识别而被当作
 // 人工价保护起来继续计费。
+//
+// 品牌渠道（66 Uter-Claude / 67 Uter-GPT）走同一套来源格式，只是 provider
+// 前缀不同。缺它们的白名单时，自动售价被判成 OPERATOR，批量规则永久返回
+// RULE_MANUAL_PRICE_PROTECTED，运营配的倍率一次也应用不上。
 func TestUterAPIGroupRatioSourceIsAutoDerived(t *testing.T) {
-	for _, source := range []string{
+	cases := []string{
 		"uterapi:/api/pricing",
 		"uterapi:/api/pricing#group=Claude-max",
 		"uterapi:/api/pricing#group=Codex Pro",
-	} {
+		"uterclaude:/api/pricing#group=Claude-kiro",
+		"uterclaude:/api/pricing",
+		"utergpt:/api/pricing#group=Codex Pro",
+		"utergpt:/api/pricing",
+	}
+	for _, source := range cases {
 		assert.True(t, IsAutoDerivedPricingSource(source), "source=%q", source)
 		assert.Equal(t, ChannelPricingOwnerAuto, PricingOwnerForSource(source), "source=%q", source)
+		// 自动来源必须能被批量规则重算，否则售价永远停在同步时的换算值。
+		assert.False(t, PricingOwnerBlocksBatchRule("", source),
+			"source=%q must not block the batch rule", source)
 	}
 }
 

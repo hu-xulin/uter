@@ -957,3 +957,50 @@ func TestRewriteGatewayOfficialPriceForUterRouteKeepsProvenanceKind(t *testing.T
 	require.Empty(t, view.Tiers)
 	require.Equal(t, "RATIO_ONLY", view.PriceKind)
 }
+
+// TestSyncPathEmitsCardOriginalPriceForBrandedRows locks the save/sync writer
+// to the same ② contract the create-wizard preview already honoured.
+//
+// The preview kernel (genericChannelPricingRecords) always called
+// setBrandedCardOriginalPrice; this mapping-aware writer did not, so a branded
+// channel produced card_original_price in the wizard and NULL in the database.
+// The 优特官方价 batch basis then resolved to nothing and every model was
+// skipped with RULE_BASE_PRICE_MISSING. Two writers must never disagree about
+// whether ② exists — it is the single source for that price dimension.
+func TestSyncPathEmitsCardOriginalPriceForBrandedRows(t *testing.T) {
+	entries := []GenericPricingEntry{
+		{
+			ModelName:   "claude-haiku-4-5",
+			BillingMode: "tiered_expr",
+			BillingExpr: `tier("standard", p * 1 + cr * 0.1 + cc * 1.25 + cc1h * 2 + c * 5)`,
+		},
+	}
+	cases := []struct {
+		provider string
+		wantCard bool
+	}{
+		{UterClaudeProviderID, true},
+		{UterGPTProviderID, true},
+		{UterAPIProviderID, false},
+	}
+	for _, tc := range cases {
+		records := GenericChannelPricingRecordsWithMapping(
+			11, []string{"claude-haiku-4-5"}, entries, time.Unix(100, 0),
+			500000, true, tc.provider, "",
+		)
+		require.Len(t, records, 1, tc.provider)
+		var official model.ChannelOfficialPricing
+		require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
+		if !tc.wantCard {
+			assert.Nil(t, official.CardOriginalPrice,
+				"%s must not invent ② for legacy channels", tc.provider)
+			continue
+		}
+		require.NotNil(t, official.CardOriginalPrice,
+			"%s must emit ② on the sync path, not only in the preview", tc.provider)
+		require.NotNil(t, official.CardOriginalPrice.InputPerMillionUSD)
+		assert.InDelta(t, 1, official.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+		require.NotNil(t, official.CardOriginalPrice.OutputPerMillionUSD)
+		assert.InDelta(t, 5, official.CardOriginalPrice.OutputPerMillionUSD.Float64(), 1e-9)
+	}
+}

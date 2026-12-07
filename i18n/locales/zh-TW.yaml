@@ -500,6 +500,17 @@ channel.upstream_update_more_omitted: （其餘 {{.Count}} 個已省略）
 channel.upstream_update_notify_subject: 上游模型巡檢通知
 channel.upstream_update_removed_models: 刪除模型範例（顯示 {{.Shown}}/{{.Total}}）：{{.Models}}
 channel.upstream_update_summary: 上游模型巡檢摘要：檢測管道 {{.Checked}} 個，發現變更 {{.Changed}} 個，新增 {{.Added}} 個，刪除 {{.Removed}} 個，自動同步新增 {{.AutoAdded}} 個，失敗 {{.Failed}} 個。
+channel.pricing_schedule.channel_id_required: "渠道 ID 不能為空。"
+channel.pricing_schedule.model_list_mode_invalid: "模型列表模式必須是「手動」或「跟隨上游」。"
+channel.pricing_schedule.review_mode_invalid: "審核模式必須是「自動」或「人工」。"
+channel.pricing_schedule.threshold_invalid: "閾值百分比必須是 0 到 100 之間的有效數值。"
+channel.pricing_schedule.interval_invalid: "更新間隔必須是 0 到一年（分鐘）之間的數值。"
+channel.pricing_schedule.sync_interval_invalid: "同步間隔必須是 0 到一年（分鐘）之間的數值。"
+channel.pricing_schedule.basis_invalid: "基準必須是官網官方價、優特官方價、渠道銷售價、渠道原始價或優特銷售價。"
+channel.pricing_schedule.discount_plus_basis_invalid: "「折扣加成」以官方價為基準重算渠道價，請選擇官網官方價或渠道銷售價作為基準。"
+channel.pricing_schedule.rule_value_invalid: "定價規則數值對該模式無效。"
+channel.pricing_schedule.rule_mode_unsupported: "定價模式必須是折扣、加成、折扣加成、倍率、加價、固定價或不調整。"
+channel.pricing_schedule.min_margin_invalid: "最低毛利率必須是 0 到 100 之間的百分比。"
 notify.quota_low_bark: '{{.Prompt}}，剩餘額度：{{.Quota}}，請及時儲值'
 notify.quota_low_email: '{{.Prompt}}，目前剩餘額度為 {{.Quota}}，為了不影響您的使用，請及時儲值。<br/>儲值連結：<a href=''{{.Link}}''>{{.Link}}</a>'
 notify.quota_low_gotify: '{{.Prompt}}，目前剩餘額度為 {{.Quota}}，請及時儲值。'

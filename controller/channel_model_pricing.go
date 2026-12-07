@@ -974,6 +974,12 @@ func SetChannelPricingSchedule(c *gin.Context) {
 		return
 	}
 	if err := service.SetChannelPricingSchedule(channelID, schedule); err != nil {
+		// 校验失败必须按当前界面语言回显。直接 err.Error() 会把英文校验串
+		// 甩给中文/日文/俄文运营。
+		if coded, ok := service.IsChannelPricingScheduleError(err); ok {
+			common.ApiErrorI18n(c, coded.Key)
+			return
+		}
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}

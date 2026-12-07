@@ -361,9 +361,19 @@ func GetPricing() []Pricing {
 	return pricingMap
 }
 
-// InvalidatePricingCacheWithError 全量清理定价缓存，并把跨实例通知失败
-// 如实返回给发布方。生产发布路径必须用它，禁止把通知失败当成完整成功。
-func InvalidatePricingCacheWithError() error {
+// dropPricingSnapshot 清掉 /api/pricing 的整表快照，不做任何跨实例通知。
+//
+// GetPricing 的快照是独立的 60 秒 TTL 缓存，与 channelPricingCache、
+// 八维失效版本号都不是同一份数据。channel_model_pricing 的任何写入如果只
+// 清 channelPricingCache 而不清这里，就会出现一个长达一分钟的错误窗口：
+// 数据库已经是新价，定价页与折扣角标却仍按旧表达式渲染（实测：批量定价
+// 从 0.3 改到 0.7 再改回 0.3，数据库两次都对，comparison 接口却持续返回
+// 上一轮的倍率，直到 TTL 到期）。
+//
+// 这里只清内存、零 I/O，因此可以挂在每次落库之后；跨实例通知由调用方已有的
+// InvalidateSalePriceCaches / BumpAllCacheInvalidationDimensions 负责，
+// 不在批量写入的循环里重复做数据库 epoch 写。
+func dropPricingSnapshot() {
 	// 只在锁内清内存缓存，不在持有 updatePricingLock 时访问数据库：
 	// GetPricing 持同一把锁查询 DB，锁内做 DB 写入会与其形成互等环路。
 	updatePricingLock.Lock()
@@ -372,6 +382,12 @@ func InvalidatePricingCacheWithError() error {
 	vendorsList = nil
 	lastGetPricingTime = time.Time{}
 	updatePricingLock.Unlock()
+}
+
+// InvalidatePricingCacheWithError 全量清理定价缓存，并把跨实例通知失败
+// 如实返回给发布方。生产发布路径必须用它，禁止把通知失败当成完整成功。
+func InvalidatePricingCacheWithError() error {
+	dropPricingSnapshot()
 
 	// 通知跨包派生缓存（如定价广场官方参考价）底层定价已变化，必须重建。
 	pricingCacheEpoch.Add(1)

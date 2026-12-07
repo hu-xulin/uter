@@ -81,7 +81,9 @@ func RunChannelPricingUpdateNow(ctx context.Context, channelID int) (*ChannelPri
 	// each keeps its own recharge cost rate and billing-time identity.
 	case usesUterCatalogPricingEngine(channel):
 		result.Provider = catalogProviderIDForChannel(channel)
-		if syncErr := RunUterAPIUpstreamSyncForChannel(ctx, channelID); syncErr != nil {
+		applied, syncErr := RunUterAPIUpstreamSyncForChannelWithResult(ctx, channelID)
+		result.Repriced = applied
+		if syncErr != nil {
 			return result, syncErr
 		}
 		return result, nil

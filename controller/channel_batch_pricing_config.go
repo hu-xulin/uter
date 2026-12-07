@@ -143,6 +143,16 @@ func SaveChannelBatchPricingConfig(c *gin.Context) {
 		common.ApiErrorMsg(c, "base_price_kind must be explicitly declared")
 		return
 	}
+	// 非空的最低毛利率必须在保存时就校验：留到自动同步才发现非法，会让
+	// 规则静默失效且没有任何提示。
+	if err := service.ValidateMinMarginPercent(config.MinMarginPercent); err != nil {
+		if coded, ok := service.IsChannelPricingScheduleError(err); ok {
+			common.ApiErrorI18n(c, coded.Key)
+			return
+		}
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
 
 	channel, err := model.GetChannelById(id, true)
 	if err != nil || channel == nil {

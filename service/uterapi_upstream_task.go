@@ -77,22 +77,31 @@ func changedUterAPIModelNames(changes []UpstreamPriceChange, served []string) []
 }
 
 func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) error {
+	_, err := runUterAPIUpstreamSyncWithResult(ctx, force, channelID)
+	return err
+}
+
+// runUterAPIUpstreamSyncWithResult 是同步的唯一实现，额外返回本次写入与重定价
+// 的行数。手动「立即更新」必须把真实计数回报给运营：历史实现固定回 0，
+// 明明已经把规则应用到全部模型，界面却显示 repriced=0，运营会误判成没生效。
+func runUterAPIUpstreamSyncWithResult(ctx context.Context, force bool, channelID int) (int, error) {
 	ctx, _ = WithUterAPIUpstreamCache(ctx)
 	releaseLock, acquired, err := acquireUpstreamSyncLock(ctx, "uterapi-upstream")
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if !acquired {
-		return errors.New("uterapi upstream sync is already running")
+		return 0, errors.New("uterapi upstream sync is already running")
 	}
 	defer releaseLock()
 
 	channels, err := model.GetAllChannels(0, -1, true, true)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	now := time.Now().UTC()
 	matched := false
+	totalApplied := 0
 	failures := make([]error, 0)
 	for _, channel := range channels {
 		if channel == nil {
@@ -235,7 +244,10 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 
 		applied := 0
 		changedModels := changedUterAPIModelNames(changes, channel.GetModels())
-		applied, repriceErr := repriceChangedChannel(channel.Id, changedModels, schedule)
+		// 规则变更同样必须触发重定价：只按上游报价差异重定价会让运营刚改的
+		// 面板规则一直不生效。
+		repriceTargets, ruleFingerprint := scheduledRepriceTargets(channel.Id, changedModels, channel.GetModels())
+		applied, repriceErr := repriceChangedChannel(channel.Id, repriceTargets, schedule)
 		if repriceErr != nil {
 			trackFailure("CALCULATE_PRICE", repriceErr)
 			common.SysError(common.LogText("Uter-API channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
@@ -248,6 +260,14 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			continue
 		}
 		clearUterAPISyncFailure(channel.Id)
+		// 规则真正落到价格行之后才登记指纹。登记失败只记录，不阻断同步：
+		// 下次同步会再全量重定价一次，结果幂等。
+		if ruleFingerprint != "" {
+			if saveErr := saveAppliedBatchPricingRule(channel.Id, ruleFingerprint); saveErr != nil {
+				common.SysError(common.LogText("record applied pricing rule failed: channel_id=%d error=%v", channel.Id, saveErr))
+			}
+		}
+		totalApplied += applied
 		RecordChannelSyncOutcome(channel.Id, providerID, startedAt, 0, written, applied, 0, verifySummary, verifyFailure, model.ChannelSyncTypePrices)
 		if verifyFailure == nil {
 			setUterAPISyncState(channel.Id, now.Unix())
@@ -262,9 +282,9 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		}
 	}
 	if channelID > 0 && !matched {
-		return fmt.Errorf("channel %d is not an Uter-API channel", channelID)
+		return totalApplied, fmt.Errorf("channel %d is not an Uter-API channel", channelID)
 	}
-	return errors.Join(failures...)
+	return totalApplied, errors.Join(failures...)
 }
 
 // RunUterAPIUpstreamSyncForChannel forces one immediate cycle for a single
@@ -274,6 +294,15 @@ func RunUterAPIUpstreamSyncForChannel(ctx context.Context, channelID int) error 
 		return errors.New("channel id is required")
 	}
 	return runUterAPIUpstreamSync(ctx, true, channelID)
+}
+
+// RunUterAPIUpstreamSyncForChannelWithResult 与 RunUterAPIUpstreamSyncForChannel
+// 同一条同步路径，额外返回本次重定价的行数，供「立即更新」如实回报结果。
+func RunUterAPIUpstreamSyncForChannelWithResult(ctx context.Context, channelID int) (int, error) {
+	if channelID <= 0 {
+		return 0, errors.New("channel id is required")
+	}
+	return runUterAPIUpstreamSyncWithResult(ctx, true, channelID)
 }
 
 // RunUterAPIUpstreamSyncOnce exposes one synchronous cycle for system-task

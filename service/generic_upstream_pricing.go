@@ -784,6 +784,13 @@ func GenericChannelPricingRecordsWithMapping(
 			}
 			official, needsReview, reasons := genericOfficialPricing(entry, now.Unix(), quota)
 			rewriteGatewayOfficialPriceForProvider(&official, providerID)
+			// ②优特官方价（billing_expr 首档系数原值）必须在这里写入。创建前的
+			// 价格预览走 genericChannelPricingRecords，那里一直有这一行；保存与
+			// 定时同步走本函数，历史实现漏了它，于是同一个模型在预览里有②③、
+			// 落库后 card_original_price / channel_original_price 全空，
+			// 「优特官方价」基准取不到、批量定价全部 RULE_BASE_PRICE_MISSING
+			// 被跳过。两条路径必须由同一个写入点产生②，否则就是两套价格来源。
+			setBrandedCardOriginalPrice(&official, entry.BillingExpr, providerID)
 			var attested *model.OfficialReferenceProvenance
 			// 出处断言只在参考链真正落进这一行时才随记录传递：上游自带的
 			// 官方侧不能借同名的厂商页出处「还魂」成已验证官方价（缺陷 B）。

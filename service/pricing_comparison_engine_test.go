@@ -831,3 +831,49 @@ func TestComparisonDimensionsAreIndependent(t *testing.T) {
 		assert.Empty(t, unverified.Dimensions[tc.dim].Ratio, "dimension %s", tc.dim)
 	}
 }
+
+// TestTieredExprComparisonKeepsEveryTokenDimension 锁定 tiered_expr 行必须逐维
+// 回到表达式求值。
+//
+// 这类行的 model_ratio / completion_ratio / cache_ratio / create_cache_ratio
+// 全为 0 或 nil（价格由 billing_expr 承载）。历史实现按平面倍率相乘，于是
+// output 与 cache_read / cache_write 的优特价恒为 0，被 decimalString 变成
+// 空串并标成 UNVERIFIED —— 卡片只剩输入一列，角标也只剩一个维度。
+func TestTieredExprComparisonKeepsEveryTokenDimension(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC)
+	// 真实品牌渠道售价：②优特官方价 2/10 的表达式 × 0.3 倍率。
+	view := model.Pricing{
+		ModelName:                         "claude-sonnet-5",
+		BillingExpr:                       `tier("standard", p * 0.6 + cr * 0.06 + cc * 0.75 + cc1h * 1.2 + c * 3)`,
+		ModelRatio:                        0,
+		CompletionRatio:                   0,
+		ChannelOfficialModelRatio:         1,
+		ChannelOfficialCompletionRatio:    5,
+		ChannelOfficialCacheRatio:         0.1,
+		ChannelOfficialCreateCacheRatio:   1.25,
+		ChannelOfficialVerificationStatus: string(model.PriceVerificationVerified),
+		ChannelOfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+		CardOriginalPrice: &model.ChannelPricingTier{
+			Unit:                     "per_1m_token",
+			InputPerMillionUSD:       model.MoneyFromFloatPtr(ptrFloat64ForTest(2)),
+			OutputPerMillionUSD:      model.MoneyFromFloatPtr(ptrFloat64ForTest(10)),
+			CachePerMillionUSD:       model.MoneyFromFloatPtr(ptrFloat64ForTest(0.2)),
+			CreateCachePerMillionUSD: model.MoneyFromFloatPtr(ptrFloat64ForTest(2.5)),
+		},
+	}
+	result := engine.CompareFromPricingView(&view, nil, 1, "", at)
+	cases := map[string]string{
+		"input":       "0.600000",
+		"output":      "3.000000",
+		"cache_read":  "0.060000",
+		"cache_write": "0.750000",
+	}
+	for key, want := range cases {
+		dim, ok := result.Dimensions[key]
+		require.True(t, ok, "%s must exist", key)
+		assert.True(t, CompareDecimal(dim.Utter, want),
+			"%s utter=%q want=%q", key, dim.Utter, want)
+		assert.NotEmpty(t, dim.Official, "%s official must exist", key)
+	}
+}

@@ -474,13 +474,29 @@ func CreateUterAPIChannels(c *gin.Context) {
 		pricingErr := ""
 		priceRatio := 1.0
 		groupName := ""
-		if count, ratio, resolvedGroup, syncErr := service.SyncUterAPIChannelPricing(ctx, createdChannel, upstreamGroup); syncErr != nil {
+		// Dedicated wizard 创建同样必须按渠道类型分派 compile-time 身份写入器。
+		// 历史实现无条件调用 channel 64 的 SyncUterAPIChannelPricing，导致
+		// type 66/67 价格行 provider 被写成 "uterapi"，card_original_price 缺失，
+		// 「优特官方价」基准取不到、批量定价全部被跳过、销售价算不出来。
+		var syncCount int
+		var syncRatio float64
+		var syncGroup string
+		var syncErr error
+		switch createdChannel.Type {
+		case constant.ChannelTypeUterClaude:
+			syncCount, syncRatio, syncGroup, syncErr = service.SyncUterClaudeChannelPricing(ctx, createdChannel, upstreamGroup)
+		case constant.ChannelTypeUterGPT:
+			syncCount, syncRatio, syncGroup, syncErr = service.SyncUterGPTChannelPricing(ctx, createdChannel, upstreamGroup)
+		default:
+			syncCount, syncRatio, syncGroup, syncErr = service.SyncUterAPIChannelPricing(ctx, createdChannel, upstreamGroup)
+		}
+		if syncErr != nil {
 			pricingErr = syncErr.Error()
 			common.SysError(common.LogText("Uter-API price sync failed after create: channel_id=%d, error=%v", channel.Id, syncErr))
 		} else {
-			written = count
-			priceRatio = ratio
-			groupName = resolvedGroup
+			written = syncCount
+			priceRatio = syncRatio
+			groupName = syncGroup
 		}
 		entry := gin.H{
 			"channel_id": channel.Id, "name": name, "type": channel.Type,
@@ -580,7 +596,23 @@ func syncUterAPIPricingAfterGenericCreate(parent context.Context, channelIDs []i
 			continue
 		}
 		models := channel.GetModels()
-		written, _, _, syncErr := service.SyncUterAPIChannelPricing(ctx, channel, group)
+		// 创建路径必须按渠道类型分派到各自的 compile-time 身份写入器，
+		// 与定时/刷新路径 (uterapi_upstream_task.go) 保持一致。历史实现无条件
+		// 调用 channel 64 的 SyncUterAPIChannelPricing，导致 type 66/67 的价格行
+		// provider 被写成 "uterapi"：isBrandedUterSixPriceProvider 判定为假，
+		// setBrandedCardOriginalPrice 跳过，normalized_pricing 缺失
+		// card_original_price，最终「优特官方价」基准取不到、批量定价全部
+		// RULE_BASE_PRICE_MISSING 被跳过、销售价算不出来。
+		var written int
+		var syncErr error
+		switch channel.Type {
+		case constant.ChannelTypeUterClaude:
+			written, _, _, syncErr = service.SyncUterClaudeChannelPricing(ctx, channel, group)
+		case constant.ChannelTypeUterGPT:
+			written, _, _, syncErr = service.SyncUterGPTChannelPricing(ctx, channel, group)
+		default:
+			written, _, _, syncErr = service.SyncUterAPIChannelPricing(ctx, channel, group)
+		}
 		reason := ""
 		switch {
 		case syncErr != nil:
@@ -698,7 +730,18 @@ func syncUterAPIPricingAfterEdit(parent context.Context, channelID, restoreStatu
 	// previous inputs. A periodic Refresh would write an empty sale price and
 	// clear the AUTO row, leaving the channel permanently disabled. Re-derive
 	// keeps operator/batch prices intact via the Upsert owner gate.
-	written, syncErr := service.ReverifyUterAPIChannelPricing(ctx, channel, group)
+	// 编辑重验证同样按渠道类型分派 compile-time 身份，避免 type 66/67 价格行
+	// 被写成 channel 64 的 "uterapi" 身份而丢失 card_original_price。
+	var written int
+	var syncErr error
+	switch channel.Type {
+	case constant.ChannelTypeUterClaude:
+		written, syncErr = service.ReverifyUterClaudeChannelPricing(ctx, channel, group)
+	case constant.ChannelTypeUterGPT:
+		written, syncErr = service.ReverifyUterGPTChannelPricing(ctx, channel, group)
+	default:
+		written, syncErr = service.ReverifyUterAPIChannelPricing(ctx, channel, group)
+	}
 	reason := ""
 	switch {
 	case syncErr != nil:

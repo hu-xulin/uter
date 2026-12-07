@@ -418,6 +418,17 @@ channel.upstream_update_more_omitted: ' ({{.Count}} more omitted)'
 channel.upstream_update_notify_subject: Upstream model check notice
 channel.upstream_update_removed_models: 'Removed model examples (showing {{.Shown}}/{{.Total}}): {{.Models}}'
 channel.upstream_update_summary: 'Upstream model check summary: {{.Checked}} channels checked, {{.Changed}} changed, {{.Added}} models added, {{.Removed}} models removed, {{.AutoAdded}} added automatically, {{.Failed}} failed.'
+channel.pricing_schedule.channel_id_required: "チャネル ID は必須です。"
+channel.pricing_schedule.model_list_mode_invalid: "モデルリストのモードは「手動」または「上流に追従」を選んでください。"
+channel.pricing_schedule.review_mode_invalid: "確認モードは「自動」または「手動」を選んでください。"
+channel.pricing_schedule.threshold_invalid: "しきい値の割合は 0〜100 の有効な数値にしてください。"
+channel.pricing_schedule.interval_invalid: "更新間隔は 0 分から 1 年（分単位）の範囲で指定してください。"
+channel.pricing_schedule.sync_interval_invalid: "同期間隔は 0 分から 1 年（分単位）の範囲で指定してください。"
+channel.pricing_schedule.basis_invalid: "基準は「公式価格」「Uter 公式価格」「チャネル販売価格」「チャネル元価格」「Uter 販売価格」のいずれかを選んでください。"
+channel.pricing_schedule.discount_plus_basis_invalid: "「割引＋」は公式価格を基準にチャネル価格を再計算します。公式価格またはチャネル販売価格を基準にしてください。"
+channel.pricing_schedule.rule_value_invalid: "このモードでは定価ルールの値が無効です。"
+channel.pricing_schedule.rule_mode_unsupported: "定価モードは「割引」「掛け率」「割引＋」「倍率」「加算」「固定価格」「変更なし」のいずれかを選んでください。"
+channel.pricing_schedule.min_margin_invalid: "最低粗利率は 0 〜 100 の割合で指定してください。"
 email.password_reset.greeting: Hello, you are resetting your password for {{.SystemName}}.
 email.password_reset.link: Click <a href='{{.Link}}'>here</a> to reset your password.
 email.password_reset.link_fallback: If the link does not open, copy the link below into your browser:<br> {{.Link}}
