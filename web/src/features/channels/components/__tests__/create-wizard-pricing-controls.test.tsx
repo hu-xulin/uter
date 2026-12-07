@@ -95,3 +95,27 @@ test('新建渠道的“自动更新”步骤展示真实定时设置控件，�
   expect(screen.getByText('Official price interval (minutes)')).toBeVisible()
   expect(screen.getByText('Channel price interval (minutes)')).toBeVisible()
 })
+
+test('确认步骤展示真实定价规则摘要，而不是固定显示“未配置”', async () => {
+  const user = userEvent.setup()
+  await openUterApiWizard(user)
+
+  await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
+  await user.click(screen.getByRole('combobox', { name: 'Price basis' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Uter official price' })
+  )
+  const valueInput = screen.getByRole('textbox', { name: 'Value' })
+  await user.clear(valueInput)
+  await user.type(valueInput, '0.3')
+
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+
+  // 回归点：创建流程里渠道 ID 在点「创建渠道」之前恒为空，历史实现用
+  // `effectiveChannelId ? 已配置 : 未配置` 判断，导致运营配好规则后确认页
+  // 仍显示「未配置」，误判规则没生效。确认页必须回显真实规则摘要。
+  expect(screen.queryByText('Not configured')).not.toBeInTheDocument()
+  expect(
+    await screen.findByText(/Uter official price · Fixed multiplier · 0\.3/)
+  ).toBeVisible()
+})

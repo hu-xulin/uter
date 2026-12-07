@@ -284,7 +284,11 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         description: t(
           'Uter-Claude gateway: pick one group per channel and paste its key'
         ),
-        searchText: `${CHANNEL_TYPE_UTER_CLAUDE} uterclaude ${t('Uter-Claude gateway: pick one group per channel and paste its key')}`,
+        // 搜索必须同时命中本地化显示名。这里曾经只拼了类型编号、provider
+        // ID 与英文描述，于是中文控制台搜「优特-Claude」得到「未找到匹配的
+        // 提供商」——运营唯一会输入的就是界面上看到的名字。凡是出现在列表
+        // 里的 label，都必须出现在 searchText 里。
+        searchText: `${CHANNEL_TYPE_UTER_CLAUDE} uterclaude claude ${t('Uter-Claude')} ${t('Uter-Claude gateway: pick one group per channel and paste its key')}`,
       })
       entries.push({
         id: 'utergpt',
@@ -293,7 +297,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         description: t(
           'Uter-GPT gateway: pick one group per channel and paste its key'
         ),
-        searchText: `${CHANNEL_TYPE_UTER_GPT} utergpt ${t('Uter-GPT gateway: pick one group per channel and paste its key')}`,
+        searchText: `${CHANNEL_TYPE_UTER_GPT} utergpt gpt ${t('Uter-GPT')} ${t('Uter-GPT gateway: pick one group per channel and paste its key')}`,
       })
       entries.push({
         id: 'uterroute',
@@ -302,7 +306,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         description: t(
           'Uter Route gateway: connect with one key and the configured endpoint'
         ),
-        searchText: `${CHANNEL_TYPE_UTER_ROUTE} ${CHANNEL_TYPE_NEW_API} uterroute route ${t('Uter Route gateway: connect with one key and the configured endpoint')}`,
+        searchText: `${CHANNEL_TYPE_UTER_ROUTE} ${CHANNEL_TYPE_NEW_API} uterroute route ${t('Uter Route')} ${t('Uter Route gateway: connect with one key and the configured endpoint')}`,
       })
     }
     return entries.filter((entry) =>

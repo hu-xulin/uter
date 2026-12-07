@@ -259,8 +259,9 @@ export function backendBadgeViewFromResult(
   if (!result) return null
   const verification = result.verification_status?.trim().toUpperCase()
   const freshness = result.freshness_status?.trim().toUpperCase()
-  if (verification !== 'VERIFIED' || freshness !== 'CURRENT_VERIFIED')
+  if (verification !== 'VERIFIED' || freshness !== 'CURRENT_VERIFIED') {
     return null
+  }
   return backendBadgeView(result.badge)
 }
 

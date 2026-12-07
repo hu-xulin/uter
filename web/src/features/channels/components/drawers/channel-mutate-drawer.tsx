@@ -257,6 +257,7 @@ import {
   resolveProviderAPIKeySources,
   shouldUseProviderLoginURLAsBaseURL,
 } from '../../lib/channel-provider-prefill'
+import { PRICING_MODES } from '../../lib/pricing-schedule'
 import {
   channelPricingIdentityChangedForEdit,
   shouldBlockSubmitForPricing,
@@ -660,9 +661,16 @@ export function ChannelMutateDrawer({
   const pricingConfigSnapshotRef = useRef<ChannelBatchPricingConfig | null>(
     null
   )
+  // 确认页要在渲染期间展示定价规则摘要，而 ref 在 render 中读取既不被
+  // React Compiler 允许，也不会触发重渲染——运营在第 4 步改完规则切回确认
+  // 页时可能仍看到旧值。这里把同一份快照同时放进 state：ref 继续服务保存
+  // 路径（不需要渲染），state 只服务确认页展示。
+  const [pricingConfigForReview, setPricingConfigForReview] =
+    useState<ChannelBatchPricingConfig | null>(null)
   const handlePricingConfigSnapshot = useCallback(
     (config: ChannelBatchPricingConfig) => {
       pricingConfigSnapshotRef.current = config
+      setPricingConfigForReview(config)
     },
     []
   )
@@ -3205,12 +3213,29 @@ export function ChannelMutateDrawer({
       await Promise.all(
         targetIds.map(async (targetId) => {
           try {
-            await batchChannelModelPricing(targetId, {
+            const applied = await batchChannelModelPricing(targetId, {
               ...rule,
               dry_run: false,
             })
+            // 规则没落到任何一行时必须让运营看见。历史实现只 catch 了异常，
+            // 连「updated=0 + 全部 skipped」也当成成功，于是渠道建好了、
+            // 售价却停在同步时的换算值，界面上没有任何提示。静默失败比报错
+            // 更难排查：运营以为 0.3 倍率已经生效。
+            if (applied && applied.updated === 0 && (applied.skipped?.length ?? 0) > 0) {
+              toast.warning(
+                t(
+                  'Pricing rule was not applied to any model; check the pricing step before going live'
+                )
+              )
+            }
           } catch {
-            // Keep going: a pricing-rule failure must not fail channel creation.
+            // Keep going: a pricing-rule failure must not fail channel creation,
+            // but it must never be silent either.
+            toast.warning(
+              t(
+                'Pricing rule could not be applied to the new channel; check the pricing step before going live'
+              )
+            )
           }
           if (batchConfig) {
             try {
@@ -3232,7 +3257,7 @@ export function ChannelMutateDrawer({
         })
       )
     },
-    []
+    [t]
   )
 
   const channelMutation = useChannelMutateForm({
@@ -7492,6 +7517,34 @@ export function ChannelMutateDrawer({
     CHANNEL_TYPES[currentType as keyof typeof CHANNEL_TYPES] ??
     String(currentType)
   const reviewStatus = formValues.status
+  // 确认页的「定价」必须回答「规则到底是什么」，不能只回答「有没有渠道 ID」。
+  // 历史实现用 `effectiveChannelId ? 已配置 : 未配置`，而创建流程里渠道 ID
+  // 在点「创建渠道」之前一定为空，于是运营在第 4 步配好「优特官方价 · 固定
+  // 倍率 · 0.3」后回到确认页仍然看到「未配置」，会误判规则没生效而重复配置
+  // 或直接放弃创建。这里改为直接展示定价面板上报的规则快照（基准 · 规则 ·
+  // 值），只有在从未打开过定价面板时才回落到未配置。
+  const pricingSnapshotForReview = pricingConfigForReview
+  const pricingReviewValue = (() => {
+    if (!pricingSnapshotForReview) {
+      return effectiveChannelId ? t('Configured') : t('Not configured')
+    }
+    const basisLabels: Record<string, string> = {
+      uter_official: t('Uter official price'),
+      channel: t('Channel sale price'),
+      channel_original: t('Channel original price'),
+      current: t('Uter sale price'),
+    }
+    const basisLabel =
+      basisLabels[pricingSnapshotForReview.basis] ?? t('Vendor official price')
+    const mode = PRICING_MODES.find(
+      (item) => item.value === pricingSnapshotForReview.mode
+    )
+    const modeLabel = mode ? t(mode.label) : pricingSnapshotForReview.mode
+    const ruleValue = String(pricingSnapshotForReview.value ?? '').trim()
+    return ruleValue
+      ? `${basisLabel} · ${modeLabel} · ${ruleValue}`
+      : `${basisLabel} · ${modeLabel}`
+  })()
   const reviewRows = [
     {
       label: t('Channel name'),
@@ -7518,7 +7571,7 @@ export function ChannelMutateDrawer({
     { label: t('Model mappings'), value: String(reviewMappingCount) },
     {
       label: t('Pricing'),
-      value: effectiveChannelId ? t('Configured') : t('Not configured'),
+      value: pricingReviewValue,
     },
   ]
 

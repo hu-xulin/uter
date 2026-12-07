@@ -153,6 +153,47 @@ test('Zhipu GLM uses the renamed Chinese label and remains searchable after chan
   expect(screen.getByRole('option', { name: '智谱GLM 类型 #26' })).toBeVisible()
 })
 
+test('Uter-managed channel types are searchable by their localized display name', async () => {
+  // 回归点：66/67/65 的 searchText 曾经只拼类型编号、provider ID 与英文
+  // 描述，漏掉了列表里真正显示的本地化名称，于是中文控制台输入「优特-Claude」
+  // 得到「未找到匹配的提供商」。运营唯一会输入的就是界面上看到的那个名字。
+  const language = createInstance()
+  await language.init({
+    lng: 'zh',
+    fallbackLng: 'zh',
+    resources: { en: { translation: {} }, zh },
+  })
+  const user = userEvent.setup()
+  render(
+    <I18nextProvider i18n={language}>
+      <ChannelProviderPicker
+        isCreating
+        plugins={[]}
+        canBindPlugin
+        loading={false}
+        failed={false}
+        disabled={false}
+        onRetry={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    </I18nextProvider>
+  )
+
+  const search = screen.getByRole('combobox')
+  const cases: { query: string; option: RegExp }[] = [
+    { query: '优特-Claude', option: /优特-Claude 类型 #66/ },
+    { query: '优特-GPT', option: /优特-GPT 类型 #67/ },
+    { query: '优特-Router', option: /优特-Router 类型 #65/ },
+    { query: '优特-API', option: /优特-API 类型 #64/ },
+  ]
+  for (const item of cases) {
+    await user.clear(search)
+    await user.type(search, item.query)
+    expect(screen.getByRole('option', { name: item.option })).toBeVisible()
+    expect(screen.queryByText('未找到匹配的提供商')).not.toBeInTheDocument()
+  }
+})
+
 test('plugin extensions keep built-in and independent plugin choices distinct in every category', async () => {
   const select = vi.fn()
   const user = userEvent.setup()

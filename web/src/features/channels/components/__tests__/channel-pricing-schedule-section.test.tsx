@@ -822,3 +822,43 @@ test('操作按钮独占整行并位于两个间隔输入框下方，而不是�
     officialCell ? children.indexOf(officialCell) : -1
   )
 })
+
+// 自动更新会重写售价，定价页的卡片与折扣角标都来自 ['pricing'] 查询。
+// 点完「立即更新」若不刷新它，运营回到定价页看到的仍是旧价格与旧角标。
+test('立即更新成功后必须刷新定价页缓存', async () => {
+  mockSyncSummary([])
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        channel_id: 7,
+        provider: 'uterclaude',
+        written: 0,
+        repriced: 10,
+        reviews: 0,
+        changes: 0,
+      },
+    },
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
+
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingScheduleSection channelId={7} />
+    </QueryClientProvider>
+  )
+
+  await userEvent.click(
+    await screen.findByRole('button', { name: /Update now/i })
+  )
+
+  await waitFor(() => {
+    const invalidatedKeys = invalidateSpy.mock.calls.map(
+      (call) => (call[0] as { queryKey?: unknown[] } | undefined)?.queryKey
+    )
+    expect(invalidatedKeys).toContainEqual(['pricing'])
+  })
+})

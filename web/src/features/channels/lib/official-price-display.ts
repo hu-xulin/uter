@@ -182,8 +182,9 @@ export function resolveBillingExpressionDisplay(
       ? official.expression_hash.trim()
       : ''
   const status = official?.expression_status
-  if (!expression)
+  if (!expression) {
     return { status: 'missing', expression: '', hash, dimensions: [] }
+  }
   if (status !== 'EXECUTABLE') {
     return { status: 'unsupported', expression, hash, dimensions: [] }
   }

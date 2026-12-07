@@ -31,8 +31,9 @@ const PENDING_MODE = 'CHANNEL_SCOPED_PENDING'
 export function channelPricingMode(channel: Channel): string | null {
   try {
     const parsed: unknown = JSON.parse(channel.settings || '{}')
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null
+    }
     const mode = (parsed as { pricing_mode?: unknown }).pricing_mode
     if (mode === undefined) return ''
     return typeof mode === 'string' ? mode : null

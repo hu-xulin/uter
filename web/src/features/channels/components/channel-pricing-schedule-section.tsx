@@ -252,6 +252,9 @@ export function ChannelPricingScheduleSection(
       void queryClient.invalidateQueries({
         queryKey: ['channel-pricing-sync-summary', props.channelId],
       })
+      // 自动更新会重写售价，定价页的卡片与折扣角标都来自 ['pricing']。
+      // 不刷新它，运营点完「立即更新」回到定价页看到的仍是旧价格与旧角标。
+      void queryClient.invalidateQueries({ queryKey: ['pricing'] })
     },
     onError: (error) =>
       handleServerError(error, t('Failed to run automatic update')),

@@ -540,8 +540,9 @@ export function ChannelModelPricingSection(
   const expressionDisplayLabel = (item: ChannelModelPricingRecord) => {
     const parsed = resolveBillingExpressionDisplay(item.official)
     if (parsed.status === 'missing') return ''
-    if (parsed.status === 'unsupported')
+    if (parsed.status === 'unsupported') {
       return t('Expression is not executable')
+    }
     if (parsed.dimensions.length === 0) return t('Executable expression')
     return parsed.dimensions
       .map((dimension) => `${dimension.label} ×${dimension.coefficient}`)

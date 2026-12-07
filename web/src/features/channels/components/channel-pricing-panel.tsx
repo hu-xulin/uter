@@ -164,10 +164,24 @@ function normalizeConfig(
   saved: Partial<ChannelBatchPricingConfig> | null | undefined
 ): ChannelBatchPricingConfig {
   if (!saved) return DEFAULT_BATCH_CONFIG
-  const basis: ChannelBatchPricingConfig['basis'] =
-    saved.basis === 'channel' || saved.basis === 'current'
-      ? saved.basis
-      : 'official'
+  // 六价基准必须原样保留：official（官网官方价）/ uter_official（优特官方价）/
+  // channel（渠道销售价）/ channel_original（渠道原始价）/ current（优特销售价）。
+  // 历史实现只认 channel/current，把 uter_official 与 channel_original 静默
+  // 降级为 official，导致界面选「优特官方价」时落库 basis=official 而
+  // base_price_kind=UTER_OFFICIAL_PRICE，两者不一致，批量定价按官网官方价
+  // 取基准失败、全部模型 RULE_BASE_PRICE_MISSING 被跳过、销售价算不出来。
+  const VALID_BASIS: ChannelBatchPricingConfig['basis'][] = [
+    'official',
+    'uter_official',
+    'channel',
+    'channel_original',
+    'current',
+  ]
+  const basis: ChannelBatchPricingConfig['basis'] = VALID_BASIS.includes(
+    saved.basis as ChannelBatchPricingConfig['basis']
+  )
+    ? (saved.basis as ChannelBatchPricingConfig['basis'])
+    : 'official'
   return {
     basis,
     base_price_kind: normalizeBasePriceKind(saved.base_price_kind),
