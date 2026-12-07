@@ -81,6 +81,7 @@ import { PriceUpdateRunDetailPanel } from './price-update-run-detail'
 const SALE_PRICE_BASE_KINDS: SalePriceBaseKind[] = [
   'UNSPECIFIED',
   'OFFICIAL_PRICE',
+  'UTER_OFFICIAL_PRICE',
   'UPSTREAM_QUOTE',
   'CHANNEL_ORIGINAL_PRICE',
   'PURCHASE_COST',
@@ -95,6 +96,7 @@ const SALE_PRICE_BASE_KINDS: SalePriceBaseKind[] = [
 const SALE_PRICE_BASE_KIND_LABELS: Record<SalePriceBaseKind, string> = {
   UNSPECIFIED: 'UNSPECIFIED',
   OFFICIAL_PRICE: 'OFFICIAL_PRICE',
+  UTER_OFFICIAL_PRICE: 'UTER_OFFICIAL_PRICE',
   UPSTREAM_QUOTE: 'UPSTREAM_QUOTE',
   CHANNEL_ORIGINAL_PRICE: 'CHANNEL_ORIGINAL_PRICE',
   PURCHASE_COST: 'PURCHASE_COST',
@@ -106,6 +108,8 @@ function baseKindFromBasis(
   basis: ChannelBatchPricingConfig['basis']
 ): SalePriceBaseKind {
   switch (basis) {
+    case 'uter_official':
+      return 'UTER_OFFICIAL_PRICE'
     case 'channel':
       return 'UPSTREAM_QUOTE'
     case 'channel_original':
@@ -412,10 +416,11 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     return mode ? t(mode.label) : value
   }
   const priceBasisLabel = (value: string) => {
-    if (value === 'channel') return t('Channel price')
+    if (value === 'uter_official') return t('Uter official price')
+    if (value === 'channel') return t('Channel sale price')
     if (value === 'channel_original') return t('Channel original price')
-    if (value === 'current') return t('Current channel price')
-    return t('Official price')
+    if (value === 'current') return t('Uter sale price')
+    return t('Vendor official price')
   }
   const billingUnitLabel = (value: string) =>
     BILLING_UNIT_LABELS[value] ? t(BILLING_UNIT_LABELS[value]) : value
@@ -1123,18 +1128,24 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             <Label htmlFor='batch-pricing-basis'>{t('Price basis')}</Label>
             <Select
               items={[
-                { value: 'official', label: t('Official price') },
-                { value: 'channel', label: t('Channel price') },
+                { value: 'official', label: t('Vendor official price') },
+                { value: 'uter_official', label: t('Uter official price') },
+                { value: 'channel', label: t('Channel sale price') },
                 {
                   value: 'channel_original',
                   label: t('Channel original price'),
                 },
-                { value: 'current', label: t('Current channel price') },
+                { value: 'current', label: t('Uter sale price') },
               ]}
               value={basis}
               onValueChange={(next) => {
                 const nextBasis: ChannelBatchPricingConfig['basis'] =
-                  next === 'channel' || next === 'current' ? next : 'official'
+                  next === 'channel' ||
+                  next === 'current' ||
+                  next === 'uter_official' ||
+                  next === 'channel_original'
+                    ? next
+                    : 'official'
                 form.setValue('basis', nextBasis, { shouldDirty: true })
                 // §6.2：基准类型必须与基准价一致。basis 切换时同步默认声明，
                 // 运营仍可在下面的「基准类型」里显式改成其他值。
@@ -1147,14 +1158,19 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value='official'>{t('Official price')}</SelectItem>
-                <SelectItem value='channel'>{t('Channel price')}</SelectItem>
+                <SelectItem value='official'>
+                  {t('Vendor official price')}
+                </SelectItem>
+                <SelectItem value='uter_official'>
+                  {t('Uter official price')}
+                </SelectItem>
+                <SelectItem value='channel'>
+                  {t('Channel sale price')}
+                </SelectItem>
                 <SelectItem value='channel_original'>
                   {t('Channel original price')}
                 </SelectItem>
-                <SelectItem value='current'>
-                  {t('Current channel price')}
-                </SelectItem>
+                <SelectItem value='current'>{t('Uter sale price')}</SelectItem>
               </SelectContent>
             </Select>
             <p className='text-muted-foreground text-sm'>

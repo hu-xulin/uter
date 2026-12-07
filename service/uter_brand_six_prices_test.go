@@ -130,6 +130,78 @@ func TestCardOriginalPriceIsTheOnlyBadgeDenominator(t *testing.T) {
 	assert.Equal(t, "card_original", result.Basis.SourceVersions["comparison_basis"])
 }
 
+// ②优特官方价 basis：必须从 CardOriginalPrice 取原始系数，与官网官方价
+// (Tiers) 和渠道原价严格分离；缺失时 fail-closed，绝不回退。
+func TestUterOfficialBasisUsesCardOriginalOnlyAndFailsClosed(t *testing.T) {
+	card := 2.0
+	officialTier := 50.0 // 官网①：不能被②误取
+	cardTier := model.ChannelPricingTier{
+		RangeName:          "card_original",
+		Unit:               "per_1m_token",
+		InputPerMillionUSD: model.MoneyFromFloatPtr(&card),
+	}
+	vendorTier := model.ChannelPricingTier{
+		RangeName:          "official",
+		Unit:               "per_1m_token",
+		InputPerMillionUSD: model.MoneyFromFloatPtr(&officialTier),
+	}
+	normalized, err := common.Marshal(model.ChannelOfficialPricing{
+		Tiers:             []model.ChannelPricingTier{vendorTier},
+		CardOriginalPrice: &cardTier,
+	})
+	require.NoError(t, err)
+	row := model.ChannelModelPricing{NormalizedPricing: string(normalized)}
+
+	cases := []struct {
+		name       string
+		basis      string
+		wantInput  float64
+		wantReason bool
+	}{
+		{name: "uter official reads card original", basis: BatchPricingBasisUterOfficial, wantInput: card},
+		{name: "official basis still reads vendor tier", basis: BatchPricingBasisOfficial, wantInput: officialTier},
+		{name: "missing card original fails closed", basis: BatchPricingBasisUterOfficial, wantReason: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			target := row
+			if tc.wantReason {
+				target = model.ChannelModelPricing{NormalizedPricing: string(mustMarshalOfficialWithoutCard(t))}
+			}
+			base, reason := resolveBatchBasePrice(target, tc.basis)
+			if tc.wantReason {
+				assert.NotEmpty(t, reason)
+				assert.Nil(t, base.inputUSD)
+				return
+			}
+			assert.Empty(t, reason)
+			require.NotNil(t, base.inputUSD)
+			assert.InDelta(t, tc.wantInput, *base.inputUSD, 1e-9)
+		})
+	}
+}
+
+func mustMarshalOfficialWithoutCard(t *testing.T) string {
+	t.Helper()
+	v := 50.0
+	tier := model.ChannelPricingTier{
+		RangeName:          "official",
+		Unit:               "per_1m_token",
+		InputPerMillionUSD: model.MoneyFromFloatPtr(&v),
+	}
+	b, err := common.Marshal(model.ChannelOfficialPricing{Tiers: []model.ChannelPricingTier{tier}})
+	require.NoError(t, err)
+	return string(b)
+}
+
+func TestUterOfficialBasisDeclarationAndCostDependency(t *testing.T) {
+	assert.Equal(t, SalePriceBaseUterOfficial, ResolveSalePriceBaseKind("UTER_OFFICIAL_PRICE"))
+	assert.Equal(t, SalePriceBaseUterOfficial, LegacyBasisToBaseKind("uter_official"))
+	assert.Equal(t, CostDependencyNone, DefaultCostDependencyForBase(SalePriceBaseUterOfficial))
+	assert.True(t, isValidBatchPricingBasis(BatchPricingBasisUterOfficial))
+	assert.False(t, isValidBatchPricingBasis("not_a_basis"))
+}
+
 func ptrFloat64ForTest(v float64) *float64 {
 	return &v
 }

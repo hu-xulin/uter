@@ -85,7 +85,7 @@ func DefaultCostDependencyForBase(base SalePriceBaseKind) CostDependency {
 	switch base {
 	case SalePriceBasePurchaseCost, SalePriceBaseUpstreamQuote:
 		return CostDependencyRequired
-	case SalePriceBaseOfficial, SalePriceBaseChannelOriginal, SalePriceBaseManual:
+	case SalePriceBaseOfficial, SalePriceBaseUterOfficial, SalePriceBaseChannelOriginal, SalePriceBaseManual:
 		return CostDependencyNone
 	default:
 		return CostDependencyUnset

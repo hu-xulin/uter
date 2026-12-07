@@ -1332,7 +1332,7 @@ export type ChannelBatchPricingItem = {
 }
 
 export type ChannelBatchPricingResult = {
-  basis: 'official' | 'channel' | 'channel_original' | 'current'
+  basis: ChannelBatchPricingBasis
   mode: string
   value: number
   dry_run: boolean
@@ -1373,7 +1373,7 @@ export async function batchChannelModelPricing(
     pricing_sources?: string[]
     modes?: string[]
     tier_rules?: BatchTierRuleConfig[]
-    basis: 'official' | 'channel' | 'channel_original' | 'current'
+    basis: ChannelBatchPricingBasis
     /** §6.2 显式基准声明；后端对缺失值走 legacy basis 映射。 */
     base_price_kind?: SalePriceBaseKind
     /** §6.4 逐维度倍率：未声明的维度沿用 value。 */
@@ -1400,8 +1400,17 @@ export async function batchChannelModelPricing(
 
 /** Operator's manual batch-pricing rule, persisted on the channel so the
  * pricing step can restore every control when the edit drawer is reopened. */
+/** 批量定价基准：①官网官方价 / ②优特官方价 / ③渠道原价 / ④渠道销售价 / 优特销售价。 */
+export type ChannelBatchPricingBasis =
+  | 'official'
+  | 'uter_official'
+  | 'channel'
+  | 'channel_original'
+  | 'current'
+
 export type SalePriceBaseKind =
   | 'OFFICIAL_PRICE'
+  | 'UTER_OFFICIAL_PRICE'
   | 'UPSTREAM_QUOTE'
   | 'CHANNEL_ORIGINAL_PRICE'
   | 'PURCHASE_COST'
@@ -1409,7 +1418,7 @@ export type SalePriceBaseKind =
   | 'UNSPECIFIED'
 
 export type ChannelBatchPricingConfig = {
-  basis: 'official' | 'channel' | 'channel_original' | 'current'
+  basis: ChannelBatchPricingBasis
   /**
    * 方案 §6.2：销售价规则必须显式声明基准价格类型。
    * 后端对缺失值走 legacy basis 映射，但新保存的规则必须携带该字段，
@@ -1467,7 +1476,7 @@ export async function saveChannelBatchPricingConfig(
 
 export type ChannelPricingSchedule = {
   enabled: boolean
-  basis: 'official' | 'channel' | 'channel_original' | 'current'
+  basis: ChannelBatchPricingBasis
   mode: string
   value: number
   apply_on_sync: boolean

@@ -125,7 +125,7 @@ test('编辑态改定价规则不自动落库，Update Channel 后才写入', as
 
   const basis = await screen.findByRole('combobox', { name: 'Price basis' })
   await user.click(basis)
-  await user.click(await screen.findByRole('option', { name: 'Channel price' }))
+  await user.click(await screen.findByRole('option', { name: 'Channel sale price' }))
 
   // 超过面板 600ms 防抖窗口后仍不应写库：编辑态禁止后台悄悄落库。
   await new Promise((resolve) => setTimeout(resolve, 900))

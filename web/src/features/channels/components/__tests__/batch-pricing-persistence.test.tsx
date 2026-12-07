@@ -400,7 +400,7 @@ test('服务端配置晚于用户编辑返回时，basis/mode/value 均不被 hy
 
   const basis = screen.getByLabelText('Price basis')
   await user.click(basis)
-  await user.click(await screen.findByRole('option', { name: 'Channel price' }))
+  await user.click(await screen.findByRole('option', { name: 'Channel sale price' }))
   const mode = screen.getByLabelText('Pricing rule')
   await user.click(mode)
   await user.click(await screen.findByRole('option', { name: 'Discount' }))
@@ -411,7 +411,7 @@ test('服务端配置晚于用户编辑返回时，basis/mode/value 均不被 hy
   release()
   await waitFor(() =>
     expect(screen.getByLabelText('Price basis')).toHaveTextContent(
-      'Channel price'
+      'Channel sale price'
     )
   )
   expect(screen.getByLabelText('Pricing rule')).toHaveTextContent('Discount')
@@ -442,7 +442,7 @@ test('选择渠道价/折扣并输入 0.3 后 Apply，重开时三项均回显�
 
   const basis = screen.getByLabelText('Price basis')
   await user.click(basis)
-  await user.click(await screen.findByRole('option', { name: 'Channel price' }))
+  await user.click(await screen.findByRole('option', { name: 'Channel sale price' }))
   const mode = screen.getByLabelText('Pricing rule')
   await user.click(mode)
   await user.click(await screen.findByRole('option', { name: 'Discount' }))
@@ -461,7 +461,7 @@ test('选择渠道价/折扣并输入 0.3 后 Apply，重开时三项均回显�
   renderPanel(client)
   await waitFor(() =>
     expect(screen.getByLabelText('Price basis')).toHaveTextContent(
-      'Channel price'
+      'Channel sale price'
     )
   )
   expect(screen.getByLabelText('Pricing rule')).toHaveTextContent('Discount')
@@ -490,23 +490,23 @@ test('切换基准价时同步基准类型并落库，重开时回显', async ()
   const first = renderPanel(client)
   await screen.findByLabelText('Base price kind')
   expect(screen.getByLabelText('Base price kind')).toHaveTextContent(
-    'Official price'
+    'Vendor official price'
   )
 
   // basis 切到渠道价时，基准类型必须同步为上游报价，而不是继续声明官方价。
   await user.click(screen.getByLabelText('Price basis'))
-  await user.click(await screen.findByRole('option', { name: 'Channel price' }))
+  await user.click(await screen.findByRole('option', { name: 'Channel sale price' }))
   await waitFor(() => expect(storedConfig.basis).toBe('channel'))
   await waitFor(() =>
     expect(storedConfig.base_price_kind).toBe('UPSTREAM_QUOTE')
   )
   expect(screen.getByLabelText('Base price kind')).toHaveTextContent(
-    'Upstream quote'
+    'Channel sale price'
   )
 
   // 运营可显式改成采购成本；该声明必须被保存并在重开后回显。
   await user.click(screen.getByLabelText('Base price kind'))
-  await user.click(await screen.findByRole('option', { name: 'Purchase cost' }))
+  await user.click(await screen.findByRole('option', { name: 'Uter purchase price' }))
   await waitFor(() =>
     expect(storedConfig.base_price_kind).toBe('PURCHASE_COST')
   )
@@ -515,7 +515,7 @@ test('切换基准价时同步基准类型并落库，重开时回显', async ()
   renderPanel(client)
   await waitFor(() =>
     expect(screen.getByLabelText('Base price kind')).toHaveTextContent(
-      'Purchase cost'
+      'Uter purchase price'
     )
   )
 })
@@ -562,9 +562,10 @@ test('中文界面基准价格类型下拉与两字段分工文案均显示真�
     await user.click(screen.getByLabelText('基准价格类型'))
     for (const name of [
       '未指定 - 请选择基准',
-      '官方价格',
-      '上游报价',
-      '采购成本',
+      '官网官方价',
+      '优特官方价',
+      '渠道销售价',
+      '优特采购价',
       '手工基准价',
     ]) {
       expect(

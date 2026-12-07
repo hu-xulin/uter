@@ -150,7 +150,7 @@ test('pricing selects render translated labels instead of raw enum values', asyn
   expect(
     (await screen.findAllByText('Fixed multiplier')).length
   ).toBeGreaterThan(0)
-  expect(screen.getAllByText('Official price').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('Vendor official price').length).toBeGreaterThan(0)
   expect(screen.getAllByText('All models').length).toBeGreaterThan(0)
   expect(screen.queryByText('multiply')).not.toBeInTheDocument()
   expect(screen.queryByText('official')).not.toBeInTheDocument()
@@ -161,26 +161,26 @@ test('Bailian pricing keeps official basis selectable and does not force channel
   renderPanel({ baseUrl: 'https://dashscope.aliyuncs.com/api/v1' })
 
   const trigger = screen.getByRole('combobox', { name: 'Price basis' })
-  await waitFor(() => expect(trigger).toHaveTextContent('Official price'))
+  await waitFor(() => expect(trigger).toHaveTextContent('Vendor official price'))
 
   await user.click(trigger)
   const officialOption = await screen.findByRole('option', {
-    name: 'Official price',
+    name: 'Vendor official price',
   })
   expect(officialOption).not.toHaveAttribute('aria-disabled', 'true')
   expect(officialOption).not.toHaveAttribute('data-disabled')
   await user.click(officialOption)
-  await waitFor(() => expect(trigger).toHaveTextContent('Official price'))
+  await waitFor(() => expect(trigger).toHaveTextContent('Vendor official price'))
 
   await user.click(trigger)
-  await user.click(await screen.findByRole('option', { name: 'Channel price' }))
-  await waitFor(() => expect(trigger).toHaveTextContent('Channel price'))
+  await user.click(await screen.findByRole('option', { name: 'Channel sale price' }))
+  await waitFor(() => expect(trigger).toHaveTextContent('Channel sale price'))
 
   await user.click(trigger)
   await user.click(
-    await screen.findByRole('option', { name: 'Official price' })
+    await screen.findByRole('option', { name: 'Vendor official price' })
   )
-  await waitFor(() => expect(trigger).toHaveTextContent('Official price'))
+  await waitFor(() => expect(trigger).toHaveTextContent('Vendor official price'))
 })
 
 test('channel model row lists additional service prices next to the token tier', async () => {

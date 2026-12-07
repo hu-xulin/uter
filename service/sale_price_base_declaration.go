@@ -28,7 +28,11 @@ import (
 type SalePriceBaseKind string
 
 const (
-	SalePriceBaseOfficial      SalePriceBaseKind = "OFFICIAL_PRICE"
+	// SalePriceBaseOfficial is ①官网官方价 (authoritative vendor reference).
+	SalePriceBaseOfficial SalePriceBaseKind = "OFFICIAL_PRICE"
+	// SalePriceBaseUterOfficial is ②优特官方价: the raw first-tier coefficient
+	// of billing_expr. It is an official-price nature, not a channel quote.
+	SalePriceBaseUterOfficial  SalePriceBaseKind = "UTER_OFFICIAL_PRICE"
 	SalePriceBaseUpstreamQuote SalePriceBaseKind = "UPSTREAM_QUOTE"
 	// SalePriceBaseChannelOriginal 是③渠道原价：②卡片原价按充值成本率与
 	// 汇率换算后的上游价格，不含 group_ratio，也不是采购成本。
@@ -61,6 +65,8 @@ func ResolveSalePriceBaseKind(raw string) SalePriceBaseKind {
 	switch strings.ToUpper(strings.TrimSpace(raw)) {
 	case string(SalePriceBaseOfficial):
 		return SalePriceBaseOfficial
+	case string(SalePriceBaseUterOfficial):
+		return SalePriceBaseUterOfficial
 	case string(SalePriceBaseUpstreamQuote):
 		return SalePriceBaseUpstreamQuote
 	case string(SalePriceBaseChannelOriginal):
@@ -99,6 +105,8 @@ func LegacyBasisToBaseKind(basis string) SalePriceBaseKind {
 	switch strings.ToLower(strings.TrimSpace(basis)) {
 	case "official":
 		return SalePriceBaseOfficial
+	case "uter_official":
+		return SalePriceBaseUterOfficial
 	case "channel":
 		return SalePriceBaseUpstreamQuote
 	case "channel_original":

@@ -19,8 +19,15 @@ import (
 )
 
 const (
+	// BatchPricingBasisOfficial is ①官网官方价: the authoritative vendor
+	// official price injected from the independent reference chain (Tiers).
 	BatchPricingBasisOfficial = "official"
-	BatchPricingBasisChannel  = "channel"
+	// BatchPricingBasisUterOfficial is ②优特官方价: the raw first-tier
+	// coefficient of billing_expr (CardOriginalPrice), without the group
+	// multiplier, recharge cost rate or USD conversion. Only branded Uter
+	// channels write this field; legacy rows fail closed.
+	BatchPricingBasisUterOfficial = "uter_official"
+	BatchPricingBasisChannel      = "channel"
 	// BatchPricingBasisChannelOriginal uses ③渠道原价: the raw first-tier
 	// coefficient converted by recharge cost rate and USD rate, without the
 	// group multiplier used by ④渠道售价.
@@ -28,7 +35,23 @@ const (
 	// BatchPricingBasisCurrent rebases on the channel's current sale price
 	// (InternalPricing), not on any upstream quote.
 	BatchPricingBasisCurrent = "current"
+)
 
+// isValidBatchPricingBasis is the single source of truth for the five
+// user-visible price bases. Every validation site must call it so a new basis
+// cannot be accepted by one path and rejected by another.
+func isValidBatchPricingBasis(basis string) bool {
+	switch basis {
+	case BatchPricingBasisOfficial, BatchPricingBasisUterOfficial,
+		BatchPricingBasisChannel, BatchPricingBasisChannelOriginal,
+		BatchPricingBasisCurrent:
+		return true
+	default:
+		return false
+	}
+}
+
+const (
 	BatchPricingModeDiscount = "discount" // value 0.6 -> base * 0.6
 	BatchPricingModeMarkup   = "markup"   // value 0.1 -> base * (1 + 0.1)
 	// BatchPricingModeDiscountPlus adds percentage points of the official price
@@ -682,8 +705,8 @@ func ApplyChannelBatchPricingWithOptions(
 		return nil, errors.New("channel id is required")
 	}
 	basis = strings.TrimSpace(basis)
-	if basis != BatchPricingBasisOfficial && basis != BatchPricingBasisChannel && basis != BatchPricingBasisChannelOriginal && basis != BatchPricingBasisCurrent {
-		return nil, errors.New("basis must be official, channel or current")
+	if !isValidBatchPricingBasis(basis) {
+		return nil, errors.New("basis must be official, uter_official, channel, channel_original or current")
 	}
 	if err := validateBatchRule(mode, value); err != nil {
 		return nil, err
@@ -1760,9 +1783,9 @@ func validateDeclaredBasePriceKind(declared, basis string) string {
 			" conflicts with rule basis " + basis + "; fail-closed"
 	}
 	// 声明与 basis 一致时再做一次契约校验。basePriceStatus 用 UNVERIFIED：
-	// 现网 basis 只有 official/channel/current，映射不到 PURCHASE_COST，故
-	// 当前不会误拒任何合法规则；将来若出现采购成本基准声明，在未拿到真实
-	// 验证状态前必须 fail-closed（禁止用假 VERIFIED 蒙混过关）。
+	// 现网 basis 为 official/uter_official/channel/channel_original/current，
+	// 映射不到 PURCHASE_COST，故当前不会误拒任何合法规则；若出现采购成本
+	// 基准声明，在未拿到真实验证状态前必须 fail-closed（禁止假 VERIFIED）。
 	decl := SalePriceRuleDeclaration{
 		BaseKind: resolved, ModelScope: "batch", GroupScope: "", Dimension: "",
 		RuleVersion: "declared-base-v1",
@@ -1868,6 +1891,15 @@ func resolveBatchBasePriceWithReferences(
 	parsedOfficial := false
 	if strings.TrimSpace(row.NormalizedPricing) != "" {
 		parsedOfficial = common.UnmarshalJsonStr(row.NormalizedPricing, &official) == nil
+	}
+	// ②优特官方价是 billing_expr 首档系数原值（CardOriginalPrice），与
+	// ①官网官方价（权威参考链注入的 Tiers）严格分离。只有品牌渠道写入该
+	// 字段；缺失时 fail-closed，绝不回退到官网官方价或上游系数。
+	if basis == BatchPricingBasisUterOfficial {
+		if !parsedOfficial || official.CardOriginalPrice == nil {
+			return batchBasePrice{}, "uter official price unavailable"
+		}
+		return batchBaseFromTier(*official.CardOriginalPrice)
 	}
 	// ③渠道原价是独立字段，绝不能从官方价或④渠道售价反推；缺失时
 	// fail-closed，防止批量规则把未换算的上游系数当成真实基准。
@@ -2940,7 +2972,7 @@ func normalizeManualBatchPricingRule(config channelManualBatchPricingConfig) cha
 	mode := strings.ToLower(strings.TrimSpace(config.Mode))
 	value, ok := manualPricingFloat(config.Value)
 	rule := channelManualBatchPricingRule{basis: basis, mode: mode, value: value, valid: ok}
-	if !ok || basis != BatchPricingBasisOfficial && basis != BatchPricingBasisChannel && basis != BatchPricingBasisChannelOriginal && basis != BatchPricingBasisCurrent {
+	if !ok || !isValidBatchPricingBasis(basis) {
 		rule.valid = false
 		return rule
 	}
@@ -3219,8 +3251,8 @@ func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) e
 		return errors.New("sync intervals must be between 0 and one year in minutes")
 	}
 	if schedule.Enabled {
-		if schedule.Basis != BatchPricingBasisOfficial && schedule.Basis != BatchPricingBasisChannel && schedule.Basis != BatchPricingBasisChannelOriginal && schedule.Basis != BatchPricingBasisCurrent {
-			return errors.New("basis must be official, channel or current")
+		if !isValidBatchPricingBasis(schedule.Basis) {
+			return errors.New("basis must be official, uter_official, channel, channel_original or current")
 		}
 		if err := validateBatchRule(schedule.Mode, schedule.Value); err != nil {
 			return err
