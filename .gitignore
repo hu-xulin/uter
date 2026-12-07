@@ -18,9 +18,10 @@ build
 # SQLite 备份带时间戳后缀时（one-api.db.bak-20261025-214035）不匹配 *.bak，
 # 这里补一条，避免把几 MB 的数据库快照误提交。
 *.db.bak-*
-# Playwright MCP 的页面快照（调试用，非测试基准），曾误留在仓库根目录。
+# Playwright MCP 的页面快照（调试用，非测试基准），曾误留在仓库根目录或 web/ 下。
 home.yaml
 signin.yaml
+web/pricing.yaml
 logs
 web/dist
 web/node_modules
