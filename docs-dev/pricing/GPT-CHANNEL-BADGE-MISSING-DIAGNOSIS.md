@@ -22,7 +22,7 @@
 
 **为什么证据会变成 NEEDS_REVIEW/STALE（上游根因）**：根因是**官方价证据批次未刷新**——这 7 个模型的 `normalized_pricing` 停留在 `NEEDS_REVIEW/STALE`（典型为官方缓存写维度证据未随批量创建刷新）。经全量交叉验证，**这与 `channel_pricing_review` 的 pending 条目不是因果关系**：7 个 NEEDS_REVIEW 模型中每渠道只有 `gpt-5.6-luna` 一条 pending review（1/7），而有 pending review 的 `gpt-6-luna` 反而处于 `VERIFIED/CURRENT_VERIFIED`。
 
-**并行的独立缺陷（不是本次角标缺失的直接原因，但必须一并修）**：同批创建的 Uter.api 渠道在 2026-12-06 同步时检测到 `primary_price_usd` 的 **1900% / 2400% 假性涨幅**（`old=0.00616 → new=0.1232` 为 20 倍，`old=0.01232 → new=0.308` 为 25 倍）。来源是把**已乘分组倍率的上游表达式价**与**批量定价基于官方价重算的售价**当成同一字段 `primary_price_usd` 比较。它产生 6 条 pending review，但只与 1/7 的 NEEDS_REVIEW 模型重合，**不能解释另外 6 个模型的证据状态**。
+**并行的独立缺陷（不是本次角标缺失的直接原因，但必须一并修）**：同批创建的 Uter-API 渠道在 2026-12-06 同步时检测到 `primary_price_usd` 的 **1900% / 2400% 假性涨幅**（`old=0.00616 → new=0.1232` 为 20 倍，`old=0.01232 → new=0.308` 为 25 倍）。来源是把**已乘分组倍率的上游表达式价**与**批量定价基于官方价重算的售价**当成同一字段 `primary_price_usd` 比较。它产生 6 条 pending review，但只与 1/7 的 NEEDS_REVIEW 模型重合，**不能解释另外 6 个模型的证据状态**。
 
 **修复分两层，需用户拍板**：
 - **P0（数据/运营层，无需改代码）**：对三渠道重跑官方证据刷新 / 手动自动更新，使 7 个 NEEDS_REVIEW 模型的证据升级为 `VERIFIED/CURRENT_VERIFIED`。同时复核 6 条假性 pending review 并按运营判断处理（建议 `reject`；拒绝的是「按假涨幅重定价」，**不影响已落库的渠道售价**）。此项涉及运营数据决策，**未获授权不得执行**。
@@ -129,7 +129,7 @@ FROM channel_pricing_review WHERE channel_id IN (1457,1458,1459);
 **并行链（独立缺陷，不是角标隐藏的直接原因）**：
 
 ```
-① 同批 Uter.api 同步把「已乘 group_ratio 的表达式报价」写入 normalized_pricing，
+① 同批 Uter-API 同步把「已乘 group_ratio 的表达式报价」写入 normalized_pricing，
    批量定价把「官方价 × 倍率」写入 internal_pricing
    ▼
 ② genericChannelPriceSnapshot() 读 normalized_pricing → genericPrimaryPriceUSD()
@@ -210,7 +210,7 @@ FROM channel_pricing_review WHERE channel_id IN (1457,1458,1459);
 | GPT-Max | 1458 | 3 VERIFIED + 7 NEEDS_REVIEW | **部分缺失** |
 | GPT-Ultra | 1459 | 3 VERIFIED + 7 NEEDS_REVIEW | **部分缺失** |
 
-**同类结论**：本次问题只在 GPT 三渠道出现；但根因（跨口径价格比较 + 无数量级门禁）对**所有 Uter.api 渠道**成立，Claude 三渠道本次未命中只是因为其数据恰好未触发假变化。**修复必须覆盖全渠道族，不能只修 GPT 三渠道。**
+**同类结论**：本次问题只在 GPT 三渠道出现；但根因（跨口径价格比较 + 无数量级门禁）对**所有 Uter-API 渠道**成立，Claude 三渠道本次未命中只是因为其数据恰好未触发假变化。**修复必须覆盖全渠道族，不能只修 GPT 三渠道。**
 
 ---
 

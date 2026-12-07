@@ -96,6 +96,7 @@ func TestUpstreamConsoleCatalogProtocolSupportedChannelTypes(t *testing.T) {
 	for _, channelType := range []int{
 		constant.ChannelTypeOpenAI,
 		constant.ChannelTypeAli,
+		constant.ChannelTypeUterBailian,
 		constant.ChannelTypeTaskPlugin,
 		0,
 	} {
@@ -132,7 +133,7 @@ func TestFetchUpstreamConsoleCatalogRejectsBailianChannelTypeWithGenericURL(t *t
 	defer server.Close()
 
 	result, err := FetchUpstreamConsoleCatalog(
-		context.Background(), constant.ChannelTypeAli, server.URL, "operator", "password")
+		context.Background(), constant.ChannelTypeUterBailian, server.URL, "operator", "password")
 	require.NoError(t, err)
 	require.Equal(t, ConsoleStatusUnsupported, result.Status)
 	require.False(t, result.LoginSucceeded)

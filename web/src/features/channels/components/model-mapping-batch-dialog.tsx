@@ -144,7 +144,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
         'Users call the model on the left. The platform forwards the request to the upstream model on the right.'
       )}
       contentClassName='sm:max-w-4xl'
-      bodyClassName='flex flex-col gap-5'
+      bodyClassName='flex flex-col gap-6'
       footer={
         <>
           <Button

@@ -92,7 +92,7 @@ type PricingVersionCandidate struct {
 	ExtraOptions map[string]string `json:"extra_options,omitempty"`
 	// IdentityCommit is an optional provider-specific authorization CAS that
 	// runs INSIDE the activation transaction, before any price row is written.
-	// Uter.api uses it to keep its key/endpoint/group identity atomic with the
+	// Uter-API uses it to keep its key/endpoint/group identity atomic with the
 	// price rows. It returns option values that must be published to the
 	// in-memory option map only after the transaction commits. A nil hook means
 	// the provider has no independent identity protocol.
@@ -618,7 +618,7 @@ func ActivatePricingVersion(candidate *PricingVersionCandidate) error {
 		return err
 	}
 	billingRuleVersion := string(billingRuleVersionRaw)
-	// An identity CAS hook (Uter.api) runs inside the same transaction, before
+	// An identity CAS hook (Uter-API) runs inside the same transaction, before
 	// any price row is written. Its option values stay local until commit, so a
 	// rejected CAS rolls back both the identity and the prices together.
 	var committedIdentityOptions map[string]string

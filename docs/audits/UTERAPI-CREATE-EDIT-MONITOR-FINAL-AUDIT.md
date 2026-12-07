@@ -1,4 +1,4 @@
-# Uter.api：创建/编辑/监测第二轮专项审计报告
+# Uter-API：创建/编辑/监测第二轮专项审计报告
 
 > 基线 HEAD：`4e27ea8141d5aa40b27e06ecaaadbbcd92efd802` → 修复后 `d91c0c71cbd7f3442a80d3e2f2c7239ff773657d`
 > 历史对照报告：`.uap/reports/UTERAPI-CHANNEL-CREATION-FINAL-ACCEPTANCE-20261130.md`（基于更早 HEAD `8421ea09`）

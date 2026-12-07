@@ -80,7 +80,7 @@ func TestApplyChannelPriceFXPrecision(t *testing.T) {
 	}
 }
 
-// 第 13.7.2 节：Uter.api 的 1 RMB = 1 USD 特殊汇率仅适用于指定渠道与时段。
+// 第 13.7.2 节：Uter-API 的 1 RMB = 1 USD 特殊汇率仅适用于指定渠道与时段。
 func TestUterAPIParityRuleIsChannelScoped(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -93,7 +93,7 @@ func TestUterAPIParityRuleIsChannelScoped(t *testing.T) {
 		now        int64
 		want       bool
 	}{
-		{"Uter.api渠道有效期内生效", 100, 100, "uterapi", true, 1000, 2000, 1500, true},
+		{"Uter-API渠道有效期内生效", 100, 100, "uterapi", true, 1000, 2000, 1500, true},
 		{"其他渠道不得误用", 200, 100, "uterapi", true, 1000, 2000, 1500, false},
 		{"其他provider不得误用", 100, 100, "bailian", true, 1000, 2000, 1500, false},
 		{"规则未启用", 100, 100, "uterapi", false, 1000, 2000, 1500, false},

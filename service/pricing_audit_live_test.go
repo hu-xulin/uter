@@ -153,7 +153,7 @@ func TestAuditBailianLive(t *testing.T) {
 	require.NoError(t, err)
 	var channel *model.Channel
 	for _, candidate := range channels {
-		if candidate.Type == constant.ChannelTypeAli && candidate.Status == 1 {
+		if candidate.Type == constant.ChannelTypeUterBailian && candidate.Status == 1 {
 			channel = candidate
 			break
 		}

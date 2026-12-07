@@ -42,6 +42,8 @@ import {
   backendMarkupText,
   backendRatioTitle,
   backendVerifiedDimensionRatio,
+  backendVerifiedTierRatio,
+  backendVerifiedVariableRatio,
 } from '../lib/backend-comparison'
 import { getBillingMetering } from '../lib/billing-mode'
 import {
@@ -68,11 +70,11 @@ import {
   formatRequestPrice,
   formatUSDRequestPrice,
   formatUSDTokenPrice,
+  getCardOriginalOfficialPrices,
   getOfficialPerImageUSD,
   getOfficialPerSecondUSD,
   getOfficialPresetRequestUSD,
   getOfficialPresetTokenUSD,
-  getMarkupMultiplier,
   getTokenPriceUSD,
   hasOnlyNonBillableChannelPrices,
 } from '../lib/price'
@@ -239,7 +241,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   // value is only the global fallback ratio (37.5 on this installation).
   // Comparing it against the preset's token price in a markup badge produced
   // absurd values such as x2497.5. Suppress row-level markups in that case,
-  // matching the DiscountTag guard in getDiscountInfo.
+  // matching the backend comparison evidence gate in DiscountTag.
   const noBillableSale = hasOnlyNonBillableChannelPrices(props.model)
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
   // 方案 B：徽标与价格行共用同一计量口径判定，单位只由徽标渲染一次。
@@ -269,7 +271,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 28) : null
   const isUnconfiguredTaskUsage = isUnconfiguredTaskUsageModel(props.model)
   const billingTime = useBillingTime(props.model.billing_expr)
-  const comparison = usePricingComparisonResult(props.model, props.selectedGroup)
+  const comparison = usePricingComparisonResult(
+    props.model,
+    props.selectedGroup
+  )
   const currency = useSystemConfigStore((state) => state.config.currency)
   const dynamicPriceOptions = useMemo(
     () => ({
@@ -345,7 +350,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   // platform's own price data may carry an admin-applied discount baked into
   // model_ratio / billing_expr, so the "official" row must derive from the
   // preset's ratio fields — never from the platform's own prices.
-  const officialRatios = props.officialPrices?.[props.model.model_name]
+  // ②卡片原价存在时，它替代官网①成为卡片「原价」行与角标分母；没有②的
+  // 存量渠道继续读官方价链。两者都只是读取后端已解析的数据，不在前端推算。
+  const cardOfficialRatios = getCardOriginalOfficialPrices(
+    props.model.card_original_price
+  )
+  const officialRatios =
+    cardOfficialRatios ?? props.officialPrices?.[props.model.model_name]
   const officialFormatOptions = useMemo(
     () => ({ ...dynamicPriceOptions, groupRatioMultiplier: 1 }),
     [dynamicPriceOptions]
@@ -493,13 +504,20 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     // normalized_pricing) over the remote preset, which can carry a raw CNY
     // amount mislabelled as USD (e.g. Bailian 0.9 shown as $0.9/s).
     const channelOfficial = props.model.channel_official_per_second_usd
+    const cardOriginalPerSecond = cardOfficialRatios
+      ? getOfficialPerSecondUSD(cardOfficialRatios)
+      : null
     const officialPerSecond =
-      typeof channelOfficial === 'number' &&
+      cardOriginalPerSecond ??
+      (typeof channelOfficial === 'number' &&
       Number.isFinite(channelOfficial) &&
       channelOfficial > 0
         ? channelOfficial
-        : getOfficialPerSecondUSD(officialRatios)
-    const perSecondRatio = backendVerifiedDimensionRatio(comparison, 'per_second')
+        : getOfficialPerSecondUSD(officialRatios))
+    const perSecondRatio = backendVerifiedDimensionRatio(
+      comparison,
+      'per_second'
+    )
     const perSecondDiscount = backendDiscountPercent(perSecondRatio) ?? 0
     const perSecondMarkup = backendMarkupText(perSecondRatio)
     const fmtPerSecond = (value: number) => `$${Number(value.toFixed(6))}`
@@ -517,7 +535,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           {formatSecondPrice(cardPerSecond)}
         </span>
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
-          {t('Official')}
+          {t('Original')}
         </span>
         <span className='text-muted-foreground text-sm tabular-nums'>
           <span className='flex flex-col items-start'>
@@ -562,11 +580,6 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       )
     } else if (dynamicSummary.entries.length > 0) {
       const dims = dynamicSummary.entries
-      const groupRatio = getDisplayGroupRatio(props.model, props.selectedGroup)
-      const isDiscount = groupRatio > 0 && groupRatio < 1
-      const discountPercent = isDiscount
-        ? Math.round((1 - groupRatio) * 100)
-        : 0
       const uterLabel = i18n.language?.startsWith('zh') ? '优特' : 'Uter'
       const officialEntries = officialSummary?.entries ?? []
       // 单维度的任务计费（image_count / seconds）单位已由计费徽标给出，
@@ -590,6 +603,15 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         )
       const officialFor = (key: string) =>
         officialEntries.find((e) => e.key === key)
+      // 动态维度的折扣/溢价唯一来自后端 comparison dimension；分组倍率
+      // 只用于计算售价，不能当作该维度相对官方价的折扣自行推导角标。
+      const backendRatioFor = (entry: DynamicPriceEntry) =>
+        !noBillableSale
+          ? backendVerifiedVariableRatio(
+              comparison,
+              entry.variable?.key ?? entry.key
+            )
+          : undefined
       // 每个价格维度自带计费单位（1K/1M token、request、usage 单位…），
       // 与上游 model-card 的 entry 级 unit label 保持一致：价格与单位相邻渲染。
       const unitLabelFor = (entry: DynamicPriceEntry): string => {
@@ -650,7 +672,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               </span>
             ))}
             <span className='text-muted-foreground text-sm whitespace-nowrap'>
-              {t('Official')}
+              {t('Original')}
             </span>
             {dims.map((entry) => {
               // 后端下发的渠道权威官方多档（如百炼 happyhorse 的 720P/1080P，
@@ -705,10 +727,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                         const evidenceTitle = [
                           tier.label,
                           tier.billing_unit && `unit=${tier.billing_unit}`,
-                          tier.condition_key && `condition=${tier.condition_key}`,
+                          tier.condition_key &&
+                            `condition=${tier.condition_key}`,
                           tier.region && `region=${tier.region}`,
                           tier.deployment && `deployment=${tier.deployment}`,
-                          tier.service_tier && `service_tier=${tier.service_tier}`,
+                          tier.service_tier &&
+                            `service_tier=${tier.service_tier}`,
                           tier.source_type && `source=${tier.source_type}`,
                           tier.verification_status &&
                             `status=${tier.verification_status}`,
@@ -716,26 +740,15 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                         ]
                           .filter(Boolean)
                           .join(' | ')
-                        const tierUterUSD =
-                          uterTier != null
-                            ? uterTier.value *
-                              (dynamicPriceOptions.groupRatioMultiplier ?? 1)
-                            : Number.NaN
-                        const tierMarkup =
-                          !noBillableSale && tier.usd > 0
-                            ? getMarkupMultiplier(tierUterUSD, tier.usd)
-                            : null
-                        // 折扣档（Uter 低于官方）过去什么都不显示，只有溢价档
-                        // 有 x1.05 角标 —— ""倍率对多档位生效" 要求每档都显示
-                        // 自己的倍率：折扣显示 -40%，与单档 preset 分支同口径。
+                        // 行内倍率只允许来自后端 per-tier dimension。后端未下发
+                        // 该档位 ratio 时保持静默，禁止用当前行的优特价与官方价
+                        // 在前端再算一套倍率。
+                        const tierRatio = !noBillableSale
+                          ? backendVerifiedTierRatio(comparison, tier.label)
+                          : undefined
+                        const tierMarkup = backendMarkupText(tierRatio)
                         const tierDiscountPercent =
-                          !noBillableSale &&
-                          Number.isFinite(tierUterUSD) &&
-                          tierUterUSD > 0 &&
-                          tier.usd > 0 &&
-                          tierUterUSD < tier.usd - 1e-9
-                            ? Math.round((1 - tierUterUSD / tier.usd) * 100)
-                            : 0
+                          backendDiscountPercent(tierRatio) ?? 0
                         // 列优先网格：每档占一列，价格在上、倍率在下，档位横向
                         // 一排且各列的百分比与自己的价格对齐。过去 flex-wrap
                         // 会把两档挤成上下两行，与参考卡片的一排布局不一致。
@@ -815,30 +828,15 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                     <span className='inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5'>
                       {visibleTierSlice(officialEntry.tierPrices).map(
                         (tier) => {
-                          const uterTier = entry.tierPrices?.find(
-                            (candidate) => candidate.label === tier.label
-                          )
-                          // 与 backendOfficialTiers 分支、单档 preset 分支同一
-                          // 口径：按 label 取同档优特价，便宜就划线并显示 -N%。
-                          // 过去这一分支只渲染溢价 x1.05，折扣档连 -20% 都没有，
-                          // qwen-image-3.0(-pro) 因此看不到任何折扣标记。
-                          const tierUterUSD =
-                            uterTier != null
-                              ? uterTier.value *
-                                (dynamicPriceOptions.groupRatioMultiplier ?? 1)
-                              : Number.NaN
-                          const tierMarkup =
-                            !noBillableSale && tier.value > 0
-                              ? getMarkupMultiplier(tierUterUSD, tier.value)
-                              : null
+                          // 与 backendOfficialTiers 分支同一口径：行内倍率只
+                          // 读后端 per-tier dimension；缺失时保留价格与划线，
+                          // 不显示 -N% / x...。
+                          const tierRatio = !noBillableSale
+                            ? backendVerifiedTierRatio(comparison, tier.label)
+                            : undefined
+                          const tierMarkup = backendMarkupText(tierRatio)
                           const tierDiscountPercent =
-                            !noBillableSale &&
-                            Number.isFinite(tierUterUSD) &&
-                            tierUterUSD > 0 &&
-                            tier.value > 0 &&
-                            tierUterUSD < tier.value - 1e-9
-                              ? Math.round((1 - tierUterUSD / tier.value) * 100)
-                              : 0
+                            backendDiscountPercent(tierRatio) ?? 0
                           return (
                             <span
                               key={tier.label}
@@ -873,17 +871,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                 const offText = preset.perRequest
                   ? formatTaskUsageUnitPrice(preset.usd, officialFormatOptions)
                   : formatDynamicUnitPrice(preset.usd, officialFormatOptions)
-                const uterUSD =
-                  entry.value * (dynamicPriceOptions.groupRatioMultiplier ?? 1)
-                const dimDiscount =
-                  Number.isFinite(uterUSD) &&
-                  uterUSD > 0 &&
-                  uterUSD < preset.usd - 1e-9
-                const dimPercent = dimDiscount
-                  ? Math.round((1 - uterUSD / preset.usd) * 100)
-                  : 0
-                // 溢价：Uter 价高于官方价时给 `x1.05`，不再什么都不显示。
-                const dimMarkup = getMarkupMultiplier(uterUSD, preset.usd)
+                // 动态维度的行内倍率同样只从后端 comparison dimension 读取。
+                // 后端未给出该维度 VERIFIED ratio 时，只保留价格与划线。
+                const dimRatio = backendRatioFor(entry)
+                const dimMarkup = backendMarkupText(dimRatio)
+                const dimPercent = backendDiscountPercent(dimRatio) ?? 0
+                const dimDiscount = dimPercent > 0
+                const dimTitle = backendRatioTitle(dimRatio)
                 const dimUnit = unitLabelFor(entry)
                 return (
                   <span
@@ -914,7 +908,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                       {dimMarkup != null && (
                         <span
                           className='text-warning-soft-foreground font-semibold'
-                          title={`+${Math.round((dimMarkup - 1) * 100)}%`}
+                          title={dimTitle ?? undefined}
                         >
                           x{dimMarkup}
                         </span>
@@ -937,6 +931,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               }
               const off = officialFor(entry.key)
               const offText = off ? (off.formattedRange ?? off.formatted) : '-'
+              const offRatio = backendRatioFor(entry)
+              const offPercent = backendDiscountPercent(offRatio) ?? 0
+              const offMarkup = backendMarkupText(offRatio)
+              const offTitle = backendRatioTitle(offRatio)
               return (
                 <span
                   key={`o-${entry.key}`}
@@ -957,9 +955,17 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                           </span>
                         )}
                     </span>
-                    {isDiscount && (
+                    {offPercent > 0 && (
                       <span className='text-success-soft-foreground font-semibold'>
-                        -{discountPercent}%
+                        -{offPercent}%
+                      </span>
+                    )}
+                    {offMarkup != null && (
+                      <span
+                        className='text-warning-soft-foreground font-semibold'
+                        title={offTitle ?? undefined}
+                      >
+                        x{offMarkup}
                       </span>
                     )}
                   </span>
@@ -1095,7 +1101,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </span>
         ))}
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
-          {t('Official')}
+          {t('Original')}
         </span>
         {dims.map((d) => (
           <span
@@ -1204,7 +1210,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </span>
         ))}
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
-          {t('Official')}
+          {t('Original')}
         </span>
         {dims.map((d) => (
           <span

@@ -31,7 +31,7 @@ import (
 )
 
 // enrichUterAPIPricePreviewOfficial applies the same global official-price
-// priority chain used by every other channel view. Uter.api is a dedicated
+// priority chain used by every other channel view. Uter-API is a dedicated
 // channel: its upstream catalogue publishes a channel quote, while the official
 // reference must come from the vendor site / Models.dev / LiteLLM / upstream
 // fallback chain. This is display-only and never changes the billable price.
@@ -69,18 +69,24 @@ func uterAPISeedModels(channelModels, requested []string) []string {
 
 func GetUterAPIPricePreview(c *gin.Context) {
 	group := strings.TrimSpace(c.Query("group"))
+	requestedType, _ := strconv.Atoi(c.Query("type"))
+	channelType, validType := resolveUterAPICreateChannelType(requestedType)
+	if !validType {
+		common.ApiErrorMsg(c, "unsupported Uter-API channel type")
+		return
+	}
 	// The create wizard must preview the authenticated catalogue the saved
 	// channel will actually price against. Keys stay server-side; the browser
 	// never receives them, only the resulting prices.
 	keys := make([]string, 0)
-	credentials := service.SubscriptionChannelProviderCredentials()
+	credentials := service.UterAPIFamilyChannelProviderCredentials(channelType)
 	if slot, ok := credentials.SlotForGroup(group); ok {
 		keys = append(keys, slot.Keys...)
 	}
 	if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
 		keys = append(keys, credentials.APIKey)
 	}
-	base := uterapiBaseURL()
+	base := uterapiBaseURLForChannelType(channelType)
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
 	preview, err := service.PreviewUterAPIPriceCatalogWithBaseURL(ctx, base, group, keys...)
 	if err != nil {
@@ -132,12 +138,12 @@ func SeedUterAPIPricePreview(c *gin.Context) {
 		common.ApiErrorT(c, "Channel not found")
 		return
 	}
-	if channel.Type != constant.ChannelTypeUterAPI {
-		common.ApiErrorT(c, "Only Uter.api channels can seed a price preview")
+	if !constant.IsUterAPIFamilyChannelType(channel.Type) {
+		common.ApiErrorT(c, "Only Uter-API channels can seed a price preview")
 		return
 	}
 	keys := make([]string, 0)
-	credentials := service.SubscriptionChannelProviderCredentials()
+	credentials := service.UterAPIFamilyChannelProviderCredentials(channel.Type)
 	if slot, ok := credentials.SlotForGroup(group); ok {
 		keys = append(keys, slot.Keys...)
 	}
@@ -147,7 +153,7 @@ func SeedUterAPIPricePreview(c *gin.Context) {
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
 	models := uterAPISeedModels(channel.GetModels(), req.Models)
 	written, err := service.SeedUterAPIPreviewPricingWithMapping(
-		ctx, channelID, uterapiBaseURL(), group, models, channel.GetModelMapping(), keys...,
+		ctx, channelID, uterapiBaseURLForChannelType(channel.Type), group, models, channel.GetModelMapping(), keys...,
 	)
 	if err != nil {
 		common.ApiError(c, err)

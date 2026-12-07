@@ -24,7 +24,7 @@ export interface UterAPIPriceSeed {
 }
 
 /**
- * Build the identity and payload for materializing a Uter.api price preview.
+ * Build the identity and payload for materializing a Uter-API price preview.
  * Both the create wizard and the edit drawer use this so adding or removing a
  * selected model always reseeds the channel-scoped price rows.
  */

@@ -60,7 +60,6 @@ func priceUpdateRunIDFromContext(ctx context.Context) string {
 	return strings.TrimSpace(runID)
 }
 
-
 var (
 	ErrPriceUpdateRunConfigDrift = errors.New("price update run config drift: run invalidated")
 	ErrPriceUpdateRunAborted     = errors.New("price update run aborted before publish")
@@ -82,8 +81,8 @@ func CollectPriceUpdateSnapshot(channel *model.Channel) (model.PriceUpdateSnapsh
 
 	// 账号身份只记录摘要，绝不把 Key 明文写进 run/snapshot/日志。
 	keys := append([]string(nil), channel.GetKeys()...)
-	if channel.Type == constant.ChannelTypeUterAPI {
-		// Routing only uses enabled Uter.api keys. Hashing the full key list
+	if constant.IsUterAPIFamilyChannelType(channel.Type) {
+		// Routing only uses enabled Uter-API-family keys. Hashing the full key list
 		// would miss a health/disable transition that changes the authorized
 		// account set without changing the underlying secret values.
 		keys = enabledUterAPIKeys(channel)
@@ -183,7 +182,7 @@ func channelPricePolicyVersion(channel *model.Channel) string {
 		"model_mapping=" + channel.GetModelMapping(),
 	}
 	switch channel.Type {
-	case constant.ChannelTypeUterAPI:
+	case constant.ChannelTypeUterAPI, constant.ChannelTypeUterClaude, constant.ChannelTypeUterGPT:
 		parts = append(parts, "upstream_billing_group="+GetGenericUpstreamBillingGroup(channel.Id))
 	case constant.ChannelTypeUterRoute:
 		parts = append(parts, "upstream_discount_group="+GetUterRouteDiscountGroup(channel.Id))

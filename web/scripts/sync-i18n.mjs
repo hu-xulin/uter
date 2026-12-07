@@ -80,7 +80,7 @@ const BRAND_AND_LITERAL_KEYS = new Set([
   'Passkey',
   'Perplexity',
   'Uter.ai',
-  'Uter.api',
+  'Uter-API',
   'Uter Bailian',
   'Uter Route',
   'Uter Select',

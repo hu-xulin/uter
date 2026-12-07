@@ -9,7 +9,7 @@
 ## 0. 一句话结论
 
 官方价规范**是完整的**（四级来源、逐维证据、四状态、24h TTL、展示门禁），
-但它只对「厂商一手绝对价」生效。Uter.api 这类只发倍率的转售网关，
+但它只对「厂商一手绝对价」生效。Uter-API 这类只发倍率的转售网关，
 在采集阶段就把官网绝对价压平成了倍率，落到渠道行只能是 `OFFICIAL_RATIO`，
 按价格身份契约永远不可能成为 `OFFICIAL_LIST`，因此：
 
@@ -108,7 +108,7 @@ authoritative = OfficialPriceCurrentVerified(
 注释原文：`OFFICIAL_RATIO` 是「用官方倍率 × quota 基准换算出的金额，不是厂商发布的绝对标价」，
 可作为销售价基准来源，但绝不可冒充对外展示的官方标价。
 
-### 2.3 实际链路（Uter.api 为例）
+### 2.3 实际链路（Uter-API 为例）
 
 `service/generic_upstream_pricing.go`
 
@@ -126,7 +126,7 @@ GET {baseURL}/api/pricing
   → model.applyOfficialPriceEvidence() 写逐维证据
 ```
 
-### 2.4 实测：Uter.api `/api/pricing` 的真实形状
+### 2.4 实测：Uter-API `/api/pricing` 的真实形状
 
 ```
 HTTP 200，45 条 data
@@ -198,7 +198,7 @@ if _, ok := item["official_price"]; ok { official++ ; continue }
 if _, ok := item["official_ratio"]; ok { official++ }
 ```
 
-只认这两个字段 → Uter.api 45 条全无 → `officialCount=0`
+只认这两个字段 → Uter-API 45 条全无 → `officialCount=0`
 → `official.Status="UNSUPPORTED"` → `warning_codes=["official_pricing_unavailable"]`
 → 前端 `channel-pricing-panel.tsx:diagnosticWarning` 显示
 「官方价格不可用；不要视为已验证。」
@@ -320,7 +320,7 @@ Claude-kiro: 0.9
 否则回退全局参考链；仍失败 → "official basis unavailable"
 ```
 
-**所以 Uter.api 的「官方价格 + 固定倍率 0.3」是能算的**（白名单显式包含 `OFFICIAL_RATIO`），
+**所以 Uter-API 的「官方价格 + 固定倍率 0.3」是能算的**（白名单显式包含 `OFFICIAL_RATIO`），
 「官方价不可用」提示不阻断定价与发布。
 
 ---
@@ -367,7 +367,7 @@ Claude-kiro: 0.9
 | P1 | 诊断增加 `DERIVED` 状态：仅有倍率但参考可推导时提示「参考价（未验证）」而非「不可用」 | 前端文案 + 一个状态码 |
 | P2 | 参考链保留官网绝对价与 SourceURL，来源为一手官网时标 `OFFICIAL_LIST` | 改动大，影响身份判定与大量测试，需单独评审 |
 
-P2 是让 Uter.api 真正拥有「已验证官方价」的唯一路径，但会改变现有价格身份口径，
+P2 是让 Uter-API 真正拥有「已验证官方价」的唯一路径，但会改变现有价格身份口径，
 必须单独授权后实施。
 
 ---

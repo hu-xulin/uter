@@ -62,14 +62,76 @@ func PreviewChannelPriceRows(
 	}
 
 	switch {
-	case isUterAPIPricingChannel(channel):
+	case channel.Type == constant.ChannelTypeUterRoute:
+		// UterRoute (65) owns an isolated catalogue snapshot and price-row
+		// writer. The create wizard must preview through that same path; it
+		// never touches the shared Uter catalog engine.
 		group := strings.TrimSpace(input.Group)
+		if group == "" {
+			group = strings.TrimSpace(input.DiscountGroup)
+		}
+		if group == "" {
+			group = UterRouteDiscountGroupDefault
+		}
+		// UterRoute's catalogue is an open operator feed; credentials live in
+		// System Settings and are resolved inside FetchUterRouteUpstream, so
+		// no browser-supplied key is threaded through this path.
+		base := strings.TrimSpace(input.BaseURL)
+		if base == "" {
+			base = UterRouteUpstreamBaseURL()
+		}
+		ctx, _ = WithUterAPIUpstreamCache(ctx)
+		snapshot, fetchErr := FetchUterRouteUpstream(ctx, base)
+		if fetchErr != nil {
+			return nil, fetchErr
+		}
+		rows, recordErr := UterRouteChannelPricingRecordsWithMapping(
+			snapshot, 0, models, group, input.ModelMapping,
+		)
+		if recordErr != nil {
+			return nil, recordErr
+		}
+		return filterPreviewRowsToModels(
+			previewRowsFromRecords(rows), models,
+		), nil
+
+	case usesUterCatalogPricingEngine(channel):
+		providerID := catalogProviderIDForChannel(channel)
+		group := strings.TrimSpace(input.Group)
+		// UterRoute selects its upstream group through the discount-group field;
+		// Uter-API uses the billing-group field. Both feed the same engine.
+		if providerID == "uterroute" && group == "" {
+			group = strings.TrimSpace(input.DiscountGroup)
+		}
+		// UterRoute's create wizard exposes a single fixed discount group
+		// (default) that is disabled in the UI, so its preview request carries
+		// no group at all. Fall back to the documented default exactly as
+		// GetUterRouteDiscountGroup does; without this the read-only preview
+		// fails with "billing group is required" and the wizard shows no prices.
+		// Uter-API (64) is NOT defaulted: it has no published default group and
+		// must keep failing closed until the operator picks one.
+		if providerID == "uterroute" && group == "" {
+			group = UterRouteDiscountGroupDefault
+		}
 		if group == "" {
 			return nil, errors.New("billing group is required")
 		}
 		if len(keys) == 0 {
-			// Uter.api keys live in System Settings, never in the browser.
+			// Keys live in System Settings, never in the browser. The two Uter
+			// channels use DIFFERENT credential groups: Uter-API (64) reads the
+			// 优特订阅 (subscription) slots, UterRoute (65) reads the 优特精选
+			// (featured) slots. Using the wrong group here made UterRoute preview
+			// fetch dreamrouter.ai with xxapi.ai keys and report "no model is
+			// authorized", leaving the create wizard with an empty price table.
 			credentials := SubscriptionChannelProviderCredentials()
+			switch providerID {
+			case "uterroute":
+				credentials = FeaturedChannelProviderCredentials()
+			case "uterclaude":
+				credentials = UterClaudeChannelProviderCredentials()
+			case "utergpt":
+				credentials = UterGPTChannelProviderCredentials()
+			}
 			if slot, ok := credentials.SlotForGroup(group); ok {
 				keys = append(keys, slot.Keys...)
 			}
@@ -79,10 +141,14 @@ func PreviewChannelPriceRows(
 		}
 		base := baseURL
 		if base == "" {
-			base = UterAPIEffectiveBaseURL()
+			if providerID == "uterroute" {
+				base = UterRouteUpstreamBaseURL()
+			} else {
+				base = UterAPIEffectiveBaseURLForProvider(providerID)
+			}
 		}
 		ctx, _ = WithUterAPIUpstreamCache(ctx)
-		preview, err := PreviewUterAPIPriceCatalogWithBaseURL(ctx, base, group, keys...)
+		preview, err := previewUterCatalogPriceCatalog(ctx, base, group, providerID, keys...)
 		if err != nil {
 			return nil, err
 		}
@@ -91,7 +157,7 @@ func PreviewChannelPriceRows(
 		))
 		return filterPreviewRowsToModels(rows, models), nil
 
-	case input.Type == constant.ChannelTypeAli && IsBailianBaseURL(baseURL):
+	case constant.IsBailianCustomWizardChannelType(input.Type) && IsBailianBaseURL(baseURL):
 		if len(keys) == 0 {
 			return nil, errors.New("bailian API key is empty")
 		}
@@ -112,29 +178,6 @@ func PreviewChannelPriceRows(
 		return previewRowsFromRecords(
 			BailianPricingRecords(catalog, targets, input.ModelMapping),
 		), nil
-
-	case input.Type == constant.ChannelTypeUterRoute || IsUterRouteHost(baseURL):
-		snapshot, err := FetchUterRouteUpstream(ctx, baseURL)
-		if err != nil {
-			return nil, err
-		}
-		group := strings.TrimSpace(input.DiscountGroup)
-		if group == "" {
-			group = UterRouteDiscountGroupDefault
-		}
-		targets := models
-		if len(targets) == 0 {
-			targets = uterRouteSnapshotModelNames(snapshot)
-		}
-		// Channel id 0 marks a preview: the record builder only uses it as the
-		// row's channel_id, which the wizard never persists.
-		records, err := UterRouteChannelPricingRecordsWithMapping(
-			snapshot, 0, targets, group, input.ModelMapping,
-		)
-		if err != nil {
-			return nil, err
-		}
-		return previewRowsFromRecords(records), nil
 
 	default:
 		if baseURL == "" {

@@ -34,11 +34,12 @@ export function ChannelApiAccessSection(props: ChannelApiAccessSectionProps) {
   const headingId = useId()
 
   return (
-    <SideDrawerSection ariaLabelledBy={headingId}>
+    <SideDrawerSection ariaLabelledBy={headingId} className='gap-6'>
       <SideDrawerSectionHeader
         headingId={headingId}
         title={t('Credentials')}
-        description={t('Authentication')}
+        // 原先副标题写的是「Authentication」，与下方 ChannelAuthSection
+        // 的子分组标题完全重复；去掉后标题层级变为「凭证 → 身份验证」。
         icon={<KeyRound className='h-4 w-4' aria-hidden='true' />}
         iconTone='success'
       />

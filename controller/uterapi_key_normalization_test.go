@@ -23,7 +23,7 @@ import (
 	"testing"
 )
 
-// Input-space matrix for the Uter.api key cleaner, the single boundary where
+// Input-space matrix for the Uter-API key cleaner, the single boundary where
 // operator-entered keys become stored credentials. Blank keys must not become
 // usable credentials and duplicates must collapse without reordering.
 func TestNormalizeUterAPIKeysMatrix(t *testing.T) {

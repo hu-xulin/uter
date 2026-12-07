@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 )
 
 // Channel-provider connection settings are stored as individual option keys so
@@ -14,29 +15,42 @@ import (
 // introducing a second credential lifecycle.
 const (
 	ChannelProviderFeaturedPrefix     = "channel_provider.featured"
-	ChannelProviderBailianPrefix      = "channel_provider.bailian"
 	ChannelProviderSubscriptionPrefix = "channel_provider.subscription"
+	// Uter-Claude / Uter-GPT 是独立品牌渠道：各自保存上游凭据与充值成本率，
+	// 不共用 subscription 分组，也不迁移历史 subscription 数据。
+	ChannelProviderUterClaudePrefix = "channel_provider.uterclaude"
+	ChannelProviderUterGPTPrefix    = "channel_provider.utergpt"
+	// Uter-Bailian 是独立品牌渠道：不共用 bailian 分组，独立保存上游凭据。
+	ChannelProviderUterBailianPrefix = "channel_provider.uterbailian"
 
-	ChannelProviderFeaturedLoginURLOption = ChannelProviderFeaturedPrefix + ".login_url"
-	ChannelProviderFeaturedUsernameOption = ChannelProviderFeaturedPrefix + ".username"
-	ChannelProviderFeaturedPasswordOption = ChannelProviderFeaturedPrefix + ".password"
-	ChannelProviderFeaturedAPIKeyOption   = ChannelProviderFeaturedPrefix + ".api_key"
-	ChannelProviderFeaturedAPIURLOption   = ChannelProviderFeaturedPrefix + ".api_url"
-	ChannelProviderBailianLoginURLOption  = ChannelProviderBailianPrefix + ".login_url"
-	ChannelProviderBailianUsernameOption  = ChannelProviderBailianPrefix + ".username"
-	ChannelProviderBailianPasswordOption  = ChannelProviderBailianPrefix + ".password"
-	ChannelProviderBailianAPIKeyOption    = ChannelProviderBailianPrefix + ".api_key"
-	ChannelProviderBailianAPIURLOption    = ChannelProviderBailianPrefix + ".api_url"
-	// AccessKey ID/Secret authenticate Alibaba Cloud Model Studio OpenAPI
-	// calls. The secret is stored as a common.EncryptSecret envelope and is
-	// never returned to the browser except through step-up verification.
-	ChannelProviderBailianAccessKeyIDOption     = ChannelProviderBailianPrefix + ".access_key_id"
-	ChannelProviderBailianAccessKeySecretOption = ChannelProviderBailianPrefix + ".access_key_secret"
-	ChannelProviderSubscriptionLoginURLOption   = ChannelProviderSubscriptionPrefix + ".login_url"
-	ChannelProviderSubscriptionUsernameOption   = ChannelProviderSubscriptionPrefix + ".username"
-	ChannelProviderSubscriptionPasswordOption   = ChannelProviderSubscriptionPrefix + ".password"
-	ChannelProviderSubscriptionAPIKeyOption     = ChannelProviderSubscriptionPrefix + ".api_key"
-	ChannelProviderSubscriptionAPIURLOption     = ChannelProviderSubscriptionPrefix + ".api_url"
+	ChannelProviderFeaturedLoginURLOption     = ChannelProviderFeaturedPrefix + ".login_url"
+	ChannelProviderFeaturedUsernameOption     = ChannelProviderFeaturedPrefix + ".username"
+	ChannelProviderFeaturedPasswordOption     = ChannelProviderFeaturedPrefix + ".password"
+	ChannelProviderFeaturedAPIKeyOption       = ChannelProviderFeaturedPrefix + ".api_key"
+	ChannelProviderFeaturedAPIURLOption       = ChannelProviderFeaturedPrefix + ".api_url"
+	ChannelProviderSubscriptionLoginURLOption = ChannelProviderSubscriptionPrefix + ".login_url"
+	ChannelProviderSubscriptionUsernameOption = ChannelProviderSubscriptionPrefix + ".username"
+	ChannelProviderSubscriptionPasswordOption = ChannelProviderSubscriptionPrefix + ".password"
+	ChannelProviderSubscriptionAPIKeyOption   = ChannelProviderSubscriptionPrefix + ".api_key"
+	ChannelProviderSubscriptionAPIURLOption   = ChannelProviderSubscriptionPrefix + ".api_url"
+	ChannelProviderUterClaudeLoginURLOption   = ChannelProviderUterClaudePrefix + ".login_url"
+	ChannelProviderUterClaudeUsernameOption   = ChannelProviderUterClaudePrefix + ".username"
+	ChannelProviderUterClaudePasswordOption   = ChannelProviderUterClaudePrefix + ".password"
+	ChannelProviderUterClaudeAPIKeyOption     = ChannelProviderUterClaudePrefix + ".api_key"
+	ChannelProviderUterClaudeAPIURLOption     = ChannelProviderUterClaudePrefix + ".api_url"
+	ChannelProviderUterGPTLoginURLOption      = ChannelProviderUterGPTPrefix + ".login_url"
+	ChannelProviderUterGPTUsernameOption      = ChannelProviderUterGPTPrefix + ".username"
+	ChannelProviderUterGPTPasswordOption      = ChannelProviderUterGPTPrefix + ".password"
+	ChannelProviderUterGPTAPIKeyOption        = ChannelProviderUterGPTPrefix + ".api_key"
+	ChannelProviderUterGPTAPIURLOption        = ChannelProviderUterGPTPrefix + ".api_url"
+	ChannelProviderUterBailianLoginURLOption  = ChannelProviderUterBailianPrefix + ".login_url"
+	ChannelProviderUterBailianUsernameOption  = ChannelProviderUterBailianPrefix + ".username"
+	ChannelProviderUterBailianPasswordOption  = ChannelProviderUterBailianPrefix + ".password"
+	ChannelProviderUterBailianAPIKeyOption    = ChannelProviderUterBailianPrefix + ".api_key"
+	ChannelProviderUterBailianAPIURLOption    = ChannelProviderUterBailianPrefix + ".api_url"
+	// AccessKey authenticates Model Studio OpenAPI for the Uter-Bailian brand.
+	ChannelProviderUterBailianAccessKeyIDOption     = ChannelProviderUterBailianPrefix + ".access_key_id"
+	ChannelProviderUterBailianAccessKeySecretOption = ChannelProviderUterBailianPrefix + ".access_key_secret"
 )
 
 const (
@@ -97,14 +111,18 @@ func normalizeChannelProviderSlotStrategy(strategy string) string {
 // in clear. Login URL and username are deliberately absent: they are not
 // secrets and are supplied by GET /api/option/ in plain.
 var channelProviderSecretOptionKeys = map[string]struct{}{
-	ChannelProviderFeaturedPasswordOption:       {},
-	ChannelProviderFeaturedAPIKeyOption:         {},
-	ChannelProviderBailianPasswordOption:        {},
-	ChannelProviderBailianAPIKeyOption:          {},
-	ChannelProviderBailianAccessKeyIDOption:     {},
-	ChannelProviderBailianAccessKeySecretOption: {},
-	ChannelProviderSubscriptionPasswordOption:   {},
-	ChannelProviderSubscriptionAPIKeyOption:     {},
+	ChannelProviderFeaturedPasswordOption:           {},
+	ChannelProviderFeaturedAPIKeyOption:             {},
+	ChannelProviderSubscriptionPasswordOption:       {},
+	ChannelProviderSubscriptionAPIKeyOption:         {},
+	ChannelProviderUterClaudePasswordOption:         {},
+	ChannelProviderUterClaudeAPIKeyOption:           {},
+	ChannelProviderUterGPTPasswordOption:            {},
+	ChannelProviderUterGPTAPIKeyOption:              {},
+	ChannelProviderUterBailianPasswordOption:        {},
+	ChannelProviderUterBailianAPIKeyOption:          {},
+	ChannelProviderUterBailianAccessKeyIDOption:     {},
+	ChannelProviderUterBailianAccessKeySecretOption: {},
 }
 
 // IsChannelProviderSecretOptionKey reports whether an option key is a
@@ -115,8 +133,10 @@ func IsChannelProviderSecretOptionKey(key string) bool {
 	}
 	for _, prefix := range []string{
 		ChannelProviderFeaturedPrefix,
-		ChannelProviderBailianPrefix,
 		ChannelProviderSubscriptionPrefix,
+		ChannelProviderUterClaudePrefix,
+		ChannelProviderUterGPTPrefix,
+		ChannelProviderUterBailianPrefix,
 	} {
 		marker := prefix + ".slot_"
 		if !strings.HasPrefix(key, marker) || !strings.HasSuffix(key, "_api_key") {
@@ -246,10 +266,10 @@ func GetChannelProviderCredentials(prefix string) ChannelProviderCredentials {
 		APIKey:   strings.TrimSpace(common.GetOption(prefix + ".api_key")),
 		APIURL:   strings.TrimSpace(common.GetOption(prefix + ".api_url")),
 	}
-	if prefix == ChannelProviderBailianPrefix {
-		credentials.AccessKeyID = strings.TrimSpace(common.GetOption(ChannelProviderBailianAccessKeyIDOption))
+	if prefix == ChannelProviderUterBailianPrefix {
+		credentials.AccessKeyID = strings.TrimSpace(common.GetOption(prefix + ".access_key_id"))
 		credentials.AccessKeySecret = decryptStoredChannelProviderSecret(
-			common.GetOption(ChannelProviderBailianAccessKeySecretOption),
+			common.GetOption(prefix + ".access_key_secret"),
 		)
 	}
 	for _, slot := range ChannelProviderCredentialSlotMetadata(prefix) {
@@ -276,14 +296,41 @@ func FeaturedChannelProviderCredentials() ChannelProviderCredentials {
 	return GetChannelProviderCredentials(ChannelProviderFeaturedPrefix)
 }
 
-// BailianChannelProviderCredentials returns the Alibaba Bailian connection
-// settings. It follows the same create-time fill contract as Uter Select.
-func BailianChannelProviderCredentials() ChannelProviderCredentials {
-	return GetChannelProviderCredentials(ChannelProviderBailianPrefix)
+// UterBailianChannelProviderCredentials returns the independent Uter-Bailian
+// connection settings used by brand type 68. It reads its own credential group
+// and never falls back to the legacy bailian group.
+func UterBailianChannelProviderCredentials() ChannelProviderCredentials {
+	return GetChannelProviderCredentials(ChannelProviderUterBailianPrefix)
 }
 
-// SubscriptionChannelProviderCredentials returns the Uter.api connection
+// SubscriptionChannelProviderCredentials returns the Uter-API connection
 // settings. It follows the same create-time fill contract as Uter Select.
 func SubscriptionChannelProviderCredentials() ChannelProviderCredentials {
 	return GetChannelProviderCredentials(ChannelProviderSubscriptionPrefix)
+}
+
+// UterClaudeChannelProviderCredentials returns the independent Uter-Claude
+// connection settings used by brand type 66.
+func UterClaudeChannelProviderCredentials() ChannelProviderCredentials {
+	return GetChannelProviderCredentials(ChannelProviderUterClaudePrefix)
+}
+
+// UterGPTChannelProviderCredentials returns the independent Uter-GPT
+// connection settings used by brand type 67.
+func UterGPTChannelProviderCredentials() ChannelProviderCredentials {
+	return GetChannelProviderCredentials(ChannelProviderUterGPTPrefix)
+}
+
+// UterAPIFamilyChannelProviderCredentials is the single resolver for the
+// Uter-API pricing family. Type 64 keeps the legacy subscription settings;
+// brands 66/67 read their own independent groups.
+func UterAPIFamilyChannelProviderCredentials(channelType int) ChannelProviderCredentials {
+	switch channelType {
+	case constant.ChannelTypeUterClaude:
+		return UterClaudeChannelProviderCredentials()
+	case constant.ChannelTypeUterGPT:
+		return UterGPTChannelProviderCredentials()
+	default:
+		return SubscriptionChannelProviderCredentials()
+	}
 }

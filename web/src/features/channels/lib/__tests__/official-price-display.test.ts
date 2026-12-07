@@ -67,7 +67,9 @@ describe('resolveOfficialDisplayTier', () => {
 describe('官方价不可用原因（P0 定价数据契约）', () => {
   test('T01 官方 tier 存在时报告已验证，不进入不可用分支', () => {
     const official = officialView({ tiers: [tier('official')] })
-    expect(resolveOfficialUnavailableReason(official)).toBe('officially-verified')
+    expect(resolveOfficialUnavailableReason(official)).toBe(
+      'officially-verified'
+    )
     expect(officialUnavailableI18nKey(official)).toBe('Not available')
   })
 
@@ -106,11 +108,15 @@ describe('官方价不可用原因（P0 定价数据契约）', () => {
       expression_status: 'EXECUTABLE',
     })
     expect(resolveOfficialUnavailableReason(official)).toBe('reference-stale')
-    expect(officialUnavailableI18nKey(official)).toBe('Official reference is stale')
+    expect(officialUnavailableI18nKey(official)).toBe(
+      'Official reference is stale'
+    )
   })
 
   test('T08 新模型无任何参考来源 → 无来源原因，不借用相似模型价格', () => {
-    expect(resolveOfficialUnavailableReason(officialView({}))).toBe('reference-missing')
+    expect(resolveOfficialUnavailableReason(officialView({}))).toBe(
+      'reference-missing'
+    )
     expect(resolveOfficialUnavailableReason(undefined)).toBe('no-data')
   })
 
@@ -118,7 +124,11 @@ describe('官方价不可用原因（P0 定价数据契约）', () => {
     expect(resolveOfficialUnavailableReason(null)).toBe('no-data')
     expect(officialUnavailableI18nKey(undefined)).toBe('Not available')
     expect(resolveBillingExpressionDisplay(undefined).status).toBe('missing')
-    expect(resolveBillingExpressionDisplay(officialView({ billing_expr: 42 as never })).status).toBe('missing')
+    expect(
+      resolveBillingExpressionDisplay(
+        officialView({ billing_expr: 42 as never })
+      ).status
+    ).toBe('missing')
   })
 })
 

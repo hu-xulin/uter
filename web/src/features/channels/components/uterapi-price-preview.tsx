@@ -23,12 +23,21 @@ import { useTranslation } from 'react-i18next'
 import { Label } from '@/components/ui/label'
 
 import { getUterAPIPricePreview } from '../api'
+import {
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+} from '../constants'
 import { filterPricingRowsToSelectedModels } from '../lib/model-mapping-validation'
-import { PricePreviewTable } from './fetched-price-preview'
+import {
+  PricePreviewTable,
+  SixPricePreviewTable,
+} from './fetched-price-preview'
 
 type UterApiPricePreviewProps = {
   /** Upstream billing group key; empty until the operator picks one. */
   group: string
+  /** 64 = legacy Uter-API, 66 = Uter-Claude, 67 = Uter-GPT. */
+  channelType?: number
   enabled?: boolean
   /**
    * Models the operator currently serves. When provided, the catalogue view
@@ -39,7 +48,7 @@ type UterApiPricePreviewProps = {
 }
 
 /**
- * Preview of the official and channel prices a Uter.api group publishes. The
+ * Preview of the official and channel prices a Uter-API group publishes. The
  * data is derived from the public catalogue and is read-only; the channel's
  * authoritative sync and verification still happen when the operator saves.
  *
@@ -50,14 +59,15 @@ type UterApiPricePreviewProps = {
  */
 export function UterApiPricePreview({
   group,
+  channelType,
   enabled = true,
   models,
 }: UterApiPricePreviewProps) {
   const { t } = useTranslation()
   const active = enabled && group.trim() !== ''
   const query = useQuery({
-    queryKey: ['uterapi-price-preview', group],
-    queryFn: () => getUterAPIPricePreview(group),
+    queryKey: ['uterapi-price-preview', channelType, group],
+    queryFn: () => getUterAPIPricePreview(group, channelType),
     enabled: active,
     retry: false,
     meta: { errorToast: false },
@@ -97,6 +107,11 @@ export function UterApiPricePreview({
         {t('No published prices for this group.')}
       </p>
     )
+  } else if (
+    channelType === CHANNEL_TYPE_UTER_CLAUDE ||
+    channelType === CHANNEL_TYPE_UTER_GPT
+  ) {
+    body = <SixPricePreviewTable items={items} />
   } else {
     body = <PricePreviewTable items={items} />
   }
@@ -125,7 +140,7 @@ export function UterApiPricePreview({
         <Label>{t('Fetched prices')}</Label>
         <p className='text-muted-foreground text-sm'>
           {t(
-            'Official and channel prices from the Uter.api catalog for the selected group.'
+            'Official and channel prices from the Uter-API catalog for the selected group.'
           )}
         </p>
         {preview ? (

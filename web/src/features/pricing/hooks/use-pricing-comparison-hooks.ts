@@ -91,8 +91,7 @@ function isRetryableComparisonError(error: unknown): boolean {
 function comparisonRetryDelayMs(error: unknown, attempt: number): number {
   const response = (error as ComparisonFailure)?.response
   const header = response?.headers?.['retry-after']
-  const field =
-    response?.data?.retry_after ?? response?.data?.data?.retry_after
+  const field = response?.data?.retry_after ?? response?.data?.data?.retry_after
   const retryAfterSeconds = Number(header ?? field)
   if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
     return Math.min(retryAfterSeconds * 1000, MAX_RETRY_DELAY_MS)
@@ -185,7 +184,9 @@ export function usePricingComparisonResults(
 
     let disposed = false
     const at = new Date()
-    const keys = targets.map((model) => pricingComparisonKey(model, group, channelId))
+    const keys = targets.map((model) =>
+      pricingComparisonKey(model, group, channelId)
+    )
     setState({
       results: {},
       loading: true,

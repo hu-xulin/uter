@@ -81,6 +81,49 @@ func TestGetPricingComparisonEchoesShadowContract(t *testing.T) {
 	assert.Equal(t, "NOT_COMPARABLE", response.Data.Badge.Basis)
 }
 
+// TestComputePricingComparisonUsesCatalogBasisForBothViews 锁定截图类角标缺失：
+// 官方价来自全局 catalog 时，无论全渠道视图还是指定渠道视图，都不能用所选
+// 渠道行的 NEEDS_REVIEW/STALE 证据状态否决角标；渠道行只决定售价载体。
+func TestComputePricingComparisonUsesCatalogBasisForBothViews(t *testing.T) {
+	c, _ := comparisonContext("")
+	channelRow := model.PricingChannelPrice{
+		ChannelID:                  1464,
+		Name:                       "GPT-Pro",
+		Status:                     "configured",
+		ModelRatio:                 0.2,
+		CompletionRatio:            5,
+		OfficialVerificationStatus: string(model.PriceVerificationNeedsReview),
+		OfficialFreshnessState:     string(model.PriceFreshnessStale),
+	}
+	view := model.Pricing{
+		ModelName:                         "gpt-6.1-terra",
+		ChannelPriceName:                  "GPT-Pro",
+		ChannelIDs:                        []int{1464},
+		ModelRatio:                        0.2,
+		CompletionRatio:                   5,
+		ChannelOfficialVerificationStatus: string(model.PriceVerificationNeedsReview),
+		ChannelOfficialFreshnessState:     string(model.PriceFreshnessStale),
+		ChannelPricesByID:                 map[string]model.PricingChannelPrice{"1464": channelRow},
+	}
+	data := pricingComparisonDataset{
+		Pricing:                  []model.Pricing{view},
+		OfficialPrices:           map[string]map[string]float64{"gpt-6.1-terra": {"model_ratio": 0.5, "completion_ratio": 5}},
+		OfficialBasisFromCatalog: map[string]bool{"gpt-6.1-terra": true},
+	}
+	for _, channelID := range []int{0, 1464} {
+		got := computePricingComparison(c, pricingComparisonInput{
+			ModelName: "gpt-6.1-terra",
+			ChannelID: channelID,
+			Group:     "missing-group",
+			At:        time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC),
+		}, data)
+		require.True(t, got.Badge.Visible, "channel_id=%d", channelID)
+		assert.Equal(t, "0.4000", got.Badge.Ratio, "channel_id=%d", channelID)
+		assert.Equal(t, string(model.PriceVerificationVerified), got.VerificationStatus)
+		assert.Equal(t, string(model.PriceFreshnessCurrentVerified), got.FreshnessStatus)
+	}
+}
+
 // TestOfficialEntryContractsMatch 锁定主接口与比较 API 共用同一份官方价映射，
 // 防止影子比对因为第二套字段翻译产生系统性差异。
 func TestOfficialEntryContractsMatch(t *testing.T) {

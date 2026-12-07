@@ -83,16 +83,28 @@ func InitOptionMap() {
 	common.OptionMap["channel_provider.featured.password"] = ""
 	common.OptionMap["channel_provider.featured.api_key"] = ""
 	common.OptionMap["channel_provider.featured.api_url"] = ""
-	common.OptionMap["channel_provider.bailian.login_url"] = ""
-	common.OptionMap["channel_provider.bailian.username"] = ""
-	common.OptionMap["channel_provider.bailian.password"] = ""
-	common.OptionMap["channel_provider.bailian.api_key"] = ""
-	common.OptionMap["channel_provider.bailian.api_url"] = ""
 	common.OptionMap["channel_provider.subscription.login_url"] = ""
 	common.OptionMap["channel_provider.subscription.username"] = ""
 	common.OptionMap["channel_provider.subscription.password"] = ""
 	common.OptionMap["channel_provider.subscription.api_key"] = ""
 	common.OptionMap["channel_provider.subscription.api_url"] = ""
+	common.OptionMap["channel_provider.uterclaude.login_url"] = ""
+	common.OptionMap["channel_provider.uterclaude.username"] = ""
+	common.OptionMap["channel_provider.uterclaude.password"] = ""
+	common.OptionMap["channel_provider.uterclaude.api_key"] = ""
+	common.OptionMap["channel_provider.uterclaude.api_url"] = ""
+	common.OptionMap["channel_provider.utergpt.login_url"] = ""
+	common.OptionMap["channel_provider.utergpt.username"] = ""
+	common.OptionMap["channel_provider.utergpt.password"] = ""
+	common.OptionMap["channel_provider.utergpt.api_key"] = ""
+	common.OptionMap["channel_provider.utergpt.api_url"] = ""
+	common.OptionMap["channel_provider.uterbailian.login_url"] = ""
+	common.OptionMap["channel_provider.uterbailian.username"] = ""
+	common.OptionMap["channel_provider.uterbailian.password"] = ""
+	common.OptionMap["channel_provider.uterbailian.api_key"] = ""
+	common.OptionMap["channel_provider.uterbailian.api_url"] = ""
+	common.OptionMap["channel_provider.uterbailian.access_key_id"] = ""
+	common.OptionMap["channel_provider.uterbailian.access_key_secret"] = ""
 	common.OptionMap["EmailDomainRestrictionEnabled"] = strconv.FormatBool(common.EmailDomainRestrictionEnabled)
 	common.OptionMap[operation_setting.SystemTaskRetentionDaysOptionKey] = strconv.Itoa(operation_setting.GetSystemTaskSetting().RetentionDays)
 	common.OptionMap["EmailAliasRestrictionEnabled"] = strconv.FormatBool(common.EmailAliasRestrictionEnabled)
@@ -146,6 +158,10 @@ func InitOptionMap() {
 	common.OptionMap["USDExchangeRate"] = strconv.FormatFloat(operation_setting.USDExchangeRate, 'f', -1, 64)
 	common.OptionMap["USDExchangeRateUpdatedAt"] = strconv.FormatInt(operation_setting.USDExchangeRateUpdatedAt, 10)
 	common.OptionMap["UterAPICreditPurchaseCostRate"] = strconv.FormatFloat(operation_setting.GetUterAPICreditPurchaseCostRate(), 'f', -1, 64)
+	common.OptionMap["UterRouteCreditPurchaseCostRate"] = strconv.FormatFloat(operation_setting.GetUterRouteCreditPurchaseCostRate(), 'f', -1, 64)
+	common.OptionMap["UterClaudeCreditPurchaseCostRate"] = strconv.FormatFloat(operation_setting.GetUterClaudeCreditPurchaseCostRate(), 'f', -1, 64)
+	common.OptionMap["UterGPTCreditPurchaseCostRate"] = strconv.FormatFloat(operation_setting.GetUterGPTCreditPurchaseCostRate(), 'f', -1, 64)
+	common.OptionMap["UterBailianCreditPurchaseCostRate"] = strconv.FormatFloat(operation_setting.GetUterBailianCreditPurchaseCostRate(), 'f', -1, 64)
 	for key, value := range operation_setting.RuntimeProfitGuardOptionDefaults() {
 		common.OptionMap[key] = value
 	}
@@ -315,10 +331,19 @@ func validateOptionValue(key string, value string) error {
 	if key == legacyAccessTokenRetireAtKey {
 		return errLegacyRetireAtReadOnly
 	}
-	if key == "UterAPICreditPurchaseCostRate" {
+	switch key {
+	case "UterAPICreditPurchaseCostRate", "UterRouteCreditPurchaseCostRate", "UterClaudeCreditPurchaseCostRate", "UterGPTCreditPurchaseCostRate", "UterBailianCreditPurchaseCostRate":
 		rate, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
 		if err != nil || rate <= 0 || math.IsInf(rate, 0) || math.IsNaN(rate) {
-			return fmt.Errorf("UterAPICreditPurchaseCostRate must be a positive finite number")
+			return fmt.Errorf("%s must be a positive finite number", key)
+		}
+	case operation_setting.PriceAdjustmentRateOptionKey:
+		parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err != nil {
+			return fmt.Errorf("exchange rate adjustment must be a number")
+		}
+		if err := operation_setting.ValidatePriceAdjustmentRate(parsed); err != nil {
+			return err
 		}
 	}
 	if err := operation_setting.ValidateRuntimeProfitGuardOption(key, value); err != nil {
@@ -789,17 +814,49 @@ func updateOptionMap(key string, value string) (err error) {
 	case "EpayKey":
 		operation_setting.EpayKey = value
 	case "Price":
-		operation_setting.Price, _ = strconv.ParseFloat(value, 64)
+		// B 是派生值，不接受库里的独立旧值；始终按当前 A + 运营偏移重算。
+		operation_setting.Price = operation_setting.DerivedPriceFromExchangeRate(operation_setting.USDExchangeRate)
 	case "USDExchangeRate":
 		operation_setting.USDExchangeRate, _ = strconv.ParseFloat(value, 64)
+		operation_setting.Price = operation_setting.DerivedPriceFromExchangeRate(operation_setting.USDExchangeRate)
+	case operation_setting.PriceAdjustmentRateOptionKey:
+		return operation_setting.ApplyPriceAdjustmentRateOption(value)
 	case "USDExchangeRateUpdatedAt":
 		operation_setting.USDExchangeRateUpdatedAt, _ = strconv.ParseInt(value, 10, 64)
 	case "UterAPICreditPurchaseCostRate":
-		// 非法值回退默认值，避免把 Uter.api 渠道价算成 0/负数。
+		// 非法值回退默认值，避免把 Uter-API 渠道价算成 0/负数。
 		if parsed, parseErr := strconv.ParseFloat(value, 64); parseErr == nil && parsed > 0 && !math.IsInf(parsed, 0) && !math.IsNaN(parsed) {
 			operation_setting.SetUterAPICreditPurchaseCostRate(parsed)
 		} else {
 			operation_setting.SetUterAPICreditPurchaseCostRate(operation_setting.DefaultUterAPICreditPurchaseCostRate)
+		}
+	case "UterRouteCreditPurchaseCostRate":
+		// 优特精选充值成本率，非法值回退 6.886，避免把 Uter Route 渠道价算成 0/负数。
+		if parsed, parseErr := strconv.ParseFloat(value, 64); parseErr == nil && parsed > 0 && !math.IsInf(parsed, 0) && !math.IsNaN(parsed) {
+			operation_setting.SetUterRouteCreditPurchaseCostRate(parsed)
+		} else {
+			operation_setting.SetUterRouteCreditPurchaseCostRate(operation_setting.DefaultUterRouteCreditPurchaseCostRate)
+		}
+	case "UterClaudeCreditPurchaseCostRate":
+		// Uter-Claude 独立充值成本率，非法值回退 1.0304。
+		if parsed, parseErr := strconv.ParseFloat(value, 64); parseErr == nil && parsed > 0 && !math.IsInf(parsed, 0) && !math.IsNaN(parsed) {
+			operation_setting.SetUterClaudeCreditPurchaseCostRate(parsed)
+		} else {
+			operation_setting.SetUterClaudeCreditPurchaseCostRate(operation_setting.DefaultUterClaudeCreditPurchaseCostRate)
+		}
+	case "UterGPTCreditPurchaseCostRate":
+		// Uter-GPT 独立充值成本率，非法值回退 1.0304。
+		if parsed, parseErr := strconv.ParseFloat(value, 64); parseErr == nil && parsed > 0 && !math.IsInf(parsed, 0) && !math.IsNaN(parsed) {
+			operation_setting.SetUterGPTCreditPurchaseCostRate(parsed)
+		} else {
+			operation_setting.SetUterGPTCreditPurchaseCostRate(operation_setting.DefaultUterGPTCreditPurchaseCostRate)
+		}
+	case "UterBailianCreditPurchaseCostRate":
+		// Uter-Bailian 独立充值成本率，非法值回退 1.0。
+		if parsed, parseErr := strconv.ParseFloat(value, 64); parseErr == nil && parsed > 0 && !math.IsInf(parsed, 0) && !math.IsNaN(parsed) {
+			operation_setting.SetUterBailianCreditPurchaseCostRate(parsed)
+		} else {
+			operation_setting.SetUterBailianCreditPurchaseCostRate(operation_setting.DefaultUterBailianCreditPurchaseCostRate)
 		}
 	case "MinTopUp", "StripeMinTopUp", "WaffoMinTopUp", "WaffoPancakeMinTopUp":
 		err = applyMinTopUpOption(key, value)

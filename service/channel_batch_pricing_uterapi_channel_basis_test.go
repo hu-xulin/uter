@@ -47,7 +47,7 @@ func testChannelBasisExprFactor(t *testing.T, expr string, want float64) {
 }
 
 // TestResolveBatchBasePriceUterAPIChannelBasisUsesRealChannelPrice guards the
-// Uter.api / xxapi.ai case where the channel quote is a separate, already
+// Uter-API / xxapi.ai case where the channel quote is a separate, already
 // converted amount (official × group ratio × 充值成本率 ÷ USD rate). A naive
 // implementation scales the official expression only by the group discount
 // ratio (0.9) and silently drops the credit-dollar→real-USD factor, deriving

@@ -65,7 +65,7 @@ WorkBuddy 的实现覆盖了方案的大部分骨架，且**质量方向正确**
 | H4 手动模型边界 | **符合** | 手动模型列表 fail-closed（`service/channel_batch_pricing.go:2115,2217-2224`）；边界测试 `controller/manual_model_selection_boundary_test.go:19,32,66`。 |
 | H5 人工配置保护 | **符合** | `!OverwriteManual && manualModelPrice → skip`（`channel_batch_pricing.go:526-528`），自动路径强制 `OverwriteManual=false`（:2402-2406）；发布 gate `manual_price_protection`（`service/uterroute_pricing_version_commit.go:143`）。覆盖人工价仅通过运营显式保存的规则字段，非隐蔽绕过。 |
 | H6 自定义渠道隔离 | **部分符合** | Generic 路径对自定义渠道显式报错（`service/generic_upstream_pricing.go:1040-1042`）；但四个 Adapter 是**类型别名薄封装**（`service/upstream_provider.go:34-39` 注释自认"不复制任何取数逻辑"），且 UterAPI 下游仍复用 generic 逻辑（`service/uterapi_catalog.go:562` 调 `applyGenericGroupPurchaseCost`），GenericNewAPIAdapter 并非注册 adapter（契约测试用 `ManualProviderAdapter` 顶替）。 |
-| H7 禁止虚假验证 | **符合** | 无凭据一律 `BLOCKED: AUTHORIZATION_REQUIRED`（`service/channel_cost_verification.go:83-88`）；字段语义表全表默认 UNVERIFIED（`service/provider_price_field_semantics.go:53-83`）；夹具冒充真实账单被门禁拒绝（`service/audit_p0_failclosed_test.go:42-65`）。未发现伪造 VERIFIED 路径。Uter.api 公式仅由夹具自证（见 §5 详findings），属"未证明"而非"伪造"，按方案应标 `BLOCKED: AUTHORIZATION_REQUIRED`。 |
+| H7 禁止虚假验证 | **符合** | 无凭据一律 `BLOCKED: AUTHORIZATION_REQUIRED`（`service/channel_cost_verification.go:83-88`）；字段语义表全表默认 UNVERIFIED（`service/provider_price_field_semantics.go:53-83`）；夹具冒充真实账单被门禁拒绝（`service/audit_p0_failclosed_test.go:42-65`）。未发现伪造 VERIFIED 路径。Uter-API 公式仅由夹具自证（见 §5 详findings），属"未证明"而非"伪造"，按方案应标 `BLOCKED: AUTHORIZATION_REQUIRED`。 |
 | H8 单一价格真源 | **符合** | 复合唯一索引 `idx_channel_model_pricing_identity`（`model/channel_model_pricing.go:66-71`）+ `PricingVersion` 哈希 + ACTIVE release 指针（`model/pricing_release.go:32-90`）。 |
 
 ---
@@ -97,13 +97,13 @@ WorkBuddy 的实现覆盖了方案的大部分骨架，且**质量方向正确**
 - **4.1 分离**：类型契约 + 售价基准要求成本已验证（`sale_price_base_declaration.go:80`）+ 无采购证据禁止回退（`upstream_billing_samples.go:22,152`）。未发现报价直写成本或官方×倍率冒充成本。保留：分离靠约定+守卫测试，非 DB 层强约束。
 - **4.2 account 策略**：步骤 1–6、8 有实现（UNVERIFIED 默认、`CanWriteVerifiedPrice` 永不因字段语义给 VERIFIED）；**步骤 7 无显式策略编排、步骤 9 仅手动发票导入对账**，自动账单拉取未实现（WorkBuddy 自述亦标 BLOCKED）。未发现伪造路径。
 - **4.4 别名派生价**：`DERIVED_FROM_OFFICIAL + UNVERIFIED + UPSTREAM_QUOTE` 强制（`channel_model_pricing.go:245`；测试 `gpt_luna_official_price_governance_test.go:144-148`，含反向对照）。**PASS**。
-- **4.5 字段语义映射**：七类语义齐全、unknown fail-closed（`provider_price_field_semantics.go:33-39,103-113`）。缺口：同一字段不同语义需专用 Adapter 的强制仅在 Uter.api/百炼零散实现，无注册层强制。
+- **4.5 字段语义映射**：七类语义齐全、unknown fail-closed（`provider_price_field_semantics.go:33-39,103-113`）。缺口：同一字段不同语义需专用 Adapter 的强制仅在 Uter-API/百炼零散实现，无注册层强制。
 - **4.6 ChannelCostVerificationEngine**：三条对账关系真实计算差异（Decimal 容差，`channel_cost_verification.go:72-125`；`IsVerified` 要求三项全真 :51-53）；无凭据 BLOCKED（:83-88）；"余额差÷token"未出现且注释明令禁止（`upstream_invoice.go:241`）。**缺口**：十步中步骤 1–2（账户身份/规则自动获取）无实现；引擎无专属单测文件，仅由 `upstream_invoice_test.go:234` 间接覆盖。
 
-### §5 Uter.api / Uter Route / 百炼专用适配 — 混合
+### §5 Uter-API / Uter Route / 百炼专用适配 — 混合
 
 - **5.1**：薄封装问题（见 H6）。独立 Fetch payload 类型是真实的（"never force different price models into one lossy structure"，`upstream_provider.go:19-21`），但"独立价格计算和验证"未在 Adapter 层强制。
-- **5.2 Uter.api 公式**：汇率方向、credit 含义有详细注释（`uterapi_credit_exchange_rate.go:33-53`、`payment_setting.go:177-231`）；fx 变更精确失效缓存（`exchange_rate.go:172`）；FXVersion 绑定发布记录（`pricing_release.go:40`）。**不符合点**：
+- **5.2 Uter-API 公式**：汇率方向、credit 含义有详细注释（`uterapi_credit_exchange_rate.go:33-53`、`payment_setting.go:177-231`）；fx 变更精确失效缓存（`exchange_rate.go:172`）；FXVersion 绑定发布记录（`pricing_release.go:40`）。**不符合点**：
   - "所有计算使用 Decimal，不允许浮点近似"未达成：`USDExchangeRate` 为 float64、`decimal.NewFromFloat(rate)` 引入浮点源、`Ratio float64`（`uterapi_catalog.go:97`）、`BatchTierRule.Value float64`（`channel_batch_pricing.go:326`）；
   - `RatioScopeInfo` 缺"是否已含于原始报价"字段、生效时间、来源三项声明；
   - 公式正确性仅由夹具自证（`USDExchangeRate = 7` 类测试），无真实账单/余额交叉验证——按方案 §5.2 应标 `BLOCKED: AUTHORIZATION_REQUIRED`，代码未冒充 VERIFIED（风险为"未证明"而非"伪造"）。
@@ -269,7 +269,7 @@ PARTIALLY_VERIFIED
 ```
 
 - 取得真实证据的部分：见 §4 命令矩阵与各章节 file:line 证据。
-- BLOCKED: AUTHORIZATION_REQUIRED 的部分（非 WorkBuddy 过失，为外部凭据缺失）：真实账户余额/账单交叉验证、Uter.api 公式真实验证、自动账单拉取。
+- BLOCKED: AUTHORIZATION_REQUIRED 的部分（非 WorkBuddy 过失，为外部凭据缺失）：真实账户余额/账单交叉验证、Uter-API 公式真实验证、自动账单拉取。
 - 不满足"严格并完整实现文档全部功能"验收条件，主要缺口见 §0 P0 清单与 §7。
 
 *审计人：Qoder 独立审计会话 · 2026-12-04*

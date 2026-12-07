@@ -8,7 +8,7 @@
 | 项目 | 结果 |
 |---|---|
 | 测试模型 | `claude-sonnet-5-5` |
-| 渠道 | `Claude-Basic`，渠道 ID `1453`，Uter.api 类型 `64` |
+| 渠道 | `Claude-Basic`，渠道 ID `1453`，Uter-API 类型 `64` |
 | 分组 | `Claude Code · 经济（不稳定）` / 上游 `Claude-kiro`，分组倍率 `0.9` |
 | 请求结果 | HTTP 200，真实扣费成功 |
 | Uter 请求 ID | `2026120605084415884000026a4fa6b6aJ7IYZp` |

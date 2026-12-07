@@ -13,7 +13,7 @@
 
 模式存在 `relaykit/dto.ChannelOtherSettings.PricingMode`（渠道 `settings` JSON），无需新增数据库列。Token、按次、任务三条计费入口统一通过 `model.ChannelScopedPricingRequired` 判定。
 
-## Uter.api 创建状态流（本轮落地）
+## Uter-API 创建状态流（本轮落地）
 
 ```
 DRAFT(status=0, PENDING)

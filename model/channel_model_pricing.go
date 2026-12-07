@@ -247,6 +247,12 @@ type ChannelOfficialPricing struct {
 	// official list price stays auditable.
 	ChannelPrice      *ChannelPricingTier  `json:"channel_price,omitempty"`
 	ChannelPriceTiers []ChannelPricingTier `json:"channel_price_tiers,omitempty"`
+	// CardOriginalPrice 是②卡片原价：billing_expr 首档表达式系数原值，
+	// 不含分组倍率、充值成本率与汇率换算。ChannelOriginalPrice 是③渠道原价，
+	// 由②按充值成本率与汇率换算得到。两者与④ ChannelPrice 分层保存，
+	// 只由新品牌 provider 写入，存量渠道保持原样。
+	CardOriginalPrice    *ChannelPricingTier `json:"card_original_price,omitempty"`
+	ChannelOriginalPrice *ChannelPricingTier `json:"channel_original_price,omitempty"`
 	// ComponentPrices lists additional billable services the catalog publishes
 	// for the same model (for example voice cloning per call next to
 	// per-character synthesis). The token tier stays the billable primary price.
@@ -1215,18 +1221,21 @@ func IsKnownBailianInferenceProvider(provider string) bool {
 }
 
 // channelPricingProviderCompatible decides whether a stored row belongs to the
-// requested Provider identity. The only accepted mismatch is the legacy
-// Bailian shape: the row was persisted under the model's inference vendor and
-// both Provider and ModelProvider independently prove that vendor. An
-// unknown provider, a missing ModelProvider, or a model name that merely
-// looks like a Bailian model never qualifies.
+// requested Provider identity. The only accepted mismatch is the Bailian
+// shape owned by channel 68 (Uter-Bailian): the row was persisted under the
+// model's inference vendor and both Provider and ModelProvider independently
+// prove that vendor. Channel 68 is independent of legacy Ali channel 17, so
+// only its own "uterbailian" identity qualifies here — the old
+// "alibaba-bailian" label is deliberately not recognised. An unknown provider,
+// a missing ModelProvider, or a model name that merely looks like a Bailian
+// model never qualifies.
 func channelPricingProviderCompatible(requested ChannelPricingIdentity, row ChannelModelPricing) bool {
 	requested = normalizePricingIdentity(requested)
 	rowProvider := strings.TrimSpace(row.Provider)
 	if requested.Provider == rowProvider {
 		return true
 	}
-	if !strings.EqualFold(requested.Provider, "alibaba-bailian") {
+	if !strings.EqualFold(requested.Provider, "uterbailian") {
 		return false
 	}
 	modelProvider := strings.TrimSpace(row.ModelProvider)
@@ -2135,14 +2144,16 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 				existing, err = resolveDeclaredPricingCandidate(candidates, record.ServiceTier, record.ChannelId, record.ModelName)
 			}
 			// A legacy migration needs proof, not just a free slot: the incoming
-			// row must be the Bailian channel vendor and ModelProvider must be a
-			// registered Bailian inference vendor. A stale provider label on any
-			// other channel is a different identity and must never be rewritten.
+			// row must be channel 68's Bailian vendor identity and ModelProvider
+			// must be a registered Bailian inference vendor. A stale provider
+			// label on any other channel is a different identity and must never
+			// be rewritten. Channel 68 is independent of legacy Ali 17, so the
+			// old "alibaba-bailian" label is deliberately not adopted.
 			if errors.Is(err, gorm.ErrRecordNotFound) && record.ModelProvider != "" &&
-				strings.EqualFold(strings.TrimSpace(record.Provider), "alibaba-bailian") &&
+				strings.EqualFold(strings.TrimSpace(record.Provider), "uterbailian") &&
 				IsKnownBailianInferenceProvider(record.ModelProvider) {
-				// Pre-split Bailian rows stored the model vendor (qwen, ...) in
-				// Provider. Match that legacy identity once and rewrite it.
+				// Bailian rows may store the model vendor (qwen, ...) in
+				// Provider. Match that identity once and rewrite it.
 				var legacyCandidates []ChannelModelPricing
 				if findErr := tx.Where(
 					"channel_id = ? AND provider = ? AND region = ? AND deployment_id = ? AND model_name = ?",

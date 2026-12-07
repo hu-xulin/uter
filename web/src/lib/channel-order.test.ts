@@ -38,22 +38,41 @@ describe('comparePinnedChannelOrder', () => {
   })
 
   it('固定渠道排在未列入渠道之前', () => {
-    const names = ['普通渠道A', 'Claude-Basic', '普通渠道B', '优特-精选']
+    const names = ['普通渠道A', 'Claude-Basic', '普通渠道B', '优特-Router']
     const counts = new Map([
       ['普通渠道A', 5],
       ['Claude-Basic', 100],
       ['普通渠道B', 9],
-      ['优特-精选', 200],
+      ['优特-Router', 200],
     ])
     const sorted = [...names].sort((a, b) =>
       comparePinnedChannelOrder(a, counts.get(a) ?? 0, b, counts.get(b) ?? 0)
     )
     expect(sorted).toEqual([
-      '优特-精选',
+      '优特-Router',
       'Claude-Basic',
       '普通渠道B',
       '普通渠道A',
     ])
+  })
+
+  it('同一渠道的中文名、英文名与历史名共享同一置顶 rank', () => {
+    // 渠道名会随界面语言（优特-Router / Uter-Router）和历史数据
+    // （优特-精选）变化，三种写法都必须置顶，否则改名后顺序会静默失效。
+    for (const alias of ['优特-Router', 'Uter-Router', '优特-精选']) {
+      expect(
+        comparePinnedChannelOrder(alias, 1, 'Claude-Basic', 999)
+      ).toBeLessThan(0)
+    }
+    for (const alias of ['优特-Bailian', 'Uter-Bailian', '优特-百炼']) {
+      expect(
+        comparePinnedChannelOrder(alias, 1, 'Claude-Basic', 999)
+      ).toBeLessThan(0)
+    }
+    // Router 组必须排在 Bailian 组之前，无论使用哪种写法。
+    expect(
+      comparePinnedChannelOrder('Uter-Router', 0, 'Uter-Bailian', 0)
+    ).toBeLessThan(0)
   })
 
   it('未列入渠道按模型数降序，同数量按名称排序', () => {
@@ -81,7 +100,7 @@ describe('sortByPinnedChannelOrder', () => {
       { name: 'GPT-Max', count: 1 },
       { name: 'Claude-Basic', count: 2 },
       { name: '其他渠道', count: 20 },
-      { name: '优特-精选', count: 3 },
+      { name: '优特-Router', count: 3 },
     ]
     const original = [...items]
     const sorted = sortByPinnedChannelOrder(
@@ -90,7 +109,7 @@ describe('sortByPinnedChannelOrder', () => {
       (item) => item.count
     )
     expect(sorted.map((item) => item.name)).toEqual([
-      '优特-精选',
+      '优特-Router',
       'Claude-Basic',
       'GPT-Max',
       '其他渠道',

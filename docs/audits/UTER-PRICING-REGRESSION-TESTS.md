@@ -52,4 +52,4 @@ cd web && bun test -- src/features/pricing                         # exit 1（39
 - `GOWORK=off go test -race ./model ./service ./relay ./relay/helper`：未执行。
 - `bun run lint`、`bun run format:check`、`bun run build`：未执行。
 - SQLite / MySQL / PostgreSQL 定价矩阵：未执行（历史证据不代表当前 HEAD）。
-- 真实上游验证（Uter Route / 百炼 / Uter.api）：BLOCKED，缺少授权密钥，未伪造 PASS。
+- 真实上游验证（Uter Route / 百炼 / Uter-API）：BLOCKED，缺少授权密钥，未伪造 PASS。

@@ -10,7 +10,7 @@
 
 | 项 | 值 |
 |---|---|
-| 渠道 | `Claude-Basic`，渠道 ID `1453`，类型 `Uter.api` |
+| 渠道 | `Claude-Basic`，渠道 ID `1453`，类型 `Uter-API` |
 | 测试模型 | `claude-opus-5-5` |
 | 监测任务 | `55`，本次手动单模型运行，`mode=full_chain` |
 | 监测报告 | `5499`，`score=88`，`verdict=pass` |

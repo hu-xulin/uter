@@ -167,8 +167,9 @@ func syncUterRoutePricingAfterEdit(parent context.Context, channelID, restoreSta
 		fail("Uter Route edit re-verification refused: unrecognized upstream endpoint, channel_id=%d", channelID)
 		return
 	}
-	status, err := service.RunUterRouteUpstreamSyncForChannel(ctx, channelID)
-	if err != nil || status == nil || !status.Success {
+	// A fresh catalogue re-verification must use the same isolated
+	// snapshot/version writer as scheduled and manual Uter Route price updates.
+	if _, err := service.RunUterRouteUpstreamSyncForChannel(ctx, channelID); err != nil {
 		fail("Uter Route edit re-verification sync failed: channel_id=%d, error=%v", channelID, err)
 		return
 	}

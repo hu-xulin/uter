@@ -184,6 +184,44 @@ func EvaluateRuntimeProfitGuard(input RuntimeProfitGuardInput) RuntimeProfitGuar
 
 // enforceRuntimeProfitGuardRequest builds the guard input from the unified
 // pre-consume entry point and rejects the request only in enforce mode.
+// isUterOwnedCreditChannelType is the single, explicit map of which channel
+// types settle through the Uter-owned credit ledger. Each channel owns one
+// case so a change to UterRoute (65) can never reclassify Uter-Claude (66) or
+// Uter-GPT (67), and vice versa. Callers must use this instead of a shared
+// "family || route" boolean expression.
+func isUterOwnedCreditChannelType(channelType int) bool {
+	switch channelType {
+	case constant.ChannelTypeUterRoute: // 优特-精选 / Uter-Router
+		return true
+	case constant.ChannelTypeUterAPI: // 优特订阅 / Uter-API
+		return true
+	case constant.ChannelTypeUterClaude:
+		return true
+	case constant.ChannelTypeUterGPT:
+		return true
+	default:
+		return false
+	}
+}
+
+// runtimeProfitGuardCreditCostRate resolves the recharge cost rate from the
+// billing identity of the request. UterRoute (65) settles under "uterroute"
+// and uses the Uter Select setting (6.886); Uter-API (64) and legacy credit
+// rows keep the subscription setting (1.0304).
+func runtimeProfitGuardCreditCostRate(relayInfo *relaycommon.RelayInfo) float64 {
+	if relayInfo == nil {
+		return operation_setting.GetUterAPICreditPurchaseCostRate()
+	}
+	provider := strings.TrimSpace(relayInfo.ChannelPricingProvider)
+	if provider == "" {
+		source := strings.ToLower(strings.TrimSpace(relayInfo.ChannelPricingPurchaseSource))
+		if strings.Contains(source, "uterroute") {
+			provider = "uterroute"
+		}
+	}
+	return operation_setting.GetCreditPurchaseCostRateForProvider(provider)
+}
+
 func enforceRuntimeProfitGuardRequest(c *gin.Context, saleQuota int, relayInfo *relaycommon.RelayInfo) *relaytypes.NewAPIError {
 	if relayInfo == nil {
 		return nil
@@ -192,8 +230,15 @@ func enforceRuntimeProfitGuardRequest(c *gin.Context, saleQuota int, relayInfo *
 	contract := strings.TrimSpace(relayInfo.ChannelPricingPurchaseContract)
 	source := strings.TrimSpace(relayInfo.ChannelPricingPurchaseSource)
 	lowerSource := strings.ToLower(source)
-	isCredit := relayInfo.GetChannelType() == constant.ChannelTypeUterAPI ||
+	// ISOLATION CONTRACT: each Uter-owned channel owns one explicit case.
+	// Never collapse these into a shared family predicate — a change to one
+	// channel must not silently reclassify another channel's credit path.
+	isCreditChannelType := isUterOwnedCreditChannelType(relayInfo.GetChannelType())
+	isCredit := isCreditChannelType ||
 		strings.Contains(lowerSource, "uterapi") ||
+		strings.Contains(lowerSource, "uterclaude") ||
+		strings.Contains(lowerSource, "utergpt") ||
+		strings.Contains(lowerSource, "uterroute") ||
 		strings.Contains(lowerSource, "xxapi")
 
 	input := RuntimeProfitGuardInput{
@@ -212,7 +257,7 @@ func enforceRuntimeProfitGuardRequest(c *gin.Context, saleQuota int, relayInfo *
 		Currency:           relayInfo.ChannelPricingCurrency,
 		FXRate:             relayInfo.ChannelPricingFXRate,
 		IsUterAPICredit:    isCredit,
-		CreditCostRate:     operation_setting.GetUterAPICreditPurchaseCostRate(),
+		CreditCostRate:     runtimeProfitGuardCreditCostRate(relayInfo),
 		USDExchangeRate:    operation_setting.USDExchangeRate,
 		Usage:              runtimeProfitGuardUsageForRequest(relayInfo, contract, settings.MaxOutputTokens),
 		WalletQuotaClamped: relayInfo.QuotaClamp != nil,

@@ -23,12 +23,17 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
+import { usePricingComparisonResult } from '../hooks/use-pricing-comparison-hooks'
+import {
+  backendDiscountPercent,
+  backendVerifiedDimensionRatio,
+} from '../lib/backend-comparison'
 import {
   getDynamicDisplayGroupRatio,
   getDynamicPricingSummary,
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
-import { getDisplayGroupRatio, isTokenBasedModel } from '../lib/model-helpers'
+import { isTokenBasedModel } from '../lib/model-helpers'
 import {
   formatOfficialPrice,
   formatPrice,
@@ -53,6 +58,7 @@ export function CachedPriceCell(props: {
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
 
   const model = props.model
+  const comparison = usePricingComparisonResult(model, selectedGroup)
   const currency = useSystemConfigStore((state) => state.config.currency)
   const billingTime = useBillingTime(model.billing_expr)
   const dynamicSummary = useMemo(
@@ -141,8 +147,10 @@ export function CachedPriceCell(props: {
       selectedGroup
     )
   )
-  const cacheRatio = getDisplayGroupRatio(model, selectedGroup)
-  const cacheDiscounted = cacheRatio > 0 && cacheRatio < 1
+  // 是否展示官方价划线属于价格比较展示，必须读取后端 cache_read 维度；
+  // 分组倍率只参与售价计算，不能再本地推导「比官方价便宜」。
+  const cacheRatio = backendVerifiedDimensionRatio(comparison, 'cache')
+  const cacheDiscounted = (backendDiscountPercent(cacheRatio) ?? 0) > 0
   const officialCache = stripTrailingZeros(
     formatOfficialPrice(
       model,
@@ -160,7 +168,7 @@ export function CachedPriceCell(props: {
       <div className='text-muted-foreground text-sm'>/ {tokenUnitLabel}</div>
       {cacheDiscounted && (
         <div className='text-muted-foreground text-sm tabular-nums'>
-          {t('Official')}: <span className='line-through'>{officialCache}</span>{' '}
+          {t('Original')}: <span className='line-through'>{officialCache}</span>{' '}
           / {tokenUnitLabel}
         </div>
       )}

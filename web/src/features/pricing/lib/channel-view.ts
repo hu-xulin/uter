@@ -169,6 +169,9 @@ function applyChannelPrice(
   if (price.comparison_scope) {
     merged.price_comparison_scope = price.comparison_scope
   }
+  // ②/③属于当前渠道行；切换渠道时必须同步替换，nil 则清掉上一渠道的残留。
+  merged.card_original_price = price.card_original_price
+  merged.channel_original_price = price.channel_original_price
 
   // official_only / needs_review rows carry no billable price. Keep the
   // catalogue price untouched and only surface the review status/basis.
@@ -303,11 +306,15 @@ function clearChannelOfficialBasis(merged: PricingModel): void {
 
 const OFFICIAL_BASIS_TOLERANCE = 0.01
 
-function hasOfficialEntry(entry?: Record<string, number>): entry is Record<string, number> {
+function hasOfficialEntry(
+  entry?: Record<string, number>
+): entry is Record<string, number> {
   return !!entry && Object.keys(entry).length > 0
 }
 
-function cloneOfficialEntry(entry: Record<string, number>): Record<string, number> {
+function cloneOfficialEntry(
+  entry: Record<string, number>
+): Record<string, number> {
   return { ...entry }
 }
 
@@ -330,20 +337,50 @@ function addPositiveOfficial(
   if (positiveRatio(value)) entry[key] = value
 }
 
-function officialEntryFromChannel(price: PricingChannelPrice): Record<string, number> {
+function officialEntryFromChannel(
+  price: PricingChannelPrice
+): Record<string, number> {
   const entry: Record<string, number> = {}
   if (positiveRatio(price.official_model_ratio)) {
     entry.model_ratio = price.official_model_ratio
-    addPositiveOfficial(entry, 'completion_ratio', price.official_completion_ratio)
+    addPositiveOfficial(
+      entry,
+      'completion_ratio',
+      price.official_completion_ratio
+    )
     addPositiveOfficial(entry, 'cache_ratio', price.official_cache_ratio)
-    addPositiveOfficial(entry, 'create_cache_ratio', price.official_create_cache_ratio)
+    addPositiveOfficial(
+      entry,
+      'create_cache_ratio',
+      price.official_create_cache_ratio
+    )
     addPositiveOfficial(entry, 'image_ratio', price.official_image_ratio)
-    addPositiveOfficial(entry, 'image_output_ratio', price.official_image_output_ratio)
-    addPositiveOfficial(entry, 'image_cache_ratio', price.official_image_cache_ratio)
-    addPositiveOfficial(entry, 'create_cache_1h_ratio', price.official_create_cache_1h_ratio)
-    addPositiveOfficial(entry, 'create_cache_12h_ratio', price.official_create_cache_12h_ratio)
+    addPositiveOfficial(
+      entry,
+      'image_output_ratio',
+      price.official_image_output_ratio
+    )
+    addPositiveOfficial(
+      entry,
+      'image_cache_ratio',
+      price.official_image_cache_ratio
+    )
+    addPositiveOfficial(
+      entry,
+      'create_cache_1h_ratio',
+      price.official_create_cache_1h_ratio
+    )
+    addPositiveOfficial(
+      entry,
+      'create_cache_12h_ratio',
+      price.official_create_cache_12h_ratio
+    )
     addPositiveOfficial(entry, 'audio_ratio', price.official_audio_ratio)
-    addPositiveOfficial(entry, 'audio_completion_ratio', price.official_audio_completion_ratio)
+    addPositiveOfficial(
+      entry,
+      'audio_completion_ratio',
+      price.official_audio_completion_ratio
+    )
   }
   if (positiveRatio(price.official_model_price)) {
     entry.model_price = price.official_model_price
@@ -353,7 +390,11 @@ function officialEntryFromChannel(price: PricingChannelPrice): Record<string, nu
       entry.official_price_per_image = price.official_model_price
     }
   }
-  addPositiveOfficial(entry, 'official_price_per_second', price.official_per_second_usd)
+  addPositiveOfficial(
+    entry,
+    'official_price_per_second',
+    price.official_per_second_usd
+  )
   return entry
 }
 
@@ -411,32 +452,42 @@ function isBailianHelpCenterOfficialSource(source?: string): boolean {
 
 // 与后端 model.IsAlibabaOwnedBailianModel 同构：有 provider 时以目录身份为准，
 // 缺 provider 才按模型名前缀兜底；aliyun-bailian 是上游渠道名而非模型身份。
-function isAlibabaOwnedBailianModel(modelName: string, provider: string): boolean {
+function isAlibabaOwnedBailianModel(
+  modelName: string,
+  provider: string
+): boolean {
   const owner = (provider ?? '').trim().toLowerCase()
   if (owner !== '') {
     if (owner === 'aliyun-bailian') return false
     return ALIBABA_OWNED_BAILIAN_PROVIDERS.has(owner)
   }
   const name = (modelName ?? '').trim().toLowerCase()
-  return ALIBABA_OWNED_BAILIAN_MODEL_PREFIXES.some((prefix) => name.startsWith(prefix))
+  return ALIBABA_OWNED_BAILIAN_MODEL_PREFIXES.some((prefix) =>
+    name.startsWith(prefix)
+  )
 }
 
 // 与后端 model.OfficialPriceCurrentVerified +
 // controller.comparisonOfficialVerified 同构。
 // 缺失状态、未知状态、STALE 和 LAST_KNOWN_GOOD 一律不能作为当前官方价。
-function comparisonOfficialVerified(modelName: string, price: PricingChannelPrice): boolean {
+function comparisonOfficialVerified(
+  modelName: string,
+  price: PricingChannelPrice
+): boolean {
   if (price.official_verified !== true) return false
 
   if (
-    String(price.official_verification_status ?? '').trim().toUpperCase() !==
-    'VERIFIED'
+    String(price.official_verification_status ?? '')
+      .trim()
+      .toUpperCase() !== 'VERIFIED'
   ) {
     return false
   }
 
   if (
-    String(price.official_freshness_state ?? '').trim().toUpperCase() !==
-    'CURRENT_VERIFIED'
+    String(price.official_freshness_state ?? '')
+      .trim()
+      .toUpperCase() !== 'CURRENT_VERIFIED'
   ) {
     return false
   }

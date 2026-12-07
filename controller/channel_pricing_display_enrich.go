@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/service"
 )
 
 // officialReferenceSource marks a value that came from the multi-source
@@ -36,6 +37,24 @@ import (
 // explicitly qualified upstream reference) rather than the channel's own
 // normalized payload.
 const officialReferenceSource = "uter-official-reference"
+
+// officialTierIsReferenceIdentity 判断官方价字段当前承载的是「参考价」身份：
+// 渠道倍率推导（RATIO_ONLY）或历史快照（HISTORICAL_SNAPSHOT）。这两类金额
+// 不是官方真源，必须允许被官方参考链覆盖。
+//
+// BILLING_EXPRESSION 不在此列：它是上游完整的可执行计费规则，维度比聚合
+// 参考价更全，覆盖会丢维度；它的官方身份问题由计费门禁单独处理。
+func officialTierIsReferenceIdentity(official *model.ChannelOfficialPricing) bool {
+	if official == nil {
+		return false
+	}
+	switch official.PriceKind {
+	case "RATIO_ONLY", "HISTORICAL_SNAPSHOT":
+		return true
+	default:
+		return false
+	}
+}
 
 // enrichChannelPricingOfficial fills the official-price column for rows whose
 // own normalized payload has no official tier. The reference map is built by
@@ -51,11 +70,26 @@ func enrichChannelPricingOfficial(
 	}
 	for i := range views {
 		view := &views[i]
-		if view.Official != nil && len(view.Official.Tiers) > 0 {
+		// 官方价必须优先来自官方真源。渠道行自带的 ratio 推导价 / 历史快照
+		// 是「参考价」身份（RATIO_ONLY / HISTORICAL_SNAPSHOT / BILLING_EXPRESSION），
+		// 不能因为「已有 tiers」就把真源查询整个跳过——那会让渠道倍率长期
+		// 冒充官方价。真源命中时覆盖参考价；真源缺失时保留参考价并继续标记
+		// 待审，绝不凭空造官方价。
+		if view.Official != nil && len(view.Official.Tiers) > 0 && !officialTierIsReferenceIdentity(view.Official) {
 			continue
 		}
-		entry, ok := reference[view.ModelName]
-		if !ok || len(entry) == 0 {
+		// 官方价必须走全局唯一参考链的同一套模型名候选规则（大小写、日期后缀、
+		// 前缀归一），不能按原始名字精确查 map：上游把 MiniMax-M2.5 写成
+		// MiniMax-M2.5、官方目录里是 minimax-m2.5，精确查找会让官方价静默丢失，
+		// 只剩渠道倍率参考价。Uter-API / 百炼 / Uter Route 必须同一条规则。
+		var entry map[string]float64
+		for _, candidate := range service.OfficialCatalogReferenceCandidates(view.ModelName) {
+			if found, ok := reference[candidate]; ok && len(found) > 0 {
+				entry = found
+				break
+			}
+		}
+		if len(entry) == 0 {
 			continue
 		}
 		tier, unit, ok, derived := officialTierFromReference(entry)
@@ -88,7 +122,7 @@ func enrichChannelPricingOfficial(
 		// usable official tier on the enrich path (that is why we are here).
 		// Without this refresh an enriched row carries a fully populated
 		// official price but reports price_supported=false, so callers such as
-		// the Uter.api price preview cannot tell the model is priceable.
+		// the Uter-API price preview cannot tell the model is priceable.
 		view.PriceShape, view.PriceSupported = classifyOfficialPricingShape(view.Official)
 	}
 }
@@ -230,7 +264,7 @@ const bailianCatalogSource = "aliyun-help-center-catalog"
 func isBailianCatalogRow(view channelModelPricingView) bool {
 	provider := strings.ToLower(strings.TrimSpace(view.Provider))
 	source := strings.ToLower(strings.TrimSpace(view.PricingSource))
-	if provider == "alibaba-bailian" {
+	if provider == service.UterBailianProviderID {
 		return true
 	}
 	return strings.Contains(source, "help.aliyun.com")

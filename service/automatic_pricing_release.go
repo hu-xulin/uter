@@ -105,7 +105,7 @@ func CommitAutomaticPricingVersion(
 
 // AutomaticPricingCommitOptions carries the provider-specific pieces that must
 // be committed atomically with an automatic price version but are not part of
-// the price rows themselves. It lets Uter.api keep its authorization identity
+// the price rows themselves. It lets Uter-API keep its authorization identity
 // and billing-group option in the SAME transaction as the versioned price rows
 // and PricingRelease ledger, instead of the old direct-write path that bypassed
 // the release ledger entirely.

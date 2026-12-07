@@ -71,6 +71,27 @@ func TestCrossCheckOfficialPriceAgainstSynchronizedPricing(t *testing.T) {
 	require.Empty(t, reason)
 }
 
+// UterRoute 已切换到 Uter-API 共享引擎，官方价必须走同一条严格交叉校验；
+// 旧「不同度量口径」豁免不得再让 uterroute- 来源的官方价逃过核对。
+func TestCrossCheckOfficialPriceDoesNotExemptUterRouteSource(t *testing.T) {
+	baseline := map[string]synchronizedOfficialPrice{
+		"claude:fable:5:1": {Input: 10, Output: 50},
+	}
+	view := ChannelOfficialPricing{
+		Source: "uterroute:/api/pricing",
+		Tiers: []ChannelPricingTier{{
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  moneyFromFloat(12),
+			OutputPerMillionUSD: moneyFromFloat(50),
+		}},
+	}
+
+	reason, ok := crossCheckOfficialPrice(view, "claude-fable-5-1", baseline)
+	require.False(t, ok, "UterRoute rows must use the standard official cross-check")
+	require.Contains(t, reason, "input price")
+	require.Contains(t, reason, "synchronized pricing")
+}
+
 func TestSynchronizedBaselineDropsAmbiguousNormalizedNames(t *testing.T) {
 	entry := func(name string, ratio float64) ModelPricingEntry {
 		return ModelPricingEntry{
@@ -353,10 +374,9 @@ func TestCrossCheckOfficialPriceVendorPageReferenceIsAuthoritative(t *testing.T)
 	require.False(t, authoritativeOfficialList(mismatch))
 }
 
-func TestCrossCheckOfficialPriceUterRoutePriceIsDifferentMeasure(t *testing.T) {
-	// UterRoute 的官方价来自上游原价/表达式系数/比值重建，而 baseline 是
-	// 管理员「同步定价」的 Uter 售卖价。二者允许有意加价或汇率快照不同，
-	// 不能因为数值不等就判成价格分歧。
+func TestCrossCheckOfficialPriceUterRouteUsesStrictCheck(t *testing.T) {
+	// UterRoute 已并入 Uter-API 共享引擎：官方侧只由同一参考链写入，
+	// 因此其来源前缀不再享有「不同度量口径」豁免，必须走标准严格校验。
 	baseline := map[string]synchronizedOfficialPrice{
 		"deepseek:v4:flash:0731": {Input: 0.44},
 	}
@@ -381,12 +401,12 @@ func TestCrossCheckOfficialPriceUterRoutePriceIsDifferentMeasure(t *testing.T) {
 				}},
 			}
 			reason, ok := crossCheckOfficialPrice(view, "deepseek-v4-flash-0731", baseline)
-			require.True(t, ok, "UterRoute %s is a different measure; got %q", tc.priceKind, reason)
-			require.Empty(t, reason)
+			require.False(t, ok, "UterRoute %s must use the standard cross-check", tc.priceKind)
+			require.Contains(t, reason, "synchronized pricing")
 		})
 	}
 
-	// 非 UterRoute 的派生价没有官方来源证明，仍必须与同步定价严格比对。
+	// 没有一手厂商页面证明的派生价一律与同步定价严格比对。
 	derived := ChannelOfficialPricing{
 		PriceKind: "BILLING_EXPRESSION",
 		Source:    "generic-channel",
@@ -449,4 +469,73 @@ func TestCrossCheckOfficialPricePartialDimensionsPassWhenSharedPricesMatch(t *te
 	reason, ok = crossCheckOfficialPrice(fullView, "partial-dims", baselineSlim)
 	require.False(t, ok, "mismatched shared output must fail")
 	require.Contains(t, reason, "output price")
+}
+
+// 2026-12-07 五价口径：官方原价①仅用于展示对比，不参与定价门控。
+// UterRoute 行即使官方原价与同步 baseline 不一致，也不得标 needs_review、
+// 更不得清空优特价（InternalPricing）。其它 provider 规则不变。
+func TestApplyOfficialCrossCheckUterRouteDoesNotGate(t *testing.T) {
+	withSynchronizedPricing(t, map[string]map[string]any{
+		"ModelRatio":      {"MiniMax-M2.5": 0.11},
+		"CompletionRatio": {"MiniMax-M2.5": 4.0},
+	})
+	view := ChannelOfficialPricing{
+		PriceKind: "OFFICIAL_RATIO",
+		Unit:      "per_1m_token",
+		Source:    "uter-official-reference",
+		Tiers: []ChannelPricingTier{{
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  moneyFromFloat(12), // 与 baseline 0.22 明显不等
+			OutputPerMillionUSD: moneyFromFloat(48),
+		}},
+	}
+	normalized, err := json.Marshal(view)
+	require.NoError(t, err)
+	internal := `{"mode":"per_1m_token","input_per_million_usd":1.4,"source":"batch"}`
+	records := []ChannelOfficialPricingRecord{{
+		Provider:          "uterroute",
+		ModelName:         "MiniMax-M2.5",
+		NormalizedPricing: string(normalized),
+		InternalPricing:   internal,
+	}}
+
+	applyOfficialCrossCheck(records)
+
+	require.Equal(t, internal, records[0].InternalPricing, "UterRoute sale price must survive official-price disagreement")
+	var after ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(records[0].NormalizedPricing), &after))
+	require.False(t, after.NeedsReview, "official-price mismatch is display-only for UterRoute")
+	require.Empty(t, after.ReviewReasons)
+}
+
+// 对照守卫：UterRoute 豁免不得泄漏到 Uter-API（类型 64）。Uter-API 行官方原价
+// 与 baseline 不一致时，仍须标 needs_review 并清空优特价。
+func TestApplyOfficialCrossCheckUterAPIStillGates(t *testing.T) {
+	withSynchronizedPricing(t, map[string]map[string]any{
+		"ModelRatio":      {"claude-sonnet-5": 1.0},
+		"CompletionRatio": {"claude-sonnet-5": 5.0},
+	})
+	view := ChannelOfficialPricing{
+		PriceKind: "OFFICIAL_RATIO", Unit: "per_1m_token",
+		Source: "uter-official-reference",
+		Tiers: []ChannelPricingTier{{
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  moneyFromFloat(12), // 与 baseline 1×2=2 不等
+			OutputPerMillionUSD: moneyFromFloat(60),
+		}},
+	}
+	normalized, err := json.Marshal(view)
+	require.NoError(t, err)
+	internal := `{"mode":"per_1m_token","input_per_million_usd":1.4,"source":"batch"}`
+	records := []ChannelOfficialPricingRecord{{
+		Provider:          "uterapi",
+		ModelName:         "claude-sonnet-5",
+		NormalizedPricing: string(normalized),
+		InternalPricing:   internal,
+	}}
+	applyOfficialCrossCheck(records)
+	require.Empty(t, records[0].InternalPricing, "Uter-API must keep the strict cross-check gate")
+	var after ChannelOfficialPricing
+	require.NoError(t, json.Unmarshal([]byte(records[0].NormalizedPricing), &after))
+	require.True(t, after.NeedsReview)
 }

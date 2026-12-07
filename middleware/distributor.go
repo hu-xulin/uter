@@ -274,7 +274,7 @@ func channelMatchesExpectedTaskPlugin(c *gin.Context, channel *model.Channel, ex
 			return true
 		}
 	}
-	// Uter 网关渠道（New API、Uter.api、Uter Route）除单绑定外还能挂扩展插件列表，
+	// Uter 网关渠道（New API、Uter-API、Uter Route）除单绑定外还能挂扩展插件列表，
 	// 类型 61 只有单绑定。两者都要在此判定，否则扩展列表里的插件会被判成
 	//「无可用渠道」而根本进不了分发。
 	//

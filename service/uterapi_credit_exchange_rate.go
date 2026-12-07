@@ -30,7 +30,7 @@ import (
 	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
-// applyUterAPICreditExchangeRate converts Uter.api / xxapi.ai channel-side
+// applyUterAPICreditExchangeRate converts Uter-API / xxapi.ai channel-side
 // amounts from "credit dollars" into real USD.
 //
 // The upstream sells ¥1 of credit as $1 of balance, so the dollar figures in
@@ -53,13 +53,23 @@ import (
 // keeping the previous rows is safer than publishing prices divided by zero
 // or a stale placeholder.
 func applyUterAPICreditExchangeRate(records []model.ChannelOfficialPricingRecord) error {
+	return applyUterAPICreditExchangeRateForProvider(records, "uterapi")
+}
+
+// applyUterAPICreditExchangeRateForProvider is the shared FX+surcharge converter
+// for every Uter-owned custom pricing channel. The cost basis is resolved by
+// provider: Uter Route (优特精选, 6.886) and Uter-API (优特订阅, 1.0304) carry
+// independent recharge rates, so the same engine produces different real-USD
+// channel prices for each. Keeping one converter with a provider parameter
+// prevents the two catalogues from drifting apart.
+func applyUterAPICreditExchangeRateForProvider(records []model.ChannelOfficialPricingRecord, provider string) error {
 	rate := operation_setting.USDExchangeRate
 	if math.IsNaN(rate) || math.IsInf(rate, 0) || rate <= 0 {
-		return fmt.Errorf("invalid USD exchange rate %v; refuse to convert Uter.api channel prices", rate)
+		return fmt.Errorf("invalid USD exchange rate %v; refuse to convert channel prices", rate)
 	}
-	costRate := operation_setting.GetUterAPICreditPurchaseCostRate()
+	costRate := operation_setting.GetCreditPurchaseCostRateForProvider(provider)
 	if math.IsNaN(costRate) || math.IsInf(costRate, 0) || costRate <= 0 {
-		return fmt.Errorf("invalid Uter.api credit purchase cost rate %v; refuse to convert channel prices", costRate)
+		return fmt.Errorf("invalid credit purchase cost rate %v for provider %q; refuse to convert channel prices", costRate, provider)
 	}
 	factor := decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))
 	channelFactor := factor.Mul(decimal.NewFromFloat(costRate))
@@ -79,37 +89,49 @@ func applyUterAPICreditExchangeRate(records []model.ChannelOfficialPricingRecord
 // bill into zero, infinity or a guessed number.
 func UterAPICreditUSDToRealUSDFactor(rate float64, costRate float64) (decimal.Decimal, error) {
 	if math.IsNaN(rate) || math.IsInf(rate, 0) || rate <= 0 {
-		return decimal.Zero, fmt.Errorf("invalid USD exchange rate %v; refuse to convert Uter.api credit USD", rate)
+		return decimal.Zero, fmt.Errorf("invalid USD exchange rate %v; refuse to convert Uter-API credit USD", rate)
 	}
 	if math.IsNaN(costRate) || math.IsInf(costRate, 0) || costRate <= 0 {
-		return decimal.Zero, fmt.Errorf("invalid Uter.api credit purchase cost rate %v; refuse to convert credit USD", costRate)
+		return decimal.Zero, fmt.Errorf("invalid Uter-API credit purchase cost rate %v; refuse to convert credit USD", costRate)
 	}
 	return decimal.NewFromFloat(costRate).Div(decimal.NewFromFloat(rate)), nil
 }
 
 func currentUterAPICreditUSDToRealUSDFactor() (decimal.Decimal, error) {
+	return currentUterAPICreditUSDToRealUSDFactorForProvider("uterapi")
+}
+
+// currentUterAPICreditUSDToRealUSDFactorForProvider returns the credit-dollar →
+// real-USD factor using the given provider's recharge cost rate. Uter Route and
+// Uter-API share the FX rate but not the cost basis; callers that write or
+// reconcile a provider's prices must use this function with that provider.
+func currentUterAPICreditUSDToRealUSDFactorForProvider(provider string) (decimal.Decimal, error) {
 	return UterAPICreditUSDToRealUSDFactor(
 		operation_setting.USDExchangeRate,
-		operation_setting.GetUterAPICreditPurchaseCostRate(),
+		operation_setting.GetCreditPurchaseCostRateForProvider(provider),
 	)
 }
 
 // currentUterAPICreditChannelFactor returns the exact factor applied to the
-// Uter.api channel price (credit dollars → real USD, including the operator's
+// Uter-API channel price (credit dollars → real USD, including the operator's
 // 充值成本率). The procurement contract MUST use this same factor so its
 // pricing rule matches the displayed channel price dimension by dimension —
 // splitting into FX-only and FX+surcharge paths silently understated the
 // purchase cost by the recharge rate. Fail closed on an invalid rate.
 func currentUterAPICreditChannelFactor() (decimal.Decimal, error) {
-	factor, err := currentUterAPICreditUSDToRealUSDFactor()
-	if err != nil {
-		return decimal.Zero, err
-	}
-	return factor, nil
+	return currentUterAPICreditChannelFactorForProvider("uterapi")
+}
+
+// currentUterAPICreditChannelFactorForProvider resolves the credit-dollar →
+// real-USD factor from the named provider's recharge cost rate. UterRoute
+// ("uterroute") uses the Uter Select setting (6.886); Uter-API ("uterapi")
+// keeps the subscription setting (1.0304).
+func currentUterAPICreditChannelFactorForProvider(provider string) (decimal.Decimal, error) {
+	return currentUterAPICreditUSDToRealUSDFactorForProvider(provider)
 }
 
 // attachUterAPICreditGroupPurchaseCost is the ONLY purchase-cost writer on the
-// Uter.api sync path. It resolves the credit→USD factor from the same settings
+// Uter-API sync path. It resolves the credit→USD factor from the same settings
 // that scale the channel price, so a later refactor cannot silently fall back
 // to an FX-only factor. Invalid settings fail closed before any contract is
 // written.
@@ -120,11 +142,65 @@ func attachUterAPICreditGroupPurchaseCost(
 	records []model.ChannelOfficialPricingRecord,
 	modelMapping string,
 ) error {
-	factor, err := currentUterAPICreditChannelFactor()
+	return attachUterAPICreditGroupPurchaseCostForProvider(channelID, group, payload, records, modelMapping, "uterapi")
+}
+
+// attachUterAPICreditGroupPurchaseCostForProvider is the per-provider purchase
+// cost writer. The factor must match the one used to convert the channel price
+// so procurement never understates the recharge surcharge.
+func attachUterAPICreditGroupPurchaseCostForProvider(
+	channelID int,
+	group string,
+	payload *GenericPricingPayload,
+	records []model.ChannelOfficialPricingRecord,
+	modelMapping string,
+	provider string,
+) error {
+	factor, err := currentUterAPICreditChannelFactorForProvider(provider)
 	if err != nil {
 		return err
 	}
+	// ③渠道原价与④渠道售价使用同一个充值成本率/汇率因子，但③不含
+	// group_ratio。必须先于采购价写入，保证同步后的两行来自同一冻结口径。
+	if err := setBrandedChannelOriginalPricing(records, factor, provider); err != nil {
+		return err
+	}
 	attachGenericGroupPurchaseCost(channelID, group, payload, records, modelMapping, factor.InexactFloat64())
+	return nil
+}
+
+// setBrandedChannelOriginalPricing derives ③ from ② with the same factor used
+// to convert ④. Only the two new brand providers are touched; legacy channels
+// keep their normalized pricing bytes unchanged.
+func setBrandedChannelOriginalPricing(
+	records []model.ChannelOfficialPricingRecord,
+	factor decimal.Decimal,
+	provider string,
+) error {
+	if !isBrandedUterSixPriceProvider(provider) {
+		return nil
+	}
+	for i := range records {
+		raw := strings.TrimSpace(records[i].NormalizedPricing)
+		if raw == "" {
+			continue
+		}
+		var official model.ChannelOfficialPricing
+		if err := common.UnmarshalJsonStr(raw, &official); err != nil {
+			return fmt.Errorf("%s: decode normalized pricing for channel original: %w", records[i].ModelName, err)
+		}
+		if official.CardOriginalPrice == nil {
+			continue
+		}
+		tier := *official.CardOriginalPrice
+		scaleChannelPricingTier(&tier, factor)
+		official.ChannelOriginalPrice = &tier
+		encoded, err := common.Marshal(official)
+		if err != nil {
+			return fmt.Errorf("%s: encode normalized pricing for channel original: %w", records[i].ModelName, err)
+		}
+		records[i].NormalizedPricing = string(encoded)
+	}
 	return nil
 }
 

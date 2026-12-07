@@ -185,7 +185,7 @@ export function setupWizardApiMocks(
               value: JSON.stringify(
                 overrides.providerCredentialMasks ?? {
                   featured: { api_key: 'route-key****one\nroute-key****two' },
-                  bailian: { api_key: 'bailian-key****one' },
+                  uterbailian: { api_key: 'bailian-key****one' },
                   subscription: { api_key: 'sub-key****one' },
                 }
               ),

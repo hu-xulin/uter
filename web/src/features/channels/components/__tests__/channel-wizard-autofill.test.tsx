@@ -50,6 +50,23 @@ vi.mock('../drawers/sections/channel-model-weight-inline', () => ({
 
 let mocks: WizardMockState
 
+/**
+ * 连接步骤把「上游控制台登录（可选）」默认收起（渐进披露），所以操作
+ * 控制台自动填入前必须先展开该区块；已配置控制台登录时它默认就是展开态，
+ * 这里按 aria-expanded 判断，两种情况都能用。
+ */
+async function expandConsoleLogin(
+  user: ReturnType<typeof userEvent.setup>
+): Promise<void> {
+  const trigger = await screen.findByRole('button', {
+    name: 'Upstream console login (optional)',
+  })
+  if (trigger.getAttribute('aria-expanded') !== 'true') {
+    await user.click(trigger)
+  }
+  await screen.findByTestId('console-autofill-button')
+}
+
 beforeEach(() => {
   mocks = setupWizardApiMocks()
 })
@@ -225,6 +242,17 @@ test('系统设置无保存凭证时点击自动获取给出明确提示，不�
   })
   await openUterRoute(user)
 
+  // 可选的控制台登录默认收起：默认态不渲染其字段，避免把主流程挤出首屏。
+  const consoleTrigger = await screen.findByRole('button', {
+    name: 'Upstream console login (optional)',
+  })
+  expect(consoleTrigger).toHaveAttribute('aria-expanded', 'false')
+  expect(
+    screen.queryByTestId('console-autofill-button')
+  ).not.toBeInTheDocument()
+  await user.click(consoleTrigger)
+  expect(consoleTrigger).toHaveAttribute('aria-expanded', 'true')
+
   await user.click(await screen.findByTestId('credentials-autofill-button'))
 
   // 无密钥时不请求 proof，也不打开二次验证对话框。
@@ -323,6 +351,7 @@ test('编辑态托管渠道自动获取：系统设置在编辑态也会加载�
   // 回归核心：编辑态也必须拉取系统设置，否则自动填入只会报「仍在加载中」。
   await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/option/'))
 
+  await expandConsoleLogin(user)
   await user.click(await screen.findByTestId('console-autofill-button'))
 
   // 无密码掩码时不弹验证框，直接把明文地址 / 用户名填进表单。
@@ -371,6 +400,7 @@ test('统一契约：自动填入控制台信息先暂存，点更新渠道后�
   )
   await screen.findByDisplayValue('Uter Route existing')
 
+  await expandConsoleLogin(user)
   await user.click(await screen.findByTestId('console-autofill-button'))
 
   // Strict save: filling credentials must not silently write to the live
@@ -399,6 +429,7 @@ test('Uter Route 控制台自动获取：输密码后填入地址、用户名与
   setupAutofillMocks()
   await openUterRoute(user)
 
+  await expandConsoleLogin(user)
   await user.click(await screen.findByTestId('console-autofill-button'))
 
   await screen.findAllByRole('dialog')
@@ -430,11 +461,11 @@ test('Uter Route 控制台自动获取：输密码后填入地址、用户名与
   )
 })
 
-// ── 回归：百炼走 step-up 自动填入后，渠道类型必须保持阿里百炼 ────
+// ── 回归：品牌 68 走 step-up 自动填入后，渠道类型必须保持 Uter-Bailian ────
 // 真实浏览器复现：创建百炼渠道 → 点「自动填入信息」→ 密码验证 →
-// 向导头部的 provider 从「阿里百炼」变成「Uter Route」(type 65)，
+// 向导头部的 provider 变成「Uter Route」(type 65)，
 // 导致用百炼凭据创建出错误类型的渠道。此测试锁定该回归。
-test('百炼自动填入凭据并验证后，渠道类型保持阿里百炼(17)不被改成 Uter Route', async () => {
+test('品牌 68 自动填入凭据并验证后，渠道类型保持 Uter-Bailian 不被改成 Uter Route', async () => {
   const user = userEvent.setup()
   mocks = setupWizardApiMocks({
     extraGet: (url) => {
@@ -451,11 +482,11 @@ test('百炼自动填入凭据并验证后，渠道类型保持阿里百炼(17)�
           {
             key: 'ChannelProviderCredentialMasks',
             value: JSON.stringify({
-              bailian: { api_key: 'bailian-key****mask' },
+              uterbailian: { api_key: 'bailian-key****mask' },
             }),
           },
           {
-            key: 'channel_provider.bailian.api_url',
+            key: 'channel_provider.uterbailian.api_url',
             value: 'ws-ssc8bd9i0yuj89n4.cn-beijing.maas.aliyuncs.com',
           },
         ]
@@ -489,8 +520,10 @@ test('百炼自动填入凭据并验证后，渠道类型保持阿里百炼(17)�
   })
 
   render(<WizardHarness client={mocks.client} />)
-  await user.click(await screen.findByRole('option', { name: /^Ali\b/i }))
-  await screen.findByDisplayValue('Ali')
+  await user.click(
+    await screen.findByRole('option', { name: /^Uter-Bailian\b/i })
+  )
+  await screen.findByDisplayValue('Uter-Bailian')
 
   await user.click(await screen.findByTestId('credentials-autofill-button'))
   const dialogs = await screen.findAllByRole('dialog')
@@ -502,7 +535,7 @@ test('百炼自动填入凭据并验证后，渠道类型保持阿里百炼(17)�
   await waitFor(() =>
     expect(screen.getByDisplayValue('sk-bailian-real-key')).toBeVisible()
   )
-  // 核心断言：自动填入 + 验证不能把渠道类型改成 Uter Route (65)。
+  // 核心断言：品牌 68 自动填入 + 验证不能把渠道类型改成 Uter Route (65)。
   expect(screen.queryByDisplayValue('Uter Route')).toBeNull()
-  expect(screen.getByDisplayValue('Ali')).toBeVisible()
+  expect(screen.getByDisplayValue('Uter-Bailian')).toBeVisible()
 })

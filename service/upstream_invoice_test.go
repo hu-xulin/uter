@@ -444,11 +444,98 @@ func TestImportUpstreamInvoiceNormalizesUterAPICreditUSD(t *testing.T) {
 	assert.InDelta(t, wantRealUSD, result.Rows[0].UpstreamCostUSD, 1e-12)
 	assert.InDelta(t, 0, result.Rows[0].DifferenceUSD, 1e-12)
 
-	// 非 Uter.api 渠道显式声明额度美元时必须 fail-closed，不能悄悄换算。
+	// 非 Uter-API 渠道显式声明额度美元时必须 fail-closed，不能悄悄换算。
 	other := model.Channel{Name: "not-uter-api", Type: 58}
 	_, err = ImportUpstreamBillingInvoice(&other, UpstreamInvoiceImportRequest{
 		Currency: "USD", CreditUSDToRealUSD: true,
 		Rows: []UpstreamBillingSample{{ModelName: "gpt-a", UpstreamCostUSD: 0.01}},
 	})
 	require.Error(t, err)
+}
+
+// 显式发票导入必须按渠道区分额度美元身份：Uter-API/xxapi.ai 用 1.0304，
+// Uter Route/Dreamrouter 用 6.886，其它渠道仍然 fail-closed。
+func TestCreditUSDProviderForChannel(t *testing.T) {
+	if common.OptionMap == nil {
+		common.OptionMap = map[string]string{}
+	}
+	previous := common.OptionMap[UterRouteUpstreamURLOption]
+	t.Cleanup(func() { common.OptionMap[UterRouteUpstreamURLOption] = previous })
+	common.OptionMap[UterRouteUpstreamURLOption] = "https://api.dreamrouter.ai"
+
+	routeBase := "https://api.dreamrouter.ai"
+	apiBase := "https://xxapi.ai"
+	otherBase := "https://example.com"
+	assert.Equal(t, "uterapi", creditUSDProviderForChannel(&model.Channel{Type: constant.ChannelTypeUterAPI}))
+	assert.Equal(t, "uterroute", creditUSDProviderForChannel(&model.Channel{Type: constant.ChannelTypeUterRoute}))
+	assert.Equal(t, "uterroute", creditUSDProviderForChannel(&model.Channel{Type: constant.ChannelTypeOpenAI, BaseURL: &routeBase}))
+	assert.Equal(t, "uterapi", creditUSDProviderForChannel(&model.Channel{Type: constant.ChannelTypeOpenAI, BaseURL: &apiBase}))
+	assert.Empty(t, creditUSDProviderForChannel(&model.Channel{Type: 58, BaseURL: &otherBase}))
+	assert.Empty(t, creditUSDProviderForChannel(nil))
+}
+
+func TestImportUpstreamInvoiceNormalizesUterRouteCreditUSD(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(
+		&model.Channel{},
+		&model.BillingPriceSnapshot{},
+		&model.BillingCostBreakdown{},
+		&model.UpstreamBillingInvoice{},
+		&model.BillingFinancialLedger{},
+	))
+	previousDB := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previousDB })
+
+	previousRate := operation_setting.USDExchangeRate
+	previousAPI := operation_setting.GetUterAPICreditPurchaseCostRate()
+	previousRoute := operation_setting.GetUterRouteCreditPurchaseCostRate()
+	operation_setting.USDExchangeRate = 7.3
+	operation_setting.SetUterAPICreditPurchaseCostRate(1.0304)
+	operation_setting.SetUterRouteCreditPurchaseCostRate(6.886)
+	t.Cleanup(func() {
+		operation_setting.USDExchangeRate = previousRate
+		operation_setting.SetUterAPICreditPurchaseCostRate(previousAPI)
+		operation_setting.SetUterRouteCreditPurchaseCostRate(previousRoute)
+	})
+
+	channel := model.Channel{Name: "route-credit-usd", Type: constant.ChannelTypeUterRoute}
+	require.NoError(t, db.Create(&channel).Error)
+	require.NoError(t, model.SaveBillingPriceSnapshot(model.BillingPriceSnapshot{
+		RequestId: "req-route-credit", ModelName: "gpt-a", ChannelId: channel.Id,
+		UsageBreakdown: `{"prompt_tokens":1000}`,
+	}))
+	factor, err := currentUterAPICreditUSDToRealUSDFactorForProvider("uterroute")
+	require.NoError(t, err)
+	wantRealUSD, _ := decimal.NewFromFloat(0.01).Mul(factor).Float64()
+	require.NoError(t, model.SaveBillingCostBreakdowns([]model.BillingCostBreakdown{
+		{RequestId: "req-route-credit", ModelName: "gpt-a", ChannelId: channel.Id, Dimension: "input", Quantity: 1000, AmountUSD: model.MoneyFromFloat(wantRealUSD)},
+	}))
+
+	result, err := ImportUpstreamBillingInvoice(&channel, UpstreamInvoiceImportRequest{
+		Period:             "2026-12-07",
+		Currency:           "USD",
+		CreditUSDToRealUSD: true,
+		Source:             "test-route-credit",
+		InvoiceNumber:      "test-route-credit:1",
+		Rows: []UpstreamBillingSample{{
+			ModelName:           "gpt-a",
+			RequestId:           "req-route-credit",
+			InputTokens:         1000,
+			OriginalCostDecimal: "0.01",
+			UpstreamCostUSD:     0.01,
+		}},
+	})
+	require.NoError(t, err)
+	require.Len(t, result.Rows, 1)
+	assert.Equal(t, UpstreamSampleMatched, result.Rows[0].Status)
+	assert.InDelta(t, wantRealUSD, result.Rows[0].UpstreamCostUSD, 1e-12)
+	assert.InDelta(t, 0, result.Rows[0].DifferenceUSD, 1e-12)
+
+	// 用 Uter-API 成本率换算的旧口径必须无法匹配，证明两条链路确实隔离。
+	apiFactor, err := currentUterAPICreditUSDToRealUSDFactorForProvider("uterapi")
+	require.NoError(t, err)
+	wrongUSD, _ := decimal.NewFromFloat(0.01).Mul(apiFactor).Float64()
+	assert.NotEqual(t, wantRealUSD, wrongUSD)
 }

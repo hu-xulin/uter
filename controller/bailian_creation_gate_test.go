@@ -29,8 +29,8 @@ import (
 
 // TestBailianCreationGateIdentifiesOnlyRealEndpoints guards the first priority
 // of the creation remediation: the pending/disabled lifecycle must apply only
-// to accurately recognised Bailian endpoints, never to other ChannelTypeAli
-// channels that happen to share the type code.
+// to accurately recognised Bailian endpoints on the dedicated Uter-Bailian
+// channel, never to legacy type 17 channels that share the host family.
 func TestBailianCreationGateIdentifiesOnlyRealEndpoints(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -55,14 +55,14 @@ func TestBailianCreationGateIdentifiesOnlyRealEndpoints(t *testing.T) {
 	}
 }
 
-// TestBailianPendingGateAppliesOnlyToAliType documents the type precondition
-// used in AddChannel: a recognised Bailian host on a non-Ali channel must not
-// be pulled into the Bailian pending lifecycle.
-func TestBailianPendingGateAppliesOnlyToAliType(t *testing.T) {
+// TestBailianPendingGateAppliesOnlyToUterBailianType documents the type
+// precondition used in AddChannel: legacy type 17 is a generic newapi channel
+// and must not be pulled into the Uter-Bailian pending lifecycle even when its
+// host is recognised.
+func TestBailianPendingGateAppliesOnlyToUterBailianType(t *testing.T) {
 	base := "https://ws-a.cn-beijing.maas.aliyuncs.com/api/v1"
-	assert.True(t, constant.ChannelTypeAli > 0)
-	// The gate is the conjunction (type == Ali AND recognised host). Either
-	// condition alone is insufficient.
+	assert.False(t, constant.IsBailianCustomWizardChannelType(constant.ChannelTypeAli))
+	assert.True(t, constant.IsBailianCustomWizardChannelType(constant.ChannelTypeUterBailian))
 	assert.True(t, service.IsBailianBaseURL(base))
 	assert.False(t, service.IsBailianBaseURL(""))
 }

@@ -16,65 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import type { DiscountInfo } from './price'
-import type { PricingComparisonResult } from '../types'
-
-// 受控过渡的下线门槛：累计至少 100 个可比样本且零角标差异后，删除
-// getDiscountInfo 影子调用与本地算法；在此之前它只用于 DEV 对照，绝不渲染。
-export const SHADOW_PHASE_TWO_MIN_COMPARABLE_SAMPLES = 100
-export const SHADOW_PHASE_TWO_MAX_MISMATCH_RATE = 0
-
-export type ShadowBadgeComparison = {
-  verdict: 'match' | 'mismatch' | 'skipped'
-  reason: string
-  localRatio: number | null
-  backendRatio: number | null
-}
-
-function roundedRatio(ratio: number | null): number | null {
-  if (ratio == null || !Number.isFinite(ratio)) return null
-  return Math.round(ratio * 100) / 100
-}
-
 /**
- * 影子阶段只比较角标倍数（展示口径两位小数），不修改渲染结果。
- * 后端标记 NOT_COMPARABLE 时记为 skipped：这类表达式尚未被后端独立归因，
- * 不能把「后端明确拒绝比价」当成一次通过，也不能误报为价格差异。
+ * 影子比对已停用：不再保留本地角标算法与 match/mismatch 判定。
+ * 这里只保留比较 API 仍需使用的稳定渠道 ID 解析。
  */
-export function compareShadowBadge(
-  local: DiscountInfo,
-  backend: PricingComparisonResult
-): ShadowBadgeComparison {
-  const localRatio = roundedRatio(local.ratio)
-  if (backend.badge?.basis === 'NOT_COMPARABLE' || !backend.badge?.visible) {
-    return {
-      verdict: 'skipped',
-      reason: backend.badge?.basis || 'NOT_COMPARABLE',
-      localRatio,
-      backendRatio: null,
-    }
-  }
-  const parsed = Number(backend.badge.ratio)
-  const backendRatio = roundedRatio(Number.isFinite(parsed) ? parsed : null)
-  const verdict = localRatio === backendRatio ? 'match' : 'mismatch'
-  return {
-    verdict,
-    reason: verdict === 'match' ? backend.badge.basis || 'MATCH' : 'BADGE_RATIO_DIFFERS',
-    localRatio,
-    backendRatio,
-  }
-}
-
-/** 影子比对只在开发环境且用户显式开启时运行，避免给访客增加无谓请求。 */
-export function comparisonShadowEnabled(): boolean {
-  if (!import.meta.env.DEV || typeof window === 'undefined') return false
-  try {
-    return window.localStorage.getItem('uter.pricing.comparisonShadow') === '1'
-  } catch {
-    return false
-  }
-}
-
 export function comparisonChannelID(model: {
   channel_ids?: number[]
   channel_prices_by_id?: Record<string, unknown>

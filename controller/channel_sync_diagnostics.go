@@ -121,7 +121,7 @@ func ChannelSyncDiagnostics(c *gin.Context) {
 	switch {
 	case service.IsUterRouteHost(baseURL):
 		result.Official, result.ChannelPrice = uterRouteDiagnostics()
-	case provider.ID == "alibaba-bailian":
+	case provider.ID == service.UterBailianProviderID:
 		result.Official, result.ChannelPrice = bailianDiagnostics(channel.Id)
 	default:
 		result.Official, result.ChannelPrice = genericPriceDiagnostics(c, channel)

@@ -186,14 +186,21 @@ func docHostMatches(docURL string, domains []string) bool {
 	if idx := strings.LastIndex(rest, "@"); idx >= 0 {
 		rest = rest[idx+1:]
 	}
-	host := strings.ToLower(strings.TrimSpace(rest))
-	// 去掉端口，仅比较 host。
-	if idx := strings.LastIndex(host, ":"); idx >= 0 {
-		host = host[:idx]
+	// 两侧都必须做同一套归一化：注册表里既有 `alibabacloud.com` 也有
+	// `www.alibabacloud.com`，只裁剪请求侧会让带 www 的注册项永远匹配不上，
+	// 把 alibaba/qwen/volcengine/bytedance 误判成 UNKNOWN_PROVIDER 并丢掉官方价。
+	// 归一化只去掉端口、小写化、去 `www.` 前缀，仍是精确 host 相等比较，
+	// 不会放宽成子串匹配。
+	normalizeHost := func(raw string) string {
+		value := strings.ToLower(strings.TrimSpace(raw))
+		if idx := strings.LastIndex(value, ":"); idx >= 0 {
+			value = value[:idx]
+		}
+		return strings.TrimPrefix(value, "www.")
 	}
-	host = strings.TrimPrefix(host, "www.")
+	host := normalizeHost(rest)
 	for _, domain := range domains {
-		if host == domain {
+		if host == normalizeHost(domain) {
 			return true
 		}
 	}

@@ -27,13 +27,19 @@ import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
 import { usePricingComparisonResult } from '../hooks/use-pricing-comparison-hooks'
 import {
+  backendDiscountPercent,
+  backendMarkupText,
+  backendRatioTitle,
+  backendVerifiedDimensionRatio,
+  backendVerifiedVariableRatio,
+} from '../lib/backend-comparison'
+import {
   getDynamicDisplayGroupRatio,
   getDynamicPriceUnitLabelKey,
   getDynamicPricingSummary,
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
 import { isTokenBasedModel } from '../lib/model-helpers'
-import { getMarkupMultiplier } from '../lib/price'
 import { taskUsageUnitLabel } from '../lib/task-price-display'
 import type { PricingModel, PriceType, TokenUnit } from '../types'
 import { PriceMetricOfficial } from './price-with-official'
@@ -77,7 +83,10 @@ export function ModelPriceCell(props: {
   const tokenUnit = options.tokenUnit ?? DEFAULT_TOKEN_UNIT
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
   const billingTime = useBillingTime(props.model.billing_expr)
-  const comparison = usePricingComparisonResult(props.model, options.selectedGroup)
+  const comparison = usePricingComparisonResult(
+    props.model,
+    options.selectedGroup
+  )
   const dynamic = useMemo(
     () =>
       getDynamicPricingSummary(props.model, {
@@ -181,7 +190,7 @@ export function ModelPriceCell(props: {
           {statusLabel}
         </span>
         <span className='text-muted-foreground block text-sm tabular-nums'>
-          {t('Official')}: {officialLabel}
+          {t('Original')}: {officialLabel}
         </span>
         <span className='text-muted-foreground block text-sm'>
           {statusHint}
@@ -195,16 +204,14 @@ export function ModelPriceCell(props: {
       options.officialPrices?.[props.model.model_name]?.[
         'official_price_per_second'
       ]
-    const perSecondDiscount =
-      typeof officialPerSecond === 'number' &&
-      officialPerSecond > 0 &&
-      perSecondPrice < officialPerSecond
-        ? Math.round((1 - perSecondPrice / officialPerSecond) * 100)
-        : 0
-    const perSecondMarkup = getMarkupMultiplier(
-      perSecondPrice,
-      officialPerSecond ?? Number.NaN
+    // 按秒行与模型名角标共用后端 per_second 维度；后端未给出 VERIFIED
+    // ratio 时只展示价格，不再用本地秒价自算 -N% / x...。
+    const perSecondRatio = backendVerifiedDimensionRatio(
+      comparison,
+      'per_second'
     )
+    const perSecondDiscount = backendDiscountPercent(perSecondRatio) ?? 0
+    const perSecondMarkup = backendMarkupText(perSecondRatio)
     const fmt = (value: number) => `$${Number(value.toFixed(6))}`
     return (
       <span className='block w-full max-w-full min-w-0 space-y-1.5'>
@@ -215,7 +222,7 @@ export function ModelPriceCell(props: {
           <span className='text-sm font-semibold tabular-nums'>
             {t('{{price}} / second', { price: fmt(perSecondPrice) })}
           </span>
-          <span className='text-muted-foreground text-sm'>{t('Official')}</span>
+          <span className='text-muted-foreground text-sm'>{t('Original')}</span>
           <span className='text-muted-foreground text-sm tabular-nums'>
             {typeof officialPerSecond === 'number'
               ? t('{{price}} / second', { price: fmt(officialPerSecond) })
@@ -387,7 +394,7 @@ export function ModelPriceCell(props: {
           selectedGroup={options.selectedGroup}
           officialPreset={officialPreset}
           comparison={comparison}
-              showOfficialMeta={props.showOfficialMeta ?? false}
+          showOfficialMeta={props.showOfficialMeta ?? false}
         />
       )
       caption = `${currencyLabel} / ${t('request')}`
@@ -444,29 +451,23 @@ export function ModelPriceCell(props: {
             </span>
           ))}
           <span className='text-muted-foreground text-sm whitespace-nowrap'>
-            {t('Official')}
+            {t('Original')}
           </span>
           {metrics.map((metric) => {
             const official =
               metric.variableKey != null
                 ? officialByVar?.[metric.variableKey]
                 : null
-            const isDiscount =
-              official != null &&
-              Number.isFinite(official) &&
-              official > 0 &&
-              metric.rawValue != null &&
-              Number.isFinite(metric.rawValue) &&
-              metric.rawValue < official - 1e-9
-            const discountPercent =
-              isDiscount && official && metric.rawValue != null
-                ? Math.round((1 - metric.rawValue / official) * 100)
-                : 0
-            // 溢价：Uter 价高于官方价时给 `x1.05`，与模型名后的角标同口径。
-            const markup = getMarkupMultiplier(
-              metric.rawValue ?? Number.NaN,
-              official ?? Number.NaN
+            // 动态维度行与模型名角标共用同一后端维度 ratio；本地价格只用于
+            // 展示金额，不参与任何折扣/溢价判定。
+            const ratio = backendVerifiedVariableRatio(
+              comparison,
+              metric.variableKey
             )
+            const discountPercent = backendDiscountPercent(ratio) ?? 0
+            const isDiscount = discountPercent > 0
+            const markup = backendMarkupText(ratio)
+            const markupTitle = backendRatioTitle(ratio)
             return (
               <span
                 key={`o-${metric.label}`}
@@ -493,7 +494,7 @@ export function ModelPriceCell(props: {
                 {markup != null && (
                   <span
                     className='text-warning ml-1 font-bold'
-                    title={`+${Math.round((markup - 1) * 100)}%`}
+                    title={markupTitle ?? undefined}
                   >
                     x{markup}
                   </span>
@@ -512,21 +513,14 @@ export function ModelPriceCell(props: {
               metric.variableKey != null
                 ? officialByVar?.[metric.variableKey]
                 : null
-            const isDiscount =
-              official != null &&
-              Number.isFinite(official) &&
-              official > 0 &&
-              metric.rawValue != null &&
-              Number.isFinite(metric.rawValue) &&
-              metric.rawValue < official - 1e-9
-            const discountPercent =
-              isDiscount && official && metric.rawValue != null
-                ? Math.round((1 - metric.rawValue / official) * 100)
-                : 0
-            const markup = getMarkupMultiplier(
-              metric.rawValue ?? Number.NaN,
-              official ?? Number.NaN
+            const ratio = backendVerifiedVariableRatio(
+              comparison,
+              metric.variableKey
             )
+            const discountPercent = backendDiscountPercent(ratio) ?? 0
+            const isDiscount = discountPercent > 0
+            const markup = backendMarkupText(ratio)
+            const markupTitle = backendRatioTitle(ratio)
             return (
               <span
                 key={metric.label}
@@ -552,7 +546,7 @@ export function ModelPriceCell(props: {
                   {markup != null && (
                     <span
                       className='text-warning text-sm font-bold'
-                      title={`+${Math.round((markup - 1) * 100)}%`}
+                      title={markupTitle ?? undefined}
                     >
                       {' '}
                       · x{markup}
@@ -560,7 +554,7 @@ export function ModelPriceCell(props: {
                   )}
                 </span>
                 <span className='text-muted-foreground text-sm font-normal tabular-nums'>
-                  {t('Official')}: {officialText(official)}
+                  {t('Original')}: {officialText(official)}
                 </span>
               </span>
             )
@@ -599,7 +593,7 @@ export function ModelPriceCell(props: {
       {priceNodes ?? renderMetricGrid()}
       {officialDynamic?.entries.length && !hasPresetOfficial ? (
         <span className='text-muted-foreground block text-sm font-normal tabular-nums'>
-          {t('Official')}:{' '}
+          {t('Original')}:{' '}
           {officialDynamic.entries
             .map((e) =>
               e.labelKind === 'schema'

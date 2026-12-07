@@ -49,7 +49,7 @@ func TestUterAPIGatewayQuoteIsNeverPromotedToOfficialPrice(t *testing.T) {
 
 	var pricing model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &pricing))
-	assert.Equal(t, "CHANNEL_QUOTE", pricing.PriceKind, "Uter.api must not label gateway quotes as vendor official prices")
+	assert.Equal(t, "CHANNEL_QUOTE", pricing.PriceKind, "Uter-API must not label gateway quotes as vendor official prices")
 	assert.Empty(t, pricing.Tiers, "official reference tiers must stay unknown for gateway-only quotes")
 	require.NotNil(t, pricing.ChannelPrice)
 	assert.Equal(t, 2.0, pricing.ChannelPrice.PerUnitUSD.Float64())

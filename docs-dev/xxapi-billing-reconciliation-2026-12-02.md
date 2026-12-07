@@ -134,26 +134,26 @@
 
 ## 11. 真实渠道价展示/存储改造落地状态
 
-用户确认的改动范围：新增后端配置项；展示层与存储都改；仅 Uter.api（xxapi.ai）系渠道应用充值成本率，其它渠道数值不变。
+用户确认的改动范围：新增后端配置项；展示层与存储都改；仅 Uter-API（xxapi.ai）系渠道应用充值成本率，其它渠道数值不变。
 
 - 新增配置项 `UterAPICreditPurchaseCostRate`，默认 `1.0304`；系统设置 → 渠道管理 → 优特订阅可编辑，前端保存后回显不丢失。
-- Uter.api 目录同步与创建渠道价格预览写入的 `ChannelPrice` / `ChannelPriceTiers` 统一改为：`官方价 × 分组倍率 × 1.0304 ÷ 实时 USD 汇率`。计费价 `InternalPricing` 与 `purchase_pricing` 快照仍只做汇率换算，充值成本率不进入计费。
+- Uter-API 目录同步与创建渠道价格预览写入的 `ChannelPrice` / `ChannelPriceTiers` 统一改为：`官方价 × 分组倍率 × 1.0304 ÷ 实时 USD 汇率`。计费价 `InternalPricing` 与 `purchase_pricing` 快照仍只做汇率换算，充值成本率不进入计费。
 - 创建/编辑渠道展示的 `upstream_quote` 直接读取上述真实渠道价；同时修正其来源字段硬编码为 `uterroute-discount` 的同类缺陷，改为跟随价格行自身来源。
 - 门禁：前端 lint/typecheck/全量 vitest（466 文件）通过；Go 相关包定向测试与构建通过。全量 Go 测试中模型/控制器通过，服务包存在一个并发会话引入的无关监控测试失败（`TestNonChatModelWithoutHardGateIsMarginal`，期望 marginal、实际 pass），跳过该项后服务包全绿。
 
-未完成（需授权）：存量 Uter.api 渠道行尚未重新同步，浏览器创建/编辑渠道页尚未实测。原因是当前无管理端登录态，且按项目红线不得从记忆或本地文件读取管理员密码，也不得未授权重启 3000 服务。后续应逐条对 7 个 Uter.api 渠道执行现有“立即更新”同步，再核对页面展示值。
+未完成（需授权）：存量 Uter-API 渠道行尚未重新同步，浏览器创建/编辑渠道页尚未实测。原因是当前无管理端登录态，且按项目红线不得从记忆或本地文件读取管理员密码，也不得未授权重启 3000 服务。后续应逐条对 7 个 Uter-API 渠道执行现有“立即更新”同步，再核对页面展示值。
 
 ## 12. 运行时亏损闸门落地状态
 
 用户授权范围：按建议实现“每次调用都计算正价差”，避免综合毛利小于等于 0；默认 `dry_run`，不直接拒绝请求。
 
 - 统一接入点：`service.PreConsumeBilling()`。全仓枚举后确认文本、任务、图片、分阶段结算及重试补扣最终都走这个入口，因此门禁覆盖所有运行时预扣，不只在文本请求路径插入。
-- 判定公式：`收入 = sale_quota / 500000`（真实美元口径）；`成本 = Σ 采购合同维度成本 × 充值成本率 / 实时 USD 汇率`，仅 Uter.api/xxapi.ai 系渠道应用 `1.0304 / 6.68`；其它渠道合同成本按已归一美元口径直接计入。放行条件：`毛利率 = (收入 − 成本) / 收入 > min_margin_rate`。
+- 判定公式：`收入 = sale_quota / 500000`（真实美元口径）；`成本 = Σ 采购合同维度成本 × 充值成本率 / 实时 USD 汇率`，仅 Uter-API/xxapi.ai 系渠道应用 `1.0304 / 6.68`；其它渠道合同成本按已归一美元口径直接计入。放行条件：`毛利率 = (收入 − 成本) / 收入 > min_margin_rate`。
 - 保守估算：请求前没有真实缓存命中/输出长度，因此用 `prompt_tokens` 与 `max_tokens` 上限估算；缓存读/写统一分配到合同中价格最高的输入维度，避免上游缓存命中导致低估成本。
 - 新增 option（后端配置，未新增前端 UI）：`RuntimeProfitGuardEnabled=true`、`RuntimeProfitGuardMode=dry_run`、`RuntimeProfitGuardMinMarginRate=0.05`、`RuntimeProfitGuardUnverifiedCostAction=block`、`RuntimeProfitGuardMappedModelAction=block`、`RuntimeProfitGuardMaxOutputTokens=4096`。需要真正拒单时把 `RuntimeProfitGuardMode` 改为 `enforce`。
-- fail-closed：采购价未验证、钱包额度上限钳制、模型被上游/渠道映射替换、Uter.api 充值成本率或汇率非法，均在 `enforce` 下拦截；免费模型跳过。
+- fail-closed：采购价未验证、钱包额度上限钳制、模型被上游/渠道映射替换、Uter-API 充值成本率或汇率非法，均在 `enforce` 下拦截；免费模型跳过。
 - 代码：`setting/operation_setting/runtime_profit_guard.go`（配置/校验/默认值）、`service/profit_guard.go`（估算、判定、统一预扣入口接入）、`model/option.go`（option 注册/校验/启动回填）、`service/billing.go`（统一入口调用）。
-- 验证：配置校验矩阵、option 注册、门禁判定矩阵（安全/零毛利/负毛利/缓存读/缓存写/max_tokens 上限/Uter.api 成本率与汇率/未验证采购/钱包上限/模型替换/dry_run 与 enforce）、nil ChannelMeta 防回归均通过；`go build ./service/... ./setting/... ./model/... ./relay/...` exit 0；`go test ./service/ ./model/ ./setting/... ./relay/...` 中服务包修复 nil ChannelMeta 崩溃后全绿，model/setting/relay 主包全绿。
+- 验证：配置校验矩阵、option 注册、门禁判定矩阵（安全/零毛利/负毛利/缓存读/缓存写/max_tokens 上限/Uter-API 成本率与汇率/未验证采购/钱包上限/模型替换/dry_run 与 enforce）、nil ChannelMeta 防回归均通过；`go build ./service/... ./setting/... ./model/... ./relay/...` exit 0；`go test ./service/ ./model/ ./setting/... ./relay/...` 中服务包修复 nil ChannelMeta 崩溃后全绿，model/setting/relay 主包全绿。
 - 未执行/需授权：3000 由 launchd 托管，未授权不得重启，含新 option 与门禁的后端尚未加载；因此没有线上请求实测。另一个并发会话遗留失败 `relay/channel/task/jsplugin/TestBatchPollsGroupTasksByAccount`（凭证分批）复跑仍失败，与本次计费改动无关，未越界修改。
 
 ## 13. 「未执行项全部执行」收口结果（2026-12-02 11:15–12:10）
@@ -163,7 +163,7 @@
 | 项 | 状态 | 实际证据 |
 | --- | --- | --- |
 | 加载含新配置与门禁的后端 | 已完成 | 备份旧版二进制（已清理），构建替换 `uter-bin`，`launchctl kickstart -k gui/501/ai.uter.backend`，新 PID `38373`，`/api/status` 200；`/api/option/` 确认 6 个门禁 option 与 `UterAPICreditPurchaseCostRate=1.0304` 已加载，汇率 A=6.68/B=6.88 同步。`dry_run` 默认，未真实拒单。 |
-| 存量 Uter.api 渠道价重算 | 已完成 | 7 个渠道 `1391/1393/1397/1398/1399/1400/1401` 执行 `/api/channel/{id}/model_pricing/schedule/run`，全部 `success=true`；79 条价格行按 `官方价×分组倍率×1.0304÷6.68` 校验，`checked=79 bad=0`。 |
+| 存量 Uter-API 渠道价重算 | 已完成 | 7 个渠道 `1391/1393/1397/1398/1399/1400/1401` 执行 `/api/channel/{id}/model_pricing/schedule/run`，全部 `success=true`；79 条价格行按 `官方价×分组倍率×1.0304÷6.68` 校验，`checked=79 bad=0`。 |
 | 创建/编辑渠道页浏览器验收 | 已完成 | 编辑渠道 1391、分组「Claude Code · 经济（不稳定）」倍率 0.9：`claude-haiku-5-5` 渠道价 `$0.0139 / $0.0694`、折扣 0.1388；Uter 售价 `$0.0300 / $0.1500` 独立。创建渠道预览显示真实渠道价。误建草稿 `1408/1409/1410` 已删除，渠道总数恢复 11。 |
 | 无关但阻塞验证的失败 | 已完成 | 修复 `service.TaskPollKey()` 多密钥凭证按 `CredentialAccount` 选行（原固定第一行），补 `TestTaskPollKeySelectsCredentialByAccount`，两个相关包全绿；并发会话引入的前端重复 `MultiSelect` import 与 typecheck 错误由并发会话自行修复，本轮未重复改动。 |
 | UAP 要求基线不同源 | 已完成 | 根因是单一真源 `UAP_BASELINE.current.requirements` 仍为旧值 594，而注册规范现派生 598 条（UAP-05-003 新增 REQ-015/016、ACC-005/006）。修复 `.uap/runtime/_lib/config.mjs:30` 为 598，同步 `requirement-probes.yaml` 注释，并在 `phase2-requirement-verification.test.mjs` 增加「基线数必须等于规范派生数」动态回归锁。非手改报告状态。 |

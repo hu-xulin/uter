@@ -49,9 +49,8 @@ vi.mock('sonner', () => ({
 
 vi.setConfig({ testTimeout: 60_000 })
 
-// The front-end has no named constant for Alibaba Bailian; the backend's
-// constant.ChannelTypeAli is 17.
-const CHANNEL_TYPE_ALI = 17
+// The dedicated Uter-Bailian brand channel owns the six-step wizard.
+const CHANNEL_TYPE_UTER_BAILIAN = 68
 
 let mocks: WizardMockState
 
@@ -69,9 +68,9 @@ afterEach(() => {
 
 async function pickBailian(user: ReturnType<typeof userEvent.setup>) {
   render(<WizardHarness client={mocks.client} />)
-  // CHANNEL_TYPES[17] is 'Ali' in the front-end option list.
+  // The dedicated brand channel is listed as Uter-Bailian (68).
   const option = await screen.findByRole('option', {
-    name: /^Ali\b/i,
+    name: /^Uter-Bailian\b/i,
   })
   await user.click(option)
 }
@@ -101,7 +100,7 @@ test('百炼创建态显示凭证分组、密钥形式与逐行掩码', async ()
 
   expect(
     await screen.findByText(
-      /Credential group: Uter Bailian\. Key format: multi-line, one key per line; a single key occupies one line\./
+      /Credential group: Uter-Bailian\. Key format: multi-line, one key per line; a single key occupies one line\./
     )
   ).toBeVisible()
   const hint = await screen.findByTestId('bailian-saved-key-hint')
@@ -252,7 +251,7 @@ test('百炼多密钥向导尚无价格行时，从上游获取仍展示已发�
 test('百炼编辑态价格目录为空时，从上游获取仍展示已发现模型', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
-    type: CHANNEL_TYPE_ALI,
+    type: CHANNEL_TYPE_UTER_BAILIAN,
     name: 'Bailian empty price catalogue',
     base_url: 'https://myws.cn-beijing.maas.aliyuncs.com/api/v1',
     key: 'sk-existing',
@@ -279,7 +278,7 @@ test('百炼编辑态价格目录为空时，从上游获取仍展示已发现�
 test('百炼编辑态从上游获取后会重新计算目录覆盖率', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
-    type: CHANNEL_TYPE_ALI,
+    type: CHANNEL_TYPE_UTER_BAILIAN,
     name: 'Bailian stale coverage',
     base_url: 'https://myws.cn-beijing.maas.aliyuncs.com/api/v1',
     key: 'sk-existing',
@@ -328,7 +327,7 @@ test('百炼编辑态从上游获取后会重新计算目录覆盖率', async ()
 test('百炼已有价格行时，从上游获取仍展示全部已发现模型', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
-    type: CHANNEL_TYPE_ALI,
+    type: CHANNEL_TYPE_UTER_BAILIAN,
     name: 'Bailian partial price catalogue',
     base_url: 'https://myws.cn-beijing.maas.aliyuncs.com/api/v1',
     key: 'sk-existing',
@@ -393,7 +392,7 @@ test('百炼创建态无草稿时不展示目录同步按钮', async () => {
 test('百炼编辑态可手动 Sync channel catalog 并写入 refresh 请求', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
-    type: CHANNEL_TYPE_ALI,
+    type: CHANNEL_TYPE_UTER_BAILIAN,
     name: 'Bailian existing',
     base_url: 'https://myws.cn-beijing.maas.aliyuncs.com/api/v1',
     key: 'sk-existing',
@@ -425,7 +424,7 @@ test('百炼编辑态可手动 Sync channel catalog 并写入 refresh 请求', a
 test('百炼编辑态不自动触发 catalog apply', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
-    type: CHANNEL_TYPE_ALI,
+    type: CHANNEL_TYPE_UTER_BAILIAN,
     name: 'Bailian existing',
     base_url: 'https://myws.cn-beijing.maas.aliyuncs.com/api/v1',
     key: 'sk-existing',
@@ -451,7 +450,7 @@ test('百炼编辑态不自动触发 catalog apply', async () => {
 test('百炼编辑态可切换 Region 与 Workspace ID', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
-    type: CHANNEL_TYPE_ALI,
+    type: CHANNEL_TYPE_UTER_BAILIAN,
     name: 'Bailian existing',
     base_url: 'https://myws.cn-beijing.maas.aliyuncs.com/api/v1',
     key: 'sk-existing',

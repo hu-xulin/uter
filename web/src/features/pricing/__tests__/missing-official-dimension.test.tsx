@@ -103,7 +103,7 @@ describe('official preset missing dimension', () => {
     const grid = audioHeader.parentElement
     expect(grid).not.toBeNull()
     // 整段价格区不应出现把平台价当官方价的重复 $2.1 展示。
-    const officialRow = within(pricing).getByText('Official')
+    const officialRow = within(pricing).getByText('Original')
     const officialGrid = officialRow.parentElement
     if (!officialGrid) {
       throw new Error('Expected the Official row to have a parent grid')
@@ -130,9 +130,9 @@ describe('official preset missing dimension', () => {
         officialPreset={officialWithoutAudio}
       />
     )
-    expect(container.textContent).toContain('Official: -')
+    expect(container.textContent).toContain('Original: -')
     // 不得把平台价 $2.1 也写成官方价。
-    expect(container.textContent).not.toMatch(/Official:\s*\$2\.1/)
+    expect(container.textContent).not.toMatch(/Original:\s*\$2\.1/)
   })
 
   it('keeps platform fallback when the model has no official preset entry at all', () => {
@@ -151,6 +151,6 @@ describe('official preset missing dimension', () => {
         officialPreset={undefined}
       />
     )
-    expect(container.textContent).toContain('Official: $2.1')
+    expect(container.textContent).toContain('Original: $2.1')
   })
 })

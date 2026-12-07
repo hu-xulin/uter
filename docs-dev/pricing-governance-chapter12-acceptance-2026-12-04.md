@@ -173,7 +173,7 @@ Uter 计费计算（复用正式计费契约）
 
 QE 证据批次（`qe-evidence-batch` / `qe-verify-batch`）**未执行**：本机并发会话在本次工作期间持续改写定价文件，源码指纹不稳定；按项目红线不在漂移状态下生成批次或宣称 `COHERENT_VERIFIED`。权威逐改动结论以上述真实命令与退出码为准。
 
-controller 失败明细：`TestUterAPIEditRepricingKeepsAutoPriceAndRestoresEnabled`、`TestCreateUterAPIChannelsCreatesOneChannelPerSlot`、`TestCreateUterAPIChannelsPersistsXC0RedirectAlias`、`TestCreateUterAPIChannelsFillsConsoleCredentialsFromSystemSettings`、`TestImmediateTaskSettlementDatabase`（3 个子用例）。三项 Uter.api 用例依赖 `service/channel_batch_pricing.go`（并发会话 23:43 修改），结算用例断言费用翻倍；失败测试文件均未引用 `RunAndPersistUpstreamMonitor*` / `ValidateMonitoringEligibility` / `filterEligibleMonitorModels`，判定为既有或并发会话产物，非本次回归。按治理铁律不删测试、不放宽断言，不擅自修复他人并发改动。
+controller 失败明细：`TestUterAPIEditRepricingKeepsAutoPriceAndRestoresEnabled`、`TestCreateUterAPIChannelsCreatesOneChannelPerSlot`、`TestCreateUterAPIChannelsPersistsXC0RedirectAlias`、`TestCreateUterAPIChannelsFillsConsoleCredentialsFromSystemSettings`、`TestImmediateTaskSettlementDatabase`（3 个子用例）。三项 Uter-API 用例依赖 `service/channel_batch_pricing.go`（并发会话 23:43 修改），结算用例断言费用翻倍；失败测试文件均未引用 `RunAndPersistUpstreamMonitor*` / `ValidateMonitoringEligibility` / `filterEligibleMonitorModels`，判定为既有或并发会话产物，非本次回归。按治理铁律不删测试、不放宽断言，不擅自修复他人并发改动。
 
 ---
 

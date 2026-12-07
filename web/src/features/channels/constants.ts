@@ -25,12 +25,44 @@ export const CHANNEL_PRIORITY_GUIDE_KEYS = {
 // All label/name values are i18n keys; use t(value) when displaying.
 // ============================================================================
 
+// Standard built-in channel type aliases used by classification guards and
+// their tests. Keep numeric values aligned with constant/channel.go.
+export const CHANNEL_TYPE_OPENAI = 1
+export const CHANNEL_TYPE_ADVANCED_CUSTOM = 58
+
 export const CHANNEL_TYPE_UTER = 60
 
-// Uter.api is a New API-compatible relay with its own channel type number so
+// Uter-API is a New API-compatible relay with its own channel type number so
 // it never shares an identifier with Uter.ai (type 60).
 export const CHANNEL_TYPE_UTER_API = 64
 export const CHANNEL_TYPE_UTER_ROUTE = 65
+export const CHANNEL_TYPE_UTER_CLAUDE = 66
+export const CHANNEL_TYPE_UTER_GPT = 67
+// Independent Uter-Bailian brand (68): Alibaba Bailian catalogue kernel with
+// its own channel type, credential group and display identity.
+export const CHANNEL_TYPE_UTER_BAILIAN = 68
+
+/**
+ * Uter-owned custom channels (64-68) that use the dedicated six-step creation
+ * wizard: connect channel → fetch models → fetch prices → configure prices →
+ * automatic updates → other settings.
+ *
+ * Every other channel type (including all upstream new-api built-ins) must keep
+ * the upstream four-step configuration UI. This set is the single source of
+ * truth for that split — do not inline the literal range at call sites.
+ */
+export const UTER_CUSTOM_WIZARD_CHANNEL_TYPES: ReadonlySet<number> = new Set([
+  CHANNEL_TYPE_UTER_API,
+  CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_UTER_BAILIAN,
+])
+
+/** Whether a channel type uses the Uter-specific six-step creation wizard. */
+export function isUterCustomWizardChannel(type: number | null | undefined) {
+  return type != null && UTER_CUSTOM_WIZARD_CHANNEL_TYPES.has(type)
+}
 
 /**
  * Legacy name for the New API-compatible relay channel type (64).
@@ -43,17 +75,23 @@ export const CHANNEL_TYPE_NEW_API = CHANNEL_TYPE_UTER_API
  * plugins. This is the semantic meaning of the set historically named
  * NEW_API_COMPATIBLE_CHANNEL_TYPES. It is NOT the "New API channel" concept:
  * on the backend IsNewAPICompatibleChannelType matches ONLY type 60, whereas
- * this family also includes the dedicated Uter.api (64) and Uter Route (65)
+ * this family also includes the dedicated Uter-API (64) and Uter Route (65)
  * channels. Use this name for task-plugin extension UI/binding so maintainers
  * never mistake it as permission to route these custom channels through the
  * New API catalogue or /api/pricing endpoints.
  */
 export const UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES: ReadonlySet<number> =
-  new Set([CHANNEL_TYPE_UTER, CHANNEL_TYPE_UTER_API, CHANNEL_TYPE_UTER_ROUTE])
+  new Set([
+    CHANNEL_TYPE_UTER,
+    CHANNEL_TYPE_UTER_API,
+    CHANNEL_TYPE_UTER_ROUTE,
+    CHANNEL_TYPE_UTER_CLAUDE,
+    CHANNEL_TYPE_UTER_GPT,
+  ])
 
 /**
  * @deprecated Use UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES. The old name incorrectly
- * implies Uter.api and Uter Route are New API channels; they are Uter-owned
+ * implies Uter-API and Uter Route are New API channels; they are Uter-owned
  * custom channels with dedicated catalogue and pricing logic. Kept as an alias
  * so any outstanding imports keep working.
  *
@@ -68,10 +106,28 @@ export const CHANNEL_TYPE_TASK_PLUGIN = 61
 // Standard channel numbers adopt new-api's numbering as-is (OLLAMA/SUB2API/
 // VLLM/SGLang).
 export const CHANNEL_TYPE_OLLAMA = 4
-// Alibaba Bailian (type 17) has a dedicated configuration panel and official
-// catalog sync, so the picker treats it as a custom channel rather than a
-// plain built-in provider.
+// Legacy Ali (type 17) is a built-in new-api channel: it keeps only the
+// upstream Ali adapter contract and no longer uses the Uter-Bailian panel,
+// official catalog sync or draft auto-provision.
 export const CHANNEL_TYPE_ALI = 17
+
+/** Alibaba Bailian catalogue family: legacy Ali (17) + Uter-Bailian brand (68). */
+export function isBailianFamilyChannelType(type: number): boolean {
+  return type === CHANNEL_TYPE_ALI || type === CHANNEL_TYPE_UTER_BAILIAN
+}
+
+/**
+ * Whether a channel uses the Uter-specific Bailian custom wizard (dedicated
+ * panel, official catalog sync, draft auto-provision). Only the Uter-Bailian
+ * brand (68) keeps this Uter customization. Legacy Ali (17) was reverted to the
+ * upstream new-api four-step flow, so it is deliberately excluded even though
+ * it remains a member of the Bailian catalogue family for billing identity.
+ */
+export function usesBailianCustomWizard(
+  type: number | null | undefined
+): boolean {
+  return type === CHANNEL_TYPE_UTER_BAILIAN
+}
 export const CHANNEL_TYPE_SUB2API = 59
 export const CHANNEL_TYPE_VLLM = 62
 export const CHANNEL_TYPE_SGLANG = 63
@@ -136,8 +192,11 @@ export const CHANNEL_TYPES = {
   61: 'Task Plugin',
   62: 'vLLM',
   63: 'SGLang',
-  64: 'Uter.api',
-  65: 'Uter Route',
+  64: 'Uter-API',
+  65: 'Uter-Router',
+  66: 'Uter-Claude',
+  67: 'Uter-GPT',
+  68: 'Uter-Bailian',
 } as const
 
 export type ChannelProviderPresentation = {
@@ -219,10 +278,20 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
     descriptionKey: 'Connect to self-hosted models served by SGLang',
   },
   64: {
-    descriptionKey: 'Connect to model services through the Uter.api gateway',
+    descriptionKey: 'Connect to model services through the Uter-API gateway',
   },
   65: {
     descriptionKey: 'Connect to model services through the Uter Route gateway',
+  },
+  66: {
+    descriptionKey: 'Connect to model services through the Uter-Claude gateway',
+  },
+  67: {
+    descriptionKey: 'Connect to model services through the Uter-GPT gateway',
+  },
+  68: {
+    descriptionKey:
+      'Connect to model services through the Uter-Bailian gateway',
   },
 } satisfies Record<
   Exclude<keyof typeof CHANNEL_TYPES, 0 | typeof CHANNEL_TYPE_TASK_PLUGIN>,
@@ -499,8 +568,35 @@ export const FIELD_DESCRIPTIONS = {
 // ============================================================================
 
 export const MODEL_FETCHABLE_TYPES = new Set([
-  1, 4, 14, 17, 20, 23, 24, 25, 26, 27, 31, 34, 35, 40, 42, 43, 47, 48, 57, 58,
-  59, 60, 62, 63, 64, 65,
+  1,
+  4,
+  14,
+  17,
+  20,
+  23,
+  24,
+  25,
+  26,
+  27,
+  31,
+  34,
+  35,
+  40,
+  42,
+  43,
+  47,
+  48,
+  57,
+  58,
+  59,
+  60,
+  62,
+  63,
+  CHANNEL_TYPE_UTER_API,
+  CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_UTER_BAILIAN,
 ])
 
 export const FIELD_PASSTHROUGH_TYPES = new Set([
@@ -512,6 +608,8 @@ export const FIELD_PASSTHROUGH_TYPES = new Set([
   CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
 ])
 
 export const OPENAI_FIELD_PASSTHROUGH_TYPES = new Set([
@@ -522,6 +620,8 @@ export const OPENAI_FIELD_PASSTHROUGH_TYPES = new Set([
   CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
 ])
 
 export const CLAUDE_FIELD_PASSTHROUGH_TYPES = new Set([
@@ -531,6 +631,8 @@ export const CLAUDE_FIELD_PASSTHROUGH_TYPES = new Set([
   CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
 ])
 
 // Channel types without a public balance API. The row action is hidden so an

@@ -71,8 +71,12 @@ import {
 } from './channel-provider-credential-slots'
 import {
   buildChannelProviderUpdates,
-  buildCreditPurchaseCostRateUpdates,
+  buildUterAPIFamilyCreditPurchaseCostRateUpdates,
   channelProviderOptionKey,
+  channelTypeForChannelProviderPrefix,
+  creditPurchaseCostRateFieldsForPrefix,
+  creditPurchaseCostRateOptionKey,
+  defaultCreditPurchaseCostRateForPrefix,
   parseCreditPurchaseCostRate,
   type ChannelProviderFormValues,
   type ChannelProviderPrefix,
@@ -145,15 +149,65 @@ export function ChannelProviderSettingsSection(
 
   useResetForm(form, initialValues, resetPauseRef)
 
-  const isSubscription = props.prefix === 'subscription'
-  const isBailian = props.prefix === 'bailian'
+  const isUterAPIFamily =
+    props.prefix === 'subscription' ||
+    props.prefix === 'uterclaude' ||
+    props.prefix === 'utergpt'
+  // The Uter-Bailian brand (68) exposes Model Studio AccessKey fields.
+  const isBailian = props.prefix === 'uterbailian'
+  const creditPurchaseCostRateKey = creditPurchaseCostRateOptionKey(
+    props.prefix
+  )
+  const hasCreditPurchaseCostRate = Boolean(creditPurchaseCostRateKey)
+  const costRatePlaceholder = defaultCreditPurchaseCostRateForPrefix(
+    props.prefix
+  )
+  const costRateFormulaDescriptions: Record<string, string> = {
+    featured: t(
+      'Real channel price = official price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥68.86 crediting $10.'
+    ),
+    uterbailian: t(
+      'Uter-Bailian is CNY-priced: ¥1 credits ¥1 of balance; the rate converts credit balance into real USD.'
+    ),
+  }
+  const costRateFormulaDescription =
+    costRateFormulaDescriptions[props.prefix] ??
+    t(
+      'Real channel price = official price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.'
+    )
+  // Each channel family owns its own description; adding a family must not
+  // change another family's wording (no shared nested ternary).
+  const costRateDescriptions: Record<string, string> = {
+    featured: t(
+      'Must be a positive number. Applies to the displayed channel price of all Uter Route channels; billing and purchase snapshots are unaffected.'
+    ),
+    uterclaude: t(
+      'Must be a positive number. Applies only to the displayed channel price of Uter-Claude channels; billing and purchase snapshots are unaffected.'
+    ),
+    utergpt: t(
+      'Must be a positive number. Applies only to the displayed channel price of Uter-GPT channels; billing and purchase snapshots are unaffected.'
+    ),
+    subscription: t(
+      'Must be a positive number. Applies to the displayed channel price of all Uter-API channels; billing and purchase snapshots are unaffected.'
+    ),
+    uterbailian: t(
+      'Must be a positive number. Applies only to the displayed channel price of Uter-Bailian channels; billing and purchase snapshots are unaffected.'
+    ),
+  }
+  const costRateFieldDescription =
+    costRateDescriptions[props.prefix] ??
+    t(
+      'Must be a positive number. Applies to the displayed channel price of all Uter-API channels; billing and purchase snapshots are unaffected.'
+    )
   const groupsQuery = useQuery({
     queryKey: ['uterapi-pricing-groups'],
     queryFn: async () => {
-      const response = await getUterAPIPricingGroups()
+      const response = await getUterAPIPricingGroups(
+        channelTypeForChannelProviderPrefix(props.prefix)
+      )
       return (response.data?.groups ?? []) as UterAPIPricingGroup[]
     },
-    enabled: isSubscription,
+    enabled: isUterAPIFamily,
     staleTime: 5 * 60 * 1000,
     retry: false,
     meta: { errorToast: false },
@@ -176,16 +230,20 @@ export function ChannelProviderSettingsSection(
         values,
         props.values.slots?.length > 0 ? props.values : initialValues
       )
-      if (isSubscription) {
-        // Uter.api 充值成本率决定「真实渠道价」换算，必须是正数有限值。
+      if (hasCreditPurchaseCostRate) {
+        // 充值成本率决定「真实渠道价」换算，必须是正数有限值。
         // 非法值直接中止保存，避免把渠道价算成 0/负数。
-        if (
-          parseCreditPurchaseCostRate(values.creditPurchaseCostRate) === null
-        ) {
-          throw new Error('Credit purchase cost rate must be a positive number')
+        for (const field of creditPurchaseCostRateFieldsForPrefix(
+          props.prefix
+        )) {
+          if (parseCreditPurchaseCostRate(values[field]) === null) {
+            throw new Error(
+              t('Credit purchase cost rate must be a positive number')
+            )
+          }
         }
         updates.push(
-          ...buildCreditPurchaseCostRateUpdates(
+          ...buildUterAPIFamilyCreditPurchaseCostRateUpdates(
             props.prefix,
             values,
             initialValues
@@ -296,6 +354,28 @@ export function ChannelProviderSettingsSection(
       />
     )
   }
+
+  const renderCreditPurchaseCostRateField = (
+    name: 'creditPurchaseCostRate',
+    label: string,
+    description: string,
+    placeholder: string
+  ) => (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input {...field} inputMode='decimal' placeholder={placeholder} />
+          </FormControl>
+          <FormDescription>{description}</FormDescription>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  )
 
   const updateSlot = (
     index: number,
@@ -436,42 +516,22 @@ export function ChannelProviderSettingsSection(
             </div>
           ) : null}
 
-          {isSubscription ? (
+          {hasCreditPurchaseCostRate ? (
             <div className='space-y-4 rounded-lg border p-4'>
               <div className='space-y-1'>
                 <h3 className='font-medium'>
                   {t('Credit purchase cost rate')}
                 </h3>
                 <p className='text-muted-foreground text-sm'>
-                  {t(
-                    'Real channel price = official price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.'
-                  )}
+                  {costRateFormulaDescription}
                 </p>
               </div>
-              <FormField
-                control={form.control}
-                name='creditPurchaseCostRate'
-                render={({ field: formField }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t('Credit purchase cost rate (CNY per credit dollar)')}
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        {...formField}
-                        inputMode='decimal'
-                        placeholder='1.0304'
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Must be a positive number. Applies to the displayed channel price of all Uter.api channels; billing and purchase snapshots are unaffected.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {renderCreditPurchaseCostRateField(
+                'creditPurchaseCostRate',
+                t('Credit purchase cost rate (CNY per credit dollar)'),
+                costRateFieldDescription,
+                costRatePlaceholder
+              )}
             </div>
           ) : null}
 
@@ -522,7 +582,7 @@ export function ChannelProviderSettingsSection(
 
                   <div className='space-y-2'>
                     <Label>{t('Key group')}</Label>
-                    {isSubscription && groupOptions.length > 0 ? (
+                    {isUterAPIFamily && groupOptions.length > 0 ? (
                       <Select
                         value={slot.group}
                         onValueChange={(value) =>
@@ -554,7 +614,7 @@ export function ChannelProviderSettingsSection(
                           updateSlot(index, { group: event.target.value })
                         }
                         placeholder={
-                          isSubscription ? t('Choose a group') : 'default'
+                          isUterAPIFamily ? t('Choose a group') : 'default'
                         }
                         aria-label={t('Key group {{index}}', {
                           index: index + 1,

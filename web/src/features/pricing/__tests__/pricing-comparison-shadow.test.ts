@@ -16,49 +16,27 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { renderHook, waitFor } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
 import { getPricingComparison } from '../api'
-import {
-  comparisonChannelID,
-  compareShadowBadge,
-} from '../lib/comparison-shadow'
-import { getDiscountInfo } from '../lib/price'
-import type { PricingComparisonResult, PricingModel } from '../types'
 import { usePricingComparisonShadow } from '../hooks/use-pricing-comparison-shadow'
+import { comparisonChannelID } from '../lib/comparison-shadow'
+import type { PricingComparisonResult, PricingModel } from '../types'
 
 vi.mock('@/lib/api', () => ({
   api: { get: vi.fn(), post: vi.fn() },
 }))
 
-const backend = (
-  ratio: string,
-  basis = 'TOKEN_RATIO'
-): PricingComparisonResult => ({
+const backend: PricingComparisonResult = {
   model: 'example-model',
   dimensions: {},
-  badge: { visible: true, ratio, basis },
+  badge: { visible: true, ratio: '0.9', basis: 'TOKEN_RATIO' },
   verification_status: 'VERIFIED',
   freshness_status: 'CURRENT_VERIFIED',
-})
-
-const batchResponse = (ratio: string) => ({
-  data: {
-    success: true,
-    data: {
-      results: [
-        {
-          model_name: 'example-model',
-          channel_id: 42,
-          result: backend(ratio),
-        },
-      ],
-    },
-  },
-})
+}
 
 function model(overrides: Partial<PricingModel> = {}): PricingModel {
   return {
@@ -73,32 +51,28 @@ function model(overrides: Partial<PricingModel> = {}): PricingModel {
   }
 }
 
-describe('pricing comparison shadow', () => {
+describe('pricing comparison shadow is retired', () => {
   beforeEach(() => {
     vi.mocked(api.get).mockReset()
     vi.mocked(api.post).mockReset()
-    vi.mocked(api.post).mockResolvedValue({ data: { success: true } })
   })
 
-  it('compares the displayed two-decimal badge ratio', () => {
-    const local = getDiscountInfo(model(), { 'example-model': { model_ratio: 1, official_usd_input: 2 } })
-    expect(compareShadowBadge(local, backend('0.9000')).verdict).toBe('match')
-    expect(compareShadowBadge(local, backend('0.8000')).verdict).toBe('mismatch')
+  it('does not run any local comparison or audit request', () => {
+    renderHook(() =>
+      usePricingComparisonShadow(
+        [model({ channel_ids: [42] })],
+        { 'example-model': { model_ratio: 1 } },
+        'all',
+        true
+      )
+    )
+    expect(api.get).not.toHaveBeenCalled()
+    expect(api.post).not.toHaveBeenCalled()
   })
 
-  it('records backend NOT_COMPARABLE as skipped instead of a fake pass', () => {
-    const local = getDiscountInfo(model(), { 'example-model': { model_ratio: 1, official_usd_input: 2 } })
-    const result = compareShadowBadge(local, {
-      ...backend(''),
-      badge: { visible: false, basis: 'NOT_COMPARABLE' },
-    })
-    expect(result.verdict).toBe('skipped')
-    expect(result.reason).toBe('NOT_COMPARABLE')
-  })
-
-  it('builds the comparison API query with dimension and frozen time', async () => {
+  it('keeps the backend single-model API query contract', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({ data: { data: backend } })
     const at = new Date('2026-12-04T10:30:00.000Z')
-    vi.mocked(api.get).mockResolvedValueOnce({ data: { data: backend('0.9') } })
 
     await getPricingComparison({
       model: 'example-model',
@@ -116,99 +90,10 @@ describe('pricing comparison shadow', () => {
     expect(url).toContain('at=2026-12-04T10%3A30%3A00.000Z')
   })
 
-  it('persists every verdict so phase-two eligibility has a full denominator', async () => {
-    vi.mocked(api.post).mockImplementation(async (url) =>
-      url === '/api/pricing/comparison/batch'
-        ? batchResponse('0.9')
-        : { data: { success: true } }
-    )
-
-    const { unmount } = renderHook(() =>
-      usePricingComparisonShadow(
-        [model({ channel_ids: [42] })],
-        { 'example-model': { model_ratio: 1, official_usd_input: 2 } },
-        'all',
-        true
-      )
-    )
-
-    await waitFor(() => {
-      expect(vi.mocked(api.post)).toHaveBeenCalledWith(
-        '/api/pricing/comparison/shadow',
-        expect.objectContaining({ verdict: expect.any(String) })
-      )
-    })
-    expect(vi.mocked(api.post)).toHaveBeenCalledWith(
-      '/api/pricing/comparison/shadow',
-      expect.objectContaining({
-        model: 'example-model',
-        channel_id: 42,
-        verdict: 'match',
-        group: 'all',
-      })
-    )
-    unmount()
-  })
-
-  it('reports mismatches with both ratios for audit', async () => {
-    vi.mocked(api.post).mockImplementation(async (url) =>
-      url === '/api/pricing/comparison/batch'
-        ? batchResponse('0.8')
-        : { data: { success: true } }
-    )
-
-    const { unmount } = renderHook(() =>
-      usePricingComparisonShadow(
-        [model({ channel_ids: [42] })],
-        { 'example-model': { model_ratio: 1, official_usd_input: 2 } },
-        'all',
-        true
-      )
-    )
-
-    await waitFor(() => {
-      expect(vi.mocked(api.post)).toHaveBeenCalledWith(
-        '/api/pricing/comparison/shadow',
-        expect.objectContaining({ verdict: expect.any(String) })
-      )
-    })
-    const reportCall = vi.mocked(api.post).mock.calls.find(
-      ([url]) => url === '/api/pricing/comparison/shadow'
-    )
-    expect(reportCall).toBeDefined()
-    const report = reportCall?.[1] as Record<string, unknown>
-    expect(report.verdict).toBe('mismatch')
-    expect(report.local_ratio).toBe('0.9')
-    expect(report.backend_ratio).toBe('0.8')
-    expect(report.reason).toBe('BADGE_RATIO_DIFFERS')
-    unmount()
-  })
-
-  it('consumes the backend comparison result without changing local rendering', async () => {
-    vi.mocked(api.post).mockImplementation(async (url) =>
-      url === '/api/pricing/comparison/batch'
-        ? batchResponse('0.9')
-        : { data: { success: true } }
-    )
-
-    const { unmount } = renderHook(() =>
-      usePricingComparisonShadow(
-        [model({ channel_ids: [42] })],
-        { 'example-model': { model_ratio: 1, official_usd_input: 2 } },
-        'all',
-        true
-      )
-    )
-
-    await waitFor(() => {
-      expect(vi.mocked(api.post)).toHaveBeenCalledWith(
-        '/api/pricing/comparison/batch',
-        expect.objectContaining({
-          models: [{ model_name: 'example-model', channel_id: 42 }],
-        })
-      )
-    })
+  it('still resolves the stable channel ID for comparison cache keys', () => {
     expect(comparisonChannelID(model({ channel_ids: [42] }))).toBe(42)
-    unmount()
+    expect(
+      comparisonChannelID(model({ channel_prices_by_id: { '7': {} as never } }))
+    ).toBe(7)
   })
 })

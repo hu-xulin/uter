@@ -67,9 +67,9 @@ function Fixture() {
         <div ref={setContainer} />
         <SettingsPageProvider actionsContainer={container}>
           <ChannelProviderSettingsSection
-            title='Uter Bailian'
+            title='Uter-Bailian'
             description='saved values fill empty connection fields on the server.'
-            prefix='bailian'
+            prefix='uterbailian'
             values={{
               loginUrl: '',
               username: '',

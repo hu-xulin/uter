@@ -152,6 +152,40 @@ func TestBadgeVisibilityStateContract(t *testing.T) {
 	})
 }
 
+// TestCatalogOfficialBasisIgnoresSelectedChannelEvidence 锁定本次角标缺失根因：
+// 当官方分母来自全局 official catalog 时，所选渠道行只是售价载体，它的证据状态
+// 不能再否决角标；只有官方分母由该渠道行建基时才检查行级证据。
+func TestCatalogOfficialBasisIgnoresSelectedChannelEvidence(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	view := model.Pricing{
+		ModelName:                         "gpt-6.1-terra",
+		ModelRatio:                        0.2,
+		CompletionRatio:                   5,
+		ChannelOfficialVerificationStatus: string(model.PriceVerificationNeedsReview),
+		ChannelOfficialFreshnessState:     string(model.PriceFreshnessStale),
+	}
+	got := engine.CompareFromPricingViewWithEvidence(
+		&view,
+		map[string]float64{"model_ratio": 0.5, "completion_ratio": 5},
+		1,
+		"",
+		at,
+		ComparisonEvidence{
+			OfficialBasisVerified:    true,
+			OfficialBasisFromCatalog: true,
+		},
+	)
+	require.True(t, got.Badge.Visible)
+	assert.Equal(t, "0.4000", got.Badge.Ratio)
+	assert.Equal(t, string(model.PriceVerificationVerified), got.VerificationStatus)
+	assert.Equal(t, string(model.PriceFreshnessCurrentVerified), got.FreshnessStatus)
+
+	input := got.Dimensions["input"]
+	assert.Equal(t, string(model.PriceVerificationVerified), input.Status)
+	assert.Equal(t, "0.4000", input.Ratio)
+}
+
 // ptrView 返回视图副本的指针，避免表驱动用例共享可变状态。
 func ptrView(v model.Pricing) *model.Pricing {
 	return &v

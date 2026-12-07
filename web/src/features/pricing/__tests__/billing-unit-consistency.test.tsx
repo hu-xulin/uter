@@ -32,7 +32,10 @@ import type { PricingModel } from '../types'
  * 另起一行「按次」。两类都必须与 wan3.0-video-prime 统一样式。
  */
 
-function renderCard(model: PricingModel, official: Record<string, number> = {}) {
+function renderCard(
+  model: PricingModel,
+  official: Record<string, number> = {}
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })

@@ -29,6 +29,10 @@ import {
   buildCreditPurchaseCostRateUpdates,
   channelProviderOptionKey,
   DEFAULT_CREDIT_PURCHASE_COST_RATE,
+  DEFAULT_UTER_BAILIAN_CREDIT_PURCHASE_COST_RATE,
+  DEFAULT_UTER_CLAUDE_CREDIT_PURCHASE_COST_RATE,
+  DEFAULT_UTER_GPT_CREDIT_PURCHASE_COST_RATE,
+  DEFAULT_UTER_ROUTE_CREDIT_PURCHASE_COST_RATE,
   parseCreditPurchaseCostRate,
   type ChannelProviderFormValues,
 } from '../channel-provider-settings-form'
@@ -39,10 +43,10 @@ const baseSettings: ChannelProviderSettings = {
   'channel_provider.featured.username': '',
   'channel_provider.featured.password': 'abcd****wxyz',
   'channel_provider.featured.api_key': 'abcd****wxyz',
-  'channel_provider.bailian.login_url': '',
-  'channel_provider.bailian.username': '',
-  'channel_provider.bailian.password': '',
-  'channel_provider.bailian.api_key': '',
+  'channel_provider.uterbailian.login_url': '',
+  'channel_provider.uterbailian.username': '',
+  'channel_provider.uterbailian.password': '',
+  'channel_provider.uterbailian.api_key': '',
   'channel_provider.subscription.login_url': '',
   'channel_provider.subscription.username': '',
   'channel_provider.subscription.password': '',
@@ -76,22 +80,22 @@ describe('applyChannelProviderMaskView', () => {
       'line****one\nshor*\nline****two'
     )
     expect(result['channel_provider.featured.password']).toBe('pass****word')
-    expect(result['channel_provider.bailian.api_key']).toBe('')
+    expect(result['channel_provider.uterbailian.api_key']).toBe('')
   })
 
-  it('restores the derived Bailian AccessKey Secret mask', () => {
+  it('restores the derived Uter-Bailian AccessKey Secret mask', () => {
     const view = JSON.stringify({
-      bailian: { access_key_secret: 'UTER****0001' },
+      uterbailian: { access_key_secret: 'UTER****0001' },
     })
 
     const result = applyChannelProviderMaskView(baseSettings, [
       { key: 'ChannelProviderCredentialMasks', value: view },
     ])
 
-    expect(result['channel_provider.bailian.access_key_secret']).toBe(
+    expect(result['channel_provider.uterbailian.access_key_secret']).toBe(
       'UTER****0001'
     )
-    expect(result['channel_provider.bailian.access_key_id']).toBeUndefined()
+    expect(result['channel_provider.uterbailian.access_key_id']).toBeUndefined()
   })
 
   it('keeps option-level masks when the derived view is invalid', () => {
@@ -106,7 +110,7 @@ describe('applyChannelProviderMaskView', () => {
   // the dynamic credential_slots key is dropped before this resolver runs.
   // After a save refetch that made useResetForm wipe the operator's groups,
   // the slots looked "completely cleared" for every managed provider.
-  it.each(['featured', 'bailian', 'subscription'] as const)(
+  it.each(['featured', 'subscription', 'uterbailian'] as const)(
     '%s restores saved credential slots after getOptionValue dropped them',
     (prefix) => {
       const slotId = `slot-${prefix}`
@@ -248,8 +252,8 @@ describe('buildChannelProviderUpdates', () => {
       apiKey: '',
     }
 
-    expect(buildChannelProviderUpdates('bailian', values, masked)).toEqual([
-      { key: 'channel_provider.bailian.username', value: 'renamed' },
+    expect(buildChannelProviderUpdates('uterbailian', values, masked)).toEqual([
+      { key: 'channel_provider.uterbailian.username', value: 'renamed' },
     ])
   })
 
@@ -261,25 +265,25 @@ describe('buildChannelProviderUpdates', () => {
     // 用户清空 AccessKey ID 输入框：按 L1 契约应保留已存值，不写空串覆盖。
     expect(
       buildChannelProviderUpdates(
-        'bailian',
+        'uterbailian',
         { ...defaults, accessKeyId: '' },
         defaults
       )
     ).toEqual([])
     // 掩码是「未修改」标记，不得回写为明文或空值。
-    expect(buildChannelProviderUpdates('bailian', defaults, defaults)).toEqual(
-      []
-    )
+    expect(
+      buildChannelProviderUpdates('uterbailian', defaults, defaults)
+    ).toEqual([])
     // 输入新明文时仍正常保存。
     expect(
       buildChannelProviderUpdates(
-        'bailian',
+        'uterbailian',
         { ...defaults, accessKeyId: 'UTERFAKEID0000002' },
         defaults
       )
     ).toEqual([
       {
-        key: 'channel_provider.bailian.access_key_id',
+        key: 'channel_provider.uterbailian.access_key_id',
         value: 'UTERFAKEID0000002',
       },
     ])
@@ -291,22 +295,24 @@ describe('buildChannelProviderUpdates', () => {
       accessKeyId: 'UTER****0001',
       accessKeySecret: 'UTER****0001',
     }
-    expect(buildChannelProviderUpdates('bailian', defaults, defaults)).toEqual(
-      []
-    )
+    expect(
+      buildChannelProviderUpdates('uterbailian', defaults, defaults)
+    ).toEqual([])
 
     const values: ChannelProviderFormValues = {
       ...defaults,
       accessKeyId: 'UTERFAKEID0000002',
       accessKeySecret: 'UTERFAKESECRET0002',
     }
-    expect(buildChannelProviderUpdates('bailian', values, defaults)).toEqual([
+    expect(
+      buildChannelProviderUpdates('uterbailian', values, defaults)
+    ).toEqual([
       {
-        key: 'channel_provider.bailian.access_key_id',
+        key: 'channel_provider.uterbailian.access_key_id',
         value: 'UTERFAKEID0000002',
       },
       {
-        key: 'channel_provider.bailian.access_key_secret',
+        key: 'channel_provider.uterbailian.access_key_secret',
         value: 'UTERFAKESECRET0002',
       },
     ])
@@ -319,7 +325,7 @@ describe('buildChannelProviderUpdates', () => {
   })
 })
 
-describe('Uter.api credit purchase cost rate', () => {
+describe('Uter-API credit purchase cost rate', () => {
   it('ships the same default value as the backend constant', () => {
     expect(defaultChannelProviderSettings.UterAPICreditPurchaseCostRate).toBe(
       DEFAULT_CREDIT_PURCHASE_COST_RATE
@@ -356,24 +362,62 @@ describe('Uter.api credit purchase cost rate', () => {
     expect(parseCreditPurchaseCostRate(raw)).toBeNull()
   })
 
-  it('只给优特订阅写入成本率，并保存去空格后的精确值', () => {
-    const defaults: ChannelProviderFormValues = {
+  it('优特订阅、优特精选与 Uter-Bailian 各写自己的成本率键', () => {
+    const subscriptionDefaults: ChannelProviderFormValues = {
       ...masked,
       creditPurchaseCostRate: DEFAULT_CREDIT_PURCHASE_COST_RATE,
     }
-    const values: ChannelProviderFormValues = {
-      ...defaults,
+    const subscriptionValues: ChannelProviderFormValues = {
+      ...subscriptionDefaults,
       creditPurchaseCostRate: '  1.0500  ',
     }
+    expect(
+      buildCreditPurchaseCostRateUpdates(
+        'subscription',
+        subscriptionValues,
+        subscriptionDefaults
+      )
+    ).toEqual([{ key: 'UterAPICreditPurchaseCostRate', value: '1.0500' }])
 
-    for (const prefix of ['featured', 'bailian'] as const) {
-      expect(
-        buildCreditPurchaseCostRateUpdates(prefix, values, defaults)
-      ).toEqual([])
+    const featuredDefaults: ChannelProviderFormValues = {
+      ...masked,
+      creditPurchaseCostRate: DEFAULT_UTER_ROUTE_CREDIT_PURCHASE_COST_RATE,
+    }
+    const featuredValues: ChannelProviderFormValues = {
+      ...featuredDefaults,
+      creditPurchaseCostRate: '  6.9000  ',
     }
     expect(
-      buildCreditPurchaseCostRateUpdates('subscription', values, defaults)
-    ).toEqual([{ key: 'UterAPICreditPurchaseCostRate', value: '1.0500' }])
+      buildCreditPurchaseCostRateUpdates(
+        'featured',
+        featuredValues,
+        featuredDefaults
+      )
+    ).toEqual([{ key: 'UterRouteCreditPurchaseCostRate', value: '6.9000' }])
+
+    // Uter-Bailian（68）拥有独立成本率 key，不复用订阅/精选的值。
+    const bailianDefaults: ChannelProviderFormValues = {
+      ...masked,
+      creditPurchaseCostRate: DEFAULT_UTER_BAILIAN_CREDIT_PURCHASE_COST_RATE,
+    }
+    const bailianValues: ChannelProviderFormValues = {
+      ...bailianDefaults,
+      creditPurchaseCostRate: '  1.2500  ',
+    }
+    expect(
+      buildCreditPurchaseCostRateUpdates(
+        'uterbailian',
+        bailianValues,
+        bailianDefaults
+      )
+    ).toEqual([{ key: 'UterBailianCreditPurchaseCostRate', value: '1.2500' }])
+  })
+
+  it('Uter Route 默认成本率为 6.886，且默认值与后端一致', () => {
+    expect(defaultChannelProviderSettings.UterRouteCreditPurchaseCostRate).toBe(
+      DEFAULT_UTER_ROUTE_CREDIT_PURCHASE_COST_RATE
+    )
+    expect(DEFAULT_UTER_ROUTE_CREDIT_PURCHASE_COST_RATE).toBe('6.886')
   })
 
   it('编辑态未修改时不写入，清空后重填写入新值', () => {
@@ -416,5 +460,50 @@ describe('Uter.api credit purchase cost rate', () => {
         defaults
       )
     ).toEqual([])
+  })
+
+  it('Uter-Claude / Uter-GPT 是独立配置分组，默认成本率均为 1.0304', () => {
+    expect(
+      defaultChannelProviderSettings.UterClaudeCreditPurchaseCostRate
+    ).toBe(DEFAULT_UTER_CLAUDE_CREDIT_PURCHASE_COST_RATE)
+    expect(defaultChannelProviderSettings.UterGPTCreditPurchaseCostRate).toBe(
+      DEFAULT_UTER_GPT_CREDIT_PURCHASE_COST_RATE
+    )
+    expect(
+      defaultChannelProviderSettings['channel_provider.uterclaude.api_url']
+    ).toBe('')
+    expect(
+      defaultChannelProviderSettings['channel_provider.utergpt.api_url']
+    ).toBe('')
+    expect(DEFAULT_UTER_CLAUDE_CREDIT_PURCHASE_COST_RATE).toBe('1.0304')
+    expect(DEFAULT_UTER_GPT_CREDIT_PURCHASE_COST_RATE).toBe('1.0304')
+  })
+
+  it('Uter-Bailian 使用独立的 1.0 默认成本率', () => {
+    expect(
+      defaultChannelProviderSettings.UterBailianCreditPurchaseCostRate
+    ).toBe(DEFAULT_UTER_BAILIAN_CREDIT_PURCHASE_COST_RATE)
+    expect(DEFAULT_UTER_BAILIAN_CREDIT_PURCHASE_COST_RATE).toBe('1')
+  })
+
+  it.each([
+    ['uterclaude', 'UterClaudeCreditPurchaseCostRate'],
+    ['utergpt', 'UterGPTCreditPurchaseCostRate'],
+    ['uterbailian', 'UterBailianCreditPurchaseCostRate'],
+  ] as const)('%s 写入自己的成本率 option key', (prefix, optionKey) => {
+    const defaults: ChannelProviderFormValues = {
+      ...masked,
+      creditPurchaseCostRate: '1.0304',
+    }
+    const values: ChannelProviderFormValues = {
+      ...defaults,
+      creditPurchaseCostRate: '2.5',
+    }
+    expect(
+      buildCreditPurchaseCostRateUpdates(prefix, values, defaults)
+    ).toEqual([{ key: optionKey, value: '2.5' }])
+    expect(channelProviderOptionKey(prefix, 'apiUrl')).toBe(
+      `channel_provider.${prefix}.api_url`
+    )
   })
 })

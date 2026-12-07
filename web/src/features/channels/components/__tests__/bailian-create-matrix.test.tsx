@@ -70,7 +70,9 @@ afterEach(() => {
 
 async function openBailian(user: ReturnType<typeof userEvent.setup>) {
   render(<WizardHarness client={mocks.client} />)
-  await user.click(await screen.findByRole('option', { name: /^Ali\b/i }))
+  await user.click(
+    await screen.findByRole('option', { name: /^Uter-Bailian\b/i })
+  )
   // Wait for the provider panel to mount before querying its fields.
   await screen.findByRole('tab', { name: /Fetch models/ })
 }
@@ -161,7 +163,7 @@ test.each(nameCases)('百炼名称矩阵：$label', async ({ apply, expected }) 
   )
   const payload = await createDraft(user)
   expect(payload.name).toBe(expected)
-  expect(payload.type).toBe(17)
+  expect(payload.type).toBe(68)
 })
 
 // ── 百炼密钥输入框：输入空间矩阵 ─────────────────────────────────

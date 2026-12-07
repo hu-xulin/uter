@@ -104,10 +104,10 @@ WorkBuddy 的诚实之处：两份报告均标 `PARTIALLY_VERIFIED` 而非 `FULL
 - §4.5 字段语义映射：方案第一句是"不能仅凭字段名称判断价格含义"，而 `ClassifyProviderField` 恰恰**只按字段名**做全局统一映射，没有 per-provider 覆盖表（注释写了"同一字段不同上游语义不同"，代码没有体现）；且无调用方。❌
 - §4.6 成本验证引擎：三条对账关系、Decimal、authority gate 设计合格；但 §4.6 流程步骤 1–6（获取账户/账单/余额变化/汇率快照）**没有任何数据接入代码**，引擎只能接收手工传入的字符串。方案要求的"账单↔余额变化"对账在监测链路中依旧不存在（Phase 0 §5.3 缺口原状）。❌ 未接线
 
-### 4.5 §5 Uter.api / Uter Route / 百炼
+### 4.5 §5 Uter-API / Uter Route / 百炼
 
 - §5.1 显式 Adapter 类型体系：未实施（维持等效未导出结构）。
-- §5.2 Uter.api 汇率公式：本轮未触碰；真实账户交叉验证仍 BLOCKED（与报告声明一致）。
+- §5.2 Uter-API 汇率公式：本轮未触碰；真实账户交叉验证仍 BLOCKED（与报告声明一致）。
 - §5.3 百炼双重身份：维持 Phase 0 现状。工作树中另有一批**Phase 报告未提及**的百炼相关改动（`channel_official_crosscheck.go` 新增 `ChannelOfficialReferenceAvailable` 百炼帮助中心快照门控、`vendor_official_pricing_parsers.go` Gemini Standard tab 修复）——属真实功能修复且有测试意识，但未写入任何 Phase 交付清单，**报告完整性存疑**（见 §6 风险 R3）。
 
 ### 4.6 §6 优特销售价

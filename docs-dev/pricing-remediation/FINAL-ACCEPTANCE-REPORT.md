@@ -10,7 +10,7 @@
 > 本报告只记录本轮实际执行的命令与结果。未执行的真实验证、三库矩阵、浏览器
 > 回归均在“未完成/外部受限”中逐条列出，不以代码存在或编译通过冒充验收通过。
 >
-> **2026-11-23 状态更正**：报告中的 Apiko 运行时已删除并由 Uter.api 替代；本文
+> **2026-11-23 状态更正**：报告中的 Apiko 运行时已删除并由 Uter-API 替代；本文
 > 关于 Apiko 同步任务、路由和测试的描述仅为历史记录。当前状态以
 > `docs/audits/UTER-PRICING-EXECUTION-REPORT.md` 为准。
 
@@ -126,7 +126,7 @@
   `cost_verified=true`，区分“毛利不达标”与“成本缺失”。
 - **审批与同步关联**：审核条目保存 `sync_started_at`，与 `channel_sync_states.last_started_at`
   对应，并保留 `pricing_version` 供审批前版本校验。
-- **上游分组采购成本**：New API 兼容渠道（如 Uter.api）可选择上游分组
+- **上游分组采购成本**：New API 兼容渠道（如 Uter-API）可选择上游分组
   （`GET/PUT /api/channel/:id/upstream_billing_group`）；同步时把该渠道的
   `group_ratio` 冻结进表达式采购合同 `(<billing_expr>) * <ratio>`，标记未验证，
   成本按真实用量求值，毛利保持 `pending_purchase` 直到运营确认。
@@ -136,7 +136,7 @@
   分别扣 1000 / 800；Sora 任务插件（`task_plugin_key=sora`）提交 `/v1/videos`
   后轮询完成，按 `duration*1` 每秒计价 → 预扣与结算均为 1,600,000 quota / $3.2。
   四类场景的计费快照均 `settled`，财务流水销售金额与额度一致。
-- **四类渠道同步矩阵**：UterRoute/百炼/Apiko/Uter.api 统一矩阵测试覆盖
+- **四类渠道同步矩阵**：UterRoute/百炼/Apiko/Uter-API 统一矩阵测试覆盖
   「模型信息 → 价格 → 计费表达式可执行」；实拉验证 86/275/71/51 个模型，
   表达式 0 编译失败。矩阵同时发现并修复百炼 `per_1k_tokens` 无法生成渠道价的问题。
 - **纯倍率异步任务凭证**：任务即使没有渠道合同或表达式，也冻结当时的倍率组合

@@ -28,7 +28,7 @@ Tóm lại: **luồng tạo là một trình hướng dẫn mang tính giao dị
 - **Phân loại nhà cung cấp (`ChannelProviderTarget`)**:
   - `builtin`: các loại kênh tích hợp sẵn (OpenAI / Claude / Alibaba Bailian / Ollama / custom nâng cao...);
   - `plugin`: kênh plugin tác vụ;
-  - `uterapi`: Uter.api (nhiều khe thông tin xác thực, tạo hàng loạt theo nhóm tính cước);
+  - `uterapi`: Uter-API (nhiều khe thông tin xác thực, tạo hàng loạt theo nhóm tính cước);
   - `uterroute`: Uter Route (dựa trên danh mục, đối soát toàn bộ mô hình).
 - **Ranh giới khóa**: trình duyệt luôn chỉ giữ khóa đã che hoặc chỗ trống; khóa thật do máy chủ giữ trong cài đặt hệ thống và được máy chủ điền lại khi tạo bản nháp.
 
@@ -64,7 +64,7 @@ Trình hướng dẫn chia cấu hình thành sáu section (`channel-configurati
 ### 4.2 Bước 2: Lấy mô hình
 
 - **Nguồn danh mục theo loại kênh**:
-  - Uter.api: `/v1/models` liệt kê toàn bộ mô hình mà khóa nhìn thấy, nhưng **chỉ mô hình có `enable_groups` khớp nhóm tính cước đã chọn mới có giá kênh**;
+  - Uter-API: `/v1/models` liệt kê toàn bộ mô hình mà khóa nhìn thấy, nhưng **chỉ mô hình có `enable_groups` khớp nhóm tính cước đã chọn mới có giá kênh**;
   - Uter Route: danh mục giá `/api/pricing` là nguồn có thẩm quyền, cấm dùng `/v1/models` trần;
   - Alibaba Bailian: phân biệt mô hình upstream thông thường và tiện ích mở rộng plugin, cả hai đều cần chọn.
 - **Lựa chọn thủ công là ranh giới tuyệt đối**: danh sách mô hình đã chọn là nguồn sự thật duy nhất về "kênh này phục vụ cái gì". Đồng bộ tự động / theo lịch / theo danh mục chỉ được cập nhật thuộc tính của mô hình đã chọn, không được thêm hay xóa. Ngoại lệ chỉ gồm: cấp giá trị ban đầu khi kênh chưa có mô hình, người dùng tự thêm/xóa, và opt-in rõ ràng "đồng bộ với upstream".
@@ -76,7 +76,7 @@ Trình hướng dẫn chia cấu hình thành sáu section (`channel-configurati
 - **Hiển thị lý do khi giá chính thức không khả dụng**: tham chiếu hết hạn / chờ xác minh / không có nguồn tham chiếu / chỉ có biểu thức upstream... đồng thời hiển thị biểu thức tính cước ở cột riêng. Đây là quyết định sản phẩm "không nâng biểu thức thành giá chính thức" — biểu thức là hợp đồng tính cước, không phải bảng giá của nhà sản xuất.
 - **Endpoint tạo**: `/api/channel/price-preview` nhận các trường kết nối của biểu mẫu, dùng lại fetcher chỉ đọc của từng kênh, không ghi kênh, dòng giá hay phiên bản nào.
 - **Endpoint chỉnh sửa**: `/api/channel/:id/price-preview` máy chủ dựa vào channelId lấy khóa đã lưu để lấy giá thời gian thực; trình duyệt chỉ nhận khóa đã che và không gửi lại thông tin xác thực; cũng không ghi cơ sở dữ liệu. Điều này khắc phục giới hạn trước đây là chế độ chỉnh sửa chỉ thấy ảnh chụp lịch sử, không làm mới được giá chính thức.
-- **Uter.api**: có thêm bản xem trước danh mục riêng, hiển thị theo nhóm tính cước hiện tại, giúp mô hình mới chọn trong chế độ chỉnh sửa có giá nhìn thấy ngay.
+- **Uter-API**: có thêm bản xem trước danh mục riêng, hiển thị theo nhóm tính cước hiện tại, giúp mô hình mới chọn trong chế độ chỉnh sửa có giá nhìn thấy ngay.
 
 ### 4.4 Bước 4: Cấu hình giá
 
@@ -96,7 +96,7 @@ Trình hướng dẫn chia cấu hình thành sáu section (`channel-configurati
 
 ## 5. Khác biệt theo loại kênh (góc nhìn sản phẩm)
 
-| Khía cạnh | Uter.api (64) | Uter Route (65) | Alibaba Bailian | Kênh tích hợp thông thường |
+| Khía cạnh | Uter-API (64) | Uter Route (65) | Alibaba Bailian | Kênh tích hợp thông thường |
 |---|---|---|---|---|
 | Cách tạo | Tạo hàng loạt theo nhiều khe xác thực (mỗi nhóm một dòng) | Một kênh | Một kênh | Một kênh |
 | Trường nhóm | Có, bắt buộc | Không | Không | Không |
@@ -130,9 +130,9 @@ Chọn nhà cung cấp → điền thông tin kết nối
 - Khóa idempotent xuyên suốt bản nháp và lần lưu cuối: thử lại dùng lại kết quả lần đầu, không tạo trùng kênh.
 - Quy tắc giá, lịch biểu và thông tin xác thực console là ba hành động gửi độc lập; bất kỳ bước nào lỗi cũng giữ bản nháp, không xuất bản kênh dang dở.
 
-### 6.2 Nhánh tạo hàng loạt Uter.api
+### 6.2 Nhánh tạo hàng loạt Uter-API
 
-Uter.api không đi đường một bản nháp: `createUterAPIChannels` tạo kênh theo từng khe thông tin xác thực. Mỗi khe (nhóm + khóa + thương hiệu tùy chọn) sinh một kênh; khe trống hoặc thiếu khóa sẽ bị chặn trước khi gửi và quay lại bước 1. Thương hiệu chỉ được gửi khi người vận hành chỉnh sửa rõ ràng, nếu không mỗi nhóm giữ logo tích hợp sẵn.
+Uter-API không đi đường một bản nháp: `createUterAPIChannels` tạo kênh theo từng khe thông tin xác thực. Mỗi khe (nhóm + khóa + thương hiệu tùy chọn) sinh một kênh; khe trống hoặc thiếu khóa sẽ bị chặn trước khi gửi và quay lại bước 1. Thương hiệu chỉ được gửi khi người vận hành chỉnh sửa rõ ràng, nếu không mỗi nhóm giữ logo tích hợp sẵn.
 
 ### 6.3 Cổng xuất bản
 
@@ -152,7 +152,7 @@ Uter.api không đi đường một bản nháp: `createUterAPIChannels` tạo k
 
 - Lỗi đồng bộ: bản nháp được giữ lại, thử lại dùng cùng khóa idempotent;
 - `PRICE_MISSING`: theo tên mô hình được trả, bỏ mô hình chưa được ủy quyền khỏi danh sách đã chọn, áp dụng lại quy tắc rồi xuất bản; cấm tự tạo dòng giá;
-- Uter.api nếu lỗi kiểm tra lúc tạo sẽ dừng ở `status=0 / CHANNEL_SCOPED_PENDING` và **không có dấu bản nháp** — lúc này không gọi publish, phải đi qua apply định giá hàng loạt để sửa; khi thành công sẽ tự kích hoạt kênh (`activated=true`);
+- Uter-API nếu lỗi kiểm tra lúc tạo sẽ dừng ở `status=0 / CHANNEL_SCOPED_PENDING` và **không có dấu bản nháp** — lúc này không gọi publish, phải đi qua apply định giá hàng loạt để sửa; khi thành công sẽ tự kích hoạt kênh (`activated=true`);
 - Lỗi dựng lại cache sau xuất bản: phục hồi bằng thử lại idempotent, tuyệt đối không lùi phiên bản cơ sở dữ liệu.
 
 ---

@@ -151,7 +151,7 @@
 
 | 命令 | 结果 |
 |---|---|
-| `go test ./model/ ./controller/ ./service/ -count=1` | `model` ok；`service` ok；`controller` FAIL：4 个 UterAPI 渠道发现用例报 `Uter.api upstream billing group is not configured` |
+| `go test ./model/ ./controller/ ./service/ -count=1` | `model` ok；`service` ok；`controller` FAIL：4 个 UterAPI 渠道发现用例报 `Uter-API upstream billing group is not configured` |
 | `bun run --cwd web test -- src/features/pricing` | 26 files / 359 tests 全通过 |
 | `bun run --cwd web typecheck` | 通过 |
 | `bun run --cwd web lint` | 0 errors；10 warnings 均来自既有并发改动文件，不在本次修复范围 |
@@ -239,7 +239,7 @@
 | R-14 | 已修复 | `web/src/features/channels/components/uterroute-channel-panel.tsx` | 折扣组下拉切换失败后仍显示新值；当前已选组若不在发布列表里会渲染空值。失败时回滚，并把当前组并入可选项。 |
 | R-15 | 已修复 | `web/src/features/channels/components/uterroute-channel-panel.tsx` | `fetched_at` 原样展示服务端时间字符串。改为可解析时间本地化，无法解析时保留原文。 |
 | R-16 | 已修复 | `web/src/features/channels/lib/uterroute.ts`、pricing/mutate 两处面板 | 前端只比 hostname，后端要求完整 origin，且配置 host 末尾点会导致漏识别。新增 `isUterRouteConfiguredBaseUrl()`；两处面板统一优先按完整 origin 判断，并保留 host 回退。 |
-| R-17 | 已修复 | `web/src/features/channels/components/drawers/channel-mutate-drawer.tsx` | Review 页隐藏了 Base URL，但 UterRoute 表单仍要求输入。只对托管式 Uter.api 隐藏，UterRoute 保留展示。 |
+| R-17 | 已修复 | `web/src/features/channels/components/drawers/channel-mutate-drawer.tsx` | Review 页隐藏了 Base URL，但 UterRoute 表单仍要求输入。只对托管式 Uter-API 隐藏，UterRoute 保留展示。 |
 | R-18 | 已修复 | `web/src/features/channels/components/drawers/channel-mutate-drawer.tsx` | Fetch models 文案对 UterRoute 承诺同步“模型元数据与参考价”，实际只同步目录与计费比值。UterRoute 使用专属文案。 |
 
 ### 8.3 已复核但未改动
@@ -283,11 +283,11 @@
 
 ---
 
-## 九、阿里百炼 / Uter.api / Uter Route 三渠道联合审计与落地修复（2026-11-28 16:00 GMT+8）
+## 九、阿里百炼 / Uter-API / Uter Route 三渠道联合审计与落地修复（2026-11-28 16:00 GMT+8）
 
 ### 9.1 审计方法
 
-三路只读并行审计，分别覆盖阿里百炼、Uter.api（优特订阅）、Uter Route 的抓取、解析、落库、计费门禁、同步调度与前端展示链路。审计以工作区当前实际文件为准（工作区同时存在其它会话的未提交改动）。每项确认缺陷均先写失败用例复现，再修改生产代码，最后跑定向与全量回归。**未删除测试、未放宽断言、未绕过门禁。**
+三路只读并行审计，分别覆盖阿里百炼、Uter-API（优特订阅）、Uter Route 的抓取、解析、落库、计费门禁、同步调度与前端展示链路。审计以工作区当前实际文件为准（工作区同时存在其它会话的未提交改动）。每项确认缺陷均先写失败用例复现，再修改生产代码，最后跑定向与全量回归。**未删除测试、未放宽断言、未绕过门禁。**
 
 ### 9.2 已修复项
 
@@ -299,14 +299,14 @@
 | U-04 | UterRoute | P2 | `service/uterroute_upstream_task.go` | 定时任务在历史写入失败后仍保存新快照，本次变更永久无法进入审计历史。改为失败即中止并保留旧快照为下次基线 | 同步相关测试全通过 |
 | B-01 | 阿里百炼 | P1 | `service/bailian_pricing_page.go`、`service/bailian_provider.go` | 页面解析器新增 `combined_input_output` / `page_unit_price` 两种 priceType，归一化 switch 无对应分支，落入 `unknownTypes` 使模型全部 needs_review；页面解析器亦不识别「每千tokens」，导致按千 token 报价少算 1000 倍。补齐两种价格类型（同价输入输出 / 按单位落库）与千 token 单位识别 | `TestBailianCombinedAndPageUnitPricesBecomeExecutable`（修复前失败）；全部百炼测试通过 |
 | B-02 | 阿里百炼 | P1 | `controller/bailian_catalog.go`、`service/bailian_provider.go` | `matched_models` 有三套口径：精确名、`len(Prices)>0`、metadata map，导致状态面板与 apply 摘要对 `cmaas-` 前缀 / 作用域 / 日期别名互相矛盾。统一到 `BailianSeenChannelModels`，并为别名写入建立规范名映射 | `TestApplyBailianCatalogCountsAliasesWithStatusPanel` |
-| A-01 | Uter.api | P1 | `service/uterapi_catalog.go`、`controller/channel_uterapi.go` | 分组拉取只认旧 option `UterAPIUpstreamBaseURL`，创建向导却优先系统设置的 `subscription.api_url`，只填系统设置的部署拿不到分组。新增唯一取址函数 `UterAPIEffectiveBaseURL()`，三处链路共用 | `TestUterAPIEffectiveBaseURLPrefersSystemSettings`（修复前编译失败） |
-| A-02 | Uter.api | P1 | `web/src/features/channels/lib/subscription-credential-mask.ts` | 掩码读取只看顶层 `subscription.api_key`，后端实际把分组凭据放在 `slots[].api_key`，导致「留空复用已存 key」在默认分组形态下失效。扩展为逐槽位读取并去重 | `reads grouped slot masks when the top-level api_key is empty`（修复前失败） |
-| A-03 | Uter.api | P1 | `service/uterapi_catalog.go` | 计费组落库失败只写日志后吞掉，渠道照常启用，后续自动补模型 / parity / 定时同步全部静默跳过。改为写入价前先持久化分组，失败即返回错误 | Uter.api 服务与控制器全通过 |
-| A-04 | Uter.api | P2 | `controller/channel_uterapi.go` | 插入后写回禁用态或禁用 abilities 失败时仅记录错误并继续，留下已启用、无验证价格的渠道且响应无 `channel_id`。新增 `rollbackUterAPIChannel()`，失败即删除草稿 | `TestCreateUterAPI*` 全通过 |
-| A-05 | Uter.api | P2 | `common/secret_mask.go`、`web/src/lib/secret.ts` | `IsMaskedSecret` / `isMaskedSecret` 含任意 `*` 即判掩码，合法密码 `p*ssw0rd` 保存后仍是旧值。改为只识别掩码生成器实际产出的三种形态（全星号 / 前4+尾随星号 / 前4+中缀星号+后4），前后端同规则 | 前后端 `TestIsMaskedSecret` / `isMaskedSecret` 均新增真实含星号密钥用例（修复前失败） |
-| A-06 | Uter.api | P2 | `controller/channel_uterapi.go` | 槽位无可用 key 时静默 `continue`，多槽位请求少建渠道且只看到 created 计数。新增 `resolveUterAPICreateSlotsWithSkipped()`，逐槽位返回明确原因 | `TestCreateUterAPIChannelsNoKeyNoCreate` 新增原因断言（修复前失败） |
-| A-07 | Uter.api | P2 | `service/generic_upstream_pricing.go`、`service/uterapi_catalog.go` | 价格来源硬编码 `newapi:/api/pricing`，Uter.api 价被误标为通用来源。按 providerID 生成来源标签，分组倍率来源沿用行内来源 | `TestUterAPIGroupPriceKeepsProviderSource` |
-| A-08 | Uter.api | P2 | `service/generic_upstream_pricing.go`、`service/uterapi_observability.go` | 共享 JSON option 的读-改-写无本地互斥，并发渠道创建 / 事件追加会丢其它渠道的配置或事件。两处加包级互斥锁 | 计费组与可观测性相关测试全通过 |
+| A-01 | Uter-API | P1 | `service/uterapi_catalog.go`、`controller/channel_uterapi.go` | 分组拉取只认旧 option `UterAPIUpstreamBaseURL`，创建向导却优先系统设置的 `subscription.api_url`，只填系统设置的部署拿不到分组。新增唯一取址函数 `UterAPIEffectiveBaseURL()`，三处链路共用 | `TestUterAPIEffectiveBaseURLPrefersSystemSettings`（修复前编译失败） |
+| A-02 | Uter-API | P1 | `web/src/features/channels/lib/subscription-credential-mask.ts` | 掩码读取只看顶层 `subscription.api_key`，后端实际把分组凭据放在 `slots[].api_key`，导致「留空复用已存 key」在默认分组形态下失效。扩展为逐槽位读取并去重 | `reads grouped slot masks when the top-level api_key is empty`（修复前失败） |
+| A-03 | Uter-API | P1 | `service/uterapi_catalog.go` | 计费组落库失败只写日志后吞掉，渠道照常启用，后续自动补模型 / parity / 定时同步全部静默跳过。改为写入价前先持久化分组，失败即返回错误 | Uter-API 服务与控制器全通过 |
+| A-04 | Uter-API | P2 | `controller/channel_uterapi.go` | 插入后写回禁用态或禁用 abilities 失败时仅记录错误并继续，留下已启用、无验证价格的渠道且响应无 `channel_id`。新增 `rollbackUterAPIChannel()`，失败即删除草稿 | `TestCreateUterAPI*` 全通过 |
+| A-05 | Uter-API | P2 | `common/secret_mask.go`、`web/src/lib/secret.ts` | `IsMaskedSecret` / `isMaskedSecret` 含任意 `*` 即判掩码，合法密码 `p*ssw0rd` 保存后仍是旧值。改为只识别掩码生成器实际产出的三种形态（全星号 / 前4+尾随星号 / 前4+中缀星号+后4），前后端同规则 | 前后端 `TestIsMaskedSecret` / `isMaskedSecret` 均新增真实含星号密钥用例（修复前失败） |
+| A-06 | Uter-API | P2 | `controller/channel_uterapi.go` | 槽位无可用 key 时静默 `continue`，多槽位请求少建渠道且只看到 created 计数。新增 `resolveUterAPICreateSlotsWithSkipped()`，逐槽位返回明确原因 | `TestCreateUterAPIChannelsNoKeyNoCreate` 新增原因断言（修复前失败） |
+| A-07 | Uter-API | P2 | `service/generic_upstream_pricing.go`、`service/uterapi_catalog.go` | 价格来源硬编码 `newapi:/api/pricing`，Uter-API 价被误标为通用来源。按 providerID 生成来源标签，分组倍率来源沿用行内来源 | `TestUterAPIGroupPriceKeepsProviderSource` |
+| A-08 | Uter-API | P2 | `service/generic_upstream_pricing.go`、`service/uterapi_observability.go` | 共享 JSON option 的读-改-写无本地互斥，并发渠道创建 / 事件追加会丢其它渠道的配置或事件。两处加包级互斥锁 | 计费组与可观测性相关测试全通过 |
 
 ### 9.3 复核后确认不是缺陷（未修改）
 
@@ -328,10 +328,10 @@
 
 ### 9.5 本轮已落地的优化
 
-- 三个渠道各自收敛出**唯一真源**：UterRoute 分组链解析、Uter.api 取址、百炼模型匹配。消除「同一事实多套实现」造成的口径分叉。
+- 三个渠道各自收敛出**唯一真源**：UterRoute 分组链解析、Uter-API 取址、百炼模型匹配。消除「同一事实多套实现」造成的口径分叉。
 - **失败域收窄**：同步失败、分组落库失败、草稿禁用失败、历史写入失败均改为显式中止或回滚，避免半状态继续计费。
 - **密钥可编辑性**：掩码识别从「含星号」收紧到「掩码生成器实际形态」，前后端一致，既防止掩码回写覆盖真值，也允许真实密钥包含星号。
-- **审计可追溯**：Uter.api 价格来源带 provider 标签，分组倍率来源带 `#group=`，便于区分官方价、渠道价与人工价。
+- **审计可追溯**：Uter-API 价格来源带 provider 标签，分组倍率来源带 `#group=`，便于区分官方价、渠道价与人工价。
 
 ### 9.6 后续建议（未落地，需单独授权）
 
@@ -347,7 +347,7 @@
 
 ### 10.1 范围与方法
 
-按用户要求对阿里百炼、Uter.api、Uter Route 的**创建与编辑全流程**逐步骤审核：入参校验、凭据继承、模型发现、分组授权、价格抓取、落库门禁、别名重定向、缓存失效、同步状态与失败回滚。所有新增修复均先写回归用例，再临时关闭生产分支做反向验证（用例必须失败），恢复后复跑通过。工作区同时存在其它会话 WIP，本轮只修改与本任务直接相关的文件，未提交、未推送、未重启托管服务。
+按用户要求对阿里百炼、Uter-API、Uter Route 的**创建与编辑全流程**逐步骤审核：入参校验、凭据继承、模型发现、分组授权、价格抓取、落库门禁、别名重定向、缓存失效、同步状态与失败回滚。所有新增修复均先写回归用例，再临时关闭生产分支做反向验证（用例必须失败），恢复后复跑通过。工作区同时存在其它会话 WIP，本轮只修改与本任务直接相关的文件，未提交、未推送、未重启托管服务。
 
 ### 10.2 本轮确认并修复的问题
 
@@ -356,11 +356,11 @@
 | T-01 | UterRoute | P1 | `controller/upstream_pricing.go` | 手动同步没有调用 `pruneHiddenUterRouteModels`，上游 `vendor_id:0` 明确隐藏的模型仍在渠道模型中，并能写入渠道价格；定时任务已有裁剪而手动路径漏掉。手动同步先裁剪，再按裁剪后的模型与 `model_mapping` 生成价格 | `TestSyncUterRouteUpstreamPrunesHiddenModels`；关闭裁剪后失败 |
 | T-02 | UterRoute | P1 | `controller/upstream_pricing.go` | 手动同步先提交快照/审计历史，再写渠道价格；Upsert 失败时错误版本已前移为下次 diff 基线，失败变更永久消失。改为所有渠道价格写入成功后，再以单一事务提交快照与历史 | `TestSyncUterRouteUpstreamKeepsBaselineWhenChannelWriteFails`；提前提交后失败 |
 | T-03 | UterRoute | P1 | `controller/channel.go`、`controller/channel_uterroute_flow_test.go` | 编辑时改 `model_mapping` 后价格行仍按旧上游名存储，请求别名无价格。编辑落库后调用 `service.EnsureRedirectAliasPricing` 物化别名价格 | `TestUterRouteEditFlow_MappingChangeMaterializesAliasPricing`；关闭修复后失败 |
-| T-04 | 通用价格来源 | P2 | `service/generic_upstream_pricing.go` | `genericChannelPricingRecords` 的记录 Source、`genericOfficialPricing` 的 normalized view、`applyGenericGroupPurchaseCost` 的来源标签仍硬编码 `newapi:/api/pricing`，Uter.api 价被误标。统一按 provider 生成来源，采购成本沿用记录行来源 | `TestGenericPricingRecordsUseProviderSourceLabels`；`TestGenericSyncFreezesGroupPurchaseCost` 增加前缀断言 |
-| A-09 | Uter.api | P0 | `controller/channel.go`、`controller/channel_uterapi.go` | 通用 `POST /api/channel` type=64 直接以 GORM 默认 enabled 落库，绕过专用向导的 pending/disabled 与逐模型计费门禁。创建时强制 `ScopedPending` + `status=0` + abilities 禁用，异步同步价格并逐模型验证后才启用 | `TestAddChannelUterAPIServerFillsManagedCredentials` 增加状态/模式断言 |
-| A-10 | Uter.api | P1 | `controller/channel.go`、`controller/channel_uterapi.go` | 编辑换 key、base_url、models 或 model_mapping 后，旧价格仍被当作已验证价格使用，渠道保持启用。相关字段变化时先 park 到 pending/disabled，再异步 `RefreshUterAPIChannelPricing` + `EnsureRedirectAliasPricing` + 逐模型门禁；仅在原始状态为启用且全部模型可计费时恢复启用，不重算人工售卖价 | `TestUpdateChannelUterAPIKeyChangeWaitsForRepricing`；关闭修复后失败；`TestChannelKeyCredentialChangedIgnoresMaskedResubmission` |
-| A-11 | Uter.api | P2 | `web/src/features/channels/components/drawers/channel-mutate-drawer.tsx` | 专用创建向导与通用编辑保存后只失效渠道列表，不失效 `['pricing']` 与 `['channel-model-pricing']`，页面显示旧价格快照。统一在 `handleSuccess` 失效聚合价格缓存与全部渠道价格条目 | 前端全量 408 文件 / 3822 用例通过，typecheck/lint/format:check 通过 |
-| A-12 | Uter.api | P2 | `controller/channel_uterapi.go`、`web/src/features/channels/api.ts`、抽屉组件 | 多 key 槽位只有部分 key 通过模型发现时，响应只报 `keys=<usable>`，不说明丢弃数量与原因。新增 `keys_total` / `keys_usable` / `key_warning`，前端在价格正常时仍弹出部分失败警告 | `TestCreateUterAPIChannelsReportsPartiallyUsableKeys` |
+| T-04 | 通用价格来源 | P2 | `service/generic_upstream_pricing.go` | `genericChannelPricingRecords` 的记录 Source、`genericOfficialPricing` 的 normalized view、`applyGenericGroupPurchaseCost` 的来源标签仍硬编码 `newapi:/api/pricing`，Uter-API 价被误标。统一按 provider 生成来源，采购成本沿用记录行来源 | `TestGenericPricingRecordsUseProviderSourceLabels`；`TestGenericSyncFreezesGroupPurchaseCost` 增加前缀断言 |
+| A-09 | Uter-API | P0 | `controller/channel.go`、`controller/channel_uterapi.go` | 通用 `POST /api/channel` type=64 直接以 GORM 默认 enabled 落库，绕过专用向导的 pending/disabled 与逐模型计费门禁。创建时强制 `ScopedPending` + `status=0` + abilities 禁用，异步同步价格并逐模型验证后才启用 | `TestAddChannelUterAPIServerFillsManagedCredentials` 增加状态/模式断言 |
+| A-10 | Uter-API | P1 | `controller/channel.go`、`controller/channel_uterapi.go` | 编辑换 key、base_url、models 或 model_mapping 后，旧价格仍被当作已验证价格使用，渠道保持启用。相关字段变化时先 park 到 pending/disabled，再异步 `RefreshUterAPIChannelPricing` + `EnsureRedirectAliasPricing` + 逐模型门禁；仅在原始状态为启用且全部模型可计费时恢复启用，不重算人工售卖价 | `TestUpdateChannelUterAPIKeyChangeWaitsForRepricing`；关闭修复后失败；`TestChannelKeyCredentialChangedIgnoresMaskedResubmission` |
+| A-11 | Uter-API | P2 | `web/src/features/channels/components/drawers/channel-mutate-drawer.tsx` | 专用创建向导与通用编辑保存后只失效渠道列表，不失效 `['pricing']` 与 `['channel-model-pricing']`，页面显示旧价格快照。统一在 `handleSuccess` 失效聚合价格缓存与全部渠道价格条目 | 前端全量 408 文件 / 3822 用例通过，typecheck/lint/format:check 通过 |
+| A-12 | Uter-API | P2 | `controller/channel_uterapi.go`、`web/src/features/channels/api.ts`、抽屉组件 | 多 key 槽位只有部分 key 通过模型发现时，响应只报 `keys=<usable>`，不说明丢弃数量与原因。新增 `keys_total` / `keys_usable` / `key_warning`，前端在价格正常时仍弹出部分失败警告 | `TestCreateUterAPIChannelsReportsPartiallyUsableKeys` |
 | B-07 | 阿里百炼 | P1 | `controller/bailian_catalog.go`、`web/src/features/channels/api.ts` | apply 步骤价格落库失败仍返回 `success:true`，前端把失败当成功。按 `pricingErr` 返回业务失败并在消息中说明价格未持久化 | 百炼全量控制器测试通过 |
 | B-08 | 阿里百炼 | P1 | `controller/channel.go` | base_url 为空时 region 落为 Unspecified 且产生零价格行。`validateChannel` 增加必填校验 | 通用创建/编辑测试通过 |
 | B-09 | 阿里百炼 | P2 | `controller/bailian_catalog.go` | 编辑后的 `syncBailianPricingAfterUpdate` 不更新 `bailian-sync-status`，前端失效后仍显示创建时旧结果。新增 `pricing_refresh` 步骤，并同步 matched/reference/pricing 计数；失败也记录原因 | `TestSyncBailianPricingAfterUpdateRecordsSyncStatus` |
@@ -368,7 +368,7 @@
 
 ### 10.3 复核后保留的既有契约
 
-1. **Uter.api 创建必须全 key 授权**：`fetchUterAPIAuthorizedCatalog` 对授权失败采用 fail-closed，而模型发现允许 fail-soft 选取健康子集；这是「所有启用 key 都能服务模型才派生可售价」的有意门禁，不改成普通发现的 fail-soft。
+1. **Uter-API 创建必须全 key 授权**：`fetchUterAPIAuthorizedCatalog` 对授权失败采用 fail-closed，而模型发现允许 fail-soft 选取健康子集；这是「所有启用 key 都能服务模型才派生可售价」的有意门禁，不改成普通发现的 fail-soft。
 2. **BATCH owner 的人工价格**：延续第九节结论，运营批量定价是一种显式人工决策，review 时不强制清空。
 3. **快照/历史事务**：第九节 9.6 第 3 条之后，工作区已由并发改动落地 `CommitUterRouteSnapshotAndHistory`；本轮保留该事务，并把提交点后移到渠道价格写入成功之后。
 
@@ -391,11 +391,11 @@
 
 ---
 
-## 十一、三渠道创建/编辑全流程复测与 Uter.api 售价身份缺陷修复（2026-11-28 20:xx GMT+8）
+## 十一、三渠道创建/编辑全流程复测与 Uter-API 售价身份缺陷修复（2026-11-28 20:xx GMT+8）
 
 ### 11.1 范围与方法
 
-对阿里百炼（type 17）、Uter.api（type 64）、Uter Route（type 65）的创建与编辑全流程做当前工作树状态下的复测：逐步骤核对入参校验、凭据继承、模型发现、分组授权、价格抓取、落库门禁、别名重定向、异步重定价、状态恢复与缓存失效。先跑全量既有测试建立基线，再用独立审查定位既有测试未覆盖的路径，所有缺陷均以「先写失败用例 → 反向验证 → 修复转绿」的 TDD 方式处理。未改生产数据库、未 rebuild、未重启 3000，工作区并发 WIP 全程保留。
+对阿里百炼（type 17）、Uter-API（type 64）、Uter Route（type 65）的创建与编辑全流程做当前工作树状态下的复测：逐步骤核对入参校验、凭据继承、模型发现、分组授权、价格抓取、落库门禁、别名重定向、异步重定价、状态恢复与缓存失效。先跑全量既有测试建立基线，再用独立审查定位既有测试未覆盖的路径，所有缺陷均以「先写失败用例 → 反向验证 → 修复转绿」的 TDD 方式处理。未改生产数据库、未 rebuild、未重启 3000，工作区并发 WIP 全程保留。
 
 ### 11.2 测试基线（全绿）
 
@@ -412,7 +412,7 @@
 
 | 编号 | 严重度 | 文件 | 根因与修复 | 回归验证 |
 |---|---|---|---|---|
-| T-11 | P1 | `model/channel_model_pricing.go` | 分组倍率非 1 时，`applyGroupRatioToRecord` 把 Uter.api 自动派生售价的来源改写为 `uterapi:/api/pricing#group=<name>`，但 `IsAutoDerivedPricingSource` 白名单只有 `uterapi-`、缺 `uterapi:`，导致该自动价被误判为 `OPERATOR`。后果：失去分组授权时 `MarkChannelPricingNeedsReviewForModels` 因 owner 非 AUTO 不清价，失权模型继续用旧价计费，违反 fail-closed。白名单补 `uterapi:` 前缀 | `TestUterAPIGroupRatioSourceIsAutoDerived`、`TestUterAPISyncClearsGroupRatioSourcePriceOnAuthRemoval`；去掉前缀后后者失败（售价残留），恢复后通过 |
+| T-11 | P1 | `model/channel_model_pricing.go` | 分组倍率非 1 时，`applyGroupRatioToRecord` 把 Uter-API 自动派生售价的来源改写为 `uterapi:/api/pricing#group=<name>`，但 `IsAutoDerivedPricingSource` 白名单只有 `uterapi-`、缺 `uterapi:`，导致该自动价被误判为 `OPERATOR`。后果：失去分组授权时 `MarkChannelPricingNeedsReviewForModels` 因 owner 非 AUTO 不清价，失权模型继续用旧价计费，违反 fail-closed。白名单补 `uterapi:` 前缀 | `TestUterAPIGroupRatioSourceIsAutoDerived`、`TestUterAPISyncClearsGroupRatioSourcePriceOnAuthRemoval`；去掉前缀后后者失败（售价残留），恢复后通过 |
 | T-12 | P1 | `service/uterapi_catalog.go`、`controller/channel_uterapi.go` | T-11 修复后 owner 由 OPERATOR 归位为 AUTO，暴露第二个缺陷：编辑换 key/endpoint/models/mapping 的后台重定价错误复用定时刷新语义 `RefreshUterAPIChannelPricing`（deriveSalePrice=false），其空 InternalPricing 经 Upsert 第 1251 行清掉 AUTO 售价，`unbillableChannelModels` 判全部不可计费，渠道在有效新 key 下永久停在 pending/disabled。新增 `ReverifyUterAPIChannelPricing`（deriveSalePrice=true、严格全 key 授权，与创建门禁一致），编辑路径改用它：重新派生 AUTO 售价，人工/批量/已审价由 Upsert owner 门保护不被覆盖 | `TestUterAPIEditRepricingKeepsAutoPriceAndRestoresEnabled`（端到端创建→改 key→后台重定价→恢复启用）、`TestUterAPIReverifyReDerivesSalePrice`（service 契约）；与既有 `TestUterAPIRefreshKeepsOfficialOnlyWhenSalePriceWasRemoved` 共同锁定「定时刷新不清价 / 编辑重验证重派生」的分工 |
 
 说明：T-11 与 T-12 是一个连锁缺陷。修复前两个错误相互抵消（错误 owner 恰好保护了售价不被编辑刷新清空），单修任一个都会暴露另一个，因此必须成对修复。

@@ -251,7 +251,12 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
     }
   }
 
-  useAutoSave({ revision: serialized, mode: 'explicit', save: handleSaveAll, enabled: isDirty })
+  useAutoSave({
+    revision: serialized,
+    mode: 'explicit',
+    save: handleSaveAll,
+    enabled: isDirty,
+  })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? groups.map((item) => item.id) : [])

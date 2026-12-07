@@ -45,8 +45,11 @@ describe('isSecretOptionKey', () => {
   it('keeps explicit irregular keys secret', () => {
     expect(isSecretOptionKey('WaffoPublicCert')).toBe(true)
     expect(isSecretOptionKey('WechatPayPublicKey')).toBe(true)
+    expect(
+      isSecretOptionKey('channel_provider.uterbailian.access_key_id')
+    ).toBe(true)
     expect(isSecretOptionKey('channel_provider.bailian.access_key_id')).toBe(
-      true
+      false
     )
   })
 

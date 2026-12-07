@@ -19,8 +19,10 @@ func TestProviderAdapterContractCoversFourImplementations(t *testing.T) {
 		wantType   ProviderAdapter
 	}{
 		{"uterroute", UterRouteProviderAdapter{}},
-		{"alibaba-bailian", BailianProviderAdapter{}},
+		{UterBailianProviderID, BailianProviderAdapter{}},
 		{"uterapi", UterAPIProviderAdapter{}},
+		{"uterclaude", brandedUterAPIAdapter{}},
+		{"utergpt", brandedUterAPIAdapter{}},
 		{"openai", ManualProviderAdapter{}},
 	}
 	for _, tc := range cases {

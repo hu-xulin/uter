@@ -426,7 +426,7 @@ func verifyRawComponentRecord(name string, amount model.Money, fxStamp int64) mo
 	}
 	raw, _ := json.Marshal(normalized)
 	return model.ChannelOfficialPricingRecord{
-		ChannelId: 1403, Provider: "alibaba-bailian", ModelName: name,
+		ChannelId: 1403, Provider: "uterbailian", ModelName: name,
 		NormalizedPricing: string(raw),
 	}
 }

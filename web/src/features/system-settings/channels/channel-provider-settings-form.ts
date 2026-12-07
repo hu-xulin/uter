@@ -35,10 +35,90 @@ import {
   type ChannelProviderCredentialSlot,
 } from './channel-provider-credential-slots'
 
-export type ChannelProviderPrefix = 'featured' | 'bailian' | 'subscription'
+export type ChannelProviderPrefix =
+  | 'featured'
+  | 'subscription'
+  | 'uterclaude'
+  | 'utergpt'
+  | 'uterbailian'
+
+export const CHANNEL_PROVIDER_PREFIXES = [
+  'featured',
+  'subscription',
+  'uterclaude',
+  'utergpt',
+  'uterbailian',
+] as const
 
 // 与后端 operation_setting.DefaultUterAPICreditPurchaseCostRate 保持一致。
 export const DEFAULT_CREDIT_PURCHASE_COST_RATE = '1.0304'
+
+// 与后端 operation_setting.DefaultUterRouteCreditPurchaseCostRate 保持一致。
+// Uter Route（优特精选）：实测充值 ¥68.86 到账 $10 额度美元。
+export const DEFAULT_UTER_ROUTE_CREDIT_PURCHASE_COST_RATE = '6.886'
+
+// 与后端 operation_setting.DefaultUterClaudeCreditPurchaseCostRate 保持一致。
+export const DEFAULT_UTER_CLAUDE_CREDIT_PURCHASE_COST_RATE = '1.0304'
+
+// 与后端 operation_setting.DefaultUterGPTCreditPurchaseCostRate 保持一致。
+export const DEFAULT_UTER_GPT_CREDIT_PURCHASE_COST_RATE = '1.0304'
+
+// 与后端 operation_setting.DefaultUterBailianCreditPurchaseCostRate 保持一致。
+// 68 上游以人民币计价，充值 ¥1 得 ¥1 额度，因此折算系数为 1.0。
+export const DEFAULT_UTER_BAILIAN_CREDIT_PURCHASE_COST_RATE = '1'
+
+// 充值成本率 option key 按价格身份映射：Uter-API 用优特订阅键，Uter Route 用
+// 优特精选键。两个 provider 独立持有成本率，绝不共用同一个全局值。
+const CREDIT_PURCHASE_COST_RATE_OPTION: Partial<
+  Record<ChannelProviderPrefix, string>
+> = {
+  subscription: 'UterAPICreditPurchaseCostRate',
+  featured: 'UterRouteCreditPurchaseCostRate',
+  uterclaude: 'UterClaudeCreditPurchaseCostRate',
+  utergpt: 'UterGPTCreditPurchaseCostRate',
+  uterbailian: 'UterBailianCreditPurchaseCostRate',
+}
+
+export function creditPurchaseCostRateOptionKey(
+  prefix: ChannelProviderPrefix
+): string | undefined {
+  return CREDIT_PURCHASE_COST_RATE_OPTION[prefix]
+}
+
+export function defaultCreditPurchaseCostRateForPrefix(
+  prefix: ChannelProviderPrefix
+): string {
+  switch (prefix) {
+    case 'featured':
+      return DEFAULT_UTER_ROUTE_CREDIT_PURCHASE_COST_RATE
+    case 'uterclaude':
+      return DEFAULT_UTER_CLAUDE_CREDIT_PURCHASE_COST_RATE
+    case 'utergpt':
+      return DEFAULT_UTER_GPT_CREDIT_PURCHASE_COST_RATE
+    case 'uterbailian':
+      return DEFAULT_UTER_BAILIAN_CREDIT_PURCHASE_COST_RATE
+    default:
+      return DEFAULT_CREDIT_PURCHASE_COST_RATE
+  }
+}
+
+/** 与后端渠道类型常量一一对应，供凭据分组查询各自的目录地址。 */
+export function channelTypeForChannelProviderPrefix(
+  prefix: ChannelProviderPrefix
+): number {
+  switch (prefix) {
+    case 'uterclaude':
+      return 66
+    case 'utergpt':
+      return 67
+    case 'featured':
+      return 65
+    case 'uterbailian':
+      return 68
+    default:
+      return 64
+  }
+}
 
 /**
  * 充值成本率只接受正数有限值。空白、0、负数、NaN、Infinity、超长数值和
@@ -55,20 +135,38 @@ export function parseCreditPurchaseCostRate(
 }
 
 /**
- * 只有优特订阅（Uter.api）保存充值成本率；其它渠道即使表单残留该字段也
- * 不写 option。值未变化时不写，避免自动保存反复触发无意义更新。
+ * 优特订阅（Uter-API）与优特精选（Uter Route）各自保存充值成本率到独立
+ * option key；百炼及表单残留字段不写。值未变化时不写，避免自动保存反复
+ * 触发无意义更新。
  */
 export function buildCreditPurchaseCostRateUpdates(
   prefix: ChannelProviderPrefix,
   values: ChannelProviderFormValues,
   defaults: ChannelProviderFormValues
 ): UpdateOptionRequest[] {
-  if (prefix !== 'subscription') return []
+  const optionKey = creditPurchaseCostRateOptionKey(prefix)
+  if (!optionKey) return []
   const raw = (values.creditPurchaseCostRate ?? '').trim()
   const previous = (defaults.creditPurchaseCostRate ?? '').trim()
   if (!raw || raw === previous) return []
   if (parseCreditPurchaseCostRate(raw) === null) return []
-  return [{ key: 'UterAPICreditPurchaseCostRate', value: raw }]
+  return [{ key: optionKey, value: raw }]
+}
+
+export function buildUterAPIFamilyCreditPurchaseCostRateUpdates(
+  prefix: ChannelProviderPrefix,
+  values: ChannelProviderFormValues,
+  defaults: ChannelProviderFormValues
+): UpdateOptionRequest[] {
+  return buildCreditPurchaseCostRateUpdates(prefix, values, defaults)
+}
+
+export function creditPurchaseCostRateFieldsForPrefix(
+  prefix: ChannelProviderPrefix
+): Array<'creditPurchaseCostRate'> {
+  return creditPurchaseCostRateOptionKey(prefix)
+    ? ['creditPurchaseCostRate']
+    : []
 }
 
 export type ChannelProviderFormValues = {
@@ -83,7 +181,7 @@ export type ChannelProviderFormValues = {
   // Alibaba Bailian only: RAM AccessKey pair for Model Studio OpenAPI.
   accessKeyId?: string
   accessKeySecret?: string
-  // Uter.api（优特订阅）only: real recharge cost per credit dollar (¥51.52 / $50).
+  // Managed Uter providers: real recharge cost per credit dollar.
   creditPurchaseCostRate?: string
   slots: ChannelProviderCredentialSlot[]
 }
@@ -127,11 +225,11 @@ type ChannelProviderMaskGroup = {
 }
 
 type ChannelProviderMaskView = Partial<
-  Record<'featured' | 'bailian' | 'subscription', ChannelProviderMaskGroup>
+  Record<ChannelProviderPrefix, ChannelProviderMaskGroup>
 >
 
 const SLOT_OPTION_PATTERN =
-  /^channel_provider\.(featured|bailian|subscription)\.slot_([A-Za-z0-9_-]{1,64})_api_key$/
+  /^channel_provider\.(featured|subscription|uterclaude|utergpt|uterbailian)\.slot_([A-Za-z0-9_-]{1,64})_api_key$/
 
 /**
  * Recover credential-slot metadata from the raw option list when it is missing
@@ -142,7 +240,7 @@ const SLOT_OPTION_PATTERN =
  * group/mode/strategy from any metadata entry that already exists.
  */
 function recoverCredentialSlotMetadata(
-  prefix: 'featured' | 'bailian' | 'subscription',
+  prefix: ChannelProviderPrefix,
   metadata: string | undefined,
   rawByKey: Map<string, string | undefined>
 ): string | undefined {
@@ -227,7 +325,7 @@ export function applyChannelProviderMaskView(
   const hasRawSlotData = raw?.some(
     (option) =>
       option.key.endsWith('.credential_slots') ||
-      /^channel_provider\.(featured|bailian|subscription)\.slot_[^_]+_api_key$/.test(
+      /^channel_provider\.(featured|subscription|uterclaude|utergpt|uterbailian)\.slot_[^_]+_api_key$/.test(
         option.key
       )
   )
@@ -244,7 +342,7 @@ export function applyChannelProviderMaskView(
   // refetch and useResetForm wipes the operator's groups. Restore the metadata
   // verbatim from the raw options here (this resolver is the only channel
   // settings hook that sees them).
-  for (const prefix of ['featured', 'bailian', 'subscription'] as const) {
+  for (const prefix of CHANNEL_PROVIDER_PREFIXES) {
     const metadataKey = `channel_provider.${prefix}.credential_slots`
     const recovered = recoverCredentialSlotMetadata(
       prefix,
@@ -256,7 +354,7 @@ export function applyChannelProviderMaskView(
     }
   }
 
-  for (const prefix of ['featured', 'bailian', 'subscription'] as const) {
+  for (const prefix of CHANNEL_PROVIDER_PREFIXES) {
     const group = parsed?.[prefix]
     if (!group || typeof group !== 'object') continue
     if (typeof group.password === 'string') {
@@ -265,8 +363,11 @@ export function applyChannelProviderMaskView(
     if (typeof group.api_key === 'string') {
       next[`channel_provider.${prefix}.api_key`] = group.api_key
     }
-    if (prefix === 'bailian' && typeof group.access_key_secret === 'string') {
-      next['channel_provider.bailian.access_key_secret'] =
+    if (
+      prefix === 'uterbailian' &&
+      typeof group.access_key_secret === 'string'
+    ) {
+      next[`channel_provider.${prefix}.access_key_secret`] =
         group.access_key_secret
     }
     for (const slot of group.slots ?? []) {
@@ -286,7 +387,7 @@ export function applyChannelProviderMaskView(
   // option list itself already masks secret values, so restore each saved slot
   // from that mask; if an unmasked value ever reaches here, mask it locally
   // before it can enter form state. Never write these display values back.
-  for (const prefix of ['featured', 'bailian', 'subscription'] as const) {
+  for (const prefix of CHANNEL_PROVIDER_PREFIXES) {
     for (const slot of readChannelProviderCredentialSlots(next, prefix)) {
       const optionKey = channelProviderSlotAPIKeyOption(prefix, slot.slotId)
       if (!optionKey || next[optionKey]) continue

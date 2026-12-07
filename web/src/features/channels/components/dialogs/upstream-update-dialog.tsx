@@ -31,11 +31,11 @@ import { Heading } from '@/design-system'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
+import type { ChannelUpstreamUpdateState } from '../../hooks/use-channel-upstream-updates'
 import {
   collectModelAnnotations,
   isModelAnnotated,
 } from '../../lib/model-annotation'
-import type { ChannelUpstreamUpdateState } from '../../hooks/use-channel-upstream-updates'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 
 type UpstreamUpdateDialogProps = {
@@ -332,7 +332,10 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
           setConfirmOpen(false)
         }}
       >
-        <ModelChangeList title={t('Add Models')} models={effectiveSelectedAdd} />
+        <ModelChangeList
+          title={t('Add Models')}
+          models={effectiveSelectedAdd}
+        />
         <ModelChangeList title={t('Remove Models')} models={selectedRemove} />
       </ConfirmDialog>
     </>

@@ -204,9 +204,7 @@ function describeCombinedCalendar(
 
 /** 中文用全角括号，避免「A或B以外的时段」被读成「A或（B以外）」。 */
 function parenthesize(text: string, locale: string): string {
-  return locale.toLowerCase().startsWith('zh')
-    ? `（${text}）`
-    : `(${text})`
+  return locale.toLowerCase().startsWith('zh') ? `（${text}）` : `(${text})`
 }
 
 function describeBillingCondition(

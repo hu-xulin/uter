@@ -73,7 +73,7 @@ func TestValidateMinTopUpRejectsSubCent(t *testing.T) {
 	}
 }
 
-// Uter.api 充值成本率参与真实渠道价换算；非法值必须在保存前被拒绝，
+// Uter-API 充值成本率参与真实渠道价换算；非法值必须在保存前被拒绝，
 // 启动加载时也必须回退默认值，不能让渠道价变成 0 或负数。
 func TestUterAPICreditPurchaseCostRateValidation(t *testing.T) {
 	const key = "UterAPICreditPurchaseCostRate"

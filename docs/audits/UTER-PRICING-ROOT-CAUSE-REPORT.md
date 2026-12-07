@@ -11,7 +11,7 @@
 - 修复：渠道一律先落库为禁用并显式写回 `status=0`；同步后逐模型调用 `ResolveEffectiveChannelPricing` 验证可计费；全部通过才启用并升级定价模式为 `CHANNEL_SCOPED_ACTIVE`，失败保持禁用 + `CHANNEL_SCOPED_PENDING` 并返回 `pricing_error`。
 - 证据：`TestCreateUterAPIChannelsKeepsChannelDisabledWhenPricingFails`、`TestCreateUterAPIChannelsCreatesOneChannelPerSlot`。
 
-## P0-2 确认：Uter.api 分组靠模型名称推断
+## P0-2 确认：Uter-API 分组靠模型名称推断
 
 - 文件与函数：`service/generic_upstream_pricing.go` → `FilterModelNamesByUpstreamGroup`
 - 原行为：组名以 `claude`/`codex`/`gpt` 前缀推断模型族，再按名称包含关系过滤；无法匹配时反而保留全部模型。
@@ -42,7 +42,7 @@
 | P0-3 | 百炼币种语义 | PARTIALLY_BUILT：已拆分 `source_currency` / `normalized_currency`，记录推断标记与汇率来源；未知币种或缺汇率进入 `needs_review`。上游无币种字段，来源仍为地域推断，完整币种证明需真实账单/文档 |
 | P0-6 | `pricing_owner`（AUTO/OPERATOR/BATCH/APPROVED）显式所有权 | CODE_FIXED / TESTS_PASSED：`ChannelModelPricing.PricingOwner` 落库，写入路径赋值，覆盖规则改由所有权判定并保留 Source 审计；旧行与过期 owner 由 Source 兜底 |
 | P1-1 | float64 → 精确十进制金额 | PARTIALLY_BUILT：财务账本/成本明细/账单快照的 PurchaseUSD 已改为 decimal-backed `model.Money` 结构；计算层统一 decimal。TopUp、Subscription、渠道价格 JSON 字段仍为 float64，全局迁移未做 |
-| P1-2 | `GenericChannelPricingRecords` 固定写 `newapi-compatible` | CODE_FIXED / TESTS_PASSED：Provider ID 改由调用方传入，Uter.api 传 `uterapi`；旧身份行按渠道+模型身份接管，不产生双份价格 |
+| P1-2 | `GenericChannelPricingRecords` 固定写 `newapi-compatible` | CODE_FIXED / TESTS_PASSED：Provider ID 改由调用方传入，Uter-API 传 `uterapi`；旧身份行按渠道+模型身份接管，不产生双份价格 |
 | P1-3 | Apiko 运行时/价格来源前缀/历史数据清理 | NOT_BUILT；需先备份并获授权 |
 | 第十至十六部分 | 全量状态机、对账、真实验证、数据库迁移 | NOT_BUILT / BLOCKED |
 
@@ -51,7 +51,7 @@
 - `model/channel_model_pricing.go`：`ChannelOfficialPricing` 与 `ChannelPricingRawComponent` 增加 `source_currency`、`normalized_currency`、`currency_inferred`；`UpsertChannelOfficialPricing` 可接管旧 Provider 行。
 - `service/bailian_provider.go`：百炼价格记录同时保存原始与标准化币种、汇率来源与推断标记；币种无法确认或 CNY 无有效汇率时 `needs_review=true`。
 - `service/generic_upstream_pricing.go`：三个公开转换函数新增可选 Provider ID 参数，默认仍为 `newapi-compatible`。
-- `service/uterapi_catalog.go`：Uter.api 价格行写入 `uterapi`。
+- `service/uterapi_catalog.go`：Uter-API 价格行写入 `uterapi`。
 - 测试：`TestBailianCurrencyProvenanceIsExplicit`、`TestBailianUnconfirmedCurrencyNeedsReview`、`TestGenericPricingProviderIdentityComesFromCaller`、`TestUpsertAdoptsStaleGenericProviderIdentity`。
 
 ### P0-6 修复证据

@@ -26,7 +26,7 @@ import { loginViaApi, loginViaUi } from '../lib/login'
 import { BASE_URL } from '../lib/target'
 
 /**
- * 三渠道真实隔离栈 E2E（Uter Route / Uter.api / 阿里百炼）。
+ * 三渠道真实隔离栈 E2E（Uter Route / Uter-API / 阿里百炼）。
  *
  * 与 src/features/channels/.../__tests__ 的 mock 集成测试互补：本文件跑在
  * Phase2 隔离栈（:3100 + DB 副本 + Redis 6380）上，无 mock、无内存替身。
@@ -204,10 +204,10 @@ test('R2 未带令牌读取渠道列表被拒绝（权限边界仍然生效）',
 })
 
 // ---------------------------------------------------------------------------
-// 2. Uter.api 创建链路：分组 → 价格预览 → 创建 → 回读 → 更新 → 删除
+// 2. Uter-API 创建链路：分组 → 价格预览 → 创建 → 回读 → 更新 → 删除
 // ---------------------------------------------------------------------------
 
-test('U1 Uter.api 分组列表与价格预览返回官方价/渠道价', async ({
+test('U1 Uter-API 分组列表与价格预览返回官方价/渠道价', async ({
   adminApi,
 }) => {
   const groups = await json<{
@@ -249,7 +249,7 @@ test('U1 Uter.api 分组列表与价格预览返回官方价/渠道价', async (
   expect(priced.upstream_quote?.input_per_million_usd).toBeGreaterThan(0)
 })
 
-test('U2 Uter.api 未发布分组的价格预览返回业务错误', async ({ adminApi }) => {
+test('U2 Uter-API 未发布分组的价格预览返回业务错误', async ({ adminApi }) => {
   const res = await adminApi.get(
     '/api/channel/uterapi/price-preview?group=__e2e_missing_group__'
   )
@@ -318,7 +318,7 @@ async function channelCrudLifecycle(
   createdChannelIds.splice(createdChannelIds.indexOf(newId), 1)
 }
 
-test('U3 Uter.api 无效密钥创建返回真实上游 401 且不误报成功', async ({
+test('U3 Uter-API 无效密钥创建返回真实上游 401 且不误报成功', async ({
   adminApi,
 }) => {
   const suffix = Date.now().toString(36)
@@ -326,7 +326,7 @@ test('U3 Uter.api 无效密钥创建返回真实上游 401 且不误报成功', 
     data: {
       slots: [
         {
-          name: `E2E-Uter.api-${suffix}`,
+          name: `E2E-Uter-API-${suffix}`,
           group: 'Grok-heavy',
           keys: [`sk-e2e-invalid-${suffix}`],
         },
@@ -343,7 +343,7 @@ test('U3 Uter.api 无效密钥创建返回真实上游 401 且不误报成功', 
   expect(body.data?.created ?? 0).toBe(0)
 })
 
-test('U3b Uter.api(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环', async ({
+test('U3b Uter-API(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环', async ({
   adminApi,
 }) => {
   const suffix = Date.now().toString(36)

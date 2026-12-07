@@ -116,6 +116,11 @@ type Pricing struct {
 	// amount and computes the markup against the matching tier, instead of
 	// comparing a single sale tier against an unrelated single official value.
 	ChannelOfficialTiers []PricingOfficialTier `json:"channel_official_tiers,omitempty"`
+	// Uter-Claude / Uter-GPT 六价字段：②是 billing_expr 首档系数原值，③是
+	// ②按充值成本率与汇率换算后的渠道原价。只由新品牌渠道写入，存量渠道
+	// 保持空值，比较 API 与收费广场必须经同一显示契约读取。
+	CardOriginalPrice    *ChannelPricingTier `json:"card_original_price,omitempty"`
+	ChannelOriginalPrice *ChannelPricingTier `json:"channel_original_price,omitempty"`
 	// ChannelInternalPerSecondUSD is the channel's configured sale price for a
 	// per-second media model. The card shows it as the Uter price instead of
 	// the global usage expression.
@@ -252,8 +257,16 @@ type PricingChannelPrice struct {
 	// OfficialTiers carries every official price tier (e.g. 720P/1080P) so the
 	// plaza card can show each tier with its own amount and markup.
 	OfficialTiers []PricingOfficialTier `json:"official_tiers,omitempty"`
-	BillingMode   string                `json:"billing_mode,omitempty"`
-	BillingExpr   string                `json:"billing_expr,omitempty"`
+	// CardOriginalPrice / ChannelOriginalPrice are the new-brand six-price
+	// fields: ② is the raw first-tier coefficient from billing_expr, and ③ is
+	// ② converted by the recharge cost rate and USD exchange rate. They stay
+	// separate from ChannelPrice (④) and InternalPricing (⑥) so the plaza can
+	// show the correct original-price row and the batch engine can use ③ as a
+	// declared base without changing existing channels.
+	CardOriginalPrice    *ChannelPricingTier `json:"card_original_price,omitempty"`
+	ChannelOriginalPrice *ChannelPricingTier `json:"channel_original_price,omitempty"`
+	BillingMode          string              `json:"billing_mode,omitempty"`
+	BillingExpr          string              `json:"billing_expr,omitempty"`
 	// ExpressionSummary is the AST-derived description of a tiered expression.
 	// The plaza must render an expression from this complete summary instead of
 	// treating the first `p * number` coefficient as the whole price.
@@ -547,32 +560,34 @@ func appendPricingEndpoint(endpoints []string, endpoint string) []string {
 // only to display the model square's price and discount. Billing resolves the
 // same row per request, so the plaza and the invoice agree.
 type channelInternalPrice struct {
-	channelID         int
-	channelName       string
-	provider          string
-	modelProvider     string
-	currency          string
-	tier              string
-	region            string
-	deploymentID      string
-	pricing           ChannelInternalPricing
-	quotaType         int
-	modelRatio        float64
-	completionRatio   float64
-	modelPrice        float64
-	inputUSD          float64
-	officialTier      *ChannelPricingTier
-	officialUnit      string
-	officialTiers     []PricingOfficialTier
-	officialVerified  bool
-	officialSource    string
-	officialFreshness string
-	officialStatus    string
-	officialEffective int64
-	officialSourceURL string
-	perSecondUSD      float64
-	perMinuteUSD      float64
-	billingExpr       string
+	channelID            int
+	channelName          string
+	provider             string
+	modelProvider        string
+	currency             string
+	tier                 string
+	region               string
+	deploymentID         string
+	pricing              ChannelInternalPricing
+	quotaType            int
+	modelRatio           float64
+	completionRatio      float64
+	modelPrice           float64
+	inputUSD             float64
+	officialTier         *ChannelPricingTier
+	officialUnit         string
+	officialTiers        []PricingOfficialTier
+	cardOriginalPrice    *ChannelPricingTier
+	channelOriginalPrice *ChannelPricingTier
+	officialVerified     bool
+	officialSource       string
+	officialFreshness    string
+	officialStatus       string
+	officialEffective    int64
+	officialSourceURL    string
+	perSecondUSD         float64
+	perMinuteUSD         float64
+	billingExpr          string
 	// exprComparable marks that inputUSD holds a real first-tier token price
 	// (not the inputUSD=1 placeholder) and can take part in a price comparison.
 	exprComparable   bool
@@ -734,6 +749,20 @@ func applyChannelEvidenceState(entry *channelInternalPrice, raw string) {
 	entry.officialFreshness = state.freshnessState
 	entry.officialEffective = state.effectiveFrom
 	entry.officialSourceURL = state.sourceURL
+}
+
+// channelPricingSixPriceView reads ②/③ without applying the official-price
+// evidence gate. They are upstream quote facts stored on the normalized row,
+// not vendor list prices, so a missing official tier must not hide them.
+func channelPricingSixPriceView(raw string) (card, channelOriginal *ChannelPricingTier) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	var view ChannelOfficialPricing
+	if err := common.UnmarshalJsonStr(raw, &view); err != nil {
+		return nil, nil
+	}
+	return view.CardOriginalPrice, view.ChannelOriginalPrice
 }
 
 func channelPricingOfficialView(raw string) (channelOfficialView, error) {
@@ -1006,6 +1035,7 @@ func buildChannelInternalPriceViews(channelNames map[int]string, rows []ChannelM
 					entry.tier = officialTierLabel(view.tier.RangeName)
 				}
 			}
+			entry.cardOriginalPrice, entry.channelOriginalPrice = channelPricingSixPriceView(row.NormalizedPricing)
 			// 状态元数据与档位可用性解耦：没有 tiers 的行同样要回报真实状态，
 			// 否则下游会把「未回报」当成「未验证」而永久隐藏角标。
 			applyChannelEvidenceState(&entry, row.NormalizedPricing)
@@ -1033,6 +1063,7 @@ func buildChannelInternalPriceViews(channelNames map[int]string, rows []ChannelM
 				candidate.tier = officialTierLabel(view.tier.RangeName)
 			}
 		}
+		candidate.cardOriginalPrice, candidate.channelOriginalPrice = channelPricingSixPriceView(row.NormalizedPricing)
 		// 状态元数据与档位可用性解耦：没有 tiers 的行同样要回报真实状态，
 		// 否则下游会把「未回报」当成「未验证」而永久隐藏角标。
 		applyChannelEvidenceState(&candidate, row.NormalizedPricing)
@@ -1664,6 +1695,8 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 	entry.OfficialTiers = price.officialTiers
 	entry.OfficialUnit = price.officialUnit
 	entry.OfficialVerified = price.officialVerified
+	entry.CardOriginalPrice = price.cardOriginalPrice
+	entry.ChannelOriginalPrice = price.channelOriginalPrice
 	return entry
 }
 
@@ -1697,6 +1730,8 @@ func applyChannelPriceDisplay(pricing *Pricing, entry PricingChannelPrice) bool 
 	pricing.ChannelOfficialAudioRatio = entry.OfficialAudioRatio
 	pricing.ChannelOfficialAudioCompletionRatio = entry.OfficialAudioCompletionRatio
 	pricing.ChannelOfficialTiers = entry.OfficialTiers
+	pricing.CardOriginalPrice = entry.CardOriginalPrice
+	pricing.ChannelOriginalPrice = entry.ChannelOriginalPrice
 
 	if entry.QuotaType < 0 {
 		return false

@@ -34,8 +34,8 @@ func loginURLOptionForType(channelType int) string {
 	switch channelType {
 	case constant.ChannelTypeUterRoute:
 		return service.ChannelProviderFeaturedLoginURLOption
-	case constant.ChannelTypeAli:
-		return service.ChannelProviderBailianLoginURLOption
+	case constant.ChannelTypeUterBailian:
+		return service.ChannelProviderUterBailianLoginURLOption
 	case constant.ChannelTypeUterAPI:
 		return service.ChannelProviderSubscriptionLoginURLOption
 	default:
@@ -113,15 +113,15 @@ func TestApplyChannelProviderCredentialsFillsConfiguredGroups(t *testing.T) {
 			},
 		},
 		{
-			name:        "Uter Bailian uses the workspace API address, not the console login URL",
-			channelType: constant.ChannelTypeAli,
+			name:        "Uter-Bailian (68) uses the workspace API address, not the console login URL",
+			channelType: constant.ChannelTypeUterBailian,
 			wantBaseURL: "https://ws-space.cn-beijing.maas.aliyuncs.com",
 			options: map[string]string{
-				service.ChannelProviderBailianLoginURLOption: "https://bailian.console.aliyun.com",
-				service.ChannelProviderBailianAPIURLOption:   "https://ws-space.cn-beijing.maas.aliyuncs.com",
-				service.ChannelProviderBailianUsernameOption: "operator",
-				service.ChannelProviderBailianPasswordOption: "upstream-password",
-				service.ChannelProviderBailianAPIKeyOption:   "key-one\nkey-two",
+				service.ChannelProviderUterBailianLoginURLOption: "https://bailian.console.aliyun.com",
+				service.ChannelProviderUterBailianAPIURLOption:   "https://ws-space.cn-beijing.maas.aliyuncs.com",
+				service.ChannelProviderUterBailianUsernameOption: "operator",
+				service.ChannelProviderUterBailianPasswordOption: "upstream-password",
+				service.ChannelProviderUterBailianAPIKeyOption:   "key-one\nkey-two",
 			},
 		},
 		{
@@ -200,17 +200,17 @@ func TestApplyChannelProviderCredentialsKeepsOperatorValues(t *testing.T) {
 			},
 		},
 		{
-			name:        "Alibaba Bailian",
-			channelType: constant.ChannelTypeAli,
+			name:        "Uter-Bailian (68)",
+			channelType: constant.ChannelTypeUterBailian,
 			options: map[string]string{
-				service.ChannelProviderBailianLoginURLOption: "https://configured.example.com",
-				service.ChannelProviderBailianUsernameOption: "configured-user",
-				service.ChannelProviderBailianPasswordOption: "configured-password",
-				service.ChannelProviderBailianAPIKeyOption:   "configured-key",
+				service.ChannelProviderUterBailianLoginURLOption: "https://configured.example.com",
+				service.ChannelProviderUterBailianUsernameOption: "configured-user",
+				service.ChannelProviderUterBailianPasswordOption: "configured-password",
+				service.ChannelProviderUterBailianAPIKeyOption:   "configured-key",
 			},
 		},
 		{
-			name:        "Uter.api",
+			name:        "Uter-API",
 			channelType: constant.ChannelTypeUterAPI,
 			options: map[string]string{
 				service.ChannelProviderSubscriptionLoginURLOption: "https://configured.example.com",
@@ -250,11 +250,17 @@ func TestApplyChannelProviderCredentialsKeepsOperatorValues(t *testing.T) {
 func TestApplyChannelProviderCredentialsIgnoresOtherChannelTypes(t *testing.T) {
 	setChannelProviderOptionsForTest(t, map[string]string{
 		service.ChannelProviderFeaturedAPIKeyOption:     "configured-key",
-		service.ChannelProviderBailianAPIKeyOption:      "configured-key",
+		service.ChannelProviderUterBailianAPIKeyOption:  "configured-key",
 		service.ChannelProviderSubscriptionAPIKeyOption: "configured-key",
 	})
 
-	for _, channelType := range []int{constant.ChannelTypeOpenAI, constant.ChannelTypeSub2API} {
+	// 类型17 (legacy Alibaba Bailian) 已回归 new-api 逻辑：即使系统设置里
+	// 仍残留分组密钥，也不再被自动填充任何托管凭证。
+	for _, channelType := range []int{
+		constant.ChannelTypeOpenAI,
+		constant.ChannelTypeSub2API,
+		constant.ChannelTypeAli,
+	} {
 		channel := &model.Channel{Type: channelType}
 		require.NoError(t, applyChannelProviderCredentials(channel))
 		require.Nil(t, channel.BaseURL)
@@ -291,8 +297,8 @@ func TestApplyChannelProviderCredentialsUsesGroupedSlotMode(t *testing.T) {
 		prefix      string
 	}{
 		{"Uter Route", constant.ChannelTypeUterRoute, service.ChannelProviderFeaturedPrefix},
-		{"Alibaba Bailian", constant.ChannelTypeAli, service.ChannelProviderBailianPrefix},
-		{"Uter.api", constant.ChannelTypeUterAPI, service.ChannelProviderSubscriptionPrefix},
+		{"Uter Bailian", constant.ChannelTypeUterBailian, service.ChannelProviderUterBailianPrefix},
+		{"Uter-API", constant.ChannelTypeUterAPI, service.ChannelProviderSubscriptionPrefix},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

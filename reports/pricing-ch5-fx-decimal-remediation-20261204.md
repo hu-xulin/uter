@@ -22,7 +22,7 @@
 | 7 | 历史汇率迁移报告 | 已提供 | 第 6.1 节，`MigrateFXDecimalFields` 实测 |
 | 8 | 历史账单精度迁移报告 | 已提供 | 第 6.2 节 |
 | 9 | 百炼人民币换算测试结果 | 已提供 | 第 7.5 节，PASS |
-| 10 | Uter.api 换算测试结果 | 已提供 | 第 7.6 节，既有链路已 Decimal 化 |
+| 10 | Uter-API 换算测试结果 | 已提供 | 第 7.6 节，既有链路已 Decimal 化 |
 | 11 | Uter Route 换算测试结果 | 已提供 | 第 7.6 节，同上 |
 | 12 | 官方价格换算测试结果 | 已提供 | 第 7.4 节，PASS |
 | 13 | 采购成本精度测试结果 | 已提供 | 第 7.3 节，PASS |
@@ -238,7 +238,7 @@
 | 账单字段冲突 | `TestImportInvoiceRejectsConflictingFXFields`/`TestImportInvoiceNegativeDecimalRejected` | PASS |
 | 账单幂等 | `TestAuditP0DuplicateInvoiceImportIsIdempotent` | PASS（修复 slice 污染后）|
 
-Uter.api / Uter Route（`applyUterAPICreditExchangeRate`）：既有链路已用 `decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))` 且带 NaN/Inf/非正 fail-closed，本章未改动，符合"金额换算走 Decimal"。相关既有测试在并发会话稳定前可运行，结论：无本章引入的回归。
+Uter-API / Uter Route（`applyUterAPICreditExchangeRate`）：既有链路已用 `decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))` 且带 NaN/Inf/非正 fail-closed，本章未改动，符合"金额换算走 Decimal"。相关既有测试在并发会话稳定前可运行，结论：无本章引入的回归。
 
 ---
 

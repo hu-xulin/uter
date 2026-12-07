@@ -1,14 +1,14 @@
-# Uter.api 渠道管理-监测计费、账单与毛利率测试报告样板 v1.0（已审核）
+# Uter-API 渠道管理-监测计费、账单与毛利率测试报告样板 v1.0（已审核）
 
-> **适用范围：本样板只适用于由 Uter.api 创建的渠道。** 识别口径：`channel.type=64`、`base_url` 指向 `xxapi.ai`、价格源 `uterapi:/api/pricing`。Uter Route 创建的渠道后续另建独立报告样板，禁止混用。
+> **适用范围：本样板只适用于由 Uter-API 创建的渠道。** 识别口径：`channel.type=64`、`base_url` 指向 `xxapi.ai`、价格源 `uterapi:/api/pricing`。Uter Route 创建的渠道后续另建独立报告样板，禁止混用。
 >
-> 状态：已审核，允许执行。后续“指定 Uter.api 渠道 + 指定模型/全部模型 → 管理-监测 → 计费/账单/毛利率验证”均按本样板生成报告。
+> 状态：已审核，允许执行。后续“指定 Uter-API 渠道 + 指定模型/全部模型 → 管理-监测 → 计费/账单/毛利率验证”均按本样板生成报告。
 >
 > 语言：本报告为 `.md` 文档，只保留中文版；多语言要求只适用于 Uter 前后端 UI 文案。
 >
-> 参考结构：采用软件测试报告通行结构（测试摘要、范围、环境、执行、结果、偏差、结论、附件），结合 Uter.api 实际的四级证据链、方案 B 覆盖策略、管理-监测评分维度和正交门禁。本样板不声称通过任何外部标准认证。
+> 参考结构：采用软件测试报告通行结构（测试摘要、范围、环境、执行、结果、偏差、结论、附件），结合 Uter-API 实际的四级证据链、方案 B 覆盖策略、管理-监测评分维度和正交门禁。本样板不声称通过任何外部标准认证。
 >
-> 权威依据：`docs-dev/billing/BILLING-TEST-SOP.md`（Uter.api 渠道 SOP，尤其第 14、15、16 节）、`AGENTS.md`、`.agents/context/PROJECT-CONTEXT.md`、`.uap/README.md`。
+> 权威依据：`docs-dev/billing/BILLING-TEST-SOP.md`（Uter-API 渠道 SOP，尤其第 14、15、16 节）、`AGENTS.md`、`.agents/context/PROJECT-CONTEXT.md`、`.uap/README.md`。
 
 ---
 
@@ -22,7 +22,7 @@
 | 生成人 / AI 会话 | `{{姓名 / 会话标识}}` |
 | 样板审核人 | `用户已审核` |
 | 关联监测任务 ID | `{{TASK_ID}}` |
-| 被测渠道 | `{{CHANNEL_ID}} / {{CHANNEL_NAME}} / type=64（Uter.api）/ status={{STATUS}}` |
+| 被测渠道 | `{{CHANNEL_ID}} / {{CHANNEL_NAME}} / type=64（Uter-API）/ status={{STATUS}}` |
 | 渠道族校验 | `base_url` 指向 `xxapi.ai` 且价格源为 `uterapi:/api/pricing`；不符合则停止，改用对应渠道族 SOP/样板 |
 | 用户指定范围 | `单模型：{{MODEL}}` 或 `全部模型：{{N}} 个` |
 | 执行深度 | `standard / full` |
@@ -125,7 +125,7 @@
 
 | 依据 | 用途 |
 |---|---|
-| `docs-dev/billing/BILLING-TEST-SOP.md` 第 0–12 节 | Uter.api 渠道计费根因、四级链、usage 语义、发票容差、失败模式库 |
+| `docs-dev/billing/BILLING-TEST-SOP.md` 第 0–12 节 | Uter-API 渠道计费根因、四级链、usage 语义、发票容差、失败模式库 |
 | SOP 第 13 节 | 发票行身份字段、request_id 与 billing_line_id 分工 |
 | SOP 第 14 节 | 管理-监测 FULL_VERIFIED 标准流程 |
 | SOP 第 15 节 | 方案 B 三层覆盖 |
@@ -140,7 +140,7 @@
 | 成本 | `sum(billing_cost_breakdowns.amount_usd)` | 同 request_id 成本行 |
 | 利润 | `收入 − 成本` | 数据库字段计算 |
 | 毛利率 | `利润 / 收入 × 100%` | 数据库字段计算 |
-| 额度美元归一 | `额度美元 × 充值成本率 ÷ USDExchangeRate` | Uter.api / xxapi 渠道族配置 |
+| 额度美元归一 | `额度美元 × 充值成本率 ÷ USDExchangeRate` | Uter-API / xxapi 渠道族配置 |
 | 理论 quota | `theoreticalQuotaDetailedWithSemantic` | 冻结五要素唯一契约 |
 
 **禁止**：用 `prompt_tokens × input 单价` 估算成本；手工复制合计；用官方价当真实成本；把未验证成本行算入已验证毛利率。

@@ -33,7 +33,7 @@ matched without a channel quote.
 ## Live audit commands
 
 ```bash
-PRICING_AUDIT=1 go test -tags pricing_audit_live ./service -run TestAuditUter.apiLive -v
+PRICING_AUDIT=1 go test -tags pricing_audit_live ./service -run TestAuditUter-APILive -v
 PRICING_AUDIT=1 go test -tags pricing_audit_live ./service -run 'TestAuditUterRouteLive|TestAuditBailianLive' -v
 ```
 

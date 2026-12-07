@@ -489,7 +489,7 @@ func usageQualityFromFrozenSnapshot(snapshot *model.BillingPriceSnapshot) relayd
 // voucher frozen at settlement time. It reconstructs TokenParams from the
 // voucher's own UsageBreakdown (the same request) and applies the voucher's
 // frozen pricing — either the executable billing expression (tiered_expr
-// channels) or the frozen per-1M-token multiplier contract (Uter.api / Uter
+// channels) or the frozen per-1M-token multiplier contract (Uter-API / Uter
 // Route channels, whose BillingExpression is empty by construction) — plus the
 // group ratio and quota-per-unit. Returns ok=false when any prerequisite is
 // missing or the price cannot be evaluated — callers must treat that as

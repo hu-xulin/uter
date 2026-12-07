@@ -549,20 +549,30 @@ test('custom providers have their own tab and keep the search when switching cat
   expect(within(tabs).getAllByRole('tab')).toHaveLength(5)
   await user.click(within(tabs).getByRole('tab', { name: 'Custom' }))
   const panel = screen.getByRole('tabpanel', { name: 'Custom' })
-  // Alibaba Bailian (17) and the Uter-managed gateways (64/65) join
-  // Advanced Custom (58) under Custom. The deprecated type 8 is gone.
-  expect(within(panel).getAllByRole('option')).toHaveLength(4)
+  // Only Uter-Bailian (68) and the Uter-managed gateways (64/65/66/67) stay
+  // under Custom. Alibaba Bailian (17) and Advanced Custom (58) are now
+  // built-in channel types and are listed under Built-in instead.
+  expect(within(panel).getAllByRole('option')).toHaveLength(5)
   expect(
-    within(panel).getByRole('option', { name: 'Ali Type #17' })
+    within(panel).getByRole('option', { name: 'Uter-Bailian Type #68' })
   ).toBeVisible()
   expect(
-    within(panel).getByRole('option', { name: 'Advanced Custom Type #58' })
-  ).toBeVisible()
+    within(panel).queryByRole('option', { name: 'Ali Type #17' })
+  ).not.toBeInTheDocument()
   expect(
-    within(panel).getByRole('option', { name: 'Uter.api Type #64' })
+    within(panel).queryByRole('option', { name: 'Advanced Custom Type #58' })
+  ).not.toBeInTheDocument()
+  expect(
+    within(panel).getByRole('option', { name: 'Uter-API Type #64' })
   ).toBeVisible()
   expect(
     within(panel).getByRole('option', { name: 'Uter Route Type #65' })
+  ).toBeVisible()
+  expect(
+    within(panel).getByRole('option', { name: 'Uter-Claude Type #66' })
+  ).toBeVisible()
+  expect(
+    within(panel).getByRole('option', { name: 'Uter-GPT Type #67' })
   ).toBeVisible()
   expect(
     within(panel).queryByRole('option', { name: /Plugin/ })
@@ -571,25 +581,22 @@ test('custom providers have their own tab and keep the search when switching cat
   await user.click(within(tabs).getByRole('tab', { name: 'Built-in' }))
   expect(screen.getByRole('option', { name: 'OpenAI Type #1' })).toBeVisible()
   expect(
-    screen.queryByRole('option', { name: 'Advanced Custom Type #58' })
-  ).not.toBeInTheDocument()
+    screen.getByRole('option', { name: 'Advanced Custom Type #58' })
+  ).toBeVisible()
+  expect(screen.getByRole('option', { name: 'Ali Type #17' })).toBeVisible()
   expect(
-    screen.queryByRole('option', { name: 'Ali Type #17' })
-  ).not.toBeInTheDocument()
-  expect(
-    screen.queryByRole('option', { name: 'Uter.api Type #64' })
+    screen.queryByRole('option', { name: 'Uter-API Type #64' })
   ).not.toBeInTheDocument()
   expect(
     screen.queryByRole('option', { name: 'Uter Route Type #65' })
   ).not.toBeInTheDocument()
   await user.type(screen.getByRole('combobox'), '58')
-  expect(screen.queryByRole('option')).not.toBeInTheDocument()
-  await user.click(within(tabs).getByRole('tab', { name: 'Custom' }))
-  expect(screen.getByRole('combobox')).toHaveValue('58')
-  expect(screen.getAllByRole('option')).toHaveLength(1)
   expect(
     screen.getByRole('option', { name: 'Advanced Custom Type #58' })
   ).toBeVisible()
+  await user.click(within(tabs).getByRole('tab', { name: 'Custom' }))
+  expect(screen.getByRole('combobox')).toHaveValue('58')
+  expect(screen.queryByRole('option')).not.toBeInTheDocument()
 })
 
 test('category tabs use arrow and Enter navigation without moving focus into the search field', async () => {
@@ -842,7 +849,7 @@ test('searching a known type number selects that type and an unknown positive nu
   expect(screen.queryByRole('option')).not.toBeInTheDocument()
 })
 
-test('creation shows distinct numbers for Uter and Uter.api', async () => {
+test('creation shows distinct numbers for Uter and Uter-API', async () => {
   const user = userEvent.setup()
   render(
     <ChannelProviderPicker
@@ -860,7 +867,7 @@ test('creation shows distinct numbers for Uter and Uter.api', async () => {
   const search = screen.getByRole('combobox')
   await user.type(search, 'Uter')
   expect(screen.getByRole('option', { name: 'Uter Type #60' })).toBeVisible()
-  const uterApi = screen.getByRole('option', { name: /Uter\.api/ })
+  const uterApi = screen.getByRole('option', { name: /Uter-API/ })
   expect(within(uterApi).getByText('Type #64')).toBeVisible()
   expect(within(uterApi).queryByText('Type #60')).not.toBeInTheDocument()
 })
@@ -882,9 +889,8 @@ test('custom category cards are badged as Custom, not Built-in', async () => {
 
   await user.click(screen.getByRole('tab', { name: 'Custom' }))
   for (const name of [
-    'Ali Type #17',
-    'Advanced Custom Type #58',
-    'Uter.api Type #64',
+    'Uter-Bailian Type #68',
+    'Uter-API Type #64',
     'Uter Route Type #65',
   ]) {
     const card = screen.getByRole('option', { name })
@@ -893,6 +899,11 @@ test('custom category cards are badged as Custom, not Built-in', async () => {
   }
 
   await user.click(screen.getByRole('tab', { name: 'Built-in' }))
+  for (const name of ['Ali Type #17', 'Advanced Custom Type #58']) {
+    const card = screen.getByRole('option', { name })
+    expect(within(card).getByText('Built-in')).toBeVisible()
+    expect(within(card).queryByText('Custom')).not.toBeInTheDocument()
+  }
   const openAi = screen.getByRole('option', { name: 'OpenAI Type #1' })
   expect(within(openAi).getByText('Built-in')).toBeVisible()
 })

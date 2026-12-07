@@ -463,8 +463,9 @@ func migrateDB() error {
 		return fmt.Errorf("official evidence identity migration failed: %w", err)
 	}
 	// Apply the approved automatic-update defaults (10-minute price cadences,
-	// Uter-owned relays mirror upstream models, every channel group = default)
-	// to pre-existing channels before any scheduler can run against stale data.
+	// Uter-owned relays mirror upstream models) to pre-existing channels before
+	// any scheduler can run against stale data. Channel groups are operator-owned
+	// and deliberately left untouched.
 	if err := MigrateChannelAutoupdateDefaults(DB); err != nil {
 		return fmt.Errorf("channel autoupdate defaults migration failed: %w", err)
 	}

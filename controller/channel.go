@@ -687,7 +687,7 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 	// Bailian paths are appended to the host root, so a pasted
 	// `/compatible-mode/v1` suffix or the bare Alibaba Cloud host must not be
 	// persisted as the destination.
-	if channel.Type == constant.ChannelTypeAli && channel.BaseURL != nil {
+	if constant.IsBailianCustomWizardChannelType(channel.Type) && channel.BaseURL != nil {
 		if base := normalizeBailianChannelBaseURL(*channel.BaseURL); base != "" {
 			channel.BaseURL = &base
 		}
@@ -697,7 +697,7 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 			)
 		}
 	}
-	if channel.Type == constant.ChannelTypeAli &&
+	if constant.IsBailianCustomWizardChannelType(channel.Type) &&
 		(channel.BaseURL == nil || strings.TrimSpace(*channel.BaseURL) == "") {
 		// GetBaseURL() transparently falls back to the built-in Ali endpoint,
 		// so it cannot distinguish "omitted" from "explicitly cleared". Bailian
@@ -984,7 +984,7 @@ func AddChannel(c *gin.Context) {
 		return
 	}
 
-	// Uter.api channels created through the generic endpoint must start in the
+	// Uter-API channels created through the generic endpoint must start in the
 	// same pending, disabled state as the dedicated wizard. Without this they
 	// are inserted with GORM's enabled default and can be routed before any
 	// channel-scoped price exists.
@@ -992,9 +992,9 @@ func AddChannel(c *gin.Context) {
 	// keys, catalogue, prices and per-model billing have all been verified.
 	// Only accurately recognised Bailian endpoints are affected; other
 	// ChannelTypeAli channels keep their existing creation behaviour.
-	bailianPending := addChannelRequest.Channel.Type == constant.ChannelTypeAli &&
+	bailianPending := constant.IsBailianCustomWizardChannelType(addChannelRequest.Channel.Type) &&
 		service.IsBailianBaseURL(addChannelRequest.Channel.GetBaseURL())
-	if addChannelRequest.Channel.Type == constant.ChannelTypeUterAPI || bailianPending {
+	if constant.IsUterAPIFamilyChannelType(addChannelRequest.Channel.Type) || bailianPending {
 		settings := addChannelRequest.Channel.GetOtherSettings()
 		settings.PricingMode = dto.ChannelPricingModeScopedPending
 		addChannelRequest.Channel.SetOtherSettings(settings)
@@ -1075,7 +1075,7 @@ func AddChannel(c *gin.Context) {
 	}
 	ids := make([]int, len(channels))
 	for i := range channels {
-		if channels[i].Type == constant.ChannelTypeAli && service.IsBailianBaseURL(channels[i].GetBaseURL()) {
+		if constant.IsBailianCustomWizardChannelType(channels[i].Type) && service.IsBailianBaseURL(channels[i].GetBaseURL()) {
 			// Bind the first verification attempt to the exact submitted config.
 			// The async task re-checks this generation/fingerprint before every
 			// write and again inside the atomic activation transaction.
@@ -1090,8 +1090,8 @@ func AddChannel(c *gin.Context) {
 		}
 		batch := []model.Channel{channels[i]}
 		var err error
-		if channels[i].Type == constant.ChannelTypeUterAPI ||
-			(channels[i].Type == constant.ChannelTypeAli && service.IsBailianBaseURL(channels[i].GetBaseURL())) {
+		if constant.IsUterAPIFamilyChannelType(channels[i].Type) ||
+			(constant.IsBailianCustomWizardChannelType(channels[i].Type) && service.IsBailianBaseURL(channels[i].GetBaseURL())) {
 			// A Bailian or type-64 channel must never be visible as enabled
 			// before its channel-scoped price has been verified. This insert is
 			// transactional: status=0 and disabled abilities commit together.
@@ -1123,7 +1123,7 @@ func AddChannel(c *gin.Context) {
 	}
 	uterAPIIDs := make([]int, 0, len(ids))
 	for i, created := range channels {
-		if created.Type == constant.ChannelTypeUterAPI && ids[i] > 0 {
+		if constant.IsUterAPIFamilyChannelType(created.Type) && ids[i] > 0 {
 			uterAPIIDs = append(uterAPIIDs, ids[i])
 		}
 	}
@@ -1132,9 +1132,9 @@ func AddChannel(c *gin.Context) {
 		// credential slot that supplied the key, never from Channel.Group.
 		upstreamGroup, groupErr := resolveGenericUterAPIUpstreamGroup(credentialFill, addChannelRequest.Channel.Group)
 		if groupErr != nil {
-			common.SysError(common.LogText("Uter.api generic create skipped pricing verification: %v", groupErr))
+			common.SysError(common.LogText("Uter-API generic create skipped pricing verification: %v", groupErr))
 			for _, id := range uterAPIIDs {
-				common.SysError(common.LogText("Uter.api channel stays disabled: channel_id=%d, reason=%s", id, groupErr.Error()))
+				common.SysError(common.LogText("Uter-API channel stays disabled: channel_id=%d, reason=%s", id, groupErr.Error()))
 			}
 		} else {
 			goControllerTask(func() {
@@ -1155,7 +1155,7 @@ func AddChannel(c *gin.Context) {
 	// are skipped by SyncChannelMonitor and enrolled once published.
 	syncUpstreamMonitorForChannels(ids)
 	for i, channel := range channels {
-		if channel.Type == constant.ChannelTypeAli && ids[i] > 0 {
+		if constant.IsBailianCustomWizardChannelType(channel.Type) && ids[i] > 0 {
 			channelID := ids[i]
 			goControllerTask(func() {
 				syncBailianAfterCreate(channelID)
@@ -1598,7 +1598,7 @@ func UpdateChannel(c *gin.Context) {
 	if keptType == 0 {
 		keptType = originChannel.Type
 	}
-	// Uter.api stores the procurement group outside the channel row. Accepting
+	// Uter-API stores the procurement group outside the channel row. Accepting
 	// it on the channel PUT makes "edit group + edit model/key" one submission
 	// and lets the pricing re-verification use the final group instead of
 	// racing a later option write.
@@ -1799,20 +1799,20 @@ func UpdateChannel(c *gin.Context) {
 			return
 		}
 	}
-	// Uter.api keys belong to the managed upstream endpoint. An edit payload
+	// Uter-API keys belong to the managed upstream endpoint. An edit payload
 	// cannot point a saved subscription key at an arbitrary host.
-	if keptType == constant.ChannelTypeUterAPI {
-		if base := service.UterAPIEffectiveBaseURL(); base != "" {
+	if constant.IsUterAPIFamilyChannelType(keptType) {
+		if base := service.UterAPIEffectiveBaseURLForChannelType(keptType); base != "" {
 			channel.BaseURL = &base
 		}
 	}
-	// A verified Uter.api channel is bound to the key, endpoint and alias set
+	// A verified Uter-API channel is bound to the key, endpoint and alias set
 	// that produced its price rows. Changing any of them invalidates that
 	// verification: park the channel in the pending state until the edit path
 	// has re-fetched and re-checked every served model.
 	var uterAPIEditPending bool
 	var uterAPIEditRestoreStatus int
-	if keptType == constant.ChannelTypeUterAPI && channel.Id > 0 &&
+	if constant.IsUterAPIFamilyChannelType(keptType) && channel.Id > 0 &&
 		!originChannel.GetOtherSettings().Draft &&
 		(upstreamBillingGroupChanged || uterAPIPricingInputsChanged(&channel, originChannel, requestData)) {
 		uterAPIEditPending = true
@@ -1830,7 +1830,7 @@ func UpdateChannel(c *gin.Context) {
 	var bailianEditPending bool
 	var bailianEditRestoreStatus int
 	var pricingVerificationPending bool
-	if keptType == constant.ChannelTypeAli && channel.Id > 0 && service.IsBailianBaseURL(channel.GetBaseURL()) &&
+	if constant.IsBailianCustomWizardChannelType(keptType) && channel.Id > 0 && service.IsBailianBaseURL(channel.GetBaseURL()) &&
 		bailianPricingInputsChanged(&channel.Channel, originChannel, requestData) {
 		bailianEditPending = true
 		bailianEditRestoreStatus = originChannel.Status
@@ -1891,7 +1891,7 @@ func UpdateChannel(c *gin.Context) {
 	// purchase prices and suspends billing. A key rotation on the same upstream
 	// is an authorization re-check: the async syncUterRoutePricingAfterEdit path
 	// handles it without parking. Parking here would set status=Unknown, which
-	// makes RunUterRouteUpstreamSyncForChannel unable to find the channel
+	// makes the shared catalog sync unable to find the channel
 	// (it only selects enabled channels), so the re-verification fails closed
 	// and leaves a valid operator price marked needs_review forever.
 	if uterRouteEditImpactValue == uterRouteEditIdentityChanged {
@@ -1911,7 +1911,7 @@ func UpdateChannel(c *gin.Context) {
 	// Persist the group option before any re-verification starts. A failed
 	// write must not leave a channel enabled with prices derived from another
 	// group, so the pending state written above remains authoritative.
-	if upstreamBillingGroupProvided && keptType == constant.ChannelTypeUterAPI {
+	if upstreamBillingGroupProvided && constant.IsUterAPIFamilyChannelType(keptType) {
 		if groupErr := service.SetGenericUpstreamBillingGroup(channel.Id, requestedUpstreamBillingGroup); groupErr != nil {
 			common.ApiError(c, groupErr)
 			return

@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -54,10 +55,10 @@ func clearUterAPISyncFailure(channelID int) {
 	clearSyncFailure(uterAPIUpstreamBackoffKey, channelID)
 }
 
-// UterAPIUpstreamSyncTask refreshes Uter.api channel prices on the same
+// UterAPIUpstreamSyncTask refreshes Uter-API channel prices on the same
 // cadence contract as the other dedicated providers. The generic New API
 // task deliberately excludes Uter-owned channels, so without this task
-// Uter.api prices only moved at creation or manual refresh.
+// Uter-API prices only moved at creation or manual refresh.
 func UterAPIUpstreamSyncTask() {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
@@ -103,12 +104,33 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		if channelID > 0 && channel.Id != channelID {
 			continue
 		}
-		if !isUterAPIPricingChannel(channel) {
+		if !usesUterCatalogPricingEngine(channel) {
 			continue
+		}
+		// Bind each branded channel's provider identity at compile time by
+		// dispatch to its own writer. Only pre-brand channels that still reach
+		// the catalogue by Base URL use the unexported legacy identity bridge;
+		// no branded channel can be redirected by a runtime provider id.
+		providerID := catalogProviderIDForChannel(channel)
+		refresh := RefreshUterAPIChannelPricing
+		switch channel.Type {
+		case constant.ChannelTypeUterClaude:
+			providerID = UterClaudeProviderID
+			refresh = RefreshUterClaudeChannelPricing
+		case constant.ChannelTypeUterGPT:
+			providerID = UterGPTProviderID
+			refresh = RefreshUterGPTChannelPricing
+		default:
+			if providerID != UterAPIProviderID {
+				legacyProviderID := providerID
+				refresh = func(ctx context.Context, ch *model.Channel, group string) (int, []string, float64, string, error) {
+					return refreshUterCatalogChannelPricingForLegacy(ctx, ch, group, legacyProviderID)
+				}
+			}
 		}
 		group := GetGenericUpstreamBillingGroup(channel.Id)
 		if group == "" {
-			common.SysError(common.LogText("Uter.api scheduled sync skipped: channel_id=%d has no upstream billing group", channel.Id))
+			common.SysError(common.LogText("Uter-API scheduled sync skipped: channel_id=%d has no upstream billing group", channel.Id))
 			continue
 		}
 		schedule, explicit := ResolveChannelPricingSchedule(channel.Id)
@@ -138,7 +160,7 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		run, runErr := BeginPriceUpdateRun(channel, "uterapi-upstream", map[bool]string{true: "manual", false: "interval"}[manual])
 		if runErr != nil {
 			failures = append(failures, runErr)
-			common.SysError(common.LogText("Uter.api price update run start failed for channel %d: %s", channel.Id, runErr.Error()))
+			common.SysError(common.LogText("Uter-API price update run start failed for channel %d: %s", channel.Id, runErr.Error()))
 			continue
 		}
 		trackFailure := func(stage string, cause error) {
@@ -147,16 +169,16 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			}
 		}
 		reportUterAPIExpiredPrices(channel.Id, channel.GetOtherSettings().PricingMode, now)
-		written, _, _, _, syncErr := RefreshUterAPIChannelPricing(withPriceUpdateRunID(ctx, run.RunID), channel, group)
+		written, _, _, _, syncErr := refresh(withPriceUpdateRunID(ctx, run.RunID), channel, group)
 		if syncErr != nil {
 			trackFailure("FETCH_SOURCE", syncErr)
-			common.SysError(common.LogText("Uter.api scheduled price sync failed: channel_id=%d, error=%v", channel.Id, syncErr))
+			common.SysError(common.LogText("Uter-API scheduled price sync failed: channel_id=%d, error=%v", channel.Id, syncErr))
 			AppendUterAPIObservabilityEvent(
 				UterAPIEventSyncFailed, "error", channel.Id, group,
 				syncErr.Error(), now,
 			)
 			recordUterAPISyncFailure(channel.Id, now)
-			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, 0, 0, "", syncErr, model.ChannelSyncTypePrices)
+			RecordChannelSyncOutcome(channel.Id, providerID, startedAt, 0, written, 0, 0, "", syncErr, model.ChannelSyncTypePrices)
 			failures = append(failures, syncErr)
 			continue
 		}
@@ -167,7 +189,7 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		}
 		changes := genericPriceChanges(channel.Id, before, genericChannelPriceSnapshot(channel.Id), now)
 		if err := AppendGenericUpstreamHistory(changes); err != nil {
-			common.SysError(common.LogText("append Uter.api upstream history failed: channel_id=%d, error=%v", channel.Id, err))
+			common.SysError(common.LogText("append Uter-API upstream history failed: channel_id=%d, error=%v", channel.Id, err))
 		}
 		var reviews []ChannelPricingReviewEntry
 		if schedule.ReviewMode == "manual" || schedule.ThresholdPercent > 0 {
@@ -191,12 +213,12 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			trackFailure("APPROVAL_GATE", errors.New("pricing approval required"))
 			reviewErr := AppendChannelPricingReviews(reviews)
 			if reviewErr != nil {
-				common.SysError(common.LogText("append Uter.api pricing reviews failed: channel_id=%d, error=%v", channel.Id, reviewErr))
+				common.SysError(common.LogText("append Uter-API pricing reviews failed: channel_id=%d, error=%v", channel.Id, reviewErr))
 			}
 			// A review entry must be persisted before the watermark advances,
 			// otherwise the change is neither queued for approval nor retried.
 			combined := errors.Join(reviewErr, verifyFailure)
-			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, 0, len(reviews), verifySummary, combined, model.ChannelSyncTypePrices)
+			RecordChannelSyncOutcome(channel.Id, providerID, startedAt, 0, written, 0, len(reviews), verifySummary, combined, model.ChannelSyncTypePrices)
 			if shouldAdvanceSyncStateAfterReview(combined) {
 				setUterAPISyncState(channel.Id, now.Unix())
 			} else {
@@ -216,9 +238,9 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		applied, repriceErr := repriceChangedChannel(channel.Id, changedModels, schedule)
 		if repriceErr != nil {
 			trackFailure("CALCULATE_PRICE", repriceErr)
-			common.SysError(common.LogText("Uter.api channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
+			common.SysError(common.LogText("Uter-API channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))
 			recordUterAPISyncFailure(channel.Id, now)
-			RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, verifySummary, errors.Join(repriceErr, verifyFailure), model.ChannelSyncTypePrices)
+			RecordChannelSyncOutcome(channel.Id, providerID, startedAt, 0, written, applied, 0, verifySummary, errors.Join(repriceErr, verifyFailure), model.ChannelSyncTypePrices)
 			failures = append(failures, repriceErr)
 			if verifyFailure != nil {
 				failures = append(failures, verifyFailure)
@@ -226,7 +248,7 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 			continue
 		}
 		clearUterAPISyncFailure(channel.Id)
-		RecordChannelSyncOutcome(channel.Id, "uterapi", startedAt, 0, written, applied, 0, verifySummary, verifyFailure, model.ChannelSyncTypePrices)
+		RecordChannelSyncOutcome(channel.Id, providerID, startedAt, 0, written, applied, 0, verifySummary, verifyFailure, model.ChannelSyncTypePrices)
 		if verifyFailure == nil {
 			setUterAPISyncState(channel.Id, now.Unix())
 		} else {
@@ -240,13 +262,13 @@ func runUterAPIUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		}
 	}
 	if channelID > 0 && !matched {
-		return fmt.Errorf("channel %d is not an Uter.api channel", channelID)
+		return fmt.Errorf("channel %d is not an Uter-API channel", channelID)
 	}
 	return errors.Join(failures...)
 }
 
 // RunUterAPIUpstreamSyncForChannel forces one immediate cycle for a single
-// Uter.api channel. It bypasses the cadence/backoff but never the panel rule.
+// Uter-API channel. It bypasses the cadence/backoff but never the panel rule.
 func RunUterAPIUpstreamSyncForChannel(ctx context.Context, channelID int) error {
 	if channelID <= 0 {
 		return errors.New("channel id is required")

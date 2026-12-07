@@ -174,24 +174,27 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
 
     // handleSubmit 校验失败时会调用 onInvalid 并 resolve，调用方无法从返回值
     // 区分成功与失败。这里显式抛错，让内核走失败分支：不推进基线、不清 dirty。
-    await form.handleSubmit(async (data) => {
-      const defaults = form.formState.defaultValues as
-        | Record<string, unknown>
-        | undefined
-      const sanitized = { ...(data as Record<string, unknown>) }
+    await form.handleSubmit(
+      async (data) => {
+        const defaults = form.formState.defaultValues as
+          | Record<string, unknown>
+          | undefined
+        const sanitized = { ...(data as Record<string, unknown>) }
 
-      if (defaults) {
-        for (const key of Object.keys(sanitized)) {
-          if (isSecretOptionKey(key) && key in defaults) {
-            sanitized[key] = defaults[key]
+        if (defaults) {
+          for (const key of Object.keys(sanitized)) {
+            if (isSecretOptionKey(key) && key in defaults) {
+              sanitized[key] = defaults[key]
+            }
           }
         }
-      }
 
-      await onSubmit(sanitized)
-    }, () => {
-      throw new Error('AUTO_SAVE_VALIDATION_FAILED')
-    })()
+        await onSubmit(sanitized)
+      },
+      () => {
+        throw new Error('AUTO_SAVE_VALIDATION_FAILED')
+      }
+    )()
   }, [form, onSubmit])
 
   const revision = isFormMode ? formRevision : options.revision
@@ -212,71 +215,74 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
   const timerRef = useRef<number | null>(null)
   const retryTimerRef = useRef<number | null>(null)
 
-  const flushPending = useCallback(function flush() {
-    if (retryTimerRef.current !== null) {
-      window.clearTimeout(retryTimerRef.current)
-      retryTimerRef.current = null
-    }
+  const flushPending = useCallback(
+    function flush() {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current)
+        retryTimerRef.current = null
+      }
 
-    if (isAutoSavePaused() || inFlightRef.current || isAutoSaving()) {
-      // 全局互斥：保留待保存修订并排队重试。这是「在途编辑补存」的排队，
-      // 不是失败重试；失败不会走到这里，因为失败路径不再排定时器。
-      retryTimerRef.current = window.setTimeout(flush, 80)
-      return
-    }
+      if (isAutoSavePaused() || inFlightRef.current || isAutoSaving()) {
+        // 全局互斥：保留待保存修订并排队重试。这是「在途编辑补存」的排队，
+        // 不是失败重试；失败不会走到这里，因为失败路径不再排定时器。
+        retryTimerRef.current = window.setTimeout(flush, 80)
+        return
+      }
 
-    const pending = pendingRevisionRef.current
-    if (pending === null || pending === savedRevisionRef.current) return
+      const pending = pendingRevisionRef.current
+      if (pending === null || pending === savedRevisionRef.current) return
 
-    // 写库前校验：非法值不落库、不推进基线，明确标记 failed。
-    const error = validateRef.current?.()
-    if (error) {
-      changeStatus('failed')
-      return
-    }
-
-    inFlightRef.current = true
-    beginAutoSave()
-    changeStatus('saving')
-    void Promise.resolve(saveRef.current())
-      .then(() => {
-        savedRevisionRef.current = pending
-        changeStatus('saved')
-        if (pendingRevisionRef.current === pending) {
-          pendingRevisionRef.current = null
-          setIsDirty(false)
-          return
-        }
-        // 保存期间产生了新修订：pending 仍在，dirty 保持 true。
-        // 补存只需一条路径。effect 已为这次编辑
-        // 排了防抖 timer，先清掉它，再由 flush 的收尾统一补存，避免
-        // 80ms retry 与 700ms 防抖各触发一次造成重复 patch。
-        if (timerRef.current !== null) {
-          window.clearTimeout(timerRef.current)
-          timerRef.current = null
-        }
-      })
-      .catch(() => {
-        // 失败：不推进基线，保留 pending 供下一次编辑或显式 flush 重试。
-        // 关键：这里不排定时器。旧实现在 finally 里无条件补存，错误持续时
-        // 每 80ms 重发一次，形成请求风暴与 toast 风暴。
+      // 写库前校验：非法值不落库、不推进基线，明确标记 failed。
+      const error = validateRef.current?.()
+      if (error) {
         changeStatus('failed')
-      })
-      .finally(() => {
-        endAutoSave()
-        inFlightRef.current = false
-        // 仅当本次保存确实成功（基线已推进）且期间产生了新修订时补存。
-        // 失败时 savedRevisionRef 未推进，条件不成立，不会自动重试。
-        if (
-          savedRevisionRef.current === pending &&
-          pendingRevisionRef.current !== null &&
-          pendingRevisionRef.current !== savedRevisionRef.current &&
-          retryTimerRef.current === null
-        ) {
-          retryTimerRef.current = window.setTimeout(flush, 80)
-        }
-      })
-  }, [changeStatus])
+        return
+      }
+
+      inFlightRef.current = true
+      beginAutoSave()
+      changeStatus('saving')
+      void Promise.resolve(saveRef.current())
+        .then(() => {
+          savedRevisionRef.current = pending
+          changeStatus('saved')
+          if (pendingRevisionRef.current === pending) {
+            pendingRevisionRef.current = null
+            setIsDirty(false)
+            return
+          }
+          // 保存期间产生了新修订：pending 仍在，dirty 保持 true。
+          // 补存只需一条路径。effect 已为这次编辑
+          // 排了防抖 timer，先清掉它，再由 flush 的收尾统一补存，避免
+          // 80ms retry 与 700ms 防抖各触发一次造成重复 patch。
+          if (timerRef.current !== null) {
+            window.clearTimeout(timerRef.current)
+            timerRef.current = null
+          }
+        })
+        .catch(() => {
+          // 失败：不推进基线，保留 pending 供下一次编辑或显式 flush 重试。
+          // 关键：这里不排定时器。旧实现在 finally 里无条件补存，错误持续时
+          // 每 80ms 重发一次，形成请求风暴与 toast 风暴。
+          changeStatus('failed')
+        })
+        .finally(() => {
+          endAutoSave()
+          inFlightRef.current = false
+          // 仅当本次保存确实成功（基线已推进）且期间产生了新修订时补存。
+          // 失败时 savedRevisionRef 未推进，条件不成立，不会自动重试。
+          if (
+            savedRevisionRef.current === pending &&
+            pendingRevisionRef.current !== null &&
+            pendingRevisionRef.current !== savedRevisionRef.current &&
+            retryTimerRef.current === null
+          ) {
+            retryTimerRef.current = window.setTimeout(flush, 80)
+          }
+        })
+    },
+    [changeStatus]
+  )
 
   useEffect(() => {
     if (!enabled || !shouldSave) return
@@ -319,14 +325,17 @@ export function useAutoSave(options: AutoSavePublicOptions): AutoSaveHandle {
     [flushPending]
   )
 
-  const markSaved = useCallback((nextRevision: number | string) => {
-    savedRevisionRef.current = nextRevision
-    if (pendingRevisionRef.current === nextRevision) {
-      pendingRevisionRef.current = null
-      setIsDirty(false)
-    }
-    changeStatus('saved')
-  }, [changeStatus])
+  const markSaved = useCallback(
+    (nextRevision: number | string) => {
+      savedRevisionRef.current = nextRevision
+      if (pendingRevisionRef.current === nextRevision) {
+        pendingRevisionRef.current = null
+        setIsDirty(false)
+      }
+      changeStatus('saved')
+    },
+    [changeStatus]
+  )
 
   const discardPending = useCallback(() => {
     if (timerRef.current !== null) {

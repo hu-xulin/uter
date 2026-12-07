@@ -104,7 +104,7 @@
 5. **金额精度全面排查**（P1，部分关闭）：自动加价已改为 `decimal.RequireFromString("1.10")` + `Money.MulDecimal()`，无 float64 金额往返；billing_expr 字符串系数仍受表达式引擎限制使用 float64 计算并经 `roundRatioValue()` 限精度，全仓库 float64 金额残留未逐项清点。
 6. **生产数据迁移/Dry Run**（P1）：本次无 schema 变更故未做；未对生产库做任何写入。
 7. **并发会话文件**（非本轮改动）：`controller/channel_draft_test.go`、`controller/channel_upstream_update.go`、`router/channel-router.go`、`controller/channel_uterapi_preview.go`、`service/uterapi_price_preview.go`、多份 i18n 与 channel 前端文件均由并发会话写入，已排除在本轮改动与提交范围之外。
-8. **前端全量测试/lint 未清零**（非本轮价格代码）：`pnpm test` 全量 3287 项中 1 项失败，位于并发会话修改的 `channel-configuration.test.tsx`（`Uter.api fetch-prices step shows the selected group official and channel prices`，重复匹配 `/Claude Standard/`）；`pnpm lint` 仍报 28 warnings / 222 errors，本轮修改的 `lobe-icon.tsx`、`api.ts` 未出现在错误列表中。定价模块定向测试 309/309 通过。
+8. **前端全量测试/lint 未清零**（非本轮价格代码）：`pnpm test` 全量 3287 项中 1 项失败，位于并发会话修改的 `channel-configuration.test.tsx`（`Uter-API fetch-prices step shows the selected group official and channel prices`，重复匹配 `/Claude Standard/`）；`pnpm lint` 仍报 28 warnings / 222 errors，本轮修改的 `lobe-icon.tsx`、`api.ts` 未出现在错误列表中。定价模块定向测试 309/309 通过。
 
 ---
 
@@ -115,7 +115,7 @@
 理由（最新复审后）：代码层的三个历史 P0（倍率来源自动计费、审计 Billable 与运行时不一致、一致性审计未逐维比较）已关闭，自动加价 Decimal 精度与折扣组/身份隔离也已修复；完整 Go build/test/race/diff 校验链全部 exit 0。但按用户验收标准仍不能宣布生产通过：
 
 1. 真实 Uter Route 上游逐模型验证仍为 `BLOCKED/OBSERVED_ONLY`，未授权 Key 与隔离库，只读测试明确 `production_pass=FALSE`；
-2. 前端全量测试仍有 1 项并发会话写入的 Uter.api 预览用例失败，前端 lint 仍有大量既有错误；
+2. 前端全量测试仍有 1 项并发会话写入的 Uter-API 预览用例失败，前端 lint 仍有大量既有错误；
 3. 用户第十四节完整测试覆盖矩阵尚未逐条核验。
 
 首轮 7 项缺陷与最新复审 5 项 P0/P1 整改代码均留在工作区未提交，供逐项 diff 复核；并发会话文件未被触碰。
@@ -155,7 +155,7 @@
 * `web/pnpm-workspace.yaml` 增加 `allowBuilds.chromedriver=false`，使 `pnpm install --ignore-scripts` 不被 `ERR_PNPM_IGNORED_BUILDS` 阻断。
 * `web/src/lib/lobe-icon.tsx` 修复 `@lobehub/icons@5.23.1` 兼容：静态 toc 改为 `import { toc } from '@lobehub/icons/es/toc'`；动态变体改为受 `webpackInclude` 约束的实际 `.mjs` 文件路径，避免包 exports 无 `./es` 目录入口导致 Rspack 构建失败，同时保留按变体懒加载。
 * `web/dist` 已生成（含 public 资源），解除 `main.go` 中 `//go:embed web/dist` 的构建阻塞。
-* 前端全量测试 3287 项中 3286 通过；唯一失败为并发会话写入的 `channel-configuration.test.tsx > Uter.api fetch-prices step shows the selected group official and channel prices`（重复匹配 `/Claude Standard/`），非本轮价格代码。
+* 前端全量测试 3287 项中 3286 通过；唯一失败为并发会话写入的 `channel-configuration.test.tsx > Uter-API fetch-prices step shows the selected group official and channel prices`（重复匹配 `/Claude Standard/`），非本轮价格代码。
 * `pnpm lint` 仍有 28 warnings / 222 errors；本轮修改的 `lobe-icon.tsx`、`api.ts` 未出现在错误列表中，按既有阻塞记录，不擅自批量修改并发会话文件。
 
 ### H.5 命令与退出码

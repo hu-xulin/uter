@@ -28,7 +28,7 @@ import (
 	"github.com/uter-ai/uter/service"
 )
 
-// 本文件覆盖三类渠道（Uter Route 65 / Uter.api 64 / 阿里百炼）创建流程中
+// 本文件覆盖三类渠道（Uter Route 65 / Uter-API 64 / 阿里百炼）创建流程中
 // 「上游模型发现」相关的极端/意外输入健壮性。所有用例均为纯函数或本地
 // httptest，不访问真实上游、不碰生产库。
 

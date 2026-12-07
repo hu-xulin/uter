@@ -17,13 +17,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation } from '@tanstack/react-query'
-import { Eye, Globe2, RefreshCw, Save, Sparkles } from 'lucide-react'
+import {
+  ChevronDown,
+  Eye,
+  Globe2,
+  RefreshCw,
+  Save,
+  Sparkles,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import {
   FormControl,
   FormField,
@@ -79,6 +91,9 @@ export function ChannelConsoleCredentialsSection(props: Props) {
   const [passwordEditing, setPasswordEditing] = useState(false)
   const [showPrices, setShowPrices] = useState(false)
   const [catalog, setCatalog] = useState<UpstreamConsoleCatalog | null>(null)
+  // null 表示「跟随配置状态」：已配置控制台登录时展开，否则收起。
+  // 一旦操作员手动开合就固定为他的选择，避免异步加载的表单值把它顶回去。
+  const [consoleOpen, setConsoleOpen] = useState<boolean | null>(null)
 
   const crossCheck = useMutation({
     mutationFn: () => {
@@ -109,198 +124,220 @@ export function ChannelConsoleCredentialsSection(props: Props) {
 
   return (
     <div className='border-border/60 bg-muted/10 rounded-lg border p-4'>
-      <fieldset
-        disabled={props.sensitiveLocked}
-        className='space-y-4 disabled:opacity-60'
+      {/* 控制台登录是可选辅助源。默认收起，让主流程（API 地址 + 密钥）
+          在连接步骤首屏即可见；已配置控制台登录时默认展开，避免藏起既有配置。 */}
+      <Collapsible
+        open={consoleOpen ?? configured}
+        onOpenChange={(open) => setConsoleOpen(open)}
       >
-        <div className='flex items-start gap-3'>
-          <Globe2
-            className='text-muted-foreground mt-0.5 h-4 w-4 shrink-0'
-            aria-hidden='true'
-          />
-          <div className='min-w-0 flex-1'>
-            <p className='text-sm font-medium'>
-              {t('Upstream console login (optional)')}
-            </p>
-            <p className='text-muted-foreground text-sm'>
-              {t(
-                'Secondary source to cross-check models and prices. API Key + Base URL remain the primary source; when login is unavailable the primary result is used.'
-              )}
-            </p>
-          </div>
-        </div>
-        {props.showAutoFill && props.onAutoFill ? (
-          <div className='space-y-1'>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={props.sensitiveLocked || props.autoFilling === true}
-              data-testid='console-autofill-button'
-              onClick={() => void props.onAutoFill?.()}
-            >
-              <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
-              {props.autoFilling === true
-                ? t('Fetching...')
-                : t('Auto fill information')}
-            </Button>
-            <p className='text-muted-foreground text-sm'>
-              {t('Auto fill console login from settings')}
-            </p>
-          </div>
-        ) : null}
-
-        <FormField
-          control={props.form.control}
-          name='console_login_url'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Console login URL')}</FormLabel>
-              <FormControl>
-                <Input
-                  mono
-                  type='url'
-                  placeholder={t('e.g., https://console.example.com')}
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={props.form.control}
-          name='console_username'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Console username')}</FormLabel>
-              <FormControl>
-                <Input autoComplete='off' {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={props.form.control}
-          name='console_password'
-          render={({ field }) => {
-            // 后端只返回 has_password 标记（明文/密文都不外发）。展示态显示固定
-            // 长度掩码，让用户看到"这里有已存密码"；但掩码只是展示值，表单值始终
-            // 为空，留空提交即保留已存密码。聚焦进入编辑态后才让位给真实输入。
-            const hasStored =
-              props.hasStoredPassword === true &&
-              !field.value &&
-              !passwordEditing
-            // 展示态用 text 呈现掩码串；否则跟随明文切换按钮。
-            const inputType = hasStored || showPassword ? 'text' : 'password'
-            return (
-              <FormItem>
-                <FormLabel>{t('Console password')}</FormLabel>
-                {props.hasStoredPassword && !field.value && (
-                  <div className='flex items-center gap-2'>
-                    <Badge variant='secondary'>{t('Password saved')}</Badge>
-                    <span className='text-muted-foreground text-sm'>
-                      {t('Leave empty to keep the stored password')}
-                    </span>
-                  </div>
+        <CollapsibleTrigger
+          aria-label={t('Upstream console login (optional)')}
+          className='hover:bg-muted/40 -m-1 flex w-full items-start justify-between gap-3 rounded-md p-1 text-start'
+        >
+          <span className='flex min-w-0 items-start gap-3'>
+            <Globe2
+              className='text-muted-foreground mt-0.5 h-4 w-4 shrink-0'
+              aria-hidden='true'
+            />
+            <span className='min-w-0 flex-1'>
+              <span className='block text-sm font-medium'>
+                {t('Upstream console login (optional)')}
+              </span>
+              <span className='text-muted-foreground block text-sm'>
+                {t(
+                  'Secondary source to cross-check models and prices. API Key + Base URL remain the primary source; when login is unavailable the primary result is used.'
                 )}
-                <div className='relative'>
+              </span>
+            </span>
+          </span>
+          <ChevronDown className='size-4 shrink-0' aria-hidden='true' />
+        </CollapsibleTrigger>
+        <CollapsibleContent className='pt-4'>
+          <fieldset
+            disabled={props.sensitiveLocked}
+            className='grid gap-4 disabled:opacity-60 sm:grid-cols-2'
+          >
+            {props.showAutoFill && props.onAutoFill ? (
+              <div className='space-y-1 sm:col-span-2'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  disabled={props.sensitiveLocked || props.autoFilling === true}
+                  data-testid='console-autofill-button'
+                  onClick={() => void props.onAutoFill?.()}
+                >
+                  <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {props.autoFilling === true
+                    ? t('Fetching...')
+                    : t('Auto fill information')}
+                </Button>
+                <p className='text-muted-foreground text-sm'>
+                  {t('Auto fill console login from settings')}
+                </p>
+              </div>
+            ) : null}
+
+            <FormField
+              control={props.form.control}
+              name='console_login_url'
+              render={({ field }) => (
+                <FormItem className='sm:col-span-2'>
+                  <FormLabel>{t('Console login URL')}</FormLabel>
                   <FormControl>
                     <Input
                       mono
-                      type={inputType}
-                      autoComplete='new-password'
-                      readOnly={hasStored}
-                      placeholder={
-                        props.hasStoredPassword && !field.value && !hasStored
-                          ? t('Enter a new password to replace')
-                          : undefined
-                      }
-                      className='pr-10'
+                      type='url'
+                      placeholder={t('e.g., https://console.example.com')}
                       {...field}
-                      value={
-                        hasStored ? STORED_PASSWORD_MASK : (field.value ?? '')
-                      }
-                      onFocus={() => {
-                        if (props.hasStoredPassword && !field.value) {
-                          setPasswordEditing(true)
-                        }
-                      }}
-                      onBlur={() => {
-                        setPasswordEditing(false)
-                        field.onBlur()
-                      }}
-                      onChange={(event) => {
-                        // 展示态（掩码）的任何输入都不写入表单，避免把掩码
-                        // 当成新密码提交、覆盖后端真实密码。
-                        if (hasStored) return
-                        field.onChange(event)
-                      }}
                     />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={props.form.control}
+              name='console_username'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Console username')}</FormLabel>
+                  <FormControl>
+                    <Input autoComplete='off' {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={props.form.control}
+              name='console_password'
+              render={({ field }) => {
+                // 后端只返回 has_password 标记（明文/密文都不外发）。展示态显示固定
+                // 长度掩码，让用户看到"这里有已存密码"；但掩码只是展示值，表单值始终
+                // 为空，留空提交即保留已存密码。聚焦进入编辑态后才让位给真实输入。
+                const hasStored =
+                  props.hasStoredPassword === true &&
+                  !field.value &&
+                  !passwordEditing
+                // 展示态用 text 呈现掩码串；否则跟随明文切换按钮。
+                const inputType =
+                  hasStored || showPassword ? 'text' : 'password'
+                return (
+                  <FormItem>
+                    <FormLabel>{t('Console password')}</FormLabel>
+                    {props.hasStoredPassword && !field.value && (
+                      <div className='flex items-center gap-2'>
+                        <Badge variant='secondary'>{t('Password saved')}</Badge>
+                        <span className='text-muted-foreground text-sm'>
+                          {t('Leave empty to keep the stored password')}
+                        </span>
+                      </div>
+                    )}
+                    <div className='relative'>
+                      <FormControl>
+                        <Input
+                          mono
+                          type={inputType}
+                          autoComplete='new-password'
+                          readOnly={hasStored}
+                          placeholder={
+                            props.hasStoredPassword &&
+                            !field.value &&
+                            !hasStored
+                              ? t('Enter a new password to replace')
+                              : undefined
+                          }
+                          className='pr-10'
+                          {...field}
+                          value={
+                            hasStored
+                              ? STORED_PASSWORD_MASK
+                              : (field.value ?? '')
+                          }
+                          onFocus={() => {
+                            if (props.hasStoredPassword && !field.value) {
+                              setPasswordEditing(true)
+                            }
+                          }}
+                          onBlur={() => {
+                            setPasswordEditing(false)
+                            field.onBlur()
+                          }}
+                          onChange={(event) => {
+                            // 展示态（掩码）的任何输入都不写入表单，避免把掩码
+                            // 当成新密码提交、覆盖后端真实密码。
+                            if (hasStored) return
+                            field.onChange(event)
+                          }}
+                        />
+                      </FormControl>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        aria-label={
+                          showPassword ? t('Hide password') : t('Show password')
+                        }
+                        onClick={() => setShowPassword((value) => !value)}
+                        className='absolute top-0 right-0 h-full px-3'
+                      >
+                        <Eye className='h-4.5 w-4.5' aria-hidden='true' />
+                      </Button>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )
+              }}
+            />
+
+            {configured && (
+              <div className='flex flex-wrap items-center gap-2 sm:col-span-2'>
+                {props.onSaveCredentials && (
                   <Button
                     type='button'
-                    variant='ghost'
-                    size='icon'
-                    aria-label={
-                      showPassword ? t('Hide password') : t('Show password')
-                    }
-                    onClick={() => setShowPassword((value) => !value)}
-                    className='absolute top-0 right-0 h-full px-3'
+                    variant='secondary'
+                    size='sm'
+                    onClick={() => void props.onSaveCredentials?.()}
+                    disabled={props.savingCredentials === true}
+                    title={t(
+                      'Save console credentials for later upstream login'
+                    )}
                   >
-                    <Eye className='h-4.5 w-4.5' aria-hidden='true' />
+                    {props.savingCredentials === true ? (
+                      <RefreshCw className='mr-2 h-4.5 w-4.5 animate-spin' />
+                    ) : (
+                      <Save className='mr-2 h-4.5 w-4.5' />
+                    )}
+                    {t('Save credentials')}
                   </Button>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )
-          }}
-        />
-
-        {configured && (
-          <div className='flex flex-wrap items-center gap-2'>
-            {props.onSaveCredentials && (
-              <Button
-                type='button'
-                variant='secondary'
-                size='sm'
-                onClick={() => void props.onSaveCredentials?.()}
-                disabled={props.savingCredentials === true}
-                title={t('Save console credentials for later upstream login')}
-              >
-                {props.savingCredentials === true ? (
-                  <RefreshCw className='mr-2 h-4.5 w-4.5 animate-spin' />
-                ) : (
-                  <Save className='mr-2 h-4.5 w-4.5' />
                 )}
-                {t('Save credentials')}
-              </Button>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={() => crossCheck.mutate()}
+                  disabled={crossCheck.isPending || !props.channelId}
+                  title={
+                    !props.channelId
+                      ? t('Save the channel before cross-checking')
+                      : undefined
+                  }
+                >
+                  {crossCheck.isPending ? (
+                    <RefreshCw className='mr-2 h-4.5 w-4.5 animate-spin' />
+                  ) : (
+                    <RefreshCw className='mr-2 h-4.5 w-4.5' />
+                  )}
+                  {t('Fetch & cross-check')}
+                </Button>
+              </div>
             )}
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() => crossCheck.mutate()}
-              disabled={crossCheck.isPending || !props.channelId}
-              title={
-                !props.channelId
-                  ? t('Save the channel before cross-checking')
-                  : undefined
-              }
-            >
-              {crossCheck.isPending ? (
-                <RefreshCw className='mr-2 h-4.5 w-4.5 animate-spin' />
-              ) : (
-                <RefreshCw className='mr-2 h-4.5 w-4.5' />
-              )}
-              {t('Fetch & cross-check')}
-            </Button>
-          </div>
-        )}
-      </fieldset>
+          </fieldset>
+        </CollapsibleContent>
+      </Collapsible>
 
       {catalog && (
         <CrossCheckResult

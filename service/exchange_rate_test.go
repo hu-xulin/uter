@@ -82,6 +82,50 @@ func TestDerivedPriceFromExchangeRate(t *testing.T) {
 	}
 }
 
+func TestOperatorAdjustmentIsAppliedOnTopOfAutoRate(t *testing.T) {
+	previousRate := operation_setting.PriceAdjustmentRate
+	previousPrice := operation_setting.Price
+	previousUSD := operation_setting.USDExchangeRate
+	t.Cleanup(func() {
+		operation_setting.PriceAdjustmentRate = previousRate
+		operation_setting.Price = previousPrice
+		operation_setting.USDExchangeRate = previousUSD
+	})
+
+	operation_setting.USDExchangeRate = 6.88
+	cases := []struct {
+		name      string
+		value     string
+		wantRate  float64
+		wantPrice float64
+	}{
+		{name: "positive offset", value: "0.2", wantRate: 0.2, wantPrice: 7.08},
+		{name: "negative offset", value: "-0.3", wantRate: -0.3, wantPrice: 6.58},
+		{name: "zero offset", value: "0", wantRate: 0, wantPrice: 6.88},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := operation_setting.ApplyPriceAdjustmentRateOption(tc.value); err != nil {
+				t.Fatalf("ApplyPriceAdjustmentRateOption(%q) error: %v", tc.value, err)
+			}
+			if math.Abs(operation_setting.PriceAdjustmentRate-tc.wantRate) > 1e-9 {
+				t.Fatalf("adjustment = %v, want %v", operation_setting.PriceAdjustmentRate, tc.wantRate)
+			}
+			if math.Abs(operation_setting.Price-tc.wantPrice) > 1e-9 {
+				t.Fatalf("Price = %v, want %v (auto rate 6.88 + %v)", operation_setting.Price, tc.wantPrice, tc.wantRate)
+			}
+		})
+	}
+}
+
+func TestOperatorAdjustmentRejectsInvalidValues(t *testing.T) {
+	for _, value := range []string{"", "abc", "NaN", "Inf", "5.01", "-5.01"} {
+		if err := operation_setting.ApplyPriceAdjustmentRateOption(value); err == nil {
+			t.Fatalf("ApplyPriceAdjustmentRateOption(%q) accepted invalid value", value)
+		}
+	}
+}
+
 func TestEffectivePayPriceUsesPriceWhenPresent(t *testing.T) {
 	originalPrice := operation_setting.Price
 	originalRate := operation_setting.USDExchangeRate

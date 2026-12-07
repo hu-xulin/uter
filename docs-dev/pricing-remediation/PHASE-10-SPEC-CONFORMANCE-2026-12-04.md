@@ -176,7 +176,7 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
 
 | 领域 | Phase 0 指控 | 裁决 | 依据 |
 |---|---|---|---|
-| 原子发布 | Uter.api 全链路 `syncUterAPIChannelPricing` 直写 `UpsertChannelOfficialPricingInTx`，无 release 账本；百炼 `controller.applyBailianChannelPricing` 直写 `model.UpsertChannelOfficialPricing` | **真实缺陷** | `service/uterapi_catalog.go:531`、`controller/bailian_catalog.go:1055` |
+| 原子发布 | Uter-API 全链路 `syncUterAPIChannelPricing` 直写 `UpsertChannelOfficialPricingInTx`，无 release 账本；百炼 `controller.applyBailianChannelPricing` 直写 `model.UpsertChannelOfficialPricing` | **真实缺陷** | `service/uterapi_catalog.go:531`、`controller/bailian_catalog.go:1055` |
 | 原子发布 | `RollbackPricingRelease` 只建账本+改状态，不写回价格行；无差异/历史/回滚 API | **真实缺陷** | `model/pricing_release.go:103`、router 零引用 release |
 | 原子发布 | 必需模型完整性门禁缺失（可发布半套价格） | 部分成立 | 由既有 `VerifyAndFilterPricingRecords` + 身份/内容指纹覆盖，非本次新增 |
 | 倍率 | 主 token 计费 `relay/helper/price.go:319/499/512` 裸乘 `groupRatioInfo.GroupRatio` 绕过分层 | **误报** | `HandleGroupRatio` 产出的 GroupRatio 本身即销售层用户分组倍率；`ResolveChannelUsageDiscountFor` 对 token 恒返 1；主路径 `modelRatio` 已含渠道售价，正确做法就是只乘该倍率 |
@@ -189,7 +189,7 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
 
 ### 9.3 本轮代码修改（每项：原始问题 / 根因 / 修改 / 生产调用链 / 测试证据）
 
-**A. 原子发布补齐 Uter.api 与百炼入口（P0）**
+**A. 原子发布补齐 Uter-API 与百炼入口（P0）**
 
 - 原始问题/根因：两条同步路径在版本化发布之前就已存在，一直直写价格行，绕开 `PricingRelease` 账本、CAS 与回滚。
 - 代码修改：
@@ -200,7 +200,7 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
   - `model/pricing_release.go`：新增 `ListPricingReleases`/`GetPricingRelease`；新字段 `ModelSetHash`/`PricingDataHash`/`PublishResult`/`FailureReason`。
   - `controller/channel_model_pricing.go` + `router/channel-router.go`：新增 release 历史/差异/回滚三个 API 端点。
 - 生产调用链：`syncUterAPIChannelPricing`（创建/定时/手动/重验证）→ `CommitAutomaticPricingVersionWithOptions` → `ActivatePricingVersion`；`applyBailianChannelPricing`（3 处调用）→ `CommitAutomaticPricingVersion` → `ActivatePricingVersion`。
-- 测试证据：`TestAutomaticSyncWritersUseVersionedCommit`（静态守卫扩展至 Uter.api 与百炼 controller）、`TestAutomaticPricingReleaseLedgerRecordsHashesAndResult`、`TestAutomaticPricingVersionWritesFailedReleaseWithReason`、`TestDiffAndRollbackAutomaticPricingVersion`、`TestRollbackAutomaticPricingVersionExceptionMatrix`、`TestAutomaticPricingVersionConcurrentCAS`。
+- 测试证据：`TestAutomaticSyncWritersUseVersionedCommit`（静态守卫扩展至 Uter-API 与百炼 controller）、`TestAutomaticPricingReleaseLedgerRecordsHashesAndResult`、`TestAutomaticPricingVersionWritesFailedReleaseWithReason`、`TestDiffAndRollbackAutomaticPricingVersion`、`TestRollbackAutomaticPricingVersionExceptionMatrix`、`TestAutomaticPricingVersionConcurrentCAS`。
 
 **B. 倍率 fail-open 修复（P0）**
 
@@ -232,12 +232,12 @@ cd web && npx vitest run src/features/pricing/__tests__/model-logo-missing.test.
 
 ### 9.5 状态裁决（按用户 §14 五态）
 
-- **IMPLEMENTED**：Uter.api/百炼版本化发布接线、release 差异/历史/回滚 API、倍率 fail-closed、理论成本独立重算、六态报告持久化、FAILED release 审计。
+- **IMPLEMENTED**：Uter-API/百炼版本化发布接线、release 差异/历史/回滚 API、倍率 fail-closed、理论成本独立重算、六态报告持久化、FAILED release 审计。
 - **TESTED**：上述全部有自动化测试覆盖并通过；四包 `-count=2 -shuffle=on` 稳定；前端全绿。
 - **VERIFIED**：无（代码层可验证项均为自动化测试级，不等同真实数据验证）。
 - **BLOCKED**：
   - 真实采购成本验证（`BLOCKED: AUTHORIZATION_REQUIRED`）：无真实供应商发票行、账户授权与余额变化。解除条件：运营提供经授权的账单文件导入或真实账户 API 凭据。
-  - 专用渠道公式真实账单核对（Uter.api 汇率/成本率、Uter Route 字段语义、百炼双身份）：代码门控正确且测试通过，但无真实账单，不做 VERIFIED。解除条件同上。
+  - 专用渠道公式真实账单核对（Uter-API 汇率/成本率、Uter Route 字段语义、百炼双身份）：代码门控正确且测试通过，但无真实账单，不做 VERIFIED。解除条件同上。
   - 真实浏览器 E2E（`BLOCKED: ENVIRONMENT_UNAVAILABLE`）：本地 `3000` 为 launchd 托管的旧二进制（不加载本轮代码），`3001` 未启动；按红线不 restart/kill 托管服务。解除条件：用户授权在隔离实例启动新代码后执行浏览器验收。
 - **FAILED**：无。
 

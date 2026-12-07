@@ -21,6 +21,10 @@ import (
 const (
 	BatchPricingBasisOfficial = "official"
 	BatchPricingBasisChannel  = "channel"
+	// BatchPricingBasisChannelOriginal uses ③渠道原价: the raw first-tier
+	// coefficient converted by recharge cost rate and USD rate, without the
+	// group multiplier used by ④渠道售价.
+	BatchPricingBasisChannelOriginal = "channel_original"
 	// BatchPricingBasisCurrent rebases on the channel's current sale price
 	// (InternalPricing), not on any upstream quote.
 	BatchPricingBasisCurrent = "current"
@@ -195,9 +199,9 @@ type BatchPricingResult struct {
 	// RuleHash identifies the exact rule configuration this result was
 	// computed from. The apply request must echo it in ExpectedRuleHash.
 	RuleHash string `json:"rule_hash,omitempty"`
-	// Activated reports that a repaired PENDING Uter.api channel passed the
+	// Activated reports that a repaired PENDING Uter-API channel passed the
 	// billable gate again and was atomically enabled by this apply. It is false
-	// for previews, non-Uter.api channels and channels that are already active.
+	// for previews, non-Uter-API channels and channels that are already active.
 	Activated bool `json:"activated,omitempty"`
 	// ActivationError keeps a failed activation audit-visible without rolling
 	// back the already-committed price rows: the channel stays PENDING.
@@ -678,7 +682,7 @@ func ApplyChannelBatchPricingWithOptions(
 		return nil, errors.New("channel id is required")
 	}
 	basis = strings.TrimSpace(basis)
-	if basis != BatchPricingBasisOfficial && basis != BatchPricingBasisChannel && basis != BatchPricingBasisCurrent {
+	if basis != BatchPricingBasisOfficial && basis != BatchPricingBasisChannel && basis != BatchPricingBasisChannelOriginal && basis != BatchPricingBasisCurrent {
 		return nil, errors.New("basis must be official, channel or current")
 	}
 	if err := validateBatchRule(mode, value); err != nil {
@@ -1812,7 +1816,7 @@ func batchBaseFromOfficialReference(modelName string, refs map[string]map[string
 
 // realChannelExprFactor returns the factor that turns a vendor official
 // billing expression into the channel's REAL quote. Some managed gateways
-// (Uter.api / xxapi.ai) persist the group-quote in `channel_price` after
+// (Uter-API / xxapi.ai) persist the group-quote in `channel_price` after
 // converting credit dollars into real USD (official × group ratio × 充值成本率
 // ÷ USD rate). The group `discount_ratio` alone is not that factor: it omits
 // the currency conversion. When the real quote is present we derive the factor
@@ -1864,6 +1868,14 @@ func resolveBatchBasePriceWithReferences(
 	parsedOfficial := false
 	if strings.TrimSpace(row.NormalizedPricing) != "" {
 		parsedOfficial = common.UnmarshalJsonStr(row.NormalizedPricing, &official) == nil
+	}
+	// ③渠道原价是独立字段，绝不能从官方价或④渠道售价反推；缺失时
+	// fail-closed，防止批量规则把未换算的上游系数当成真实基准。
+	if basis == BatchPricingBasisChannelOriginal {
+		if !parsedOfficial || official.ChannelOriginalPrice == nil {
+			return batchBasePrice{}, "channel original price unavailable"
+		}
+		return batchBaseFromTier(*official.ChannelOriginalPrice)
 	}
 	// A genuine official tier beats an executable upstream expression. Without
 	// this ordering a channel-quote expression stored beside an authoritative
@@ -1922,7 +1934,7 @@ func resolveBatchBasePriceWithReferences(
 		expr := strings.TrimSpace(official.BillingExpr)
 		if basis == BatchPricingBasisChannel {
 			// A channel quote that was materialized as a real channel price
-			// (Uter.api / xxapi.ai: official × group ratio × 充值成本率 ÷ USD
+			// (Uter-API / xxapi.ai: official × group ratio × 充值成本率 ÷ USD
 			// rate) is authoritative. Scaling the official expression by the
 			// group ratio alone would drop the credit-dollar→USD conversion and
 			// derive the sale price from ~6.5x the actual channel cost. Derive
@@ -2018,7 +2030,73 @@ func resolveBatchBasePriceWithReferences(
 // same amounts instead of skipping the model. Rows from other providers keep
 // the strict official-only guard: a bare quote or estimated ratio is not a
 // vendor list price and must stay in review.
+// batchUterRouteChannelOriginalBase reconstructs UterRoute's channel original
+// price (detail-page base price, the undiscounted upstream directory price)
+// from the stored channel sale price and the upstream group discount. It is
+// the discount-plus add-on basis under the 2026-12-07 five-price contract:
+// sale = channel_sale + channel_original × points = original × (group + points).
+//
+// Strictly UterRoute-only; other providers keep the official-reference basis.
+// Fails closed when the discount, channel price, or its dimensions are absent
+// or invalid — never guess an original price from a bare quote.
+func batchUterRouteChannelOriginalBase(row model.ChannelModelPricing) (batchBasePrice, string) {
+	if strings.TrimSpace(row.NormalizedPricing) == "" {
+		return batchBasePrice{}, "UterRoute channel original unavailable: no normalized pricing"
+	}
+	var view model.ChannelOfficialPricing
+	if err := common.UnmarshalJsonStr(row.NormalizedPricing, &view); err != nil {
+		return batchBasePrice{}, "UterRoute channel original unavailable: malformed pricing"
+	}
+	if view.ChannelPrice == nil {
+		return batchBasePrice{}, "UterRoute channel original unavailable: no channel price"
+	}
+	discount := 0.0
+	if view.DiscountRatio != nil {
+		discount = *view.DiscountRatio
+	}
+	if discount <= 0 || math.IsNaN(discount) || math.IsInf(discount, 0) {
+		return batchBasePrice{}, "UterRoute channel original unavailable: no upstream group discount"
+	}
+	// Divide every stored sale dimension by the group discount to recover the
+	// undiscounted channel original. Reuse batchBaseFromTier so all dimensions
+	// (cache, image, audio, thinking, tiers) keep their exact upstream shape.
+	original := *view.ChannelPrice
+	unscale := func(m *model.Money) *model.Money {
+		if m == nil {
+			return nil
+		}
+		v := m.Float64() / discount
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+			return nil
+		}
+		out := model.MoneyFromFloat(v)
+		return &out
+	}
+	original.InputPerMillionUSD = unscale(original.InputPerMillionUSD)
+	original.OutputPerMillionUSD = unscale(original.OutputPerMillionUSD)
+	original.CachePerMillionUSD = unscale(original.CachePerMillionUSD)
+	original.CreateCachePerMillionUSD = unscale(original.CreateCachePerMillionUSD)
+	original.CreateCache1hPerMillionUSD = unscale(original.CreateCache1hPerMillionUSD)
+	original.CreateCache12hPerMillionUSD = unscale(original.CreateCache12hPerMillionUSD)
+	original.PerUnitUSD = unscale(original.PerUnitUSD)
+	if original.InputPerMillionUSD == nil && original.PerUnitUSD == nil {
+		return batchBasePrice{}, "UterRoute channel original unavailable: no usable amount"
+	}
+	return batchBaseFromTier(original)
+}
+
 func resolveBatchDiscountPlusOfficialBase(row model.ChannelModelPricing) (batchBasePrice, string) {
+	// 2026-12-07 五价口径（UterRoute 专用，Uter-API 不受影响）：discount_plus
+	// 的加点基准是渠道原价②，不是官网原价①。上游只发布 ratio/分档价，没有
+	// 独立的官网绝对价；UterRoute 的渠道原价 = 渠道售价③ / 上游分组折扣。
+	// 这批 CHANNEL_RATIO/CHANNEL_QUOTE 行此前因拿不到官网价被整行跳过，导致
+	// 优特价算不出、渠道无法发布。此处仅对 provider=uterroute 生效，从本行
+	// NormalizedPricing 的 ChannelPrice + DiscountRatio 反算出渠道原价作为基准。
+	if strings.TrimSpace(row.Provider) == "uterroute" {
+		if base, reason := batchUterRouteChannelOriginalBase(row); reason == "" {
+			return base, ""
+		}
+	}
 	base, reason := resolveBatchBasePrice(row, BatchPricingBasisOfficial)
 	if reason == "" {
 		return base, ""
@@ -2667,15 +2745,26 @@ func DefaultChannelPricingSchedule() ChannelPricingSchedule {
 }
 
 // DefaultModelListModeForChannelType mirrors the frontend default: Uter-owned
-// relay channels (Uter.api / Uter Route) follow the upstream model list, every
-// other channel (including Alibaba Bailian) keeps the operator's manual
-// selection. Unknown types fail closed to manual.
+// relay channels follow the upstream model list, every other channel
+// (including Alibaba Bailian) keeps the operator's manual selection. Unknown
+// types fail closed to manual.
+//
+// ISOLATION CONTRACT: each channel owns one explicit case. Do not replace this
+// switch with a shared family predicate — a change to UterRoute (65) must not
+// alter the default for Uter-Claude (66) or Uter-GPT (67), and vice versa.
 func DefaultModelListModeForChannelType(channelType int) string {
-	if channelType == constant.ChannelTypeUterAPI ||
-		channelType == constant.ChannelTypeUterRoute {
+	switch channelType {
+	case constant.ChannelTypeUterRoute:
 		return ChannelModelListModeUpstream
+	case constant.ChannelTypeUterAPI:
+		return ChannelModelListModeUpstream
+	case constant.ChannelTypeUterClaude:
+		return ChannelModelListModeUpstream
+	case constant.ChannelTypeUterGPT:
+		return ChannelModelListModeUpstream
+	default:
+		return ChannelModelListModeManual
 	}
-	return ChannelModelListModeManual
 }
 
 // DefaultScheduleForChannelType returns the full automatic-update default for
@@ -2851,7 +2940,7 @@ func normalizeManualBatchPricingRule(config channelManualBatchPricingConfig) cha
 	mode := strings.ToLower(strings.TrimSpace(config.Mode))
 	value, ok := manualPricingFloat(config.Value)
 	rule := channelManualBatchPricingRule{basis: basis, mode: mode, value: value, valid: ok}
-	if !ok || basis != BatchPricingBasisOfficial && basis != BatchPricingBasisChannel && basis != BatchPricingBasisCurrent {
+	if !ok || basis != BatchPricingBasisOfficial && basis != BatchPricingBasisChannel && basis != BatchPricingBasisChannelOriginal && basis != BatchPricingBasisCurrent {
 		rule.valid = false
 		return rule
 	}
@@ -3130,7 +3219,7 @@ func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) e
 		return errors.New("sync intervals must be between 0 and one year in minutes")
 	}
 	if schedule.Enabled {
-		if schedule.Basis != BatchPricingBasisOfficial && schedule.Basis != BatchPricingBasisChannel && schedule.Basis != BatchPricingBasisCurrent {
+		if schedule.Basis != BatchPricingBasisOfficial && schedule.Basis != BatchPricingBasisChannel && schedule.Basis != BatchPricingBasisChannelOriginal && schedule.Basis != BatchPricingBasisCurrent {
 			return errors.New("basis must be official, channel or current")
 		}
 		if err := validateBatchRule(schedule.Mode, schedule.Value); err != nil {

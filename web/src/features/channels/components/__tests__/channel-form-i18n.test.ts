@@ -81,6 +81,7 @@ const SALE_PRICE_BASE_KIND_KEYS = [
   'UNSPECIFIED',
   'OFFICIAL_PRICE',
   'UPSTREAM_QUOTE',
+  'CHANNEL_ORIGINAL_PRICE',
   'PURCHASE_COST',
   'MANUAL_BASE_PRICE',
 ]
@@ -156,7 +157,9 @@ describe('创建/编辑渠道选项的多语言契约', () => {
     '基准价格类型选项 %s 在简繁中文界面有真实译文',
     (key) => {
       expect(LOCALES.zh[key], `zh 的「${key}」未翻译`).toMatch(/[一-龥]/)
-      expect(LOCALES['zh-TW'][key], `zh-TW 的「${key}」未翻译`).toMatch(/[一-龥]/)
+      expect(LOCALES['zh-TW'][key], `zh-TW 的「${key}」未翻译`).toMatch(
+        /[一-龥]/
+      )
     }
   )
 

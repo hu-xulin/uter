@@ -45,16 +45,21 @@ function quote(
   }
 }
 
-function officialPrice(input: number, output: number): ChannelOfficialPricingView {
+function officialPrice(
+  input: number,
+  output: number
+): ChannelOfficialPricingView {
   return {
     currency: 'USD',
     unit: 'per_1m_token',
-    tiers: [{
-      range_name: 'default',
-      unit: 'per_1m_token',
-      input_per_million_usd: input,
-      output_per_million_usd: output,
-    }],
+    tiers: [
+      {
+        range_name: 'default',
+        unit: 'per_1m_token',
+        input_per_million_usd: input,
+        output_per_million_usd: output,
+      },
+    ],
     source: 'https://vendor.example/pricing',
     fetched_at: 1730000000,
   }

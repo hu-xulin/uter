@@ -27,11 +27,11 @@ const DRAWER = join(
 )
 
 /**
- * 编辑 Uter.api 渠道时，用户在「获取模型」里新勾选的模型只存在于表单，
+ * 编辑 Uter-API 渠道时，用户在「获取模型」里新勾选的模型只存在于表单，
  * 尚未落库。已落库价格表看不到它们，所以编辑态必须同时渲染只读的目录
  * 预览，并按当前选中的模型集合裁剪，新模型的价格才会出现。
  */
-describe('editing Uter.api shows catalog prices for newly selected models', () => {
+describe('editing Uter-API shows catalog prices for newly selected models', () => {
   const source = readFileSync(DRAWER, 'utf8')
 
   const contract = (() => {
@@ -45,7 +45,7 @@ describe('editing Uter.api shows catalog prices for newly selected models', () =
     expect(contract.length).toBeGreaterThan(0)
   })
 
-  it('renders the Uter.api catalog preview in both create and edit modes', () => {
+  it('renders the Uter-API catalog preview in both create and edit modes', () => {
     // 不能再有 `isUterApiTarget && !isEditing` 这类把编辑态排除在外的门控。
     expect(contract).toMatch(/if \(isUterApiTarget\)/)
     expect(contract).not.toMatch(/isUterApiTarget && !isEditing/)
@@ -73,9 +73,10 @@ describe('editing Uter.api shows catalog prices for newly selected models', () =
   })
 
   it('keeps the create-mode catalog preview call unchanged', () => {
-    // 创建态维持旧行为（整目录预览），不传 models，避免改变既有向导语义。
+    // 创建态维持旧行为（整目录预览），不传 models；只新增品牌 type，
+    // 让 Uter-Claude / Uter-GPT 读取各自的分组、密钥与价格目录。
     expect(contract).toContain(
-      '<UterApiPricePreview group={selectedUterapiGroupKey} enabled={open} />'
+      '<UterApiPricePreview\n        group={selectedUterapiGroupKey}\n        channelType={activeUterAPIType ?? undefined}\n        enabled={open}\n      />'
     )
   })
 })

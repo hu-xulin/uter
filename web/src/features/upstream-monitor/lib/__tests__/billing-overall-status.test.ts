@@ -64,7 +64,11 @@ describe('evidence level', () => {
   })
 
   it('L3 label explicitly denies actual charge verification', () => {
-    expect(evidenceLevelLabelKey(UPSTREAM_EVIDENCE_LEVEL.l3)).toContain('not actual charge')
-    expect(evidenceLevelLabelKey(UPSTREAM_EVIDENCE_LEVEL.l2)).not.toContain('actual charge verified')
+    expect(evidenceLevelLabelKey(UPSTREAM_EVIDENCE_LEVEL.l3)).toContain(
+      'not actual charge'
+    )
+    expect(evidenceLevelLabelKey(UPSTREAM_EVIDENCE_LEVEL.l2)).not.toContain(
+      'actual charge verified'
+    )
   })
 })

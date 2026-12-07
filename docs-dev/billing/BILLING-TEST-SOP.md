@@ -1,10 +1,10 @@
-# Uter.api 渠道计费与账单测试标准 SOP（含最佳实践）
+# Uter-API 渠道计费与账单测试标准 SOP（含最佳实践）
 
-> **适用范围：本 SOP 只适用于由 Uter.api 创建的渠道。** 识别口径：`channel.type=64`、`base_url` 指向 `xxapi.ai`、价格源为 `uterapi:/api/pricing`；其账单来源、额度美元归一化、充值成本率 `1.0304`、`USDExchangeRate`、`Claude-kiro` 分组和 pin token 派生规则均为 Uter.api 渠道族专属。
+> **适用范围：本 SOP 只适用于由 Uter-API 创建的渠道。** 识别口径：`channel.type=64`、`base_url` 指向 `xxapi.ai`、价格源为 `uterapi:/api/pricing`；其账单来源、额度美元归一化、充值成本率 `1.0304`、`USDExchangeRate`、`Claude-kiro` 分组和 pin token 派生规则均为 Uter-API 渠道族专属。
 >
 > **不适用范围：Uter Route 创建的渠道、newapi 通用渠道、直连云厂商渠道。** Uter Route 后续另建独立 SOP；不得把本 SOP 中的 xxapi 账单详情、`credit_usd_to_real_usd=true`、`1.0304`、`Claude-kiro` 分组、`sk-<配置key>-<channelId>` 派生等口径套用到 Uter Route。
 >
-> 依据：2026-10-23 ～ 2026-12-06 历次 Uter.api 渠道真实测试的时间线与事故复盘；仓库红线见 `.agents/context/PROJECT-CONTEXT.md` 与 `AGENTS.md`。
+> 依据：2026-10-23 ～ 2026-12-06 历次 Uter-API 渠道真实测试的时间线与事故复盘；仓库红线见 `.agents/context/PROJECT-CONTEXT.md` 与 `AGENTS.md`。
 > 状态口径：只用证据支撑的状态（FULLY_VERIFIED / PARTIALLY_VERIFIED / BLOCKED / NOT_VERIFIED），禁止伪造 PASS。
 
 ## 0. 一句话结论
@@ -46,14 +46,14 @@
 
 `price_contract`、`billing_expression`、`usage_breakdown`、`usage_semantic`、`group_ratio`。
 对账只能从唯一契约函数推导：`service/upstream_monitor_billing_independent.go#theoreticalQuotaDetailedWithSemantic`，缺失/解析失败即 fail-closed。
-**反例**：`theoreticalQuotaFromSnapshot` 只读 `BillingExpression`，Uter.api 渠道该字段为空、契约在 `PriceContract`，导致计费维度 59 分。
+**反例**：`theoreticalQuotaFromSnapshot` 只读 `BillingExpression`，Uter-API 渠道该字段为空、契约在 `PriceContract`，导致计费维度 59 分。
 
 ### 3.2 计费公式（不存在「Claude 2x 系数」）
 
-- 本 SOP 覆盖的 Uter.api 渠道走 ratio 路径：
+- 本 SOP 覆盖的 Uter-API 渠道走 ratio 路径：
   `round((P + CR×cacheRatio + CW×ccRatio + C×completionRatio) × modelRatio × groupRatio)`
   **不除 1e6**。「公式 23 vs 实际 46」是误用 tiered 路径（`/1e6×500000`=×0.5）造成的错觉。
-- Uter Route 的分组倍率与参考价门禁属另一套 SOP；本文只引用 Uter.api 的 ratio 公式执行计费验证。
+- Uter Route 的分组倍率与参考价门禁属另一套 SOP；本文只引用 Uter-API 的 ratio 公式执行计费验证。
 - tiered / 表达式路径按冻结表达式复算，复用同一引擎，禁建第二套扣费引擎。
 - 折扣角标按价格表**第一个档位**比价（后端 `getTaskFirstTierRatio`），官方档位按条件值匹配同档，禁按官方数组下标 0 对齐。
 
@@ -73,7 +73,7 @@ Claude 原生 `input_tokens` 是 base，cache 单独记；OpenAI `prompt_tokens 
 
 - 成本真值**只取** `billing_cost_breakdowns.amount_usd`；禁 `prompt_tokens × input 单价` 估算。
 - `billing_price_snapshots.purchase_usd` 是**单价快照**（每百万 token），不是单次调用成本，不可与账单实扣直接比。
-- 额度美元归一化（Uter.api）：`真实渠道价 = 官方价(额度美元) × 分组倍率 × 充值成本率(1.0304) ÷ 实时美元汇率(6.68)`。见 `docs-dev/channel/UPSTREAM-BILLING-CREDIT-USD-SOP.md`。
+- 额度美元归一化（Uter-API）：`真实渠道价 = 官方价(额度美元) × 分组倍率 × 充值成本率(1.0304) ÷ 实时美元汇率(6.68)`。见 `docs-dev/channel/UPSTREAM-BILLING-CREDIT-USD-SOP.md`。
 
 ### 3.5 四级证据链的判据
 
@@ -159,7 +159,7 @@ launchctl print gui/$UID/<label> | grep -E 'program =|pid ='
 
 ## 8. 报告模板（必备字段）
 
-完整中文报告样板见 `docs-dev/billing/MONITOR-BILLING-REPORT-TEMPLATE.md`，当前为 `v1.0`、状态为“已审核，允许执行”；后续 Uter.api 渠道管理-监测计费、账单与毛利率报告必须按该样板生成。
+完整中文报告样板见 `docs-dev/billing/MONITOR-BILLING-REPORT-TEMPLATE.md`，当前为 `v1.0`、状态为“已审核，允许执行”；后续 Uter-API 渠道管理-监测计费、账单与毛利率报告必须按该样板生成。
 
 1. 执行前置：授权范围、二进制指纹/版本、环境覆盖项、凭据来源说明（不写明文）。
 2. 测试对象：渠道 ID/status、模型与分组、任务 ID、scope。
@@ -323,7 +323,7 @@ launchctl print gui/$UID/<label> | grep -E 'program =|pid ='
 
 **身份字段不可互换**：`request_id` 必须是 Uter 自己的 `logs.request_id` / `billing_price_snapshots.request_id`，因为唯一匹配函数 `reconcileSampleByRequestId` 用它在 Uter 侧查冻结快照和成本行；供应商详情里的编号放进 `billing_line_id`。把供应商编号填进 `request_id` 会得到 `NO_REQUEST`，这是身份字段错误，不能解释成成本或用量差异。
 
-Uter.api / xxapi.ai 渠道必须设置 `credit_usd_to_real_usd=true`；导入层用唯一因子 `充值成本率 ÷ USDExchangeRate` 把「额度美元」归一为真实美元，因子非法即 fail-closed。禁止人工填一个看起来相近的真实美元金额绕过归一化。导入载荷里的 `cost_verification_authorized` / `balance_delta_usd` 不是账户级授权凭证，不能让 `cost_verification` 从 `BLOCKED / AUTHORIZATION_REQUIRED` 自动升级；账户级授权仍是正交门禁。
+Uter-API / xxapi.ai 渠道必须设置 `credit_usd_to_real_usd=true`；导入层用唯一因子 `充值成本率 ÷ USDExchangeRate` 把「额度美元」归一为真实美元，因子非法即 fail-closed。禁止人工填一个看起来相近的真实美元金额绕过归一化。导入载荷里的 `cost_verification_authorized` / `balance_delta_usd` 不是账户级授权凭证，不能让 `cost_verification` 从 `BLOCKED / AUTHORIZATION_REQUIRED` 自动升级；账户级授权仍是正交门禁。
 
 匹配判据由 `service/upstream_billing_samples.go#reconcileSampleByRequestId` 唯一实现：
 
@@ -366,18 +366,18 @@ POST /api/upstream-monitor/reports/:id/reverify
 | 风险 | 只写文档会被忽略 | 把流程细节写死会随渠道/供应商变化而腐化 |
 | 选择 | 权威真相源 | 机器执行层，消费渠道族配置 |
 
-### 13.5 SOP 按渠道族拆分；本文只覆盖 Uter.api
+### 13.5 SOP 按渠道族拆分；本文只覆盖 Uter-API
 
-原则：SOP 按渠道族拆分，单个渠道只保存自己的配置、凭据和证据，不复制 SOP。**本文是 Uter.api 渠道族的独立 SOP，不是 Uter Route / newapi 通用 / 直连云厂商的通用 SOP。**
+原则：SOP 按渠道族拆分，单个渠道只保存自己的配置、凭据和证据，不复制 SOP。**本文是 Uter-API 渠道族的独立 SOP，不是 Uter Route / newapi 通用 / 直连云厂商的通用 SOP。**
 
 | 渠道族 | 识别依据 | 本文是否适用 | 后续文档 |
 |---|---|---|---|
-| Uter.api | `channel.type=64`，`base_url` 指向 `xxapi.ai`，价格源 `uterapi:/api/pricing` | **适用** | 本文 |
+| Uter-API | `channel.type=64`，`base_url` 指向 `xxapi.ai`，价格源 `uterapi:/api/pricing` | **适用** | 本文 |
 | Uter Route | Uter Route 渠道类型/价格源 | **不适用** | 后续另建独立 SOP；Uter 为 `default` 组，分组倍率只取交集首组，参考价受授权门禁 |
 | newapi 通用 | 通用 OpenAI 兼容上游 | **不适用** | 后续按需另建；无 credit FX 因子，按渠道自身 `purchase_pricing` 与供应商账单匹配 |
 | 直连云厂商 | 供应商官方定价页/账单 | **不适用** | 后续按需另建；官方价与渠道价分离，按各自账单字段匹配 |
 
-落地方式：每个渠道族维护自己的中文 SOP；管理-监测代码按 `channel.type + base_url + price_source` 解析渠道族 profile，再用同一 profile 驱动预算、配对、发票导入与 FULL_VERIFIED 判据。禁止每个渠道复制一份 SOP，也禁止把 Uter.api 的汇率、分组、账单入口或密钥派生规则写死进通用代码。
+落地方式：每个渠道族维护自己的中文 SOP；管理-监测代码按 `channel.type + base_url + price_source` 解析渠道族 profile，再用同一 profile 驱动预算、配对、发票导入与 FULL_VERIFIED 判据。禁止每个渠道复制一份 SOP，也禁止把 Uter-API 的汇率、分组、账单入口或密钥派生规则写死进通用代码。
 
 ---
 

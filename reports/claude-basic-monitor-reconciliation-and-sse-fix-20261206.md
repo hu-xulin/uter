@@ -14,7 +14,7 @@
 | 修复符号 | `snapshotOfficialReferencesAllowStale`、`attachUterAPICreditGroupPurchaseCost`、`frozenUsageVoucherConsistent`、`probeChatPlanFor`、`classifyProbeModelKind`、`ReverifyReportBillingChain`、`reconcileSampleByRequestId` 全部命中 | PASS（内联变量 `probeTextOutputBudgetFloor` 等 strings 查不到属正常） |
 | 自动扣费 | `monitor_setting.auto_test_channel_enabled=false`；channel_test 最近成功 14:45:38 | PASS，无后台付费污染 |
 | 汇率真源 | `USDExchangeRate=6.69` | 采用真源，非 SOP 示例的 6.68 |
-| 目标渠道 | 1453 Claude-Basic，type=64（Uter.api），status=1，pin token 已配置 | PASS |
+| 目标渠道 | 1453 Claude-Basic，type=64（Uter-API），status=1，pin token 已配置 | PASS |
 | 数据库备份 | `/tmp/one-api-before-monitor-20261206-1805.db`（0600） | 写库前已备份 |
 | 自动扣费后台任务 | 18:06 的 pending 全为 `sync_authz`/`sync_channels`/`sync_models`/`sync_options` | 非 channel_test，无扣费风险 |
 

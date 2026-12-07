@@ -35,7 +35,6 @@
 9. 代码 / API Key / 模型标识 / Request ID 强制 `var(--ds-font-mono)`；代码默认 13px/20px
 10. H5 输入框默认字号 ≥16px（`--ds-control-h5-input-font-size`），防止 iOS Safari 自动放大
 11. 渐变文字只改变颜色，不得改变字体、字重、字号、行高
-12. **新增或大幅重写组件时必须对齐已有组件的字号（强制）**：动工前先检索同一页面、同一层级、同类用途的既有组件，逐项比对其字号档位（`text-2xs` / `text-xs` / `text-sm` / `text-base` / `text-lg` …）与行高，新组件沿用同一档；禁止凭个人观感另立字号、也禁止把"帮助文字""说明文字"当作可随意降档的理由。若用户明确指定某一处字号，仅改该明确范围，并优先与同页面既有说明文字保持同档（例如说明文字普遍为 14px/`--ds-text-sm` 时，新增说明不得单独降到 12px）。字号档位真源仍为 `web/src/design-system/foundations/typography.css` 与 `tokens/typography.css` 的 `@theme`，不得在组件内写死 px。
 
 ## 3. Tokens
 

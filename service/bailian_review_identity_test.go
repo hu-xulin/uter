@@ -34,7 +34,7 @@ func TestAutomaticVersionReviewRowPassesStructuralGatesWithoutSalePrice(t *testi
 	require.NoError(t, err)
 	records := []model.ChannelOfficialPricingRecord{{
 		ChannelId:         93,
-		Provider:          "alibaba-bailian",
+		Provider:          UterBailianProviderID,
 		ModelProvider:     "aliyun-bailian",
 		ModelName:         "qwen-image",
 		Currency:          "USD",

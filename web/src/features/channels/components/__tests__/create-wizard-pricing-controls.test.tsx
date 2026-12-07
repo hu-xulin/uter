@@ -56,16 +56,17 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-async function openOpenAiWizard(user: ReturnType<typeof userEvent.setup>) {
+async function openUterApiWizard(user: ReturnType<typeof userEvent.setup>) {
   render(<WizardHarness client={mocks.client} />)
   await user.click(
-    await screen.findByRole('option', { name: 'OpenAI Type #1' })
+    await screen.findByRole('option', { name: /Uter-API.*#64/i })
   )
+  await screen.findByRole('tab', { name: /Configure prices/ })
 }
 
 test('新建渠道的“配置价格”步骤展示真实批量定价控件，而非仅占位文案', async () => {
   const user = userEvent.setup()
-  await openOpenAiWizard(user)
+  await openUterApiWizard(user)
 
   await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
 
@@ -79,7 +80,7 @@ test('新建渠道的“配置价格”步骤展示真实批量定价控件，�
 
 test('新建渠道的“自动更新”步骤展示真实定时设置控件，而非仅占位文案', async () => {
   const user = userEvent.setup()
-  await openOpenAiWizard(user)
+  await openUterApiWizard(user)
 
   await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
 

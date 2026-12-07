@@ -398,7 +398,7 @@ func requireAuthoritativeUpstreamModelIDs(models []string) ([]string, error) {
 
 func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel *model.Channel, settings dto.ChannelOtherSettings) (pendingAddModels []string, pendingRemoveModels []string, err error) {
 	var upstreamModels []string
-	if channel.Type == constant.ChannelTypeUterAPI {
+	if constant.IsUterAPIFamilyChannelType(channel.Type) {
 		// Auto-update must use the same authorization contract as creation:
 		// every enabled key's model list intersected with enable_groups.
 		upstreamModels, err = fetchAuthorizedUterAPIUpdateModelIDsWithContext(ctx, channel)
@@ -415,10 +415,10 @@ func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel 
 	// models the group key cannot call. fetchChannelUpstreamModelIDs already
 	// applies the same guard; keep this as a defensive second pass for callers
 	// that inject a custom upstream list in tests.
-	// Uter.api discovery already intersects every enabled key's /v1/models
+	// Uter-API discovery already intersects every enabled key's /v1/models
 	// with the pricing document's enable_groups. The name-prefix heuristic is
 	// both redundant and wrong for custom group names, so skip it here.
-	if channel.Type != constant.ChannelTypeUterAPI {
+	if !constant.IsUterAPIFamilyChannelType(channel.Type) {
 		if group := service.GetGenericUpstreamBillingGroup(channel.Id); group != "" {
 			upstreamModels = service.FilterModelNamesByUpstreamGroup(group, upstreamModels)
 		} else {
@@ -637,7 +637,7 @@ func fetchChannelUpstreamModelIDsWithContext(ctx context.Context, channel *model
 	// vendor/region and produced the misleading 294-model list when a console
 	// URL or a throttled workspace endpoint was used. Surface the real result
 	// (including its error) so operators can correct the workspace endpoint.
-	if channel != nil && channel.Type == constant.ChannelTypeAli {
+	if channel != nil && constant.IsBailianCustomWizardChannelType(channel.Type) {
 		// Bailian has one model source: the workspace-scoped /api/v1/models
 		// catalog. No RAM OpenAPI or built-in catalogue fallback is allowed,
 		// because a second source would reintroduce conflicting model lists.
@@ -703,12 +703,12 @@ func fetchChannelUpstreamModelIDsFromUpstreamWithContext(ctx context.Context, ch
 		}
 		return normalizeModelNames(plugin.Meta.Models), nil
 	}
-	// Uter.api is a managed gateway: its catalogue comes from the configured
+	// Uter-API is a managed gateway: its catalogue comes from the configured
 	// upstream endpoint, never from a base URL typed into the drawer. The
 	// create flow and the "Sync model information" button must resolve models
 	// through the same key-scoped /v1/models endpoint, so this branch has to
 	// run before the generic empty-baseURL guard below.
-	if channel.Type == constant.ChannelTypeUterAPI {
+	if constant.IsUterAPIFamilyChannelType(channel.Type) {
 		return fetchUterAPIModelIDs(channel)
 	}
 	// The public control-plane catalogue is the full model list; the
@@ -727,7 +727,7 @@ func fetchChannelUpstreamModelIDsFromUpstreamWithContext(ctx context.Context, ch
 	if !strings.Contains(baseURL, "://") {
 		baseURL = "https://" + baseURL
 	}
-	if channel.Type == constant.ChannelTypeAli {
+	if constant.IsBailianCustomWizardChannelType(channel.Type) {
 		baseURL = normalizeBailianChannelBaseURL(baseURL)
 		if service.IsBailianConsoleURL(baseURL) {
 			return nil, fmt.Errorf(
@@ -867,7 +867,7 @@ func fetchChannelUpstreamModelIDsFromUpstreamWithContext(ctx context.Context, ch
 	return normalizeModelNames(ids), nil
 }
 
-// fetchUterAPIModelIDs always discovers Uter.api models at the operational
+// fetchUterAPIModelIDs always discovers Uter-API models at the operational
 // upstream configured for this deployment. A stale form value must not be able
 // to send the key to an obsolete or attacker-supplied host. Existing channels
 // remain usable when the option is unset by falling back to their saved base.
@@ -877,14 +877,14 @@ func fetchUterAPIModelIDs(channel *model.Channel) ([]string, error) {
 
 func fetchUterAPIModelIDsWithContext(ctx context.Context, channel *model.Channel) ([]string, error) {
 	if channel == nil {
-		return nil, errors.New("Uter.api channel is required")
+		return nil, errors.New("Uter-API channel is required")
 	}
-	base := strings.TrimSpace(uterapiBaseURL())
+	base := strings.TrimSpace(uterapiBaseURLForChannelType(channel.Type))
 	if base == "" {
 		base = strings.TrimSpace(channel.GetBaseURL())
 	}
 	if base == "" {
-		return nil, errors.New("Uter.api upstream endpoint is not configured")
+		return nil, errors.New("Uter-API upstream endpoint is not configured")
 	}
 	key, _, apiErr := channel.GetNextEnabledKey()
 	if apiErr != nil {
@@ -908,18 +908,18 @@ func fetchAuthorizedUterAPIUpdateModelIDs(channel *model.Channel) ([]string, err
 
 func fetchAuthorizedUterAPIUpdateModelIDsWithContext(ctx context.Context, channel *model.Channel) ([]string, error) {
 	if channel == nil {
-		return nil, errors.New("Uter.api channel is required")
+		return nil, errors.New("Uter-API channel is required")
 	}
-	base := strings.TrimSpace(uterapiBaseURL())
+	base := strings.TrimSpace(uterapiBaseURLForChannelType(channel.Type))
 	if base == "" {
 		base = strings.TrimSpace(channel.GetBaseURL())
 	}
 	if base == "" {
-		return nil, errors.New("Uter.api upstream endpoint is not configured")
+		return nil, errors.New("Uter-API upstream endpoint is not configured")
 	}
 	group := strings.TrimSpace(service.GetGenericUpstreamBillingGroup(channel.Id))
 	if group == "" {
-		return nil, errors.New("Uter.api upstream billing group is not configured")
+		return nil, errors.New("Uter-API upstream billing group is not configured")
 	}
 	models, err := service.DiscoverAuthorizedUterAPIModels(ctx, base, group, service.EnabledUterAPIKeys(channel))
 	if err != nil {

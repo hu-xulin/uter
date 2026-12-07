@@ -23,7 +23,7 @@ func RevealChannelProviderCredential(c *gin.Context) {
 		return
 	}
 	value := strings.TrimSpace(common.GetOption(optionKey))
-	if optionKey == service.ChannelProviderBailianAccessKeySecretOption {
+	if optionKey == service.ChannelProviderUterBailianAccessKeySecretOption {
 		value = service.DecryptStoredChannelProviderSecret(value)
 	}
 	recordManageAudit(c, "channel_provider.credential.reveal", map[string]any{
@@ -37,7 +37,7 @@ func RevealChannelProviderCredential(c *gin.Context) {
 //
 //	Uter Route (65) → Uter Select
 //	Alibaba Bailian (17) → Uter Bailian
-//	Uter.api (64) → Uter Subscription
+//	Uter-API (64) → Uter Subscription
 //
 // The values never pass through the browser: the create request may omit them
 // and the server resolves them before validation and persistence. Operator-
@@ -74,10 +74,14 @@ func applyChannelProviderCredentialsDetailed(channel *model.Channel) (channelPro
 	switch channel.Type {
 	case constant.ChannelTypeUterRoute:
 		credentials = service.FeaturedChannelProviderCredentials()
-	case constant.ChannelTypeAli:
-		credentials = service.BailianChannelProviderCredentials()
+	case constant.ChannelTypeUterBailian:
+		credentials = service.UterBailianChannelProviderCredentials()
 	case constant.ChannelTypeUterAPI:
 		credentials = service.SubscriptionChannelProviderCredentials()
+	case constant.ChannelTypeUterClaude:
+		credentials = service.UterClaudeChannelProviderCredentials()
+	case constant.ChannelTypeUterGPT:
+		credentials = service.UterGPTChannelProviderCredentials()
 	default:
 		return fill, nil
 	}
@@ -85,7 +89,7 @@ func applyChannelProviderCredentialsDetailed(channel *model.Channel) (channelPro
 	// back office (secondary cross-check); it is NEVER an API endpoint. Model
 	// and price discovery must use the independent API address stored in
 	// `<provider>.api_url`. This holds for all three managed channels:
-	//   - Uter Route / Uter.api: the console and API may share a host, but the
+	//   - Uter Route / Uter-API: the console and API may share a host, but the
 	//     operator still declares the API address explicitly, so copies from
 	//     login_url are forbidden.
 	//   - Alibaba Bailian: login_url is bailian.console.aliyun.com (a website),
@@ -104,12 +108,12 @@ func applyChannelProviderCredentialsDetailed(channel *model.Channel) (channelPro
 		switch channel.Type {
 		case constant.ChannelTypeUterRoute:
 			apiURL = service.UterRouteUpstreamBaseURL()
-		case constant.ChannelTypeUterAPI:
+		case constant.ChannelTypeUterAPI, constant.ChannelTypeUterClaude, constant.ChannelTypeUterGPT:
 			apiURL = service.UterAPIUpstreamBaseURL()
 		}
 	}
-	if apiURL != "" && channel.Type == constant.ChannelTypeUterAPI {
-		// Uter.api is a managed gateway. Its key belongs to the endpoint stored
+	if apiURL != "" && constant.IsUterAPIFamilyChannelType(channel.Type) {
+		// Uter-API is a managed gateway. Its key belongs to the endpoint stored
 		// in System Settings; a generic create form must never redirect that
 		// key to an operator-typed or stale base URL.
 		baseURL := apiURL

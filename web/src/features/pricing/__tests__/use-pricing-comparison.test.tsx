@@ -83,9 +83,7 @@ describe('usePricingComparisonResults', () => {
       data: {
         success: true,
         data: {
-          results: [
-            { model_name: 'example-model', channel_id: 42, result },
-          ],
+          results: [{ model_name: 'example-model', channel_id: 42, result }],
         },
       },
     })
@@ -173,31 +171,36 @@ describe('usePricingComparisonResults', () => {
   it.each([
     { status: 500, label: '5xx' },
     { status: 429, label: '429' },
-  ])('retries up to three attempts on $label, then fails closed', async ({ status }) => {
-    post.mockRejectedValue(
-      Object.assign(new Error('rate limited'), {
-        response: { status, headers: {}, data: {} },
+  ])(
+    'retries up to three attempts on $label, then fails closed',
+    async ({ status }) => {
+      post.mockRejectedValue(
+        Object.assign(new Error('rate limited'), {
+          response: { status, headers: {}, data: {} },
+        })
+      )
+      const target = model()
+
+      const { result: hook, unmount } = renderHook(() =>
+        usePricingComparisonResults([target], FILTER_ALL, 42)
+      )
+
+      await waitFor(() => expect(hook.current.loading).toBe(false), {
+        timeout: 4000,
       })
-    )
-    const target = model()
-
-    const { result: hook, unmount } = renderHook(() =>
-      usePricingComparisonResults([target], FILTER_ALL, 42)
-    )
-
-    await waitFor(() => expect(hook.current.loading).toBe(false), {
-      timeout: 4000,
-    })
-    expect(post).toHaveBeenCalledTimes(3)
-    expect(hook.current.failed).toBe(true)
-    expect(
-      hook.current.results[pricingComparisonKey(target, FILTER_ALL, 42)]
-    ).toBeUndefined()
-    expect(
-      hook.current.errors[pricingComparisonKey(target, FILTER_ALL, 42)]
-    ).toBe(status === 429 ? 'COMPARISON_API_RATE_LIMITED' : 'COMPARISON_API_FAILED')
-    unmount()
-  })
+      expect(post).toHaveBeenCalledTimes(3)
+      expect(hook.current.failed).toBe(true)
+      expect(
+        hook.current.results[pricingComparisonKey(target, FILTER_ALL, 42)]
+      ).toBeUndefined()
+      expect(
+        hook.current.errors[pricingComparisonKey(target, FILTER_ALL, 42)]
+      ).toBe(
+        status === 429 ? 'COMPARISON_API_RATE_LIMITED' : 'COMPARISON_API_FAILED'
+      )
+      unmount()
+    }
+  )
 
   it('does not retry unrecoverable 4xx errors', async () => {
     post.mockRejectedValue(
@@ -313,7 +316,11 @@ describe('usePricingComparisonResults', () => {
     const target = model()
     const other = model({ id: 2, model_name: 'second-model' })
 
-    const { result: hook, rerender, unmount } = renderHook(
+    const {
+      result: hook,
+      rerender,
+      unmount,
+    } = renderHook(
       ({ models }) => usePricingComparisonResults(models, FILTER_ALL, 42),
       { initialProps: { models: [target, other] } }
     )
@@ -339,7 +346,11 @@ describe('usePricingComparisonResults', () => {
     })
     const target = model()
 
-    const { result: hook, rerender, unmount } = renderHook(
+    const {
+      result: hook,
+      rerender,
+      unmount,
+    } = renderHook(
       ({ channelId }) =>
         usePricingComparisonResults([target], FILTER_ALL, channelId),
       { initialProps: { channelId: 42 as number | undefined } }
@@ -367,7 +378,11 @@ describe('usePricingComparisonResults', () => {
       },
     })
 
-    const { result: hook, rerender, unmount } = renderHook(
+    const {
+      result: hook,
+      rerender,
+      unmount,
+    } = renderHook(
       ({ version }) =>
         usePricingComparisonResults(
           [model({ pricing_version: version })],
@@ -423,7 +438,13 @@ describe('usePricingComparisonResults', () => {
         data: {
           success: true,
           data: {
-            results: [{ model_name: 'example-model', channel_id: 42, result: backend() }],
+            results: [
+              {
+                model_name: 'example-model',
+                channel_id: 42,
+                result: backend(),
+              },
+            ],
           },
         },
       })
@@ -437,7 +458,9 @@ describe('usePricingComparisonResults', () => {
     expect(post).toHaveBeenCalledTimes(3)
     expect(hook.current.failed).toBe(false)
     expect(hook.current.errors).toEqual({})
-    expect(hook.current.results[pricingComparisonKey(target, FILTER_ALL, 42)]).toBeDefined()
+    expect(
+      hook.current.results[pricingComparisonKey(target, FILTER_ALL, 42)]
+    ).toBeDefined()
     unmount()
   })
 
@@ -485,5 +508,4 @@ describe('usePricingComparisonResults', () => {
     ).toBeUndefined()
     unmount()
   })
-
 })

@@ -156,8 +156,8 @@
 **O12**：在各生产者源头补 `InvalidateCacheDimension(dim)` 调用，避免"所有维度一起递增"退化成旧 epoch。
 
 ### P2-3 销售价 Decimal 不彻底（§6.4/§5.2）
-规则内核 decimal，但基准价结构 `*float64`（`channel_model_pricing.go:503`）、展示契约 `input / 2` float 除法；Uter.api 源值 float64 经 `NewFromFloat`（`uterapi_credit_exchange_rate.go:63`）。
-**O13**：将基准价结构、展示除法改为 decimal；Uter.api 源值以字符串/整数配 decimal 表示传入，避免 `NewFromFloat` 精度损失。
+规则内核 decimal，但基准价结构 `*float64`（`channel_model_pricing.go:503`）、展示契约 `input / 2` float 除法；Uter-API 源值 float64 经 `NewFromFloat`（`uterapi_credit_exchange_rate.go:63`）。
+**O13**：将基准价结构、展示除法改为 decimal；Uter-API 源值以字符串/整数配 decimal 表示传入，避免 `NewFromFloat` 精度损失。
 
 ### P2-4 状态双真源与任务态（§9.1）
 `channel_model_pricing.go:236` `PriceVerificationUnverified` 与枚举 `PriceVerificationUnverifiedValue` 并存；`task.go` 无 BLOCKED/PARTIALLY_COMPLETED。

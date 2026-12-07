@@ -25,7 +25,7 @@ En une phrase : **la création est un assistant transactionnel qui accumule d’
 - **Entrée** : « Créer un canal » dans la liste des canaux → sélecteur de fournisseur → tiroir de configuration en six étapes.
 - **Permissions** : la création exige `ChannelSensitiveWrite` ; les points de lecture seule comme l’aperçu des prix exigent seulement `ChannelRead`.
 - **L’édition réutilise le même assistant** : création et édition suivent exactement les six mêmes étapes ; seule l’étiquette de l’action finale change (« Créer » / « Mettre à jour »). Cela garantit une branche d’interface cohérente pour chaque type de canal sur les deux parcours (`providerTargetFromChannelType` restaure uniformément la cible).
-- **Cibles fournisseur (`ChannelProviderTarget`)** : `builtin` types intégrés, `plugin` plugins de tâche, `uterapi` Uter.api (slots d’identifiants multiples, création par groupe de facturation), `uterroute` Uter Route (piloté par catalogue, comptabilisation de tous les modèles).
+- **Cibles fournisseur (`ChannelProviderTarget`)** : `builtin` types intégrés, `plugin` plugins de tâche, `uterapi` Uter-API (slots d’identifiants multiples, création par groupe de facturation), `uterroute` Uter Route (piloté par catalogue, comptabilisation de tous les modèles).
 - **Frontière des clés** : le navigateur ne détient jamais qu’une clé masquée ou un champ vide ; la vraie clé est conservée côté serveur dans les Paramètres système et réinjectée à la création du brouillon.
 
 ---
@@ -59,7 +59,7 @@ L’assistant découpe la configuration en six sections (`channel-configuration.
 
 ### 4.2 Étape 2 : Récupérer les modèles
 
-- **Source du catalogue selon le type** : pour Uter.api, `/v1/models` liste tous les modèles visibles par la clé, mais **seuls les modèles dont `enable_groups` correspond au groupe de facturation choisi ont un prix de canal** ; pour Uter Route, le catalogue de prix `/api/pricing` fait autorité et un `/v1/models` brut est interdit ; pour Bailian, on distingue modèles amont ordinaires et extensions plugin, les deux devant être cochés.
+- **Source du catalogue selon le type** : pour Uter-API, `/v1/models` liste tous les modèles visibles par la clé, mais **seuls les modèles dont `enable_groups` correspond au groupe de facturation choisi ont un prix de canal** ; pour Uter Route, le catalogue de prix `/api/pricing` fait autorité et un `/v1/models` brut est interdit ; pour Bailian, on distingue modèles amont ordinaires et extensions plugin, les deux devant être cochés.
 - **La sélection manuelle est la frontière absolue** : la liste des modèles sélectionnés est la seule vérité de « ce que ce canal dessert ». Les synchronisations automatique / planifiée / catalogue ne peuvent que mettre à jour les attributs des modèles sélectionnés, jamais en ajouter ou en retirer. Exceptions : valeurs initiales si le canal n’a pas encore de modèles, ajout/retrait explicite par l’utilisateur, et opt-in explicite « synchroniser avec l’amont ».
 - **Contrainte produit** : ne pas tout cocher puis soumettre aveuglément — l’étape 3 affiche le « nombre de modèles tarifés M » ; viser « N sélectionnés == M tarifés ».
 
@@ -69,7 +69,7 @@ L’assistant découpe la configuration en six sections (`channel-configuration.
 - **Raisons d’indisponibilité affichées** : référence expirée / en attente de vérification / aucune source / expression amont uniquement, avec l’expression de facturation affichée dans une colonne séparée. C’est la décision produit de « ne jamais promouvoir une expression en prix officiel » — l’expression est un contrat de facturation, pas un prix affiché par le fabricant.
 - **Point de création** `/api/channel/price-preview` : reçoit les champs de connexion du formulaire, réutilise les fetchers en lecture seule de chaque fournisseur, et n’écrit aucun canal, ligne de prix ou version.
 - **Point d’édition** `/api/channel/:id/price-preview` : le serveur résout les identifiants enregistrés par channelId pour récupérer les prix en direct ; le navigateur ne reçoit qu’une clé masquée et ne renvoie jamais d’identifiants ; aucune écriture non plus. Cela corrige la limitation du mode édition qui ne pouvait voir qu’un instantané historique sans rafraîchir les prix officiels.
-- **Uter.api** : un aperçu de catalogue dédié affiche les prix par groupe de facturation courant, donnant une visibilité immédiate aux modèles nouvellement sélectionnés en édition.
+- **Uter-API** : un aperçu de catalogue dédié affiche les prix par groupe de facturation courant, donnant une visibilité immédiate aux modèles nouvellement sélectionnés en édition.
 
 ### 4.4 Étape 4 : Configurer les prix
 
@@ -89,7 +89,7 @@ L’assistant découpe la configuration en six sections (`channel-configuration.
 
 ## 5. Différences selon le type de canal (vue produit)
 
-| Axe | Uter.api (64) | Uter Route (65) | Bailian | Canal intégré générique |
+| Axe | Uter-API (64) | Uter Route (65) | Bailian | Canal intégré générique |
 |---|---|---|---|---|
 | Création | Groupée par slots d’identifiants (une ligne par groupe) | Canal unique | Canal unique | Canal unique |
 | Champ groupe | Oui, obligatoire | Non | Non | Non |
@@ -119,9 +119,9 @@ Sélection fournisseur → saisie connexion
 
 **Décisions produit clés** : le brouillon est créé à la soumission finale, pas pendant la saisie — un échec de synchronisation conserve le brouillon pour réessayer ; la clé d’idempotence traverse brouillon et enregistrement final ; les règles de prix, le plan et les identifiants console sont trois actions d’enregistrement indépendantes, tout échec conservant le brouillon sans publier de produit à moitié construit.
 
-### 6.2 Branche de création groupée Uter.api
+### 6.2 Branche de création groupée Uter-API
 
-Uter.api n’emprunte pas le chemin mono-brouillon : `createUterAPIChannels` crée par slot d’identifiants. Chaque slot (groupe + clé + marque optionnelle) produit un canal ; un slot vide ou une clé manquante est bloqué avant soumission et ramène à l’étape 1. La marque n’est envoyée que si l’opérateur l’a explicitement modifiée ; sinon chaque groupe conserve son logo intégré.
+Uter-API n’emprunte pas le chemin mono-brouillon : `createUterAPIChannels` crée par slot d’identifiants. Chaque slot (groupe + clé + marque optionnelle) produit un canal ; un slot vide ou une clé manquante est bloqué avant soumission et ramène à l’étape 1. La marque n’est envoyée que si l’opérateur l’a explicitement modifiée ; sinon chaque groupe conserve son logo intégré.
 
 ### 6.3 Guichets de publication
 
@@ -141,7 +141,7 @@ Uter.api n’emprunte pas le chemin mono-brouillon : `createUterAPIChannels` cr�
 
 - Échec de synchronisation : brouillon conservé, la réutilisation de la clé d’idempotence ;
 - `PRICE_MISSING` : retirer les modèles non autorisés par les noms renvoyés, réappliquer les règles, republier ; ne jamais fabriquer de lignes de prix à la main ;
-- Uter.api en échec de validation à la création reste à `status=0 / CHANNEL_SCOPED_PENDING` **sans marqueur brouillon** — ne pas appeler publish ; réparer via l’apply de tarification groupée, qui active automatiquement en cas de succès (`activated=true`) ;
+- Uter-API en échec de validation à la création reste à `status=0 / CHANNEL_SCOPED_PENDING` **sans marqueur brouillon** — ne pas appeler publish ; réparer via l’apply de tarification groupée, qui active automatiquement en cas de succès (`activated=true`) ;
 - Échec de reconstruction du cache après publication : récupérer par nouvel essai idempotent, jamais revenir en arrière sur la version de la base.
 
 ---

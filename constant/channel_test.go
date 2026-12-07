@@ -75,6 +75,7 @@ func TestChannelTypeNumbersAreUnique(t *testing.T) {
 		ChannelTypeSGLang,
 		ChannelTypeUterAPI,
 		ChannelTypeUterRoute,
+		ChannelTypeUterBailian,
 	}
 
 	seen := make(map[int]string, len(all))
@@ -95,7 +96,7 @@ func TestChannelTypeNumbersAreUnique(t *testing.T) {
 	assert.Equal(t, maxType, ChannelTypeDummy)
 	require.Greater(t, len(ChannelBaseURLs), maxType)
 	assert.Equal(t, "Uter", GetChannelTypeName(ChannelTypeUter))
-	assert.Equal(t, "Uter.api", GetChannelTypeName(ChannelTypeUterAPI))
+	assert.Equal(t, "Uter-API", GetChannelTypeName(ChannelTypeUterAPI))
 }
 
 func TestNewAPICompatibleChannelTypes(t *testing.T) {
@@ -124,4 +125,33 @@ func TestCustomPricingChannelTypesAreIndependentOfRelayProtocol(t *testing.T) {
 	// Protocol compatibility must not imply generic pricing-catalogue ownership.
 	assert.False(t, IsCustomPricingChannelType(ChannelTypeUter))
 	assert.False(t, IsCustomPricingChannelType(ChannelTypeNewAPI))
+}
+
+func TestBailianFamilyChannelTypes(t *testing.T) {
+	// The independent Uter-Bailian brand (68) shares the Bailian sync/pricing
+	// kernel with the legacy Ali type (17), but must not be confused with the
+	// Uter relay family or other custom channels.
+	assert.True(t, IsBailianFamilyChannelType(ChannelTypeAli))
+	assert.True(t, IsBailianFamilyChannelType(ChannelTypeUterBailian))
+	assert.False(t, IsBailianFamilyChannelType(ChannelTypeUterAPI))
+	assert.False(t, IsBailianFamilyChannelType(ChannelTypeUterRoute))
+	assert.False(t, IsBailianFamilyChannelType(ChannelTypeUterClaude))
+	assert.False(t, IsBailianFamilyChannelType(ChannelTypeUterGPT))
+	assert.False(t, IsBailianFamilyChannelType(ChannelTypeAdvancedCustom))
+	assert.False(t, IsBailianFamilyChannelType(ChannelTypeOpenAI))
+	assert.False(t, IsUterRelayProtocolChannelType(ChannelTypeUterBailian))
+	assert.False(t, IsUterAPIFamilyChannelType(ChannelTypeUterBailian))
+	assert.Equal(t, 68, ChannelTypeUterBailian)
+	assert.Equal(t, "Uter-Bailian", GetChannelTypeName(ChannelTypeUterBailian))
+}
+
+func TestBailianCustomWizardChannelTypeOnlyMatchesUterBailian(t *testing.T) {
+	// Type 17 was reverted to upstream new-api: it stays in the Bailian
+	// catalogue family for data compatibility but no longer uses any Uter
+	// Bailian wizard/sync customisation.
+	assert.False(t, IsBailianCustomWizardChannelType(ChannelTypeAli))
+	assert.True(t, IsBailianCustomWizardChannelType(ChannelTypeUterBailian))
+	assert.False(t, IsBailianCustomWizardChannelType(ChannelTypeUterAPI))
+	assert.False(t, IsBailianCustomWizardChannelType(ChannelTypeUterRoute))
+	assert.False(t, IsBailianCustomWizardChannelType(ChannelTypeOpenAI))
 }

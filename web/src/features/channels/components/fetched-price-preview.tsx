@@ -26,6 +26,10 @@ import { Label } from '@/components/ui/label'
 import { getChannelModelPricing } from '../api'
 import { canDisplayChannelPrice } from '../lib/channel-price-display'
 import {
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+} from '../constants'
+import {
   filterPricingRowsToSelectedModels,
   remapPricingRowsForPreview,
 } from '../lib/model-mapping-validation'
@@ -45,6 +49,8 @@ import type {
 
 type FetchedPricePreviewProps = {
   channelId: number
+  /** 66/67 新品牌渠道展示六价列；其它渠道保持原四列契约。 */
+  channelType?: number
   modelMapping?: string
   models?: string[]
   setupState?: 'idle' | 'creating' | 'failed'
@@ -173,6 +179,106 @@ function expressionLabel(
   return parsed.dimensions
     .map((dimension) => `${dimension.label} ×${dimension.coefficient}`)
     .join(', ')
+}
+
+/**
+ * 折扣比例（折）：渠道销售价 / 优特官方价 × 10，保留两位小数。
+ * 0.1390 → "1.39折"。任一维度缺失返回 '—'，不渲染 Infinity / NaN。
+ * 优特官方价是计费表达式首档系数原值，与官网官方价无关。
+ */
+function discountRateLabel(
+  cardTier: ChannelOfficialPricingTier | undefined,
+  quote: ChannelUpstreamQuoteView | undefined
+): string {
+  if (!cardTier || !quote) return '—'
+  if (isPerUnitTier(cardTier) || isPerUnitTier(quote)) {
+    const base = resolveDisplayPerUnitUSD(cardTier)
+    const sale =
+      resolveDisplayPerUnitUSD(quote) ??
+      resolveDisplayPerUnitUSD(quote.tiers?.[0])
+    const ratio = formatRatio(sale, base)
+    return ratio === '—' ? '—' : `${(Number(ratio) * 10).toFixed(2)}折`
+  }
+  const inputRate = formatRatio(
+    quote.input_per_million_usd,
+    cardTier.input_per_million_usd
+  )
+  const outputRate = formatRatio(
+    quote.output_per_million_usd,
+    cardTier.output_per_million_usd
+  )
+  const formatRate = (value: string) =>
+    value === '—' ? '—' : `${(Number(value) * 10).toFixed(2)}折`
+  if (inputRate === '—' && outputRate === '—') return '—'
+  if (outputRate === '—') return formatRate(inputRate)
+  if (inputRate === '—') return formatRate(outputRate)
+  return `${formatRate(inputRate)} / ${formatRate(outputRate)}`
+}
+
+/**
+ * Uter-Claude / Uter-GPT 六价预览表：官网官方价 / 优特官方价 / 渠道原始价 /
+ * 渠道销售价 / 折扣比例 / 计费表达式，逐维独立，表达式不参与任何价格判定。
+ * 只用于新品牌渠道；存量渠道继续用 PricePreviewTable 保持原展示契约。
+ */
+export function SixPricePreviewTable({
+  items,
+}: {
+  items: ChannelModelPricingRecord[]
+}) {
+  const { t } = useTranslation()
+  const columns =
+    'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.4fr)]'
+  return (
+    <div className='max-h-80 overflow-y-auto rounded-md border text-sm'>
+      <div
+        className={`${columns} bg-muted sticky top-0 z-10 gap-2 border-b px-3 py-2 font-medium`}
+      >
+        <span>{t('Model')}</span>
+        <span>{t('Vendor official price')}</span>
+        <span>{t('Uter official price')}</span>
+        <span>{t('Channel original price')}</span>
+        <span>{t('Channel sale price')}</span>
+        <span>{t('Discount rate')}</span>
+        <span>{t('Billing expression')}</span>
+      </div>
+      {items.map((item) => {
+        const officialTier = resolveOfficialDisplayTier(item.official)
+        const cardTier = item.official?.card_original_price
+        const channelOriginalTier = item.official?.channel_original_price
+        return (
+          <div key={item.model_name} className={`${columns} gap-2 border-b px-3 py-2 last:border-b-0`}>
+            <span className='font-mono break-words'>{item.model_name}</span>
+            <span className='tabular-nums'>
+              {officialTier
+                ? officialLabel(officialTier, t)
+                : t(officialUnavailableI18nKey(item.official))}
+            </span>
+            <span className='tabular-nums'>
+              {cardTier ? officialLabel(cardTier, t) : t('Not available')}
+            </span>
+            <span className='tabular-nums'>
+              {channelOriginalTier
+                ? officialLabel(channelOriginalTier, t)
+                : t('Not available')}
+            </span>
+            <span className='tabular-nums'>
+              {canDisplayChannelPrice(item)
+                ? quoteLabel(item.upstream_quote, t)
+                : t('Not available')}
+            </span>
+            <span className='tabular-nums'>
+              {canDisplayChannelPrice(item)
+                ? discountRateLabel(cardTier, item.upstream_quote)
+                : '—'}
+            </span>
+            <span className='text-muted-foreground break-words'>
+              {expressionLabel(item.official, t)}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 /**
@@ -341,6 +447,11 @@ export function FetchedPricePreview(props: FetchedPricePreviewProps) {
         {t('No prices fetched yet. Sync the channel catalog first.')}
       </p>
     )
+  } else if (
+    props.channelType === CHANNEL_TYPE_UTER_CLAUDE ||
+    props.channelType === CHANNEL_TYPE_UTER_GPT
+  ) {
+    body = <SixPricePreviewTable items={items} />
   } else {
     body = <PricePreviewTable items={items} />
   }

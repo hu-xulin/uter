@@ -63,11 +63,7 @@ describe('published pricing scope', () => {
     {
       source: 'all models published',
       published: ['claude-sonnet-5', 'claude-opus-5', 'claude-haiku-5'],
-      expected: [
-        'claude-sonnet-5',
-        'claude-opus-5',
-        'claude-haiku-5',
-      ],
+      expected: ['claude-sonnet-5', 'claude-opus-5', 'claude-haiku-5'],
       reason: '全集不改变任何行',
     },
     {
@@ -90,16 +86,13 @@ describe('published pricing scope', () => {
     },
   ]
 
-  test.each(cases)(
-    '$source: $reason',
-    ({ published, expected }) => {
-      expect(
-        filterPricingRowsToPublishedModels(ALL, published).map(
-          (item) => item.model_name
-        )
-      ).toEqual(expected)
-    }
-  )
+  test.each(cases)('$source: $reason', ({ published, expected }) => {
+    expect(
+      filterPricingRowsToPublishedModels(ALL, published).map(
+        (item) => item.model_name
+      )
+    ).toEqual(expected)
+  })
 
   test('row names are trimmed before matching', () => {
     expect(
@@ -129,10 +122,12 @@ describe('published pricing scope', () => {
     ]
     const mapping = '{"claude-sonnet-5":"claude-sonnet-5-upstream"}'
     const published = ['claude-sonnet-5']
-    const aliased = filterPricingRowsToPublishedAliases(rows, mapping, published)
-    expect(aliased.map((item) => item.model_name)).toEqual([
-      'claude-sonnet-5',
-    ])
+    const aliased = filterPricingRowsToPublishedAliases(
+      rows,
+      mapping,
+      published
+    )
+    expect(aliased.map((item) => item.model_name)).toEqual(['claude-sonnet-5'])
     expect(
       filterPricingRowsToPublishedModels(aliased, published).map(
         (item) => item.model_name

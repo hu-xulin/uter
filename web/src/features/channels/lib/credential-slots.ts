@@ -66,7 +66,7 @@ export type BuildCredentialSlotsResult = {
  *   multi-key channel and rotates between the keys.
  *
  * A row with no keys still produces a slot with an empty key list: the server
- * fills it from the saved Uter.api subscription key for that exact group
+ * fills it from the saved Uter-API subscription key for that exact group
  * (never exposed to the browser). The fallback check is group-aware: a key
  * saved for one group must never make another group's empty row valid, which
  * mirrors the backend SlotForGroup matching. `hasMissingKey` stays separate
@@ -82,7 +82,7 @@ export function buildCredentialSlots(
   let hasMissingKey = false
   let usableRows = 0
   // An operator-entered channel name always wins over the generated
-  // `Uter.api-<group key>` label. The generated name stays the fallback for a
+  // `Uter-API-<group key>` label. The generated name stays the fallback for a
   // blank/unchanged name field, and batch mode keeps its per-key suffix.
   const customName = channelName?.trim() ?? ''
 

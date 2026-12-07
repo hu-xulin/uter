@@ -109,11 +109,11 @@ func AppendUterAPIObservabilityEvent(
 	encoded, err := common.Marshal(events)
 	if err == nil {
 		if err := model.UpdateOption(UterAPIObservabilityEventsOption, string(encoded)); err != nil {
-			common.SysError(common.LogText("persist Uter.api observability events failed: %v", err))
+			common.SysError(common.LogText("persist Uter-API observability events failed: %v", err))
 		}
 	}
 	logFields := common.LogText(
-		"Uter.api event: type=%s severity=%s channel_id=%d subject=%s count=%d message=%s",
+		"Uter-API event: type=%s severity=%s channel_id=%d subject=%s count=%d message=%s",
 		eventType, severity, channelID, subject, countUterAPIEvent(events, id), message,
 	)
 	if severity == "error" {
@@ -163,6 +163,6 @@ func reportUterAPIExpiredPrices(channelID int, pricingMode string, now time.Time
 	}
 	sort.Strings(expired)
 	subject := strings.Join(expired, ",")
-	message := fmt.Sprintf("%d Uter.api model price(s) are expired and not billable", len(expired))
+	message := fmt.Sprintf("%d Uter-API model price(s) are expired and not billable", len(expired))
 	AppendUterAPIObservabilityEvent(UterAPIEventPriceExpired, "warn", channelID, subject, message, now)
 }

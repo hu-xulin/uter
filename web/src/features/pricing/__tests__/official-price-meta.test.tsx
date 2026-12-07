@@ -19,8 +19,8 @@ For commercial licensing, please contact support@uter.ai
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { PriceMetricOfficial } from '../components/price-with-official'
 import { ModelPriceCell } from '../components/model-price-cell'
+import { PriceMetricOfficial } from '../components/price-with-official'
 import type { PricingComparisonResult, PricingModel } from '../types'
 
 // 方案 §13.3：每张定价卡片必须显示官方价来源状态与生效时间。
@@ -38,7 +38,10 @@ function model(overrides: Partial<PricingModel> = {}): PricingModel {
   }
 }
 
-function renderMetric(pricingModel: PricingModel, officialPreset?: Record<string, number>) {
+function renderMetric(
+  pricingModel: PricingModel,
+  officialPreset?: Record<string, number>
+) {
   return render(
     <PriceMetricOfficial
       model={pricingModel}
@@ -126,7 +129,9 @@ describe('官方价卡片来源状态与生效时间', () => {
 
   it('状态缺失时 fail-closed 为 Unverified', () => {
     renderMetric(model(), { model_ratio: 1, official_usd_input: 2 })
-    expect(screen.getByTestId('official-price-meta').textContent).toContain('Unverified')
+    expect(screen.getByTestId('official-price-meta').textContent).toContain(
+      'Unverified'
+    )
   })
 
   it('官方价不可比（缺维度）时不展示来源状态，避免给不存在的价格背书', () => {

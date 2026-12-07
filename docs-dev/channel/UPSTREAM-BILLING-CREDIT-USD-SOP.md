@@ -1,8 +1,8 @@
-# 上游账单对账 SOP：Uter.api / xxapi.ai 额度美元归一化（2026-12-06）
+# 上游账单对账 SOP：Uter-API / xxapi.ai 额度美元归一化（2026-12-06）
 
 ## 0. 适用范围与一句话结论
 
-适用范围：Uter.api / xxapi.ai 系渠道（`constant.ChannelTypeUterAPI = 64`，以及 base URL 指向 `xxapi.ai` 的兼容渠道）的真实账单导出、发票导入、逐请求计费对账、四级账单链复核。
+适用范围：Uter-API / xxapi.ai 系渠道（`constant.ChannelTypeUterAPI = 64`，以及 base URL 指向 `xxapi.ai` 的兼容渠道）的真实账单导出、发票导入、逐请求计费对账、四级账单链复核。
 
 **一句话结论**：xxapi.ai 账单里的 `$0.0001` 是「额度美元」面值，不是真实美元；与 Uter 的 `billing_cost_breakdowns.amount_usd`（真实美元）比较前，必须先按 `× 充值成本率 ÷ USDExchangeRate` 归一化。不归一化会得到约 6.5–8 倍的假成本差异，并把真实账单误判为 `MISMATCHED`。
 
@@ -118,7 +118,7 @@ Uter 成本行：`0.000015103293413`；绝对差 `-$0.000000321856288`，相对�
 
 ### 步骤 4：导入供应商发票行
 
-推荐（代码已支持时）：使用 Uter.api 归一化开关。
+推荐（代码已支持时）：使用 Uter-API 归一化开关。
 
 ```json
 {

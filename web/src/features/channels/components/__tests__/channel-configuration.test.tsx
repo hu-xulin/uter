@@ -193,7 +193,7 @@ beforeEach(() => {
               key: 'ChannelProviderCredentialMasks',
               value: JSON.stringify({
                 featured: { api_key: 'route-key****one\nroute-key****two' },
-                bailian: { api_key: 'bailian-key****one' },
+                uterbailian: { api_key: 'bailian-key****one' },
                 subscription: { api_key: 'sub-key****one' },
               }),
             },
@@ -427,7 +427,9 @@ test.each([
     if (savedUrl) await user.type(address, savedUrl)
     await user.click(screen.getByRole('button', { name: 'Update Channel' }))
     await waitFor(() => expect(put).toHaveBeenCalled())
-    expect(put.mock.calls[0]?.[1]).toMatchObject({ id: 42, base_url: savedUrl })
+    expect(
+      put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+    ).toMatchObject({ id: 42, base_url: savedUrl })
   }
 )
 
@@ -436,7 +438,7 @@ test.each([
   { name: 'AWS', type: 33 },
   { name: 'Uter Route', type: 64 },
   { name: 'Alibaba Bailian', type: 17 },
-  { name: 'Uter.api', type: 65 },
+  { name: 'Uter-API', type: 65 },
 ])(
   'editing a $name channel keeps the API key placeholder limited to the saved key mask',
   async ({ type }) => {
@@ -452,6 +454,61 @@ test.each([
     expect(keyInput.getAttribute('placeholder')).not.toContain(
       'Leave empty to keep existing key'
     )
+  }
+)
+
+test.each([
+  { name: 'OpenAI', type: 1 },
+  { name: 'Alibaba Bailian', type: 17 },
+  { name: 'Uter', type: 60 },
+])(
+  'editing a non-Uter $name channel keeps the upstream four-step configuration',
+  async ({ type }) => {
+    editingChannel.type = type
+    const user = userEvent.setup()
+    render(<ConfigurationHarness currentRow={editingChannel} />)
+    await enterEditingWizard(user)
+
+    expect(screen.getAllByRole('tab')).toHaveLength(4)
+    expect(screen.queryByText('Upstream console login (optional)')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Select All' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Probe model substitutions' })
+    ).toBeNull()
+
+    await user.click(screen.getByRole('tab', { name: 'Other Settings' }))
+    expect(screen.queryByText('Channel display name')).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Pricing stack' })).toBeNull()
+  }
+)
+
+test.each([
+  { name: 'Uter-API', type: 64 },
+  { name: 'Uter Route', type: 65 },
+  { name: 'Uter Claude', type: 66 },
+  { name: 'Uter GPT', type: 67 },
+  { name: 'Uter-Bailian', type: 68 },
+])(
+  'editing a $name channel keeps the Uter six-step configuration',
+  async ({ type }) => {
+    editingChannel.type = type
+    const user = userEvent.setup()
+    render(<ConfigurationHarness currentRow={editingChannel} />)
+    await enterEditingWizard(user)
+
+    expect(screen.getAllByRole('tab')).toHaveLength(6)
+    expect(screen.getByText('Upstream console login (optional)')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Select All' })).toBeVisible()
+
+    const fetchModelsTab = screen.getByRole('tab', { name: /Fetch models/ })
+    await user.click(fetchModelsTab)
+    expect(fetchModelsTab).toHaveAttribute('aria-selected', 'true')
+
+    await user.click(screen.getByRole('tab', { name: /Other settings/i }))
+    expect(screen.getByText('Channel display name')).toBeVisible()
+    expect(
+      screen.getByRole('combobox', { name: 'Pricing stack' })
+    ).toBeVisible()
   }
 )
 
@@ -494,7 +551,9 @@ test('an unavailable default URL endpoint keeps the fallback placeholder and all
   await user.type(address, 'https://custom.example')
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(put.mock.calls[0]?.[1]).toMatchObject({
+  expect(
+    put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+  ).toMatchObject({
     id: 42,
     base_url: 'https://custom.example',
   })
@@ -573,11 +632,7 @@ test('model mapping help supports keyboard activation and wraps long model names
 })
 
 async function openOtherStep(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
-}
-
-async function openAutoUpdateStep(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
+  await user.click(screen.getByRole('tab', { name: /other settings/i }))
 }
 
 test('selecting a plugin opens a prefilled channel and creates its explicit binding', async () => {
@@ -642,7 +697,14 @@ async function openCreateAdvancedSection(
   user: ReturnType<typeof userEvent.setup>,
   name: 'Routing & Mapping' | 'Request & Response'
 ) {
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  const upstreamTab = screen.queryByRole('tab', {
+    name: new RegExp(name, 'i'),
+  })
+  if (upstreamTab) {
+    await user.click(upstreamTab)
+    return
+  }
+  await openOtherStep(user)
   const section = await screen.findByRole('button', { name })
   if (section.getAttribute('aria-expanded') !== 'true') {
     await user.click(section)
@@ -954,7 +1016,9 @@ test.each(['create', 'edit'])(
           expect.anything()
         )
       )
-      const payload = put.mock.calls[0]?.[1] as { setting: string }
+      const payload = put.mock.calls.find(
+        ([url]) => url === '/api/channel/'
+      )?.[1] as { setting: string }
       expect(JSON.parse(payload.setting)).not.toHaveProperty('task_plugin_key')
     }
   }
@@ -1280,19 +1344,7 @@ test('quick options and detailed settings share changes across the steps and sav
     screen.getByRole('switch', { name: 'Allow service_tier passthrough' })
   ).toBeVisible()
 
-  await openAutoUpdateStep(user)
-  const modelCheck = screen.getByRole('switch', {
-    name: 'Upstream Model Update Check',
-  })
-  expect(modelCheck).not.toBeChecked()
-  expect(
-    screen.getByRole('switch', { name: 'Auto Sync Upstream Models' })
-  ).toHaveAttribute('aria-disabled', 'true')
-  await user.click(modelCheck)
-  expect(
-    screen.getByRole('switch', { name: 'Auto Sync Upstream Models' })
-  ).toBeChecked()
-
+  // 普通渠道的四步向导没有 Uter 自动更新工作台；快捷开关是唯一入口。
   await openCreateAdvancedSection(user, 'Routing & Mapping')
   expect(screen.getByRole('switch', { name: 'Auto Ban' })).toBeChecked()
   await user.click(screen.getByRole('switch', { name: 'Auto Ban' }))
@@ -1303,7 +1355,7 @@ test('quick options and detailed settings share changes across the steps and sav
   ).toBeChecked()
   expect(
     quickAgain.getByRole('switch', { name: 'Detect model updates' })
-  ).toBeChecked()
+  ).not.toBeChecked()
   expect(
     quickAgain.getByRole('switch', { name: 'Auto-disable channel' })
   ).not.toBeChecked()
@@ -1333,37 +1385,51 @@ test('quick options and detailed settings share changes across the steps and sav
     responses_websocket_enabled: false,
   })
   expect(JSON.parse(payload.settings)).toMatchObject({
-    upstream_model_update_check_enabled: true,
-    upstream_model_update_auto_sync_enabled: true,
+    upstream_model_update_check_enabled: false,
+    upstream_model_update_auto_sync_enabled: false,
   })
 })
 
 async function openCreateQuickOptions(
   user: ReturnType<typeof userEvent.setup>
 ): Promise<ReturnType<typeof within>> {
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  if (!screen.queryByRole('group', { name: 'Quick options' })) {
+    const upstreamVariant = screen.queryByRole('tab', {
+      name: 'Routing & Mapping',
+    })
+    if (upstreamVariant) {
+      await user.click(
+        screen.getByRole('tab', { name: /Connect(ion| channel)/ })
+      )
+    } else {
+      await openOtherStep(user)
+    }
+  }
   return within(await screen.findByRole('group', { name: 'Quick options' }))
 }
 
 test.each([
   {
     provider: 'OpenAI Type #1',
-    count: 4,
+    count: 5,
+    present: ['Auto-disable channel', 'Detect model updates'],
     absent: ['Force Format', 'Thinking to Content'],
   },
   {
     provider: 'DeepSeek',
-    count: 3,
+    count: 4,
+    present: ['Auto-disable channel', 'Detect model updates'],
     absent: ['Responses WebSocket'],
   },
   {
     provider: 'Video A',
     count: 1,
+    present: ['Auto-disable channel'],
     absent: [],
   },
 ])(
   'quick options show only the shortcuts applicable to $provider',
-  async ({ provider, count, absent }) => {
+  async ({ provider, count, present, absent }) => {
     const user = userEvent.setup()
     render(<ConfigurationHarness />)
     await user.click(
@@ -1371,6 +1437,9 @@ test.each([
     )
     const quick = await openCreateQuickOptions(user)
     expect(quick.getAllByRole('switch')).toHaveLength(count)
+    for (const name of present) {
+      expect(quick.getByRole('switch', { name })).toBeVisible()
+    }
     for (const name of absent) {
       expect(quick.queryByRole('switch', { name })).not.toBeInTheDocument()
     }
@@ -1406,7 +1475,7 @@ test('editing opens the shared configuration and omits an unchanged key on updat
   expect(await enterEditingWizard(user)).toBeVisible()
   expect(screen.queryByLabelText('Type *')).not.toBeInTheDocument()
   expect(getProviderDisplay()).toBeVisible()
-  expect(screen.getAllByRole('tab')).toHaveLength(6)
+  expect(screen.getAllByRole('tab')).toHaveLength(4)
   expect(
     screen.getByRole('tab', { name: /Connect(ion| channel)/ })
   ).toHaveAccessibleName(/Ready/)
@@ -1421,7 +1490,9 @@ test('editing opens the shared configuration and omits an unchanged key on updat
       expect.anything()
     )
   )
-  expect(put.mock.calls[0]?.[1]).not.toHaveProperty('key')
+  expect(
+    put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+  ).not.toHaveProperty('key')
 })
 
 test('editing legacy channels retains the full provider list and saves the original type', async () => {
@@ -1468,7 +1539,9 @@ test('editing legacy channels retains the full provider list and saves the origi
       expect.anything()
     )
   )
-  const payload = put.mock.calls[0]?.[1] as { setting: string }
+  const payload = put.mock.calls.find(
+    ([url]) => url === '/api/channel/'
+  )?.[1] as { setting: string }
   expect(JSON.parse(payload.setting)).not.toHaveProperty('task_plugin_key')
 })
 
@@ -1509,7 +1582,9 @@ test('an unavailable plugin keeps its identifier and binding when other fields a
   })
   await userEvent.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  const payload = put.mock.calls[0]?.[1] as { setting: string }
+  const payload = put.mock.calls.find(
+    ([url]) => url === '/api/channel/'
+  )?.[1] as { setting: string }
   expect(JSON.parse(payload.setting).task_plugin_key).toBe('removed-plugin')
 })
 
@@ -1541,7 +1616,7 @@ test('restoring routing defaults clears the configured indicator for both the bl
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
-  const tab = screen.getByRole('tab', { name: /Other settings/ })
+  const tab = screen.getByRole('tab', { name: /other settings/i })
   expect(tab).toHaveAccessibleName(/Configured/)
   const status = within(tab).getByRole('img', { name: 'Configured' })
   expect(status).toBeVisible()
@@ -1587,10 +1662,12 @@ test('request processing configuration does not mark the network category as con
   expect(
     within(processing).getByRole('img', { name: 'Configured' })
   ).toBeVisible()
+  await openOtherStep(user)
   const extra = screen.getByRole('group', { name: 'Channel Extra Settings' })
   expect(
     within(extra).queryByRole('img', { name: 'Configured' })
   ).not.toBeInTheDocument()
+  await openCreateAdvancedSection(user, 'Request & Response')
   await user.click(screen.getByRole('switch', { name: 'Thinking to Content' }))
   expect(
     within(processing).queryByRole('img', { name: 'Configured' })
@@ -1608,7 +1685,7 @@ test.each([1, 57, 58, 59, 60])(
     const user = userEvent.setup()
     render(<ConfigurationHarness currentRow={editingChannel} />)
     await enterEditingWizard(user)
-    const otherTab = screen.getByRole('tab', { name: /Other settings/ })
+    const otherTab = screen.getByRole('tab', { name: /other settings/i })
     expect(otherTab).toHaveAccessibleName(/Configured/)
     await openCreateAdvancedSection(user, 'Request & Response')
     const toggle = screen.getByRole('switch', {
@@ -1659,10 +1736,10 @@ test('configuration from fields unsupported by the selected provider stays unmar
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
   expect(
-    screen.getByRole('tab', { name: /Other settings/ })
+    screen.getByRole('tab', { name: /other settings/i })
   ).not.toHaveAccessibleName(/Configured/)
   expect(
-    screen.getByRole('tab', { name: /Other settings/ })
+    screen.getByRole('tab', { name: /other settings/i })
   ).not.toHaveAccessibleName(/Configured/)
   expect(
     screen.queryByRole('switch', {
@@ -1683,7 +1760,7 @@ test('an Ollama channel marks a saved OpenAI-compatible chat setting in Request 
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
-  const otherTab = screen.getByRole('tab', { name: /Other settings/ })
+  const otherTab = screen.getByRole('tab', { name: /other settings/i })
   expect(otherTab).toHaveAccessibleName(/Configured/)
   await openCreateAdvancedSection(user, 'Request & Response')
   const toggle = screen.getByRole('switch', {
@@ -1695,7 +1772,9 @@ test('an Ollama channel marks a saved OpenAI-compatible chat setting in Request 
   expect(otherTab).not.toHaveAccessibleName(/Configured/)
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  const payload = put.mock.calls[0]?.[1] as { settings: string }
+  const payload = put.mock.calls.find(
+    ([url]) => url === '/api/channel/'
+  )?.[1] as { settings: string }
   expect(JSON.parse(payload.settings)).toMatchObject({
     ollama_openai_chat: false,
   })
@@ -1712,7 +1791,7 @@ test('a saved upstream TLS verification skip marks Other Settings and turning it
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
-  const otherTab = screen.getByRole('tab', { name: /Other settings/ })
+  const otherTab = screen.getByRole('tab', { name: /other settings/i })
   expect(otherTab).toHaveAccessibleName(/Configured/)
   await user.click(otherTab)
   const toggle = screen.getByRole('switch', {
@@ -1724,7 +1803,9 @@ test('a saved upstream TLS verification skip marks Other Settings and turning it
   expect(otherTab).not.toHaveAccessibleName(/Configured/)
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  const payload = put.mock.calls[0]?.[1] as { setting: string }
+  const payload = put.mock.calls.find(
+    ([url]) => url === '/api/channel/'
+  )?.[1] as { setting: string }
   expect(JSON.parse(payload.setting)).not.toHaveProperty(
     'tls_insecure_skip_verify'
   )
@@ -1745,7 +1826,9 @@ test('turning on the upstream TLS verification skip saves it in the channel sett
   await user.click(toggle)
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  const payload = put.mock.calls[0]?.[1] as { setting: string }
+  const payload = put.mock.calls.find(
+    ([url]) => url === '/api/channel/'
+  )?.[1] as { setting: string }
   expect(JSON.parse(payload.setting)).toMatchObject({
     tls_insecure_skip_verify: true,
   })
@@ -1765,7 +1848,7 @@ test('an invalid edit switches categories and replaces configured styling with t
     expect(screen.getByLabelText('Proxy Address')).toHaveFocus()
   )
   expect(
-    screen.getByRole('tab', { name: /Other settings/ })
+    screen.getByRole('tab', { name: /other settings/i })
   ).toHaveAccessibleName(/Error/)
   const block = screen.getByRole('group', { name: 'Channel Extra Settings' })
   expect(within(block).getByRole('img', { name: 'Error' })).toBeVisible()
@@ -1833,34 +1916,26 @@ test('ordinary edits discover models with saved settings and keep removed draft 
   expect(put).not.toHaveBeenCalled()
 })
 
-test('select all adds every fetched upstream model and keeps saved models', async () => {
+test('upstream channels fetch models without the Uter-only select all shortcut', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
 
-  const selectAll = screen.getByRole('button', { name: 'Select All' })
-  expect(selectAll).toBeDisabled()
-  expect(selectAll).toHaveAttribute('title', 'Fetch upstream models first')
+  expect(screen.queryByRole('button', { name: 'Select All' })).toBeNull()
 
   await user.click(screen.getByRole('button', { name: 'Fetch from Upstream' }))
-  await screen.findByRole('checkbox', { name: 'upstream-model' })
-  await waitFor(() => expect(selectAll).toBeEnabled())
-
-  await user.click(selectAll)
-  expect(screen.getByRole('button', { name: 'upstream-model' })).toBeVisible()
+  const fetchedModel = await screen.findByRole('checkbox', {
+    name: 'upstream-model',
+  })
+  expect(fetchedModel).toBeVisible()
   expect(screen.getByRole('button', { name: 'custom-model' })).toBeVisible()
-  expect(selectAll).toBeDisabled()
-  expect(selectAll).toHaveAttribute(
-    'title',
-    'All upstream models are already selected'
-  )
 })
 
-test('Uter.api create uses six steps and creates one chosen group at a time', async () => {
+test('Uter-API create uses six steps and creates one chosen group at a time', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
   await user.click(
-    await screen.findByRole('option', { name: /Uter\.api.*#64/i })
+    await screen.findByRole('option', { name: /Uter-API.*#64/i })
   )
 
   const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
@@ -1871,25 +1946,25 @@ test('Uter.api create uses six steps and creates one chosen group at a time', as
   expect(tabs.join(' ')).toMatch(/Configure prices/)
   expect(tabs.join(' ')).toMatch(/Automatic updates/)
   expect(tabs.join(' ')).not.toMatch(/Update settings/)
-  expect(tabs.join(' ')).toMatch(/Other settings/)
+  expect(tabs.join(' ')).toMatch(/other settings/i)
 
   await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
   expect(
     screen.getByText('Models and prices are fetched on create')
   ).toBeVisible()
 
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('tab', { name: /other settings/i }))
   expect(screen.getByText('Channels to create')).toBeVisible()
   expect(screen.getByText(/Group 1:\s*No group chosen/)).toBeVisible()
   expect(screen.getByText('No key yet')).toBeVisible()
   expect(screen.queryByText('Key groups')).toBeNull()
 })
 
-test('Uter.api fetch-prices step shows the selected group official and channel prices', async () => {
+test('Uter-API fetch-prices step shows the selected group official and channel prices', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
   await user.click(
-    await screen.findByRole('option', { name: /Uter\.api.*#64/i })
+    await screen.findByRole('option', { name: /Uter-API.*#64/i })
   )
 
   // No group yet: the step asks the operator to pick one.
@@ -1914,11 +1989,11 @@ test('Uter.api fetch-prices step shows the selected group official and channel p
   expect(screen.getByText(/Group\s*:\s*Claude Standard/)).toBeVisible()
 })
 
-test('Uter.api connection picks one group and one key box', async () => {
+test('Uter-API connection picks one group and one key box', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
   await user.click(
-    await screen.findByRole('option', { name: /Uter\.api.*#64/i })
+    await screen.findByRole('option', { name: /Uter-API.*#64/i })
   )
 
   await user.click(screen.getByRole('combobox', { name: 'Group' }))
@@ -1931,12 +2006,12 @@ test('Uter.api connection picks one group and one key box', async () => {
     target: { value: 'sk-one' },
   })
 
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('tab', { name: /other settings/i }))
   expect(screen.getAllByText('Claude Advanced')).not.toHaveLength(0)
   expect(screen.getByText('1 keys')).toBeVisible()
 })
 
-test('Uter.api mirrors its pasted key into the form so fetching models never reports a missing credential', async () => {
+test('Uter-API mirrors its pasted key into the form so fetching models never reports a missing credential', async () => {
   // Keep model discovery inside this test. An unmocked POST would outlive the
   // case, receive a 401 in the next case, and clear its root session there.
   const fetchModelsPost = vi.spyOn(api, 'post').mockResolvedValue({
@@ -1945,7 +2020,7 @@ test('Uter.api mirrors its pasted key into the form so fetching models never rep
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
   await user.click(
-    await screen.findByRole('option', { name: /Uter\.api.*#64/i })
+    await screen.findByRole('option', { name: /Uter-API.*#64/i })
   )
 
   await user.click(screen.getByRole('combobox', { name: 'Group' }))
@@ -1956,7 +2031,7 @@ test('Uter.api mirrors its pasted key into the form so fetching models never rep
     target: { value: 'sk-one' },
   })
 
-  // The Uter.api flow keeps its credential outside the form, so the key must
+  // The Uter-API flow keeps its credential outside the form, so the key must
   // be mirrored into it; otherwise fetching models reports a missing key and
   // marks the connection step as needing attention.
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
@@ -1993,13 +2068,15 @@ test('Uter Route appears in custom providers with its own channel number', async
     })
   ).toBeNull()
   await waitFor(() => expect(getProviderDisplay()).toBeVisible())
-  expect(getProviderDisplay()).toHaveTextContent('Uter Route')
+  expect(getProviderDisplay()).toHaveTextContent('Uter-Router')
 })
 
 test('create runs six fixed steps and keeps advanced settings on the last step', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
-  await user.click(await screen.findByRole('option', { name: /OpenAI/ }))
+  await user.click(
+    await screen.findByRole('option', { name: /Uter-API.*#64/i })
+  )
 
   expect(screen.getAllByRole('tab')).toHaveLength(6)
   expect(screen.queryByText('Auto-disable channel')).toBeNull()
@@ -2009,7 +2086,9 @@ test('create runs six fixed steps and keeps advanced settings on the last step',
   expect(screen.getByText('Model information sync')).toBeVisible()
 
   await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
-  expect(screen.getByText('Automatic setup on create')).toBeVisible()
+  expect(
+    screen.getByText('Models and prices are fetched on create')
+  ).toBeVisible()
 
   await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
   expect(screen.getByText('Pricing is saved with the channel')).toBeVisible()
@@ -2026,7 +2105,7 @@ test('create runs six fixed steps and keeps advanced settings on the last step',
     screen.getByRole('switch', { name: 'Auto Sync Upstream Models' })
   ).not.toBeChecked()
 
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('tab', { name: /other settings/i }))
   expect(await screen.findByText('Auto-disable channel')).toBeVisible()
   expect(screen.getByText('Channel display name')).toBeVisible()
 })
@@ -2035,17 +2114,18 @@ test('advanced settings are visible in the other-settings step', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('tab', { name: /other settings/i }))
 
   expect(screen.queryByRole('button', { name: 'Advanced settings' })).toBeNull()
   expect(screen.getByLabelText('Proxy Address')).toBeVisible()
 })
 
 test('the review step exposes pricing as a header action', async () => {
+  editingChannel.type = 64
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
-  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('tab', { name: /other settings/i }))
   const openPricing = screen.getByRole('button', { name: 'Open pricing' })
   expect(openPricing).toBeVisible()
   await user.click(openPricing)
@@ -2144,7 +2224,9 @@ test('model configuration uses only the current form models and persists changes
   await user.click(reopened.getByRole('button', { name: 'Cancel' }))
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(put.mock.calls[0]?.[1]).toMatchObject({
+  expect(
+    put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+  ).toMatchObject({
     id: 42,
     models: 'gpt-one,alias,gpt-two',
   })
@@ -2360,9 +2442,15 @@ test('an operator without sensitive write permission can discover saved models a
   })
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(put.mock.calls[0]?.[1]).toMatchObject({ id: 42, priority: 8 })
-  expect(put.mock.calls[0]?.[1]).not.toHaveProperty('setting')
-  expect(put.mock.calls[0]?.[1]).not.toHaveProperty('key')
+  expect(
+    put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+  ).toMatchObject({ id: 42, priority: 8 })
+  expect(
+    put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+  ).not.toHaveProperty('setting')
+  expect(
+    put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+  ).not.toHaveProperty('key')
   // Switching three tabs across the full drawer is more work than the default
   // 5s budget allows on a cold jsdom worker.
 }, 30000)
@@ -2394,12 +2482,18 @@ test.each([
     expect(strategy).toHaveTextContent(nextLabel)
     await user.click(screen.getByRole('button', { name: 'Update Channel' }))
     await waitFor(() => expect(put).toHaveBeenCalled())
-    expect(put.mock.calls[0]?.[1]).toMatchObject({
+    expect(
+      put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+    ).toMatchObject({
       id: 42,
       multi_key_mode: nextMode,
     })
-    expect(put.mock.calls[0]?.[1]).not.toHaveProperty('key')
-    expect(put.mock.calls[0]?.[1]).not.toHaveProperty('key_mode')
+    expect(
+      put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+    ).not.toHaveProperty('key')
+    expect(
+      put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+    ).not.toHaveProperty('key_mode')
   }
 )
 
@@ -2415,7 +2509,9 @@ test('single-key editing omits the multi-key strategy control and update field',
   ).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(put.mock.calls[0]?.[1]).not.toHaveProperty('multi_key_mode')
+  expect(
+    put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+  ).not.toHaveProperty('multi_key_mode')
 })
 
 test.each(['append', 'replace'])(
@@ -2448,7 +2544,9 @@ test.each(['append', 'replace'])(
     })
     await user.click(screen.getByRole('button', { name: 'Update Channel' }))
     await waitFor(() => expect(put).toHaveBeenCalled())
-    expect(put.mock.calls[0]?.[1]).toMatchObject({
+    expect(
+      put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+    ).toMatchObject({
       key: 'next-key',
       key_mode: mode,
     })
@@ -2521,7 +2619,9 @@ test('an unknown saved type remains editable without selecting a new provider', 
   expect(screen.getByText('#999')).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(put.mock.calls[0]?.[1]).toMatchObject({ id: 42, type: 999 })
+  expect(
+    put.mock.calls.find(([url]) => url === '/api/channel/')?.[1]
+  ).toMatchObject({ id: 42, type: 999 })
 })
 
 test('a background refresh updates untouched values without moving the selected category', async () => {
@@ -2533,10 +2633,9 @@ test('a background refresh updates untouched values without moving the selected 
   await act(async () => {
     await client.refetchQueries({ queryKey: ['channels'] })
   })
-  expect(screen.getByRole('tab', { name: /Other settings/ })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  )
+  expect(
+    screen.getByRole('tab', { name: /routing & mapping/i })
+  ).toHaveAttribute('aria-selected', 'true')
   await waitFor(() => expect(screen.getByLabelText('Priority')).toHaveValue(5))
 })
 
@@ -2599,17 +2698,18 @@ test('the model list summarizes redirects, counts them on the last step, and jum
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
   expect(screen.getByText('1 model(s) redirected')).toBeVisible()
-  const tab = screen.getByRole('tab', { name: /Other settings/ })
-  expect(tab).toHaveAccessibleName(/^Other settings\s?1 model mapping\(s\)$/)
+  const tab = screen.getByRole('tab', { name: /routing & mapping/i })
+  expect(tab).toHaveAccessibleName(
+    /^routing & mapping\s?1 model mapping\(s\)$/i
+  )
   expect(
     within(tab).queryByRole('img', { name: 'Configured' })
   ).not.toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'Edit mapping' }))
-  expect(tab).toHaveAttribute('aria-selected', 'true')
   expect(
-    screen.getByRole('button', { name: 'Routing & Mapping' })
-  ).toHaveAttribute('aria-expanded', 'true')
+    screen.getByRole('tab', { name: /routing & mapping/i })
+  ).toHaveAttribute('aria-selected', 'true')
   expect(
     screen.getByRole('combobox', { name: 'Request Model Name' })
   ).toHaveValue('custom-model')
@@ -2619,13 +2719,15 @@ test('without mappings the model list offers to set up redirects and the last st
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
-  const tab = screen.getByRole('tab', { name: /Other settings/ })
-  expect(tab).toHaveAccessibleName('Other settings')
+  const tab = screen.getByRole('tab', { name: /routing & mapping/i })
+  expect(tab).toHaveAccessibleName(/^routing & mapping$/i)
   expect(screen.queryByText(/model\(s\) redirected/)).not.toBeInTheDocument()
   await user.click(
     screen.getByRole('button', { name: 'Set up model redirects' })
   )
-  expect(tab).toHaveAttribute('aria-selected', 'true')
+  expect(
+    screen.getByRole('tab', { name: /routing & mapping/i })
+  ).toHaveAttribute('aria-selected', 'true')
   expect(screen.getByRole('button', { name: 'Add Mapping' })).toBeVisible()
 })
 
@@ -2637,7 +2739,7 @@ test('mapping guardrail alerts link to the tab that holds the fix', async () => 
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
-  const routingTab = screen.getByRole('tab', { name: /Other settings/ })
+  const routingTab = screen.getByRole('tab', { name: /routing & mapping/i })
   const connectionTab = screen.getByRole('tab', {
     name: /Connect(ion| channel)/,
   })
@@ -2663,10 +2765,9 @@ test('redirecting a model from the model picker publishes it, adds a mapping row
       screen.queryByRole('dialog', { name: 'Configure Models' })
     ).not.toBeInTheDocument()
   )
-  expect(screen.getByRole('tab', { name: /Other settings/ })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  )
+  expect(
+    screen.getByRole('tab', { name: /routing & mapping/i })
+  ).toHaveAttribute('aria-selected', 'true')
   expect(
     screen.getByRole('combobox', { name: 'Request Model Name' })
   ).toHaveValue('custom-model')
@@ -2731,10 +2832,9 @@ test('a fetched upstream model can be given a request name from its own row', as
   await user.click(
     screen.getByRole('button', { name: 'Redirect upstream-model' })
   )
-  expect(screen.getByRole('tab', { name: /Other settings/ })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  )
+  expect(
+    screen.getByRole('tab', { name: /routing & mapping/i })
+  ).toHaveAttribute('aria-selected', 'true')
   await waitFor(() =>
     expect(
       screen.getByRole('combobox', { name: 'Request Model Name' })
@@ -2994,6 +3094,7 @@ test('the redirect panel batch action starts empty and only applies explicitly s
 
 test('on wide screens editing keeps the quick options on the last step like creation', async () => {
   useWideScreen()
+  editingChannel.type = 64
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
@@ -3004,7 +3105,7 @@ test('on wide screens editing keeps the quick options on the last step like crea
   ).not.toBeInTheDocument()
   const quick = await openCreateQuickOptions(user)
   expect(quick.getAllByRole('switch')).toHaveLength(5)
-  expect(screen.getByRole('tab', { name: /Other settings/ })).toHaveAttribute(
+  expect(screen.getByRole('tab', { name: /other settings/i })).toHaveAttribute(
     'aria-selected',
     'true'
   )
@@ -3080,7 +3181,9 @@ test('the passthrough quick option confirms before writing the wildcard rule and
   )
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  const payload = put.mock.calls[0]?.[1] as { header_override: string }
+  const payload = put.mock.calls.find(
+    ([url]) => url === '/api/channel/'
+  )?.[1] as { header_override: string }
   expect(JSON.parse(payload.header_override)).toEqual({ '*': true })
 })
 
@@ -3170,7 +3273,9 @@ test('a New API channel binds upstream task plugins and publishes their models',
 
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  const payload = put.mock.calls[0]?.[1] as {
+  const payload = put.mock.calls.find(
+    ([url]) => url === '/api/channel/'
+  )?.[1] as {
     setting?: string
     models?: string
   }
@@ -3219,7 +3324,9 @@ test.each([
     expect(selector).toHaveTextContent(next)
     await user.click(screen.getByRole('button', { name: 'Update Channel' }))
     await waitFor(() => expect(put).toHaveBeenCalled())
-    const payload = put.mock.calls[0]?.[1] as { settings: string }
+    const payload = put.mock.calls.find(
+      ([url]) => url === '/api/channel/'
+    )?.[1] as { settings: string }
     expect(JSON.parse(payload.settings)).toMatchObject({
       aws_key_type: 'api_key',
       aws_api_type: value,
@@ -3253,6 +3360,7 @@ test('AWS interface selection is disabled without sensitive channel write permis
 })
 
 test('the Models step hosts the model editor and quick options', async () => {
+  editingChannel.type = 64
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
@@ -3266,7 +3374,23 @@ test('the Models step hosts the model editor and quick options', async () => {
   ).toBeVisible()
 })
 
+test('the Models step keeps a 24px group gap between quick actions and the model field', async () => {
+  editingChannel.type = 64
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await enterEditingWizard(user)
+  await user.click(screen.getByRole('tab', { name: /Fetch models/i }))
+
+  const modelsField = screen.getByRole('group', { name: 'Models' })
+  expect(modelsField).toHaveClass('mt-6', 'gap-2')
+
+  const stack = modelsField.closest('[data-channel-form-stack="models"]')
+  expect(stack).not.toBeNull()
+  expect(stack as HTMLElement).toHaveClass('space-y-6')
+})
+
 test('the Models step shows model sync status, fields, and a scrollable routing list', async () => {
+  editingChannel.type = 64
   editingChannel.models = Array.from(
     { length: 12 },
     (_, index) => `model-${index + 1}`
@@ -3305,6 +3429,7 @@ test('the Models step shows model sync status, fields, and a scrollable routing 
 })
 
 test('the review step labels the channel type, status, and group count', async () => {
+  editingChannel.type = 64
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await enterEditingWizard(user)
@@ -3317,7 +3442,7 @@ test('the review step labels the channel type, status, and group count', async (
   expect(typeRow).not.toBeNull()
   expect(statusRow).not.toBeNull()
   expect(groupsRow).not.toBeNull()
-  expect(within(typeRow as HTMLElement).getByText('OpenAI')).toBeVisible()
+  expect(within(typeRow as HTMLElement).getByText(/Uter-API/)).toBeVisible()
   expect(within(statusRow as HTMLElement).getByText('Enabled')).toBeVisible()
   expect(within(groupsRow as HTMLElement).getByText('1')).toBeVisible()
 })
@@ -3353,12 +3478,15 @@ describe('创建与编辑渠道的流程一致性', () => {
     const user = userEvent.setup()
 
     render(<ConfigurationHarness />)
-    await user.click(await screen.findByRole('option', { name: /^OpenAI / }))
+    await user.click(
+      await screen.findByRole('option', { name: /Uter-API.*#64/i })
+    )
     for (const step of wizardSteps) {
       expect(screen.getByRole('tab', { name: new RegExp(step) })).toBeVisible()
     }
     cleanup()
 
+    editingChannel.type = 64
     render(<ConfigurationHarness currentRow={editingChannel} />)
     await enterEditingWizard(user)
     for (const step of wizardSteps) {
@@ -3366,7 +3494,8 @@ describe('创建与编辑渠道的流程一致性', () => {
     }
   })
 
-  test('编辑与创建都在其他设置步骤提供品牌编辑', async () => {
+  test('Uter 渠道编辑与创建都在其他设置步骤提供品牌编辑', async () => {
+    editingChannel.type = 64
     const user = userEvent.setup()
     render(<ConfigurationHarness currentRow={editingChannel} />)
     await enterEditingWizard(user)
@@ -3448,7 +3577,7 @@ describe('provider header display-only by default', () => {
 })
 
 describe('provider picker numeric type search', () => {
-  // The placeholder promises "or type numbers". Uter.api (64) and Uter Route
+  // The placeholder promises "or type numbers". Uter-API (64) and Uter Route
   // (65) are Uter-managed cards whose plain built-in entries are intentionally
   // hidden, so their search text must carry the type number explicitly.
   // Regression: input 64/65 used to return "No matching provider".
@@ -3460,9 +3589,9 @@ describe('provider picker numeric type search', () => {
 
   const numericSearchCases: NumericSearchCase[] = [
     {
-      label: 'Uter.api 类型编号 64',
+      label: 'Uter-API 类型编号 64',
       query: '64',
-      expectedOption: /Uter\.api Type #64/,
+      expectedOption: /Uter-API Type #64/,
     },
     {
       label: 'Uter Route 类型编号 65',
@@ -3482,7 +3611,7 @@ describe('provider picker numeric type search', () => {
     {
       label: '前后空格包裹的类型编号',
       query: '  64  ',
-      expectedOption: /Uter\.api Type #64/,
+      expectedOption: /Uter-API Type #64/,
     },
   ]
 
@@ -3506,7 +3635,11 @@ describe('provider picker numeric type search', () => {
       ).toBeVisible()
       // 精确断言：搜索命中的就是目标卡片，不是任意包含数字的项。
       const options = screen.getAllByRole('option')
-      expect(options.some((o) => expectedOption.test(o.getAttribute('aria-label') || ''))).toBe(true)
+      expect(
+        options.some((o) =>
+          expectedOption.test(o.getAttribute('aria-label') || '')
+        )
+      ).toBe(true)
     }
   )
 })

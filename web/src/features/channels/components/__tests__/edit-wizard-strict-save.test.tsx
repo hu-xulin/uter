@@ -48,6 +48,7 @@ let mocks: WizardMockState
 
 beforeEach(() => {
   mocks = setupWizardApiMocks({
+    editingRow: makeEditingChannel({ type: 64 }),
     extraGet: (url) => {
       if (typeof url === 'string' && url.includes('/model_pricing/schedule')) {
         return { enabled: false }
@@ -80,8 +81,13 @@ function expectNoDraftOrDelete() {
 }
 
 async function enterEditingWizard(user: ReturnType<typeof userEvent.setup>) {
+  // 定价规则/自动更新工作台属于 Uter 自有渠道（64-68），普通 newapi
+  // 渠道没有这六步；这里显式用 64 验证严格保存契约。
   render(
-    <WizardHarness client={mocks.client} currentRow={makeEditingChannel()} />
+    <WizardHarness
+      client={mocks.client}
+      currentRow={makeEditingChannel({ type: 64 })}
+    />
   )
   await user.click(
     await screen.findByRole('button', { name: 'Back to configuration' })
@@ -128,7 +134,9 @@ test('编辑态改定价规则不自动落库，Update Channel 后才写入', as
 
   await submitUpdate(user)
   await waitFor(() =>
-    expect(putCalls('/api/channel/42/model_pricing/batch_config')).toHaveLength(1)
+    expect(putCalls('/api/channel/42/model_pricing/batch_config')).toHaveLength(
+      1
+    )
   )
   expectNoDraftOrDelete()
 })

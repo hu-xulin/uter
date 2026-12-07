@@ -94,7 +94,7 @@
 
 | # | 问题 | 证据 |
 |---|---|---|
-| A1 | 首轮 F12 称 Uter.api"全程 float64 而非 Decimal"，未随 23:xx 的 Decimal 化改动更新 | `uterapi_credit_exchange_rate.go:63-64` 已用 `decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))`；报告 B §4.5 已纠正为"计算层 Decimal、源头/表达式缩放仍 float" |
+| A1 | 首轮 F12 称 Uter-API"全程 float64 而非 Decimal"，未随 23:xx 的 Decimal 化改动更新 | `uterapi_credit_exchange_rate.go:63-64` 已用 `decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))`；报告 B §4.5 已纠正为"计算层 Decimal、源头/表达式缩放仍 float" |
 | A2 | F19 循环论证风险（同源报告交叉印证） | 见 §2.2 ③ |
 | A3 | 首轮 mtime 23:41 但增量标题写"23:35 快照"，增量章节追加后未更新首轮"审计时点 22:40"表述，两份时点混在同一文档 | 文件 mtime 与正文声明不一致 |
 | A4 | F18 对守卫的正面评级未点破"恒放行"这一关键事实 | 见 §2.2 ①：守卫集合是生产真源超集，当前不可能拒绝 |

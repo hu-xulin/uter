@@ -52,6 +52,61 @@ type ComparisonBadge struct {
 	Basis   string `json:"basis,omitempty"`
 }
 
+// CardOriginalOfficialPrices 把②卡片原价适配为比较引擎已有的 official 价格字典。
+// 这是显示层适配，不是第二套价格计算：②本身就是 billing_expr 首档系数原值，
+// 这里只把同一档的各维度金额换算成引擎消费的 ratio/绝对价键。
+func CardOriginalOfficialPrices(tier *model.ChannelPricingTier) map[string]float64 {
+	if tier == nil {
+		return nil
+	}
+	positive := func(value *model.Money) float64 {
+		if value == nil {
+			return 0
+		}
+		v := value.Float64()
+		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+			return 0
+		}
+		return v
+	}
+	unit := strings.ToLower(strings.TrimSpace(tier.Unit))
+	perUnit := positive(tier.PerUnitUSD)
+	if unit == "per_second" && perUnit > 0 {
+		return map[string]float64{"official_price_per_second": perUnit}
+	}
+	if unit == "per_image" && perUnit > 0 {
+		return map[string]float64{"official_price_per_image": perUnit}
+	}
+	if (unit == "per_call" || unit == "request") && perUnit > 0 {
+		return map[string]float64{"model_price": perUnit}
+	}
+	input := positive(tier.InputPerMillionUSD)
+	if input <= 0 {
+		return nil
+	}
+	prices := map[string]float64{
+		"model_ratio":        input / 2,
+		"official_usd_input": input,
+	}
+	addDimension := func(ratioKey, absoluteKey string, value *model.Money) {
+		if v := positive(value); v > 0 {
+			prices[ratioKey] = v / input
+			prices[absoluteKey] = v
+		}
+	}
+	addDimension("completion_ratio", "official_usd_output", tier.OutputPerMillionUSD)
+	addDimension("cache_ratio", "official_usd_cache", tier.CachePerMillionUSD)
+	addDimension("create_cache_ratio", "official_usd_create_cache", tier.CreateCachePerMillionUSD)
+	addDimension("create_cache_1h_ratio", "official_usd_create_cache_1h", tier.CreateCache1hPerMillionUSD)
+	addDimension("create_cache_12h_ratio", "official_usd_create_cache_12h", tier.CreateCache12hPerMillionUSD)
+	addDimension("image_ratio", "official_usd_image", tier.ImageInputPerMillionUSD)
+	addDimension("image_output_ratio", "official_usd_image_output", tier.ImageOutputPerMillionUSD)
+	addDimension("image_cache_ratio", "official_usd_image_cache", tier.ImageCachePerMillionUSD)
+	addDimension("audio_ratio", "official_usd_audio_input", tier.AudioInputPerMillionUSD)
+	addDimension("audio_completion_ratio", "official_usd_audio_output", tier.AudioOutputPerMillionUSD)
+	return prices
+}
+
 // ComparisonStatusNotApplicable 表示该模型没有这个计费维度；它既不是
 // UNVERIFIED（证据不足），也不是 VERIFIED（可发布），不得参与角标比较。
 const ComparisonStatusNotApplicable = "NOT_APPLICABLE"
@@ -67,6 +122,14 @@ type ComparisonEvidence struct {
 	// 全局已验证官方价，或全局缺失时由当前有效渠道第一手官方快照建基。
 	// 它由控制器基于单一显示契约判定，比较引擎不自行猜来源。
 	OfficialBasisVerified bool
+	// OfficialBasisFromCatalog 标记官方分母来自全局 official catalog。
+	// 此时当前渠道行只是售价载体，不能再用它的行级证据状态否决角标；
+	// 行级状态只在分母由该渠道行建基时参与门禁。
+	OfficialBasisFromCatalog bool
+	// CardOriginalBasis 表示本次比价的分母是②卡片原价（billing_expr 首档
+	// 系数原值），而不是厂商官网价。②只对新品牌渠道写入，属于上游报价事实，
+	// 不经过官方证据链；门禁通过后角标 basis 会显式标注来源。
+	CardOriginalBasis bool
 	// OfficialTiers 是全局已验证的官方档位。渠道行可能只带售价表达式、不带
 	// 官方档位；此时仍须允许同条件官方档位参与分档比较（审计 P0-2）。
 	OfficialTiers []model.PricingOfficialTier
@@ -88,6 +151,20 @@ func resolvedComparisonState(
 ) (verification string, freshness string, publishable bool) {
 	verification = string(model.PriceVerificationUnverifiedValue)
 	freshness = string(model.PriceFreshnessStale)
+	// 全局 official catalog 已经是官方价的唯一成品层：它的来源优先级、
+	// 新鲜度与版本稳定性在 catalog/cache 层判定。渠道行此时只提供售价，
+	// 行级证据状态不能否决由 catalog 提供的分母，否则同一模型会在全局视图
+	// 显示有效官方价、却因某个渠道行 STALE 而永久隐藏角标。
+	// ②卡片原价比价使用当前渠道行同步下来的上游报价事实；它不是官网官方价，
+	// 不复用行级官方证据状态，但必须真的有②才能发布。
+	if evidence.CardOriginalBasis && view != nil && view.CardOriginalPrice != nil {
+		return string(model.PriceVerificationVerified),
+			string(model.PriceFreshnessCurrentVerified), true
+	}
+	if evidence.OfficialBasisFromCatalog && evidence.OfficialBasisVerified {
+		return string(model.PriceVerificationVerified),
+			string(model.PriceFreshnessCurrentVerified), true
+	}
 	if view == nil {
 		return verification, freshness, false
 	}
@@ -314,6 +391,19 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 	at time.Time,
 	evidence ComparisonEvidence,
 ) PricingComparisonResult {
+	comparisonBasis := "official"
+	if evidence.CardOriginalBasis {
+		// ②存在时它唯一决定分母；不能把全局官网价与②混用，否则同一模型
+		// 会出现卡片显示②、角标按①计算的双口径。
+		cardPrices := CardOriginalOfficialPrices(view.CardOriginalPrice)
+		if len(cardPrices) > 0 {
+			official = cardPrices
+			comparisonBasis = "card_original"
+		} else {
+			evidence.CardOriginalBasis = false
+			evidence.HideReason = "CARD_ORIGINAL_PRICE_MISSING"
+		}
+	}
 	result := PricingComparisonResult{
 		Model:              view.ModelName,
 		Dimensions:         make(map[string]ComparisonDimension),
@@ -326,9 +416,10 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 			EffectiveAt: at.UTC().Format(time.RFC3339),
 			Timezone:    "UTC",
 			SourceVersions: map[string]string{
-				"pricing_version": view.PricingVersion,
-				"expression":      billingexpr.ExprHashString(view.BillingExpr),
-				"official_source": view.ChannelOfficialSource,
+				"pricing_version":  view.PricingVersion,
+				"expression":       billingexpr.ExprHashString(view.BillingExpr),
+				"official_source":  view.ChannelOfficialSource,
+				"comparison_basis": comparisonBasis,
 			},
 			TierSemantics: PricingTierSemantics{
 				TierSelectionStrategy: TierSelectionFirstMatching,
@@ -339,6 +430,11 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 	}
 
 	officialSource := strings.TrimSpace(view.ChannelOfficialSource)
+	sourceType := officialSource
+	if comparisonBasis == "card_original" {
+		officialSource = "card_original"
+		sourceType = "card_original"
+	}
 	// 唯一权威状态：角标门禁、逐维比值与结果状态元数据全部来自这一次判定，
 	// 三者不可能出现「角标可见但状态未验证/已过期」的分叉。
 	resolvedVerification, resolvedFreshness, publishable := resolvedComparisonState(view, evidence)
@@ -355,7 +451,7 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 			Official:   officialUSD,
 			Utter:      utterUSD,
 			Status:     string(model.PriceVerificationUnverifiedValue),
-			SourceType: officialSource,
+			SourceType: sourceType,
 		}
 		if officialUSD == "" && utterUSD == "" {
 			cd.Status = ComparisonStatusNotApplicable

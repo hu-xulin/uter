@@ -23,9 +23,7 @@ import type { BatchTierRuleConfig } from '../api'
  * 非字符串 selector、非法/非有限倍率、非法逐维倍率及规范化后重复的选择器。
  * 模式合法性、倍率范围、discount_plus 限制和真实档位冲突仍由 Go 后端裁决。
  */
-export function parseTierRules(
-  raw: string
-): BatchTierRuleConfig[] | undefined {
+export function parseTierRules(raw: string): BatchTierRuleConfig[] | undefined {
   const text = raw.trim()
   if (!text) return undefined
 

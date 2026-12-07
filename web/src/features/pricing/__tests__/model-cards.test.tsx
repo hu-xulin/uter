@@ -38,7 +38,11 @@ import {
 import { CachedPriceCell } from '../components/cached-price-cell'
 import { ModelCard } from '../components/model-card'
 import { ModelCardGrid } from '../components/model-card-grid'
-import type { PricingModel } from '../types'
+import { FILTER_ALL } from '../constants'
+import { PricingComparisonProvider } from '../hooks/use-pricing-comparison'
+import type { PricingComparisonState } from '../hooks/use-pricing-comparison-hooks'
+import { pricingComparisonKey } from '../lib/backend-comparison'
+import type { PricingComparisonResult, PricingModel } from '../types'
 
 function pricingModel(overrides: Partial<PricingModel> = {}): PricingModel {
   return {
@@ -51,6 +55,31 @@ function pricingModel(overrides: Partial<PricingModel> = {}): PricingModel {
     group_ratio: { default: 1, premium: 3 },
     ...overrides,
   }
+}
+
+function renderCachedPriceCellWithComparison(
+  model: PricingModel,
+  comparison?: PricingComparisonResult
+) {
+  const state: PricingComparisonState = {
+    results: comparison
+      ? { [pricingComparisonKey(model, 'default')]: comparison }
+      : {},
+    loading: false,
+    failed: !comparison,
+    group: FILTER_ALL,
+    errors: {},
+  }
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <PricingComparisonProvider value={state}>
+        <CachedPriceCell
+          model={model}
+          options={{ tokenUnit: 'M', selectedGroup: 'default' }}
+        />
+      </PricingComparisonProvider>
+    </QueryClientProvider>
+  )
 }
 
 let queryClient: QueryClient
@@ -106,6 +135,33 @@ describe('model cards', () => {
       '$0'
     )
   })
+  it('cache column shows official strike only from backend cache_read ratio', () => {
+    const model = pricingModel({
+      cache_ratio: 1,
+      group_ratio: { default: 0.5, premium: 3 },
+    })
+
+    const withoutBackend = renderCachedPriceCellWithComparison(model)
+    expect(screen.queryByText('Original')).toBeNull()
+    withoutBackend.unmount()
+
+    const { container } = renderCachedPriceCellWithComparison(model, {
+      model: model.model_name,
+      dimensions: {
+        cache_read: {
+          official: '1.000000',
+          utter: '0.500000',
+          ratio: '0.5',
+          status: 'VERIFIED',
+        },
+      },
+      badge: { visible: false },
+      verification_status: 'VERIFIED',
+      freshness_status: 'CURRENT_VERIFIED',
+    })
+    expect(container.querySelector('.line-through')).not.toBeNull()
+  })
+
   it('shows fixed prices per request in both token display units', () => {
     const model = pricingModel({
       billing_mode: 'tiered_expr',
@@ -358,11 +414,11 @@ describe('model cards', () => {
     }
     const { rerender } = render(<ModelCard {...props} tokenUnit='M' />)
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter\s*\$3\s*\$9\s*\$0\s*Official/
+      /Uter\s*\$3\s*\$9\s*\$0\s*Original/
     )
     rerender(<ModelCard {...props} tokenUnit='K' />)
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter\s*\$0\.003\s*\$0\.009\s*\$0\s*Official/
+      /Uter\s*\$0\.003\s*\$0\.009\s*\$0\s*Original/
     )
   })
 
@@ -385,7 +441,9 @@ describe('model cards', () => {
     expect(within(pricing).queryByText('Per-request')).not.toBeInTheDocument()
     expect(within(pricing).getByText('$0.2')).toBeVisible()
     // 方案 B：主标签与单位后缀同一文本节点，用 textContent 包含校验。
-    expect((pricing.textContent ?? '').match(/Request metering/g)).toHaveLength(1)
+    expect((pricing.textContent ?? '').match(/Request metering/g)).toHaveLength(
+      1
+    )
     expect(within(pricing).queryByText(/1K|1M/)).not.toBeInTheDocument()
   })
 
@@ -405,7 +463,7 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter\s*\$0\.0045\s*\$0\.0225\s*Official/
+      /Uter\s*\$0\.0045\s*\$0\.0225\s*Original/
     )
   })
 
@@ -423,7 +481,7 @@ describe('model cards', () => {
     )
     // 单位已移除（卡片标题「(/ 1M Tokens)」已注明），官方行只显示价格。
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Official\s*\$0\.15\s*\$0\.6\s*\$0\.003/
+      /Original\s*\$0\.15\s*\$0\.6\s*\$0\.003/
     )
   })
 
@@ -462,7 +520,7 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
-      /Official\s*\$0\.5/
+      /Original\s*\$0\.5/
     )
   })
 
@@ -482,7 +540,7 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    // 多档价逐档展示，不再折叠成区间；Uter 与 Official 两行都列出全部档位。
+    // 多档价逐档展示，不再折叠成区间；Uter 与 Original 两行都列出全部档位。
     expect(screen.queryByText('$0.4 – $0.8')).not.toBeInTheDocument()
     expect(screen.getAllByText('$0.8（pro）')).toHaveLength(2)
     expect(screen.getAllByText('$0.4（std）')).toHaveLength(2)

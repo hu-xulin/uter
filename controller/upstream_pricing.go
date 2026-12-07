@@ -43,37 +43,8 @@ func SyncUterRouteUpstream(c *gin.Context) {
 		common.ApiErrorMsg(c, "The selected Base URL is not the configured Uter Route endpoint")
 		return
 	}
-	releaseProcessLock, acquiredProcessLock := service.AcquireUterRouteUpstreamSyncProcessLock()
-	if !acquiredProcessLock {
-		common.ApiErrorMsg(c, service.ErrPricingSyncInProgress.Error())
-		return
-	}
-	defer releaseProcessLock()
-
-	// The process mutex alone cannot guard two gateway instances. The audit
-	// history is a read-modify-write option, so a concurrent manual sync on
-	// another instance would silently drop the other instance's change records.
-	releaseInstanceLock, acquiredInstanceLock, lockErr := service.AcquireUterRouteUpstreamSyncLock(c.Request.Context())
-	if lockErr != nil {
-		common.ApiError(c, lockErr)
-		return
-	}
-	if !acquiredInstanceLock {
-		common.ApiErrorMsg(c, "Uter Route upstream sync is running on another instance")
-		return
-	}
-	defer releaseInstanceLock()
-
-	var channelModels []string
-	var modelMapping string
 	var targetChannel *model.Channel
-	expectedIdentity := ""
-	// P0-02: capture the durable active price version at task start, before the
-	// network fetch below. This is the CAS base the candidate is prepared
-	// against; a base read at commit time would let a slow sync overwrite a
-	// faster one that committed in between.
-	expectedBase := ""
-	discountGroup := service.UterRouteDiscountGroupDefault
+	discountGroup := strings.TrimSpace(req.DiscountGroup)
 	if req.ChannelID > 0 {
 		channel, err := model.GetChannelById(req.ChannelID, true)
 		if err != nil || channel == nil {
@@ -104,146 +75,102 @@ func SyncUterRouteUpstream(c *gin.Context) {
 		}
 		// Fetch from the channel's stored endpoint, never from the request.
 		req.BaseURL = channelBaseURL
-		release, acquired, lockErr := service.AcquireChannelPricingSyncLock(req.ChannelID)
-		if lockErr != nil {
-			common.ApiError(c, lockErr)
-			return
-		}
-		if !acquired {
-			common.ApiErrorMsg(c, service.ErrPricingSyncInProgress.Error())
-			return
-		}
-		defer release()
 		targetChannel = channel
-		expectedIdentity = model.ChannelConfigFingerprint(channel)
-		channelModels = channel.GetModels()
-		modelMapping = channel.GetModelMapping()
-		discountGroup = service.GetUterRouteDiscountGroup(req.ChannelID)
-		capturedBase, baseErr := service.CaptureUterRoutePricingBase(req.ChannelID)
-		if baseErr != nil {
-			common.ApiError(c, baseErr)
+		if discountGroup == "" {
+			discountGroup = service.GetGenericUpstreamBillingGroup(channel.Id)
+		}
+		if discountGroup == "" {
+			common.ApiErrorMsg(c, "Uter Route channel has no upstream billing group")
 			return
 		}
-		expectedBase = capturedBase
 	}
 
 	// SSRF boundary: the configured endpoint is the only legal target. A public
 	// HTTPS endpoint is accepted directly; a private or plain-HTTP endpoint is
 	// a self-hosted gateway and needs the administrator allowlist.
+	if strings.TrimSpace(req.BaseURL) == "" {
+		req.BaseURL = service.UterRouteUpstreamBaseURL()
+	}
 	if err := service.ValidateUterRouteFetchEndpoint(req.BaseURL); err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
-	previous := service.LoadUterRouteUpstreamSnapshot()
+	// The live document is still read for group validation and UI summary only.
+	// Price rows are written exclusively by Uter Route's isolated snapshot/version
+	// task; the shared Uter catalog engine must never own channel 65 rows.
 	snapshot, err := service.FetchUterRouteUpstream(c.Request.Context(), req.BaseURL)
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
-	// Validate the requested discount group against the live snapshot before it
-	// is persisted or used. A typo must not disable billing on every model and
-	// then stick in the channel configuration.
-	requestedGroup := strings.TrimSpace(req.DiscountGroup)
-	if requestedGroup != "" {
+	if requestedGroup := strings.TrimSpace(req.DiscountGroup); requestedGroup != "" {
 		if !service.IsUterRouteDiscountGroup(snapshot, requestedGroup) {
 			common.ApiErrorMsg(c, fmt.Sprintf("unknown Uter Route discount group %q", requestedGroup))
 			return
 		}
-		discountGroup = requestedGroup
-	}
-	// A requested group is not persisted here. It is committed together with
-	// the price rows derived from it below, so a write failure can never leave
-	// the new group active against old prices.
-	var changes []service.UpstreamPriceChange
-	// The first pull establishes the baseline; reporting 86 "model_added"
-	// entries for it would only be noise.
-	if previous != nil {
-		changes = service.DiffUterRouteUpstream(previous, snapshot)
-	}
-	channelPricingWritten := 0
-	channelPricingRepriced := 0
-	driftReviewCount := 0
-	if targetChannel != nil {
-		// The scheduled sync prunes models the upstream hides from its price
-		// page. The manual panel sync used to keep them enabled and could write
-		// price rows for models Uter does not publish.
-		service.PruneHiddenUterRouteModels(targetChannel, snapshot.ExcludedModels)
-		channelModels = targetChannel.GetModels()
-		modelMapping = targetChannel.GetModelMapping()
-		records, recordErr := service.UterRouteChannelPricingRecordsWithMapping(
-			snapshot, targetChannel.Id, channelModels, discountGroup, modelMapping,
-		)
-		if recordErr != nil {
-			common.ApiErrorMsg(c, recordErr.Error())
-			return
-		}
-		// Second line of defence: UterRoute official prices are exempt from the
-		// strict cross-check, so drift above the threshold is escalated to a
-		// human review before the manual path applies any sale-price rule.
-		driftReviews, driftErr := service.RecordUterRouteDriftReviews(
-			previous, snapshot, targetChannel.Id, channelModels, modelMapping, 0,
-		)
-		if driftErr != nil {
-			common.SysError(common.LogText("uterroute drift review failed: channel_id=%d error=%v", targetChannel.Id, driftErr))
-		}
-		// P0-01: the pricing version transaction is the SINGLE writer of price
-		// rows, ACTIVE state, catalogue binding and — when the operator switched
-		// group — the discount-group option. There is no bare upsert before the
-		// gates/CAS run, so a rejected candidate leaves the old prices, old
-		// group and old version intact. Records were derived from the effective
-		// group above (requestedGroup already folded into discountGroup).
-		var extraOptions map[string]string
-		if requestedGroup != "" {
-			groupOption, optErr := service.UterRouteDiscountGroupOptionValue(targetChannel.Id, requestedGroup)
-			if optErr != nil {
-				common.ApiError(c, optErr)
-				return
-			}
-			extraOptions = groupOption
-		}
-		written, repriced, commitErr := service.CommitUterRoutePricingVersionAndReprice(
-			targetChannel.Id, channelModels, snapshot, records, expectedBase, extraOptions, expectedIdentity,
-		)
-		if commitErr != nil {
-			common.ApiErrorMsg(c, commitErr.Error())
-			return
-		}
-		channelPricingWritten = written
-		channelPricingRepriced = repriced
-		driftReviewCount = driftReviews
-	}
-	// One transaction for snapshot + history removes the old half-state window
-	// where a failed history write left changes invisible against a new snapshot.
-	// Commit it only after channel rows are written: a failed upsert must leave
-	// this revision in the diff baseline so the next sync can retry it.
-	if err := service.CommitUterRouteSnapshotAndHistory(snapshot, changes); err != nil {
-		common.ApiErrorMsg(c, err.Error())
-		return
 	}
 	data := uterRouteUpstreamSummary(snapshot)
 	data["channel_id"] = req.ChannelID
-	data["channel_pricing_written"] = channelPricingWritten
-	data["channel_pricing_repriced"] = channelPricingRepriced
-	data["drift_reviews"] = driftReviewCount
+	data["channel_pricing_repriced"] = 0
+	data["drift_reviews"] = 0
+	data["changes"] = 0
+	data["changes_preview"] = []any{}
+	if targetChannel != nil {
+		var written int
+		var syncErr error
+		var status *service.UterRouteUpstreamSyncStatus
+		if len(targetChannel.GetModels()) == 0 || targetChannel.GetOtherSettings().Draft {
+			// A draft has no operator-selected model boundary yet. The dedicated
+			// bootstrap may adopt the authorized catalogue once; later refreshes
+			// must never expand the selection. It still commits through the same
+			// isolated snapshot and version CAS as every other Uter Route write.
+			status, syncErr = service.RunUterRouteBootstrapSyncForChannelWithGroup(c.Request.Context(), targetChannel.Id, discountGroup)
+		} else {
+			status, syncErr = service.RunUterRouteUpstreamSyncForChannelWithGroup(c.Request.Context(), targetChannel.Id, discountGroup)
+		}
+		if status != nil {
+			written = status.Written
+			data["channel_pricing_repriced"] = status.Repriced
+			data["drift_reviews"] = status.Reviews
+			data["changes"] = status.Changes
+		}
+		if syncErr != nil {
+			common.ApiErrorMsg(c, syncErr.Error())
+			return
+		}
+		data["channel_pricing_written"] = written
+	}
 	data["discount_group"] = discountGroup
 	data["discount_groups"] = service.UterRouteDiscountGroups(snapshot)
-	data["changes"] = len(changes)
-	data["changes_preview"] = previewChanges(changes)
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": data})
 }
 
-// GetUterRouteUpstreamSnapshot returns the last isolated UterRoute
-// snapshot and its per-model records.
+// GetUterRouteUpstreamSnapshot returns a live, read-only view of the configured
+// Dreamrouter catalogue. The persisted snapshot is owned by Uter Route's
+// dedicated sync task; this endpoint exists only so the channel panel can
+// still list groups and models.
 //
 // GET /api/upstream/uterroute/snapshot
 func GetUterRouteUpstreamSnapshot(c *gin.Context) {
-	snapshot := service.LoadUterRouteUpstreamSnapshot()
-	if snapshot == nil {
+	baseURL := service.UterRouteUpstreamBaseURL()
+	if baseURL == "" {
 		c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"synced": false}})
 		return
 	}
+	if err := service.ValidateUterRouteFetchEndpoint(baseURL); err != nil {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
+	snapshot, err := service.FetchUterRouteUpstream(c.Request.Context(), baseURL)
+	if err != nil {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
 	channelID, _ := strconv.Atoi(c.Query("channel_id"))
-	discountGroup := service.GetUterRouteDiscountGroup(channelID)
+	discountGroup := ""
+	if channelID > 0 {
+		discountGroup = service.GetGenericUpstreamBillingGroup(channelID)
+	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
 		"synced":          true,
 		"summary":         uterRouteUpstreamSummary(snapshot),

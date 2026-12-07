@@ -150,7 +150,7 @@ func TestBailianConfigStillCurrentRejectsChangedGenerationOrFingerprint(t *testi
 
 	channel := model.Channel{
 		Name:   "bailian-config-guard",
-		Type:   constant.ChannelTypeAli,
+		Type:   constant.ChannelTypeUterBailian,
 		Key:    "unit-test-key",
 		Models: "qwen-plus",
 		Status: common.ChannelStatusUnknown,

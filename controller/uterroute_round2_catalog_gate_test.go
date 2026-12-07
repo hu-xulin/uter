@@ -121,19 +121,20 @@ func round2DecodePublish(t *testing.T, rec *httptest.ResponseRecorder) round2Pub
 	return payload
 }
 
-// R2-02a: an upstream model explicitly hidden from its pricing page is a real
-// delist. Publishing must refuse instead of serving an unpriced alias.
-func TestRound2PublishDraftRejectsDelistedUpstreamModel(t *testing.T) {
+// The dedicated Uter Route writer parks an unauthorized model in needs_review;
+// the generic draft blocker must refuse publishing that row instead of serving
+// it unpriced.
+func TestRound2PublishDraftBlocksParkedSharedEnginePrice(t *testing.T) {
 	setupUterRouteFlowTestDB(t)
 	ch := round2SeedCatalogDraft(t, "alias-a", "upstream-a")
-	round2SetCatalogSnapshot(t, time.Now(),
-		[]service.UpstreamModelRecord{{UpstreamModelID: "upstream-a", ModelName: "upstream-a"}},
-		[]string{"upstream-a"})
+	require.NoError(t, model.DB.Model(&model.ChannelModelPricing{}).
+		Where("channel_id = ? AND model_name = ?", ch.Id, "alias-a").
+		Update("pricing_status", model.ChannelPricingStatusNeedsReview).Error)
 
 	payload := round2DecodePublish(t, round2PublishDraft(ch.Id))
 
-	assert.False(t, payload.Success, "an explicitly delisted model must block publishing")
-	assert.Equal(t, "CHANNEL_DRAFT_UPSTREAM_MODEL_DELISTED", payload.Code)
+	assert.False(t, payload.Success, "a parked price must block publishing")
+	assert.Equal(t, "CHANNEL_DRAFT_PRICING_NOT_BILLABLE", payload.Code)
 	stored, err := model.GetChannelById(ch.Id, true)
 	require.NoError(t, err)
 	assert.Zero(t, stored.Status, "a rejected draft must stay disabled")
@@ -153,9 +154,9 @@ func TestRound2PublishDraftAllowsMappedRequestAlias(t *testing.T) {
 	assert.True(t, payload.Success, "a mapped alias to a live upstream model must publish: %s", payload.Message)
 }
 
-// R2-02c: an expired catalogue is not proof of a delist. The model stays
-// selectable but its price must be parked in review and publishing blocked.
-func TestRound2PublishDraftParksStaleCatalogInReview(t *testing.T) {
+// A stale snapshot alone does not block publishing. Only the channel's
+// billable-price state decides whether the draft can be published.
+func TestRound2PublishDraftIgnoresRetiredSnapshotFreshness(t *testing.T) {
 	setupUterRouteFlowTestDB(t)
 	ch := round2SeedCatalogDraft(t, "alias-a", "upstream-a")
 	round2SetCatalogSnapshot(t, time.Now().Add(-72*time.Hour),
@@ -163,11 +164,9 @@ func TestRound2PublishDraftParksStaleCatalogInReview(t *testing.T) {
 
 	payload := round2DecodePublish(t, round2PublishDraft(ch.Id))
 
-	assert.False(t, payload.Success, "a stale catalogue must block publishing")
-	assert.Equal(t, "CHANNEL_DRAFT_CATALOG_UNCONFIRMED", payload.Code)
+	assert.True(t, payload.Success, "a retired snapshot must not gate publishing: %s", payload.Message)
 	rows, err := model.ListChannelModelPricing(ch.Id)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
-	assert.Equal(t, model.ChannelPricingStatusNeedsReview, rows[0].PricingStatus,
-		"an unconfirmed model must enter needs_review, not be treated as delisted")
+	assert.Equal(t, model.ChannelPricingStatusConfigured, rows[0].PricingStatus)
 }

@@ -62,7 +62,7 @@ func TestMaskSecretOptionForDisplayBailianAccessKey(t *testing.T) {
 	encrypted, err := common.EncryptSecret(plain)
 	require.NoError(t, err)
 
-	mask := maskSecretOptionForDisplay(service.ChannelProviderBailianAccessKeySecretOption, encrypted)
+	mask := maskSecretOptionForDisplay(service.ChannelProviderUterBailianAccessKeySecretOption, encrypted)
 	assert.Equal(t, common.MaskSecretValue(plain), mask)
 	assert.False(t, strings.HasPrefix(mask, "v2:"))
 }

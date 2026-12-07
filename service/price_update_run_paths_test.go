@@ -23,7 +23,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 		runIdentityMarker string
 	}{
 		{
-			file: "generic_upstream_pricing.go",
+			file:              "generic_upstream_pricing.go",
 			runIdentityMarker: "withPriceUpdateRunID(ctx, run.RunID)",
 			markers: []string{
 				"BeginPriceUpdateRun(",
@@ -33,7 +33,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 			},
 		},
 		{
-			file: "uterapi_upstream_task.go",
+			file:              "uterapi_upstream_task.go",
 			runIdentityMarker: "withPriceUpdateRunID(ctx, run.RunID)",
 			markers: []string{
 				"BeginPriceUpdateRun(",
@@ -43,7 +43,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 			},
 		},
 		{
-			file: "bailian_upstream_task.go",
+			file:              "bailian_upstream_task.go",
 			runIdentityMarker: "SourceRunID: run.RunID",
 			markers: []string{
 				"BeginPriceUpdateRun(",
@@ -53,7 +53,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 			},
 		},
 		{
-			file: "uterroute_upstream_task.go",
+			file:              "uterroute_upstream_task.go",
 			runIdentityMarker: "runs[channel.Id].RunID",
 			markers: []string{
 				"BeginPriceUpdateRun(",
@@ -74,23 +74,38 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 			require.Contains(t, source, tt.runIdentityMarker, "sync task must pass its exact run identity to the price writer")
 		})
 	}
-	// Uter Route uses a provider-specific activation transaction, so it must
-	// explicitly call the shared frozen-snapshot guard before that transaction.
-	routeCommit, err := os.ReadFile("uterroute_pricing_version_commit.go")
+	// UterRoute (65) owns an isolated snapshot/version write path and MUST NOT
+	// enter the shared Uter catalog engine. The shared engine may not call the
+	// dedicated commit; the dedicated task file must; the main program must
+	// start the dedicated scheduled task. Historical compatibility helpers may
+	// remain, but the active path is the isolated one.
+	genericPricing, err := os.ReadFile("generic_upstream_pricing.go")
 	require.NoError(t, err)
-	require.Contains(t, string(routeCommit), "GuardActiveRunBeforeAutomaticPublish(")
-	require.Contains(t, string(routeCommit), "candidate.IdentityCommit")
-	require.Contains(t, string(routeCommit), "ChannelConfigFingerprint(&live)")
+	require.NotContains(t, string(genericPricing), "CommitUterRoutePricingVersionWithIdentity(")
+	require.NotContains(t, string(genericPricing), "UterRouteChannelPricingRecordsWithMapping(")
+	require.Contains(t, string(genericPricing), "priceUpdateRunIDFromContext(ctx)")
+	require.Contains(t, string(genericPricing), "withPriceUpdateRunID(ctx, run.RunID)")
+	require.Contains(t, string(genericPricing), "case constant.ChannelTypeUterRoute: // Uter-Router (优特-精选) — dedicated sync path")
+	preview, err := os.ReadFile("channel_price_preview.go")
+	require.NoError(t, err)
+	require.Contains(t, string(preview), "UterRouteChannelPricingRecordsWithMapping(")
 	routeTask, err := os.ReadFile("uterroute_upstream_task.go")
 	require.NoError(t, err)
 	require.Contains(t, string(routeTask), "CommitUterRoutePricingVersionWithIdentity(")
 	require.Contains(t, string(routeTask), "runs[channel.Id].RunID")
-	require.Contains(t, string(routeCommit), "SourceRunID:  firstNonEmptyRunID(sourceRunIDs)")
-	genericPricing, err := os.ReadFile("generic_upstream_pricing.go")
+	mainSource, err := os.ReadFile("../main.go")
 	require.NoError(t, err)
-	require.Contains(t, string(genericPricing), "CommitUterRoutePricingVersionWithIdentity(")
-	require.Contains(t, string(genericPricing), "priceUpdateRunIDFromContext(ctx)")
-	require.Contains(t, string(genericPricing), "withPriceUpdateRunID(ctx, run.RunID)")
+	require.Contains(t, string(mainSource), "go service.UterRouteUpstreamSyncTask()")
+
+	// Manual sync and create-wizard bootstrap are also write paths. Both must
+	// enter the dedicated Uter Route task; the shared Uter catalog writer must
+	// not appear in this controller at all.
+	controllerSource, err := os.ReadFile("../controller/upstream_pricing.go")
+	require.NoError(t, err)
+	require.Contains(t, string(controllerSource), "RunUterRouteBootstrapSyncForChannelWithGroup(")
+	require.Contains(t, string(controllerSource), "RunUterRouteUpstreamSyncForChannelWithGroup(")
+	require.NotContains(t, string(controllerSource), "SyncUterAPIChannelPricing(")
+	require.NotContains(t, string(controllerSource), "RefreshUterAPIChannelPricing(")
 }
 
 // TestUterAPISyncTracksRealRun 验证 run 追踪不是静态标记：真实同步后

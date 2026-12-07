@@ -102,7 +102,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
-test('Uter.api preview shows official and channel prices for the selected group', async () => {
+test('Uter-API preview shows official and channel prices for the selected group', async () => {
   const get = vi.spyOn(api, 'get').mockResolvedValue({
     data: {
       success: true,
@@ -129,7 +129,7 @@ test('Uter.api preview shows official and channel prices for the selected group'
   expect(call?.[1]).toMatchObject({ params: { group: 'Codex' } })
 })
 
-test('Uter.api preview labels public-catalog fallback as reference only', async () => {
+test('Uter-API preview labels public-catalog fallback as reference only', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: {
       success: true,
@@ -154,7 +154,7 @@ test('Uter.api preview labels public-catalog fallback as reference only', async 
   expect(await screen.findByText('gpt-a')).toBeVisible()
 })
 
-test('Uter.api preview asks for a group before querying', () => {
+test('Uter-API preview asks for a group before querying', () => {
   const get = vi.spyOn(api, 'get')
   renderPreview('')
 
@@ -168,7 +168,7 @@ test('Uter.api preview asks for a group before querying', () => {
   ).toBe(false)
 })
 
-test('Uter.api preview surfaces a failure without crashing', async () => {
+test('Uter-API preview surfaces a failure without crashing', async () => {
   vi.spyOn(api, 'get').mockRejectedValue(new Error('upstream down'))
   renderPreview('Codex')
 
@@ -243,7 +243,7 @@ const previewSelectionCases: PreviewSelectionCase[] = [
 ]
 
 test.each(previewSelectionCases)(
-  'Uter.api 目录预览按当前选中模型过滤：$name',
+  'Uter-API 目录预览按当前选中模型过滤：$name',
   async (caseItem) => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: {
@@ -297,7 +297,7 @@ test('选中模型缺少目录价格时明确提示数量，不再静默隐藏',
   ).toBeVisible()
 })
 
-test('Uter.api 目录预览在传空 models 时保持旧行为：展示整个目录', async () => {
+test('Uter-API 目录预览在传空 models 时保持旧行为：展示整个目录', async () => {
   // models 属性缺省的调用方（创建向导以外）不应因新参数而改变行为。
   vi.spyOn(api, 'get').mockResolvedValue({
     data: {

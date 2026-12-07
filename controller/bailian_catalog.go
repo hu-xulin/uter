@@ -32,7 +32,7 @@ const bailianIncludeCatalogModelsKey = "BailianIncludeCatalogModels"
 // providers; using the type alone made every such edit start a Bailian fetch
 // and made the UI wait for a verification that could never succeed.
 func shouldRefreshBailianPricingAfterEdit(channelType int, baseURL string) bool {
-	return channelType == constant.ChannelTypeAli && service.IsBailianBaseURL(baseURL)
+	return constant.IsBailianCustomWizardChannelType(channelType) && service.IsBailianBaseURL(baseURL)
 }
 
 // bailianCatalogModelsEnabled reports whether catalog-only models should be
@@ -233,7 +233,7 @@ func resolveBailianChannel(channelID int) (*model.Channel, error) {
 		if err != nil || channel == nil {
 			return nil, err
 		}
-		if channel.Type != constant.ChannelTypeAli {
+		if !constant.IsBailianCustomWizardChannelType(channel.Type) {
 			return nil, nil
 		}
 		return channel, nil
@@ -244,7 +244,7 @@ func resolveBailianChannel(channelID int) (*model.Channel, error) {
 	}
 	var fallback *model.Channel
 	for _, channel := range channels {
-		if channel.Type != constant.ChannelTypeAli {
+		if !constant.IsBailianCustomWizardChannelType(channel.Type) {
 			continue
 		}
 		if channel.Status == 1 {
@@ -391,7 +391,7 @@ func successOrFailedText(err error) string {
 // bailianPricingInputsChanged reports whether an edit invalidates the verified
 // Bailian price rows: the key or the endpoint (region + workspace) decides
 // which catalogue and quote was authorised. Masked keys mean "unchanged".
-// This mirrors the Uter.api edit gate so both channel families fail closed.
+// This mirrors the Uter-API edit gate so both channel families fail closed.
 func bailianPricingInputsChanged(updated *model.Channel, origin *model.Channel, requestData map[string]any) bool {
 	if updated == nil || origin == nil {
 		return false
@@ -617,7 +617,7 @@ func activateVerifiedBailianChannel(
 		"generation": guard.Generation, "fingerprint": guard.Fingerprint, "snapshot_id": snapshotID,
 	})
 	service.RecordChannelSyncOutcome(
-		channelID, "bailian", time.Now().Unix(), len(models), status.PricingRecords, 0, 0,
+		channelID, service.UterBailianProviderID, time.Now().Unix(), len(models), status.PricingRecords, 0, 0,
 		string(snapshot), nil, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices,
 	)
 	markBailianStep(status, "activate", "ok", "")
@@ -991,7 +991,7 @@ func syncBailianPricingAfterUpdate(channelID int) {
 	defer cancel()
 
 	channel, err := model.GetChannelById(channelID, true)
-	if err != nil || channel == nil || channel.Type != constant.ChannelTypeAli {
+	if err != nil || channel == nil || !constant.IsBailianCustomWizardChannelType(channel.Type) {
 		return
 	}
 	// Price-only re-verification must restore the channel's pre-refresh status,
@@ -1226,7 +1226,7 @@ func applyBailianChannelPricing(
 	// Doing this after a successful upsert/seed keeps a failed sync from wiping
 	// every billable Bailian price, and never touches operator/batch prices.
 	if _, err := model.ClearAutoDerivedInternalExcept(
-		catalog.ChannelID, "alibaba-bailian", channelModels, "bailian-",
+		catalog.ChannelID, service.UterBailianProviderID, channelModels, "bailian-",
 	); err != nil {
 		return written, err
 	}

@@ -44,18 +44,23 @@ import type { TaskPluginOption } from '../../api'
 import {
   CHANNEL_PROVIDER_PRESENTATION,
   CHANNEL_TYPE_UTER,
-  CHANNEL_TYPE_ALI,
   CHANNEL_TYPE_OPTIONS,
   CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_NEW_API,
   CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_UTER_BAILIAN,
   type ChannelProviderPresentation,
 } from '../../constants'
 import {
   CHANNEL_TYPE_ADVANCED_CUSTOM,
   isAdvancedCustomLikeChannelType,
 } from '../../lib/advanced-custom'
-import type { ChannelProviderTarget } from '../../lib/channel-configuration'
+import {
+  channelTypeForProviderTarget,
+  type ChannelProviderTarget,
+} from '../../lib/channel-configuration'
 import {
   getChannelPluginExtensions,
   LEGACY_TASK_PLUGIN_KEYS,
@@ -76,25 +81,29 @@ type ChannelProviderPickerProps = {
 
 function providerLogoChannelType(target: ChannelProviderTarget): number {
   if (target.kind === 'builtin') return target.type
-  if (target.kind === 'uterapi') return CHANNEL_TYPE_ADVANCED_CUSTOM
+  // Uter-Claude (66) / Uter-GPT (67) are branded siblings of the Uter-API
+  // family. They share the `uterapi` target kind but must show their own
+  // default logo; only the plain Uter-API card (no explicit type) falls back
+  // to the Advanced Custom Uter mark.
+  if (target.kind === 'uterapi') {
+    return target.type ?? CHANNEL_TYPE_ADVANCED_CUSTOM
+  }
   if (target.kind === 'uterroute') return CHANNEL_TYPE_UTER_ROUTE
   return CHANNEL_TYPE_TASK_PLUGIN
 }
 
 function providerChannelType(target: ChannelProviderTarget): number | null {
-  if (target.kind === 'builtin') return target.type
-  if (target.kind === 'uterapi') return CHANNEL_TYPE_NEW_API
-  if (target.kind === 'uterroute') return CHANNEL_TYPE_UTER_ROUTE
-  return null
+  return channelTypeForProviderTarget(target)
 }
 
-// Types shown under the Custom tab. Bailian (17) has its own configuration
-// panel and official catalog sync; Advanced Custom (58) is the generic custom
-// protocol channel. Both are still ordinary built-in channel types on the
-// server, so only the picker categorises them here.
+// Types shown under the Custom tab. Only Uter-Bailian (68) is a Uter-owned
+// independent channel that belongs here. Alibaba Bailian (17) and Advanced
+// Custom (58) are ordinary built-in channel types: the picker lists them under
+// Built-in and badges them "Built-in". Their dedicated configuration panel and
+// protocol-conversion behaviour are unchanged — only the picker category and
+// badge classification follow the built-in/custom split.
 const CUSTOM_BUILTIN_TYPES: ReadonlySet<number> = new Set([
-  CHANNEL_TYPE_ALI,
-  CHANNEL_TYPE_ADVANCED_CUSTOM,
+  CHANNEL_TYPE_UTER_BAILIAN,
 ])
 
 function isCustomProviderTarget(target: ChannelProviderTarget): boolean {
@@ -201,12 +210,15 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         // Keep legacy Zhipu available when editing existing channels.
         if (props.isCreating && option.value === 16) continue
         if (props.isCreating && option.value === 7) continue
-        // Uter.api / Uter Route have dedicated cards. Keep the plain built-in
-        // entries hidden in both create and edit so the provider list is
-        // identical on both paths; otherwise editing would expose a duplicate
-        // built-in card that can overwrite the managed target.
+        // Uter-API / Uter Route / Uter-Claude / Uter-GPT have dedicated cards.
+        // Keep the plain built-in entries hidden in both create and edit so the
+        // provider list is identical on both paths; otherwise editing would
+        // expose a duplicate built-in card that can overwrite the managed
+        // target.
         if (option.value === CHANNEL_TYPE_NEW_API) continue
         if (option.value === CHANNEL_TYPE_UTER_ROUTE) continue
+        if (option.value === CHANNEL_TYPE_UTER_CLAUDE) continue
+        if (option.value === CHANNEL_TYPE_UTER_GPT) continue
         if (replacedTypes.has(option.value)) continue
         const isCustom = CUSTOM_BUILTIN_TYPES.has(option.value)
         const isGateway =
@@ -243,28 +255,49 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         })
       }
     }
-    // Uter.api / Uter Route cards are shown on both create and edit so the
-    // provider step is identical. On edit, selecting the already-current card
-    // just advances the wizard; switching to a different provider is blocked
-    // by selectProvider. They are custom Uter-managed channels (type 64/65),
-    // not built-in provider types, so they belong to the Custom tab.
+    // Uter-API / Uter Route / Uter-Claude / Uter-GPT cards are shown on both
+    // create and edit so the provider step is identical. On edit, selecting
+    // the already-current card just advances the wizard; switching to a
+    // different provider is blocked by selectProvider. They are custom
+    // Uter-managed channels (type 64/65/66/67), not built-in provider types,
+    // so they belong to the Custom tab.
     if (filter !== 'plugin' && filter !== 'builtin' && filter !== 'gateway') {
       entries.push({
         id: 'uterapi',
-        label: 'Uter.api',
+        // Localized: zh shows 优特-API, en shows Uter-API. Never hard-code the
+        // English label here, otherwise the Chinese console drifts again.
+        label: t('Uter-API'),
         target: { kind: 'uterapi' },
         description: t(
-          'Uter.api gateway: pick one group per channel and paste its key'
+          'Uter-API gateway: pick one group per channel and paste its key'
         ),
         // Keep the numeric type searchable: the plain built-in entries for
         // 64/65 are hidden above, so without the type number here the
         // "type numbers" placeholder would lead to a dead end for exactly
         // the two Uter-managed channel types.
-        searchText: `${CHANNEL_TYPE_NEW_API} ${CHANNEL_TYPE_UTER_ROUTE} uterapi claude gpt ${t('Uter.api gateway: pick one group per channel and paste its key')}`,
+        searchText: `${CHANNEL_TYPE_NEW_API} ${CHANNEL_TYPE_UTER_ROUTE} uterapi claude gpt ${t('Uter-API')} ${t('Uter-API gateway: pick one group per channel and paste its key')}`,
+      })
+      entries.push({
+        id: 'uterclaude',
+        label: t('Uter-Claude'),
+        target: { kind: 'uterapi', type: CHANNEL_TYPE_UTER_CLAUDE },
+        description: t(
+          'Uter-Claude gateway: pick one group per channel and paste its key'
+        ),
+        searchText: `${CHANNEL_TYPE_UTER_CLAUDE} uterclaude ${t('Uter-Claude gateway: pick one group per channel and paste its key')}`,
+      })
+      entries.push({
+        id: 'utergpt',
+        label: t('Uter-GPT'),
+        target: { kind: 'uterapi', type: CHANNEL_TYPE_UTER_GPT },
+        description: t(
+          'Uter-GPT gateway: pick one group per channel and paste its key'
+        ),
+        searchText: `${CHANNEL_TYPE_UTER_GPT} utergpt ${t('Uter-GPT gateway: pick one group per channel and paste its key')}`,
       })
       entries.push({
         id: 'uterroute',
-        label: 'Uter Route',
+        label: t('Uter Route'),
         target: { kind: 'uterroute' },
         description: t(
           'Uter Route gateway: connect with one key and the configured endpoint'
@@ -303,7 +336,13 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
   } else if (props.currentProvider?.kind === 'plugin') {
     currentProviderId = `plugin:${props.currentProvider.key}`
   } else if (props.currentProvider?.kind === 'uterapi') {
-    currentProviderId = 'uterapi'
+    if (props.currentProvider.type === CHANNEL_TYPE_UTER_CLAUDE) {
+      currentProviderId = 'uterclaude'
+    } else if (props.currentProvider.type === CHANNEL_TYPE_UTER_GPT) {
+      currentProviderId = 'utergpt'
+    } else {
+      currentProviderId = 'uterapi'
+    }
   } else if (props.currentProvider?.kind === 'uterroute') {
     currentProviderId = 'uterroute'
   }

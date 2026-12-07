@@ -403,11 +403,7 @@ test('batch pricing preview only lists selected models and pins pending ones fir
 
   renderPanel({
     configureOnly: true,
-    selectedModels: [
-      'qwen-image-3.0',
-      'qwen-plus',
-      'qwen-image-3.0-pro',
-    ],
+    selectedModels: ['qwen-image-3.0', 'qwen-plus', 'qwen-image-3.0-pro'],
   })
   const previewButton = await screen.findByRole('button', { name: 'Preview' })
   await waitFor(() => expect(previewButton).toBeEnabled())
@@ -422,7 +418,11 @@ test('batch pricing preview only lists selected models and pins pending ones fir
   })
   const names = rows.map((row) => row.querySelector('td')?.textContent ?? '')
   expect(names.some((name) => name.includes('qwen-image-3.0-pro'))).toBe(true)
-  expect(names.some((name) => name.includes('qwen-image-3.0') && !name.includes('pro'))).toBe(true)
+  expect(
+    names.some(
+      (name) => name.includes('qwen-image-3.0') && !name.includes('pro')
+    )
+  ).toBe(true)
   expect(names.some((name) => name.includes('qwen-plus'))).toBe(true)
   expect(names.some((name) => name.includes('not-selected'))).toBe(false)
   expect(screen.getByText('3 models')).toBeVisible()
@@ -487,22 +487,20 @@ describe('parseTierRules', () => {
 
   test('rejects invalid selectors', () => {
     expect(() =>
-      parseTierRules(
-        '[{"range_name":123,"mode":"multiply","value":0.5}]'
-      )
+      parseTierRules('[{"range_name":123,"mode":"multiply","value":0.5}]')
     ).toThrow('selectors must be strings')
   })
 
   test('rejects empty mode', () => {
-    expect(() =>
-      parseTierRules('[{"mode":"  ","value":0.5}]')
-    ).toThrow('mode is required')
+    expect(() => parseTierRules('[{"mode":"  ","value":0.5}]')).toThrow(
+      'mode is required'
+    )
   })
 
   test('rejects non-finite values', () => {
-    expect(() =>
-      parseTierRules('[{"mode":"multiply","value":"0.5"}]')
-    ).toThrow('finite number')
+    expect(() => parseTierRules('[{"mode":"multiply","value":"0.5"}]')).toThrow(
+      'finite number'
+    )
   })
 
   test('rejects duplicate normalized selectors', () => {
@@ -570,9 +568,8 @@ test('sync diagnostics keep upstream official fields and official price origin a
   }
   let warnings: string[] = []
   let warningCodes: string[] = []
-  const postSpy = vi
-    .spyOn(api, 'post')
-    .mockImplementation(async () =>
+  const postSpy = vi.spyOn(api, 'post').mockImplementation(
+    async () =>
       ({
         data: {
           success: true,
@@ -603,7 +600,7 @@ test('sync diagnostics keep upstream official fields and official price origin a
           },
         },
       }) as never
-    )
+  )
 
   renderPanel()
   await user.click(
@@ -640,4 +637,30 @@ test('sync diagnostics keep upstream official fields and official price origin a
   ).toBeVisible()
 
   postSpy.mockRestore()
+})
+
+test('保护策略下拉与预览/应用按钮使用同一高度档，底部对齐时顶部也齐', async () => {
+  renderPanel({ configureOnly: true })
+  const trigger = await screen.findByLabelText('Protection mode')
+  const preview = await screen.findByRole('button', { name: 'Preview' })
+  const apply = await screen.findByRole('button', { name: 'Apply' })
+
+  // Input / Select 的 md 高度与 Button 的 md 高度同为 36px；
+  // 过去按钮用 sm（32px），items-end 后只有底部齐、顶部错位。
+  // SelectTrigger 高度由 data-size 变体驱动，默认档即 md。
+  expect(trigger.className).toContain(
+    'data-[size=default]:h-(--ds-control-height-md)'
+  )
+  expect(trigger.getAttribute('data-size')).not.toBe('sm')
+  expect(preview).toHaveClass('h-(--ds-button-height-md)')
+  expect(apply).toHaveClass('h-(--ds-button-height-md)')
+  expect(preview).not.toHaveClass('h-(--ds-button-height-sm)')
+  expect(apply).not.toHaveClass('h-(--ds-button-height-sm)')
+
+  // 按钮单元格与字段单元格同构（Label 占位 + 6px 间距），保证顶部也齐。
+  const actionCell = preview.parentElement?.parentElement
+  expect(actionCell).toHaveClass('space-y-1.5')
+  expect(actionCell?.querySelector('label[aria-hidden="true"]')).toHaveClass(
+    'invisible'
+  )
 })

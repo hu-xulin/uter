@@ -10,14 +10,18 @@ import (
 	"time"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
 // scheduledUterRoutePricingModels enforces the manual-selection boundary for
 // scheduled refreshes. Creation/edit may bootstrap an empty channel model list;
 // a recurring sync may not expand it behind the operator's back.
-func scheduledUterRoutePricingModels(channel *model.Channel) ([]string, error) {
-	if channel == nil || len(channel.GetModels()) == 0 {
+func scheduledUterRoutePricingModels(channel *model.Channel, allowBootstrap bool) ([]string, error) {
+	if channel == nil {
+		return nil, errors.New("channel is required for Uter Route pricing sync")
+	}
+	if len(channel.GetModels()) == 0 && !allowBootstrap {
 		return nil, errors.New("no manually selected models for scheduled Uter Route pricing sync")
 	}
 	return channel.GetModels(), nil
@@ -62,7 +66,7 @@ func AcquireUterRouteUpstreamSyncProcessLock() (func(), bool) {
 // cadence. It never writes global ModelRatio / ModelPrice / billing_expr.
 func UterRouteUpstreamSyncTask() {
 	for range time.NewTicker(1 * time.Minute).C {
-		if _, err := runUterRouteUpstreamSync(context.Background(), false, 0); err != nil {
+		if _, err := runUterRouteUpstreamSync(context.Background(), false, 0, false, ""); err != nil {
 			common.SysError(common.LogText("uterroute upstream sync failed: %s", err.Error()))
 		}
 	}
@@ -72,16 +76,40 @@ func UterRouteUpstreamSyncTask() {
 // uses runUterRouteUpstreamSync(ctx, false, 0) and respects the per-channel
 // model/official/channel cadences.
 func RunUterRouteUpstreamSync(ctx context.Context) (*UterRouteUpstreamSyncStatus, error) {
-	return runUterRouteUpstreamSync(ctx, true, 0)
+	return runUterRouteUpstreamSync(ctx, true, 0, false, "")
 }
 
 // RunUterRouteUpstreamSyncForChannel forces one immediate cycle for a single
 // channel. A manual trigger must not pull cadences for unrelated channels.
 func RunUterRouteUpstreamSyncForChannel(ctx context.Context, channelID int) (*UterRouteUpstreamSyncStatus, error) {
+	return RunUterRouteUpstreamSyncForChannelWithGroup(ctx, channelID, "")
+}
+
+// RunUterRouteUpstreamSyncForChannelWithGroup is the operator group-switch
+// entry. The validated group is used to derive prices and is committed in the
+// same transaction as the price rows, so a failed write leaves the old group.
+func RunUterRouteUpstreamSyncForChannelWithGroup(ctx context.Context, channelID int, group string) (*UterRouteUpstreamSyncStatus, error) {
 	if channelID <= 0 {
 		return nil, fmt.Errorf("channel id is required")
 	}
-	return runUterRouteUpstreamSync(ctx, true, channelID)
+	return runUterRouteUpstreamSync(ctx, true, channelID, false, group)
+}
+
+// RunUterRouteBootstrapSyncForChannel is the create-wizard boundary. A draft
+// has no operator-selected model list yet, so the dedicated Uter Route writer
+// may adopt the authorized catalogue once. It still uses the same isolated
+// snapshot, version CAS and identity checks as every other Uter Route write.
+func RunUterRouteBootstrapSyncForChannel(ctx context.Context, channelID int) (*UterRouteUpstreamSyncStatus, error) {
+	return RunUterRouteBootstrapSyncForChannelWithGroup(ctx, channelID, "")
+}
+
+// RunUterRouteBootstrapSyncForChannelWithGroup binds the create-wizard group
+// switch to the same atomic version commit as the initial catalogue rows.
+func RunUterRouteBootstrapSyncForChannelWithGroup(ctx context.Context, channelID int, group string) (*UterRouteUpstreamSyncStatus, error) {
+	if channelID <= 0 {
+		return nil, fmt.Errorf("channel id is required")
+	}
+	return runUterRouteUpstreamSync(ctx, true, channelID, true, group)
 }
 
 type uterRouteChannelSyncState struct {
@@ -152,7 +180,16 @@ func advanceUterRouteChannelSyncState(state *uterRouteChannelSyncState, succeede
 	state.NextAttemptAt = now.Add(time.Duration(backoff) * time.Minute).Unix()
 }
 
-func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*UterRouteUpstreamSyncStatus, error) {
+func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, allowBootstrap bool, requestedGroup string) (*UterRouteUpstreamSyncStatus, error) {
+	if allowBootstrap && channelID > 0 {
+		channel, err := model.GetChannelById(channelID, true)
+		if err != nil {
+			return nil, err
+		}
+		if channel == nil || channel.Type != constant.ChannelTypeUterRoute {
+			return nil, fmt.Errorf("channel %d is not an Uter Route channel", channelID)
+		}
+	}
 	if !uterRouteUpstreamSyncMu.TryLock() {
 		return nil, fmt.Errorf("uterroute upstream sync is already running")
 	}
@@ -168,7 +205,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 	defer releaseLock()
 
 	status := &UterRouteUpstreamSyncStatus{StartedAt: time.Now().UTC()}
-	channels, err := uterRouteUpstreamChannels()
+	channels, err := uterRouteUpstreamChannels(allowBootstrap)
 	if err != nil {
 		status.FinishedAt = time.Now().UTC()
 		status.Errors = append(status.Errors, err.Error())
@@ -332,7 +369,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			// A scheduled refresh is not allowed to bootstrap the model list.
 			// Only the creation/edit step may write an initial list when the
 			// operator has not chosen models yet.
-			manualModels, modelsErr := scheduledUterRoutePricingModels(channel)
+			manualModels, modelsErr := scheduledUterRoutePricingModels(channel, allowBootstrap)
 			if modelsErr != nil {
 				trackFailure(channel.Id, "LOAD_SCOPE", modelsErr)
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, modelsErr))
@@ -341,11 +378,18 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
 				continue
 			}
+			// A controller-supplied group is already validated against the live
+			// catalogue. It stays a candidate until the version commit succeeds,
+			// so a failed price write leaves the previous group in place.
+			selectedGroup := strings.TrimSpace(requestedGroup)
+			if selectedGroup == "" {
+				selectedGroup = GetUterRouteDiscountGroup(channel.Id)
+			}
 			// Batch redirects replace the channel's model list with request
 			// aliases. Price rows must be keyed by those aliases or the pricing
 			// panel reports every redirected model as unavailable.
 			records, recordErr := UterRouteChannelPricingRecordsWithMapping(
-				snapshot, channel.Id, manualModels, GetUterRouteDiscountGroup(channel.Id),
+				snapshot, channel.Id, manualModels, selectedGroup,
 				channel.GetModelMapping(),
 			)
 			if recordErr != nil {
@@ -380,7 +424,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 					}
 					return UterRouteChannelPricingRecordsWithMapping(
 						fresh, channel.Id, manualModels,
-						GetUterRouteDiscountGroup(channel.Id), channel.GetModelMapping(),
+						selectedGroup, channel.GetModelMapping(),
 					)
 				})
 			if len(verified) == 0 && len(records) > 0 {
@@ -403,8 +447,21 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 			// The scheduled task commits through the same pricing version
 			// state machine as the manual sync. A failed candidate is recorded
 			// as FAILED and leaves the active version untouched.
+			var extraOptions map[string]string
+			if strings.TrimSpace(requestedGroup) != "" {
+				groupOptions, groupOptErr := UterRouteDiscountGroupOptionValue(channel.Id, selectedGroup)
+				if groupOptErr != nil {
+					trackFailure(channel.Id, "LOAD_SCOPE", groupOptErr)
+					status.Errors = append(status.Errors,
+						fmt.Sprintf("channel %d discount group option: %v", channel.Id, groupOptErr))
+					advanceUterRouteChannelSyncState(&state, false, now)
+					states.Channels[fmt.Sprintf("%d", channel.Id)] = state
+					continue
+				}
+				extraOptions = groupOptions
+			}
 			if versionErr := CommitUterRoutePricingVersionWithIdentity(
-				channel.Id, snapshot, records, pricingBases[channel.Id], nil, channelIdentity[channel.Id], runs[channel.Id].RunID,
+				channel.Id, snapshot, records, pricingBases[channel.Id], extraOptions, channelIdentity[channel.Id], runs[channel.Id].RunID,
 			); versionErr != nil {
 				trackFailure(channel.Id, "PUBLISH", versionErr)
 				status.Errors = append(status.Errors,
@@ -489,14 +546,17 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int) (*
 	return status, nil
 }
 
-func uterRouteUpstreamChannels() ([]*model.Channel, error) {
+func uterRouteUpstreamChannels(includeDrafts bool) ([]*model.Channel, error) {
 	channels, err := model.GetAllChannels(0, 1000, true, true)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]*model.Channel, 0)
 	for _, channel := range channels {
-		if channel == nil || channel.Status != 1 {
+		if channel == nil {
+			continue
+		}
+		if !includeDrafts && channel.Status != 1 {
 			continue
 		}
 		if IsUterRouteHost(channel.GetBaseURL()) {

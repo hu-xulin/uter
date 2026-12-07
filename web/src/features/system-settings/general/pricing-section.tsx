@@ -70,6 +70,14 @@ const createPricingSchema = (t: (key: string) => string) =>
       USDExchangeRate: z.coerce
         .number()
         .min(0.0001, t('Exchange rate must be greater than 0')),
+      PriceAdjustmentRate: z.coerce
+        .number()
+        .refine(
+          Number.isFinite,
+          t('Exchange rate adjustment must be a finite number')
+        )
+        .min(-5, t('Exchange rate adjustment must be at least -5'))
+        .max(5, t('Exchange rate adjustment must be at most 5')),
       DisplayInCurrencyEnabled: z.boolean(),
       DisplayTokenStatEnabled: z.boolean(),
       general_setting: z.object({
@@ -145,6 +153,8 @@ export function PricingSection({
         for (const [key, value] of Object.entries(changedFields)) {
           if (value === undefined || value === null) continue
           if (typeof value === 'object') continue
+          // A 与 B 是自动行情及其派生值，运营只能通过 PriceAdjustmentRate 调整。
+          if (key === 'USDExchangeRate' || key === 'Price') continue
 
           let serialized: string | boolean = value as string | boolean
 
@@ -341,6 +351,35 @@ export function PricingSection({
                             ).toLocaleString(),
                           })
                         : t('Not synced yet')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
+            {displayType !== 'TOKENS' && (
+              <FormField
+                control={form.control}
+                name='PriceAdjustmentRate'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Exchange rate adjustment')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        autoComplete='off'
+                        type='number'
+                        step='0.01'
+                        min={-5}
+                        max={5}
+                        className='flex-1'
+                        {...safeNumberFieldProps(field)}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Signed offset applied to the automatically synced rate. Positive raises the payment price, negative lowers it. The base rate cannot be edited directly.'
+                      )}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

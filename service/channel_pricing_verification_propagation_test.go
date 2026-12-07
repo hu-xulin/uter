@@ -143,7 +143,7 @@ func TestAutoVerifyThinWrapperPreservesRunID(t *testing.T) {
 }
 
 // TestUterAPISyncOutcomeUsesVerificationAndReviewEvidence locks the Phase-3
-// contract for the Uter.api scheduled task: a degraded PARTIAL/SKIPPED verdict
+// contract for the Uter-API scheduled task: a degraded PARTIAL/SKIPPED verdict
 // is non-fatal but must still produce a visible summary, while a hard review
 // persistence failure or verification failure suppresses the watermark advance
 // and enters backoff. Together they keep sync status and verification status

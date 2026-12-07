@@ -31,7 +31,9 @@ const explicitSecretKeys = new Set([
   'AlipayPublicKey',
   'WaffoPublicCert',
   'WaffoSandboxPublicCert',
-  'channel_provider.bailian.access_key_id',
+  // access_key_id 结尾是 "id"，不匹配任何 secretSuffixes，必须显式登记；
+  // 与后端 common/secret_option_keys.go 的登记保持一致。
+  'channel_provider.uterbailian.access_key_id',
 ])
 
 const publicKeys = new Set([

@@ -33,7 +33,9 @@ const model: PricingModel = {
   group_ratio: { default: 1 },
 }
 
-function result(overrides: Partial<PricingComparisonResult> = {}): PricingComparisonResult {
+function result(
+  overrides: Partial<PricingComparisonResult> = {}
+): PricingComparisonResult {
   return {
     model: 'contract-model',
     dimensions: {},
@@ -66,14 +68,19 @@ describe('前端角标状态契约：visible 不是唯一真源', () => {
 
   it('visible=true 但状态字段缺失按未验证处理', () => {
     expect(
-      backendBadgeViewFromResult(result({ verification_status: '', freshness_status: '' }))
+      backendBadgeViewFromResult(
+        result({ verification_status: '', freshness_status: '' })
+      )
     ).toBeNull()
   })
 
   it('状态大小写与空格归一化后仍可正确展示', () => {
     expect(
       backendBadgeViewFromResult(
-        result({ verification_status: ' verified ', freshness_status: 'current_verified' })
+        result({
+          verification_status: ' verified ',
+          freshness_status: 'current_verified',
+        })
       )
     ).not.toBeNull()
   })
@@ -90,14 +97,19 @@ describe('前端角标状态契约：visible 不是唯一真源', () => {
     const { container } = render(
       <DiscountTag
         model={model}
-        comparison={result({ verification_status: 'UNVERIFIED', freshness_status: 'STALE' })}
+        comparison={result({
+          verification_status: 'UNVERIFIED',
+          freshness_status: 'STALE',
+        })}
       />
     )
     expect(container.textContent).not.toContain('x0.8')
   })
 
   it('DOM：状态与角标一致时渲染 x0.8', () => {
-    const { container } = render(<DiscountTag model={model} comparison={result()} />)
+    const { container } = render(
+      <DiscountTag model={model} comparison={result()} />
+    )
     expect(container.textContent).toContain('x0.8')
   })
 })

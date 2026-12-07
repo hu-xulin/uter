@@ -2,7 +2,7 @@
 
 ## 总体状态
 
-**PARTIALLY_VERIFIED**。Dreamrouter（优特精选）已拿到已登录 Chrome 会话中的真实 usage logs，并完成单请求价格复算与一例请求级对账；Uter.api、阿里云百炼仍为 **BLOCKED（ENVIRONMENT_UNAVAILABLE / AUTHORIZATION_REQUIRED）**，未伪造 PASS。
+**PARTIALLY_VERIFIED**。Dreamrouter（优特精选）已拿到已登录 Chrome 会话中的真实 usage logs，并完成单请求价格复算与一例请求级对账；Uter-API、阿里云百炼仍为 **BLOCKED（ENVIRONMENT_UNAVAILABLE / AUTHORIZATION_REQUIRED）**，未伪造 PASS。
 
 ## Dreamrouter 真实上游验证（2026-11-24）
 
@@ -48,6 +48,6 @@
 
 ## 其它供应商
 
-- Uter.api：BLOCKED，无授权测试密钥，仍只有 Mock 证据。
+- Uter-API：BLOCKED，无授权测试密钥，仍只有 Mock 证据。
 - 阿里云百炼：BLOCKED，无授权测试密钥，仍只有 Mock 证据。
 - Mock 测试不能替代真实接口验证；历史真实验证结果不作为当前 HEAD 的证据。

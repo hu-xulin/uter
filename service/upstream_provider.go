@@ -5,7 +5,21 @@ import (
 	"errors"
 	"sort"
 	"strings"
+
+	"github.com/uter-ai/uter/constant"
 )
+
+// UterAPIProviderID is the compile-time provider identity for channel 64
+// (Uter-API). It is bound by the dedicated writer entry so callers cannot
+// redirect another channel's price rows by passing a runtime provider id.
+const UterAPIProviderID = "uterapi"
+
+// UterBailianProviderID is the isolated provider identity for channel 68
+// (Uter-Bailian). Channel 68 is a fully independent channel: it shares no
+// provider identity with legacy Ali channel 17 (which was reverted to upstream
+// new-api semantics and no longer consumes the Bailian catalogue) nor with any
+// third-party channel. There is deliberately no compatibility alias here.
+const UterBailianProviderID = "uterbailian"
 
 // UpstreamFetchConfig carries the credentials a provider adapter may need.
 // UterRoute's public pricing needs none; Bailian uses the channel key.
@@ -58,6 +72,12 @@ func init() {
 	registerUpstreamAdapter(uterRouteAdapter{})
 	registerUpstreamAdapter(bailianAdapter{})
 	registerUpstreamAdapter(uterapiAdapter{})
+	registerUpstreamAdapter(brandedUterAPIAdapter{
+		id: "uterclaude", name: "Uter-Claude", channelType: constant.ChannelTypeUterClaude,
+	})
+	registerUpstreamAdapter(brandedUterAPIAdapter{
+		id: "utergpt", name: "Uter-GPT", channelType: constant.ChannelTypeUterGPT,
+	})
 	for _, provider := range manualPricingProviders {
 		registerUpstreamAdapter(manualProviderAdapter{provider: provider})
 	}
@@ -182,7 +202,7 @@ type bailianAdapter struct{}
 
 func (bailianAdapter) Descriptor() UpstreamProvider {
 	return UpstreamProvider{
-		ID: "alibaba-bailian", Name: "阿里云百炼",
+		ID: UterBailianProviderID, Name: "阿里云百炼",
 		PricingURL: bailianOfficialPricingPageURL, ModelsURL: "/api/v1/models",
 		AuthType:            "api_key",
 		SourceDocumentation: "/api/v1/models; " + bailianOfficialPricingPageURL,
@@ -213,7 +233,7 @@ func (bailianAdapter) Fetch(ctx context.Context, cfg UpstreamFetchConfig) (any, 
 	return FetchBailianCatalog(ctx, cfg.BaseURL, cfg.APIKey)
 }
 
-// uterapiAdapter reads Uter.api's dedicated pricing document. Although the
+// uterapiAdapter reads Uter-API's dedicated pricing document. Although the
 // transport shape is shared with Uter's gateway relay, the document is not a
 // generic New API catalogue: the channel key identifies the billing group and
 // must be forwarded so an authenticated deployment resolves the same quote.
@@ -227,7 +247,7 @@ func (uterapiAdapter) Descriptor() UpstreamProvider {
 		modelsURL = base + "/v1/models"
 	}
 	return UpstreamProvider{
-		ID: "uterapi", Name: "Uter.api",
+		ID: "uterapi", Name: "Uter-API",
 		PricingURL: pricingURL, ModelsURL: modelsURL,
 		AuthType:            "channel_key",
 		SourceDocumentation: pricingURL,
@@ -255,6 +275,37 @@ func (uterapiAdapter) Descriptor() UpstreamProvider {
 }
 
 func (uterapiAdapter) Fetch(ctx context.Context, cfg UpstreamFetchConfig) (any, error) {
+	return fetchUterAPIPricingPayload(ctx, cfg.BaseURL, cfg.APIKey)
+}
+
+// brandedUterAPIAdapter reuses the Uter-API pricing payload shape for the two
+// independent brands, but resolves the catalogue endpoint from that brand's
+// own System Settings group. It never falls back to the legacy Uter-API URL.
+type brandedUterAPIAdapter struct {
+	id          string
+	name        string
+	channelType int
+}
+
+func (a brandedUterAPIAdapter) Descriptor() UpstreamProvider {
+	descriptor := uterapiAdapter{}.Descriptor()
+	base := UterAPIEffectiveBaseURLForChannelType(a.channelType)
+	pricingURL := ""
+	modelsURL := ""
+	if base != "" {
+		base = strings.TrimRight(base, "/")
+		pricingURL = base + "/api/pricing"
+		modelsURL = base + "/v1/models"
+	}
+	descriptor.ID = a.id
+	descriptor.Name = a.name
+	descriptor.PricingURL = pricingURL
+	descriptor.ModelsURL = modelsURL
+	descriptor.SourceDocumentation = pricingURL
+	return descriptor
+}
+
+func (a brandedUterAPIAdapter) Fetch(ctx context.Context, cfg UpstreamFetchConfig) (any, error) {
 	return fetchUterAPIPricingPayload(ctx, cfg.BaseURL, cfg.APIKey)
 }
 

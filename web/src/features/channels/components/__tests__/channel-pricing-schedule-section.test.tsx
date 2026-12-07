@@ -319,7 +319,7 @@ test('update now is disabled until a channel is selected', () => {
 // default to 10 minutes for every channel type.
 test.each([
   {
-    name: 'Uter.api mirrors upstream models',
+    name: 'Uter-API mirrors upstream models',
     type: CHANNEL_TYPE_UTER_API,
     expected: 'Keep in sync with upstream',
     savedMode: 'upstream',
@@ -783,3 +783,42 @@ test.each<PriceChangeCase>([
     }
   }
 )
+
+// 操作按钮必须独占网格整行，渲染在两个间隔输入框下方。
+// 之前按钮用 sm:col-span-2，在 xl 四列布局下只占两列，被自动排到
+// 输入框右侧，与「配置项下方的操作区」预期不符（2026-12-07 用户反馈）。
+test('操作按钮独占整行并位于两个间隔输入框下方，而不是排在右侧', async () => {
+  mockSyncSummary([])
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ChannelPricingScheduleSection channelId={7} />
+    </QueryClientProvider>
+  )
+
+  const updateNow = await screen.findByRole('button', { name: /Update now/i })
+  const actionRow = updateNow.parentElement
+  expect(actionRow).not.toBeNull()
+
+  // 整行占满 4 列，确保 xl 断点下不会与间隔输入框并排。
+  expect(actionRow?.className).toContain('xl:col-span-4')
+
+  const officialInput = screen.getByLabelText(
+    'Official price interval (minutes)'
+  )
+  const channelInput = screen.getByLabelText('Channel price interval (minutes)')
+  // 按钮行不能是输入框所在行的容器，否则仍会并排显示。
+  expect(actionRow).not.toBe(officialInput.parentElement)
+  expect(actionRow).not.toBe(channelInput.parentElement)
+  expect(actionRow?.contains(officialInput)).toBe(false)
+  expect(actionRow?.contains(channelInput)).toBe(false)
+
+  // 网格顺序：两个间隔输入框之后才是按钮行。
+  const grid = actionRow?.parentElement
+  expect(grid).not.toBeNull()
+  const children = [...(grid?.children ?? [])]
+  const officialCell = children.find((child) => child.contains(officialInput))
+  const actionIndex = children.indexOf(actionRow as Element)
+  expect(actionIndex).toBeGreaterThan(
+    officialCell ? children.indexOf(officialCell) : -1
+  )
+})

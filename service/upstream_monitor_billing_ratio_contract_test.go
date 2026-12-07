@@ -29,7 +29,7 @@ import (
 )
 
 // ratioSnapshot builds a snapshot for a per-1M-token multiplier channel (the
-// shape Uter.api / Uter Route write: BillingExpression empty, executable price
+// shape Uter-API / Uter Route write: BillingExpression empty, executable price
 // frozen in PriceContract).
 func ratioSnapshot(contract, usage string, groupRatio, quotaPerUnit float64) *model.BillingPriceSnapshot {
 	return &model.BillingPriceSnapshot{

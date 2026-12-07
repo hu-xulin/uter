@@ -66,7 +66,7 @@ func TestSyncBailianPricingAfterUpdateRecordsSyncStatus(t *testing.T) {
 	baseURL := "http://127.0.0.1:9/api/v1"
 	channel := &model.Channel{
 		Name:    "Bailian edit sync status",
-		Type:    constant.ChannelTypeAli,
+		Type:    constant.ChannelTypeUterBailian,
 		BaseURL: &baseURL,
 		Models:  "qwen-plus",
 		Group:   "default",
@@ -203,9 +203,9 @@ func containsString(values []string, want string) bool {
 	return false
 }
 
-// The post-edit refresh must be limited to recognised Bailian endpoints.
-// ChannelTypeAli is shared by non-Bailian integrations and is not sufficient
-// evidence to invoke the Model Studio catalog API or hold the edit drawer open.
+// The post-edit refresh must be limited to the dedicated Uter Bailian channel
+// and recognised Model Studio endpoints. Legacy type 17 now follows the
+// generic newapi flow even when its base URL points at DashScope.
 func TestShouldRefreshBailianPricingAfterEdit(t *testing.T) {
 	validBailianURL := "https://ws-a.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
 	cases := []struct {
@@ -214,10 +214,11 @@ func TestShouldRefreshBailianPricingAfterEdit(t *testing.T) {
 		baseURL     string
 		want        bool
 	}{
-		{name: "real Bailian", channelType: constant.ChannelTypeAli, baseURL: validBailianURL, want: true},
-		{name: "other Ali provider", channelType: constant.ChannelTypeAli, baseURL: "https://example.com/v1", want: false},
+		{name: "real Bailian", channelType: constant.ChannelTypeUterBailian, baseURL: validBailianURL, want: true},
+		{name: "Uter Bailian with generic URL", channelType: constant.ChannelTypeUterBailian, baseURL: "https://example.com/v1", want: false},
+		{name: "legacy Ali 17 with Bailian URL", channelType: constant.ChannelTypeAli, baseURL: validBailianURL, want: false},
 		{name: "Bailian URL on another channel type", channelType: constant.ChannelTypeOpenAI, baseURL: validBailianURL, want: false},
-		{name: "empty endpoint", channelType: constant.ChannelTypeAli, baseURL: "", want: false},
+		{name: "empty endpoint", channelType: constant.ChannelTypeUterBailian, baseURL: "", want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

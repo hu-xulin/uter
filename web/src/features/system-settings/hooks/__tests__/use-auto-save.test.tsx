@@ -19,10 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  type AutoSaveStatus,
-  useAutoSave,
-} from '../use-auto-save'
+import { type AutoSaveStatus, useAutoSave } from '../use-auto-save'
 
 describe('useAutoSave 统一内核', () => {
   beforeEach(() => {

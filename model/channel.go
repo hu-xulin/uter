@@ -509,7 +509,7 @@ func InsertDraftChannel(channel *Channel) error {
 // enabled, even for one transaction. GORM applies the schema default status=1
 // on INSERT, so the status is rewritten inside the same transaction before
 // abilities are created; the channel cache only sees the committed disabled
-// row. This is mandatory for Uter.api price-gated creation paths.
+// row. This is mandatory for Uter-API price-gated creation paths.
 func BatchInsertChannelsAsDisabled(channels []Channel) error {
 	defer BumpSyncTopic(SyncTopicChannels)
 	if len(channels) == 0 {
@@ -552,7 +552,7 @@ func BatchInsertChannelsAsDisabled(channels []Channel) error {
 }
 
 // ActivateVerifiedUterAPIChannel is the single atomic activation boundary for
-// a Uter.api channel whose prices have already been verified. Status, pricing
+// a Uter-API channel whose prices have already been verified. Status, pricing
 // mode and abilities are committed together; a partial activation never reaches
 // the cache or the request router.
 func ActivateVerifiedUterAPIChannel(channelID int, settings string) error {
@@ -802,7 +802,7 @@ func activateVerifiedChannelWithStatus(channelID int, settings string, guard *Ch
 		return err
 	}
 	if guard != nil {
-		if channel.Type != constant.ChannelTypeAli {
+		if !constant.IsBailianCustomWizardChannelType(channel.Type) {
 			tx.Rollback()
 			return fmt.Errorf("bailian activation rejected: channel type is not Bailian")
 		}

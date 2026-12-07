@@ -28,10 +28,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
+	"github.com/uter-ai/uter/model"
 )
 
 // 本文件覆盖三类渠道价格获取的极端/意外输入健壮性与准确性：
-// Uter Route 的定价目录契约、Uter.api 的分组价、百炼的单位归一，
+// Uter Route 的定价目录契约、Uter-API 的分组价、百炼的单位归一，
 // 以及渠道身份判定（写侧/读侧隔离）的边界。全部为本地 httptest 或纯函数。
 
 func TestNormalizeBailianPriceUnitRobustness(t *testing.T) {
@@ -215,7 +216,10 @@ func TestUpstreamProviderForChannelTypeFirstMapping(t *testing.T) {
 	}
 	require.Equal(t, "uter", UpstreamProviderForChannel(constant.ChannelTypeUterRoute, "").ID)
 	require.Equal(t, "uter", UpstreamProviderForChannel(constant.ChannelTypeUterAPI, "").ID)
-	require.Equal(t, "alibaba-bailian", UpstreamProviderForChannel(constant.ChannelTypeAli, "https://dashscope.aliyuncs.com").ID)
+	require.Equal(t, UterBailianProviderID, UpstreamProviderForChannel(constant.ChannelTypeUterBailian, "https://dashscope.aliyuncs.com").ID)
+	// Legacy Ali (17) was reverted to new-api: it no longer resolves to the
+	// Bailian provider even when its base URL is a DashScope endpoint.
+	require.Equal(t, "newapi-compatible", UpstreamProviderForChannel(constant.ChannelTypeAli, "https://dashscope.aliyuncs.com").ID)
 
 	// 非专用类型 + 未知主机 → 保守的 newapi-compatible 矩阵。
 	unknown := UpstreamProviderForChannel(1, "https://unknown.example.com")
@@ -226,8 +230,56 @@ func TestUpstreamProviderForChannelTypeFirstMapping(t *testing.T) {
 func TestIsCustomPricingChannelSeparatesDedicatedChannelsFromGenericNewAPI(t *testing.T) {
 	require.True(t, IsCustomPricingChannel(constant.ChannelTypeUterAPI, "https://example.test"))
 	require.True(t, IsCustomPricingChannel(constant.ChannelTypeUterRoute, "https://example.test"))
-	require.True(t, IsCustomPricingChannel(constant.ChannelTypeAli, "https://example.test"))
-	require.True(t, IsCustomPricingChannel(1, "https://dashscope.aliyuncs.com"))
+	// Only the Uter-Bailian brand keeps the dedicated Bailian catalogue.
+	require.True(t, IsCustomPricingChannel(constant.ChannelTypeUterBailian, "https://example.test"))
+	// Host fallback is disabled: a generic channel pointing at DashScope stays generic.
+	require.False(t, IsCustomPricingChannel(1, "https://dashscope.aliyuncs.com"))
 	require.False(t, IsCustomPricingChannel(constant.ChannelTypeUter, "https://example.test"))
 	require.False(t, IsCustomPricingChannel(1, "https://api.openai.com"))
+}
+
+func TestHostFallbackNeverUsesBailianPricing(t *testing.T) {
+	// Only the dedicated Uter-Bailian type (68) reaches the Bailian catalogue.
+	// Legacy Ali 17 and every host-based lookalike stay on upstream semantics.
+	for _, channelType := range []int{
+		constant.ChannelTypeAli,
+		constant.ChannelTypeOpenAI,
+		constant.ChannelTypeUter,
+	} {
+		for _, baseURL := range []string{
+			"https://example.test",
+			"https://dashscope.aliyuncs.com",
+			"https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+			"https://ws-1.cn-beijing.maas.aliyuncs.com",
+		} {
+			require.False(t, IsBailianChannelContext(channelType, baseURL))
+		}
+	}
+	require.True(t, IsBailianChannelContext(constant.ChannelTypeUterBailian, "https://example.test"))
+	require.True(t, IsBailianChannelContext(constant.ChannelTypeUterBailian, "https://dashscope.aliyuncs.com"))
+}
+
+func TestGenericPricingSyncProviderGuardSkipsDedicatedChannels(t *testing.T) {
+	baseURL := "https://example.test"
+	bailianURL := "https://dashscope.aliyuncs.com"
+	cases := []struct {
+		name     string
+		channel  *model.Channel
+		wantSkip bool
+	}{
+		{"nil channel", nil, true},
+		{"Uter-API", &model.Channel{Type: constant.ChannelTypeUterAPI, BaseURL: &baseURL}, true},
+		{"Uter-Route", &model.Channel{Type: constant.ChannelTypeUterRoute, BaseURL: &baseURL}, true},
+		{"Uter-Claude", &model.Channel{Type: constant.ChannelTypeUterClaude, BaseURL: &baseURL}, true},
+		{"Uter-GPT", &model.Channel{Type: constant.ChannelTypeUterGPT, BaseURL: &baseURL}, true},
+		{"Uter-Bailian exact type", &model.Channel{Type: constant.ChannelTypeUterBailian, BaseURL: &baseURL}, true},
+		{"Uter-Bailian with Bailian host", &model.Channel{Type: constant.ChannelTypeUterBailian, BaseURL: &bailianURL}, true},
+		{"legacy Ali with Bailian host", &model.Channel{Type: constant.ChannelTypeAli, BaseURL: &bailianURL}, false},
+		{"generic OpenAI with Bailian host", &model.Channel{Type: constant.ChannelTypeOpenAI, BaseURL: &bailianURL}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.wantSkip, shouldSkipGenericPricingSync(tc.channel))
+		})
+	}
 }

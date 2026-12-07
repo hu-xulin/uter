@@ -1,6 +1,6 @@
 # 渠道创建标准操作流程（SOP）
 
-> 适用范围：通过浏览器管理后台创建 Uter.api、Uter Route、阿里百炼渠道
+> 适用范围：通过浏览器管理后台创建 Uter-API、Uter Route、阿里百炼渠道
 > 实践依据：2026-11-25 至 2026-12-06 的历次创建/编辑全流程测试与真实渠道创建；2026-12-01 首批 9 个渠道批量创建；2026-12-05 草稿发布与 PENDING 修复复核；2026-12-06 最新百炼创建 `no unspecified prices` 根因修复
 > 状态：`流程已复核`；最新百炼创建修复为代码级验证，浏览器端到端复测尚未记录，按 `IMPLEMENTED_NOT_VERIFIED` 管理；渠道运营状态以实时 API 为准，`status=3` 为自动禁用，禁止脚本擅自恢复运营状态
 
@@ -37,8 +37,8 @@
 |---|---|---|
 | 渠道种类 | 创建对话框的提供商搜索框 | 搜索后按选项文本中的 `类型 #64 / #65 / #17` 选择；实际文本是长描述加类型编号，不要精确匹配短名称 |
 | 名称 | 步骤 1「连接渠道」→ 基本信息 → 名称 | 直接填表格值 |
-| 分组 | 步骤 1 → 凭证 → 分组下拉 | **仅 Uter.api 有**；Uter Route、阿里百炼无此项 |
-| API 密钥 | 步骤 1 → 凭证 → API 密钥 | Uter.api 当前为 `input[placeholder="API 密钥"]`；Uter Route / 阿里百炼仍为 `textarea[name=key]`，多行每行一个；值只在内存中从 Excel 注入，不回显、不落盘 |
+| 分组 | 步骤 1 → 凭证 → 分组下拉 | **仅 Uter-API 有**；Uter Route、阿里百炼无此项 |
+| API 密钥 | 步骤 1 → 凭证 → API 密钥 | Uter-API 当前为 `input[placeholder="API 密钥"]`；Uter Route / 阿里百炼仍为 `textarea[name=key]`，多行每行一个；值只在内存中从 Excel 注入，不回显、不落盘 |
 | 官方价格 / 渠道价格 | 步骤 3「获取价格」 | **只读核对，不手工填**；点“从上游获取”后由系统拉取 |
 | 价格基准 | 步骤 4「配置价格」→ 批量定价 | 配置价格 tab 内第 1 个 combobox：`官方价格` 或 `渠道价格` |
 | 基准价格类型 | 步骤 4 → 批量定价 | 配置价格 tab 内第 2 个 combobox：`官方价格` 或 `上游报价` |
@@ -56,19 +56,19 @@
 
 | ID | 渠道种类 | 名称 | 分组 | 价格基准 / 基准价格类型 | 定价规则 | 值 | 大模型数量 | 间隔 |
 |---|---|---|---|---|---|---|---|---|
-| 1442 | Uter.api | Claude-Basic | Claude Code · 经济（不稳定） | 官方价格 / 官方价格 | 固定倍率 | 0.3 | 跟上游渠道保持一致 | 10 / 10 |
-| 1443 | Uter.api | Claude-Pro | Claude Code · 福利（无 Fable 模型） | 官方价格 / 官方价格 | 固定倍率 | 0.4 | 跟上游渠道保持一致 | 10 / 10 |
-| 1444 | Uter.api | Claude-Max | Claude Code · 标准（稳定） | 官方价格 / 官方价格 | 固定倍率 | 0.5 | 跟上游渠道保持一致 | 10 / 10 |
-| 1445 | Uter.api | Claude-Ultra | Claude Code · 高级（稳定快速） | 官方价格 / 官方价格 | 固定倍率 | 0.6 | 跟上游渠道保持一致 | 10 / 10 |
-| 1446 | Uter.api | GPT-Pro | Codex · 标准（稳定） | 官方价格 / 官方价格 | 固定倍率 | 0.2 | 跟上游渠道保持一致 | 10 / 10 |
-| 1447 | Uter.api | GPT-Max | Codex · 高级（稳定快速） | 官方价格 / 官方价格 | 固定倍率 | 0.3 | 跟上游渠道保持一致 | 10 / 10 |
-| 1448 | Uter.api | GPT-Ultra | Codex · 企业（稳定快速） | 官方价格 / 官方价格 | 固定倍率 | 0.4 | 跟上游渠道保持一致 | 10 / 10 |
+| 1442 | Uter-API | Claude-Basic | Claude Code · 经济（不稳定） | 官方价格 / 官方价格 | 固定倍率 | 0.3 | 跟上游渠道保持一致 | 10 / 10 |
+| 1443 | Uter-API | Claude-Pro | Claude Code · 福利（无 Fable 模型） | 官方价格 / 官方价格 | 固定倍率 | 0.4 | 跟上游渠道保持一致 | 10 / 10 |
+| 1444 | Uter-API | Claude-Max | Claude Code · 标准（稳定） | 官方价格 / 官方价格 | 固定倍率 | 0.5 | 跟上游渠道保持一致 | 10 / 10 |
+| 1445 | Uter-API | Claude-Ultra | Claude Code · 高级（稳定快速） | 官方价格 / 官方价格 | 固定倍率 | 0.6 | 跟上游渠道保持一致 | 10 / 10 |
+| 1446 | Uter-API | GPT-Pro | Codex · 标准（稳定） | 官方价格 / 官方价格 | 固定倍率 | 0.2 | 跟上游渠道保持一致 | 10 / 10 |
+| 1447 | Uter-API | GPT-Max | Codex · 高级（稳定快速） | 官方价格 / 官方价格 | 固定倍率 | 0.3 | 跟上游渠道保持一致 | 10 / 10 |
+| 1448 | Uter-API | GPT-Ultra | Codex · 企业（稳定快速） | 官方价格 / 官方价格 | 固定倍率 | 0.4 | 跟上游渠道保持一致 | 10 / 10 |
 | 1449 | Uter Route | 优特-精选 | （无分组字段） | 渠道价格 / 上游报价 | 折扣加点 | 0.1 | 跟上游渠道保持一致 | 10 / 10 |
 | 1452 | 阿里百炼 | 优特-百炼 | （无分组字段） | **渠道价格 / 上游报价** | 固定倍率 | 0.8 | **跟手动选择保持一致** | 10 / 10 |
 
 **规律总结**：
 
-1. Uter.api 的 7 个渠道结构完全相同，仅名称、分组、密钥、倍率值不同；可用脚本批量创建，但必须以价格页实际可计费行收敛模型。
+1. Uter-API 的 7 个渠道结构完全相同，仅名称、分组、密钥、倍率值不同；可用脚本批量创建，但必须以价格页实际可计费行收敛模型。
 2. Uter Route 是唯一“价格基准=渠道价格 + 基准价格类型=上游报价 + 定价规则=折扣加点”的渠道，且有 3 个密钥。
 3. 阿里百炼是唯一“大模型数量=跟手动选择保持一致”的渠道；价格由人民币按系统汇率换算为美元，系统在“获取价格”步骤自动完成；基准价格类型是**上游报价**，不是官方价格。
 4. Uter Route 与阿里百炼各有 3 个密钥（1 个主密钥 + 2 个附加密钥），填在同一个多行文本框里。
@@ -83,15 +83,15 @@
 
 1. 渠道列表点“创建渠道新建”，在搜索框输入提供商名；选项文本是长描述加 `类型 #64 / #65 / #17`，按类型编号选择。
 2. 用 DOM 原生 setter 填名称与密钥（React 受控组件必须触发 `input`/`change` 事件）。
-3. Uter.api 当前密钥字段是 `input[placeholder="API 密钥"]`；Uter Route / 阿里百炼仍是 `textarea[name=key]`，3 个密钥每行一个。界面显示的“已保存密钥”只是提示，不算表单值。
-4. Uter.api 需要选分组：点 `aria-label="分组"` 的 combobox，从 `option` 中选表格值。
-5. 点“自动填入信息”（`data-testid="credentials-autofill-button"`）填入 API 地址；Uter.api 会得到 `https://xxapi.ai`。
+3. Uter-API 当前密钥字段是 `input[placeholder="API 密钥"]`；Uter Route / 阿里百炼仍是 `textarea[name=key]`，3 个密钥每行一个。界面显示的“已保存密钥”只是提示，不算表单值。
+4. Uter-API 需要选分组：点 `aria-label="分组"` 的 combobox，从 `option` 中选表格值。
+5. 点“自动填入信息”（`data-testid="credentials-autofill-button"`）填入 API 地址；Uter-API 会得到 `https://xxapi.ai`。
 6. 上游控制台登录是可选核对源；点 `data-testid="console-autofill-button"` 会弹验证框，用管理员密码验证后再填入。
 
 ### 步骤 2：获取模型
 
-1. 点“下一步”，再点“从上游获取”，等待拉取完成（Uter.api 约 9–13 个，Uter Route 85 个，阿里百炼约 293 个）。
-2. **Uter.api 必须先核对计费分组授权**：`/v1/models` 会列出密钥可见的全部模型，但只有 `enable_groups` 命中所选计费分组的模型才有渠道价。未授权模型即使勾选也不会落价格行，发布时会被 `PRICE_MISSING / CHANNEL_DRAFT_PRICING_NOT_BILLABLE` 拦截。
+1. 点“下一步”，再点“从上游获取”，等待拉取完成（Uter-API 约 9–13 个，Uter Route 85 个，阿里百炼约 293 个）。
+2. **Uter-API 必须先核对计费分组授权**：`/v1/models` 会列出密钥可见的全部模型，但只有 `enable_groups` 命中所选计费分组的模型才有渠道价。未授权模型即使勾选也不会落价格行，发布时会被 `PRICE_MISSING / CHANNEL_DRAFT_PRICING_NOT_BILLABLE` 拦截。
 3. 不要无条件“全部选择”后直接提交；以步骤 3 的“有价模型数 M”为准，取消无价模型使“已选 N == 有价 M”。
 4. 阿里百炼分两类勾选：普通上游模型逐个勾选分组 checkbox；插件扩展 `Alibaba Bailian` 必须打开二级对话框点“选择所有模型”，否则模型数会停在 `49/62`。本次总数为 293。
 5. Uter Route 按用户要求全选 85 个模型。
@@ -127,7 +127,7 @@
 3. **HTTP 200 不等于发布成功**：必须读取响应体，`success=true` 才算发布；`CHANNEL_DRAFT_PRICING_NOT_BILLABLE / PRICE_MISSING` 表示仍是草稿。
 4. 若报 `PRICE_MISSING`：按返回模型名从渠道模型列表移除未授权模型，重新确认批量规则，再 publish。不要直接改数据库造价格行。
 5. 阿里百炼目录刷新后若出现 `needs_review / official_only` 行，publish 会要求先收敛到“有可计费售价”的模型；本次从 293 个收敛到 125 个后发布成功。历史价格行保留，靠当前模型过滤展示，不为“同步”删价格行。
-6. Uter.api 若创建时上游价格不完整，会保持 `status=0 / CHANNEL_SCOPED_PENDING` 且**没有 draft 标记**。此时不要再调用 publish（会返回 `Only draft channels can be published`）；应重新执行批量定价 apply。价格在修复后，批量定价边界会重新检查可计费行与确定性验证，全部通过后原子激活渠道并在响应中返回 `activated=true`。
+6. Uter-API 若创建时上游价格不完整，会保持 `status=0 / CHANNEL_SCOPED_PENDING` 且**没有 draft 标记**。此时不要再调用 publish（会返回 `Only draft channels can be published`）；应重新执行批量定价 apply。价格在修复后，批量定价边界会重新检查可计费行与确定性验证，全部通过后原子激活渠道并在响应中返回 `activated=true`。
 7. publish 或自动激活成功后必须复核：`status=1`、`settings.draft=false/不存在`、`settings.pricing_mode=CHANNEL_SCOPED_ACTIVE`、`计费审计中已选模型全部 billable`。任一项不满足都算创建失败。
 8. 创建后按名称筛选，确认同名渠道只有一个；若有重复，删除较早的 ID。
 
@@ -142,14 +142,14 @@
 5. **编辑页回查验证**：创建后进入编辑页的“配置价格”“自动更新”tab，确认值与表格一致，才算真正完成。本次 Claude-Basic 首次创建时漏了“应用/保存”，回查发现是默认值，已在编辑页补正。
 6. **验证弹窗拦截**：点控制台“自动填入信息”会弹“验证后查看上游凭据”，必须切“密码”标签验证，否则后台“正在拉取…”会卡住提交。
 7. **Uter Route / 阿里百炼的密钥必填**：这两个类型的“已保存密钥”只是展示，不落到表单；必须手动写入 `textarea[name=key]`。
-8. **名称默认是提供商名**：创建向导初始名称为“Uter.api / Uter Route / 阿里百炼”，必须改成表格名称，否则会出现一堆同名空渠道。
+8. **名称默认是提供商名**：创建向导初始名称为“Uter-API / Uter Route / 阿里百炼”，必须改成表格名称，否则会出现一堆同名空渠道。
 9. **网络层确认要看响应体**：不要只看对话框是否关闭，也不要只看 `publish` HTTP 200；必须确认响应 `success=true`。`CHANNEL_DRAFT_PRICING_NOT_BILLABLE` 会返回 HTTP 200 但渠道仍是草稿。
-10. **Uter.api 分组授权边界**：2026-12-01 复验渠道 `Claude-Standard-Verify` 时，选择「Claude Code · 标准（稳定）」后上游 `/v1/models` 仍列出 12 个模型，但 `claude-opus-4-5`、`claude-sonnet-4-6` 的 `enable_groups` 只有 `Claude-kiro`（经济分组），标准分组只应有 10 个可计费模型。发布失败是正确的 fail-closed，不是价格同步丢数据；处理方式是从模型列表移除未授权模型，不能手工补销售价。
+10. **Uter-API 分组授权边界**：2026-12-01 复验渠道 `Claude-Standard-Verify` 时，选择「Claude Code · 标准（稳定）」后上游 `/v1/models` 仍列出 12 个模型，但 `claude-opus-4-5`、`claude-sonnet-4-6` 的 `enable_groups` 只有 `Claude-kiro`（经济分组），标准分组只应有 10 个可计费模型。发布失败是正确的 fail-closed，不是价格同步丢数据；处理方式是从模型列表移除未授权模型，不能手工补销售价。
 11. **“渠道列表出现”不等于“渠道可用”**：草稿和 PENDING 渠道都会出现在列表里。必须按第 6 节复核 `status=1`、草稿标记清除、`pricing_mode=CHANNEL_SCOPED_ACTIVE`、计费审计中所有已选模型均为 billable。
 12. **百炼插件扩展必须二级全选**：普通模型逐个勾选后，还要进入插件扩展对话框点“选择所有模型”；漏掉会让分区提示一直存在，目录快照也无法通过 fingerprint 门禁。
 13. **百炼目录快照必须绑定渠道身份**：刷新后保存的 channel-scoped catalog 必须带 `ChannelID / Region / ChannelConfigFingerprint`，否则 apply 会报 `channel-scoped Bailian catalog requires a channel configuration fingerprint`。修复价格行结构门禁时必须保留 review-only 行为，不得为发布伪造售价。
 14. **不要把计费表达式写成官方价**：`billing_expr` 与官方 Tiers 是不同身份。官方价不可用时要展示不可用原因与独立表达式列，不得把 `factor=1` 或任何表达式系数回填到官方 Tiers。
-15. **PENDING 且不带 draft 的 Uter.api 不能用 publish 修复**：publish 端点只允许 `settings.draft=true` 的草稿。创建时校验失败的 Uter.api 应走批量定价修复，修复后由批量定价边界自动激活；不要直接改数据库状态。
+15. **PENDING 且不带 draft 的 Uter-API 不能用 publish 修复**：publish 端点只允许 `settings.draft=true` 的草稿。创建时校验失败的 Uter-API 应走批量定价修复，修复后由批量定价边界自动激活；不要直接改数据库状态。
 16. **自动禁用不是创建失败**：`status=3` 表示自动禁用，可能是监测/余额/上游状态变化导致；必须报告并交由运营判断，脚本不得自动恢复。
 17. **百炼目录 Region 必须由 `FetchBailianCatalog` 统一赋值**：创建/预览路径若拿到空 Region，`ApplyBailianOfficialPricingPage` 会报 `bailian official pricing page has no unspecified prices`，`BailianPricingRecords` 在 `Region==Unspecified` 时直接返回 nil，表现为官方价 0、渠道价 0、待配置 280。修复点是 `FetchBailianCatalog` 成功返回前用 `BailianRegionOf(baseURL)` 赋值；未知 host 保持 `Unspecified` fail-closed，禁止猜北京，禁止用手工补价格行绕过。
 
@@ -157,15 +157,15 @@
 
 ## 6. 可复用脚本
 
-同目录 `create-channel.sh` 封装了 Uter.api 六步流程，用法：
+同目录 `create-channel.sh` 封装了 Uter-API 六步流程，用法：
 
 ```bash
 ./create-channel.sh <名称> <分组> <API密钥> <倍率值> [提供商]
 ```
 
-该脚本是历史模板，复用前必须按当前界面校正：Uter.api 密钥字段已改为 `input[placeholder="API 密钥"]`，提供商选项按 `类型 #64` 匹配，三个配置价格 combobox 按 tabpanel 内索引定位，自动更新按钮文案为“暂存更新节奏”。
+该脚本是历史模板，复用前必须按当前界面校正：Uter-API 密钥字段已改为 `input[placeholder="API 密钥"]`，提供商选项按 `类型 #64` 匹配，三个配置价格 combobox 按 tabpanel 内索引定位，自动更新按钮文案为“暂存更新节奏”。
 
-脚本或手工流程都不得把真实密钥写入文件。提交后必须读取 publish 响应体，按 `PRICE_MISSING / CHANNEL_DRAFT_PRICING_NOT_BILLABLE` 收敛模型；PENDING 的 Uter.api 通过批量定价 apply 修复，确认响应 `activated=true` 后再复核 `status=1`、`pricing_mode`、计费审计与价格行完整性。Uter Route / 阿里百炼因字段结构不同（无分组、密钥字段不同、定价规则不同），按第 3、4 节手工执行或参照脚本改写；百炼还要处理插件扩展全选和 review-only 模型收敛。
+脚本或手工流程都不得把真实密钥写入文件。提交后必须读取 publish 响应体，按 `PRICE_MISSING / CHANNEL_DRAFT_PRICING_NOT_BILLABLE` 收敛模型；PENDING 的 Uter-API 通过批量定价 apply 修复，确认响应 `activated=true` 后再复核 `status=1`、`pricing_mode`、计费审计与价格行完整性。Uter Route / 阿里百炼因字段结构不同（无分组、密钥字段不同、定价规则不同），按第 3、4 节手工执行或参照脚本改写；百炼还要处理插件扩展全选和 review-only 模型收敛。
 
 ---
 
@@ -174,11 +174,11 @@
 - [ ] 渠道列表总数 = 原有渠道数 + 本次创建数，无重复同名渠道；16 列配置逐项对齐，密钥数量只做数量核对
 - [ ] 每个渠道名称、分组、API 地址正确；`价格基准 / 基准价格类型 / 定价规则 / 值` 与表格一致（编辑页回查）
 - [ ] 步骤 5 自动更新：大模型数量、两个间隔正确（编辑页回查，“暂存更新节奏”已提交）
-- [ ] 获取模型步骤：Uter.api 已选模型数量 == 有渠道价模型数量；Uter Route 全选 85；百炼普通模型 + 插件扩展全部选中
+- [ ] 获取模型步骤：Uter-API 已选模型数量 == 有渠道价模型数量；Uter Route 全选 85；百炼普通模型 + 插件扩展全部选中
 - [ ] 获取价格步骤：官方价与官网一致，渠道价与上游一致，人民币渠道已换算；官方价不可用时原因明确且表达式单列展示
 - [ ] 百炼获取价格不报 `no unspecified prices`，官方价与渠道价均非 0；若为 0 先查目录 `Region` 与配置指纹，不得直接进入提交或手工补价格行
 - [ ] 价格身份隔离：官方 Tiers 未混入住渠道表达式系数，`billing_expr` 只作独立展示/计费契约
-- [ ] publish 响应体 `success=true`，不是只看 HTTP 200；PENDING 的 Uter.api 修复后批量定价响应 `activated=true`
+- [ ] publish 响应体 `success=true`，不是只看 HTTP 200；PENDING 的 Uter-API 修复后批量定价响应 `activated=true`
 - [ ] 发布后 `status=1`、`settings.draft=false/不存在`、`pricing_mode=CHANNEL_SCOPED_ACTIVE`
 - [ ] 发布后每个已选模型都有唯一、configured、含销售价表达式与版本号的价格行；计费审计中全部 billable
 - [ ] 百炼 review-only / official-only 模型不进入当前已选列表，历史价格行未被删除
@@ -196,11 +196,11 @@
 | 2026-11-25 | 向导统一 | 创建与编辑统一为同一六步向导，编辑先停在供应商确认页；品牌编辑移到「其他设置」 | 创建/编辑共用同一套步骤与字段，避免两套流程漂移 |
 | 2026-11-26 | 凭据托管 | 系统设置托管凭据、多行密钥、Add Mode 与多密钥模式对齐；创建渠道由服务端自动读取 | 浏览器只持掩码；多密钥模式在草稿创建时确定 |
 | 2026-11-27 | 自动填入 | 连接步骤增加「从系统设置自动填入」与二次验证；Uter Route 目录源改为 `/api/pricing`，修复 85 vs 83 | 密钥字段与目录源按渠道类型区分，不能凭旧选择器硬编码 |
-| 2026-11-28 | 三渠道全流程 | 阿里百炼、Uter.api、Uter Route 创建/编辑全流程测试；Uter.api 创建/编辑进入 pending/disabled + 异步门禁；百炼 base_url 必填；Uter Route 裁剪隐藏模型 | 创建不是「保存成功」即完成，必须经过价格与能力门禁 |
+| 2026-11-28 | 三渠道全流程 | 阿里百炼、Uter-API、Uter Route 创建/编辑全流程测试；Uter-API 创建/编辑进入 pending/disabled + 异步门禁；百炼 base_url 必填；Uter Route 裁剪隐藏模型 | 创建不是「保存成功」即完成，必须经过价格与能力门禁 |
 | 2026-11-29 | 验收口径 | 创建/编辑/定价页验证报告结论为 `PARTIALLY_VERIFIED`；百炼 `OFFICIAL_LIST` 基准修复；上游完整 parity 未闭合 | 代码与展示断言通过 ≠ 上游逐模型对账通过，状态必须如实标注 |
-| 2026-11-30 | 安全边界 | 百炼多 Key、配置版本、原子激活；Uter.api 价格版本身份与同步锁 fail-closed；名称被分组 key 覆盖 bug；三渠道异常流矩阵 | 多 Key、版本、锁、名称都必须有确定性契约，不能静默降级 |
-| 2026-12-01 | 批量创建 | 首批 9 个渠道（7 个 Uter.api、1 个 Uter Route、1 个百炼）；建立本 SOP 与 Uter.api 脚本；`Claude-Standard-Verify` 验证时暴露 `PRICE_MISSING` | 增加「已选 N == 有价 M」、publish 响应体校验、按返回模型名收敛 |
-| 2026-12-05 | 草稿修复 | GPT-Pro 渠道 PENDING 根因修复：批量定价 apply 成功后对可修复的 Uter.api 重新过门禁并原子激活；SOP 按当前契约更新 | PENDING 且无 draft 的 Uter.api 不能调 publish，必须走批量定价修复 |
+| 2026-11-30 | 安全边界 | 百炼多 Key、配置版本、原子激活；Uter-API 价格版本身份与同步锁 fail-closed；名称被分组 key 覆盖 bug；三渠道异常流矩阵 | 多 Key、版本、锁、名称都必须有确定性契约，不能静默降级 |
+| 2026-12-01 | 批量创建 | 首批 9 个渠道（7 个 Uter-API、1 个 Uter Route、1 个百炼）；建立本 SOP 与 Uter-API 脚本；`Claude-Standard-Verify` 验证时暴露 `PRICE_MISSING` | 增加「已选 N == 有价 M」、publish 响应体校验、按返回模型名收敛 |
+| 2026-12-05 | 草稿修复 | GPT-Pro 渠道 PENDING 根因修复：批量定价 apply 成功后对可修复的 Uter-API 重新过门禁并原子激活；SOP 按当前契约更新 | PENDING 且无 draft 的 Uter-API 不能调 publish，必须走批量定价修复 |
 | 2026-12-06 | 最新百炼创建 | 创建百炼渠道在「获取价格」阶段报 `no unspecified prices`；根因是 `FetchBailianCatalog` 未设置 Region；代码修复并加矩阵测试，浏览器端到端复测未记录 | 百炼 Region 是目录身份的一部分；价格为 0 先查 Region，不得手工补价 |
 
 **复盘结论**：
@@ -219,7 +219,7 @@
 |---|---|---|
 | 0. 前置 | 读本 SOP；确认管理员会话；从运营 Excel 逐格读取凭据；确认当前运行版本 | 不靠截图/记忆转录；真实密钥不落盘、不回显 |
 | 1. 连接 | 按 `类型 #N` 选供应商；填名称/密钥/分组；点「自动填入信息」；需要时验证控制台 | 名称非默认名；密钥数量正确；多 Key 模式正确；API 地址已回填 |
-| 2. 模型 | 按类型获取目录；Uter.api 核对 `enable_groups`；百炼普通模型 + 插件扩展全选；Uter Route 用定价目录 | 已选列表就是服务边界；不无条件全选后直接提交 |
+| 2. 模型 | 按类型获取目录；Uter-API 核对 `enable_groups`；百炼普通模型 + 插件扩展全选；Uter Route 用定价目录 | 已选列表就是服务边界；不无条件全选后直接提交 |
 | 3. 价格 | 只读核对官方价/渠道价；记录有价模型数 M；查看不可用原因与独立表达式列 | 已选 N == 有价 M；百炼官方价/渠道价非 0；不把表达式当官方价 |
 | 4. 配置价格 | 选价格基准、基准价格类型、定价规则，填值后点「应用」 | 规则已写入草稿；不是默认值；后端校验通过 |
 | 5. 自动更新 | 选模型数量策略；填两个间隔；点「暂存更新节奏」；保持启用 | 切换 tab 后值仍在；未保存不算完成 |
@@ -242,11 +242,11 @@
 1. **证据优先，不凭记忆操作**：先读本 SOP、当前源码与运营 Excel；选择器、按钮文案、字段结构都可能已变化，旧截图和旧脚本只能参考，不能直接复用。
 2. **三类价格严格隔离**：官方价来自独立官方参考链，渠道价是上游账号报价，售价是规则计算结果；`billing_expr` 是计费契约，永远不能写入官方 Tiers，也不能用表达式「补」官方价。
 3. **人工选择是绝对边界**：已选模型列表是渠道服务范围的唯一真相；自动/定时/目录同步只能更新已选模型属性，不能增删。例外只有初始值、用户显式增删、显式 opt-in。
-4. **以「已选 N == 有价 M」收敛**：不要全选后直接提交；先看价格预览的有价模型数，再取消无价/未授权模型。Uter.api 尤其要先核对计费分组授权。
+4. **以「已选 N == 有价 M」收敛**：不要全选后直接提交；先看价格预览的有价模型数，再取消无价/未授权模型。Uter-API 尤其要先核对计费分组授权。
 5. **草稿先行、发布门禁、幂等重试**：创建时先建/复用草稿，价格规则与调度分别显式保存，最后统一过发布门禁；重试复用幂等键，不重复建渠道。
 6. **HTTP 200 不是成功**：必须读响应体 `success=true`；`CHANNEL_DRAFT_PRICING_NOT_BILLABLE / PRICE_MISSING` 表示仍是草稿，按返回模型名修复，不能放宽门禁。
 7. **显式保存动作不能省**：步骤 4 的「应用」、步骤 5 的「暂存更新节奏」是两个独立保存动作；只填值不保存，创建出来就是默认值。
-8. **按渠道类型执行差异**：Uter.api 看分组授权与 PENDING 修复；Uter Route 用 `/api/pricing` 全量目录；百炼看 Region、插件扩展、review-only 收敛与人民币换算。
+8. **按渠道类型执行差异**：Uter-API 看分组授权与 PENDING 修复；Uter Route 用 `/api/pricing` 全量目录；百炼看 Region、插件扩展、review-only 收敛与人民币换算。
 9. **失败先定位根因，不做下游补丁**：价格为 0 先查目录/Region/配置指纹；发布失败先查可计费行与分组授权；不要用「手工造价格行」「改数据库状态」「自动恢复 status=3」掩盖问题。
 10. **创建后必须回查**：列表出现不等于可用；必须同时满足 `status=1`、草稿清除、`CHANNEL_SCOPED_ACTIVE`、全部已选模型 billable，并回编辑页核对值与 Excel 一致。
 11. **凭据最小暴露**：真实密钥只从运营 Excel 当次读入内存，不写入文档、日志、报告、提交信息或项目记忆；浏览器只持掩码。
@@ -256,9 +256,9 @@
 
 ## 11. 常见反模式
 
-- **全选模型后直接提交**：Uter.api 会把未授权模型带入草稿，publish 被 `PRICE_MISSING` 拦截；百炼会把 review-only 行带入，发布前仍需收敛。
+- **全选模型后直接提交**：Uter-API 会把未授权模型带入草稿，publish 被 `PRICE_MISSING` 拦截；百炼会把 review-only 行带入，发布前仍需收敛。
 - **只看 HTTP 200 或对话框关闭**：发布失败可能仍返回 200，渠道仍是草稿；必须读响应体与发布后状态。
-- **用 publish 修 PENDING 的 Uter.api**：这类渠道没有 draft 标记，publish 会报 `Only draft channels can be published`；应走批量定价 apply，由边界自动激活。
+- **用 publish 修 PENDING 的 Uter-API**：这类渠道没有 draft 标记，publish 会报 `Only draft channels can be published`；应走批量定价 apply，由边界自动激活。
 - **手工造价格行/改数据库状态**：绕过门禁会让渠道带着错误价格上线；价格行必须由规则与目录生成。
 - **把 `billing_expr` 当官方价**：会造成官方价虚假、折扣角标错误；表达式只能独立展示与计费。
 - **为「同步」删除历史价格行**：历史行应保留，靠当前模型过滤展示；删除会丢失审计证据。
@@ -310,5 +310,5 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-12-01 | 建立本 SOP；沉淀首批 9 个渠道配置规律、六步流程、关键坑与校验清单 |
-| 2026-12-05 | 按当前界面与后端契约更新：16 列表头、基准价格类型、Uter.api 密钥选择器、draft→publish 链路、PENDING 修复、百炼插件/fingerprint/review-only |
+| 2026-12-05 | 按当前界面与后端契约更新：16 列表头、基准价格类型、Uter-API 密钥选择器、draft→publish 链路、PENDING 修复、百炼插件/fingerprint/review-only |
 | 2026-12-06 | 增加历次流程复盘、标准作业卡、最佳实践、反模式；补充最新百炼 `no unspecified prices` 根因修复与复测要求 |

@@ -218,10 +218,10 @@ func main() {
 	common.SMTPSenderProvider = service.SelectSMTPSender
 	common.SMTPSentRecorder = service.RecordEmailSent
 
-	// 创梦渠道（UterRoute）隔离目录同步：按渠道定价计划定时拉取官方
-	// 模型目录与折扣，只写该渠道的 channel_model_pricing。
-	go service.UterRouteUpstreamSyncTask()
+	// 65 Uter Route 使用自己的专用快照/版本同步任务，不进入共享 Uter 定价引擎；
+	// 指向 Dreamrouter 的 legacy 渠道仍由共享引擎按 host 回退处理。
 	go service.BailianUpstreamSyncTask()
+	go service.UterRouteUpstreamSyncTask()
 	go service.UterAPIUpstreamSyncTask()
 	go service.GenericUpstreamSyncTask()
 	go service.DraftChannelCleanupTask()

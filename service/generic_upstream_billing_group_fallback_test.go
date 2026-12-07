@@ -12,7 +12,7 @@ import (
 )
 
 // setSubscriptionCredentialSlotsForTest seeds the authoritative upstream
-// billing-group source: System Settings -> Channels -> Uter.api slots.
+// billing-group source: System Settings -> Channels -> Uter-API slots.
 func setSubscriptionCredentialSlotsForTest(t *testing.T, slots []map[string]string, keysBySlot map[string]string) {
 	t.Helper()
 	encoded, err := common.Marshal(slots)
@@ -106,7 +106,7 @@ func TestGetGenericUpstreamBillingGroupFailsClosedOnCrossSlotConflict(t *testing
 	assert.Empty(t, GetGenericUpstreamBillingGroup(channel.Id))
 }
 
-// Non-Uter.api channels must not inherit a Uter.api slot group by key overlap.
+// Non-Uter-API channels must not inherit a Uter-API slot group by key overlap.
 func TestGetGenericUpstreamBillingGroupIgnoresNonUterAPIChannel(t *testing.T) {
 	db := setupUterAPIFixDB(t)
 	base := "https://generic.example.com"

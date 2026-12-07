@@ -29,7 +29,7 @@ import (
 	"github.com/uter-ai/uter/model"
 )
 
-// 创建渠道向导中 Uter.api 的价格来自只读预览；如果预览从未落库，草稿渠道的
+// 创建渠道向导中 Uter-API 的价格来自只读预览；如果预览从未落库，草稿渠道的
 // channel_model_pricing 为空，批量定价会返回 updated=0（用户看到「已对 0 个
 // 模型应用批量定价」）。本用例锁定「预览落库后批量定价可用」的回归路径。
 func TestSeedUterAPIPreviewPricingMakesDraftBatchApplicable(t *testing.T) {
@@ -56,7 +56,7 @@ func TestSeedUterAPIPreviewPricingMakesDraftBatchApplicable(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
 
-	// 预览行只有 Uter.api 渠道报价、没有 P0/P1/P2 官方参考价时不具备
+	// 预览行只有 Uter-API 渠道报价、没有 P0/P1/P2 官方参考价时不具备
 	// official 基准资格；本用例验证草稿落库后可按真实渠道基准批量定价。
 	applied, err := ApplyChannelBatchPricingWithOptions(77, BatchPricingOptions{
 		Basis:  BatchPricingBasisChannel,
@@ -115,7 +115,7 @@ func TestSeedUterAPIPreviewPricingLimitsRowsToSelectedModels(t *testing.T) {
 	require.Equal(t, selected, rows[0].ModelName)
 }
 
-// Uter.api preview rows are keyed by upstream catalogue IDs. A channel alias
+// Uter-API preview rows are keyed by upstream catalogue IDs. A channel alias
 // must receive a copied row under the served name, including mapping chains;
 // cyclic or missing targets must not be assigned an arbitrary quote.
 func TestMapPreviewRecordsToSellingModels(t *testing.T) {

@@ -43,7 +43,7 @@
 
 | # | 根因 | 证据 | 影响 |
 |---|---|---|---|
-| 1 | `CommitPricingSyncWithIdentity` 事务级 CAS 生产零调用；Uter.api 用三段分离写（Begin→Assert→Upsert→写身份）无事务无回读 | `channel_pricing_identity.go:250`（仅测试调用）、`uterapi_catalog.go:405,497,516` | 并发/身份轮换时旧任务可覆盖新价 |
+| 1 | `CommitPricingSyncWithIdentity` 事务级 CAS 生产零调用；Uter-API 用三段分离写（Begin→Assert→Upsert→写身份）无事务无回读 | `channel_pricing_identity.go:250`（仅测试调用）、`uterapi_catalog.go:405,497,516` | 并发/身份轮换时旧任务可覆盖新价 |
 | 2 | `AutoVerifyChannelPricingWithContext` void，reconcile 失败/持久化失败/目录校验失败全吞成日志 | `channel_pricing_autoverify.go:103-129` | 调用方无法感知验证失败，任务误报成功 |
 | 3 | `ChannelPrices` map 以渠道显示名为 key，`PricingChannelPrice` 无 channel_id | `model/pricing.go:89-91,125-149`、前端 `types.ts:152`、`:521,615-620` | 同名/改名渠道串价、覆盖 |
 | 4 | `channelPricePreferred` 跨单位/无币种直接比 `inputUSD` 取最小 | `model/pricing.go:634-641`（表达式行占位 `inputUSD=1` `:602`） | 每百万 token 与每秒/每次价格错比 |
@@ -115,13 +115,13 @@
 使用渠道管理中已存凭据与公开价格文档，**只读**验证（密钥仅在当次内存中使用，未回显、未写盘、未入日志/报告/记忆；未做任何数据库写入）：
 
 - 上游连通性：`https://xxapi.ai/api/pricing` HTTP 200（20594 B）、`https://dreamrouter.ai/api/pricing` HTTP 200（37127 B）。
-- **Uter.api Claude-Basic（id=1367, type=64）**：上游 `/api/pricing` 46 个模型；库内 12 条价格行的模型全部仍在上游目录中（`db_models_missing_upstream=[]`）；上游分组倍率键含 `Claude-max` 等 12 组。
+- **Uter-API Claude-Basic（id=1367, type=64）**：上游 `/api/pricing` 46 个模型；库内 12 条价格行的模型全部仍在上游目录中（`db_models_missing_upstream=[]`）；上游分组倍率键含 `Claude-max` 等 12 组。
 - **Uter Route 优特-精选（id=1380, type=65）**：上游 85 个模型；库内 85 条价格行与上游**完全对应**（`db_models_missing_upstream=[]`）；上游 `auto_groups=32`、`group_group_ratio` 6 组（default/vip/svip/…）。
 - 结论：两个重点渠道的**模型目录真实性与授权可见性一致**（价格行未引用上游已下线模型）。此项为目录级验证，不等于逐商品价格数值验证（后者见 BLOCKED 的账单核对）。
 
 ### Phase 4 — 事务级 CAS 接入判定
 
-- `CommitPricingSyncWithIdentity`（`service/channel_pricing_identity.go:250`）事务级 CAS 已实现并有完整单测（`round2_pricing_identity_test.go` 覆盖密钥轮换/分组变更/端点变更/旧版本拒绝/成功原子提交），但**生产链路零调用**；Uter.api 用 `AssertPricingIdentityCurrent`（`uterapi_catalog.go:405`）做写库前授权校验 + 每渠道锁串行化。
+- `CommitPricingSyncWithIdentity`（`service/channel_pricing_identity.go:250`）事务级 CAS 已实现并有完整单测（`round2_pricing_identity_test.go` 覆盖密钥轮换/分组变更/端点变更/旧版本拒绝/成功原子提交），但**生产链路零调用**；Uter-API 用 `AssertPricingIdentityCurrent`（`uterapi_catalog.go:405`）做写库前授权校验 + 每渠道锁串行化。
 - 完全原子化障碍：计费分组持久化 `SetGenericUpstreamBillingGroup`（`generic_upstream_pricing.go:132`）走 `common.GetOption` 内存缓存 + 独立 mutex + `model.UpdateOption`，无法纳入 `CommitPricingSyncWithIdentity` 的事务。要完全原子化需重构 option 存储并发模型，属高风险跨模块改动。
 - 判定：授权前置校验与串行锁两道防线已存在，事务级 CAS 完全接入需**单独授权**（涉及 option 存储模型重构与生产计费写路径）；本次未擅自改动，标记 `PARTIALLY_IMPLEMENTED / NEEDS_AUTHORIZATION`。
 
@@ -248,7 +248,7 @@
 ### 对上文两处表述的更正
 
 1. **基线 HEAD**：上文第 152 行写的 `03cbc72b4` 是 19:39 快照；本节结束 HEAD 为 `26752b9d4`。
-2. **第 211 行「价格冲突/版本保护：生产未接入」已部分过时**：UterRoute 主路径现已有事务内 BaseVersion CAS（`e8b6bfd7a`），`IMPLEMENTED_AND_VERIFIED`；但 `CommitPricingSyncWithIdentity` 在 Uter.api 路径的完全原子化仍需重构 option 存储并发模型，维持 `NEEDS_AUTHORIZATION`。二者不矛盾：前者防「旧任务晚到覆盖新价」，后者是「价格写入与身份记录的跨 option 原子性」。
+2. **第 211 行「价格冲突/版本保护：生产未接入」已部分过时**：UterRoute 主路径现已有事务内 BaseVersion CAS（`e8b6bfd7a`），`IMPLEMENTED_AND_VERIFIED`；但 `CommitPricingSyncWithIdentity` 在 Uter-API 路径的完全原子化仍需重构 option 存储并发模型，维持 `NEEDS_AUTHORIZATION`。二者不矛盾：前者防「旧任务晚到覆盖新价」，后者是「价格写入与身份记录的跨 option 原子性」。
 
 ### 主线门禁实测（真实命令 + 退出码）
 
@@ -270,7 +270,7 @@
 | 三 Models.dev 官方准入 | IMPLEMENTED_AND_VERIFIED | 精确注册表+域名证据+家族原厂校验接入生产；无回退第三方 |
 | 四 官网最高真实性 | IMPLEMENTED_AND_VERIFIED | `resolveOfficialPrices` 合并顺序 + Gemini 生效日期价修复（前序，热区文件） |
 | 五 LiteLLM 隔离/跨池 | IMPLEMENTED_AND_VERIFIED | `vendor_official_pricing_parsers.go:848 litellmOfficialSourceEligible` + 6 组对抗测试（并行会话产物，工作区核验存在） |
-| 六 冲突与版本保护 | IMPLEMENTED_AND_VERIFIED（UterRoute）/ NEEDS_AUTHORIZATION（Uter.api 完全原子化） | `e8b6bfd7a` |
+| 六 冲突与版本保护 | IMPLEMENTED_AND_VERIFIED（UterRoute）/ NEEDS_AUTHORIZATION（Uter-API 完全原子化） | `e8b6bfd7a` |
 | 七 统一同步与水位 | PARTIALLY_VERIFIED | `26752b9d4` 水位修复；完全事务化 NEEDS_AUTHORIZATION |
 | 九 计费快照不可变 | PARTIALLY_VERIFIED | `BillingPriceSnapshot` `OnConflict DoNothing` + 终态 CAS，未改计费代码 |
 | 十 定价页逐卡片 | PARTIALLY_VERIFIED | 348 卡片审计：价格/维度/折扣/角标相关检查全 PASS；78 个 FAIL 全为 logo 降级（热区，本轮不改）；18:12 官网实时取证见 `docs/audit/evidence/pricing/OFFICIAL-PRICE-PRIORITY-VERIFY.json` |
@@ -279,7 +279,7 @@
 ### 本轮仍未解决 / BLOCKED
 
 - **热区文件（并行会话活跃修改，本轮完全避开）**：`model/pricing.go`（根因#3 渠道名 key、#4 channelPricePreferred 跨单位比较）、`controller/channel.go`、`service/channel_batch_pricing.go`、`service/vendor_official_pricing_parsers.go`（前序 Gemini/LiteLLM 改动）、`web/src/features/{pricing,channels,system-settings}/*`。这些文件内的根因保持原状，未擅自改动。
-- **NEEDS_AUTHORIZATION**：`CommitPricingSyncWithIdentity` 在 Uter.api 路径的完全原子化，涉及 option 存储并发模型重构 + 生产计费写路径。
+- **NEEDS_AUTHORIZATION**：`CommitPricingSyncWithIdentity` 在 Uter-API 路径的完全原子化，涉及 option 存储并发模型重构 + 生产计费写路径。
 - **BLOCKED_EXTERNAL_ACCESS**：本会话网络不可用，未做新的外部价格取证；依赖前序阶段落盘的证据，不虚构。
 - **BLOCKED_CREDENTIALS / NOT_EXECUTED**：真实供应商结算账单核对、逐渠道真实报价核验、全量浏览器逐卡片复验（348 卡片数值审计为前序快照）。
 - 状态总口径维持 `PARTIALLY_VERIFIED`。
@@ -296,7 +296,7 @@
 
 ### 根因链
 
-1. Uter.api 上游 `/api/pricing` 把 sol 档计费表达式挂在 luna 模型名下。
+1. Uter-API 上游 `/api/pricing` 把 sol 档计费表达式挂在 luna 模型名下。
 2. `genericOfficialPricing` 将可执行上游表达式写为 `BILLING_EXPRESSION`，只把折扣后金额写入 `ChannelPrice`，`Tiers` 保持为空；这条语义本身正确。
 3. `resolveBatchBasePrice` 旧实现在校验 `PriceKind` 之前，先返回任意 `EXECUTABLE` 的 `BillingExpr`，使普通上游渠道报价绕过 official 准入。
 4. 保存的批量规则以 official 为基准，把被污染的表达式缩放后写入 `internal_pricing`，从而把上游报价伪装成官方价并生成错误优特价。
@@ -312,7 +312,7 @@
 | `controller/ratio_sync.go` | preset 层 models.dev 解析补 `doc` 身份证据并调用 `service.OfficialPriceEligible`；`shouldReplaceModelsDevCandidate` 不再用最低价选胜者，只保留与价格无关的确定性顺序；无原厂候选 fail-closed，防止第三方低价从预设层重新进入官方价。 |
 | `service/gpt_luna_official_price_governance_test.go` | 新增 luna 专项回归：真实价 `$0.1/$0.5`、`$0.2/$1.2`，拒绝 sol 表达式，分组折扣从官方 tier 推导，models.dev 官方 Provider 身份不被转售商低价污染，端到端缓存链路验证。 |
 | `controller/ratio_sync_test.go` | 新增 preset 层对抗用例：更便宜的 reseller 不得覆盖原厂价；只有转售商时解析失败。 |
-| `service/uterapi_preview_seed_test.go` | 将“草稿预览可批量定价”用例的基准从 official 改为 channel：该 fixture 没有 P0/P1/P2 官方参考价，按新规则不得把 Uter.api 渠道报价当 official；断言仍是必须可批量定价，未删除测试、未放宽数值断言。 |
+| `service/uterapi_preview_seed_test.go` | 将“草稿预览可批量定价”用例的基准从 official 改为 channel：该 fixture 没有 P0/P1/P2 官方参考价，按新规则不得把 Uter-API 渠道报价当 official；断言仍是必须可批量定价，未删除测试、未放宽数值断言。 |
 
 ### 命令与退出码
 

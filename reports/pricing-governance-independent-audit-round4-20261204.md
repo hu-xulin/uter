@@ -143,8 +143,8 @@ controller 仅读 `model/channel_id/group`，缺 `dimension`/`at`；float64 序�
 **O12**：各生产者补 `InvalidateCacheDimension(dim)`。
 
 ### P2-3 销售价 Decimal 不彻底（§6.4/§5.2）
-基准价结构 `*float64`（`channel_model_pricing.go:503`）、展示 `input / 2` float；Uter.api 源值 float64 经 `NewFromFloat`。
-**O13**：基准价与展示除法改 decimal；Uter.api 源值不用 float 中转。
+基准价结构 `*float64`（`channel_model_pricing.go:503`）、展示 `input / 2` float；Uter-API 源值 float64 经 `NewFromFloat`。
+**O13**：基准价与展示除法改 decimal；Uter-API 源值不用 float 中转。
 
 ### P2-4 状态双真源与任务态（§9.1）
 `PriceVerificationUnverified` 与 `PriceVerificationUnverifiedValue` 并存；`task.go` 无 BLOCKED/PARTIALLY_COMPLETED。

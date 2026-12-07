@@ -23,6 +23,8 @@ import {
   CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
 } from '../../constants'
 import { providerTargetFromChannelType } from '../channel-configuration'
 
@@ -35,7 +37,7 @@ test('every channel type maps to the same provider target used at creation', () 
     kind: 'builtin',
     type: CHANNEL_TYPE_OPENAI,
   })
-  // type 60 是 Uter 中继，属于普通内置渠道，不能被误判为托管 Uter.api。
+  // type 60 是 Uter 中继，属于普通内置渠道，不能被误判为托管 Uter-API。
   expect(providerTargetFromChannelType(CHANNEL_TYPE_UTER)).toEqual({
     kind: 'builtin',
     type: CHANNEL_TYPE_UTER,
@@ -48,8 +50,19 @@ test('every channel type maps to the same provider target used at creation', () 
     kind: 'plugin',
     key: '',
   })
+  // Uter family 三种品牌共用创建向导，但必须带上落库 type，否则编辑态
+  // 无法还原 Uter-Claude / Uter-GPT 的独立供应商卡片。
   expect(providerTargetFromChannelType(CHANNEL_TYPE_UTER_API)).toEqual({
     kind: 'uterapi',
+    type: CHANNEL_TYPE_UTER_API,
+  })
+  expect(providerTargetFromChannelType(CHANNEL_TYPE_UTER_CLAUDE)).toEqual({
+    kind: 'uterapi',
+    type: CHANNEL_TYPE_UTER_CLAUDE,
+  })
+  expect(providerTargetFromChannelType(CHANNEL_TYPE_UTER_GPT)).toEqual({
+    kind: 'uterapi',
+    type: CHANNEL_TYPE_UTER_GPT,
   })
   expect(providerTargetFromChannelType(CHANNEL_TYPE_UTER_ROUTE)).toEqual({
     kind: 'uterroute',

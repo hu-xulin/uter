@@ -85,10 +85,10 @@ const PRICING_VERIFICATION_TIMEOUT_MS = 120_000
 const PRICING_VERIFICATION_POLL_MS = 500
 
 /**
- * Uter.api re-verification happens in the same PUT as the channel edit. The
+ * Uter-API re-verification happens in the same PUT as the channel edit. The
  * async worker must receive the group committed with that edit; relying on a
  * separately written option can race the worker and leaves the channel parked
- * in CHANNEL_SCOPED_PENDING forever. An untouched Uter.api edit therefore still
+ * in CHANNEL_SCOPED_PENDING forever. An untouched Uter-API edit therefore still
  * carries the group read back from the server. Explicit operator changes —
  * including clearing the group — are always carried.
  */
@@ -98,9 +98,7 @@ export function shouldCarryUpstreamBillingGroup(params: {
   upstreamBillingGroupTouched?: boolean
 }): boolean {
   if (params.upstreamBillingGroupTouched) return true
-  return Boolean(
-    params.isUterApiChannel && params.upstreamBillingGroup?.trim()
-  )
+  return Boolean(params.isUterApiChannel && params.upstreamBillingGroup?.trim())
 }
 
 /**

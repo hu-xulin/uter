@@ -17,8 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, it } from 'vitest'
-import { describePurchaseTruth, hasPurchaseEvidence } from '../purchase-cost-truth'
+
 import type { ChannelPurchaseTruthView } from '../../types'
+import {
+  describePurchaseTruth,
+  hasPurchaseEvidence,
+} from '../purchase-cost-truth'
 
 const base: ChannelPurchaseTruthView = {
   status: 'UPSTREAM_CONFIRMED',
@@ -71,7 +75,14 @@ describe('describePurchaseTruth', () => {
 describe('hasPurchaseEvidence', () => {
   it('detects evidence references', () => {
     expect(hasPurchaseEvidence(base)).toBe(true)
-    expect(hasPurchaseEvidence({ ...base, evidence_id: '', evidence_hash: '', source_reference: '' })).toBe(false)
+    expect(
+      hasPurchaseEvidence({
+        ...base,
+        evidence_id: '',
+        evidence_hash: '',
+        source_reference: '',
+      })
+    ).toBe(false)
     expect(hasPurchaseEvidence(undefined)).toBe(false)
   })
 })

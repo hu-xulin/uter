@@ -307,7 +307,12 @@ export function AnnouncementsSection({
     }
   }
 
-  useAutoSave({ revision: serialized, mode: 'explicit', save: handleSaveAll, enabled: isDirty })
+  useAutoSave({
+    revision: serialized,
+    mode: 'explicit',
+    save: handleSaveAll,
+    enabled: isDirty,
+  })
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? announcements.map((item) => item.id) : [])

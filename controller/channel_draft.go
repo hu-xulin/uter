@@ -241,7 +241,7 @@ func CreateChannelDraft(c *gin.Context) {
 		UpstreamModelUpdateCheckEnabled:    false,
 		UpstreamModelUpdateAutoSyncEnabled: false,
 	}
-	if req.Type == constant.ChannelTypeAli && service.IsBailianBaseURL(baseURL) {
+	if constant.IsBailianCustomWizardChannelType(req.Type) && service.IsBailianBaseURL(baseURL) {
 		probe := model.Channel{
 			Type:    req.Type,
 			Key:     key,
@@ -374,13 +374,10 @@ func PublishChannelDraft(c *gin.Context) {
 		common.ApiError(c, aliasErr)
 		return
 	}
-	// Only type 65 is catalogue-backed. Resolve every selected alias through
-	// model_mapping and compare the real upstream model ID with the latest
-	// snapshot before any price is allowed to become billable.
-	if channel.Type == constant.ChannelTypeUterRoute &&
-		!applyUterRouteCatalogPublishGate(c, channel) {
-		return
-	}
+	// UterRoute owns a dedicated snapshot/version write path: group
+	// authorization, second verification, identity CAS and version commit
+	// already decide which rows are billable. The generic draft blockers below
+	// still reject any selected model that has no configured sale price.
 	rows, err := model.ListChannelModelPricing(id)
 	if err != nil {
 		common.ApiError(c, err)

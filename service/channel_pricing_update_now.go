@@ -2,9 +2,7 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
@@ -39,8 +37,8 @@ func RunChannelPricingUpdateNow(ctx context.Context, channelID int) (*ChannelPri
 	result := &ChannelPricingUpdateNowResult{ChannelID: channelID}
 
 	switch {
-	case channel.Type == constant.ChannelTypeAli || IsBailianHost(channel.GetBaseURL()):
-		result.Provider = "bailian"
+	case IsBailianChannelContext(channel.Type, channel.GetBaseURL()):
+		result.Provider = UterBailianProviderID
 		status, syncErr := RunBailianUpstreamSyncForChannel(ctx, channelID)
 		if status != nil {
 			result.Written = status.Written
@@ -57,7 +55,10 @@ func RunChannelPricingUpdateNow(ctx context.Context, channelID int) (*ChannelPri
 		}
 		return result, nil
 
-	case channel.Type == constant.ChannelTypeUterRoute || IsUterRouteHost(channel.GetBaseURL()):
+	// UterRoute (65) uses its own isolated snapshot/version sync path. It must
+	// never enter the shared Uter catalog engine, so it is dispatched here,
+	// before the shared-engine case, with its dedicated provider identity.
+	case channel.Type == constant.ChannelTypeUterRoute:
 		result.Provider = "uterroute"
 		status, syncErr := RunUterRouteUpstreamSyncForChannel(ctx, channelID)
 		if status != nil {
@@ -71,12 +72,15 @@ func RunChannelPricingUpdateNow(ctx context.Context, channelID int) (*ChannelPri
 			return result, syncErr
 		}
 		if len(result.Errors) > 0 {
-			return result, errors.New(strings.Join(result.Errors, "; "))
+			return result, fmt.Errorf("uterroute update completed with %d error(s)", len(result.Errors))
 		}
 		return result, nil
 
-	case channel.Type == constant.ChannelTypeUterAPI || isUterAPIPricingChannel(channel):
-		result.Provider = "uterapi"
+	// Legacy channels pointing at the configured Uter endpoints use the shared
+	// Uter catalog engine. Provider identity is resolved from the channel so
+	// each keeps its own recharge cost rate and billing-time identity.
+	case usesUterCatalogPricingEngine(channel):
+		result.Provider = catalogProviderIDForChannel(channel)
 		if syncErr := RunUterAPIUpstreamSyncForChannel(ctx, channelID); syncErr != nil {
 			return result, syncErr
 		}

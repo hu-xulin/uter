@@ -18,11 +18,11 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, it } from 'vitest'
 
+import type { Channel } from '../../types'
 import {
   channelPricingMode,
   channelPricingVerificationState,
 } from '../channel-pricing-verification'
-import type { Channel } from '../../types'
 
 const channelWithSettings = (settings: string): Channel =>
   ({ settings }) as Channel

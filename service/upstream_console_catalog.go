@@ -128,7 +128,7 @@ func FetchUpstreamConsoleCatalog(ctx context.Context, channelType int, loginURL,
 	// Reject by channel type before touching the network. URL-based checks are
 	// still kept below as a legacy fallback, but protocol ownership must not be
 	// guessed from a saved login URL.
-	if channelType == constant.ChannelTypeAli {
+	if constant.IsBailianCustomWizardChannelType(channelType) {
 		result.Status = ConsoleStatusUnsupported
 		result.Warnings = append(result.Warnings, bailianConsoleUnsupportedMessage)
 		return result, nil

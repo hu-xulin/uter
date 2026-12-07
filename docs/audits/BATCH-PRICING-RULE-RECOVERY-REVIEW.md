@@ -26,17 +26,17 @@
 
 | channel_id | 渠道 | 类型 | 当前面板配置 | 反推的真实规则 | note 证据（示例） |
 |---|---|---|---|---|---|
-| 1367 | Claude-Basic | Uter.api(64) | 未配置 | `official × multiply 0.3` | `batch: official multiply 0.3000 (expression)` ×12 |
-| 1369 | Claude-Pro | Uter.api(64) | 未配置 | `official × multiply 0.4` | `batch: official multiply 0.4000 (expression)` ×9 |
-| 1371 | Claude-Max | Uter.api(64) | 未配置 | `official × multiply 0.5` | `batch: official multiply 0.5000 (expression)` ×13 |
-| 1373 | Claude-Ultra | Uter.api(64) | 未配置 | `official × multiply 0.6` | `batch: official multiply 0.6000 (expression)` ×13 |
-| 1375 | GPT-Pro | Uter.api(64) | 未配置 | `official × multiply 0.2` | `batch: official multiply 0.2000 (expression)` ×10 |
-| 1377 | GPT-Max | Uter.api(64) | 未配置 | `official × multiply 0.3` | `batch: official multiply 0.3000 (expression)` ×10 |
-| 1379 | GPT-Ultra | Uter.api(64) | 未配置 | `official × multiply 0.4` | `batch: official multiply 0.4000 (expression)` ×10 |
+| 1367 | Claude-Basic | Uter-API(64) | 未配置 | `official × multiply 0.3` | `batch: official multiply 0.3000 (expression)` ×12 |
+| 1369 | Claude-Pro | Uter-API(64) | 未配置 | `official × multiply 0.4` | `batch: official multiply 0.4000 (expression)` ×9 |
+| 1371 | Claude-Max | Uter-API(64) | 未配置 | `official × multiply 0.5` | `batch: official multiply 0.5000 (expression)` ×13 |
+| 1373 | Claude-Ultra | Uter-API(64) | 未配置 | `official × multiply 0.6` | `batch: official multiply 0.6000 (expression)` ×13 |
+| 1375 | GPT-Pro | Uter-API(64) | 未配置 | `official × multiply 0.2` | `batch: official multiply 0.2000 (expression)` ×10 |
+| 1377 | GPT-Max | Uter-API(64) | 未配置 | `official × multiply 0.3` | `batch: official multiply 0.3000 (expression)` ×10 |
+| 1379 | GPT-Ultra | Uter-API(64) | 未配置 | `official × multiply 0.4` | `batch: official multiply 0.4000 (expression)` ×10 |
 | 1380 | 优特-精选 | Uter Route(65) | 未配置 | `channel × discount_plus 0.1` | `batch: channel discount_plus 0.1000 (expression)` ×45 等 |
 | 1381 | 优特-百炼 | 阿里百炼(17) | 未配置（当前查询） | `official × multiply 0.8` | `batch: official multiply 0.8000 (expression)` ×25 等 |
 
-反推可靠性：7 个 Uter.api 渠道的所有价格行 note 倍率**完全一致**（经系数比值交叉验证：售价系数/官方系数 = 0.3/0.4/0.5/0.6/0.2，12/12、9/9、13/13 等全部一致）。Uter Route 用 discount_plus 0.1，note 明确记录。百炼 0.8 与工作日志一致。
+反推可靠性：7 个 Uter-API 渠道的所有价格行 note 倍率**完全一致**（经系数比值交叉验证：售价系数/官方系数 = 0.3/0.4/0.5/0.6/0.2，12/12、9/9、13/13 等全部一致）。Uter Route 用 discount_plus 0.1，note 明确记录。百炼 0.8 与工作日志一致。
 
 拟写入字段：仅 `basis`、`mode`、`value` 三个字段按上表；其余字段（`scope`/`prefixes`/`selected_models`/…/`protection_mode`）取面板默认值，保持后端 `ChannelBatchPricingConfig` 结构完整。
 

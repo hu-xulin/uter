@@ -77,7 +77,7 @@ npx tsc --noEmit（监测模块）                     无相关错误
 | 4 | 自动同步与版本治理 | PARTIALLY_VERIFIED | 发布状态机/资格检查器/审批绑定/原子发布已存在（前序会话）；并发 CAS 与事件幂等未在本次重跑 |
 | 5 | 计费冻结合同与异步任务 | PARTIALLY_VERIFIED | 冻结快照与任务重试契约已实现；监测请求级冻结合同未落地（缺可信 `is_monitoring` 上下文） |
 | 6 | 监测用量一致性与四阶段账单 | PARTIALLY_VERIFIED | 本轮补齐命名/状态机/聚合/隔离门禁并接线、有测试；Stage3 供应商真实账单与 Stage4 隔离账户流水 `NOT_VERIFIED` |
-| 7 | 专用渠道适配器与生命周期 | PARTIALLY_VERIFIED | 百炼/Uter.api/Uter Route 适配器已存在；Uter Route 全量在售模型核算未执行 |
+| 7 | 专用渠道适配器与生命周期 | PARTIALLY_VERIFIED | 百炼/Uter-API/Uter Route 适配器已存在；Uter Route 全量在售模型核算未执行 |
 | 8 | 前端定价页与渠道管理交互 | PARTIALLY_VERIFIED | 本轮补四阶段类型/透传/UI 与测试；逐卡片全量浏览器验收未执行（3001 未起） |
 | 9 | 全链路自动化与故障恢复 | PARTIALLY_VERIFIED | 恢复/回滚审计已存在；故障注入与并发调度未执行 |
 | 10 | 生产验收与真实业务证据 | BLOCKED | 真实供应商账单、专用监测账户、生产库写入均不可得 |

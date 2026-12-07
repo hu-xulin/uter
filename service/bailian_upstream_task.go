@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 	"gorm.io/gorm"
 )
@@ -66,7 +67,7 @@ func AutoConfigureBailianPrices() {
 	for _, channel := range channels {
 		// Pick up a pricing source change from the saved snapshot.
 		reapplyBailianCatalogPricingIfStale(channel)
-		if _, err := model.ClearAutoDerivedInternalExcept(channel.Id, "alibaba-bailian", channel.GetModels(), "bailian-"); err != nil {
+		if _, err := model.ClearAutoDerivedInternalExcept(channel.Id, UterBailianProviderID, channel.GetModels(), "bailian-"); err != nil {
 			common.SysError(common.LogText("bailian stale auto price cleanup failed for channel %d: %s", channel.Id, err.Error()))
 		}
 	}
@@ -294,7 +295,7 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 			trackFailure("FETCH_OR_VALIDATE", err)
 			status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, err))
 			recordBailianSyncFailure(&state, now)
-			RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), 0, 0, 0, 0, "", err,
+			RecordChannelSyncOutcome(channel.Id, UterBailianProviderID, now.Unix(), 0, 0, 0, 0, "", err,
 				model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
 			states.Channels[channelKey] = state
 		}
@@ -446,18 +447,18 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 					trackFailure("POST_PUBLISH_VERIFY", verifyFailure)
 					fail(verifyFailure)
 				}
-				RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
+				RecordChannelSyncOutcome(channel.Id, UterBailianProviderID, now.Unix(), len(catalog.Models), written, repriced, 0,
 					string(summary), repriceErr, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
 				continue
 			}
 			if verifyFailure != nil {
 				trackFailure("POST_PUBLISH_VERIFY", verifyFailure)
 				fail(verifyFailure)
-				RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
+				RecordChannelSyncOutcome(channel.Id, UterBailianProviderID, now.Unix(), len(catalog.Models), written, repriced, 0,
 					string(summary), verifyFailure, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
 				continue
 			}
-			RecordChannelSyncOutcome(channel.Id, "bailian", now.Unix(), len(catalog.Models), written, repriced, 0,
+			RecordChannelSyncOutcome(channel.Id, UterBailianProviderID, now.Unix(), len(catalog.Models), written, repriced, 0,
 				string(summary), nil, model.ChannelSyncTypeModels, model.ChannelSyncTypePrices)
 			if trackErr := CompletePriceUpdateRun(run.RunID); trackErr != nil {
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: completion tracking: %v", channel.Id, trackErr))
@@ -510,6 +511,11 @@ func bailianUpstreamChannels() []*model.Channel {
 	out := make([]*model.Channel, 0)
 	for _, channel := range channels {
 		if channel == nil || channel.Status != 1 {
+			continue
+		}
+		// Type 17 was reverted to upstream new-api semantics and must never
+		// consume Bailian data, even when its base URL points at a workspace.
+		if channel.Type == constant.ChannelTypeAli {
 			continue
 		}
 		if _, _, ok := ParseBailianWorkspace(channel.GetBaseURL()); ok {
@@ -624,7 +630,7 @@ func bailianCatalogChanges(previous, next *BailianCatalog, channelModels []strin
 			}
 			oldCopy, newCopy := *oldValue, *newValue
 			changes = append(changes, UpstreamPriceChange{
-				ProviderID: "bailian", ModelID: name, Kind: "price_changed",
+				ProviderID: UterBailianProviderID, ModelID: name, Kind: "price_changed",
 				Field: field, Old: &oldCopy, New: &newCopy, DetectedAt: now,
 			})
 		}

@@ -27,10 +27,12 @@ import {
   getPriceUpdateRunDetail,
   type PriceUpdateEvidenceView,
 } from '../api'
-
 import { formatBeijingTime } from './price-update-overview-utils'
 
-function evidenceLabel(evidence: PriceUpdateEvidenceView, t: (key: string) => string): string {
+function evidenceLabel(
+  evidence: PriceUpdateEvidenceView,
+  t: (key: string) => string
+): string {
   const parts: string[] = []
   if (evidence.official_evidence_id) {
     parts.push(`${t('Official evidence')}: ${evidence.official_evidence_id}`)
@@ -56,7 +58,12 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
   const runs = runsQuery.data?.items ?? []
   const selected =
     runs.find((run) =>
-      ['AWAITING_APPROVAL', 'PARTIALLY_COMPLETED', 'FAILED', 'BLOCKED'].includes(run.status),
+      [
+        'AWAITING_APPROVAL',
+        'PARTIALLY_COMPLETED',
+        'FAILED',
+        'BLOCKED',
+      ].includes(run.status)
     ) ?? runs[0]
   const detailQuery = useQuery({
     queryKey: ['price-update-run-detail', selected?.run_id],
@@ -71,7 +78,9 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
         <CardHeader>
           <CardTitle>{t('Auto-update run detail')}</CardTitle>
         </CardHeader>
-        <CardContent className='text-sm text-muted-foreground'>{t('Loading...')}</CardContent>
+        <CardContent className='text-muted-foreground text-sm'>
+          {t('Loading...')}
+        </CardContent>
       </Card>
     )
   }
@@ -81,7 +90,7 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
         <CardHeader>
           <CardTitle>{t('Auto-update run detail')}</CardTitle>
         </CardHeader>
-        <CardContent className='text-sm text-muted-foreground'>
+        <CardContent className='text-muted-foreground text-sm'>
           {t('No run records')}
         </CardContent>
       </Card>
@@ -101,13 +110,15 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
         <section className='space-y-1 rounded-lg border p-3'>
           <div className='font-medium'>{t('Run detail')}</div>
           <div className='text-muted-foreground'>
-            {detail.run.run_id} · {t('Status')}: {detail.run.status} · {t('Task')}:{' '}
-            {detail.run.task_id || '-'} · {t('Created (Beijing time)')}:{' '}
+            {detail.run.run_id} · {t('Status')}: {detail.run.status} ·{' '}
+            {t('Task')}: {detail.run.task_id || '-'} ·{' '}
+            {t('Created (Beijing time)')}:{' '}
             {formatBeijingTime(detail.run.created_at)}
           </div>
           {detail.run.failed_stage ? (
             <div className='text-destructive'>
-              {t('Failed stage')}: {detail.run.failed_stage} / {detail.run.error_code}
+              {t('Failed stage')}: {detail.run.failed_stage} /{' '}
+              {detail.run.error_code}
             </div>
           ) : null}
         </section>
@@ -129,15 +140,27 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
           {detail.changes.length ? (
             <ul className='text-muted-foreground space-y-1'>
               {detail.changes.map((change) => (
-                <li key={JSON.stringify([change.run_id, change.model_id, change.dimension, change.change_type, change.old_value, change.new_value])}>
-                  {change.model_id} · {change.change_type} · {change.dimension || '-'} ·{' '}
-                  {change.old_value || '-'} → {change.new_value || '-'} ·{' '}
-                  {t('Ratio')}: {change.change_ratio || '-'}
+                <li
+                  key={JSON.stringify([
+                    change.run_id,
+                    change.model_id,
+                    change.dimension,
+                    change.change_type,
+                    change.old_value,
+                    change.new_value,
+                  ])}
+                >
+                  {change.model_id} · {change.change_type} ·{' '}
+                  {change.dimension || '-'} · {change.old_value || '-'} →{' '}
+                  {change.new_value || '-'} · {t('Ratio')}:{' '}
+                  {change.change_ratio || '-'}
                 </li>
               ))}
             </ul>
           ) : (
-            <div className='text-muted-foreground'>{t('No changes recorded')}</div>
+            <div className='text-muted-foreground'>
+              {t('No changes recorded')}
+            </div>
           )}
         </section>
 
@@ -154,7 +177,9 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
               ))}
             </ul>
           ) : (
-            <div className='text-muted-foreground'>{t('No evidence recorded')}</div>
+            <div className='text-muted-foreground'>
+              {t('No evidence recorded')}
+            </div>
           )}
         </section>
 
@@ -164,18 +189,23 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
             <ul className='text-muted-foreground space-y-1'>
               {detail.calculation.map((calc) => (
                 <li key={`${calc.model_id}-${calc.dimension_key}`}>
-                  {calc.model_id} · {t('Official')} {t('Input')}/{t('Output')}:{' '}
-                  {calc.official_input_usd || '-'}/{calc.official_output_usd || '-'} ·{' '}
-                  {t('Channel')}: {calc.channel_input_usd || '-'}/{calc.channel_output_usd || '-'} ·{' '}
-                  {t('Sale')}: {calc.sale_input_usd || '-'}/{calc.sale_output_usd || '-'} ·{' '}
-                  {t('Purchase')}: {calc.purchase_input_usd || '-'}/{calc.purchase_output_usd || '-'} ·{' '}
-                  {t('Rule version')}: {calc.rule_version || '-'} ·{' '}
-                  {t('Pricing version')}: {calc.pricing_version || '-'}
+                  {calc.model_id} · {t('Original')} {t('Input')}/{t('Output')}:{' '}
+                  {calc.official_input_usd || '-'}/
+                  {calc.official_output_usd || '-'} · {t('Channel')}:{' '}
+                  {calc.channel_input_usd || '-'}/
+                  {calc.channel_output_usd || '-'} · {t('Sale')}:{' '}
+                  {calc.sale_input_usd || '-'}/{calc.sale_output_usd || '-'} ·{' '}
+                  {t('Purchase')}: {calc.purchase_input_usd || '-'}/
+                  {calc.purchase_output_usd || '-'} · {t('Rule version')}:{' '}
+                  {calc.rule_version || '-'} · {t('Pricing version')}:{' '}
+                  {calc.pricing_version || '-'}
                 </li>
               ))}
             </ul>
           ) : (
-            <div className='text-muted-foreground'>{t('No calculation recorded')}</div>
+            <div className='text-muted-foreground'>
+              {t('No calculation recorded')}
+            </div>
           )}
         </section>
 

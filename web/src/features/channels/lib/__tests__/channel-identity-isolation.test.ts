@@ -25,6 +25,8 @@ import {
   CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
   NEW_API_COMPATIBLE_CHANNEL_TYPES,
   UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES,
 } from '../../constants'
@@ -33,17 +35,22 @@ import {
 // plugin set must never include it.
 const CHANNEL_TYPE_OPENAI = 1
 
-// The set is the Uter relay protocol family (60/64/65) that can host upstream
-// task plugins. It is NOT the "New API channel" set (type 60 only). Naming it
-// after New API invites maintainers to route Uter.api / Uter Route through the
-// New API catalogue or /api/pricing endpoints, which is forbidden.
+// The set is the Uter relay protocol family that can host upstream task
+// plugins: 60 (Uter relay), 64 (Uter-API), 65 (Uter Route), 66 (Uter-Claude)
+// and 67 (Uter-GPT). It is NOT the "New API channel" set (type 60 only).
+// Naming it after New API invites maintainers to route Uter family channels
+// through the New API catalogue or /api/pricing endpoints, which is forbidden.
 describe('channel identity isolation: relay task-plugin set', () => {
-  test('semantic set is exactly the Uter relay family 60/64/65', () => {
+  test('semantic set is exactly the Uter relay family 60/64/65/66/67', () => {
     assert.deepEqual(
       [...UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES].sort((a, b) => a - b),
-      [CHANNEL_TYPE_UTER, CHANNEL_TYPE_UTER_API, CHANNEL_TYPE_UTER_ROUTE].sort(
-        (a, b) => a - b
-      )
+      [
+        CHANNEL_TYPE_UTER,
+        CHANNEL_TYPE_UTER_API,
+        CHANNEL_TYPE_UTER_ROUTE,
+        CHANNEL_TYPE_UTER_CLAUDE,
+        CHANNEL_TYPE_UTER_GPT,
+      ].sort((a, b) => a - b)
     )
   })
 

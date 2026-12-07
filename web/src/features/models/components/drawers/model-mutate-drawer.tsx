@@ -323,7 +323,7 @@ export function ModelMutateDrawer(props: {
                         name='model_name'
                         render={({ field }) => (
                           <FormItem required>
-                            <FormLabel >{t('Model Name')}</FormLabel>
+                            <FormLabel>{t('Model Name')}</FormLabel>
                             <FormControl>
                               <Input
                                 mono

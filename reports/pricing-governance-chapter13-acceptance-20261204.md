@@ -20,7 +20,7 @@
 | 13.4 原始响应证据与哈希 | **已实现并验证** | `NormalizeJSONForEvidence`/`HashNormalizedPayload`，8 组稳定性 + 6 组脱敏 + 篡改检测通过 |
 | 13.5 计费维度完整识别 | 复用已验证 | 复用第 4 章 `ChannelPricingDimensions`（13 维）与 `MatchComparablePriceDimension`；本次新增维度变化即换哈希的回归 |
 | 13.6 专用渠道语义 | 部分（代码级） | 既有 `bailian_provider.go`/`uterapi_catalog.go`/`upstream_uterroute.go` 三套独立适配器；真实账号接口失败/认证失败场景 BLOCKED |
-| 13.7 汇率证据 | **已实现并验证** | `ChannelPriceFXEvidence` + 10 组边界 + 精度 + Uter.api 特殊规则渠道隔离通过 |
+| 13.7 汇率证据 | **已实现并验证** | `ChannelPriceFXEvidence` + 10 组边界 + 精度 + Uter-API 特殊规则渠道隔离通过 |
 | 13.8 安全降级更新 | **已实现并验证** | `CanApplyChannelPriceUpdate` 15 场景 + `DecideChannelPriceUpdate` 12 场景 + 8 态映射通过 |
 | 13.9 采购价与售价隔离 | 复用已验证 | 既有 `sale_price_base_declaration.go`/`channel_batch_pricing.go` 基准声明机制；未削弱 |
 | 13.10 自动更新幂等与并发 | **已实现并验证** | `ChannelPriceSyncIdentity.Key()` 完整身份键 + 旧任务拒绝回归通过 |
@@ -55,7 +55,7 @@ service/channel_batch_pricing.go  resolveBatchBasePrice → B2B/B2C 售价
 | 渠道 | 同步入口 | 价格解析 | 账号身份处理 |
 |---|---|---|---|
 | 阿里云百炼 | `controller/bailian_catalog.go:918 syncBailianPricingAfterUpdate` | `service/bailian_provider.go` + `bailian_pricing_page.go` | `model/channel.go:596` API Key 哈希快照，自有/第三方模型分流 |
-| Uter.api | `controller/channel_uterapi.go:450/538/640` | `service/uterapi_catalog.go` `SyncUterAPIChannelPricing` | `ActivateVerifiedUterAPIChannel`，分组授权门禁 |
+| Uter-API | `controller/channel_uterapi.go:450/538/640` | `service/uterapi_catalog.go` `SyncUterAPIChannelPricing` | `ActivateVerifiedUterAPIChannel`，分组授权门禁 |
 | Uter Route | `controller/channel_uterroute_edit.go:104` | `service/upstream_uterroute.go` + `uterroute_pricing_version.go` | 路由目标身份 + 最终供应商分离（既有实现） |
 | 腾讯云/火山/Azure/AWS/OpenAI 等 | 走 2.1 通用链路或各自 relay 适配器 | `service/generic_upstream_pricing.go` | 渠道 Key + BaseURL，无独立账号指纹（本次新增契约可接入） |
 
@@ -82,7 +82,7 @@ service/channel_batch_pricing.go  resolveBatchBasePrice → B2B/B2C 售价
 | `channel_price_account_fingerprint_test.go` | 跨账号/跨渠道/跨类型隔离、凭证轮换稳定、非法输入、凭证冒充拒绝、账号生命周期（切换/删除/重绑定/复制） |
 | `channel_price_evidence_payload_test.go` | 8 组哈希稳定性、6 组敏感脱敏、usage token 维度误伤防护、缺失/解析失败/尾随内容/篡改检测 |
 | `channel_price_account_verification_test.go` | 13 场景 HTTP 分类、阶段单调矩阵、发布门禁（HTTP200≠验证通过） |
-| `channel_price_fx_evidence_test.go` | 10 组汇率边界、3 组精度、Uter.api 特殊汇率渠道隔离、特殊证据隔离读取 |
+| `channel_price_fx_evidence_test.go` | 10 组汇率边界、3 组精度、Uter-API 特殊汇率渠道隔离、特殊证据隔离读取 |
 | `channel_price_update_guard_test.go` | 15 场景安全更新、12 场景降级决策、8 态映射、幂等键完整性、4 类价格缓存键隔离、公开源拒绝 |
 
 ---
@@ -91,7 +91,7 @@ service/channel_batch_pricing.go  resolveBatchBasePrice → B2B/B2C 售价
 
 ### 4.1 特殊汇率跨渠道误用（测试中发现的真实缺陷）
 
-- **根因**：初版 `UterAPIParityRuleValid` 只校验 `channelID>0` 与 provider，未校验当前渠道是否等于配置的 Uter.api 专用渠道，导致任意渠道传入 `uterapi` 即可启用 1 RMB = 1 USD 规则（违反 13.7.2"不得扩展到其他渠道"）。
+- **根因**：初版 `UterAPIParityRuleValid` 只校验 `channelID>0` 与 provider，未校验当前渠道是否等于配置的 Uter-API 专用渠道，导致任意渠道传入 `uterapi` 即可启用 1 RMB = 1 USD 规则（违反 13.7.2"不得扩展到其他渠道"）。
 - **修复**：函数签名增加 `configuredChannelID`，强制 `channelID == configuredChannelID`；规则必须有生效期，不得仅凭历史注释永久有效。
 - **回归锁**：`TestUterAPIParityRuleIsChannelScoped` 新增"其他渠道不得误用""配置渠道未设置""规则已过期""无生效期不得视为永久有效"四个用例。
 - **门禁**：`TestApplyChannelPriceFXPrecision` 中的 `"43.20"` 断言发现 decimal.String() 会规范化尾随零，修正断言为 `"43.2"`（符合项目金额规范化口径，非降低标准）。
@@ -151,7 +151,7 @@ service/channel_batch_pricing.go  resolveBatchBasePrice → B2B/B2C 售价
 
 1. **真实账号验证（BLOCKED: AUTHORIZATION_REQUIRED）**：13.3.2 要求用真实上游账号认证、账号身份查询、模型权限检查。当前只有状态机与 HTTP 分类契约，未接入真实凭据——按项目铁律禁止生成/配置密钥，需用户提供授权凭据。
 2. **真实采购账单证据（BLOCKED）**：13.1/13.11 要求用当前账号真实账单证明采购价。既有 `ChannelCostVerificationEngine.Verify()` 在无授权时返回 `BLOCKED`，保持 `UNVERIFIED`，不得伪造已验证。
-3. **专用渠道真实接口测试（BLOCKED）**：13.6.4 场景 1–10 中，真实百炼/Uter.api/Uter Route 账号切换、接口失败、未知字段等需真实环境；本次仅完成代码级隔离验证。
+3. **专用渠道真实接口测试（BLOCKED）**：13.6.4 场景 1–10 中，真实百炼/Uter-API/Uter Route 账号切换、接口失败、未知字段等需真实环境；本次仅完成代码级隔离验证。
 4. **多数据库迁移（NOT_EXECUTED）**：13.13 MySQL/PG DSN 未配置；账号指纹为新增纯计算契约，未新增数据库列，历史价格不伪造指纹。
 5. **UI/H5 浏览器验证（部分）**：13.12 要求展示账号归属、验证状态、证据哈希等。既有面板展示 `pricing_status` 与官方价不可验证提示，但**未新增账号指纹/证据哈希字段的 UI 展示**，列为未完成。
 6. **全量门禁（未全绿）**：见 §5.1，并发会话基线问题；需待并发改动稳定后重跑。

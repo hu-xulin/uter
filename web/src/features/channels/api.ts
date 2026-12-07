@@ -267,6 +267,8 @@ export type UterAPIKeySlot = {
 }
 
 export async function createUterAPIChannels(payload: {
+  /** 64 = legacy Uter-API, 66 = Uter-Claude, 67 = Uter-GPT. */
+  type?: number
   slots: UterAPIKeySlot[]
   group?: string
   /** Request names selected in the wizard, including redirect aliases. */
@@ -297,11 +299,13 @@ export type UterAPIPricingGroup = { key: string; name: string; ratio: number }
  * @public Kept as the typed client surface for the live
  * `GET /api/channel/uterapi/groups` backend endpoint; not yet wired into a UI.
  */
-export async function getUterAPIPricingGroups(): Promise<{
+export async function getUterAPIPricingGroups(channelType?: number): Promise<{
   success: boolean
   data?: { groups: UterAPIPricingGroup[] }
 }> {
-  const res = await api.get('/api/channel/uterapi/groups')
+  const res = await api.get('/api/channel/uterapi/groups', {
+    params: channelType ? { type: channelType } : undefined,
+  })
   return res.data
 }
 
@@ -316,20 +320,21 @@ export type UterAPIPricePreview = {
 }
 
 /**
- * Read-only official and channel prices for a Uter.api billing group, derived
+ * Read-only official and channel prices for a Uter-API billing group, derived
  * from the public catalogue before a channel exists. Nothing is written.
  */
 export async function getUterAPIPricePreview(
-  group: string
+  group: string,
+  channelType?: number
 ): Promise<{ success: boolean; data?: UterAPIPricePreview }> {
   const res = await api.get('/api/channel/uterapi/price-preview', {
-    params: { group },
+    params: channelType ? { group, type: channelType } : { group },
   })
   return res.data
 }
 
 /**
- * Materialize the read-only Uter.api preview into the draft channel so batch
+ * Materialize the read-only Uter-API preview into the draft channel so batch
  * pricing can preview and apply rules before the authoritative create-time
  * sync. Without persisted rows the batch endpoint updates zero models.
  */
@@ -560,7 +565,7 @@ export async function seedChannelModelPricing(
 }
 
 /**
- * Read the upstream billing group bound to a channel (Uter.api / generic
+ * Read the upstream billing group bound to a channel (Uter-API / generic
  * upstream). Empty group means the channel was never assigned one.
  */
 export async function getChannelUpstreamBillingGroup(id: number): Promise<{
@@ -1327,7 +1332,7 @@ export type ChannelBatchPricingItem = {
 }
 
 export type ChannelBatchPricingResult = {
-  basis: 'official' | 'channel' | 'current'
+  basis: 'official' | 'channel' | 'channel_original' | 'current'
   mode: string
   value: number
   dry_run: boolean
@@ -1368,7 +1373,7 @@ export async function batchChannelModelPricing(
     pricing_sources?: string[]
     modes?: string[]
     tier_rules?: BatchTierRuleConfig[]
-    basis: 'official' | 'channel' | 'current'
+    basis: 'official' | 'channel' | 'channel_original' | 'current'
     /** §6.2 显式基准声明；后端对缺失值走 legacy basis 映射。 */
     base_price_kind?: SalePriceBaseKind
     /** §6.4 逐维度倍率：未声明的维度沿用 value。 */
@@ -1398,12 +1403,13 @@ export async function batchChannelModelPricing(
 export type SalePriceBaseKind =
   | 'OFFICIAL_PRICE'
   | 'UPSTREAM_QUOTE'
+  | 'CHANNEL_ORIGINAL_PRICE'
   | 'PURCHASE_COST'
   | 'MANUAL_BASE_PRICE'
   | 'UNSPECIFIED'
 
 export type ChannelBatchPricingConfig = {
-  basis: 'official' | 'channel' | 'current'
+  basis: 'official' | 'channel' | 'channel_original' | 'current'
   /**
    * 方案 §6.2：销售价规则必须显式声明基准价格类型。
    * 后端对缺失值走 legacy basis 映射，但新保存的规则必须携带该字段，
@@ -1461,7 +1467,7 @@ export async function saveChannelBatchPricingConfig(
 
 export type ChannelPricingSchedule = {
   enabled: boolean
-  basis: 'official' | 'channel' | 'current'
+  basis: 'official' | 'channel' | 'channel_original' | 'current'
   mode: string
   value: number
   apply_on_sync: boolean
@@ -1622,7 +1628,9 @@ export interface PriceUpdateRunDetail {
 export async function getPriceUpdateRunDetail(
   runId: string
 ): Promise<PriceUpdateRunDetail> {
-  const res = await api.get(`/api/channel/price_update/runs/${encodeURIComponent(runId)}`)
+  const res = await api.get(
+    `/api/channel/price_update/runs/${encodeURIComponent(runId)}`
+  )
   return requireServerSuccess(res.data).data
 }
 
@@ -1692,10 +1700,9 @@ export async function previewSavedChannelPrices(
   channelId: number,
   models: string[]
 ): Promise<ChannelModelPricingRecord[]> {
-  const res = await api.post(
-    `/api/channel/${channelId}/price-preview`,
-    { models }
-  )
+  const res = await api.post(`/api/channel/${channelId}/price-preview`, {
+    models,
+  })
   return requireServerSuccess(res.data).data?.items ?? []
 }
 

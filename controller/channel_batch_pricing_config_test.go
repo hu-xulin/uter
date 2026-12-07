@@ -315,7 +315,7 @@ func TestUpdateChannelBailianReverifyKeepsDraftMarker(t *testing.T) {
 
 	baseURL := "https://ws-verify.cn-beijing.maas.aliyuncs.com"
 	channel := model.Channel{
-		Type:    constant.ChannelTypeAli,
+		Type:    constant.ChannelTypeUterBailian,
 		Name:    "bailian-draft-carrier",
 		BaseURL: &baseURL,
 		Key:     "sk-stored-key",
@@ -339,7 +339,7 @@ func TestUpdateChannelBailianReverifyKeepsDraftMarker(t *testing.T) {
 	body, err := json.Marshal(map[string]any{
 		"id":       channel.Id,
 		"name":     "优特-百炼",
-		"type":     constant.ChannelTypeAli,
+		"type":     constant.ChannelTypeUterBailian,
 		"base_url": baseURL,
 		"models":   "qwen-max",
 		"group":    "default",
@@ -556,7 +556,7 @@ func TestBatchPricingActivatesRepairedPendingUterAPIChannel(t *testing.T) {
 }
 
 // The batch endpoint is not a general "enable any channel" switch. It only
-// promotes a Uter.api create-wizard carrier that is still PENDING, and it never
+// promotes a Uter-API create-wizard carrier that is still PENDING, and it never
 // overrides a draft, an already active channel, an operator-disabled channel
 // or a different provider's pricing mode.
 func TestBatchPricingActivationGuardSkipsNonRepairTargets(t *testing.T) {

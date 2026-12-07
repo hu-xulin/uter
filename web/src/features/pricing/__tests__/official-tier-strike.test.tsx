@@ -21,7 +21,11 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { ModelCard } from '../components/model-card'
-import type { PricingModel } from '../types'
+import { FILTER_ALL } from '../constants'
+import { PricingComparisonProvider } from '../hooks/use-pricing-comparison'
+import type { PricingComparisonState } from '../hooks/use-pricing-comparison-hooks'
+import { pricingComparisonKey } from '../lib/backend-comparison'
+import type { PricingComparisonResult, PricingModel } from '../types'
 
 /**
  * 多档任务计费官方价的划线口径（2026-12-03 用户反馈）。
@@ -41,22 +45,33 @@ import type { PricingModel } from '../types'
  *     严格匹配失败，连 -20% 都没有。修复用同口径的后缀匹配，不按下标回退。
  */
 
-function renderCard(model: PricingModel) {
+function renderCard(model: PricingModel, comparison?: PricingComparisonResult) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
+  const comparisonState: PricingComparisonState = {
+    results: comparison
+      ? { [pricingComparisonKey(model, FILTER_ALL)]: comparison }
+      : {},
+    loading: false,
+    failed: !comparison,
+    group: FILTER_ALL,
+    errors: {},
+  }
   return render(
     <QueryClientProvider client={queryClient}>
-      <ModelCard
-        model={model}
-        onClick={() => {}}
-        priceRate={1}
-        usdExchangeRate={1}
-        tokenUnit='M'
-        selectedGroup='all'
-        pricingSource='models.dev'
-        officialPrices={{ [model.model_name]: {} }}
-      />
+      <PricingComparisonProvider value={comparisonState}>
+        <ModelCard
+          model={model}
+          onClick={() => {}}
+          priceRate={1}
+          usdExchangeRate={1}
+          tokenUnit='M'
+          selectedGroup='all'
+          pricingSource='models.dev'
+          officialPrices={{ [model.model_name]: {} }}
+        />
+      </PricingComparisonProvider>
     </QueryClientProvider>
   )
 }
@@ -106,6 +121,34 @@ function factorFor(direction: Direction): number {
   if (direction === 'discount') return 0.8
   if (direction === 'parity') return 1
   return 1.25
+}
+
+function backendTierComparison(
+  model: PricingModel,
+  direction: Direction
+): PricingComparisonResult {
+  const ratio = factorFor(direction).toFixed(6)
+  const dimensions: PricingComparisonResult['dimensions'] = {}
+  for (const tier of model.channel_official_tiers ?? []) {
+    const key = tier.label
+      .trim()
+      .toLowerCase()
+      .replaceAll(/[^a-z0-9]/g, '')
+    if (!key) continue
+    dimensions[`tier:${key}`] = {
+      official: String(tier.usd),
+      utter: String(tier.usd * factorFor(direction)),
+      ratio,
+      status: 'VERIFIED',
+    }
+  }
+  return {
+    model: model.model_name,
+    dimensions,
+    badge: { visible: false },
+    verification_status: 'VERIFIED',
+    freshness_status: 'CURRENT_VERIFIED',
+  }
 }
 
 /** 视频模型：表达式档位 480p/720p 与官方 label 严格相等。 */
@@ -167,8 +210,12 @@ function suffixLabelTiers(direction: Direction): PricingModel {
   } as unknown as PricingModel
 }
 
-function assertOfficialRow(item: (typeof directions)[number], build: (d: Direction) => PricingModel) {
-  renderCard(build(item.direction))
+function assertOfficialRow(
+  item: (typeof directions)[number],
+  build: (d: Direction) => PricingModel
+) {
+  const model = build(item.direction)
+  renderCard(model, backendTierComparison(model, item.direction))
   const row = screen.getByTestId('official-multi-tier-row')
   const strikes = row.querySelectorAll('.line-through')
   expect(strikes).toHaveLength(item.expectedStrike)
@@ -194,6 +241,14 @@ describe('多档官方价划线：条件值后缀匹配官方 label（图片）'
   it.each(directions)('$name', (item) => {
     assertOfficialRow(item, suffixLabelTiers)
   })
+})
+
+it('后端未下发 per-tier dimension 时行内倍率静默', () => {
+  renderCard(strictLabelTiers('discount'))
+  const row = screen.getByTestId('official-multi-tier-row')
+  expect(row.querySelectorAll('.line-through')).toHaveLength(2)
+  expect(row.textContent).not.toMatch(/-\d+%/)
+  expect(row.textContent).not.toContain('x1.')
 })
 
 /**

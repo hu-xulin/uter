@@ -1148,12 +1148,12 @@ func TestModelPriceHelperUsesRequestRegionIdentity(t *testing.T) {
 	} {
 		output := item.input * 2
 		_, err := model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
-			ChannelId: 7, Provider: "alibaba-bailian", Region: item.region, ModelName: "regional-model",
+			ChannelId: 7, Provider: "uterbailian", Region: item.region, ModelName: "regional-model",
 			Currency: "USD", Source: "bailian-official", FetchedAt: time.Now().Unix(),
 		}})
 		require.NoError(t, err)
 		require.NoError(t, model.SetChannelInternalPricingFor(model.ChannelPricingIdentity{
-			ChannelId: 7, Provider: "alibaba-bailian", Region: item.region, ModelName: "regional-model",
+			ChannelId: 7, Provider: "uterbailian", Region: item.region, ModelName: "regional-model",
 		}, model.ChannelInternalPricing{
 			Mode: model.ChannelPricingModePerMillionTokens, InputUSDPerMillion: model.MoneyFromFloatPtr(&item.input), OutputUSDPerMillion: model.MoneyFromFloatPtr(&output),
 		}))
@@ -1168,7 +1168,7 @@ func TestModelPriceHelperUsesRequestRegionIdentity(t *testing.T) {
 			UserGroup:       "default",
 			UsingGroup:      "default",
 			ChannelMeta: &relaycommon.ChannelMeta{
-				ChannelId: 7, ChannelType: constant.ChannelTypeAli, ChannelBaseUrl: baseURL,
+				ChannelId: 7, ChannelType: constant.ChannelTypeUterBailian, ChannelBaseUrl: baseURL,
 			},
 		}
 		return ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})

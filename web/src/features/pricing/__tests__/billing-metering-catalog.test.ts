@@ -18,6 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import fs from 'node:fs'
 import path from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { getBillingMetering } from '../lib/billing-mode'
@@ -74,7 +75,9 @@ describe('全量定价目录计量口径一致性', () => {
   )
 
   it.skipIf(models.length === 0)('目录规模非零且覆盖 5 种计量口径', () => {
-    const kinds = new Set(models.map((m) => getBillingMetering(m as PricingModel).kind))
+    const kinds = new Set(
+      models.map((m) => getBillingMetering(m as PricingModel).kind)
+    )
     expect(models.length).toBeGreaterThan(300)
     expect(kinds.size).toBeGreaterThanOrEqual(3)
   })

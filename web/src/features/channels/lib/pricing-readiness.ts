@@ -242,7 +242,7 @@ export function filterModelsWithBillablePrice(
 }
 
 /**
- * Pick the rows the readiness summary must inspect. Uter.api creation now
+ * Pick the rows the readiness summary must inspect. Uter-API creation now
  * auto-provisions a disabled draft channel, so `effectiveChannelId` is already
  * set while the only prices the operator has seen still come from the public
  * catalogue preview. Reading the empty draft table in that state reports every
@@ -273,13 +273,19 @@ export function selectPreviewItemsForSelectedModels<
     dimension_margins?: Array<{ issue?: string }>
     protection_state?: string
   },
->(items: T[], selectedModels: string[] | undefined, modelMapping?: string): T[] {
+>(
+  items: T[],
+  selectedModels: string[] | undefined,
+  modelMapping?: string
+): T[] {
   const selected = (selectedModels ?? [])
     .map((name) => name.trim())
     .filter(Boolean)
   if (selected.length === 0) return items
   const mapping = parseReadinessMapping(modelMapping)
-  const identities = new Set(selected.map((name) => billingIdentity(name, mapping)))
+  const identities = new Set(
+    selected.map((name) => billingIdentity(name, mapping))
+  )
   const visible = items.filter((item) =>
     identities.has(billingIdentity(item.model_name, mapping))
   )

@@ -18,7 +18,7 @@
 
 已按当前 HEAD 实际读取并验证的关键文件：
 
-- `controller/channel_uterapi.go` — Uter.api 渠道创建
+- `controller/channel_uterapi.go` — Uter-API 渠道创建
 - `controller/channel_draft.go` — 草稿发布门禁
 - `model/channel_model_pricing.go` — 渠道价格解析与定价模式判定
 - `relay/helper/price.go`、`relay/relay_task.go` — Token / 按次 / 任务计费入口

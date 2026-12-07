@@ -51,6 +51,44 @@ func setupUterRouteFlowTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	model.DB = db
 	model.LOG_DB = db
+	// The dedicated Uter Route chain owns its group option while the generic
+	// option remains a legacy fallback. Clear both at test start so another
+	// package's global option map cannot inject a group this fixture never
+	// published (a missing group now fails closed by design).
+	common.OptionMapRWMutex.Lock()
+	previousGenericGroup, genericGroupExisted := common.OptionMap[service.GenericUpstreamBillingGroupKey]
+	previousRouteGroup, routeGroupExisted := common.OptionMap[service.UterRouteDiscountGroupOptionKey]
+	previousSnapshot, snapshotExisted := common.OptionMap[service.UterRouteUpstreamSnapshotKey]
+	previousHistory, historyExisted := common.OptionMap[service.UterRouteUpstreamHistoryKey]
+	delete(common.OptionMap, service.GenericUpstreamBillingGroupKey)
+	delete(common.OptionMap, service.UterRouteDiscountGroupOptionKey)
+	delete(common.OptionMap, service.UterRouteUpstreamSnapshotKey)
+	delete(common.OptionMap, service.UterRouteUpstreamHistoryKey)
+	common.OptionMapRWMutex.Unlock()
+	t.Cleanup(func() {
+		common.OptionMapRWMutex.Lock()
+		if genericGroupExisted {
+			common.OptionMap[service.GenericUpstreamBillingGroupKey] = previousGenericGroup
+		} else {
+			delete(common.OptionMap, service.GenericUpstreamBillingGroupKey)
+		}
+		if routeGroupExisted {
+			common.OptionMap[service.UterRouteDiscountGroupOptionKey] = previousRouteGroup
+		} else {
+			delete(common.OptionMap, service.UterRouteDiscountGroupOptionKey)
+		}
+		if snapshotExisted {
+			common.OptionMap[service.UterRouteUpstreamSnapshotKey] = previousSnapshot
+		} else {
+			delete(common.OptionMap, service.UterRouteUpstreamSnapshotKey)
+		}
+		if historyExisted {
+			common.OptionMap[service.UterRouteUpstreamHistoryKey] = previousHistory
+		} else {
+			delete(common.OptionMap, service.UterRouteUpstreamHistoryKey)
+		}
+		common.OptionMapRWMutex.Unlock()
+	})
 	require.NoError(t, db.AutoMigrate(
 		&model.Channel{}, &model.Ability{}, &model.Model{}, &model.Vendor{},
 		&model.Option{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{},
@@ -278,21 +316,31 @@ func TestSyncUterRouteUpstreamParksHiddenModels(t *testing.T) {
 	require.NotNil(t, channel)
 	assert.Contains(t, channel.GetModels(), "hidden-a", "manual model selection is an absolute boundary")
 	assert.Contains(t, channel.GetModels(), "billable-a")
-	row, err := model.GetChannelModelPricing(channel.Id, "hidden-a")
-	require.NoError(t, err, "hidden model should stay as a non-billable review row")
-	assert.Equal(t, model.ChannelPricingStatusNeedsReview, row.PricingStatus)
-	assert.Empty(t, row.InternalPricing, "hidden model must not keep an auto-derived sale price")
+	// The dedicated Uter Route writer marks an unauthorized model as lost
+	// authorization. It must never leave a configured/billable row, whether it
+	// parks a review row or writes no row at all for a model that was never priced.
+	rows, err := model.ListChannelModelPricing(channel.Id)
+	require.NoError(t, err)
+	for _, row := range rows {
+		if row.ModelName != "hidden-a" {
+			continue
+		}
+		assert.NotEqual(t, model.ChannelPricingStatusConfigured, row.PricingStatus)
+		assert.Empty(t, row.InternalPricing, "hidden model must not keep an auto-derived sale price")
+	}
 }
 
-// A failed channel-price write must not advance the snapshot baseline. The next
-// sync has to still see this upstream revision in its diff instead of treating
-// the failed price rows as already absorbed.
-func TestSyncUterRouteUpstreamKeepsBaselineWhenChannelWriteFails(t *testing.T) {
+// UterRoute owns a dedicated isolated snapshot/version writer. The manual
+// endpoint persists the catalogue as an auditable snapshot before attempting
+// the version commit, and a failed price commit must not activate a new
+// version. This is the restore of the dedicated path, not the retired
+// shared-engine behavior.
+func TestSyncUterRouteUpstreamPersistsDedicatedSnapshot(t *testing.T) {
 	db := setupUterRouteFlowTestDB(t)
 	upstream := newFlowUpstream(t)
 	setUterRouteFlowOption(t, upstream)
 
-	createBody := fmt.Sprintf(`{"type":%d,"name":"baseline guard","base_url":%q,"key":"sk-test","models":"billable-a","group":"default"}`,
+	createBody := fmt.Sprintf(`{"type":%d,"name":"no snapshot guard","base_url":%q,"key":"sk-test","models":"billable-a","group":"default"}`,
 		constant.ChannelTypeUterRoute, upstream)
 	created := postJSON(t, CreateChannelDraft, "/api/channel/draft", createBody)
 	require.Equal(t, http.StatusOK, created.Code, created.Body.String())
@@ -308,21 +356,31 @@ func TestSyncUterRouteUpstreamKeepsBaselineWhenChannelWriteFails(t *testing.T) {
 		fmt.Sprintf(`{"channel_id":%d}`, draft.Data.ID))
 	require.Equal(t, http.StatusOK, first.Code, first.Body.String())
 	require.Contains(t, first.Body.String(), `"success":true`)
-	baseline := service.LoadUterRouteUpstreamSnapshot()
-	require.NotNil(t, baseline)
-	require.Equal(t, "flow-v1", baseline.PricingVersion)
+	snapshot := service.LoadUterRouteUpstreamSnapshot()
+	require.NotNil(t, snapshot, "dedicated sync must persist its isolated snapshot")
+	require.Equal(t, "uterroute", snapshot.ProviderID)
+	require.Equal(t, "flow-v1", snapshot.PricingVersion)
+	activeVersion, err := service.CaptureUterRoutePricingBase(draft.Data.ID)
+	require.NoError(t, err)
+	require.Equal(t, "flow-v1", activeVersion)
 
-	// A different catalogue revision makes a baseline advance observable.
+	// A failed price version commit must not activate the later catalogue
+	// version, even though the snapshot is still retained for audit.
 	secondURL := newFlowUpstreamWithFixture(t, strings.ReplaceAll(flowPricingFixture, "flow-v1", "flow-v2"))
 	setUterRouteFlowOption(t, secondURL)
+	require.NoError(t, db.Model(&model.Channel{}).Where("id = ?", draft.Data.ID).Update("base_url", secondURL).Error)
+	model.WaitCacheSyncForTest()
 	require.NoError(t, db.Migrator().DropTable(&model.ChannelModelPricing{}))
 
 	second := postJSON(t, SyncUterRouteUpstream, "/api/upstream/uterroute/sync",
-		fmt.Sprintf(`{"base_url":%q,"channel_id":%d}`, secondURL, draft.Data.ID))
+		fmt.Sprintf(`{"channel_id":%d}`, draft.Data.ID))
 	require.NotContains(t, second.Body.String(), `"success":true`)
-	after := service.LoadUterRouteUpstreamSnapshot()
-	require.NotNil(t, after)
-	require.Equal(t, "flow-v1", after.PricingVersion, "failed channel write must not commit a new snapshot baseline")
+	failedSnapshot := service.LoadUterRouteUpstreamSnapshot()
+	require.NotNil(t, failedSnapshot)
+	require.Equal(t, "flow-v2", failedSnapshot.PricingVersion)
+	activeVersion, err = service.CaptureUterRoutePricingBase(draft.Data.ID)
+	require.NoError(t, err)
+	require.NotEqual(t, "flow-v2", activeVersion, "failed version commit must not activate the new catalogue version")
 }
 
 func TestUterRouteCreateFlow_StepByStep(t *testing.T) {
@@ -508,7 +566,8 @@ func TestUterRouteEditFlow_StepByStep(t *testing.T) {
 	require.NoError(t, common.Unmarshal(syncRec.Body.Bytes(), &synced))
 	require.True(t, synced.Success, syncRec.Body.String())
 	assert.Equal(t, "vip", synced.Data.DiscountGroup, "edit discount-group switch must persist")
-	assert.Equal(t, "vip", service.GetUterRouteDiscountGroup(channelID))
+	assert.Equal(t, "vip", service.GetGenericUpstreamBillingGroup(channelID),
+		"the dedicated Uter Route writer commits the group with the price rows")
 
 	// Step 3: set an operator (manual) sale price, then re-sync. The manual
 	// price must survive because only auto-derived prices are replaceable.

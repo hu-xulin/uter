@@ -88,6 +88,13 @@ func ChannelType2APIType(channelType int) (int, bool) {
 	case constant.ChannelTypeUterRoute:
 		// Dedicated custom channel: Uter relay transport, own pricing adapter.
 		apiType = constant.APITypeUterRoute
+	case constant.ChannelTypeUterClaude:
+		apiType = constant.APITypeUterClaude
+	case constant.ChannelTypeUterGPT:
+		apiType = constant.APITypeUterGPT
+	case constant.ChannelTypeUterBailian:
+		// Independent Uter-Bailian brand: Bailian relay adaptor, own identity.
+		apiType = constant.APITypeUterBailian
 	}
 	if apiType == -1 {
 		// Task plugin channels are served by the task relay and must never

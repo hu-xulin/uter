@@ -97,7 +97,7 @@ func saveUterAPIKeyHealth(channelID int, state map[string]UterAPIKeyHealth) {
 		return
 	}
 	if err := model.UpdateOption(UterAPIKeyHealthOption, string(encoded)); err != nil {
-		common.SysError(common.LogText("persist Uter.api key health failed: channel_id=%d, error=%v", channelID, err))
+		common.SysError(common.LogText("persist Uter-API key health failed: channel_id=%d, error=%v", channelID, err))
 	}
 }
 
@@ -149,7 +149,7 @@ func syncUterAPIKeyRoutingStatus(channelID int, key string, healthy bool, reason
 		// Only heal an auto-disable produced by this health check. A manual
 		// disable by the operator must stay disabled.
 		if current == common.ChannelStatusAutoDisabled {
-			model.UpdateChannelStatus(channelID, key, common.ChannelStatusEnabled, "Uter.api key health recovered")
+			model.UpdateChannelStatus(channelID, key, common.ChannelStatusEnabled, "Uter-API key health recovered")
 		}
 		return
 	}
@@ -188,11 +188,11 @@ func recordUterAPIKeyHealthEvent(channelID int, enabled, healthy int, unhealthy 
 	}
 	key := UterAPIKeyHealthEventPrefix + fmt.Sprintf("%d", channelID)
 	if err := model.UpdateOption(key, string(encoded)); err != nil {
-		common.SysError(common.LogText("persist Uter.api key health event failed: channel_id=%d, error=%v", channelID, err))
+		common.SysError(common.LogText("persist Uter-API key health event failed: channel_id=%d, error=%v", channelID, err))
 	}
 	if event.Degraded {
 		common.SysError(common.LogText(
-			"Uter.api refresh degraded to a healthy key subset: channel_id=%d healthy=%d/%d",
+			"Uter-API refresh degraded to a healthy key subset: channel_id=%d healthy=%d/%d",
 			channelID, healthy, enabled,
 		))
 	}

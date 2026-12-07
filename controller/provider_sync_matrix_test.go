@@ -23,7 +23,7 @@ import (
 func TestProviderSyncMatrix(t *testing.T) {
 	t.Run("uterroute", testUterRouteSyncMatrix)
 	t.Run("bailian", testBailianSyncMatrix)
-	t.Run("Uter.api", testUterAPISyncMatrix)
+	t.Run("Uter-API", testUterAPISyncMatrix)
 }
 
 func migrateProviderMatrixDB(t *testing.T) *gorm.DB {
@@ -207,7 +207,7 @@ func testBailianSyncMatrix(t *testing.T) {
 	require.Len(t, catalog.Models, 2)
 	assert.Equal(t, 1, pages, "a complete first page must stop pagination")
 
-	channel := newMatrixChannel(t, db, "bailian", constant.ChannelTypeAli, server.URL, "sk-test", "qwen-plus,qwen-vl")
+	channel := newMatrixChannel(t, db, "bailian", constant.ChannelTypeUterBailian, server.URL, "sk-test", "qwen-plus,qwen-vl")
 	catalog.ChannelID = channel.Id
 	catalog.Region = service.BailianRegionBeijing
 	catalog.ReferencePrice = service.NormalizeBailianPrices(catalog)

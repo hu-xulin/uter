@@ -174,19 +174,24 @@ export function resolveBillingExpressionDisplay(
   // T11：后端 JSON 字段可能因历史数据或类型漂移出现非字符串值，
   // 展示层必须安全降级而不能抛错。
   const expression =
-    typeof official?.billing_expr === 'string' ? official.billing_expr.trim() : ''
+    typeof official?.billing_expr === 'string'
+      ? official.billing_expr.trim()
+      : ''
   const hash =
     typeof official?.expression_hash === 'string'
       ? official.expression_hash.trim()
       : ''
   const status = official?.expression_status
-  if (!expression) return { status: 'missing', expression: '', hash, dimensions: [] }
+  if (!expression)
+    return { status: 'missing', expression: '', hash, dimensions: [] }
   if (status !== 'EXECUTABLE') {
     return { status: 'unsupported', expression, hash, dimensions: [] }
   }
   const dimensions: ExpressionDimensionDisplay[] = []
   for (const [pattern, label] of EXPRESSION_DIMENSION_LABELS) {
-    const match = expression.match(new RegExp(`${pattern.source}\\s*\\*\\s*(\\d+(?:\\.\\d+)?)`, 'i'))
+    const match = expression.match(
+      new RegExp(`${pattern.source}\\s*\\*\\s*(\\d+(?:\\.\\d+)?)`, 'i')
+    )
     if (match) {
       dimensions.push({ label, coefficient: Number(match[1]) })
     }

@@ -76,7 +76,8 @@ function renderCard(model: PricingModel, ratio?: number) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
-  const comparison = ratio === undefined ? undefined : comparisonFor(model, ratio)
+  const comparison =
+    ratio === undefined ? undefined : comparisonFor(model, ratio)
   return render(
     <QueryClientProvider client={queryClient}>
       <PricingComparisonProvider
@@ -98,7 +99,9 @@ function renderCard(model: PricingModel, ratio?: number) {
           tokenUnit='M'
           selectedGroup='default'
           pricingSource='models.dev'
-          officialPrices={{ [model.model_name]: { model_ratio: 1, official_usd_input: 2 } }}
+          officialPrices={{
+            [model.model_name]: { model_ratio: 1, official_usd_input: 2 },
+          }}
         />
       </PricingComparisonProvider>
     </QueryClientProvider>
@@ -160,7 +163,9 @@ describe('官方价行在 x1.0 / x1.05 也要划线', () => {
         selectedGroup='default'
         // preset 存在但缺 input 维度 → 官方价不可比
         // （运行时结构为 { model_ratio?, completion_ratio? }，props 类型标注偏窄）
-        officialPreset={{ completion_ratio: 2 } as unknown as Record<string, number>}
+        officialPreset={
+          { completion_ratio: 2 } as unknown as Record<string, number>
+        }
       />
     )
     expect(container.querySelector('.line-through')).toBeNull()

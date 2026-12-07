@@ -78,8 +78,8 @@ func TestCreateUterAPIChannelsCreatesOneChannelPerSlot(t *testing.T) {
 	newUterAPISlotServer(t)
 
 	recorder := runUterAPICreate(t, `{"slots":[
-		{"name":"Uter.api-claude-标准","group":"Claude-max","keys":["claude-key"]},
-		{"name":"Uter.api-codex-标准","group":"Codex Pro","keys":["codex-key"]}
+		{"name":"Uter-API-claude-标准","group":"Claude-max","keys":["claude-key"]},
+		{"name":"Uter-API-codex-标准","group":"Codex Pro","keys":["codex-key"]}
 	],"group":"default"}`)
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -91,8 +91,8 @@ func TestCreateUterAPIChannelsCreatesOneChannelPerSlot(t *testing.T) {
 	for _, ch := range all {
 		byName[ch.Name] = ch
 	}
-	claude := byName["Uter.api-claude-标准"]
-	codex := byName["Uter.api-codex-标准"]
+	claude := byName["Uter-API-claude-标准"]
+	codex := byName["Uter-API-codex-标准"]
 	require.NotNil(t, claude)
 	require.NotNil(t, codex)
 	assert.Equal(t, constant.ChannelTypeUterAPI, claude.Type)
@@ -171,8 +171,8 @@ func TestCreateUterAPIChannelsReportsPerSlotFailure(t *testing.T) {
 	newUterAPISlotServer(t)
 
 	recorder := runUterAPICreate(t, `{"slots":[
-		{"name":"Uter.api-claude-经济","group":"Claude-kiro","keys":["claude-key"]},
-		{"name":"Uter.api-codex-企业","group":"Codex-企业稳定-专线毫秒响应","keys":["bad-key"]}
+		{"name":"Uter-API-claude-经济","group":"Claude-kiro","keys":["claude-key"]},
+		{"name":"Uter-API-codex-企业","group":"Codex-企业稳定-专线毫秒响应","keys":["bad-key"]}
 	]}`)
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -186,7 +186,7 @@ func TestCreateUterAPIChannelsSupportsMultipleKeysInSlot(t *testing.T) {
 	_ = server
 
 	recorder := runUterAPICreate(t, `{"slots":[
-		{"name":"Uter.api-claude-高级","group":"Claude-稳定","keys":["claude-key-1","claude-key-2"]}
+		{"name":"Uter-API-claude-高级","group":"Claude-稳定","keys":["claude-key-1","claude-key-2"]}
 	]}`)
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -194,7 +194,7 @@ func TestCreateUterAPIChannelsSupportsMultipleKeysInSlot(t *testing.T) {
 	require.NoError(t, err)
 	var created *model.Channel
 	for _, ch := range all {
-		if ch.Name == "Uter.api-claude-高级" {
+		if ch.Name == "Uter-API-claude-高级" {
 			created = ch
 		}
 	}
@@ -211,7 +211,7 @@ func TestCreateUterAPIChannelsPersistsXC0RedirectAlias(t *testing.T) {
 	newUterAPISlotServer(t)
 
 	recorder := runUterAPICreate(t, `{
-		"slots":[{"name":"Uter.api-claude-xc0","group":"Claude-max","keys":["claude-key"]}],
+		"slots":[{"name":"Uter-API-claude-xc0","group":"Claude-max","keys":["claude-key"]}],
 		"group":"default",
 		"models":"claude-a-xc0",
 		"model_mapping":"{\"claude-a-xc0\":\"claude-a\"}"
@@ -225,7 +225,7 @@ func TestCreateUterAPIChannelsPersistsXC0RedirectAlias(t *testing.T) {
 	require.NoError(t, err)
 	var created *model.Channel
 	for _, ch := range all {
-		if ch.Name == "Uter.api-claude-xc0" {
+		if ch.Name == "Uter-API-claude-xc0" {
 			created = ch
 		}
 	}
@@ -251,7 +251,7 @@ func TestCreateUterAPIChannelsFillsKeyFromSystemSettings(t *testing.T) {
 
 	// keys 完全省略，模拟前端提示「留空则使用系统设置中的 key」后的提交。
 	recorder := runUterAPICreate(t, `{"slots":[
-		{"name":"Uter.api-auto","group":"Claude-max","keys":[]}
+		{"name":"Uter-API-auto","group":"Claude-max","keys":[]}
 	],"group":"default"}`)
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -261,7 +261,7 @@ func TestCreateUterAPIChannelsFillsKeyFromSystemSettings(t *testing.T) {
 	require.NoError(t, err)
 	var created *model.Channel
 	for _, ch := range all {
-		if ch.Name == "Uter.api-auto" {
+		if ch.Name == "Uter-API-auto" {
 			created = ch
 		}
 	}
@@ -279,7 +279,7 @@ func TestCreateUterAPIChannelsFillsMultilineKeysFromSystemSettings(t *testing.T)
 	})
 
 	recorder := runUterAPICreate(t, `{"slots":[
-		{"name":"Uter.api-auto-multi","group":"Claude-max"}
+		{"name":"Uter-API-auto-multi","group":"Claude-max"}
 	],"group":"default"}`)
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -289,7 +289,7 @@ func TestCreateUterAPIChannelsFillsMultilineKeysFromSystemSettings(t *testing.T)
 	require.NoError(t, err)
 	var created *model.Channel
 	for _, ch := range all {
-		if ch.Name == "Uter.api-auto-multi" {
+		if ch.Name == "Uter-API-auto-multi" {
 			created = ch
 		}
 	}
@@ -306,7 +306,7 @@ func TestCreateUterAPIChannelsExplicitKeyWinsOverSystemSettings(t *testing.T) {
 	})
 
 	recorder := runUterAPICreate(t, `{"slots":[
-		{"name":"Uter.api-explicit","group":"Claude-max","keys":["claude-operator-key"]}
+		{"name":"Uter-API-explicit","group":"Claude-max","keys":["claude-operator-key"]}
 	],"group":"default"}`)
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -314,7 +314,7 @@ func TestCreateUterAPIChannelsExplicitKeyWinsOverSystemSettings(t *testing.T) {
 	require.NoError(t, err)
 	var created *model.Channel
 	for _, ch := range all {
-		if ch.Name == "Uter.api-explicit" {
+		if ch.Name == "Uter-API-explicit" {
 			created = ch
 		}
 	}
@@ -322,7 +322,7 @@ func TestCreateUterAPIChannelsExplicitKeyWinsOverSystemSettings(t *testing.T) {
 	assert.Equal(t, "claude-operator-key", created.Key)
 }
 
-// 系统设置「优特订阅」里的控制台登录信息必须在新建 Uter.api 渠道时落库；
+// 系统设置「优特订阅」里的控制台登录信息必须在新建 Uter-API 渠道时落库；
 // 密码只能以加密信封保存，不能回显，也不能破坏渠道级定价设置。
 func TestCreateUterAPIChannelsFillsConsoleCredentialsFromSystemSettings(t *testing.T) {
 	setupUterAPIRecipeDB(t)
@@ -335,7 +335,7 @@ func TestCreateUterAPIChannelsFillsConsoleCredentialsFromSystemSettings(t *testi
 	})
 
 	recorder := runUterAPICreate(t, `{"slots":[
-		{"name":"Uter.api-console","group":"Claude-max","keys":["claude-key"]}
+		{"name":"Uter-API-console","group":"Claude-max","keys":["claude-key"]}
 	],"group":"default"}`)
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -345,7 +345,7 @@ func TestCreateUterAPIChannelsFillsConsoleCredentialsFromSystemSettings(t *testi
 	require.NoError(t, err)
 	var created *model.Channel
 	for _, ch := range all {
-		if ch.Name == "Uter.api-console" {
+		if ch.Name == "Uter-API-console" {
 			created = ch
 		}
 	}
@@ -375,7 +375,7 @@ func TestCreateUterAPIChannelsNoKeyNoCreate(t *testing.T) {
 	})
 
 	recorder := runUterAPICreate(t, `{"slots":[
-		{"name":"Uter.api-nokey","group":"Claude-max"}
+		{"name":"Uter-API-nokey","group":"Claude-max"}
 	],"group":"default"}`)
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -386,7 +386,7 @@ func TestCreateUterAPIChannelsNoKeyNoCreate(t *testing.T) {
 	all, err := model.GetAllChannels(0, 100, true, false)
 	require.NoError(t, err)
 	for _, ch := range all {
-		assert.NotEqual(t, "Uter.api-nokey", ch.Name)
+		assert.NotEqual(t, "Uter-API-nokey", ch.Name)
 	}
 }
 
@@ -491,8 +491,8 @@ func TestCreateUterAPIChannelsPersistsGroupBranding(t *testing.T) {
 	newUterAPISlotServer(t)
 
 	recorder := runUterAPICreate(t, `{"slots":[
-		{"name":"Uter.api-claude-brand","group":"Claude-max","keys":["claude-key"]},
-		{"name":"Uter.api-codex-brand","group":"Codex Pro","keys":["codex-key"]}
+		{"name":"Uter-API-claude-brand","group":"Claude-max","keys":["claude-key"]},
+		{"name":"Uter-API-codex-brand","group":"Codex Pro","keys":["codex-key"]}
 	],"group":"default"}`)
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -504,8 +504,8 @@ func TestCreateUterAPIChannelsPersistsGroupBranding(t *testing.T) {
 	for _, ch := range all {
 		byName[ch.Name] = ch
 	}
-	claude := byName["Uter.api-claude-brand"]
-	codex := byName["Uter.api-codex-brand"]
+	claude := byName["Uter-API-claude-brand"]
+	codex := byName["Uter-API-codex-brand"]
 	require.NotNil(t, claude)
 	require.NotNil(t, codex)
 
@@ -528,7 +528,7 @@ func TestCreateUterAPIChannelsOperatorBrandingWins(t *testing.T) {
 	customDark := "https://cdn.example/custom-dark.png"
 	body, err := json.Marshal(map[string]any{
 		"slots": []map[string]any{
-			{"name": "Uter.api-custom-brand", "group": "Codex Pro", "keys": []string{"codex-key"}},
+			{"name": "Uter-API-custom-brand", "group": "Codex Pro", "keys": []string{"codex-key"}},
 		},
 		"group": "default",
 		"branding": map[string]string{

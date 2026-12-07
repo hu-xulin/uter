@@ -147,7 +147,10 @@ export function UpstreamMonitorReportDetail(props: Props) {
   const chainFullyVerified = billingChainFullyVerified(verification)
   const costVerification = report.billing?.cost_verification
   const verdictByDimension = new Map(
-    (report.dimension_verdicts ?? []).map((item) => [item.dimension, item.verdict])
+    (report.dimension_verdicts ?? []).map((item) => [
+      item.dimension,
+      item.verdict,
+    ])
   )
   // 审计 §3.4：逐维价格版本必须可见，否则影子比对口径漂移无法在报告里追溯。
   const priceVersionByDimension = new Map(
@@ -185,7 +188,8 @@ export function UpstreamMonitorReportDetail(props: Props) {
     {
       id: 'verdict',
       header: t('Verdict'),
-      cell: (dimension) => verdictByDimension.get(dimension.key) ?? 'UNVERIFIED',
+      cell: (dimension) =>
+        verdictByDimension.get(dimension.key) ?? 'UNVERIFIED',
     },
     {
       id: 'price_version',

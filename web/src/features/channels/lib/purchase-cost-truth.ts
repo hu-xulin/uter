@@ -32,7 +32,7 @@ export interface PurchaseTruthBadge {
 }
 
 export function describePurchaseTruth(
-  truth: ChannelPurchaseTruthView | undefined,
+  truth: ChannelPurchaseTruthView | undefined
 ): PurchaseTruthBadge | null {
   if (!truth) return null
 
@@ -54,7 +54,11 @@ export function describePurchaseTruth(
 }
 
 /** 是否应在管理端显示采购成本证据详情（需有证据引用）。 */
-export function hasPurchaseEvidence(truth: ChannelPurchaseTruthView | undefined): boolean {
+export function hasPurchaseEvidence(
+  truth: ChannelPurchaseTruthView | undefined
+): boolean {
   if (!truth) return false
-  return Boolean(truth.evidence_id || truth.evidence_hash || truth.source_reference)
+  return Boolean(
+    truth.evidence_id || truth.evidence_hash || truth.source_reference
+  )
 }

@@ -61,7 +61,7 @@ function formatScaled(scaled: bigint, places: number): string {
 
 /** 价格行维度到后端 comparison dimension 的唯一映射。 */
 export function backendComparisonDimensionKey(
-  type: PriceType | 'request' | 'per_second' | 'per_image'
+  type: PriceType | 'request' | 'per_second' | 'per_image' | 'image_output'
 ): string | undefined {
   switch (type) {
     case 'request':
@@ -78,6 +78,8 @@ export function backendComparisonDimensionKey(
     // 二者不能共用同一后端维度（审计 P0-4）。
     case 'image':
       return 'image'
+    case 'image_output':
+      return 'image_output'
     case 'per_image':
       return 'per_image'
     case 'audio_input':
@@ -91,16 +93,84 @@ export function backendComparisonDimensionKey(
   }
 }
 
-/** 后端维度结果只有 VERIFIED 且带 ratio 时才能参与价格行展示。 */
-export function backendVerifiedDimensionRatio(
+/** 后端原始维度结果只有 VERIFIED 且带 ratio 时才能参与价格行展示。 */
+export function backendVerifiedRawDimensionRatio(
   result: PricingComparisonResult | undefined,
-  type: PriceType | 'request' | 'per_second' | 'per_image'
+  key: string | undefined
 ): string | undefined {
-  const key = backendComparisonDimensionKey(type)
   if (!key) return undefined
   const dimension = result?.dimensions[key]
   if (dimension?.status !== 'VERIFIED') return undefined
   return dimension.ratio || undefined
+}
+
+/** 后端维度结果只有 VERIFIED 且带 ratio 时才能参与价格行展示。 */
+export function backendVerifiedDimensionRatio(
+  result: PricingComparisonResult | undefined,
+  type: PriceType | 'request' | 'per_second' | 'per_image' | 'image_output'
+): string | undefined {
+  return backendVerifiedRawDimensionRatio(
+    result,
+    backendComparisonDimensionKey(type)
+  )
+}
+
+/**
+ * 多档行内倍率的唯一入口。当前后端实现尚未生成 `tier:*` dimension，
+ * 因此生产展示会静默；若后端按契约下发，则只读取该后端结果，前端不得
+ * 再用本地同档价格自算 `x...` / `-N%`。
+ */
+export function backendVerifiedTierRatio(
+  result: PricingComparisonResult | undefined,
+  tierLabel: string | undefined
+): string | undefined {
+  const normalized = String(tierLabel ?? '')
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]/g, '')
+  if (!normalized) return undefined
+  return backendVerifiedRawDimensionRatio(result, `tier:${normalized}`)
+}
+
+/** 动态价格表的变量键到后端比较维度的唯一映射。 */
+export function backendVerifiedVariableRatio(
+  result: PricingComparisonResult | undefined,
+  variableKey: string | undefined
+): string | undefined {
+  switch (
+    String(variableKey ?? '')
+      .trim()
+      .toLowerCase()
+  ) {
+    case 'p':
+      return backendVerifiedDimensionRatio(result, 'input')
+    case 'c':
+      return backendVerifiedDimensionRatio(result, 'output')
+    case 'cr':
+      return backendVerifiedDimensionRatio(result, 'cache')
+    case 'cc':
+      return backendVerifiedDimensionRatio(result, 'create_cache')
+    case 'img':
+      return backendVerifiedDimensionRatio(result, 'image')
+    case 'img_o':
+      return backendVerifiedDimensionRatio(result, 'image_output')
+    case 'ai':
+      return backendVerifiedDimensionRatio(result, 'audio_input')
+    case 'ao':
+      return backendVerifiedDimensionRatio(result, 'audio_output')
+    case 'seconds':
+    case 'duration':
+      return backendVerifiedDimensionRatio(result, 'per_second')
+    case 'image_count':
+    case 'output_image_type':
+      return backendVerifiedDimensionRatio(result, 'per_image')
+    case 'fixed':
+    case 'modelprice':
+    case 'request':
+      return backendVerifiedDimensionRatio(result, 'request')
+    default:
+      return undefined
+  }
 }
 
 /** 后端 ratio → 折扣百分比；非折扣返回 null，不参与任何本地兜底算法。 */
@@ -189,7 +259,8 @@ export function backendBadgeViewFromResult(
   if (!result) return null
   const verification = result.verification_status?.trim().toUpperCase()
   const freshness = result.freshness_status?.trim().toUpperCase()
-  if (verification !== 'VERIFIED' || freshness !== 'CURRENT_VERIFIED') return null
+  if (verification !== 'VERIFIED' || freshness !== 'CURRENT_VERIFIED')
+    return null
   return backendBadgeView(result.badge)
 }
 

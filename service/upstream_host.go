@@ -152,7 +152,7 @@ func IsUterRouteEndpoint(raw string) bool {
 		strings.EqualFold(strings.TrimSuffix(want.Host, "."), strings.TrimSuffix(got.Host, "."))
 }
 
-// IsUterAPIHost reports whether the channel address belongs to Uter.api.
+// IsUterAPIHost reports whether the channel address belongs to Uter-API.
 func IsUterAPIHost(raw string) bool {
 	host := UterAPIUpstreamHost()
 	if host == "" {
@@ -164,7 +164,7 @@ func IsUterAPIHost(raw string) bool {
 // IsUterOwnedPricingChannel is the single source of truth for the question
 // "must this channel never be priced by the generic New API /api/pricing sync?"
 //
-// Uter.ai, Uter.api and Uter Route are Uter's own upstream contracts. Their
+// Uter.ai, Uter-API and Uter Route are Uter's own upstream contracts. Their
 // prices carry model-group discount context that the generic document does not
 // have; letting the generic sync write "newapi:/api/pricing" rows for them
 // creates two contradictory price paths. The channel-type check is
@@ -182,15 +182,25 @@ func IsUterOwnedPricingChannel(channelType int, baseURL string) bool {
 // IsBailianHost reports whether the channel address is a DashScope or Model
 // Studio endpoint. The bare aliyuncs.com host is deliberately not included: it
 // serves no model API and must be normalised to dashscope.aliyuncs.com first.
-// IsCustomPricingChannel is the pricing-layer source of truth. Uter.api and
-// Uter Route are dedicated channel types; Bailian is a dedicated catalogue even
-// though it historically reuses the Ali channel type. None of these may fall
-// through to the generic New API /api/pricing display or sync semantics.
+// IsCustomPricingChannel is the pricing-layer source of truth. Uter-API and
+// Uter Route are dedicated channel types; Uter-Bailian (68) is the only channel
+// that keeps the Bailian catalogue. None of these may fall through to the
+// generic New API /api/pricing display or sync semantics.
 func IsCustomPricingChannel(channelType int, baseURL string) bool {
 	if constant.IsCustomPricingChannelType(channelType) {
 		return true
 	}
-	return channelType == constant.ChannelTypeAli || IsBailianHost(baseURL)
+	return IsBailianChannelContext(channelType, baseURL)
+}
+
+// IsBailianChannelContext is the single source of truth for whether a channel
+// uses Uter's Bailian (Model Studio) custom catalogue/pricing/sync semantics.
+// Only the dedicated Uter-Bailian type (68) qualifies. Legacy Ali (17) was
+// reverted to upstream new-api semantics, and host-based detection is fully
+// disabled: pointing any other type at a DashScope/Model Studio endpoint must
+// never silently re-enable the Bailian pricing path.
+func IsBailianChannelContext(channelType int, _ string) bool {
+	return constant.IsBailianCustomWizardChannelType(channelType)
 }
 
 func IsBailianHost(raw string) bool {

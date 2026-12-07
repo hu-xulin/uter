@@ -12,7 +12,7 @@
 
 ## 0. 与昨日报告的关键差异（用户更正：现为 8 个模型，非 12 个）
 
-Claude-Basic（渠道 1391，Uter.api 类型 64）当前在售 8 个模型，已无 haiku 系列：
+Claude-Basic（渠道 1391，Uter-API 类型 64）当前在售 8 个模型，已无 haiku 系列：
 
 `claude-opus-4-6 / 4-7 / 4-8 / 5 / 5-5`、`claude-sonnet-4-6 / 5 / 5-5`
 
@@ -97,11 +97,11 @@ Uter 结算快照的 `usage_breakdown` 与上游 xxapi 账单的 in/out/cache-re
 
 ### 3.3 已完成优化（代码层：计费维度 59 分根因修复）
 
-**根因纠正（重要）**：不存在所谓「Claude 2x 系数」。早期用 `(p*mr+c*mr*5+...)/1e6*500000` 重算得 23、实际 46，是因为误用了 **tiered_expr（v1）路径**的换算（多除 1e6 又乘 500000，等于 ×0.5）。Uter.api（type 64）/ Uter Route（65）走 **ratio 倍率路径**：`quota=round((P+CR×cacheRatio+CW×ccRatio+C×completionRatio)×modelRatio×groupRatio)`，不除 1e6。按此公式重算 8 条真实快照，逐条精确吻合，无 2x 系数。
+**根因纠正（重要）**：不存在所谓「Claude 2x 系数」。早期用 `(p*mr+c*mr*5+...)/1e6*500000` 重算得 23、实际 46，是因为误用了 **tiered_expr（v1）路径**的换算（多除 1e6 又乘 500000，等于 ×0.5）。Uter-API（type 64）/ Uter Route（65）走 **ratio 倍率路径**：`quota=round((P+CR×cacheRatio+CW×ccRatio+C×completionRatio)×modelRatio×groupRatio)`，不除 1e6。按此公式重算 8 条真实快照，逐条精确吻合，无 2x 系数。
 
 真实缺陷有两层，均已修复：
 
-1. **读侧（计费金额 59 分）**：`service/upstream_monitor_billing.go#theoreticalQuotaFromSnapshot` 只读 `snapshot.BillingExpression`；Uter.api/Uter Route 渠道该字段按构造为空，完整契约在 `PriceContract`（311/325 快照空表达式，其中 304 条 uter + 7 条 alibaba-bailian per_1m_token）。新增 `theoreticalQuotaFromRatioContract`，从 `PriceContract` 反序列化 `model.ChannelBillingPricing` 并用 decimal 精确复刻网关公式；保留原 tiered 路径不变。
+1. **读侧（计费金额 59 分）**：`service/upstream_monitor_billing.go#theoreticalQuotaFromSnapshot` 只读 `snapshot.BillingExpression`；Uter-API/Uter Route 渠道该字段按构造为空，完整契约在 `PriceContract`（311/325 快照空表达式，其中 304 条 uter + 7 条 alibaba-bailian per_1m_token）。新增 `theoreticalQuotaFromRatioContract`，从 `PriceContract` 反序列化 `model.ChannelBillingPricing` 并用 decimal 精确复刻网关公式；保留原 tiered 路径不变。
 2. **读侧（金额一致仍 mismatched）**：`responseUsageMismatch` 把探针响应的聚合输入与冻结 `UsageBreakdown` 的 `prompt_tokens` 直接比较。Claude 语义下冻结值只记非缓存基础输入（例 opus-5：base=2、cache_read=2、cache_creation=32，响应=36），导致 4 个带 cache 的模型在 `delta=0` 时仍被判 `USAGE_MISMATCH`。新增 `model/billing_usage_semantic.go` 从消费日志读取结算时记录的 `usage_semantic`，归一化口径后再逐维比对；标记缺失时才接受两种合法读数，completion 维度独立严格校验。
 
 **修改文件**：`service/upstream_monitor_billing.go`、`model/billing_usage_semantic.go`、`service/upstream_monitor_billing_ratio_contract_test.go`、`service/upstream_monitor_billing_usage_semantic_test.go`。

@@ -39,8 +39,11 @@ func UpstreamProviderForChannel(channelType int, baseURL string) UpstreamProvide
 		return uterProviderDescriptor()
 	case IsUterRouteHost(baseURL):
 		id = "uterroute"
-	case channelType == constant.ChannelTypeAli:
-		id = "alibaba-bailian"
+	case constant.IsBailianCustomWizardChannelType(channelType):
+		// Only the Uter-Bailian brand (68) uses the dedicated Bailian provider,
+		// under its own isolated identity. Legacy Ali (17) was reverted to
+		// upstream new-api semantics and no longer consumes Bailian data.
+		id = UterBailianProviderID
 	default:
 		id = manualUpstreamProviderForHost(baseURL)
 	}
@@ -111,7 +114,7 @@ func uterProviderDescriptor() UpstreamProvider {
 
 // UpstreamCatalogProviderForChannel resolves the registered catalog adapter ID
 // for a channel. It is deliberately distinct from UpstreamProviderForChannel:
-// dedicated Uter.api / Uter Route channels share the Uter relay transport and
+// dedicated Uter-API / Uter Route channels share the Uter relay transport and
 // therefore advertise the "uter" capability descriptor, but their price
 // catalogs are fetched and persisted under the adapter-specific "uterapi" /
 // "uterroute" keys. Audit and completeness checks must use the adapter key or
@@ -121,6 +124,10 @@ func UpstreamCatalogProviderForChannel(channelType int, baseURL string) string {
 	switch {
 	case channelType == constant.ChannelTypeUterRoute:
 		return "uterroute"
+	case channelType == constant.ChannelTypeUterClaude:
+		return "uterclaude"
+	case channelType == constant.ChannelTypeUterGPT:
+		return "utergpt"
 	case channelType == constant.ChannelTypeUterAPI:
 		return "uterapi"
 	case IsUterRouteHost(baseURL):
@@ -147,16 +154,24 @@ func ChannelPricingIdentityForRequest(channelType int, baseURL, deploymentID, mo
 	if channelType == constant.ChannelTypeUterRoute {
 		provider = "uterroute"
 	}
-	// Uter.api (type 64) is a dedicated custom channel whose price rows are
+	// Uter-API (type 64) is a dedicated custom channel whose price rows are
 	// persisted under the "uterapi" catalog key. The capability matrix reports
 	// the shared "uter" relay descriptor; billing must use the catalog key so
 	// requests never borrow a generic Uter channel's price.
 	if channelType == constant.ChannelTypeUterAPI {
 		provider = "uterapi"
 	}
+	if channelType == constant.ChannelTypeUterClaude {
+		provider = "uterclaude"
+	}
+	if channelType == constant.ChannelTypeUterGPT {
+		provider = "utergpt"
+	}
 	region := ""
-	if provider == "alibaba-bailian" {
-		// Only a recognised workspace/intl/generic Beijing host yields a
+	if provider == UterBailianProviderID {
+		// Channel 68 owns this identity exclusively; no legacy alias is
+		// shared with channel 17. Only a recognised workspace/intl/generic
+		// Beijing host yields a
 		// region; an unknown DashScope host must not default to Beijing and
 		// silently select that region's price.
 		if _, parsed, ok := ParseBailianWorkspace(baseURL); ok {

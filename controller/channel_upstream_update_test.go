@@ -767,7 +767,7 @@ func TestFetchBailianModelsNeverFallsBackToBuiltInCatalogue(t *testing.T) {
 
 	baseURL := server.URL
 	channel := &model.Channel{
-		Type:    constant.ChannelTypeAli,
+		Type:    constant.ChannelTypeUterBailian,
 		Key:     "bailian-key",
 		BaseURL: &baseURL,
 	}
@@ -788,7 +788,7 @@ func TestFetchBailianModelsUsesWorkspaceCatalogOnly(t *testing.T) {
 
 	baseURL := server.URL
 	channel := &model.Channel{
-		Type:    constant.ChannelTypeAli,
+		Type:    constant.ChannelTypeUterBailian,
 		Key:     "bailian-key",
 		BaseURL: &baseURL,
 	}
@@ -919,7 +919,7 @@ func TestSyncChannelPricingFromUpstreamRejectsBailian(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
 	baseURL := "http://127.0.0.1:1"
 	channel := &model.Channel{
-		Type:    constant.ChannelTypeAli,
+		Type:    constant.ChannelTypeUterBailian,
 		Name:    "bailian-manual-sync",
 		Key:     "sk-test",
 		BaseURL: &baseURL,

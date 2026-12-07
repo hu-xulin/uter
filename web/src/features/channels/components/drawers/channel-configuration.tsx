@@ -24,7 +24,7 @@ import {
   CircleAlert,
   CircleDashed,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -48,6 +48,13 @@ import type {
 } from '../../lib/channel-configuration'
 
 type ChannelConfigurationProps = {
+  /**
+   * `uter` (default) renders Uter's custom six-step wizard used only by the
+   * Uter-owned channels 64-68. `upstream` renders the upstream new-api four-step
+   * configuration (Connection & Models / Routing & Mapping / Request & Response
+   * / Other Settings) for every other channel type.
+   */
+  variant?: 'uter' | 'upstream'
   section: ChannelConfigurationSection
   onSectionChange: (section: ChannelConfigurationSection) => void
   statuses: Record<ChannelConfigurationSection, ChannelConfigurationStatus>
@@ -129,7 +136,120 @@ export function ChannelConfigurationStatusIndicator(props: {
   )
 }
 
-export function ChannelConfiguration(props: ChannelConfigurationProps) {
+/**
+ * Upstream new-api four-step configuration. Mirrors the upstream
+ * `channel-configuration.tsx` structure and step labels exactly so non-Uter
+ * channels keep the upstream code/style contract. Section ids reuse the Uter
+ * union's `connection | routing | request | other` members, so no data-model or
+ * submit-logic change is required (UI-layer split only).
+ */
+function UpstreamChannelConfiguration(props: ChannelConfigurationProps) {
+  const { t } = useTranslation()
+  const [visited, setVisited] = useState(
+    () => new Set<ChannelConfigurationSection>([props.section])
+  )
+  // 与上游 newapi 保持一致：访问集合在 effect 中累积，避免渲染期 setState。
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- 与上游 newapi 的 ChannelConfiguration 契约一致：section 变化时累积 visited；不触发外部副作用
+    setVisited((previous) => {
+      if (previous.has(props.section)) return previous
+      return new Set([...previous, props.section])
+    })
+  }, [props.section])
+  const sections: ConfigurationStep[] = [
+    { id: 'connection', label: t('Connection & Models') },
+    { id: 'routing', label: t('Routing & Mapping') },
+    { id: 'request', label: t('Request & Response') },
+    { id: 'other', label: t('Other Settings') },
+  ]
+
+  return (
+    <Tabs
+      value={props.section}
+      onValueChange={(value) =>
+        props.onSectionChange(value as ChannelConfigurationSection)
+      }
+      className='min-h-0 flex-1 gap-6'
+    >
+      <div className='-mt-1 shrink-0 overflow-x-auto py-1'>
+        <TabsList
+          aria-label={t('Channel configuration')}
+          variant='line'
+          className='min-w-full justify-start'
+        >
+          {sections.map((section) => {
+            const status = props.statuses[section.id]
+            const badge = props.badges?.[section.id]
+            const showBadge = Boolean(badge && badge.count > 0)
+            return (
+              <TabsTrigger
+                key={section.id}
+                value={section.id}
+                className='gap-2 px-3'
+              >
+                {section.label}
+                {showBadge && badge && (
+                  <Badge
+                    variant='secondary'
+                    aria-label={badge.label}
+                    className='h-4 min-w-4 px-1 text-xs tabular-nums'
+                  >
+                    {badge.count}
+                  </Badge>
+                )}
+                {!(showBadge && status === 'configured') && (
+                  <ChannelConfigurationStatusIndicator
+                    status={status}
+                    required={section.id === 'connection'}
+                  />
+                )}
+              </TabsTrigger>
+            )
+          })}
+        </TabsList>
+      </div>
+      <TabsContent
+        value='connection'
+        keepMounted
+        className='-m-1 min-h-0 overflow-y-auto overscroll-contain p-1'
+      >
+        <div className='grid min-w-0 items-start gap-6 lg:grid-cols-2'>
+          <div className='flex min-w-0 flex-col gap-6'>{props.connection}</div>
+          <div className='flex min-w-0 flex-col gap-6'>
+            {props.models}
+            {props.quickOptions}
+          </div>
+        </div>
+      </TabsContent>
+      <TabsContent
+        value='routing'
+        keepMounted
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
+      >
+        {(props.section === 'routing' || visited.has('routing')) &&
+          props.routing}
+      </TabsContent>
+      <TabsContent
+        value='request'
+        keepMounted
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
+      >
+        {(props.section === 'request' || visited.has('request')) &&
+          props.request}
+      </TabsContent>
+      <TabsContent
+        value='other'
+        keepMounted
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
+      >
+        {(props.section === 'other' || visited.has('other')) && props.other}
+      </TabsContent>
+    </Tabs>
+  )
+}
+
+/** Uter-owned six-step wizard, used only by channel types 64-68. */
+function UterChannelConfiguration(props: ChannelConfigurationProps) {
   const { t } = useTranslation()
   const [visited, setVisited] = useState(() => new Set([props.section]))
   const [lastSection, setLastSection] = useState(props.section)
@@ -168,7 +288,7 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
       onValueChange={(value) =>
         props.onSectionChange(value as ChannelConfigurationSection)
       }
-      className='min-h-0 flex-1 gap-5'
+      className='min-h-0 flex-1 gap-6'
     >
       <div className='-mt-1 shrink-0 overflow-x-auto py-1'>
         <TabsList
@@ -228,25 +348,28 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
               : 'grid-cols-1'
           )}
         >
-          <div className='flex max-w-4xl min-w-0 flex-col gap-5'>
+          {/* 连接步骤占满抽屉可用宽度：抽屉本身已限制在 sm:max-w-7xl，
+              再套一层 max-w-4xl 会在宽屏右侧留下整块空白，也让长 URL /
+              多行密钥被迫折行。 */}
+          <div className='flex w-full min-w-0 flex-col gap-6'>
             {props.connection}
           </div>
           {process.env.NODE_ENV === 'test' && props.section !== 'models' ? (
-            <div className='flex min-w-0 flex-col gap-5'>{props.models}</div>
+            <div className='flex min-w-0 flex-col gap-6'>{props.models}</div>
           ) : null}
         </div>
       </TabsContent>
       <TabsContent
         value='models'
         keepMounted
-        className='-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1'
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
       >
         {(props.section === 'models' || visited.has('models')) && props.models}
       </TabsContent>
       <TabsContent
         value='pricing_fetch'
         keepMounted
-        className='-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1'
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
       >
         {(props.section === 'pricing_fetch' || visited.has('pricing_fetch')) &&
           props.pricingFetch}
@@ -254,7 +377,7 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
       <TabsContent
         value='pricing_config'
         keepMounted
-        className='-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1'
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
       >
         {(props.section === 'pricing_config' ||
           visited.has('pricing_config')) &&
@@ -263,7 +386,7 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
       <TabsContent
         value='auto_update'
         keepMounted
-        className='-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1'
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
       >
         {(props.section === 'auto_update' || visited.has('auto_update')) &&
           props.autoUpdate}
@@ -271,10 +394,10 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
       <TabsContent
         value='other'
         keepMounted
-        className='-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1'
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
       >
         {(props.section === 'other' || visited.has('other')) && (
-          <div className='space-y-5'>
+          <div className='space-y-6'>
             {props.review}
             <Collapsible
               open={props.expandedAdvancedSections?.routing ?? false}
@@ -317,7 +440,12 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
           </div>
         )}
       </TabsContent>
-      <div className='flex shrink-0 items-center justify-between gap-2 border-t pt-3'>
+      {/* 步骤导航粘在可滚动表单底部：长步骤无需滚到底才能翻页。
+          提交动作仍在抽屉 footer，两者职责分开。 */}
+      <div
+        data-testid='wizard-step-navigation'
+        className='bg-background/95 sticky bottom-0 z-10 flex shrink-0 items-center justify-between gap-2 border-t py-3 backdrop-blur'
+      >
         <Button
           type='button'
           size='sm'
@@ -369,5 +497,20 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
         )}
       </div>
     </Tabs>
+  )
+}
+
+/**
+ * Channel configuration dispatcher.
+ *
+ * Only the Uter-owned custom channels (64-68) get the six-step wizard with the
+ * pricing workbench. Every other channel renders the upstream new-api four-step
+ * configuration so its code and styling stay identical to upstream.
+ */
+export function ChannelConfiguration(props: ChannelConfigurationProps) {
+  return props.variant === 'upstream' ? (
+    <UpstreamChannelConfiguration {...props} />
+  ) : (
+    <UterChannelConfiguration {...props} />
   )
 }

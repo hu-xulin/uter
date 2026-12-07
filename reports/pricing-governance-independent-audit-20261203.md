@@ -89,7 +89,7 @@
 | H3 角标计算规则 | 优特价/官方价、无官方价不显示、多档取首档同档比较 | ✅ 保持 | 前端 `getTaskFirstTierRatio`（`price.ts:697-736`）按条件值匹配同档官方价、不猜档、无参照静默；后端比较引擎角标仅 `FIRST_TIER_INPUT`（`pricing_comparison_engine.go:97-100`），算法方向一致 |
 | H4 手动模型边界 | 自动同步不得增删模型 | ✅ | `ChannelAutoModelListSyncEnabled`（`channel_batch_pricing.go:2069-2082`）三重开关保持 |
 | H5 人工配置保护 | 人工价/配置不被自动覆盖 | ✅ | `OverwriteManual` 恒 false（`:522,2354`）、owner 判定（`:1194-1224`）、守卫测试；新接线未破坏（§4.1） |
-| H6 自定义渠道隔离 | Uter.api/Uter Route/百炼专用 Adapter | ⚠️ 部分 | 分流真实存在（`upstream_provider.go`）+ Uter.api 汇率独立实现（`uterapi_credit_exchange_rate.go`）；但无导出的 `ProviderAdapter` 接口类型体系，字段语义仍启发式 |
+| H6 自定义渠道隔离 | Uter-API/Uter Route/百炼专用 Adapter | ⚠️ 部分 | 分流真实存在（`upstream_provider.go`）+ Uter-API 汇率独立实现（`uterapi_credit_exchange_rate.go`）；但无导出的 `ProviderAdapter` 接口类型体系，字段语义仍启发式 |
 | H7 禁止虚假验证 | 测试/推导不得冒充真实验证 | ✅ 方向正确 | 成本引擎无凭据 `BLOCKED`（`channel_cost_verification.go:83-88`）、派生价标 UNVERIFIED（`uterapi_catalog.go:625`）、ComputeRawHash 空内容不伪造（`:89-91`） |
 | H8 单一价格真源 | 同价同维同条件仅一个生效版本 | ⚠️ 部分 | 显示契约单一生产者成立；但状态枚举多套并存、`PricingRelease` 未生效、四类 PriceKind 无存储强约束 |
 
@@ -110,7 +110,7 @@
 | §4.5 | Provider 字段语义映射 | ❌ | `ClassifyProviderField` 仅按字段名全局映射（违背方案"不能仅凭字段名判断"），零生产调用，无 per-provider 覆盖表 |
 | §4.6 | 真实采购成本独立验证 | ❌ | `ChannelCostVerificationEngine` 三条对账 + authority gate 设计合格但**零生产调用**；监测链无"账单↔余额"腿，无余额接口；步骤 1–6 数据接入全部缺失 |
 | §5.1 | 专用 Adapter 类型体系 | ⚠️ | 分流存在但无方案要求的显式 `ProviderAdapter` 接口 |
-| §5.2 | Uter.api 汇率 | ⚠️ | **本轮已 Decimal 化**（`uterapi_credit_exchange_rate.go:63-64` factor 用 decimal），但源值 `rate`/`costRate` 仍 float64 经 `NewFromFloat` 转换、表达式缩放 `factor.Float64()` 退回 float；真实账户交叉验证 ⛔ BLOCKED |
+| §5.2 | Uter-API 汇率 | ⚠️ | **本轮已 Decimal 化**（`uterapi_credit_exchange_rate.go:63-64` factor 用 decimal），但源值 `rate`/`costRate` 仍 float64 经 `NewFromFloat` 转换、表达式缩放 `factor.Float64()` 退回 float；真实账户交叉验证 ⛔ BLOCKED |
 | §5.3 | 百炼双重身份 | ⚠️ | 自有→OFFICIAL_LIST、第三方→CHANNEL_QUOTE（`bailian_provider.go:1635-1640`）；但自有判定含模型名前缀启发式（`bailian_pricing_page.go:344-349` qwen/wan 等），违反"名称相似≠同一模型" |
 | §6.1–6.2 | 销售价唯一入口 / 显式基准 | ⚠️ | `batch_pricing_config` 真源保持；`BasePriceKind` 字段已加但**引擎从不读取**，`ValidateBaseDeclaration` 零生产调用——"规则指定成本价而成本未验证不得偷换官方价"在生产上不成立 |
 | §6.3 | 人工价格保护 | ✅ | 见 H5 |
@@ -194,7 +194,7 @@
 - **实现**：`ResolveRatioScope("upstream_group")` 与 `"user_group"` 写入 `other.SetAdmin`，并校验层级隔离标记。
 - **裁定**：⚠️ **审计标注，非治理**。代码注释明确"绝不改变 group_ratio / user_group_ratio 的数值或计费口径"，方案 §4.3 要求的"禁止跨层复用、禁止重复应用"在数值链路上仍未实现。
 
-### 4.5 Uter.api 汇率 Decimal 化（`service/uterapi_credit_exchange_rate.go:63-64`）
+### 4.5 Uter-API 汇率 Decimal 化（`service/uterapi_credit_exchange_rate.go:63-64`）
 
 - **实现**：`factor := decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))`，`channelFactor := factor.Mul(decimal.NewFromFloat(costRate))`。
 - **裁定**：⚠️ **部分符合 §5.2**。核心换算用 Decimal（较"全 float64"是进步），但源值 `USDExchangeRate`/`GetUterAPICreditPurchaseCostRate()` 仍是 float64，且表达式缩放 `exprFactor, _ := factor.Float64()`（`:101`）退回浮点。真实账户交叉验证 ⛔ BLOCKED。
@@ -288,7 +288,7 @@
 - **D11 — 定价页 Logo 首字母占位**：`model-card.tsx:1253` 仍 `modelIcon || initial`，违反 §13.3"资源缺失时用统一明确缺失状态"。（§2.2 §13.3）
 - **D12 — 档位元数据与 NOT_APPLICABLE 缺失**：`baseline_tier`/`tier_selection_strategy`/`NOT_APPLICABLE` 生产零命中。（§2.2 §7.2/7.5）
 - **D13 — 同义常量双真源**：`channel_model_pricing.go:236` 的 `PriceVerificationUnverified="UNVERIFIED"` 与枚举 `PriceVerificationUnverifiedValue` 并存，违反 H8 精神。
-- **D14 — Uter.api 源头 float**：核心换算已 Decimal 化，但源值与表达式缩放仍 float64（§4.5）。
+- **D14 — Uter-API 源头 float**：核心换算已 Decimal 化，但源值与表达式缩放仍 float64（§4.5）。
 - **D15 — 测试对象错位**：28 个测试多为契约函数测试，缺生产路径拦截验证（§7）。
 
 ### 非缺陷（需授权，非代码问题）

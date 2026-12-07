@@ -369,7 +369,7 @@ func channelUpstreamQuote(row model.ChannelModelPricing, official *model.Channel
 		}
 
 		if official.ChannelPrice != nil {
-			// 渠道价可能来自 Uter.api 目录、Uter Route 折扣或普通供应商，
+			// 渠道价可能来自 Uter-API 目录、Uter Route 折扣或普通供应商，
 			// 展示来源必须跟随该价格行自身，不能硬编码成 Uter Route。
 			source := strings.TrimSpace(official.Source)
 			if source == "" {
@@ -876,7 +876,7 @@ func BatchChannelModelPricing(c *gin.Context) {
 }
 
 // maybeActivatePendingUterAPIAfterBatchPricing closes the repair loop that used
-// to leave a freshly priced Uter.api channel permanently disabled. Creation and
+// to leave a freshly priced Uter-API channel permanently disabled. Creation and
 // edit paths activate a channel only when all selected models are billable at
 // that moment. If upstream pricing was incomplete at creation, an operator can
 // repair the sale prices with this batch endpoint; once the billable gate and
@@ -889,7 +889,7 @@ func maybeActivatePendingUterAPIAfterBatchPricing(c *gin.Context, channelID int)
 		return false, nil
 	}
 	settings := channel.GetOtherSettings()
-	if channel.Type != constant.ChannelTypeUterAPI ||
+	if !constant.IsUterAPIFamilyChannelType(channel.Type) ||
 		channel.Status != common.ChannelStatusUnknown ||
 		settings.Draft ||
 		settings.PricingMode != dto.ChannelPricingModeScopedPending {
@@ -1063,7 +1063,7 @@ func SyncGenericChannelPricing(c *gin.Context) {
 	// and writes supplier quotes plus a placeholder tiered expression, which
 	// poisons the pricing page. Reject it explicitly so a manual sync cannot
 	// recreate the double-identity rows.
-	if channel.Type == constant.ChannelTypeAli {
+	if constant.IsBailianCustomWizardChannelType(channel.Type) {
 		common.ApiErrorMsg(c, "Bailian channels must use the dedicated catalog price sync")
 		return
 	}

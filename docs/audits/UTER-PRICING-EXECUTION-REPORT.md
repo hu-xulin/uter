@@ -8,13 +8,13 @@
 
 | Commit | Change |
 |---|---|
-| `cb87d0d93` | Isolate channel price fallback; Uter.api auth; parity source split |
-| `3b7015420` | Full upstream catalog parity and Uter.api live verification |
+| `cb87d0d93` | Isolate channel price fallback; Uter-API auth; parity source split |
+| `3b7015420` | Full upstream catalog parity and Uter-API live verification |
 | `39fc636a9` | Live audit uses real usage keys |
 | `5c59113c5` | Reject incomplete Bailian pagination |
 | `40e6258d5` | Cross-instance channel price-sync lock |
 | `f532239dd` | Uter Route manual sync reuses the channel lock |
-| `032bcfa83` | Generic/Uter.api scheduled review and pricing rules |
+| `032bcfa83` | Generic/Uter-API scheduled review and pricing rules |
 | `16d20b426` | Review entries carry pricing version |
 | `bb18b1501` | Post-sync catalog completeness verification |
 | `8035ddf94` | Parity counts unverified purchase cost |
@@ -23,13 +23,13 @@
 
 ## Problems closed
 
-1. Automatic source recognition divergence (`generic:`/`Uter.api-`/legacy `apiko-`).
+1. Automatic source recognition divergence (`generic:`/`Uter-API-`/legacy `apiko-`).
 2. Official vs channel vs estimate conflation in parity.
-3. Uter.api price sync missing API key; Uter.api absent from adapter registry.
+3. Uter-API price sync missing API key; Uter-API absent from adapter registry.
 4. Silent global fallback for channels that already have scoped pricing.
 5. Missing upstream models invisible to parity.
-6. Generic/Uter.api scheduled sync ignored review/threshold/rules.
-7. No cross-instance lock for generic/Uter.api/Uter Route manual sync.
+6. Generic/Uter-API scheduled sync ignored review/threshold/rules.
+7. No cross-instance lock for generic/Uter-API/Uter Route manual sync.
 8. Incomplete Bailian catalogs accepted.
 9. Review approval could use a stale price state (version now checked).
 10. Orphan and Apiko historical rows invisible.
@@ -41,7 +41,7 @@
 | `go build ./...` | exit 0 |
 | `make test` | exit 0 |
 | `go test ./model ./service ./relay/helper ./relay -count=1` | passed |
-| `PRICING_AUDIT=1 go test -tags pricing_audit_live ./service -run TestAuditUter.apiLive` | 51 models, 51 executable |
+| `PRICING_AUDIT=1 go test -tags pricing_audit_live ./service -run TestAuditUter-APILive` | 51 models, 51 executable |
 | `PRICING_AUDIT=1 go test -tags pricing_audit_live ./service -run TestAuditUterRouteLive` | 86 records, 54 executable, 32 review, 0 failures |
 | `PRICING_AUDIT=1 go test -tags pricing_audit_live ./service -run TestAuditBailianLive` | 275 catalog, 134 records, 105 executable |
 | `bun run typecheck` / `lint` / `format:check` | passed at last run |
@@ -49,7 +49,7 @@
 
 ## Model/price counts (live snapshot)
 
-- Uter.api: 51 models, 51 records, 51 executable expressions.
+- Uter-API: 51 models, 51 records, 51 executable expressions.
 - UterRoute: 86 records, 54 executable, 32 intentional review.
 - Bailian: 275 catalog models, 134 records, 105 internal prices.
 
@@ -64,12 +64,12 @@ discount; Uter price = channel price × 1.10 unless an operator price exists.
 | Uter Route `32` (优特渠道) | 86 | 86 / 0 | `claude-fable-5`: expression `p*10+c*50+cr*1+cc*12.5+cc1h*20`, group `default` 0.6 → channel `6 / 30`, cache `0.6`, cache write `7.5`; Uter `6.6 / 33`, cache `0.66`, cache write `8.25` |
 | Alibaba Bailian `34` | 134 | 122 / 12 | 33 auto `bailian-channel` prices plus 89 operator `batch` prices; auto flat and tiered prices all include the 1.10 markup |
 | Alibaba Bailian `62` (new draft channel) | 3 | 1 / 2 | `MiniMax-M2.5`: channel `0.31390134529147984 / 1.2556053811659194`, Uter `0.34529147982062786 / 1.3811659192825114` (exact ×1.10); `qwen-plus` / `qwen-flash` stay review-only because the catalogue publishes both implicit cache-hit and explicit cache-read prices |
-| Uter.api `54`–`60` | 68 | 68 / 0 | All executable expressions refreshed to `(base × 1.10) × group`; `54` (`Claude-kiro` 0.9): channel `1.8 / 9`, Uter `(base × 1.10) × 0.9` = `1.98 / 9.9` |
+| Uter-API `54`–`60` | 68 | 68 / 0 | All executable expressions refreshed to `(base × 1.10) × group`; `54` (`Claude-kiro` 0.9): channel `1.8 / 9`, Uter `(base × 1.10) × 0.9` = `1.98 / 9.9` |
 
 Commands used:
 
 ```bash
-go run /tmp/uter_Uter.api_refresh.go      # refresh Uter.api with the application sync path
+go run /tmp/uter_Uter-API_refresh.go      # refresh Uter-API with the application sync path
 go run /tmp/uter_uterroute_refresh.go # refresh Uter Route channel 32
 bunx vitest run src/features/channels/components/__tests__/channel-pricing-panel.test.tsx
 make test
@@ -96,7 +96,7 @@ gate (`GOWORK=off`, as used by `make test`). It is unrelated to pricing.
   task, controller or model code. Only the `apiko-` prefix in the automatic
   source classifier remains, intentionally, for historical-row audit.
 - `docs-dev/pricing-remediation/PHASE-03-PROVIDER-SYNC.md` and
-  `PHASE-06-PRICE-GOVERNANCE.md` now describe Uter.api in place of the removed
+  `PHASE-06-PRICE-GOVERNANCE.md` now describe Uter-API in place of the removed
   Apiko runtime and state the historical-prefix boundary.
 
 ## Uter Route official-price display fix (2026-11-23)
@@ -137,8 +137,8 @@ pricing suite pass. The database was backed up to
 |---|---|
 | `PRICING_AUDIT=1 ... TestAuditUterRouteLive` | 86 records, 54 executable, 32 review, 0 failures |
 | `PRICING_AUDIT=1 ... TestAuditBailianLive` | 275 catalog, 134 records, 105 executable, 29 review, 0 stale |
-| `PRICING_AUDIT=1 ... TestAuditUter.apiLive` | 51 models, 14 groups, 51 executable, 0 failures |
-| `GOWORK=off go test -race ./service -run 'Uter.api\|Bailian\|Pricing\|Markup\|Upstream'` | PASS |
+| `PRICING_AUDIT=1 ... TestAuditUter-APILive` | 51 models, 14 groups, 51 executable, 0 failures |
+| `GOWORK=off go test -race ./service -run 'Uter-API\|Bailian\|Pricing\|Markup\|Upstream'` | PASS |
 | `GOWORK=off go test -race ./model -run 'ChannelPricing\|ScopedPricing\|Purchase\|BillingSnapshot'` | PASS |
 | `TestChannelPricing*AcrossDatabases` | SQLite PASS; MySQL/PostgreSQL skipped without DSN |
 
@@ -152,7 +152,7 @@ Current channel `61` parity: `FULLY_MATCHED: 84`, `MANUAL_REVIEW: 0`,
 `PRICE_MISMATCH: 0`. The 44 expression, 24 ratio-only, 8 historical and 8
 absolute records are all `configured`.
 
-A new guard rejects scheduled generic sync for an Uter.api channel that has
+A new guard rejects scheduled generic sync for an Uter-API channel that has
 no stored billing group, instead of silently syncing the undiscounted catalogue
 price (`TestUterAPIGenericSyncRequiresBillingGroup`).
 
@@ -180,7 +180,7 @@ validation. Channels `32`, `34` and `54`–`60` disappeared from the active
 channel table and a draft channel `61` appeared; pricing rows for the removed
 channels still exist and are now orphaned. This task did not delete any channel
 or run a database reset. The pre-change database backup is
-`/tmp/one-api.before-Uter.api-refresh.db`; it was not restored because restoring
+`/tmp/one-api.before-Uter-API-refresh.db`; it was not restored because restoring
 could overwrite concurrent user work. The counts and channel evidence above
 describe the validated snapshot, not the current drifted database. Re-sync and
 re-validate the active channels before release.
@@ -311,8 +311,8 @@ release gate is not met. Use `PARTIALLY_VERIFIED`, not `FULLY_OPERATIONAL`.
 
 ### 行为变化
 
-1. Uter.api 创建接口返回 `status:0`、`pricing_verified:false`；验证通过后返回 `status:1`、`pricing_verified:true`。仅读 `created` 的调用方兼容。
-2. 上游未发布 `enable_groups` 时，Uter.api 不再自动加入任何模型（fail-closed）。
+1. Uter-API 创建接口返回 `status:0`、`pricing_verified:false`；验证通过后返回 `status:1`、`pricing_verified:true`。仅读 `created` 的调用方兼容。
+2. 上游未发布 `enable_groups` 时，Uter-API 不再自动加入任何模型（fail-closed）。
 3. 多 Key 槽位取各 Key 模型目录交集，不再取并集。
 4. 草稿向导发布的渠道均为 `CHANNEL_SCOPED_ACTIVE`；未打标签的旧渠道行为不变。
 
@@ -329,7 +329,7 @@ release gate is not met. Use `PARTIALLY_VERIFIED`, not `FULLY_OPERATIONAL`.
 | `model/channel_model_pricing.go` | 价格对象与原始分量新增 `source_currency` / `normalized_currency` / `currency_inferred`；Upsert 可按渠道+模型接管旧 Provider 行 |
 | `service/bailian_provider.go` | 百炼价格同时记录原始/标准化币种、汇率来源与推断标记；未知币种或无汇率进入 `needs_review` |
 | `service/generic_upstream_pricing.go` | 三个转换函数新增可选 Provider ID 参数，默认 `newapi-compatible` |
-| `service/uterapi_catalog.go` | Uter.api 价格行写 `uterapi`，不再写通用 Provider |
+| `service/uterapi_catalog.go` | Uter-API 价格行写 `uterapi`，不再写通用 Provider |
 | `model/channel_model_pricing_test.go`、`service/bailian_provider_test.go`、`service/generic_upstream_pricing_test.go` | 新增币种溯源、待审核与 Provider 身份回归测试 |
 
 ### 命令与退出码
@@ -345,7 +345,7 @@ release gate is not met. Use `PARTIALLY_VERIFIED`, not `FULLY_OPERATIONAL`.
 ### 行为变化与边界
 
 - 百炼北京/香港 CNY、海外 USD 仍由地域推断（上游没有币种字段），但现在显式标记 `currency_inferred=true`；币种无法确认或 CNY 无有效汇率时进入 `needs_review`，不会自动发布。
-- Uter.api 历史 `newapi-compatible` 价格行在下次同步时被就地改为 `uterapi`，不会新增重复身份；人工价格保留。
+- Uter-API 历史 `newapi-compatible` 价格行在下次同步时被就地改为 `uterapi`，不会新增重复身份；人工价格保留。
 - 仍未完成：单位/阶梯/多模态专项验证、十进制精度、Apiko 清理、真实上游与数据库迁移。
 
 ## 续做批次：P0-6 价格所有权（同日 19:00+）

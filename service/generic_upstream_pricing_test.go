@@ -586,18 +586,56 @@ func TestGenericRatioUsesUpstreamQuotaPerUnit(t *testing.T) {
 	}
 }
 
+// TestGenericPrimaryPriceUSDRejectsOfficialTiersAsChannelQuote 锁定生成侧根因：
+// Tiers 是厂商官方标价，不能在上游报价变更检测中冒充渠道价。没有
+// ChannelPrice/ChannelPriceTiers 时必须返回无主价，让快照只发布契约变更。
+func TestGenericPrimaryPriceUSDRejectsOfficialTiersAsChannelQuote(t *testing.T) {
+	input := 0.1
+	view := model.ChannelOfficialPricing{
+		PriceKind: "OFFICIAL_LIST",
+		Tiers: []model.ChannelPricingTier{{
+			RangeName:          "Default",
+			Unit:               "per_1m_token",
+			InputPerMillionUSD: model.MoneyFromFloatPtr(&input),
+		}},
+	}
+	price, ok := genericPrimaryPriceUSD(view)
+	assert.False(t, ok)
+	assert.Zero(t, price)
+}
+
+// TestGenericPriceChangesNeverReportsCrossSourcePrimaryMovement 锁定跨口径
+// 假涨幅：官方标价与渠道报价之间差异再大也只能记为 pricing_contract 变更，
+// 不得生成 primary_price_usd 数值变化进入人工审批。
+func TestGenericPriceChangesNeverReportsCrossSourcePrimaryMovement(t *testing.T) {
+	now := time.Unix(1000, 0)
+	changes := genericPriceChanges(7,
+		map[string]genericPricePoint{
+			"m": {price: 0.00616, hasPrice: true, primarySource: genericPrimaryChannelQuote, fingerprint: "old", version: "v1"},
+		},
+		map[string]genericPricePoint{
+			"m": {price: 0.1232, hasPrice: true, primarySource: genericPrimaryOfficialList, fingerprint: "new", version: "v2"},
+		}, now)
+	require.Len(t, changes, 1)
+	assert.Equal(t, "pricing_contract", changes[0].Field)
+	assert.Nil(t, changes[0].Old)
+	assert.Nil(t, changes[0].New)
+	assert.NotEmpty(t, changes[0].OldText)
+	assert.NotEmpty(t, changes[0].NewText)
+}
+
 func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 	now := time.Unix(1000, 0)
 	changes := genericPriceChanges(7,
 		map[string]genericPricePoint{
-			"same":  {price: 1, hasPrice: true, version: "v1"},
-			"moved": {price: 1, hasPrice: true, version: "v1"},
-			"gone":  {price: 1, hasPrice: true, version: "v1"},
+			"same":  {price: 1, hasPrice: true, primarySource: genericPrimaryChannelQuote, version: "v1"},
+			"moved": {price: 1, hasPrice: true, primarySource: genericPrimaryChannelQuote, version: "v1"},
+			"gone":  {price: 1, hasPrice: true, primarySource: genericPrimaryChannelQuote, version: "v1"},
 		},
 		map[string]genericPricePoint{
-			"same":  {price: 1, hasPrice: true, version: "v1"},
-			"moved": {price: 1.2, hasPrice: true, version: "v2"},
-			"new":   {price: 2, hasPrice: true, version: "v1"},
+			"same":  {price: 1, hasPrice: true, primarySource: genericPrimaryChannelQuote, version: "v1"},
+			"moved": {price: 1.2, hasPrice: true, primarySource: genericPrimaryChannelQuote, version: "v2"},
+			"new":   {price: 2, hasPrice: true, primarySource: genericPrimaryChannelQuote, version: "v1"},
 		}, now)
 	require.Len(t, changes, 2)
 	byModel := make(map[string]UpstreamPriceChange, len(changes))
@@ -626,12 +664,12 @@ func TestGenericPriceChangesDetectsOnlyRealMovements(t *testing.T) {
 func TestGenericPriceChangesDetectsNonPrimaryDimensionsAndZeroPriceTransitions(t *testing.T) {
 	now := time.Unix(2000, 0)
 	before := map[string]genericPricePoint{
-		"output-only":  {price: 1, hasPrice: true, fingerprint: "input=1;output=2", version: "v1"},
-		"free-to-paid": {price: 0, hasPrice: true, fingerprint: "input=0;output=2", version: "v1"},
+		"output-only":  {price: 1, hasPrice: true, primarySource: genericPrimaryChannelQuote, fingerprint: "input=1;output=2", version: "v1"},
+		"free-to-paid": {price: 0, hasPrice: true, primarySource: genericPrimaryChannelQuote, fingerprint: "input=0;output=2", version: "v1"},
 	}
 	after := map[string]genericPricePoint{
-		"output-only":  {price: 1, hasPrice: true, fingerprint: "input=1;output=3", version: "v2"},
-		"free-to-paid": {price: 1, hasPrice: true, fingerprint: "input=1;output=2", version: "v2"},
+		"output-only":  {price: 1, hasPrice: true, primarySource: genericPrimaryChannelQuote, fingerprint: "input=1;output=3", version: "v2"},
+		"free-to-paid": {price: 1, hasPrice: true, primarySource: genericPrimaryChannelQuote, fingerprint: "input=1;output=2", version: "v2"},
 	}
 	changes := genericPriceChanges(7, before, after, now)
 	require.Len(t, changes, 2)
@@ -666,8 +704,10 @@ func TestMergeUpstreamHistoryKeepsNewestEntries(t *testing.T) {
 	})
 }
 
-// Uter Route 与页面口径一致：无厂商模型的定价行会被删除，并从渠道模型列表移除。
-func TestGenericSyncPrunesUterRouteModelsWithoutVendor(t *testing.T) {
+// 65 拥有独立快照/版本链路，共享引擎必须 fail-closed 拒绝它，不得写出
+// newapi-compatible 行或改动渠道模型列表。隐藏模型的 needs_review 裁剪由
+// upstream_uterroute_test.go 的专用用例覆盖。
+func TestGenericSyncRefusesUterRouteChannel(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
@@ -711,29 +751,25 @@ func TestGenericSyncPrunesUterRouteModelsWithoutVendor(t *testing.T) {
 	require.NoError(t, db.First(channel, channel.Id).Error)
 
 	written, _, err := SyncGenericChannelPricingWithModels(context.Background(), channel)
-	require.NoError(t, err)
-	require.Equal(t, 1, written)
+	require.Error(t, err, "shared engine must refuse Uter Route channels")
+	require.Equal(t, 0, written, "shared engine must not write any row for Uter Route")
 
 	var stored model.Channel
 	require.NoError(t, db.First(&stored, channel.Id).Error)
 	assert.Equal(t, "visible-a,hidden-a", stored.Models, "manual model selection is an absolute boundary")
 
-	var hidden model.ChannelModelPricing
-	require.NoError(t, db.Where("channel_id = ? AND model_name = ?", channel.Id, "hidden-a").First(&hidden).Error)
-	assert.Equal(t, model.ChannelPricingStatusNeedsReview, hidden.PricingStatus)
-	assert.Empty(t, hidden.InternalPricing, "hidden model must not keep a billable sale price")
-
-	var visible model.ChannelModelPricing
-	require.NoError(t, db.Where("channel_id = ? AND model_name = ?", channel.Id, "visible-a").First(&visible).Error)
-	assert.Equal(t, "uterroute", visible.Provider)
-	assert.Contains(t, visible.NormalizedPricing, `"discount_ratio":0.6`)
-	assert.Contains(t, visible.NormalizedPricing, `"channel_price"`)
+	var rows []model.ChannelModelPricing
+	require.NoError(t, db.Where("channel_id = ?", channel.Id).Find(&rows).Error)
+	for _, row := range rows {
+		assert.NotEqual(t, "newapi-compatible", row.Provider,
+			"shared engine must never leave newapi-compatible rows on Uter Route")
+	}
 }
 
-// Uter Route 渠道（type 65）即使 Base URL 指向白标中继主机，也必须走专用目录
-// 同步；此前的按主机判断让通用同步双写 provider=newapi-compatible 行，导致
+// Uter Route 渠道（type 65）即使 Base URL 指向白标中继主机，通用引擎也必须
+// 拒绝它；此前的按主机判断让通用同步双写 provider=newapi-compatible 行，导致
 // 编辑渠道「已获取价格」每个模型出现两行（第二行官方价不可用）。
-func TestUterRouteChannelTypeReroutesGenericSyncToCatalog(t *testing.T) {
+func TestUterRouteChannelTypeIsRefusedByGenericSync(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
@@ -766,17 +802,15 @@ func TestUterRouteChannelTypeReroutesGenericSyncToCatalog(t *testing.T) {
 		OfficialPricing: `{"model_name":"m-a"}`, PricingSource: "newapi:/api/pricing", PricingStatus: "configured",
 	}).Error)
 
-	written, models, err := SyncGenericChannelPricingWithModels(context.Background(), channel)
-	require.NoError(t, err)
-	require.Equal(t, []string{"m-a"}, models)
-	require.GreaterOrEqual(t, written, 1)
+	written, _, err := SyncGenericChannelPricingWithModels(context.Background(), channel)
+	require.Error(t, err, "generic sync must refuse dedicated Uter Route channels")
+	require.Equal(t, 0, written, "generic sync must not write rows for Uter Route")
 
 	var rows []model.ChannelModelPricing
 	require.NoError(t, db.Where("channel_id = ?", channel.Id).Find(&rows).Error)
-	require.NotEmpty(t, rows)
-	for _, row := range rows {
-		assert.Equal(t, "uterroute", row.Provider, "generic duplicate rows must be pruned for Uter Route channels")
-	}
+	require.Len(t, rows, 1, "shared engine must leave the pre-existing row untouched")
+	assert.Equal(t, "newapi-compatible", rows[0].Provider,
+		"shared engine must not mutate rows; stale-row cleanup belongs to the dedicated Uter Route sync")
 }
 
 // 收口：三类 Uter 自有渠道必须由同一判定识别，禁止 newapi 通用文档同步落行。
@@ -804,9 +838,9 @@ func TestIsUterOwnedPricingChannelCoversAllDedicatedTypes(t *testing.T) {
 	assert.False(t, IsUterOwnedPricingChannel(constant.ChannelTypeOpenAI, "https://api.openai.com"))
 }
 
-// 收口：Uter.ai(type 60) 即使指向非 UterRoute 主机，通用同步也必须改道到
-// UterRoute catalog，绝不能写出 provider=newapi-compatible / source=newapi 的行。
-func TestUterAITypeNeverWritesGenericPricingRows(t *testing.T) {
+// 收口：Uter Route(type 65) 即使指向非标准主机，通用同步也必须拒绝它，
+// 绝不能写出 provider=newapi-compatible / source=newapi 的行。
+func TestUterRouteTypeNeverWritesGenericPricingRows(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
@@ -846,18 +880,15 @@ func TestUterAITypeNeverWritesGenericPricingRows(t *testing.T) {
 	// the sync reads back; gorm may normalize empty settings on insert.
 	require.NoError(t, db.First(channel, channel.Id).Error)
 
-	written, models, err := SyncGenericChannelPricingWithModels(context.Background(), channel)
-	require.NoError(t, err)
-	require.Equal(t, []string{"m-a"}, models)
-	require.GreaterOrEqual(t, written, 1)
+	written, _, err := SyncGenericChannelPricingWithModels(context.Background(), channel)
+	require.Error(t, err, "Uter Route must be refused by the generic engine")
+	require.Equal(t, 0, written, "Uter Route must never get generic pricing rows")
 
 	var rows []model.ChannelModelPricing
 	require.NoError(t, db.Where("channel_id = ?", channel.Id).Find(&rows).Error)
-	require.NotEmpty(t, rows)
-	for _, row := range rows {
-		assert.Equal(t, "uterroute", row.Provider, "Uter-owned channels must never keep newapi-compatible rows")
-		assert.NotEqual(t, "newapi:/api/pricing", row.PricingSource)
-	}
+	require.Len(t, rows, 1, "shared engine must leave the pre-existing row untouched")
+	assert.Equal(t, "newapi-compatible", rows[0].Provider,
+		"shared engine must not mutate rows; stale-row cleanup belongs to the dedicated Uter Route sync")
 }
 
 func TestGenericExpressionInternalPricingUsesDedicatedProviderSource(t *testing.T) {
@@ -878,4 +909,51 @@ func TestShouldAdvanceSyncStateAfterReview(t *testing.T) {
 		"审核条目成功落库后应推进水位")
 	require.False(t, shouldAdvanceSyncStateAfterReview(errors.New("db write failed")),
 		"审核条目落库失败时不得推进水位，须留给下次同步重试")
+}
+
+// UterRoute(65) 与 Uter-API(64) 共享 catalog 引擎后，网关自称的官方价必须
+// 用同一个 rewriteGatewayOfficialPrice 口径清理：金额落到 ChannelPrice，
+// Tiers 留给独立权威参考链注入，不能因为 provider 身份不同而跳过。
+func TestRewriteGatewayOfficialPriceForUterCatalogProviders(t *testing.T) {
+	for _, provider := range []string{"uterapi", "uterroute"} {
+		t.Run(provider, func(t *testing.T) {
+			input := 3.0
+			view := model.ChannelOfficialPricing{
+				PriceKind: "OFFICIAL_ABSOLUTE",
+				Unit:      "per_1m_token",
+				Tiers: []model.ChannelPricingTier{{
+					RangeName:          "base",
+					Unit:               "per_1m_token",
+					InputPerMillionUSD: model.MoneyFromFloatPtr(&input),
+				}},
+			}
+
+			rewriteGatewayOfficialPriceForProvider(&view, provider)
+
+			require.Empty(t, view.Tiers, "%s gateway amount must not occupy official Tiers", provider)
+			require.NotNil(t, view.ChannelPrice, "%s gateway amount must stay as channel quote", provider)
+			require.InDelta(t, 3.0, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
+			require.Equal(t, "CHANNEL_QUOTE", view.PriceKind)
+		})
+	}
+}
+
+// UterRoute 的比率/历史/表达式行已有独立 ChannelPrice/InternalPricing；
+// 标准清理只清官方侧，不能把 PriceKind 改写成 CHANNEL_QUOTE。
+func TestRewriteGatewayOfficialPriceForUterRouteKeepsProvenanceKind(t *testing.T) {
+	input := 5.0
+	view := model.ChannelOfficialPricing{
+		PriceKind: "RATIO_ONLY",
+		Unit:      "per_1m_token",
+		Tiers: []model.ChannelPricingTier{{
+			RangeName:          "base",
+			Unit:               "per_1m_token",
+			InputPerMillionUSD: model.MoneyFromFloatPtr(&input),
+		}},
+	}
+
+	rewriteGatewayOfficialPriceForProvider(&view, "uterroute")
+
+	require.Empty(t, view.Tiers)
+	require.Equal(t, "RATIO_ONLY", view.PriceKind)
 }

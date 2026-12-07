@@ -24,7 +24,7 @@ func withBailianCryptoSecret(t *testing.T) {
 func TestPrepareBailianAccessKeySecretForStorage(t *testing.T) {
 	withBailianCryptoSecret(t)
 	const plain = "UTERFAKESECRET0001"
-	key := service.ChannelProviderBailianAccessKeySecretOption
+	key := service.ChannelProviderUterBailianAccessKeySecretOption
 
 	stored, err := prepareOptionValueForStorage(key, plain)
 	require.NoError(t, err)
@@ -36,7 +36,7 @@ func TestPrepareBailianAccessKeySecretForStorage(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, stored, unchanged, "resaving an envelope must not double-encrypt it")
 
-	other, err := prepareOptionValueForStorage("channel_provider.bailian.username", plain)
+	other, err := prepareOptionValueForStorage("channel_provider.uterbailian.username", plain)
 	require.NoError(t, err)
 	assert.Equal(t, plain, other)
 }
@@ -44,7 +44,7 @@ func TestPrepareBailianAccessKeySecretForStorage(t *testing.T) {
 func TestGetOptionsBailianAccessKeyMaskNeverLeaksCiphertext(t *testing.T) {
 	withBailianCryptoSecret(t)
 	const plain = "UTERFAKESECRET0001"
-	key := service.ChannelProviderBailianAccessKeySecretOption
+	key := service.ChannelProviderUterBailianAccessKeySecretOption
 	encrypted, err := common.EncryptSecret(plain)
 	require.NoError(t, err)
 	withOptionMap(t, map[string]string{key: encrypted})
@@ -64,8 +64,8 @@ func TestGetOptionsBailianAccessKeyMaskNeverLeaksCiphertext(t *testing.T) {
 
 func TestBailianCatalogFetchFailsClosedWithoutCredentials(t *testing.T) {
 	withOptionMap(t, map[string]string{
-		service.ChannelProviderBailianAccessKeyIDOption:     "",
-		service.ChannelProviderBailianAccessKeySecretOption: "",
+		service.ChannelProviderUterBailianAccessKeyIDOption:     "",
+		service.ChannelProviderUterBailianAccessKeySecretOption: "",
 	})
 	catalog, err := service.FetchBailianCatalog(context.Background(), "", "")
 	require.Error(t, err)
@@ -74,8 +74,8 @@ func TestBailianCatalogFetchFailsClosedWithoutCredentials(t *testing.T) {
 
 func TestBailianAccessKeysAreRevealableSecretOptions(t *testing.T) {
 	for _, key := range []string{
-		service.ChannelProviderBailianAccessKeyIDOption,
-		service.ChannelProviderBailianAccessKeySecretOption,
+		service.ChannelProviderUterBailianAccessKeyIDOption,
+		service.ChannelProviderUterBailianAccessKeySecretOption,
 	} {
 		assert.True(t, common.IsSecretOptionKey(key), key)
 		assert.True(t, common.IsSystemSecretReadKey(key), key)

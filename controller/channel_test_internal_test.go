@@ -500,7 +500,7 @@ func TestTestAllChannelsRejectsExistingActiveTask(t *testing.T) {
 
 func TestValidateChannelNormalizesBareHostBaseURL(t *testing.T) {
 	base := "ws-ssc8bd9i0yuj89n4.cn-beijing.maas.aliyuncs.com"
-	channel := &model.Channel{Type: constant.ChannelTypeAli, BaseURL: &base}
+	channel := &model.Channel{Type: constant.ChannelTypeUterBailian, BaseURL: &base}
 	require.NoError(t, validateChannel(channel, false))
 	assert.Equal(t, "https://"+base, channel.GetBaseURL())
 }
@@ -527,7 +527,7 @@ func TestNormalizeBailianChannelBaseURL(t *testing.T) {
 
 func TestValidateChannelRejectsBailianConsoleURLAsBaseURL(t *testing.T) {
 	base := "https://bailian.console.aliyun.com/cn-beijing/model/market"
-	channel := &model.Channel{Type: constant.ChannelTypeAli, BaseURL: &base}
+	channel := &model.Channel{Type: constant.ChannelTypeUterBailian, BaseURL: &base}
 	err := validateChannel(channel, false)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "workspace endpoint")
@@ -535,7 +535,7 @@ func TestValidateChannelRejectsBailianConsoleURLAsBaseURL(t *testing.T) {
 
 func TestValidateChannelStripsBailianCompatiblePath(t *testing.T) {
 	base := "https://dashscope.aliyuncs.com/compatible-mode/v1"
-	channel := &model.Channel{Type: constant.ChannelTypeAli, BaseURL: &base}
+	channel := &model.Channel{Type: constant.ChannelTypeUterBailian, BaseURL: &base}
 	require.NoError(t, validateChannel(channel, false))
 	assert.Equal(t, "https://dashscope.aliyuncs.com", channel.GetBaseURL())
 }

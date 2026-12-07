@@ -73,27 +73,53 @@ type UpstreamInvoiceImportRequest struct {
 	CostVerificationAuthorized bool    `json:"cost_verification_authorized,omitempty"`
 	BalanceDeltaUSD            float64 `json:"balance_delta_usd,omitempty"`
 	// CreditUSDToRealUSD marks rows whose OriginalCostDecimal/UpstreamCostUSD
-	// are xxapi.ai "credit dollars" (¥1 到账 $1 面值), not real USD. For
-	// Uter.api/xxapi.ai channels the importer converts them with the single
-	// factor 充值成本率 ÷ USDExchangeRate before reconciliation. Invalid rate
-	// or a non-Uter.api channel fails closed.
+	// are credit dollars (¥1 到账 $1 面值), not real USD. The importer resolves
+	// the provider from the channel and converts with that provider's
+	// 充值成本率 ÷ USDExchangeRate before reconciliation. Invalid rate or an
+	// unrecognized channel fails closed.
 	CreditUSDToRealUSD bool                    `json:"credit_usd_to_real_usd,omitempty"`
 	Rows               []UpstreamBillingSample `json:"rows"`
 }
 
-// isUterAPICreditUSDChannel reports whether the channel uses the xxapi.ai
-// "credit dollar" unit. The dedicated Uter.api channel type is authoritative;
-// a generic relay pointed at xxapi.ai is accepted as a defensive fallback so a
-// renamed channel type cannot silently skip the conversion.
-func isUterAPICreditUSDChannel(channel *model.Channel) bool {
+// creditUSDProviderForChannel resolves the provider whose recharge cost rate
+// must normalize an explicitly supplied credit-dollar invoice. Uter-API and
+// Uter Route share the conversion formula but not the cost basis: xxapi.ai is
+// 1.0304 while Dreamrouter is 6.886. Keeping the identity in one place stops
+// an explicit invoice from silently booking a 6.68x wrong cost.
+func creditUSDProviderForChannel(channel *model.Channel) string {
 	if channel == nil {
-		return false
+		return ""
+	}
+	// Channel type wins over host so a branded 65 channel can never be
+	// mistaken for the subscription provider by a stale Base URL.
+	if channel.Type == constant.ChannelTypeUterRoute {
+		return "uterroute"
+	}
+	if channel.Type == constant.ChannelTypeUterClaude {
+		return "uterclaude"
+	}
+	if channel.Type == constant.ChannelTypeUterGPT {
+		return "utergpt"
 	}
 	if channel.Type == constant.ChannelTypeUterAPI {
-		return true
+		return "uterapi"
+	}
+	if IsUterRouteHost(channel.GetBaseURL()) {
+		return "uterroute"
 	}
 	base := strings.ToLower(strings.TrimSpace(channel.GetBaseURL()))
-	return strings.Contains(base, "xxapi.ai")
+	if strings.Contains(base, "xxapi.ai") || IsUterAPIHost(channel.GetBaseURL()) {
+		return "uterapi"
+	}
+	return ""
+}
+
+// isUterAPICreditUSDChannel keeps the account-authority verifier scoped to the
+// Uter-API/xxapi.ai account. Uter Route credits settle without those operator
+// account credentials, so broadening this predicate would make the verifier
+// fail against the wrong provider.
+func isUterAPICreditUSDChannel(channel *model.Channel) bool {
+	return creditUSDProviderForChannel(channel) == "uterapi"
 }
 
 // UpstreamInvoiceRow keeps the supplier usage next to Uter's computed charge so
@@ -171,14 +197,16 @@ func ImportUpstreamBillingInvoice(channel *model.Channel, req UpstreamInvoiceImp
 	rawRows := append([]UpstreamBillingSample(nil), req.Rows...)
 	workingRows := append([]UpstreamBillingSample(nil), req.Rows...)
 
-	// xxapi.ai 导出的 $0.0001 是「额度美元」面值，Uter 冻结成本行是真实
-	// 美元。两者必须先归一，否则同一请求会被误判为 84% 成本差异。原始行
-	// 仍保留在 rawRows 中参与幂等指纹，历史发票指纹不受影响。
+	// 额度美元面值与 Uter 冻结的真实美元成本必须先归一，否则同一请求会被
+	// 误判为显著成本差异。成本率按渠道 provider 读取：Uter-API/xxapi.ai
+	// 与 Uter Route/Dreamrouter 不得共用 1.0304。原始行仍保留在 rawRows 中
+	// 参与幂等指纹，历史发票指纹不受影响。
 	if req.CreditUSDToRealUSD {
-		if !isUterAPICreditUSDChannel(channel) {
-			return result, errors.New("credit_usd_to_real_usd is only allowed for Uter.api/xxapi.ai channels")
+		provider := creditUSDProviderForChannel(channel)
+		if provider == "" {
+			return result, errors.New("credit_usd_to_real_usd is only allowed for Uter-API/xxapi.ai or Uter Route/Dreamrouter channels")
 		}
-		factor, factorErr := currentUterAPICreditUSDToRealUSDFactor()
+		factor, factorErr := currentUterAPICreditUSDToRealUSDFactorForProvider(provider)
 		if factorErr != nil {
 			return result, factorErr
 		}

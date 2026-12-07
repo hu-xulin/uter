@@ -80,10 +80,16 @@ func GenericModelNames(entries []GenericPricingEntry) []string {
 }
 
 type GenericPricingPayload struct {
-	Data         []GenericPricingEntry `json:"data"`
-	GroupRatio   map[string]float64    `json:"group_ratio,omitempty"`
-	UsableGroup  map[string]string     `json:"usable_group,omitempty"`
-	QuotaPerUnit *float64              `json:"quota_per_unit,omitempty"`
+	Data       []GenericPricingEntry `json:"data"`
+	GroupRatio map[string]float64    `json:"group_ratio,omitempty"`
+	// GroupGroupRatio is UterRoute's nested discount table: the outer key is
+	// the selected billing group and the inner map holds one ratio per model
+	// group. Uter-API documents do not publish it; adding it here lets the
+	// legacy shared-engine channels that still reach the UterRoute catalogue
+	// without losing a whole discount dimension. Type 65 uses the dedicated writer.
+	GroupGroupRatio map[string]map[string]float64 `json:"group_group_ratio,omitempty"`
+	UsableGroup     map[string]string             `json:"usable_group,omitempty"`
+	QuotaPerUnit    *float64                      `json:"quota_per_unit,omitempty"`
 	// GroupDisplay maps the technical billing group to the operator-facing name
 	// (for example Codex Pro -> "Codex · 标准（稳定）").
 	GroupDisplay map[string]struct {
@@ -111,7 +117,7 @@ const GenericUpstreamBillingGroupKey = model.GenericUpstreamBillingGroupsKey
 // GetGenericUpstreamBillingGroup returns the selected upstream group, or "".
 // The persisted option is authoritative when present. Legacy type-64 channels
 // created before that option was written carry no entry; their key still
-// belongs to a saved Uter.api credential slot, whose group is the same
+// belongs to a saved Uter-API credential slot, whose group is the same
 // upstream billing group. Falling back to that slot keeps "run now", scheduled
 // sync and authorized model discovery working for those channels without ever
 // inventing a group from the downstream Channel.Group.
@@ -128,12 +134,42 @@ func GetGenericUpstreamBillingGroup(channelID int) string {
 			}
 		}
 	}
+	// UterRoute (65) has no subscription credential slot. Its upstream billing
+	// group is selected in the channel UI and stored under its own option key.
+	// Falling back to it keeps the legacy shared-engine group gate working for
+	// pre-brand channels; type 65 dispatches through its dedicated writer.
+	if group := genericUpstreamBillingGroupFromUterRoute(channelID); group != "" {
+		return group
+	}
 	return genericUpstreamBillingGroupFromCredentialSlot(channelID)
+}
+
+// genericUpstreamBillingGroupFromUterRoute resolves the group for a UterRoute
+// channel from its dedicated discount-group option. Non-UterRoute channels are
+// ignored so this fallback can never borrow another channel's group.
+func genericUpstreamBillingGroupFromUterRoute(channelID int) string {
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil || channel == nil || channel.Type != constant.ChannelTypeUterRoute {
+		return ""
+	}
+	// A persisted discount group is authoritative. When none was ever saved,
+	// fall back to the channel's own group: legacy UterRoute channels selected
+	// the upstream settlement group there before the dedicated option existed.
+	raw := strings.TrimSpace(common.GetOption(UterRouteDiscountGroupOptionKey))
+	if raw != "" {
+		groups := map[string]string{}
+		if err := common.UnmarshalJsonStr(raw, &groups); err == nil {
+			if group := strings.TrimSpace(groups[fmt.Sprintf("%d", channelID)]); group != "" {
+				return group
+			}
+		}
+	}
+	return strings.TrimSpace(channel.Group)
 }
 
 // genericUpstreamBillingGroupFromCredentialSlot resolves the upstream billing
 // group from the authoritative System Settings credential slots for a legacy
-// channel whose derived option entry is missing. It only covers Uter.api
+// channel whose derived option entry is missing. It only covers Uter-API
 // channels, matches enabled keys exactly, and fails closed on ambiguity so a
 // key overlap can never authorize the wrong group's prices.
 func genericUpstreamBillingGroupFromCredentialSlot(channelID int) string {
@@ -145,7 +181,7 @@ func genericUpstreamBillingGroupFromCredentialSlot(channelID int) string {
 	if len(keys) == 0 {
 		return ""
 	}
-	credentials := SubscriptionChannelProviderCredentials()
+	credentials := UterAPIFamilyChannelProviderCredentials(channel.Type)
 	if len(credentials.Slots) == 0 {
 		return ""
 	}
@@ -684,7 +720,7 @@ func scaledOfficialReferenceTier(tier model.ChannelPricingTier, ratio float64) m
 }
 
 // GenericChannelPricingRecordsWithMapping is the redirect-aware form used by
-// Uter.api. After a batch redirect the channel's model list holds request names
+// Uter-API. After a batch redirect the channel's model list holds request names
 // (aliases) while the upstream catalogue still publishes raw model names.
 // Matching the two directly drops every redirected model, leaving no channel
 // price row and reporting the channel as un-billable. Resolve each requested
@@ -747,9 +783,7 @@ func GenericChannelPricingRecordsWithMapping(
 				quota = *entry.QuotaPerUnit
 			}
 			official, needsReview, reasons := genericOfficialPricing(entry, now.Unix(), quota)
-			if providerID == "uterapi" {
-				rewriteGatewayOfficialPrice(&official)
-			}
+			rewriteGatewayOfficialPriceForProvider(&official, providerID)
 			var attested *model.OfficialReferenceProvenance
 			// 出处断言只在参考链真正落进这一行时才随记录传递：上游自带的
 			// 官方侧不能借同名的厂商页出处「还魂」成已验证官方价（缺陷 B）。
@@ -861,9 +895,8 @@ func genericChannelPricingRecords(
 			quota = *entry.QuotaPerUnit
 		}
 		official, needsReview, reasons := genericOfficialPricing(entry, now.Unix(), quota)
-		if providerID == "uterapi" {
-			rewriteGatewayOfficialPrice(&official)
-		}
+		rewriteGatewayOfficialPriceForProvider(&official, providerID)
+		setBrandedCardOriginalPrice(&official, entry.BillingExpr, providerID)
 		official.Source = genericPricingRecordSource(providerID)
 		raw, err := common.Marshal(entry)
 		if err != nil {
@@ -928,6 +961,29 @@ func upstreamExpressionTier(expr string, factor float64, rangeName string) (mode
 	return model.ChannelPricingTier{}, false
 }
 
+// isBrandedUterSixPriceProvider marks the two new brand channels only. Legacy
+// Uter-API channels (64) are explicitly excluded so existing rows stay byte-for-byte
+// unchanged; Uter Route uses its own four-price engine.
+func isBrandedUterSixPriceProvider(providerID string) bool {
+	switch strings.TrimSpace(providerID) {
+	case "uterclaude", "utergpt":
+		return true
+	default:
+		return false
+	}
+}
+
+// setBrandedCardOriginalPrice stores ②卡片原价 from the first billing_expr
+// tier at factor 1. group_ratio is applied only to ④ ChannelPrice later.
+func setBrandedCardOriginalPrice(official *model.ChannelOfficialPricing, expr, providerID string) {
+	if official == nil || !isBrandedUterSixPriceProvider(providerID) {
+		return
+	}
+	if tier, ok := upstreamExpressionTier(expr, 1, "card_original"); ok {
+		official.CardOriginalPrice = &tier
+	}
+}
+
 // setChannelPriceFromExpression records the upstream quote after the billing
 // group multiplier. The official tier stays untouched for audit.
 func setChannelPriceFromExpression(official *model.ChannelOfficialPricing, expr string, factor float64) {
@@ -960,10 +1016,44 @@ func genericExpressionInternalPricing(entry GenericPricingEntry, updatedAt int64
 	return string(encoded)
 }
 
+// rewriteGatewayOfficialPriceForProvider applies the Uter-API price-identity
+// rewrite to every provider that enters the shared Uter catalog engine.
+// UterRoute (65) keeps its own provider label for billing identity, but it must
+// not keep a second, divergent rule for clearing gateway-declared official
+// tiers: providerID only controls identity, not price provenance semantics.
+func rewriteGatewayOfficialPriceForProvider(view *model.ChannelOfficialPricing, providerID string) {
+	if view == nil || len(view.Tiers) == 0 {
+		return
+	}
+	providerID = strings.TrimSpace(providerID)
+	switch providerID {
+	case "uterapi", "uterclaude", "utergpt", "uterroute":
+	default:
+		return
+	}
+	if providerID == "uterroute" {
+		switch view.PriceKind {
+		case "OFFICIAL_ABSOLUTE", "OFFICIAL_RATIO", "CHANNEL_RATIO", "CHANNEL_QUOTE":
+			if view.ChannelPrice == nil {
+				// A gateway row without an already-resolved channel quote still
+				// needs the Uter-API rewrite so its amount is not lost.
+				rewriteGatewayOfficialPrice(view)
+				return
+			}
+		}
+		// UterRoute's parser has already scaled the selected group discount into
+		// ChannelPrice/InternalPricing. Clear only the official side and keep
+		// the provenance PriceKind intact.
+		view.Tiers = nil
+		return
+	}
+	rewriteGatewayOfficialPrice(view)
+}
+
 // rewriteGatewayOfficialPrice keeps gateway-published absolute prices on the
-// channel side. Uter.api explicitly declares that it does not publish vendor
-// list prices, so promoting its official_price field into Tiers would invent an
-// official reference and contaminate every downstream comparison view.
+// channel side. Uter-owned catalogs explicitly declare that they do not publish
+// vendor list prices, so promoting their official_price field into Tiers would
+// invent an official reference and contaminate every downstream comparison view.
 func rewriteGatewayOfficialPrice(view *model.ChannelOfficialPricing) {
 	if view == nil || len(view.Tiers) == 0 {
 		return
@@ -1146,10 +1236,120 @@ func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPer
 	return view, view.NeedsReview, view.ReviewReasons
 }
 
-// isUterAPIPricingChannel reports whether a channel uses the Uter.api contract,
+// isUterAPIPricingChannel reports whether a channel uses the Uter-API contract,
 // either by its dedicated type or (for legacy channels) by its host.
+//
+// ISOLATION CONTRACT: the host fallback is ONLY for legacy channels that predate
+// the dedicated types. A dedicated non-Uter-API type (UterRoute 65, Uter-Claude 66,
+// Uter-GPT 67) must never be reclassified by a lookalike base URL — otherwise a
+// Uter-Router channel pointed at the Uter-API host would silently inherit the
+// subscription credential-slot fallback and auto-verification path.
 func isUterAPIPricingChannel(channel *model.Channel) bool {
-	return channel.Type == constant.ChannelTypeUterAPI || IsUterAPIHost(channel.GetBaseURL())
+	if channel == nil {
+		return false
+	}
+	switch channel.Type {
+	case constant.ChannelTypeUterAPI, constant.ChannelTypeUterClaude, constant.ChannelTypeUterGPT:
+		return true
+	case constant.ChannelTypeUterRoute:
+		return false
+	}
+	return IsUterAPIHost(channel.GetBaseURL())
+}
+
+// usesUterCatalogPricingEngine reports whether a channel must be priced by the
+// shared Uter catalog sync engine. Uter Route (65) is NOT: it owns an isolated
+// snapshot/version path (UterRouteUpstreamSyncTask /
+// UterRouteChannelPricingRecordsWithMapping / CommitUterRoutePricingVersionWithIdentity)
+// and must never be dispatched here. The remaining dedicated types keep their
+// provider identity ("uterapi" / "uterclaude" / "utergpt") and recharge cost
+// rate independent.
+//
+// ISOLATION CONTRACT: every channel owns one explicit case below. Do not
+// collapse these cases into a shared "family || route" predicate — editing one
+// channel's case must never change another channel's dispatch. The only
+// cross-channel input is the legacy host fallback, which exists solely for
+// channels created before the dedicated types were introduced. Dedicated type
+// 65 returns false before that fallback so a lookalike Base URL cannot pull it
+// back into the shared engine.
+func usesUterCatalogPricingEngine(channel *model.Channel) bool {
+	if channel == nil {
+		return false
+	}
+	switch channel.Type {
+	case constant.ChannelTypeUterRoute: // Uter-Router (优特-精选) — dedicated sync path
+		return false
+	case constant.ChannelTypeUterAPI: // Uter-API (优特订阅)
+		return true
+	case constant.ChannelTypeUterClaude: // Uter-Claude
+		return true
+	case constant.ChannelTypeUterGPT: // Uter-GPT
+		return true
+	}
+	return IsUterAPIHost(channel.GetBaseURL()) || IsUterRouteHost(channel.GetBaseURL())
+}
+
+// catalogProviderIDForChannel returns the provider identity a channel's price
+// rows are persisted under. UterRoute stays "uterroute" so it keeps its own
+// recharge cost rate and its billing-time identity matches the write side.
+func catalogProviderIDForChannel(channel *model.Channel) string {
+	if channel == nil {
+		return "uterapi"
+	}
+	// The dedicated type wins over the host, exactly as it does in the invoice
+	// and capability layers. A branded 65 channel must never inherit the
+	// subscription provider's cost rate because of a stale Base URL.
+	if channel.Type == constant.ChannelTypeUterRoute {
+		return "uterroute"
+	}
+	if channel.Type == constant.ChannelTypeUterClaude {
+		return "uterclaude"
+	}
+	if channel.Type == constant.ChannelTypeUterGPT {
+		return "utergpt"
+	}
+	if channel.Type == constant.ChannelTypeUterAPI {
+		return "uterapi"
+	}
+	// All four dedicated types returned above. The host fallback below can only
+	// reach legacy channels with no dedicated type, so a branded 66/67 or a type
+	// 65 channel can never inherit another channel's provider identity from a
+	// lookalike Base URL.
+	if IsUterRouteHost(channel.GetBaseURL()) {
+		return "uterroute"
+	}
+	return "uterapi"
+}
+
+// resolveUterCatalogProviderID maps an optional explicit provider id to the
+// identity rows are persisted under. The empty default is "uterapi" so every
+// existing Uter-API call site keeps writing the same provider as before.
+func resolveUterCatalogProviderID(providerID ...string) string {
+	for _, value := range providerID {
+		if id := strings.TrimSpace(value); id != "" {
+			return id
+		}
+	}
+	return "uterapi"
+}
+
+// UterRouteQuotaPerUnit is the UterRoute billing basis: 500000 quota = $1.
+// DreamRouter's public /api/pricing publishes ratios but no quota_per_unit,
+// so the shared engine needs this default to convert ratios into USD instead
+// of parking every model as RATIO_ONLY / needs_review.
+const UterRouteQuotaPerUnit = float64(500000)
+
+// uterCatalogQuotaPerUnitForProvider injects the provider-specific quota basis
+// only when the upstream document does not publish one. A positive value from
+// the payload is always authoritative.
+func uterCatalogQuotaPerUnitForProvider(provider string, quota float64) float64 {
+	if quota > 0 {
+		return quota
+	}
+	if strings.TrimSpace(provider) == "uterroute" {
+		return UterRouteQuotaPerUnit
+	}
+	return 0
 }
 
 // SyncGenericChannelPricing is the scheduled refresh path. It writes only
@@ -1171,6 +1371,14 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 	if channel == nil {
 		return 0, nil, errors.New("channel is required")
 	}
+	// Uter Route (65) owns an isolated snapshot/version sync path. It is
+	// Uter-owned, so the generic-vs-custom guard below lets it through; refuse
+	// it here explicitly so no caller can write a second, contradictory
+	// newapi-compatible row through the shared engine. The dedicated writer is
+	// RunUterRouteUpstreamSyncForChannel / UterRouteUpstreamSyncTask.
+	if channel.Type == constant.ChannelTypeUterRoute {
+		return 0, nil, errors.New("Uter Route channel requires its dedicated snapshot/version price sync")
+	}
 	// Bailian is a dedicated pricing catalogue even though it historically
 	// reuses the Ali channel type. Never let the generic New API /api/pricing
 	// path write a second, contradictory row for it.
@@ -1178,19 +1386,32 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		!IsUterOwnedPricingChannel(channel.Type, channel.GetBaseURL()) {
 		return 0, nil, errors.New("custom pricing channel requires its dedicated price sync")
 	}
-	// Uter.api is an Uter-owned contract: its prices come only from the
+	// Uter-API is an Uter-owned contract: its prices come only from the
 	// authenticated per-key document with the key's billing group applied.
 	// Dispatch to the dedicated sync before taking this function's lock
 	// (SyncUterAPIChannelPricing takes the same lock itself). This prevents the
 	// generic "newapi:/api/pricing" path from ever writing a second,
-	// contradictory price row for an Uter.api channel.
-	if isUterAPIPricingChannel(channel) {
+	// contradictory price row for an Uter-API channel.
+	if usesUterCatalogPricingEngine(channel) {
 		group := GetGenericUpstreamBillingGroup(channel.Id)
 		if group == "" {
-			return 0, nil, errors.New("Uter.api channel has no upstream billing group; refuse catalogue-price sync")
+			return 0, nil, errors.New("Uter-API channel has no upstream billing group; refuse catalogue-price sync")
 		}
 		ctx, _ = WithUterAPIUpstreamCache(ctx)
-		written, discovered, _, _, err := RefreshUterAPIChannelPricing(ctx, channel, group)
+		// Dispatch by exact channel type to each channel's compile-time-bound
+		// writer. No runtime provider-id resolution: editing one channel's
+		// identity cannot redirect another channel's write path.
+		var written int
+		var discovered []string
+		var err error
+		switch channel.Type {
+		case constant.ChannelTypeUterClaude:
+			written, discovered, _, _, err = RefreshUterClaudeChannelPricing(ctx, channel, group)
+		case constant.ChannelTypeUterGPT:
+			written, discovered, _, _, err = RefreshUterGPTChannelPricing(ctx, channel, group)
+		default: // Uter-API (64) and legacy Uter-owned hosts
+			written, discovered, _, _, err = RefreshUterAPIChannelPricing(ctx, channel, group)
+		}
 		if err != nil {
 			AppendUterAPIObservabilityEvent(
 				UterAPIEventSyncFailed, "error", channel.Id, group,
@@ -1218,89 +1439,15 @@ func syncGenericChannelPricingWithModels(ctx context.Context, channel *model.Cha
 		return 0, nil, ErrPricingSyncInProgress
 	}
 	defer release()
-	// Capture both the durable active version and channel identity BEFORE
-	// any network fetch. A slow task must not publish prices for a key,
-	// endpoint, model map or selected model set that changed while it waited.
-	initialIdentity := model.ChannelConfigFingerprint(channel)
+	// Capture the durable active version before any network fetch so a slow
+	// sync cannot publish over a newer version committed while it waited.
 	baseVersion, err := CaptureUterRoutePricingBase(channel.Id)
 	if err != nil {
 		return 0, nil, err
 	}
-	// Every Uter-owned channel other than Uter.api (dispatched above) prices
-	// through Uter Route's own catalogue: Uter.ai relays and white-labelled
-	// Uter Route channels alike. The generic New API document has no
-	// model-group discount context and would store the official base price as
-	// the channel price, duplicating catalogue rows under a second provider
-	// key. Using the unified ownership predicate here closes the gap where a
-	// channel of a dedicated type pointed at a non-Uter host.
-	if IsUterOwnedPricingChannel(channel.Type, channel.GetBaseURL()) {
-		// UterRoute publishes per-model-group discounts. Generic New API
-		// pricing has no model-group context, so syncing it here would store
-		// the official base price as the channel price. Route the channel
-		// through the provider parser instead.
-		snapshot, err := FetchUterRouteUpstream(ctx, channel.GetBaseURL())
-		if err != nil {
-			return 0, nil, err
-		}
-		liveChannel, err := model.GetChannelById(channel.Id, true)
-		if err != nil || liveChannel == nil {
-			return 0, nil, errors.New("Uter Route channel disappeared during pricing fetch")
-		}
-		if model.ChannelConfigFingerprint(liveChannel) != initialIdentity {
-			return 0, nil, errors.New("Uter Route channel identity changed during pricing fetch")
-		}
-		channel = liveChannel
-		models := make([]string, 0, len(snapshot.Models))
-		for _, item := range snapshot.Models {
-			if name := strings.TrimSpace(item.ModelName); name != "" {
-				models = append(models, name)
-			}
-		}
-		if len(channel.GetModels()) == 0 {
-			if _, addErr := AppendChannelModelNames(channel, models); addErr != nil {
-				common.SysError(common.LogText("uterroute auto model add failed: channel_id=%d, error=%v", channel.Id, addErr))
-			}
-		}
-		expectedIdentity := model.ChannelConfigFingerprint(channel)
-		records, err := UterRouteChannelPricingRecordsWithMapping(
-			snapshot, channel.Id, channel.GetModels(), GetUterRouteDiscountGroup(channel.Id),
-			channel.GetModelMapping(),
-		)
-		if err != nil {
-			return 0, models, err
-		}
-		verified := VerifyAndFilterPricingRecords(context.Background(), channel.Id, records,
-			func(vctx context.Context) ([]model.ChannelOfficialPricingRecord, error) {
-				fresh, err := FetchUterRouteUpstream(vctx, channel.GetBaseURL())
-				if err != nil {
-					return nil, err
-				}
-				return UterRouteChannelPricingRecordsWithMapping(
-					fresh, channel.Id, channel.GetModels(),
-					GetUterRouteDiscountGroup(channel.Id), channel.GetModelMapping(),
-				)
-			})
-		if len(verified) == 0 && len(records) > 0 {
-			return 0, models, errors.New("all Uter Route price records failed second verification; nothing written")
-		}
-		if err := CommitUterRoutePricingVersionWithIdentity(
-			channel.Id, snapshot, verified, baseVersion, nil, expectedIdentity, priceUpdateRunIDFromContext(ctx),
-		); err != nil {
-			return 0, models, err
-		}
-		written := len(verified)
-		pruneHiddenUterRouteModels(channel, snapshot.ExcludedModels)
-		// Remove rows an earlier generic sync left behind for this channel:
-		// they duplicate every model in the fetched-price table with the
-		// undiscounted base price as the channel price. Operator and batch
-		// rows under another provider are kept for manual review.
-		if _, keptRows, delErr := model.DeleteAutoDerivedPricingForOtherProvider(channel.Id, "uterroute"); delErr != nil {
-			common.SysError(common.LogText("prune generic uterroute pricing rows failed: channel_id=%d, error=%v", channel.Id, delErr))
-		} else if keptRows > 0 {
-			common.SysLog(common.LogText("kept %d manually priced rows under other providers for uterroute channel %d", keptRows, channel.Id))
-		}
-		return written, models, nil
-	}
+	// UterRoute's dedicated snapshot/version writer is retired. All Uter-owned
+	// channels are dispatched to the shared catalog engine above; anything that
+	// reaches this point is a genuine generic New API document.
 	entries, err := FetchGenericUpstreamPricing(ctx, channel.GetBaseURL(), channel.GetKeys())
 	if err != nil {
 		return 0, nil, err
@@ -1422,40 +1569,50 @@ func GenericUpstreamSyncTask() {
 	}
 }
 
-func genericPrimaryPriceUSD(view model.ChannelOfficialPricing) (float64, bool) {
+// 上游报价变更检测的主价来源。官方标价（Tiers）与渠道报价（ChannelPrice）
+// 是两种身份，绝不能作为同一字段比较；official_list 仅用于历史快照标识，
+// 新写入不再从 Tiers 构造主价。
+const (
+	genericPrimaryChannelQuote = "channel_quote"
+	genericPrimaryOfficialList = "official_list"
+)
+
+// genericPrimaryPrice 只从上游渠道报价字段取主价，并回报来源身份。
+// Tiers 是厂商官方标价，属于折扣分母，不是上游渠道报价；过去把它作为
+// fallback 会让批量定价后的售价与官方标价进入同一 primary_price_usd 字段，
+// 产生 20×/25× 假涨幅和错误 needs_review。
+func genericPrimaryPrice(view model.ChannelOfficialPricing) (float64, bool, string) {
 	if len(view.ChannelPriceTiers) > 0 {
 		tier := view.ChannelPriceTiers[0]
 		if tier.InputPerMillionUSD != nil {
-			return tier.InputPerMillionUSD.Float64(), true
+			return tier.InputPerMillionUSD.Float64(), true, genericPrimaryChannelQuote
 		}
 		if tier.PerUnitUSD != nil {
-			return tier.PerUnitUSD.Float64(), true
+			return tier.PerUnitUSD.Float64(), true, genericPrimaryChannelQuote
 		}
 	}
 	if view.ChannelPrice != nil {
 		if view.ChannelPrice.InputPerMillionUSD != nil {
-			return view.ChannelPrice.InputPerMillionUSD.Float64(), true
+			return view.ChannelPrice.InputPerMillionUSD.Float64(), true, genericPrimaryChannelQuote
 		}
 		if view.ChannelPrice.PerUnitUSD != nil {
-			return view.ChannelPrice.PerUnitUSD.Float64(), true
+			return view.ChannelPrice.PerUnitUSD.Float64(), true, genericPrimaryChannelQuote
 		}
 	}
-	if len(view.Tiers) > 0 {
-		if view.Tiers[0].InputPerMillionUSD != nil {
-			return view.Tiers[0].InputPerMillionUSD.Float64(), true
-		}
-		if view.Tiers[0].PerUnitUSD != nil {
-			return view.Tiers[0].PerUnitUSD.Float64(), true
-		}
-	}
-	return 0, false
+	return 0, false, ""
+}
+
+func genericPrimaryPriceUSD(view model.ChannelOfficialPricing) (float64, bool) {
+	price, ok, _ := genericPrimaryPrice(view)
+	return price, ok
 }
 
 type genericPricePoint struct {
-	price       float64
-	hasPrice    bool
-	fingerprint string
-	version     string
+	price         float64
+	hasPrice      bool
+	primarySource string
+	fingerprint   string
+	version       string
 }
 
 func genericChannelPriceSnapshot(channelID int) map[string]genericPricePoint {
@@ -1469,9 +1626,9 @@ func genericChannelPriceSnapshot(channelID int) map[string]genericPricePoint {
 		if common.UnmarshalJsonStr(row.NormalizedPricing, &view) != nil {
 			continue
 		}
-		price, hasPrice := genericPrimaryPriceUSD(view)
+		price, hasPrice, source := genericPrimaryPrice(view)
 		out[row.ModelName] = genericPricePoint{
-			price: price, hasPrice: hasPrice,
+			price: price, hasPrice: hasPrice, primarySource: source,
 			fingerprint: channelOfficialPriceFingerprintFull(view),
 			version:     row.PricingVersion,
 		}
@@ -1497,7 +1654,7 @@ func genericPriceChanges(channelID int, before, after map[string]genericPricePoi
 				NewText:        stableDigest(newPoint.fingerprint),
 				PricingVersion: newPoint.version, DetectedAt: now,
 			}
-			if newPoint.hasPrice {
+			if newPoint.hasPrice && newPoint.primarySource != "" {
 				newValue := newPoint.price
 				change.Field = "primary_price_usd"
 				change.New = &newValue
@@ -1519,7 +1676,13 @@ func genericPriceChanges(channelID int, before, after map[string]genericPricePoi
 			NewText:        stableDigest(newPoint.fingerprint),
 			PricingVersion: newPoint.version, DetectedAt: now,
 		}
-		if oldPoint.hasPrice && newPoint.hasPrice && math.Abs(newPoint.price-oldPoint.price) >= 1e-12 {
+		// 数值变化只允许在同源主价之间上报。官方标价与渠道报价、
+		// 旧版无来源快照与新版渠道报价都只能记为契约变化，避免把
+		// 不同身份的金额塞进同一个 primary_price_usd 触发假审批。
+		samePrimarySource := oldPoint.primarySource != "" &&
+			oldPoint.primarySource == newPoint.primarySource
+		if samePrimarySource && oldPoint.hasPrice && newPoint.hasPrice &&
+			math.Abs(newPoint.price-oldPoint.price) >= 1e-12 {
 			oldValue, newValue := oldPoint.price, newPoint.price
 			change.Field = "primary_price_usd"
 			change.Old, change.New = &oldValue, &newValue
@@ -1555,6 +1718,20 @@ func changedGenericModelNamesForChannel(changes []UpstreamPriceChange, served []
 	return names
 }
 
+// shouldSkipGenericPricingSync is the single provider guard for the generic
+// New API /api/pricing task. Dedicated Uter catalog channels and Uter-Bailian
+// own their price writers; letting this task touch either family creates a
+// second contradictory price path. Legacy Ali (17) stays on upstream new-api
+// semantics even when its Base URL points at DashScope, because host fallback
+// for Bailian classification is disabled.
+func shouldSkipGenericPricingSync(channel *model.Channel) bool {
+	if channel == nil {
+		return true
+	}
+	return IsUterOwnedPricingChannel(channel.Type, channel.GetBaseURL()) ||
+		IsBailianChannelContext(channel.Type, channel.GetBaseURL())
+}
+
 func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) error {
 	releaseLock, acquired, err := acquireUpstreamSyncLock(ctx, "generic-upstream")
 	if err != nil {
@@ -1581,12 +1758,13 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		if channelID > 0 && channel.Id != channelID {
 			continue
 		}
-		// Uter.ai / Uter.api / Uter Route are priced by their own catalog
-		// sync tasks. Running the generic New API document sync over them
-		// would write "newapi:/api/pricing" rows and leave two contradictory
-		// price paths on the same channel. Bailian (type 17) has its own
-		// deployment-pricing sync and is likewise excluded.
-		if channel.Type == 17 || IsUterOwnedPricingChannel(channel.Type, channel.GetBaseURL()) {
+		// Uter.ai / Uter-API / Uter Route / Uter-Bailian are priced by their
+		// own catalog sync tasks. Running the generic New API document sync
+		// over them would write "newapi:/api/pricing" rows and leave two
+		// contradictory price paths on the same channel. Type 17 was reverted
+		// to upstream new-api semantics and now deliberately goes through the
+		// generic sync path, so it is not excluded here.
+		if shouldSkipGenericPricingSync(channel) {
 			continue
 		}
 		schedule, explicit := ResolveChannelPricingSchedule(channel.Id)
@@ -1762,7 +1940,7 @@ func setSyncState(optionKey string, channelID int, at int64) {
 // procurement cost and profit stays pending. Records are keyed by the name the
 // channel serves (the identity relay bills against), while the catalogue is
 // keyed by the upstream name. modelMapping resolves that gap, and fxFactor is 1
-// for ordinary New API channels and the credit-to-real-USD factor for Uter.api.
+// for ordinary New API channels and the credit-to-real-USD factor for Uter-API.
 func attachGenericGroupPurchaseCost(
 	channelID int,
 	group string,
@@ -1773,7 +1951,7 @@ func attachGenericGroupPurchaseCost(
 ) {
 	// The group is passed by the caller that already resolved it from the
 	// authoritative option/slot. Reading the in-memory option here would fail
-	// for Uter.api: its group option is committed together with the price rows
+	// for Uter-API: its group option is committed together with the price rows
 	// and only published to memory after the transaction.
 	group = strings.TrimSpace(group)
 	if group == "" || payload == nil {

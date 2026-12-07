@@ -21,7 +21,7 @@
 
 | 文件 | 根因 / 目的 |
 |---|---|
-| `web/src/features/channels/constants.ts` | 新增语义准确的 `UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES`（=60/64/65），旧名 `NEW_API_COMPATIBLE_CHANNEL_TYPES` 降为兼容别名。根因：后端 `IsNewAPICompatibleChannelType` 仅认 type 60，前端同名集合却含 64/65，名称会把 Uter.api/Uter Route 误归为 New API 渠道，诱导维护者接入 New API 目录/价格接口 |
+| `web/src/features/channels/constants.ts` | 新增语义准确的 `UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES`（=60/64/65），旧名 `NEW_API_COMPATIBLE_CHANNEL_TYPES` 降为兼容别名。根因：后端 `IsNewAPICompatibleChannelType` 仅认 type 60，前端同名集合却含 64/65，名称会把 Uter-API/Uter Route 误归为 New API 渠道，诱导维护者接入 New API 目录/价格接口 |
 | `web/src/features/channels/lib/channel-plugin-extensions.ts` | 三处任务插件调用点改用语义名；修正误导性注释 |
 | `web/src/features/channels/lib/channel-form.ts` | `buildSettingJSON` 的任务插件写入改用语义名 |
 | `web/src/features/channels/components/drawers/channel-mutate-drawer.tsx` | 任务插件 UI 门禁用语义名 |
@@ -38,7 +38,7 @@
 | # | 功能 | 状态 | 关键实现 / 证据 | 复用判断 |
 |---|---|---|---|---|
 | 1 | 创建/编辑渠道 | IMPLEMENTED | `controller/channel_draft.go`、`channel-mutate-drawer.tsx`；草稿事务、幂等键、多 Key 模式校验 | 直接复用 |
-| 2 | 获取上游模型目录（Uter.ai/Uter.api/Uter Route/百炼） | IMPLEMENTED | `service/uterroute_upstream_task.go`、`service/uterapi_*`、`service/bailian_catalog.go`、`service/upstream_console_catalog.go`，各自专用实现 | 直接复用 |
+| 2 | 获取上游模型目录（Uter.ai/Uter-API/Uter Route/百炼） | IMPLEMENTED | `service/uterroute_upstream_task.go`、`service/uterapi_*`、`service/bailian_catalog.go`、`service/upstream_console_catalog.go`，各自专用实现 | 直接复用 |
 | 3 | 获取官方价格 | IMPLEMENTED | `service/vendor_official_pricing.go`：厂商官网 > Models.dev > LiteLLM > 渠道证据；`mergeOfficialReferences` 整行 first-wins（守卫 `vendor_official_pricing_dimension_test.go`） | 直接复用 |
 | 4 | 获取渠道实际价格 | IMPLEMENTED | `service/generic_upstream_pricing.go`、`service/uterapi_credit_exchange_rate.go`、`bailian_pricing_page.go`、Uter Route 专用解析器 | 直接复用 |
 | 5 | 模型手工选择 | IMPLEMENTED | `controller/manual_model_selection_boundary_test.go`（6 用例 PASS）：`TestBailianDiscoveryRespectsManualModelSelection` 等 | 直接复用 |
@@ -70,7 +70,7 @@
 - `constant/channel.go`：`IsNewAPICompatibleChannelType` 仅 type 60；`IsUterRelayProtocolChannelType` = {60,64,65}；`IsCustomPricingChannelType` = {64,65}。三者独立。
 - `service/generic_upstream_pricing.go`：
   - L744-747：`IsCustomPricingChannel && !IsUterOwnedPricingChannel` → 拒绝通用同步；
-  - L754-772：Uter.api 走专用 `RefreshUterAPIChannelPricing`；
+  - L754-772：Uter-API 走专用 `RefreshUterAPIChannelPricing`；
   - L788-829：Uter Route/Uter.ai 走 `FetchUterRouteUpstream` 专用解析器；
   - L1033：定时任务跳过 type 17 与所有 Uter-owned 渠道。
 - `service/upstream_host.go`：`IsUterRouteEndpoint`（完整 origin 匹配）、`IsUterAPIHost`、`IsBailianHost`、`IsUterOwnedPricingChannel`、`IsCustomPricingChannel` 五个谓词按主机/类型精确识别。
@@ -78,9 +78,9 @@
 
 ### 4.3 前端缺陷与修复（已入库）
 
-- 缺陷：`NEW_API_COMPATIBLE_CHANNEL_TYPES` = {60,64,65}，与后端 `IsNewAPICompatibleChannelType`（仅 60）语义冲突。三处调用点功能上正确（任务插件扩展），但命名会诱导把 Uter.api/Uter Route 当作 New API 渠道接入目录/价格接口。
+- 缺陷：`NEW_API_COMPATIBLE_CHANNEL_TYPES` = {60,64,65}，与后端 `IsNewAPICompatibleChannelType`（仅 60）语义冲突。三处调用点功能上正确（任务插件扩展），但命名会诱导把 Uter-API/Uter Route 当作 New API 渠道接入目录/价格接口。
 - 修复：`UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES` 成为权威名；旧名降为 `@deprecated` 别名；三处调用点改用语义名；新增 3 用例守卫。
-- Apiko/XXAPI：无独立渠道类型，XXAPI 仅作 Uter.api 历史 host/汇率兼容（`applyUterAPICreditExchangeRate` 注释明确 xxapi.ai），符合"仅保留兼容逻辑"要求。
+- Apiko/XXAPI：无独立渠道类型，XXAPI 仅作 Uter-API 历史 host/汇率兼容（`applyUterAPICreditExchangeRate` 注释明确 xxapi.ai），符合"仅保留兼容逻辑"要求。
 
 ### 4.4 验证
 
@@ -100,7 +100,7 @@
 ## 5. 价格链路要点
 
 - **官方价优先级**：厂商官网 > Models.dev > LiteLLM > 渠道证据 > 推算（ESTIMATED）；`mergeOfficialReferences` 整行 first-wins，不跨来源拼维度（守卫 `vendor_official_pricing_dimension_test.go`）。详情页 Profiles 覆盖 Anthropic/OpenAI/Gemini，Markdown 优先、HTML 回退。
-- **Uter.api 汇率**：`applyUterAPICreditExchangeRate` 用 `1/USDExchangeRate`，无效汇率 fail-closed；每次对新生成记录换算，重复同步不叠加。历史汇率不被覆盖（快照留痕）。
+- **Uter-API 汇率**：`applyUterAPICreditExchangeRate` 用 `1/USDExchangeRate`，无效汇率 fail-closed；每次对新生成记录换算，重复同步不叠加。历史汇率不被覆盖（快照留痕）。
 - **百炼**：阿里系官方价=渠道价证据但字段分离；第三方价只进渠道价，官方价独立获取（已由前序百炼审计报告确认）。
 - **Uter Route**：专用 `/api/pricing`（pricing catalog）目录，禁裸 `/v1/models`；quota/比例价需明确基准，基准未知标 UNVERIFIED。
 - **数据标准**：`model/channel_model_pricing.go`（价格/快照/生命周期）、`model/billing_price_snapshot.go`；渠道隔离、版本可回溯。

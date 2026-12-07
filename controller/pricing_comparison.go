@@ -57,6 +57,9 @@ type pricingComparisonInput struct {
 type pricingComparisonDataset struct {
 	Pricing        []model.Pricing
 	OfficialPrices map[string]map[string]float64
+	// OfficialBasisFromCatalog 标记官方价是否由全局 catalog 提供。渠道行
+	// overlay 只能补同基准缺失维度，不能把分母来源改成渠道报价。
+	OfficialBasisFromCatalog map[string]bool
 }
 
 // loadPricingComparisonDataset 与 /api/pricing 同源：同一份显示契约、同一份
@@ -72,9 +75,21 @@ func loadPricingComparisonDataset() (pricingComparisonDataset, int, gin.H) {
 			"pricing_version_status": "STALE",
 		}
 	}
+	// 在渠道 overlay 之前冻结来源身份：只有 catalog 已解析出的模型才使用
+	// 全局官方分母证据；overlay 仅补缺失维度，不得改变分母来源。
+	basisFromCatalog := make(map[string]bool, len(officialPrices))
+	for name, entry := range officialPrices {
+		if len(entry) > 0 {
+			basisFromCatalog[name] = true
+		}
+	}
 	officialPrices = overlayChannelOfficialPrices(pricing, officialPrices)
 	officialPrices = overlaySyncedOfficialRatios(pricing, officialPrices)
-	return pricingComparisonDataset{Pricing: pricing, OfficialPrices: officialPrices}, 0, nil
+	return pricingComparisonDataset{
+		Pricing:                  pricing,
+		OfficialPrices:           officialPrices,
+		OfficialBasisFromCatalog: basisFromCatalog,
+	}, 0, nil
 }
 
 // computePricingComparison 是后端比较结果的唯一实现：单模型与批量接口都走
@@ -107,6 +122,7 @@ func computePricingComparison(c *gin.Context, input pricingComparisonInput, data
 
 	view := *matched
 	official := data.OfficialPrices[modelName]
+	cardOriginalBasis := false
 	if channelID > 0 {
 		if row, ok := comparisonChannelPrice(&view, channelID); ok {
 			// 官方价全局唯一：切换渠道绝不允许改变同一模型的官方比较基准。
@@ -114,28 +130,48 @@ func computePricingComparison(c *gin.Context, input pricingComparisonInput, data
 			// 避免比较 API 与主列表出现两套官方价口径。
 			official = guardedOfficialEntryFromChannelPrice(modelName, row, official)
 			applyComparisonChannelPrice(&view, row, modelName)
+			// 新品牌渠道的②卡片原价比官网①更贴合卡片展示口径：它以当前
+			// 渠道行的 billing_expr 首档系数为准，不跨渠道、不混入全局官网价。
+			if len(service.CardOriginalOfficialPrices(row.CardOriginalPrice)) > 0 {
+				cardOriginalBasis = true
+			}
 		}
+	} else if len(service.CardOriginalOfficialPrices(view.CardOriginalPrice)) > 0 {
+		cardOriginalBasis = true
 	}
 
 	// 角标证据门禁由控制器基于单一显示契约给出：official 已经过
-	// guardedOfficialEntryFromChannelPrice 门控，非空即来自有效官方基准；
-	// 渠道行状态字段则原样交给引擎做统一 fail-closed 校验。
+	// guardedOfficialEntryFromChannelPrice 门控，非空即来自有效官方基准。
+	//
+	// 分母来源决定谁提供证据：全局 catalog 提供分母时，渠道行只承载售价，
+	// 行级 NEEDS_REVIEW/STALE 不能否决角标；只有分母由当前渠道行建基时，
+	// 行级状态才是门禁真值。
 	//
 	// 不同渠道的同名模型绝不混在一起比较：档位只取当前 channel_id 对应行
 	// 携带的官方档位。applyComparisonChannelPrice 已把未验证行的档位清空，
 	// 当前行没带档位时保持 NOT_COMPARABLE，不借用其他渠道的档位。
+	catalogBasis := data.OfficialBasisFromCatalog[modelName]
 	evidence := service.ComparisonEvidence{
-		OfficialBasisVerified: len(official) > 0,
-		OfficialTiers:         view.ChannelOfficialTiers,
+		OfficialBasisVerified:    len(official) > 0,
+		OfficialBasisFromCatalog: catalogBasis,
+		CardOriginalBasis:        cardOriginalBasis,
+		OfficialTiers:            view.ChannelOfficialTiers,
 	}
-	if !evidence.OfficialBasisVerified {
+	if cardOriginalBasis {
+		// ②是上游渠道价格事实，不依赖官网价证据链；比较引擎会用它覆盖
+		// official 分母并把来源标为 card_original。
+		evidence.OfficialBasisVerified = true
+		evidence.HideReason = ""
+	} else if !evidence.OfficialBasisVerified {
 		evidence.HideReason = "OFFICIAL_PRICE_MISSING"
-	} else if status := strings.TrimSpace(view.ChannelOfficialVerificationStatus); status != "" &&
-		model.ParsePriceVerificationStatus(status) != model.PriceVerificationVerified {
-		evidence.HideReason = "OFFICIAL_UNVERIFIED"
-	} else if state := strings.TrimSpace(view.ChannelOfficialFreshnessState); state != "" &&
-		model.ParsePriceFreshnessState(state) != model.PriceFreshnessCurrentVerified {
-		evidence.HideReason = "OFFICIAL_STALE"
+	} else if !catalogBasis {
+		if status := strings.TrimSpace(view.ChannelOfficialVerificationStatus); status != "" &&
+			model.ParsePriceVerificationStatus(status) != model.PriceVerificationVerified {
+			evidence.HideReason = "OFFICIAL_UNVERIFIED"
+		} else if state := strings.TrimSpace(view.ChannelOfficialFreshnessState); state != "" &&
+			model.ParsePriceFreshnessState(state) != model.PriceFreshnessCurrentVerified {
+			evidence.HideReason = "OFFICIAL_STALE"
+		}
 	}
 
 	engine := service.PricingComparisonEngine{}
@@ -335,6 +371,10 @@ func applyComparisonChannelPrice(view *model.Pricing, row model.PricingChannelPr
 	view.ChannelPriceName = row.Name
 	view.ChannelPricingStatus = row.Status
 	view.PriceComparisonScope = row.ComparisonScope
+	// ②/③跟随当前渠道行；nil 会清掉上一渠道的残留，比较 API 与
+	// /api/pricing 的显示契约逐字段同源。
+	view.CardOriginalPrice = row.CardOriginalPrice
+	view.ChannelOriginalPrice = row.ChannelOriginalPrice
 	// 未验证的渠道行不得提供任务档位/按秒官方分母。清零而不是沿用 matched
 	// 视图里的旧基准，避免切换渠道后残留上一行的官方价。
 	view.ChannelOfficialVerified = false

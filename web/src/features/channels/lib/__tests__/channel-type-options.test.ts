@@ -34,7 +34,7 @@ describe('channel type numbering', () => {
     expect(new Set(numbers).size).toBe(numbers.length)
   })
 
-  test('Uter and Uter.api use distinct numbers and labels', () => {
+  test('Uter and Uter-API use distinct numbers and labels', () => {
     expect(CHANNEL_TYPE_UTER).toBe(60)
     expect(CHANNEL_TYPE_UTER_API).toBe(64)
     const labels = new Map(
@@ -42,7 +42,9 @@ describe('channel type numbering', () => {
     )
 
     expect(labels.get(CHANNEL_TYPE_UTER)).toBe('Uter')
-    expect(labels.get(CHANNEL_TYPE_UTER_API)).toBe('Uter.api')
+    // Channel type 64 is branded "Uter-API" in the UI. Keep the hyphenated
+    // spelling consistent with "Uter-Router"; "Uter.api" is the retired label.
+    expect(labels.get(CHANNEL_TYPE_UTER_API)).toBe('Uter-API')
   })
 
   test('CHANNEL_TYPE_NEW_API stays an intentional alias of CHANNEL_TYPE_UTER_API', () => {

@@ -827,7 +827,11 @@ describe('canDisplayDynamicPrice (backend expression status gate)', () => {
   test('MISSING and empty expressions are hidden', () => {
     expect(
       canDisplayDynamicPrice(
-        pricingModel({ billing_mode: 'tiered_expr', billing_expr: '', expression_status: 'MISSING' })
+        pricingModel({
+          billing_mode: 'tiered_expr',
+          billing_expr: '',
+          expression_status: 'MISSING',
+        })
       )
     ).toBe(false)
   })

@@ -304,6 +304,10 @@ export interface ChannelOfficialPricingView {
   fx_rate_to_usd?: number
   unit: string
   tiers: ChannelOfficialPricingTier[]
+  /** 优特官方价：billing_expr 首档系数原值（Uter-Claude / Uter-GPT 六价）。 */
+  card_original_price?: ChannelOfficialPricingTier
+  /** 渠道原始价：优特官方价 × 充值成本率 ÷ USD 汇率（六价）。 */
+  channel_original_price?: ChannelOfficialPricingTier
   channel_price?: ChannelOfficialPricingTier
   channel_price_tiers?: ChannelOfficialPricingTier[]
   component_prices?: ChannelPricingComponentView[]

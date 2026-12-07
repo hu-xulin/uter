@@ -120,7 +120,7 @@ REAL-CALL 报告声称的门禁（定向 + 全量 exit 0）与本次复跑在**�
 
 1. **原子发布流水线落地**（F2）：在批量同步任务（`service/channel_batch_pricing.go` 自动同步入口）改造为「构造 `PricingRelease`(STAGED, 含 model_selection_snapshot/diff_json/来源版本) → 完整性校验（要求模型集合逐维齐全，缺 Output 不得发布整批）→ `ActivatePricingRelease` CAS → `InvalidatePricingDimension(CacheDimRelease)`」。回滚路径接 `controller/channel_model_pricing.go` 现有 rollback 入口并增加"回滚前检测后续人工写入"（方案 §10.4 红线，目前只有注释约束）。
 2. **守卫覆盖面从"复核"升级为"裁决"**（N6/F3）：`UpsertChannelOfficialPricingInTx` 的 tier 本体写、`SetChannelPurchasePricing`、bailian `SetChannelInternalPricingFor` 直写点（`:668,:830`）在写前构造 `PriceWriteIntent` 询问守卫；旁路整改需业务授权，但至少应先加 `AttachGuardVerdict` 审计日志（记录而非拦截）建立违规基线。
-3. **成本对账腿接通**（§4.6 步骤 1–6）：`ChannelCostVerificationEngine.Verify` 唯一缺的是输入生产者。优先接 `bill_vs_balance`：监测 run 在探针前后读上游账户余额（Uter.api 有 credit 余额接口），把 `billing_cost_breakdowns` 行与余额差喂给引擎；无凭据渠道如实 BLOCKED。把 REAL-CALL 已验证的单次人工对账固化为引擎调用，杜绝"人工传字符串"模式。
+3. **成本对账腿接通**（§4.6 步骤 1–6）：`ChannelCostVerificationEngine.Verify` 唯一缺的是输入生产者。优先接 `bill_vs_balance`：监测 run 在探针前后读上游账户余额（Uter-API 有 credit 余额接口），把 `billing_cost_breakdowns` 行与余额差喂给引擎；无凭据渠道如实 BLOCKED。把 REAL-CALL 已验证的单次人工对账固化为引擎调用，杜绝"人工传字符串"模式。
 
 ### P1 —— 让已定义组件产生治理效力
 

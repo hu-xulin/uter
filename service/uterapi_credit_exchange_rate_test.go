@@ -302,7 +302,7 @@ func TestCurrentUterAPICreditChannelFactorFailsClosed(t *testing.T) {
 
 // The purchase contract must use the same credit→USD factor as the displayed
 // channel price, otherwise the operator-confirmed cost is understated by the
-// recharge rate. This is the root-cause regression for the Uter.api sync path.
+// recharge rate. This is the root-cause regression for the Uter-API sync path.
 func TestUterAPIPurchaseCostFactorMatchesChannelPrice(t *testing.T) {
 	withFXRate(t, 6.68)
 	withCreditCostRate(t, 1.0304)
@@ -324,7 +324,7 @@ func TestUterAPIPurchaseCostFactorMatchesChannelPrice(t *testing.T) {
 		"purchase expression must not stay on the pre-surcharge FX-only basis")
 }
 
-// End-to-end regression for the exact Uter.api writer: the purchase contract
+// End-to-end regression for the exact Uter-API writer: the purchase contract
 // expression must use the same credit→USD factor as the displayed channel
 // price, including 充值成本率. A sync regression that reverts to FX-only will
 // fail here even if the factor helper itself is still correct.

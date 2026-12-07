@@ -49,7 +49,7 @@ func TestAddChannelUterAPIServerFillsManagedCredentials(t *testing.T) {
 	recorder := postAddChannel(t, 1, common.RoleRootUser, `{
 		"mode": "single",
 		"channel": {
-			"name": "Uter.api via generic add",
+			"name": "Uter-API via generic add",
 			"type": 64,
 			"models": "model-a,model-b",
 			"group": "default"
@@ -63,7 +63,7 @@ func TestAddChannelUterAPIServerFillsManagedCredentials(t *testing.T) {
 	require.NoError(t, err)
 	var created *model.Channel
 	for _, channel := range all {
-		if channel.Name == "Uter.api via generic add" {
+		if channel.Name == "Uter-API via generic add" {
 			created = channel
 			break
 		}
@@ -99,7 +99,7 @@ func TestAddChannelUterAPIUsesSlotBillingGroupNotDownstreamGroup(t *testing.T) {
 	recorder := postAddChannel(t, 1, common.RoleRootUser, `{
 		"mode": "single",
 		"channel": {
-			"name": "Uter.api generic slot group",
+			"name": "Uter-API generic slot group",
 			"type": 64,
 			"models": "claude-a",
 			"group": "default"
@@ -112,7 +112,7 @@ func TestAddChannelUterAPIUsesSlotBillingGroupNotDownstreamGroup(t *testing.T) {
 	all, err := model.GetAllChannels(0, 100, true, true)
 	require.NoError(t, err)
 	for _, channel := range all {
-		if channel.Name == "Uter.api generic slot group" {
+		if channel.Name == "Uter-API generic slot group" {
 			createdID = channel.Id
 			break
 		}
@@ -144,7 +144,7 @@ func TestAddChannelUterAPIWithoutConfiguredBaseURLFails(t *testing.T) {
 	recorder := postAddChannel(t, 1, common.RoleRootUser, `{
 		"mode": "single",
 		"channel": {
-			"name": "Uter.api missing base URL",
+			"name": "Uter-API missing base URL",
 			"type": 64,
 			"models": "model-a",
 			"group": "default"
@@ -155,7 +155,7 @@ func TestAddChannelUterAPIWithoutConfiguredBaseURLFails(t *testing.T) {
 	all, err := model.GetAllChannels(0, 100, true, true)
 	require.NoError(t, err)
 	for _, channel := range all {
-		assert.NotEqual(t, "Uter.api missing base URL", channel.Name,
+		assert.NotEqual(t, "Uter-API missing base URL", channel.Name,
 			"no channel may be persisted when the upstream URL is missing")
 	}
 }
@@ -217,7 +217,7 @@ func TestUpdateChannelUterAPIPreservesManagedFields(t *testing.T) {
 	setupUterAPIRecipeDB(t)
 	baseURL := "https://uter.api.example/v1"
 	channel := &model.Channel{
-		Name:    "Uter.api to edit",
+		Name:    "Uter-API to edit",
 		Type:    constant.ChannelTypeUterAPI,
 		BaseURL: &baseURL,
 		Key:     "claude-key",
@@ -231,7 +231,7 @@ func TestUpdateChannelUterAPIPreservesManagedFields(t *testing.T) {
 	// prefilled from the stored channel. Mirror that contract here.
 	recorder := putUpdateChannel(t, 1, common.RoleRootUser, `{
 		"id": `+strconv.Itoa(channel.Id)+`,
-		"name": "Uter.api renamed",
+		"name": "Uter-API renamed",
 		"type": 64,
 		"base_url": "`+baseURL+`",
 		"models": "model-a",
@@ -242,7 +242,7 @@ func TestUpdateChannelUterAPIPreservesManagedFields(t *testing.T) {
 	updated, err := model.GetChannelById(channel.Id, true)
 	require.NoError(t, err)
 	require.NotNil(t, updated)
-	assert.Equal(t, "Uter.api renamed", updated.Name)
+	assert.Equal(t, "Uter-API renamed", updated.Name)
 	assert.Equal(t, "model-a", updated.Models)
 	require.NotNil(t, updated.BaseURL)
 	assert.Equal(t, baseURL, *updated.BaseURL, "edit must not erase the stored managed Base URL")
@@ -256,7 +256,7 @@ func TestUpdateChannelUterAPIKeyChangeWaitsForRepricing(t *testing.T) {
 	setupUterAPIRecipeDB(t)
 	baseURL := "https://uter.api.example/v1"
 	channel := &model.Channel{
-		Name:    "Uter.api rekey",
+		Name:    "Uter-API rekey",
 		Type:    constant.ChannelTypeUterAPI,
 		BaseURL: &baseURL,
 		Key:     "claude-key",
@@ -270,7 +270,7 @@ func TestUpdateChannelUterAPIKeyChangeWaitsForRepricing(t *testing.T) {
 
 	recorder := putUpdateChannel(t, 1, common.RoleRootUser, `{
 		"id": `+strconv.Itoa(channel.Id)+`,
-		"name": "Uter.api rekey",
+		"name": "Uter-API rekey",
 		"type": 64,
 		"base_url": "`+baseURL+`",
 		"key": "replacement-key",
@@ -343,7 +343,7 @@ func TestUterAPIEditRepricingKeepsAutoPriceAndRestoresEnabled(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, created.InternalPricing)
 	assert.Equal(t, model.ChannelPricingOwnerAuto, created.PricingOwner,
-		"分组倍率改写后的 Uter.api 售价仍是自动派生价")
+		"分组倍率改写后的 Uter-API 售价仍是自动派生价")
 
 	base := ""
 	if ch.BaseURL != nil {

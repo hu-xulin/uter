@@ -497,7 +497,9 @@ describe('API keys mutate drawer channel option order', () => {
 
     const user = userEvent.setup()
     const channelTrigger = [
-      ...document.querySelectorAll<HTMLButtonElement>('button[role="combobox"]'),
+      ...document.querySelectorAll<HTMLButtonElement>(
+        'button[role="combobox"]'
+      ),
     ].find((candidate) => candidate.textContent?.includes('Select a channel'))
     if (!channelTrigger) {
       throw new Error('Expected channel combobox')

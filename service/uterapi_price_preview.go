@@ -30,7 +30,7 @@ import (
 )
 
 // UterAPIPricePreview is a read-only view of the official and channel prices a
-// Uter.api billing group would receive at channel creation. It is derived from
+// Uter-API billing group would receive at channel creation. It is derived from
 // the public pricing catalogue; no channel is created and nothing is written.
 type UterAPIPricePreview struct {
 	Group     string  `json:"group"`
@@ -60,13 +60,21 @@ func PreviewUterAPIPriceCatalog(ctx context.Context, group string, keys ...strin
 // differs from the legacy operational option, so passing it explicitly avoids
 // a preview/落库 host mismatch.
 func PreviewUterAPIPriceCatalogWithBaseURL(ctx context.Context, baseURL, group string, keys ...string) (*UterAPIPricePreview, error) {
+	return previewUterCatalogPriceCatalog(ctx, baseURL, group, "uterapi", keys...)
+}
+
+// previewUterCatalogPriceCatalog is the shared preview kernel. Both Uter-API
+// (64) and UterRoute (65) use it; the provider identity selects the recharge
+// cost rate and the label written on each preview row.
+func previewUterCatalogPriceCatalog(ctx context.Context, baseURL, group, provider string, keys ...string) (*UterAPIPricePreview, error) {
+	provider = resolveUterCatalogProviderID(provider)
 	group = strings.TrimSpace(group)
 	if group == "" {
 		return nil, errors.New("billing group is required")
 	}
 	base := strings.TrimSpace(baseURL)
 	if base == "" {
-		return nil, errors.New("Uter.api upstream endpoint is not configured")
+		return nil, errors.New("Uter-API upstream endpoint is not configured")
 	}
 	keys = normalizeUterAPIKeys(keys)
 
@@ -75,12 +83,12 @@ func PreviewUterAPIPriceCatalogWithBaseURL(ctx context.Context, baseURL, group s
 	var allowed map[string]bool
 	models := make([]string, 0)
 	if len(keys) > 0 {
-		payloads, resolvedRatio, resolvedAllowed, err := fetchUterAPIAuthorizedCatalog(ctx, base, group, keys)
+		payloads, resolvedRatio, resolvedAllowed, err := fetchUterAPIAuthorizedCatalog(ctx, base, group, keys, provider)
 		if err != nil {
 			return nil, err
 		}
 		payload, ratio, allowed = payloads[0], resolvedRatio, resolvedAllowed
-		visible, err := discoverUterAPIModelIDsWithKeys(ctx, base, keys)
+		visible, err := discoverUterAPIModelIDsForProvider(ctx, base, keys, payloads, provider)
 		if err != nil {
 			return nil, err
 		}
@@ -96,7 +104,7 @@ func PreviewUterAPIPriceCatalogWithBaseURL(ctx context.Context, baseURL, group s
 		}
 		published, ok := publicPayload.GroupRatio[group]
 		if !ok || published <= 0 {
-			return nil, fmt.Errorf("Uter.api group %q has no published ratio", group)
+			return nil, fmt.Errorf("Uter-API group %q has no published ratio", group)
 		}
 		payload, ratio = publicPayload, published
 		allowed = authorizedUterAPIModelSet([]*GenericPricingPayload{publicPayload}, group)
@@ -106,7 +114,7 @@ func PreviewUterAPIPriceCatalogWithBaseURL(ctx context.Context, baseURL, group s
 		sort.Strings(models)
 	}
 	if len(models) == 0 {
-		return nil, errors.New("no model is authorized for the selected Uter.api group")
+		return nil, errors.New("no model is authorized for the selected Uter-API group")
 	}
 
 	groupName := group
@@ -116,7 +124,7 @@ func PreviewUterAPIPriceCatalogWithBaseURL(ctx context.Context, baseURL, group s
 	now := time.Now().UTC()
 	records := GenericChannelPricingRecordsWithQuota(
 		0, models, payload.Data, now,
-		genericQuotaPerUnit(GenericPricingEntry{}, payload), "uterapi",
+		uterCatalogQuotaPerUnitForProvider(provider, genericQuotaPerUnit(GenericPricingEntry{}, payload)), provider,
 	)
 	if ratio != 1 {
 		for i := range records {
@@ -125,7 +133,7 @@ func PreviewUterAPIPriceCatalogWithBaseURL(ctx context.Context, baseURL, group s
 	}
 	// Mirror the saved-channel path: credit-dollar quotes become real USD in
 	// the preview too, so the wizard and the plaza show the same number.
-	if err := applyUterAPICreditExchangeRate(records); err != nil {
+	if err := applyUterAPICreditExchangeRateForProvider(records, provider); err != nil {
 		return nil, err
 	}
 	return &UterAPIPricePreview{
@@ -149,7 +157,7 @@ func PreviewRecordToPricingRow(record model.ChannelOfficialPricingRecord) model.
 		internalPricing = ""
 	}
 	// Provider follows the record: the same preview path now serves Bailian,
-	// Uter Route and generic upstreams. Uter.api records keep the historical
+	// Uter Route and generic upstreams. Uter-API records keep the historical
 	// "uterapi" fallback so its existing view output does not change.
 	provider := strings.TrimSpace(record.Provider)
 	if provider == "" {

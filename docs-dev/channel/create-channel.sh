@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 渠道创建可复用脚本（Uter.api 六步向导）
+# 渠道创建可复用脚本（Uter-API 六步向导）
 # 用法: ./create-channel.sh <名称> <分组> <API密钥> <倍率值> [提供商]
 #
 # 安全约定：
@@ -11,7 +11,7 @@
 # 完整流程与注意事项见同目录 CREATE-CHANNEL-SOP.md。
 
 set -e
-NAME="$1"; GROUP="$2"; KEY="$3"; VAL="$4"; PROVIDER="${5:-Uter.api}"
+NAME="$1"; GROUP="$2"; KEY="$3"; VAL="$4"; PROVIDER="${5:-Uter-API}"
 AB="agent-browser"
 
 run() { $AB eval "$1" >/dev/null 2>&1 || true; }

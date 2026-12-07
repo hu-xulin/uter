@@ -96,7 +96,9 @@ describe('monitor report detail layout matches wallet page', () => {
   })
 
   it('shows the frozen model fallback evidence on the billing card', () => {
-    expect(detail).toContain('formatModelFallback(report.billing.model_fallback)')
+    expect(detail).toContain(
+      'formatModelFallback(report.billing.model_fallback)'
+    )
     expect(detail).toContain("t('Model fallback')")
   })
 

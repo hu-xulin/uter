@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,9 +53,28 @@ type uterapiCreateRequest struct {
 	ModelMapping   string               `json:"model_mapping"`
 	IdempotencyKey string               `json:"idempotency_key"`
 	Branding       *dto.ChannelBranding `json:"branding,omitempty"`
+	// Type selects the branded Uter-API-family channel. Empty keeps the legacy
+	// type 64 so every existing wizard client is unchanged.
+	Type int `json:"type,omitempty"`
 }
 
-// uterapiBrandingForGroup resolves the built-in channel logo pair for a Uter.api
+// resolveUterAPICreateChannelType accepts only the original Uter-API channel and
+// the two independent brands. Unknown types fail closed: creating a type 64
+// channel when the operator selected 66/67 would silently share the wrong
+// provider identity and recharge cost rate.
+func resolveUterAPICreateChannelType(channelType int) (int, bool) {
+	switch channelType {
+	case 0, constant.ChannelTypeUterAPI, constant.ChannelTypeUterClaude, constant.ChannelTypeUterGPT:
+		if channelType == 0 {
+			return constant.ChannelTypeUterAPI, true
+		}
+		return channelType, true
+	default:
+		return 0, false
+	}
+}
+
+// uterapiBrandingForGroup resolves the built-in channel logo pair for a Uter-API
 // billing group. Matching is deliberately narrow: only an unambiguous Claude or
 // Codex family gets a default logo, every other group keeps the generic channel
 // icon, and an ambiguous label never silently picks one family. These are
@@ -110,7 +130,7 @@ func builtinUterapiBrandingPair(branding *dto.ChannelBranding) bool {
 // group when the channel has no branding yet, or when its current pair is a
 // built-in one (i.e. still owned by this automation). A custom operator logo is
 // left untouched. This is the backend safety net for the generic create/edit
-// paths, which do not go through the dedicated Uter.api create endpoint.
+// paths, which do not go through the dedicated Uter-API create endpoint.
 func applyUterapiGroupBrandingIfOwned(settings *dto.ChannelOtherSettings, group string) bool {
 	if settings == nil {
 		return false
@@ -130,7 +150,7 @@ func applyUterapiGroupBrandingIfOwned(settings *dto.ChannelOtherSettings, group 
 // idempotency key, in stable id order. Only channels created by this dedicated
 // endpoint carry CreateIdempotencyKey, so a key can never collide with a draft
 // or an ordinary channel. Returns nil when the key is blank or nothing matches.
-func findUterAPIIdempotentChannels(idempotencyKey string) []model.Channel {
+func findUterAPIIdempotentChannels(idempotencyKey string, channelType int) []model.Channel {
 	key := strings.TrimSpace(idempotencyKey)
 	if key == "" {
 		return nil
@@ -141,7 +161,7 @@ func findUterAPIIdempotentChannels(idempotencyKey string) []model.Channel {
 	}
 	matched := make([]model.Channel, 0)
 	for _, channel := range channels {
-		if channel.Type != constant.ChannelTypeUterAPI {
+		if channel.Type != channelType {
 			continue
 		}
 		settings := channel.GetOtherSettings()
@@ -262,14 +282,17 @@ func resolveUterAPICreateSlotsWithSkipped(
 var uterapiBaseURLForTest string
 
 func uterapiBaseURL() string {
+	return uterapiBaseURLForChannelType(constant.ChannelTypeUterAPI)
+}
+
+func uterapiBaseURLForChannelType(channelType int) string {
 	if value := strings.TrimSpace(uterapiBaseURLForTest); value != "" {
 		return value
 	}
 	// System Settings → Channels stores the API address separately from the
-	// console login URL. Share the service-level resolver so the creation
-	// wizard, group listing and scheduled sync cannot disagree about the
-	// endpoint. The console login URL is never used here.
-	return service.UterAPIEffectiveBaseURL()
+	// console login URL. Uter-API family brands own independent API addresses;
+	// the console login URL is never used here.
+	return service.UterAPIEffectiveBaseURLForChannelType(channelType)
 }
 
 // CreateUterAPIChannels creates one NewAPI-compatible channel per supplied key and
@@ -285,11 +308,16 @@ func CreateUterAPIChannels(c *gin.Context) {
 	if group == "" {
 		group = "default"
 	}
+	channelType, validType := resolveUterAPICreateChannelType(req.Type)
+	if !validType {
+		common.ApiErrorMsg(c, "unsupported Uter-API channel type")
+		return
+	}
 	// Idempotency: a retried wizard submit with the same key must return the
 	// channels created by the first attempt, never insert a second set. This is
 	// checked before any upstream discovery so a retry is cheap and cannot
 	// produce partial duplicates when the upstream is temporarily unavailable.
-	if reused := findUterAPIIdempotentChannels(req.IdempotencyKey); len(reused) > 0 {
+	if reused := findUterAPIIdempotentChannels(req.IdempotencyKey, channelType); len(reused) > 0 {
 		results := make([]gin.H, 0, len(reused))
 		for _, channel := range reused {
 			results = append(results, uterapiChannelResult(channel))
@@ -306,20 +334,19 @@ func CreateUterAPIChannels(c *gin.Context) {
 	// billable channel-scoped price.
 	_ = req.Status
 
-	base := uterapiBaseURL()
+	base := uterapiBaseURLForChannelType(channelType)
 	if base == "" {
-		common.ApiErrorMsg(c, "Uter.api upstream endpoint is not configured")
+		common.ApiErrorMsg(c, "Uter-API upstream endpoint is not configured")
 		return
 	}
 	// One create request shares a single upstream snapshot across discovery,
 	// authorization, price sync and auto verification. The cache lives only in
 	// this request context, so the next operation still fetches fresh prices.
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
-	// 优特订阅（Uter.api）也复用系统设置里的订阅密钥槽位：浏览器只拿到掩码，
-	// 无法把明文填进输入框，因此由服务端在 slot 没带 key 时按分组补齐，并沿用
-	// 该槽位保存的添加模式。与通用 AddChannel 使用同一真源（subscription 组），
-	// 操作者显式填的 key 始终优先。
-	credentials := service.SubscriptionChannelProviderCredentials()
+	// Uter-API family 使用服务端已保存的独立凭据组：64 继续读历史 subscription
+	// 分组，66/67 分别读 Uter-Claude / Uter-GPT 分组。浏览器只拿到掩码，无法
+	// 把明文填进输入框；操作者显式填的 key 始终优先。
+	credentials := service.UterAPIFamilyChannelProviderCredentials(channelType)
 	resolvedSlots, skippedSlots := resolveUterAPICreateSlotsWithSkipped(req.Slots, credentials)
 
 	results := make([]gin.H, 0, len(resolvedSlots)+len(skippedSlots))
@@ -339,7 +366,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 		name := slot.Name
 		keys := slot.Keys
 		upstreamGroup := slot.Group
-		discovered, usableKeys, discoveryErr := discoverUterAPIModels(ctx, keys)
+		discovered, usableKeys, discoveryErr := discoverUterAPIModels(ctx, keys, channelType)
 		if len(usableKeys) == 0 {
 			results = append(results, gin.H{"name": name, "group": upstreamGroup, "error": common.LogText("model discovery failed: %s", discoveryErr)})
 			lastErr = discoveryErr
@@ -367,7 +394,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 			continue
 		}
 		channel := model.Channel{
-			Type: constant.ChannelTypeUterAPI, Name: name, BaseURL: &base, Key: strings.Join(usableKeys, "\n"),
+			Type: channelType, Name: name, BaseURL: &base, Key: strings.Join(usableKeys, "\n"),
 			Models: strings.Join(servedModels, ","), Group: group, Status: 0,
 			CreatedTime: common.GetTimestamp(),
 		}
@@ -409,7 +436,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 			UpstreamModelUpdateAutoSyncEnabled: false,
 		}
 		channel.SetOtherSettings(channelSettings)
-		// Uter.api 专用创建端点必须和通用 AddChannel 一样继承系统设置
+		// Uter-API 专用创建端点必须和通用 AddChannel 一样继承系统设置
 		// 「优特订阅」里的控制台登录信息。这里只补 console 块：BaseURL 已由
 		// 托管上游地址确定、Key 已由 slot 确定，凭据里的同名值不能覆盖它们。
 		// 密码只在服务端以加密信封写入 OtherSettings，绝不回传浏览器。
@@ -429,7 +456,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 		}
 		batch := []model.Channel{channel}
 		// Insert the channel, its disabled status and disabled abilities in one
-		// transaction. There is no committed state in which this Uter.api channel
+		// transaction. There is no committed state in which this Uter-API channel
 		// is enabled before price verification.
 		if err := model.BatchInsertChannelsAsDisabled(batch); err != nil {
 			results = append(results, gin.H{"name": name, "group": upstreamGroup, "error": err.Error()})
@@ -449,7 +476,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 		groupName := ""
 		if count, ratio, resolvedGroup, syncErr := service.SyncUterAPIChannelPricing(ctx, createdChannel, upstreamGroup); syncErr != nil {
 			pricingErr = syncErr.Error()
-			common.SysError(common.LogText("Uter.api price sync failed after create: channel_id=%d, error=%v", channel.Id, syncErr))
+			common.SysError(common.LogText("Uter-API price sync failed after create: channel_id=%d, error=%v", channel.Id, syncErr))
 		} else {
 			written = count
 			priceRatio = ratio
@@ -502,7 +529,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 			entry["pricing_error"] = pricingErr
 			lastErr = pricingErr
 			common.SysError(common.LogText(
-				"Uter.api channel stays disabled: channel_id=%d, reason=%s", channel.Id, pricingErr,
+				"Uter-API channel stays disabled: channel_id=%d, reason=%s", channel.Id, pricingErr,
 			))
 		}
 		results = append(results, entry)
@@ -512,7 +539,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 	})
 	if created == 0 {
 		if lastErr == "" {
-			lastErr = "no Uter.api channel could be created"
+			lastErr = "no Uter-API channel could be created"
 		}
 		common.ApiError(c, errors.New(lastErr))
 		return
@@ -527,7 +554,7 @@ func resolveGenericUterAPIUpstreamGroup(fill channelProviderCredentialFill, down
 	if group := strings.TrimSpace(fill.UpstreamBillingGroup); group != "" {
 		return group, nil
 	}
-	return "", errors.New("Uter.api upstream billing group is unavailable for the supplied key")
+	return "", errors.New("Uter-API upstream billing group is unavailable for the supplied key")
 }
 
 // syncUterAPIPricingAfterGenericCreate applies the dedicated wizard's price
@@ -549,7 +576,7 @@ func syncUterAPIPricingAfterGenericCreate(parent context.Context, channelIDs []i
 			continue
 		}
 		if err := service.SetGenericUpstreamBillingGroup(channelID, group); err != nil {
-			common.SysError(common.LogText("Uter.api generic create group failed: channel_id=%d, error=%v", channelID, err))
+			common.SysError(common.LogText("Uter-API generic create group failed: channel_id=%d, error=%v", channelID, err))
 			continue
 		}
 		models := channel.GetModels()
@@ -566,11 +593,11 @@ func syncUterAPIPricingAfterGenericCreate(parent context.Context, channelIDs []i
 			}
 		}
 		if reason != "" {
-			common.SysError(common.LogText("Uter.api channel stays disabled after generic create: channel_id=%d, reason=%s", channelID, reason))
+			common.SysError(common.LogText("Uter-API channel stays disabled after generic create: channel_id=%d, reason=%s", channelID, reason))
 			continue
 		}
 		settings := channel.GetOtherSettings()
-		// Generic create bypasses the dedicated Uter.api endpoint, so no logo
+		// Generic create bypasses the dedicated Uter-API endpoint, so no logo
 		// was derived from the upstream group. Fill it here before activation;
 		// a custom operator logo is preserved by the ownership guard.
 		applyUterapiGroupBrandingIfOwned(&settings, group)
@@ -581,13 +608,13 @@ func syncUterAPIPricingAfterGenericCreate(parent context.Context, channelIDs []i
 			continue
 		}
 		if err := model.ActivateVerifiedUterAPIChannel(channelID, string(raw)); err != nil {
-			common.SysError(common.LogText("activate verified Uter.api channel failed: channel_id=%d, error=%v", channelID, err))
+			common.SysError(common.LogText("activate verified Uter-API channel failed: channel_id=%d, error=%v", channelID, err))
 		}
 	}
 }
 
 // uterAPIPricingInputsChanged reports whether an edit invalidates the channel's
-// verified Uter.api price: credentials and upstream endpoint decide which key
+// verified Uter-API price: credentials and upstream endpoint decide which key
 // and catalogue quote was authorized; served models and redirect aliases decide
 // which request names need price rows. Masked keys mean "unchanged" and must
 // not trigger a needless re-verification.
@@ -654,14 +681,14 @@ func syncUterAPIPricingAfterEdit(parent context.Context, channelID, restoreStatu
 		group = strings.TrimSpace(service.GetGenericUpstreamBillingGroup(channelID))
 	}
 	if group == "" {
-		common.SysError(common.LogText("Uter.api edit re-verification aborted: channel_id=%d, no recorded billing group", channelID))
+		common.SysError(common.LogText("Uter-API edit re-verification aborted: channel_id=%d, no recorded billing group", channelID))
 		return
 	}
 	created, unresolved, aliasErr := service.EnsureRedirectAliasPricing(channelID)
 	if aliasErr != nil {
-		common.SysError(common.LogText("Uter.api alias pricing after edit failed: channel_id=%d, error=%v", channelID, aliasErr))
+		common.SysError(common.LogText("Uter-API alias pricing after edit failed: channel_id=%d, error=%v", channelID, aliasErr))
 	} else if len(unresolved) > 0 {
-		common.SysError(common.LogText("Uter.api alias pricing after edit unresolved: channel_id=%d, aliases=%s", channelID, strings.Join(unresolved, ",")))
+		common.SysError(common.LogText("Uter-API alias pricing after edit unresolved: channel_id=%d, aliases=%s", channelID, strings.Join(unresolved, ",")))
 	} else if created > 0 {
 		model.InitChannelCache()
 	}
@@ -692,7 +719,7 @@ func syncUterAPIPricingAfterEdit(parent context.Context, channelID, restoreStatu
 	settings := channel.GetOtherSettings()
 	if reason != "" {
 		settings.PricingMode = dto.ChannelPricingModeScopedPending
-		common.SysError(common.LogText("Uter.api channel stays disabled after edit: channel_id=%d, reason=%s", channelID, reason))
+		common.SysError(common.LogText("Uter-API channel stays disabled after edit: channel_id=%d, reason=%s", channelID, reason))
 	} else {
 		settings.PricingMode = dto.ChannelPricingModeScopedActive
 		if restoreStatus == common.ChannelStatusEnabled {
@@ -702,7 +729,7 @@ func syncUterAPIPricingAfterEdit(parent context.Context, channelID, restoreStatu
 	if raw, marshalErr := common.Marshal(settings); marshalErr == nil {
 		if err := model.DB.Model(&model.Channel{}).Where("id = ?", channelID).
 			Update("settings", string(raw)).Error; err != nil {
-			common.SysError(common.LogText("persist Uter.api pricing mode after edit failed: channel_id=%d, error=%v", channelID, err))
+			common.SysError(common.LogText("persist Uter-API pricing mode after edit failed: channel_id=%d, error=%v", channelID, err))
 		}
 	}
 	model.InitChannelCache()
@@ -827,12 +854,13 @@ func requestedUterAPIModels(raw string, mappingJSON string, authorized []string)
 // key is dropped; a model visible to only one key is excluded so polling can
 // never route a request to a key that cannot serve it. The box fails only when
 // no key works.
-func discoverUterAPIModels(ctx context.Context, keys []string) ([]string, []string, string) {
+func discoverUterAPIModels(ctx context.Context, keys []string, channelType int) ([]string, []string, string) {
 	usable := make([]string, 0, len(keys))
 	lastErr := ""
 	perKey := make([][]string, 0, len(keys))
+	base := uterapiBaseURLForChannelType(channelType)
 	for _, key := range keys {
-		found, err := service.OpenAIModelIDsWithUterAPICache(ctx, uterapiBaseURL(), key)
+		found, err := service.OpenAIModelIDsWithUterAPICache(ctx, base, key)
 		if err != nil {
 			lastErr = err.Error()
 			continue
@@ -873,8 +901,14 @@ func discoverUterAPIModels(ctx context.Context, keys []string) ([]string, []stri
 // GetUterAPIPricingGroups lists the upstream billing groups and their price
 // multipliers so the create flow can bind a key to the group it was issued for.
 func GetUterAPIPricingGroups(c *gin.Context) {
+	requestedType, _ := strconv.Atoi(c.Query("type"))
+	channelType, validType := resolveUterAPICreateChannelType(requestedType)
+	if !validType {
+		common.ApiErrorMsg(c, "unsupported Uter-API channel type")
+		return
+	}
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
-	groups, err := service.FetchUterAPIPricingGroups(ctx)
+	groups, err := service.FetchUterAPIPricingGroupsForChannelType(ctx, channelType)
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return

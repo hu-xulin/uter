@@ -369,7 +369,7 @@ export function ChannelPricingScheduleSection(
           />
         </div>
 
-        <div className='flex flex-wrap items-end gap-2 sm:col-span-2'>
+        <div className='flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-4'>
           <Button
             type='button'
             size='sm'

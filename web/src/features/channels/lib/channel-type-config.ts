@@ -200,6 +200,39 @@ export const CHANNEL_TYPE_CONFIGS: Record<number, ChannelTypeConfig> = {
       models: 'Models',
     },
   },
+  // Branded Uter families keep their own default glyph, matching
+  // getChannelTypeIcon(). Falling back to the shared 'Uter' mark here would
+  // make the wizard header disagree with the provider card and table column.
+  66: {
+    id: 66,
+    name: CHANNEL_TYPES[66],
+    icon: 'UterClaude',
+    hints: {
+      baseUrl: 'Base URL is required for this channel type',
+      key: 'Enter API key for this channel',
+      models: 'Models',
+    },
+  },
+  67: {
+    id: 67,
+    name: CHANNEL_TYPES[67],
+    icon: 'UterGPT',
+    hints: {
+      baseUrl: 'Base URL is required for this channel type',
+      key: 'Enter API key for this channel',
+      models: 'Models',
+    },
+  },
+  68: {
+    id: 68,
+    name: CHANNEL_TYPES[68],
+    icon: 'UterBailian',
+    hints: {
+      baseUrl: 'Base URL is required for this channel type',
+      key: 'Enter API key for this channel',
+      models: 'Models',
+    },
+  },
 }
 
 /**

@@ -31,16 +31,16 @@ normalized audit/price layer, not to the raw payload.
 |---|---|---|---|
 | `uterroute` | API key for models, public pricing | `/api/pricing`, `/v1/models` | yes |
 | `alibaba-bailian` | API key | paginated `/api/v1/models` | yes |
-| `Uter.api` | channel key | `/api/pricing` | yes |
+| `Uter-API` | channel key | `/api/pricing` | yes |
 | `openai`, `anthropic`, `google-gemini`, `microsoft-azure`, `aws-bedrock`, `tencent-hunyuan`, `volcengine` | manual | no authorized price API | manual |
 
-Uter.api's pricing document is public, but the channel key identifies the billing
+Uter-API's pricing document is public, but the channel key identifies the billing
 group and must still be forwarded. A channel without a usable key fails the
 sync instead of silently reading an anonymous price.
 
 ## Catalog integrity
 
 - Bailian: fetched model count below upstream `total` is an incomplete catalog.
-- Generic/Uter.api: empty pricing data is rejected.
+- Generic/Uter-API: empty pricing data is rejected.
 - A provider without a catalog adapter returns `catalog_error` in the parity
   report and makes no completeness claim.

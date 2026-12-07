@@ -88,14 +88,24 @@ describe('billing four-level verification contract', () => {
 
 describe('billing stage view (第 6 章)', () => {
   const stageSet = {
-    usage: { stage: 'BILLING_STAGE_1_USAGE', status: 'PASS' as const, evidence_id: 'req-1' },
-    cost_calculation: { stage: 'BILLING_STAGE_2_COST_CALCULATION', status: 'PASS' as const },
+    usage: {
+      stage: 'BILLING_STAGE_1_USAGE',
+      status: 'PASS' as const,
+      evidence_id: 'req-1',
+    },
+    cost_calculation: {
+      stage: 'BILLING_STAGE_2_COST_CALCULATION',
+      status: 'PASS' as const,
+    },
     provider_invoice: {
       stage: 'BILLING_STAGE_3_PROVIDER_INVOICE',
       status: 'NOT_VERIFIED' as const,
       reason: 'no supplier invoice row',
     },
-    uter_user_bill: { stage: 'BILLING_STAGE_4_UTER_USER_BILL', status: 'NOT_VERIFIED' as const },
+    uter_user_bill: {
+      stage: 'BILLING_STAGE_4_UTER_USER_BILL',
+      status: 'NOT_VERIFIED' as const,
+    },
     aggregate: 'NOT_VERIFIED' as const,
   }
 
@@ -116,7 +126,9 @@ describe('billing stage view (第 6 章)', () => {
   it('旧报告没有 billing_stages 时不得显示任何通过', () => {
     const rows = billingStageRows(undefined)
     expect(rows).toHaveLength(4)
-    expect(rows.every((row) => row.status === 'BLOCKED' && !row.passed)).toBe(true)
+    expect(rows.every((row) => row.status === 'BLOCKED' && !row.passed)).toBe(
+      true
+    )
     expect(billingStagesPass(undefined)).toBe(false)
   })
 
@@ -131,6 +143,8 @@ describe('billing stage view (第 6 章)', () => {
 
   it('聚合状态只认后端 aggregate，不用四阶段自行拼装', () => {
     expect(billingStagesPass({ ...stageSet, aggregate: 'PASS' })).toBe(true)
-    expect(billingStagesPass({ ...stageSet, aggregate: 'NOT_VERIFIED' })).toBe(false)
+    expect(billingStagesPass({ ...stageSet, aggregate: 'NOT_VERIFIED' })).toBe(
+      false
+    )
   })
 })

@@ -26,8 +26,8 @@ import {
 } from '../credential-slots'
 
 const groups = new Map([
-  ['eco', { name: 'Uter.api-Claude-ecode', group: 'Claude-ecode' }],
-  ['std', { name: 'Uter.api-Claude-max', group: 'Claude-max' }],
+  ['eco', { name: 'Uter-API-Claude-ecode', group: 'Claude-ecode' }],
+  ['std', { name: 'Uter-API-Claude-max', group: 'Claude-max' }],
 ])
 const resolveGroup = (name: string) => groups.get(name) ?? null
 
@@ -56,7 +56,7 @@ describe('buildCredentialSlots', () => {
       () => false
     )
     expect(result.slots).toEqual([
-      { name: 'Uter.api-Claude-ecode', group: 'Claude-ecode', keys: ['sk-a'] },
+      { name: 'Uter-API-Claude-ecode', group: 'Claude-ecode', keys: ['sk-a'] },
     ])
     expect(result.empty).toBe(false)
   })
@@ -69,17 +69,17 @@ describe('buildCredentialSlots', () => {
     )
     expect(result.slots).toEqual([
       {
-        name: 'Uter.api-Claude-ecode 1',
+        name: 'Uter-API-Claude-ecode 1',
         group: 'Claude-ecode',
         keys: ['sk-a'],
       },
       {
-        name: 'Uter.api-Claude-ecode 2',
+        name: 'Uter-API-Claude-ecode 2',
         group: 'Claude-ecode',
         keys: ['sk-b'],
       },
       {
-        name: 'Uter.api-Claude-ecode 3',
+        name: 'Uter-API-Claude-ecode 3',
         group: 'Claude-ecode',
         keys: ['sk-c'],
       },
@@ -94,7 +94,7 @@ describe('buildCredentialSlots', () => {
     )
     expect(result.slots).toEqual([
       {
-        name: 'Uter.api-Claude-ecode',
+        name: 'Uter-API-Claude-ecode',
         group: 'Claude-ecode',
         keys: ['sk-a', 'sk-b'],
       },
@@ -112,11 +112,11 @@ describe('buildCredentialSlots', () => {
     )
     expect(result.slots).toEqual([
       {
-        name: 'Uter.api-Claude-ecode',
+        name: 'Uter-API-Claude-ecode',
         group: 'Claude-ecode',
         keys: ['sk-a', 'sk-b'],
       },
-      { name: 'Uter.api-Claude-max', group: 'Claude-max', keys: ['sk-c'] },
+      { name: 'Uter-API-Claude-max', group: 'Claude-max', keys: ['sk-c'] },
     ])
   })
 
@@ -127,7 +127,7 @@ describe('buildCredentialSlots', () => {
       () => true
     )
     expect(withFallback.slots).toEqual([
-      { name: 'Uter.api-Claude-ecode', group: 'Claude-ecode', keys: [] },
+      { name: 'Uter-API-Claude-ecode', group: 'Claude-ecode', keys: [] },
     ])
     expect(withFallback.hasMissingKey).toBe(false)
     expect(withFallback.empty).toBe(false)
@@ -154,8 +154,8 @@ describe('buildCredentialSlots', () => {
       hasSavedKeyForGroup
     )
     expect(result.slots).toEqual([
-      { name: 'Uter.api-Claude-ecode', group: 'Claude-ecode', keys: [] },
-      { name: 'Uter.api-Claude-max', group: 'Claude-max', keys: [] },
+      { name: 'Uter-API-Claude-ecode', group: 'Claude-ecode', keys: [] },
+      { name: 'Uter-API-Claude-max', group: 'Claude-max', keys: [] },
     ])
     expect(result.hasMissingKey).toBe(true)
     expect(result.empty).toBe(false)
@@ -215,7 +215,7 @@ describe('buildCredentialSlots', () => {
         () => false,
         blank
       )
-      expect(result.slots[0].name).toBe('Uter.api-Claude-ecode')
+      expect(result.slots[0].name).toBe('Uter-API-Claude-ecode')
     }
   })
 })

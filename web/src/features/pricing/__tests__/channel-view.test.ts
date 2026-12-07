@@ -130,12 +130,12 @@ describe('applyChannelView', () => {
           阿里百炼: {
             name: '阿里百炼',
             quota_type: 2,
-          per_second_usd: 0.05,
-          official_per_second_usd: 0.08,
-          official_verified: true,
-          official_verification_status: 'VERIFIED',
-          official_freshness_state: 'CURRENT_VERIFIED',
-        },
+            per_second_usd: 0.05,
+            official_per_second_usd: 0.08,
+            official_verified: true,
+            official_verification_status: 'VERIFIED',
+            official_freshness_state: 'CURRENT_VERIFIED',
+          },
         },
       }),
     ]
@@ -368,7 +368,8 @@ it('does not let Bailian help-center quotes seed a third-party official price', 
           official_verified: true,
           official_verification_status: 'VERIFIED',
           official_freshness_state: 'CURRENT_VERIFIED',
-          official_source: 'https://help.aliyun.com/zh/model-studio/model-pricing',
+          official_source:
+            'https://help.aliyun.com/zh/model-studio/model-pricing',
         },
       },
     }),
@@ -389,7 +390,8 @@ it('keeps Bailian help-center prices as official for Alibaba-owned models', () =
           official_verified: true,
           official_verification_status: 'VERIFIED',
           official_freshness_state: 'CURRENT_VERIFIED',
-          official_source: 'https://help.aliyun.com/zh/model-studio/model-pricing',
+          official_source:
+            'https://help.aliyun.com/zh/model-studio/model-pricing',
         },
       },
     }),
@@ -537,9 +539,9 @@ describe('filtered channel discount badge uses the same-row official basis', () 
             billing_expr:
               'tier("1080p", (duration > 0 ? duration : 5) * 0.215892054) : tier("480p", (duration > 0 ? duration : 5) * 0.0539730135) : tier("720p", (duration > 0 ? duration : 5) * 0.107946027)',
             official_per_second_usd: 0.06736526946107785,
-          official_verified: true,
-          official_verification_status: 'VERIFIED',
-          official_freshness_state: 'CURRENT_VERIFIED',
+            official_verified: true,
+            official_verification_status: 'VERIFIED',
+            official_freshness_state: 'CURRENT_VERIFIED',
             official_tiers: [
               { label: '480P', usd: 0.06736526946107785 },
               { label: '720P', usd: 0.1347305389221557 },
@@ -610,18 +612,21 @@ describe('official basis stays identical across channels', () => {
     ['101', 1.9],
     ['1402', 1.8],
     ['1403', 1.6],
-  ])('keeps the same official denominator for channel %s', (channelID, saleRatio) => {
-    const result = applyChannelView(input, channelID, globalOfficial, ALL)
-    expect(result.models[0].model_ratio).toBe(saleRatio)
-    expect(result.officialPrices['shared-model']).toEqual(
-      globalOfficial['shared-model']
-    )
-    // 全局 map 是共享缓存条目，不能被任一渠道就地改写。
-    expect(globalOfficial['shared-model']).toEqual({
-      model_ratio: 2,
-      completion_ratio: 2,
-    })
-  })
+  ])(
+    'keeps the same official denominator for channel %s',
+    (channelID, saleRatio) => {
+      const result = applyChannelView(input, channelID, globalOfficial, ALL)
+      expect(result.models[0].model_ratio).toBe(saleRatio)
+      expect(result.officialPrices['shared-model']).toEqual(
+        globalOfficial['shared-model']
+      )
+      // 全局 map 是共享缓存条目，不能被任一渠道就地改写。
+      expect(globalOfficial['shared-model']).toEqual({
+        model_ratio: 2,
+        completion_ratio: 2,
+      })
+    }
+  )
 })
 
 describe('当前有效官方价门禁', () => {
@@ -632,7 +637,11 @@ describe('当前有效官方价门禁', () => {
   }
 
   const rejectedStates: EvidenceState[] = [
-    { name: 'STALE + LAST_KNOWN_GOOD', verification: 'STALE', freshness: 'LAST_KNOWN_GOOD' },
+    {
+      name: 'STALE + LAST_KNOWN_GOOD',
+      verification: 'STALE',
+      freshness: 'LAST_KNOWN_GOOD',
+    },
     { name: 'VERIFIED + STALE', verification: 'VERIFIED', freshness: 'STALE' },
     { name: '缺失状态', verification: undefined, freshness: undefined },
     { name: 'NEEDS_REVIEW', verification: 'NEEDS_REVIEW', freshness: 'STALE' },
@@ -753,49 +762,48 @@ describe('当前有效官方价门禁', () => {
     }
   )
 
-  it.each(rejectedStates)(
-    '$name 不得给全局官方价补缺维度',
-    (state) => {
-      const input = [
-        model({
-          channel_prices: {
-            优特精选: {
-              ...evidenceOf(state),
-              official_model_ratio: 1.5,
-              official_cache_ratio: 0.5,
-            },
+  it.each(rejectedStates)('$name 不得给全局官方价补缺维度', (state) => {
+    const input = [
+      model({
+        channel_prices: {
+          优特精选: {
+            ...evidenceOf(state),
+            official_model_ratio: 1.5,
+            official_cache_ratio: 0.5,
           },
-        }),
-      ]
-      const result = applyChannelView(input, '优特精选', { 'text-model': { model_ratio: 1.5 } }, ALL)
-      expect(result.officialPrices['text-model']).toEqual({ model_ratio: 1.5 })
-    }
-  )
+        },
+      }),
+    ]
+    const result = applyChannelView(
+      input,
+      '优特精选',
+      { 'text-model': { model_ratio: 1.5 } },
+      ALL
+    )
+    expect(result.officialPrices['text-model']).toEqual({ model_ratio: 1.5 })
+  })
 
-  it.each(rejectedStates)(
-    '$name 不得让多档与按秒官方价绕过门禁',
-    (state) => {
-      const input = [
-        model({
-          channel_prices_by_id: {
-            '1410': {
-              ...evidenceOf(state),
-              channel_id: 1410,
-              quota_type: 0,
-              billing_mode: 'tiered_expr',
-              billing_expr: 'tier("base", u("seconds") * 0.05)',
-              official_per_second_usd: 0.08,
-              official_tiers: [{ label: '720P', usd: 0.25 }],
-            },
+  it.each(rejectedStates)('$name 不得让多档与按秒官方价绕过门禁', (state) => {
+    const input = [
+      model({
+        channel_prices_by_id: {
+          '1410': {
+            ...evidenceOf(state),
+            channel_id: 1410,
+            quota_type: 0,
+            billing_mode: 'tiered_expr',
+            billing_expr: 'tier("base", u("seconds") * 0.05)',
+            official_per_second_usd: 0.08,
+            official_tiers: [{ label: '720P', usd: 0.25 }],
           },
-        }),
-      ]
-      const result = applyChannelView(input, '1410', {}, ALL)
-      expect(result.models[0].channel_official_tiers).toBeUndefined()
-      expect(result.models[0].channel_official_per_second_usd).toBeUndefined()
-      expect(result.officialPrices['text-model']).toBeUndefined()
-    }
-  )
+        },
+      }),
+    ]
+    const result = applyChannelView(input, '1410', {}, ALL)
+    expect(result.models[0].channel_official_tiers).toBeUndefined()
+    expect(result.models[0].channel_official_per_second_usd).toBeUndefined()
+    expect(result.officialPrices['text-model']).toBeUndefined()
+  })
 
   it.each(rejectedStates)('$name 不得让按张官方价绕过门禁', (state) => {
     const input = [
@@ -834,8 +842,16 @@ describe('当前有效官方价门禁', () => {
   })
 
   it.each([
-    { name: 'VERIFIED + CURRENT_VERIFIED', verification: 'VERIFIED', freshness: 'CURRENT_VERIFIED' },
-    { name: '大小写与空格归一化', verification: ' verified ', freshness: 'current_verified' },
+    {
+      name: 'VERIFIED + CURRENT_VERIFIED',
+      verification: 'VERIFIED',
+      freshness: 'CURRENT_VERIFIED',
+    },
+    {
+      name: '大小写与空格归一化',
+      verification: ' verified ',
+      freshness: 'current_verified',
+    },
   ])('$name 才可建立 token 比较基准', (state) => {
     const input = [
       model({
@@ -876,4 +892,40 @@ it('does not build a task-tier badge from an unverified channel quote', () => {
   expect(viewed.channel_official_tiers).toBeUndefined()
   expect(viewed.channel_official_per_second_usd).toBeUndefined()
   expect(result.officialPrices['unverified-video']).toBeUndefined()
+})
+
+it('binds card/channel original prices to the selected channel only', () => {
+  const card = { unit: 'per_1m_token', input_per_million_usd: 2 }
+  const channelOriginal = {
+    unit: 'per_1m_token',
+    input_per_million_usd: 2.0608,
+  }
+  const input = [
+    model({
+      channel_prices_by_id: {
+        '66': {
+          channel_id: 66,
+          name: 'Uter-Claude',
+          quota_type: 0,
+          model_ratio: 0.9,
+          card_original_price: card,
+          channel_original_price: channelOriginal,
+        },
+        '67': {
+          channel_id: 67,
+          name: 'Uter-GPT',
+          quota_type: 0,
+          model_ratio: 0.8,
+        },
+      },
+    }),
+  ]
+  const claude = applyChannelView(input, '66', {}, ALL).models[0]
+  expect(claude.card_original_price).toEqual(card)
+  expect(claude.channel_original_price).toEqual(channelOriginal)
+
+  const gpt = applyChannelView(input, '67', {}, ALL).models[0]
+  expect(gpt.card_original_price).toBeUndefined()
+  expect(gpt.channel_original_price).toBeUndefined()
+  expect(gpt.model_ratio).toBe(0.8)
 })

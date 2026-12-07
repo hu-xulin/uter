@@ -21,6 +21,11 @@ import { describe, expect, test } from 'vitest'
 import {
   CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_OPTIONS,
+  CHANNEL_TYPE_UTER_API,
+  CHANNEL_TYPE_UTER_BAILIAN,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_UTER_ROUTE,
   MODEL_FETCHABLE_TYPES,
 } from '../../constants'
 import { CHANNEL_FORM_DEFAULT_VALUES, channelFormSchema } from '../channel-form'
@@ -39,6 +44,16 @@ function uterForm(baseUrl: string) {
 }
 
 describe('Uter channel', () => {
+  test.each([
+    ['Uter-API', CHANNEL_TYPE_UTER_API],
+    ['Uter Route', CHANNEL_TYPE_UTER_ROUTE],
+    ['Uter-Claude', CHANNEL_TYPE_UTER_CLAUDE],
+    ['Uter-GPT', CHANNEL_TYPE_UTER_GPT],
+    ['Uter-Bailian', CHANNEL_TYPE_UTER_BAILIAN],
+  ])('%s 品牌渠道必须支持模型发现（同步模型信息 / 从上游获取）', (_name, type) => {
+    expect(MODEL_FETCHABLE_TYPES.has(type)).toBe(true)
+  })
+
   test('registers selection, ordering, model discovery, and icon metadata', () => {
     const option = CHANNEL_TYPE_OPTIONS.find(
       (item) => item.value === CHANNEL_TYPE_UTER

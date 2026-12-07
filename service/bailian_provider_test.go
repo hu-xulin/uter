@@ -260,7 +260,7 @@ func TestBailianPricingRecordsStayChannelScoped(t *testing.T) {
 	records := BailianPricingRecords(catalog, []string{"qwen-plus"})
 	require.Len(t, records, 1)
 	assert.Equal(t, 5, records[0].ChannelId)
-	assert.Equal(t, "alibaba-bailian", records[0].Provider)
+	assert.Equal(t, UterBailianProviderID, records[0].Provider)
 	assert.Equal(t, "qwen", records[0].ModelProvider)
 	assert.Equal(t, "https://help.aliyun.com/zh/model-studio/getting-started/models", records[0].SourceURL)
 	assert.Equal(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", records[0].SourceDocumentHash)

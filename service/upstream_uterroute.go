@@ -1850,8 +1850,15 @@ func uterRouteChannelOfficialPricing(
 		Source:    uterRoutePriceSource(item.PriceStatus),
 		FetchedAt: fetchedAt,
 	}
-	// Never let a review-only return hide a published official price.
-	defer ensureUterRouteOfficialTiers(&view, item)
+	// 官方价全局唯一：与 Uter-API / 阿里百炼同一条规则——上游网关
+	// （/api/pricing）发布的任何金额，包括 official_price、表达式系数和
+	// model_ratio 推导值，都只是渠道报价，不是厂商官方列表价。官方价字段
+	// 必须留给全局官方参考链（厂商官网 > models.dev > LiteLLM），否则渠道
+	// 倍率会长期冒充官方价，官方价富化也会因为「已有 tiers」跳过真源。
+	// 渠道价仍由本函数按分组倍率单独计算并保留。
+	// 与 Uter-API 共用同一价格身份清理入口：网关金额只留 ChannelPrice，
+	// Tiers 由独立权威参考链注入。provider 身份仍保持 "uterroute"。
+	defer func() { rewriteGatewayOfficialPriceForProvider(&view, "uterroute") }()
 	switch item.PriceStatus {
 	case "BILLING_EXPR", "DERIVED_FROM_EXPR":
 		view.PriceKind = "BILLING_EXPRESSION"

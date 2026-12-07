@@ -22,6 +22,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { ChannelApiAccessSection } from '../drawers/sections/channel-api-access-section'
 import { ChannelAuthSection } from '../drawers/sections/channel-auth-section'
 import { ChannelBasicSection } from '../drawers/sections/channel-basic-section'
+import { ChannelModelsSection } from '../drawers/sections/channel-models-section'
 
 // Return the key verbatim so the section titles are stable/assertable.
 vi.mock('react-i18next', () => ({
@@ -60,6 +61,32 @@ describe('channel configuration section accessible grouping (Phase 2)', () => {
     )
     expect(api.getAttribute('aria-labelledby')).toBe(
       api.querySelector('h3')?.id
+    )
+  })
+
+  test('channel form sections use the 24px group gap token', () => {
+    render(
+      <>
+        <ChannelBasicSection>
+          <span>basic body</span>
+        </ChannelBasicSection>
+        <ChannelApiAccessSection>
+          <span>api body</span>
+        </ChannelApiAccessSection>
+        <ChannelModelsSection>
+          <span>models body</span>
+        </ChannelModelsSection>
+      </>
+    )
+
+    expect(
+      screen.getByRole('region', { name: 'Basic Information' })
+    ).toHaveClass('gap-6')
+    expect(screen.getByRole('region', { name: 'Credentials' })).toHaveClass(
+      'gap-6'
+    )
+    expect(screen.getByRole('region', { name: 'Models & Groups' })).toHaveClass(
+      'gap-6'
     )
   })
 

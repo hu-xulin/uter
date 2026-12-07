@@ -391,23 +391,6 @@ func hasBailianHelpCenterEvidence(view ChannelOfficialPricing) bool {
 	return false
 }
 
-// differentMeasureUpstreamOfficialPrice identifies UterRoute rows whose
-// "official" tier is not the same measure as the synchronized Uter sale price.
-// The upstream publishes vendor list prices, executable expression
-// coefficients, ratio-derived references or historical snapshots; the baseline
-// is the operator's configured Uter sale price and may intentionally differ by
-// markup or exchange-rate snapshot. Comparing those numbers for equality
-// produced mass needs_review flags on channel 1262.
-//
-// The exemption is keyed on the importer's source prefix so generic channels,
-// operator-entered rows and derived quotes keep the strict numeric check. The
-// upstream's own gates ( executable expression, discount group, reference-price
-// authorization ) still decide whether automatic billing is allowed.
-func differentMeasureUpstreamOfficialPrice(view ChannelOfficialPricing) bool {
-	source := strings.ToLower(strings.TrimSpace(view.Source))
-	return strings.HasPrefix(source, "uterroute-")
-}
-
 // crossCheckOfficialPrice compares one normalized official view against the
 // synchronized pricing baseline. It returns (reason, false) on a disagreement
 // and ("", true) when the sources agree or no comparable reference exists.
@@ -424,10 +407,12 @@ func crossCheckOfficialPrice(
 		return "", true
 	}
 	// An authoritative vendor list price (official URL + auditable raw amount)
-	// or a UterRoute upstream reference is a different measure from Uter's
-	// sale-price billing expression. Never mark it needs_review merely because
-	// the two snapshots disagree numerically.
-	if authoritativeOfficialList(view) || differentMeasureUpstreamOfficialPrice(view) {
+	// is a different measure from Uter's sale-price billing expression. Never
+	// mark it needs_review merely because the two snapshots disagree
+	// numerically. UterRoute no longer gets a source-prefix exemption: after
+	// moving to the shared Uter catalog engine its official side comes from the
+	// same reference chain and must satisfy the same strict cross-check.
+	if authoritativeOfficialList(view) {
 		return "", true
 	}
 	tier := view.Tiers[0]
@@ -551,7 +536,7 @@ func officialMoneyEqual(amount *Money, expected float64) bool {
 // applyOfficialCrossCheck marks every record whose official price disagrees
 // with Uter's synchronized pricing for review and removes its auto-billing
 // price. It is applied at the single persistence entry point so it covers
-// every channel type (UterRoute, Uter.api, Bailian and generic
+// every channel type (UterRoute, Uter-API, Bailian and generic
 // OpenAI-compatible channels) without each sync path having to remember it.
 func applyOfficialCrossCheck(records []ChannelOfficialPricingRecord) {
 	baseline := synchronizedOfficialBaseline()
@@ -569,6 +554,13 @@ func applyOfficialCrossCheck(records []ChannelOfficialPricingRecord) {
 		}
 		reason, ok := crossCheckOfficialPrice(view, record.ModelName, baseline)
 		if ok {
+			continue
+		}
+		// 2026-12-07 五价口径：UterRoute 的官方原价①仅用于展示对比（核对渠道
+		// 原价②是否与之一致），不参与定价门控。官方原价与同步 baseline 不一致
+		// 时不标 needs_review，也不清空优特价⑤。此豁免严格限于 provider
+		// "uterroute"（类型 65）；Uter-API / 百炼 / 通用网关仍走原严格校验。
+		if strings.TrimSpace(record.Provider) == "uterroute" {
 			continue
 		}
 		view.NeedsReview = true

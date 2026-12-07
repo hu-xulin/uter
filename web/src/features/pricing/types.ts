@@ -90,6 +90,24 @@ export type PricingOfficialTier = {
   verification_status?: string
 }
 
+/** Uter-Claude / Uter-GPT 六价的原始档位金额（后端 Money 序列化为数字）。 */
+export type PricingSixPriceTier = {
+  range_name?: string
+  unit?: string
+  input_per_million_usd?: number
+  output_per_million_usd?: number
+  cache_per_million_usd?: number
+  create_cache_per_million_usd?: number
+  create_cache_1h_per_million_usd?: number
+  create_cache_12h_per_million_usd?: number
+  image_input_per_million_usd?: number
+  image_output_per_million_usd?: number
+  image_cache_per_million_usd?: number
+  audio_input_per_million_usd?: number
+  audio_output_per_million_usd?: number
+  per_unit_usd?: number
+}
+
 export type PricingChannelPrice = {
   /** Stable channel identity. Name is mutable; ID is authoritative. */
   channel_id?: number
@@ -131,6 +149,9 @@ export type PricingChannelPrice = {
   official_audio_completion_ratio?: number
   /** Every official tier with its own label and USD, for per-tier rendering. */
   official_tiers?: PricingOfficialTier[]
+  /** ②卡片原价 / ③渠道原价，只对 Uter-Claude / Uter-GPT 写入。 */
+  card_original_price?: PricingSixPriceTier
+  channel_original_price?: PricingSixPriceTier
   /** Upstream identity of this price row; required for same-ID multi-region channels. */
   region?: string
   deployment_id?: string
@@ -226,6 +247,9 @@ export type PricingModel = {
   channel_official_source_url?: string
   /** Every official tier of the selected channel (e.g. 720P/1080P/2K). */
   channel_official_tiers?: PricingOfficialTier[]
+  /** ②卡片原价 / ③渠道原价；与后端 channelPriceDisplayView 同源。 */
+  card_original_price?: PricingSixPriceTier
+  channel_original_price?: PricingSixPriceTier
   /** Per-channel configured sale prices keyed by channel display name.
    * Legacy contract; prefer channel_prices_by_id for stable identity. */
   channel_prices?: Record<string, PricingChannelPrice>

@@ -192,6 +192,10 @@ func aliasPricingProviderForChannel(channel *model.Channel) string {
 	switch channel.Type {
 	case constant.ChannelTypeUterRoute:
 		return "uterroute"
+	case constant.ChannelTypeUterClaude:
+		return "uterclaude"
+	case constant.ChannelTypeUterGPT:
+		return "utergpt"
 	case constant.ChannelTypeUterAPI:
 		return "uterapi"
 	default:

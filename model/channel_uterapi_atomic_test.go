@@ -69,7 +69,7 @@ func setupBailianActivationFixture(t *testing.T) (Channel, ChannelActivationGuar
 
 	require.NoError(t, BatchInsertChannelsAsDisabled([]Channel{{
 		Name:   "bailian-activate-gate",
-		Type:   constant.ChannelTypeAli,
+		Type:   constant.ChannelTypeUterBailian,
 		Key:    "local-test-key",
 		Models: "qwen-plus",
 	}}))

@@ -58,8 +58,10 @@ export function getChannelTypeIcon(type: number): string {
     58: 'Uter', // Advanced Custom
     59: 'Sub2API', // Sub2API
     60: 'Uter', // Uter.ai relay
-    64: 'Uter', // Uter.api gateway
+    64: 'Uter', // Uter-API gateway
     65: 'Uter', // Uter Route white-labelled gateway
+    66: 'UterClaude', // Uter-Claude (Anthropic catalogue family)
+    67: 'UterGPT', // Uter-GPT (OpenAI catalogue family)
     3: 'Azure', // Azure
 
     // Anthropic
@@ -80,6 +82,7 @@ export function getChannelTypeIcon(type: number): string {
     16: 'Zhipu', // Zhipu
     26: 'Zhipu', // Zhipu V4
     17: 'Qwen', // Ali
+    68: 'UterBailian', // Uter-Bailian (Alibaba Bailian catalogue family)
     18: 'Spark', // Xunfei
     23: 'Hunyuan', // Tencent
     19: 'Ai360', // 360
@@ -608,7 +611,7 @@ const UTERAPI_GROUP_TIER_ORDER: Record<string, readonly string[]> = {
 }
 
 /**
- * Sort Uter.api billing groups by model family so every variant of the same
+ * Sort Uter-API billing groups by model family so every variant of the same
  * model stays together. The family is the text before `·`; labels without the
  * separator are treated as a family of their own. Within Claude Code and Codex
  * the variants follow the operator-defined tier order instead of the label's

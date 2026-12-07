@@ -406,7 +406,7 @@ func TestPriceUpdateSnapshotTracksPersistedExchangeRateOptions(t *testing.T) {
 	})
 }
 
-// Uter.api's selected upstream billing group and model mapping determine
+// Uter-API's selected upstream billing group and model mapping determine
 // which quote is fetched. They must participate in the pre-publish config hash.
 func TestPriceUpdateSnapshotTracksProviderGroupAndModelMapping(t *testing.T) {
 	withPriceUpdateRunDB(t, func() {

@@ -234,9 +234,7 @@ test('explicitly empty published models show an empty pricing list', async () =>
 
   renderSection({ publishedModels: [] })
   await waitFor(() =>
-    expect(
-      screen.getByText(/No channel pricing records yet/)
-    ).toBeVisible()
+    expect(screen.getByText(/No channel pricing records yet/)).toBeVisible()
   )
   expect(screen.queryByText('claude-sonnet-5')).not.toBeInTheDocument()
 })
@@ -320,10 +318,29 @@ test('a configured identity cannot hide another identity awaiting review', async
 
 test('one model name with four identities yields four independent counts', () => {
   const items = [
-    { ...record('model-a', 'provider-a', 'configured'), region: 'region-a', deployment_id: 'deploy-a' },
-    { ...record('model-a', 'provider-a', 'configured'), region: 'region-a', deployment_id: 'deploy-b', pricing_status: 'configured' as const },
-    { ...record('model-a', 'provider-a', 'needs_review'), region: 'region-b', deployment_id: 'deploy-a', pricing_status: 'needs_review' as const },
-    { ...record('model-a', 'provider-b', 'official_only'), region: 'region-a', deployment_id: 'deploy-a', pricing_status: 'official_only' as const },
+    {
+      ...record('model-a', 'provider-a', 'configured'),
+      region: 'region-a',
+      deployment_id: 'deploy-a',
+    },
+    {
+      ...record('model-a', 'provider-a', 'configured'),
+      region: 'region-a',
+      deployment_id: 'deploy-b',
+      pricing_status: 'configured' as const,
+    },
+    {
+      ...record('model-a', 'provider-a', 'needs_review'),
+      region: 'region-b',
+      deployment_id: 'deploy-a',
+      pricing_status: 'needs_review' as const,
+    },
+    {
+      ...record('model-a', 'provider-b', 'official_only'),
+      region: 'region-a',
+      deployment_id: 'deploy-a',
+      pricing_status: 'official_only' as const,
+    },
   ]
   expect(summarizePricingByIdentity(items)).toEqual({
     total: 4,
@@ -334,8 +351,18 @@ test('one model name with four identities yields four independent counts', () =>
 
   // 同一身份重复出现时，needs_review 优先，不能被 configured 行掩盖。
   const repeated = [
-    { ...record('model-a', 'provider-a', 'configured'), region: 'region-a', deployment_id: 'deploy-a', pricing_status: 'configured' as const },
-    { ...record('model-a', 'provider-a', 'needs_review'), region: 'region-a', deployment_id: 'deploy-a', pricing_status: 'needs_review' as const },
+    {
+      ...record('model-a', 'provider-a', 'configured'),
+      region: 'region-a',
+      deployment_id: 'deploy-a',
+      pricing_status: 'configured' as const,
+    },
+    {
+      ...record('model-a', 'provider-a', 'needs_review'),
+      region: 'region-a',
+      deployment_id: 'deploy-a',
+      pricing_status: 'needs_review' as const,
+    },
   ]
   expect(summarizePricingByIdentity(repeated)).toEqual({
     total: 1,

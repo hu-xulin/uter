@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 /**
- * Built-in Uter.api channel logos. The paths are the exact allowlist accepted
+ * Built-in Uter-API channel logos. The paths are the exact allowlist accepted
  * by the backend `dto.ChannelBranding.Validate()` and are served from
  * `web/public/brand-logos/`; keep both sides in step when they change.
  */
@@ -38,7 +38,7 @@ export type UterapiGroupBranding = {
 }
 
 /**
- * Resolve the initial branding for a Uter.api billing group. Matching is
+ * Resolve the initial branding for a Uter-API billing group. Matching is
  * intentionally narrow and mirrors the backend `uterapiBrandingForGroup`:
  * only an unambiguous Claude or Codex family gets a logo; anything else
  * (including an ambiguous label) stays on the generic channel icon.

@@ -1308,3 +1308,75 @@ func TestApplyChannelBatchPricingRefusesAdditiveRuleOnExpression(t *testing.T) {
 	assert.Contains(t, preview.Skipped[0].Reason, "cannot be applied to a billing expression")
 	require.Empty(t, preview.Items)
 }
+
+// 2026-12-07 五价口径：UterRoute 的 discount_plus 加点基准是渠道原价②
+// （= 渠道售价③ / 上游折扣 group_ratio），不是官网原价①。
+// 这批行（CHANNEL_RATIO/QUOTE，无官网 Tiers）此前因拿不到官网价被跳过，
+// 新口径下必须从本行渠道原价算出基准，让优特价可计算。
+// Uter-API 不受影响（row.Provider != "uterroute" 时维持原逻辑）。
+func TestUterRouteDiscountPlusOfficialBaseUsesChannelOriginal(t *testing.T) {
+	// 渠道售价 = 渠道原价 × 0.6。原价 $2 → 售价 $1.2。
+	channelSaleInput, channelSaleOutput := 1.2, 6.0
+	discount := 0.6
+	view := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_1m_token", PriceKind: "CHANNEL_RATIO",
+		Source: "uterroute:/api/pricing",
+		ChannelPrice: &model.ChannelPricingTier{
+			RangeName: "base", Unit: "per_1m_token",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(&channelSaleInput),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(&channelSaleOutput),
+		},
+		DiscountRatio: &discount,
+	}
+	normalized, err := common.Marshal(view)
+	require.NoError(t, err)
+	row := model.ChannelModelPricing{
+		Provider:          "uterroute",
+		ModelName:         "claude-sonnet-5",
+		NormalizedPricing: string(normalized),
+		PricingSource:     "uterroute:/api/pricing",
+	}
+
+	base, reason := resolveBatchDiscountPlusOfficialBase(row)
+	require.Empty(t, reason, "UterRoute must derive official base from channel original price: %s", reason)
+	require.NotNil(t, base.inputUSD)
+	assert.InDelta(t, 2.0, *base.inputUSD, 1e-9)   // 原价 = 售价 1.2 / 0.6
+	assert.InDelta(t, 10.0, *base.outputUSD, 1e-9) // 6.0 / 0.6
+}
+
+// 端到端：UterRoute 的 CHANNEL_RATIO 行（无官网 Tiers）在 discount_plus 规则下
+// 必须算出优特价⑤ = 渠道售价③ + 渠道原价②×0.1 = 1.2 + 2×0.1 = 1.4。
+// 此行此前因拿不到官网价被整行跳过（official_only），新口径下从渠道原价取基准。
+// Uter-API 的同类规则由既有用例覆盖，行为不变。
+func TestUterRouteDiscountPlusEndToEndFromChannelOriginal(t *testing.T) {
+	setupBatchPricingDB(t)
+	saleInput, saleOutput := 1.2, 6.0
+	discount := 0.6
+	view := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_1m_token", PriceKind: "CHANNEL_RATIO",
+		Source: "uterroute:/api/pricing",
+		ChannelPrice: &model.ChannelPricingTier{
+			RangeName: "base", Unit: "per_1m_token",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(&saleInput),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(&saleOutput),
+		},
+		DiscountRatio: &discount,
+	}
+	normalized, err := common.Marshal(view)
+	require.NoError(t, err)
+	_, err = model.UpsertChannelOfficialPricing([]model.ChannelOfficialPricingRecord{{
+		ChannelId: 71, Provider: "uterroute", ModelName: "claude-sonnet-5", Currency: "USD",
+		OfficialPricing: `{}`, NormalizedPricing: string(normalized),
+		Source: "uterroute:/api/pricing", FetchedAt: 100,
+	}})
+	require.NoError(t, err)
+
+	preview, err := ApplyChannelBatchPricingWithOptions(71, BatchPricingOptions{
+		Basis: BatchPricingBasisChannel, BasePriceKind: "upstream_quote",
+		Mode: BatchPricingModeDiscountPlus, Value: 0.1, DryRun: true,
+	})
+	require.NoError(t, err)
+	require.Len(t, preview.Items, 1, "UterRoute row must be priced, not skipped: %+v", preview.Skipped)
+	assert.InDelta(t, 1.4, *preview.Items[0].InputUSD, 1e-9)  // 1.2 + 2×0.1
+	assert.InDelta(t, 7.0, *preview.Items[0].OutputUSD, 1e-9) // 6.0 + 10×0.1
+}

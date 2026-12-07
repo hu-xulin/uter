@@ -17,7 +17,7 @@ func TestBindBailianCatalogToChannelStampsScopedIdentity(t *testing.T) {
 	baseURL := "https://ws-a.cn-beijing.maas.aliyuncs.com"
 	channel := &model.Channel{
 		Id:      42,
-		Type:    constant.ChannelTypeAli,
+		Type:    constant.ChannelTypeUterBailian,
 		BaseURL: &baseURL,
 		Models:  "qwen-plus",
 	}

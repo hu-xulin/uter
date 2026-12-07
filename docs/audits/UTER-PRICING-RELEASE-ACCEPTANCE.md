@@ -22,7 +22,7 @@ Current decision: **NOT PRODUCTION READY**. Overall status:
 | No unauthorized fallback | PASS for channels with scoped rows | channels without rows keep legacy path |
 | Missing dimensions not defaulted to zero | PASS in price parsers | missing output stays review-only |
 | Unreviewed price not auto-billed | PASS | review gate + threshold |
-| Expressions executable | PASS for live Uter.api/Bailian/Uter Route except intentional review rows | live audit |
+| Expressions executable | PASS for live Uter-API/Bailian/Uter Route except intentional review rows | live audit |
 | Request price version traceability | PASS | billing snapshot + `pricing_version` |
 | Pre-consume/settle/refund same contract | PASS in code | billing tests |
 | Auto sync/update/verify | PASS (code) | locks, backoff, catalog verify |

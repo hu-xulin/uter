@@ -32,6 +32,8 @@ func DeepSeekToolsHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIErr
 	case constant.ChannelTypeDeepSeek,
 		constant.ChannelTypeNewAPI,
 		constant.ChannelTypeUterAPI,
+		constant.ChannelTypeUterClaude,
+		constant.ChannelTypeUterGPT,
 		constant.ChannelTypeUterRoute,
 		constant.ChannelTypeSub2API,
 		constant.ChannelTypeAdvancedCustom:

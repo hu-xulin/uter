@@ -34,7 +34,7 @@ func TestSyncGenericChannelPricingHandler(t *testing.T) {
 
 	base := server.URL
 	channel := &model.Channel{
-		Type: constant.ChannelTypeOpenAI, Name: "Uter.api", BaseURL: &base,
+		Type: constant.ChannelTypeOpenAI, Name: "Uter-API", BaseURL: &base,
 		Key: "sk-test", Models: "", Group: "default", Status: 1,
 	}
 	require.NoError(t, db.Create(channel).Error)
@@ -268,7 +268,7 @@ func TestGenericUpstreamBillingGroupHandlers(t *testing.T) {
 
 	base := "https://api.uter.ai"
 	channel := &model.Channel{
-		Type: constant.ChannelTypeOpenAI, Name: "Uter.api", BaseURL: &base,
+		Type: constant.ChannelTypeOpenAI, Name: "Uter-API", BaseURL: &base,
 		Key: "sk-test", Models: "m-a", Group: "default", Status: 1,
 	}
 	require.NoError(t, db.Create(channel).Error)

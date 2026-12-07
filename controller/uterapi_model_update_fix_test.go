@@ -44,7 +44,7 @@ func TestFetchAuthorizedUterAPIUpdateModelIDsUsesGroupAuthorization(t *testing.T
 
 	base := server.URL
 	channel := &model.Channel{
-		Id: 77, Type: constant.ChannelTypeUterAPI, Name: "Uter.api",
+		Id: 77, Type: constant.ChannelTypeUterAPI, Name: "Uter-API",
 		BaseURL: &base, Key: "sk-fix", Models: "model-a",
 	}
 	models, err := fetchAuthorizedUterAPIUpdateModelIDs(channel)
@@ -59,7 +59,7 @@ func TestFetchAuthorizedUterAPIUpdateModelIDsFailsClosedWithoutGroup(t *testing.
 
 	base := "https://uterapi.test"
 	channel := &model.Channel{
-		Id: 78, Type: constant.ChannelTypeUterAPI, Name: "Uter.api",
+		Id: 78, Type: constant.ChannelTypeUterAPI, Name: "Uter-API",
 		BaseURL: &base, Key: "sk-fix", Models: "model-a",
 	}
 	_, err := fetchAuthorizedUterAPIUpdateModelIDs(channel)

@@ -43,6 +43,9 @@ import {
 import sglangLogo from '@/assets/brand-icons/sglang.svg'
 import { IconSub2api } from '@/assets/custom/icon-sub2api'
 import { IconUter } from '@/assets/custom/icon-uter'
+import { IconUterBailian } from '@/assets/custom/icon-uter-bailian'
+import { IconUterClaude } from '@/assets/custom/icon-uter-claude'
+import { IconUterGPT } from '@/assets/custom/icon-uter-gpt'
 import { IconWan } from '@/assets/custom/icon-wan'
 
 type IconParam = {
@@ -75,6 +78,14 @@ const CUSTOM_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   // this registration every channel type that maps to it (58 Advanced Custom
   // and 60 New API) fell through to the grey single-letter placeholder circle.
   Uter: IconUter,
+  // Branded Uter channel families (66/67/68). Each keeps its own glyph so the
+  // three catalogues stay distinguishable wherever only the channel type is
+  // known: provider cards, type filter chips, table type column and the
+  // pricing sidebar. Without these registrations all three fell back to the
+  // shared Uter mark (or, for 68, the Qwen logo).
+  UterBailian: IconUterBailian,
+  UterClaude: IconUterClaude,
+  UterGPT: IconUterGPT,
   // `@lobehub/icons` ships no "ChatGLM" brand, but upstream model metadata
   // uses `ChatGLM.Color` for every GLM model. Without this registration each
   // GLM card fell back to a grey single-letter circle.

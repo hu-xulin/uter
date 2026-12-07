@@ -165,7 +165,7 @@ func TestAutomaticChannelSyncAllowedHonorsDisabledSchedule(t *testing.T) {
 	disabled := ChannelPricingSchedule{Enabled: false, ApplyOnSync: true}
 	enabled := ChannelPricingSchedule{Enabled: true, ApplyOnSync: true}
 
-	// Every timed sync (generic, Uter.api, Uter Route, Bailian) must stop when
+	// Every timed sync (generic, Uter-API, Uter Route, Bailian) must stop when
 	// an explicitly stored schedule is disabled, even if a valid panel rule is
 	// present and ResolveChannelPricingSchedule therefore sets ApplyOnSync.
 	require.False(t, automaticChannelSyncAllowed(disabled, true, false, 0))

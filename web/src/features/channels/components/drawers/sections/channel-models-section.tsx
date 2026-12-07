@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Boxes } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -32,10 +32,12 @@ type ChannelModelsSectionProps = {
 
 export function ChannelModelsSection(props: ChannelModelsSectionProps) {
   const { t } = useTranslation()
+  const headingId = useId()
 
   return (
-    <SideDrawerSection>
+    <SideDrawerSection ariaLabelledBy={headingId} className='gap-6'>
       <SideDrawerSectionHeader
+        headingId={headingId}
         title={t('Models & Groups')}
         description={
           props.description ??

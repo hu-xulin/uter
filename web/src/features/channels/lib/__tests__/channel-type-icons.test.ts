@@ -18,7 +18,13 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, test } from 'vitest'
 
-import { CHANNEL_TYPE_NEW_API, CHANNEL_TYPE_UTER_ROUTE } from '../../constants'
+import {
+  CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_UTER_BAILIAN,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_UTER_ROUTE,
+} from '../../constants'
 import { CHANNEL_TYPE_ADVANCED_CUSTOM } from '../advanced-custom'
 import { getChannelTypeConfig } from '../channel-type-config'
 import { getChannelTypeIcon } from '../channel-utils'
@@ -31,6 +37,11 @@ describe('channel type icon keys', () => {
     [CHANNEL_TYPE_ADVANCED_CUSTOM, 'Uter'],
     [CHANNEL_TYPE_NEW_API, 'Uter'],
     [CHANNEL_TYPE_UTER_ROUTE, 'Uter'],
+    // 独立品牌渠道：默认 logo 必须是自己的字形，不能复用共享 Uter 标，
+    // 也不能沿用 68 曾经指向的 Qwen（阿里通用标）。
+    [CHANNEL_TYPE_UTER_CLAUDE, 'UterClaude'],
+    [CHANNEL_TYPE_UTER_GPT, 'UterGPT'],
+    [CHANNEL_TYPE_UTER_BAILIAN, 'UterBailian'],
   ])('maps channel type %i to %s', (type, iconKey) => {
     expect(getChannelTypeIcon(type)).toBe(iconKey)
     expect(getChannelTypeConfig(type).icon).toBe(iconKey)

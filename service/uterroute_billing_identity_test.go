@@ -19,7 +19,7 @@ func TestUterRouteBillingIdentityUsesUterrouteProvider(t *testing.T) {
 	require.Equal(t, "gpt-5", identity.ModelName)
 }
 
-// A generic Uter relay channel keeps the "uter" identity. Uter.api (type 64)
+// A generic Uter relay channel keeps the "uter" identity. Uter-API (type 64)
 // is a dedicated custom channel whose price rows are stored under "uterapi"
 // by UpstreamCatalogProviderForChannel, so billing must use that same key.
 func TestUterBillingIdentityKeepsUterProvider(t *testing.T) {
@@ -40,7 +40,8 @@ func TestChannelPricingIdentityForRequestKeepsProviderIsolation(t *testing.T) {
 	}{
 		{"UterRoute", constant.ChannelTypeUterRoute, "https://example.invalid", "uterroute"},
 		{"UterAPI", constant.ChannelTypeUterAPI, "https://example.invalid", "uterapi"},
-		{"Bailian", constant.ChannelTypeAli, "https://dashscope.aliyuncs.com", "alibaba-bailian"},
+		{"Bailian", constant.ChannelTypeUterBailian, "https://dashscope.aliyuncs.com", UterBailianProviderID},
+		{"LegacyAli17NewAPI", constant.ChannelTypeAli, "https://dashscope.aliyuncs.com", "newapi-compatible"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -52,8 +53,8 @@ func TestChannelPricingIdentityForRequestKeepsProviderIsolation(t *testing.T) {
 
 	// 未识别的 DashScope host 必须保持空 Region 并阻断，不得默认北京。
 	unknownRegion := ChannelPricingIdentityForRequest(
-		constant.ChannelTypeAli, "https://dashscope.unknown.invalid", "", "test-model")
-	require.Equal(t, "alibaba-bailian", unknownRegion.Provider)
+		constant.ChannelTypeUterBailian, "https://dashscope.unknown.invalid", "", "test-model")
+	require.Equal(t, UterBailianProviderID, unknownRegion.Provider)
 	require.Empty(t, unknownRegion.Region)
 
 	// Deployment 只来自实际路由选中的部署，不能由模型名推断。

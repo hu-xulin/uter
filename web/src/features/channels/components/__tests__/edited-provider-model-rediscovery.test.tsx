@@ -99,7 +99,11 @@ test('编辑态改选不同供应商后进入获取模型步骤会用 channel_id
   fireEvent.change(screen.getByLabelText('API Key *'), {
     target: { value: 'plaintext-secret' },
   })
-  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  // 普通渠道走 upstream 四步：模型列表在 Connection & Models 标签页，
+  // 改选供应商后必须在该页自动重新发现，而不是依赖六步的 Fetch models。
+  expect(
+    screen.getByRole('tab', { name: /Connection & Models/ })
+  ).toHaveAttribute('aria-selected', 'true')
 
   await waitFor(() =>
     expect(mocks.postSpy).toHaveBeenCalledWith(
@@ -133,7 +137,6 @@ test('编辑态重新确认原供应商后进入获取模型步骤仍从已存�
   expect(
     document.querySelector('[data-slot="channel-provider-display"]')
   ).not.toBeNull()
-  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
   await user.click(screen.getByRole('button', { name: 'Fetch from Upstream' }))
 
   await screen.findByRole('checkbox', { name: 'upstream-model' })

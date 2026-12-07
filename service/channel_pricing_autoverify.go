@@ -60,7 +60,7 @@ func fetchCatalogWithBackoff(ctx context.Context, fetch func(context.Context) ([
 }
 
 // FetchChannelParityCatalog resolves the comparison universe for a channel's
-// catalog parity. Uter.api keys only see the models enabled for their billing
+// catalog parity. Uter-API keys only see the models enabled for their billing
 // group; comparing them against the account-wide pricing document reports every
 // other group's model as MODEL_MISSING. All other channels use their registered
 // catalog adapter. Both the manual parity endpoint and the post-sync verifier
@@ -72,7 +72,7 @@ func FetchChannelParityCatalog(ctx context.Context, channel *model.Channel) ([]s
 	if isUterAPIPricingChannel(channel) {
 		group := GetGenericUpstreamBillingGroup(channel.Id)
 		if group == "" {
-			return nil, errors.New("Uter.api upstream billing group is not configured")
+			return nil, errors.New("Uter-API upstream billing group is not configured")
 		}
 		return DiscoverAuthorizedUterAPIModels(ctx, channel.GetBaseURL(), group, enabledUterAPIKeys(channel))
 	}
@@ -95,7 +95,7 @@ func NormalizeParityRowsForChannel(channel *model.Channel, rows []model.ChannelM
 		return rows
 	}
 	provider := UpstreamCatalogProviderForChannel(channel.Type, strings.TrimSpace(channel.GetBaseURL()))
-	if isUterAPIPricingChannel(channel) || provider == "uterapi" || provider == "uterroute" {
+	if isUterAPIPricingChannel(channel) || provider == "uterapi" || provider == "uterclaude" || provider == "utergpt" || provider == "uterroute" {
 		return normalizeParityRowsForModelMapping(rows, channel.GetModelMapping())
 	}
 	return rows
@@ -239,7 +239,7 @@ func AutoVerifyChannelPricing(channelID int) ChannelPricingVerificationResult {
 }
 
 // AutoVerifyChannelPricingWithContext is the context-aware form used by
-// Uter.api operations. An operation-scoped Uter.api cache in ctx is reused by
+// Uter-API operations. An operation-scoped Uter-API cache in ctx is reused by
 // catalog parity so the sync and its verification inspect one snapshot. It
 // returns a structured result and a real error; verification failures are no
 // longer swallowed into log-only side effects.
@@ -319,8 +319,8 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) Cha
 	if err != nil || channel == nil {
 		return result
 	}
-	// The Uter.api catalog gate must key off the channel, not the provider
-	// descriptor: dedicated Uter.api channels advertise the "uter" capability
+	// The Uter-API catalog gate must key off the channel, not the provider
+	// descriptor: dedicated Uter-API channels advertise the "uter" capability
 	// matrix, so a provider.ID == "uterapi" check is unreachable for exactly
 	// the channels that need the authorized-subset comparison.
 	isUterAPI := isUterAPIPricingChannel(channel)

@@ -31,7 +31,7 @@ channel_cost_sync:
   service/upstream_uterroute.go             FetchUterRouteUpstream / UpstreamSnapshot
   model/purchase_cost_truth.go              采购成本契约 ValidatePurchaseCostBeforePublish
   调用链: GenericUpstreamSyncTask → runGenericUpstreamSync → syncGenericChannelPricingWithModels
-          → (Uter.api/UterRoute/Bailian 分支) → CommitAutomaticPricingVersion
+          → (Uter-API/UterRoute/Bailian 分支) → CommitAutomaticPricingVersion
 
 exchange_rate_sync:
   service/exchange_rate.go                  StartExchangeRateSync / runExchangeRateSyncOnce

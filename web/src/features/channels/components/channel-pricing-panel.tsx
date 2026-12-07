@@ -26,7 +26,6 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useHydratedValue } from '@/hooks'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -37,6 +36,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useHydratedValue } from '@/hooks'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { useAutoSave } from '../../system-settings/hooks/use-auto-save'
@@ -67,8 +67,8 @@ import {
 import { invalidatePricingQueries } from '../lib/channel-actions'
 import { filterPricingRowsToPublishedModels } from '../lib/model-mapping-validation'
 import { selectPreviewItemsForSelectedModels } from '../lib/pricing-readiness'
-import { parseTierRules } from '../lib/tier-rules'
 import { PRICING_MODES } from '../lib/pricing-schedule'
+import { parseTierRules } from '../lib/tier-rules'
 import {
   isUterRouteBaseUrl,
   isUterRouteConfiguredBaseUrl,
@@ -82,6 +82,7 @@ const SALE_PRICE_BASE_KINDS: SalePriceBaseKind[] = [
   'UNSPECIFIED',
   'OFFICIAL_PRICE',
   'UPSTREAM_QUOTE',
+  'CHANNEL_ORIGINAL_PRICE',
   'PURCHASE_COST',
   'MANUAL_BASE_PRICE',
 ]
@@ -95,6 +96,7 @@ const SALE_PRICE_BASE_KIND_LABELS: Record<SalePriceBaseKind, string> = {
   UNSPECIFIED: 'UNSPECIFIED',
   OFFICIAL_PRICE: 'OFFICIAL_PRICE',
   UPSTREAM_QUOTE: 'UPSTREAM_QUOTE',
+  CHANNEL_ORIGINAL_PRICE: 'CHANNEL_ORIGINAL_PRICE',
   PURCHASE_COST: 'PURCHASE_COST',
   MANUAL_BASE_PRICE: 'MANUAL_BASE_PRICE',
 }
@@ -106,6 +108,8 @@ function baseKindFromBasis(
   switch (basis) {
     case 'channel':
       return 'UPSTREAM_QUOTE'
+    case 'channel_original':
+      return 'CHANNEL_ORIGINAL_PRICE'
     case 'current':
       return 'MANUAL_BASE_PRICE'
     default:
@@ -239,7 +243,9 @@ type ChannelPricingPanelProps = {
    */
   deferSave?: boolean
   /** Receives the staged Apply payload when `deferSave` is set. */
-  onDeferApply?: (payload: Parameters<typeof batchChannelModelPricing>[1]) => void
+  onDeferApply?: (
+    payload: Parameters<typeof batchChannelModelPricing>[1]
+  ) => void
   /**
    * Fired when the operator changes any rule field after a staged Apply.
    * The parent must drop the staged payload: saving a different rule config
@@ -382,7 +388,7 @@ function diagnosticWarning(
       )
     case 'official_pricing_third_party':
       return t(
-        'Official amounts come from a third-party compilation, not the model vendor\'s own page.'
+        "Official amounts come from a third-party compilation, not the model vendor's own page."
       )
     case 'channel_pricing_failed':
       return t('Channel pricing failed; existing prices were not changed.')
@@ -407,6 +413,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   }
   const priceBasisLabel = (value: string) => {
     if (value === 'channel') return t('Channel price')
+    if (value === 'channel_original') return t('Channel original price')
     if (value === 'current') return t('Current channel price')
     return t('Official price')
   }
@@ -939,8 +946,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   // With no channel row, Apply is still meaningful when the parent stages it:
   // the rule is applied to the prices synced right after the channel is saved.
   // Preview needs a real row and stays disabled in the create wizard.
-  const applyDisabled =
-    disabled && !(props.deferSave && props.onDeferApply)
+  const applyDisabled = disabled && !(props.deferSave && props.onDeferApply)
   const authorityText = (value: string) => {
     if (value === 'channel_model_pricing') {
       return t('Channel pricing table')
@@ -968,7 +974,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
   }
 
   return (
-    <div className='space-y-5'>
+    <div className='space-y-6'>
       <div>
         <p className='font-medium'>{t('Model pricing')}</p>
         <p className='text-muted-foreground text-sm'>
@@ -1119,6 +1125,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               items={[
                 { value: 'official', label: t('Official price') },
                 { value: 'channel', label: t('Channel price') },
+                {
+                  value: 'channel_original',
+                  label: t('Channel original price'),
+                },
                 { value: 'current', label: t('Current channel price') },
               ]}
               value={basis}
@@ -1139,6 +1149,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               <SelectContent>
                 <SelectItem value='official'>{t('Official price')}</SelectItem>
                 <SelectItem value='channel'>{t('Channel price')}</SelectItem>
+                <SelectItem value='channel_original'>
+                  {t('Channel original price')}
+                </SelectItem>
                 <SelectItem value='current'>
                   {t('Current channel price')}
                 </SelectItem>
@@ -1159,11 +1172,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               }))}
               value={basePriceKind}
               onValueChange={(next) =>
-                form.setValue(
-                  'base_price_kind',
-                  normalizeBasePriceKind(next),
-                  { shouldDirty: true }
-                )
+                form.setValue('base_price_kind', normalizeBasePriceKind(next), {
+                  shouldDirty: true,
+                })
               }
             >
               <SelectTrigger id='batch-pricing-base-kind' className='w-full'>
@@ -1289,10 +1300,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                           step='any'
                           value={dimensionValues[dimension] ?? ''}
                           onChange={(event) =>
-                            updateDimensionValue(
-                              dimension,
-                              event.target.value
-                            )
+                            updateDimensionValue(dimension, event.target.value)
                           }
                           placeholder={value || '0.6'}
                         />
@@ -1709,43 +1717,49 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               ) : null}
             </div>
           ) : null}
-          <div className='flex items-end gap-2'>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={disabled || !canRun || batch.isPending}
-              onClick={() => batch.mutate(true)}
-            >
-              <Calculator className='size-4' />
-              {t('Preview')}
-            </Button>
-            <Button
-              type='button'
-              size='sm'
-              disabled={applyDisabled || !canRun || batch.isPending}
-              onClick={() => {
-                if (props.deferSave) {
-                  try {
-                    props.onDeferApply?.(buildBatchPricingPayload(false))
-                    toast.success(
-                      t(
-                        'Pricing rule staged; it is applied when you save the channel'
+          <div className='space-y-1.5'>
+            {/* 同排字段都有 Label + 6px 间距；这里放一个不可见的同款占位，
+                让按钮与「保护策略」下拉框真正顶部、底部都对齐。 */}
+            <Label aria-hidden='true' className='invisible'>
+              {t('Actions')}
+            </Label>
+            <div className='flex items-end gap-2'>
+              {/* 与同排的 Input / Select 共用 md 高度档。 */}
+              <Button
+                type='button'
+                variant='outline'
+                disabled={disabled || !canRun || batch.isPending}
+                onClick={() => batch.mutate(true)}
+              >
+                <Calculator className='size-4' />
+                {t('Preview')}
+              </Button>
+              <Button
+                type='button'
+                disabled={applyDisabled || !canRun || batch.isPending}
+                onClick={() => {
+                  if (props.deferSave) {
+                    try {
+                      props.onDeferApply?.(buildBatchPricingPayload(false))
+                      toast.success(
+                        t(
+                          'Pricing rule staged; it is applied when you save the channel'
+                        )
                       )
-                    )
-                  } catch (error) {
-                    handleServerError(
-                      error,
-                      t('Failed to apply batch pricing')
-                    )
+                    } catch (error) {
+                      handleServerError(
+                        error,
+                        t('Failed to apply batch pricing')
+                      )
+                    }
+                    return
                   }
-                  return
-                }
-                batch.mutate(false)
-              }}
-            >
-              {t('Apply')}
-            </Button>
+                  batch.mutate(false)
+                }}
+              >
+                {t('Apply')}
+              </Button>
+            </div>
           </div>
         </div>
         {preview ? (
@@ -1896,7 +1910,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                             tier.range_name,
                             tier.matched_rule_selector,
                             tier.rule_mode,
-                            tier.rule_value != null ? String(tier.rule_value) : '',
+                            tier.rule_value != null
+                              ? String(tier.rule_value)
+                              : '',
                           ]
                             .filter(Boolean)
                             .join(' · ')

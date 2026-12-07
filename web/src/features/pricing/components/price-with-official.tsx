@@ -83,7 +83,10 @@ function officialStatusLabel(t: (key: string) => string, raw?: string): string {
   return key ? t(key) : t('Unverified')
 }
 
-function officialEffectiveDate(t: (key: string) => string, from?: number): string {
+function officialEffectiveDate(
+  t: (key: string) => string,
+  from?: number
+): string {
   if (!from || !Number.isFinite(from) || from <= 0) return ''
   const date = new Date(from * 1000)
   if (Number.isNaN(date.getTime())) return ''
@@ -214,7 +217,7 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
         )}
       </span>
       <span className='text-muted-foreground text-sm tabular-nums'>
-        {t('Official')}:{' '}
+        {t('Original')}:{' '}
         {/* 官方价行始终划线：officialComparable 已保证官方价有效且可比
             （缺维度时为 false、official 显示 '-'），与折扣方向无关。 */}
         <span
@@ -225,16 +228,28 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
         </span>{' '}
         {props.unit}
       </span>
-      {props.showOfficialMeta !== false && officialComparable && official !== '-' && (
-        <span className='text-muted-foreground text-xs' data-testid='official-price-meta'>
-          {t('Official price status')}: {officialStatusLabel(t, props.model.channel_official_verification_status)}
-          {freshnessLabel}
-          {(() => {
-            const effective = officialEffectiveDate(t, props.model.channel_official_effective_from)
-            return effective ? ` · ${effective}` : ''
-          })()}
-        </span>
-      )}
+      {props.showOfficialMeta !== false &&
+        officialComparable &&
+        official !== '-' && (
+          <span
+            className='text-muted-foreground text-xs'
+            data-testid='official-price-meta'
+          >
+            {t('Official price status')}:{' '}
+            {officialStatusLabel(
+              t,
+              props.model.channel_official_verification_status
+            )}
+            {freshnessLabel}
+            {(() => {
+              const effective = officialEffectiveDate(
+                t,
+                props.model.channel_official_effective_from
+              )
+              return effective ? ` · ${effective}` : ''
+            })()}
+          </span>
+        )}
     </div>
   )
 })

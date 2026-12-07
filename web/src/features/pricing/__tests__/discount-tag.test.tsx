@@ -20,7 +20,10 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { DiscountTag } from '../components/discount-tag'
-import { getMarkupMultiplier } from '../lib/price'
+import {
+  backendMarkupText,
+  backendVerifiedRawDimensionRatio,
+} from '../lib/backend-comparison'
 import type { PricingComparisonResult, PricingModel } from '../types'
 
 function pricingModel(overrides: Partial<PricingModel> = {}): PricingModel {
@@ -225,18 +228,30 @@ describe('DiscountTag consumes only the backend comparison result', () => {
   )
 })
 
-describe('getMarkupMultiplier', () => {
+describe('backend-only markup text', () => {
+  const resultFor = (ratio?: string): PricingComparisonResult => ({
+    model: 'example-model',
+    dimensions: {
+      input: {
+        official: '1.000000',
+        utter: ratio ?? '',
+        ratio,
+        status: ratio ? 'VERIFIED' : 'UNVERIFIED',
+      },
+    },
+    badge: { visible: Boolean(ratio), ratio },
+    verification_status: 'VERIFIED',
+    freshness_status: 'CURRENT_VERIFIED',
+  })
+
   it.each([
-    [1.05, 1, 1.05],
-    [2.1, 2, 1.05],
-    [1.1, 1, 1.1],
-    [1, 1, null],
-    [0.9, 1, null],
-    [1.002, 1, null],
-    [1, 0, null],
-    [Number.NaN, 1, null],
-    [0, 1, null],
-  ])('getMarkupMultiplier(%s, %s) → %s', (uter, officialPrice, expected) => {
-    expect(getMarkupMultiplier(uter, officialPrice)).toBe(expected)
+    ['1.05', '1.05'],
+    ['1.10', '1.1'],
+    ['1.002', null],
+    ['0.90', null],
+    [undefined, null],
+  ])('后端 ratio=%s → 溢价文本 %s', (ratio, expected) => {
+    const raw = backendVerifiedRawDimensionRatio(resultFor(ratio), 'input')
+    expect(backendMarkupText(raw)).toBe(expected)
   })
 })

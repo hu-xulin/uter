@@ -20,8 +20,8 @@ import { createInstance, type Resource, type TFunction } from 'i18next'
 import { expect, test } from 'vitest'
 
 import en from '@/i18n/locales/en.json'
-import zh from '@/i18n/locales/zh.json'
 import zhTW from '@/i18n/locales/zh-TW.json'
+import zh from '@/i18n/locales/zh.json'
 
 import { formatBillingCondition } from '../billing-expression/condition-display'
 
@@ -82,10 +82,13 @@ test.each(calendarCases)(
   }
 )
 
-test.each(combinedCases)('中文条件组合 %s 显示为 %s', async (source, expected) => {
-  const t = await translator('zh')
-  expect(formatBillingCondition(source, t, 'zh')).toBe(expected)
-})
+test.each(combinedCases)(
+  '中文条件组合 %s 显示为 %s',
+  async (source, expected) => {
+    const t = await translator('zh')
+    expect(formatBillingCondition(source, t, 'zh')).toBe(expected)
+  }
+)
 
 test.each(preservedCases)('原有条件 %s 保持 %s', async (source, expected) => {
   const t = await translator('zh')

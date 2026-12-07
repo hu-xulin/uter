@@ -50,5 +50,5 @@ func TestUterAPIBaseURLCannotBeOverridden(t *testing.T) {
 	_, err := applyChannelProviderCredentialsDetailed(channel)
 	require.NoError(t, err)
 	require.NotNil(t, channel.BaseURL)
-	assert.Equal(t, "https://settings-uterapi.test", *channel.BaseURL, "form values must not redirect Uter.api keys")
+	assert.Equal(t, "https://settings-uterapi.test", *channel.BaseURL, "form values must not redirect Uter-API keys")
 }

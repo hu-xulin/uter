@@ -47,7 +47,7 @@ const (
 
 // APITypeUter 是 Uter 自有网关中继协议在 Uter 中的品牌名（与 ChannelTypeUter
 // 对齐）。它与上游 APITypeNewAPI 共用 adaptor 编号，仅表示传输协议兼容，
-// 不表示 Uter.api / Uter Route 使用通用 New API 目录或默认语义。
+// 不表示 Uter-API / Uter Route 使用通用 New API 目录或默认语义。
 const APITypeUter = APITypeNewAPI
 
 // APITypeUterAPI / APITypeUterRoute are the dedicated custom-channel names for
@@ -55,6 +55,13 @@ const APITypeUter = APITypeNewAPI
 // so transport behavior is unchanged, while callers can distinguish custom
 // pricing channels from the generic New API channel in code.
 const (
-	APITypeUterAPI   = APITypeUter
-	APITypeUterRoute = APITypeUter
+	APITypeUterAPI    = APITypeUter
+	APITypeUterRoute  = APITypeUter
+	APITypeUterClaude = APITypeUter
+	APITypeUterGPT    = APITypeUter
 )
+
+// APITypeUterBailian reuses the Alibaba Bailian relay adaptor so transport
+// behavior is unchanged, while the channel type keeps an independent identity,
+// credential group and provider row for pricing.
+const APITypeUterBailian = APITypeAli

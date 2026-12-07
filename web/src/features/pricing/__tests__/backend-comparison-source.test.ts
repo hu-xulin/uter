@@ -53,13 +53,31 @@ describe('backend comparison is the only display source', () => {
     expect(comparisonHook).not.toContain('getPricingComparison({')
   })
 
-  it('keeps the shadow algorithm under an explicit retirement threshold', () => {
-    const shadow = source('../lib/comparison-shadow.ts')
-    expect(shadow).toContain(
-      'SHADOW_PHASE_TWO_MIN_COMPARABLE_SAMPLES = 100'
+  it('retires the local algorithm from every display file', () => {
+    const files = [
+      '../components/model-card.tsx',
+      '../components/model-price-cell.tsx',
+      '../components/cached-price-cell.tsx',
+      '../components/discount-tag.tsx',
+      '../components/price-with-official.tsx',
+      '../lib/price.ts',
+      '../lib/comparison-shadow.ts',
+      '../hooks/use-pricing-comparison-shadow.ts',
+    ]
+    for (const file of files) {
+      const text = source(file)
+      expect(text, file).not.toContain('getDiscountInfo')
+      expect(text, file).not.toContain('getMarkupMultiplier')
+      expect(text, file).not.toContain('compareShadowBadge')
+      expect(text, file).not.toContain('Math.round((1 - groupRatio)')
+    }
+    expect(source('../hooks/use-pricing-comparison-shadow.ts')).not.toContain(
+      'getPricingComparisonBatch'
     )
-    expect(shadow).toContain('SHADOW_PHASE_TWO_MAX_MISMATCH_RATE = 0')
-    expect(shadow).toContain('comparisonShadowEnabled()')
+    // 缓存价格列过去用 groupRatio<1 自行生成官方价划线，属于第二套比较口径。
+    expect(source('../components/cached-price-cell.tsx')).not.toContain(
+      'getDisplayGroupRatio'
+    )
   })
 
   it('formats and compares ratios as decimal strings', () => {
@@ -103,19 +121,28 @@ describe('backend comparison is the only display source', () => {
       enable_groups: ['default'],
       channel_ids: [9],
       pricing_version: 'v1',
-      price_comparison_scope: 'USD per_1m_tokens tier=standard region=us-east-1',
+      price_comparison_scope:
+        'USD per_1m_tokens tier=standard region=us-east-1',
     }
     const base = pricingComparisonKey(model, FILTER_ALL, 9)
     expect(base).not.toBe(
       pricingComparisonKey(
-        { ...model, price_comparison_scope: 'USD per_1m_tokens tier=standard region=eu-west-1' },
+        {
+          ...model,
+          price_comparison_scope:
+            'USD per_1m_tokens tier=standard region=eu-west-1',
+        },
         FILTER_ALL,
         9
       )
     )
     expect(base).not.toBe(
       pricingComparisonKey(
-        { ...model, price_comparison_scope: 'USD per_1m_tokens tier=batch region=us-east-1' },
+        {
+          ...model,
+          price_comparison_scope:
+            'USD per_1m_tokens tier=batch region=us-east-1',
+        },
         FILTER_ALL,
         9
       )
@@ -136,7 +163,9 @@ describe('backend comparison is the only display source', () => {
 
 describe('backendComparisonDimensionKey', () => {
   it('maps every displayed token dimension to its own backend dimension', () => {
-    const cases: Array<[Parameters<typeof backendComparisonDimensionKey>[0], string | undefined]> = [
+    const cases: Array<
+      [Parameters<typeof backendComparisonDimensionKey>[0], string | undefined]
+    > = [
       ['input', 'input'],
       ['output', 'output'],
       ['cache', 'cache_read'],

@@ -117,8 +117,10 @@ beforeEach(async () => {
 describe('ChannelProviderSettingsSection credential inputs', () => {
   const prefixes: ChannelProviderPrefix[] = [
     'featured',
-    'bailian',
     'subscription',
+    'uterclaude',
+    'utergpt',
+    'uterbailian',
   ]
 
   it.each(prefixes)(
@@ -126,8 +128,8 @@ describe('ChannelProviderSettingsSection credential inputs', () => {
     async (prefix) => {
       render(<Fixture prefix={prefix} />)
       // The standalone "API Key" textarea duplicated the grouped slots below
-      // it and has been removed for every provider (featured/bailian/
-      // subscription share this section).
+      // it and has been removed for every provider (featured/subscription/
+      // uterbailian share this section).
       expect(screen.queryByLabelText('API Key')).toBeNull()
       const groupedKey = await screen.findByLabelText('API keys 1')
       expect(groupedKey.tagName).toBe('TEXTAREA')
@@ -143,15 +145,15 @@ describe('ChannelProviderSettingsSection credential inputs', () => {
     }
   )
 
-  it('bailian renders the Alibaba Cloud AccessKey pair', async () => {
-    render(<Fixture prefix='bailian' />)
+  it('uterbailian renders the Alibaba Cloud AccessKey pair', async () => {
+    render(<Fixture prefix='uterbailian' />)
     expect(await screen.findByLabelText('Access Key ID')).toBeInTheDocument()
     expect(screen.getByLabelText('Access Key Secret')).toBeInTheDocument()
     expect(screen.getByText('Alibaba Cloud AccessKey')).toBeVisible()
   })
 
   it.each(['featured', 'subscription'] as const)(
-    '%s does not render Bailian AccessKey fields',
+    '%s does not render Uter-Bailian AccessKey fields',
     async (prefix) => {
       render(<Fixture prefix={prefix} />)
       expect(await screen.findByLabelText('Password')).toBeInTheDocument()
@@ -187,7 +189,7 @@ describe('ChannelProviderSettingsSection credential inputs', () => {
 
   it('reveals the rotation strategy only for multi-key mode', async () => {
     const user = userEvent.setup()
-    render(<Fixture prefix='bailian' />)
+    render(<Fixture prefix='uterbailian' />)
     expect(screen.queryByLabelText('Rotation strategy 1')).toBeNull()
     await user.click(screen.getByLabelText('Add Mode 1'))
     await user.click(
@@ -213,19 +215,16 @@ describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
     fireEvent.input(input, { target: { value } })
   }
 
-  it('only Uter Subscription renders the rate field', async () => {
-    render(<Fixture prefix='subscription' />)
+  it.each([
+    'subscription',
+    'featured',
+    'uterclaude',
+    'utergpt',
+    'uterbailian',
+  ] as const)('%s renders the rate field', async (prefix) => {
+    render(<Fixture prefix={prefix} />)
     expect(await screen.findByLabelText(rateLabel)).toBeInTheDocument()
   })
-
-  it.each(['featured', 'bailian'] as const)(
-    '%s does not render the rate field',
-    async (prefix) => {
-      render(<Fixture prefix={prefix} />)
-      await screen.findByLabelText('Password')
-      expect(screen.queryByLabelText(rateLabel)).toBeNull()
-    }
-  )
 
   type InputSourceCase = {
     name: string
@@ -279,14 +278,46 @@ describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
     },
   ]
 
-  it.each(inputSources.map((source) => [source.name, source] as const))(
-    '保存来自%s的成本率：输入不写库，点保存才写库',
-    async (_name, { target, apply }) => {
+  const costRateCases = [
+    {
+      prefix: 'subscription',
+      optionKey: 'UterAPICreditPurchaseCostRate',
+      label: rateLabel,
+    },
+    {
+      prefix: 'featured',
+      optionKey: 'UterRouteCreditPurchaseCostRate',
+      label: rateLabel,
+    },
+    {
+      prefix: 'uterclaude',
+      optionKey: 'UterClaudeCreditPurchaseCostRate',
+      label: rateLabel,
+    },
+    {
+      prefix: 'utergpt',
+      optionKey: 'UterGPTCreditPurchaseCostRate',
+      label: rateLabel,
+    },
+    {
+      prefix: 'uterbailian',
+      optionKey: 'UterBailianCreditPurchaseCostRate',
+      label: rateLabel,
+    },
+  ] as const
+
+  it.each(
+    costRateCases.flatMap(({ prefix, optionKey, label }) =>
+      inputSources.map(
+        (source) => [prefix, optionKey, label, source.name, source] as const
+      )
+    )
+  )(
+    '保存成本率：输入不写库，点保存写对应 option key',
+    async (prefix, optionKey, label, _name, { target, apply }) => {
       const user = userEvent.setup()
-      render(<Fixture prefix='subscription' />)
-      const input = (await screen.findByLabelText(
-        rateLabel
-      )) as HTMLInputElement
+      render(<Fixture prefix={prefix} />)
+      const input = (await screen.findByLabelText(label)) as HTMLInputElement
       await apply(user, input)
 
       // 新契约：控件改动只更新内存，任何输入来源都不触发后台写库。
@@ -294,7 +325,7 @@ describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
       expect(updateOptionMock).not.toHaveBeenCalled()
       expect(input).toHaveValue(target)
 
-      // 显式保存是唯一写库入口。
+      // 显式保存是唯一写库入口，且写入对应 provider 的 option key。
       await user.click(
         screen.getByRole('button', {
           name: 'Save channel provider settings',
@@ -303,12 +334,16 @@ describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
       await waitFor(
         () =>
           expect(updateOptionMock).toHaveBeenCalledWith({
-            key: 'UterAPICreditPurchaseCostRate',
+            key: optionKey,
             value: target,
           }),
         { timeout: 3000 }
       )
-      expect(updateOptionMock).toHaveBeenCalledTimes(1)
+      // 成本率只有一个字段变化，断言成本率写入恰好一次。
+      const costRateCalls = updateOptionMock.mock.calls.filter(
+        ([req]) => req.key === optionKey
+      )
+      expect(costRateCalls).toHaveLength(1)
       // 保存后前端继续展示刚保存的值， refetch 不清空。
       expect(input).toHaveValue(target)
     }

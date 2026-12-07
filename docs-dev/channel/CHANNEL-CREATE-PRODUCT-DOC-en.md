@@ -28,7 +28,7 @@ In one sentence: **creation is a transactional wizard that first accumulates a d
 - **Provider targets (`ChannelProviderTarget`)**:
   - `builtin`: built-in channel types (OpenAI / Claude / Bailian / Ollama / Advanced Custom, etc.);
   - `plugin`: task-plugin channels;
-  - `uterapi`: Uter.api (multiple credential slots, batch creation by billing group);
+  - `uterapi`: Uter-API (multiple credential slots, batch creation by billing group);
   - `uterroute`: Uter Route (catalogue-driven, full-model accounting).
 - **Key boundary**: the browser only ever holds a masked key or an empty placeholder; the real key is held server-side in System Settings and backfilled when the draft is created.
 
@@ -64,7 +64,7 @@ The wizard splits configuration into six sections (`channel-configuration.tsx`).
 ### 4.2 Step 2: Fetch Models
 
 - **Catalogue source by channel type**:
-  - Uter.api: `/v1/models` lists every model visible to the key, but **only models whose `enable_groups` match the chosen billing group have a channel price**;
+  - Uter-API: `/v1/models` lists every model visible to the key, but **only models whose `enable_groups` match the chosen billing group have a channel price**;
   - Uter Route: the pricing catalogue `/api/pricing` is authoritative; a bare `/v1/models` is forbidden;
   - Bailian: distinguishes ordinary upstream models from plugin extensions; both must be selected.
 - **Manual selection is the absolute boundary**: the selected-model list is the single source of truth for "what this channel serves". Automatic / scheduled / catalogue sync may only update attributes of selected models, never add or remove them. Exceptions: seed an initial list when the channel has no models, explicit user add/remove, and an explicit "keep in sync with upstream" opt-in.
@@ -76,7 +76,7 @@ The wizard splits configuration into six sections (`channel-configuration.tsx`).
 - **Unavailable reasons**: expired reference / awaiting verification / no reference source / upstream-expression-only, with the billing expression shown in a separate column. This is the product decision of "never promote an expression to an official price" — the expression is a billing contract, not a vendor list price.
 - **Create endpoint**: `/api/channel/price-preview` takes the form's connection fields, reuses each provider's read-only fetcher, and writes no channel, price row, or version.
 - **Edit endpoint**: `/api/channel/:id/price-preview` has the server resolve saved credentials by channelId to fetch live prices; the browser only gets a masked key and never sends credentials back; also writes nothing. This fixes the edit-mode limitation of seeing only a historical snapshot with no way to refresh official prices.
-- **Uter.api**: a dedicated catalogue preview shows prices by current billing group, giving immediate visibility for newly selected models in edit mode.
+- **Uter-API**: a dedicated catalogue preview shows prices by current billing group, giving immediate visibility for newly selected models in edit mode.
 
 ### 4.4 Step 4: Configure Prices
 
@@ -96,7 +96,7 @@ The wizard splits configuration into six sections (`channel-configuration.tsx`).
 
 ## 5. Channel-Type Differences (Product View)
 
-| Dimension | Uter.api (64) | Uter Route (65) | Bailian | Generic built-in |
+| Dimension | Uter-API (64) | Uter Route (65) | Bailian | Generic built-in |
 |---|---|---|---|---|
 | Creation | Batch by credential slots (one row per group) | Single channel | Single channel | Single channel |
 | Group field | Yes, required | No | No | No |
@@ -129,9 +129,9 @@ Provider selection → connection info
 - The idempotency key spans draft creation and final save: retries reuse the first attempt's result.
 - Pricing rules, schedule, and console credentials are three independent save actions; any failure keeps the draft and does not publish a half-built channel.
 
-### 6.2 Uter.api Batch-Creation Branch
+### 6.2 Uter-API Batch-Creation Branch
 
-Uter.api does not use the single-draft path; `createUterAPIChannels` creates channels batch-wise per credential slot: each slot (group + key + optional branding) produces one channel; empty slots or missing keys are blocked before submit and jump back to step 1. Branding is only sent when explicitly edited by the operator; otherwise each group keeps its built-in logo.
+Uter-API does not use the single-draft path; `createUterAPIChannels` creates channels batch-wise per credential slot: each slot (group + key + optional branding) produces one channel; empty slots or missing keys are blocked before submit and jump back to step 1. Branding is only sent when explicitly edited by the operator; otherwise each group keeps its built-in logo.
 
 ### 6.3 Publish Gates
 
@@ -151,7 +151,7 @@ Uter.api does not use the single-draft path; `createUterAPIChannels` creates cha
 
 - Sync failure: draft is kept, retry reuses the idempotency key;
 - `PRICE_MISSING`: remove unauthorised models by the returned names, re-apply rules, republish; never hand-craft price rows;
-- Uter.api validation failure at creation stops at `status=0 / CHANNEL_SCOPED_PENDING` with **no draft marker** — do not call publish; repair via batch pricing apply, which auto-activates on success (`activated=true`);
+- Uter-API validation failure at creation stops at `status=0 / CHANNEL_SCOPED_PENDING` with **no draft marker** — do not call publish; repair via batch pricing apply, which auto-activates on success (`activated=true`);
 - Post-publish cache rebuild failure: recover via idempotent retry, never roll back the database version.
 
 ---

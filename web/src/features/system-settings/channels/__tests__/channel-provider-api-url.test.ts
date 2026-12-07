@@ -24,7 +24,7 @@ import { defaultChannelProviderSettings } from '../channel-provider-settings-def
 import { applyChannelProviderMaskView } from '../channel-provider-settings-form'
 
 describe('channel provider API address persistence', () => {
-  const prefixes = ['featured', 'bailian', 'subscription'] as const
+  const prefixes = ['featured', 'subscription', 'uterbailian'] as const
 
   it.each(prefixes)(
     '%s keeps the saved API address after system options load',

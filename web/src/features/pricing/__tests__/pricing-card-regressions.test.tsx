@@ -96,6 +96,91 @@ function renderCard(
   )
 }
 
+function renderDynamicCard(
+  model: PricingModel,
+  selectedGroup: string,
+  comparison?: PricingComparisonResult
+) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+  const comparisonState: PricingComparisonState = {
+    results: comparison
+      ? { [pricingComparisonKey(model, selectedGroup)]: comparison }
+      : {},
+    loading: false,
+    failed: !comparison,
+    group: selectedGroup,
+    errors: {},
+  }
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <PricingComparisonProvider value={comparisonState}>
+        <ModelCard
+          model={model}
+          onClick={() => {}}
+          priceRate={1}
+          usdExchangeRate={1}
+          tokenUnit='M'
+          selectedGroup={selectedGroup}
+          pricingSource='models.dev'
+          officialPrices={undefined}
+        />
+      </PricingComparisonProvider>
+    </QueryClientProvider>
+  )
+}
+
+function backendComparisonForRatios(
+  model: PricingModel,
+  ratio: string,
+  keys: string[] = ['input', 'output', 'cache_read']
+): PricingComparisonResult {
+  const dimensions: PricingComparisonResult['dimensions'] = {}
+  for (const key of keys) {
+    dimensions[key] = {
+      official: '1.000000',
+      utter: ratio,
+      ratio,
+      status: 'VERIFIED',
+    }
+  }
+  return {
+    model: model.model_name,
+    dimensions,
+    badge: { visible: true, ratio, basis: 'TOKEN_RATIO' },
+    verification_status: 'VERIFIED',
+    freshness_status: 'CURRENT_VERIFIED',
+  }
+}
+
+function backendComparisonForTiers(
+  model: PricingModel,
+  ratio: string
+): PricingComparisonResult {
+  const dimensions: PricingComparisonResult['dimensions'] = {}
+  for (const tier of model.channel_official_tiers ?? []) {
+    const key = tier.label
+      .trim()
+      .toLowerCase()
+      .replaceAll(/[^a-z0-9]/g, '')
+    if (!key) continue
+    dimensions[`tier:${key}`] = {
+      official: String(tier.usd),
+      utter: String(tier.usd * Number(ratio)),
+      ratio,
+      status: 'VERIFIED',
+    }
+  }
+  return {
+    model: model.model_name,
+    dimensions,
+    badge: { visible: false },
+    verification_status: 'VERIFIED',
+    freshness_status: 'CURRENT_VERIFIED',
+  }
+}
+
 const seedance: PricingModel = {
   id: 207,
   model_name: 'doubao-seedance-2-5-260628',
@@ -169,6 +254,26 @@ describe('定价页卡片展示回归', () => {
     renderCard(seedance, { model_ratio: 5.25, completion_ratio: 1 })
     expect(screen.queryByText(/price not configured/i)).toBeNull()
     expect(screen.getAllByText(/Input|Output/i).length).toBeGreaterThan(0)
+  })
+
+  it('Uter-Claude 卡片原价行显示②而不是官网①', () => {
+    const model: PricingModel = {
+      ...seedance,
+      model_name: 'claude-sonnet-5-5',
+      model_ratio: 0.9,
+      completion_ratio: 5,
+      card_original_price: {
+        unit: 'per_1m_token',
+        input_per_million_usd: 2,
+        output_per_million_usd: 10,
+      },
+    }
+    renderCard(model, { official_usd_input: 100, official_usd_output: 500 })
+    const originals = screen.getAllByTestId('official-price-value')
+    expect(originals[0].textContent).toContain('$2')
+    expect(originals[1].textContent).toContain('$10')
+    expect(screen.queryByText('$100')).toBeNull()
+    expect(screen.queryByText('$500')).toBeNull()
   })
 
   it('wan3.0-video 按秒模型展示优特价与官方价', () => {
@@ -251,7 +356,11 @@ describe('分时定价倍率一致性', () => {
   it('峰时角标与价格行倍率一致为 x2.2，不再用最低档缩放官方价', () => {
     // 北京 12:00（UTC 04:00）命中 peak 档。
     vi.setSystemTime(new Date('2026-11-27T04:00:00Z'))
-    renderCard(deepseekTimePricing, deepseekOfficial)
+    renderCard(
+      deepseekTimePricing,
+      deepseekOfficial,
+      backendComparisonForRatios(deepseekTimePricing, '2.2')
+    )
     expect(screen.getAllByText('x2.2').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText('x1.1')).toBeNull()
   })
@@ -259,7 +368,11 @@ describe('分时定价倍率一致性', () => {
   it('平时角标与价格行倍率一致为 x1.1', () => {
     // 北京 06:00（UTC 22:00）命中 offpeak 档。
     vi.setSystemTime(new Date('2026-11-26T22:00:00Z'))
-    renderCard(deepseekTimePricing, deepseekOfficial)
+    renderCard(
+      deepseekTimePricing,
+      deepseekOfficial,
+      backendComparisonForRatios(deepseekTimePricing, '1.1')
+    )
     expect(screen.getAllByText('x1.1').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText('x2.2')).toBeNull()
   })
@@ -276,7 +389,7 @@ describe('分时定价倍率一致性', () => {
       completion_ratio: 0,
       model_price: 0,
       enable_groups: ['default'],
-      channels: ['Uter.api'],
+      channels: ['Uter-API'],
       billing_mode: 'tiered_expr',
       billing_expr:
         '((month("UTC") == 10 && day("UTC") >= 14) || month("UTC") == 11) ? tier("discount", p * 1.4 + c * 7 + cr * 0.07) : tier("peak", p * 2.8 + c * 14 + cr * 0.14)',
@@ -286,12 +399,36 @@ describe('分时定价倍率一致性', () => {
       completion_ratio: 2.5,
       cache_ratio: 0.05,
     })
-    const officialRow = screen.getByText('Official').parentElement
+    const officialRow = screen.getByText('Original').parentElement
     expect(officialRow).toBeTruthy()
     expect(officialRow?.textContent).toContain('$4')
     // 任何按促销首档、最低档或旧二次缩放得到的官方价都禁止出现。
     expect(officialRow?.textContent).not.toContain('$7.2')
     expect(officialRow?.textContent).not.toContain('$8')
+  })
+})
+
+describe('动态价格兜底分支折扣唯一来源', () => {
+  const discountedModel: PricingModel = {
+    ...deepseekTimePricing,
+    model_name: 'dynamic-group-discount-source',
+    enable_groups: ['default'],
+    group_ratio: { default: 0.5 },
+  }
+
+  it('不再用分组倍率本地生成折扣，后端未下发 ratio 时静默', () => {
+    renderDynamicCard(discountedModel, 'default')
+    expect(screen.queryByText('-50%')).toBeNull()
+  })
+
+  it('只消费后端维度 ratio，不再复用分组倍率', () => {
+    renderDynamicCard(
+      discountedModel,
+      'default',
+      backendComparisonForRatios(discountedModel, '0.8')
+    )
+    expect(screen.getAllByText('-20%').length).toBeGreaterThan(0)
+    expect(screen.queryByText('-50%')).toBeNull()
   })
 })
 
@@ -368,7 +505,11 @@ describe('MiniMax-H3-Max 按秒任务模型逐档官方价与倍率', () => {
   }
 
   it('两档官方价逐档展示且每档都显示各自的折扣倍率 x0.6 / -40%', () => {
-    renderCard(minimaxH3Max, { official_price_per_second: 0.0746268657 })
+    renderCard(
+      minimaxH3Max,
+      { official_price_per_second: 0.0746268657 },
+      backendComparisonForTiers(minimaxH3Max, '0.6')
+    )
     // 优特两档
     expect(screen.getAllByText('$0.029552（480p）').length).toBeGreaterThan(0)
     expect(screen.getAllByText('$0.044776（768p）').length).toBeGreaterThan(0)
@@ -384,7 +525,11 @@ describe('MiniMax-H3-Max 按秒任务模型逐档官方价与倍率', () => {
     // 参考样式：多档价位一排（如 $0.049254（480p） $0.074627（768p）），
     // 百分比放到价格的下一行并与各档对齐。过去容器用 flex-wrap，两个档位
     // 被挤成上下两行且百分比紧跟价格同行，布局与参考卡片不一致。
-    renderCard(minimaxH3Max, { official_price_per_second: 0.0746268657 })
+    renderCard(
+      minimaxH3Max,
+      { official_price_per_second: 0.0746268657 },
+      backendComparisonForTiers(minimaxH3Max, '0.6')
+    )
     const row = screen.getByTestId('official-multi-tier-row')
     expect(row).toHaveClass('grid-flow-col')
     expect(row).toHaveClass('grid-rows-2')
@@ -422,7 +567,11 @@ describe('wan3.0-video 括号三元三档官方价（Uter Route）', () => {
   }
 
   it('三档时只展示较高两档，480P 不展示，两档各自 -30%', () => {
-    renderCard(wan3Video, { official_price_per_second: 0.0895522 })
+    renderCard(
+      wan3Video,
+      { official_price_per_second: 0.0895522 },
+      backendComparisonForTiers(wan3Video, '0.7')
+    )
     // 三档（480p/720p/1080p）在卡片里会挤成两行，最低档 480p 不再展示。
     expect(screen.queryByText('$0.031343（480p）')).toBeNull()
     expect(screen.queryByText('$0.044776（480p）')).toBeNull()

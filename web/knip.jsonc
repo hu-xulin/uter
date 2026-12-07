@@ -66,7 +66,7 @@
     // declarative API surface — including OAUTH_BRAND_COLORS — and must not be
     // pruned by dead-code analysis
     "src/design-system/tokens/brand-colors.ts",
-    // Read-only Uter.api price-preview seed client. Kept as public API surface:
+    // Read-only Uter-API price-preview seed client. Kept as public API surface:
     // the draft-channel batch-preview path (fetched-price-preview) owns the
     // corresponding backend endpoint and may re-wire this client; deleting it
     // would break that pending contract. No caller is removed by keeping it.

@@ -24,10 +24,11 @@ import (
 //
 // 计价链路只有一条，全部由这里维护：
 //
-//	A = USDExchangeRate   外部行情（USD→CNY），每 10 分钟刷新一次
-//	B = Price             A + PriceAdjustmentRate（当前 +0.2），随 A 重算
+//	A = USDExchangeRate   外部行情（USD→CNY），每 10 分钟刷新一次；运营不可直接写
+//	B = Price             A + PriceAdjustmentRate（运营在后台配置的有符号偏移），随 A 重算
 //	C                     = B，钱包展示与下单实扣都取 B
 //
+// 本任务只刷新 A，并按运营保存的偏移重算 B；从不改写 PriceAdjustmentRate。
 // A 与 B 都会落库（后台设置页可见、重启后不丢），同时经 model.UpdateOption
 // 刷新内存变量与 common.OptionMap，因此 /api/status 与 getPayMoney 立刻拿到新值。
 const (

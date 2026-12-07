@@ -30,9 +30,12 @@ type SalePriceBaseKind string
 const (
 	SalePriceBaseOfficial      SalePriceBaseKind = "OFFICIAL_PRICE"
 	SalePriceBaseUpstreamQuote SalePriceBaseKind = "UPSTREAM_QUOTE"
-	SalePriceBasePurchaseCost  SalePriceBaseKind = "PURCHASE_COST"
-	SalePriceBaseManual        SalePriceBaseKind = "MANUAL_BASE_PRICE"
-	SalePriceBaseUnspecified   SalePriceBaseKind = "UNSPECIFIED"
+	// SalePriceBaseChannelOriginal 是③渠道原价：②卡片原价按充值成本率与
+	// 汇率换算后的上游价格，不含 group_ratio，也不是采购成本。
+	SalePriceBaseChannelOriginal SalePriceBaseKind = "CHANNEL_ORIGINAL_PRICE"
+	SalePriceBasePurchaseCost    SalePriceBaseKind = "PURCHASE_COST"
+	SalePriceBaseManual          SalePriceBaseKind = "MANUAL_BASE_PRICE"
+	SalePriceBaseUnspecified     SalePriceBaseKind = "UNSPECIFIED"
 )
 
 // SalePriceRuleDeclaration 是一条销售价规则的基准声明。
@@ -60,6 +63,8 @@ func ResolveSalePriceBaseKind(raw string) SalePriceBaseKind {
 		return SalePriceBaseOfficial
 	case string(SalePriceBaseUpstreamQuote):
 		return SalePriceBaseUpstreamQuote
+	case string(SalePriceBaseChannelOriginal):
+		return SalePriceBaseChannelOriginal
 	case string(SalePriceBasePurchaseCost):
 		return SalePriceBasePurchaseCost
 	case string(SalePriceBaseManual):
@@ -96,6 +101,8 @@ func LegacyBasisToBaseKind(basis string) SalePriceBaseKind {
 		return SalePriceBaseOfficial
 	case "channel":
 		return SalePriceBaseUpstreamQuote
+	case "channel_original":
+		return SalePriceBaseChannelOriginal
 	case "current", "manual":
 		return SalePriceBaseManual
 	default:

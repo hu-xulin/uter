@@ -28,8 +28,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
 // The create wizard has no channel row. Every provider must fail closed when
@@ -68,10 +70,18 @@ func TestPreviewChannelPriceRowsFailsClosedWithoutCredentials(t *testing.T) {
 		{
 			name: "bailian without key",
 			input: ChannelPricePreviewInput{
-				Type:    constant.ChannelTypeAli,
+				Type:    constant.ChannelTypeUterBailian,
 				BaseURL: "https://dashscope.aliyuncs.com",
 			},
 			contains: "bailian API key is empty",
+		},
+		{
+			name: "legacy Ali 17 without key uses generic path",
+			input: ChannelPricePreviewInput{
+				Type:    constant.ChannelTypeAli,
+				BaseURL: "https://dashscope.aliyuncs.com",
+			},
+			contains: "upstream API key is empty",
 		},
 	}
 
@@ -158,4 +168,53 @@ func TestPreviewChannelPriceRowsResolvesGenericModelMapping(t *testing.T) {
 	require.Len(t, rows, 1, "a mapped selling model must not disappear from the create preview")
 	assert.Equal(t, "selling-alias", rows[0].ModelName)
 	assert.Equal(t, 0, rows[0].ChannelId)
+}
+
+// UterRoute 的创建向导只暴露固定的 default 折扣组，前端预览调用不传 group。
+// 服务端必须像 GetUterRouteDiscountGroup 一样用 default 兜底，否则 Step3
+// 报 "billing group is required"，价格表为空、无法创建渠道。
+func TestPreviewChannelPriceRowsUterRouteDefaultsGroup(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/api/pricing" {
+			http.NotFound(writer, request)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{"success":true,"pricing_version":"v1","data":[
+			{"model_name":"m-a","vendor_id":1,"quota_type":0,"model_ratio":0.5,
+			 "completion_ratio":2,"enable_groups":["claude"]}
+		],"group_ratio":{"default":1,"claude":0.6},
+		 "group_group_ratio":{"default":{"claude":0.6}},
+		 "auto_groups":["claude","default"]}`))
+	}))
+	t.Cleanup(server.Close)
+
+	previous := common.OptionMap
+	common.OptionMap = map[string]string{UterRouteUpstreamURLOption: server.URL}
+	t.Cleanup(func() { common.OptionMap = previous })
+
+	withFXRate(t, 7)
+	withCreditCostRate(t, 1.0304)
+	previousRoute := operation_setting.GetUterRouteCreditPurchaseCostRate()
+	operation_setting.SetUterRouteCreditPurchaseCostRate(6.886)
+	t.Cleanup(func() { operation_setting.SetUterRouteCreditPurchaseCostRate(previousRoute) })
+
+	// UterRoute 的 key 来自优特精选（featured）凭证，不是优特订阅。
+	// 只写入 featured 的单个 slot；若误用 subscription（无 key），会走公开
+	// 目录路径并以严格 enable_groups 判定授权，导致 no model is authorized。
+	common.OptionMap[ChannelProviderCredentialSlotsOptionKey(ChannelProviderFeaturedPrefix)] =
+		`[{"id":"slot-test01","group":"","mode":"single"}]`
+	slotKeyOption, slotOK := ChannelProviderSlotAPIKeyOption(ChannelProviderFeaturedPrefix, "slot-test01")
+	require.True(t, slotOK)
+	common.OptionMap[slotKeyOption] = "saved-key"
+
+	// 前端不传 key / group / discount_group：必须分别用 featured 凭证 + default 兜底。
+	rows, err := PreviewChannelPriceRows(context.Background(), ChannelPricePreviewInput{
+		Type:    constant.ChannelTypeUterRoute,
+		BaseURL: server.URL,
+		Models:  []string{"m-a"},
+	})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "m-a", rows[0].ModelName)
 }

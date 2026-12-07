@@ -105,7 +105,7 @@ test('run detail renders persisted diff, evidence and calculation sections', asy
   render(
     <QueryClientProvider client={client}>
       <PriceUpdateRunDetailPanel channelId={7} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
 
   await waitFor(() => {

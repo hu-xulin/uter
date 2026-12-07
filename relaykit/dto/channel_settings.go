@@ -148,7 +148,7 @@ const (
 // Built-in channel brand logos shipped in web/public/brand-logos. They are the
 // only relative logo paths accepted: every other logo must stay an http(s) URL
 // or an image data URL. Keeping an exact allowlist means a stored value cannot
-// point at arbitrary site paths, while the managed Uter.api create flow can
+// point at arbitrary site paths, while the managed Uter-API create flow can
 // persist a stable, host-independent asset reference.
 const (
 	ChannelBrandingLogoClaudeLight = "/brand-logos/claude-light.png"
@@ -248,7 +248,7 @@ type ChannelOtherSettings struct {
 	// of leaving an abandoned duplicate row. It is never a credential.
 	DraftIdempotencyKey string `json:"draft_idempotency_key,omitempty"`
 	// CreateIdempotencyKey identifies a direct channel-create request (currently
-	// the Uter.api dedicated endpoint) that produced this live channel. A retry
+	// the Uter-API dedicated endpoint) that produced this live channel. A retry
 	// carrying the same key reuses the already-created channels instead of
 	// inserting duplicates. It is never a credential. Unlike DraftIdempotencyKey
 	// this applies to enabled, non-draft channels created outside the draft flow.

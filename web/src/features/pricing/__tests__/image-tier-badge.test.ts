@@ -18,143 +18,54 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, it } from 'vitest'
 
-import { getDiscountInfo } from '../lib/price'
-import type { PricingModel } from '../types'
+import {
+  backendDiscountPercent,
+  backendMarkupText,
+  backendVerifiedDimensionRatio,
+  backendVerifiedTierRatio,
+} from '../lib/backend-comparison'
+import type { PricingComparisonResult } from '../types'
 
-/**
- * Bailian qwen-image-3.0-pro is billed per image (image_count / input_image_count
- * unitPrices) even though quota_type is 0. Its storefront `model_ratio` (37.5)
- * is a nominal fallback, not the effective price. Comparing it against the
- * preset's token ratio (0.0015) used to render an absurd x24975 markup badge.
- */
-const perImageModel = {
-  id: 1,
-  model_name: 'qwen-image-3.0-pro',
-  quota_type: 0,
-  model_ratio: 37.5,
-  completion_ratio: 0,
-  enable_groups: ['default'],
-  group_ratio: { default: 1 },
-  billing_plugin_variants: [
-    {
-      plugin_key: 'alibaba',
-      plugin_name: 'Alibaba Bailian',
-      billing_expr:
-        'tier("qwen-image-3-pro", u("image_count") * (u("output_image_type") == "qima_output_2k" ? 0.074962518741 : 0.03748125937) + u("input_image_count") * 0.00299850075)',
-      billing_mode: 'tiered_expr',
-      billing_usage_schema: {
-        image_count: { type: 'number', unit: 'count' },
-        input_image_count: { type: 'number', unit: 'count' },
-        output_image_type: {
-          enum: ['qima_output_1k', 'qima_output_2k'],
-        },
-      },
-    },
-  ],
-} as unknown as PricingModel
-
-describe('per-image dynamic pricing badge', () => {
-  it('does not render an absurd markup from nominal model_ratio', () => {
-    const info = getDiscountInfo(
-      perImageModel,
-      {
-        'qwen-image-3.0-pro': {
-          model_ratio: 0.0015015015015015015,
-          official_price_per_image: 0.003003003003003003,
-        },
-      },
-      'default'
-    )
-    expect(info.markup).toBeNull()
-    expect(info.ratio).toBeNull()
-  })
+const resultWith = (
+  dimensions: PricingComparisonResult['dimensions']
+): PricingComparisonResult => ({
+  model: 'qwen-image-3.0-pro',
+  dimensions,
+  badge: { visible: false },
+  verification_status: 'VERIFIED',
+  freshness_status: 'CURRENT_VERIFIED',
 })
 
-describe('non-configured channel price badge', () => {
-  it.each(['needs_review', 'official_only'])(
-    'does not derive markup from the global fallback ratio when status=%s',
-    (status) => {
-      const model = {
-        id: 2,
-        model_name: 'qwen3.7-flash-2026-07-15',
-        quota_type: 0,
-        model_ratio: 37.5,
-        completion_ratio: 0,
-        enable_groups: ['default'],
-        group_ratio: { default: 1 },
-        channel_pricing_status: status,
-      } as unknown as PricingModel
-      const info = getDiscountInfo(
-        model,
-        {
-          'qwen3.7-flash-2026-07-15': {
-            model_ratio: 0.015015015015015015,
-            completion_ratio: 4,
-          },
-        },
-        'default'
-      )
-      expect(info.markup).toBeNull()
-      expect(info.ratio).toBeNull()
-    }
-  )
-
-  it('does not derive markup from billing_expr when status is needs_review', () => {
-    const model = {
-      id: 3,
-      model_name: 'qwen-plus',
-      quota_type: 0,
-      model_ratio: 37.5,
-      completion_ratio: 0,
-      enable_groups: ['default'],
-      group_ratio: { default: 1 },
-      channel_pricing_status: 'needs_review',
-      billing_expr:
-        'param("enable_thinking") == true ? tier("thinking_0_256k", p * 0.4 + cr * 0.08) : tier("normal", p * 0.4 + cr * 0.08)',
-    } as unknown as PricingModel
-    const info = getDiscountInfo(
-      model,
-      { 'qwen-plus': { model_ratio: 0.4, completion_ratio: 2.5 } },
-      'default'
-    )
-    expect(info.markup).toBeNull()
-    expect(info.ratio).toBeNull()
+describe('per-image and tier ratios come only from backend dimensions', () => {
+  it('stays silent when the backend sends no per-image or tier dimension', () => {
+    const result = resultWith({})
+    expect(backendVerifiedDimensionRatio(result, 'per_image')).toBeUndefined()
+    expect(backendVerifiedTierRatio(result, 'qima_output_1k')).toBeUndefined()
+    expect(backendDiscountPercent(undefined)).toBeNull()
+    expect(backendMarkupText(undefined)).toBeNull()
   })
-})
 
-describe('unselected channel with non-billable rows', () => {
-  it.each(['official_only', 'needs_review'])(
-    'does not derive markup from the global fallback when the only row is %s',
-    (status) => {
-      const model = {
-        id: 4,
-        model_name: 'qwen3.7-flash-2026-07-15',
-        quota_type: 0,
-        model_ratio: 37.5,
-        completion_ratio: 0,
-        enable_groups: ['default'],
-        group_ratio: { default: 1 },
-        channel_prices: {
-          '\u963f\u91cc\u767e\u7ec3': {
-            name: '\u963f\u91cc\u767e\u7ec3',
-            status,
-            quota_type: -1,
-            official_model_ratio: 0.015015015015015015,
-          },
-        },
-      } as unknown as PricingModel
-      const info = getDiscountInfo(
-        model,
-        {
-          'qwen3.7-flash-2026-07-15': {
-            model_ratio: 0.1,
-            completion_ratio: 4,
-          },
-        },
-        'default'
-      )
-      expect(info.markup).toBeNull()
-      expect(info.ratio).toBeNull()
-    }
-  )
+  it.each([
+    ['0.8', 20, null],
+    ['1.25', null, '1.25'],
+  ])('renders backend per-image ratio %s', (ratio, discount, markup) => {
+    const result = resultWith({
+      per_image: {
+        official: '0.003003',
+        utter: '0.002402',
+        ratio,
+        status: 'VERIFIED',
+      },
+    })
+    const raw = backendVerifiedDimensionRatio(result, 'per_image')
+    expect(backendDiscountPercent(raw)).toBe(discount)
+    expect(backendMarkupText(raw)).toBe(markup)
+  })
+
+  it('does not reuse an input dimension as a per-tier dimension', () => {
+    const result = resultWith({
+      input: { official: '1', utter: '0.8', ratio: '0.8', status: 'VERIFIED' },
+    })
+    expect(backendVerifiedTierRatio(result, '1k')).toBeUndefined()
+  })
 })

@@ -29,12 +29,13 @@ func TestMigrateChannelAutoupdateDefaults(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(&Channel{}, &Option{}))
 
 	// Pre-existing channels: two Uter-owned relays, one Bailian, one ordinary.
-	// Groups are deliberately non-default and one schedule already carries an
-	// explicit manual mode plus legacy cadences that must be overwritten.
+	// Groups are deliberately non-default and must survive the migration
+	// untouched; one schedule carries an explicit manual mode plus legacy
+	// cadences that must be overwritten.
 	channels := []Channel{
 		{Name: "uter-api", Type: constant.ChannelTypeUterAPI, Group: "vip"},
 		{Name: "uter-route", Type: constant.ChannelTypeUterRoute, Group: "pro"},
-		{Name: "bailian", Type: constant.ChannelTypeAli, Group: "enterprise"},
+		{Name: "bailian", Type: constant.ChannelTypeUterBailian, Group: "enterprise"},
 		{Name: "openai", Type: 1, Group: ""},
 	}
 	for i := range channels {
@@ -63,10 +64,12 @@ func TestMigrateChannelAutoupdateDefaults(t *testing.T) {
 		require.NoError(t, MigrateChannelAutoupdateDefaults(db))
 	}
 
-	// Every group is now default.
+	// Operator-owned groups are never rewritten, even across repeated startups.
 	var groups []string
 	require.NoError(t, db.Model(&Channel{}).Order("id").Pluck("`group`", &groups).Error)
-	assert.Equal(t, []string{"default", "default", "default", "default"}, groups)
+	// The empty group is materialized as "default" by the column default at
+	// insert time, before the migration ever runs.
+	assert.Equal(t, []string{"vip", "pro", "enterprise", "default"}, groups)
 
 	// Every channel has a schedule; types decide the model mode, cadences are 10.
 	var rawSetting channelScheduleSettingForMigration
@@ -92,6 +95,50 @@ func TestMigrateChannelAutoupdateDefaults(t *testing.T) {
 	assert.Equal(t, "official", legacyEntry["basis"])
 	assert.Equal(t, "multiply", legacyEntry["mode"])
 	assert.Equal(t, 0.6, legacyEntry["value"])
+}
+
+func TestMigrateChannelAutoupdateDefaultsPreservesOperatorGroups(t *testing.T) {
+	previousDB := DB
+	previousOptionMap := common.OptionMap
+	t.Cleanup(func() {
+		DB = previousDB
+		common.OptionMap = previousOptionMap
+	})
+
+	cases := []struct {
+		name  string
+		group string
+	}{
+		{name: "explicit internal group", group: "internal"},
+		{name: "default group", group: "default"},
+		{name: "multiple groups", group: "default,internal"},
+		{name: "empty group", group: ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+			require.NoError(t, err)
+			DB = db
+			common.OptionMap = map[string]string{}
+			require.NoError(t, db.AutoMigrate(&Channel{}, &Option{}))
+
+			channel := Channel{Name: "operator-owned", Type: 1}
+			require.NoError(t, db.Create(&channel).Error)
+			// Write the group through a column update so the GORM column
+			// default cannot mask what the migration itself does with it.
+			require.NoError(t, db.Model(&Channel{}).Where("id = ?", channel.Id).
+				UpdateColumn("group", tc.group).Error)
+
+			require.NoError(t, MigrateChannelAutoupdateDefaults(db))
+			require.NoError(t, MigrateChannelAutoupdateDefaults(db))
+
+			var stored string
+			require.NoError(t,
+				db.Model(&Channel{}).Where("id = ?", channel.Id).Pluck("`group`", &stored).Error)
+			assert.Equal(t, tc.group, stored)
+		})
+	}
 }
 
 func mustJSON(t *testing.T, value any) json.RawMessage {

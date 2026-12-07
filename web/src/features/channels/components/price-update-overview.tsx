@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Activity, AlertTriangle, CheckCircle2, Clock3, Hourglass } from 'lucide-react'
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  Hourglass,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -41,13 +47,13 @@ function Metric({ label, value, icon, tone = 'default' }: MetricProps) {
   } as const
   const toneClass = toneClassByTone[tone]
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border p-3">
-      <span className={toneClass} aria-hidden="true">
+    <div className='border-border flex items-center gap-3 rounded-lg border p-3'>
+      <span className={toneClass} aria-hidden='true'>
         {icon}
       </span>
-      <div className="min-w-0">
+      <div className='min-w-0'>
         <div className={`text-lg font-semibold ${toneClass}`}>{value}</div>
-        <div className="truncate text-xs text-muted-foreground">{label}</div>
+        <div className='text-muted-foreground truncate text-xs'>{label}</div>
       </div>
     </div>
   )
@@ -67,7 +73,9 @@ export function PriceUpdateOverviewPanel() {
         <CardHeader>
           <CardTitle>{t('Auto-update overview')}</CardTitle>
         </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">{t('Loading...')}</CardContent>
+        <CardContent className='text-muted-foreground text-sm'>
+          {t('Loading...')}
+        </CardContent>
       </Card>
     )
   }
@@ -77,7 +85,7 @@ export function PriceUpdateOverviewPanel() {
         <CardHeader>
           <CardTitle>{t('Auto-update overview')}</CardTitle>
         </CardHeader>
-        <CardContent className="text-sm text-destructive">
+        <CardContent className='text-destructive text-sm'>
           {t('Failed to load auto-update overview')}
         </CardContent>
       </Card>
@@ -87,49 +95,49 @@ export function PriceUpdateOverviewPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Activity className="size-4" aria-hidden="true" />
+        <CardTitle className='flex items-center gap-2'>
+          <Activity className='size-4' aria-hidden='true' />
           {t('Auto-update overview')}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <CardContent className='space-y-3'>
+        <div className='grid grid-cols-2 gap-3 md:grid-cols-3'>
           <Metric
             label={t('Last run (Beijing time)')}
             value={formatBeijingTime(data.last_run_at)}
-            icon={<Clock3 className="size-4" aria-hidden="true" />}
+            icon={<Clock3 className='size-4' aria-hidden='true' />}
           />
           <Metric
             label={t('Running')}
             value={data.running_runs}
-            icon={<Activity className="size-4" aria-hidden="true" />}
+            icon={<Activity className='size-4' aria-hidden='true' />}
           />
           <Metric
             label={t('Awaiting approval')}
             value={data.awaiting_approval}
-            icon={<Hourglass className="size-4" aria-hidden="true" />}
-            tone="warning"
+            icon={<Hourglass className='size-4' aria-hidden='true' />}
+            tone='warning'
           />
           <Metric
             label={t('Completed')}
             value={data.completed_runs}
-            icon={<CheckCircle2 className="size-4" aria-hidden="true" />}
-            tone="success"
+            icon={<CheckCircle2 className='size-4' aria-hidden='true' />}
+            tone='success'
           />
           <Metric
             label={t('Failed')}
             value={data.failed_runs + data.blocked_runs + data.invalidated_runs}
-            icon={<AlertTriangle className="size-4" aria-hidden="true" />}
-            tone="danger"
+            icon={<AlertTriangle className='size-4' aria-hidden='true' />}
+            tone='danger'
           />
           <Metric
             label={t('Cache invalidation pending')}
             value={data.cache_invalidation_pending}
-            icon={<Clock3 className="size-4" aria-hidden="true" />}
+            icon={<Clock3 className='size-4' aria-hidden='true' />}
             tone={data.cache_invalidation_pending > 0 ? 'warning' : 'default'}
           />
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p className='text-muted-foreground text-sm'>
           {t('Status counts')}:{' '}
           {Object.entries(data.status_counts ?? {})
             .map(([status, count]) => `${status}: ${count}`)

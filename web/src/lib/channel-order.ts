@@ -33,20 +33,33 @@ export function channelHasModelFallback(name: string): boolean {
   return (CHANNELS_WITH_MODEL_FALLBACK as readonly string[]).includes(name)
 }
 
-export const PINNED_CHANNEL_ORDER = [
-  '优特-精选',
-  '优特-百炼',
-  'Claude-Basic',
-  'Claude-Pro',
-  'Claude-Max',
-  'Claude-Ultra',
-  'GPT-Pro',
-  'GPT-Max',
-  'GPT-Ultra',
-] as const
+/**
+ * 业务指定的渠道固定顺序（定价页左侧与上游监测共用同一真源）。
+ *
+ * 每个条目是该渠道的等价名称集合：中文名、英文名与历史名共享同一 rank。
+ * 渠道名会随界面语言（优特-Router / Uter-Router）和历史数据（优特-精选）
+ * 变化，若只匹配单一写法，改名或切换语言后置顶顺序会静默失效。
+ */
+const PINNED_CHANNEL_GROUPS: readonly (readonly string[])[] = [
+  ['优特-Router', 'Uter-Router', '优特-精选'],
+  ['优特-Bailian', 'Uter-Bailian', '优特-百炼'],
+  ['Claude-Basic'],
+  ['Claude-Pro'],
+  ['Claude-Max'],
+  ['Claude-Ultra'],
+  ['GPT-Pro'],
+  ['GPT-Max'],
+  ['GPT-Ultra'],
+]
+
+/** 主名称顺序（向后兼容的导出）。 */
+export const PINNED_CHANNEL_ORDER: readonly string[] =
+  PINNED_CHANNEL_GROUPS.map((group) => group[0])
 
 const PINNED_CHANNEL_RANK = new Map<string, number>(
-  PINNED_CHANNEL_ORDER.map((channel, index) => [channel, index] as const)
+  PINNED_CHANNEL_GROUPS.flatMap((group, index) =>
+    group.map((channel) => [channel, index] as const)
+  )
 )
 
 /**

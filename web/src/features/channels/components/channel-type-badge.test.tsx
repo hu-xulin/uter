@@ -24,7 +24,12 @@ import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getTaskPluginOptions } from '../api'
-import { CHANNEL_TYPE_TASK_PLUGIN } from '../constants'
+import {
+  CHANNEL_TYPE_TASK_PLUGIN,
+  CHANNEL_TYPE_UTER_BAILIAN,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+} from '../constants'
 import { ChannelTypeLogo, TaskPluginChannelBadge } from './channel-type-badge'
 
 vi.mock('../api', () => ({ getTaskPluginOptions: vi.fn() }))
@@ -94,6 +99,19 @@ test('does not request plugin metadata without bind permission', () => {
 test('Alibaba Bailian uses the Model Studio mark', () => {
   render(<ChannelTypeLogo type={17} />)
   expect(screen.getByTestId('BailianLogo')).toBeInTheDocument()
+  expect(screen.queryByTestId('Qwen.Color')).not.toBeInTheDocument()
+})
+
+// 66/67/68 是独立品牌渠道，默认 logo 必须是各自的品牌字形；
+// 回退到共享的 Uter 标或 Qwen 标都会让三类渠道在列表里无法区分。
+test.each([
+  [CHANNEL_TYPE_UTER_CLAUDE, 'UterClaude.Color'],
+  [CHANNEL_TYPE_UTER_GPT, 'UterGPT.Color'],
+  [CHANNEL_TYPE_UTER_BAILIAN, 'UterBailian.Color'],
+])('Uter 品牌渠道 %i 使用独立默认 logo', (type, iconKey) => {
+  render(<ChannelTypeLogo type={type} />)
+  expect(screen.getByTestId(iconKey)).toBeInTheDocument()
+  expect(screen.queryByTestId('Uter.Color')).not.toBeInTheDocument()
   expect(screen.queryByTestId('Qwen.Color')).not.toBeInTheDocument()
 })
 

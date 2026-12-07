@@ -21,6 +21,7 @@ import { describe, expect, test } from 'vitest'
 import {
   CHANNEL_TYPE_ALI,
   CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_UTER_BAILIAN,
   CHANNEL_TYPE_UTER_ROUTE,
 } from '../../constants'
 import {
@@ -44,11 +45,11 @@ const options = [
     value: 'https://featured-api.example',
   },
   {
-    key: 'channel_provider.bailian.login_url',
+    key: 'channel_provider.uterbailian.login_url',
     value: 'https://bailian.example',
   },
   {
-    key: 'channel_provider.bailian.api_url',
+    key: 'channel_provider.uterbailian.api_url',
     value: 'https://ws-space.example',
   },
   {
@@ -67,11 +68,20 @@ describe('channelProviderGroupForTarget', () => {
       'featured'
     )
     expect(
-      channelProviderGroupForTarget({ kind: 'builtin', type: CHANNEL_TYPE_ALI })
-    ).toBe('bailian')
+      channelProviderGroupForTarget({
+        kind: 'builtin',
+        type: CHANNEL_TYPE_UTER_BAILIAN,
+      })
+    ).toBe('uterbailian')
     expect(channelProviderGroupForTarget({ kind: 'uterapi' })).toBe(
       'subscription'
     )
+  })
+
+  test('类型17 已回归 new-api 逻辑，不再映射任何托管凭证分组', () => {
+    expect(
+      channelProviderGroupForTarget({ kind: 'builtin', type: CHANNEL_TYPE_ALI })
+    ).toBeNull()
   })
 
   test('其它渠道与未选择供应商不映射', () => {
@@ -95,7 +105,7 @@ describe('channelProviderGroupForTarget', () => {
 })
 
 test('三个渠道的控制台登录地址都不能作为 API Base URL', () => {
-  expect(shouldUseProviderLoginURLAsBaseURL('bailian')).toBe(false)
+  expect(shouldUseProviderLoginURLAsBaseURL('uterbailian')).toBe(false)
   expect(shouldUseProviderLoginURLAsBaseURL('featured')).toBe(false)
   expect(shouldUseProviderLoginURLAsBaseURL('subscription')).toBe(false)
 })
@@ -107,7 +117,7 @@ describe('readChannelProviderConnection', () => {
       username: 'featured-user',
       apiUrl: 'https://featured-api.example',
     })
-    expect(readChannelProviderConnection(options, 'bailian')).toEqual({
+    expect(readChannelProviderConnection(options, 'uterbailian')).toEqual({
       loginUrl: 'https://bailian.example',
       username: '',
       apiUrl: 'https://ws-space.example',
@@ -131,8 +141,8 @@ test('密钥 option key 与后端分组一致', () => {
   expect(channelProviderSecretOptionKey('featured', 'api_key')).toBe(
     'channel_provider.featured.api_key'
   )
-  expect(channelProviderSecretOptionKey('bailian', 'password')).toBe(
-    'channel_provider.bailian.password'
+  expect(channelProviderSecretOptionKey('uterbailian', 'password')).toBe(
+    'channel_provider.uterbailian.password'
   )
   expect(channelProviderSecretOptionKey('subscription', 'api_key')).toBe(
     'channel_provider.subscription.api_key'
@@ -167,11 +177,11 @@ test('无分组槽位时回退顶层 api_key；都没有则返回 null', () => {
   const legacy = [
     {
       key: 'ChannelProviderCredentialMasks',
-      value: JSON.stringify({ bailian: { api_key: 'bk****1' } }),
+      value: JSON.stringify({ uterbailian: { api_key: 'bk****1' } }),
     },
   ]
-  expect(resolveProviderAPIKeySource(legacy, 'bailian')).toEqual({
-    optionKey: 'channel_provider.bailian.api_key',
+  expect(resolveProviderAPIKeySource(legacy, 'uterbailian')).toEqual({
+    optionKey: 'channel_provider.uterbailian.api_key',
     maskLines: ['bk****1'],
     group: '',
     mode: '',

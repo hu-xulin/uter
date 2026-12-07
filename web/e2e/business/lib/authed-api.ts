@@ -99,8 +99,7 @@ export class AuthedApi {
 // 令牌创建接口按 fail-closed 契约要求 channel_limits：未绑定可见渠道时返回
 // "Please select a channel"。普通用户无权读取渠道列表，故用环境变量指定
 // 隔离库中已存在的可见渠道名（与 Go E2E cb1e4f04a 的绑定修复对齐）。
-const E2E_VISIBLE_CHANNEL =
-  process.env.E2E_VISIBLE_CHANNEL || 'Claude-Basic'
+const E2E_VISIBLE_CHANNEL = process.env.E2E_VISIBLE_CHANNEL || 'Claude-Basic'
 
 export async function createToken(
   api: AuthedApi,

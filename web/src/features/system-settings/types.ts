@@ -321,6 +321,8 @@ export type BillingSettings = {
   'quota_setting.pre_consume_multiplier': number
   QuotaPerUnit: number
   USDExchangeRate: number
+  /** 运营唯一可写的计价偏移：B = A + 该值，可正可负。 */
+  PriceAdjustmentRate: number
   /** A 最近一次成功同步外部行情的时间（Unix 秒，0 表示从未同步）。 */
   USDExchangeRateUpdatedAt: number
   'general_setting.quota_display_type': string

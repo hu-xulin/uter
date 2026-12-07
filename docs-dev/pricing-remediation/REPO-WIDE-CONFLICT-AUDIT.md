@@ -34,7 +34,7 @@
 ## 3. 审计范围
 
 1. 后端四类价格语义、写入主权、持久化字段与生产调用链。
-2. 官方价来源、全局唯一基准、渠道报价与百炼/Uter.api/Uter Route 专用适配器。
+2. 官方价来源、全局唯一基准、渠道报价与百炼/Uter-API/Uter Route 专用适配器。
 3. 自动同步、验证、发布、差异、CAS、回滚、缓存失效和并发失败隔离。
 4. 定价页、渠道创建/编辑、比较 API、角标、折扣排序和前端官方价合并。
 5. 监测、冻结快照、预扣、结算、退款、采购成本、供应商 usage、正式账单。
@@ -66,7 +66,7 @@
 
 | 编号 | 文件:行号 | 冲突类型 | 现有逻辑 | 方案要求 | 冲突原因 | 生产影响 | 真实调用链 | 修复方案 | 测试要求 | 优先级 | 状态 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| C-001 | `service/generic_upstream_pricing.go:1640-1664`；`model/channel_model_pricing.go:1591-1595` | 错误兼容 / 计算公式 | `attachGenericGroupPurchaseCost` 生成 `Verified:false` 的上游分组成本；upsert 仅判断 `record.PurchasePricing != ""` 即覆盖旧成本 | `PURCHASE_COST` 只能由人工合同或真实账单验证写入；未验证报价不得晋升 | 覆盖判定只看字段非空，未看 `Verified` 与目标 owner | 每次自动同步可抹掉 operator 已验证成本，污染毛利、监测对账和冻结采购凭证 | `GenericUpstreamSyncTask` / `syncUterAPIChannelPricing` → `attachGenericGroupPurchaseCost` → `CommitAutomaticPricingVersion` → `UpsertChannelOfficialPricingInTx` | incoming 未 Verified 时不得覆盖已有 Verified/operator 成本；仅允许无成本时落 UNVERIFIED 估算 | 构造人工 Verified 成本后跑 Generic/Uter.api 同步，断言成本不变；无成本时允许 UNVERIFIED | P0 | FIXED（定向回归通过） |
+| C-001 | `service/generic_upstream_pricing.go:1640-1664`；`model/channel_model_pricing.go:1591-1595` | 错误兼容 / 计算公式 | `attachGenericGroupPurchaseCost` 生成 `Verified:false` 的上游分组成本；upsert 仅判断 `record.PurchasePricing != ""` 即覆盖旧成本 | `PURCHASE_COST` 只能由人工合同或真实账单验证写入；未验证报价不得晋升 | 覆盖判定只看字段非空，未看 `Verified` 与目标 owner | 每次自动同步可抹掉 operator 已验证成本，污染毛利、监测对账和冻结采购凭证 | `GenericUpstreamSyncTask` / `syncUterAPIChannelPricing` → `attachGenericGroupPurchaseCost` → `CommitAutomaticPricingVersion` → `UpsertChannelOfficialPricingInTx` | incoming 未 Verified 时不得覆盖已有 Verified/operator 成本；仅允许无成本时落 UNVERIFIED 估算 | 构造人工 Verified 成本后跑 Generic/Uter-API 同步，断言成本不变；无成本时允许 UNVERIFIED | P0 | FIXED（定向回归通过） |
 | C-002 | `model/billing_price_snapshot.go:316-329`；`service/frozen_price_contract.go:78-87`；`relay/relay_task.go:262-306` | 状态机 / 资金正确性 | retry 查最早快照，但只允许 `pending`/空；最早为 `settle_failed` 时返回 false 并走当前价 | §9.2 任务重试必须复用创建时冻结契约 | 把“最早快照”与“只接受 pending”串联，遗漏 settle_failed 重试起点 | 结算失败重试遇调价会重新定价，预扣与结算落不同契约 | task retry → `LoadFrozenTaskPriceContract` → 最早快照 → 失败 → 当前渠道行取价 | 允许 `pending` 与 `settle_failed` 复用冻结契约；同步修正 262 行旧注释 | 最早 settle_failed + 后续重定价快照，断言 quota 与 GroupRatio 复用首轮 | P0 | FIXED（定向回归通过） |
 | C-003 | `web/.../components/price-with-official.tsx:129-211`；`model-card.tsx:987-1055,1209-1221`；`lib/price.ts:772-786` | 第二套算法 / 遗漏接线 | 价格行折扣与 `x{multiple}` 仍本地用 `officialPreset` 计算，绕过比较 API 与 `official_verified` 门禁 | 角标/折扣比较必须唯一消费后端统一结果；无验证不比较 | 影子切换只替换标题角标，价格行旧算法未下线 | 同一卡片可能标题隐藏角标但价格行显示折扣/溢价；未验证渠道行仍可造分母 | `index.tsx` → `channelView.officialPrices` → `ModelCard` / `PriceWithOfficial` 本地比较 | 价格行折扣/溢价改为消费后端 comparison 维度结果；无结果或 NOT_COMPARABLE 隐藏；扩展静态守卫 | API 失败、未验证渠道、后端 ratio 冲突三场景断言价格行隐藏/取后端值 | P0 | FIXED（定向回归通过） |
 | C-004 | `service/upstream_invoice.go:50-63,247-275`；`service/channel_cost_verification.go:58-99` | 外部认证 / 禁止虚报 | 发票导入的 `cost_verification_authorized` 完全来自请求体，服务端未验证真实账户凭据即可 `HasAuthority=true` | 无真实账户/账单授权必须 BLOCKED，不得用夹具或自证冒 VERIFIED | 授权状态由请求方布尔声明，不是服务端验证结果 | 有渠道权限者可自造账单与布尔得到 VERIFIED，绕过 H7 | `POST /channels/:id/upstream_invoices` → `ImportUpstreamBillingInvoice` → `verifyImportedInvoiceCost` → `Verify` | 导入接口本身不得授予 `HasAuthority`；无服务端凭据验证时成本验证恒 BLOCKED | 夹具 + `authorized=true` 断言 outcome 非 VERIFIED | P0 | FIXED（定向回归通过） |
@@ -97,7 +97,7 @@
 
 | 编号 | 修复文件 | 根因修复摘要 | 生产链路确认 | 定向命令/退出码 | 关联门禁/退出码 | 状态 |
 |---|---|---|---|---|---|---|
-| C-001 | `model/channel_model_pricing.go`；`service/generic_upstream_pricing.go`；`model/channel_model_pricing_test.go`；`service/generic_upstream_pricing_test.go` | 新增 `CanReplacePurchaseCost` 覆盖判据：未验证报价不得覆盖已验证或 operator 持有的采购成本 | Generic/Uter.api 自动同步 upsert 已调用该判据 | `go test ./model/ -run TestCanReplacePurchaseCostMatrix -count=1` → 0；`go test ./service/ -run TestGenericSync -count=1` → 0 | 全量门禁待执行 | FIXED |
+| C-001 | `model/channel_model_pricing.go`；`service/generic_upstream_pricing.go`；`model/channel_model_pricing_test.go`；`service/generic_upstream_pricing_test.go` | 新增 `CanReplacePurchaseCost` 覆盖判据：未验证报价不得覆盖已验证或 operator 持有的采购成本 | Generic/Uter-API 自动同步 upsert 已调用该判据 | `go test ./model/ -run TestCanReplacePurchaseCostMatrix -count=1` → 0；`go test ./service/ -run TestGenericSync -count=1` → 0 | 全量门禁待执行 | FIXED |
 | C-002 | `service/frozen_price_contract.go`；`service/frozen_price_contract_test.go`；`relay/relay_task.go` | `settle_failed` 纳入可复用冻结契约状态；重试不再按当前价重新定价 | task retry → `LoadFrozenTaskPriceContract` → `RestoreFrozenTaskPrice` | `go test ./service/ -run 'TestLoadFrozenTaskPriceContractMatrix\|TestFrozenContract' -count=1` → 0 | 全量门禁待执行 | FIXED |
 | C-003 | `web/src/features/pricing/components/price-with-official.tsx`；`model-card.tsx`；`model-price-cell.tsx`；`lib/backend-comparison.ts`；相关测试 | 价格行折扣/溢价改为只消费统一比较 API，缺失比较结果时不显示本地推算 | 定价卡片 → comparison provider → 价格行 | `npx vitest run src/features/pricing/...` → 0；`npm run typecheck` → 0 | 全量前端门禁待执行 | FIXED |
 | C-004 | `service/upstream_invoice.go`；`service/upstream_invoice_test.go`；`service/upstream_monitor_cost_verification_test.go` | 发票导入与发票头布尔不再授予服务端成本验证授权，无账户证据恒 BLOCKED | 导入 → 成本验证 → 监测报告 | `go test ./service/ -run 'TestImportUpstreamBillingInvoiceRunsCostVerification\|TestMonitorCostVerification' -count=1` → 0 | 真实账单/账户授权仍 BLOCKED | FIXED |
@@ -163,7 +163,7 @@
 | 冻结契约与重试 | 结算 → 快照 → `LoadFrozenTaskPriceContract` → retry | IMPLEMENTED / TESTED | 真实资金流水复核 BLOCKED |
 | 监测成本验证 | 探针 → 冻结快照 → 独立重算 → 三对账 → 报告 UI | IMPLEMENTED / TESTED | 供应商发票/余额 BLOCKED |
 | 配置保存与逐维倍率 | 面板 → 专用保存接口 → settings → 预览/自动发布 | IMPLEMENTED / TESTED | 真实运营配置复核 BLOCKED |
-| 专用适配器 | 百炼 / Uter.api / Uter Route / OpenAI 兼容各自入口 | IMPLEMENTED / TESTED | 真实上游报价复核 BLOCKED |
+| 专用适配器 | 百炼 / Uter-API / Uter Route / OpenAI 兼容各自入口 | IMPLEMENTED / TESTED | 真实上游报价复核 BLOCKED |
 | 手动模型边界 | 模型选择 → 同步 → 价格行过滤 | IMPLEMENTED / TESTED | 真实渠道清单复核 BLOCKED |
 
 ### E. 测试证据

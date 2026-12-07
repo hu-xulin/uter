@@ -1,4 +1,4 @@
-# Uter.api 渠道创建第二轮生产级专项审计
+# Uter-API 渠道创建第二轮生产级专项审计
 
 - 审计日期：2026-11-30
 - 审计参考基线：`3d24a1bff002c97a4c3bbd7e1fd9411aacadd294`（用户指定）
@@ -75,9 +75,9 @@ applyChannelProviderCredentialsDetailed（:947，系统 APIURL 强制覆盖）
 | P1-2 | P1 | 模型映射变更后旧别名价格行只做生命周期处理，未统一进入 needs_review/失效。 | 第一轮报告 R5 |
 | P1-3 | P1 | 加价缩放失败可能静默置空售价。 | 第一轮报告 R6 |
 | P1-4 | P1 | 创建响应无 `created/activated/pending/failed/partial_success` 结构化字段；前端仅消费 `created`/`pricing_error` 等。 | `controller/channel_uterapi.go:303-365`、`web/.../api.ts:237-320` |
-| P2-1 | P2 | Uter.api 向导草稿正式创建后残留 disabled 行。 | 第一轮报告 R7 |
+| P2-1 | P2 | Uter-API 向导草稿正式创建后残留 disabled 行。 | 第一轮报告 R7 |
 | BILL-1 | P0 | 倍率/按次计费路径 `TryTieredSettle` 无版本一致性强制校验，凭证路径有，但两条路径不统一。 | `pkg/billingexpr/settle.go`、`service/tiered_settle.go:247-250` |
-| FE-1 | P1 | 前端无完整 Uter.api 多分组/多 Key/掩码复用/部分成功/幂等重试回归。 | 第一轮报告 R10；本轮前端全量仅 coverage，未新增 Uter.api 专项用例 |
+| FE-1 | P1 | 前端无完整 Uter-API 多分组/多 Key/掩码复用/部分成功/幂等重试回归。 | 第一轮报告 R10；本轮前端全量仅 coverage，未新增 Uter-API 专项用例 |
 
 ## 3. 本轮已修复
 
@@ -110,7 +110,7 @@ applyChannelProviderCredentialsDetailed（:947，系统 APIURL 强制覆盖）
 - **P1-1 幂等性**：未实现持久化 Idempotency-Key，重复提交仍可能重复创建。属本轮范围外，未宣称修复。
 - **P1-2/P1-3/P1-4/P2-1**：沿用第一轮状态，未在本轮修改。
 - **BILL-1**：倍率路径与凭证路径的版本强制不一致，本轮未改计费引擎。
-- **FE-1**：前端未新增 Uter.api 专项回归；本轮仅执行既有全量。
+- **FE-1**：前端未新增 Uter-API 专项回归；本轮仅执行既有全量。
 - **历史首轮 R1**：`go test ./controller` 全量在 10 分钟超时的问题，本轮实测 controller 全量 145–173s 完成；唯一失败来自并发会话未提交文件 `service/uterroute_pricing_version_commit.go`（Uter Route，非本任务）。
 
 ## 5. 测试证据（真实命令与退出码）

@@ -18,10 +18,10 @@ For commercial licensing, please contact support@uter.ai
 */
 import type { SystemOption } from '@/features/system-settings/types'
 
-import { CHANNEL_TYPE_ALI } from '../constants'
+import { CHANNEL_TYPE_UTER_BAILIAN } from '../constants'
 import type { ChannelProviderTarget } from './channel-configuration'
 
-export type ChannelProviderGroup = 'featured' | 'bailian' | 'subscription'
+export type ChannelProviderGroup = 'featured' | 'subscription' | 'uterbailian'
 
 export type ChannelProviderConnection = {
   loginUrl: string
@@ -31,10 +31,11 @@ export type ChannelProviderConnection = {
 }
 
 /**
- * 三类托管渠道到 System Settings → Channels 分组的映射：
- *   Uter Route (65)  → featured
- *   Alibaba Bailian (17) → bailian
- *   Uter.api (64)    → subscription
+ * 托管渠道到 System Settings → Channels 分组的映射：
+ *   Uter Route (65)      → featured
+ *   Uter-API (64)        → subscription
+ *   Uter-Bailian (68)    → uterbailian
+ * 旧 Alibaba Bailian (17) 已回归 new-api 逻辑，不再有凭证分组。
  * 与后端 applyChannelProviderCredentials 的映射严格一致。
  */
 /**
@@ -54,8 +55,8 @@ export function channelProviderGroupForTarget(
   if (!target) return null
   if (target.kind === 'uterroute') return 'featured'
   if (target.kind === 'uterapi') return 'subscription'
-  if (target.kind === 'builtin' && target.type === CHANNEL_TYPE_ALI) {
-    return 'bailian'
+  if (target.kind === 'builtin' && target.type === CHANNEL_TYPE_UTER_BAILIAN) {
+    return 'uterbailian'
   }
   return null
 }

@@ -104,7 +104,7 @@
 | Gemini 官网多 tab 只取 Standard 档（防 Batch/Priority/Contributor 覆盖） | **已实现**（今日 20:19 修复） | `vendor_official_pricing_parsers.go:1683-1800` `geminiStandardPricingTable`；`vendor_model_detail_test.go:219-280` 复现并锁定原缺陷；实测 Gemini 测试通过 |
 | Uter Route/Bailian/UterAPI 专用分流（不继承 Generic 默认语义） | **部分实现** | `upstream_provider.go:36-43` 注册分流、`generic_upstream_pricing.go:1019-1034` snapshot 隔离属实；但无导出 Adapter 类型、无 §5.1 的 ProviderAdapter 接口形态 |
 | 百炼双重身份（阿里自有→OFFICIAL_LIST，第三方→CHANNEL_QUOTE） | **部分实现** | `bailian_provider.go:1635-1641`；但自有模型判定含**模型名前缀启发式**（`bailian_pricing_page.go:344-349` qwen/wan 等兜底）——名称相似≠同一模型，存在误标官方价风险 |
-| Uter.api 汇率公式（factor=1/USDExchangeRate，方向正确、NaN/Inf fail-closed） | **公式已实现，验证 BLOCKED** | `uterapi_credit_exchange_rate.go:63-64,212`；**全程 float64 而非 Decimal**（`payment_setting.go:212`、`uterapi_catalog.go:562,601`）——违背 §5.2"所有计算使用 Decimal"；无真实账户交叉验证 |
+| Uter-API 汇率公式（factor=1/USDExchangeRate，方向正确、NaN/Inf fail-closed） | **公式已实现，验证 BLOCKED** | `uterapi_credit_exchange_rate.go:63-64,212`；**全程 float64 而非 Decimal**（`payment_setting.go:212`、`uterapi_catalog.go:562,601`）——违背 §5.2"所有计算使用 Decimal"；无真实账户交叉验证 |
 | 人工价/手动模型集合保护（H4/H5） | **已实现** | `channel_batch_pricing.go:347-349,2351,522-527`、`ChannelAutoModelListSyncEnabled:2073-2082`；守卫测试实测通过 |
 | 请求级价格快照（预扣↔结算同契约，§9.2） | **已实现** | `model/billing_price_snapshot.go:124,194,230`；`relay/common/relay_info.go:134,238-241`；`service/billing_snapshot.go:47-55,173` |
 | 定价 CAS 与失败隔离（Phase 5 的一部分） | **部分实现** | `service/uterroute_pricing_version.go:284-299`（无条件 CAS、指纹自愈、幂等、失败保留 ACTIVE、激活失效缓存，测试齐备） |
@@ -163,7 +163,7 @@
 ### P1（功能缺陷）
 5. 真实采购成本三对账缺"账单↔余额"腿，余额接口不存在（§4.6）；无凭据链路的诚实性依赖调用方自觉传入 HasAuthority。
 6. 维度级证据无落库路径；现行 crosscheck 对权威来源直接豁免数值比对（§3.4 违背）。
-7. Uter.api 全链 float64（§5.2 明令 Decimal）；`model_ratio×2` 通用公式残留 8 处（`vendor_official_pricing.go:733` 为源头，被 ≥10 个 parser 调用；另有 `channel_model_pricing.go:813-814` 硬编码 Div(2)）。
+7. Uter-API 全链 float64（§5.2 明令 Decimal）；`model_ratio×2` 通用公式残留 8 处（`vendor_official_pricing.go:733` 为源头，被 ≥10 个 parser 调用；另有 `channel_model_pricing.go:813-814` 硬编码 Div(2)）。
 8. preset 无来源/审核人/更新时间字段即充当官方划线价，-100 预设源头是 basellm 社区镜像而非厂商官网（`controller/ratio_sync.go:41,1418-1421`，§3.1 违背）。
 9. 状态枚举五套并存 + 同义常量双真源；监测路径无 STALE；任务态未按 §9.1 拆分。
 
@@ -258,7 +258,7 @@ WorkBuddy 在 `PHASE-01-IMPLEMENTATION-2026-12-03.md` 声明全部门禁通过�
 本轮最大的一块**真实接入生产链路**的改动，且有真实调用佐证：
 1. **具名返回值 bug 修复：** 原 `reconcileBilling` 非具名返回值 + `defer` 写 `recon.Verification`，Go 语义导致 defer 写入丢失，运行时四级验证链永远为空对象。修复为具名返回值并补 `TestReconcileBillingAlwaysReturnsVerificationChain` 锁定三条 return 路径（本轮复跑通过）。根因分析（REAL-CALL §4）诚实且正确——旧测试只测纯函数构造器、未测接线，属"构造器绿、链路空"的典型漏检。
 2. **四级验证链 `buildBillingVerificationChain`**（§4.6 公开验证级别：UpstreamUsage/UterSettlement/PurchaseCost/SupplierInvoice）：起始全 UNVERIFIED + 原因、仅凭不可变凭证升级、`FullyVerified` 需四级同时满足——fail-closed 纪律合格。
-3. **新增 `theoreticalQuotaFromRatioContract`：** Uter.api/Uter Route 等倍率契约渠道此前因无 BillingExpression 被永久卡 UNVERIFIED，现从冻结 PriceContract 独立重算（Decimal、复刻网关 quota=1 下限、读不到即 fail-closed）。作为监测侧独立复算路径符合 §12.2 方向（expression 渠道仍共享 `billingexpr`，首轮"同源自证"缺口在分级基础上收窄但未清零）。
+3. **新增 `theoreticalQuotaFromRatioContract`：** Uter-API/Uter Route 等倍率契约渠道此前因无 BillingExpression 被永久卡 UNVERIFIED，现从冻结 PriceContract 独立重算（Decimal、复刻网关 quota=1 下限、读不到即 fail-closed）。作为监测侧独立复算路径符合 §12.2 方向（expression 渠道仍共享 `billingexpr`，首轮"同源自证"缺口在分级基础上收窄但未清零）。
 4. **观察项（非缺陷，建议复核）：**
    - `promptUsageMismatch` 在结算日志未记录 usage_semantic 时**同时接受两种 token 口径**，属对 usage 维度的有意 fail-open（金额对账保持独立）。方向合理，但会让"缺观测标记"的真实不一致被放行，建议在监测报告中单独标注 `SEMANTIC_UNRECORDED`。
    - 金额容差 `diff <= theoretical/20+1`（5%+1 quota）为代码内联常量，方案 §12 未授权此数值，建议显式登记为治理参数。

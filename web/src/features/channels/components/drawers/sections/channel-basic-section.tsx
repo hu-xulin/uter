@@ -34,7 +34,7 @@ export function ChannelBasicSection(props: ChannelBasicSectionProps) {
   const headingId = useId()
 
   return (
-    <SideDrawerSection ariaLabelledBy={headingId}>
+    <SideDrawerSection ariaLabelledBy={headingId} className='gap-6'>
       <SideDrawerSectionHeader
         headingId={headingId}
         title={t('Basic Information')}

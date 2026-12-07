@@ -27,7 +27,7 @@ import (
 	"sync"
 )
 
-// UterAPIUpstreamCache is an operation-scoped cache for Uter.api upstream
+// UterAPIUpstreamCache is an operation-scoped cache for Uter-API upstream
 // responses. It is deliberately carried in context instead of kept as a
 // package-level TTL cache: a channel-creation request, refresh cycle or preview
 // sees one consistent snapshot, while the next operation fetches fresh prices.
@@ -41,7 +41,7 @@ type uterAPIUpstreamCacheContextKey struct{}
 
 // WithUterAPIUpstreamCache attaches a fresh cache to ctx, or reuses the cache
 // already attached by an outer operation. Passing the returned context to all
-// Uter.api helpers in one operation avoids repeated /api/pricing and
+// Uter-API helpers in one operation avoids repeated /api/pricing and
 // /v1/models calls without ever serving stale data to a later operation.
 func WithUterAPIUpstreamCache(ctx context.Context) (context.Context, *UterAPIUpstreamCache) {
 	if ctx == nil {
@@ -151,7 +151,7 @@ func fetchCachedUterAPIModelIDs(ctx context.Context, baseURL, apiKey string) ([]
 }
 
 // OpenAIModelIDsWithUterAPICache is the controller-facing model discovery
-// entry point for Uter.api. It reuses an operation cache when the caller has
+// entry point for Uter-API. It reuses an operation cache when the caller has
 // attached one and otherwise behaves exactly like OpenAIModelIDs.
 func OpenAIModelIDsWithUterAPICache(ctx context.Context, baseURL, apiKey string) ([]string, error) {
 	return fetchCachedUterAPIModelIDs(ctx, baseURL, apiKey)

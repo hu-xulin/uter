@@ -26,10 +26,7 @@ import { shouldCarryUpstreamBillingGroup } from '../hooks/use-channel-mutate-for
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const HOOK = join(TEST_DIR, '../hooks/use-channel-mutate-form.ts')
-const DRAWER = join(
-  TEST_DIR,
-  '../components/drawers/channel-mutate-drawer.tsx'
-)
+const DRAWER = join(TEST_DIR, '../components/drawers/channel-mutate-drawer.tsx')
 
 describe('editing a channel submits group and pricing as one operation', () => {
   const hook = readFileSync(HOOK, 'utf8')
@@ -45,7 +42,7 @@ describe('editing a channel submits group and pricing as one operation', () => {
     expect(drawer).toContain('isUterApiChannel: isUterApiTarget')
   })
 
-  it('carries the loaded Uter.api group even when the operator did not touch it', () => {
+  it('carries the loaded Uter-API group even when the operator did not touch it', () => {
     expect(hook).toContain('shouldCarryUpstreamBillingGroup({')
     expect(hook).toContain(
       'params.isUterApiChannel && params.upstreamBillingGroup?.trim()'
@@ -73,21 +70,21 @@ type GroupCarryCase = {
 describe('shouldCarryUpstreamBillingGroup', () => {
   const cases: GroupCarryCase[] = [
     {
-      label: 'Uter.api 未改动但已读回分组',
+      label: 'Uter-API 未改动但已读回分组',
       isUterApiChannel: true,
       upstreamBillingGroup: 'Claude-福利',
       upstreamBillingGroupTouched: false,
       expected: true,
     },
     {
-      label: 'Uter.api 未改动且分组尚未读回',
+      label: 'Uter-API 未改动且分组尚未读回',
       isUterApiChannel: true,
       upstreamBillingGroup: '',
       upstreamBillingGroupTouched: false,
       expected: false,
     },
     {
-      label: 'Uter.api 空白分组',
+      label: 'Uter-API 空白分组',
       isUterApiChannel: true,
       upstreamBillingGroup: '   ',
       upstreamBillingGroupTouched: false,
@@ -101,14 +98,14 @@ describe('shouldCarryUpstreamBillingGroup', () => {
       expected: true,
     },
     {
-      label: '非 Uter.api 未改动',
+      label: '非 Uter-API 未改动',
       isUterApiChannel: false,
       upstreamBillingGroup: 'Claude-福利',
       upstreamBillingGroupTouched: false,
       expected: false,
     },
     {
-      label: '非 Uter.api 显式改动',
+      label: '非 Uter-API 显式改动',
       isUterApiChannel: false,
       upstreamBillingGroup: 'Claude-福利',
       upstreamBillingGroupTouched: true,

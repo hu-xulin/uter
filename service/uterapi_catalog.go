@@ -33,12 +33,13 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
-// UterAPIUpstreamURLOption stores the operational endpoint for Uter.api. It is
+// UterAPIUpstreamURLOption stores the operational endpoint for Uter-API. It is
 // deployment configuration rather than source code, so the white-labelled
-// codebase never names the supplier. Existing Uter.api channels keep working
+// codebase never names the supplier. Existing Uter-API channels keep working
 // when the option is unset because their base URL is reused.
 const UterAPIUpstreamURLOption = "UterAPIUpstreamBaseURL"
 
@@ -68,16 +69,36 @@ func UterAPIUpstreamHost() string {
 	return parsed.Hostname()
 }
 
-// UterAPIEffectiveBaseURL is the single resolution of the Uter.api discovery
+// UterAPIEffectiveBaseURL is the single resolution of the Uter-API discovery
 // endpoint. System Settings → Channels stores the API address per provider;
 // the legacy option remains a fallback for deployments that have not migrated.
 // Group listing, model discovery and the creation wizard must all use this
 // function or a settings-only deployment ends up with an empty group list.
 func UterAPIEffectiveBaseURL() string {
-	if value := strings.TrimSpace(SubscriptionChannelProviderCredentials().APIURL); value != "" {
+	return UterAPIEffectiveBaseURLForChannelType(constant.ChannelTypeUterAPI)
+}
+
+// UterAPIEffectiveBaseURLForChannelType resolves the API address from the
+// credential group owned by a Uter-API-family channel type. Type 64 keeps the
+// historical subscription group; 66/67 use their own independent settings.
+func UterAPIEffectiveBaseURLForChannelType(channelType int) string {
+	if value := strings.TrimSpace(UterAPIFamilyChannelProviderCredentials(channelType).APIURL); value != "" {
 		return value
 	}
 	return UterAPIUpstreamBaseURL()
+}
+
+// UterAPIEffectiveBaseURLForProvider maps a catalog provider identity to the
+// same per-brand API address resolver used by channel creation.
+func UterAPIEffectiveBaseURLForProvider(providerID string) string {
+	switch providerID {
+	case "uterclaude":
+		return UterAPIEffectiveBaseURLForChannelType(constant.ChannelTypeUterClaude)
+	case "utergpt":
+		return UterAPIEffectiveBaseURLForChannelType(constant.ChannelTypeUterGPT)
+	default:
+		return UterAPIEffectiveBaseURLForChannelType(constant.ChannelTypeUterAPI)
+	}
 }
 
 func uterapiPricingURL() string {
@@ -99,10 +120,18 @@ type UterAPIGroup struct {
 // FetchUterAPIPricingGroups reads the public uterapi pricing document and returns
 // its billing groups with their multipliers.
 func FetchUterAPIPricingGroups(ctx context.Context) ([]UterAPIGroup, error) {
-	pricingURL := uterapiPricingURL()
-	if pricingURL == "" {
-		return nil, errors.New("Uter.api upstream endpoint is not configured")
+	return FetchUterAPIPricingGroupsForChannelType(ctx, constant.ChannelTypeUterAPI)
+}
+
+// FetchUterAPIPricingGroupsForChannelType reads the catalogue from the API
+// address owned by a Uter-API-family brand, so independent Uter-Claude /
+// Uter-GPT settings never fall back to the legacy subscription endpoint.
+func FetchUterAPIPricingGroupsForChannelType(ctx context.Context, channelType int) ([]UterAPIGroup, error) {
+	base := UterAPIEffectiveBaseURLForChannelType(channelType)
+	if base == "" {
+		return nil, errors.New("Uter-API upstream endpoint is not configured")
 	}
+	pricingURL := strings.TrimRight(base, "/") + "/api/pricing"
 	payload, err := fetchCachedUterAPIPricingPayload(ctx, pricingURL, "")
 	if err != nil {
 		return nil, err
@@ -160,14 +189,14 @@ func fetchUterAPIPricingPayload(ctx context.Context, baseURL, apiKey string) (*G
 		return nil, err
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, fmt.Errorf("Uter.api pricing returned status %d", res.StatusCode)
+		return nil, fmt.Errorf("Uter-API pricing returned status %d", res.StatusCode)
 	}
 	var payload GenericPricingPayload
 	if err := common.Unmarshal(body, &payload); err != nil {
-		return nil, errors.New("Uter.api pricing payload is not valid JSON")
+		return nil, errors.New("Uter-API pricing payload is not valid JSON")
 	}
 	if len(payload.Data) == 0 {
-		return nil, errors.New("Uter.api pricing returned no models")
+		return nil, errors.New("Uter-API pricing returned no models")
 	}
 	return &payload, nil
 }
@@ -180,14 +209,14 @@ func uterapiPricingEndpointFor(baseURL string) (string, error) {
 		base = UterAPIEffectiveBaseURL()
 	}
 	if base == "" {
-		return "", errors.New("Uter.api upstream endpoint is not configured")
+		return "", errors.New("Uter-API upstream endpoint is not configured")
 	}
 	if !strings.Contains(base, "://") {
 		base = "https://" + base
 	}
 	parsed, err := url.Parse(strings.TrimRight(base, "/"))
 	if err != nil || parsed.Host == "" {
-		return "", errors.New("Invalid Uter.api base URL")
+		return "", errors.New("Invalid Uter-API base URL")
 	}
 	parsed.Path = strings.TrimSuffix(parsed.Path, "/v1")
 	parsed.RawQuery = ""
@@ -205,7 +234,7 @@ func uterapiPricingEndpointFor(baseURL string) (string, error) {
 func AuthorizedUterAPIModels(ctx context.Context, baseURL, group string, keys []string, discovered []string) ([]string, error) {
 	keys = normalizeUterAPIKeys(keys)
 	if len(keys) == 0 {
-		return nil, errors.New("Uter.api channel has no usable API key")
+		return nil, errors.New("Uter-API channel has no usable API key")
 	}
 	_, _, allowed, err := fetchUterAPIAuthorizedCatalog(ctx, baseURL, group, keys)
 	if err != nil {
@@ -228,9 +257,11 @@ func AuthorizedUterAPIModels(ctx context.Context, baseURL, group string, keys []
 }
 
 // SyncUterAPIChannelPricing is the creation-time path: it derives the default
-// sale price after the group discount and credit-dollar conversion.
+// sale price after the group discount and credit-dollar conversion. The
+// provider identity is fixed to channel 64; callers cannot pass another
+// channel's identity into this entry.
 func SyncUterAPIChannelPricing(ctx context.Context, channel *model.Channel, group string) (int, float64, string, error) {
-	written, _, ratio, groupName, err := syncUterAPIChannelPricing(ctx, channel, group, true, true)
+	written, _, ratio, groupName, err := syncUterAPIChannelPricing(ctx, channel, group, true, true, UterAPIProviderID)
 	return written, ratio, groupName, err
 }
 
@@ -238,7 +269,7 @@ func SyncUterAPIChannelPricing(ctx context.Context, channel *model.Channel, grou
 // the official and channel quotes current without re-deriving a sale price on
 // every poll; a configured pricing schedule remains the only automatic writer.
 func RefreshUterAPIChannelPricing(ctx context.Context, channel *model.Channel, group string) (int, []string, float64, string, error) {
-	return syncUterAPIChannelPricing(ctx, channel, group, false, false)
+	return syncUterAPIChannelPricing(ctx, channel, group, false, false, UterAPIProviderID)
 }
 
 // ReverifyUterAPIChannelPricing is the post-edit re-verification path. Unlike a
@@ -250,8 +281,21 @@ func RefreshUterAPIChannelPricing(ctx context.Context, channel *model.Channel, g
 // enabled key, matching the creation gate, so a replacement key that lost a
 // group or model cannot re-enable the channel.
 func ReverifyUterAPIChannelPricing(ctx context.Context, channel *model.Channel, group string) (int, error) {
-	written, _, _, _, err := syncUterAPIChannelPricing(ctx, channel, group, true, false)
+	written, _, _, _, err := syncUterAPIChannelPricing(ctx, channel, group, true, false, UterAPIProviderID)
 	return written, err
+}
+
+// refreshUterCatalogChannelPricingForLegacy preserves the billing identity of
+// pre-brand channels that still reach the Uter catalogue by Base URL. It is
+// deliberately unexported and is not used by channels 64/66/67: those own a
+// compile-time-bound entry. Channel 65 never enters this kernel at all.
+func refreshUterCatalogChannelPricingForLegacy(
+	ctx context.Context,
+	channel *model.Channel,
+	group string,
+	providerID string,
+) (int, []string, float64, string, error) {
+	return syncUterAPIChannelPricing(ctx, channel, group, false, false, providerID)
 }
 
 func syncUterAPIChannelPricing(
@@ -260,9 +304,17 @@ func syncUterAPIChannelPricing(
 	group string,
 	deriveSalePrice bool,
 	verify bool,
+	providerID string,
 ) (int, []string, float64, string, error) {
 	if channel == nil {
 		return 0, nil, 0, "", errors.New("channel is required")
+	}
+	// Every dedicated entry passes a compile-time identity into this shared
+	// kernel. An empty identity is a programming error and must fail closed
+	// rather than quietly falling back to channel 64's provider.
+	resolvedProvider := strings.TrimSpace(providerID)
+	if resolvedProvider == "" {
+		return 0, nil, 0, "", errors.New("Uter catalog pricing requires a fixed provider identity")
 	}
 	release, acquired, lockErr := acquireChannelPricingSyncLock(channel.Id)
 	if lockErr != nil {
@@ -289,18 +341,18 @@ func syncUterAPIChannelPricing(
 	// could fetch prices with one account and commit them under another.
 	scopeChannel, scopeErr := model.GetChannelById(channel.Id, true)
 	if scopeErr != nil {
-		return 0, nil, 0, "", fmt.Errorf("load authoritative Uter.api channel %d: %w", channel.Id, scopeErr)
+		return 0, nil, 0, "", fmt.Errorf("load authoritative Uter-API channel %d: %w", channel.Id, scopeErr)
 	}
 	if scopeChannel == nil {
-		return 0, nil, 0, "", fmt.Errorf("authoritative Uter.api channel %d not found", channel.Id)
+		return 0, nil, 0, "", fmt.Errorf("authoritative Uter-API channel %d not found", channel.Id)
 	}
 	scopeEndpoint := scopeChannel.GetBaseURL()
 	scopeKeys := enabledUterAPIKeys(scopeChannel)
 	if len(scopeKeys) == 0 {
-		return 0, nil, 0, "", errors.New("Uter.api channel has no usable API key")
+		return 0, nil, 0, "", errors.New("Uter-API channel has no usable API key")
 	}
 	startScope := BeginPricingSync(
-		channel.Id, "uterapi", scopeEndpoint, scopeKeys, group, now.Unix(),
+		channel.Id, resolvedProvider, scopeEndpoint, scopeKeys, group, now.Unix(),
 	)
 	var payloads []*GenericPricingPayload
 	var ratio float64
@@ -310,15 +362,15 @@ func syncUterAPIChannelPricing(
 	if deriveSalePrice {
 		// Creation and automatic model adoption must prove every enabled key
 		// can serve the model before a billable price is derived.
-		payloads, ratio, allowed, err = fetchUterAPIAuthorizedCatalog(ctx, scopeEndpoint, group, scopeKeys)
+		payloads, ratio, allowed, err = fetchUterAPIAuthorizedCatalog(ctx, scopeEndpoint, group, scopeKeys, resolvedProvider)
 		if err == nil {
-			visible, err = discoverUterAPIModelIDsWithKeys(ctx, scopeEndpoint, scopeKeys)
+			visible, err = discoverUterAPIModelIDsForProvider(ctx, scopeEndpoint, scopeKeys, payloads, resolvedProvider)
 		}
 	} else {
 		// An established channel may refresh from a recorded healthy subset,
 		// but only when that subset still agrees on authorization and models.
 		payloads, ratio, allowed, visible, err = fetchUterAPIRefreshCatalogWithKeyHealth(
-			ctx, channel.Id, scopeEndpoint, group, scopeKeys, now,
+			ctx, channel.Id, scopeEndpoint, group, scopeKeys, now, resolvedProvider,
 		)
 	}
 	if err != nil {
@@ -358,24 +410,37 @@ func syncUterAPIChannelPricing(
 	}
 	if len(unauthorized) > 0 {
 		if _, markErr := model.MarkChannelPricingNeedsReviewForModels(
-			channel.Id, unauthorized, "Uter.api group authorization removed",
+			channel.Id, unauthorized, "Uter-API group authorization removed",
 		); markErr != nil {
-			common.SysError(common.LogText("mark Uter.api unauthorized pricing failed: channel_id=%d, error=%v", channel.Id, markErr))
+			common.SysError(common.LogText("mark Uter-API unauthorized pricing failed: channel_id=%d, error=%v", channel.Id, markErr))
 		}
 		AppendUterAPIObservabilityEvent(
 			UterAPIEventAuthorizationRemoved, "warn", channel.Id,
 			strings.Join(unauthorized, ","),
-			fmt.Sprintf("%d served model(s) lost Uter.api group authorization; auto prices parked for review", len(unauthorized)),
+			fmt.Sprintf("%d served model(s) lost Uter-API group authorization; auto prices parked for review", len(unauthorized)),
 			now,
 		)
 	}
+	if len(authorizedServed) == 0 && deriveSalePrice {
+		// Creation-time adoption only: a draft has no operator-selected model
+		// boundary yet, so the authorized catalogue is the initial selection.
+		// Refresh paths must still fail closed on an empty selection.
+		for _, name := range visible {
+			if allowed[name] {
+				authorizedServed = append(authorizedServed, name)
+			}
+		}
+	}
 	if len(authorizedServed) == 0 {
-		return 0, nil, ratio, groupName, errors.New("no channel model is authorized for the selected Uter.api group")
+		return 0, nil, ratio, groupName, errors.New("no channel model is authorized for the selected Uter-API group")
 	}
 
 	discovered := make([]string, 0)
 	for _, name := range visible {
-		if allowed[name] && !servedUpstream[name] {
+		// UterRoute's public catalogue reports the full authorised model set
+		// (including models already selected on the channel) so the create
+		// wizard can list them. Uter-API keeps the original "new only" return.
+		if allowed[name] && (resolvedProvider == "uterroute" || !servedUpstream[name]) {
 			discovered = append(discovered, name)
 		}
 	}
@@ -384,18 +449,18 @@ func syncUterAPIChannelPricing(
 		AppendUterAPIObservabilityEvent(
 			UterAPIEventModelDiscovered, "info", channel.Id,
 			strings.Join(discovered, ","),
-			fmt.Sprintf("%d authorized Uter.api model(s) discovered upstream", len(discovered)),
+			fmt.Sprintf("%d authorized Uter-API model(s) discovered upstream", len(discovered)),
 			now,
 		)
 	}
 
-	// Uter.api is an independent provider and must never write a generic
+	// Uter-API is an independent provider and must never write a generic
 	// newapi-compatible row. Resolve aliases through model_mapping so a
 	// redirected channel still prices the request name the relay bills against.
-	quota := genericQuotaPerUnit(GenericPricingEntry{}, payload)
+	quota := uterCatalogQuotaPerUnitForProvider(resolvedProvider, genericQuotaPerUnit(GenericPricingEntry{}, payload))
 	records := GenericChannelPricingRecordsWithMapping(
 		channel.Id, authorizedServed, payload.Data, now,
-		quota, deriveSalePrice, "uterapi", scopeChannel.GetModelMapping(),
+		quota, deriveSalePrice, resolvedProvider, scopeChannel.GetModelMapping(),
 	)
 	if len(records) == 0 {
 		return 0, discovered, ratio, groupName, errors.New("no pricing entries matched the channel models")
@@ -416,7 +481,7 @@ func syncUterAPIChannelPricing(
 	// caught by the version CAS below (a newer commit moves BaseVersion).
 	liveGroup := group
 	if identityErr := AssertPricingIdentityCurrent(
-		channel.Id, "uterapi", liveChannel.GetBaseURL(),
+		channel.Id, resolvedProvider, liveChannel.GetBaseURL(),
 		enabledUterAPIKeys(liveChannel), liveGroup, startScope,
 	); identityErr != nil {
 		AppendUterAPIObservabilityEvent(
@@ -434,7 +499,7 @@ func syncUterAPIChannelPricing(
 	// must happen before the write transaction opens on SQLite.
 	groupOptionValue, groupOptErr := GenericUpstreamBillingGroupOptionValue(channel.Id, group)
 	if groupOptErr != nil {
-		return 0, discovered, ratio, groupName, fmt.Errorf("build Uter.api billing group option: %w", groupOptErr)
+		return 0, discovered, ratio, groupName, fmt.Errorf("build Uter-API billing group option: %w", groupOptErr)
 	}
 	if ratio != 1 {
 		for i := range records {
@@ -445,11 +510,11 @@ func syncUterAPIChannelPricing(
 	// channel price into real USD before persisting it; official reference
 	// tiers stay untouched. A bad rate aborts the sync instead of writing a
 	// misleading price.
-	if err := applyUterAPICreditExchangeRate(records); err != nil {
+	if err := applyUterAPICreditExchangeRateForProvider(records, resolvedProvider); err != nil {
 		return 0, discovered, ratio, groupName, err
 	}
 	// Second verification before any billable write: re-fetch the authorized
-	// Uter.api catalogue in a brand-new context (the caller may carry an
+	// Uter-API catalogue in a brand-new context (the caller may carry an
 	// operation-level cache holding the snapshot under test), rebuild the same
 	// rows including group ratio and credit exchange rate, then compare every
 	// official and channel price. A mismatched row is dropped and never becomes
@@ -477,13 +542,13 @@ func syncUterAPIChannelPricing(
 			if freshErr != nil {
 				return nil, freshErr
 			}
-			freshRatio, freshErr := validateUterAPIGroupConsistency(freshPayloads, group)
+			freshRatio, freshErr := validateUterAPIGroupConsistencyForProvider(freshPayloads, group, resolvedProvider)
 			if freshErr != nil {
 				return nil, freshErr
 			}
-			freshAllowed := authorizedUterAPIModelSet(freshPayloads, group)
+			freshAllowed := authorizedUterAPIModelSetForProvider(freshPayloads, group, resolvedProvider)
 			if len(freshPayloads) == 0 || freshPayloads[0] == nil {
-				return nil, errors.New("Uter.api verification returned no pricing payload")
+				return nil, errors.New("Uter-API verification returned no pricing payload")
 			}
 			freshAuthorized := make([]string, 0, len(authorizedServed))
 			for _, name := range authorizedServed {
@@ -493,22 +558,22 @@ func syncUterAPIChannelPricing(
 			}
 			fresh := GenericChannelPricingRecordsWithMapping(
 				channel.Id, freshAuthorized, freshPayloads[0].Data, now,
-				genericQuotaPerUnit(GenericPricingEntry{}, freshPayloads[0]),
-				deriveSalePrice, "uterapi", scopeChannel.GetModelMapping(),
+				uterCatalogQuotaPerUnitForProvider(resolvedProvider, genericQuotaPerUnit(GenericPricingEntry{}, freshPayloads[0])),
+				deriveSalePrice, resolvedProvider, scopeChannel.GetModelMapping(),
 			)
 			if freshRatio != 1 {
 				for i := range fresh {
 					applyGroupRatioToRecord(&fresh[i], group, freshRatio)
 				}
 			}
-			if err := applyUterAPICreditExchangeRate(fresh); err != nil {
+			if err := applyUterAPICreditExchangeRateForProvider(fresh, resolvedProvider); err != nil {
 				return nil, err
 			}
 			return fresh, nil
 		})
 	if len(verified) == 0 && len(records) > 0 {
 		return 0, discovered, ratio, groupName,
-			fmt.Errorf("all %d Uter.api price records failed second verification; nothing written", len(records))
+			fmt.Errorf("all %d Uter-API price records failed second verification; nothing written", len(records))
 	}
 	// P0-03/P0-04: price rows, the identity version and the billing-group option
 	// are committed in ONE transaction under a compare-and-swap on the identity
@@ -525,7 +590,7 @@ func syncUterAPIChannelPricing(
 	// The purchase contract must use the SAME factor as the channel price —
 	// credit dollars → real USD including 充值成本率 — otherwise procurement
 	// is understated by the surcharge and the pricing rules diverge.
-	if err := attachUterAPICreditGroupPurchaseCost(channel.Id, group, payload, verified, scopeChannel.GetModelMapping()); err != nil {
+	if err := attachUterAPICreditGroupPurchaseCostForProvider(channel.Id, group, payload, verified, scopeChannel.GetModelMapping(), resolvedProvider); err != nil {
 		return 0, discovered, ratio, groupName, err
 	}
 	// P0-03: re-read the channel RIGHT BEFORE the commit so a key rotation or
@@ -542,7 +607,7 @@ func syncUterAPIChannelPricing(
 		recordDigests = append(recordDigests, recordDigest(record))
 	}
 	catalogModels := append([]string(nil), authorizedServed...)
-	// P0-1: Uter.api now commits through the SAME versioned release path as the
+	// P0-1: Uter-API now commits through the SAME versioned release path as the
 	// other auto-sync sources. The authorization CAS and the billing-group
 	// option are injected as an IdentityCommit hook that runs inside the single
 	// activation transaction, so identity, group option, price rows and the
@@ -564,8 +629,8 @@ func syncUterAPIChannelPricing(
 	}
 	committed, commitErr := CommitAutomaticPricingVersionWithOptions(
 		channel.Id,
-		"uterapi-catalog",
-		automaticPricingVersionLabel("uterapi-catalog", now),
+		resolvedProvider+"-catalog",
+		automaticPricingVersionLabel(resolvedProvider+"-catalog", now),
 		durableBase,
 		verified,
 		catalogModels,
@@ -579,6 +644,17 @@ func syncUterAPIChannelPricing(
 		return 0, discovered, ratio, groupName, commitErr
 	}
 	written := committed
+	// UterRoute used to be synced by the dedicated path, which pruned auto rows
+	// left by an earlier generic sync. Keep that invariant after the engine
+	// switch: a stale "newapi-compatible" row would duplicate every model at
+	// the undiscounted base price in the editor's fetched-price table.
+	if resolvedProvider == "uterroute" {
+		if _, keptRows, delErr := model.DeleteAutoDerivedPricingForOtherProvider(channel.Id, "uterroute"); delErr != nil {
+			common.SysError(common.LogText("prune generic uterroute pricing rows failed: channel_id=%d, error=%v", channel.Id, delErr))
+		} else if keptRows > 0 {
+			common.SysLog(common.LogText("kept %d manually priced rows under other providers for uterroute channel %d", keptRows, channel.Id))
+		}
+	}
 	// Option values were published by ActivatePricingVersion after commit;
 	// invalidate the derived caches against the now-current option snapshot.
 	model.InvalidateChannelPricingWriteCaches(verified, channel.Id)

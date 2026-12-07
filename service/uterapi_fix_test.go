@@ -93,7 +93,7 @@ func newUterAPIFixServer(t *testing.T, pricingByKey map[string]string, modelsByK
 func newUterAPIFixChannel(db *gorm.DB, baseURL string, models string, group string) *model.Channel {
 	channel := &model.Channel{
 		Type:    constant.ChannelTypeUterAPI,
-		Name:    "Uter.api fix",
+		Name:    "Uter-API fix",
 		BaseURL: &baseURL,
 		Key:     "sk-fix",
 		Models:  models,
@@ -359,7 +359,7 @@ func TestUterAPISyncParksModelWhoseGroupAuthorizationWasRemoved(t *testing.T) {
 	assert.Empty(t, byName["model-b"].InternalPricing)
 }
 
-// 分组倍率非 1 时 Uter.api 售价来源被改写为 "uterapi:/api/pricing#group=..."。
+// 分组倍率非 1 时 Uter-API 售价来源被改写为 "uterapi:/api/pricing#group=..."。
 // 失去分组授权时该自动价必须被清除，不能因来源前缀不识别而被当作人工价保留。
 func TestUterAPISyncClearsGroupRatioSourcePriceOnAuthRemoval(t *testing.T) {
 	db := setupUterAPIFixDB(t)
@@ -682,7 +682,7 @@ func TestAutoVerifyCatalogUsesAuthorizedSubsetForType64Channel(t *testing.T) {
 	autoVerifyChannelCatalogWithContext(context.Background(), channel.Id)
 
 	raw := common.GetOption(ChannelPricingCatalogVerifyPrefix + strconv.Itoa(channel.Id))
-	require.NotEmpty(t, raw, "type-64 Uter.api channel must persist a catalog verification report")
+	require.NotEmpty(t, raw, "type-64 Uter-API channel must persist a catalog verification report")
 	var report UpstreamParityReport
 	require.NoError(t, common.UnmarshalJsonStr(raw, &report))
 	assert.True(t, report.CatalogCompared, "report must be marked as compared against an upstream catalog")

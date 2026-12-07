@@ -633,7 +633,7 @@ func BailianPricingRecords(catalog *BailianCatalog, channelModels []string, mode
 		sourceURL, sourceDocumentHash := bailianPricingEvidenceSource(catalog, item)
 		records = append(records, model.ChannelOfficialPricingRecord{
 			ChannelId: catalog.ChannelID,
-			Provider:  "alibaba-bailian",
+			Provider:  UterBailianProviderID,
 			// The official catalog provider (qwen, wan, happyhorse, ...) is the
 			// model family the operator sees. InferenceProvider is always
 			// aliyun-bailian and must only be a fallback, otherwise every family

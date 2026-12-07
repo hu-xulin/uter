@@ -35,7 +35,7 @@ func TestFetchUpstreamCatalogDispatchesAdapters(t *testing.T) {
 	}))
 	defer bailianServer.Close()
 
-	payload, err = FetchUpstreamCatalog(context.Background(), "alibaba-bailian", UpstreamFetchConfig{
+	payload, err = FetchUpstreamCatalog(context.Background(), UterBailianProviderID, UpstreamFetchConfig{
 		BaseURL: bailianServer.URL, APIKey: "test-key",
 	})
 	require.NoError(t, err)
@@ -58,8 +58,8 @@ func TestUpstreamProviderForChannelMapsTypesAndFallback(t *testing.T) {
 	previousOptions := common.OptionMap
 	common.OptionMap = map[string]string{UterRouteUpstreamURLOption: "https://example-upstream.test"}
 	t.Cleanup(func() { common.OptionMap = previousOptions })
-	bailian := UpstreamProviderForChannel(17, "https://ws.cn-beijing.maas.aliyuncs.com")
-	require.Equal(t, "alibaba-bailian", bailian.ID)
+	bailian := UpstreamProviderForChannel(constant.ChannelTypeUterBailian, "https://ws.cn-beijing.maas.aliyuncs.com")
+	require.Equal(t, UterBailianProviderID, bailian.ID)
 	require.Equal(t, CapabilitySupported, bailian.Capabilities.OfficialPricing.Status)
 	require.Equal(t, CapabilitySupported, bailian.Capabilities.DeploymentPricing.Status)
 
@@ -85,7 +85,8 @@ func TestUpstreamCatalogProviderForChannelUsesAdapterKeys(t *testing.T) {
 	require.Equal(t, "uter", UpstreamProviderForChannel(constant.ChannelTypeUterAPI, "").ID)
 	require.Equal(t, "uterapi", UpstreamCatalogProviderForChannel(constant.ChannelTypeUterAPI, ""))
 	require.Equal(t, "uterroute", UpstreamCatalogProviderForChannel(constant.ChannelTypeUter, "https://sub.route.example.com/v1"))
-	require.Equal(t, "alibaba-bailian", UpstreamCatalogProviderForChannel(constant.ChannelTypeAli, "https://dashscope.aliyuncs.com"))
+	require.Equal(t, UterBailianProviderID, UpstreamCatalogProviderForChannel(constant.ChannelTypeUterBailian, "https://dashscope.aliyuncs.com"))
+	require.Equal(t, "newapi-compatible", UpstreamCatalogProviderForChannel(constant.ChannelTypeAli, "https://dashscope.aliyuncs.com"))
 }
 
 func TestUpstreamCatalogProviderForChannelFetchesUterRouteNames(t *testing.T) {
@@ -142,7 +143,7 @@ func TestProviderDescriptorsDeclarePerDimensionCoverage(t *testing.T) {
 	previousOptions := common.OptionMap
 	common.OptionMap = map[string]string{UterRouteUpstreamURLOption: "https://example-upstream.test"}
 	t.Cleanup(func() { common.OptionMap = previousOptions })
-	bailian := UpstreamProviderForChannel(17, "")
+	bailian := UpstreamProviderForChannel(constant.ChannelTypeUterBailian, "")
 	require.Equal(t, CapabilitySupported, bailian.Capabilities.TokenPricing.Status)
 	require.Equal(t, CapabilitySupported, bailian.Capabilities.PerMinutePricing.Status)
 

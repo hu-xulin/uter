@@ -383,13 +383,18 @@ test('服务端配置晚于用户编辑返回时，basis/mode/value 均不被 hy
   })
   const base = (
     api.get as unknown as {
-      getMockImplementation(): (url: string, ...a: unknown[]) => Promise<unknown>
+      getMockImplementation(): (
+        url: string,
+        ...a: unknown[]
+      ) => Promise<unknown>
     }
   ).getMockImplementation()
-  vi.spyOn(api, 'get').mockImplementation(async (url: string, ...args: unknown[]) => {
-    if (url.endsWith('/model_pricing/batch_config')) await gate
-    return base(url, ...args)
-  })
+  vi.spyOn(api, 'get').mockImplementation(
+    async (url: string, ...args: unknown[]) => {
+      if (url.endsWith('/model_pricing/batch_config')) await gate
+      return base(url, ...args)
+    }
+  )
   const user = userEvent.setup({ delay: null })
   renderPanel()
 
@@ -405,7 +410,9 @@ test('服务端配置晚于用户编辑返回时，basis/mode/value 均不被 hy
 
   release()
   await waitFor(() =>
-    expect(screen.getByLabelText('Price basis')).toHaveTextContent('Channel price')
+    expect(screen.getByLabelText('Price basis')).toHaveTextContent(
+      'Channel price'
+    )
   )
   expect(screen.getByLabelText('Pricing rule')).toHaveTextContent('Discount')
   expect(screen.getByLabelText('Value')).toHaveValue('0.3')
@@ -452,7 +459,11 @@ test('选择渠道价/折扣并输入 0.3 后 Apply，重开时三项均回显�
 
   first.unmount()
   renderPanel(client)
-  await waitFor(() => expect(screen.getByLabelText('Price basis')).toHaveTextContent('Channel price'))
+  await waitFor(() =>
+    expect(screen.getByLabelText('Price basis')).toHaveTextContent(
+      'Channel price'
+    )
+  )
   expect(screen.getByLabelText('Pricing rule')).toHaveTextContent('Discount')
   expect(screen.getByLabelText('Value')).toHaveValue('0.3')
 })
@@ -486,7 +497,9 @@ test('切换基准价时同步基准类型并落库，重开时回显', async ()
   await user.click(screen.getByLabelText('Price basis'))
   await user.click(await screen.findByRole('option', { name: 'Channel price' }))
   await waitFor(() => expect(storedConfig.basis).toBe('channel'))
-  await waitFor(() => expect(storedConfig.base_price_kind).toBe('UPSTREAM_QUOTE'))
+  await waitFor(() =>
+    expect(storedConfig.base_price_kind).toBe('UPSTREAM_QUOTE')
+  )
   expect(screen.getByLabelText('Base price kind')).toHaveTextContent(
     'Upstream quote'
   )
@@ -543,9 +556,7 @@ test('中文界面基准价格类型下拉与两字段分工文案均显示真�
     const user = userEvent.setup()
     renderPanel()
     // 分工文案：价格基准=选执行来源，基准价格类型=fail-closed 安全确认。
-    expect(
-      screen.getByText(/选择实际用于计算销售价的价格来源/)
-    ).toBeVisible()
+    expect(screen.getByText(/选择实际用于计算销售价的价格来源/)).toBeVisible()
     expect(screen.getByText(/仅作安全确认，不参与计算/)).toBeVisible()
     await screen.findByLabelText('基准价格类型')
     await user.click(screen.getByLabelText('基准价格类型'))
@@ -556,7 +567,10 @@ test('中文界面基准价格类型下拉与两字段分工文案均显示真�
       '采购成本',
       '手工基准价',
     ]) {
-      expect(await screen.findByRole('option', { name }), `${name} 未显示`).toBeVisible()
+      expect(
+        await screen.findByRole('option', { name }),
+        `${name} 未显示`
+      ).toBeVisible()
     }
   } finally {
     await i18next.changeLanguage('en')
@@ -576,6 +590,10 @@ test('选择折扣加点规则时基准与基准类型联动到渠道价，避�
   // 折扣加点 = 渠道价 + 官方价 × value，后端强制 ruleBasis=channel。
   // 基准必须联动到 channel / UPSTREAM_QUOTE，否则声明与规则基准冲突被拒。
   await waitFor(() => expect(storedConfig.basis).toBe('channel'))
-  await waitFor(() => expect(storedConfig.base_price_kind).toBe('UPSTREAM_QUOTE'))
-  expect(screen.getByLabelText('Pricing rule')).toHaveTextContent('Discount plus')
+  await waitFor(() =>
+    expect(storedConfig.base_price_kind).toBe('UPSTREAM_QUOTE')
+  )
+  expect(screen.getByLabelText('Pricing rule')).toHaveTextContent(
+    'Discount plus'
+  )
 })

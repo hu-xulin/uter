@@ -54,7 +54,7 @@ pre-consume and settlement.
 - Upstream sync may write automatic sale prices only when the row has no
   operator price or the previous price was itself auto-derived.
 - Source prefixes recognized as automatic: `uterroute-`, `bailian-`,
-  `newapi-`, `newapi:`, `generic-`, `generic:`, `Uter.api-`, `apiko-`.
+  `newapi-`, `newapi:`, `generic-`, `generic:`, `Uter-API-`, `apiko-`.
 - Operator, batch and approved prices are never overwritten.
 
 ## Failure behavior

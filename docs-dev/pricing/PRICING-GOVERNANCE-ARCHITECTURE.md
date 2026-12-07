@@ -87,7 +87,7 @@ P5 兄弟预设    getPresetModelRatiosNonBlocking(fallbackPresetID)
 
 - `genericOfficialPricing`（`service/generic_upstream_pricing.go:858-968`）按 `billing_expr > quota_type/model_price > official_price > ratio` 判定，但**已修正语义**：可执行 `billing_expr` 写入 `ChannelPrice`，`Tiers` 留空，注释明确"网关发布的是渠道报价，不是厂商官方价"（`:871-880`）；无单位的 `official_price` 标 `UNKNOWN + needs_review`（`:908-923`）；ratio 需要 `quota_per_unit` 才能换算，否则标 `RATIO_BASIS_UNKNOWN`（`:938-951`）。
 - `applyGroupRatioToRecord`（`service/uterapi_catalog.go:577-629`）把上游分组倍率同时写入 `InternalPricing.billing_expr`（`(expr) * ratio`）与 `ChannelOfficialPricing.ChannelPrice`。**别名占位分支**（`:611-619`）用官方参考 tier × ratio 写 `ChannelPrice`，注释解释是"上游目录把别名挂在另一模型的表达式下"的兜底——这正是审查意见 P0-3 指出的"用官方价乘倍率冒充渠道价"的真实场景。
-- Uter.api 汇率（`service/uterapi_credit_exchange_rate.go:33-71`）：`factor=1/USDExchangeRate`，`channelFactor=factor×UterAPICreditPurchaseCostRate`；只换算 `ChannelPrice`，官方 `Tiers` 不变；`InternalPricing` 只按 FX 换算（不含充值成本率）。有真实公式与非零/NaN/Inf 门禁，但**只有测试夹具（5 倍汇率、1.0304 成本率），无真实账户余额/账单交叉验证**。
+- Uter-API 汇率（`service/uterapi_credit_exchange_rate.go:33-71`）：`factor=1/USDExchangeRate`，`channelFactor=factor×UterAPICreditPurchaseCostRate`；只换算 `ChannelPrice`，官方 `Tiers` 不变；`InternalPricing` 只按 FX 换算（不含充值成本率）。有真实公式与非零/NaN/Inf 门禁，但**只有测试夹具（5 倍汇率、1.0304 成本率），无真实账户余额/账单交叉验证**。
 - 已有对账能力：`ReconcileChannelUpstreamBilling`（规则样本）、`ReconcileUpstreamBillingSamples`（用量+成本样本）、`upstream_invoices` 导入（`docs-dev/pricing-remediation/PHASE-08-FINANCIAL-RECONCILIATION.md`）；自动拉取账单仍 `BLOCKED`（无授权凭据）。
 - 监测复用计费函数：`service/upstream_monitor_billing.go` 的网关腿按同一 `PriceContract` 推导理论 quota，与真实扣费对账；上游成本来自 `billing_cost_breakdowns.amount_usd`。
 

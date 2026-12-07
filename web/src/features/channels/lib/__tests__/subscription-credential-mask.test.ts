@@ -50,7 +50,7 @@ function optionsWithMask(value: string): SystemOption[] {
       value: JSON.stringify({
         subscription: { password: 'pw********', api_key: value },
         featured: { api_key: 'featured****key' },
-        bailian: { api_key: 'bailian****key' },
+        uterbailian: { api_key: 'bailian****key' },
       }),
     },
   ]
@@ -129,7 +129,7 @@ describe('readChannelProviderKeyMask', () => {
 
   it.each([
     ['featured', ['featured****key']],
-    ['bailian', ['bailian****key']],
+    ['uterbailian', ['bailian****key']],
     ['subscription', ['subscription****key']],
   ] as const)('reads the %s group api_key masks', (group, expected) => {
     expect(readChannelProviderKeyMask(options, group)).toEqual(expected)

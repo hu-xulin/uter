@@ -4,9 +4,9 @@
 （定时同步、手动同步、互斥、失败记录、人工价保护已实现；
 退避重试、差异通知、审核队列 UI 未完整实现）
 
-> 2026-11-23 状态更正：Apiko 已被 Uter.api 替代，`ApikoUpstreamSyncTask` 与
-> `controller/upstream_catalog_apiko.go` 已不存在。Uter.api 的创建同步走
-> `SyncUter.apiChannelPricing`，定时同步由 `GenericUpstreamSyncTask` 覆盖并重新
+> 2026-11-23 状态更正：Apiko 已被 Uter-API 替代，`ApikoUpstreamSyncTask` 与
+> `controller/upstream_catalog_apiko.go` 已不存在。Uter-API 的创建同步走
+> `SyncUter-APIChannelPricing`，定时同步由 `GenericUpstreamSyncTask` 覆盖并重新
 > 应用分组倍率。
 
 ## 1. 调度现状
@@ -15,7 +15,7 @@
 |---|---|---|
 | Uter Route | `service.UterRouteUpstreamSyncTask` | 每分钟检查，按渠道计划 |
 | 阿里百炼 | `service.BailianUpstreamSyncTask` | 每分钟检查，按渠道计划 |
-| Uter.api | 创建时 `service.SyncUter.apiChannelPricing`；定时 `service.GenericUpstreamSyncTask` | 每分钟检查，按渠道计划 |
+| Uter-API | 创建时 `service.SyncUter-APIChannelPricing`；定时 `service.GenericUpstreamSyncTask` | 每分钟检查，按渠道计划 |
 | New API 兼容 | `service.GenericUpstreamSyncTask` | 每分钟检查，按渠道计划 |
 | 手动立即同步 | 各渠道价格同步接口 | 管理员操作 |
 
@@ -38,13 +38,13 @@
 - 价格上涨/下降/新模型/下架/来源失效/毛利阈值通知：UterRoute/百炼有差异
   记录结构（`UpstreamPriceChange`），但没有统一通知渠道。
 - 审核队列：`NeedsReview` 记录可查询，但缺少“批准/拒绝”状态机与专用处理页。
-- Uter.api 的模型上下架差异与价格变更历史尚未形成独立差异报告。
+- Uter-API 的模型上下架差异与价格变更历史尚未形成独立差异报告。
 - 多实例同步竞争：依赖数据库锁；未验证锁在跨区域高延迟场景下的行为。
 
 ## 4. 验证
 
 ```bash
-go test ./service/ -run 'Uter.api|Sync|Schedule' -count=1
+go test ./service/ -run 'Uter-API|Sync|Schedule' -count=1
 GOWORK=off go test ./...   # exit 0
 ```
 

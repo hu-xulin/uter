@@ -11,7 +11,7 @@ import (
 	"github.com/uter-ai/uter/model"
 )
 
-// Round-two defect #4 / case CE06: the Uter.api dedicated create endpoint must
+// Round-two defect #4 / case CE06: the Uter-API dedicated create endpoint must
 // honour an idempotency key. A retried submit must return the SAME channels and
 // must not create a second set of channels. Before the fix the key was ignored
 // (the request struct had no such field) so every retry duplicated channels.
@@ -20,7 +20,7 @@ func TestCreateUterAPIChannelsIdempotent(t *testing.T) {
 	newUterAPISlotServer(t)
 
 	const body = `{"idempotency_key":"wizard-idem-12345","slots":[
-		{"name":"Uter.api-claude-idem","group":"Claude-max","keys":["claude-key"]}
+		{"name":"Uter-API-claude-idem","group":"Claude-max","keys":["claude-key"]}
 	]}`
 
 	first := runUterAPICreate(t, body)

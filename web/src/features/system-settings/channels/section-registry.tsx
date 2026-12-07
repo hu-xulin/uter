@@ -19,14 +19,19 @@ For commercial licensing, please contact support@uter.ai
 import type { ChannelProviderSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 import { readChannelProviderCredentialSlots } from './channel-provider-credential-slots'
-import { DEFAULT_CREDIT_PURCHASE_COST_RATE } from './channel-provider-settings-form'
+import {
+  defaultCreditPurchaseCostRateForPrefix,
+  creditPurchaseCostRateOptionKey,
+  type ChannelProviderPrefix,
+} from './channel-provider-settings-form'
 import { ChannelProviderSettingsSection } from './channel-provider-settings-section'
 import type { ChannelCredentialDisclosure } from './use-channel-credential-disclosure'
 
 function readValues(
   settings: ChannelProviderSettings,
-  prefix: 'featured' | 'bailian' | 'subscription'
+  prefix: ChannelProviderPrefix
 ) {
+  const costRateKey = creditPurchaseCostRateOptionKey(prefix)
   return {
     loginUrl: settings[`channel_provider.${prefix}.login_url`] ?? '',
     username: settings[`channel_provider.${prefix}.username`] ?? '',
@@ -37,8 +42,8 @@ function readValues(
     accessKeySecret:
       settings[`channel_provider.${prefix}.access_key_secret`] ?? '',
     creditPurchaseCostRate:
-      settings.UterAPICreditPurchaseCostRate?.trim() ||
-      DEFAULT_CREDIT_PURCHASE_COST_RATE,
+      (costRateKey ? settings[costRateKey]?.trim() : '') ||
+      defaultCreditPurchaseCostRateForPrefix(prefix),
     slots: readChannelProviderCredentialSlots(settings, prefix),
   }
 }
@@ -61,33 +66,49 @@ const CHANNEL_SECTIONS = [
     ),
   },
   {
-    id: 'bailian',
-    titleKey: 'Uter Bailian',
+    id: 'uterbailian',
+    titleKey: 'Uter-Bailian',
     build: (
       settings: ChannelProviderSettings,
       disclosure: ChannelCredentialDisclosure
     ) => (
       <ChannelProviderSettingsSection
-        title='Uter Bailian'
-        description='Used when creating Alibaba Bailian channels; saved values fill empty connection fields on the server.'
-        prefix='bailian'
-        values={readValues(settings, 'bailian')}
+        title='Uter-Bailian'
+        description='Used when creating Uter-Bailian channels; saved values fill empty connection fields on the server.'
+        prefix='uterbailian'
+        values={readValues(settings, 'uterbailian')}
         disclosure={disclosure}
       />
     ),
   },
   {
-    id: 'subscription',
-    titleKey: 'Uter Subscription',
+    id: 'uterclaude',
+    titleKey: 'Uter-Claude',
     build: (
       settings: ChannelProviderSettings,
       disclosure: ChannelCredentialDisclosure
     ) => (
       <ChannelProviderSettingsSection
-        title='Uter Subscription'
-        description='Used when creating Uter.api channels; saved values fill empty connection fields on the server.'
-        prefix='subscription'
-        values={readValues(settings, 'subscription')}
+        title='Uter-Claude'
+        description='Used when creating Uter-Claude channels; saved values fill empty connection fields on the server.'
+        prefix='uterclaude'
+        values={readValues(settings, 'uterclaude')}
+        disclosure={disclosure}
+      />
+    ),
+  },
+  {
+    id: 'utergpt',
+    titleKey: 'Uter-GPT',
+    build: (
+      settings: ChannelProviderSettings,
+      disclosure: ChannelCredentialDisclosure
+    ) => (
+      <ChannelProviderSettingsSection
+        title='Uter-GPT'
+        description='Used when creating Uter-GPT channels; saved values fill empty connection fields on the server.'
+        prefix='utergpt'
+        values={readValues(settings, 'utergpt')}
         disclosure={disclosure}
       />
     ),

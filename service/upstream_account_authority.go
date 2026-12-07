@@ -105,9 +105,9 @@ func verifyUpstreamAccountAuthorityLive(channelID int, requestIDs []string) (Ups
 	}
 	channel, err := model.GetChannelById(channelID, true)
 	if err != nil || channel == nil || !isUterAPICreditUSDChannel(channel) {
-		return UpstreamAccountAuthority{}, fmt.Errorf("%s: channel is not an Uter.api account", upstreamAccountAuthorityErrPrefix)
+		return UpstreamAccountAuthority{}, fmt.Errorf("%s: channel is not an Uter-API account", upstreamAccountAuthorityErrPrefix)
 	}
-	credentials := SubscriptionChannelProviderCredentials()
+	credentials := UterAPIFamilyChannelProviderCredentials(channel.Type)
 	username := strings.TrimSpace(credentials.Username)
 	password := decryptStoredChannelProviderSecret(credentials.Password)
 	if username == "" || password == "" {

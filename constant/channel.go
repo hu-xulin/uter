@@ -61,20 +61,54 @@ const (
 	ChannelTypeTaskPlugin     = 61              // 上游同样定义为 61
 	ChannelTypeVLLM           = 62              // 采用上游编号（rc.38+ 起上游为 62）
 	ChannelTypeSGLang         = 63              // 采用上游编号（rc.38+ 起上游为 63）
-	// ChannelTypeUterAPI is the dedicated Uter.api gateway channel. It keeps a
+	// ChannelTypeUterAPI is the dedicated Uter-API gateway channel. It keeps a
 	// distinct channel type number so it never shares an identifier with the
 	// generic Uter relay channel; its pricing catalogue has its own adapter.
 	ChannelTypeUterAPI = 64
 	// ChannelTypeUterRoute is the dedicated Uter Route gateway channel. It
 	// keeps its own number (65) and its own pricing catalogue adapter.
 	ChannelTypeUterRoute = 65
+	// ChannelTypeUterClaude and ChannelTypeUterGPT are independent branded
+	// channels built on the Uter-API catalogue. They share the relay transport
+	// and pricing kernel but keep isolated provider/cost-rate identities.
+	ChannelTypeUterClaude = 66
+	ChannelTypeUterGPT    = 67
+	// ChannelTypeUterBailian is the independent branded channel built on the
+	// Alibaba Bailian (Model Studio) catalogue. Like Uter-Claude / Uter-GPT it
+	// owns a distinct type number, credential group and display identity while
+	// reusing the Bailian sync/pricing kernel. It never inherits the generic
+	// ChannelTypeAli semantics implicitly: every Bailian code path must opt in
+	// through IsBailianFamilyChannelType.
+	ChannelTypeUterBailian = 68
 	// ChannelTypeDummy is the upper bound used by the channel-type loops in
 	// controller/model.go. It must cover every supported channel type.
-	ChannelTypeDummy = ChannelTypeUterRoute
+	ChannelTypeDummy = ChannelTypeUterBailian
 )
 
+// IsBailianFamilyChannelType保留历史数据家族语义：17 是遗留 Ali 类型，68 是
+// 独立 Uter-Bailian 品牌。它只用于识别仍需按百炼家族解释的存量数据；UI 流程、
+// 目录同步、定价分派和 host 兜底一律不得用它把 17 带入百炼路径，应改用
+// IsBailianCustomWizardChannelType。
+func IsBailianFamilyChannelType(channelType int) bool {
+	return channelType == ChannelTypeAli || channelType == ChannelTypeUterBailian
+}
+
+// IsBailianCustomWizardChannelType reports whether a channel keeps the
+// Uter-specific Bailian customization: dedicated six-step wizard, official
+// catalog sync and draft auto-provision. Only the independent Uter-Bailian
+// brand (68) keeps it. Legacy Ali (17) was reverted to the upstream new-api
+// four-step flow, so it is deliberately excluded even though it stays in the
+// Bailian catalogue family for provider identity, credential group and
+// base-URL normalization.
+//
+// Use this helper for UI/flow/catalog-sync gating. Keep IsBailianFamilyChannelType
+// for data-identity paths that must still cover type 17.
+func IsBailianCustomWizardChannelType(channelType int) bool {
+	return channelType == ChannelTypeUterBailian
+}
+
 // IsNewAPICompatibleChannelType reports only the generic New API relay
-// channel (type 60). Uter.api and Uter Route are dedicated custom channels:
+// channel (type 60). Uter-API and Uter Route are dedicated custom channels:
 // they share the Uter relay transport but must never be classified as New API
 // channels for pricing, catalogue or plugin default semantics.
 func IsNewAPICompatibleChannelType(channelType int) bool {
@@ -83,12 +117,24 @@ func IsNewAPICompatibleChannelType(channelType int) bool {
 
 // IsUterRelayProtocolChannelType reports whether a channel uses the Uter relay
 // transport. The transport shape is shared with New API for compatibility, but
-// Uter.api and Uter Route keep independent pricing catalogues and must not
+// Uter-API and Uter Route keep independent pricing catalogues and must not
 // inherit generic New API defaults.
 func IsUterRelayProtocolChannelType(channelType int) bool {
 	return channelType == ChannelTypeNewAPI ||
 		channelType == ChannelTypeUterAPI ||
-		channelType == ChannelTypeUterRoute
+		channelType == ChannelTypeUterRoute ||
+		channelType == ChannelTypeUterClaude ||
+		channelType == ChannelTypeUterGPT
+}
+
+// IsUterAPIFamilyChannelType reports whether a channel uses the Uter-API
+// catalogue contract. Type 64 is the original shared channel; 66/67 are the
+// independent Uter-Claude / Uter-GPT brands and must inherit its group/credential
+// semantics without sharing its provider identity or recharge cost rate.
+func IsUterAPIFamilyChannelType(channelType int) bool {
+	return channelType == ChannelTypeUterAPI ||
+		channelType == ChannelTypeUterClaude ||
+		channelType == ChannelTypeUterGPT
 }
 
 // IsCustomPricingChannelType reports whether a channel has its own pricing
@@ -96,7 +142,10 @@ func IsUterRelayProtocolChannelType(channelType int) bool {
 // independent of IsUterRelayProtocolChannelType so relay transport compatibility
 // is never mistaken for pricing-catalogue ownership.
 func IsCustomPricingChannelType(channelType int) bool {
-	return channelType == ChannelTypeUterAPI || channelType == ChannelTypeUterRoute
+	return channelType == ChannelTypeUterAPI ||
+		channelType == ChannelTypeUterRoute ||
+		channelType == ChannelTypeUterClaude ||
+		channelType == ChannelTypeUterGPT
 }
 
 // IsAdvancedCustomChannelType reports whether the channel type behaves like an
@@ -185,8 +234,11 @@ var ChannelBaseURLs = []string{
 	// 模型列表当成该渠道的真实状态展示。留空则由地址校验明确拒绝。
 	"", //62 vLLM
 	"", //63 SGLang
-	"", //64 Uter.api（地址由系统配置或用户填写）
+	"", //64 Uter-API（地址由系统配置或用户填写）
 	"", //65 Uter Route（地址由系统配置或用户填写）
+	"", //66 Uter-Claude（地址由系统配置或用户填写）
+	"", //67 Uter-GPT（地址由系统配置或用户填写）
+	"", //68 Uter-Bailian（地址由系统配置或用户填写）
 }
 
 func GetChannelBaseURL(channelType int) string {
@@ -256,8 +308,11 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeTaskPlugin:     "Task Plugin",
 	ChannelTypeVLLM:           "vLLM",
 	ChannelTypeSGLang:         "SGLang",
-	ChannelTypeUterAPI:        "Uter.api",
-	ChannelTypeUterRoute:      "Uter Route",
+	ChannelTypeUterAPI:        "Uter-API",
+	ChannelTypeUterRoute:      "Uter-Router",
+	ChannelTypeUterClaude:     "Uter-Claude",
+	ChannelTypeUterGPT:        "Uter-GPT",
+	ChannelTypeUterBailian:    "Uter-Bailian",
 }
 
 func GetChannelTypeName(channelType int) string {

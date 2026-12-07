@@ -834,11 +834,11 @@ func TestResolveIdentityAcceptsSingleBailianInferenceProviderRow(t *testing.T) {
 	require.NoError(t, err)
 	input, output := 2.0, 4.0
 	require.NoError(t, SetChannelInternalPricingFor(ChannelPricingIdentity{
-		ChannelId: 1, Provider: "alibaba-bailian", Region: "cn-beijing", ModelName: "qwen-plus",
+		ChannelId: 1, Provider: "uterbailian", Region: "cn-beijing", ModelName: "qwen-plus",
 	}, ChannelInternalPricing{Mode: ChannelPricingModePerMillionTokens, InputUSDPerMillion: MoneyFromFloatPtr(&input), OutputUSDPerMillion: MoneyFromFloatPtr(&output)}))
 
 	effective := ResolveEffectiveChannelPricingFor(ChannelPricingIdentity{
-		ChannelId: 1, Provider: "alibaba-bailian", Region: "cn-beijing", ModelName: "qwen-plus",
+		ChannelId: 1, Provider: "uterbailian", Region: "cn-beijing", ModelName: "qwen-plus",
 	})
 	require.True(t, effective.Billable)
 	assert.InDelta(t, 1.0, effective.Pricing.ModelRatio, 1e-9)
@@ -1330,7 +1330,7 @@ func TestUpsertAdoptsLegacyBailianModelProviderIdentity(t *testing.T) {
 	}})
 	require.NoError(t, err)
 	_, err = UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{{
-		ChannelId: 95, Provider: "alibaba-bailian", ModelProvider: "qwen", ModelName: "qwen-max",
+		ChannelId: 95, Provider: "uterbailian", ModelProvider: "qwen", ModelName: "qwen-max",
 		Currency: "USD", NormalizedPricing: `{"currency":"USD","channel_price_tiers":[]}`, Source: "bailian-channel",
 	}})
 	require.NoError(t, err)
@@ -1338,12 +1338,12 @@ func TestUpsertAdoptsLegacyBailianModelProviderIdentity(t *testing.T) {
 	rows, err := ListChannelModelPricing(95)
 	require.NoError(t, err)
 	require.Len(t, rows, 1, "the legacy row must be adopted, not duplicated")
-	require.Equal(t, "alibaba-bailian", rows[0].Provider)
+	require.Equal(t, "uterbailian", rows[0].Provider)
 	require.Equal(t, "qwen", rows[0].ModelProvider)
 }
 
 // 第 7.2/7.4 节：newapi-compatible 与 uterapi 是两个独立的渠道身份。
-// 旧实现把不同 Provider 的同名模型合并重写，实际会让 Uter.api 借用通用
+// 旧实现把不同 Provider 的同名模型合并重写，实际会让 Uter-API 借用通用
 // New API 渠道的价格。现在必须保留为两条记录。
 func TestUpsertKeepsGenericAndUterAPIProvidersIsolated(t *testing.T) {
 	setupChannelModelPricingDB(t)
@@ -1368,7 +1368,7 @@ func TestUpsertKeepsGenericAndUterAPIProvidersIsolated(t *testing.T) {
 	assert.True(t, providers["newapi-compatible"])
 	assert.True(t, providers["uterapi"])
 
-	// 计费身份也必须各取各的，Uter.api 不会落回通用渠道的价格行。
+	// 计费身份也必须各取各的，Uter-API 不会落回通用渠道的价格行。
 	generic, reason := selectChannelPricingRow(rows, ChannelPricingIdentity{
 		ChannelId: 96, Provider: "newapi-compatible", ModelName: "claude-a",
 	})
@@ -1618,7 +1618,7 @@ func TestPricingOwnerBlocksBatchRule(t *testing.T) {
 	}
 }
 
-// Uter.api 的自动派生售价带分组倍率后，来源被改写为
+// Uter-API 的自动派生售价带分组倍率后，来源被改写为
 // "uterapi:/api/pricing#group=<name>"。它仍是自动价：失去分组授权时必须能被
 // MarkChannelPricingNeedsReviewForModels 清除，不能因来源前缀不识别而被当作
 // 人工价保护起来继续计费。
@@ -2300,7 +2300,7 @@ func TestSelectChannelPricingRowBailianCompatibilityMatrix(t *testing.T) {
 		DeploymentId: "deploy-1", ModelName: "model-a", InternalPricing: "bailian-price",
 	}
 	request := ChannelPricingIdentity{
-		Provider: "alibaba-bailian", Region: "cn-beijing",
+		Provider: "uterbailian", Region: "cn-beijing",
 		DeploymentId: "deploy-1", ModelName: "model-a",
 	}
 	row, reason := selectChannelPricingRow([]ChannelModelPricing{base}, request)

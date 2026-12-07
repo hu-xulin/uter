@@ -11,7 +11,7 @@
 
 | 项 | 值 | 来源 |
 |---|---|---|
-| 渠道 | Claude-Basic，id=1391，type=64（Uter.api），status=1（启用） | `one-api.db` channels 表只读查询 |
+| 渠道 | Claude-Basic，id=1391，type=64（Uter-API），status=1（启用） | `one-api.db` channels 表只读查询 |
 | 监测任务 | id=35，name=Claude-Basic，channel_id=1391，depth=standard | `upstream_monitor_tasks` 表 |
 | 渠道启用模型 | 8 个（opus-4-6/4-7/4-8/5/5-5、sonnet-4-6/5/5-5） | channels.models 字段 |
 | 最便宜模型 | **claude-sonnet-5**，input 渠道报价 $0.278486/M | channel_model_pricing.normalized_pricing.channel_price.input_per_million_usd |

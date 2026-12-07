@@ -1,12 +1,12 @@
 # 三渠道创建/编辑/监测第二轮综合审计与缺陷修复报告
 
-> 审计对象：阿里云百炼（Bailian）、Uter.api、Uter Route
+> 审计对象：阿里云百炼（Bailian）、Uter-API、Uter Route
 > 审计范围：创建、编辑、模型目录、自动跟随/手动选择、价格发布、自动同步、监测、计费对账、成本与告警
 > 起始基线 HEAD：`4e27ea8141d5aa40b27e06ecaaadbbcd92efd802`（main，与 origin/main 一致，2026-11-30）
 > 修复后 HEAD：`d91c0c71cbd7f3442a80d3e2f2c7239ff773657d`（main）
 > 本轮实际代码提交：
 > - `90bd46428` feat(monitor): 完善上游监测计费/成本/维度统计与边界测试（P0 计费对账 + P1 逐模型检测 + P1 模型范围执行时核验）
-> - `18491e53a` fix(channels): Uter.api 专用创建端点支持幂等键并补齐设置 DTO（P1 幂等键）
+> - `18491e53a` fix(channels): Uter-API 专用创建端点支持幂等键并补齐设置 DTO（P1 幂等键）
 > 审计日期：2026-11-30
 > 最终状态：`PARTIALLY_VERIFIED`（代码级修复完成；真实上游调用、真实扣费、供应商正式账单对账 BLOCKED/UNVERIFIED）
 
@@ -30,8 +30,8 @@
 | 1 | `withinTolerance` 理论金额为 0 仍判匹配 | P0 | **已修复（既有改动，本轮验证）** | `service/upstream_monitor_billing.go:183`：`theoretical<=0` 与 `actual<=0` 均返回 false；`upstream_monitor_dimensions_test.go` 新增零值/负值断言 |
 | 2 | 上游探针请求用量与另一笔 Uter 请求扣费混算 | P0 | **已修复（既有改动，本轮验证）** | 同文件 `theoreticalQuotaFromSnapshot()` 从**同一 request id 的冻结快照**重算理论金额；`upstream_monitor_billing_test.go` 用 8/2（上游）与 100/50（Uter）差异用量证明只认 Uter 同一笔 |
 | 3 | `selectProbeModels` 按厂商/版本去重导致已选模型无独立报告 | P1 | **本轮修复** | `upstream_monitor_cost.go` 去重改为「只去完全重复+空值」；失败测试 `upstream_monitor_model_selection_test.go` 先复现（6→3）后通过 |
-| 4 | Uter.api 创建缺 `idempotency_key` 服务端闭环 | P1 | **本轮修复** | `uterapiCreateRequest` 加字段 + `CreateIdempotencyKey` DTO 字段 + 按 key 复用；`channel_uterapi_idempotency_test.go` 先复现重复建 2 个渠道后通过 |
-| 5 | Uter.api 倍率路径预扣/结算版本一致性（BILL-1） | P0 | **PARTIALLY_VERIFIED** | 当前 HEAD 的 `RelayInfo` 已在请求生命周期冻结 `ChannelPricingVersion`/`ChannelPricingContractJSON`/`TieredBillingSnapshot`，快照用冻结字段写入（`billing_snapshot.go:126`）。历史报告基于更早 HEAD `8421ea09`。真实扣费版本一致性需授权环境验证，标记 BLOCKED |
+| 4 | Uter-API 创建缺 `idempotency_key` 服务端闭环 | P1 | **本轮修复** | `uterapiCreateRequest` 加字段 + `CreateIdempotencyKey` DTO 字段 + 按 key 复用；`channel_uterapi_idempotency_test.go` 先复现重复建 2 个渠道后通过 |
+| 5 | Uter-API 倍率路径预扣/结算版本一致性（BILL-1） | P0 | **PARTIALLY_VERIFIED** | 当前 HEAD 的 `RelayInfo` 已在请求生命周期冻结 `ChannelPricingVersion`/`ChannelPricingContractJSON`/`TieredBillingSnapshot`，快照用冻结字段写入（`billing_snapshot.go:126`）。历史报告基于更早 HEAD `8421ea09`。真实扣费版本一致性需授权环境验证，标记 BLOCKED |
 
 ---
 
@@ -50,7 +50,7 @@
 
 结论：`代码基础较完整，需补集成验证`。
 
-### 2.2 Uter.api
+### 2.2 Uter-API
 
 | 环节 | 实现位置 | 状态 | 说明 |
 |---|---|---|---|
@@ -145,7 +145,7 @@
 ## 7. 剩余风险与未闭环项
 
 1. **P0/P1 代码缺陷**：用户点名的 5 项中，1–4 已修复，5 为 PARTIALLY_VERIFIED（代码冻结机制存在，真实验证缺失）。无已确认未修复的 P0。
-2. **映射变更旧价失效（Uter.api）**：历史报告遗留项，本轮未专项修复，需独立回归（报告标记 UNVERIFIED）。
+2. **映射变更旧价失效（Uter-API）**：历史报告遗留项，本轮未专项修复，需独立回归（报告标记 UNVERIFIED）。
 3. **加价缩放失败统一 needs_review**：历史报告遗留项，未专项修复。
 4. **监测渠道列表过滤（4.6）**：`GetUpstreamMonitorChannels` 未过滤草稿/禁用/删除渠道，本轮未修改，标记风险项。
 5. **监测模型上下线/无有效价格过滤（4.5 部分）**：本轮实现了「属于渠道当前模型集合」的边界与执行时交集，但「无有效计费价格」的具体判定未纳入。

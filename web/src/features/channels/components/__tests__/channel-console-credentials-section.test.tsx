@@ -83,9 +83,40 @@ function Harness(props: HarnessProps) {
   )
 }
 
+/**
+ * 连接步骤把控制台登录默认收起（渐进披露）。字段级用例先展开该区块，
+ * 避免在折叠态查询尚未挂载的输入框；默认态本身由单独用例锁定。
+ */
+async function expandConsoleLogin(): Promise<void> {
+  const user = userEvent.setup()
+  const trigger = screen.getByRole('button', {
+    name: 'Upstream console login (optional)',
+  })
+  if (trigger.getAttribute('aria-expanded') !== 'true') {
+    await user.click(trigger)
+  }
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+}
+
 describe('channel console credentials section', () => {
-  test('renders three inputs for a channel regardless of type', () => {
+  test('控制台登录默认收起，展开后三个字段才可见', async () => {
+    const user = userEvent.setup()
     render(<Harness />)
+    const trigger = screen.getByRole('button', {
+      name: 'Upstream console login (optional)',
+    })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('Console password')).not.toBeInTheDocument()
+    await user.click(trigger)
+    expect(await screen.findByLabelText('Console password')).toBeVisible()
+    expect(
+      screen.getByRole('textbox', { name: 'Console login URL' })
+    ).toBeVisible()
+  })
+
+  test('renders three inputs for a channel regardless of type', async () => {
+    render(<Harness />)
+    await expandConsoleLogin()
     expect(
       screen.getByRole('textbox', { name: 'Console login URL' })
     ).toBeInTheDocument()
@@ -101,6 +132,7 @@ describe('channel console credentials section', () => {
   test('password visibility toggles between password and text', async () => {
     const user = userEvent.setup()
     render(<Harness />)
+    await expandConsoleLogin()
     const password = screen.getByLabelText('Console password')
     expect(password).toHaveAttribute('type', 'password')
     await user.click(screen.getByRole('button', { name: 'Show password' }))
@@ -109,8 +141,9 @@ describe('channel console credentials section', () => {
     expect(password).toHaveAttribute('type', 'password')
   })
 
-  test('masks a stored password without writing the mask into form state', () => {
+  test('masks a stored password without writing the mask into form state', async () => {
     render(<Harness hasStoredPassword />)
+    await expandConsoleLogin()
     const password = screen.getByLabelText('Console password')
     expect(password).toHaveValue(STORED_PASSWORD_MASK)
     expect(screen.getByTestId('console-password-value')).toHaveTextContent('')
@@ -119,6 +152,7 @@ describe('channel console credentials section', () => {
   test('clears the mask on focus so a new password can be typed', async () => {
     const user = userEvent.setup()
     render(<Harness hasStoredPassword />)
+    await expandConsoleLogin()
     const password = screen.getByLabelText('Console password')
     await user.click(password)
     expect(password).toHaveValue('')
@@ -128,6 +162,7 @@ describe('channel console credentials section', () => {
   test('keeps the typed new password in form state and shows it masked', async () => {
     const user = userEvent.setup()
     render(<Harness hasStoredPassword />)
+    await expandConsoleLogin()
     const password = screen.getByLabelText('Console password')
     await user.click(password)
     await user.type(password, 'fresh-secret')
@@ -140,6 +175,7 @@ describe('channel console credentials section', () => {
   test('restores the mask on blur when no new password was typed', async () => {
     const user = userEvent.setup()
     render(<Harness hasStoredPassword />)
+    await expandConsoleLogin()
     const password = screen.getByLabelText('Console password')
     await user.click(password)
     await user.tab()
@@ -147,8 +183,9 @@ describe('channel console credentials section', () => {
     expect(screen.getByTestId('console-password-value')).toHaveTextContent('')
   })
 
-  test('does not show a mask when no password is stored', () => {
+  test('does not show a mask when no password is stored', async () => {
     render(<Harness />)
+    await expandConsoleLogin()
     const password = screen.getByLabelText('Console password')
     expect(password).not.toHaveValue(STORED_PASSWORD_MASK)
     expect(password).toHaveValue('')

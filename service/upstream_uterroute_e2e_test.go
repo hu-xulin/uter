@@ -100,7 +100,9 @@ func TestUterRouteLiveOfficialPricesAreComplete(t *testing.T) {
 		view, _ := uterRouteChannelOfficialPricing(snapshot, m, snapshot.FetchedAt.Unix(), billingGroup)
 		assert.NotEmpty(t, view.PriceKind, "%s: price kind must be classified", m.ModelName)
 		assert.NotEmpty(t, view.Source, "%s: price source must be recorded", m.ModelName)
-		assert.NotEmpty(t, view.Tiers, "%s: official tier must remain visible for operators", m.ModelName)
+		// 官方价全局唯一：Uter Route 与 Uter-API / 百炼同规则，上游网关金额
+		// 只是渠道报价，官方价字段留给全局官方参考链，这里必须为空。
+		assert.Empty(t, view.Tiers, "%s: gateway quote must not occupy the official tier", m.ModelName)
 		// Expression models must keep an executable rule with a hash.
 		if strings.TrimSpace(m.BillingExpr) != "" && m.PriceStatus != "HISTORICAL_SNAPSHOT" {
 			assert.NotEmpty(t, view.BillingExpr, "%s: expression must be preserved", m.ModelName)

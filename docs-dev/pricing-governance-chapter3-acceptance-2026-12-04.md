@@ -23,7 +23,7 @@
 | 3.6 采购成本独立验证 | 代码已验证；外部证据 BLOCKED | 三项对账引擎 fail-closed |
 | 3.7 写入跨类隐式例外 | 已修复并验证 | AUTO 官方价→销售价例外删除 |
 | 3.8 销售价基准声明 | 已验证 | 前端表单、持久化、预览、执行、定时同步全链路已接线 |
-| 3.9 Uter.api / Uter Route / 百炼专用语义 | 已验证 | Uter.api 别名推导写渠道字段并标 `DERIVED_FROM_OFFICIAL`+`UNVERIFIED` |
+| 3.9 Uter-API / Uter Route / 百炼专用语义 | 已验证 | Uter-API 别名推导写渠道字段并标 `DERIVED_FROM_OFFICIAL`+`UNVERIFIED` |
 | 3.10 自动同步跨字段覆盖 | 已修复并验证 | 新增数据库回归锁定人工成本与人工销售价 |
 
 ---
@@ -144,7 +144,7 @@ if fieldClass == PriceKindClassUterSalePrice &&
 | `OFFICIAL_REFERENCE` 历史占位符 | `channel_pricing_display_enrich_test.go`、`channel-price-display.test.tsx` | 保留为历史数据兼容用例，不再由生产生成 |
 | `official.Tiers[0]` → 渠道价 | `channelUpstreamQuote` | 已删除 |
 | `official.Tiers[0]` → 百炼渠道价 | `enrichBailianCatalogChannelQuote` | 保留：阿里自有模型「目录价即渠道价」的既定业务语义，第三方模型优先取 `ChannelPriceTiers` |
-| `official.Tiers[0]` → Uter.api 渠道报价 | `service/uterapi_catalog.go:639` | 合规：写入 `ChannelPrice` 而非 `Tiers`，标 `DERIVED_FROM_OFFICIAL`+`UNVERIFIED` |
+| `official.Tiers[0]` → Uter-API 渠道报价 | `service/uterapi_catalog.go:639` | 合规：写入 `ChannelPrice` 而非 `Tiers`，标 `DERIVED_FROM_OFFICIAL`+`UNVERIFIED` |
 | `ratio*2` → 官方价 | `controller/channel_pricing_display_enrich.go` | 已删除 |
 | `ratio*2` → Uter Route 渠道推导 | `service/upstream_uterroute.go`、`generic_upstream_pricing.go` | 保留：渠道推导价，非官方价 |
 | `ratio*2` → 销售价基准 | `service/channel_batch_pricing.go`、`web/features/pricing/lib/price.ts` | 保留：销售价规则基准 |
@@ -190,7 +190,7 @@ Go（`model`）：
   （`modelsdev_official_gate.go:89,108`、`vendor_official_pricing_parsers.go:906,913,1099,1113`）；
   未知/转售 Provider 无原厂身份时不得进入官方价。
 - **未完成**：`ClassifyProviderField()` 仍仅按字段名分类，没有独立的
-  `Provider + 字段 + 字段来源` 注册表，Uter.api / Uter Route / 百炼 / Generic
+  `Provider + 字段 + 字段来源` 注册表，Uter-API / Uter Route / 百炼 / Generic
   各自字段语义尚未逐项注册到同一张表。
 
 安全影响有限但不为零：现有证据层（`officialEvidenceSourceEligible`）、字段语义层
@@ -242,7 +242,7 @@ Go（`model`）：
 渠道样例：
 - 百炼自有模型：`qwen-plus` + `ModelProvider=qwen` → `TestBailianAlibabaOwnedCatalogCanBeOfficialCandidate` 通过
 - 百炼第三方模型：`deepseek-v4-pro` + `ModelProvider=deepseek` → `TestBailianThirdPartyCatalogPriceIsNeverOfficial` 通过
-- Uter.api：`TestChannelUpstreamQuoteUsesTrueChannelPriceForUterAPI`、`TestChannelUpstreamQuotePreservesRealChannelPrice` 通过
+- Uter-API：`TestChannelUpstreamQuoteUsesTrueChannelPriceForUterAPI`、`TestChannelUpstreamQuotePreservesRealChannelPrice` 通过
 - Uter Route：`TestChannelUpstreamQuoteKeepsUterRouteDerivedIdentity` 通过，`DERIVED_FROM_RATIOS` 身份保留
 - 官方价存在但渠道价缺失：`TestChannelUpstreamQuoteNeverFallsBackToOfficialPrice` 证明返回 `nil`
 - 采购成本无授权 BLOCKED：`TestMonitorCostVerificationWithoutServerAuthorityIsBlocked`

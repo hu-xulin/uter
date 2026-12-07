@@ -34,6 +34,7 @@ const defaultBillingSettings: BillingSettings = {
   'quota_setting.pre_consume_multiplier': 1,
   QuotaPerUnit: 500000,
   USDExchangeRate: 7,
+  PriceAdjustmentRate: 0.2,
   USDExchangeRateUpdatedAt: 0,
   'general_setting.quota_display_type': 'USD',
   'general_setting.custom_currency_symbol': '¤',

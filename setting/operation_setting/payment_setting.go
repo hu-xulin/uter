@@ -2,6 +2,7 @@ package operation_setting
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -186,13 +187,49 @@ func IsPaymentComplianceConfirmed() bool {
 const (
 	// DefaultUSDExchangeRate 是行情拿不到时的兜底汇率。
 	DefaultUSDExchangeRate = 7.3
-	// PriceAdjustmentRate 是 B 相对 A 的**有符号**调整量，用于覆盖支付通道手续费与
-	// 行情波动。取正值表示定价高于行情汇率（A + 0.2）。
-	//
-	// 2026-10-28 曾由 +0.2 改为 −0.2（避免用户在收银台看到「比汇率贵」）；
-	// 2026-10-30 应运营决策改回 +0.2：定价需覆盖通道手续费。
-	PriceAdjustmentRate = 0.2
+	// DefaultPriceAdjustmentRate 是运营未配置时的默认偏移（+0.2）。
+	DefaultPriceAdjustmentRate = 0.2
+	// PriceAdjustmentRateOptionKey 是运营在后台配置的唯一可写计价键。A 与 B 都是
+	// 派生值，运营不能直接写；只能指定「在自动行情基础上加/减多少」。
+	PriceAdjustmentRateOptionKey = "PriceAdjustmentRate"
+	// MaxPriceAdjustmentRateMagnitude 限制有符号偏移的绝对幅度，防止误填把
+	// 实付金额拉到离谱的区间。
+	MaxPriceAdjustmentRateMagnitude = 5.0
 )
+
+// PriceAdjustmentRate 是 B 相对 A 的**有符号**调整量：B = A + PriceAdjustmentRate。
+// 运营通过 PriceAdjustmentRateOptionKey 配置；未配置时为 +0.2（覆盖通道手续费）。
+var PriceAdjustmentRate = DefaultPriceAdjustmentRate
+
+// ValidatePriceAdjustmentRate 校验有符号偏移：必须为有限数且绝对幅度受限。
+// 最终价格为正由 DerivedPriceFromExchangeRate 兜底。
+func ValidatePriceAdjustmentRate(value float64) error {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return common.NewMessage("Exchange rate adjustment must be a finite number")
+	}
+	if math.Abs(value) > MaxPriceAdjustmentRateMagnitude {
+		return common.NewMessage("Exchange rate adjustment must be between {{min}} and {{max}}", map[string]any{
+			"min": -MaxPriceAdjustmentRateMagnitude,
+			"max": MaxPriceAdjustmentRateMagnitude,
+		})
+	}
+	return nil
+}
+
+// ApplyPriceAdjustmentRateOption 应用运营保存的偏移量，并立即按当前行情 A 重算 B。
+// 启动加载与运行时保存都经由 model.updateOptionMap 调用本函数。
+func ApplyPriceAdjustmentRateOption(value string) error {
+	parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+	if err != nil {
+		return common.NewMessage("Exchange rate adjustment must be a number")
+	}
+	if err := ValidatePriceAdjustmentRate(parsed); err != nil {
+		return err
+	}
+	PriceAdjustmentRate = parsed
+	Price = DerivedPriceFromExchangeRate(USDExchangeRate)
+	return nil
+}
 
 var PayAddress = ""
 var CustomCallbackAddress = ""
@@ -211,7 +248,7 @@ var MinTopUp float64 = 1
 // USDExchangeRate 即 A：面向用户展示的美元汇率（外部行情）。
 var USDExchangeRate = DefaultUSDExchangeRate
 
-// DefaultUterAPICreditPurchaseCostRate 是 Uter.api（xxapi.ai）充值成本率的默认值。
+// DefaultUterAPICreditPurchaseCostRate 是 Uter-API（xxapi.ai）充值成本率的默认值。
 //
 // xxapi.ai 以「¥1 到账 $1 额度美元」售卖，但运营实测充值 ¥51.52 才到账 $50
 // 额度美元（港币/Stripe 通道成本），即每 1 额度美元实际成本 ¥1.0304。渠道价要
@@ -224,7 +261,7 @@ var USDExchangeRate = DefaultUSDExchangeRate
 // 非有限值一律拒绝（validateOptionValue 守卫），避免把渠道价算成 0 或负数。
 const DefaultUterAPICreditPurchaseCostRate = 1.0304
 
-// UterAPICreditPurchaseCostRate 是 Uter.api 额度美元的真实充值成本率。
+// UterAPICreditPurchaseCostRate 是 Uter-API 额度美元的真实充值成本率。
 // 用于渠道价展示口径（NormalizedPricing.ChannelPrice）换算，以及供应商账单
 // 导入时把额度美元归一化为真实美元（service/upstream_invoice.go）；它不改变
 // 实际计费单价，也不允许被用来凭空生成或覆盖采购价。
@@ -245,6 +282,146 @@ func SetUterAPICreditPurchaseCostRate(rate float64) {
 	uterAPICreditPurchaseCostRateMu.Lock()
 	uterAPICreditPurchaseCostRateState = rate
 	uterAPICreditPurchaseCostRateMu.Unlock()
+}
+
+// DefaultUterRouteCreditPurchaseCostRate 是 Uter Route（优特精选）额度美元的
+// 充值成本率默认值：实测充值 ¥68.86 到账 $10 额度美元，即每 1 额度美元成本
+// ¥6.886。Uter Route 与 Uter-API 是两个独立价格身份，必须各自持有成本率，
+// 不能共用同一个全局值。该值由后台「系统设置 → 渠道管理 → 优特精选 → 充值
+// 成本率」配置，空值/非法值一律回退该默认值。
+const DefaultUterRouteCreditPurchaseCostRate = 6.886
+
+var (
+	uterRouteCreditPurchaseCostRateMu    sync.RWMutex
+	uterRouteCreditPurchaseCostRateState = DefaultUterRouteCreditPurchaseCostRate
+)
+
+// GetUterRouteCreditPurchaseCostRate returns the Uter Route (优特精选) recharge
+// cost rate, i.e. CNY actually paid per credit dollar of the Uter Route catalog.
+func GetUterRouteCreditPurchaseCostRate() float64 {
+	uterRouteCreditPurchaseCostRateMu.RLock()
+	defer uterRouteCreditPurchaseCostRateMu.RUnlock()
+	return uterRouteCreditPurchaseCostRateState
+}
+
+// SetUterRouteCreditPurchaseCostRate publishes the validated Uter Route rate
+// atomically.
+func SetUterRouteCreditPurchaseCostRate(rate float64) {
+	uterRouteCreditPurchaseCostRateMu.Lock()
+	uterRouteCreditPurchaseCostRateState = rate
+	uterRouteCreditPurchaseCostRateMu.Unlock()
+}
+
+// DefaultUterClaudeCreditPurchaseCostRate 是 Uter-Claude 额度美元的充值成本率
+// 默认值。用户已拍板与 Uter-API 使用同一真实成本基准 1.0304，但它必须拥有
+// 独立的 option key 与运行时槽位，运营后续可单独调整，不能与 Uter-API 共用。
+const DefaultUterClaudeCreditPurchaseCostRate = 1.0304
+
+var (
+	uterClaudeCreditPurchaseCostRateMu    sync.RWMutex
+	uterClaudeCreditPurchaseCostRateState = DefaultUterClaudeCreditPurchaseCostRate
+)
+
+// GetUterClaudeCreditPurchaseCostRate returns the Uter-Claude recharge cost rate.
+func GetUterClaudeCreditPurchaseCostRate() float64 {
+	uterClaudeCreditPurchaseCostRateMu.RLock()
+	defer uterClaudeCreditPurchaseCostRateMu.RUnlock()
+	return uterClaudeCreditPurchaseCostRateState
+}
+
+// SetUterClaudeCreditPurchaseCostRate publishes the validated rate atomically.
+func SetUterClaudeCreditPurchaseCostRate(rate float64) {
+	uterClaudeCreditPurchaseCostRateMu.Lock()
+	uterClaudeCreditPurchaseCostRateState = rate
+	uterClaudeCreditPurchaseCostRateMu.Unlock()
+}
+
+// DefaultUterGPTCreditPurchaseCostRate 是 Uter-GPT 额度美元的充值成本率默认值。
+// 与 Uter-Claude 一样默认 1.0304，但槽位独立，避免一个品牌的运营调整污染另一个。
+const DefaultUterGPTCreditPurchaseCostRate = 1.0304
+
+var (
+	uterGPTCreditPurchaseCostRateMu    sync.RWMutex
+	uterGPTCreditPurchaseCostRateState = DefaultUterGPTCreditPurchaseCostRate
+)
+
+// GetUterGPTCreditPurchaseCostRate returns the Uter-GPT recharge cost rate.
+func GetUterGPTCreditPurchaseCostRate() float64 {
+	uterGPTCreditPurchaseCostRateMu.RLock()
+	defer uterGPTCreditPurchaseCostRateMu.RUnlock()
+	return uterGPTCreditPurchaseCostRateState
+}
+
+// SetUterGPTCreditPurchaseCostRate publishes the validated rate atomically.
+func SetUterGPTCreditPurchaseCostRate(rate float64) {
+	uterGPTCreditPurchaseCostRateMu.Lock()
+	uterGPTCreditPurchaseCostRateState = rate
+	uterGPTCreditPurchaseCostRateMu.Unlock()
+}
+
+// DefaultUterBailianCreditPurchaseCostRate 是 Uter-Bailian（68）充值成本率的
+// 默认值。68 的上游以人民币计价，充值 ¥1 到账 ¥1 额度，因此把额度折算为真实
+// 美元时系数为 1.0。它必须拥有独立 option key 与运行时槽位，禁止复用 Uter-API
+// 或 legacy 百炼的充值成本率，否则改任一方都会污染另一方的渠道价展示。
+const DefaultUterBailianCreditPurchaseCostRate = 1.0
+
+var (
+	uterBailianCreditPurchaseCostRateMu    sync.RWMutex
+	uterBailianCreditPurchaseCostRateState = DefaultUterBailianCreditPurchaseCostRate
+)
+
+// GetUterBailianCreditPurchaseCostRate returns the Uter-Bailian recharge cost
+// rate. It stays independent from every other branded channel.
+func GetUterBailianCreditPurchaseCostRate() float64 {
+	uterBailianCreditPurchaseCostRateMu.RLock()
+	defer uterBailianCreditPurchaseCostRateMu.RUnlock()
+	return uterBailianCreditPurchaseCostRateState
+}
+
+// SetUterBailianCreditPurchaseCostRate publishes the validated rate atomically.
+func SetUterBailianCreditPurchaseCostRate(rate float64) {
+	uterBailianCreditPurchaseCostRateMu.Lock()
+	uterBailianCreditPurchaseCostRateState = rate
+	uterBailianCreditPurchaseCostRateMu.Unlock()
+}
+
+// GetCreditPurchaseCostRateForProvider resolves the recharge cost rate for a
+// channel-pricing provider. Uter Route ("uterroute"), Uter-Claude
+// ("uterclaude"), Uter-GPT ("utergpt") and Uter-Bailian ("uterbailian") each
+// use their own slot; every other provider (Uter-API "uterapi", generic
+// "newapi", etc.) uses the 优特订阅 rate. This is the single source of truth so
+// the FX conversion and the procurement contract can never disagree on the
+// cost basis.
+func GetCreditPurchaseCostRateForProvider(provider string) float64 {
+	switch strings.TrimSpace(provider) {
+	case "uterroute":
+		return GetUterRouteCreditPurchaseCostRate()
+	case "uterclaude":
+		return GetUterClaudeCreditPurchaseCostRate()
+	case "utergpt":
+		return GetUterGPTCreditPurchaseCostRate()
+	case "uterbailian":
+		return GetUterBailianCreditPurchaseCostRate()
+	default:
+		return GetUterAPICreditPurchaseCostRate()
+	}
+}
+
+// DefaultCreditPurchaseCostRateForProvider is the fail-closed default for a
+// provider's recharge cost rate, used when an option is missing or invalid.
+func DefaultCreditPurchaseCostRateForProvider(provider string) float64 {
+	switch strings.TrimSpace(provider) {
+	case "uterroute":
+		return DefaultUterRouteCreditPurchaseCostRate
+	case "uterclaude":
+		return DefaultUterClaudeCreditPurchaseCostRate
+	case "utergpt":
+		return DefaultUterGPTCreditPurchaseCostRate
+	case "uterbailian":
+		return DefaultUterBailianCreditPurchaseCostRate
+	default:
+		return DefaultUterAPICreditPurchaseCostRate
+	}
 }
 
 // Price 即 B：实际计价单价（本地货币 / 美元），恒为 A + PriceAdjustmentRate。

@@ -22,6 +22,8 @@ import {
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_UTER_API,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
   CHANNEL_TYPE_UTER_ROUTE,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   MODEL_FETCHABLE_TYPES,
@@ -34,14 +36,14 @@ import { supportsResponsesWebSocket } from './responses-websocket'
 export type ChannelProviderTarget =
   | { kind: 'builtin'; type: number }
   | { kind: 'plugin'; key: string }
-  | { kind: 'uterapi' }
+  | { kind: 'uterapi'; type?: number }
   | { kind: 'uterroute' }
 
 /**
  * 把已落库的渠道类型还原为“创建态供应商选择器”使用的 target。
  *
  * 创建时 target 由选择器给出：内置类型 -> builtin，任务插件 -> plugin，
- * Uter.api -> uterapi，Uter Route -> uterroute。编辑时如果只按 channel.type
+ * Uter-API -> uterapi，Uter Route -> uterroute。编辑时如果只按 channel.type
  * 反推成 builtin，就会把 64/65 这类特殊渠道识别成普通内置渠道，导致编辑态
  * 与创建态走不同的界面分支。编辑与创建共用这一函数，保证任何渠道类型在两条
  * 路径上得到完全相同的 target。
@@ -54,12 +56,29 @@ export function providerTargetFromChannelType(
     return { kind: 'plugin', key: taskPluginKey || '' }
   }
   if (type === CHANNEL_TYPE_UTER_API) {
-    return { kind: 'uterapi' }
+    return { kind: 'uterapi', type: CHANNEL_TYPE_UTER_API }
+  }
+  if (type === CHANNEL_TYPE_UTER_CLAUDE) {
+    return { kind: 'uterapi', type: CHANNEL_TYPE_UTER_CLAUDE }
+  }
+  if (type === CHANNEL_TYPE_UTER_GPT) {
+    return { kind: 'uterapi', type: CHANNEL_TYPE_UTER_GPT }
   }
   if (type === CHANNEL_TYPE_UTER_ROUTE) {
     return { kind: 'uterroute' }
   }
   return { kind: 'builtin', type }
+}
+
+/** 选择器 target 对应的真实渠道类型；Uter 家族用 type 区分 64/66/67。 */
+export function channelTypeForProviderTarget(
+  target: ChannelProviderTarget | null | undefined
+): number | null {
+  if (!target) return null
+  if (target.kind === 'builtin') return target.type
+  if (target.kind === 'uterapi') return target.type ?? CHANNEL_TYPE_UTER_API
+  if (target.kind === 'uterroute') return CHANNEL_TYPE_UTER_ROUTE
+  return null
 }
 
 export type ChannelConfigurationSection =

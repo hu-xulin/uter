@@ -102,7 +102,7 @@ func ApplyChannelPriceFX(ev ChannelPriceFXEvidence) (decimal.Decimal, error) {
 	return amount.Mul(rate), nil
 }
 
-// 第 13.7.2 节：Uter.api 的 1 RMB = 1 USD 是渠道专用规则，不得扩展到其他渠道。
+// 第 13.7.2 节：Uter-API 的 1 RMB = 1 USD 是渠道专用规则，不得扩展到其他渠道。
 // 规则必须有独立 ID、来源、版本与生效期；不能仅凭历史代码或注释认定永久有效。
 const (
 	UterAPIParityRuleID  = "UTERAPI_RMB_USD_PARITY"
@@ -110,9 +110,9 @@ const (
 	UterAPIParityVersion = "2026-12-04"
 )
 
-// UterAPIParityRuleValid 判断 Uter.api 的特殊汇率规则是否仍然有效。
+// UterAPIParityRuleValid 判断 Uter-API 的特殊汇率规则是否仍然有效。
 // 只有显式启用、绑定渠道与配置一致、且当前时间在生效期内才返回 true。
-// configuredChannelID 是运营配置的 Uter.api 专用渠道 ID；调用方传入的当前
+// configuredChannelID 是运营配置的 Uter-API 专用渠道 ID；调用方传入的当前
 // channelID 必须与之一致，其他渠道、其他 provider 一律返回 false。
 func UterAPIParityRuleValid(channelID int64, configuredChannelID int64, provider string, enabled bool,
 	effectiveFrom, effectiveUntil, now int64) bool {

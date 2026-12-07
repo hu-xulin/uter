@@ -43,7 +43,7 @@
 **修复文件**：
 - 新增 `controller/channel_uterroute_edit.go`：`classifyUterRouteEdit`（地址变更=身份变更；仅 Key 变更=凭据轮换）、`applyUterRouteEditPriceGuard`（旧价进 needs_review + 暂停计费）、`syncUterRoutePricingAfterEdit`（重新识别端点、重取目录、重算、验证成功后才恢复自动计费）。
 - `controller/channel.go`：在 `UpdateChannel` 中调用上述守卫。
-- `service/channel_pricing_alias.go` + `relaykit/dto/channel_settings.go`：为价格继承加入 `expectedProvider` 边界，新增 `aliasPricingProviderForChannel`；Uter Route/Uter.api 分别锁定 `uterroute`/`uterapi`。
+- `service/channel_pricing_alias.go` + `relaykit/dto/channel_settings.go`：为价格继承加入 `expectedProvider` 边界，新增 `aliasPricingProviderForChannel`；Uter Route/Uter-API 分别锁定 `uterroute`/`uterapi`。
 
 **回归测试（绿）**：
 - `go test ./controller/ -run '^TestRound2UterRoute' -count=1 -v` 退出码 0，3/3 PASS：`/tmp/uterroute-round2-item1-green2.log`。
@@ -52,7 +52,7 @@
 
 **数据库最终状态**：仅内存 SQLite 测试库；改址后 `channels.status=0`、`channel_model_pricing.pricing_status=needs_review`、`normalized_pricing.review_reasons` 含 `UPTER_ROUTE_UPSTREAM_IDENTITY_CHANGED`；仅换 Key 时价格行与 `PricingOwner=operator` 保持不变。
 
-**其他 Provider 回归**：service 包全量与 controller 包全量通过（见 §5），Uter.api/Bailian/OpenAI 等既有路径未修改价格继承契约（`expectedProvider` 为空时行为不变）。
+**其他 Provider 回归**：service 包全量与 controller 包全量通过（见 §5），Uter-API/Bailian/OpenAI 等既有路径未修改价格继承契约（`expectedProvider` 为空时行为不变）。
 
 **未解决**：真实上游换 Key 后的访问权限/折扣组端到端验证 BLOCKED（无授权凭据）；后台重验证在测试环境的异步日志噪音已通过 tracker.wait 修复（见 §2.6 race）。
 

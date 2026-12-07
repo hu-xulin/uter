@@ -53,6 +53,7 @@ const STATUS_RELATED_KEYS = new Set([
   // 两者都不在白名单时，保存后状态查询不会重拉，钱包里的「汇率/应付金额」会
   // 停留在修改前的旧值（与 USDExchangeRate 同一个实时同步问题）。
   'Price',
+  'PriceAdjustmentRate',
   'StripeUnitPrice',
   'DisplayInCurrencyEnabled',
   'DisplayTokenStatEnabled',

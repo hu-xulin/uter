@@ -105,9 +105,21 @@ export function billingVerificationRows(
 /** 第 6 章：四阶段固定展示顺序，与后端命名一一对应。 */
 export const BILLING_STAGE_ORDER = [
   { key: 'usage', stage: 'BILLING_STAGE_1_USAGE', labelKey: 'Usage evidence' },
-  { key: 'cost_calculation', stage: 'BILLING_STAGE_2_COST_CALCULATION', labelKey: 'Cost calculation' },
-  { key: 'provider_invoice', stage: 'BILLING_STAGE_3_PROVIDER_INVOICE', labelKey: 'Provider invoice' },
-  { key: 'uter_user_bill', stage: 'BILLING_STAGE_4_UTER_USER_BILL', labelKey: 'Uter user bill' },
+  {
+    key: 'cost_calculation',
+    stage: 'BILLING_STAGE_2_COST_CALCULATION',
+    labelKey: 'Cost calculation',
+  },
+  {
+    key: 'provider_invoice',
+    stage: 'BILLING_STAGE_3_PROVIDER_INVOICE',
+    labelKey: 'Provider invoice',
+  },
+  {
+    key: 'uter_user_bill',
+    stage: 'BILLING_STAGE_4_UTER_USER_BILL',
+    labelKey: 'Uter user bill',
+  },
 ] as const
 
 const KNOWN_STAGE_STATUS = new Set([

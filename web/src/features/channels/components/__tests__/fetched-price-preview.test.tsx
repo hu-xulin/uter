@@ -27,6 +27,7 @@ import type { ChannelOfficialPricingTier } from '../../types'
 import {
   FetchedPricePreview,
   PricePreviewTable,
+  SixPricePreviewTable,
 } from '../fetched-price-preview'
 
 function pricingItem() {
@@ -483,7 +484,10 @@ test('T10 expression-only row shows distinct official reason, channel price and 
     },
   }
   vi.spyOn(api, 'get').mockResolvedValue({
-    data: { success: true, data: { channel_id: 7, items: [expressionOnlyRow] } },
+    data: {
+      success: true,
+      data: { channel_id: 7, items: [expressionOnlyRow] },
+    },
   })
 
   renderPreview({ channelId: 7, models: ['claude-opus-5-5'] })
@@ -498,4 +502,119 @@ test('T10 expression-only row shows distinct official reason, channel price and 
   expect(screen.getByText(/input ×4/)).toBeVisible()
   // 官方价列绝不能出现表达式系数本身
   expect(screen.queryByText('$4.0000 / $20.0000')).not.toBeInTheDocument()
+})
+
+type SixPriceCase = {
+  name: string
+  officialTiers: ChannelOfficialPricingTier[]
+  cardTier?: ChannelOfficialPricingTier
+  originalTier?: ChannelOfficialPricingTier
+  quoteInput?: number
+  quoteOutput?: number
+  expected: string[]
+}
+
+const sixPriceTier = (
+  input: number,
+  output: number
+): ChannelOfficialPricingTier => ({
+  range_name: 'standard',
+  input_per_million_usd: input,
+  output_per_million_usd: output,
+  unit: 'per_1m_tokens',
+})
+
+test.each<SixPriceCase>([
+  {
+    name: '六价齐全时按官网官方价/优特官方价/渠道原始价/渠道销售价/折扣比例逐列展示',
+    officialTiers: [sixPriceTier(5, 25)],
+    cardTier: sixPriceTier(4, 20),
+    originalTier: sixPriceTier(0.617, 3.085),
+    quoteInput: 0.5553,
+    quoteOutput: 2.7765,
+    expected: [
+      '$5.0000 / $25.0000',
+      '$4.0000 / $20.0000',
+      '$0.6170 / $3.0850',
+      '$0.5553 / $2.7765',
+      '1.39折 / 1.39折',
+    ],
+  },
+  {
+    name: '优特官方价缺失时该列与折扣列都不可用，官网价与渠道价照常显示',
+    officialTiers: [sixPriceTier(5, 25)],
+    quoteInput: 0.5553,
+    quoteOutput: 2.7765,
+    expected: ['$5.0000 / $25.0000', '$0.5553 / $2.7765', '—'],
+  },
+  {
+    name: '官网官方价缺失时只显示不可用，不影响优特官方价与渠道原始价',
+    officialTiers: [],
+    cardTier: sixPriceTier(4, 20),
+    originalTier: sixPriceTier(0.617, 3.085),
+    quoteInput: 0.5553,
+    quoteOutput: 2.7765,
+    expected: ['$4.0000 / $20.0000', '$0.6170 / $3.0850', '1.39折 / 1.39折'],
+  },
+  {
+    name: '优特官方价为零或负数时不渲染 Infinity 折扣',
+    officialTiers: [sixPriceTier(5, 25)],
+    cardTier: sixPriceTier(0, 0),
+    quoteInput: 0.5553,
+    quoteOutput: 2.7765,
+    expected: ['—'],
+  },
+])('$name', (caseItem) => {
+  const row = {
+    ...pricingItem(),
+    model_name: 'claude-opus-5-5',
+    official: {
+      ...pricingItem().official,
+      tiers: caseItem.officialTiers,
+      card_original_price: caseItem.cardTier,
+      channel_original_price: caseItem.originalTier,
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("standard", p * 4 + cr * 0.2 + c * 20)',
+      expression_hash: 'six-price-test',
+      expression_status: 'EXECUTABLE',
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      input_per_million_usd: caseItem.quoteInput ?? 0,
+      output_per_million_usd: caseItem.quoteOutput ?? 0,
+    },
+  }
+  render(<SixPricePreviewTable items={[row]} />)
+
+  expect(screen.getByText('Vendor official price')).toBeVisible()
+  expect(screen.getByText('Uter official price')).toBeVisible()
+  expect(screen.getByText('Channel original price')).toBeVisible()
+  expect(screen.getByText('Channel sale price')).toBeVisible()
+  expect(screen.getByText('Discount rate')).toBeVisible()
+  expect(screen.getByText(/input ×4/)).toBeVisible()
+  for (const expected of caseItem.expected) {
+    expect(screen.getByText(expected)).toBeVisible()
+  }
+})
+
+test('六价表在 per-unit 模型上按首档归一化金额计算单一折扣比例', () => {
+  const row = {
+    ...pricingItem(),
+    official: {
+      ...pricingItem().official,
+      tiers: [{ range_name: 'base', unit: 'per_second', per_unit_usd: 5 }],
+      card_original_price: {
+        range_name: 'base',
+        unit: 'per_second',
+        per_unit_usd: 2,
+      },
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      unit: 'per_second',
+      per_unit_usd: 0.278,
+    },
+  }
+  render(<SixPricePreviewTable items={[row]} />)
+  expect(screen.getByText('1.39折')).toBeVisible()
 })

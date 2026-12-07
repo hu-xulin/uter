@@ -91,6 +91,7 @@ const BILLING_SECTIONS = [
         defaultValues={{
           QuotaPerUnit: settings.QuotaPerUnit,
           USDExchangeRate: settings.USDExchangeRate,
+          PriceAdjustmentRate: settings.PriceAdjustmentRate,
           DisplayInCurrencyEnabled: settings.DisplayInCurrencyEnabled,
           DisplayTokenStatEnabled: settings.DisplayTokenStatEnabled,
           general_setting: {
@@ -104,6 +105,7 @@ const BILLING_SECTIONS = [
           },
         }}
         exchangeRateUpdatedAt={settings.USDExchangeRateUpdatedAt}
+        priceAdjustmentRate={settings.PriceAdjustmentRate}
       />
     ),
   },

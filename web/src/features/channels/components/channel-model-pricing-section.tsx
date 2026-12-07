@@ -61,9 +61,7 @@ import type {
   ChannelModelPricingRecord,
   ChannelOfficialPricingTier,
 } from '../types'
-import {
-  summarizePricingByIdentity,
-} from './channel-model-pricing-utils'
+import { summarizePricingByIdentity } from './channel-model-pricing-utils'
 
 type EditDraft = {
   mode:
@@ -542,7 +540,8 @@ export function ChannelModelPricingSection(
   const expressionDisplayLabel = (item: ChannelModelPricingRecord) => {
     const parsed = resolveBillingExpressionDisplay(item.official)
     if (parsed.status === 'missing') return ''
-    if (parsed.status === 'unsupported') return t('Expression is not executable')
+    if (parsed.status === 'unsupported')
+      return t('Expression is not executable')
     if (parsed.dimensions.length === 0) return t('Executable expression')
     return parsed.dimensions
       .map((dimension) => `${dimension.label} ×${dimension.coefficient}`)
@@ -634,7 +633,8 @@ export function ChannelModelPricingSection(
                     </span>
                     {expressionDisplayLabel(item) ? (
                       <span className='w-full'>
-                        {t('Billing expression')}: {expressionDisplayLabel(item)}
+                        {t('Billing expression')}:{' '}
+                        {expressionDisplayLabel(item)}
                       </span>
                     ) : null}
                     {raw ? (

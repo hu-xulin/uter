@@ -540,7 +540,7 @@ it.each([
     name: 'legacy',
     effective: { ModelRatio: 1.5, CompletionRatio: 5, CacheRatio: 0.1 },
     catalog: { model_ratio: 1.5, completion_ratio: 5, cache_ratio: 0.1 },
-    text: 'Input$31MOfficial:$31MOutput$151MOfficial:$151MCacheRead$0.31MOfficial:$0.31M',
+    text: 'Input$31MOriginal:$31MOutput$151MOriginal:$151MCacheRead$0.31MOriginal:$0.31M',
   },
   {
     name: 'single-expression',
@@ -566,19 +566,19 @@ it.each([
       billing_expr:
         'len <= 200000 ? tier("standard", p * 3 + c * 15) : tier("long", p * 6 + c * 22.5)',
     },
-    text: 'Input3/1MtokensOutput15/1MtokensOfficial:Input3·Output15USD/1Mtokens·2tiers',
+    text: 'Input3/1MtokensOutput15/1MtokensOriginal:Input3·Output15USD/1Mtokens·2tiers',
   },
   {
     name: 'free-request',
     effective: { ModelPrice: 0 },
     catalog: { quota_type: 1, model_price: 0 },
-    text: 'Per-request$0requestOfficial:$0requestUSD/request',
+    text: 'Per-request$0requestOriginal:$0requestUSD/request',
   },
   {
     name: 'free-tokens',
     effective: { ModelRatio: 0, CompletionRatio: 2 },
     catalog: { model_ratio: 0, completion_ratio: 2 },
-    text: 'Input$01MOfficial:$01MOutput$01MOfficial:$01M',
+    text: 'Input$01MOriginal:$01MOutput$01MOriginal:$01M',
   },
   {
     name: 'free-expression',
@@ -841,8 +841,8 @@ it.each([
     })
     expect(button.textContent?.replaceAll(/\s/g, '')).toContain(
       type === 'CUSTOM'
-        ? 'Input🐱0.51MOfficial:🐱0.51MOutput🐱11MOfficial:🐱11M'
-        : 'Input$0.51MOfficial:$0.51MOutput$11MOfficial:$11M'
+        ? 'Input🐱0.51MOriginal:🐱0.51MOutput🐱11MOriginal:🐱11M'
+        : 'Input$0.51MOriginal:$0.51MOutput$11MOriginal:$11M'
     )
     expect(within(button).getAllByText(caption)).toHaveLength(1)
   }

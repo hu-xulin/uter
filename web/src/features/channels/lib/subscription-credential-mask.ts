@@ -25,8 +25,8 @@ type MaskGroup = {
 }
 export type ChannelProviderCredentialGroup =
   | 'featured'
-  | 'bailian'
   | 'subscription'
+  | 'uterbailian'
 type MaskView = Partial<Record<ChannelProviderCredentialGroup, MaskGroup>>
 
 /**
@@ -34,7 +34,7 @@ type MaskView = Partial<Record<ChannelProviderCredentialGroup, MaskGroup>>
  *
  * 明文按安全红线不下发浏览器：GET /api/option/ 只给出掩码。后端用
  * ChannelProviderCredentialMasks 下发逐行掩码（保留一行一个 key 的结构），
- * 这里按 featured / bailian / subscription 解析对应 api_key；解析不到时返回
+ * 这里按 featured / subscription / uterbailian 解析对应 api_key；解析不到时返回
  * 空数组，表示未配置。返回的每一行都应是掩码串（含 *），绝不可能是明文。
  */
 export function readChannelProviderKeyMask(
@@ -74,7 +74,7 @@ export function readChannelProviderKeyMask(
   return masks
 }
 
-/** 保留原调用名：Uter.api（优特订阅）已存密钥掩码。 */
+/** 保留原调用名：Uter-API（优特订阅）已存密钥掩码。 */
 export function readSubscriptionKeyMask(
   options: SystemOption[] | undefined
 ): string[] {

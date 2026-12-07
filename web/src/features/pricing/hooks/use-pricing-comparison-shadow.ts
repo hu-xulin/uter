@@ -18,84 +18,24 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useEffect } from 'react'
 
-import { getPricingComparisonBatch, reportPricingComparisonShadow } from '../api'
-import {
-  comparisonChannelID,
-  comparisonShadowEnabled,
-  compareShadowBadge,
-} from '../lib/comparison-shadow'
-import { getDiscountInfo } from '../lib/price'
 import type { PricingModel } from '../types'
 
-// 阶段二判据要求至少 SHADOW_PHASE_TWO_MIN_COMPARABLE_SAMPLES 个可比样本且
-// 零角标差异；30 条采样上限会让分母永远不达标。提升到 200 覆盖完整定价页，
-// 仍保留显式开关门控避免给访客增加请求（审计 §3.4）。
-const SHADOW_MODEL_LIMIT = 200
-
 /**
- * D4 阶段一：前端继续用本地算法渲染，同时把可见模型的角标与后端统一比较
- * API 做逐模型比对，差异写入控制台事件。此处不修改任何展示状态。
+ * 影子比对已停用。官方价、渠道价、优特价与所有倍率展示现在统一由后端
+ * 比较 API 产出；前端不再保留本地角标算法。
+ *
+ * 保留此入口只为兼容既有调用与测试签名；它不发起请求、不修改展示状态。
  */
 export function usePricingComparisonShadow(
   models: PricingModel[],
   officialPrices: Record<string, Record<string, number>>,
   group: string,
-  enabled: boolean = comparisonShadowEnabled()
+  enabled: boolean = true
 ): void {
   useEffect(() => {
-    if (!enabled || models.length === 0) return
-    let disposed = false
-    const at = new Date()
-
-    const targets = models.slice(0, SHADOW_MODEL_LIMIT)
-    // 后端比较结果一次批量取回；逐模型 GET 会与定价页自身请求叠加打满
-    // 全局 API 限流。审计上报仍逐条写入，保持 verdict 与模型一一对应。
-    void getPricingComparisonBatch({
-      targets: targets.map((model) => ({
-        modelName: model.model_name,
-        channelId: comparisonChannelID(model),
-      })),
-      group,
-      at,
-    })
-      .then((batch) => {
-        if (disposed) return
-        targets.forEach((model, index) => {
-          const backend = batch[index]
-          if (
-            !backend ||
-            backend.model_name !== model.model_name ||
-            backend.channel_id !== (comparisonChannelID(model) ?? 0)
-          ) {
-            return
-          }
-          const result = compareShadowBadge(
-            getDiscountInfo(model, officialPrices, group, at),
-            backend.result
-          )
-          // 所有结论都要上报：阶段二判据需要可比样本总数作为分母，
-          // 只报差异会无法区分「零差异」与「没有观测」。
-          void reportPricingComparisonShadow({
-            model: model.model_name,
-            channel_id: comparisonChannelID(model),
-            group,
-            verdict: result.verdict,
-            local_ratio: result.localRatio == null ? null : String(result.localRatio),
-            backend_ratio: result.backendRatio == null ? null : String(result.backendRatio),
-            reason: result.reason,
-            observed_at: at.getTime(),
-            // 上报失败不阻塞页面：verdict/reason 已在成功路径持久化，
-            // 失败样本由后端审计的缺失记录体现，不在前端打 console（lint 禁止）。
-          })
-          // mismatch 的 verdict 与 reason 已随上面的 report 调用逐条上报，
-          // 诊断结论统一走服务端审计，不再重复写控制台。
-        })
-      })
-      .catch(() => {
-        // 批量比较请求失败时 targets 未产生观测，审计侧分母自然不计入。
-      })
-    return () => {
-      disposed = true
-    }
+    void models
+    void officialPrices
+    void group
+    void enabled
   }, [models, officialPrices, group, enabled])
 }

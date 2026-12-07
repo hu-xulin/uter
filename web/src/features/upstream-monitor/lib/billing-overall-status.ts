@@ -49,10 +49,14 @@ export function isOverallStatusPass(status: string | undefined): boolean {
 }
 
 /** 未知状态一律 BLOCKED，绝不默认 PASS。 */
-export function normalizeOverallStatus(raw: string | undefined): BillingOverallStatus {
+export function normalizeOverallStatus(
+  raw: string | undefined
+): BillingOverallStatus {
   if (!raw) return BILLING_OVERALL_STATUS.blocked
   const status = raw.trim().toUpperCase()
-  return Object.values(BILLING_OVERALL_STATUS).includes(status as BillingOverallStatus)
+  return Object.values(BILLING_OVERALL_STATUS).includes(
+    status as BillingOverallStatus
+  )
     ? (status as BillingOverallStatus)
     : BILLING_OVERALL_STATUS.blocked
 }

@@ -23,8 +23,8 @@ import fr from '@/i18n/locales/fr.json'
 import ja from '@/i18n/locales/ja.json'
 import ru from '@/i18n/locales/ru.json'
 import vi from '@/i18n/locales/vi.json'
-import zh from '@/i18n/locales/zh.json'
 import zhTW from '@/i18n/locales/zh-TW.json'
+import zh from '@/i18n/locales/zh.json'
 
 /**
  * 根因守卫（2026-12-06）：语言包只允许一个 `translation` 命名空间。
@@ -55,6 +55,34 @@ describe('locale bundle namespace shape', () => {
     ]
     for (const [code, bundle] of Object.entries(bundles)) {
       for (const key of keys) {
+        expect(
+          Object.hasOwn(bundle.translation, key),
+          `${code} must translate ${JSON.stringify(key)} inside translation`
+        ).toBe(true)
+      }
+    }
+  })
+
+  it('brands channel type 64 as Uter-API in all seven locales', () => {
+    // The channel type 64 card, its default channel name and every toast that
+    // mentions the gateway use the "Uter-API" spelling (matching "Uter-Router").
+    // The old "Uter.api" source keys must be gone so a stale t() call fails
+    // loudly instead of silently showing the retired brand.
+    const oldKeys = Object.keys(en.translation).filter((key) =>
+      key.includes('Uter.api')
+    )
+    expect(oldKeys, 'no retired Uter.api source key may remain').toEqual([])
+
+    const brandedKeys = [
+      'Uter-API',
+      'Uter-API channel created',
+      'Uter-API channel created, but pricing sync failed',
+      'Failed to create the Uter-API channel',
+      'Unable to load Uter-API billing groups',
+      'Uter-API gateway: pick one group per channel and paste its key',
+    ]
+    for (const [code, bundle] of Object.entries(bundles)) {
+      for (const key of brandedKeys) {
         expect(
           Object.hasOwn(bundle.translation, key),
           `${code} must translate ${JSON.stringify(key)} inside translation`

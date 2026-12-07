@@ -108,7 +108,7 @@ func GetChannelUpstreamParity(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	// The parity fetch needs the channel's real key to discover the Uter.api
+	// The parity fetch needs the channel's real key to discover the Uter-API
 	// group-authorized catalog subset. The key is only used for the upstream
 	// request and is never serialized into the parity response.
 	channel, err := model.GetChannelById(id, true)
@@ -122,7 +122,7 @@ func GetChannelUpstreamParity(c *gin.Context) {
 		return
 	}
 	// Manual parity and post-sync verification must compare the same universe:
-	// Uter.api keys see only their group-authorized subset, not the account-wide
+	// Uter-API keys see only their group-authorized subset, not the account-wide
 	// pricing document. FetchChannelParityCatalog owns that contract, and
 	// NormalizeParityRowsForChannel resolves request aliases the same way the
 	// auto verifier does.

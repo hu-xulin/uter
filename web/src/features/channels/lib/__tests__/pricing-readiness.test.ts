@@ -276,7 +276,7 @@ const CLAUDE_12 = [
   'claude-sonnet-5-5',
 ]
 
-test('all 12 -xc0 aliases in the Uter.api wizard are billable from preview rows', () => {
+test('all 12 -xc0 aliases in the Uter-API wizard are billable from preview rows', () => {
   // The reported bug: the wizard selects -xc0 request names while the read-only
   // price preview still contains upstream names. Readiness must resolve both
   // sides through model_mapping and report 12/12 configured.
@@ -588,7 +588,9 @@ test.each([
       previewItem('pending', { protection_state: 'blocked' }),
     ]
 
-    expect(selectPreviewItemsForSelectedModels(items, selectedModels)).toBe(items)
+    expect(selectPreviewItemsForSelectedModels(items, selectedModels)).toBe(
+      items
+    )
   }
 )
 

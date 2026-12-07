@@ -194,7 +194,7 @@ func TestPreviewRecordToPricingRowMarksReportedClaudeModelsBillable(t *testing.T
 }
 
 // Claude Code · 高级（稳定快速）(Claude-稳定) 与报错里的 12 个 Claude 模型走同一条
-// Uter.api 同步链路。批量重定向后模型列表是别名，目录仍是原名；同步、分组倍率、
+// Uter-API 同步链路。批量重定向后模型列表是别名，目录仍是原名；同步、分组倍率、
 // 汇率换算和采购成本都必须在别名身份上闭环，否则会报零行可计费或成本失真。
 func TestSyncUterAPIChannelPricingHighClaudeGroupResolvesRedirectAliases(t *testing.T) {
 	raw, payload := loadXXAPIPricingFixture(t)
@@ -268,7 +268,7 @@ func TestSyncUterAPIChannelPricingHighClaudeGroupResolvesRedirectAliases(t *test
 	baseURL, mappingRaw := server.URL, string(encodedMapping)
 	channel := &model.Channel{
 		Type:         constant.ChannelTypeUterAPI,
-		Name:         "Uter.api-claude-高级",
+		Name:         "Uter-API-claude-高级",
 		BaseURL:      &baseURL,
 		Key:          "sk-high",
 		Models:       strings.Join(aliases, ","),

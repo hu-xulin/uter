@@ -44,7 +44,7 @@ func prepareOptionValueForStorage(key, value string) (string, error) {
 	// A saved envelope stays untouched so re-saving an unchanged form cannot
 	// double-encrypt (and corrupt) the stored secret.
 	encryptKeys := map[string]struct{}{
-		service.ChannelProviderBailianAccessKeySecretOption: {},
+		service.ChannelProviderUterBailianAccessKeySecretOption: {},
 		// 全局探针令牌已删除，运行时不再读取它；此登记仅为历史落库数据继续
 		// 按密文信封保护，避免一次性脚本把旧值以明文回写，不构成可用功能。
 		service.UterBillingProbeTokenOption: {},
@@ -63,7 +63,7 @@ func prepareOptionValueForStorage(key, value string) (string, error) {
 
 // maskSecretOptionForDisplay 生成密钥 option 的前端展示掩码。
 //
-// 按渠道 billing_probe_token.<id> 与 bailian access_key_secret 在写入时经
+// 按渠道 billing_probe_token.<id> 与 uterbailian access_key_secret 在写入时经
 // prepareOptionValueForStorage 加密落库（信封以 "v2:" 开头）。若仍按普通
 // 规则直接对密文掩码，管理员看到的前 4 位会是信封前缀 "v2:c"、后 4 位会是
 // base64 尾部，与本人输入的明文毫无关系、无法核对——这正是「保存后展示值
@@ -77,7 +77,7 @@ func maskSecretOptionForDisplay(key, value string) string {
 		return ""
 	}
 	if key == service.UterBillingProbeTokenOption ||
-		key == service.ChannelProviderBailianAccessKeySecretOption ||
+		key == service.ChannelProviderUterBailianAccessKeySecretOption ||
 		common.IsBillingProbeChannelTokenKey(key) {
 		// 复用与派生视图、揭示接口同源的 fail-closed 解密器：信封损坏或
 		// 密钥轮换时返回空串，绝不把密文当明文掩码下发。按渠道令牌同样先
@@ -187,8 +187,8 @@ func buildChannelProviderMaskViewValue() string {
 	}
 	type providerMasks struct {
 		Featured     credentialMasks `json:"featured"`
-		Bailian      credentialMasks `json:"bailian"`
 		Subscription credentialMasks `json:"subscription"`
+		UterBailian  credentialMasks `json:"uterbailian"`
 	}
 
 	view := providerMasks{}
@@ -197,16 +197,16 @@ func buildChannelProviderMaskViewValue() string {
 		target *credentialMasks
 	}{
 		{service.ChannelProviderFeaturedPrefix, &view.Featured},
-		{service.ChannelProviderBailianPrefix, &view.Bailian},
 		{service.ChannelProviderSubscriptionPrefix, &view.Subscription},
+		{service.ChannelProviderUterBailianPrefix, &view.UterBailian},
 	} {
 		groupValue := credentialMasks{
 			Password: common.MaskMultilineSecret(common.Interface2String(common.OptionMap[group.prefix+".password"])),
 			APIKey:   common.MaskMultilineSecret(common.Interface2String(common.OptionMap[group.prefix+".api_key"])),
 		}
-		if group.prefix == service.ChannelProviderBailianPrefix {
+		if group.prefix == service.ChannelProviderUterBailianPrefix {
 			stored := service.DecryptStoredChannelProviderSecret(
-				common.Interface2String(common.OptionMap[service.ChannelProviderBailianAccessKeySecretOption]),
+				common.Interface2String(common.OptionMap[service.ChannelProviderUterBailianAccessKeySecretOption]),
 			)
 			groupValue.AccessKeySecret = common.MaskSecretValue(stored)
 		}
@@ -261,7 +261,7 @@ func RevealSystemSecret(c *gin.Context) {
 	} else {
 		value = strings.TrimSpace(common.Interface2String(common.OptionMap[optionKey]))
 	}
-	if optionKey == service.ChannelProviderBailianAccessKeySecretOption {
+	if optionKey == service.ChannelProviderUterBailianAccessKeySecretOption {
 		value = service.DecryptStoredChannelProviderSecret(value)
 	} else if optionKey == service.UterBillingProbeTokenOption ||
 		common.IsBillingProbeChannelTokenKey(optionKey) {
@@ -432,6 +432,20 @@ func UpdateOption(c *gin.Context) {
 		}
 	}
 	switch option.Key {
+	case "USDExchangeRate", "Price":
+		// A 由行情自动同步，B 是 A + 运营偏移的派生值。两者都不接受运营直接写值，
+		// 否则下一次 10 分钟同步就会把手填值冲掉，造成「保存了又变回去」。
+		common.ApiErrorT(c, "The exchange rate is updated automatically. Configure the exchange rate adjustment instead.")
+		return
+	case operation_setting.PriceAdjustmentRateOptionKey:
+		parsed, parseErr := strconv.ParseFloat(strings.TrimSpace(option.Value.(string)), 64)
+		if parseErr != nil || operation_setting.ValidatePriceAdjustmentRate(parsed) != nil {
+			common.ApiErrorT(c, "The exchange rate adjustment must be a finite number between {{min}} and {{max}}", map[string]any{
+				"min": -operation_setting.MaxPriceAdjustmentRateMagnitude,
+				"max": operation_setting.MaxPriceAdjustmentRateMagnitude,
+			})
+			return
+		}
 	case operation_setting.PaymentOrderTitlePrefixOptionKey:
 		err = operation_setting.ValidatePaymentOrderTitlePrefix(option.Value.(string))
 		if err != nil {
@@ -662,6 +676,14 @@ func UpdateOption(c *gin.Context) {
 		}
 		return
 	}
+	// 偏移变化后立刻把派生价 B 落库，避免库里的 Price 与运营配置脱节；
+	// 下一次行情同步仍只会改 A 并重算 B，不会碰运营保存的偏移。
+	if option.Key == operation_setting.PriceAdjustmentRateOptionKey {
+		if err := model.UpdateOption("Price", strconv.FormatFloat(operation_setting.Price, 'f', -1, 64)); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
 	// 出于安全考虑只记录被修改的配置项名称，不记录配置值（可能含密钥等敏感信息）。
 	recordManageAudit(c, "option.update", map[string]any{
 		"key": option.Key,
@@ -672,7 +694,7 @@ func UpdateOption(c *gin.Context) {
 	})
 }
 
-// SyncExchangeRate 立即拉取一次外部行情，刷新 A（USDExchangeRate）与 B（Price = A + 0.2）。
+// SyncExchangeRate 立即拉取一次外部行情，刷新 A（USDExchangeRate）与 B（Price = A + 运营偏移）。
 //
 // 定时任务每 10 分钟跑一次，这个接口只是让管理员不必等待下一个周期。
 // 返回写入后的两个值与同步时间，前端据此就地刷新设置页展示。

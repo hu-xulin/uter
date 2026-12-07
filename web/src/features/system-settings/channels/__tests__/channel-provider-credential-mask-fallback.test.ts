@@ -25,8 +25,8 @@ import { readChannelProviderCredentialSlots } from '../channel-provider-credenti
 import { defaultChannelProviderSettings } from '../channel-provider-settings-defaults'
 import { applyChannelProviderMaskView } from '../channel-provider-settings-form'
 
-type Prefix = 'featured' | 'bailian' | 'subscription'
-const prefixes: Prefix[] = ['featured', 'bailian', 'subscription']
+type Prefix = 'featured' | 'subscription' | 'uterbailian'
+const prefixes: Prefix[] = ['featured', 'subscription', 'uterbailian']
 
 function slotFixture(prefix: Prefix, apiKeyValue: string) {
   const slotId = `slot-${prefix}`

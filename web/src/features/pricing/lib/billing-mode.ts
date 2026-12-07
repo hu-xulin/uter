@@ -18,10 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import type { PricingModel } from '../types'
 import { getCurrentTimePricingTiers } from './billing-expr'
-import {
-  isDynamicPricingModel,
-  withInferredUsageSchema,
-} from './dynamic-price'
+import { isDynamicPricingModel, withInferredUsageSchema } from './dynamic-price'
 
 /**
  * 计量口径（方案 B，2026-12-03 用户决策）。

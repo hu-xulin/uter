@@ -197,8 +197,8 @@ func TestUterRouteChannelPricingRecordsDeriveChannelPriceFromDiscount(t *testing
 	require.Equal(t, 42, record.ChannelId)
 	require.Equal(t, "uterroute", record.Provider)
 	require.Equal(t, "gpt-a", record.ModelName)
-	require.Contains(t, record.NormalizedPricing, `"input_per_million_usd":5`)
-	require.Contains(t, record.NormalizedPricing, `"output_per_million_usd":25`)
+	// 官方价全局唯一：网关金额不得占用 official tiers，官方价由全局参考链提供。
+	require.Contains(t, record.NormalizedPricing, `"tiers":null`)
 	require.Contains(t, record.NormalizedPricing, `"unit":"per_1m_token"`)
 	require.NotContains(t, record.NormalizedPricing, `"OFFICIAL_API"`)
 
@@ -537,8 +537,8 @@ func TestUterRouteRatioDerivedPriceStaysReviewOnly(t *testing.T) {
 		},
 	}
 	view, internal := uterRouteChannelOfficialPricing(snapshot, item, 100, "default")
-	require.Len(t, view.Tiers, 1, "the upstream ratio reference must stay visible")
-	require.Equal(t, 5.0, view.Tiers[0].InputPerMillionUSD.Float64())
+	// 官方价全局唯一：网关倍率不得占用 official tiers，官方价由全局参考链提供。
+	require.Empty(t, view.Tiers, "gateway ratio quote must not occupy the official tier")
 	require.Equal(t, "RATIO_ONLY", view.PriceKind)
 	require.NotNil(t, view.ChannelPrice)
 	require.Equal(t, 3.0, view.ChannelPrice.InputPerMillionUSD.Float64())
@@ -715,8 +715,7 @@ func TestUterRouteHistoricalSnapshotStaysReviewOnly(t *testing.T) {
 		},
 	}
 	view, internal := uterRouteChannelOfficialPricing(snapshot, item, 100, "default")
-	require.Len(t, view.Tiers, 1)
-	require.Equal(t, 2.0, view.Tiers[0].InputPerMillionUSD.Float64())
+	require.Empty(t, view.Tiers, "historical snapshot must not occupy the official tier")
 	require.Equal(t, 1.2, view.ChannelPrice.InputPerMillionUSD.Float64())
 	require.True(t, view.NeedsReview, "historical prices must not auto-enable billing")
 	require.Contains(t, view.ReviewReasons, "HISTORICAL_SNAPSHOT")
@@ -855,14 +854,15 @@ func TestUterRouteExpressionKeepsAllTiersAndParksRatioReference(t *testing.T) {
 		billingexpr.TokenParams{P: 1000, C: 500, Len: 1000},
 		billingexpr.TokenParams{P: 1000, C: 500, Len: 300000})
 	require.NotContains(t, records[0].NormalizedPricing, `"needs_review":true`)
-	require.Contains(t, records[0].NormalizedPricing, `"tiers":[`)
-	require.Contains(t, records[0].NormalizedPricing, `"input_per_million_usd":1.25`)
+	// 官方价全局唯一：表达式系数只保留在 billing_expr，官方价字段留给全局参考链。
+	require.Contains(t, records[0].NormalizedPricing, `"tiers":null`)
 
 	require.Empty(t, records[1].InternalPricing, "ratio-derived rows must stay review-only")
 	require.Contains(t, records[1].NormalizedPricing, `"needs_review":true`)
 	require.Contains(t, records[1].NormalizedPricing, `"REFERENCE_PRICE_BILLING_NOT_AUTHORIZED"`)
 	require.Contains(t, records[1].NormalizedPricing, `"price_kind":"RATIO_ONLY"`)
-	require.Contains(t, records[1].NormalizedPricing, `"tiers":[`)
+	require.Contains(t, records[1].NormalizedPricing, `"tiers":null`)
+	require.Contains(t, records[1].NormalizedPricing, `"channel_price"`)
 }
 
 // assertExprScaledBy proves that `scaled` computes `base * factor` for every
@@ -1066,12 +1066,14 @@ func TestUterRouteChannelPricingRecordsAppliesModelMapping(t *testing.T) {
 		Models: []UpstreamModelRecord{
 			{
 				ModelName: "gpt-upstream", ModelRatio: ratio(2.5), PriceStatus: "OFFICIAL_API",
+				EnableGroups: []string{"default"},
 				OfficialPrice: &UpstreamPriceLine{
 					Input: ratio(5), Output: ratio(25), Currency: "USD", Unit: "per_1m_token",
 				},
 			},
 			{
 				ModelName: "plain-model", ModelRatio: ratio(1), PriceStatus: "OFFICIAL_API",
+				EnableGroups:  []string{"default"},
 				OfficialPrice: &UpstreamPriceLine{Input: ratio(2), Output: ratio(4), Currency: "USD", Unit: "per_1m_token"},
 			},
 		},
@@ -1109,6 +1111,7 @@ func TestUterRouteChannelPricingRecordsMappingChainAndCycle(t *testing.T) {
 		Models: []UpstreamModelRecord{
 			{
 				ModelName: "final-upstream", ModelRatio: ratio(1), PriceStatus: "OFFICIAL_API",
+				EnableGroups:  []string{"default"},
 				OfficialPrice: &UpstreamPriceLine{Input: ratio(7), Output: ratio(9), Currency: "USD", Unit: "per_1m_token"},
 			},
 		},
@@ -1169,21 +1172,13 @@ func TestUterRouteNoDiscountStillKeepsOfficialTierVisible(t *testing.T) {
 	require.Contains(t, rec.NormalizedPricing, `"NO_UPSTREAM_DISCOUNT"`)
 	require.Contains(t, rec.NormalizedPricing, `"needs_review":true`)
 
-	// The published official price must stay visible for operators.
+	// 官方价全局唯一：官方价字段不再由上游网关填充，由全局参考链提供。
 	var view model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(rec.NormalizedPricing, &view))
-	require.Len(t, view.Tiers, 1, "official tier must survive the NO_UPSTREAM_DISCOUNT return")
-	require.NotNil(t, view.Tiers[0].InputPerMillionUSD)
-	require.InDelta(t, 10, view.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
-	require.NotNil(t, view.Tiers[0].OutputPerMillionUSD)
-	require.InDelta(t, 50, view.Tiers[0].OutputPerMillionUSD.Float64(), 1e-9)
-	require.Equal(t, "per_1m_token", view.Tiers[0].Unit)
-	// Tier prices are the UNDISCOUNTED official catalogue prices, never scaled.
+	require.Empty(t, view.Tiers, "gateway quote must not occupy the official tier; the global official chain owns it")
 	require.Nil(t, view.ChannelPrice, "no discount group means no channel price to show")
 
-	// Byte-identical construction with the normal path: the shared helper must
-	// yield the same tier a resolvable-discount model would get for its official
-	// reference (only the channel price differs).
+	// 同一构造路径在有折扣时必须产出渠道价，且官方价字段仍为空。
 	resolvable := snapshot
 	resolvable.GroupGroupRatio = map[string]map[string]float64{"vip": {"claude": 0.5}}
 	normal, err := UterRouteChannelPricingRecords(resolvable, 1240, []string{"claude-fable-5"}, "vip")
@@ -1191,9 +1186,7 @@ func TestUterRouteNoDiscountStillKeepsOfficialTierVisible(t *testing.T) {
 	require.Len(t, normal, 1)
 	var normalView model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(normal[0].NormalizedPricing, &normalView))
-	require.Len(t, normalView.Tiers, 1)
-	require.Equal(t, normalView.Tiers[0], view.Tiers[0],
-		"official tier must be identical whether or not a discount resolves")
+	require.Empty(t, normalView.Tiers, "official tier stays empty regardless of discount resolution")
 	require.NotNil(t, normalView.ChannelPrice, "resolvable group still produces a channel price")
 }
 
@@ -1224,11 +1217,20 @@ func TestNormalizeUterRouteModelKey(t *testing.T) {
 }
 
 func TestScheduledUterRoutePricingModelsFailClosedOnEmptyManualList(t *testing.T) {
-	models, err := scheduledUterRoutePricingModels(&model.Channel{Models: ""})
+	models, err := scheduledUterRoutePricingModels(&model.Channel{Models: ""}, false)
 	require.ErrorContains(t, err, "no manually selected models")
 	require.Empty(t, models)
 
-	models, err = scheduledUterRoutePricingModels(&model.Channel{Models: "gpt-a,gpt-b"})
+	models, err = scheduledUterRoutePricingModels(&model.Channel{Models: "gpt-a,gpt-b"}, false)
 	require.NoError(t, err)
 	require.Equal(t, []string{"gpt-a", "gpt-b"}, models)
+}
+
+func TestUterRouteBootstrapModelScopeBoundary(t *testing.T) {
+	models, err := scheduledUterRoutePricingModels(&model.Channel{Models: ""}, true)
+	require.NoError(t, err, "create-wizard bootstrap may adopt the authorized catalogue once")
+	require.Empty(t, models)
+
+	_, err = scheduledUterRoutePricingModels(nil, true)
+	require.ErrorContains(t, err, "channel is required")
 }

@@ -1,4 +1,4 @@
-# PROVIDER PRICING DATA AUDIT — Uter Route / 阿里百炼 / Uter.api
+# PROVIDER PRICING DATA AUDIT — Uter Route / 阿里百炼 / Uter-API
 
 - 审计基线：`0c5368177` + 本轮未提交整改（main，无分支）
 - 审计日期：2026-11-22
@@ -59,10 +59,10 @@
 4. 同一维度存在多个不同缓存价格时不再取第一条，直接阻止自动播种。
 5. `PriceKind` 标记为 `CHANNEL_QUOTE`，不与官方绝对价混用。
 
-## 3. Uter.api
+## 3. Uter-API
 
 - 公开 `https://<upstream-host>/api/pricing` 在无鉴权下返回 **404**。
-- 仓库无 Uter.api 密钥，创建渠道、模型发现、分组价格同步无法做真实调用，
+- 仓库无 Uter-API 密钥，创建渠道、模型发现、分组价格同步无法做真实调用，
   标记 **BLOCKED（缺少授权密钥）**。
 - 表达式/倍率解析已用确定性 fixture 覆盖：
   - QuotaPerUnit 250000/500000/1000000 → ratio 1 分别为 $4/$2/$1。
@@ -116,7 +116,7 @@
 
 ## 6. 未完成/外部受限
 
-- Uter.api 真实创建与同步：缺少密钥（公开 `/api/pricing` 无鉴权返回 404）。
+- Uter-API 真实创建与同步：缺少密钥（公开 `/api/pricing` 无鉴权返回 404）。
 - Uter Route 6 个 seedance 模型：上游无元数据。
 - 百炼推理服务过滤是否需覆盖 `alibaba-cloud-modelstudio`：需官方接口确认，
   未擅自扩大过滤条件。
@@ -132,7 +132,7 @@
 - fixed 图片/任务表达式按 relay 实际请求路径校验，不再被 tiered token 校验误判。
 - 上游失败按 1/2/4…60 分钟退避，避免无效重试刷屏；成功即清除退避。
 - 自动价格处于 review 状态时仍由硬门禁阻止计费，不需要人工点击审核即可保证安全。
-- Uter.api 在提供密钥后自动沿用同一套模型发现、分组价格同步与自动校对流程。
+- Uter-API 在提供密钥后自动沿用同一套模型发现、分组价格同步与自动校对流程。
 
 ## 8. 官方价来源覆盖复核（2026-11-30，HEAD `d3b29c7ee`）
 

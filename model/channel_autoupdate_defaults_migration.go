@@ -1,18 +1,16 @@
 // Package model — startup migration that applies the product-automatic-update
 // defaults to channels created before those defaults existed.
 //
-// Three requirements (operator-approved, 2026-12-01):
-//   - Uter.api (64) and Uter Route (65) channels mirror the upstream model list
+// Two requirements (operator-approved, 2026-12-01):
+//   - Uter-API (64) and Uter Route (65) channels mirror the upstream model list
 //     by default; every other channel (including Alibaba Bailian / 17) keeps the
 //     operator's manual selection as the boundary.
 //   - Official-price and channel-price sync cadences default to 10 minutes for
 //     every channel.
-//   - Every channel's accessible user group defaults to "default".
 //
-// The operator explicitly authorized applying all three to pre-existing
-// channels, including overwriting a previously explicit manual model-list mode
-// and an existing non-default group. Original group values are logged before
-// replacement so the change is auditable and reversible by an operator.
+// Channel groups are operator-owned configuration and are never rewritten
+// here. "default" is only the initial value for newly created channels; an
+// explicitly selected group on an existing channel must survive every restart.
 package model
 
 import (
@@ -35,7 +33,6 @@ const (
 	autoupdateDefaultModelIntervalMinutes    = 10
 	autoupdateDefaultOfficialIntervalMinutes = 10
 	autoupdateDefaultChannelIntervalMinutes  = 10
-	autoupdateDefaultGroup                   = "default"
 )
 
 // The migration edits the shared "ChannelPricingSchedule" option through a raw
@@ -47,49 +44,35 @@ type channelScheduleSettingForMigration struct {
 	Channels map[string]json.RawMessage `json:"channels"`
 }
 
+// autoupdateDefaultModelListMode mirrors service.DefaultModelListModeForChannelType.
+// ISOLATION CONTRACT: each channel owns one explicit case; never collapse these
+// into a shared family predicate so a change to one channel cannot alter another.
 func autoupdateDefaultModelListMode(channelType int) string {
-	if channelType == constant.ChannelTypeUterAPI ||
-		channelType == constant.ChannelTypeUterRoute {
+	switch channelType {
+	case constant.ChannelTypeUterRoute:
 		return "upstream"
+	case constant.ChannelTypeUterAPI:
+		return "upstream"
+	case constant.ChannelTypeUterClaude:
+		return "upstream"
+	case constant.ChannelTypeUterGPT:
+		return "upstream"
+	default:
+		return "manual"
 	}
-	return "manual"
 }
 
-// MigrateChannelAutoupdateDefaults normalizes automatic-update defaults and
-// the user group for every existing channel. It is idempotent: re-running it
-// produces the same values. It is a hard startup gate because leaving a stale
-// manual boundary on a Uter-owned channel would keep its model list frozen.
+// MigrateChannelAutoupdateDefaults normalizes automatic-update defaults for
+// every existing channel. It is idempotent: re-running it produces the same
+// values. It is a hard startup gate because leaving a stale manual boundary on
+// a Uter-owned channel would keep its model list frozen. Channel groups are
+// deliberately out of scope: they belong to the operator, not to a migration.
 func MigrateChannelAutoupdateDefaults(db *gorm.DB) error {
 	if db == nil || !db.Migrator().HasTable(&Channel{}) {
 		return nil
 	}
 
-	// --- 1. User group: force every channel to "default". --------------------
-	// Log the original value first so the overwrite is auditable/reversible.
-	var groupRows []struct {
-		ID    int
-		Group string
-	}
-	if err := db.Model(&Channel{}).Select("id, `group`").Find(&groupRows).Error; err != nil {
-		return fmt.Errorf("read channel groups for autoupdate migration: %w", err)
-	}
-	changedGroups := 0
-	for _, row := range groupRows {
-		if row.Group == autoupdateDefaultGroup {
-			continue
-		}
-		common.SysLog(fmt.Sprintf(
-			"autoupdate migration: channel %d group %q -> %q",
-			row.ID, row.Group, autoupdateDefaultGroup,
-		))
-		if err := db.Model(&Channel{}).Where("id = ?", row.ID).
-			UpdateColumn("group", autoupdateDefaultGroup).Error; err != nil {
-			return fmt.Errorf("backfill channel %d group: %w", row.ID, err)
-		}
-		changedGroups++
-	}
-
-	// --- 2. Schedule: force per-type model mode and 10-minute cadences. -----
+	// --- 1. Schedule: force per-type model mode and 10-minute cadences. -----
 	var channels []struct {
 		ID   int
 		Type int
@@ -153,10 +136,9 @@ func MigrateChannelAutoupdateDefaults(db *gorm.DB) error {
 		return fmt.Errorf("persist migrated channel schedules: %w", err)
 	}
 
-	if changedGroups > 0 || changedSchedules > 0 {
+	if changedSchedules > 0 {
 		common.SysLog(fmt.Sprintf(
-			"autoupdate migration: updated %d channel groups and %d schedules",
-			changedGroups, changedSchedules,
+			"autoupdate migration: updated %d schedules", changedSchedules,
 		))
 	}
 	return nil

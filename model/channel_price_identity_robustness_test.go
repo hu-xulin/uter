@@ -516,7 +516,7 @@ func TestChannelPricesStayIsolatedPerChannel(t *testing.T) {
 		Currency: "USD", InternalPricing: million(0.315, 1.26), Source: "test",
 	}
 	bailian := ChannelOfficialPricingRecord{
-		ChannelId: 1403, Provider: "alibaba-bailian", Region: "cn-beijing",
+		ChannelId: 1403, Provider: "uterbailian", Region: "cn-beijing",
 		ModelName: "MiniMax-M2.5", Currency: "CNY",
 		InternalPricing: million(0.2519, 1.0075), Source: "test",
 	}
