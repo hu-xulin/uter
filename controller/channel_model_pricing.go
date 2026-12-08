@@ -542,7 +542,7 @@ func ImportChannelModelPricing(c *gin.Context) {
 		Rows   []channelPricingImportRow `json:"rows"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiError(c, err)
+		common.ApiErrorBind(c, err)
 		return
 	}
 	imported := make([]string, 0, len(req.Rows))
@@ -640,7 +640,7 @@ func SetChannelModelPricing(c *gin.Context) {
 		ClearPurchase bool `json:"purchase_clear,omitempty"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiError(c, err)
+		common.ApiErrorBind(c, err)
 		return
 	}
 	identity := model.ChannelPricingIdentity{
@@ -733,7 +733,7 @@ func ConfirmChannelPurchaseCost(c *gin.Context) {
 		ModelNames     []string `json:"model_names"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiError(c, err)
+		common.ApiErrorBind(c, err)
 		return
 	}
 	// operator 身份来自服务端会话，禁止信任前端传入的 operator ID。
@@ -839,7 +839,7 @@ func BatchChannelModelPricing(c *gin.Context) {
 		ApprovalNote    string             `json:"approval_note"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiError(c, err)
+		common.ApiErrorBind(c, err)
 		return
 	}
 	if req.Mode == "" && req.Factor > 0 {
@@ -970,7 +970,7 @@ func SetChannelPricingSchedule(c *gin.Context) {
 	}
 	var schedule service.ChannelPricingSchedule
 	if err := c.ShouldBindJSON(&schedule); err != nil {
-		common.ApiError(c, err)
+		common.ApiErrorBind(c, err)
 		return
 	}
 	if err := service.SetChannelPricingSchedule(channelID, schedule); err != nil {
@@ -1135,7 +1135,7 @@ func SetGenericUpstreamBillingGroup(c *gin.Context) {
 		Group string `json:"group"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiError(c, err)
+		common.ApiErrorBind(c, err)
 		return
 	}
 	if err := service.SetGenericUpstreamBillingGroup(channelID, req.Group); err != nil {

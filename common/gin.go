@@ -2,6 +2,7 @@ package common
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
@@ -251,6 +252,41 @@ func GetContextKeyType[T any](c *gin.Context, key constant.ContextKey) (T, bool)
 // response also carries message_key and message_params for the web console.
 func ApiError(c *gin.Context, err error) {
 	ApiErrorStatus(c, http.StatusOK, err)
+}
+
+// isJSONDecodeError reports whether err is a raw JSON decoding failure
+// produced by gin's ShouldBindJSON / encoding/json. Such errors are engine
+// internal text (e.g. "json: cannot unmarshal number 1.5 into Go struct field
+// ...") and must never be surfaced verbatim to an operator. Business errors
+// keep their original message unchanged.
+func isJSONDecodeError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &syntaxErr) || errors.As(err, &typeErr) {
+		return true
+	}
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+}
+
+// ApiErrorBind responds to a request-body decoding failure at a ShouldBindJSON
+// call site with a localized format message, instead of leaking Go's raw
+// decoder text (e.g. "json: cannot unmarshal number 1.5 into Go struct field")
+// to the operator. Non-decode errors keep the original ApiError behavior.
+//
+// It is opt-in per call site rather than wired into ApiErrorStatus, because
+// some endpoints intentionally rely on the raw decoder text (for example the
+// access-token audit buffer matrix, which drives a >64KB response from an
+// oversized decode error). Changing those responses would alter an existing
+// audited contract.
+func ApiErrorBind(c *gin.Context, err error) {
+	if isJSONDecodeError(err) {
+		ApiErrorI18n(c, "common.invalid_param_format")
+		return
+	}
+	ApiError(c, err)
 }
 
 // ApiErrorStatus is ApiError with another HTTP status. fields adds response
