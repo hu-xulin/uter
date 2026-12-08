@@ -400,7 +400,9 @@ test('服务端配置晚于用户编辑返回时，basis/mode/value 均不被 hy
 
   const basis = screen.getByLabelText('Price basis')
   await user.click(basis)
-  await user.click(await screen.findByRole('option', { name: 'Channel sale price' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Channel sale price' })
+  )
   const mode = screen.getByLabelText('Pricing rule')
   await user.click(mode)
   await user.click(await screen.findByRole('option', { name: 'Discount' }))
@@ -442,7 +444,9 @@ test('选择渠道价/折扣并输入 0.3 后 Apply，重开时三项均回显�
 
   const basis = screen.getByLabelText('Price basis')
   await user.click(basis)
-  await user.click(await screen.findByRole('option', { name: 'Channel sale price' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Channel sale price' })
+  )
   const mode = screen.getByLabelText('Pricing rule')
   await user.click(mode)
   await user.click(await screen.findByRole('option', { name: 'Discount' }))
@@ -495,7 +499,9 @@ test('切换基准价时同步基准类型并落库，重开时回显', async ()
 
   // basis 切到渠道价时，基准类型必须同步为上游报价，而不是继续声明官方价。
   await user.click(screen.getByLabelText('Price basis'))
-  await user.click(await screen.findByRole('option', { name: 'Channel sale price' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Channel sale price' })
+  )
   await waitFor(() => expect(storedConfig.basis).toBe('channel'))
   await waitFor(() =>
     expect(storedConfig.base_price_kind).toBe('UPSTREAM_QUOTE')
@@ -506,7 +512,9 @@ test('切换基准价时同步基准类型并落库，重开时回显', async ()
 
   // 运营可显式改成采购成本；该声明必须被保存并在重开后回显。
   await user.click(screen.getByLabelText('Base price kind'))
-  await user.click(await screen.findByRole('option', { name: 'Uter purchase price' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Uter purchase price' })
+  )
   await waitFor(() =>
     expect(storedConfig.base_price_kind).toBe('PURCHASE_COST')
   )
@@ -611,7 +619,9 @@ test('selecting Uter official price keeps basis=uter_official and is not degrade
   const user = userEvent.setup({ delay: null })
 
   await user.click(screen.getByLabelText('Price basis'))
-  await user.click(await screen.findByRole('option', { name: 'Uter official price' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Uter official price' })
+  )
 
   await waitFor(() => expect(storedConfig.basis).toBe('uter_official'))
   await waitFor(() =>

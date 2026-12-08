@@ -118,7 +118,8 @@ export function UterApiPricePreview({
   // 只有在目录价格真正加载成功后，缺价警告才有意义。加载中 / 失败时 items
   // 为空或为旧值，若照常计算会把全部选中模型误判成「无价」，给用户错误信号
   // （编辑器刚打开、上游尚未返回时尤其明显）。与 body 的状态分支保持同一门禁。
-  const priceCatalogReady = !query.isFetching && !query.isError && query.data?.data != null
+  const priceCatalogReady =
+    !query.isFetching && !query.isError && query.data?.data != null
   const selectedNames = new Set(
     (models ?? []).map((name) => String(name).trim()).filter(Boolean)
   )

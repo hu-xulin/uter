@@ -50,9 +50,12 @@ describe('Uter channel', () => {
     ['Uter-Claude', CHANNEL_TYPE_UTER_CLAUDE],
     ['Uter-GPT', CHANNEL_TYPE_UTER_GPT],
     ['Uter-Bailian', CHANNEL_TYPE_UTER_BAILIAN],
-  ])('%s 品牌渠道必须支持模型发现（同步模型信息 / 从上游获取）', (_name, type) => {
-    expect(MODEL_FETCHABLE_TYPES.has(type)).toBe(true)
-  })
+  ])(
+    '%s 品牌渠道必须支持模型发现（同步模型信息 / 从上游获取）',
+    (_name, type) => {
+      expect(MODEL_FETCHABLE_TYPES.has(type)).toBe(true)
+    }
+  )
 
   test('registers selection, ordering, model discovery, and icon metadata', () => {
     const option = CHANNEL_TYPE_OPTIONS.find(

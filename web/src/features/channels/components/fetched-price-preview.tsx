@@ -24,8 +24,8 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 
 import { getChannelModelPricing } from '../api'
-import { canDisplayChannelPrice } from '../lib/channel-price-display'
 import { usesSixPricePreview } from '../constants'
+import { canDisplayChannelPrice } from '../lib/channel-price-display'
 import {
   filterPricingRowsToSelectedModels,
   remapPricingRowsForPreview,
@@ -243,7 +243,10 @@ export function SixPricePreviewTable({
         const cardTier = item.official?.card_original_price
         const channelOriginalTier = item.official?.channel_original_price
         return (
-          <div key={item.model_name} className={`${columns} items-center gap-2 border-b px-3 py-2 last:border-b-0`}>
+          <div
+            key={item.model_name}
+            className={`${columns} items-center gap-2 border-b px-3 py-2 last:border-b-0`}
+          >
             <span className='font-mono break-words'>{item.model_name}</span>
             <span className='tabular-nums'>
               {officialTier

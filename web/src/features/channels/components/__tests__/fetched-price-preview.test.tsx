@@ -23,7 +23,6 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
-import type { ChannelOfficialPricingTier } from '../../types'
 import {
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_BAILIAN,
@@ -32,6 +31,7 @@ import {
   CHANNEL_TYPE_UTER_ROUTE,
   usesSixPricePreview,
 } from '../../constants'
+import type { ChannelOfficialPricingTier } from '../../types'
 import {
   FetchedPricePreview,
   PricePreviewTable,

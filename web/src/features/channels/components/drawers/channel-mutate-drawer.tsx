@@ -258,7 +258,6 @@ import {
   resolveProviderAPIKeySources,
   shouldUseProviderLoginURLAsBaseURL,
 } from '../../lib/channel-provider-prefill'
-import { PRICING_MODES } from '../../lib/pricing-schedule'
 import {
   channelPricingIdentityChangedForEdit,
   shouldBlockSubmitForPricing,
@@ -275,6 +274,7 @@ import {
   selectPricingRowsForReadiness,
   summarizeSelectedPricingReadiness,
 } from '../../lib/pricing-readiness'
+import { PRICING_MODES } from '../../lib/pricing-schedule'
 import {
   collectInvalidStatusCodeEntries,
   collectNewDisallowedStatusCodeRedirects,
@@ -3223,7 +3223,11 @@ export function ChannelMutateDrawer({
             // 连「updated=0 + 全部 skipped」也当成成功，于是渠道建好了、
             // 售价却停在同步时的换算值，界面上没有任何提示。静默失败比报错
             // 更难排查：运营以为 0.3 倍率已经生效。
-            if (applied && applied.updated === 0 && (applied.skipped?.length ?? 0) > 0) {
+            if (
+              applied &&
+              applied.updated === 0 &&
+              (applied.skipped?.length ?? 0) > 0
+            ) {
               toast.warning(
                 t(
                   'Pricing rule was not applied to any model; check the pricing step before going live'

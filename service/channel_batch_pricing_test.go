@@ -604,53 +604,56 @@ func TestSetChannelPricingScheduleErrorsAreTranslatable(t *testing.T) {
 		wantKey string
 	}{
 		{
-			name:   "未知模型列表模式",
-			mutate: func(s *ChannelPricingSchedule) { s.ModelListMode = "bogus" },
+			name:    "未知模型列表模式",
+			mutate:  func(s *ChannelPricingSchedule) { s.ModelListMode = "bogus" },
 			wantKey: i18n.MsgChannelPricingScheduleModelListModeInvalid,
 		},
 		{
-			name:   "未知审核模式",
-			mutate: func(s *ChannelPricingSchedule) { s.ReviewMode = "bogus" },
+			name:    "未知审核模式",
+			mutate:  func(s *ChannelPricingSchedule) { s.ReviewMode = "bogus" },
 			wantKey: i18n.MsgChannelPricingScheduleReviewModeInvalid,
 		},
 		{
-			name:   "阈值越界",
-			mutate: func(s *ChannelPricingSchedule) { s.ThresholdPercent = 100.1 },
+			name:    "阈值越界",
+			mutate:  func(s *ChannelPricingSchedule) { s.ThresholdPercent = 100.1 },
 			wantKey: i18n.MsgChannelPricingScheduleThresholdInvalid,
 		},
 		{
-			name:   "总间隔超一年",
-			mutate: func(s *ChannelPricingSchedule) { s.IntervalMinutes = maxChannelPricingIntervalMinutes + 1 },
+			name:    "总间隔超一年",
+			mutate:  func(s *ChannelPricingSchedule) { s.IntervalMinutes = maxChannelPricingIntervalMinutes + 1 },
 			wantKey: i18n.MsgChannelPricingScheduleIntervalInvalid,
 		},
 		{
-			name:   "同步间隔为负",
-			mutate: func(s *ChannelPricingSchedule) { s.OfficialSyncIntervalMinutes = -1 },
+			name:    "同步间隔为负",
+			mutate:  func(s *ChannelPricingSchedule) { s.OfficialSyncIntervalMinutes = -1 },
 			wantKey: i18n.MsgChannelPricingScheduleSyncIntervalInvalid,
 		},
 		{
-			name:   "未知基准",
-			mutate: func(s *ChannelPricingSchedule) { s.Basis = "bogus" },
+			name:    "未知基准",
+			mutate:  func(s *ChannelPricingSchedule) { s.Basis = "bogus" },
 			wantKey: i18n.MsgChannelPricingScheduleBasisInvalid,
 		},
 		{
-			name:   "折扣加成配当前售价基准",
-			mutate: func(s *ChannelPricingSchedule) { s.Mode = BatchPricingModeDiscountPlus; s.Basis = BatchPricingBasisCurrent },
+			name: "折扣加成配当前售价基准",
+			mutate: func(s *ChannelPricingSchedule) {
+				s.Mode = BatchPricingModeDiscountPlus
+				s.Basis = BatchPricingBasisCurrent
+			},
 			wantKey: i18n.MsgChannelPricingScheduleDiscountPlusBasisWrong,
 		},
 		{
-			name:   "未知定价模式",
-			mutate: func(s *ChannelPricingSchedule) { s.Mode = "bogus" },
+			name:    "未知定价模式",
+			mutate:  func(s *ChannelPricingSchedule) { s.Mode = "bogus" },
 			wantKey: i18n.MsgChannelPricingScheduleRuleModeUnsupported,
 		},
 		{
-			name:   "倍率为零",
-			mutate: func(s *ChannelPricingSchedule) { s.Value = 0 },
+			name:    "倍率为零",
+			mutate:  func(s *ChannelPricingSchedule) { s.Value = 0 },
 			wantKey: i18n.MsgChannelPricingScheduleRuleValueInvalid,
 		},
 		{
-			name:   "倍率超上限",
-			mutate: func(s *ChannelPricingSchedule) { s.Value = maxBatchPricingRuleValue * 2 },
+			name:    "倍率超上限",
+			mutate:  func(s *ChannelPricingSchedule) { s.Value = maxBatchPricingRuleValue * 2 },
 			wantKey: i18n.MsgChannelPricingScheduleRuleValueInvalid,
 		},
 	}
@@ -759,7 +762,7 @@ func TestEmptyMarginPercentKeepsPanelRuleUsable(t *testing.T) {
 			config := channelManualBatchPricingConfig{
 				Basis: BatchPricingBasisUterOfficial, Mode: BatchPricingModeMultiply,
 				Value: "0.3", Scope: "all", Category: "text",
-				ProtectionMode: BatchProtectionModePartial,
+				ProtectionMode:   BatchProtectionModePartial,
 				MinMarginPercent: tc.value,
 			}
 			rule := normalizeManualBatchPricingRule(config)

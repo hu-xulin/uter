@@ -16,7 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import type { PricingChannel, PricingChannelPrice, PricingModel } from '../types'
+import type {
+  PricingChannel,
+  PricingChannelPrice,
+  PricingModel,
+} from '../types'
 
 export type OfficialPrices = Record<string, Record<string, number>>
 
@@ -70,7 +74,8 @@ function channelRowIsBillable(
   return models.some((model) => {
     const price = findPriceByChannelID(model, String(channelID))
     if (!price) return false
-    const quotaType = typeof price.quota_type === 'number' ? price.quota_type : 0
+    const quotaType =
+      typeof price.quota_type === 'number' ? price.quota_type : 0
     return quotaType >= 0
   })
 }
@@ -94,8 +99,7 @@ export function buildChannelIdByName(
   }
   const result: Record<string, number> = {}
   for (const [name, ids] of candidates) {
-    result[name] =
-      ids.find((id) => channelRowIsBillable(models, id)) ?? ids[0]
+    result[name] = ids.find((id) => channelRowIsBillable(models, id)) ?? ids[0]
   }
   return result
 }

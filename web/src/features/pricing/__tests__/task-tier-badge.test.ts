@@ -106,7 +106,12 @@ describe('long cache write badge mapping', () => {
 
   it('never falls back to 5m cache_write when 1h is absent', () => {
     const result = resultWith({
-      cache_write: { official: '1', utter: '0.8', ratio: '0.8', status: 'VERIFIED' },
+      cache_write: {
+        official: '1',
+        utter: '0.8',
+        ratio: '0.8',
+        status: 'VERIFIED',
+      },
     })
     expect(backendVerifiedVariableRatio(result, 'cc1h')).toBeUndefined()
   })
