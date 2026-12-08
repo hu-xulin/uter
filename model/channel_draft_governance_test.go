@@ -173,6 +173,18 @@ func TestPreserveDraftSettingIgnoresEnabledOrigin(t *testing.T) {
 		"an enabled channel must not be turned back into a draft")
 }
 
+func TestPreserveDraftSettingClearsStalePublishedSnapshot(t *testing.T) {
+	published := &Channel{Status: common.ChannelStatusEnabled, OtherSettings: `{"pricing_mode":"CHANNEL_SCOPED_ACTIVE"}`}
+	staleEditor := &Channel{OtherSettings: `{"draft":true,"pricing_mode":"CHANNEL_SCOPED_PENDING"}`}
+
+	staleEditor.PreserveDraftSetting(published, true)
+
+	settings := staleEditor.GetOtherSettings()
+	assert.False(t, settings.Draft, "a pre-publish editor snapshot must not resurrect the draft marker")
+	assert.Equal(t, dto.ChannelPricingModeScopedPending, settings.PricingMode,
+		"this guard owns only the draft marker; pricing-mode preservation stays in its own gate")
+}
+
 // Every settings writer parses the whole struct and re-marshals it, so a key
 // the struct does not model disappears from the row on an unrelated edit.
 // The batch-pricing rule is the only automatic sale-price authority and must

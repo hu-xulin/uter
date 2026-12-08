@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/uter-ai/uter/common"
@@ -271,6 +272,11 @@ func TestUterRoutePricingRecordsWriteUterOfficialPrice(t *testing.T) {
 		{name: "创建前预览", channelID: 0, modelNames: []string{"expr-model", "no-group-model", "absolute-model"}},
 		{name: "保存渠道", channelID: 42, modelNames: []string{"expr-model", "no-group-model", "absolute-model"}},
 	}
+	// ③渠道原价与②共用同一换算因子，预览和落库必须由同一个唯一写入器产出。
+	channelFactor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
+	require.NoError(t, err)
+	wantChannelOriginalInput, _ := channelFactor.Mul(decimal.NewFromInt(2)).Float64()
+
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			records, err := UterRouteChannelPricingRecordsWithMapping(
@@ -292,6 +298,10 @@ func TestUterRoutePricingRecordsWriteUterOfficialPrice(t *testing.T) {
 				assert.InDelta(t, 2, official.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
 				require.NotNil(t, official.CardOriginalPrice.CreateCache1hPerMillionUSD)
 				assert.InDelta(t, 4, official.CardOriginalPrice.CreateCache1hPerMillionUSD.Float64(), 1e-9)
+				require.NotNil(t, official.ChannelOriginalPrice, "%s: ③渠道原价必须落库", name)
+				require.NotNil(t, official.ChannelOriginalPrice.InputPerMillionUSD)
+				assert.InDelta(t, wantChannelOriginalInput,
+					official.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
 			}
 			// 无折扣组会进 NEEDS_REVIEW，但②属官方参考，不能被审核状态隐藏。
 			var review model.ChannelOfficialPricing

@@ -1615,17 +1615,28 @@ func (channel *Channel) SetOtherSettings(setting dto.ChannelOtherSettings) {
 // update sends its own settings payload. Only PublishChannelDraft clears the
 // marker; otherwise the final save would make the following publish fail with
 // "Only draft channels can be published".
+//
+// The inverse is equally important: an editor opened before publish can save a
+// stale settings snapshot carrying draft=true. A live channel must strip that
+// marker, otherwise it becomes permanently unpublishable and the accompanying
+// PENDING mode can roll back an already verified channel-scoped price contract.
 func (channel *Channel) PreserveDraftSetting(origin *Channel, settingsProvided bool) {
-	if origin == nil {
+	if origin == nil || !settingsProvided {
 		return
 	}
-	// An enabled channel is not a draft, even when an asynchronous settings
-	// write left the marker behind. Re-applying it would make the live channel
-	// permanently unde-draftable here and eligible for reuse as a draft carrier.
+	// An enabled channel is not a draft, even when the editor snapshot was
+	// taken before publish. Clear the stale marker instead of merely ignoring
+	// the origin: the incoming payload is what gets persisted.
 	if origin.Status != common.ChannelStatusUnknown {
+		settings := channel.GetOtherSettings()
+		if !settings.Draft {
+			return
+		}
+		settings.Draft = false
+		channel.SetOtherSettings(settings)
 		return
 	}
-	if !settingsProvided || !origin.GetOtherSettings().Draft {
+	if !origin.GetOtherSettings().Draft {
 		return
 	}
 	settings := channel.GetOtherSettings()

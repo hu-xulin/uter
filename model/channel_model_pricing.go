@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -310,6 +311,10 @@ type ChannelOfficialPricing struct {
 	// 保持渠道报价身份，因此官方价资格判定必须能读取模型身份。
 	ModelName     string `json:"model_name,omitempty"`
 	ModelProvider string `json:"model_provider,omitempty"`
+	// DeclaredServingModel 只记录上游文档明确声明的「本模型当前由 X 提供，
+	// 请求转给 X，按 X 的价格计费」。它是展示过滤事实，不是价格来源：官网
+	// 官方价、优特官方价、渠道价与售价仍各走唯一链路，禁止从该字段推导金额。
+	DeclaredServingModel string `json:"declared_serving_model,omitempty"`
 	// Region 与 ServiceTier 是官方价发布的地域/服务等级条件。缺失表示上游
 	// 未声明，不得由调用方猜测默认值（方案 §3.3 条件一致性）。
 	Region      string `json:"region,omitempty"`
@@ -318,6 +323,51 @@ type ChannelOfficialPricing struct {
 	// 资格判定使用写入期断言 record.OfficialReference，本字段只为审计与
 	// 展示留痕，不能被反推成已验证身份。
 	Reference *OfficialReferenceProvenance `json:"official_reference,omitempty"`
+}
+
+var (
+	declaredServingProviderPattern = regexp.MustCompile(`(?:目前|当前)由\s*([A-Za-z0-9][A-Za-z0-9._:/-]*)\s*提供`)
+	declaredServingForwardPattern  = regexp.MustCompile(`请求(?:会)?转给\s*([A-Za-z0-9][A-Za-z0-9._:/-]*)`)
+	declaredServingReturnPattern   = regexp.MustCompile(`返回的模型名(?:也是|为)\s*([A-Za-z0-9][A-Za-z0-9._:/-]*)`)
+	declaredServingBillingPattern  = regexp.MustCompile(`按\s*([A-Za-z0-9][A-Za-z0-9._:/-]*)\s*(?:的)?价格计费`)
+)
+
+// ParseDeclaredServingModel extracts the target of an upstream-declared alias
+// from a model description. It is deliberately strict: a billing declaration
+// must exist, and every corroborating phrase must name the same model, so a
+// generic prose mention of another model can never hide a billable card.
+func ParseDeclaredServingModel(description string) string {
+	text := strings.TrimSpace(description)
+	if text == "" {
+		return ""
+	}
+	billing := declaredServingBillingPattern.FindStringSubmatch(text)
+	if len(billing) != 2 {
+		return ""
+	}
+	target := strings.TrimSpace(billing[1])
+	if target == "" {
+		return ""
+	}
+	corroborated := false
+	for _, pattern := range []*regexp.Regexp{
+		declaredServingProviderPattern,
+		declaredServingForwardPattern,
+		declaredServingReturnPattern,
+	} {
+		match := pattern.FindStringSubmatch(text)
+		if len(match) != 2 {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(match[1]), target) {
+			return ""
+		}
+		corroborated = true
+	}
+	if !corroborated {
+		return ""
+	}
+	return target
 }
 
 const (

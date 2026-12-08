@@ -2486,7 +2486,67 @@ func bailianOfficialPricing(item BailianModel, region BailianRegion, rate float6
 		first := result.ChannelPriceTiers[0]
 		result.ChannelPrice = &first
 	}
+	// 优特-百炼(68) 的六价展示：②优特官方价 / ③渠道原始价。
+	// 百炼帮助中心是 CNY 标价，已在 bailianPriceToUSD 按 USDExchangeRate 换算
+	// 成 USD（Tiers / ChannelPriceTiers / ChannelPrice 均为 USD），所以这里
+	// 绝不能再除一次汇率，也不能乘充值成本率（百炼成本率默认 1.0、官方直连
+	// 无分组折扣）；否则已是美元的价格会被二次换算而严重失真。
+	// 身份按模型族判定：阿里系模型百炼即官网，②取官方 Tiers；非阿里系模型
+	// 百炼是渠道，官网价由展示层官方价链补，②取百炼渠道一手标价。③始终取
+	// 该模型在百炼的渠道价档位（官方直连、无折扣，故③与④等值）。
+	setBailianBrandPrices(&result, alibabaFamily)
 	return result
+}
+
+// setBailianBrandPrices 生成优特-百炼(68) 的 ②优特官方价 CardOriginalPrice
+// 与 ③渠道原始价 ChannelOriginalPrice，派生链与优特-Claude 同构：
+//
+//	Claude: ② = billing_expr 首档系数原值(credit dollars)
+//	        ③ = ② × (充值成本率 ÷ USD 汇率)   —— setBrandedChannelOriginalPricing
+//	百炼:   ② = 帮助中心档位经 bailianPriceToUSD 换算后的真美元价
+//	        ③ = ② × 充值成本率                —— 不再除汇率(②已是真美元)
+//
+// 百炼帮助中心是 CNY 标价，CNY → USD 已在 bailianPriceToUSD 里按
+// USDExchangeRate 完成一次；③从②派生时绝不能再除一次汇率，否则已是
+// 美元的价格会被二次缩小约 1/6.68。充值成本率取百炼自己的系统设置槽位
+// (DefaultUterBailianCreditPurchaseCostRate=1.0)，与 Claude/Router 各自的
+// 成本率互相隔离；无效值 fail-closed，不臆造价格。
+//
+// 身份按模型族：阿里系百炼=官网，②取官方 Tiers[0]；非阿里系百炼=渠道，
+// 官网价由展示层官方价链补，②取百炼渠道一手标价。整档缩放复用与 Claude
+// 相同的 scaleChannelPricingTier，保留缓存写 1h/12h、图片、音频等全部维度。
+func setBailianBrandPrices(result *model.ChannelOfficialPricing, alibabaFamily bool) {
+	if result == nil {
+		return
+	}
+	// ②优特官方价：阿里系取已换算 USD 的官网 Tiers[0]；非阿里系取百炼
+	// 渠道一手标价（ChannelPrice 优先，其次 ChannelPriceTiers[0]）。
+	var cardSource *model.ChannelPricingTier
+	if alibabaFamily && len(result.Tiers) > 0 {
+		cardSource = &result.Tiers[0]
+	} else {
+		cardSource = result.ChannelPrice
+		if cardSource == nil && len(result.ChannelPriceTiers) > 0 {
+			cardSource = &result.ChannelPriceTiers[0]
+		}
+	}
+	if cardSource == nil {
+		return
+	}
+	card := *cardSource
+	card.RangeName = "card_original"
+	result.CardOriginalPrice = &card
+
+	// ③渠道原始价 = ② × 百炼充值成本率，复用 Claude 同一缩放原语。
+	// 不含汇率项：②已经是 CNY→USD 换算后的真美元，再除汇率会二次缩放。
+	costRate := operation_setting.GetCreditPurchaseCostRateForProvider(UterBailianProviderID)
+	if math.IsNaN(costRate) || math.IsInf(costRate, 0) || costRate <= 0 {
+		return
+	}
+	channel := card
+	channel.RangeName = "channel_original"
+	scaleChannelPricingTier(&channel, decimal.NewFromFloat(costRate))
+	result.ChannelOriginalPrice = &channel
 }
 
 func tierHasTokenPrice(tier *model.ChannelPricingTier) bool {

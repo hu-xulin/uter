@@ -69,7 +69,14 @@ type Pricing struct {
 	Channels []string `json:"channels,omitempty"`
 	// ChannelIDs is the stable counterpart of Channels. A display name is
 	// mutable and non-unique, so the plaza's channel filter must bind to IDs.
-	ChannelIDs             []int                   `json:"channel_ids,omitempty"`
+	ChannelIDs []int `json:"channel_ids,omitempty"`
+	// ChannelNamesByID is the internal ID-to-name index used when annotation
+	// filtering prunes one channel from a shared model row. Channels and
+	// ChannelIDs are independently sorted sets, so their positional order is
+	// not a binding; without this index the filter either guesses through
+	// price rows (which may not exist) or drops every display name. Never
+	// serialize it: the public API keeps Channels as the display contract.
+	ChannelNamesByID       map[int]string          `json:"-"`
 	SupportedEndpointTypes []constant.EndpointType `json:"supported_endpoint_types"`
 	BillingMode            string                  `json:"billing_mode,omitempty"`
 	BillingExpr            string                  `json:"billing_expr,omitempty"`
@@ -2251,6 +2258,13 @@ func updatePricing() {
 	// channelIDByName keeps the ID of the winning ability for each channel name
 	// (same "smallest type wins" rule) so its branding can be attached below.
 	channelIDByName := make(map[string]int)
+	// 渠道筛选必须按 ID 暴露：同名渠道可以各自有独立的价格规则，按名称折叠
+	// 会让最早的（可能是 needs_review / official_only）渠道遮蔽真正计费的渠道。
+	type channelIdentity struct {
+		name string
+		typ  int
+	}
+	channelByID := make(map[int]channelIdentity)
 	neededBrandingIDs := make(map[int]struct{})
 
 	for _, ability := range enableAbilities {
@@ -2281,24 +2295,50 @@ func updatePricing() {
 			channelTypeByName[channelName] = ability.ChannelType
 			channelIDByName[channelName] = ability.ChannelId
 		}
+		if existing, ok := channelByID[ability.ChannelId]; !ok || ability.ChannelType < existing.typ {
+			channelByID[ability.ChannelId] = channelIdentity{
+				name: channelName,
+				typ:  ability.ChannelType,
+			}
+		}
 		neededBrandingIDs[ability.ChannelId] = struct{}{}
+	}
+	// Annotation filtering must be able to resolve a surviving channel ID back
+	// to its exact display name. Channels / ChannelIDs are independent sorted
+	// sets, and a model may have no price row at all, so neither positional
+	// matching nor the price maps can serve as the authoritative binding.
+	channelNamesByID := make(map[int]string, len(channelByID))
+	for id, identity := range channelByID {
+		channelNamesByID[id] = identity.name
 	}
 	// Only an explicit branding whitelist reaches the public pricing API;
 	// the raw channel settings (credentials, plugin config) are never exposed.
 	channelBrandings := loadPricingChannelBrandings(neededBrandingIDs)
 
-	pricingChannelsList = make([]PricingChannel, 0, len(channelTypeByName))
-	channelNames := make([]string, 0, len(channelTypeByName))
-	for name := range channelTypeByName {
-		channelNames = append(channelNames, name)
+	pricingChannelsList = make([]PricingChannel, 0, len(channelByID))
+	channelIDs := make([]int, 0, len(channelByID))
+	for id := range channelByID {
+		channelIDs = append(channelIDs, id)
 	}
-	slices.Sort(channelNames)
-	for _, name := range channelNames {
-		item := PricingChannel{ID: channelIDByName[name], Name: name, Type: channelTypeByName[name]}
-		if branding := channelBrandings[channelIDByName[name]]; branding != nil {
-			item.DisplayName = branding.DisplayName
-			item.Logo = branding.Logo
-			item.LogoDark = branding.LogoDark
+	// Stable order: display name first, then ID so same-named channels never
+	// swap positions between cache rebuilds.
+	slices.SortFunc(channelIDs, func(a, b int) int {
+		if channelByID[a].name != channelByID[b].name {
+			return strings.Compare(channelByID[a].name, channelByID[b].name)
+		}
+		return a - b
+	})
+	for _, id := range channelIDs {
+		identity := channelByID[id]
+		item := PricingChannel{ID: id, Name: identity.name, Type: identity.typ}
+		// Branding keeps the historical "smallest type wins" rule for a shared
+		// display name; a losing same-name channel must not borrow its logo.
+		if id == channelIDByName[identity.name] {
+			if branding := channelBrandings[id]; branding != nil {
+				item.DisplayName = branding.DisplayName
+				item.Logo = branding.Logo
+				item.LogoDark = branding.LogoDark
+			}
 		}
 		pricingChannelsList = append(pricingChannelsList, item)
 	}
@@ -2414,6 +2454,7 @@ func updatePricing() {
 			EnableGroup:            groups.Items(),
 			SupportedEndpointTypes: modelSupportEndpointTypes[model],
 			HiddenByRedirect:       aliasView.hides(model),
+			ChannelNamesByID:       channelNamesByID,
 		}
 		if channelSet, ok := modelChannelsMap[model]; ok {
 			channels := channelSet.Items()

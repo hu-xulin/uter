@@ -7,6 +7,7 @@ import (
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/service"
 )
 
 // channelAnnotationSet is the set of models that carry any of the three
@@ -76,6 +77,42 @@ func (pa pricingAnnotations) addPricingRow(channelID int, row model.ChannelModel
 	set.annotateModel(row.ModelName)
 }
 
+// addDeclaredServingModel records an upstream-document alias declaration. The
+// annotated subject is the sold alias row: the upstream explicitly says that
+// requests are forwarded to another model and billed at that model's price,
+// so the alias must not appear as a separately purchasable card. Self-targets
+// are ignored, and the caller applies this source only to external channels.
+func (pa pricingAnnotations) addDeclaredServingModel(channelID int, row model.ChannelModelPricing) {
+	if strings.TrimSpace(row.NormalizedPricing) == "" {
+		return
+	}
+	var official model.ChannelOfficialPricing
+	if common.UnmarshalJsonStr(row.NormalizedPricing, &official) != nil {
+		return
+	}
+	pa.annotateDeclaredServingModel(channelID, row.ModelName, official.DeclaredServingModel)
+}
+
+// annotateDeclaredServingModel records one already-parsed alias fact. It is
+// shared by the row parser and the cross-channel publisher so both paths use
+// the identical subject/guard contract.
+func (pa pricingAnnotations) annotateDeclaredServingModel(channelID int, alias, target string) {
+	if channelID <= 0 {
+		return
+	}
+	alias = strings.TrimSpace(alias)
+	target = strings.TrimSpace(target)
+	if alias == "" || target == "" || strings.EqualFold(alias, target) {
+		return
+	}
+	set := pa[channelID]
+	if set == nil {
+		set = channelAnnotationSet{}
+		pa[channelID] = set
+	}
+	set.annotateModel(alias)
+}
+
 // loadPricingAnnotations builds the annotation view for the given channel IDs
 // with two bulk queries instead of one query per channel. Both sources are
 // best-effort: a storage failure degrades to "no annotation" so a transient
@@ -101,6 +138,27 @@ func loadPricingAnnotations(channelIDs []int) pricingAnnotations {
 		return result
 	}
 
+	// Upstream-declared aliases are hidden on ALL EXTERNAL channels. A single
+	// external channel capturing the upstream document is enough: the alias is
+	// a property of the model, not of one channel's price row. Internal channels
+	// keep their own cards, and an unavailable channel lookup fails closed
+	// toward showing the model rather than guessing an identity.
+	externalChannelIDs := map[int]struct{}{}
+	declaredTargets := map[string]string{}
+	conflictingDeclarations := map[string]struct{}{}
+	channelLookupOK := false
+	if model.DB != nil {
+		var channels []model.Channel
+		if err := model.DB.Where("id IN ?", ids).Find(&channels).Error; err == nil {
+			channelLookupOK = true
+			for i := range channels {
+				if !service.IsInternalChannel(&channels[i]) {
+					externalChannelIDs[channels[i].Id] = struct{}{}
+				}
+			}
+		}
+	}
+
 	// 1) Substitution facts from the consume logs of these channels.
 	if model.LOG_DB != nil {
 		var logs []model.Log
@@ -124,6 +182,47 @@ func loadPricingAnnotations(channelIDs []int) pricingAnnotations {
 		if err := model.DB.Where("channel_id IN ?", ids).Find(&rows).Error; err == nil {
 			for _, row := range rows {
 				result.addPricingRow(row.ChannelId, row)
+				if !channelLookupOK {
+					continue
+				}
+				if _, external := externalChannelIDs[row.ChannelId]; !external {
+					continue
+				}
+				alias := strings.TrimSpace(row.ModelName)
+				if alias == "" || strings.TrimSpace(row.NormalizedPricing) == "" {
+					continue
+				}
+				var official model.ChannelOfficialPricing
+				if common.UnmarshalJsonStr(row.NormalizedPricing, &official) != nil {
+					continue
+				}
+				target := strings.TrimSpace(official.DeclaredServingModel)
+				if target == "" || strings.EqualFold(alias, target) {
+					continue
+				}
+				if previous, ok := declaredTargets[alias]; ok && !strings.EqualFold(previous, target) {
+					// Conflicting upstream declarations are not trustworthy;
+					// fail closed and hide nothing for that alias.
+					conflictingDeclarations[alias] = struct{}{}
+					delete(declaredTargets, alias)
+					continue
+				}
+				if _, conflict := conflictingDeclarations[alias]; conflict {
+					continue
+				}
+				declaredTargets[alias] = target
+			}
+		}
+	}
+
+	// 3) Publish each confirmed declaration to every external channel. Without
+	// this step a channel whose own sync has not yet captured the description
+	// (for example Uter Route) would keep advertising a model that every other
+	// external channel already forwards and bills under another name.
+	if channelLookupOK {
+		for alias, target := range declaredTargets {
+			for channelID := range externalChannelIDs {
+				result.annotateDeclaredServingModel(channelID, alias, target)
 			}
 		}
 	}
@@ -160,12 +259,28 @@ func filterPricingByAnnotations(pricing []model.Pricing, annotations pricingAnno
 
 		// Keep display names aligned with the surviving channel IDs. Name-based
 		// fields are legacy but must not advertise a disqualified channel.
+		// Channels and ChannelIDs are independent sorted sets, so positional
+		// matching is unsafe; the ID->name index built by updatePricing is the
+		// authoritative binding. The price-map lookup remains only as a
+		// fallback for legacy callers that construct Pricing directly.
 		keptNames := make([]string, 0, len(item.Channels))
-		for _, name := range item.Channels {
-			keptNames = append(keptNames, name)
-		}
-		if len(item.ChannelIDs) > 0 {
-			keptNames = keptNames[:0]
+		switch {
+		case len(item.ChannelIDs) == 0:
+			keptNames = append(keptNames, item.Channels...)
+		case len(item.ChannelNamesByID) > 0:
+			seenName := make(map[string]struct{}, len(keptIDs))
+			for _, id := range keptIDs {
+				name := strings.TrimSpace(item.ChannelNamesByID[id])
+				if name == "" {
+					continue
+				}
+				if _, duplicate := seenName[name]; duplicate {
+					continue
+				}
+				seenName[name] = struct{}{}
+				keptNames = append(keptNames, name)
+			}
+		default:
 			for _, name := range item.Channels {
 				for _, id := range keptIDs {
 					if channelNameMatchesPricingID(name, id, item) {

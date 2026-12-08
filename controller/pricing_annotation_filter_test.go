@@ -1,10 +1,13 @@
 package controller
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -119,6 +122,184 @@ func TestFilterPricingByAnnotationsMatrix(t *testing.T) {
 	got := filterPricingByAnnotations([]model.Pricing{bPricing}, pa)
 	assert.Len(t, got, 1, "B must stay visible: it is the executed model, not the annotated subject")
 	assert.Equal(t, []int{9}, got[0].ChannelIDs)
+}
+
+func TestPricingDeclaredServingAnnotationSubjectContract(t *testing.T) {
+	pa := pricingAnnotations{}
+	pa.addDeclaredServingModel(7, model.ChannelModelPricing{
+		ModelName:         "gpt-6-luna",
+		NormalizedPricing: `{"declared_serving_model":"gpt-6-sol"}`,
+	})
+	assert.True(t, pa[7].has("gpt-6-luna"), "the sold alias is the annotated subject")
+	assert.False(t, pa[7].has("gpt-6-sol"), "the serving target must stay visible")
+
+	pa.addDeclaredServingModel(8, model.ChannelModelPricing{
+		ModelName:         "gpt-6-sol",
+		NormalizedPricing: `{"declared_serving_model":"GPT-6-SOL"}`,
+	})
+	assert.False(t, pa[8].has("gpt-6-sol"), "a self-target is not an alias")
+
+	pa.addDeclaredServingModel(9, model.ChannelModelPricing{
+		ModelName:         "gpt-6-luna",
+		NormalizedPricing: `{"declared_serving_model":""}`,
+	})
+	assert.False(t, pa[9].has("gpt-6-luna"), "an empty declaration must not hide a card")
+}
+
+func setupPricingAnnotationHandlerDB(t *testing.T) {
+	t.Helper()
+	db := setupModelListControllerTestDB(t)
+	setOfficialReferenceProvidersForTest(t, nil, nil, nil)
+	seedPresetRatioCache(t, modelsDevPresetID, map[string]map[string]float64{
+		"annotation-subject": {"model_ratio": 1},
+		"serving-target":     {"model_ratio": 2},
+	})
+	for _, ch := range []struct {
+		id   int
+		name string
+	}{{916, "annotated-channel"}, {917, "clean-channel"}} {
+		require.NoError(t, db.Create(&model.Channel{
+			Id: ch.id, Type: 1, Name: ch.name, Status: common.ChannelStatusEnabled,
+		}).Error)
+	}
+	require.NoError(t, db.Create(&model.User{
+		Id: 916, Username: "annotation-user", Password: "password",
+		Group: "default", Status: common.UserStatusEnabled,
+	}).Error)
+	for _, name := range []string{"annotation-subject", "serving-target"} {
+		for _, channelID := range []int{916, 917} {
+			require.NoError(t, db.Create(&model.Ability{
+				Group: "default", Model: name, ChannelId: channelID, Enabled: true,
+			}).Error)
+		}
+		require.NoError(t, db.Create(&model.Model{ModelName: name, Status: 1}).Error)
+	}
+	model.InvalidatePricingCache()
+}
+
+func pricingPayloadRow(t *testing.T, payload map[string]any, modelName string) (map[string]any, bool) {
+	t.Helper()
+	rows, ok := payload["data"].([]any)
+	require.True(t, ok)
+	for _, raw := range rows {
+		row, ok := raw.(map[string]any)
+		require.True(t, ok)
+		if row["model_name"] == modelName {
+			return row, true
+		}
+	}
+	return nil, false
+}
+
+// TestGetPricingAppliesSubstitutionAnnotationPerChannel locks the end-to-end
+// plaza contract: a consume-log substitution on ONE channel removes that
+// channel from the sold model's card, while the clean channel and the executed
+// target stay visible. The pure filter test alone cannot catch a broken loader
+// or a handler that forgets to call it.
+func TestGetPricingAppliesSubstitutionAnnotationPerChannel(t *testing.T) {
+	setupPricingAnnotationHandlerDB(t)
+	other, err := json.Marshal(map[string]any{
+		"response_model": map[string]string{
+			"requested_model": "annotation-subject",
+			"upstream_model":  "annotation-subject",
+			"returned_model":  "serving-target",
+		},
+	})
+	require.NoError(t, err)
+	require.NoError(t, model.DB.Create(&model.Log{
+		Type: model.LogTypeConsume, ChannelId: 916,
+		ModelName: "annotation-subject", Other: string(other),
+	}).Error)
+	model.InvalidatePricingCache()
+
+	payload := decodePricingHandlerResponse(t, GetPricing, "/api/pricing")
+	subject, ok := pricingPayloadRow(t, payload, "annotation-subject")
+	require.True(t, ok)
+	ids, ok := subject["channel_ids"].([]any)
+	require.True(t, ok)
+	require.Equal(t, []any{float64(917)}, ids, "the annotated channel must disappear from the sold model")
+	names, ok := subject["channels"].([]any)
+	require.True(t, ok)
+	require.Equal(t, []any{"clean-channel"}, names, "legacy channel names must follow the surviving ID")
+	if byID, ok := subject["channel_prices_by_id"].(map[string]any); ok {
+		assert.NotContains(t, byID, "916")
+		assert.Contains(t, byID, "917")
+	}
+
+	target, ok := pricingPayloadRow(t, payload, "serving-target")
+	require.True(t, ok, "the executed model must stay visible")
+	targetIDs, ok := target["channel_ids"].([]any)
+	require.True(t, ok)
+	assert.Len(t, targetIDs, 2, "the substitution target is never annotated")
+}
+
+// TestGetPricingAppliesMissingPriceAnnotationPerChannel covers the other two
+// annotation sources together: a confirmed "no official price / no channel
+// price" row hides that model on its channel, but never on a clean channel.
+func TestGetPricingAppliesMissingPriceAnnotationPerChannel(t *testing.T) {
+	setupPricingAnnotationHandlerDB(t)
+	normalized := `{"source":"test-catalog","fetched_at":1000,"price_kind":"UNKNOWN","review_reasons":["catalog lists no price"]}`
+	for _, channelID := range []int{916, 917} {
+		require.NoError(t, model.DB.Create(&model.ChannelModelPricing{
+			ChannelId: channelID, Provider: "test", ModelName: "annotation-subject",
+			PricingSource: "bailian-channel", FetchedAt: 1000,
+			NormalizedPricing: normalized,
+		}).Error)
+	}
+	model.InvalidatePricingCache()
+
+	payload := decodePricingHandlerResponse(t, GetPricing, "/api/pricing")
+	_, ok := pricingPayloadRow(t, payload, "annotation-subject")
+	assert.False(t, ok, "a model annotated on every serving channel must leave the plaza")
+	target, ok := pricingPayloadRow(t, payload, "serving-target")
+	require.True(t, ok, "the unannotated model must stay visible")
+	targetIDs, ok := target["channel_ids"].([]any)
+	require.True(t, ok)
+	assert.Len(t, targetIDs, 2)
+}
+
+// TestGetPricingHidesDeclaredAliasOnExternalChannelsOnly locks the product
+// scope chosen by the operator: one external channel capturing the upstream
+// declaration hides the alias on EVERY external channel, while an internal
+// channel keeps its own card. The declared target is never annotated.
+func TestGetPricingHidesDeclaredAliasOnExternalChannelsOnly(t *testing.T) {
+	setupPricingAnnotationHandlerDB(t)
+	db := model.DB
+	require.NoError(t, db.Create(&model.Channel{
+		Id: 918, Type: 1, Name: "internal-channel", Group: "internal",
+		Status: common.ChannelStatusEnabled,
+	}).Error)
+	for _, name := range []string{"annotation-subject", "serving-target"} {
+		require.NoError(t, db.Create(&model.Ability{
+			Group: "default", Model: name, ChannelId: 918, Enabled: true,
+		}).Error)
+	}
+
+	// Only channel 916 captured the description. Channel 917 must still be
+	// pruned: the alias is a model-level fact, not a per-channel price fact.
+	normalized := `{"source":"test:/api/pricing","fetched_at":1000,"price_kind":"BILLING_EXPRESSION","declared_serving_model":"serving-target"}`
+	require.NoError(t, db.Create(&model.ChannelModelPricing{
+		ChannelId: 916, Provider: "test", ModelName: "annotation-subject",
+		PricingSource: "test:/api/pricing", FetchedAt: 1000,
+		NormalizedPricing: normalized,
+	}).Error)
+	model.InvalidatePricingCache()
+
+	payload := decodePricingHandlerResponse(t, GetPricing, "/api/pricing")
+	subject, ok := pricingPayloadRow(t, payload, "annotation-subject")
+	require.True(t, ok, "the alias must remain visible on the internal channel")
+	ids, ok := subject["channel_ids"].([]any)
+	require.True(t, ok)
+	require.Equal(t, []any{float64(918)}, ids)
+	names, ok := subject["channels"].([]any)
+	require.True(t, ok)
+	require.Equal(t, []any{"internal-channel"}, names)
+
+	target, ok := pricingPayloadRow(t, payload, "serving-target")
+	require.True(t, ok)
+	targetIDs, ok := target["channel_ids"].([]any)
+	require.True(t, ok)
+	assert.Len(t, targetIDs, 3, "the declared serving model must never be pruned")
 }
 
 func itoa(i int) string {

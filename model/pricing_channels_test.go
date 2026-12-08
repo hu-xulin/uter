@@ -50,3 +50,34 @@ func TestPricingIncludesServingChannelNames(t *testing.T) {
 		"聚合渠道": constant.ChannelTypeUter,
 	}, channelTypes)
 }
+
+// 同名渠道必须按 ID 独立暴露。否则最早出现的 needs_review / official_only 行
+// 会遮蔽真正计费的渠道，定价页筛选只能拿到错误 ID，卡片回落到全局价格。
+func TestPricingChannelsKeepSameNameIDsSeparate(t *testing.T) {
+	resetPricingEndpointTestTables(t)
+
+	insertChannelWithModels := func(id int, name string, channelType int, models ...string) {
+		require.NoError(t, DB.Create(&Channel{
+			Id:     id,
+			Type:   channelType,
+			Key:    fmt.Sprintf("key-%d", id),
+			Status: common.ChannelStatusEnabled,
+			Name:   name,
+		}).Error)
+		for _, modelName := range models {
+			insertPricingEndpointAbility(t, id, modelName)
+		}
+	}
+
+	insertChannelWithModels(301, "GPT-Ultra", constant.ChannelTypeOpenAI, "gpt-4o")
+	insertChannelWithModels(302, "GPT-Ultra", constant.ChannelTypeOpenAI, "gpt-4o")
+	InvalidatePricingCache()
+
+	var ids []int
+	for _, channel := range GetPricingChannels() {
+		if channel.Name == "GPT-Ultra" {
+			ids = append(ids, channel.ID)
+		}
+	}
+	assert.Equal(t, []int{301, 302}, ids, "同名渠道必须按 ID 分别暴露且顺序稳定")
+}

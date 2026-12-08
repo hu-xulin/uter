@@ -20,6 +20,55 @@ import (
 // Input-space matrix for substitution classification. A dated/variant alias of
 // the requested model is NOT a substitution; a different model family or
 // version is. Operators must not be told "被替换" for a harmless alias.
+// TestParseDeclaredServingModelMatrix covers the upstream-document alias
+// source separately from consume-log substitutions. A model is hidden only
+// when the description explicitly declares another model as both the serving
+// and billing identity; a mere mention must never remove a card.
+func TestParseDeclaredServingModelMatrix(t *testing.T) {
+	cases := []struct {
+		name        string
+		description string
+		want        string
+	}{
+		{
+			name:        "luna declaration names sol as serving and billing model",
+			description: "gpt-6-luna 目前由 gpt-6-sol 提供：请求会转给 gpt-6-sol，返回的模型名也是 gpt-6-sol，按 gpt-6-sol 的价格计费。",
+			want:        "gpt-6-sol",
+		},
+		{
+			name:        "forward plus billing is enough",
+			description: "请求会转给 gpt-5.6-sol，按 gpt-5.6-sol 价格计费。",
+			want:        "gpt-5.6-sol",
+		},
+		{
+			name:        "current wording and returned-model phrase",
+			description: "当前由 GPT-6-SOL 提供，返回的模型名也是 gpt-6-sol，按 gpt-6-sol 的价格计费。",
+			want:        "gpt-6-sol",
+		},
+		{
+			name:        "conflicting billing target is rejected",
+			description: "目前由 gpt-6-sol 提供，请求会转给 gpt-6-terra，按 gpt-6-sol 的价格计费。",
+			want:        "",
+		},
+		{
+			name:        "billing phrase alone is not a declaration",
+			description: "价格页面说明按 gpt-6-sol 的价格计费。",
+			want:        "",
+		},
+		{
+			name:        "serving phrases without billing are not a declaration",
+			description: "目前由 gpt-6-sol 提供，请求会转给 gpt-6-sol。",
+			want:        "",
+		},
+		{name: "empty description", description: "  ", want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, ParseDeclaredServingModel(tc.description))
+		})
+	}
+}
+
 func TestResponseModelSubstitutedMatrix(t *testing.T) {
 	cases := []struct {
 		name string

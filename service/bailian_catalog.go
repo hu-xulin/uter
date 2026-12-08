@@ -105,6 +105,12 @@ type bailianModelsResponse struct {
 // The workspace host can answer 429 while the regional DashScope host accepts
 // the same key. Both point at the same catalog, so the regional host is used as
 // a fallback instead of failing the whole pull on a transient throttle.
+// resolveBailianCatalogRegion is the single point that derives a fetched
+// catalog's price identity from its configured endpoint. Kept as a variable so
+// region-propagation tests can assert the create/preview path assigns it
+// without needing a real regional upstream.
+var resolveBailianCatalogRegion = BailianRegionOf
+
 func FetchBailianCatalog(ctx context.Context, baseURL, apiKey string) (*BailianCatalog, error) {
 	baseURL = normalizeBailianBaseURL(baseURL)
 	apiKey = strings.TrimSpace(apiKey)
@@ -133,6 +139,15 @@ func FetchBailianCatalog(ctx context.Context, baseURL, apiKey string) (*BailianC
 		catalog, err := fetchBailianCatalogFromBase(ctx, base, apiKey)
 		if err == nil {
 			catalog.BaseURL = base
+			// Region is part of the catalog's price identity: the official
+			// help-center price page is keyed by region, and BailianPricingRecords
+			// returns nil for an unspecified region. Derive it from the normalized
+			// configured endpoint (not the fallback host) so the create/preview
+			// path — which calls FetchBailianCatalog directly — gets the same
+			// region as the coverage and upstream-task paths. Unknown hosts stay
+			// unspecified so downstream official-price lookup fails closed rather
+			// than silently borrowing Beijing's prices.
+			catalog.Region = resolveBailianCatalogRegion(baseURL)
 			sort.Slice(catalog.Models, func(i, j int) bool {
 				return catalog.Models[i].Model < catalog.Models[j].Model
 			})

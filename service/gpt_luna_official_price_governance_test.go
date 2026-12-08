@@ -223,6 +223,59 @@ func TestParseModelsDevGatedLunaKeepsOfficialProviderIdentity(t *testing.T) {
 	assert.InDelta(t, 1, out["gpt-6-sol"]["model_ratio"], 1e-9)
 }
 
+// TestGenericPricingDeclaredServingModel locks the alias-declaration contract
+// at the upstream parser boundary. The prose note is consumed only as a
+// display fact; no price coefficient is taken from it.
+func TestGenericPricingDeclaredServingModel(t *testing.T) {
+	cases := []struct {
+		name        string
+		modelName   string
+		description string
+		want        string
+	}{
+		{
+			name:        "luna declares sol as serving and billing model",
+			modelName:   "gpt-6-luna",
+			description: "gpt-6-luna 目前由 gpt-6-sol 提供：请求会转给 gpt-6-sol，返回的模型名也是 gpt-6-sol，按 gpt-6-sol 的价格计费。",
+			want:        "gpt-6-sol",
+		},
+		{
+			name:        "conflicting prose is ignored",
+			modelName:   "gpt-6-luna",
+			description: "目前由 gpt-6-sol 提供，请求会转给 gpt-6-terra，按 gpt-6-sol 的价格计费。",
+			want:        "",
+		},
+		{
+			name:        "self reference is not an alias",
+			modelName:   "gpt-6-sol",
+			description: "gpt-6-sol 目前由 GPT-6-SOL 提供，按 gpt-6-sol 的价格计费。",
+			want:        "",
+		},
+		{
+			name:        "ordinary description carries no alias",
+			modelName:   "gpt-6-luna",
+			description: "高性价比模型，适合代码与办公。",
+			want:        "",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			entry := GenericPricingEntry{
+				ModelName:   tc.modelName,
+				Description: tc.description,
+				BillingMode: "tiered_expr",
+				BillingExpr: `tier("base", p * 1 + c * 1)`,
+			}
+			view, _, _ := genericOfficialPricing(entry, 1000, 500000)
+			raw, err := common.Marshal(view)
+			require.NoError(t, err)
+			var decoded model.ChannelOfficialPricing
+			require.NoError(t, common.UnmarshalJsonStr(string(raw), &decoded))
+			assert.Equal(t, tc.want, decoded.DeclaredServingModel)
+		})
+	}
+}
+
 func TestGenericLunaRecordUsesGatedOfficialReferenceEndToEnd(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/litellm" {

@@ -20,6 +20,7 @@ package controller
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -508,6 +509,67 @@ func TestUpdatePublishedChannelAppliesSelectedKeyMode(t *testing.T) {
 	assert.Equal(t, 3, stored.ChannelInfo.MultiKeySize)
 	assert.Equal(t, "polling", string(stored.ChannelInfo.MultiKeyMode))
 	assert.Equal(t, []string{"key-a", "key-b", "key-c"}, stored.GetKeys())
+}
+
+// A published channel's editor can still hold the settings snapshot taken
+// before publish. Saving it must not resurrect draft=true / PENDING on a live
+// channel: the draft marker makes the channel ineligible for another publish,
+// and PENDING rolls back an already verified channel-scoped billing contract.
+func TestUpdatePublishedChannelIgnoresStaleDraftSettings(t *testing.T) {
+	setupModelListControllerTestDB(t)
+
+	activeSettings, err := common.Marshal(dto.ChannelOtherSettings{
+		PricingMode: dto.ChannelPricingModeScopedActive,
+	})
+	require.NoError(t, err)
+	channel := model.Channel{
+		// A generic type keeps this test on the settings guard itself: Uter
+		// Route edits schedule an async catalogue re-verification that owns a
+		// separate pricing-mode gate.
+		Type:          constant.ChannelTypeOpenAI,
+		Name:          "published stale settings",
+		Key:           "key-a",
+		BaseURL:       ptrStr("https://example.com"),
+		Group:         "default",
+		Status:        common.ChannelStatusEnabled,
+		Models:        "m-a",
+		OtherSettings: string(activeSettings),
+	}
+	require.NoError(t, model.DB.Create(&channel).Error)
+
+	staleSettings, err := common.Marshal(dto.ChannelOtherSettings{
+		Draft:       true,
+		PricingMode: dto.ChannelPricingModeScopedPending,
+	})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Set("id", 1)
+	ctx.Set("role", int(common.RoleRootUser))
+	ctx.Request = httptest.NewRequest(
+		http.MethodPut,
+		"/api/channel/",
+		bytes.NewBufferString(fmt.Sprintf(
+			`{"id":%d,"name":"renamed published","settings":%q}`,
+			channel.Id, staleSettings,
+		)),
+	)
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	UpdateChannel(ctx)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	var response struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success, response.Message)
+
+	stored, err := model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	settings := stored.GetOtherSettings()
+	assert.False(t, settings.Draft, "a published channel must not regain a draft marker")
+	assert.Equal(t, dto.ChannelPricingModeScopedActive, settings.PricingMode,
+		"a published channel must not lose its verified pricing mode")
 }
 
 // Abandoned drafts used to be hidden from the management list by a hard

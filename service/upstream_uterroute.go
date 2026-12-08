@@ -1701,6 +1701,20 @@ func UterRouteChannelPricingRecordsWithMapping(
 			})
 		}
 	}
+	// ③渠道原价必须从唯一写入器产出，且与保存/定时同步共用同一入口：本函数
+	// 同时服务创建前预览（channelID=0）和上游同步落库，若只在一侧补写会出现
+	// 同一模型在「获取价格」页与定价页显示不同价格。按 2026-12-07 六价权威
+	// 定义，③ = ②优特官方价 × 1/USDExchangeRate × 充值成本率；汇率或成本率
+	// 非法时 fail-closed，绝不猜测或用渠道售价冒充渠道原价。
+	if len(records) > 0 {
+		channelFactor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
+		if err != nil {
+			return nil, fmt.Errorf("Uter Route channel original price factor: %w", err)
+		}
+		if err := setBrandedChannelOriginalPricing(records, channelFactor, "uterroute"); err != nil {
+			return nil, err
+		}
+	}
 	return records, nil
 }
 

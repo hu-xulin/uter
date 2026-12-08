@@ -38,7 +38,11 @@ import (
 )
 
 type GenericPricingEntry struct {
-	ModelName        string  `json:"model_name"`
+	ModelName string `json:"model_name"`
+	// Description is the upstream catalogue's human-readable model note. It is
+	// consumed only for explicitly declared serving aliases; price fields keep
+	// their own single sources and never read prose.
+	Description      string  `json:"description,omitempty"`
 	VendorID         int     `json:"vendor_id,omitempty"`
 	QuotaType        int     `json:"quota_type"`
 	ModelRatio       float64 `json:"model_ratio"`
@@ -973,12 +977,15 @@ func upstreamExpressionTier(expr string, factor float64, rangeName string) (mode
 	return model.ChannelPricingTier{}, false
 }
 
-// isBrandedUterSixPriceProvider marks the two new brand channels only. Legacy
-// Uter-API channels (64) are explicitly excluded so existing rows stay byte-for-byte
-// unchanged; Uter Route uses its own four-price engine.
+// isBrandedUterSixPriceProvider marks channels that publish the full six-price
+// contract. Legacy Uter-API channels (64) are explicitly excluded so existing
+// rows stay byte-for-byte unchanged. Uter Route (65) publishes ②优特官方价 from
+// its own billing_expr catalogue and ③渠道原价 from the same credit-FX factor as
+// the other branded channels (2026-12-07 six-price definition), so it belongs
+// here even though its ④渠道售价 comes from the discount-group engine.
 func isBrandedUterSixPriceProvider(providerID string) bool {
 	switch strings.TrimSpace(providerID) {
-	case "uterclaude", "utergpt":
+	case "uterclaude", "utergpt", "uterroute":
 		return true
 	default:
 		return false
@@ -1105,6 +1112,12 @@ func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPer
 	view := model.ChannelOfficialPricing{
 		Currency: "USD", Source: "newapi:/api/pricing", FetchedAt: fetchedAt,
 		FieldSemantics: genericPricingFieldSemantics(entry),
+	}
+	// 上游文档的显式别名声明只写入展示过滤事实；名称相同（大小写或provider
+	// 前缀差异除外）不构成别名，避免把自身标成被替换。
+	if target := model.ParseDeclaredServingModel(entry.Description); target != "" &&
+		!strings.EqualFold(strings.TrimSpace(target), strings.TrimSpace(entry.ModelName)) {
+		view.DeclaredServingModel = target
 	}
 	// 字段语义先于业务分支判定：未知字段不得被通用解析器悄悄当作价格。
 	if !genericPricingFieldAllows("model_price", model.PriceKindClassUpstreamQuote) {
