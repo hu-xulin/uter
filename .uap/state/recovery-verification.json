@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T10:52:36.522Z",
+  "generated_at": "2026-12-07T15:14:13.715Z",
   "ok": true,
   "checks": {
     "child_process_crashed": true,
@@ -10,9 +10,9 @@
     "recovery_evidence_written": true
   },
   "final_state": "SUCCEEDED",
-  "probe_task_id": "UAP-TASK-INTERRUPT-20261205105231-1fe78241",
-  "execution_id": "UAP-EXEC-20261205105150-6e49287d",
-  "git_head": "c93c8eb3830fe1311835c4ce8b2032731045192d",
-  "worktree_fingerprint": "498fe2a6c69a949202f0676067a5d81f2966a1ec2818b2637ae96f85e2fcb0cf",
+  "probe_task_id": "UAP-TASK-INTERRUPT-20261207151412-2446827e",
+  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
+  "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+  "worktree_fingerprint": "33788f1d77fb7c24b227ea2860ff5982f82974e38cc8325d99073b28069a330d",
   "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52"
 }

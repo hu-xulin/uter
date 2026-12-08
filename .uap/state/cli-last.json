@@ -1,11 +1,11 @@
 {
   "status": "PASS",
   "exit_code": 0,
-  "summary": "UAP 1.1.0: IMPLEMENTED_NOT_VERIFIED (0/606 requirements verified), claim_allowed=false, execution=UAP-EXEC-20261206145716-526a5c0f",
+  "summary": "UAP 1.1.0: IMPLEMENTED_NOT_VERIFIED (0/606 requirements verified), claim_allowed=false, execution=UAP-EXEC-20261208024623-437be15c",
   "data": {
     "platform": "UAP",
     "version": "1.1.0",
-    "generated_at": "2026-12-06T14:57:55.686Z",
+    "generated_at": "2026-12-08T02:47:49.235Z",
     "root": "/Users/lincolnhu/uter",
     "registry": {
       "ok": true,
@@ -19,7 +19,7 @@
       "checks_passed": 7,
       "checks_total": 7,
       "failed_checks": [],
-      "generated_at": "2026-12-06T14:57:16.349Z"
+      "generated_at": "2026-12-08T02:46:21.375Z"
     },
     "runtime": {
       "status": "NOT_FULLY_VERIFIED",
@@ -28,31 +28,31 @@
         "components_healthy": true,
         "registry_integrity": true,
         "full_validation_run": true,
-        "no_validator_failure": true,
+        "no_validator_failure": false,
         "no_unexplained_block": true,
         "uap_tests_run": true,
         "recovery_verified": true
       },
-      "checks_passed": 8,
+      "checks_passed": 7,
       "checks_total": 8,
-      "all_validators_passed": true,
-      "validators_pass": 37,
+      "all_validators_passed": false,
+      "validators_pass": 35,
       "validators_total": 37,
       "restricted_blocked_items": [],
-      "checked_at": "2026-12-05T15:05:25.991Z"
+      "checked_at": "2026-12-07T15:25:24.021Z"
     },
     "uter_compliance": {
       "status": "NOT_FULLY_VERIFIED",
       "checks": {
         "audit_executed": true,
         "defect_registry_built": true,
-        "all_validators_pass": true,
+        "all_validators_pass": false,
         "financial_checks_pass": true,
-        "quality_gates_pass": true,
+        "quality_gates_pass": false,
         "no_open_p0": true,
         "no_open_p1": true
       },
-      "checks_passed": 7,
+      "checks_passed": 5,
       "checks_total": 7,
       "open_p0": 0,
       "open_p1": 0
@@ -65,9 +65,9 @@
     "final_status": {
       "overall_status": "IMPLEMENTED_NOT_VERIFIED",
       "computed_by": "runtime.status-engine/computeFinalStatus",
-      "computed_at": "2026-12-06T14:57:16.885Z",
-      "execution_id": "UAP-EXEC-20261206145716-526a5c0f",
-      "git_head": "576ee15d6688b5df83d1d778330b3329c4ebd634",
+      "computed_at": "2026-12-08T02:46:22.615Z",
+      "execution_id": "UAP-EXEC-20261208024622-c343423f",
+      "git_head": "cc873eb39d5329c4f212763b77cc726194ffca02",
       "counts": {
         "requirements_total": 606,
         "applicable": 606,
@@ -101,7 +101,7 @@
       "reasons": [
         "stale artefacts not bound to current execution/HEAD: tests,validators",
         "606/606 applicable requirements lack current valid evidence",
-        "606 requirement(s) have no evidence record",
+        "28 requirement(s) have no evidence record",
         "6 unresolved P0 blocker(s)"
       ],
       "claim_allowed": false,
@@ -111,7 +111,7 @@
         "uter_real_compliance": "NOT_FULLY_VERIFIED"
       },
       "specification_verification": {
-        "verified_specs": 0,
+        "verified_specs": 30,
         "total_specs": 37
       },
       "evidence_chain": {
@@ -121,11 +121,11 @@
       },
       "diagnostics": {
         "matrix_present": true,
-        "matrix_generated_at": "2026-12-05T14:54:54.029Z",
+        "matrix_generated_at": "2026-12-07T15:45:40.219Z",
         "tests_card_present": true,
-        "tests_card_generated_at": "2026-12-05T15:05:53.251Z",
+        "tests_card_generated_at": "2026-12-07T15:25:46.432Z",
         "validation_card_present": true,
-        "validation_card_generated_at": "2026-12-05T15:28:37.498Z",
+        "validation_card_generated_at": "2026-12-07T15:32:47.663Z",
         "index_block_present": true,
         "auto_repair_business_code_untouched": null,
         "financial_simulated_only": true,
@@ -135,12 +135,12 @@
       }
     },
     "execution": {
-      "execution_id": "UAP-EXEC-20261206145716-526a5c0f",
-      "git_head": "576ee15d6688b5df83d1d778330b3329c4ebd634",
-      "worktree_fingerprint": "308fd565ae2eaa8a612b21a0fa8c72e5693ee49acf379fac9897b512f43de8be",
-      "started_at": "2026-12-06T14:57:16.671Z",
+      "execution_id": "UAP-EXEC-20261208024623-437be15c",
+      "git_head": "cc873eb39d5329c4f212763b77cc726194ffca02",
+      "worktree_fingerprint": "30f2a71c3a22ad6be2d161f324fa4fd01a7f14afbeb462e5c5ca1482bc33e51a",
+      "started_at": "2026-12-08T02:46:23.291Z",
       "started_by": "code-version-changed",
-      "ledger_entries": 987
+      "ledger_entries": 1009
     },
     "machine_configs": [
       {
@@ -200,7 +200,7 @@
       "implementation_files_present": 37,
       "domains": 13,
       "mapping_complete": true,
-      "generated_at": "2026-12-06T14:57:17.175Z"
+      "generated_at": "2026-12-08T02:46:23.333Z"
     },
     "agents": {
       "registered": 16,
@@ -211,20 +211,20 @@
       "runs": 113
     },
     "tasks": {
-      "total": 1369,
+      "total": 1717,
       "by_state": {
-        "RUNNING": 129,
-        "SUCCEEDED": 248,
-        "CREATED": 654,
-        "WAITING_RECOVERY": 192,
-        "CANCELLED": 64,
-        "PAUSED": 64,
-        "FAILED": 18
+        "RUNNING": 163,
+        "SUCCEEDED": 300,
+        "CREATED": 828,
+        "WAITING_RECOVERY": 243,
+        "CANCELLED": 81,
+        "PAUSED": 81,
+        "FAILED": 21
       }
     },
     "evidence": {
-      "total": 2932,
-      "hash_verified": 2932,
+      "total": 3483,
+      "hash_verified": 3483,
       "hash_invalid": 0
     },
     "reports_present": 18,
@@ -233,7 +233,7 @@
     "defects": 10
   },
   "command": "status",
-  "duration_ms": 39419,
-  "generated_at": "2026-12-06T14:57:55.695Z",
-  "evidence_ref": "UAP-EV-20261206145755-885e480f"
+  "duration_ms": 87968,
+  "generated_at": "2026-12-08T02:47:49.257Z",
+  "evidence_ref": "UAP-EV-20261208024749-d8cdbdb0"
 }

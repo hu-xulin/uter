@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-05T14:57:16.248Z",
-  "generated_for_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
+  "generated_at": "2026-12-07T15:21:12.743Z",
+  "generated_for_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
   "executor_ids": [
     "architecture.analyzer",
     "architecture.api_database"
@@ -2101,655 +2101,661 @@
       "line": 372
     },
     {
+      "method": "POST",
+      "path": "/reports/:id/reverify",
+      "handler": "ReverifyUpstreamMonitorReport",
+      "line": 373
+    },
+    {
       "method": "GET",
       "path": "/instances",
       "handler": "GetRequestPluginInstances",
-      "line": 377
+      "line": 378
     },
     {
       "method": "PUT",
       "path": "/instances",
       "handler": "UpdateRequestPluginInstances",
-      "line": 378
+      "line": 379
     },
     {
       "method": "POST",
       "path": "/dry_run",
       "handler": "DryRunRequestPlugins",
-      "line": 379
+      "line": 380
     },
     {
       "method": "GET",
       "path": "/runtime/status",
       "handler": "GetTaskPluginRuntime",
-      "line": 387
+      "line": 388
     },
     {
       "method": "GET",
       "path": "/marketplace/sources",
       "handler": "GetTaskPluginMarketplaceSources",
-      "line": 388
+      "line": 389
     },
     {
       "method": "PUT",
       "path": "/marketplace/sources",
       "handler": "UpdateTaskPluginMarketplaceSources",
-      "line": 389
+      "line": 390
     },
     {
       "method": "GET",
       "path": "/marketplace/fetch",
       "handler": "FetchTaskPluginMarketplaceIndex",
-      "line": 390
+      "line": 391
     },
     {
       "method": "GET",
       "path": "/:key",
       "handler": "GetTaskPlugin",
-      "line": 391
+      "line": 392
     },
     {
       "method": "GET",
       "path": "/:key/icon",
       "handler": "GetTaskPluginIcon",
-      "line": 392
+      "line": 393
     },
     {
       "method": "GET",
       "path": "/:key/versions",
       "handler": "GetTaskPluginVersions",
-      "line": 393
+      "line": 394
     },
     {
       "method": "POST",
       "path": "/:key/activate",
       "handler": "ActivateTaskPlugin",
-      "line": 394
+      "line": 395
     },
     {
       "method": "POST",
       "path": "/:key/status",
       "handler": "SetTaskPluginStatus",
-      "line": 395
+      "line": 396
     },
     {
       "method": "POST",
       "path": "/:key/dryrun",
       "handler": "DryRunTaskPlugin",
-      "line": 396
+      "line": 397
     },
     {
       "method": "DELETE",
       "path": "/:key/versions/:version",
       "handler": "DeleteTaskPluginVersion",
-      "line": 397
+      "line": 398
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllTokens",
-      "line": 406
+      "line": 407
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchTokens",
-      "line": 407
+      "line": 408
     },
     {
       "method": "POST",
       "path": "/search",
       "handler": "SearchTokensPost",
-      "line": 408
+      "line": 409
     },
     {
       "method": "GET",
       "path": "/auto-groups",
       "handler": "GetTokenAutoGroups",
-      "line": 409
+      "line": 410
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetToken",
-      "line": 410
+      "line": 411
     },
     {
       "method": "POST",
       "path": "/:id/key",
       "handler": "GetTokenKey",
-      "line": 411
+      "line": 412
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "AddToken",
-      "line": 412
+      "line": 413
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateToken",
-      "line": 413
+      "line": 414
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteToken",
-      "line": 414
+      "line": 415
     },
     {
       "method": "POST",
       "path": "/batch",
       "handler": "DeleteTokenBatch",
-      "line": 415
+      "line": 416
     },
     {
       "method": "POST",
       "path": "/batch/keys",
       "handler": "GetTokenKeysBatch",
-      "line": 416
+      "line": 417
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetTokenUsage",
-      "line": 425
+      "line": 426
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllRedemptions",
-      "line": 432
+      "line": 433
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchRedemptions",
-      "line": 433
+      "line": 434
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetRedemption",
-      "line": 434
+      "line": 435
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "AddRedemption",
-      "line": 435
+      "line": 436
     },
     {
       "method": "POST",
       "path": "/batch",
       "handler": "DeleteRedemptionBatch",
-      "line": 436
+      "line": 437
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateRedemption",
-      "line": 437
+      "line": 438
     },
     {
       "method": "DELETE",
       "path": "/invalid",
       "handler": "DeleteInvalidRedemption",
-      "line": 438
+      "line": 439
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteRedemption",
-      "line": 439
+      "line": 440
     },
     {
       "method": "GET",
       "path": "/audit/self",
       "handler": "GetAuditLogs",
-      "line": 442
+      "line": 443
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllLogs",
-      "line": 444
+      "line": 445
     },
     {
       "method": "GET",
       "path": "/stat",
       "handler": "GetLogsStat",
-      "line": 445
+      "line": 446
     },
     {
       "method": "GET",
       "path": "/self/stat",
       "handler": "GetLogsSelfStat",
-      "line": 446
+      "line": 447
     },
     {
       "method": "GET",
       "path": "/channel_affinity_usage_cache",
       "handler": "GetChannelAffinityUsageCacheStats",
-      "line": 447
+      "line": 448
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchAllLogs",
-      "line": 448
+      "line": 449
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetUserLogs",
-      "line": 449
+      "line": 450
     },
     {
       "method": "GET",
       "path": "/export",
       "handler": "ExportAllLogs",
-      "line": 450
+      "line": 451
     },
     {
       "method": "GET",
       "path": "/self/export",
       "handler": "ExportUserLogs",
-      "line": 451
+      "line": 452
     },
     {
       "method": "GET",
       "path": "/self/search",
       "handler": "SearchUserLogs",
-      "line": 452
+      "line": 453
     },
     {
       "method": "POST",
       "path": "/log-cleanup",
       "handler": "CreateLogCleanupSystemTask",
-      "line": 457
+      "line": 458
     },
     {
       "method": "GET",
       "path": "/list",
       "handler": "ListSystemTasks",
-      "line": 458
+      "line": 459
     },
     {
       "method": "DELETE",
       "path": "/history",
       "handler": "DeleteSystemTaskHistory",
-      "line": 459
+      "line": 460
     },
     {
       "method": "GET",
       "path": "/current",
       "handler": "GetCurrentSystemTask",
-      "line": 460
+      "line": 461
     },
     {
       "method": "GET",
       "path": "/:task_id",
       "handler": "GetSystemTask",
-      "line": 461
+      "line": 462
     },
     {
       "method": "GET",
       "path": "/instances",
       "handler": "ListSystemInstances",
-      "line": 466
+      "line": 467
     },
     {
       "method": "GET",
       "path": "/sync",
       "handler": "GetNodeSync",
-      "line": 467
+      "line": 468
     },
     {
       "method": "DELETE",
       "path": "/stale-instances",
       "handler": "DeleteStaleSystemInstances",
-      "line": 468
+      "line": 469
     },
     {
       "method": "DELETE",
       "path": "/instances/:node_name",
       "handler": "DeleteStaleSystemInstance",
-      "line": 469
+      "line": 470
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllQuotaDates",
-      "line": 473
+      "line": 474
     },
     {
       "method": "GET",
       "path": "/users",
       "handler": "GetQuotaDatesByUser",
-      "line": 474
+      "line": 475
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetUserQuotaDates",
-      "line": 475
+      "line": 476
     },
     {
       "method": "GET",
       "path": "/flow",
       "handler": "GetAllFlowQuotaDates",
-      "line": 476
+      "line": 477
     },
     {
       "method": "GET",
       "path": "/flow/self",
       "handler": "GetUserFlowQuotaDates",
-      "line": 477
+      "line": 478
     },
     {
       "method": "GET",
       "path": "/token",
       "handler": "GetLogByKey",
-      "line": 481
+      "line": 482
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetGroups",
-      "line": 486
+      "line": 487
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetPrefillGroups",
-      "line": 492
+      "line": 493
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreatePrefillGroup",
-      "line": 493
+      "line": 494
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdatePrefillGroup",
-      "line": 494
+      "line": 495
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeletePrefillGroup",
-      "line": 495
+      "line": 496
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetUserMidjourney",
-      "line": 499
+      "line": 500
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllMidjourney",
-      "line": 500
+      "line": 501
     },
     {
       "method": "GET",
       "path": "/self",
       "handler": "GetUserTask",
-      "line": 504
+      "line": 505
     },
     {
       "method": "GET",
       "path": "/:task_id/artifacts",
       "handler": "GetDashboardTaskArtifacts",
-      "line": 506
+      "line": 507
     },
     {
       "method": "POST",
       "path": "/operations/preview",
       "handler": "PreviewVendorOperation",
-      "line": 512
+      "line": 513
     },
     {
       "method": "POST",
       "path": "/operations",
       "handler": "ApplyVendorOperation",
-      "line": 513
+      "line": 514
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllVendors",
-      "line": 514
+      "line": 515
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchVendors",
-      "line": 515
+      "line": 516
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetVendorMeta",
-      "line": 516
+      "line": 517
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreateVendorMeta",
-      "line": 517
+      "line": 518
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateVendorMeta",
-      "line": 518
+      "line": 519
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteVendorMeta",
-      "line": 519
+      "line": 520
     },
     {
       "method": "GET",
       "path": "/merge-rules",
       "handler": "ListVendorMergeRules",
-      "line": 520
+      "line": 521
     },
     {
       "method": "DELETE",
       "path": "/merge-rules/:id",
       "handler": "DeleteVendorMergeRule",
-      "line": 521
+      "line": 522
     },
     {
       "method": "GET",
       "path": "/sync_upstream/preview",
       "handler": "SyncUpstreamPreview",
-      "line": 527
+      "line": 528
     },
     {
       "method": "POST",
       "path": "/sync_upstream",
       "handler": "SyncUpstreamModels",
-      "line": 528
+      "line": 529
     },
     {
       "method": "POST",
       "path": "/delete",
       "handler": "BatchDeleteModelMeta",
-      "line": 529
+      "line": 530
     },
     {
       "method": "GET",
       "path": "/missing",
       "handler": "GetMissingModels",
-      "line": 530
+      "line": 531
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllModelsMeta",
-      "line": 531
+      "line": 532
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchModelsMeta",
-      "line": 532
+      "line": 533
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetModelMeta",
-      "line": 533
+      "line": 534
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreateModelMeta",
-      "line": 534
+      "line": 535
     },
     {
       "method": "PUT",
       "path": "/",
       "handler": "UpdateModelMeta",
-      "line": 535
+      "line": 536
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteModelMeta",
-      "line": 536
+      "line": 537
     },
     {
       "method": "GET",
       "path": "/settings",
       "handler": "GetModelDeploymentSettings",
-      "line": 543
+      "line": 544
     },
     {
       "method": "POST",
       "path": "/settings/test-connection",
       "handler": "TestIoNetConnection",
-      "line": 544
+      "line": 545
     },
     {
       "method": "GET",
       "path": "/",
       "handler": "GetAllDeployments",
-      "line": 545
+      "line": 546
     },
     {
       "method": "GET",
       "path": "/search",
       "handler": "SearchDeployments",
-      "line": 546
+      "line": 547
     },
     {
       "method": "POST",
       "path": "/test-connection",
       "handler": "TestIoNetConnection",
-      "line": 547
+      "line": 548
     },
     {
       "method": "GET",
       "path": "/hardware-types",
       "handler": "GetHardwareTypes",
-      "line": 548
+      "line": 549
     },
     {
       "method": "GET",
       "path": "/locations",
       "handler": "GetLocations",
-      "line": 549
+      "line": 550
     },
     {
       "method": "GET",
       "path": "/available-replicas",
       "handler": "GetAvailableReplicas",
-      "line": 550
+      "line": 551
     },
     {
       "method": "POST",
       "path": "/price-estimation",
       "handler": "GetPriceEstimation",
-      "line": 551
+      "line": 552
     },
     {
       "method": "GET",
       "path": "/check-name",
       "handler": "CheckClusterNameAvailability",
-      "line": 552
+      "line": 553
     },
     {
       "method": "POST",
       "path": "/",
       "handler": "CreateDeployment",
-      "line": 553
+      "line": 554
     },
     {
       "method": "GET",
       "path": "/:id",
       "handler": "GetDeployment",
-      "line": 555
+      "line": 556
     },
     {
       "method": "POST",
       "path": "/:id/registry-secret/reveal",
       "handler": "RevealDeploymentRegistrySecret",
-      "line": 556
+      "line": 557
     },
     {
       "method": "GET",
       "path": "/:id/logs",
       "handler": "GetDeploymentLogs",
-      "line": 557
+      "line": 558
     },
     {
       "method": "GET",
       "path": "/:id/containers",
       "handler": "ListDeploymentContainers",
-      "line": 558
+      "line": 559
     },
     {
       "method": "GET",
       "path": "/:id/containers/:container_id",
       "handler": "GetContainerDetails",
-      "line": 559
+      "line": 560
     },
     {
       "method": "PUT",
       "path": "/:id",
       "handler": "UpdateDeployment",
-      "line": 560
+      "line": 561
     },
     {
       "method": "PUT",
       "path": "/:id/name",
       "handler": "UpdateDeploymentName",
-      "line": 561
+      "line": 562
     },
     {
       "method": "POST",
       "path": "/:id/extend",
       "handler": "ExtendDeployment",
-      "line": 562
+      "line": 563
     },
     {
       "method": "DELETE",
       "path": "/:id",
       "handler": "DeleteDeployment",
-      "line": 563
+      "line": 564
     }
   ],
-  "api_count": 328,
+  "api_count": 329,
   "database_anchors": {
     "go_mod_drivers": [
       "ClickHouse/ch-go",
@@ -2763,7 +2769,7 @@
       "gorm.io/driver/postgres",
       "gorm.io/gorm"
     ],
-    "model_file_count": 161,
+    "model_file_count": 162,
     "model_sample": [
       "model/ability.go",
       "model/account_security.go",

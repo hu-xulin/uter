@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-05T14:57:16.248Z",
-  "generated_for_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
+  "generated_at": "2026-12-07T15:21:12.743Z",
+  "generated_for_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
   "executor_ids": [
     "architecture.adr"
   ],
@@ -84,8 +84,8 @@
         "docs/audit/pricing-full-audit-20261202/",
         "web/channels"
       ],
-      "updated_at": "2026-12-03T02:30:27.394Z",
-      "hash": "80b8df19ccca8e354951f5fe60e5e491d803239ca59d5873d6ebe8390f046ab7",
+      "updated_at": "2026-12-07T07:59:10.384Z",
+      "hash": "c6a8f2b9df9ff779effabf90c916738f2497576b18dbb779accbb35dbeb1ad46",
       "size": 5146
     },
     {
@@ -138,8 +138,8 @@
       "sources": [
         "web/src/features/channels/components/channel-pricing-panel.tsx"
       ],
-      "updated_at": "2026-12-01T10:15:48.932Z",
-      "hash": "ce9797ec392bb34679eadfdeaff5ebc3069c24347e4b7f6e8dd42b88eeadb24e",
+      "updated_at": "2026-12-07T07:59:10.398Z",
+      "hash": "2fcd7956ffeccb3dbbc8e7d1bab93331b0fa80cb748a6b3d5435b64441dda091",
       "size": 3285
     },
     {
@@ -181,8 +181,8 @@
         "scripts/uds8-visual-matrix-report.mjs",
         "docs/audits/UTER-ROUTE-FINAL-130-TEST-REPORT.md"
       ],
-      "updated_at": "2026-11-30T07:50:58.165Z",
-      "hash": "f272fc9051b4c78c253177db62aaf64d2752f93364090be83df710b9eb6f7237",
+      "updated_at": "2026-12-07T07:59:10.402Z",
+      "hash": "00f1e593429d34a10002ef8db1806da5e9d65c3416e605998347b9c5b2abae65",
       "size": 9557
     },
     {
@@ -204,7 +204,7 @@
       "path": "docs/audits/PROVIDER-PRICING-DATA-AUDIT.md",
       "scope": "docs",
       "formal_adr": false,
-      "title": "PROVIDER PRICING DATA AUDIT — Uter Route / 阿里百炼 / Uter.api",
+      "title": "PROVIDER PRICING DATA AUDIT — Uter Route / 阿里百炼 / Uter-API",
       "status": null,
       "date": null,
       "has_frontmatter": false,
@@ -217,8 +217,8 @@
         "docs/audits/UTER-MANUAL-MODEL-SELECTION-BOUNDARY-20261129.md",
         "web/src/features/channels/components/channel-pricing-panel.tsx"
       ],
-      "updated_at": "2026-11-29T16:53:09.906Z",
-      "hash": "03e115e50dcc9ac31fd359a18da124a6b9bf22f606770c8b6610a6d7d7d648e0",
+      "updated_at": "2026-12-07T07:59:10.420Z",
+      "hash": "40091bfb005005121a1f04c8e55462762017f977f1710abd602a613f291f9aff",
       "size": 7905
     },
     {
@@ -233,8 +233,8 @@
       "sources": [
         "docs/audits/UTER-MANUAL-MODEL-SELECTION-BOUNDARY-20261129.md"
       ],
-      "updated_at": "2026-11-30T09:22:14.161Z",
-      "hash": "e0655c0b8b5531b73c93aa82e956dc37a44a08155edd42e5a5a656cb898b5d96",
+      "updated_at": "2026-12-07T07:59:10.422Z",
+      "hash": "b7bbf97ce2a18d6d1651f3e5a22287878b7fcf159e0dfde6422429891eb944b2",
       "size": 7675
     },
     {
@@ -377,8 +377,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-23T06:07:06.692Z",
-      "hash": "7205fbe6ce040160007b2d5d3865d34b7bbfd8823e906ce8e434d81337207a06",
+      "updated_at": "2026-12-07T07:59:10.425Z",
+      "hash": "e1398a22dc2c8f6e2a6bafce24c52890357401187c7c564a5a5c5a32f90fd098",
       "size": 2539
     },
     {
@@ -393,8 +393,8 @@
       "sources": [
         "scripts/verify-all.sh"
       ],
-      "updated_at": "2026-11-24T12:46:54.026Z",
-      "hash": "d75a9b0ea073d7b9e4db85b7a738a47f6bd855f35b4d6aec6d59eacd3fd9325d",
+      "updated_at": "2026-12-07T07:59:10.428Z",
+      "hash": "77dafc0bb76031327fec3e4309eaedb238b1e3cfbc06e2d7f7a2903d1f445583",
       "size": 22969
     },
     {
@@ -407,8 +407,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-24T12:44:51.117Z",
-      "hash": "e0fa85d3495326f07263f2b0d5f3973124dc66fd0b9a7ddd9284fb45c27ecb80",
+      "updated_at": "2026-12-07T07:59:10.430Z",
+      "hash": "b5cac0c9624b2edc20bc95ad1d7092b30527d81e30079d94babddc3e5e3a4967",
       "size": 2190
     },
     {
@@ -421,8 +421,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-24T11:37:55.743Z",
-      "hash": "70bb18b3c6c4d13de1d704959f797c8b947eb27065a779d3c0f3689ab386e504",
+      "updated_at": "2026-12-07T07:59:10.432Z",
+      "hash": "7e552a06f3e2670c6d2818dbd1953cbece26dc56db133620ec7b4f2eae6df3c8",
       "size": 1204
     },
     {
@@ -435,8 +435,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-23T06:07:06.692Z",
-      "hash": "e7658b6d13bd1b28fedfaeaaccb354c15df9269dcc7a1146a199174a596a9567",
+      "updated_at": "2026-12-07T07:59:10.435Z",
+      "hash": "8b5a71e27c1ffdb32eb544934b454468fdc6cd41f492e59a87050d332f177e2c",
       "size": 11334
     },
     {
@@ -458,8 +458,8 @@
         "docs/audit/evidence/pricing/OFFICIAL-PRICE-PRIORITY-VERIFY.json",
         "web/src/features/"
       ],
-      "updated_at": "2026-12-01T13:04:33.940Z",
-      "hash": "41d8042b6b7c55d481384c16e54c7e723208cbc7e1963098b64677d72ddc428e",
+      "updated_at": "2026-12-07T07:59:10.438Z",
+      "hash": "39c242ed87284047b23d740910e6ded8edd322808d165e8d1c870b19fa1b1d9f",
       "size": 22854
     },
     {
@@ -472,8 +472,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-24T10:36:47.192Z",
-      "hash": "d0fd617ec81a3d6610eeccc5a82efd07d9f070f281e2d7b183c524903f47b6b4",
+      "updated_at": "2026-12-07T07:59:10.443Z",
+      "hash": "6bd742bac68a9a124c846c8b93e6706c8f474adc28a8a437110afb169d874943",
       "size": 1269
     },
     {
@@ -500,8 +500,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-24T12:09:57.785Z",
-      "hash": "a7531d1a9c40df5704cc62c8fb0ae6fd0c71a4a3fcb6873cb61bc8d683d1a691",
+      "updated_at": "2026-12-07T07:59:10.445Z",
+      "hash": "dcc0e7fce54a96fbda9ff67e4ff2ef91e9098ce6ac7b62287c60ff10a9f8564c",
       "size": 1930
     },
     {
@@ -520,8 +520,8 @@
         "web/dist",
         "web/pnpm-lock.yaml"
       ],
-      "updated_at": "2026-11-24T18:13:20.266Z",
-      "hash": "12755d926058e3317c3526e0be5962ddcc247b40850b9714d91aa66d61f4397c",
+      "updated_at": "2026-12-07T07:59:10.449Z",
+      "hash": "7ab981c1e2fe0f78112146543a0e0437b9fa2714f838391d5821bf78277a5d91",
       "size": 15908
     },
     {
@@ -534,8 +534,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-24T11:37:32.581Z",
-      "hash": "30b4b1125a2dbf9547c6c29e8e97c13ab830caf49611fd162dab15d0973300a1",
+      "updated_at": "2026-12-07T07:59:10.452Z",
+      "hash": "c32349e59d7e933120c4ec32739e66f9a0ae7ac23335427c3ab946e7035b7d9f",
       "size": 3907
     },
     {
@@ -548,8 +548,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-23T06:07:06.690Z",
-      "hash": "eeb92f5d5e54c4ed99f9c0919c7481f7cfc1f7c3d5b16d64cc7526cea9e4c17c",
+      "updated_at": "2026-12-07T07:59:10.453Z",
+      "hash": "50764b5142d1577cccce8416553e30327f0f30b8ba674d81ba1ede2144051a2f",
       "size": 3083
     },
     {
@@ -562,8 +562,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-24T12:44:25.776Z",
-      "hash": "1416b083b7edab7d4ebfc11bba231b52c2f5ea061e6aa1a3a91a8243687101cf",
+      "updated_at": "2026-12-07T07:59:10.455Z",
+      "hash": "4d8c55adf9737bb2f2c5e5eec002253c05a8957f3c4d0cfc94e4d8f6fd96ea63",
       "size": 5107
     },
     {
@@ -590,8 +590,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-23T06:07:06.693Z",
-      "hash": "6966daf4486eb15d13d9296d05eaab8724ed5956816c03f24c69caa418cb3411",
+      "updated_at": "2026-12-07T07:59:10.456Z",
+      "hash": "985a48d6d38e859c1c8160481006bed293e0bbd1ada3b0a80754a39c2f943a56",
       "size": 1764
     },
     {
@@ -604,8 +604,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-24T10:56:45.268Z",
-      "hash": "ae9fd23c6a657f9ce64b650dbfbbe8f7a24ccfc585167b6ac0a7be3b00c791af",
+      "updated_at": "2026-12-07T07:59:10.457Z",
+      "hash": "8a4a0499873fbc66935db303d2413116b28c59e0f579b9b448eff2dbbc620084",
       "size": 668
     },
     {
@@ -618,8 +618,8 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [],
-      "updated_at": "2026-11-23T06:07:06.693Z",
-      "hash": "0d0726ca27105f1f3d2edb4d9125a305b964e38953307280146a5b280ae35c8f",
+      "updated_at": "2026-12-07T07:59:10.458Z",
+      "hash": "9a0f803b6f6674dadab63e1465764efe8bb4060e913e08d232d489e80dbe171d",
       "size": 1894
     },
     {
@@ -791,8 +791,8 @@
         "web/src/features/channels/api.ts",
         "web/src/features/profile/constants.ts"
       ],
-      "updated_at": "2026-11-30T05:30:35.087Z",
-      "hash": "4860f09c14a26655e327b6b6b670839126330dd68ff21c4c017e714ff2ee89ee",
+      "updated_at": "2026-12-07T07:59:10.460Z",
+      "hash": "6046c24b2cbdb983e9490de06f8639a4712c349eb212eaf1b2c55d25f0ae60f5",
       "size": 15529
     },
     {
@@ -818,8 +818,8 @@
         "web/src/features/channels/components/bailian-channel-panel.tsx",
         "web/src/features/channels/components/__tests__/bailian-channel-panel.test.tsx"
       ],
-      "updated_at": "2026-11-28T12:59:32.668Z",
-      "hash": "817e9f5ec44fa89bc53c0919e7e91ed8a9d5999d03bbbbdaf109788deac49730",
+      "updated_at": "2026-12-07T07:59:10.463Z",
+      "hash": "7a08d8f9b40354733e54501cff14e1f6e5cf90fe2365a6fc0cffdb866702e765",
       "size": 30874
     },
     {
@@ -827,15 +827,15 @@
       "path": "docs/audits/UTERAPI-CHANNEL-CREATION-SECOND-ROUND.md",
       "scope": "docs",
       "formal_adr": false,
-      "title": "Uter.api 渠道创建第二轮生产级专项审计",
+      "title": "Uter-API 渠道创建第二轮生产级专项审计",
       "status": null,
       "date": null,
       "has_frontmatter": false,
       "sources": [
         "web/.../api.ts"
       ],
-      "updated_at": "2026-11-30T07:09:39.927Z",
-      "hash": "3a84bb74fdf810e97ed199beaf86271474d422d896b8a8c936de1940f8fb7231",
+      "updated_at": "2026-12-07T07:59:10.465Z",
+      "hash": "d64ce3eeae9d7c437d5af230e21eb9fbfe8c6701307569fb4a24d36464fba242",
       "size": 7373
     },
     {
@@ -843,15 +843,15 @@
       "path": "docs/audits/UTERAPI-CREATE-EDIT-MONITOR-FINAL-AUDIT.md",
       "scope": "docs",
       "formal_adr": false,
-      "title": "Uter.api：创建/编辑/监测第二轮专项审计报告",
+      "title": "Uter-API：创建/编辑/监测第二轮专项审计报告",
       "status": null,
       "date": null,
       "has_frontmatter": false,
       "sources": [
         ".uap/reports/UTERAPI-CHANNEL-CREATION-FINAL-ACCEPTANCE-20261130.md"
       ],
-      "updated_at": "2026-11-30T09:22:38.289Z",
-      "hash": "1d08d676e45344a204426db5e3d73d8077414a0c051786fe59b6c3691c29ccd1",
+      "updated_at": "2026-12-07T07:59:10.468Z",
+      "hash": "19c5d930ae277067c081dfde44006ebed99af904b3e4604ba8cc77afe2d6094f",
       "size": 2989
     },
     {
@@ -866,7 +866,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.561Z",
+      "updated_at": "2026-12-07T14:13:57.852Z",
       "hash": "3eaf012981ee6bef9986166265677f1ac464533d9dabbda8a553182bf9d2700c",
       "size": 5198
     },
@@ -882,7 +882,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.856Z",
+      "updated_at": "2026-12-07T14:13:57.853Z",
       "hash": "c5230f9a323fa347c4d23f8de0da65000ccd6e82bbb454e26b33865532a8d861",
       "size": 6157
     },
@@ -898,7 +898,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.554Z",
+      "updated_at": "2026-12-07T14:13:57.853Z",
       "hash": "a226dba03ec8215e5217ff4ae401b23d18ba480a3b911ea13535ee6f839f03a2",
       "size": 4768
     },
@@ -914,7 +914,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.545Z",
+      "updated_at": "2026-12-07T14:13:57.853Z",
       "hash": "369404d1da09c5f02d5fa6875748d0de705a8ea750815521f9d85c6ec2940b94",
       "size": 5794
     },
@@ -928,12 +928,11 @@
       "date": null,
       "has_frontmatter": false,
       "sources": [
-        "web/src/design-system/foundations/typography.css",
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-12-02T11:07:32.795Z",
-      "hash": "24a3837a8c4f68d35ee9dbc38a298971afa1986b3b938b865c6a07ac68138f3d",
-      "size": 6871
+      "updated_at": "2026-12-07T14:13:57.854Z",
+      "hash": "8b72da6f65020a40b78ac4f6b667fed6a206d1ea026bf0a3b7e559798993bf5b",
+      "size": 6488
     },
     {
       "id": "ADR-CANDIDATE-d9330089",
@@ -947,7 +946,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.864Z",
+      "updated_at": "2026-12-07T14:13:57.854Z",
       "hash": "6cda835afc6d2714f6e82022e47c0dcdbc3d96ba0ed67eda822ab40d6265fb60",
       "size": 4852
     },
@@ -963,7 +962,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.556Z",
+      "updated_at": "2026-12-07T14:13:57.855Z",
       "hash": "ecf1760d9f4b1ad1c2a6660cf8ea88eea979f4481d079ac0796f8681415097dd",
       "size": 5140
     },
@@ -979,7 +978,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.553Z",
+      "updated_at": "2026-12-07T14:13:57.855Z",
       "hash": "886fca95c5381edbf2c80259de1c148a06c6b77290a375c88e4da9826d26d74a",
       "size": 4447
     },
@@ -995,7 +994,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.861Z",
+      "updated_at": "2026-12-07T14:13:57.855Z",
       "hash": "e31ebdfdb3014ece20e91a7d00dd2e588eb0e8c30d978de585e7fa981ecd4f83",
       "size": 5163
     },
@@ -1011,7 +1010,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.548Z",
+      "updated_at": "2026-12-07T14:13:57.855Z",
       "hash": "61672182e1a6f53a57df98feaad067130005ff589de77a3881f7574fa15fb37a",
       "size": 4939
     },
@@ -1027,7 +1026,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.857Z",
+      "updated_at": "2026-12-07T14:13:57.856Z",
       "hash": "e53d3a2b1c375133982e7c131e7f2c535e77fb82c7f51396e62fd1e135c5a28c",
       "size": 4353
     },
@@ -1043,7 +1042,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.553Z",
+      "updated_at": "2026-12-07T14:13:57.856Z",
       "hash": "1c2e1c827c70cfe8c6d34b4963303bd93a0ca054f08e1b9e19c0e8c18e39dbb7",
       "size": 5059
     },
@@ -1059,7 +1058,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.557Z",
+      "updated_at": "2026-12-07T14:13:57.856Z",
       "hash": "02522f3cde6232de54d31a9ed3e2141a3533a054ba482fb9f2aa04fd4c28863e",
       "size": 4930
     },
@@ -1075,7 +1074,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.552Z",
+      "updated_at": "2026-12-07T14:13:57.857Z",
       "hash": "37bf53591e223e0ba132bb64d31c8078e0a79acd3656d3192d8ff8ad42bd3869",
       "size": 4689
     },
@@ -1091,7 +1090,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.853Z",
+      "updated_at": "2026-12-07T14:13:57.857Z",
       "hash": "378553a7044886c5961abf1c647f066e42242935671889ff6bf8dedccfaf4546",
       "size": 5074
     },
@@ -1107,7 +1106,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.577Z",
+      "updated_at": "2026-12-07T14:13:57.857Z",
       "hash": "57127d9455a85e222468505cda0960916fcb11979281b654133744ed927a9312",
       "size": 5043
     },
@@ -1123,7 +1122,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.551Z",
+      "updated_at": "2026-12-07T14:13:57.857Z",
       "hash": "c0b9e39936eddbcbf8958f056fdfe18d596f5ebe3efa3f457ca884255f3ef354",
       "size": 4558
     },
@@ -1139,7 +1138,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.833Z",
+      "updated_at": "2026-12-07T14:13:57.858Z",
       "hash": "d074efe0fab43f662a8f409815faf556bf6299cb723a87e9c829530d8fa02445",
       "size": 4850
     },
@@ -1155,7 +1154,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.855Z",
+      "updated_at": "2026-12-07T14:13:57.858Z",
       "hash": "71ee1c952c13471b9a89fcb8cf5eaeb85647aadee0f7129d8377bb383ede3356",
       "size": 5665
     },
@@ -1171,7 +1170,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.574Z",
+      "updated_at": "2026-12-07T14:13:57.858Z",
       "hash": "851bc55e7e5c6c3c80c1bfa945c57bd86dde8aeda45aacc22ad3edf74b8bf1f6",
       "size": 6429
     },
@@ -1187,7 +1186,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.551Z",
+      "updated_at": "2026-12-07T14:13:57.858Z",
       "hash": "77aefb345ca8b3de662592845d53abdc2f85d7ae07ef6254f9216bda8a70cdc9",
       "size": 4930
     },
@@ -1203,7 +1202,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.859Z",
+      "updated_at": "2026-12-07T14:13:57.858Z",
       "hash": "fe0e6d82d77e25a41b819ea5ae810c83ed32e2fa77b73cd8aee5afe6f8b7d989",
       "size": 6522
     },
@@ -1219,7 +1218,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.573Z",
+      "updated_at": "2026-12-07T14:13:57.859Z",
       "hash": "5a08ac0df5874348e5400792f7a756ffcccbd35acb637582d6ddb8c3ee329af4",
       "size": 5119
     },
@@ -1235,7 +1234,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.855Z",
+      "updated_at": "2026-12-07T14:13:57.859Z",
       "hash": "53c699c9780dbdd0718e5082e8e57bfdba0c28b05ffb6a2d608fed7b0dc9cb57",
       "size": 5347
     },
@@ -1255,7 +1254,7 @@
         "web/src/components/ui/markdown.tsx",
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.555Z",
+      "updated_at": "2026-12-07T14:13:57.859Z",
       "hash": "97e50eff1b51e581b0890f925fb85f8d20e5dfdf71b3537e13fba08eb26d0c40",
       "size": 7040
     },
@@ -1271,7 +1270,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.854Z",
+      "updated_at": "2026-12-07T14:13:57.860Z",
       "hash": "2e1ec1c83dab4c37e7c60916c9fb555a2411ef3f92868c9ae3d6e22fe782552e",
       "size": 4756
     },
@@ -1287,7 +1286,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.549Z",
+      "updated_at": "2026-12-07T14:13:57.860Z",
       "hash": "a1e3a7fcb5b1325285f9a681fa85dedcbba56c04e151bedba6e2386478eb271d",
       "size": 4550
     },
@@ -1303,7 +1302,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.834Z",
+      "updated_at": "2026-12-07T14:13:57.860Z",
       "hash": "49aec32a6ec77100c742c07df6eadd9f83cc6d8ee21a1999798a23d740a62e68",
       "size": 5371
     },
@@ -1319,7 +1318,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.544Z",
+      "updated_at": "2026-12-07T14:13:57.861Z",
       "hash": "9a1ae56dcc621753d6fa818a185c9d1ebefd64a01c8c893ec6bee41e91cb173a",
       "size": 5102
     },
@@ -1335,7 +1334,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.557Z",
+      "updated_at": "2026-12-07T14:13:57.861Z",
       "hash": "cbfd77981150bfec946e82d4a7bf6d4d52b891a527396bf8870ac1e09820a823",
       "size": 5019
     },
@@ -1351,7 +1350,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.547Z",
+      "updated_at": "2026-12-07T14:13:57.861Z",
       "hash": "2ee50a38c7c7039df4bdd1f254c6b3581c0a85e825cdba9dd475a53c9a7307d9",
       "size": 4811
     },
@@ -1368,7 +1367,7 @@
         "web/src/routes/",
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.860Z",
+      "updated_at": "2026-12-07T14:13:57.861Z",
       "hash": "77cc0365eb5509d001665ad361ee798b46b133c77ecebf5d8ec86502d67e0a13",
       "size": 4925
     },
@@ -1384,7 +1383,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.558Z",
+      "updated_at": "2026-12-07T14:13:57.861Z",
       "hash": "f01d595f516f87211984ed0b5f5cd83579bb5f4da747f1c0ec38864a755bb2fb",
       "size": 5075
     },
@@ -1400,7 +1399,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.831Z",
+      "updated_at": "2026-12-07T14:13:57.862Z",
       "hash": "8e6667911edd96f8b180b72b1ac3f6323adf29caeed267544ed3fe3511edf65a",
       "size": 5033
     },
@@ -1416,7 +1415,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.548Z",
+      "updated_at": "2026-12-07T14:13:57.862Z",
       "hash": "c9221c17a039545d834779f694033e8afd97095fb875e968425d1cc593d6982e",
       "size": 4206
     },
@@ -1432,7 +1431,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.835Z",
+      "updated_at": "2026-12-07T14:13:57.862Z",
       "hash": "8877e7c77109fd380a72caf7ccb31b34aff0dc730e10b6e741adffeff683c265",
       "size": 4681
     },
@@ -1448,7 +1447,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.576Z",
+      "updated_at": "2026-12-07T14:13:57.860Z",
       "hash": "664cdcc1de9ec1785aa42942965da2b2fa572f641f0322684a934ca5ceee2710",
       "size": 7074
     },
@@ -1464,8 +1463,8 @@
       "sources": [
         "docs/design-system/registry/build.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.836Z",
-      "hash": "e3c895882793ae5aaac80ffe5510eec34dfb38d05013dec8d3bc5af4efc81523",
+      "updated_at": "2026-12-07T14:13:59.009Z",
+      "hash": "ed49dd486bf6122c37effaeef905a81c78205d6abfc3a43b9461abea7fd26900",
       "size": 6279
     },
     {
@@ -1480,7 +1479,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.543Z",
+      "updated_at": "2026-12-07T14:13:57.862Z",
       "hash": "97251f21ad0f08d6d0869186ffc6cb36478e007f4c7a0afe4b7883250f8b8b32",
       "size": 6171
     },

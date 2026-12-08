@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-05T14:57:16.551Z",
-  "generated_for_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
+  "generated_at": "2026-12-07T15:21:12.999Z",
+  "generated_for_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
   "executor_ids": [
     "evolution.knowledge",
     "evolution.continuous"
@@ -1454,14 +1454,14 @@
         "scripts/verify-all.sh",
         "web/src/i18n/",
         "web/src/i18n/locales/",
+        "web/src/i18n/locales/en.json",
+        "scripts/check-i18n-keys.mjs",
         "docs/design-system/TOKEN-MANIFEST.json",
-        "docs/design-system/35-DESIGN-GOVERNANCE-STANDARD.md",
-        ".uap/SPECIFICATION-INDEX.md",
-        ".uap/quality/UAP-05-001-QUALITY-ENGINEERING.md"
+        "docs/design-system/35-DESIGN-GOVERNANCE-STANDARD.md"
       ],
-      "updated_at": "2026-12-04T12:52:18.293Z",
-      "hash": "811ba40afc972ea5d63a5c5e865c75f652990d10c674469aac80703915affef7",
-      "size": 46146,
+      "updated_at": "2026-12-06T10:26:21.718Z",
+      "hash": "a483d99939e5ec8d58ff797fb954314e5d249c6e913114fe2a29baaa9068cafb",
+      "size": 49178,
       "title": "UAP Agent Entry Point",
       "section_hints": [
         "1. Governance Authority",
@@ -1491,9 +1491,9 @@
         "web/AGENTS.md",
         "scripts/verify-all.sh"
       ],
-      "updated_at": "2026-12-03T00:34:13.898Z",
-      "hash": "5ad00aca7067830479e2acdb6f74b865bfd65c1ebaf3efbeec0631aa4c39b1ef",
-      "size": 4257,
+      "updated_at": "2026-12-05T17:08:18.104Z",
+      "hash": "19de6ee2a108d73a6f559088831f430662a35dfb491e22c4042b9b565f97d980",
+      "size": 4658,
       "title": "UAP Claude Code Entry Point",
       "section_hints": [
         "Governance",
@@ -1552,7 +1552,7 @@
       "sources": [
         "web/scripts/check-design-system-8.0.0.mjs"
       ],
-      "updated_at": "2026-11-30T08:33:28.561Z",
+      "updated_at": "2026-12-07T14:13:57.852Z",
       "hash": "3eaf012981ee6bef9986166265677f1ac464533d9dabbda8a553182bf9d2700c",
       "size": 5198,
       "title": "UTER DESIGN SYSTEM 8.0.0 · 00 Design System Overview",
@@ -1583,7 +1583,7 @@
         "web/src/design-system/tokens/brand-colors.ts",
         "web/src/components/ai-elements/code-block.tsx"
       ],
-      "updated_at": "2026-11-30T08:33:28.563Z",
+      "updated_at": "2026-12-07T14:13:57.693Z",
       "hash": "c491547268715b18ae08aa59706ce38f71d9cc2786e774d718cfcbb1b814176e",
       "size": 317799,
       "title": null,
@@ -1644,8 +1644,8 @@
         "web/src/components/json-editor.tsx",
         "web/src/components/ui/markdown.tsx"
       ],
-      "updated_at": "2026-11-30T08:33:29.659Z",
-      "hash": "2d100b20ee7e4a34dff882d3eaf070e7198be02f8100156f1e57a9b2db21b06a",
+      "updated_at": "2026-12-07T14:13:59.005Z",
+      "hash": "8364ffcdf4ee83363ff88485f26f2b0ff6a52da91f61a5567fc17b977a4b667f",
       "size": 915423,
       "title": null,
       "section_hints": []
@@ -1670,7 +1670,7 @@
     "docs/design-system/SHOWCASE-8.0.0.html"
   ],
   "retired_runtime_dependency_scan": {
-    "scanned_file_count": 253,
+    "scanned_file_count": 304,
     "runtime_dependency_count": 0,
     "runtime_dependencies": [],
     "retirement_notes_ignored": 14,
