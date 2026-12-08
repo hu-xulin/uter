@@ -32,6 +32,7 @@ import {
   type ViewMode,
   CONTEXT_SIZE_TAG_PATTERN,
 } from '../constants'
+import { buildChannelIdByName } from '../lib/channel-view'
 import {
   buildFacetModels,
   filterAndSortModels,
@@ -64,13 +65,11 @@ function normalizeViewMode(value: unknown): ViewMode {
 // parameter, facet counts and cache keys all use the stable identity.
 function resolveChannelValue(
   value: string | undefined,
-  channels: PricingChannel[]
+  channelIdByName: Record<string, number>
 ): string | undefined {
   if (!value || value === FILTER_ALL || /^\d+$/.test(value)) return value
-  const match = channels.find(
-    (channel) => channel.name === value && typeof channel.id === 'number'
-  )
-  return match ? String(match.id) : value
+  const mapped = channelIdByName[value]
+  return mapped === undefined ? value : String(mapped)
 }
 
 export function useFilters(
@@ -96,10 +95,14 @@ export function useFilters(
   const debouncedSearchInput = useDebounce(searchInput, 200)
   const sortBy = filterState.sort || DEFAULT_SORT_OPTION
   const vendorFilter = filterState.vendor || FILTER_ALL
+  const channelIdByName = useMemo(
+    () => buildChannelIdByName(models, channelMetadata),
+    [models, channelMetadata]
+  )
   // 默认渠道在目录中不存在（渠道尚未创建或被停用）时降级为「所有渠道」，
   // 避免访客看到空白列表；URL 显式指定的渠道不受影响。
   const selectedChannel =
-    resolveChannelValue(filterState.channel, channelMetadata) || FILTER_ALL
+    resolveChannelValue(filterState.channel, channelIdByName) || FILTER_ALL
   const defaultChannelIDs = channelMetadata
     .filter((channel) => channel.name === DEFAULT_CHANNEL_FILTER)
     .map((channel) => String(channel.id))

@@ -23,10 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { Label } from '@/components/ui/label'
 
 import { getUterAPIPricePreview } from '../api'
-import {
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
-} from '../constants'
+import { usesSixPricePreview } from '../constants'
 import { filterPricingRowsToSelectedModels } from '../lib/model-mapping-validation'
 import {
   PricePreviewTable,
@@ -36,7 +33,7 @@ import {
 type UterApiPricePreviewProps = {
   /** Upstream billing group key; empty until the operator picks one. */
   group: string
-  /** 64 = legacy Uter-API, 66 = Uter-Claude, 67 = Uter-GPT. */
+  /** 64 = legacy Uter-API; 66/67 = branded six-price preview. */
   channelType?: number
   enabled?: boolean
   /**
@@ -107,10 +104,7 @@ export function UterApiPricePreview({
         {t('No published prices for this group.')}
       </p>
     )
-  } else if (
-    channelType === CHANNEL_TYPE_UTER_CLAUDE ||
-    channelType === CHANNEL_TYPE_UTER_GPT
-  ) {
+  } else if (usesSixPricePreview(channelType)) {
     body = <SixPricePreviewTable items={items} />
   } else {
     body = <PricePreviewTable items={items} />

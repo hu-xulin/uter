@@ -395,7 +395,7 @@ test('confirmed price absences are labelled next to the model name', () => {
   )
 })
 
-test('proven upstream substitutions no longer label or block a model', async () => {
+test('proven upstream substitutions are labelled and block selection', async () => {
   const user = userEvent.setup()
   function Harness() {
     const [selected, setSelected] = useState<string[]>([])
@@ -414,9 +414,13 @@ test('proven upstream substitutions no longer label or block a model', async () 
   }
   render(<Harness />)
 
-  expect(screen.queryByText('Substituted')).not.toBeInTheDocument()
-  const checkbox = screen.getByRole('checkbox', { name: 'gpt-one' })
-  expect(checkbox).not.toHaveAttribute('aria-disabled', 'true')
-  await user.click(checkbox)
-  expect(checkbox).toBeChecked()
+  expect(screen.getByLabelText('Substituted (confirmed)')).toBeVisible()
+  const substituted = screen.getByRole('checkbox', { name: 'gpt-one' })
+  expect(substituted).toHaveAttribute('aria-disabled', 'true')
+  await user.click(substituted)
+  expect(substituted).not.toBeChecked()
+  // 未被替换的同组模型仍可正常勾选。
+  const healthy = screen.getByRole('checkbox', { name: 'gpt-two' })
+  await user.click(healthy)
+  expect(healthy).toBeChecked()
 })

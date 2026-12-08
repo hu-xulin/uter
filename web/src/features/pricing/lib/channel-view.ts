@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import type { PricingChannelPrice, PricingModel } from '../types'
+import type { PricingChannel, PricingChannelPrice, PricingModel } from '../types'
 
 export type OfficialPrices = Record<string, Record<string, number>>
 
@@ -61,6 +61,43 @@ function resolveNumericChannelID(
   if (/^\d+$/.test(channelFilter)) return channelFilter
   const mapped = channelIdByName?.[channelFilter]
   return mapped === undefined ? undefined : String(mapped)
+}
+
+function channelRowIsBillable(
+  models: PricingModel[],
+  channelID: number
+): boolean {
+  return models.some((model) => {
+    const price = findPriceByChannelID(model, String(channelID))
+    if (!price) return false
+    const quotaType = typeof price.quota_type === 'number' ? price.quota_type : 0
+    return quotaType >= 0
+  })
+}
+
+/**
+ * 旧链接/旧 payload 里的展示名只能映射到一个渠道。同名渠道必须优先落到有
+ * 可计费价格行的 ID，否则 needs_review / official_only 的同名渠道会遮蔽
+ * 真正计费的渠道，卡片回落到全局价格。新 payload 的筛选值始终是 ID。
+ */
+export function buildChannelIdByName(
+  models: PricingModel[],
+  channels: PricingChannel[]
+): Record<string, number> {
+  const candidates = new Map<string, number[]>()
+  for (const channel of channels) {
+    const id = channel.id
+    if (typeof id !== 'number' || id <= 0) continue
+    const ids = candidates.get(channel.name) ?? []
+    if (!ids.includes(id)) ids.push(id)
+    candidates.set(channel.name, ids)
+  }
+  const result: Record<string, number> = {}
+  for (const [name, ids] of candidates) {
+    result[name] =
+      ids.find((id) => channelRowIsBillable(models, id)) ?? ids[0]
+  }
+  return result
 }
 
 /**

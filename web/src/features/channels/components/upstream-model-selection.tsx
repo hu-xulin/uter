@@ -38,8 +38,9 @@ import {
 } from '@/components/ui/tooltip'
 
 import {
-  PRICE_ANOMALY_CHANNEL_UNAVAILABLE,
-  PRICE_ANOMALY_OFFICIAL_UNAVAILABLE,
+  MODEL_ANNOTATION_NO_CHANNEL_PRICE,
+  MODEL_ANNOTATION_NO_OFFICIAL_PRICE,
+  MODEL_ANNOTATION_SUBSTITUTED,
   categorizeModelsBySection,
   categorizeModelsWithRedirect,
   collectModelAnnotations,
@@ -165,12 +166,14 @@ function ModelCategory(props: ModelCategoryProps) {
                     {props.aliases[model]}
                   </Badge>
                 )}
-                {(props.priceAnomalies?.[normalizeModelName(model)] ?? []).map(
+                {(props.annotations?.[normalizeModelName(model)] ?? []).map(
                   (code) => {
                     let label = ''
-                    if (code === PRICE_ANOMALY_OFFICIAL_UNAVAILABLE) {
+                    if (code === MODEL_ANNOTATION_SUBSTITUTED) {
+                      label = t('Substituted (confirmed)')
+                    } else if (code === MODEL_ANNOTATION_NO_OFFICIAL_PRICE) {
                       label = t('No official price (confirmed)')
-                    } else if (code === PRICE_ANOMALY_CHANNEL_UNAVAILABLE) {
+                    } else if (code === MODEL_ANNOTATION_NO_CHANNEL_PRICE) {
                       label = t('No channel price (confirmed)')
                     }
                     if (!label) return null
@@ -301,10 +304,7 @@ type UpstreamModelSelectionProps = {
   priceAnomalies?: Record<string, string[]>
   /** Upstream model family from the catalog, keyed by normalized model name. */
   providerByModel?: Record<string, string>
-  /**
-   * @deprecated 替换事实只进入运行审计，不再作为模型标注或可选性判断依据。
-   * 保留该可选参数仅为兼容旧调用点，组件内部会忽略它。
-   */
+  /** 被替换事实：requested model -> returned model，用于「被替换」标注与禁选。 */
   substitutedModels?: Record<string, string>
 }
 
@@ -313,10 +313,11 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
   const { onChange } = props
   const [search, setSearch] = useState('')
   const annotations = useMemo(
-    () => collectModelAnnotations(props.priceAnomalies),
-    [props.priceAnomalies]
+    () =>
+      collectModelAnnotations(props.priceAnomalies, props.substitutedModels),
+    [props.priceAnomalies, props.substitutedModels]
   )
-  // 标准：带任一价格标注（无官方价/无渠道价）的模型必须自动取消选中。
+  // 标准：带任一标注（被替换/无官方价/无渠道价）的模型必须自动取消选中。
   // 这里计算净化后的选中集合供展示与计数；并通过 effect 把剔除结果上报给
   // 受控父组件，使标注模型真正从选中集合移除（而非仅视觉隐藏）。effect 幂等：
   // 剔除后 props.selected 不再含标注模型，不会再次触发。

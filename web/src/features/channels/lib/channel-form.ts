@@ -209,7 +209,10 @@ function addRequiredIssue(
 
 export const channelFormSchema = z
   .object({
-    name: z.string().min(1, ERROR_MESSAGES.REQUIRED_NAME),
+    name: z
+      .string()
+      .min(1, ERROR_MESSAGES.REQUIRED_NAME)
+      .max(100, ERROR_MESSAGES.NAME_TOO_LONG),
     type: z.number().min(0, ERROR_MESSAGES.REQUIRED_TYPE),
     base_url: z.string().optional(),
     task_plugin_key: z.string().optional(),

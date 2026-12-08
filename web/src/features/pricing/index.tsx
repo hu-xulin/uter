@@ -38,7 +38,7 @@ import { useFilters } from './hooks/use-filters'
 import { PricingComparisonProvider } from './hooks/use-pricing-comparison'
 import { usePricingComparisonResults } from './hooks/use-pricing-comparison-hooks'
 import { usePricingData } from './hooks/use-pricing-data'
-import { applyChannelView } from './lib/channel-view'
+import { applyChannelView, buildChannelIdByName } from './lib/channel-view'
 import { sortModels } from './lib/filters'
 
 // 详情抽屉会连带引入 VChart 等图表依赖（约 2MB）。它只在用户点击模型后
@@ -102,13 +102,16 @@ export function Pricing() {
   } = useFilters(models || [], channelMetadata || [])
 
   // 后端统一比较 API 用稳定渠道 ID 身份；旧链接的展示名先映射到目录 ID。
+  // 同名渠道优先取有可计费价格行的 ID，避免 needs_review 行遮蔽计费行。
+  const channelIdByName = useMemo(
+    () => buildChannelIdByName(models || [], channelMetadata || []),
+    [models, channelMetadata]
+  )
   const selectedComparisonChannelId = useMemo(() => {
     if (!channelFilter || channelFilter === FILTER_ALL) return undefined
     if (/^\d+$/.test(channelFilter)) return Number(channelFilter)
-    return (channelMetadata ?? []).find(
-      (channel) => channel.name === channelFilter
-    )?.id
-  }, [channelFilter, channelMetadata])
+    return channelIdByName[channelFilter]
+  }, [channelFilter, channelIdByName])
 
   // 稳定渠道身份：目录的 channel_id/channel_ids 是权威，展示名只做标签。
   // 同名渠道因此可以各自独立筛选；旧 payload 没有 ID 时仍按名称回退。
@@ -123,9 +126,10 @@ export function Pricing() {
         filteredModels,
         channelFilter,
         officialPrices,
-        FILTER_ALL
+        FILTER_ALL,
+        channelIdByName
       ),
-    [filteredModels, channelFilter, officialPrices]
+    [filteredModels, channelFilter, officialPrices, channelIdByName]
   )
 
   // 角标与折扣排序共用同一份后端结果；请求失败只留空缓存，不回退本地算法。

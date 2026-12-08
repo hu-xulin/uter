@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Channel name must not exceed 100 characters": "Tên kênh không được vượt quá 100 ký tự",
     "360": "360",
     "1000": "1000",
     "10000": "10000",
@@ -3129,6 +3130,7 @@
     "Fetch available models from upstream": "Lấy các mô hình khả dụng từ nguồn trên",
     "No official price (confirmed)": "Không có giá chính thức (đã xác nhận)",
     "No channel price (confirmed)": "Không có giá kênh (đã xác nhận)",
+    "Substituted (confirmed)": "Đã thay thế (đã xác nhận)",
     "Fetch from Upstream": "Lấy từ nguồn",
     "Fetch mode": "Chế độ lấy dữ liệu",
     "Fetch Models": "Tìm nạp Mô hình",

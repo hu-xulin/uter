@@ -25,6 +25,14 @@ import { api } from '@/lib/api'
 
 import type { ChannelOfficialPricingTier } from '../../types'
 import {
+  CHANNEL_TYPE_UTER_API,
+  CHANNEL_TYPE_UTER_BAILIAN,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_UTER_ROUTE,
+  usesSixPricePreview,
+} from '../../constants'
+import {
   FetchedPricePreview,
   PricePreviewTable,
   SixPricePreviewTable,
@@ -617,4 +625,49 @@ test('六价表在 per-unit 模型上按首档归一化金额计算单一折扣�
   }
   render(<SixPricePreviewTable items={[row]} />)
   expect(screen.getByText('1.39折')).toBeVisible()
+})
+
+// 回归守卫：优特-Router(65) 的获取价格页必须与优特-Claude(66) 一样展示
+// 六价字段。后端已为 65 写入 card_original_price / channel_original_price，
+// 前端曾因判定只看 66/67 而漏掉 65，导致显示退化为四列表。
+test('usesSixPricePreview covers Router 65 / Claude 66 / GPT 67 / Bailian 68 but not legacy 64', () => {
+  expect(usesSixPricePreview(CHANNEL_TYPE_UTER_ROUTE)).toBe(true)
+  expect(usesSixPricePreview(CHANNEL_TYPE_UTER_CLAUDE)).toBe(true)
+  expect(usesSixPricePreview(CHANNEL_TYPE_UTER_GPT)).toBe(true)
+  expect(usesSixPricePreview(CHANNEL_TYPE_UTER_BAILIAN)).toBe(true)
+  expect(usesSixPricePreview(CHANNEL_TYPE_UTER_API)).toBe(false)
+  expect(usesSixPricePreview(null)).toBe(false)
+  expect(usesSixPricePreview(undefined)).toBe(false)
+})
+
+test.each([
+  ['Uter-Router 65', CHANNEL_TYPE_UTER_ROUTE],
+  ['Uter-Claude 66', CHANNEL_TYPE_UTER_CLAUDE],
+])(
+  'FetchedPricePreview renders six-price grid for %s',
+  async (_label, channelType) => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: { channel_id: 7, items: [pricingItem()] } },
+    })
+    renderPreview({ channelType })
+    expect(await screen.findByText('qwen-plus')).toBeVisible()
+    // 六价表专有表头，四列表没有这些列。
+    expect(screen.getByText('Vendor official price')).toBeVisible()
+    expect(screen.getByText('Uter official price')).toBeVisible()
+    expect(screen.getByText('Channel original price')).toBeVisible()
+    expect(screen.getByText('Channel sale price')).toBeVisible()
+    expect(screen.getByText('Discount rate')).toBeVisible()
+    expect(screen.queryByText('Channel discount')).toBeNull()
+  }
+)
+
+test('FetchedPricePreview keeps legacy four-column table for Uter-API 64', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { channel_id: 7, items: [pricingItem()] } },
+  })
+  renderPreview({ channelType: CHANNEL_TYPE_UTER_API })
+  expect(await screen.findByText('qwen-plus')).toBeVisible()
+  expect(screen.getByText('Official price')).toBeVisible()
+  expect(screen.getByText('Channel discount')).toBeVisible()
+  expect(screen.queryByText('Uter official price')).toBeNull()
 })

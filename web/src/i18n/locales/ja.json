@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Channel name must not exceed 100 characters": "チャネル名は 100 文字以内で入力してください",
     "360": "360",
     "1000": "1000",
     "10000": "10000",
@@ -3129,6 +3130,7 @@
     "Fetch available models from upstream": "アップストリームから利用可能なモデルを取得する",
     "No official price (confirmed)": "公式価格なし（確認済み）",
     "No channel price (confirmed)": "チャネル価格なし（確認済み）",
+    "Substituted (confirmed)": "置換済み（確認済み）",
     "Fetch from Upstream": "Upstreamからフェッチ",
     "Fetch mode": "取得モード",
     "Fetch Models": "モデルを取得",

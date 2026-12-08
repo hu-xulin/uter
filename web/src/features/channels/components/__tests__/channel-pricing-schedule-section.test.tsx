@@ -313,6 +313,47 @@ test('update now is disabled until a channel is selected', () => {
   expect(screen.getByRole('button', { name: 'Update now' })).toBeDisabled()
 })
 
+test('deferred cadence in the edit wizard still allows updating a saved channel', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        channel_id: 7,
+        enabled: true,
+        schedule: {
+          enabled: true,
+          basis: 'channel',
+          mode: 'discount_plus',
+          value: 0.1,
+          apply_on_sync: true,
+          interval_minutes: 0,
+          review_mode: 'partial',
+          threshold_percent: 0,
+          model_sync_interval_minutes: 360,
+          official_sync_interval_minutes: 10,
+          channel_sync_interval_minutes: 10,
+        },
+      },
+    },
+  } as never)
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: { channel_id: 7, written: 85 } },
+  } as never)
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingScheduleSection channelId={7} deferSave />
+    </QueryClientProvider>
+  )
+  const button = await screen.findByRole('button', { name: 'Update now' })
+  expect(button).toBeEnabled()
+  await user.click(button)
+  expect(post).toHaveBeenCalledWith('/api/channel/7/model_pricing/schedule/run')
+})
+
 // A never-configured schedule falls back to the product defaults, which are
 // channel-type aware: Uter-owned relays mirror upstream models, everyone else
 // (including Alibaba Bailian) keeps the manual boundary. Both price cadences

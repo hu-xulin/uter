@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Channel name must not exceed 100 characters": "Le nom du canal ne doit pas dépasser 100 caractères",
     "360": "360",
     "1000": "1000",
     "10000": "10000",
@@ -3129,6 +3130,7 @@
     "Fetch available models from upstream": "Récupérer les modèles disponibles en amont",
     "No official price (confirmed)": "Prix officiel absent (confirmé)",
     "No channel price (confirmed)": "Prix du canal absent (confirmé)",
+    "Substituted (confirmed)": "Remplacé (confirmé)",
     "Fetch from Upstream": "Récupérer depuis l'amont",
     "Fetch mode": "Mode de récupération",
     "Fetch Models": "Récupérer les modèles",

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { render } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { PricingSidebar } from '../components/pricing-sidebar'
@@ -120,5 +120,74 @@ describe('PricingSidebar 渠道排序', () => {
     )
 
     expect(renderedChannelOrder()).toEqual([...CHANNEL_ORDER])
+  })
+
+  it('同名渠道按 ID 分成可区分的筛选项', () => {
+    const models: PricingModel[] = [
+      {
+        id: 1,
+        model_name: 'gpt-6.2-astra',
+        vendor_name: 'Vendor A',
+        quota_type: 0,
+        model_ratio: 1,
+        completion_ratio: 1,
+        enable_groups: ['default'],
+        channels: ['GPT-Ultra'],
+        channel_ids: [1480],
+      } as PricingModel,
+      {
+        id: 2,
+        model_name: 'gpt-6.2-astra-2',
+        vendor_name: 'Vendor A',
+        quota_type: 0,
+        model_ratio: 1,
+        completion_ratio: 1,
+        enable_groups: ['default'],
+        channels: ['GPT-Ultra'],
+        channel_ids: [1484],
+      } as PricingModel,
+    ]
+    const facetModels: PricingFacetModels = {
+      channel: models,
+      vendor: [],
+      tag: [],
+      quotaType: [],
+      endpointType: [],
+    }
+    const onChannelChange = vi.fn()
+
+    render(
+      <PricingSidebar
+        quotaTypeFilter='all'
+        endpointTypeFilter='all'
+        vendorFilter='all'
+        channelFilter='all'
+        tagFilter='all'
+        onQuotaTypeChange={vi.fn()}
+        onEndpointTypeChange={vi.fn()}
+        onVendorChange={vi.fn()}
+        onChannelChange={onChannelChange}
+        onTagChange={vi.fn()}
+        vendors={[]}
+        channels={[
+          { id: 1484, name: 'GPT-Ultra', type: 67 },
+          { id: 1480, name: 'GPT-Ultra', type: 67 },
+        ]}
+        models={models}
+        facetModels={facetModels}
+        hasActiveFilters={false}
+        onClearFilters={vi.fn()}
+      />
+    )
+
+    const chips = [...document.querySelectorAll('button')].filter((button) =>
+      button.textContent?.includes('GPT-Ultra')
+    )
+    expect(chips.map((chip) => chip.textContent?.trim())).toEqual([
+      expect.stringContaining('GPT-Ultra #1480'),
+      expect.stringContaining('GPT-Ultra #1484'),
+    ])
+    fireEvent.click(chips[1])
+    expect(onChannelChange).toHaveBeenCalledWith('1484')
   })
 })

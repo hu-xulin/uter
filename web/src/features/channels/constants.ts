@@ -65,6 +65,31 @@ export function isUterCustomWizardChannel(type: number | null | undefined) {
 }
 
 /**
+ * Uter-owned branded channels whose "fetch prices" preview shows the full
+ * six-price grid (vendor official / Uter official / channel original /
+ * channel sale / discount rate / billing expression) instead of the legacy
+ * four-column table.
+ *
+ * Uter-Router (65) writes the same six price identities as Uter-Claude (66)
+ * and Uter-GPT (67) on the backend (`setBrandedCardOriginalPrice` with the
+ * `uterroute` provider identity), so it must render the same grid. Uter-Bailian
+ * (68) publishes the same five display prices from its own help-center catalog.
+ * This set is the single source of truth — do not inline the type list at call
+ * sites.
+ */
+export const SIX_PRICE_PREVIEW_CHANNEL_TYPES: ReadonlySet<number> = new Set([
+  CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_UTER_BAILIAN,
+])
+
+/** Whether a channel's fetch-price preview uses the six-price grid. */
+export function usesSixPricePreview(type: number | null | undefined) {
+  return type != null && SIX_PRICE_PREVIEW_CHANNEL_TYPES.has(type)
+}
+
+/**
  * Legacy name for the New API-compatible relay channel type (64).
  * @alias CHANNEL_TYPE_UTER_API
  */
@@ -447,6 +472,7 @@ export const MULTI_KEY_CONFIRM_MESSAGES = {
 
 export const ERROR_MESSAGES = {
   REQUIRED_NAME: 'Channel name is required',
+  NAME_TOO_LONG: 'Channel name must not exceed 100 characters',
   REQUIRED_TYPE: 'Channel type is required',
   REQUIRED_KEY: 'API key is required',
   REQUIRED_MODELS: 'Models are required',

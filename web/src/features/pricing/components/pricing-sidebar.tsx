@@ -114,6 +114,17 @@ function channelValue(channel: PricingChannel): string {
     : channel.name
 }
 
+// 同名渠道在筛选里必须是可区分的两个选项；ID 后缀只用于重名场景，
+// 避免把单一渠道的日常标签也变成带编号的技术文案。
+function channelLabel(
+  channel: PricingChannel,
+  duplicateNames: Set<string>
+): string {
+  return duplicateNames.has(channel.name) && typeof channel.id === 'number'
+    ? `${channel.name} #${channel.id}`
+    : channel.name
+}
+
 function FilterChip(props: FilterChipProps) {
   let badgeClass = 'bg-muted text-muted-foreground'
   if (props.active) {
@@ -295,17 +306,34 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
   // 渠道来自管理-渠道的展示名（`channels`）。九个业务指定渠道固定在前面；
   // 其余渠道按承载模型数降序、同数量按名称排序，保持原有可发现性。
   // 「所有渠道」的徽标是**可筛选渠道数量**，具体渠道则显示各自承载的模型数。
+  const duplicateChannelNames = (() => {
+    const counts = new Map<string, number>()
+    for (const channel of props.channels) {
+      counts.set(channel.name, (counts.get(channel.name) ?? 0) + 1)
+    }
+    return new Set(
+      [...counts.entries()]
+        .filter(([, count]) => count > 1)
+        .map(([name]) => name)
+    )
+  })()
   const knownChannelCounts = props.channels
     .map((channel) => ({
       channel,
-      count: countBy(
-        props.facetModels.channel,
-        (model) =>
-          (typeof channel.id === 'number' &&
-            model.channel_ids?.includes(channel.id)) ||
-          model.channels?.includes(channel.name) ||
-          false
-      ),
+      count: countBy(props.facetModels.channel, (model) => {
+        if (
+          typeof channel.id === 'number' &&
+          model.channel_ids?.includes(channel.id)
+        ) {
+          return true
+        }
+        // 老 payload 没有 channel_ids 时仍按名称回退；新 payload 中已有 ID
+        // 的模型不能再靠同名命中，否则多个同名渠道会共享同一份计数。
+        return (
+          !model.channel_ids?.length &&
+          model.channels?.includes(channel.name) === true
+        )
+      }),
     }))
     .filter(
       ({ channel, count }) =>
@@ -326,8 +354,14 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
       count: 0,
     })
   }
-  const channelCounts = knownChannelCounts.sort((a, b) =>
-    comparePinnedChannelOrder(a.channel.name, a.count, b.channel.name, b.count)
+  const channelCounts = knownChannelCounts.sort(
+    (a, b) =>
+      comparePinnedChannelOrder(
+        a.channel.name,
+        a.count,
+        b.channel.name,
+        b.count
+      ) || (a.channel.id ?? 0) - (b.channel.id ?? 0)
   )
   // 每个渠道都带一枚标识：优特/内部渠道用品牌 Logo，聚合渠道用合并图标；
   // 其余渠道按它承载模型的供应商图标推断（同名渠道取出现最多的供应商），
@@ -392,7 +426,7 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
     },
     ...channelCounts.map(({ channel, count }) => ({
       value: channelValue(channel),
-      label: channel.name,
+      label: channelLabel(channel, duplicateChannelNames),
       count,
       icon: channelMarkOf(channel),
     })),

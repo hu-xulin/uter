@@ -87,6 +87,33 @@ describe('定价页默认渠道筛选', () => {
     expect(shownModels(result)).toEqual(['gpt-5'])
   })
 
+  test('旧渠道名映射到可计费的同名渠道 ID，而非 needs_review 行', () => {
+    const withPrices = [
+      {
+        ...model(1, 'gpt-5', ['GPT-Ultra']),
+        channel_ids: [1480, 1484],
+        channel_prices_by_id: {
+          '1480': { name: 'GPT-Ultra', quota_type: -1 },
+          '1484': {
+            name: 'GPT-Ultra',
+            quota_type: 0,
+            billing_expr: 'p * 3.2',
+          },
+        },
+      },
+    ]
+    mockSearch.value = { channel: 'GPT-Ultra' }
+    const { result } = renderHook(() =>
+      useFilters(withPrices, [
+        { id: 1480, name: 'GPT-Ultra', type: 67 },
+        { id: 1484, name: 'GPT-Ultra', type: 67 },
+      ])
+    )
+
+    expect(result.current.channelFilter).toBe('1484')
+    expect(shownModels(result)).toEqual(['gpt-5'])
+  })
+
   test('用户手动切回「所有渠道」后保持清空状态', () => {
     const { result } = renderHook(() => useFilters(catalog))
 

@@ -25,10 +25,7 @@ import { Label } from '@/components/ui/label'
 
 import { getChannelModelPricing } from '../api'
 import { canDisplayChannelPrice } from '../lib/channel-price-display'
-import {
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
-} from '../constants'
+import { usesSixPricePreview } from '../constants'
 import {
   filterPricingRowsToSelectedModels,
   remapPricingRowsForPreview,
@@ -49,7 +46,7 @@ import type {
 
 type FetchedPricePreviewProps = {
   channelId: number
-  /** 66/67 新品牌渠道展示六价列；其它渠道保持原四列契约。 */
+  /** 65/66/67 品牌渠道展示六价列；其它渠道保持原四列契约。 */
   channelType?: number
   modelMapping?: string
   models?: string[]
@@ -246,7 +243,7 @@ export function SixPricePreviewTable({
         const cardTier = item.official?.card_original_price
         const channelOriginalTier = item.official?.channel_original_price
         return (
-          <div key={item.model_name} className={`${columns} gap-2 border-b px-3 py-2 last:border-b-0`}>
+          <div key={item.model_name} className={`${columns} items-center gap-2 border-b px-3 py-2 last:border-b-0`}>
             <span className='font-mono break-words'>{item.model_name}</span>
             <span className='tabular-nums'>
               {officialTier
@@ -310,7 +307,7 @@ export function PricePreviewTable({
         return (
           <div
             key={item.model_name}
-            className='grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.4fr)] gap-2 border-b px-3 py-2 last:border-b-0'
+            className='grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.4fr)] items-center gap-2 border-b px-3 py-2 last:border-b-0'
           >
             <span className='font-mono break-words'>{item.model_name}</span>
             <span className='tabular-nums'>
@@ -447,10 +444,7 @@ export function FetchedPricePreview(props: FetchedPricePreviewProps) {
         {t('No prices fetched yet. Sync the channel catalog first.')}
       </p>
     )
-  } else if (
-    props.channelType === CHANNEL_TYPE_UTER_CLAUDE ||
-    props.channelType === CHANNEL_TYPE_UTER_GPT
-  ) {
+  } else if (usesSixPricePreview(props.channelType)) {
     body = <SixPricePreviewTable items={items} />
   } else {
     body = <PricePreviewTable items={items} />

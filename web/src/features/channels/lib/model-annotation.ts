@@ -23,21 +23,23 @@ import {
 } from './pricing-readiness'
 
 /**
- * 模型标注的两类价格缺失。两类都表示"该模型不应被选中出售"：
+ * 模型标注的三类。三类都表示"该模型不应被选中出售"：
+ * - 被替换：上游实际返回的模型 ID 与请求不一致（计费错配/版本降级）；
  * - 无官方价：价格同步已确认官网没有标价；
  * - 无渠道价：价格同步已确认渠道没有可用报价。
  *
- * 「被替换」不再作为模型标注：Claude-Basic / Claude-Pro 允许在模型不可用时
- * 由同渠道其他模型替代，替换事实只作为运行审计，不参与可选性判断。
- *
- * 标注只影响可选性与自动更新，不隐藏模型，也不改动模型映射或价格数据。
+ * 适用渠道 64/65/66/67/68（对外品牌渠道）：这三类模型在获取模型步骤
+ * 必须标注且恒禁选，自动更新必须排除，定价页不得展示。内部渠道豁免。
+ * 标注只影响可选性与自动更新，不改动模型映射或价格数据。
  */
+export const MODEL_ANNOTATION_SUBSTITUTED = 'SUBSTITUTED'
 export const MODEL_ANNOTATION_NO_OFFICIAL_PRICE =
   PRICE_ANOMALY_OFFICIAL_UNAVAILABLE
 export const MODEL_ANNOTATION_NO_CHANNEL_PRICE =
   PRICE_ANOMALY_CHANNEL_UNAVAILABLE
 
 export const MODEL_ANNOTATION_CODES = [
+  MODEL_ANNOTATION_SUBSTITUTED,
   MODEL_ANNOTATION_NO_OFFICIAL_PRICE,
   MODEL_ANNOTATION_NO_CHANNEL_PRICE,
 ] as const
@@ -46,15 +48,14 @@ export type ModelAnnotationCode = (typeof MODEL_ANNOTATION_CODES)[number]
 export type ModelAnnotations = Record<string, ModelAnnotationCode[]>
 
 /**
- * 把已确认的价格缺失合并成统一的 per-模型标注表，key 为归一化模型名，
- * 值去重且顺序稳定。第二个参数仅为兼容旧调用点保留，替换事实不再参与
- * 模型标注或可选性判断。
+ * 把两类标注源（真实计费流量的替换证据 + 已确认的价格缺失）合并成统一的
+ * per-模型标注表，key 为归一化模型名，值去重且顺序稳定。
  *
- * `priceAnomalies` 里未知的代码被忽略——只有已确认的两类之一才算标注。
+ * `priceAnomalies` 里未知的代码被忽略——只有已确认的三类之一才算标注。
  */
 export function collectModelAnnotations(
   priceAnomalies?: Record<string, string[]>,
-  _substitutedModels?: Record<string, string>
+  substitutedModels?: Record<string, string>
 ): ModelAnnotations {
   const result: ModelAnnotations = {}
   const add = (rawModel: string, code: ModelAnnotationCode) => {
@@ -74,10 +75,13 @@ export function collectModelAnnotations(
       }
     }
   }
+  for (const [rawModel, returned] of Object.entries(substitutedModels ?? {})) {
+    if (returned) add(rawModel, MODEL_ANNOTATION_SUBSTITUTED)
+  }
   return result
 }
 
-/** 模型是否带有任一价格标注（两类任一即禁止新选中）。 */
+/** 模型是否带有任一标注（三类任一即禁止新选中）。 */
 export function isModelAnnotated(
   model: string,
   annotations: ModelAnnotations

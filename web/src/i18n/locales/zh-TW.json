@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Channel name must not exceed 100 characters": "頻道名稱不能超過 100 個字元",
     "360": "360",
     "1000": "1000",
     "10000": "10000",
@@ -3129,6 +3130,7 @@
     "Fetch available models from upstream": "從上游獲取可用模型",
     "No official price (confirmed)": "已確認無官方價",
     "No channel price (confirmed)": "已確認無渠道價",
+    "Substituted (confirmed)": "已確認被替換",
     "Fetch from Upstream": "從上游獲取",
     "Fetch mode": "拉取模式",
     "Fetch Models": "獲取模型",

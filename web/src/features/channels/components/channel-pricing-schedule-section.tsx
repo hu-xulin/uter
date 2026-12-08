@@ -234,12 +234,12 @@ export function ChannelPricingScheduleSection(
 
   const runNow = useMutation({
     mutationFn: () => {
-      if (localOnly) {
+      if (props.channelId == null) {
         return Promise.reject(
           new Error(t('Save the channel before running an update'))
         )
       }
-      return runChannelPricingUpdateNow(props.channelId ?? 0)
+      return runChannelPricingUpdateNow(props.channelId)
     },
     onSuccess: () => {
       toast.success(t('Automatic update completed'))
@@ -269,7 +269,11 @@ export function ChannelPricingScheduleSection(
   )
 
   const disabled = false
-  const canRunNow = !localOnly
+  // 立即更新只要求渠道已落库：编辑向导对已保存渠道也传 deferSave（节奏随
+  // 渠道一起保存），此前把它等价于「本地未保存」，导致已保存渠道在向导里
+  // 永远点不了「立即更新」，而提示却写着「保存后请运行一次更新」——没有
+  // 任何可达入口。节奏本身仍按 deferSave 走渠道保存，运行使用已保存配置。
+  const canRunNow = props.channelId != null
   const valid =
     intervalValid(officialInterval) && intervalValid(channelInterval)
 

@@ -197,6 +197,7 @@ import {
   UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
   isUterCustomWizardChannel,
+  usesSixPricePreview,
 } from '../../constants'
 import { useChannelKeyDisclosure } from '../../hooks/use-channel-key-disclosure'
 import {
@@ -313,6 +314,7 @@ import { StatusCodeRiskDialog } from '../dialogs/status-code-risk-dialog'
 import {
   FetchedPricePreview,
   PricePreviewTable,
+  SixPricePreviewTable,
 } from '../fetched-price-preview'
 import {
   ModelMappingBatchDialog,
@@ -7382,7 +7384,8 @@ export function ChannelMutateDrawer({
       items: ChannelModelPricingRecord[]
       error?: string
     },
-    emptyMessage: string
+    emptyMessage: string,
+    previewChannelType?: number
   ) => {
     if (state.status === 'loading') {
       return <p className='text-muted-foreground text-sm'>{t('Fetching...')}</p>
@@ -7401,13 +7404,21 @@ export function ChannelMutateDrawer({
         </p>
       )
     }
-    return <PricePreviewTable items={state.items} />
+    // 品牌渠道（65/66/67）用六价表，与优特-Claude 的获取价格页一致；
+    // 其余渠道保持原四列表契约。判定走共享函数，避免多处硬编码漂移。
+    return usesSixPricePreview(previewChannelType) ? (
+      <SixPricePreviewTable items={state.items} />
+    ) : (
+      <PricePreviewTable items={state.items} />
+    )
   }
+  const effectivePreviewChannelType = activeUterAPIType ?? currentType
   const createPricePreviewBody = renderPricePreviewBody(
     pricePreview,
     t(
       'Fill the connection step and select models to preview official and channel prices. Nothing is saved until you create the channel.'
-    )
+    ),
+    effectivePreviewChannelType
   )
 
   const pricingFetchSection = (
@@ -7420,7 +7431,8 @@ export function ChannelMutateDrawer({
         (() => {
           const body = renderPricePreviewBody(
             savedPricePreview,
-            t('No prices fetched yet. Sync the channel catalog first.')
+            t('No prices fetched yet. Sync the channel catalog first.'),
+            effectivePreviewChannelType
           )
           return (
             <section className='space-y-2' aria-live='polite'>

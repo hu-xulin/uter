@@ -18,9 +18,9 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, it } from 'vitest'
 
-import { applyChannelView } from '../lib/channel-view'
+import { applyChannelView, buildChannelIdByName } from '../lib/channel-view'
 import { filterByChannel } from '../lib/filters'
-import type { PricingModel } from '../types'
+import type { PricingChannel, PricingModel } from '../types'
 
 const ALL = 'all'
 
@@ -117,6 +117,59 @@ describe('applyChannelView stable channel identity', () => {
     expect(applyChannelView(input, '101', {}, ALL).models[0].model_ratio).toBe(
       1
     )
+  })
+
+  it('does not let a non-billable same-name row shadow the configured row', () => {
+    const input = [
+      model({
+        channels: ['共享渠道名', '共享渠道名'],
+        channel_ids: [101, 202],
+        channel_prices_by_id: {
+          '101': {
+            name: '共享渠道名',
+            quota_type: -1,
+            status: 'needs_review',
+            model_ratio: 0,
+          },
+          '202': {
+            name: '共享渠道名',
+            quota_type: 0,
+            billing_expr: 'p * 3.2',
+          },
+        },
+      }),
+    ]
+    const billable = applyChannelView(input, '202', {}, ALL).models[0]
+    expect(billable.billing_expr).toBe('p * 3.2')
+    expect(billable.quota_type).toBe(0)
+
+    const review = applyChannelView(input, '101', {}, ALL).models[0]
+    expect(review.billing_expr).toBeUndefined()
+    expect(review.channel_pricing_status).toBe('needs_review')
+  })
+
+  it('maps a legacy channel name to the billable same-name ID', () => {
+    const input = [
+      model({
+        channels: ['共享渠道名', '共享渠道名'],
+        channel_ids: [101, 202],
+        channel_prices_by_id: {
+          '101': { name: '共享渠道名', quota_type: -1 },
+          '202': {
+            name: '共享渠道名',
+            quota_type: 0,
+            billing_expr: 'p * 3.2',
+          },
+        },
+      }),
+    ]
+    const channels: PricingChannel[] = [
+      { id: 101, name: '共享渠道名', type: 67 },
+      { id: 202, name: '共享渠道名', type: 67 },
+    ]
+    expect(buildChannelIdByName(input, channels)).toEqual({
+      共享渠道名: 202,
+    })
   })
 
   it('falls back to the full identity map when a channel serves two regions', () => {

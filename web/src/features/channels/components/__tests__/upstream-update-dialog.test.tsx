@@ -395,15 +395,16 @@ describe('upstream update preview', () => {
     const previouslySubstituted = await screen.findByRole('checkbox', {
       name: 'claude-haiku-5-5',
     })
-    expect(previouslySubstituted).toBeChecked()
-    expect(previouslySubstituted).not.toHaveAttribute('aria-disabled', 'true')
+    // 被替换 / 无官方价 / 无渠道价三类标注模型都自动排除且不可重新选中
+    // （用户 2026-12-08 明确，适用 64/65/66/67/68）。
+    expect(previouslySubstituted).not.toBeChecked()
+    expect(previouslySubstituted).toHaveAttribute('aria-disabled', 'true')
     const unpriced = screen.getByRole('checkbox', { name: 'gpt-no-official' })
     expect(unpriced).not.toBeChecked()
     expect(unpriced).toHaveAttribute('aria-disabled', 'true')
     const healthy = screen.getByRole('checkbox', { name: 'gpt-healthy' })
     expect(healthy).toBeChecked()
     expect(healthy).not.toHaveAttribute('aria-disabled', 'true')
-    // 替换事实不再参与可选性判断；只有价格缺失模型被排除。
-    expect(screen.getByText('Add 2 models and remove 0 models')).toBeVisible()
+    expect(screen.getByText('Add 1 models and remove 0 models')).toBeVisible()
   })
 })

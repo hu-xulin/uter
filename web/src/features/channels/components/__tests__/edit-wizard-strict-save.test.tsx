@@ -162,7 +162,7 @@ test('编辑态 Apply 只暂存，Update Channel 后才重算价格', async () =
   expectNoDraftOrDelete()
 })
 
-test('编辑态计划暂存且 Update now 禁用，Update Channel 后才写计划', async () => {
+test('编辑态计划暂存且 Update now 可运行已保存配置，Update Channel 后才写计划', async () => {
   const user = userEvent.setup()
   await enterEditingWizard(user)
   await user.click(screen.getByRole('tab', { name: /Automatic updates/ }))
@@ -171,12 +171,21 @@ test('编辑态计划暂存且 Update now 禁用，Update Channel 后才写计�
     await screen.findByRole('button', { name: 'Stage cadence' })
   ).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Save schedule' })).toBeNull()
+  // 已落库渠道在编辑向导里必须能直接运行一次更新；节奏字段仍随渠道保存。
   expect(
     (screen.getByRole('button', { name: 'Update now' }) as HTMLButtonElement)
       .disabled
-  ).toBe(true)
+  ).toBe(false)
 
   await new Promise((resolve) => setTimeout(resolve, 900))
+  expect(putCalls('/api/channel/42/model_pricing/schedule')).toHaveLength(0)
+
+  await user.click(screen.getByRole('button', { name: 'Update now' }))
+  await waitFor(() =>
+    expect(
+      postCalls('/api/channel/42/model_pricing/schedule/run')
+    ).toHaveLength(1)
+  )
   expect(putCalls('/api/channel/42/model_pricing/schedule')).toHaveLength(0)
 
   await submitUpdate(user)
