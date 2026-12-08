@@ -1,8 +1,8 @@
 # UAP 1.0 — 规范索引
 
-<!-- UAP-STATUS-BLOCK {"computed_by":"runtime.status-engine/computeFinalStatus","execution_id":"UAP-EXEC-20261204125119-365ec37e","git_head":"9ec43262e45d1701f9e7acef303e3a98d0c205ec","overall_status":"IMPLEMENTED_NOT_VERIFIED","claim_allowed":false,"requirements_total":598,"requirements_verified":0,"specifications_verified":31,"specifications_total":37,"generated_at":"2026-12-04T12:51:42.223Z"} -->
+<!-- UAP-STATUS-BLOCK {"computed_by":"uap.final-acceptance-gate","execution_id":"UAP-EXEC-20261207151410-2894a9ba","git_head":"a475438ae45b54d6be22618f1b4b600d22f5bd28","overall_status":"FAILED","claim_allowed":false,"requirements_total":606,"requirements_verified":578,"specifications_verified":0,"specifications_total":32,"generated_at":"2026-12-07T15:47:50.237Z"} -->
 
-- 生成时间：2026-12-04T12:51:42.223Z（由 `node .uap/tools/generate-index.mjs` 依据真实注册表生成）
+- 生成时间：2026-12-07T15:47:43.905Z（由 `node .uap/tools/generate-index.mjs` 依据真实注册表生成）
 - 规范总数：**37**
 - 注册表完整性：**PASS**（40/40 项检查，0 条阻断发现）
 
@@ -11,17 +11,17 @@
 | 字段 | 值 |
 | --- | --- |
 | 计算函数 | `runtime.status-engine/computeFinalStatus` |
-| execution_id | `UAP-EXEC-20261204125119-365ec37e` |
-| git_head | `9ec43262e45d1701f9e7acef303e3a98d0c205ec` |
-| **overall_status** | **IMPLEMENTED_NOT_VERIFIED** |
+| execution_id | `UAP-EXEC-20261207151410-2894a9ba` |
+| git_head | `a475438ae45b54d6be22618f1b4b600d22f5bd28` |
+| **overall_status** | **PARTIALLY_VERIFIED** |
 | claim_allowed | false |
-| 适用要求 / 已验证 | 598 / 0 |
-| 规范已验证 / 总数 | 31 / 37 |
-| 能力缺口 | real_code_repair, independent_regression, recovery, e2e, database_integration, financial_integrity |
+| 适用要求 / 已验证 | 606 / 578 |
+| 规范已验证 / 总数 | 30 / 37 |
+| 能力缺口 | real_code_repair, independent_regression, e2e, financial_integrity |
 
 > 状态口径由状态机给出：`NOT_BUILT` / `PARTIALLY_BUILT` / `IMPLEMENTED_NOT_VERIFIED` / `PARTIALLY_VERIFIED` / `FULLY_VERIFIED` / `FULLY_OPERATIONAL` / `BLOCKED` / `FAILED`。
 > 规范文件头的 `ACTIVE` 只表示「规范已建成」，不表示「已验证」；`IMPLEMENTED_NOT_VERIFIED` 不得自动改成 PASS。
-> 判定原因：`stale artefacts not bound to current execution/HEAD: tests,validators`；`598/598 applicable requirements lack current valid evidence`；`51 requirement(s) have no evidence record`；`6 unresolved P0 blocker(s)`
+> 判定原因：`stale artefacts not bound to current execution/HEAD: validators`；`28/606 applicable requirements lack current valid evidence`；`28 requirement(s) have no evidence record`；`4 unresolved P0 blocker(s)`
 
 ## 统一章节要求
 
@@ -59,7 +59,7 @@
 | 编号 | 名称 | 文件 | 关键级别 | 验证状态 | 头部声明 | 执行器 | 验证器 | 依赖 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | UAP-03-001 | Agent 架构规范 | [`.uap/agents/UAP-03-001-AGENT-ARCHITECTURE.md`](../.uap/agents/UAP-03-001-AGENT-ARCHITECTURE.md) (13885B) | P0 | VERIFIED (14/14) | IMPLEMENTED_NOT_VERIFIED | `agents.registry` | `agents.registry_integrity` | UAP-00-001, UAP-00-003 |
-| UAP-03-002 | Agent 执行规范 | [`.uap/agents/UAP-03-002-AGENT-EXECUTION.md`](../.uap/agents/UAP-03-002-AGENT-EXECUTION.md) (12897B) | P0 | VERIFIED (16/16) | IMPLEMENTED_NOT_VERIFIED | `agents.execution` | `agents.execution_integrity` | UAP-03-001 |
+| UAP-03-002 | Agent 执行规范 | [`.uap/agents/UAP-03-002-AGENT-EXECUTION.md`](../.uap/agents/UAP-03-002-AGENT-EXECUTION.md) (14228B) | P0 | IMPLEMENTED_NOT_VERIFIED (16/18) | IMPLEMENTED_NOT_VERIFIED | `agents.execution` | `agents.execution_integrity` | UAP-03-001 |
 | UAP-03-003 | Agent 协作规范 | [`.uap/agents/UAP-03-003-AGENT-COLLABORATION.md`](../.uap/agents/UAP-03-003-AGENT-COLLABORATION.md) (13217B) | P1 | VERIFIED (16/16) | IMPLEMENTED_NOT_VERIFIED | `agents.collaboration` | `agents.collaboration_integrity` | UAP-03-001, UAP-03-002 |
 | UAP-03-004 | Agent 恢复规范 | [`.uap/agents/UAP-03-004-AGENT-RECOVERY.md`](../.uap/agents/UAP-03-004-AGENT-RECOVERY.md) (13102B) | P0 | VERIFIED (16/16) | IMPLEMENTED_NOT_VERIFIED | `agents.recovery` | `agents.recovery_integrity` | UAP-03-002 |
 
@@ -69,7 +69,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | UAP-04-001 | 编码规范 | [`.uap/development/UAP-04-001-CODING-STANDARD.md`](../.uap/development/UAP-04-001-CODING-STANDARD.md) (14357B) | P1 | VERIFIED (17/17) | IMPLEMENTED_NOT_VERIFIED | `development.coding_standard` | `development.coding_compliance` | UAP-00-001 |
 | UAP-04-002 | 自动代码审查规范 | [`.uap/development/UAP-04-002-CODE-REVIEW.md`](../.uap/development/UAP-04-002-CODE-REVIEW.md) (14494B) | P0 | VERIFIED (16/16) | IMPLEMENTED_NOT_VERIFIED | `development.code_review` | `development.review_integrity` | UAP-04-001 |
-| UAP-04-003 | 依赖管理规范 | [`.uap/development/UAP-04-003-DEPENDENCY-MANAGEMENT.md`](../.uap/development/UAP-04-003-DEPENDENCY-MANAGEMENT.md) (14267B) | P1 | VERIFIED (16/16) | IMPLEMENTED_NOT_VERIFIED | `development.dependencies` | `development.dependency_integrity` | UAP-04-001 |
+| UAP-04-003 | 依赖管理规范 | [`.uap/development/UAP-04-003-DEPENDENCY-MANAGEMENT.md`](../.uap/development/UAP-04-003-DEPENDENCY-MANAGEMENT.md) (14267B) | P1 | IMPLEMENTED_NOT_VERIFIED (0/16) | IMPLEMENTED_NOT_VERIFIED | `development.dependencies` | `development.dependency_integrity` | UAP-04-001 |
 
 ### quality
 
@@ -81,14 +81,14 @@
 | UAP-05-004 | 质量门禁规范 | [`.uap/quality/UAP-05-004-QUALITY-GATES.md`](../.uap/quality/UAP-05-004-QUALITY-GATES.md) (18211B) | P0 | VERIFIED (16/16) | ACTIVE | `quality.gates` | `quality.gate_integrity` | UAP-05-001, UAP-05-002, UAP-05-003 |
 | UAP-05-005 | 测试需求追踪与测试场景注册规范 | [`.uap/quality/UAP-05-005-TEST-TRACEABILITY-AND-SCENARIOS.md`](../.uap/quality/UAP-05-005-TEST-TRACEABILITY-AND-SCENARIOS.md) (9486B) | P0 | VERIFIED (21/21) | ACTIVE | `quality.qe_traceability` | `quality.qe_traceability_integrity` | UAP-05-001, UAP-05-002, UAP-01-001 |
 | UAP-05-006 | 深度测试与异常探索规范 | [`.uap/quality/UAP-05-006-DEEP-TEST-ENGINEERING.md`](../.uap/quality/UAP-05-006-DEEP-TEST-ENGINEERING.md) (9626B) | P0 | VERIFIED (18/18) | ACTIVE | `quality.qe_deep_test` | `quality.qe_deep_test_integrity` | UAP-05-002, UAP-05-005, UAP-06-002 |
-| UAP-05-007 | 独立质量验证与持续质量门禁规范 | [`.uap/quality/UAP-05-007-INDEPENDENT-QUALITY-VALIDATION.md`](../.uap/quality/UAP-05-007-INDEPENDENT-QUALITY-VALIDATION.md) (8105B) | P0 | IMPLEMENTED_NOT_VERIFIED (0/17) | ACTIVE | `quality.qe_validation` | `quality.qe_validation_integrity` | UAP-05-004, UAP-05-005, UAP-05-006, UAP-00-004 |
+| UAP-05-007 | 独立质量验证与持续质量门禁规范 | [`.uap/quality/UAP-05-007-INDEPENDENT-QUALITY-VALIDATION.md`](../.uap/quality/UAP-05-007-INDEPENDENT-QUALITY-VALIDATION.md) (8105B) | P0 | VERIFIED (17/17) | ACTIVE | `quality.qe_validation` | `quality.qe_validation_integrity` | UAP-05-004, UAP-05-005, UAP-05-006, UAP-00-004 |
 
 ### security
 
 | 编号 | 名称 | 文件 | 关键级别 | 验证状态 | 头部声明 | 执行器 | 验证器 | 依赖 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | UAP-06-001 | 应用安全规范 | [`.uap/security/UAP-06-001-APPLICATION-SECURITY.md`](../.uap/security/UAP-06-001-APPLICATION-SECURITY.md) (20985B) | P0 | VERIFIED (17/17) | ACTIVE | `security.application` | `security.application_integrity` | UAP-00-003 |
-| UAP-06-002 | 资金与数据完整性规范 | [`.uap/security/UAP-06-002-FINANCIAL-AND-DATA-INTEGRITY.md`](../.uap/security/UAP-06-002-FINANCIAL-AND-DATA-INTEGRITY.md) (25893B) | P0 | VERIFIED (25/25) | ACTIVE | `security.financial_integrity` | `security.financial_integrity_validator` | UAP-01-003, UAP-02-002, UAP-06-001 |
+| UAP-06-002 | 资金与数据完整性规范 | [`.uap/security/UAP-06-002-FINANCIAL-AND-DATA-INTEGRITY.md`](../.uap/security/UAP-06-002-FINANCIAL-AND-DATA-INTEGRITY.md) (29531B) | P0 | IMPLEMENTED_NOT_VERIFIED (25/30) | ACTIVE | `security.financial_integrity` | `security.financial_integrity_validator` | UAP-01-003, UAP-02-002, UAP-06-001 |
 | UAP-06-003 | 可靠性与恢复规范 | [`.uap/security/UAP-06-003-RELIABILITY-AND-RECOVERY.md`](../.uap/security/UAP-06-003-RELIABILITY-AND-RECOVERY.md) (20345B) | P0 | VERIFIED (16/16) | ACTIVE | `security.reliability` | `security.reliability_integrity` | UAP-00-004 |
 | UAP-10-001 | UAP-10-001 | [`.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md`](../.uap/security/GIT-SUBMISSION-AND-ARTIFACT-HYGIENE.md) (21287B) | P0 | MISSING | IMPLEMENTED_NOT_VERIFIED | `security.git_submission` | `security.git_submission_integrity` | UAP-00-003, UAP-00-004, UAP-06-001, UAP-08-001 |
 
@@ -96,8 +96,8 @@
 
 | 编号 | 名称 | 文件 | 关键级别 | 验证状态 | 头部声明 | 执行器 | 验证器 | 依赖 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| UAP-07-001 | Web 工程规范 | [`.uap/cross-platform/UAP-07-001-WEB-ENGINEERING.md`](../.uap/cross-platform/UAP-07-001-WEB-ENGINEERING.md) (21142B) | P1 | VERIFIED (16/16) | ACTIVE | `cross_platform.web` | `cross_platform.web_integrity` | UAP-01-001 |
-| UAP-07-002 | H5 工程规范 | [`.uap/cross-platform/UAP-07-002-H5-ENGINEERING.md`](../.uap/cross-platform/UAP-07-002-H5-ENGINEERING.md) (19554B) | P1 | IMPLEMENTED_NOT_VERIFIED (0/16) | ACTIVE | `cross_platform.h5` | `cross_platform.h5_integrity` | UAP-01-001 |
+| UAP-07-001 | Web 工程规范 | [`.uap/cross-platform/UAP-07-001-WEB-ENGINEERING.md`](../.uap/cross-platform/UAP-07-001-WEB-ENGINEERING.md) (22288B) | P1 | IMPLEMENTED_NOT_VERIFIED (16/17) | ACTIVE | `cross_platform.web` | `cross_platform.web_integrity` | UAP-01-001 |
+| UAP-07-002 | H5 工程规范 | [`.uap/cross-platform/UAP-07-002-H5-ENGINEERING.md`](../.uap/cross-platform/UAP-07-002-H5-ENGINEERING.md) (19554B) | P1 | VERIFIED (16/16) | ACTIVE | `cross_platform.h5` | `cross_platform.h5_integrity` | UAP-01-001 |
 | UAP-07-003 | 跨平台一致性规范 | [`.uap/cross-platform/UAP-07-003-CROSS-PLATFORM-CONSISTENCY.md`](../.uap/cross-platform/UAP-07-003-CROSS-PLATFORM-CONSISTENCY.md) (21161B) | P1 | VERIFIED (16/16) | ACTIVE | `cross_platform.consistency` | `cross_platform.consistency_integrity` | UAP-07-001, UAP-07-002 |
 
 ### delivery
@@ -105,7 +105,7 @@
 | 编号 | 名称 | 文件 | 关键级别 | 验证状态 | 头部声明 | 执行器 | 验证器 | 依赖 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | UAP-08-001 | CI/CD 规范 | [`.uap/delivery/UAP-08-001-CI-CD.md`](../.uap/delivery/UAP-08-001-CI-CD.md) (21007B) | P0 | VERIFIED (16/16) | ACTIVE | `delivery.ci_cd` | `delivery.ci_integrity` | UAP-05-004 |
-| UAP-08-002 | 部署与回滚规范 | [`.uap/delivery/UAP-08-002-DEPLOYMENT-AND-ROLLBACK.md`](../.uap/delivery/UAP-08-002-DEPLOYMENT-AND-ROLLBACK.md) (23512B) | P0 | IMPLEMENTED_NOT_VERIFIED (2/16) | ACTIVE | `delivery.deployment` | `delivery.deployment_integrity` | UAP-08-001, UAP-06-003 |
+| UAP-08-002 | 部署与回滚规范 | [`.uap/delivery/UAP-08-002-DEPLOYMENT-AND-ROLLBACK.md`](../.uap/delivery/UAP-08-002-DEPLOYMENT-AND-ROLLBACK.md) (23512B) | P0 | VERIFIED (16/16) | ACTIVE | `delivery.deployment` | `delivery.deployment_integrity` | UAP-08-001, UAP-06-003 |
 | UAP-08-003 | 可观测性规范 | [`.uap/delivery/UAP-08-003-OBSERVABILITY.md`](../.uap/delivery/UAP-08-003-OBSERVABILITY.md) (21691B) | P1 | VERIFIED (16/16) | ACTIVE | `delivery.observability` | `delivery.observability_integrity` | UAP-00-004 |
 
 ### evolution
@@ -113,7 +113,7 @@
 | 编号 | 名称 | 文件 | 关键级别 | 验证状态 | 头部声明 | 执行器 | 验证器 | 依赖 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | UAP-09-001 | 知识管理规范 | [`.uap/evolution/UAP-09-001-KNOWLEDGE-MANAGEMENT.md`](../.uap/evolution/UAP-09-001-KNOWLEDGE-MANAGEMENT.md) (23524B) | P1 | VERIFIED (16/16) | ACTIVE | `evolution.knowledge` | `evolution.knowledge_integrity` | UAP-00-004 |
-| UAP-09-002 | 持续进化规范 | [`.uap/evolution/UAP-09-002-CONTINUOUS-EVOLUTION.md`](../.uap/evolution/UAP-09-002-CONTINUOUS-EVOLUTION.md) (25284B) | P2 | VERIFIED (18/18) | ACTIVE | `evolution.continuous` | `evolution.evolution_integrity` | UAP-09-001, UAP-05-004 |
+| UAP-09-002 | 持续进化规范 | [`.uap/evolution/UAP-09-002-CONTINUOUS-EVOLUTION.md`](../.uap/evolution/UAP-09-002-CONTINUOUS-EVOLUTION.md) (26278B) | P2 | VERIFIED (18/18) | ACTIVE | `evolution.continuous` | `evolution.evolution_integrity` | UAP-09-001, UAP-05-004 |
 | UAP-09-003 | 文档创建、放置与生命周期治理规范 | [`.uap/evolution/UAP-09-003-DOCUMENT-LIFECYCLE-GOVERNANCE.md`](../.uap/evolution/UAP-09-003-DOCUMENT-LIFECYCLE-GOVERNANCE.md) (13095B) | P1 | MISSING | IMPLEMENTED_NOT_VERIFIED | `evolution.document_lifecycle` | `evolution.document_lifecycle_integrity` | UAP-00-004, UAP-09-001, UAP-10-001 |
 
 ## 机器配置
@@ -137,7 +137,7 @@
 | `config.parsed.execution-mapping` | PASS | execution-mapping.yaml parsed to object |
 | `config.present.agent-registry` | PASS | agent-registry.yaml size=6517 bytes |
 | `config.parsed.agent-registry` | PASS | agent-registry.yaml parsed to object |
-| `config.present.permission-policy` | PASS | permission-policy.yaml size=1795 bytes |
+| `config.present.permission-policy` | PASS | permission-policy.yaml size=2366 bytes |
 | `config.parsed.permission-policy` | PASS | permission-policy.yaml parsed to object |
 | `config.present.workflow-registry` | PASS | workflow-registry.yaml size=5743 bytes |
 | `config.parsed.workflow-registry` | PASS | workflow-registry.yaml parsed to object |
