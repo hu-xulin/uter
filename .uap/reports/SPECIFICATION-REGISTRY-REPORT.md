@@ -1,18 +1,18 @@
 # Specification Registry Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-12-02T18:55:28.085Z · UAP 1.1.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-12-07T15:45:45.264Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 6 份机器配置
 
 | 配置 | 字节 | 可解析 |
 | --- | --- | --- |
-| specification-registry | 9191 | YES |
-| execution-mapping | 4718 | YES |
+| specification-registry | 9542 | YES |
+| execution-mapping | 4830 | YES |
 | agent-registry | 6517 | YES |
-| permission-policy | 1795 | YES |
+| permission-policy | 2366 | YES |
 | workflow-registry | 5743 | YES |
-| validator-registry | 6966 | YES |
+| validator-registry | 7242 | YES |
 | qe-registry | 8763 | YES |
 
 
@@ -20,23 +20,23 @@
 
 | 检查 | 结果 | 明细 |
 | --- | --- | --- |
-| config.present.specification-registry | PASS | specification-registry.yaml size=9191 bytes |
+| config.present.specification-registry | PASS | specification-registry.yaml size=9542 bytes |
 | config.parsed.specification-registry | PASS | specification-registry.yaml parsed to object |
-| config.present.execution-mapping | PASS | execution-mapping.yaml size=4718 bytes |
+| config.present.execution-mapping | PASS | execution-mapping.yaml size=4830 bytes |
 | config.parsed.execution-mapping | PASS | execution-mapping.yaml parsed to object |
 | config.present.agent-registry | PASS | agent-registry.yaml size=6517 bytes |
 | config.parsed.agent-registry | PASS | agent-registry.yaml parsed to object |
-| config.present.permission-policy | PASS | permission-policy.yaml size=1795 bytes |
+| config.present.permission-policy | PASS | permission-policy.yaml size=2366 bytes |
 | config.parsed.permission-policy | PASS | permission-policy.yaml parsed to object |
 | config.present.workflow-registry | PASS | workflow-registry.yaml size=5743 bytes |
 | config.parsed.workflow-registry | PASS | workflow-registry.yaml parsed to object |
-| config.present.validator-registry | PASS | validator-registry.yaml size=6966 bytes |
+| config.present.validator-registry | PASS | validator-registry.yaml size=7242 bytes |
 | config.parsed.validator-registry | PASS | validator-registry.yaml parsed to object |
 | config.present.qe-registry | PASS | qe-registry.yaml size=8763 bytes |
 | config.parsed.qe-registry | PASS | qe-registry.yaml parsed to object |
 | registry.config_count | PASS | machine configs = 7 (expected 7) |
-| registry.spec_count | PASS | specification count = 36 (expected 36) |
-| registry.unique_ids | PASS | unique IDs = 36/36 |
+| registry.spec_count | PASS | specification count = 37 (expected 37) |
+| registry.unique_ids | PASS | unique IDs = 37/37 |
 | registry.status_values | PASS | status_values = 8 values, equality=true |
 | registry.spec_files_nonempty | PASS | spec files under 2000 bytes = 0 |
 | registry.spec_sections | PASS | spec files with missing sections / bad header / bad status = 0 |
@@ -47,7 +47,7 @@
 | registry.validator_mapping | PASS | specs without a registered validator = 0 |
 | registry.validator_files | PASS | validator implementation files missing = 0 |
 | registry.validator_targets | PASS | validators with wrong target = 0 |
-| registry.validator_unique | PASS | unique validator IDs = 36/36 |
+| registry.validator_unique | PASS | unique validator IDs = 37/37 |
 | registry.validator_checks | PASS | validators without checks = 0 |
 | registry.validator_orphans | PASS | orphan validators = 0 |
 | registry.agent_unique | PASS | unique agent IDs = 16/16 |

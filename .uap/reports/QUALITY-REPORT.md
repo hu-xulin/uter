@@ -1,28 +1,28 @@
 # Quality Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-12-02T18:55:28.643Z · UAP 1.1.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-12-07T15:45:45.652Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 质量门禁
 
-命令 `bash scripts/verify-all.sh`，退出码 **0**，失败门禁 0。
+命令 `bash scripts/verify-all.sh`，退出码 **1**，失败门禁 1。
 
 ## 构建结果
 
 | 项目 | 结果 |
 | --- | --- |
-| UAP 模块语法检查 | 236 个，失败 0 |
-| bun run build:check | exit 1 |
-| go build ./... | exit 1 |
-| bun run typecheck | exit 1 |
-| go vet ./... | exit 1 |
+| UAP 模块语法检查 | 161 个，失败 0 |
+| bun run build:check | exit 0 |
+| go build ./... | exit 0 |
+| bun run typecheck | exit 0 |
+| go vet ./... | exit 0 |
 | bun run lint:design:strict | exit 0 |
-| verify web/dist artifact (index.html + >3 files) | exit 1 |
+| verify web/dist artifact (index.html + >3 files) | exit 0 |
 
 
 ## 验证器结果
 
-32 PASS / 3 FAIL / 1 BLOCKED / undefined NOT_EXECUTED（共 36）
+35 PASS / 2 FAIL / 0 BLOCKED / undefined NOT_EXECUTED（共 37）
 
 ## 不得降低门禁
 

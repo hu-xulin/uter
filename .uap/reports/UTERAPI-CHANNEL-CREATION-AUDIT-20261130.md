@@ -1,4 +1,4 @@
-# Uter.api 渠道创建生产级专项审计与修复报告
+# Uter-API 渠道创建生产级专项审计与修复报告
 
 - 审计日期：2026-11-30
 - 审计基线：`f4ed98211052dcba6eea7746f29aa01e999ac07a`
@@ -57,7 +57,7 @@
 - 回归：`TestGenericUterAPICreateNeverUsesDownstreamGroupAsUpstreamGroup` PASS。
 - 状态：已修复；旧 key/无槽位场景现在需要管理员补齐系统设置槽位。
 
-### F4 P1：通用创建与编辑可覆盖 Uter.api 托管地址
+### F4 P1：通用创建与编辑可覆盖 Uter-API 托管地址
 
 - 证据：`applyChannelProviderCredentialsDetailed()` 原先只在表单地址为空时回填系统设置；`UpdateChannel` 允许把已验证渠道的 base_url 改成任意地址。
 - 修复：
@@ -82,16 +82,16 @@
 - 回归：`TestValidateUpstreamRedirectRejectsSchemeDowngradeAndPortChange` PASS。
 - 状态：已修复。
 
-### F7 P1：Uter.api 网关报价被误标为厂商官方价
+### F7 P1：Uter-API 网关报价被误标为厂商官方价
 
-- 证据：`genericOfficialPricing()` 的绝对价分支会把 `official_price` 写入 `OFFICIAL_ABSOLUTE` 与 `Tiers`；但 Uter.api adapter 明确声明不发布厂商官方价。
+- 证据：`genericOfficialPricing()` 的绝对价分支会把 `official_price` 写入 `OFFICIAL_ABSOLUTE` 与 `Tiers`；但 Uter-API adapter 明确声明不发布厂商官方价。
 - 修复：新增 `rewriteGatewayOfficialPrice()`；provider 为 `uterapi` 时，把绝对价改写为 `CHANNEL_QUOTE`，只写 `ChannelPrice`，官方 `Tiers` 保持为空。
 - 回归：`TestUterAPIGatewayQuoteIsNeverPromotedToOfficialPrice` PASS。
 - 状态：已修复。
 
 ## 3. 审计中确认已存在且保持有效的防护
 
-- Uter.api 与 newapi-compatible 价格行分离；专用 adapter 不写 generic provider 行。
+- Uter-API 与 newapi-compatible 价格行分离；专用 adapter 不写 generic provider 行。
 - 分组授权依据 `/api/pricing` 的 `enable_groups`，不按模型名前缀推断。
 - 多 Key 创建严格要求所有可用 Key 共同授权；失败 Key 被丢弃并报告。
 - 官方展示价来自全局交叉验证链，展示层增强不改计费。
@@ -111,7 +111,7 @@
 | R4 | P1 | 创建请求无幂等键，浏览器超时重试可能重复创建渠道。 | UNRESOLVED |
 | R5 | P1 | 模型映射修改或上游模型删除后，旧别名价格行只做生命周期处理，未物理失效/删除。 | UNRESOLVED |
 | R6 | P1 | 默认加价缩放失败时只静默置空 internal，未统一标记 `needs_review`。 | UNRESOLVED |
-| R7 | P2 | Uter.api 向导草稿渠道在正式创建后仍残留 disabled 行。 | UNRESOLVED |
+| R7 | P2 | Uter-API 向导草稿渠道在正式创建后仍残留 disabled 行。 | UNRESOLVED |
 | R8 | P1 | 未执行隔离测试栈的真实上游 Mock + 预扣 + 实际结算 E2E；未验证真实调用计费闭环。 | NOT_EXECUTED |
 | R9 | P2 | 私网地址允许用于自建上游；虽限制在管理员配置场景，仍是需持续审计的 SSRF 面。 | ACCEPTED_RISK |
 | R10 | P1 | 本轮未改动前端；前端创建状态、部分成功、价格缓存失效等未做完整回归。 | NOT_EXECUTED |
@@ -186,4 +186,4 @@ exit_code=0
 PARTIALLY_VERIFIED
 ```
 
-不得宣称 Uter.api 渠道创建已生产就绪。
+不得宣称 Uter-API 渠道创建已生产就绪。

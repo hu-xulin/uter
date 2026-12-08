@@ -102,20 +102,20 @@
   "upgrade": "PASS",
   "rollback": "PASS",
   "generated_by": "real go test -json markers from model/schema_migrations_test.go",
-  "generated_at": "2026-12-02T14:36:18.760Z",
+  "generated_at": "2026-12-07T15:40:38.882Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
+  "commit_sha": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
   "test_environment": {
     "platform": "darwin",
-    "node": "v22.22.2",
+    "node": "v22.23.4",
     "cwd": "/Users/lincolnhu/uter",
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261202141842-fc19e433",
-  "git_head": "1177dd2b1fc2d3c47e36cc7819d06b8f368804a4",
-  "worktree_fingerprint": "bb06f8c41f28fd974bee4da7776e3f9ff95b4dbce3e6debbde168f1ed35b7464",
-  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "evidence_ref": "UAP-EV-20261202143618-6f2776cd"
+  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
+  "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+  "worktree_fingerprint": "33788f1d77fb7c24b227ea2860ff5982f82974e38cc8325d99073b28069a330d",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "evidence_ref": "UAP-EV-20261207154038-9611086d"
 }

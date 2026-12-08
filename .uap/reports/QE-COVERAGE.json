@@ -1,8 +1,8 @@
 {
   "registry": "UAP-QE-COVERAGE",
-  "generated_at": "2026-12-05T15:06:42.963Z",
-  "execution_id": "UAP-EXEC-20261205145445-9ffacfc0",
-  "git_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
+  "generated_at": "2026-12-07T15:26:06.512Z",
+  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
+  "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
   "status": "EXECUTED",
   "command": "go test -coverprofile=.uap/state/qe-cover.out -count=1 ./service/paymentsandbox/ ./common/ ./model/",
   "exit_code": 0,
@@ -11,7 +11,7 @@
     "./common/",
     "./model/"
   ],
-  "statement_coverage": 54.3,
+  "statement_coverage": 54.5,
   "package_coverage": [
     {
       "package": "github.com/uter-ai/uter/service/paymentsandbox",
@@ -19,11 +19,11 @@
     },
     {
       "package": "github.com/uter-ai/uter/common",
-      "statement_coverage": 36.6
+      "statement_coverage": 36.5
     },
     {
       "package": "github.com/uter-ai/uter/model",
-      "statement_coverage": 56.6
+      "statement_coverage": 56.8
     }
   ],
   "critical_function_coverage": [
@@ -263,34 +263,34 @@
       "coverage": 77.8
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:484",
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:490",
       "function": "PrimaryAmountString",
-      "coverage": 54.5
+      "coverage": 69.2
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:992",
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:1011",
       "function": "applyChannelPricingDimensions",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:1329",
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:1351",
       "function": "applyChannelPricingReleaseContext",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:2289",
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:2313",
       "function": "ApplyOfficialCrossCheckForChannelPricing",
       "coverage": 0
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:3101",
+      "location": "github.com/uter-ai/uter/model/channel_model_pricing.go:3150",
       "function": "ApplyChannelLifecycleSnapshot",
       "coverage": 88.5
     },
     {
-      "location": "github.com/uter-ai/uter/model/channel_official_crosscheck.go:556",
+      "location": "github.com/uter-ai/uter/model/channel_official_crosscheck.go:541",
       "function": "applyOfficialCrossCheck",
-      "coverage": 85
+      "coverage": 86.4
     },
     {
       "location": "github.com/uter-ai/uter/model/channel_price_evidence_payload.go:127",
@@ -363,12 +363,12 @@
       "coverage": 0
     },
     {
-      "location": "github.com/uter-ai/uter/model/main.go:846",
+      "location": "github.com/uter-ai/uter/model/main.go:847",
       "function": "migrateSubscriptionPlanPriceAmount",
       "coverage": 4.9
     },
     {
-      "location": "github.com/uter-ai/uter/model/main.go:930",
+      "location": "github.com/uter-ai/uter/model/main.go:931",
       "function": "priceAmountExceedsDecimal106",
       "coverage": 0
     },
@@ -453,12 +453,12 @@
       "coverage": 92.9
     },
     {
-      "location": "github.com/uter-ai/uter/model/option.go:392",
+      "location": "github.com/uter-ai/uter/model/option.go:417",
       "function": "applyMinTopUpOption",
       "coverage": 55.6
     },
     {
-      "location": "github.com/uter-ai/uter/model/option.go:479",
+      "location": "github.com/uter-ai/uter/model/option.go:504",
       "function": "ApplyOptionMapValue",
       "coverage": 0
     },
@@ -548,22 +548,32 @@
       "coverage": 70
     },
     {
-      "location": "github.com/uter-ai/uter/model/pricing.go:1179",
+      "location": "github.com/uter-ai/uter/model/pricing.go:743",
+      "function": "applyChannelEvidenceState",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/pricing.go:1284",
       "function": "pricingUnitForQuotaType",
       "coverage": 100
     },
     {
-      "location": "github.com/uter-ai/uter/model/pricing.go:1364",
+      "location": "github.com/uter-ai/uter/model/pricing.go:1469",
       "function": "quotaTypeDisplayRank",
       "coverage": 83.3
     },
     {
-      "location": "github.com/uter-ai/uter/model/pricing.go:1599",
+      "location": "github.com/uter-ai/uter/model/pricing.go:1706",
       "function": "applyChannelPriceDisplay",
-      "coverage": 76.5
+      "coverage": 77.1
     },
     {
-      "location": "github.com/uter-ai/uter/model/pricing_cache_invalidation.go:93",
+      "location": "github.com/uter-ai/uter/model/pricing_cache_invalidation.go:81",
+      "function": "OfficialPricingCacheInvalidationSnapshot",
+      "coverage": 100
+    },
+    {
+      "location": "github.com/uter-ai/uter/model/pricing_cache_invalidation.go:139",
       "function": "CurrentCacheInvalidationSnapshot",
       "coverage": 100
     },
@@ -1140,19 +1150,19 @@
   ],
   "branch_coverage": {
     "status": "EXECUTED",
-    "actual": 61.37211996395933,
+    "actual": 61.522764953449816,
     "method": "go/ast branch exits mapped to compiler coverprofile basic blocks (count>0 = covered)",
-    "total_exits": 7943,
-    "mapped_exits": 7769,
-    "covered_exits": 4768,
-    "unmapped_exits": 174,
+    "total_exits": 8020,
+    "mapped_exits": 7841,
+    "covered_exits": 4824,
+    "unmapped_exits": 179,
     "exit_kinds": {
-      "if-then": 6166,
-      "for-body": 57,
-      "switch-case": 689,
-      "switch-default": 118,
-      "range-body": 746,
-      "if-else": 159,
+      "if-then": 6216,
+      "for-body": 58,
+      "switch-case": 704,
+      "switch-default": 119,
+      "range-body": 751,
+      "if-else": 164,
       "select-case": 8
     }
   },

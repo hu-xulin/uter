@@ -1,4 +1,4 @@
-# Uter.api 渠道创建第二轮缺陷修复记录（2026-11-30）
+# Uter-API 渠道创建第二轮缺陷修复记录（2026-11-30）
 
 - HEAD：`8421ea09f6b195ca81b2f86819dfedcd62dc0c90`
 - 本轮未提交、未推送；所有改动留在工作区等待用户授权。
@@ -85,7 +85,7 @@ GOWORK=off go test ./controller -count=1 -timeout=600s  # 锁相关失败从 12 
 | 创建响应结构化状态字段 | P1 | UNRESOLVED（前端契约未迁移） |
 | 草稿残留清理 | P2 | UNRESOLVED |
 | 倍率路径与凭证路径版本强制统一 | P0 | NOT_VERIFIED（计费引擎） |
-| 前端 Uter.api 专项回归 | P1 | NOT_EXECUTED |
+| 前端 Uter-API 专项回归 | P1 | NOT_EXECUTED |
 | 真实上游只读验证 | P0 | BLOCKED（授权 Key） |
 | 实际计费闭环对账 | P0 | BLOCKED（真实扣费/退款权限拒绝） |
 

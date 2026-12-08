@@ -1,6 +1,6 @@
 # Web Engineering Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-12-02T18:55:28.679Z · UAP 1.1.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-12-07T15:45:45.678Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 技术栈探测
@@ -11,14 +11,14 @@ web/package.json 存在；脚本 46 个：dev, build, build:check, docs:search-i
 
 | 命令 | 退出码 | 耗时 |
 | --- | --- | --- |
-| bun run build:check | 1 | 6863ms |
-| go build ./... | 1 | 3358ms |
-| bun run typecheck | 1 | 5843ms |
-| go vet ./... | 1 | 2262ms |
-| bun run lint:design:strict | 0 | 1999ms |
-| verify web/dist artifact (index.html + >3 files) | 1 | 0ms |
+| bun run build:check | 0 | 21208ms |
+| go build ./... | 0 | 22147ms |
+| bun run typecheck | 0 | 6334ms |
+| go vet ./... | 0 | 5278ms |
+| bun run lint:design:strict | 0 | 1866ms |
+| verify web/dist artifact (index.html + >3 files) | 0 | 0ms |
 
 
 ## 前端文件统计
 
-web/src 下 TS/TSX 文件 1828 个；设计系统目录 存在。
+web/src 下 TS/TSX 文件 1881 个；设计系统目录 存在。

@@ -3077,10 +3077,151 @@
       "git_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
       "worktree_fingerprint": "f9799e84796ddf9da1bbeeff981ce8680521de8f7fec840bbd234003e9e83666",
       "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52"
+    },
+    {
+      "command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/architecture-adr-traceability.test.mjs .uap/tests/ci-workflow-evidence.test.mjs .uap/tests/deployment-drill-classification.test.mjs .uap/tests/execution-identity-race.test.mjs .uap/tests/execution-lifecycle.test.mjs .uap/tests/file-hygiene.test.mjs .uap/tests/final-acceptance-capabilities.test.mjs .uap/tests/final-acceptance-negative.test.mjs .uap/tests/final-remediation-regression.test.mjs .uap/tests/independent-repair-review.test.mjs .uap/tests/parallel-isolation.test.mjs .uap/tests/phase2-requirement-verification.test.mjs .uap/tests/phase2-security-negative.test.mjs .uap/tests/qe-blindspot-async-regression.test.mjs .uap/tests/real-code-repair-boundaries.test.mjs .uap/tests/real-repair-e2e.test.mjs .uap/tests/requirement-behavior-suite.test.mjs .uap/tests/requirement-honesty.test.mjs .uap/tests/requirement-matrix-stable-id.test.mjs .uap/tests/runtime.test.mjs .uap/tests/status-consistency.test.mjs .uap/tests/status-snapshot.test.mjs .uap/tests/test-collector.test.mjs .uap/tests/test-orchestrator.test.mjs .uap/tests/worktree-fingerprint-exclusions.test.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 547666,
+      "status": "PASSED_EXECUTED",
+      "tap": {
+        "tests": 283,
+        "pass": 283,
+        "fail": 0
+      },
+      "test_files": [
+        ".uap/tests/architecture-adr-traceability.test.mjs",
+        ".uap/tests/ci-workflow-evidence.test.mjs",
+        ".uap/tests/deployment-drill-classification.test.mjs",
+        ".uap/tests/execution-identity-race.test.mjs",
+        ".uap/tests/execution-lifecycle.test.mjs",
+        ".uap/tests/file-hygiene.test.mjs",
+        ".uap/tests/final-acceptance-capabilities.test.mjs",
+        ".uap/tests/final-acceptance-negative.test.mjs",
+        ".uap/tests/final-remediation-regression.test.mjs",
+        ".uap/tests/independent-repair-review.test.mjs",
+        ".uap/tests/parallel-isolation.test.mjs",
+        ".uap/tests/phase2-requirement-verification.test.mjs",
+        ".uap/tests/phase2-security-negative.test.mjs",
+        ".uap/tests/qe-blindspot-async-regression.test.mjs",
+        ".uap/tests/real-code-repair-boundaries.test.mjs",
+        ".uap/tests/real-repair-e2e.test.mjs",
+        ".uap/tests/requirement-behavior-suite.test.mjs",
+        ".uap/tests/requirement-honesty.test.mjs",
+        ".uap/tests/requirement-matrix-stable-id.test.mjs",
+        ".uap/tests/runtime.test.mjs",
+        ".uap/tests/status-consistency.test.mjs",
+        ".uap/tests/status-snapshot.test.mjs",
+        ".uap/tests/test-collector.test.mjs",
+        ".uap/tests/test-orchestrator.test.mjs",
+        ".uap/tests/worktree-fingerprint-exclusions.test.mjs"
+      ],
+      "evidence_refs": [
+        "UAP-EV-20261207144330-b5d3e8b7"
+      ],
+      "recorded_at": "2026-12-07T14:43:30.807Z",
+      "execution_id": "UAP-EXEC-20261207142934-39f2bba2",
+      "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+      "worktree_fingerprint": "bce664c6c3ac8de7d6dee5c6f4ff4495643421c612be0ec6e69a4c713fa46bdb",
+      "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52"
+    },
+    {
+      "command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/architecture-adr-traceability.test.mjs .uap/tests/ci-workflow-evidence.test.mjs .uap/tests/deployment-drill-classification.test.mjs .uap/tests/execution-identity-race.test.mjs .uap/tests/execution-lifecycle.test.mjs .uap/tests/file-hygiene.test.mjs .uap/tests/final-acceptance-capabilities.test.mjs .uap/tests/final-acceptance-negative.test.mjs .uap/tests/final-remediation-regression.test.mjs .uap/tests/independent-repair-review.test.mjs .uap/tests/parallel-isolation.test.mjs .uap/tests/phase2-requirement-verification.test.mjs .uap/tests/phase2-security-negative.test.mjs .uap/tests/qe-blindspot-async-regression.test.mjs .uap/tests/real-code-repair-boundaries.test.mjs .uap/tests/real-repair-e2e.test.mjs .uap/tests/requirement-behavior-suite.test.mjs .uap/tests/requirement-honesty.test.mjs .uap/tests/requirement-matrix-stable-id.test.mjs .uap/tests/runtime.test.mjs .uap/tests/status-consistency.test.mjs .uap/tests/status-snapshot.test.mjs .uap/tests/test-collector.test.mjs .uap/tests/test-orchestrator.test.mjs .uap/tests/worktree-fingerprint-exclusions.test.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 261740,
+      "status": "PASSED_EXECUTED",
+      "tap": {
+        "tests": 283,
+        "pass": 283,
+        "fail": 0
+      },
+      "test_files": [
+        ".uap/tests/architecture-adr-traceability.test.mjs",
+        ".uap/tests/ci-workflow-evidence.test.mjs",
+        ".uap/tests/deployment-drill-classification.test.mjs",
+        ".uap/tests/execution-identity-race.test.mjs",
+        ".uap/tests/execution-lifecycle.test.mjs",
+        ".uap/tests/file-hygiene.test.mjs",
+        ".uap/tests/final-acceptance-capabilities.test.mjs",
+        ".uap/tests/final-acceptance-negative.test.mjs",
+        ".uap/tests/final-remediation-regression.test.mjs",
+        ".uap/tests/independent-repair-review.test.mjs",
+        ".uap/tests/parallel-isolation.test.mjs",
+        ".uap/tests/phase2-requirement-verification.test.mjs",
+        ".uap/tests/phase2-security-negative.test.mjs",
+        ".uap/tests/qe-blindspot-async-regression.test.mjs",
+        ".uap/tests/real-code-repair-boundaries.test.mjs",
+        ".uap/tests/real-repair-e2e.test.mjs",
+        ".uap/tests/requirement-behavior-suite.test.mjs",
+        ".uap/tests/requirement-honesty.test.mjs",
+        ".uap/tests/requirement-matrix-stable-id.test.mjs",
+        ".uap/tests/runtime.test.mjs",
+        ".uap/tests/status-consistency.test.mjs",
+        ".uap/tests/status-snapshot.test.mjs",
+        ".uap/tests/test-collector.test.mjs",
+        ".uap/tests/test-orchestrator.test.mjs",
+        ".uap/tests/worktree-fingerprint-exclusions.test.mjs"
+      ],
+      "evidence_refs": [
+        "UAP-EV-20261207152001-7167b4e5"
+      ],
+      "recorded_at": "2026-12-07T15:20:01.070Z",
+      "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
+      "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+      "worktree_fingerprint": "33788f1d77fb7c24b227ea2860ff5982f82974e38cc8325d99073b28069a330d",
+      "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52"
+    },
+    {
+      "command": "node --test --test-reporter=tap --test-concurrency=1 .uap/tests/architecture-adr-traceability.test.mjs .uap/tests/ci-workflow-evidence.test.mjs .uap/tests/deployment-drill-classification.test.mjs .uap/tests/execution-identity-race.test.mjs .uap/tests/execution-lifecycle.test.mjs .uap/tests/file-hygiene.test.mjs .uap/tests/final-acceptance-capabilities.test.mjs .uap/tests/final-acceptance-negative.test.mjs .uap/tests/final-remediation-regression.test.mjs .uap/tests/independent-repair-review.test.mjs .uap/tests/parallel-isolation.test.mjs .uap/tests/phase2-requirement-verification.test.mjs .uap/tests/phase2-security-negative.test.mjs .uap/tests/qe-blindspot-async-regression.test.mjs .uap/tests/real-code-repair-boundaries.test.mjs .uap/tests/real-repair-e2e.test.mjs .uap/tests/requirement-behavior-suite.test.mjs .uap/tests/requirement-honesty.test.mjs .uap/tests/requirement-matrix-stable-id.test.mjs .uap/tests/runtime.test.mjs .uap/tests/status-consistency.test.mjs .uap/tests/status-snapshot.test.mjs .uap/tests/test-collector.test.mjs .uap/tests/test-orchestrator.test.mjs .uap/tests/worktree-fingerprint-exclusions.test.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 273988,
+      "status": "PASSED_EXECUTED",
+      "tap": {
+        "tests": 283,
+        "pass": 283,
+        "fail": 0
+      },
+      "test_files": [
+        ".uap/tests/architecture-adr-traceability.test.mjs",
+        ".uap/tests/ci-workflow-evidence.test.mjs",
+        ".uap/tests/deployment-drill-classification.test.mjs",
+        ".uap/tests/execution-identity-race.test.mjs",
+        ".uap/tests/execution-lifecycle.test.mjs",
+        ".uap/tests/file-hygiene.test.mjs",
+        ".uap/tests/final-acceptance-capabilities.test.mjs",
+        ".uap/tests/final-acceptance-negative.test.mjs",
+        ".uap/tests/final-remediation-regression.test.mjs",
+        ".uap/tests/independent-repair-review.test.mjs",
+        ".uap/tests/parallel-isolation.test.mjs",
+        ".uap/tests/phase2-requirement-verification.test.mjs",
+        ".uap/tests/phase2-security-negative.test.mjs",
+        ".uap/tests/qe-blindspot-async-regression.test.mjs",
+        ".uap/tests/real-code-repair-boundaries.test.mjs",
+        ".uap/tests/real-repair-e2e.test.mjs",
+        ".uap/tests/requirement-behavior-suite.test.mjs",
+        ".uap/tests/requirement-honesty.test.mjs",
+        ".uap/tests/requirement-matrix-stable-id.test.mjs",
+        ".uap/tests/runtime.test.mjs",
+        ".uap/tests/status-consistency.test.mjs",
+        ".uap/tests/status-snapshot.test.mjs",
+        ".uap/tests/test-collector.test.mjs",
+        ".uap/tests/test-orchestrator.test.mjs",
+        ".uap/tests/worktree-fingerprint-exclusions.test.mjs"
+      ],
+      "evidence_refs": [
+        "UAP-EV-20261207152546-e6b0919f"
+      ],
+      "recorded_at": "2026-12-07T15:25:46.432Z",
+      "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
+      "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+      "worktree_fingerprint": "33788f1d77fb7c24b227ea2860ff5982f82974e38cc8325d99073b28069a330d",
+      "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52"
     }
   ],
   "schema_version": "1.0",
-  "generated_at": "2026-12-05T15:05:53.251Z",
+  "generated_at": "2026-12-07T15:25:46.432Z",
   "executor_ids": [
     "quality.engineering",
     "quality.testing",
@@ -3089,19 +3230,19 @@
   "node_version": "v22.23.4",
   "environment": "local",
   "summary": {
-    "total": 84,
-    "executed": 84,
-    "passed": 62,
+    "total": 87,
+    "executed": 87,
+    "passed": 65,
     "blocked": 0,
     "failed": 22
   },
   "test_plan": {
-    "generated_at": "2026-12-05T15:05:53.570Z",
+    "generated_at": "2026-12-07T15:25:46.606Z",
     "layers": [
       {
         "layer": "unit.go",
         "source": "*_test.go",
-        "discovered_test_files": 784,
+        "discovered_test_files": 809,
         "sample": [
           "main_docs_test.go",
           "common/api_type_task_plugin_test.go",
@@ -3119,16 +3260,16 @@
       {
         "layer": "unit.web",
         "source": "web/src/**/*.test.ts(x)",
-        "discovered_test_files": 496,
+        "discovered_test_files": 503,
         "sample": [
+          "web/src/assets/custom/__tests__/icon-uter-brands.test.tsx",
           "web/src/components/__tests__/cjk-term-text.test.tsx",
           "web/src/components/__tests__/command-menu.test.tsx",
           "web/src/components/__tests__/datetime-picker-time.test.tsx",
           "web/src/components/__tests__/html-content.test.tsx",
           "web/src/components/__tests__/password-strength.test.tsx",
           "web/src/components/__tests__/payment-icon-by-name.test.tsx",
-          "web/src/components/__tests__/sign-out-dialog.test.tsx",
-          "web/src/components/ai-elements/__tests__/code-block-editor.test.tsx"
+          "web/src/components/__tests__/sign-out-dialog.test.tsx"
         ],
         "gate_command": "bun run test"
       },
@@ -3290,6 +3431,16 @@
         "run_by_this_engine": false
       },
       {
+        "command": "bun run lint",
+        "source": "AGENTS.md",
+        "run_by_this_engine": false
+      },
+      {
+        "command": "bun run i18n:check",
+        "source": "AGENTS.md",
+        "run_by_this_engine": false
+      },
+      {
         "command": "./scripts/verify-all.sh",
         "source": "AGENTS.md",
         "run_by_this_engine": false
@@ -3311,11 +3462,6 @@
       },
       {
         "command": "bun run typecheck",
-        "source": "AGENTS.md",
-        "run_by_this_engine": false
-      },
-      {
-        "command": "bun run lint",
         "source": "AGENTS.md",
         "run_by_this_engine": false
       },

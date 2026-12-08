@@ -466,7 +466,7 @@
       "ok": false,
       "category": "REAL_UI_REGRESSION",
       "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  55084 pixels (ratio 0.05 of all image pixels) are different.\n\n  Snapshot: pricing-desktop.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(pricing-desktop.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b",
+      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  3280 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: playground-desktop.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(playground-desktop.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[",
       "has_evidence": true
     },
     {
@@ -474,7 +474,7 @@
       "ok": false,
       "category": "REAL_UI_REGRESSION",
       "evidence_basis": "message carries a real screenshot pixel-diff assertion",
-      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  578 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: playground-mobile.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(playground-mobile.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m",
+      "message_excerpt": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  627 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: wallet-mobile.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(wallet-mobile.png)\" with timeout 5000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  -",
       "has_evidence": true
     },
     {
@@ -661,23 +661,23 @@
     "accounts_created": 0,
     "production_build_modified": false
   },
-  "stdout_tail": "面基线---mobile-chromium/error-context.md\n\n    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────\n    ../../../../var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-visual-e2e-2756-1796067828641/authed-鉴权页面基线---mobile-chromium/trace.zip\n    Usage:\n\n        npx playwright show-trace ../../../../var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-visual-e2e-2756-1796067828641/authed-鉴权页面基线---mobile-chromium/trace.zip\n\n    ────────────────────────────────────────────────────────────────────────────────────────────────\n\n  2 failed\n    [chromium] › e2e/visual/authed.spec.ts:60:3 › 鉴权页面基线 - desktop ─────────────────────────────────\n    [chromium] › e2e/visual/authed.spec.ts:60:3 › 鉴权页面基线 - mobile ──────────────────────────────────\n  23 passed (4.6m)\n",
+  "stdout_tail": "线---mobile-chromium/error-context.md\n\n    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────\n    ../../../../var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-visual-e2e-60358-1796657607705/authed-鉴权页面基线---mobile-chromium/trace.zip\n    Usage:\n\n        npx playwright show-trace ../../../../var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-visual-e2e-60358-1796657607705/authed-鉴权页面基线---mobile-chromium/trace.zip\n\n    ────────────────────────────────────────────────────────────────────────────────────────────────\n\n  2 failed\n    [chromium] › e2e/visual/authed.spec.ts:60:3 › 鉴权页面基线 - desktop ─────────────────────────────────\n    [chromium] › e2e/visual/authed.spec.ts:60:3 › 鉴权页面基线 - mobile ──────────────────────────────────\n  23 passed (3.7m)\n",
   "stderr_tail": "",
   "json_parsed": true,
-  "generated_at": "2026-11-30T19:47:02.734Z",
+  "generated_at": "2026-12-07T15:36:35.169Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+  "commit_sha": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
   "test_environment": {
     "platform": "darwin",
-    "node": "v22.22.2",
+    "node": "v22.23.4",
     "cwd": "/Users/lincolnhu/uter",
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261130192639-a4e06ab3",
-  "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
-  "worktree_fingerprint": "00ce9da1fb5b40f29f6e5e085205b70ea1d24f3b16116f0d4d17982d6b1b8c9a",
-  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "evidence_ref": "UAP-EV-20261130194702-eb33684e"
+  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
+  "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+  "worktree_fingerprint": "33788f1d77fb7c24b227ea2860ff5982f82974e38cc8325d99073b28069a330d",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "evidence_ref": "UAP-EV-20261207153635-bae27bb2"
 }

@@ -1,4 +1,4 @@
-# Uter.api 渠道创建第二轮测试矩阵（2026-11-30）
+# Uter-API 渠道创建第二轮测试矩阵（2026-11-30）
 
 - HEAD：`8421ea09f6b195ca81b2f86819dfedcd62dc0c90`
 - 执行模式：全部为本地隔离测试（内存 SQLite / miniredis / httptest），无生产数据库、无真实扣费。
@@ -94,4 +94,4 @@
 
 - 真实上游只读验证：`BLOCKED`（授权 Key + 隔离栈上游连通未提供）。
 - 实际计费闭环（Usage/采购成本/用户扣费/预扣/结算/退款对账）：`BLOCKED`（真实扣费/退款被权限策略拒绝）。
-- 前端 Uter.api 专项回归 F01–F12：`NOT_EXECUTED`。
+- 前端 Uter-API 专项回归 F01–F12：`NOT_EXECUTED`。

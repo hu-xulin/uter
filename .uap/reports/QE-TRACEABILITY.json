@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-05T15:07:17.518Z",
+  "generated_at": "2026-12-07T15:26:26.100Z",
   "source": "qe-engine.traceabilityStats() from real registry + strategies + scenarios + matrix",
-  "head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
-  "execution_id": "UAP-EXEC-20261205145445-9ffacfc0",
+  "head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
   "totals": {
     "requirements": 606,
     "scenarios": 616,
@@ -11,7 +11,7 @@
     "full_base_design": 606,
     "high_risk_total": 263,
     "high_risk_reinforced_design": 263,
-    "exec_covered": 565,
+    "exec_covered": 606,
     "exec_full_base": 0
   },
   "rates": {
@@ -24,7 +24,7 @@
     "high_risk_3way_coverage": 100
   },
   "execution": {
-    "scenario_execution_coverage": 93.23432343234323,
+    "scenario_execution_coverage": 100,
     "base_type_execution_coverage": 0,
     "note": "PASS only when a real scenario has status=PASS; no fabricated pass"
   },
@@ -8796,9 +8796,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -8842,9 +8843,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12002,9 +12004,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12045,9 +12048,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12088,9 +12092,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12134,9 +12139,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12180,9 +12186,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12223,9 +12230,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12269,9 +12277,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12312,9 +12321,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12355,9 +12365,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12398,9 +12409,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12441,9 +12453,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12487,9 +12500,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12530,9 +12544,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12573,9 +12588,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12616,9 +12632,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -12659,9 +12676,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -17364,9 +17382,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -17405,9 +17424,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -17446,9 +17466,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -17487,9 +17508,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -17528,9 +17550,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -19133,9 +19156,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26222,9 +26246,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26268,9 +26293,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26311,9 +26337,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26354,9 +26381,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26400,9 +26428,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26446,9 +26475,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26492,9 +26522,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26538,9 +26569,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26584,9 +26616,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26627,9 +26660,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26670,9 +26704,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26716,9 +26751,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26762,9 +26798,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26805,9 +26842,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26848,9 +26886,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26891,9 +26930,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",
@@ -26934,9 +26974,10 @@
       ],
       "missing_design_types": [],
       "missing_additional_design_types": [],
-      "executed_types": [],
+      "executed_types": [
+        "functional"
+      ],
       "missing_execution_types": [
-        "functional",
         "equivalence",
         "boundary",
         "exception",

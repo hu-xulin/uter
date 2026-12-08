@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T15:06:56.641Z",
+  "generated_at": "2026-12-07T15:26:14.727Z",
   "killed": [
     {
       "id": "M01-comparison-gt-to-ge",
@@ -44,6 +44,6 @@
     "M05-round-to-trunc"
   ],
   "errors": [],
-  "execution_id": "UAP-EXEC-20261205145445-9ffacfc0",
-  "git_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af"
+  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
+  "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28"
 }

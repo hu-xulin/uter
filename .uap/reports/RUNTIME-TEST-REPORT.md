@@ -1,6 +1,6 @@
 # Runtime Test Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-12-02T18:55:28.128Z · UAP 1.1.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-12-07T15:45:45.320Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 10 个核心组件健康
@@ -21,89 +21,74 @@
 
 ## UAP 自身测试
 
-命令：`node --test --test-reporter=tap --test-concurrency=1 .uap/tests/runtime.test.mjs`
+命令：`node --test --test-reporter=tap --test-concurrency=1 .uap/tests/architecture-adr-traceability.test.mjs .uap/tests/ci-workflow-evidence.test.mjs .uap/tests/deployment-drill-classification.test.mjs .uap/tests/execution-identity-race.test.mjs .uap/tests/execution-lifecycle.test.mjs .uap/tests/file-hygiene.test.mjs .uap/tests/final-acceptance-capabilities.test.mjs .uap/tests/final-acceptance-negative.test.mjs .uap/tests/final-remediation-regression.test.mjs .uap/tests/independent-repair-review.test.mjs .uap/tests/parallel-isolation.test.mjs .uap/tests/phase2-requirement-verification.test.mjs .uap/tests/phase2-security-negative.test.mjs .uap/tests/qe-blindspot-async-regression.test.mjs .uap/tests/real-code-repair-boundaries.test.mjs .uap/tests/real-repair-e2e.test.mjs .uap/tests/requirement-behavior-suite.test.mjs .uap/tests/requirement-honesty.test.mjs .uap/tests/requirement-matrix-stable-id.test.mjs .uap/tests/runtime.test.mjs .uap/tests/status-consistency.test.mjs .uap/tests/status-snapshot.test.mjs .uap/tests/test-collector.test.mjs .uap/tests/test-orchestrator.test.mjs .uap/tests/worktree-fingerprint-exclusions.test.mjs`
 
-真实退出码：**0**；耗时 196125ms；测试文件 1 个。
+真实退出码：**0**；耗时 273988ms；测试文件 25 个。
 
 ```
- 权限组全为 deny；配置无 AES/UAES 引用；COMMAND_ALLOWLIST 不含 curl
-      ---
-      duration_ms: 51.980748
-      type: 'test'
-      ...
-    1..1
-ok 14 - 类别14 安全边界
+o positional
+ok 175 - parseArgv: unknown bare flags never leak into positional
   ---
-  duration_ms: 52.252253
-  type: 'suite'
+  duration_ms: 0.451731
+  type: 'test'
   ...
-# Subtest: 类别15 质量门禁阻断
-    # Subtest: defaultValidator 对未成功步骤/无证据步骤返回 FAIL；合规任务返回 PASS
-    ok 1 - defaultValidator 对未成功步骤/无证据步骤返回 FAIL；合规任务返回 PASS
-      ---
-      duration_ms: 0.65142
-      type: 'test'
-      ...
-    # Subtest: assertTransition(CREATED,SUCCEEDED) 抛 IllegalTransitionError（fail-closed）
-    ok 2 - assertTransition(CREATED,SUCCEEDED) 抛 IllegalTransitionError（fail-closed）
-      ---
-      duration_ms: 0.92789
-      type: 'test'
-      ...
-    1..2
-ok 15 - 类别15 质量门禁阻断
+# Subtest: parseArgv: explicit and option flags keep historic semantics
+ok 176 - parseArgv: explicit and option flags keep historic semantics
   ---
-  duration_ms: 1.783308
-  type: 'suite'
+  duration_ms: 0.424975
+  type: 'test'
   ...
-# Subtest: 类别16 模拟支付退款
-    # Subtest: financialSimulation()：simulated_only=true、>=13 检查、PASS 检查有 evidence 且可追溯真实源码、无真实外部调用
-    ok 1 - financialSimulation()：simulated_only=true、>=13 检查、PASS 检查有 evidence 且可追溯真实源码、无真实外部调用
-      ---
-      duration_ms: 115.943945
-      type: 'test'
-      ...
-    1..1
-ok 16 - 类别16 模拟支付退款
+# Subtest: fingerprint ignores generated report writes (no self-invalidation)
+ok 177 - fingerprint ignores generated report writes (no self-invalidation)
   ---
-  duration_ms: 116.108633
-  type: 'suite'
+  duration_ms: 1687.392041
+  type: 'test'
   ...
-# Subtest: 类别17 自动修复闭环
-    # Subtest: normalizeSpecHeaders({dryRun:true}) 返回 scanned/fixed/already_ok/unfixable 且连续两次幂等
-    ok 1 - normalizeSpecHeaders({dryRun:true}) 返回 scanned/fixed/already_ok/unfixable 且连续两次幂等
-      ---
-      duration_ms: 120.133149
-      type: 'test'
-      ...
-    1..1
-ok 17 - 类别17 自动修复闭环
+# Subtest: buildExecutionPlan: noParallel produces a single serial group covering all files
+ok 178 - buildExecutionPlan: noParallel produces a single serial group covering all files
   ---
-  duration_ms: 120.332664
-  type: 'suite'
+  duration_ms: 0.205303
+  type: 'test'
   ...
-# Subtest: 类别18 状态机
-    # Subtest: TASK_STATES 9 个；legalNext(SUCCEEDED) 为空；canTransition(RUNNING,WAITING_RECOVERY)=true；transition 原地更新并追加合法 history
-    ok 1 - TASK_STATES 9 个；legalNext(SUCCEEDED) 为空；canTransition(RUNNING,WAITING_RECOVERY)=true；transition 原地更新并追加合法 history
-      ---
-      duration_ms: 1.35701
-      type: 'test'
-      ...
-    1..1
-ok 18 - 类别18 状态机
+# Subtest: global lock: a lock owned by a dead PID is reclaimed immediately
+ok 179 - global lock: a lock owned by a dead PID is reclaimed immediately
   ---
-  duration_ms: 1.52434
-  type: 'suite'
+  duration_ms: 2.248693
+  type: 'test'
   ...
-1..18
-# tests 25
-# suites 18
-# pass 25
+# Subtest: mergeTapResults: TAP fail count does NOT override exit-code PASS (negative suites)
+ok 180 - mergeTapResults: TAP fail count does NOT override exit-code PASS (negative suites)
+  ---
+  duration_ms: 0.137003
+  type: 'test'
+  ...
+# Subtest: generated Playwright reports do not invalidate a UAP execution batch
+ok 181 - generated Playwright reports do not invalidate a UAP execution batch
+  ---
+  duration_ms: 1.224742
+  type: 'test'
+  ...
+# Subtest: Playwright test sources and frozen visual baselines remain fingerprint-bound
+ok 182 - Playwright test sources and frozen visual baselines remain fingerprint-bound
+  ---
+  duration_ms: 0.207495
+  type: 'test'
+  ...
+# Subtest: visual baseline generation is disabled by default and requires the explicit update command
+ok 183 - visual baseline generation is disabled by default and requires the explicit update command
+  ---
+  duration_ms: 0.7352
+  type: 'test'
+  ...
+1..183
+# tests 283
+# suites 35
+# pass 283
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 195847.469242
+# duration_ms 273858.30585
 
 ```
 
@@ -116,6 +101,7 @@ ok 18 - 类别18 状态机
 | .uap/tests/deployment-drill-classification.test.mjs |
 | .uap/tests/execution-identity-race.test.mjs |
 | .uap/tests/execution-lifecycle.test.mjs |
+| .uap/tests/file-hygiene.test.mjs |
 | .uap/tests/final-acceptance-capabilities.test.mjs |
 | .uap/tests/final-acceptance-negative.test.mjs |
 | .uap/tests/final-remediation-regression.test.mjs |
@@ -138,6 +124,7 @@ ok 18 - 类别18 状态机
 | .uap/tests/status-consistency.test.mjs |
 | .uap/tests/status-snapshot.test.mjs |
 | .uap/tests/test-collector.test.mjs |
+| .uap/tests/test-orchestrator.test.mjs |
 | .uap/tests/worktree-fingerprint-exclusions.test.mjs |
 
 

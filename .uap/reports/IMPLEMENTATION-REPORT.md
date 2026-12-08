@@ -1,14 +1,14 @@
 # UAP 1.0 Implementation Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-12-02T18:55:28.082Z · UAP 1.1.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-12-07T15:45:45.261Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 结论（三项独立验收，不可互相替代）
 
 | 验收项 | 结论 | 证据摘要 |
 | --- | --- | --- |
-| 规范完整性 | COMPLETE | 36/32 规范完整，registry_ok=true |
-| UAP 实际运行能力 | NOT_FULLY_VERIFIED | 组件 10/10，验证器 32/36，测试退出码 0 |
+| 规范完整性 | COMPLETE | 37/32 规范完整，registry_ok=true |
+| UAP 实际运行能力 | NOT_FULLY_VERIFIED | 组件 10/10，验证器 35/37，测试退出码 0 |
 | Uter 真实合规性 | NOT_FULLY_VERIFIED | audit=true，资金失败=0，未处理 P0=0，P1=0 |
 
 > 只有前两项各自成立，第三项才可能被认定。文档存在不等于 Runtime 可运行；Runtime 可运行不等于 Uter 已合规。
@@ -20,23 +20,23 @@
 
 | 检查 ID | 状态 | 明细 |
 | --- | --- | --- |
-| config.present.specification-registry | PASS | specification-registry.yaml size=9191 bytes |
+| config.present.specification-registry | PASS | specification-registry.yaml size=9542 bytes |
 | config.parsed.specification-registry | PASS | specification-registry.yaml parsed to object |
-| config.present.execution-mapping | PASS | execution-mapping.yaml size=4718 bytes |
+| config.present.execution-mapping | PASS | execution-mapping.yaml size=4830 bytes |
 | config.parsed.execution-mapping | PASS | execution-mapping.yaml parsed to object |
 | config.present.agent-registry | PASS | agent-registry.yaml size=6517 bytes |
 | config.parsed.agent-registry | PASS | agent-registry.yaml parsed to object |
-| config.present.permission-policy | PASS | permission-policy.yaml size=1795 bytes |
+| config.present.permission-policy | PASS | permission-policy.yaml size=2366 bytes |
 | config.parsed.permission-policy | PASS | permission-policy.yaml parsed to object |
 | config.present.workflow-registry | PASS | workflow-registry.yaml size=5743 bytes |
 | config.parsed.workflow-registry | PASS | workflow-registry.yaml parsed to object |
-| config.present.validator-registry | PASS | validator-registry.yaml size=6966 bytes |
+| config.present.validator-registry | PASS | validator-registry.yaml size=7242 bytes |
 | config.parsed.validator-registry | PASS | validator-registry.yaml parsed to object |
 | config.present.qe-registry | PASS | qe-registry.yaml size=8763 bytes |
 | config.parsed.qe-registry | PASS | qe-registry.yaml parsed to object |
 | registry.config_count | PASS | machine configs = 7 (expected 7) |
-| registry.spec_count | PASS | specification count = 36 (expected 36) |
-| registry.unique_ids | PASS | unique IDs = 36/36 |
+| registry.spec_count | PASS | specification count = 37 (expected 37) |
+| registry.unique_ids | PASS | unique IDs = 37/37 |
 | registry.status_values | PASS | status_values = 8 values, equality=true |
 | registry.spec_files_nonempty | PASS | spec files under 2000 bytes = 0 |
 | registry.spec_sections | PASS | spec files with missing sections / bad header / bad status = 0 |
@@ -47,7 +47,7 @@
 | registry.validator_mapping | PASS | specs without a registered validator = 0 |
 | registry.validator_files | PASS | validator implementation files missing = 0 |
 | registry.validator_targets | PASS | validators with wrong target = 0 |
-| registry.validator_unique | PASS | unique validator IDs = 36/36 |
+| registry.validator_unique | PASS | unique validator IDs = 37/37 |
 | registry.validator_checks | PASS | validators without checks = 0 |
 | registry.validator_orphans | PASS | orphan validators = 0 |
 | registry.agent_unique | PASS | unique agent IDs = 16/16 |
@@ -67,13 +67,13 @@
 | Phase | 内容 | 真实状态 |
 | --- | --- | --- |
 | Phase 0 | 基线保护 | BASELINE.json 已保存 |
-| Phase 1 | 32 规范 / 6 配置 / 2 入口 | 36/32 规范完整；7/6 配置；2 入口已接入 |
+| Phase 1 | 32 规范 / 6 配置 / 2 入口 | 37/32 规范完整；7/6 配置；2 入口已接入 |
 | Phase 2 | Core Runtime | 10/10 组件健康 |
-| Phase 3 | 执行器 / 验证器 | 17/17 可执行模块；12/12 验证器域模块 |
+| Phase 3 | 执行器 / 验证器 | 17/17 可执行模块；13/13 验证器域模块 |
 | Phase 4 | 全项目扫描 | AUDIT-REPORT.json 已生成 |
 | Phase 5 | 统一整改 | undefined 次修复尝试 |
 | Phase 6 | 业务/资金专项 | 19 项检查（simulated_only=true） |
-| Phase 7 | 全量复验 | 32/36 验证器 PASS |
+| Phase 7 | 全量复验 | 35/37 验证器 PASS |
 | Phase 8 | 最终交付 | 18 份交付物由本次运行生成 |
 
 
@@ -83,4 +83,4 @@
 
 ## 未解决项
 
-共 8 条，详见 [BLOCKED-ITEMS.md](BLOCKED-ITEMS.md)。
+共 6 条，详见 [BLOCKED-ITEMS.md](BLOCKED-ITEMS.md)。

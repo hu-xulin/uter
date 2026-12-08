@@ -1,6 +1,6 @@
 # Executor Coverage Report
 
-> 由 `./uap report` 依据真实运行产物生成 · 2026-12-02T18:55:28.087Z · UAP 1.1.0
+> 由 `./uap report` 依据真实运行产物生成 · 2026-12-07T15:45:45.265Z · UAP 1.1.0
 > 数据来源：`.uap/state/`、`.uap/reports/*.json`、`.uap/evidence/` 与实时文件系统探测。
 
 ## 逐项映射（真实动态 import）
@@ -43,8 +43,9 @@
 | delivery.observability | .uap/engines/delivery/index.mjs | YES | YES | execute,health | — |
 | evolution.knowledge | .uap/engines/knowledge/index.mjs | YES | YES | execute,health | — |
 | evolution.continuous | .uap/engines/knowledge/index.mjs | YES | YES | execute,health | — |
+| evolution.document_lifecycle | .uap/engines/knowledge/index.mjs | YES | YES | execute,health | — |
 
 
 ## 汇总
 
-注册 36 项；唯一实现文件 17 个；可 import 17 个；缺失 0 个。
+注册 37 项；唯一实现文件 17 个；可 import 17 个；缺失 0 个。

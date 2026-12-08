@@ -1,8 +1,8 @@
 {
   "registry": "UAP-QE-BATCH-VERIFICATION",
-  "status": "COHERENT_VERIFIED",
-  "generated_at": "2026-12-05T15:25:55.226Z",
-  "batch_execution_id": "UAP-EXEC-20261205145445-9ffacfc0",
+  "status": "INCOHERENT",
+  "generated_at": "2026-12-07T14:46:02.002Z",
+  "batch_execution_id": "UAP-EXEC-20261207142934-39f2bba2",
   "batch_status": "COHERENT",
   "validators": [
     {
@@ -17,13 +17,13 @@
     },
     {
       "validator_id": "quality.qe_validation_integrity",
-      "status": "PASS",
-      "summary": "quality.qe_validation_integrity 独立复算: agent_independence=PASS(QE Agent 角色定义=5, 未注册=0, 总 Agent=16); workflow_completeness=PASS(QE Workflow 期望=uap-qe-workflow-a,uap-qe-workflow-b,uap-qe-workflow-c,uap-qe-workflow-d, 未注册=0); gate_metrics=PASS(门禁项=12, PASS=10, claim_allowed=false); evidence_binding=PASS(git_head=cb1e4f04a71655ecd5146e3a7da2814ba7bad5af, execution_id=UAP-EXEC-20261205145445-9ffacfc0); no_status_forgery=PASS(六态未被转换为 PASS=true); scenario_execution_real=PASS(场景=616, PASS=616, 无证据却标 PASS=0); same_batch_coherence=PASS(基准 execution=UAP-EXEC-20261205145445-9ffacfc0(批次锁), 绑定不一致的报告=无); evidence_batch=PASS(批次报告 status=COHERENT, batch_execution_id=UAP-EXEC-20261205145445-9ffacfc0, 锁匹配=true, execution漂移=无, 源码漂移=有(警告,不影响同批绑定)) | 独立读取配置/报告/批次卡复算；证据必须全部绑定当前 execution，旧证据一律 FAIL"
+      "status": "FAIL",
+      "summary": "quality.qe_validation_integrity 独立复算: agent_independence=PASS(QE Agent 角色定义=5, 未注册=0, 总 Agent=16); workflow_completeness=PASS(QE Workflow 期望=uap-qe-workflow-a,uap-qe-workflow-b,uap-qe-workflow-c,uap-qe-workflow-d, 未注册=0); gate_metrics=PASS(门禁项=12, PASS=10, claim_allowed=false); evidence_binding=PASS(git_head=a475438ae45b54d6be22618f1b4b600d22f5bd28, execution_id=UAP-EXEC-20261207142934-39f2bba2); no_status_forgery=PASS(六态未被转换为 PASS=true); scenario_execution_real=PASS(场景=616, PASS=616, 无证据却标 PASS=0); same_batch_coherence=FAIL(基准 execution=UAP-EXEC-20261207142934-39f2bba2(批次锁), 绑定不一致的报告=QE-SCENARIO-EXECUTION.json); evidence_batch=PASS(批次报告 status=COHERENT, batch_execution_id=UAP-EXEC-20261207142934-39f2bba2, 锁匹配=true, execution漂移=无, 源码漂移=有(警告,不影响同批绑定)) | 独立读取配置/报告/批次卡复算；证据必须全部绑定当前 execution，旧证据一律 FAIL"
     }
   ],
   "checks": {
     "batch_coherent": true,
-    "all_validators_pass": true
+    "all_validators_pass": false
   },
-  "claim": "所有 QE 证据在同一 execution 内生成、独立验证通过；不再出现证据错绑"
+  "claim": "证据批次或独立验证未通过，禁止声称 PASS；重跑 qe-evidence-batch.mjs 后重试"
 }

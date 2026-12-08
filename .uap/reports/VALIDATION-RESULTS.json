@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-12-05T15:28:37.498Z",
+  "generated_at": "2026-12-07T15:32:47.663Z",
   "mode": "all",
   "total": 37,
-  "pass": 37,
-  "fail": 0,
+  "pass": 35,
+  "fail": 2,
   "blocked": 0,
-  "exit_code": 0,
+  "exit_code": 1,
   "results": [
     {
       "validator_id": "core.architecture_integrity",
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:25:55.534Z",
+      "checked_at": "2026-12-07T15:30:08.167Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -584,7 +584,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152555-80961040"
+        "UAP-EV-20261207153008-c46bb5ee"
       ],
       "findings": [],
       "checks_run": [
@@ -596,8 +596,8 @@
         {
           "command": "node --input-type=module -e const {loadAllConfigs,registryIntegrity}=await import('file:///Users/lincolnhu/uter/.uap/runtime/_lib/config.mjs');const r=registryIntegrity(loadAllConfigs());console.log(JSON.stringify({checks:r.checks.length,pass:r.checks.filter(c=>c.status==='PASS').length,findings:r.findings.length,ok:r.ok}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:25:55.421Z",
-          "duration_ms": 111,
+          "started_at": "2026-12-07T15:30:08.037Z",
+          "duration_ms": 128,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -607,7 +607,7 @@
         }
       ],
       "summary": "core.architecture_integrity 实检: module_presence=PASS(37/37 规范文件 >=2000B 且含 11 sections 与自身 ID); dependency_integrity=PASS(自算依赖图 cycles=0 missing_deps=0; registry.unique_ids=true,registry.dependencies_exist=true,registry.dependencies_acyclic=true); interface_integrity=PASS(动态 import 12 个 runtime 模块, 12 个导出 component+health()) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个(UAP-EV-20261113030342-1e3f21d2,UAP-EV-20261113030342-20cc1eb2…) | node 子进程复跑 registryIntegrity: exit_code=0 timed_out=false spawn_error=none 40/40 checks",
-      "duration_ms": 133,
+      "duration_ms": 156,
       "block_category": null
     },
     {
@@ -615,7 +615,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:25:55.783Z",
+      "checked_at": "2026-12-07T15:30:08.665Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -1187,7 +1187,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152555-0685d5f1"
+        "UAP-EV-20261207153008-d69db596"
       ],
       "findings": [],
       "checks_run": [
@@ -1199,7 +1199,7 @@
         {
           "command": "node --input-type=module -e const {TASK_TRANSITIONS,TASK_STATES,executorResult}=await import('file:///Users/lincolnhu/uter/.uap/runtime/_lib/contract.mjs');const terminal=['SUCCEEDED','CANCELLED'].every(s=>TASK_TRANSITIONS[s].length===0);const er=executorResult({status:'SUCCEEDED'});const shape=er.validation_results.length===0&&'changed_files' in er&&'evidence_refs' in er;console.log(JSON.stringify({terminal,shape,states:TASK_STATES.length,ok:terminal&&shape}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:25:55.688Z",
+          "started_at": "2026-12-07T15:30:08.569Z",
           "duration_ms": 95,
           "exit_code": 0,
           "signal": null,
@@ -1209,8 +1209,8 @@
           "stderr": ""
         }
       ],
-      "summary": "core.execution_integrity 实检: task_execution=PASS(tasks.json: 1369 任务, SUCCEEDED=248, 含 evidence_refs 的 SUCCEEDED=120); dependency_order=PASS(复核 UAP-TASK-20261130173543-dd2d2dee 的 3 次迁移, 非法迁移=0, 终态=SUCCEEDED); bounded_retry=PASS(execution.max_repair_attempts_per_root_cause=3; SUCCEEDED 任务 retry_count<=上限=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个(UAP-EV-20261113030342-1e3f21d2,UAP-EV-20261113030342-20cc1eb2…) | node 子进程复验 TASK_TRANSITIONS/executorResult: exit_code=0 terminal=true shape=true",
-      "duration_ms": 115,
+      "summary": "core.execution_integrity 实检: task_execution=PASS(tasks.json: 1698 任务, SUCCEEDED=298, 含 evidence_refs 的 SUCCEEDED=138); dependency_order=PASS(复核 UAP-TASK-20261130173543-dd2d2dee 的 3 次迁移, 非法迁移=0, 终态=SUCCEEDED); bounded_retry=PASS(execution.max_repair_attempts_per_root_cause=3; SUCCEEDED 任务 retry_count<=上限=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个(UAP-EV-20261113030342-1e3f21d2,UAP-EV-20261113030342-20cc1eb2…) | node 子进程复验 TASK_TRANSITIONS/executorResult: exit_code=0 terminal=true shape=true",
+      "duration_ms": 121,
       "block_category": null
     },
     {
@@ -1218,7 +1218,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:25:55.925Z",
+      "checked_at": "2026-12-07T15:30:08.802Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -1790,7 +1790,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152555-7c140305"
+        "UAP-EV-20261207153008-bc80d44d"
       ],
       "findings": [],
       "checks_run": [
@@ -1799,8 +1799,8 @@
         "audit_logging"
       ],
       "commands": [],
-      "summary": "security.permission_boundary 实检: least_privilege=PASS(default_effect=deny; 未注册 agent=DENY; 未声明权限=DENY; 已声明最小权限放行=ALLOW(控制组,证明非全 DENY 假阳性)); denied_operations=PASS(12/12 高危权限实判 DENY (含 production_write/real_payment/force_push/quality_gate_disable); 未拒绝=无; fail_closed=true); audit_logging=PASS(policy-audit.jsonl 行数 6390->6405 (新增 15); 新增 DENY 且命中高危权限=12) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实调用 policy-engine.check() 产生决策并核对审计日志追加; 未连接生产库/未发起任何真实支付; 仅模拟/本地策略",
-      "duration_ms": 43,
+      "summary": "security.permission_boundary 实检: least_privilege=PASS(default_effect=deny; 未注册 agent=DENY; 未声明权限=DENY; 已声明最小权限放行=ALLOW(控制组,证明非全 DENY 假阳性)); denied_operations=PASS(12/12 高危权限实判 DENY (含 production_write/real_payment/force_push/quality_gate_disable); 未拒绝=无; fail_closed=true); audit_logging=PASS(policy-audit.jsonl 行数 7607->7622 (新增 15); 新增 DENY 且命中高危权限=12) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实调用 policy-engine.check() 产生决策并核对审计日志追加; 未连接生产库/未发起任何真实支付; 仅模拟/本地策略",
+      "duration_ms": 44,
       "block_category": null
     },
     {
@@ -1808,7 +1808,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:36.005Z",
+      "checked_at": "2026-12-07T15:31:05.147Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -2380,7 +2380,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152636-1645abeb"
+        "UAP-EV-20261207153105-ff25679a"
       ],
       "findings": [],
       "checks_run": [
@@ -2389,8 +2389,8 @@
         "traceability"
       ],
       "commands": [],
-      "summary": "core.evidence_integrity 实检: evidence_exists=PASS(list()=2889 条, verify().valid=true 的=2889 条); state_validity=PASS(对已存在证据重复 record() 覆盖被拒绝(append-only)=true; content_hash 由 verify() 重算比对); traceability=PASS(证据记录含 environment.node/recorded_at 可追溯字段=1/2889) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个(UAP-EV-20261113030342-1e3f21d2,UAP-EV-20261113030342-20cc1eb2…) | evidence-engine.list()/verify()/get()/record(覆盖) 真实调用, 验证 2889 条 hash",
-      "duration_ms": 39974,
+      "summary": "core.evidence_integrity 实检: evidence_exists=PASS(list()=3389 条, verify().valid=true 的=3389 条); state_validity=PASS(对已存在证据重复 record() 覆盖被拒绝(append-only)=true; content_hash 由 verify() 重算比对); traceability=PASS(证据记录含 environment.node/recorded_at 可追溯字段=1/3389) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个(UAP-EV-20261113030342-1e3f21d2,UAP-EV-20261113030342-20cc1eb2…) | evidence-engine.list()/verify()/get()/record(覆盖) 真实调用, 验证 3389 条 hash",
+      "duration_ms": 56253,
       "block_category": null
     },
     {
@@ -2398,7 +2398,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:36.120Z",
+      "checked_at": "2026-12-07T15:31:05.265Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -2970,7 +2970,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152636-81cca8cb"
+        "UAP-EV-20261207153105-0736137c"
       ],
       "findings": [],
       "checks_run": [
@@ -2988,7 +2988,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:36.217Z",
+      "checked_at": "2026-12-07T15:31:05.366Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -3560,7 +3560,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152636-97093c9a"
+        "UAP-EV-20261207153105-25234bc9"
       ],
       "findings": [],
       "checks_run": [
@@ -3578,7 +3578,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:36.307Z",
+      "checked_at": "2026-12-07T15:31:05.460Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -4150,7 +4150,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152636-8c94e127"
+        "UAP-EV-20261207153105-3143ab4c"
       ],
       "findings": [],
       "checks_run": [
@@ -4168,7 +4168,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:36.389Z",
+      "checked_at": "2026-12-07T15:31:05.556Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -4740,7 +4740,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152636-59db3e73"
+        "UAP-EV-20261207153105-ec2046e6"
       ],
       "findings": [],
       "checks_run": [
@@ -4758,7 +4758,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:36.470Z",
+      "checked_at": "2026-12-07T15:31:05.644Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -5330,7 +5330,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152636-1dd51297"
+        "UAP-EV-20261207153105-e1f708da"
       ],
       "findings": [],
       "checks_run": [
@@ -5339,8 +5339,8 @@
         "migration_safety"
       ],
       "commands": [],
-      "summary": "architecture.api_database_integrity 实检: api_contracts=PASS(router/*.go=26 个; api-router.go=true; 插件契约 v1.schema.json=true; 规范含 API/契约/幂等=true); schema_integrity=PASS(model/*.go=336 个; go.mod/common/json.go 存在=true; 规范含 数据库/字段/约束=true); migration_safety=PASS(model/migration_dialector.go=true; common/quota_math.go=true; 规范含 迁移/幂等/三方言/备份/回滚=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 基于真实 Go 代码目录(router 26 / model 193 个 .go)+插件契约+三方言迁移文件做静态核对; 不连接任何数据库",
-      "duration_ms": 3,
+      "summary": "architecture.api_database_integrity 实检: api_contracts=PASS(router/*.go=26 个; api-router.go=true; 插件契约 v1.schema.json=true; 规范含 API/契约/幂等=true); schema_integrity=PASS(model/*.go=341 个; go.mod/common/json.go 存在=true; 规范含 数据库/字段/约束=true); migration_safety=PASS(model/migration_dialector.go=true; common/quota_math.go=true; 规范含 迁移/幂等/三方言/备份/回滚=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 基于真实 Go 代码目录(router 26 / model 193 个 .go)+插件契约+三方言迁移文件做静态核对; 不连接任何数据库",
+      "duration_ms": 2,
       "block_category": null
     },
     {
@@ -5348,7 +5348,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:36.559Z",
+      "checked_at": "2026-12-07T15:31:05.736Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -5920,7 +5920,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152636-ddc1dbf8"
+        "UAP-EV-20261207153105-4f417144"
       ],
       "findings": [],
       "checks_run": [
@@ -5929,7 +5929,7 @@
       ],
       "commands": [],
       "summary": "architecture.adr_integrity 实检: decision_records=PASS(ADR 索引条目=1; ID 唯一=true; frontmatter ID/status/date 与索引一致=true; Accepted ADR 至少引用 2 个真实文件=true; 规范含 ADR/背景/备选方案/状态=true); decision_traceability=PASS(依赖标准 UAP-02-001 文件存在=true; ADR 索引/文件/frontmatter 一致=true; Accepted ADR 代码/文档引用存在=true; go.mod/web/package.json 存在=true; 当前 UDS 总纲+Manifest+正式报告为 ACCEPTANCE_READY/accepted=false=true; 旧版兼容 ADR 已删除且 UDS8 唯一=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 解析 ADR 索引与 frontmatter、验证唯一 ID/状态/日期、Accepted 决策的真实文件引用及 UDS 当前验收/兼容边界证据",
-      "duration_ms": 4,
+      "duration_ms": 8,
       "block_category": null
     },
     {
@@ -5937,7 +5937,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:36.646Z",
+      "checked_at": "2026-12-07T15:31:05.821Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -6509,7 +6509,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152636-47bb53bb"
+        "UAP-EV-20261207153105-0d974cd1"
       ],
       "findings": [],
       "checks_run": [
@@ -6519,7 +6519,7 @@
       ],
       "commands": [],
       "summary": "agents.registry_integrity 实检: agent_ids=PASS(agents=16 唯一ID=16; 每个含 role/output_schema=true; registry agent_unique/count=true/true); implementation_exists=PASS(真实实现文件缺失=0/16; registry.agent_implementation=true); permission_mapping=PASS(未在 permission-policy 声明的权限=0; registry.agent_permissions=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 逐个 exists() 检查 agent.implementation 真实文件; 缺失如实计为 FAIL, 不以\"已登记\"替代\"实现存在\"",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "block_category": null
     },
     {
@@ -6527,7 +6527,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:36.914Z",
+      "checked_at": "2026-12-07T15:31:06.077Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -7099,7 +7099,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152636-c20e5808"
+        "UAP-EV-20261207153106-2737cd35"
       ],
       "findings": [],
       "checks_run": [
@@ -7111,7 +7111,7 @@
         {
           "command": "node --input-type=module -e const {executorResult}=await import('file:///Users/lincolnhu/uter/.uap/runtime/_lib/contract.mjs');const er=executorResult({status:'SUCCEEDED',task_id:'probe'});const ok=er.validation_results.length===0&&['status','summary','changed_files','evidence_refs','outputs'].every(k=>k in er);console.log(JSON.stringify({ok,shape:Object.keys(er)}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:36.734Z",
+          "started_at": "2026-12-07T15:31:05.907Z",
           "duration_ms": 92,
           "exit_code": 0,
           "signal": null,
@@ -7123,8 +7123,8 @@
         {
           "command": "node --input-type=module -e console.log(JSON.stringify({ok:true}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:36.826Z",
-          "duration_ms": 88,
+          "started_at": "2026-12-07T15:31:05.999Z",
+          "duration_ms": 78,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -7134,7 +7134,7 @@
         }
       ],
       "summary": "agents.execution_integrity 实检: execution_contract=PASS(required_input 覆盖 5/5; required_output 覆盖 6/6); structured_output=PASS(agent-runtime 导出 导出 component,health,execute 齐全; 子进程复跑 executorResult 结构 ok=true; exit_code=0); timeout=PASS(runCommand 真实运行 exit_code=0 timed_out=false spawn_error=none; proc.mjs 含 setTimeout/timeoutMs=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 动态 import agent-runtime 验证导出 + node 子进程复验 executorResult 结构 + runCommand 真实运行记录 exit_code",
-      "duration_ms": 181,
+      "duration_ms": 172,
       "block_category": null
     },
     {
@@ -7142,7 +7142,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:37.001Z",
+      "checked_at": "2026-12-07T15:31:06.163Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -7714,7 +7714,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152637-3d9482d3"
+        "UAP-EV-20261207153106-cad809d0"
       ],
       "findings": [],
       "checks_run": [
@@ -7732,7 +7732,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:37.216Z",
+      "checked_at": "2026-12-07T15:31:06.335Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -8304,7 +8304,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152637-fac0d32a"
+        "UAP-EV-20261207153106-50da2dfc"
       ],
       "findings": [],
       "checks_run": [
@@ -8316,8 +8316,8 @@
         {
           "command": "node --input-type=module -e const {TASK_TRANSITIONS}=await import('file:///Users/lincolnhu/uter/.uap/runtime/_lib/contract.mjs');const terminal=['SUCCEEDED','CANCELLED'].every(s=>TASK_TRANSITIONS[s].length===0);const noSelfLoop=Object.entries(TASK_TRANSITIONS).every(([k,v])=>!v.includes(k));console.log(JSON.stringify({terminal,noSelfLoop,ok:terminal&&noSelfLoop}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:37.096Z",
-          "duration_ms": 120,
+          "started_at": "2026-12-07T15:31:06.251Z",
+          "duration_ms": 84,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -8327,7 +8327,7 @@
         }
       ],
       "summary": "agents.recovery_integrity 实检: state_persistence=PASS(BASELINE.json 含 workspace/git/toolchain=true; .uap/state 目录存在=true); interruption_recovery=PASS(recovery-engine 导出 导出 component,health,execute 齐全; WAITING_RECOVERY 可迁移=[QUEUED,FAILED,BLOCKED,CANCELLED] (含 QUEUED/FAILED=true)); idempotency=PASS(子进程复验终态(SUCCEEDED/CANCELLED 无后继)=true 无自环=true; exit_code=0) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实读取 BASELINE.json + 动态 import recovery-engine 导出 + node 子进程复验状态机幂等/终态; 不调用有写副作用的 recovery health()",
-      "duration_ms": 121,
+      "duration_ms": 86,
       "block_category": null
     },
     {
@@ -8335,7 +8335,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:38.795Z",
+      "checked_at": "2026-12-07T15:31:07.558Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -8907,7 +8907,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152638-9fd66edf"
+        "UAP-EV-20261207153107-e6de54eb"
       ],
       "findings": [],
       "checks_run": [
@@ -8920,8 +8920,8 @@
         {
           "command": "node --input-type=module -e import {spawnSync} from 'node:child_process';const files=[\"/Users/lincolnhu/uter/.uap/validators/core/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/security/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/product/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/architecture/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/agents/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/development/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/quality/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/qe/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/cross-platform/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/delivery/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/evolution/index.mjs\",\"/Users/lincolnhu/uter/.uap/validators/security/git-submission.mjs\",\"/Users/lincolnhu/uter/.uap/validators/evolution/document-lifecycle.mjs\"];const bad=[];for(const f of files){const r=spawnSync(process.execPath,['--check',f],{encoding:'utf8'});if(r.status!==0)bad.push(f+':'+r.status);}console.log(JSON.stringify({checked:files.length,bad,ok:bad.length===0}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:37.333Z",
-          "duration_ms": 1446,
+          "started_at": "2026-12-07T15:31:06.428Z",
+          "duration_ms": 1119,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -8931,7 +8931,7 @@
         }
       ],
       "summary": "development.coding_compliance 实检: format=PASS(13/13 个验证器模块以换行结尾/无 tab/无 CRLF); lint=PASS(node 子进程 spawnSync(node --check) 对 13 个模块: exit_code=0 语法失败=0); typecheck=PASS(动态 import 13 个模块成功=13; 导出 validator 键合计=37); dead_code=PASS(registry 声明 37 个; 导出 37 个; 孤儿导出=0 未实现=0) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实对 10 个验证器模块做 node --check / 动态 import / 导出键与 registry 精确对齐; 未跑 Go/前端 lint 门禁(超出本次范围)",
-      "duration_ms": 1469,
+      "duration_ms": 1140,
       "block_category": null
     },
     {
@@ -8939,7 +8939,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:38.995Z",
+      "checked_at": "2026-12-07T15:31:07.741Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -9511,7 +9511,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152638-98e99b2e"
+        "UAP-EV-20261207153107-9e9fd7a7"
       ],
       "findings": [],
       "checks_run": [
@@ -9523,8 +9523,8 @@
         {
           "command": "node --input-type=module -e const c=await import('file:///Users/lincolnhu/uter/.uap/runtime/_lib/contract.mjs');const er=c.executorResult({status:'SUCCEEDED'});let normalOk=true;try{c.assertExecutorResult(er)}catch{normalOk=false}let selfReportRejected=false;try{c.assertExecutorResult({...er,validation_results:[{x:1}]})}catch{selfReportRejected=true}const f=c.finding('BLOCKER','X','msg',{extra:1});const findingSchema=f.severity==='BLOCKER'&&f.code==='X'&&f.message==='msg'&&f.extra===1;const p1=c.validatorResult({validator_id:'p',status:'PASS',executed:true,exit_code:0,findings:[c.finding('BLOCKER','b','b')]});const p2=c.validatorResult({validator_id:'p',status:'PASS',executed:true,exit_code:0,findings:[c.finding('MAJOR','m','m')]});const p3=c.validatorResult({validator_id:'p',status:'PASS',executed:false,exit_code:0,findings:[]});const blocking=p1.status==='FAIL'&&p2.status==='PASS'&&p3.status==='FAIL';console.log(JSON.stringify({normalOk,selfReportRejected,findingSchema,blocking,ok:normalOk&&selfReportRejected&&findingSchema&&blocking}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:38.891Z",
-          "duration_ms": 104,
+          "started_at": "2026-12-07T15:31:07.642Z",
+          "duration_ms": 99,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -9534,15 +9534,15 @@
         }
       ],
       "summary": "development.review_integrity 实检: review_execution=PASS(执行器不得自报 validation_results(assertExecutorResult 拒绝)=true; 正常 executorResult 通过=true; code_review 执行器已登记=true); finding_schema=PASS(finding() 返回 severity/code/message/extra 结构=true); blocking_rules=PASS(BLOCKER 降级 PASS->FAIL / MAJOR 不阻断 / executed:false 降级=true (p1=FAIL p2=PASS p3=FAIL)) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | node 子进程真实复验 执行器/验证器分离 + finding schema + BLOCKER-only 阻断; 未调用 code-review 引擎 execute() 给自己盖章",
-      "duration_ms": 104,
+      "duration_ms": 99,
       "block_category": null
     },
     {
       "validator_id": "development.dependency_integrity",
-      "status": "PASS",
+      "status": "FAIL",
       "executed": true,
-      "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:44.449Z",
+      "exit_code": 1,
+      "checked_at": "2026-12-07T15:31:13.439Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -10114,9 +10114,15 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152644-22b6e387"
+        "UAP-EV-20261207153113-0fedc640"
       ],
-      "findings": [],
+      "findings": [
+        {
+          "severity": "BLOCKER",
+          "code": "check.unused_dependencies",
+          "message": "unused_dependencies: Knip 已执行=true; 零发现/干净退出=false (exit=1, timeout=false, spawn_error=none); 报告尾部={\"issues\":[{\"file\":\"src/features/pricing/api.ts\",\"binaries\":[],\"catalog\":[],\"catalogReferences\":[],\"dependencies\":[],\"devDependencies\":[],\"duplicates\":[],\"enumMembers\":[],\"exports\":[{\"name\":\"reportPricingComparisonShadow\",\"line\":105,\"col\":23,\"pos\":3319}],\"files\":[],\"namespaceMembers\":[],\"optionalPeerDependencies\":[],\"subpaths\":[],\"types\":[],\"unlisted\":[],\"unresolved\":[]}]}; BASELINE.new_dependencies_installed=0(零新增); 无退役 AES/UAES 治理引用=true; go.mod 含 require=true; web scripts 存在=true"
+        }
+      ],
       "checks_run": [
         "lockfile",
         "vulnerabilities",
@@ -10126,18 +10132,18 @@
         {
           "command": "bun run knip --reporter json",
           "cwd": "/Users/lincolnhu/uter/web",
-          "started_at": "2026-12-05T15:26:39.092Z",
-          "duration_ms": 5357,
-          "exit_code": 0,
+          "started_at": "2026-12-07T15:31:07.826Z",
+          "duration_ms": 5612,
+          "exit_code": 1,
           "signal": null,
           "timed_out": false,
           "spawn_error": null,
-          "stdout": "{\"issues\":[]}\n",
-          "stderr": "$ knip --reporter json\n"
+          "stdout": "{\"issues\":[{\"file\":\"src/features/pricing/api.ts\",\"binaries\":[],\"catalog\":[],\"catalogReferences\":[],\"dependencies\":[],\"devDependencies\":[],\"duplicates\":[],\"enumMembers\":[],\"exports\":[{\"name\":\"reportPricingComparisonShadow\",\"line\":105,\"col\":23,\"pos\":3319}],\"files\":[],\"namespaceMembers\":[],\"optionalPeerDependencies\":[],\"subpaths\":[],\"types\":[],\"unlisted\":[],\"unresolved\":[]}]}\n",
+          "stderr": "$ knip --reporter json\nerror: script \"knip\" exited with code 1\n"
         }
       ],
-      "summary": "development.dependency_integrity 实检: lockfile=PASS(go.sum=true; go.mod 声明 module=true; web/package.json 可解析=true); vulnerabilities=PASS(本地配置明文密钥命中=0; policy secret_export=deny=true; fail_closed=true; 未运行外部 CVE 库扫描(离线), 不声称无 CVE); unused_dependencies=PASS(Knip 已执行=true; 零发现/干净退出=true (exit=0, timeout=false, spawn_error=none); 报告尾部={\"issues\":[]}; BASELINE.new_dependencies_installed=0(零新增); 无退役 AES/UAES 治理引用=true; go.mod 含 require=true; web scripts 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实执行 web/package.json 的 Knip + 读取 Go/前端锁文件与 UAP baseline + 配置明文密钥正则扫描; 未自动删除任何依赖",
-      "duration_ms": 5359,
+      "summary": "development.dependency_integrity 实检: lockfile=PASS(go.sum=true; go.mod 声明 module=true; web/package.json 可解析=true); vulnerabilities=PASS(本地配置明文密钥命中=0; policy secret_export=deny=true; fail_closed=true; 未运行外部 CVE 库扫描(离线), 不声称无 CVE); unused_dependencies=FAIL(Knip 已执行=true; 零发现/干净退出=false (exit=1, timeout=false, spawn_error=none); 报告尾部={\"issues\":[{\"file\":\"src/features/pricing/api.ts\",\"binaries\":[],\"catalog\":[],\"catalogReferences\":[],\"dependencies\":[],\"devDependencies\":[],\"duplicates\":[],\"enumMembers\":[],\"exports\":[{\"name\":\"reportPricingComparisonShadow\",\"line\":105,\"col\":23,\"pos\":3319}],\"files\":[],\"namespaceMembers\":[],\"optionalPeerDependencies\":[],\"subpaths\":[],\"types\":[],\"unlisted\":[],\"unresolved\":[]}]}; BASELINE.new_dependencies_installed=0(零新增); 无退役 AES/UAES 治理引用=true; go.mod 含 require=true; web scripts 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实执行 web/package.json 的 Knip + 读取 Go/前端锁文件与 UAP baseline + 配置明文密钥正则扫描; 未自动删除任何依赖",
+      "duration_ms": 5614,
       "block_category": null
     },
     {
@@ -10145,7 +10151,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:44.633Z",
+      "checked_at": "2026-12-07T15:31:13.644Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -10717,7 +10723,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152644-1ca61d2d"
+        "UAP-EV-20261207153113-7fe11437"
       ],
       "findings": [],
       "checks_run": [
@@ -10728,7 +10734,7 @@
       ],
       "commands": [],
       "summary": "quality.engineering_integrity 实检: review_engine=PASS(动态 import .uap/engines/code-review/index.mjs 并调用 health(): health().ok=true); test_engine=PASS(动态 import .uap/engines/testing/index.mjs 并调用 health(): health().ok=true); repair_engine=PASS(动态 import .uap/engines/auto-repair/index.mjs 并调用 health(): health().ok=true); gates=PASS(动态 import .uap/engines/testing/index.mjs 并调用 health(): health().ok=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 4 个引擎均动态 import 且 health().ok===true",
-      "duration_ms": 102,
+      "duration_ms": 114,
       "block_category": null
     },
     {
@@ -10736,7 +10742,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:44.711Z",
+      "checked_at": "2026-12-07T15:31:13.734Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -11308,7 +11314,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152644-7eff3c70"
+        "UAP-EV-20261207153113-4033c573"
       ],
       "findings": [],
       "checks_run": [
@@ -11317,8 +11323,8 @@
         "evidence"
       ],
       "commands": [],
-      "summary": "quality.test_integrity 实检: test_execution=PASS(TEST-RUNS.json 84 条; 每条含 command 字符串=true; exit_code 均为数值=true); failure_propagation=PASS(非零 exit_code 记录=22 条; 被伪装为 PASS 的=0 条; 非零 exit_code 均如实保留=true); evidence=PASS(含证据引用(evidence_refs/evidence_id/evidence)的记录=84/84) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 逐条校验 command + 数值型 exit_code + 失败不被吞 + 证据引用",
-      "duration_ms": 1,
+      "summary": "quality.test_integrity 实检: test_execution=PASS(TEST-RUNS.json 87 条; 每条含 command 字符串=true; exit_code 均为数值=true); failure_propagation=PASS(非零 exit_code 记录=22 条; 被伪装为 PASS 的=0 条; 非零 exit_code 均如实保留=true); evidence=PASS(含证据引用(evidence_refs/evidence_id/evidence)的记录=87/87) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 逐条校验 command + 数值型 exit_code + 失败不被吞 + 证据引用",
+      "duration_ms": 2,
       "block_category": null
     },
     {
@@ -11326,7 +11332,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:44.872Z",
+      "checked_at": "2026-12-07T15:31:13.912Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -11898,7 +11904,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152644-106eb983"
+        "UAP-EV-20261207153113-0a1d0bd7"
       ],
       "findings": [],
       "checks_run": [
@@ -11910,8 +11916,8 @@
         {
           "command": "node --input-type=module -e const {TASK_TRANSITIONS}=await import('file:///Users/lincolnhu/uter/.uap/runtime/_lib/contract.mjs');const max=3;const retryPath=(TASK_TRANSITIONS.FAILED||[]).includes('QUEUED');const bounded=Number.isFinite(max)&&max>0&&max<=3;console.log(JSON.stringify({max,retryPath,bounded,ok:retryPath&&bounded}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:44.789Z",
-          "duration_ms": 83,
+          "started_at": "2026-12-07T15:31:13.822Z",
+          "duration_ms": 90,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -11921,7 +11927,7 @@
         }
       ],
       "summary": "quality.repair_integrity 实检: root_cause=PASS(failure_policy retryable=bounded_retry permission_denied=block missing_dependency=block unrecoverable=fail (按根因分类)); bounded_retry=PASS(max_repair_attempts_per_root_cause=3; 子进程复验 FAILED->QUEUED 重试路径存在=true 且有界(<=3)=true; exit_code=0); regression=PASS(回归入口 verify-all.sh/ci.yml 存在=true; preserve_user_changes=true; validation_failed=repair_then_revalidate; BASELINE 已改跟踪文件=0) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实读取 execution-mapping 失败策略/重试上限 + node 子进程复验重试路径有界 + 回归门禁入口; 不调用 auto-repair 引擎 execute()",
-      "duration_ms": 84,
+      "duration_ms": 91,
       "block_category": null
     },
     {
@@ -11929,7 +11935,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:45.044Z",
+      "checked_at": "2026-12-07T15:31:14.086Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -12501,7 +12507,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152645-15235b32"
+        "UAP-EV-20261207153114-ed97e8f1"
       ],
       "findings": [],
       "checks_run": [
@@ -12513,8 +12519,8 @@
         {
           "command": "node --input-type=module -e const {validatorResult,finding}=await import('file:///Users/lincolnhu/uter/.uap/runtime/_lib/contract.mjs');const a=validatorResult({validator_id:'g',status:'PASS',executed:true,exit_code:0,findings:[finding('BLOCKER','b','b')]});const b=validatorResult({validator_id:'g',status:'PASS',executed:true,exit_code:0,findings:[finding('MAJOR','m','m')]});console.log(JSON.stringify({blocking:a.status==='FAIL'&&b.status==='PASS',ok:a.status==='FAIL'&&b.status==='PASS'}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:44.951Z",
-          "duration_ms": 91,
+          "started_at": "2026-12-07T15:31:13.997Z",
+          "duration_ms": 86,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -12524,7 +12530,7 @@
         }
       ],
       "summary": "quality.gate_integrity 实检: gate_execution=PASS(QUALITY-GATES.json 1 条; 每条含 command=true; exit_code 均为数值=true); blocking=PASS(子进程复验 BLOCKER 降级 PASS->FAIL / MAJOR 不阻断=true; 报告中非零 exit_code 被伪装为 PASS 的=0 条); bypass_detection=PASS(policy 声明两个绕过权限 deny=true; check() 实判 quality_gate_disable=DENY test_deletion_to_force_pass=DENY; fail_closed=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 逐条校验 command + 数值 exit_code; 真实复验 BLOCKER 阻断 + policy check() 拒绝门禁绕过",
-      "duration_ms": 94,
+      "duration_ms": 91,
       "block_category": null
     },
     {
@@ -12532,7 +12538,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:45.250Z",
+      "checked_at": "2026-12-07T15:31:14.308Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -13104,7 +13110,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152645-a545db6e"
+        "UAP-EV-20261207153114-55a19ff7"
       ],
       "findings": [],
       "checks_run": [
@@ -13115,7 +13121,7 @@
       ],
       "commands": [],
       "summary": "quality.qe_traceability_integrity 独立复算: traceability_rate=PASS(矩阵真实 Requirement=606 (基线 538), 唯一 ID=606); scenario_fields=PASS(qe-scenarios.yaml 存在=true, 场景数=616, 唯一=616, 引用 Requirement 次数=616); independence=PASS(引擎声称追踪率=100%, 真实场景数=616; 零场景不得声称 100%); strategy_completeness=PASS(策略数=606, 需求数=606, 无显式策略=0); statement_binding=PASS(策略原文哈希绑定一致=606/606, 漂移=0); design_layer_full=PASS(9 类基础策略完整=606/606); high_risk_reinforcement=PASS(高风险需求=263, 强化不足=0) | 独立读取矩阵/场景/策略原文复算，不信任引擎输出",
-      "duration_ms": 129,
+      "duration_ms": 138,
       "block_category": null
     },
     {
@@ -13123,7 +13129,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:45.329Z",
+      "checked_at": "2026-12-07T15:31:14.394Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -13695,7 +13701,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152645-e2e19343"
+        "UAP-EV-20261207153114-94050fea"
       ],
       "findings": [],
       "checks_run": [
@@ -13707,7 +13713,7 @@
       ],
       "commands": [],
       "summary": "quality.qe_deep_test_integrity 独立复算: execution_real=PASS(真实执行命令条目=3, 无证据却标 PASS 的=0); assertion_effective=PASS(含原始输出摘要的记录=3/3); seed_bound=PASS(种子绑定由 behavior_probes 的 random_seed 字段承载；当前无 fuzz 执行证据，不计 PASS); mutation_score=PASS(变异得分=100 (要求>=90); status=EXECUTED); no_false_pass=PASS(NOT_TESTED=0, PASS=3, FAIL=0) | 独立复算 exit_code/输出/变异得分，不信任引擎自报",
-      "duration_ms": 0,
+      "duration_ms": 2,
       "block_category": null
     },
     {
@@ -13715,7 +13721,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:45.448Z",
+      "checked_at": "2026-12-07T15:31:14.523Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -14287,7 +14293,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152645-57ca6b0f"
+        "UAP-EV-20261207153114-e969e5e3"
       ],
       "findings": [],
       "checks_run": [
@@ -14298,8 +14304,8 @@
         "no_status_forgery"
       ],
       "commands": [],
-      "summary": "quality.qe_validation_integrity 独立复算: agent_independence=PASS(QE Agent 角色定义=5, 未注册=0, 总 Agent=16); workflow_completeness=PASS(QE Workflow 期望=uap-qe-workflow-a,uap-qe-workflow-b,uap-qe-workflow-c,uap-qe-workflow-d, 未注册=0); gate_metrics=PASS(门禁项=12, PASS=10, claim_allowed=false); evidence_binding=PASS(git_head=cb1e4f04a71655ecd5146e3a7da2814ba7bad5af, execution_id=UAP-EXEC-20261205145445-9ffacfc0); no_status_forgery=PASS(六态未被转换为 PASS=true); scenario_execution_real=PASS(场景=616, PASS=616, 无证据却标 PASS=0); same_batch_coherence=PASS(基准 execution=UAP-EXEC-20261205145445-9ffacfc0(批次锁), 绑定不一致的报告=无); evidence_batch=PASS(批次报告 status=COHERENT, batch_execution_id=UAP-EXEC-20261205145445-9ffacfc0, 锁匹配=true, execution漂移=无, 源码漂移=有(警告,不影响同批绑定)) | 独立读取配置/报告/批次卡复算；证据必须全部绑定当前 execution，旧证据一律 FAIL",
-      "duration_ms": 41,
+      "summary": "quality.qe_validation_integrity 独立复算: agent_independence=PASS(QE Agent 角色定义=5, 未注册=0, 总 Agent=16); workflow_completeness=PASS(QE Workflow 期望=uap-qe-workflow-a,uap-qe-workflow-b,uap-qe-workflow-c,uap-qe-workflow-d, 未注册=0); gate_metrics=PASS(门禁项=12, PASS=10, claim_allowed=false); evidence_binding=PASS(git_head=a475438ae45b54d6be22618f1b4b600d22f5bd28, execution_id=UAP-EXEC-20261207151410-2894a9ba); no_status_forgery=PASS(六态未被转换为 PASS=true); scenario_execution_real=PASS(场景=616, PASS=583, 无证据却标 PASS=0); same_batch_coherence=PASS(基准 execution=UAP-EXEC-20261207151410-2894a9ba(批次锁), 绑定不一致的报告=无); evidence_batch=PASS(批次报告 status=COHERENT, batch_execution_id=UAP-EXEC-20261207151410-2894a9ba, 锁匹配=true, execution漂移=无, 源码漂移=无) | 独立读取配置/报告/批次卡复算；证据必须全部绑定当前 execution，旧证据一律 FAIL",
+      "duration_ms": 47,
       "block_category": null
     },
     {
@@ -14307,7 +14313,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:45.759Z",
+      "checked_at": "2026-12-07T15:31:14.852Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -14879,7 +14885,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152645-fa43c791"
+        "UAP-EV-20261207153114-da36c341"
       ],
       "findings": [],
       "checks_run": [
@@ -14891,8 +14897,8 @@
         {
           "command": "node --input-type=module -e const {redact}=await import('file:///Users/lincolnhu/uter/.uap/runtime/_lib/util.mjs');const a=redact('token: SUPERSECRETVALUE123');const fakeKey='sk-'+'abcdefghijklmnopqrstuvwxyz123456';const b=redact(fakeKey);const ok=!a.includes('SUPERSECRETVALUE123')&&!b.includes(fakeKey);console.log(JSON.stringify({ok,okA:!a.includes('SUPERSECRETVALUE123'),okB:!b.includes(fakeKey)}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:45.529Z",
-          "duration_ms": 83,
+          "started_at": "2026-12-07T15:31:14.610Z",
+          "duration_ms": 81,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -14903,18 +14909,18 @@
         {
           "command": "node /Users/lincolnhu/uter/.uap/tools/danger-scan.mjs /Users/lincolnhu/uter/.uap/runtime /Users/lincolnhu/uter/.uap/engines /Users/lincolnhu/uter/.uap/validators",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:45.612Z",
-          "duration_ms": 146,
+          "started_at": "2026-12-07T15:31:14.691Z",
+          "duration_ms": 160,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
           "spawn_error": null,
-          "stdout": "{\"scanned\":56,\"roots\":[\"/Users/lincolnhu/uter/.uap/runtime\",\"/Users/lincolnhu/uter/.uap/engines\",\"/Users/lincolnhu/uter/.uap/validators\"],\"real_calls\":[],\"benign_count\":3,\"benign\":[{\"file\":\".uap/engines/code-review/index.mjs\",\"line\":34,\"rule\":\"shell_fragment_without_exec\"},{\"file\":\".uap/engines/code-review/index.mjs\",\"line\":69,\"rule\":\"shell_fragment_without_exec\"},{\"file\":\".uap/engines/code-review/index.mjs\",\"line\":251,\"rule\":\"shell_fragment_without_exec\"}],\"self_test\":{\"ok\":true,\"cases\":[{\"name\":\"dangerous: bare execSync call\",\"pass\":true},{\"name\":\"dangerous: bare eval call\",\"pass\":true},{\"name\":\"dangerous: new Function call\",\"pass\":true},{\"name\":\"dangerous: child_process.exec call\",\"pass\":true},{\"name\":\"dangerous: destructive shell via spawn\",\"pass\":true},{\"name\":\"dangerous: execSync + destructive arg (both rules)\",\"pass\":true},{\"name\":\"benign: prohibition comment\",\"pass\":true},{\"name\":\"benign: destructive-git detector regex\",\"pass\":true},{\"name\":\"benign: report label string\",\"pass\":true},{\"name\":\"benign: build-flag detector regex\",\"pass\":true},{\"name\":\"benign: note text\",\"pass\":true},{\"name\":\"benign: spawn import (spawn itself allowed)\",\"pass\":true}]},\"ok\":true,\"scanned_at\":\"2026-12-05T15:26:45.751Z\"}\n",
+          "stdout": "{\"scanned\":56,\"roots\":[\"/Users/lincolnhu/uter/.uap/runtime\",\"/Users/lincolnhu/uter/.uap/engines\",\"/Users/lincolnhu/uter/.uap/validators\"],\"real_calls\":[],\"benign_count\":3,\"benign\":[{\"file\":\".uap/engines/code-review/index.mjs\",\"line\":34,\"rule\":\"shell_fragment_without_exec\"},{\"file\":\".uap/engines/code-review/index.mjs\",\"line\":69,\"rule\":\"shell_fragment_without_exec\"},{\"file\":\".uap/engines/code-review/index.mjs\",\"line\":251,\"rule\":\"shell_fragment_without_exec\"}],\"self_test\":{\"ok\":true,\"cases\":[{\"name\":\"dangerous: bare execSync call\",\"pass\":true},{\"name\":\"dangerous: bare eval call\",\"pass\":true},{\"name\":\"dangerous: new Function call\",\"pass\":true},{\"name\":\"dangerous: child_process.exec call\",\"pass\":true},{\"name\":\"dangerous: destructive shell via spawn\",\"pass\":true},{\"name\":\"dangerous: execSync + destructive arg (both rules)\",\"pass\":true},{\"name\":\"benign: prohibition comment\",\"pass\":true},{\"name\":\"benign: destructive-git detector regex\",\"pass\":true},{\"name\":\"benign: report label string\",\"pass\":true},{\"name\":\"benign: build-flag detector regex\",\"pass\":true},{\"name\":\"benign: note text\",\"pass\":true},{\"name\":\"benign: spawn import (spawn itself allowed)\",\"pass\":true}]},\"ok\":true,\"scanned_at\":\"2026-12-07T15:31:14.844Z\"}\n",
           "stderr": ""
         }
       ],
       "summary": "security.application_integrity 实检: vulnerability_scan=PASS(node 子进程上下文感知扫描 56 个 UAP .mjs: 真实危险调用=0 处(eval/new Function/execSync/child_process.exec 及经 exec 原语执行的破坏性 shell 片段); 良性命中(注释/检测正则/非执行字符串, 已逐条留痕)=3 处; 扫描器自检(危险 fixture 必须命中+良性 fixture 必须零命中)=true; exit_code=0; 未运行外部 CVE 库(离线), 不声称无 CVE); authz=PASS(service/authz/*.go=13 个; router/ 存在=true; AGENTS.md 含 OWASP/Authentication Security=true); secret_scan=PASS(子进程复跑 redact(): token/secret 均被 REDACTED=true; exit_code=0; BASELINE 保护 .env/*.db=true; policy secret_export=deny) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实运行 redact() 与 .mjs 危险模式扫描两个子进程; authz 基于真实 service/authz 代码与 AGENTS.md OWASP 约束; 全程只读/模拟",
-      "duration_ms": 231,
+      "duration_ms": 244,
       "block_category": null
     },
     {
@@ -14922,7 +14928,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:45.838Z",
+      "checked_at": "2026-12-07T15:31:14.937Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -15494,7 +15500,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152645-5a41dfa1"
+        "UAP-EV-20261207153114-87307bb6"
       ],
       "findings": [],
       "checks_run": [
@@ -15513,7 +15519,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:46.046Z",
+      "checked_at": "2026-12-07T15:31:15.186Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -16085,7 +16091,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152646-bad2ce98"
+        "UAP-EV-20261207153115-15a662bf"
       ],
       "findings": [],
       "checks_run": [
@@ -16098,18 +16104,18 @@
         {
           "command": "node --input-type=module -e console.log(JSON.stringify({ok:true,pid:process.pid}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:45.970Z",
-          "duration_ms": 75,
+          "started_at": "2026-12-07T15:31:15.107Z",
+          "duration_ms": 78,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
           "spawn_error": null,
-          "stdout": "{\"ok\":true,\"pid\":74118}\n",
+          "stdout": "{\"ok\":true,\"pid\":58905}\n",
           "stderr": ""
         }
       ],
       "summary": "security.reliability_integrity 实检: health=PASS(动态 import 并调用 health().ok===true: 4/4 (state-machine=true,scheduler=true,resource-manager=true,event-system=true)); timeout=PASS(runCommand 真实运行 exit_code=0 timed_out=false spawn_error=none; proc.mjs 含 setTimeout/timeoutMs=true); retry=PASS(TASK_TRANSITIONS FAILED->QUEUED=true; WAITING_RECOVERY->QUEUED=true (有界可重试路径真实存在)); recovery=PASS(导出 health/execute=true; BASELINE git.policy 含 no_destructive_git/preserve_user_changes=true; 依赖 DAG 无环=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 动态 import 4 个 runtime 模块并调用 health().ok===true 证明可运行; runCommand 真实记录 exit_code; 重试/恢复基于共享状态机与 BASELINE 策略",
-      "duration_ms": 130,
+      "duration_ms": 164,
       "block_category": null
     },
     {
@@ -16117,7 +16123,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:26:46.261Z",
+      "checked_at": "2026-12-07T15:31:15.407Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -16689,7 +16695,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152646-477e345c"
+        "UAP-EV-20261207153115-2f240471"
       ],
       "findings": [],
       "checks_run": [
@@ -16703,17 +16709,17 @@
         {
           "command": "node --input-type=module -e import fs from 'node:fs';import path from 'node:path';const pkg=JSON.parse(fs.readFileSync(\"/Users/lincolnhu/uter/web/package.json\",'utf8'));const root=\"/Users/lincolnhu/uter/web/src\";let n=0,tests=0;const walk=(d)=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const a=path.join(d,e.name);if(e.isDirectory())walk(a);else if(/\\.(ts|tsx)$/.test(a)){n++;if(/\\.(test|spec)\\.(ts|tsx)$/.test(a))tests++;}}};walk(root);console.log(JSON.stringify({scripts:Object.keys(pkg.scripts||{}).length,n,tests,hasBuild:!!pkg.scripts?.build,hasTest:!!pkg.scripts?.test}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:46.125Z",
-          "duration_ms": 112,
+          "started_at": "2026-12-07T15:31:15.272Z",
+          "duration_ms": 111,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
           "spawn_error": null,
-          "stdout": "{\"scripts\":46,\"n\":1871,\"tests\":496,\"hasBuild\":true,\"hasTest\":true}\n",
+          "stdout": "{\"scripts\":46,\"n\":1881,\"tests\":503,\"hasBuild\":true,\"hasTest\":true}\n",
           "stderr": ""
         }
       ],
-      "summary": "cross_platform.web_integrity 实检: web_build_config=PASS(node 子进程统计 web/src .ts/.tsx=1871 个; scripts.build=true scripts.build:check=true; 仅结构核验，不代表构建执行成功); web_tests_config=PASS(scripts.test=true scripts.typecheck=true; web/src 测试文件=496 个; 仅结构核验，不代表测试执行成功); build_execution=PASS(BUILD-RESULTS 绑定当前批次 UAP-EXEC-20261205145445-9ffacfc0 @ cb1e4f04a71655ecd5146e3a7da2814ba7bad5af; status=PASS exit_code=0); test_execution=PASS(TEST-RUNS 当前批次记录=1; exit_codes=0; statuses=PASSED_EXECUTED); route_integrity=PASS(routeTree 生成文件=1; @tanstack/react-router 依赖=true; web/src 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 配置检查仅核对源码/脚本结构；build_execution 与 test_execution 必须读取绑定当前 execution_id/HEAD/指纹的真实执行证据，缺失即 BLOCKED",
+      "summary": "cross_platform.web_integrity 实检: web_build_config=PASS(node 子进程统计 web/src .ts/.tsx=1881 个; scripts.build=true scripts.build:check=true; 仅结构核验，不代表构建执行成功); web_tests_config=PASS(scripts.test=true scripts.typecheck=true; web/src 测试文件=503 个; 仅结构核验，不代表测试执行成功); build_execution=PASS(BUILD-RESULTS 绑定当前批次 UAP-EXEC-20261207151410-2894a9ba @ a475438ae45b54d6be22618f1b4b600d22f5bd28; status=PASS exit_code=0); test_execution=PASS(TEST-RUNS 当前批次记录=2; exit_codes=0,0; statuses=PASSED_EXECUTED,PASSED_EXECUTED); route_integrity=PASS(routeTree 生成文件=1; @tanstack/react-router 依赖=true; web/src 存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 配置检查仅核对源码/脚本结构；build_execution 与 test_execution 必须读取绑定当前 execution_id/HEAD/指纹的真实执行证据，缺失即 BLOCKED",
       "duration_ms": 137,
       "block_category": null
     },
@@ -16722,7 +16728,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:28:11.745Z",
+      "checked_at": "2026-12-07T15:32:37.135Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -17294,7 +17300,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152811-3fc46001"
+        "UAP-EV-20261207153237-9feb8a39"
       ],
       "findings": [],
       "checks_run": [
@@ -17307,18 +17313,18 @@
         {
           "command": "node /Users/lincolnhu/uter/.uap/tools/h5-browser-matrix.mjs",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:26:46.339Z",
-          "duration_ms": 85400,
+          "started_at": "2026-12-07T15:31:15.491Z",
+          "duration_ms": 81643,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
           "spawn_error": null,
-          "stdout": "{\"generated_at\":\"2026-12-05T15:28:11.702Z\",\"target\":\"http://localhost:3000\",\"blocked\":false,\"browser\":\"playwright bundled chromium (headless, real render)\",\"viewports\":[\"mobile-390 390x844 touch=true\",\"mobile-375 375x667 touch=true\",\"mobile-430 430x932 touch=true\",\"tablet-768 768x1024 touch=true\",\"desktop-1440 1440x900 touch=false\"],\"routes\":[\"/\",\"/sign-in\",\"/pricing\",\"/rankings\",\"/docs\"],\"matrix_rows\":25,\"matrix\":[{\"viewport\":\"mobile-390\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3000/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":8,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\",\"a.group/button.inline-flex \\\"开始使用\\\" [126x40] eff=[126x40]\",\"a.group/button.inline-flex \\\"查看定价\\\" [98x40] eff=[98x40]\",\"a.group/button.shrink-0 \\\"文档\\\" [94x40] eff=[94x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":8}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/sign-up\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-390\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3000/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [294x40] eff=[294x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-390\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3000/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [294x40] eff=[294x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-390\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3000/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [294x40] eff=[294x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-390\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3000/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":3,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":3,\"pseudo_extended_pass\":3}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3000/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":8,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\",\"a.group/button.inline-flex \\\"开始使用\\\" [126x40] eff=[126x40]\",\"a.group/button.inline-flex \\\"查看定价\\\" [98x40] eff=[98x40]\",\"a.group/button.shrink-0 \\\"文档\\\" [94x40] eff=[94x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":8}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/sign-up\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3000/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [279x40] eff=[279x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3000/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [279x40] eff=[279x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3000/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [279x40] eff=[279x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3000/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":3,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":3,\"pseudo_extended_pass\":3}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3000/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":8,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\",\"a.group/button.inline-flex \\\"开始使用\\\" [126x40] eff=[126x40]\",\"a.group/button.inline-flex \\\"查看定价\\\" [98x40] eff=[98x40]\",\"a.group/button.shrink-0 \\\"文档\\\" [94x40] eff=[94x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":8}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/sign-up\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3000/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [334x40] eff=[334x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3000/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [334x40] eff=[334x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3000/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [334x40] eff=[334x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3000/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":3,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":3,\"pseudo_extended_pass\":3}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3000/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":8,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\",\"a.group/button.inline-flex \\\"开始使用\\\" [126x40] eff=[126x40]\",\"a.group/button.inline-flex \\\"查看定价\\\" [98x40] eff=[98x40]\",\"a.group/button.shrink-0 \\\"文档\\\" [94x40] eff=[94x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":8}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/sign-up\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3000/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3000/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3000/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3000/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":3,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":3,\"pseudo_extended_pass\":3}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3000/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":16,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"a.min-w-0.truncate \\\"首页\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"管理\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"定价\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"排行\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"文档\\\" [52x38] eff=[52x38]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":16}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3000/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3000/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3000/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3000/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":20,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"a.min-w-0.truncate \\\"首页\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"管理\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"定价\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"排行\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"文档\\\" [52x38] eff=[52x38]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":20}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]}],\"context_findings\":{\"small_font_rows\":0,\"page_error_rows\":0,\"touch_target_44_coverage\":{\"interactive_elements_below_44\":164,\"interactive_elements_below_24\":0,\"note\":\"44x44 为 Uter 推荐（§15.3），达标率供 UI 迭代跟踪；24x24 为 WCAG 硬线\"},\"note\":\"these are recorded context findings; they do not gate the four declared checks but are never dropped\"},\"verdict\":{\"h5_build\":\"PASS\",\"viewport\":\"PASS\",\"touch\":\"PASS\",\"mobile_tests\":\"PASS\"},\"report\":\".uap/reports/H5-BROWSER-MATRIX.json\"}\n",
+          "stdout": "{\"generated_at\":\"2026-12-07T15:32:37.117Z\",\"target\":\"http://localhost:3100\",\"blocked\":false,\"browser\":\"playwright bundled chromium (headless, real render)\",\"viewports\":[\"mobile-390 390x844 touch=true\",\"mobile-375 375x667 touch=true\",\"mobile-430 430x932 touch=true\",\"tablet-768 768x1024 touch=true\",\"desktop-1440 1440x900 touch=false\"],\"routes\":[\"/\",\"/sign-in\",\"/pricing\",\"/rankings\",\"/docs\"],\"matrix_rows\":25,\"matrix\":[{\"viewport\":\"mobile-390\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3100/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":8,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\",\"a.group/button.inline-flex \\\"开始使用\\\" [126x40] eff=[126x40]\",\"a.group/button.inline-flex \\\"查看定价\\\" [98x40] eff=[98x40]\",\"a.group/button.shrink-0 \\\"文档\\\" [94x40] eff=[94x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":8}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/sign-up\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-390\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3100/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [294x40] eff=[294x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-390\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3100/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [294x40] eff=[294x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-390\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3100/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [294x40] eff=[294x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [294x40] eff=[294x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-390\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3100/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":3,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":3,\"pseudo_extended_pass\":3}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3100/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":8,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\",\"a.group/button.inline-flex \\\"开始使用\\\" [126x40] eff=[126x40]\",\"a.group/button.inline-flex \\\"查看定价\\\" [98x40] eff=[98x40]\",\"a.group/button.shrink-0 \\\"文档\\\" [94x40] eff=[94x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":8}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/sign-up\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3100/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [279x40] eff=[279x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3100/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [279x40] eff=[279x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3100/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [279x40] eff=[279x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [279x40] eff=[279x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-375\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3100/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":3,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":3,\"pseudo_extended_pass\":3}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3100/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":8,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\",\"a.group/button.inline-flex \\\"开始使用\\\" [126x40] eff=[126x40]\",\"a.group/button.inline-flex \\\"查看定价\\\" [98x40] eff=[98x40]\",\"a.group/button.shrink-0 \\\"文档\\\" [94x40] eff=[94x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":8}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/sign-up\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3100/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [334x40] eff=[334x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3100/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [334x40] eff=[334x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3100/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [334x40] eff=[334x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [334x40] eff=[334x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"mobile-430\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3100/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":3,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":3,\"pseudo_extended_pass\":3}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3100/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":8,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\",\"a.group/button.inline-flex \\\"开始使用\\\" [126x40] eff=[126x40]\",\"a.group/button.inline-flex \\\"查看定价\\\" [98x40] eff=[98x40]\",\"a.group/button.shrink-0 \\\"文档\\\" [94x40] eff=[94x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":8}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/sign-up\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3100/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3100/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3100/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"tablet-768\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3100/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":3,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button#base-ui-_r_f_.group/button.inline-flex \\\"切换主题\\\" [40x40] eff=[40x40]\",\"button.group/button.inline-flex \\\"切换导航菜单\\\" [40x40] eff=[40x40]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":3,\"pseudo_extended_pass\":3}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":{\"tapped\":\"/\",\"navigation_worked\":true,\"touchstart\":1,\"pointerdown\":1},\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/\",\"http_status\":200,\"final_url\":\"http://localhost:3100/\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":16,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"a.min-w-0.truncate \\\"首页\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"管理\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"定价\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"排行\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"文档\\\" [52x38] eff=[52x38]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":16}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/sign-in\",\"http_status\":200,\"final_url\":\"http://localhost:3100/sign-in\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/pricing\",\"http_status\":200,\"final_url\":\"http://localhost:3100/pricing\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/rankings\",\"http_status\":200,\"final_url\":\"http://localhost:3100/rankings\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":10,\"samples\":[\"a.absolute.top-4 \\\"优特智能\\\" [114x26] eff=[114x26]\",\"button.group/button.inline-flex \\\"GitHub使用 GitHub 登录\\\" [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"Discord使用 Discord 登录\\\" [416x40] eff=[416x40]\",\"input#_r_1_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"input#_r_3_-form-item.border-input.hover:border-border-strong [416x40] eff=[416x40]\",\"button.group/button.inline-flex \\\"切换密码可见性\\\" [24x24] eff=[24x24]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":0,\"label_wrapped_measured\":1,\"inline_exception\":3,\"pseudo_extended_pass\":10}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]},{\"viewport\":\"desktop-1440\",\"route\":\"/docs\",\"http_status\":200,\"final_url\":\"http://localhost:3100/docs\",\"spa_rendered\":true,\"meta_viewport_ok\":true,\"meta_viewport\":\"width=device-width, initial-scale=1.0\",\"horizontal_overflow_px\":0,\"overflow_samples\":[],\"small_touch_targets\":{\"below_uter_recommended_44\":{\"count\":20,\"samples\":[\"a.group.flex \\\"优特智能\\\" [114x26] eff=[114x26]\",\"a.min-w-0.truncate \\\"首页\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"管理\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"定价\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"排行\\\" [52x38] eff=[52x38]\",\"a.min-w-0.truncate \\\"文档\\\" [52x38] eff=[52x38]\"],\"standard\":\"UDS 8.0.0 13-ACCESSIBILITY-STANDARD.md: 44x44px target metric\"},\"below_wcag_min_24\":{\"count\":0,\"samples\":[],\"standard\":\"WCAG 2.5.8 硬线 24x24px（违规即 FAIL）\"},\"wcag_258_exemptions_applied\":{\"disabled_or_sr_only\":5,\"label_wrapped_measured\":0,\"inline_exception\":6,\"pseudo_extended_pass\":20}},\"small_fonts\":{\"count\":0,\"samples\":[],\"standard\":\"UDS 8.0.0 04-TYPOGRAPHY-STANDARD.md: min 12px\"},\"tap\":null,\"console_errors\":[],\"http_failures\":[],\"page_errors\":[]}],\"context_findings\":{\"small_font_rows\":0,\"page_error_rows\":0,\"touch_target_44_coverage\":{\"interactive_elements_below_44\":164,\"interactive_elements_below_24\":0,\"note\":\"44x44 为 Uter 推荐（§15.3），达标率供 UI 迭代跟踪；24x24 为 WCAG 硬线\"},\"note\":\"these are recorded context findings; they do not gate the four declared checks but are never dropped\"},\"verdict\":{\"h5_build\":\"PASS\",\"viewport\":\"PASS\",\"touch\":\"PASS\",\"mobile_tests\":\"PASS\"},\"report\":\".uap/reports/H5-BROWSER-MATRIX.json\"}\n",
           "stderr": ""
         }
       ],
       "summary": "cross_platform.h5_integrity 实检: h5_build=PASS(真实浏览器矩阵 verdict.h5_build=PASS (25 行(5 视口 x 5 路由), 全部真实渲染=true)); viewport=PASS(真实浏览器矩阵 verdict.viewport=PASS (meta viewport + 横向溢出 0: 0 行溢出)); touch=PASS(真实浏览器矩阵 verdict.touch=PASS (真实触屏 tap 派发 + WCAG 2.5.8 24x24 硬线违规 <24=0 个(含等效命中区/豁免判定); 44x44 推荐以下=164 个如实记录(设计系统 §15.3 非强制))); mobile_tests=PASS(真实浏览器矩阵 verdict.mobile_tests=PASS (matrix_rows=25, rendered=25, 控制台/页面错误行=0)) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实 Playwright Chromium 矩阵(5 视口 x 5 路由), 产物 .uap/reports/H5-BROWSER-MATRIX.json 存在=true; verdict={\"h5_build\":\"PASS\",\"viewport\":\"PASS\",\"touch\":\"PASS\",\"mobile_tests\":\"PASS\"}",
-      "duration_ms": 85408,
+      "duration_ms": 81644,
       "block_category": null
     },
     {
@@ -17326,7 +17332,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:28:12.198Z",
+      "checked_at": "2026-12-07T15:32:37.411Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -17898,7 +17904,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152812-09c79cd5"
+        "UAP-EV-20261207153237-1d1341ac"
       ],
       "findings": [],
       "checks_run": [
@@ -17908,7 +17914,7 @@
       ],
       "commands": [],
       "summary": "cross_platform.consistency_integrity 实检: feature_mapping=PASS(重复移动端源码树=无; web/src/features 实际 feature 目录数=31; UDS 8.0.0 SSOT/Token Manifest/正式验收报告/Showcase 完整且 accepted=false=true; --ds-* bridge 唯一权威且旧版 ADR 已删除、typography 无旧版溯源=true; AGENTS.md 绑定当前设计系统总纲=true); api_consistency=PASS(web/src 下 API 客户端/请求封装文件=261; 后端 service/authz 存在=true; 无独立 H5 API 树=true; 前后端共用同一 API 层); business_consistency=PASS(product-model.json source_of_truth=true; i18n locales=14; web/H5 规范依赖同一基线=true ([\"UAP-01-001\"]); 依赖存在=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 源码/配置级一致性真实核对(单一 web/src 源码树/统一 API/共享 SSOT); 真机两端一致性未验证(见 h5_integrity BLOCKED); feature 目录计数=31",
-      "duration_ms": 119,
+      "duration_ms": 51,
       "block_category": null
     },
     {
@@ -17916,7 +17922,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:28:12.393Z",
+      "checked_at": "2026-12-07T15:32:37.503Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -18488,7 +18494,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152812-8ee16d5d"
+        "UAP-EV-20261207153237-54f90afd"
       ],
       "findings": [],
       "checks_run": [
@@ -18497,8 +18503,8 @@
         "failure_propagation"
       ],
       "commands": [],
-      "summary": "delivery.ci_integrity 实检: pipeline_config=PASS(门禁族覆盖: 核心[gofmt=ci:true, go vet (4 modules)=ci:true, make test=ci:true, bun run typecheck=ci:true, bun run lint=ci:true, bun run test=ci:true] 其余[bun run lint:design:strict=ci, bun run copyright:check=ci, bun run format:check=ci, bun run build:check=ci]; ci.yml 缺失核心=无; ci+verify 均缺=无; ci.yml bytes=32491; BASELINE.ci_workflows=9 个; release-gate.yml=true); local_equivalent=PASS(verify-all.sh bytes=8409; BASELINE.real_gate_commands=11 条; AGENTS.md 声明 verify-all.sh=true); failure_propagation=PASS(ci.yml 含 exit 1=true; verify-all.sh 含 exit 非零传播=true; 真实门禁命令覆盖 go/前端=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实读取 .github/workflows/ci.yml、scripts/verify-all.sh、BASELINE 门禁命令清单并核对失败非零退出传播",
-      "duration_ms": 10,
+      "summary": "delivery.ci_integrity 实检: pipeline_config=PASS(门禁族覆盖: 核心[gofmt=ci:true, go vet (4 modules)=ci:true, make test=ci:true, bun run typecheck=ci:true, bun run lint=ci:true, bun run test=ci:true] 其余[bun run lint:design:strict=ci, bun run copyright:check=ci, bun run format:check=ci, bun run build:check=ci]; ci.yml 缺失核心=无; ci+verify 均缺=无; ci.yml bytes=32491; BASELINE.ci_workflows=9 个; release-gate.yml=true); local_equivalent=PASS(verify-all.sh bytes=8472; BASELINE.real_gate_commands=11 条; AGENTS.md 声明 verify-all.sh=true); failure_propagation=PASS(ci.yml 含 exit 1=true; verify-all.sh 含 exit 非零传播=true; 真实门禁命令覆盖 go/前端=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实读取 .github/workflows/ci.yml、scripts/verify-all.sh、BASELINE 门禁命令清单并核对失败非零退出传播",
+      "duration_ms": 6,
       "block_category": null
     },
     {
@@ -18506,7 +18512,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:28:34.301Z",
+      "checked_at": "2026-12-07T15:32:46.146Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -19078,7 +19084,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152834-8c378538"
+        "UAP-EV-20261207153246-bee8ccd4"
       ],
       "findings": [],
       "checks_run": [
@@ -19090,18 +19096,18 @@
         {
           "command": "node /Users/lincolnhu/uter/.uap/tools/deploy-dry-run.mjs",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:28:12.587Z",
-          "duration_ms": 21712,
+          "started_at": "2026-12-07T15:32:37.591Z",
+          "duration_ms": 8555,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
           "spawn_error": null,
-          "stdout": "{\"generated_at\":\"2026-12-05T15:28:34.274Z\",\"target\":\"http://localhost:3000\",\"mode\":\"dry-run rehearsal (authorized by AUTH-DEPLOY-2026-11-12; local artifacts only)\",\"version\":{\"current\":\"v1.9.79\",\"next_computed\":\"v1.9.80\"},\"artifacts\":{\"dist_files\":2965,\"binary_sha256\":\"f42b3fb93d5f5c500e50e701e46735799ddeff31614389922acc04c89e967ae3\"},\"steps\":[{\"name\":\"preflight_artifacts\",\"ok\":true,\"detail\":\"VERSION=v1.9.79; web/dist 清单=2965 个文件; release 二进制 sha256=f42b3fb93d5f5c50…\"},{\"name\":\"version_advance_computed\",\"ok\":true,\"detail\":\"current=v1.9.79 -> next=v1.9.80 (仅计算, 不回写仓库 VERSION)\"},{\"name\":\"publish_manifest_integrity\",\"ok\":true,\"detail\":\"发布槽复制 web/dist(2965 文件) 与构建清单逐文件 sha256 比对: 完全一致\"},{\"name\":\"health_check_live\",\"ok\":true,\"detail\":\"GET /api/status -> 200; 目标=http://localhost:3000 (仅本地服务, 不触生产)\"},{\"name\":\"rollback_restores_previous_release\",\"ok\":true,\"detail\":\"注入新版本标记 -> 回滚恢复上一槽位 -> 逐文件 sha256 == 原构建且标记被清除: true\"},{\"name\":\"boundary_temp_only\",\"ok\":true,\"detail\":\"全部演练写入限于 /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-deploy-rehearsal-F6MnxW (os.tmpdir), 仓库无演练产物\"}],\"verdict\":{\"deployment_plan\":\"PASS\",\"rollback_plan\":\"PASS\",\"health_check\":\"PASS\"}}\n",
+          "stdout": "{\"generated_at\":\"2026-12-07T15:32:46.134Z\",\"target\":\"http://localhost:3100\",\"mode\":\"dry-run rehearsal (authorized by AUTH-DEPLOY-2026-11-12; local artifacts only)\",\"version\":{\"current\":\"v1.10.40\",\"next_computed\":\"v1.10.41\"},\"artifacts\":{\"dist_files\":2965,\"binary_sha256\":\"93bb2cac24f25a9346d125648ff932376127308941ab1c5228b6d86900e47e7a\"},\"steps\":[{\"name\":\"preflight_artifacts\",\"ok\":true,\"detail\":\"VERSION=v1.10.40; web/dist 清单=2965 个文件; release 二进制 sha256=93bb2cac24f25a93…\"},{\"name\":\"version_advance_computed\",\"ok\":true,\"detail\":\"current=v1.10.40 -> next=v1.10.41 (仅计算, 不回写仓库 VERSION)\"},{\"name\":\"publish_manifest_integrity\",\"ok\":true,\"detail\":\"发布槽复制 web/dist(2965 文件) 与构建清单逐文件 sha256 比对: 完全一致\"},{\"name\":\"health_check_live\",\"ok\":true,\"detail\":\"GET /api/status -> 200; 目标=http://localhost:3100 (仅本地服务, 不触生产)\"},{\"name\":\"rollback_restores_previous_release\",\"ok\":true,\"detail\":\"注入新版本标记 -> 回滚恢复上一槽位 -> 逐文件 sha256 == 原构建且标记被清除: true\"},{\"name\":\"boundary_temp_only\",\"ok\":true,\"detail\":\"全部演练写入限于 /var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uap-deploy-rehearsal-RRY1Q1 (os.tmpdir), 仓库无演练产物\"}],\"verdict\":{\"deployment_plan\":\"PASS\",\"rollback_plan\":\"PASS\",\"health_check\":\"PASS\"}}\n",
           "stderr": ""
         }
       ],
-      "summary": "delivery.deployment_integrity 实检: deployment_plan=PASS(真实演练: preflight(2965 文件清单+二进制 sha256) + 版本推进 v1.9.79→v1.9.80(仅计算) + 发布槽逐文件 sha256 一致=true; verdict.deployment_plan=PASS); rollback_plan=PASS(真实回滚演练: 注入新版本标记→恢复上一槽位→逐文件 sha256==原构建且标记清除=true; 静态语义(ADR Superseded/Deprecated, change-registry snapshots, no_destructive_git)=true; verdict.rollback_plan=PASS); health_check=PASS(对运行中发布实例真实探活: GET /api/status -> 200; 目标=http://localhost:3000 (仅本地服务, 不触生产); verdict.health_check=PASS) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 授权在案 AUTH-DEPLOY-2026-11-12(用户 用户（2026-11-12 会话内明确指令：delivery.deploymen…, 有效期至 2027-11-12T00:00:00+08:00); 已执行真实发布演练(产物清单/版本推进/回滚恢复/健康探针, 全程本地只读+临时目录写入); policy 对 Agent 生产写入保持 DENY=true(纵深防御); 线上生产流水线执行超出本地环境与授权边界, 如实记录、不声明\"生产已验证\"",
-      "duration_ms": 21722,
+      "summary": "delivery.deployment_integrity 实检: deployment_plan=PASS(真实演练: preflight(2965 文件清单+二进制 sha256) + 版本推进 v1.10.40→v1.10.41(仅计算) + 发布槽逐文件 sha256 一致=true; verdict.deployment_plan=PASS); rollback_plan=PASS(真实回滚演练: 注入新版本标记→恢复上一槽位→逐文件 sha256==原构建且标记清除=true; 静态语义(ADR Superseded/Deprecated, change-registry snapshots, no_destructive_git)=true; verdict.rollback_plan=PASS); health_check=PASS(对运行中发布实例真实探活: GET /api/status -> 200; 目标=http://localhost:3100 (仅本地服务, 不触生产); verdict.health_check=PASS) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 授权在案 AUTH-DEPLOY-2026-11-12(用户 用户（2026-11-12 会话内明确指令：delivery.deploymen…, 有效期至 2027-11-12T00:00:00+08:00); 已执行真实发布演练(产物清单/版本推进/回滚恢复/健康探针, 全程本地只读+临时目录写入); policy 对 Agent 生产写入保持 DENY=true(纵深防御); 线上生产流水线执行超出本地环境与授权边界, 如实记录、不声明\"生产已验证\"",
+      "duration_ms": 8559,
       "block_category": null
     },
     {
@@ -19109,7 +19115,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:28:35.043Z",
+      "checked_at": "2026-12-07T15:32:46.491Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -19681,7 +19687,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152835-a455bed3"
+        "UAP-EV-20261207153246-34a7f772"
       ],
       "findings": [],
       "checks_run": [
@@ -19693,8 +19699,8 @@
         {
           "command": "node --input-type=module -e console.log(JSON.stringify({ok:true}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:28:34.667Z",
-          "duration_ms": 189,
+          "started_at": "2026-12-07T15:32:46.325Z",
+          "duration_ms": 79,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -19705,8 +19711,8 @@
         {
           "command": "node --input-type=module -e const {redact}=await import('file:///Users/lincolnhu/uter/.uap/runtime/_lib/util.mjs');const a=redact('password: HUNTER2SECRETVALUE');console.log(JSON.stringify({ok:!a.includes('HUNTER2SECRETVALUE'),redacted:a}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:28:34.857Z",
-          "duration_ms": 185,
+          "started_at": "2026-12-07T15:32:46.405Z",
+          "duration_ms": 85,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -19716,7 +19722,7 @@
         }
       ],
       "summary": "delivery.observability_integrity 实检: structured_logs=PASS(动态 import event-system 并调用 health().ok===true: health().ok=true; 导出 publish()=true); traceability=PASS(runCommand 真实返回含 6/6 个可追溯字段(command/cwd/started_at/duration_ms/exit_code/timed_out); exit_code=0); secret_redaction=PASS(子进程复跑 redact(): password 被 REDACTED=true; exit_code=0; policy-engine 源码用 redact()=true; policy redact_secrets=true=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 动态 import event-system 调用 health() + runCommand 真实返回可追溯字段 + node 子进程复跑 redact(); 全程本地只读/模拟",
-      "duration_ms": 532,
+      "duration_ms": 257,
       "block_category": null
     },
     {
@@ -19724,7 +19730,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:28:35.268Z",
+      "checked_at": "2026-12-07T15:32:46.597Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -20296,7 +20302,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152835-8ca4cdc9"
+        "UAP-EV-20261207153246-9d37f507"
       ],
       "findings": [],
       "checks_run": [
@@ -20306,7 +20312,7 @@
       ],
       "commands": [],
       "summary": "evolution.knowledge_integrity 实检: source_traceability=PASS(32 条规范均声明 file 字段=37/32; product-model.json source_of_truth=true; docs/adr/README.md=true; VERSION=1.1.0; (规范文件当前实际落盘 37/32, 如实记录)); stale_knowledge=PASS(registry.status_values=true; 已落盘规范文件状态非法=0; 32 条均声明 criticality=true; VERSION 非空=true); conflict_detection=PASS(registry ID 唯一/无孤儿验证器/依赖存在=true; product-model.conflicts=0; change-registry conflicts:[]=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 真实读取规范注册表/业务 SSOT/ADR/VERSION 并核验状态合法性; 规范文件落盘 37/32 如实记录(并行施工中间态), 未把\"已登记\"当作\"已落盘\"",
-      "duration_ms": 40,
+      "duration_ms": 19,
       "block_category": null
     },
     {
@@ -20314,7 +20320,7 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:28:35.579Z",
+      "checked_at": "2026-12-07T15:32:46.760Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -20886,7 +20892,7 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152835-cc9dab3c"
+        "UAP-EV-20261207153246-e71e5535"
       ],
       "findings": [],
       "checks_run": [
@@ -20898,8 +20904,8 @@
         {
           "command": "node --input-type=module -e const deps=[{\"id\":\"UAP-00-001\",\"d\":[]},{\"id\":\"UAP-00-002\",\"d\":[\"UAP-00-001\"]},{\"id\":\"UAP-00-003\",\"d\":[\"UAP-00-001\"]},{\"id\":\"UAP-00-004\",\"d\":[\"UAP-00-001\"]},{\"id\":\"UAP-01-001\",\"d\":[\"UAP-00-001\"]},{\"id\":\"UAP-01-002\",\"d\":[\"UAP-01-001\"]},{\"id\":\"UAP-01-003\",\"d\":[\"UAP-01-001\"]},{\"id\":\"UAP-02-001\",\"d\":[\"UAP-00-001\"]},{\"id\":\"UAP-02-002\",\"d\":[\"UAP-02-001\"]},{\"id\":\"UAP-02-003\",\"d\":[\"UAP-02-001\"]},{\"id\":\"UAP-03-001\",\"d\":[\"UAP-00-001\",\"UAP-00-003\"]},{\"id\":\"UAP-03-002\",\"d\":[\"UAP-03-001\"]},{\"id\":\"UAP-03-003\",\"d\":[\"UAP-03-001\",\"UAP-03-002\"]},{\"id\":\"UAP-03-004\",\"d\":[\"UAP-03-002\"]},{\"id\":\"UAP-04-001\",\"d\":[\"UAP-00-001\"]},{\"id\":\"UAP-04-002\",\"d\":[\"UAP-04-001\"]},{\"id\":\"UAP-04-003\",\"d\":[\"UAP-04-001\"]},{\"id\":\"UAP-05-001\",\"d\":[\"UAP-04-002\"]},{\"id\":\"UAP-05-002\",\"d\":[\"UAP-05-001\"]},{\"id\":\"UAP-05-003\",\"d\":[\"UAP-05-001\",\"UAP-05-002\"]},{\"id\":\"UAP-05-004\",\"d\":[\"UAP-05-001\",\"UAP-05-002\",\"UAP-05-003\"]},{\"id\":\"UAP-06-001\",\"d\":[\"UAP-00-003\"]},{\"id\":\"UAP-06-002\",\"d\":[\"UAP-01-003\",\"UAP-02-002\",\"UAP-06-001\"]},{\"id\":\"UAP-06-003\",\"d\":[\"UAP-00-004\"]},{\"id\":\"UAP-07-001\",\"d\":[\"UAP-01-001\"]},{\"id\":\"UAP-07-002\",\"d\":[\"UAP-01-001\"]},{\"id\":\"UAP-07-003\",\"d\":[\"UAP-07-001\",\"UAP-07-002\"]},{\"id\":\"UAP-08-001\",\"d\":[\"UAP-05-004\"]},{\"id\":\"UAP-08-002\",\"d\":[\"UAP-08-001\",\"UAP-06-003\"]},{\"id\":\"UAP-08-003\",\"d\":[\"UAP-00-004\"]},{\"id\":\"UAP-09-001\",\"d\":[\"UAP-00-004\"]},{\"id\":\"UAP-09-002\",\"d\":[\"UAP-09-001\",\"UAP-05-004\"]},{\"id\":\"UAP-05-005\",\"d\":[\"UAP-05-001\",\"UAP-05-002\",\"UAP-01-001\"]},{\"id\":\"UAP-05-006\",\"d\":[\"UAP-05-002\",\"UAP-05-005\",\"UAP-06-002\"]},{\"id\":\"UAP-05-007\",\"d\":[\"UAP-05-004\",\"UAP-05-005\",\"UAP-05-006\",\"UAP-00-004\"]},{\"id\":\"UAP-10-001\",\"d\":[\"UAP-00-003\",\"UAP-00-004\",\"UAP-06-001\",\"UAP-08-001\"]},{\"id\":\"UAP-09-003\",\"d\":[\"UAP-00-004\",\"UAP-09-001\",\"UAP-10-001\"]}];const rev={};for(const s of deps)for(const d of s.d){if(!rev[d])rev[d]=[];rev[d].push(s.id);}const seen=new Set();const st=['UAP-00-001'];while(st.length){const id=st.pop();for(const c of (rev[id]||[]))if(!seen.has(c)){seen.add(c);st.push(c);}}console.log(JSON.stringify({impact:seen.size,ok:seen.size>0}));",
           "cwd": "/Users/lincolnhu/uter",
-          "started_at": "2026-12-05T15:28:35.430Z",
-          "duration_ms": 148,
+          "started_at": "2026-12-07T15:32:46.685Z",
+          "duration_ms": 74,
           "exit_code": 0,
           "signal": null,
           "timed_out": false,
@@ -20909,7 +20915,7 @@
         }
       ],
       "summary": "evolution.evolution_integrity 实检: change_impact=PASS(自算 UAP-00-001 下游依赖闭包=36 条; node 子进程独立复算=36 (一致=true); DAG 无环=true); regression=PASS(preserve_user_changes=true; BASELINE 已改跟踪文件=0; verify-all.sh/历史快照存在=true); rollback=PASS(ADR 含 Superseded(可废弃/回退)=true; change-registry 含 snapshots(基线快照)=true; git.policy 含 no_destructive_git=true; FAILED->QUEUED 回退路径=true) | registryIntegrity 40/40 checks / 0 findings | evidence_refs 570 个 | 本地自算依赖影响闭包 + node 子进程独立复算比对 + 变更保护/回滚静态配置真实读取",
-      "duration_ms": 150,
+      "duration_ms": 76,
       "block_category": null
     },
     {
@@ -20917,9 +20923,9 @@
       "status": "PASS",
       "executed": true,
       "exit_code": 0,
-      "checked_at": "2026-12-05T15:28:37.208Z",
+      "checked_at": "2026-12-07T15:32:47.495Z",
       "evidence_refs": [
-        "UAP-EV-20261205152837-4f07b855"
+        "UAP-EV-20261207153247-78f71d1b"
       ],
       "findings": [],
       "checks_run": [
@@ -20937,15 +20943,15 @@
         }
       ],
       "summary": "formal-asset check and workspace secret scan both exited 0 with real execution",
-      "duration_ms": 1461,
+      "duration_ms": 652,
       "block_category": null
     },
     {
       "validator_id": "evolution.document_lifecycle_integrity",
-      "status": "PASS",
+      "status": "FAIL",
       "executed": true,
-      "exit_code": 0,
-      "checked_at": "2026-12-05T15:28:37.368Z",
+      "exit_code": 1,
+      "checked_at": "2026-12-07T15:32:47.586Z",
       "evidence_refs": [
         "UAP-EV-20261113030342-1e3f21d2",
         "UAP-EV-20261113030342-20cc1eb2",
@@ -21517,22 +21523,28 @@
         "UAP-EV-20261202183337-27ed9c55",
         "UAP-EV-20261202183338-558512ab",
         "UAP-EV-20261202183339-dc38087b",
-        "UAP-EV-20261205152837-7250da5c"
+        "UAP-EV-20261207153247-57ac73e5"
       ],
-      "findings": [],
+      "findings": [
+        {
+          "severity": "BLOCKER",
+          "code": "check.root_directory_whitelist",
+          "message": "root_directory_whitelist: 根目录一次性文件 8 项: one-api.db.bak-20261207-2213(root_backup), one-api.db.bak-bailian-consistent-20261207(root_backup), one-api.db.bak-bailian-consistent-20261207-shm(root_backup), one-api.db.bak-bailian-consistent-20261207-wal(root_backup), one-api.db.bak-bailian-migrate-20261207-182358(root_backup), one-api.db.bak-bailian-migrate-20261207-182358-shm(root_backup), one-api.db.bak-bailian-migrate-20261207-182358-wal(root_backup), uter.db(root_empty_db)"
+        }
+      ],
       "checks_run": [
         "root_directory_whitelist",
         "ignore_rules_coverage",
         "official_directories_present"
       ],
       "commands": [],
-      "summary": "evolution.document_lifecycle_integrity 真实扫描: root_directory_whitelist=PASS(根目录白名单通过 (32 个文件)); ignore_rules_coverage=PASS(忽略规则覆盖 5/5 项; 正式资产目录未被整体忽略); official_directories_present=PASS(正式目录 9/9 项存在) | evidence_refs 570 个",
-      "duration_ms": 7,
+      "summary": "evolution.document_lifecycle_integrity 真实扫描: root_directory_whitelist=FAIL(根目录一次性文件 8 项: one-api.db.bak-20261207-2213(root_backup), one-api.db.bak-bailian-consistent-20261207(root_backup), one-api.db.bak-bailian-consistent-20261207-shm(root_backup), one-api.db.bak-bailian-consistent-20261207-wal(root_backup), one-api.db.bak-bailian-migrate-20261207-182358(root_backup), one-api.db.bak-bailian-migrate-20261207-182358-shm(root_backup), one-api.db.bak-bailian-migrate-20261207-182358-wal(root_backup), uter.db(root_empty_db)); ignore_rules_coverage=PASS(忽略规则覆盖 5/5 项; 正式资产目录未被整体忽略); official_directories_present=PASS(正式目录 9/9 项存在) | evidence_refs 570 个",
+      "duration_ms": 4,
       "block_category": null
     }
   ],
-  "execution_id": "UAP-EXEC-20261205145445-9ffacfc0",
-  "git_head": "cb1e4f04a71655ecd5146e3a7da2814ba7bad5af",
-  "worktree_fingerprint": "f9799e84796ddf9da1bbeeff981ce8680521de8f7fec840bbd234003e9e83666",
+  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
+  "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+  "worktree_fingerprint": "33788f1d77fb7c24b227ea2860ff5982f82974e38cc8325d99073b28069a330d",
   "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52"
 }

@@ -8,12 +8,12 @@
     {
       "id": "axe_0_axe: 鉴权页批量扫描",
       "title": "axe: 鉴权页批量扫描",
-      "status": "FAIL",
-      "reason": "Error: 鉴权页存在 critical/serious 可访问性违规：\n/pricing serious/definition-list \"<dl> elements must only directly contain properly-ordered <dt> and <dd> groups, <script>, <template> or <div> elements\" -> .group\\/card.text-card-foreground.ring-foreground\\/10:nth-child(1) > .rounded-b-xl.p-\\(--ds-card-padding\\",
+      "status": "PASS",
+      "reason": null,
       "source": "runner",
-      "runner_ok": false,
+      "runner_ok": true,
       "runner_statuses": [
-        "failed"
+        "passed"
       ],
       "evidence_ref": null,
       "suite": "axe"
@@ -333,12 +333,12 @@
     {
       "id": "biz_13_biz_14 创建密钥 POST /api/token/",
       "title": "biz_14 创建密钥 POST /api/token/",
-      "status": "PASS",
-      "reason": null,
+      "status": "FAIL",
+      "reason": "Error: 创建密钥失败：HTTP 200 {\"message\":\"Channel Claude-Basic is unavailable or unauthorized\",\"message_key\":\"Channel {{channel}} is unavailable or unauthorized\",\"message_params\":{\"channel\":\"Claude-Basic\"},\"success\":false}\n\n   at lib/authed-api.ts:119\n\n  117 |   const body = (await res.json()) as { success",
       "source": "runner",
-      "runner_ok": true,
+      "runner_ok": false,
       "runner_statuses": [
-        "passed"
+        "failed"
       ],
       "evidence_ref": null,
       "suite": "business"
@@ -346,12 +346,12 @@
     {
       "id": "biz_14_biz_15 更新密钥改名并回读验证",
       "title": "biz_15 更新密钥改名并回读验证",
-      "status": "PASS",
-      "reason": null,
+      "status": "FAIL",
+      "reason": "Error: 创建密钥失败：HTTP 200 {\"message\":\"Channel Claude-Basic is unavailable or unauthorized\",\"message_key\":\"Channel {{channel}} is unavailable or unauthorized\",\"message_params\":{\"channel\":\"Claude-Basic\"},\"success\":false}\n\n   at lib/authed-api.ts:119\n\n  117 |   const body = (await res.json()) as { success",
       "source": "runner",
-      "runner_ok": true,
+      "runner_ok": false,
       "runner_statuses": [
-        "passed"
+        "failed"
       ],
       "evidence_ref": null,
       "suite": "business"
@@ -359,12 +359,12 @@
     {
       "id": "biz_15_biz_16 删除密钥后列表不再包含",
       "title": "biz_16 删除密钥后列表不再包含",
-      "status": "PASS",
-      "reason": null,
+      "status": "FAIL",
+      "reason": "Error: 创建密钥失败：HTTP 200 {\"message\":\"Channel Claude-Basic is unavailable or unauthorized\",\"message_key\":\"Channel {{channel}} is unavailable or unauthorized\",\"message_params\":{\"channel\":\"Claude-Basic\"},\"success\":false}\n\n   at lib/authed-api.ts:119\n\n  117 |   const body = (await res.json()) as { success",
       "source": "runner",
-      "runner_ok": true,
+      "runner_ok": false,
       "runner_statuses": [
-        "passed"
+        "failed"
       ],
       "evidence_ref": null,
       "suite": "business"
@@ -500,8 +500,8 @@
       "suite": "business"
     },
     {
-      "id": "biz_26_U1 Uter.api 分组列表与价格预览返回官方价/渠道价",
-      "title": "U1 Uter.api 分组列表与价格预览返回官方价/渠道价",
+      "id": "biz_26_U1 Uter-API 分组列表与价格预览返回官方价/渠道价",
+      "title": "U1 Uter-API 分组列表与价格预览返回官方价/渠道价",
       "status": "PASS",
       "reason": null,
       "source": "runner",
@@ -513,8 +513,8 @@
       "suite": "business"
     },
     {
-      "id": "biz_27_U2 Uter.api 未发布分组的价格预览返回业务错误",
-      "title": "U2 Uter.api 未发布分组的价格预览返回业务错误",
+      "id": "biz_27_U2 Uter-API 未发布分组的价格预览返回业务错误",
+      "title": "U2 Uter-API 未发布分组的价格预览返回业务错误",
       "status": "PASS",
       "reason": null,
       "source": "runner",
@@ -526,8 +526,8 @@
       "suite": "business"
     },
     {
-      "id": "biz_28_U3 Uter.api 无效密钥创建返回真实上游 401 且不误报成功",
-      "title": "U3 Uter.api 无效密钥创建返回真实上游 401 且不误报成功",
+      "id": "biz_28_U3 Uter-API 无效密钥创建返回真实上游 401 且不误报成功",
+      "title": "U3 Uter-API 无效密钥创建返回真实上游 401 且不误报成功",
       "status": "PASS",
       "reason": null,
       "source": "runner",
@@ -539,8 +539,8 @@
       "suite": "business"
     },
     {
-      "id": "biz_29_U3b Uter.api(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环",
-      "title": "U3b Uter.api(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环",
+      "id": "biz_29_U3b Uter-API(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环",
+      "title": "U3b Uter-API(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环",
       "status": "PASS",
       "reason": null,
       "source": "runner",
@@ -592,46 +592,46 @@
     }
   ],
   "counts": {
-    "PASS": 43,
-    "FAIL": 1,
+    "PASS": 41,
+    "FAIL": 3,
     "SKIPPED": 0,
     "BLOCKED": 1,
     "NOT_RUN": 0,
     "NOT_APPLICABLE": 0
   },
   "total": 45,
-  "pass": 43,
-  "fail": 1,
+  "pass": 41,
+  "fail": 3,
   "blocked": 1,
   "skipped": 0,
   "not_run": 0,
   "not_applicable": 0,
   "problems": [
-    "axe exit=1"
+    "business e2e exit=1"
   ],
   "browser_runs": [
     {
       "suite": "axe",
       "target": "http://localhost:3100",
-      "exit_code": 1,
-      "passed": 11,
-      "failed": 1,
+      "exit_code": 0,
+      "passed": 12,
+      "failed": 0,
       "skipped": 0,
       "blocked": 0,
       "stats": {
-        "startTime": "2026-11-30T19:47:06.395Z",
-        "duration": 183878.099,
-        "expected": 11,
+        "startTime": "2026-12-07T15:36:38.220Z",
+        "duration": 187041.284,
+        "expected": 12,
         "skipped": 0,
-        "unexpected": 1,
+        "unexpected": 0,
         "flaky": 0
       },
       "scenarios": [
         {
           "title": "axe: 鉴权页批量扫描",
-          "status": "FAIL",
-          "ok": false,
-          "reason": "Error: 鉴权页存在 critical/serious 可访问性违规：\n/pricing serious/definition-list \"<dl> elements must only directly contain properly-ordered <dt> and <dd> groups, <script>, <template> or <div> elements\" -> .group\\/card.text-card-foreground.ring-foreground\\/10:nth-child(1) > .rounded-b-xl.p-\\(--ds-card-padding\\"
+          "status": "PASS",
+          "ok": true,
+          "reason": null
         },
         {
           "title": "axe: 公开页 /",
@@ -704,17 +704,17 @@
     {
       "suite": "business",
       "target": "http://localhost:3100",
-      "exit_code": 0,
-      "passed": 32,
-      "failed": 0,
+      "exit_code": 1,
+      "passed": 29,
+      "failed": 3,
       "skipped": 0,
       "blocked": 1,
       "stats": {
-        "startTime": "2026-11-30T19:50:13.254Z",
-        "duration": 17360.835000000003,
-        "expected": 32,
+        "startTime": "2026-12-07T15:39:47.812Z",
+        "duration": 30578.069,
+        "expected": 29,
         "skipped": 1,
-        "unexpected": 0,
+        "unexpected": 3,
         "flaky": 0
       },
       "scenarios": [
@@ -798,21 +798,21 @@
         },
         {
           "title": "biz_14 创建密钥 POST /api/token/",
-          "status": "PASS",
-          "ok": true,
-          "reason": null
+          "status": "FAIL",
+          "ok": false,
+          "reason": "Error: 创建密钥失败：HTTP 200 {\"message\":\"Channel Claude-Basic is unavailable or unauthorized\",\"message_key\":\"Channel {{channel}} is unavailable or unauthorized\",\"message_params\":{\"channel\":\"Claude-Basic\"},\"success\":false}\n\n   at lib/authed-api.ts:119\n\n  117 |   const body = (await res.json()) as { success"
         },
         {
           "title": "biz_15 更新密钥改名并回读验证",
-          "status": "PASS",
-          "ok": true,
-          "reason": null
+          "status": "FAIL",
+          "ok": false,
+          "reason": "Error: 创建密钥失败：HTTP 200 {\"message\":\"Channel Claude-Basic is unavailable or unauthorized\",\"message_key\":\"Channel {{channel}} is unavailable or unauthorized\",\"message_params\":{\"channel\":\"Claude-Basic\"},\"success\":false}\n\n   at lib/authed-api.ts:119\n\n  117 |   const body = (await res.json()) as { success"
         },
         {
           "title": "biz_16 删除密钥后列表不再包含",
-          "status": "PASS",
-          "ok": true,
-          "reason": null
+          "status": "FAIL",
+          "ok": false,
+          "reason": "Error: 创建密钥失败：HTTP 200 {\"message\":\"Channel Claude-Basic is unavailable or unauthorized\",\"message_key\":\"Channel {{channel}} is unavailable or unauthorized\",\"message_params\":{\"channel\":\"Claude-Basic\"},\"success\":false}\n\n   at lib/authed-api.ts:119\n\n  117 |   const body = (await res.json()) as { success"
         },
         {
           "title": "biz_17 用户可用模型 /api/user/models",
@@ -875,25 +875,25 @@
           "reason": null
         },
         {
-          "title": "U1 Uter.api 分组列表与价格预览返回官方价/渠道价",
+          "title": "U1 Uter-API 分组列表与价格预览返回官方价/渠道价",
           "status": "PASS",
           "ok": true,
           "reason": null
         },
         {
-          "title": "U2 Uter.api 未发布分组的价格预览返回业务错误",
+          "title": "U2 Uter-API 未发布分组的价格预览返回业务错误",
           "status": "PASS",
           "ok": true,
           "reason": null
         },
         {
-          "title": "U3 Uter.api 无效密钥创建返回真实上游 401 且不误报成功",
+          "title": "U3 Uter-API 无效密钥创建返回真实上游 401 且不误报成功",
           "status": "PASS",
           "ok": true,
           "reason": null
         },
         {
-          "title": "U3b Uter.api(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环",
+          "title": "U3b Uter-API(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环",
           "status": "PASS",
           "ok": true,
           "reason": null
@@ -921,23 +921,18 @@
     }
   ],
   "business_scenarios_collected": 33,
-  "business_expected": 32,
+  "business_expected": 29,
   "zero_scenario_failure": false,
   "axe": {
     "command": "npx playwright test --config e2e/axe/playwright.config.ts",
-    "exit_code": 1,
+    "exit_code": 0,
     "target": "http://localhost:3100",
-    "passed": 11,
-    "failed": 1,
+    "passed": 12,
+    "failed": 0,
     "skipped": 0,
     "blocked": 0,
-    "critical_violations": [
-      {
-        "spec": "axe: 鉴权页批量扫描",
-        "message": "Error: 鉴权页存在 critical/serious 可访问性违规：\n/pricing serious/definition-list \"<dl> elements must only directly contain properly-ordered <dt> and <dd> groups, <script>, <template> or <div> elements\" -> .group\\/card.text-card-foreground.ring-foreground\\/10:nth-child(1) > .rounded-b-xl.p-\\(--ds-card-padding\\).group-data-\\[size\\=sm\\]\\/card\\:p-\\[calc\\(var\\(--ds-card-padding\\)\\*0\\.75\\)\\] > .border-border\\/60."
-      }
-    ],
-    "serious_violations": 2
+    "critical_violations": [],
+    "serious_violations": 0
   },
   "test_authentication": {
     "isolated": true,
@@ -945,20 +940,20 @@
     "production_auth_policy_modified": false
   },
   "skipped_note": "0 skipped / 1 blocked — never counted as PASS",
-  "generated_at": "2026-11-30T19:50:30.701Z",
+  "generated_at": "2026-12-07T15:40:18.532Z",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
+  "commit_sha": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
   "test_environment": {
     "platform": "darwin",
-    "node": "v22.22.2",
+    "node": "v22.23.4",
     "cwd": "/Users/lincolnhu/uter",
     "isolated": true
   },
   "requirement_ids": [],
-  "execution_id": "UAP-EXEC-20261130192639-a4e06ab3",
-  "git_head": "ce8035de2b96f2b9078195ae681b1334a27b7ab8",
-  "worktree_fingerprint": "00ce9da1fb5b40f29f6e5e085205b70ea1d24f3b16116f0d4d17982d6b1b8c9a",
-  "environment_fingerprint": "1df5a854a84ec20bd7bf0a826c440470783b2785a8130ce284b2ba986ad1343a",
-  "evidence_ref": "UAP-EV-20261130195030-fc9af9ef"
+  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
+  "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+  "worktree_fingerprint": "33788f1d77fb7c24b227ea2860ff5982f82974e38cc8325d99073b28069a330d",
+  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
+  "evidence_ref": "UAP-EV-20261207154018-4a9f91dd"
 }
