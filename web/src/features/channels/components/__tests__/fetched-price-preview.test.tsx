@@ -605,6 +605,46 @@ test.each<SixPriceCase>([
   }
 })
 
+test('六价表逐维展示优特官方价与渠道销售价的 1h/12h 缓存写和图片输出/缓存', () => {
+  const row = {
+    ...pricingItem(),
+    model_name: 'qwen3.8-max',
+    official: {
+      ...pricingItem().official,
+      tiers: [sixPriceTier(5, 25)],
+      card_original_price: {
+        ...sixPriceTier(4, 20),
+        create_cache_1h_per_million_usd: 12,
+        create_cache_12h_per_million_usd: 18,
+        image_output_per_million_usd: 30,
+        image_cache_per_million_usd: 1.5,
+      },
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("card_original", p * 4 + c * 20)',
+      expression_status: 'EXECUTABLE',
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      input_per_million_usd: 0.5553,
+      output_per_million_usd: 2.7765,
+      create_cache_1h_per_million_usd: 9,
+      create_cache_12h_per_million_usd: 13.5,
+      image_output_per_million_usd: 22.5,
+      image_cache_per_million_usd: 1.2,
+    },
+  }
+  render(<SixPricePreviewTable items={[row]} />)
+
+  expect(screen.getByText(/Cache Write \(1h\) \$12\.0000/)).toBeVisible()
+  expect(screen.getByText(/Cache Write \(12h\) \$18\.0000/)).toBeVisible()
+  expect(screen.getByText(/Image output \$30\.0000/)).toBeVisible()
+  expect(screen.getByText(/Image cache \$1\.5000/)).toBeVisible()
+  expect(screen.getByText(/Cache Write \(1h\) \$9\.0000/)).toBeVisible()
+  expect(screen.getByText(/Cache Write \(12h\) \$13\.5000/)).toBeVisible()
+  expect(screen.getByText(/Image output \$22\.5000/)).toBeVisible()
+  expect(screen.getByText(/Image cache \$1\.2000/)).toBeVisible()
+})
+
 test('六价表在 per-unit 模型上按首档归一化金额计算单一折扣比例', () => {
   const row = {
     ...pricingItem(),

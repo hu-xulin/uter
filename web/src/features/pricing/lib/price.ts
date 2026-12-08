@@ -86,15 +86,20 @@ export function calculateTokenPrice(
         ? base * Number(model.create_cache_ratio)
         : Number.NaN
     case 'create_cache_1h':
-      // The 1h cache-write basis lives in the billing expression (cc1h), not
-      // in a scalar ratio field on the model; token-grid callers do not render
-      // this dimension (the dynamic tier grid does). Stay NaN to avoid showing
-      // the 5m ratio under a 1h label.
+    case 'create_cache_12h':
+      // 1h/12h 缓存写价格只存在于计费表达式（cc1h/cc12h）或官方价字典中，
+      // 平面 PricingModel 没有对应标量倍率。返回 NaN 让展示层显示 “-”，
+      // 禁止借用 5m 缓存写倍率冒充另一个维度。
       return Number.NaN
     case 'image':
       return hasRatio(model.image_ratio)
         ? base * Number(model.image_ratio)
         : Number.NaN
+    case 'image_output':
+    case 'image_cache':
+      // 图像输出 / 图像缓存同样是表达式维度（img_o/img_cr）；平面模型没有
+      // 独立售价倍率，不能拿图像输入价复用。
+      return Number.NaN
     case 'audio_input':
       return hasRatio(model.audio_ratio)
         ? base * Number(model.audio_ratio)
@@ -437,7 +442,10 @@ export const OFFICIAL_USD_FIELDS: Record<PriceType, string> = {
   cache: 'official_usd_cache',
   create_cache: 'official_usd_create_cache',
   create_cache_1h: 'official_usd_create_cache_1h',
+  create_cache_12h: 'official_usd_create_cache_12h',
   image: 'official_usd_image',
+  image_output: 'official_usd_image_output',
+  image_cache: 'official_usd_image_cache',
   audio_input: 'official_usd_audio_input',
   audio_output: 'official_usd_audio_output',
 }
@@ -494,7 +502,7 @@ export function getCardOriginalOfficialPrices(
   )
   add(
     'create_cache_12h_ratio',
-    'official_usd_create_cache_12h',
+    OFFICIAL_USD_FIELDS.create_cache_12h,
     tier.create_cache_12h_per_million_usd
   )
   add(
@@ -504,12 +512,12 @@ export function getCardOriginalOfficialPrices(
   )
   add(
     'image_output_ratio',
-    'official_usd_image_output',
+    OFFICIAL_USD_FIELDS.image_output,
     tier.image_output_per_million_usd
   )
   add(
     'image_cache_ratio',
-    'official_usd_image_cache',
+    OFFICIAL_USD_FIELDS.image_cache,
     tier.image_cache_per_million_usd
   )
   add(

@@ -347,7 +347,11 @@ export interface ChannelUpstreamQuoteTier {
   output_per_million_usd?: number
   cache_per_million_usd?: number
   create_cache_per_million_usd?: number
+  create_cache_1h_per_million_usd?: number
+  create_cache_12h_per_million_usd?: number
   image_input_per_million_usd?: number
+  image_output_per_million_usd?: number
+  image_cache_per_million_usd?: number
   thinking_input_per_million_usd?: number
   thinking_output_per_million_usd?: number
   thinking_cache_per_million_usd?: number
@@ -370,7 +374,11 @@ export interface ChannelUpstreamQuoteView {
   output_per_million_usd?: number
   cache_per_million_usd?: number
   create_cache_per_million_usd?: number
+  create_cache_1h_per_million_usd?: number
+  create_cache_12h_per_million_usd?: number
   image_input_per_million_usd?: number
+  image_output_per_million_usd?: number
+  image_cache_per_million_usd?: number
   thinking_input_per_million_usd?: number
   thinking_output_per_million_usd?: number
   thinking_cache_per_million_usd?: number

@@ -1007,7 +1007,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       { type: 'output', label: t('Output') },
       { type: 'cache', label: t('Cache Read') },
       { type: 'create_cache', label: t('Cache Write') },
+      { type: 'create_cache_1h', label: t('Cache Write (1h)') },
+      { type: 'create_cache_12h', label: t('Cache Write (12h)') },
       { type: 'image', label: t('Image') },
+      { type: 'image_output', label: t('Image output') },
+      { type: 'image_cache', label: t('Image cache') },
       { type: 'audio_input', label: t('Audio Input') },
       { type: 'audio_output', label: t('Audio Output') },
     ]

@@ -27,6 +27,7 @@ import {
 } from '@/stores/system-config-store'
 
 import { ModelCard } from '../components/model-card'
+import { ModelPriceCell } from '../components/model-price-cell'
 import { PriceMetricOfficial } from '../components/price-with-official'
 import type { PricingModel } from '../types'
 
@@ -152,5 +153,34 @@ describe('official preset missing dimension', () => {
       />
     )
     expect(container.textContent).toContain('Original: $2.1')
+  })
+
+  it('table cell renders 1h/12h cache write and image output/cache from the official preset', () => {
+    const official = {
+      model_ratio: 1,
+      official_usd_create_cache_1h: 10,
+      official_usd_create_cache_12h: 15,
+      official_usd_image_output: 20,
+      official_usd_image_cache: 25,
+    }
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <ModelPriceCell
+          model={geminiLike}
+          options={{
+            tokenUnit: 'M',
+            officialPrices: { [geminiLike.model_name]: official },
+          }}
+        />
+      </QueryClientProvider>
+    )
+    // 这些维度没有平面售价倍率，优特列必须显示 "-"，官方列逐维读取后端字段。
+    expect(screen.getByText('Cache Write (1h)')).toBeVisible()
+    expect(screen.getByText('Cache Write (12h)')).toBeVisible()
+    expect(screen.getByText('Image output')).toBeVisible()
+    expect(screen.getByText('Image cache')).toBeVisible()
   })
 })

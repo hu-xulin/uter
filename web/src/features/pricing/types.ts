@@ -416,7 +416,10 @@ export type PriceType =
   | 'cache'
   | 'create_cache'
   | 'create_cache_1h'
+  | 'create_cache_12h'
   | 'image'
+  | 'image_output'
+  | 'image_cache'
   | 'audio_input'
   | 'audio_output'
 // 0: token-based, 1: per-request

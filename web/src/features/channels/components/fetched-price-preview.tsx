@@ -80,6 +80,48 @@ function unitLabel(unit: string, t: (key: string) => string): string {
   }
 }
 
+type TokenPriceTierLike = {
+  input_per_million_usd?: number
+  output_per_million_usd?: number
+  cache_per_million_usd?: number
+  create_cache_per_million_usd?: number
+  create_cache_1h_per_million_usd?: number
+  create_cache_12h_per_million_usd?: number
+  image_input_per_million_usd?: number
+  image_output_per_million_usd?: number
+  image_cache_per_million_usd?: number
+  audio_input_per_million_usd?: number
+  audio_output_per_million_usd?: number
+}
+
+/**
+ * 六价预览表的 token 价格单元格：input/output 保持原有紧凑格式，只有后端
+ * 实际下发额外维度时才追加。这样不会把「上游没报价」伪装成有价，也不会
+ * 让历史快照因为新增字段而全表变长。
+ */
+function tokenPriceLabel(
+  tier: TokenPriceTierLike,
+  t: (key: string) => string
+): string {
+  const base = `${formatUsd(tier.input_per_million_usd)} / ${formatUsd(tier.output_per_million_usd)}`
+  const extras: string[] = []
+  const add = (label: string, value: number | undefined) => {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      extras.push(`${label} ${formatUsd(value)}`)
+    }
+  }
+  add(t('Cache Read'), tier.cache_per_million_usd)
+  add(t('Cache Write'), tier.create_cache_per_million_usd)
+  add(t('Cache Write (1h)'), tier.create_cache_1h_per_million_usd)
+  add(t('Cache Write (12h)'), tier.create_cache_12h_per_million_usd)
+  add(t('Image input'), tier.image_input_per_million_usd)
+  add(t('Image output'), tier.image_output_per_million_usd)
+  add(t('Image cache'), tier.image_cache_per_million_usd)
+  add(t('Audio input'), tier.audio_input_per_million_usd)
+  add(t('Audio output'), tier.audio_output_per_million_usd)
+  return extras.length > 0 ? `${base} · ${extras.join(' · ')}` : base
+}
+
 function officialLabel(
   tier: ChannelOfficialPricingTier | undefined,
   t: (key: string) => string
@@ -88,7 +130,7 @@ function officialLabel(
   if (isPerUnitTier(tier)) {
     return `${formatUsd(resolveDisplayPerUnitUSD(tier))} · ${unitLabel(tier.unit, t)}`
   }
-  return `${formatUsd(tier.input_per_million_usd)} / ${formatUsd(tier.output_per_million_usd)}`
+  return tokenPriceLabel(tier, t)
 }
 
 function quoteLabel(
@@ -104,7 +146,7 @@ function quoteLabel(
       resolveDisplayPerUnitUSD(quote.tiers?.[0])
     return `${formatUsd(amount)} · ${unitLabel(quote.unit, t)}`
   }
-  return `${formatUsd(quote.input_per_million_usd)} / ${formatUsd(quote.output_per_million_usd)}`
+  return tokenPriceLabel(quote, t)
 }
 
 /**

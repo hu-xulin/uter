@@ -61,7 +61,7 @@ function formatScaled(scaled: bigint, places: number): string {
 
 /** 价格行维度到后端 comparison dimension 的唯一映射。 */
 export function backendComparisonDimensionKey(
-  type: PriceType | 'request' | 'per_second' | 'per_image' | 'image_output'
+  type: PriceType | 'request' | 'per_second' | 'per_image'
 ): string | undefined {
   switch (type) {
     case 'request':
@@ -78,6 +78,8 @@ export function backendComparisonDimensionKey(
     // 绝不能回退到 5m 的 cache_write 比值。
     case 'create_cache_1h':
       return 'cache_write_1h'
+    case 'create_cache_12h':
+      return 'cache_write_12h'
     // `image` 是每百万 token 的图像输入维度；`per_image` 才是按张计费，
     // 二者不能共用同一后端维度（审计 P0-4）。
     case 'image':
@@ -111,7 +113,7 @@ export function backendVerifiedRawDimensionRatio(
 /** 后端维度结果只有 VERIFIED 且带 ratio 时才能参与价格行展示。 */
 export function backendVerifiedDimensionRatio(
   result: PricingComparisonResult | undefined,
-  type: PriceType | 'request' | 'per_second' | 'per_image' | 'image_output'
+  type: PriceType | 'request' | 'per_second' | 'per_image'
 ): string | undefined {
   return backendVerifiedRawDimensionRatio(
     result,

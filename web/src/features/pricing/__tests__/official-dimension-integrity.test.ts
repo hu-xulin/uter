@@ -18,7 +18,11 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, it } from 'vitest'
 
-import { calculateTokenPrice, getOfficialPresetTokenUSD } from '../lib/price'
+import {
+  calculateTokenPrice,
+  getCardOriginalOfficialPrices,
+  getOfficialPresetTokenUSD,
+} from '../lib/price'
 import type { PricingModel } from '../types'
 
 function tokenModel(overrides: Partial<PricingModel> = {}): PricingModel {
@@ -73,4 +77,71 @@ describe('official preset dimension prices', () => {
       true
     )
   })
+})
+
+describe('extended token dimension whitelist', () => {
+  const cases = [
+    {
+      type: 'create_cache_1h',
+      field: 'official_usd_create_cache_1h',
+      ratioField: 'create_cache_1h_ratio',
+      tierField: 'create_cache_1h_per_million_usd',
+      amount: 10,
+    },
+    {
+      type: 'create_cache_12h',
+      field: 'official_usd_create_cache_12h',
+      ratioField: 'create_cache_12h_ratio',
+      tierField: 'create_cache_12h_per_million_usd',
+      amount: 15,
+    },
+    {
+      type: 'image_output',
+      field: 'official_usd_image_output',
+      ratioField: 'image_output_ratio',
+      tierField: 'image_output_per_million_usd',
+      amount: 20,
+    },
+    {
+      type: 'image_cache',
+      field: 'official_usd_image_cache',
+      ratioField: 'image_cache_ratio',
+      tierField: 'image_cache_per_million_usd',
+      amount: 25,
+    },
+  ] as const
+
+  it.each(cases)(
+    'reads $type official USD from the backend canonical field',
+    (item) => {
+      const official: Record<string, number> = {
+        model_ratio: 1,
+        [item.field]: item.amount,
+      }
+      expect(getOfficialPresetTokenUSD(official, item.type)).toBeCloseTo(
+        item.amount
+      )
+      expect(Number.isNaN(getOfficialPresetTokenUSD({}, item.type))).toBe(true)
+    }
+  )
+
+  it.each(cases)(
+    'maps card original $type without inventing a scalar sale price',
+    (item) => {
+      const tier = {
+        unit: 'per_1m_token',
+        input_per_million_usd: 2,
+        [item.tierField]: item.amount,
+      }
+      const entry = getCardOriginalOfficialPrices(tier)
+      expect(entry?.[item.field]).toBeCloseTo(item.amount)
+      expect(entry?.[item.ratioField]).toBeCloseTo(item.amount / 2)
+      // 平面模型没有这些倍率字段；不能拿 5m / 图像输入价冒充售价。
+      expect(
+        Number.isNaN(
+          calculateTokenPrice(tokenModel({ model_ratio: 1 }), item.type, 1)
+        )
+      ).toBe(true)
+    }
+  )
 })

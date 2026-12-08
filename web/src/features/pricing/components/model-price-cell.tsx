@@ -40,6 +40,7 @@ import {
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
 import { isTokenBasedModel } from '../lib/model-helpers'
+import { getOfficialPresetTokenUSD } from '../lib/price'
 import { taskUsageUnitLabel } from '../lib/task-price-display'
 import type { PricingModel, PriceType, TokenUnit } from '../types'
 import { PriceMetricOfficial } from './price-with-official'
@@ -340,6 +341,11 @@ export function ModelPriceCell(props: {
       const m = props.model
       const hasRatio = (value?: number | null) =>
         typeof value === 'number' && Number.isFinite(value)
+      // 1h/12h 缓存写与图片输出/缓存没有平面标量售价倍率，只有后端下发的
+      // 官方价字典或计费表达式能证明维度存在。非表达式分支按官方价维度
+      // 白名单展示，缺失时显示 “-”，禁止用 5m / 图像输入倍率顶替。
+      const hasOfficialUSD = (type: PriceType) =>
+        Number.isFinite(getOfficialPresetTokenUSD(officialPreset, type))
       const tokenDims: Array<{ type: PriceType; label: string }> = [
         { type: 'input', label: t('Input') },
         { type: 'output', label: t('Output') },
@@ -350,8 +356,26 @@ export function ModelPriceCell(props: {
       if (hasRatio(m.create_cache_ratio)) {
         tokenDims.push({ type: 'create_cache', label: t('Cache write') })
       }
+      if (hasOfficialUSD('create_cache_1h')) {
+        tokenDims.push({
+          type: 'create_cache_1h',
+          label: t('Cache Write (1h)'),
+        })
+      }
+      if (hasOfficialUSD('create_cache_12h')) {
+        tokenDims.push({
+          type: 'create_cache_12h',
+          label: t('Cache Write (12h)'),
+        })
+      }
       if (hasRatio(m.image_ratio)) {
         tokenDims.push({ type: 'image', label: t('Image input') })
+      }
+      if (hasOfficialUSD('image_output')) {
+        tokenDims.push({ type: 'image_output', label: t('Image output') })
+      }
+      if (hasOfficialUSD('image_cache')) {
+        tokenDims.push({ type: 'image_cache', label: t('Image cache') })
       }
       if (hasRatio(m.audio_ratio)) {
         tokenDims.push({ type: 'audio_input', label: t('Audio input') })
