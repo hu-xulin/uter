@@ -177,6 +177,10 @@ func CreateChannelDraft(c *gin.Context) {
 	if name == "" {
 		name = fmt.Sprintf("Draft channel %d", time.Now().Unix())
 	}
+	if err := validateChannelNameLength(name); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	group := strings.TrimSpace(req.Group)
 	if group == "" {
 		group = "default"

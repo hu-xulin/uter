@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
@@ -671,9 +672,24 @@ func normalizePluginConfig(channel *model.Channel, plugin *jsplugin.LoadedPlugin
 	return nil
 }
 
+// validateChannelNameLength enforces the web wizard's 100-character ceiling on
+// every API path (add, update, Uter-API and draft creation) so a direct caller
+// cannot persist a name that breaks channel lists and pricing cards. Count
+// runes, not bytes, to match the frontend zod max(100). An empty name is left
+// untouched because the creation flow auto-names it.
+func validateChannelNameLength(name string) error {
+	if utf8.RuneCountInString(name) > 100 {
+		return common.NewMessage("Channel name must not exceed 100 characters")
+	}
+	return nil
+}
+
 func validateChannel(channel *model.Channel, isAdd bool) error {
 	if channel == nil {
 		return fmt.Errorf("channel cannot be empty")
+	}
+	if err := validateChannelNameLength(channel.Name); err != nil {
+		return err
 	}
 	// A bare host is accepted from the form but every relay path concatenates a
 	// path onto it, which fails with `unsupported protocol scheme ""`. Persist a
