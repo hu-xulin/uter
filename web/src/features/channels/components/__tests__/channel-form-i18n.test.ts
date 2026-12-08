@@ -99,6 +99,40 @@ const PRICE_ROLE_HINT_KEYS = [
   'Base price kind role hint',
 ]
 
+// 批量定价面板的四段说明文案必须与下拉选项共用六价标准叫法，
+// 不得出现「官方价格 / 渠道价格 / 当前渠道价格 / 渠道价 / 官价」等非标准称呼。
+const BATCH_PRICING_HINT_KEYS = [
+  'Price basis hint',
+  'Price basis role hint',
+  'Base price kind role hint',
+  'Pricing rule hint',
+]
+
+const SIX_PRICE_STANDARD_ZH = [
+  '官网官方价',
+  '优特官方价',
+  '渠道原始价',
+  '渠道销售价',
+  '优特采购价',
+  '优特销售价',
+]
+
+const NON_STANDARD_ZH_PRICE_TERMS = [
+  '官方价格',
+  '渠道价格',
+  '当前渠道价格',
+  '上游报价',
+  '渠道价',
+  '官价',
+]
+
+const NON_STANDARD_EN_PRICE_TERMS = [
+  'Official price uses the vendor catalog',
+  'current channel price',
+  'channel price from this channel',
+  'official price on top of the channel price',
+]
+
 // 定价面板中 fr/vi 曾整句回落后文：label、筛选器与规则说明必须真实翻译。
 const PANEL_FR_VI_TRANSLATED_KEYS = [
   'Price basis',
@@ -213,6 +247,63 @@ describe('创建/编辑渠道选项的多语言契约', () => {
           `${locale} 的「${key}」仍是英文原文`
         ).not.toBe(LOCALES.en[key])
         expect(LOCALES[locale][key], `${locale} 的「${key}」为空`).toBeTruthy()
+      }
+    }
+  )
+
+  it.each(BATCH_PRICING_HINT_KEYS)(
+    '批量定价说明文案 %s 不残留非标准价格称呼',
+    (key) => {
+      for (const locale of ['zh', 'zh-TW']) {
+        for (const term of NON_STANDARD_ZH_PRICE_TERMS) {
+          expect(
+            LOCALES[locale][key],
+            `${locale} 的「${key}」仍含非标准称呼「${term}」`
+          ).not.toContain(term)
+        }
+      }
+      for (const term of NON_STANDARD_EN_PRICE_TERMS) {
+        expect(
+          LOCALES.en[key],
+          `en 的「${key}」仍含非标准称呼「${term}」`
+        ).not.toContain(term)
+      }
+    }
+  )
+
+  it('批量定价价格基准说明完整覆盖六价标准名称', () => {
+    const combined =
+      LOCALES.zh['Price basis hint'] + LOCALES.zh['Price basis role hint']
+    for (const term of SIX_PRICE_STANDARD_ZH) {
+      expect(combined, `中文价格基准说明缺少标准名称「${term}」`).toContain(
+        term
+      )
+    }
+  })
+
+  it('折扣加点说明按渠道销售价与官网官方价表述，基准类型说明指向优特销售价', () => {
+    expect(LOCALES.zh['Pricing rule hint']).toContain(
+      '折扣加点在渠道销售价上再加官网官方价的百分点'
+    )
+    expect(LOCALES.zh['Base price kind role hint']).toContain(
+      '本次优特销售价依据的价格类型'
+    )
+    expect(LOCALES.en['Pricing rule hint']).toContain(
+      'vendor official price on top of the channel sale price'
+    )
+  })
+
+  it.each(BATCH_PRICING_HINT_KEYS)(
+    '批量定价说明文案 %s 在 7 份语言包都存在且非英文回落',
+    (key) => {
+      for (const [locale, dict] of Object.entries(LOCALES)) {
+        expect(dict[key], `${locale} 缺少说明文案「${key}」`).toBeTruthy()
+      }
+      for (const locale of ['zh', 'zh-TW', 'fr', 'ru', 'ja', 'vi']) {
+        expect(
+          LOCALES[locale][key],
+          `${locale} 的「${key}」仍是英文原文`
+        ).not.toBe(LOCALES.en[key])
       }
     }
   )

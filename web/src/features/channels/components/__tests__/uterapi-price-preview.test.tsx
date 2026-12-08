@@ -320,3 +320,42 @@ test('Uter-API 目录预览在传空 models 时保持旧行为：展示整个目
   expect(screen.getByText('claude-haiku-4-5-20251001')).toBeVisible()
   expect(screen.getByText('claude-opus-4-6')).toBeVisible()
 })
+
+test('目录预览加载期间不把全部选中模型误报为无价', async () => {
+  // 根因回归：query 数据未就绪时 items 为空，旧逻辑会把所有选中模型算作
+  // missingPriceCount，短暂显示「无可用价格的已选模型：N」的错误警告。
+  let resolveRequest: ((value: unknown) => void) | undefined
+  vi.spyOn(api, 'get').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveRequest = resolve
+      })
+  )
+
+  renderPreview('Codex', {
+    models: ['claude-sonnet-4-6', 'claude-opus-4-6'],
+  })
+
+  // 加载中：既不该有缺价警告，也不该把目录模型当成已加载
+  expect(screen.queryByText(/selected models without a price/i)).toBeNull()
+  expect(screen.queryByText('claude-sonnet-4-6')).toBeNull()
+
+  // 解析后：目录中两个模型都有价，仍不应出现缺价警告
+  resolveRequest?.({
+    data: {
+      success: true,
+      data: {
+        group: 'Codex',
+        group_name: 'Codex · Standard',
+        ratio: 0.5,
+        currency: 'USD',
+        fetched_at: 1,
+        authenticated: true,
+        items: catalogModels,
+      },
+    },
+  })
+
+  expect(await screen.findByText('claude-sonnet-4-6')).toBeVisible()
+  expect(screen.queryByText(/selected models without a price/i)).toBeNull()
+})

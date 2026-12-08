@@ -74,6 +74,10 @@ export function backendComparisonDimensionKey(
       return 'cache_read'
     case 'create_cache':
       return 'cache_write'
+    // 1h 缓存写是独立维度（cc1h），其角标只能来自后端同维度比较结果，
+    // 绝不能回退到 5m 的 cache_write 比值。
+    case 'create_cache_1h':
+      return 'cache_write_1h'
     // `image` 是每百万 token 的图像输入维度；`per_image` 才是按张计费，
     // 二者不能共用同一后端维度（审计 P0-4）。
     case 'image':
@@ -150,6 +154,10 @@ export function backendVerifiedVariableRatio(
       return backendVerifiedDimensionRatio(result, 'cache')
     case 'cc':
       return backendVerifiedDimensionRatio(result, 'create_cache')
+    case 'cc1h':
+      return backendVerifiedDimensionRatio(result, 'create_cache_1h')
+    case 'cc12h':
+      return backendVerifiedRawDimensionRatio(result, 'cache_write_12h')
     case 'img':
       return backendVerifiedDimensionRatio(result, 'image')
     case 'img_o':

@@ -78,3 +78,36 @@ describe('task tier and dynamic dimensions use backend comparison only', () => {
     expect(backendVerifiedTierRatio(result, '720P')).toBe('0.6')
   })
 })
+
+describe('long cache write badge mapping', () => {
+  it('maps cc1h to the backend cache_write_1h dimension', () => {
+    const result = resultWith({
+      cache_write_1h: {
+        official: '8',
+        utter: '3.2',
+        ratio: '0.4',
+        status: 'VERIFIED',
+      },
+    })
+    expect(backendVerifiedVariableRatio(result, 'cc1h')).toBe('0.4')
+  })
+
+  it('maps cc12h to the backend cache_write_12h dimension', () => {
+    const result = resultWith({
+      cache_write_12h: {
+        official: '8',
+        utter: '2.4',
+        ratio: '0.3',
+        status: 'VERIFIED',
+      },
+    })
+    expect(backendVerifiedVariableRatio(result, 'cc12h')).toBe('0.3')
+  })
+
+  it('never falls back to 5m cache_write when 1h is absent', () => {
+    const result = resultWith({
+      cache_write: { official: '1', utter: '0.8', ratio: '0.8', status: 'VERIFIED' },
+    })
+    expect(backendVerifiedVariableRatio(result, 'cc1h')).toBeUndefined()
+  })
+})
