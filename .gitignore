@@ -102,6 +102,9 @@ _reports/
 # Playwright 登录页快照（与 home.yaml / signin.yaml 同类，调试快照非测试基准）
 um-login.yaml
 
+# 根目录 Playwright 调试快照（合法配置统一用 .yml，根目录 .yaml 均为一次性快照）
+/*.yaml
+
 # Playwright 测试运行产物（报告/追踪/blob，运行时生成，非源码）
 test-results/
 playwright-report/
