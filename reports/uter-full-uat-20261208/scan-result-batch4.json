@@ -1,0 +1,222 @@
+[
+  {
+    "id": "34-01-sys",
+    "path": "/system-settings/site/system-info",
+    "name": "系统设置-系统信息",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/site/system-info",
+      "h1": [],
+      "buttons": 19,
+      "links": 15,
+      "inputs": 11,
+      "bodyLen": 667,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 系统信息 系统公告 顶部导航 侧边栏模块 智能客服 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 系统信息 重置 保存更改 系统名称 * 在整个应用程序中显示的名称 服务器地址 服务器的公开URL，用于OAuth回调、Webhook和其他外部集成 异步任务对外地址 异步任务媒体的公开基础地址。支持独立媒体域名、端口或 Nginx 路径前缀；留空时回退到服务器地址。 徽标 URL 您的徽标图片 URL（可选） 文档链接 "
+    },
+    "fail": null
+  },
+  {
+    "id": "34-02-sys",
+    "path": "/system-settings/site/notice",
+    "name": "系统设置-系统公告",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/site/notice",
+      "h1": [],
+      "buttons": 18,
+      "links": 15,
+      "inputs": 1,
+      "bodyLen": 170,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 系统信息 系统公告 顶部导航 侧边栏模块 智能客服 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 系统公告 保存通知 公告内容 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-03-sys",
+    "path": "/system-settings/site/header-navigation",
+    "name": "系统设置-顶部导航",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/site/header-navigation",
+      "h1": [],
+      "buttons": 19,
+      "links": 15,
+      "inputs": 8,
+      "bodyLen": 345,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 系统信息 系统公告 顶部导航 侧边栏模块 智能客服 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 顶部导航 重置为默认 保存导航 首页 带有系统概览的登陆页面。 管理 用户仪表板和配额控制。 文档 文档或外部知识库。 关于 描述平台的静态页面。 定价 公开模型目录和定价页面。 要求登录才能查看模型 访客必须先进行身份验证才能访问定价目录。 排行 基于真实用量数据的公开排行页面。 要求登录才能查看排行 访客必须先进行身份"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-04-sys",
+    "path": "/system-settings/site/sidebar-modules",
+    "name": "系统设置-侧边栏模块",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/site/sidebar-modules",
+      "h1": [],
+      "buttons": 19,
+      "links": 15,
+      "inputs": 23,
+      "bodyLen": 636,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 系统信息 系统公告 顶部导航 侧边栏模块 智能客服 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 侧边栏模块 重置为默认 保存侧边栏模块 聊天区域 Playground 实验和实时对话。 游乐场 实时实验提示词和模型。 聊天 访问之前的对话并开始新的对话。 管理区域 仪表板、令牌和使用分析。 数据看板 聚合使用指标和趋势图表。 令牌管理 创建、撤销和审计 API 令牌。 使用日志 用于调查的详细请求日志。 审计日志 登"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-05-sys",
+    "path": "/system-settings/site/customer-service",
+    "name": "系统设置-智能客服",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/site/customer-service",
+      "h1": [],
+      "buttons": 24,
+      "links": 15,
+      "inputs": 16,
+      "bodyLen": 660,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 系统信息 系统公告 顶部导航 侧边栏模块 智能客服 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 智能客服 保存智能客服设置 选择要显示智能客服入口的页面。不勾选任何页面时，入口将在所有页面关闭。 首页 管理 定价 排行 文档 关于 管理员令牌已配置。如需更换，请粘贴新的令牌。 从哪里获取：使用长期有效的服务令牌（uter-cs server/deploy/admin-service-token，永不过期），或从开发者"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-06-sys",
+    "path": "/system-settings/auth/basic-auth",
+    "name": "系统设置-基本身份验证",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/auth/basic-auth",
+      "h1": [],
+      "buttons": 18,
+      "links": 16,
+      "inputs": 9,
+      "bodyLen": 468,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 基本身份验证 OAuth 集成 通行密钥认证 机器人保护 自定义 OAuth 管理员账号 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 基本身份验证 保存更改 密码登录 允许用户使用密码登录 两步验证注册 允许用户在“安全与访问”中启用两步验证。关闭后，已有绑定仍可正常登录。 注册已启用 允许新用户注册 密码注册 允许使用密码注册 邮箱验证码登录 允许用户使用邮箱验证码登录或注册（需要配置邮件发送） 电子邮件验证 要求"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-07-sys",
+    "path": "/system-settings/auth/oauth",
+    "name": "系统设置-OAuth 集成",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/auth/oauth",
+      "h1": [],
+      "buttons": 28,
+      "links": 16,
+      "inputs": 3,
+      "bodyLen": 378,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 基本身份验证 OAuth 集成 通行密钥认证 机器人保护 自定义 OAuth 管理员账号 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 OAuth 集成 重置 保存更改 GitHub Discord OIDC Telegram LinuxDO 微信 设置引导 启用登录前，请先在提供商应用中设置这些值。 主页 URL https://uter.ai 授权回调 URL https://uter.ai/oauth/githu"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-08-sys",
+    "path": "/system-settings/auth/passkey",
+    "name": "系统设置-通行密钥认证",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/auth/passkey",
+      "h1": [],
+      "buttons": 21,
+      "links": 16,
+      "inputs": 8,
+      "bodyLen": 654,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 基本身份验证 OAuth 集成 通行密钥认证 机器人保护 自定义 OAuth 管理员账号 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 通行密钥认证 保存更改 启用 Passkey 允许用户使用通行密钥 (WebAuthn) 注册和登录 通行密钥显示名称 在 Passkey 提示期间向用户显示的人类可读名称。 通行密钥域名 这个域名与当前网站不匹配，可能无法使用通行密钥。 为什么需要设置？ 主域名 只填域名，例如 ex"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-09-sys",
+    "path": "/system-settings/auth/bot-protection",
+    "name": "系统设置-机器人保护",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/auth/bot-protection",
+      "h1": [],
+      "buttons": 19,
+      "links": 16,
+      "inputs": 3,
+      "bodyLen": 240,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 基本身份验证 OAuth 集成 通行密钥认证 机器人保护 自定义 OAuth 管理员账号 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 机器人保护 保存更改 启用 Turnstile 使用 Cloudflare Turnstile 保护登录和注册 站点密钥 密钥 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-10-sys",
+    "path": "/system-settings/auth/custom-oauth",
+    "name": "系统设置-自定义 OAuth",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/auth/custom-oauth",
+      "h1": [],
+      "buttons": 19,
+      "links": 16,
+      "inputs": 0,
+      "bodyLen": 344,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 基本身份验证 OAuth 集成 通行密钥认证 机器人保护 自定义 OAuth 管理员账号 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 自定义 OAuth 回调 URL 格式 注册自定义 OAuth 提供商时使用此回调 URL 格式。 OAuth 回调 URL https://uter.ai/oauth/{slug} 管理用于用户认证的自定义 OAuth 提供商 添加提供商 图标 名称 标识符 状态 Client ID"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-11-sys",
+    "path": "/system-settings/auth/admin-account",
+    "name": "系统设置-管理员账号",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/auth/admin-account",
+      "h1": [],
+      "buttons": 19,
+      "links": 16,
+      "inputs": 2,
+      "bodyLen": 199,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 基本身份验证 OAuth 集成 通行密钥认证 机器人保护 自定义 OAuth 管理员账号 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 管理员账号 保存更改 管理员账号 * 管理员密码 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  }
+]

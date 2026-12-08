@@ -1,0 +1,202 @@
+[
+  {
+    "id": "34-34-sys",
+    "path": "/system-settings/request-policies/health",
+    "name": "系统设置-渠道健康",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/request-policies/health",
+      "h1": [],
+      "buttons": 19,
+      "links": 13,
+      "inputs": 9,
+      "bodyLen": 574,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 请求检查 会话与重试 渠道健康 安全与限制 管理内容 运维管理 产品原型 渠道健康 保存更改 来源：全局设置。修改后保存生效。 按当前设置，所有渠道的自动停用均不生效。 定时恢复未运行，批量测试仍可恢复被自动停用的渠道。 渠道健康检查 定期渠道测试 按所选检查模式在后台运行检查 渠道测试模式 仅检查被自动禁用的渠道 不检查正常渠道，只复查被系统自动禁用的渠道，并在恢复后重新启用。 测试间隔 (分钟) 系统检查自动禁"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-35-sys",
+    "path": "/system-settings/security/rate-limit",
+    "name": "系统设置-速率限制",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/security/rate-limit",
+      "h1": [],
+      "buttons": 20,
+      "links": 13,
+      "inputs": 5,
+      "bodyLen": 355,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 速率限制 SSRF 保护 令牌限制 管理内容 运维管理 产品原型 速率限制 保存速率限制 启用速率限制 此处仅控制模型请求速率限制。Web/API 路由限流由环境变量配置，仍可能返回 429。 限制周期 分钟 速率限制的时间窗口 每周期最大请求数 次 包括失败的请求，0 = 无限制 最大成功请求数 次 仅成功的请求 基于分组的速率限制 JSON 模式 添加分组 分组名称 最大请求数（包括失败） 最大成功"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-36-sys",
+    "path": "/system-settings/security/ssrf",
+    "name": "系统设置-SSRF 保护",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/security/ssrf",
+      "h1": [],
+      "buttons": 20,
+      "links": 13,
+      "inputs": 8,
+      "bodyLen": 445,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 速率限制 SSRF 保护 令牌限制 管理内容 运维管理 产品原型 SSRF 保护 保存 SSRF 设置 启用 SSRF 保护 防止服务器端请求伪造攻击 允许私有 IP 允许请求私有 IP 范围 (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) 域名过滤模式 黑名单（已阻止的域） 选择如何过滤域名 域名 黑名单 每行一个域名 IP 过滤模式 黑名单（已阻止的 IP） "
+    },
+    "fail": null
+  },
+  {
+    "id": "34-37-sys",
+    "path": "/system-settings/security/token-limits",
+    "name": "系统设置-令牌限制",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/security/token-limits",
+      "h1": [],
+      "buttons": 18,
+      "links": 13,
+      "inputs": 1,
+      "bodyLen": 208,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 速率限制 SSRF 保护 令牌限制 管理内容 运维管理 产品原型 令牌限制 保存令牌限制 每个用户的最大令牌数 每个用户可创建的最大令牌数量。默认 1000。设置过大可能会影响性能。 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-38-sys",
+    "path": "/system-settings/content/dashboard",
+    "name": "系统设置-数据仪表板",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/content/dashboard",
+      "h1": [],
+      "buttons": 19,
+      "links": 18,
+      "inputs": 3,
+      "bodyLen": 264,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 数据仪表板 公告 API 地址 常见问答 Uptime Kuma 聊天预设 绘图 多语言 运维管理 产品原型 数据仪表板 保存更改 启用数据仪表板 刷新间隔 (分钟) 保持此值大于 1 分钟以避免数据库负载过重 默认时间粒度 小时 仅 UI 粒度 &mdash; 数据仍按小时汇总 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-39-sys",
+    "path": "/system-settings/content/announcements",
+    "name": "系统设置-公告",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/content/announcements",
+      "h1": [],
+      "buttons": 20,
+      "links": 18,
+      "inputs": 2,
+      "bodyLen": 236,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 数据仪表板 公告 API 地址 常见问答 Uptime Kuma 聊天预设 绘图 多语言 运维管理 产品原型 公告 添加公告 删除 (0) 保存设置 已启用 内容 发布日期 类型 额外 操作 暂无公告。点击“添加公告”来创建一个。 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-40-sys",
+    "path": "/system-settings/content/api-info",
+    "name": "系统设置-API 地址",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/content/api-info",
+      "h1": [],
+      "buttons": 26,
+      "links": 18,
+      "inputs": 5,
+      "bodyLen": 373,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 数据仪表板 公告 API 地址 常见问答 Uptime Kuma 聊天预设 绘图 多语言 运维管理 产品原型 API 地址 添加 API 删除 (0) 保存设置 已启用 URL 路由 说明信息 颜色 操作 https://api.uter.ai CN2 GIA 优化线路 全球通用 Green https://api.uter.cc 优化线路 国内专用 Blue https://api.uter"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-41-sys",
+    "path": "/system-settings/content/faq",
+    "name": "系统设置-常见问答",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/content/faq",
+      "h1": [],
+      "buttons": 40,
+      "links": 18,
+      "inputs": 12,
+      "bodyLen": 1878,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 数据仪表板 公告 API 地址 常见问答 Uptime Kuma 聊天预设 绘图 多语言 运维管理 产品原型 常见问答 添加问答 删除 (0) 保存设置 已启用 问题 答案 操作 什么是 Uter.ai？和直接购买官方 API 有什么区别？ 优特智能（Uter.ai）是大模型 API 服务平台，把 OpenAI、Claude、Gemini、DeepSeek 等 60+ 主流模型统一成一个 Op"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-42-sys",
+    "path": "/system-settings/content/uptime-kuma",
+    "name": "系统设置-Uptime Kuma",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/content/uptime-kuma",
+      "h1": [],
+      "buttons": 20,
+      "links": 18,
+      "inputs": 2,
+      "bodyLen": 275,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 数据仪表板 公告 API 地址 常见问答 Uptime Kuma 聊天预设 绘图 多语言 运维管理 产品原型 Uptime Kuma 添加分组 删除 (0) 保存设置 已启用 分类名称 Uptime Kuma URL 状态页面 Slug 操作 暂无 Uptime Kuma 分组。点击“添加分组”来创建一个。 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-43-sys",
+    "path": "/system-settings/content/chat",
+    "name": "系统设置-聊天预设",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/content/chat",
+      "h1": [],
+      "buttons": 39,
+      "links": 18,
+      "inputs": 1,
+      "bodyLen": 982,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 数据仪表板 公告 API 地址 常见问答 Uptime Kuma 聊天预设 绘图 多语言 运维管理 产品原型 聊天预设 保存聊天设置 可视化 JSON 添加聊天预设 聊天客户端名称 URL 操作 Cherry Studio cherrystudio://providers/api-keys?v=1&data={cherryConfig} AionUi aionui://provider/add"
+    },
+    "fail": null
+  }
+]

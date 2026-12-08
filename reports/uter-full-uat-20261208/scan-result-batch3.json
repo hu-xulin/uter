@@ -1,0 +1,190 @@
+[
+  {
+    "id": "25-redemption-codes",
+    "path": "/redemption-codes",
+    "name": "兑换码管理",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/redemption-codes",
+      "h1": [],
+      "buttons": 17,
+      "links": 32,
+      "inputs": 3,
+      "bodyLen": 325,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 兑换码 删除无效 创建代码 状态 查看 ID 名称 状态 兑换码 额度 创建时间 过期 兑换人 操作 未找到兑换码 没有可用的兑换码。创建您的第一个兑换码即可开始使用。 总计： 0 每页行数 20 前往首页 前往上一页 前往下一页 前往末页 命令面板 搜索要运行的命"
+    },
+    "fail": null
+  },
+  {
+    "id": "26-task-plugins",
+    "path": "/task-plugins",
+    "name": "渠道插件",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/task-plugins",
+      "h1": [],
+      "buttons": 41,
+      "links": 34,
+      "inputs": 22,
+      "bodyLen": 3060,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 插件 启用任务插件 上传插件 已安装 插件市场 请求插件 查看 Incho incho 插件官网 第三方 已注册 v1.0.2 音潮 Incho 音乐生成（提示词生成歌曲、多语种人声） 模型 incho_music 已启用 TypeSafe typesafe 插件官"
+    },
+    "fail": null
+  },
+  {
+    "id": "27-request-processing",
+    "path": "/request-processing",
+    "name": "请求处理",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/request-processing",
+      "h1": [],
+      "buttons": 14,
+      "links": 32,
+      "inputs": 4,
+      "bodyLen": 477,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 请求处理 配置在转发请求上运行的请求插件实例，实例按列表顺序执行。 请求插件实例 保存 JSON 1:1 JSON 复制 格式化 JSON [] 1 [] 格式 模型 请求体 试运行 JSON 1:1 JSON 复制 格式化 JSON { \"model\": \"gpt"
+    },
+    "fail": null
+  },
+  {
+    "id": "28-system-info",
+    "path": "/system-info",
+    "name": "系统信息",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-info",
+      "h1": [],
+      "buttons": 15,
+      "links": 32,
+      "inputs": 2,
+      "bodyLen": 7328,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 系统信息 Root 实例 当前部署中上报的节点及其最新心跳。 每 30 秒自动刷新 刷新 实例 状态 角色 CPU 内存 存储 运行环境 启动时间 最后上报 操作 uter-master-1 lincolnhudeMacBook-Pro.local 在线 maste"
+    },
+    "fail": null
+  },
+  {
+    "id": "29-system-settings",
+    "path": "/system-settings/site",
+    "name": "系统设置",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/site/system-info",
+      "h1": [],
+      "buttons": 19,
+      "links": 15,
+      "inputs": 11,
+      "bodyLen": 667,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 系统信息 系统公告 顶部导航 侧边栏模块 智能客服 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 系统信息 重置 保存更改 系统名称 * 在整个应用程序中显示的名称 服务器地址 服务器的公开URL，用于OAuth回调、Webhook和其他外部集成 异步任务对外地址 异步任务媒体的公开基础地址。支持独立媒体域名、端口或 Nginx 路径前缀；留空时回退到服务器地址。 徽标 URL 您的徽标图片 URL（可选） 文档链接 "
+    },
+    "fail": null
+  },
+  {
+    "id": "30-billing",
+    "path": "/billing",
+    "name": "计费",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/billing",
+      "h1": [
+        "404"
+      ],
+      "buttons": 2,
+      "links": 0,
+      "inputs": 0,
+      "bodyLen": 45,
+      "bodyHead": "404 糟糕！页面未找到！ 您要查找的页面似乎 不存在或可能已被移除。 返回 返回主页"
+    },
+    "fail": null
+  },
+  {
+    "id": "31-content",
+    "path": "/content",
+    "name": "内容",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/content",
+      "h1": [
+        "404"
+      ],
+      "buttons": 2,
+      "links": 0,
+      "inputs": 0,
+      "bodyLen": 45,
+      "bodyHead": "404 糟糕！页面未找到！ 您要查找的页面似乎 不存在或可能已被移除。 返回 返回主页"
+    },
+    "fail": null
+  },
+  {
+    "id": "32-operations",
+    "path": "/operations",
+    "name": "运营",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/operations",
+      "h1": [
+        "404"
+      ],
+      "buttons": 2,
+      "links": 0,
+      "inputs": 0,
+      "bodyLen": 45,
+      "bodyHead": "404 糟糕！页面未找到！ 您要查找的页面似乎 不存在或可能已被移除。 返回 返回主页"
+    },
+    "fail": null
+  },
+  {
+    "id": "33-site",
+    "path": "/site",
+    "name": "站点",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/site",
+      "h1": [
+        "404"
+      ],
+      "buttons": 2,
+      "links": 0,
+      "inputs": 0,
+      "bodyLen": 45,
+      "bodyHead": "404 糟糕！页面未找到！ 您要查找的页面似乎 不存在或可能已被移除。 返回 返回主页"
+    },
+    "fail": null
+  }
+]

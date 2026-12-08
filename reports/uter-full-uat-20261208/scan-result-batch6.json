@@ -1,0 +1,222 @@
+[
+  {
+    "id": "34-23-sys",
+    "path": "/system-settings/channels/uterbailian",
+    "name": "系统设置-优特-Bailian",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/channels/uterbailian",
+      "h1": [],
+      "buttons": 24,
+      "links": 14,
+      "inputs": 11,
+      "bodyLen": 815,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 优特-Router 优特-Bailian 优特-Claude 优特-GPT 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 优特-Bailian 保存渠道配置 创建优特-Bailian渠道时使用；保存的值会在服务端补齐连接表单中的空字段。 登录地址 控制台登录地址仅供 WorkBuddy 登录上游后台使用，不用于获取大模型信息和价格。 API 地址 API 地址用于获取大模型信息和价格。留空则保留渠道内置地址。请勿添加 "
+    },
+    "fail": null
+  },
+  {
+    "id": "34-24-sys",
+    "path": "/system-settings/channels/uterclaude",
+    "name": "系统设置-优特-Claude",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/channels/uterclaude",
+      "h1": [],
+      "buttons": 32,
+      "links": 14,
+      "inputs": 17,
+      "bodyLen": 780,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 优特-Router 优特-Bailian 优特-Claude 优特-GPT 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 优特-Claude 保存渠道配置 创建 Uter-Claude 渠道时使用；保存的值会在服务端补齐连接表单中的空字段。 登录地址 控制台登录地址仅供 WorkBuddy 登录上游后台使用，不用于获取大模型信息和价格。 API 地址 API 地址用于获取大模型信息和价格。留空则保留渠道内置地址。请勿添"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-25-sys",
+    "path": "/system-settings/channels/utergpt",
+    "name": "系统设置-优特-GPT",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/channels/utergpt",
+      "h1": [],
+      "buttons": 29,
+      "links": 14,
+      "inputs": 14,
+      "bodyLen": 717,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 优特-Router 优特-Bailian 优特-Claude 优特-GPT 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 优特-GPT 保存渠道配置 创建 Uter-GPT 渠道时使用；保存的值会在服务端补齐连接表单中的空字段。 登录地址 控制台登录地址仅供 WorkBuddy 登录上游后台使用，不用于获取大模型信息和价格。 API 地址 API 地址用于获取大模型信息和价格。留空则保留渠道内置地址。请勿添加 /v1 "
+    },
+    "fail": null
+  },
+  {
+    "id": "34-26-sys",
+    "path": "/system-settings/models/global",
+    "name": "系统设置-全局模型配置",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/models/global",
+      "h1": [],
+      "buttons": 24,
+      "links": 16,
+      "inputs": 5,
+      "bodyLen": 791,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 全局模型配置 Gemini Claude Grok 模型部署 降本优化 请求策略 安全与限制 管理内容 运维管理 产品原型 全局模型配置 保存更改 启用请求透传 将请求直接转发给上游提供商，不进行任何后处理。 不自动处理思考后缀的模型 JSON 1:1 JSON 复制 格式化 JSON [ \"moonshotai/kimi-k2-thinking\", \"kimi-k2-thinking\" ] 1 [ 2 \"moonshota"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-27-sys",
+    "path": "/system-settings/models/gemini",
+    "name": "系统设置-Gemini",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/models/gemini",
+      "h1": [],
+      "buttons": 24,
+      "links": 16,
+      "inputs": 7,
+      "bodyLen": 1440,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 全局模型配置 Gemini Claude Grok 模型部署 降本优化 请求策略 安全与限制 管理内容 运维管理 产品原型 Gemini 保存更改 安全设置 JSON 1:1 JSON 复制 格式化 JSON { \"default\": \"OFF\" } 1 { 2 \"default\": \"OFF\" 3 } 以 JSON 格式提供按类别划分的安全覆盖。使用 `default` 作为回退值。 版本覆盖 JSON 1:1 JSON "
+    },
+    "fail": null
+  },
+  {
+    "id": "34-28-sys",
+    "path": "/system-settings/models/claude",
+    "name": "系统设置-Claude",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/models/claude",
+      "h1": [],
+      "buttons": 22,
+      "links": 16,
+      "inputs": 4,
+      "bodyLen": 639,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 全局模型配置 Gemini Claude Grok 模型部署 降本优化 请求策略 安全与限制 管理内容 运维管理 产品原型 Claude 保存更改 请求头覆盖 JSON 1:1 JSON 复制 格式化 JSON {} 1 {} 以 JSON 格式提供按模型划分的标头覆盖。可用于启用测试功能，例如扩展上下文窗口。 默认最大 Token 数 JSON 1:1 JSON 复制 格式化 JSON { \"default\": 8192 "
+    },
+    "fail": null
+  },
+  {
+    "id": "34-29-sys",
+    "path": "/system-settings/models/grok",
+    "name": "系统设置-Grok",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/models/grok",
+      "h1": [],
+      "buttons": 18,
+      "links": 17,
+      "inputs": 2,
+      "bodyLen": 240,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 全局模型配置 Gemini Claude Grok 模型部署 降本优化 请求策略 安全与限制 管理内容 运维管理 产品原型 Grok 保存更改 启用违规扣费 开启后，违规请求将额外扣费。 官方说明 违规扣费金额 基础金额，实际扣费 = 基础金额 × 系统分组倍率。 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-30-sys",
+    "path": "/system-settings/models/model-deployment",
+    "name": "系统设置-模型部署",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/models/model-deployment",
+      "h1": [],
+      "buttons": 20,
+      "links": 16,
+      "inputs": 2,
+      "bodyLen": 352,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 全局模型配置 Gemini Claude Grok 模型部署 降本优化 请求策略 安全与限制 管理内容 运维管理 产品原型 模型部署 保存 io.net 设置 启用 io.net 部署 在管理启用 io.net 模型部署服务 io.net API 密钥 测试连接 用于 io.net 部署 API 鉴权 如何获取 io.net API 密钥 打开 io.net 管理 API 密钥页面 创建/选择密钥时将项目设置为 io.clo"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-31-sys",
+    "path": "/system-settings/models/cost-optimization",
+    "name": "系统设置-降本优化",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/models/cost-optimization",
+      "h1": [],
+      "buttons": 35,
+      "links": 16,
+      "inputs": 6,
+      "bodyLen": 488,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 全局模型配置 Gemini Claude Grok 模型部署 降本优化 请求策略 安全与限制 管理内容 运维管理 产品原型 降本优化 保存更改 降本绝不来自替换客户选择的模型——客户付费买的就是那个模型。各分组按钱从哪来排序：复用已有答案、为同一模型少付钱、按需取回知识而非重发，最后是让前三者可控的护栏。 缓存设置 6 压缩设置 5 价格路由 6 Batch设置 7 批量调度 4 Embedding设置 5 CDN设置 8 "
+    },
+    "fail": null
+  },
+  {
+    "id": "34-32-sys",
+    "path": "/system-settings/request-policies/filtering",
+    "name": "系统设置-请求检查",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/request-policies/filtering",
+      "h1": [],
+      "buttons": 18,
+      "links": 13,
+      "inputs": 3,
+      "bodyLen": 373,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 请求检查 会话与重试 渠道健康 安全与限制 管理内容 运维管理 产品原型 请求检查 保存敏感词 来源：全局设置。修改后保存生效。 请求文本过滤 对支持的请求中提取的文本进行关键词匹配，不区分大小写。命中后在发送上游前拒绝请求，不影响渠道健康状态。不检查图片、音频或生成的响应内容。 提示词文本过滤需要同时开启两个开关，并配置非空的敏感词列表。 启用过滤 检测到敏感关键词时阻止消息。 检查用户提示 启用后，提示将在到达"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-33-sys",
+    "path": "/system-settings/request-policies/routing",
+    "name": "系统设置-会话与重试",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/request-policies/routing",
+      "h1": [],
+      "buttons": 29,
+      "links": 13,
+      "inputs": 10,
+      "bodyLen": 603,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 请求检查 会话与重试 渠道健康 安全与限制 管理内容 运维管理 产品原型 会话与重试 保存更改 会话默认设置 规则可继承或单独覆盖。 启用会话保持 不保持 优先原渠道，失败允许切换 会降低缓存命中率 必须使用原渠道 切换成功后更新会话绑定 后续请求改用新渠道。 渠道不可用时保留会话绑定 关闭时清除该绑定。 会话缓存设置 会话规则 2 定义如何识别会话及其使用的渠道。 可视化 JSON 填充模板 添加规则 名称 Ke"
+    },
+    "fail": null
+  }
+]

@@ -1,0 +1,252 @@
+[
+  {
+    "id": "01-home",
+    "path": "/",
+    "name": "首页",
+    "group": "公开",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/",
+      "h1": [
+        "Uter.ai 优特智能，\n一个入口，\n直达全球大模型"
+      ],
+      "buttons": 12,
+      "links": 25,
+      "inputs": 0,
+      "bodyLen": 1155,
+      "bodyHead": "优特智能 首页 管理 定价 排行 文档 关于 更改语言 切换主题 U 人工智能应用基座 Uter.ai 优特智能， 一个入口， 直达全球大模型 Uter.ai 优特智能大模型服务平台，为企业级 AI 应用提供统一接入、智能调度与成本最优解。一次接入，全球大模型随取随用。 前往仪表板 文档 常用应用支持 支持一键配置并完美适配 Uter 多协议配置 WorkBuddy AI DeepSeek Harness Codex Chat Responses Claude Gemini 200 OK POST /v1/chat/completions REQUEST curl -X POST \"/v1/c"
+    },
+    "fail": null
+  },
+  {
+    "id": "02-pricing",
+    "path": "/pricing",
+    "name": "定价",
+    "group": "公开",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/pricing",
+      "h1": [
+        "定价"
+      ],
+      "buttons": 60,
+      "links": 14,
+      "inputs": 1,
+      "bodyLen": 2960,
+      "bodyHead": "优特智能 首页 管理 定价 排行 文档 关于 更改语言 切换主题 U 定价 本站当前已启用模型，总计 13 个 探索精选 AI 模型，清晰比较定价与能力，为不同场景选择合适的模型。 ⌘K 筛选 按渠道、厂商、类型和标签筛选模型。 重置 筛选已启用 渠道 所有渠道 4 Claude-Basic 10 Claude-Pro 9 Claude-Max 13 Claude-Ultra 13 厂商 所有厂商 1 Anthropic 10 模型标签 所有标签 1 聊天 10 定价类型 所有类型 1 按量收费 10 端点类型 所有类型 4 Chat 10 Response 10 Anthropic 10 G"
+    },
+    "fail": null
+  },
+  {
+    "id": "03-rankings",
+    "path": "/rankings",
+    "name": "排行",
+    "group": "公开",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/rankings",
+      "h1": [
+        "排行"
+      ],
+      "buttons": 11,
+      "links": 20,
+      "inputs": 0,
+      "bodyLen": 384,
+      "bodyHead": "优特智能 首页 管理 定价 排行 文档 关于 更改语言 切换主题 U 排行 探索平台上使用最多的模型和增长中的供应商，数据基于实时用量更新。 今天 本周 本月 今年 热门模型 最近几周内各模型的每周 Token 用量 8.7K TOKEN LLM 排行 对比平台上最受欢迎的模型 1. groq-gpt-oss-120b by OpenAI 7.2K Token ↓80.3% 2. sf-qwen3-8b by Qwen 1.5K Token ↓80.8% 市场份额 最近几周内各厂商的 Token 占比 按模型厂商 厂商按聚合 Token 用量排序 1. OpenAI 7.2K 82.4% 2."
+    },
+    "fail": null
+  },
+  {
+    "id": "04-docs",
+    "path": "/docs",
+    "name": "文档",
+    "group": "公开",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/docs",
+      "h1": [
+        "特性说明"
+      ],
+      "buttons": 12,
+      "links": 26,
+      "inputs": 5,
+      "bodyLen": 1120,
+      "bodyHead": "优特智能 首页 管理 定价 排行 文档 关于 更改语言 切换主题 U 搜索文档… ⌘/Ctrl K 特性说明 模型测试 用户指南 API 参考 AI 应用 用户协议 隐私政策 充值协议 特性说明 🎨 全新的UI界面 🌍 多语言支持 🎨 添加Midjourney-Proxy(Plus) 💰 支持合法授权部署中的内部余额、成本分摊或企业客户账务管理，可在系统设置中设置： 易支付 🔍 支持查询合法授权渠道的用量或余额信息 📑 分页支持选择每页显示数量 🔄 支持 SQLite 数据库存储，开箱即用，轻量便捷 💵 支持组织内部成本核算或企业客户账务计量，可在 系统设置-运营设置 中设置 "
+    },
+    "fail": null
+  },
+  {
+    "id": "05-about",
+    "path": "/about",
+    "name": "关于",
+    "group": "公开",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/about",
+      "h1": [
+        "关于我们"
+      ],
+      "buttons": 7,
+      "links": 34,
+      "inputs": 0,
+      "bodyLen": 504,
+      "bodyHead": "优特智能 首页 管理 定价 排行 文档 关于 更改语言 切换主题 U 关于我们 我们是谁 我们提供什么 我们的团队 我们的使命 我们的价值观 我们的故事 我们的合作伙伴 加入我们 联系我们 关于我们 让智能连接世界，让技术创造价值。 我们是谁 Uter.ai 优特智能，隶属于深圳优特网络有限公司，是一家专注于人工智能与大模型服务的科技公司。 我们提供什么 优特智能专注于大模型及人工智能服务，为开发者和企业提供从模型接入到人工智能应用的一站式智能服务。 我们的团队 清华大学硕士，原阿里巴巴副总裁、云胡科技创始人，曾任创梦天地产品总监，并先后任职于百度、腾讯。 我们的使命 人工智能正在成为新一轮技"
+    },
+    "fail": null
+  },
+  {
+    "id": "06-dashboard-overview",
+    "path": "/dashboard/overview",
+    "name": "管理-概览",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/dashboard/overview",
+      "h1": [],
+      "buttons": 28,
+      "links": 36,
+      "inputs": 0,
+      "bodyLen": 773,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 概览 设置引导 用量概览 监控余额、用量和请求量 近 24 小时消耗 $0 近 24 小时消耗量 (USD) 历史使用情况 $5.07 总消耗 (USD) 请求计数 1,127 总请求数 剩余额度 正常 $198.79 近 24 小时消耗 $0 可用时长 暂无使用记"
+    },
+    "fail": null
+  },
+  {
+    "id": "07-dashboard-models",
+    "path": "/dashboard/models",
+    "name": "管理-数据看板",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/dashboard/models",
+      "h1": [],
+      "buttons": 18,
+      "links": 32,
+      "inputs": 0,
+      "bodyLen": 392,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 模型调用分析 模型调用分析 分流 用户统计 偏好设置 筛选 总数 0 统计计数 总额度 $0 统计配额 总 Token 数 0 统计 Token 数 缓存读 0 统计 Token 数 缓存写 0 统计 Token 数 平均 RPM 0 每分钟请求数 平均 TPM 0"
+    },
+    "fail": null
+  },
+  {
+    "id": "08-playground",
+    "path": "/playground",
+    "name": "游乐场",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/playground",
+      "h1": [],
+      "buttons": 20,
+      "links": 32,
+      "inputs": 2,
+      "bodyLen": 272,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 开始一场游乐场对话 使用入门提示词测试模型，或在下方编写自己的请求。 分析数据 总结文本 代码 获取建议 claude-haiku-4-5 Claude-Basic 发送 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "09-keys",
+    "path": "/keys",
+    "name": "API 密钥",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/keys",
+      "h1": [],
+      "buttons": 84,
+      "links": 32,
+      "inputs": 15,
+      "bodyLen": 1552,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 API 密钥 API 地址 创建 API 密钥 状态 查看 名称 状态 API 密钥 额度 ($) 分组 模型 IP 限制 时间 过期 操作 优特-百炼测试专用 已启用 sk-7Zoj**********zHaD 1 已用 0 x default 1x 无限制 无限"
+    },
+    "fail": null
+  },
+  {
+    "id": "10-usage-common",
+    "path": "/usage-logs/common",
+    "name": "使用日志",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/usage-logs/common",
+      "h1": [],
+      "buttons": 23,
+      "links": 32,
+      "inputs": 6,
+      "bodyLen": 413,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 通用日志 全部 仅自己 2026-12-08 00:00:00 ~ 2026-12-08 10:45:52 所有类型 展开 用量 $0 RPM 0 TPM 0 缓存写 0 缓存读 0 重置 搜索 导出 查看 时间 渠道 用户 令牌 模型 流 Tokens 费用 耗时"
+    },
+    "fail": null
+  },
+  {
+    "id": "11-usage-audit",
+    "path": "/usage-logs/audit",
+    "name": "审计日志",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/usage-logs/audit",
+      "h1": [],
+      "buttons": 45,
+      "links": 32,
+      "inputs": 7,
+      "bodyLen": 3751,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 审计日志 全部 仅自己 时间范围 展开 重置 搜索 查看 时间 用户名 事件 IP 客户端 请求方法 路由 HTTP 结果 详情 2026-12-08 09:44:16 Uter.ai 登录成功（通过 密码） 127.0.0.1 Mozilla/5.0 (Macin"
+    },
+    "fail": null
+  },
+  {
+    "id": "12-usage-task",
+    "path": "/usage-logs/task",
+    "name": "任务日志",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/usage-logs/task",
+      "h1": [],
+      "buttons": 21,
+      "links": 32,
+      "inputs": 5,
+      "bodyLen": 384,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 任务日志 全部 仅自己 绘图日志 任务日志 2026-12-08 00:00:00 ~ 2026-12-08 10:45:56 重置 搜索 查看 提交时间 渠道 用户 插件 任务 ID 耗时 状态 进度 制品 详情 未找到日志 暂无使用日志。发起 API 调用后日志"
+    },
+    "fail": null
+  }
+]

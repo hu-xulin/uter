@@ -1,0 +1,153 @@
+- generic [ref=f34e2]:
+  - generic [ref=f34e3]:
+    - link "跳到主内容" [ref=f34e4] [cursor=pointer]:
+      - /url: "#content"
+    - banner [ref=f34e5]:
+      - generic [ref=f34e6]:
+        - button "切换侧边栏" [ref=f34e7] [cursor=pointer]
+        - link "优特智能 · 返回主页" [ref=f34e10] [cursor=pointer]:
+          - /url: /
+          - img "徽标" [ref=f34e12]
+          - generic [ref=f34e13]: 优特智能
+        - generic [ref=f34e14]:
+          - navigation [ref=f34e16]:
+            - link "首页" [ref=f34e17] [cursor=pointer]:
+              - /url: /
+            - link "管理" [ref=f34e18] [cursor=pointer]:
+              - /url: /dashboard
+            - link "定价" [ref=f34e19] [cursor=pointer]:
+              - /url: /pricing
+            - link "排行" [ref=f34e20] [cursor=pointer]:
+              - /url: /rankings
+            - link "文档" [ref=f34e21] [cursor=pointer]:
+              - /url: /docs
+            - link "关于" [ref=f34e22] [cursor=pointer]:
+              - /url: /about
+          - button "搜索 ⌘K" [ref=f34e23] [cursor=pointer]:
+            - generic [ref=f34e24]: 搜索
+            - generic [aria-hidden]:
+              - generic: ⌘
+              - text: K
+          - button "通知" [ref=f34e25] [cursor=pointer]
+          - button "更改语言" [ref=f34e26] [cursor=pointer]
+          - button "打开主题设置" [ref=f34e28] [cursor=pointer]
+          - button "打开菜单" [ref=f34e29] [cursor=pointer]:
+            - generic [ref=f34e30]: U
+    - generic [ref=f34e32]:
+      - generic [ref=f34e35]:
+        - list [ref=f34e37]:
+          - listitem [ref=f34e38]:
+            - link "返回管理" [ref=f34e39] [cursor=pointer]:
+              - /url: /dashboard/overview
+        - generic [ref=f34e45]:
+          - generic [ref=f34e46]: 系统管理
+          - list [ref=f34e47]:
+            - listitem [ref=f34e48]:
+              - button "站点与品牌" [expanded] [ref=f34e49] [cursor=pointer]
+              - list [ref=f34e57]:
+                - listitem [ref=f34e58]:
+                  - link "系统信息" [ref=f34e59] [cursor=pointer]:
+                    - /url: /system-settings/site/system-info
+                - listitem [ref=f34e61]:
+                  - link "系统公告" [ref=f34e62] [cursor=pointer]:
+                    - /url: /system-settings/site/notice
+                - listitem [ref=f34e64]:
+                  - link "顶部导航" [ref=f34e65] [cursor=pointer]:
+                    - /url: /system-settings/site/header-navigation
+                - listitem [ref=f34e67]:
+                  - link "侧边栏模块" [ref=f34e68] [cursor=pointer]:
+                    - /url: /system-settings/site/sidebar-modules
+                - listitem [ref=f34e70]:
+                  - link "智能客服" [ref=f34e71] [cursor=pointer]:
+                    - /url: /system-settings/site/customer-service
+            - listitem [ref=f34e73]:
+              - button "身份验证" [ref=f34e74] [cursor=pointer]
+            - listitem [ref=f34e80]:
+              - button "计费与支付" [ref=f34e81] [cursor=pointer]
+            - listitem [ref=f34e87]:
+              - button "渠道管理" [ref=f34e88] [cursor=pointer]
+            - listitem [ref=f34e95]:
+              - button "模型管理" [ref=f34e96] [cursor=pointer]
+            - listitem [ref=f34e103]:
+              - button "请求策略" [ref=f34e104] [cursor=pointer]
+            - listitem [ref=f34e112]:
+              - button "安全与限制" [ref=f34e113] [cursor=pointer]
+            - listitem [ref=f34e119]:
+              - button "管理内容" [ref=f34e120] [cursor=pointer]
+            - listitem [ref=f34e126]:
+              - button "运维管理" [ref=f34e127] [cursor=pointer]
+            - listitem [ref=f34e133]:
+              - link "产品原型" [ref=f34e134] [cursor=pointer]:
+                - /url: /product-spec/
+        - button "切换侧边栏" [ref=f34e140]
+      - main [ref=f34e141]:
+        - main [ref=f34e143]:
+          - generic [ref=f34e145]:
+            - heading "系统信息" [level=2] [ref=f34e147]
+            - generic [ref=f34e152]:
+              - button "重置" [disabled]
+              - button "保存更改" [ref=f34e153] [cursor=pointer]
+          - generic [ref=f34e159]:
+            - generic [ref=f34e160]:
+              - generic [ref=f34e161]: 系统名称 *
+              - textbox "系统名称" [ref=f34e163]:
+                - /placeholder: Uter.ai
+                - text: 优特智能
+              - paragraph [ref=f34e164]: 在整个应用程序中显示的名称
+            - generic [ref=f34e165]:
+              - generic [ref=f34e166]: 服务器地址
+              - textbox "服务器地址" [ref=f34e167]:
+                - /placeholder: https://yourdomain.com
+                - text: https://uter.ai
+              - paragraph [ref=f34e168]: 服务器的公开URL，用于OAuth回调、Webhook和其他外部集成
+            - generic [ref=f34e169]:
+              - generic [ref=f34e170]: 异步任务对外地址
+              - textbox "异步任务对外地址" [ref=f34e171]:
+                - /placeholder: https://media.example.com/tasks
+                - text: https://media.uter.ai/tasks
+              - paragraph [ref=f34e172]: 异步任务媒体的公开基础地址。支持独立媒体域名、端口或 Nginx 路径前缀；留空时回退到服务器地址。
+            - generic [ref=f34e173]:
+              - generic [ref=f34e174]: 徽标 URL
+              - textbox "徽标 URL" [ref=f34e175]:
+                - /placeholder: https://example.com/logo.png
+              - paragraph [ref=f34e176]: 您的徽标图片 URL（可选）
+            - generic [ref=f34e177]:
+              - generic [ref=f34e178]: 文档链接
+              - textbox "文档链接" [ref=f34e179]:
+                - /placeholder: https://docs.example.com
+                - text: /docs
+              - paragraph [ref=f34e180]: 您的文档站点链接
+            - generic [ref=f34e181]:
+              - generic [ref=f34e182]: 页脚
+              - textbox "页脚" [ref=f34e183]:
+                - /placeholder: © 2025 您的公司。保留所有权利。
+              - paragraph [ref=f34e184]: 显示在页面底部的页脚文本
+            - generic [ref=f34e185]:
+              - generic [ref=f34e186]: 关于
+              - textbox "关于" [ref=f34e187]:
+                - /placeholder: 输入 HTML 代码（例如，<p>关于我们...</p>）或 URL（例如，https://example.com）以作为 iframe 嵌入
+              - paragraph [ref=f34e188]: 支持 HTML 标记或 iframe 嵌入。直接输入 HTML 代码，或提供完整的 URL 以将其自动嵌入为 iframe。
+            - generic [ref=f34e190]:
+              - generic [ref=f34e191]: 首页内容
+              - textbox "首页内容" [ref=f34e192]:
+                - /placeholder: 欢迎使用我们的 Uter...
+              - paragraph [ref=f34e193]: 主页上显示的内容（支持 Markdown）
+            - generic [ref=f34e194]:
+              - generic [ref=f34e195]: 用户协议
+              - textbox "用户协议" [ref=f34e196]:
+                - /placeholder: 文档地址：完整 URL 或相对于仓库的 Markdown 路径，例如 web/src/docs-content/legal/zh/user-agreement.mdx
+              - paragraph [ref=f34e197]: 引用文档地址而非粘贴正文。支持完整 URL 或 Markdown 文件路径（相对于文档根目录解析）。留空则使用内置默认用户协议。
+            - generic [ref=f34e198]:
+              - generic [ref=f34e199]: 隐私政策
+              - textbox "隐私政策" [ref=f34e200]:
+                - /placeholder: 文档地址：完整 URL 或相对于仓库的 Markdown 路径，例如 web/src/docs-content/legal/zh/privacy-policy.mdx
+              - paragraph [ref=f34e201]: 引用文档地址而非粘贴正文。支持完整 URL 或 Markdown 文件路径（相对于文档根目录解析）。留空则使用内置默认隐私政策。
+            - generic [ref=f34e202]:
+              - generic [ref=f34e203]: 充值协议
+              - textbox "充值协议" [ref=f34e204]:
+                - /placeholder: 文档地址：完整 URL 或相对于仓库的 Markdown 路径，例如 web/src/docs-content/legal/zh/recharge-agreement.mdx
+              - paragraph [ref=f34e205]: 引用文档地址而非粘贴正文。支持完整 URL 或 Markdown 文件路径（相对于文档根目录解析）。留空则使用内置默认充值协议。
+  - generic [ref=f34e206]:
+    - heading "命令面板" [level=2] [ref=f34e207]
+    - paragraph [ref=f34e208]: 搜索要运行的命令...
+  - region "Notifications alt+T"

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "role-user-dashboard",
+    "label": "仪表盘-应可见",
+    "http": 200,
+    "url": "/dashboard/overview",
+    "body": "跳到主内容 切换侧边栏 优特智能 首页...",
+    "buttons": 28,
+    "denied": false
+  },
+  {
+    "id": "role-user-keys",
+    "label": "API密钥-应可见",
+    "http": 200,
+    "url": "/keys",
+    "body": "API 密钥 API 地址 创建 API 密钥...",
+    "buttons": 17,
+    "denied": false
+  },
+  {
+    "id": "role-user-wallet",
+    "label": "钱包-应可见",
+    "http": 200,
+    "url": "/wallet",
+    "body": "钱包 Q qa_user 用户 当前账户余额...",
+    "buttons": 18,
+    "denied": false
+  },
+  {
+    "id": "role-user-users",
+    "label": "用户管理-应被拒",
+    "http": 200,
+    "url": "/403",
+    "body": "403 禁止访问 您没有必要的权限...",
+    "buttons": 2,
+    "denied": true
+  },
+  {
+    "id": "role-user-channels",
+    "label": "渠道管理-应被拒",
+    "http": 200,
+    "url": "/403",
+    "body": "403 禁止访问 您没有必要的权限...",
+    "buttons": 2,
+    "denied": true
+  },
+  {
+    "id": "role-user-system",
+    "label": "系统设置-应被拒",
+    "http": 200,
+    "url": "/403",
+    "body": "403 禁止访问 您没有必要的权限...",
+    "buttons": 2,
+    "denied": true
+  }
+]

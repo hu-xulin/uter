@@ -1,0 +1,290 @@
+[
+  {
+    "id": "26-task-plugins",
+    "path": "/task-plugins",
+    "name": "渠道插件",
+    "group": "管理"
+  },
+  {
+    "id": "27-request-processing",
+    "path": "/request-processing",
+    "name": "请求处理",
+    "group": "管理"
+  },
+  {
+    "id": "28-system-info",
+    "path": "/system-info",
+    "name": "系统信息",
+    "group": "管理"
+  },
+  {
+    "id": "29-system-settings",
+    "path": "/system-settings/site",
+    "name": "系统设置",
+    "group": "管理"
+  },
+  {
+    "id": "34-03-sys",
+    "path": "/system-settings/site/header-navigation",
+    "name": "系统设置-顶部导航",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-04-sys",
+    "path": "/system-settings/site/sidebar-modules",
+    "name": "系统设置-侧边栏模块",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-05-sys",
+    "path": "/system-settings/site/customer-service",
+    "name": "系统设置-智能客服",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-06-sys",
+    "path": "/system-settings/auth/basic-auth",
+    "name": "系统设置-基本身份验证",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-07-sys",
+    "path": "/system-settings/auth/oauth",
+    "name": "系统设置-OAuth 集成",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-08-sys",
+    "path": "/system-settings/auth/passkey",
+    "name": "系统设置-通行密钥认证",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-09-sys",
+    "path": "/system-settings/auth/bot-protection",
+    "name": "系统设置-机器人保护",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-10-sys",
+    "path": "/system-settings/auth/custom-oauth",
+    "name": "系统设置-自定义 OAuth",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-11-sys",
+    "path": "/system-settings/auth/admin-account",
+    "name": "系统设置-管理员账号",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-13-sys",
+    "path": "/system-settings/billing/currency",
+    "name": "系统设置-货币展示",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-14-sys",
+    "path": "/system-settings/billing/payment",
+    "name": "系统设置-支付网关",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-15-sys",
+    "path": "/system-settings/billing/checkin",
+    "name": "系统设置-签到奖励",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-16-sys",
+    "path": "/system-settings/billing/model-pricing",
+    "name": "系统设置-模型定价",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-17-sys",
+    "path": "/system-settings/billing/group-pricing",
+    "name": "系统设置-分组定价",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-18-sys",
+    "path": "/system-settings/billing/channel-pricing",
+    "name": "系统设置-渠道定价",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-19-sys",
+    "path": "/system-settings/billing/user-pricing",
+    "name": "系统设置-用户定价",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-20-sys",
+    "path": "/system-settings/billing/channel-model-weight",
+    "name": "系统设置-模型权重",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-21-sys",
+    "path": "/system-settings/billing/pricing-source",
+    "name": "系统设置-定价来源",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-22-sys",
+    "path": "/system-settings/channels/featured",
+    "name": "系统设置-优特-Router",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-25-sys",
+    "path": "/system-settings/channels/utergpt",
+    "name": "系统设置-优特-GPT",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-26-sys",
+    "path": "/system-settings/models/global",
+    "name": "系统设置-全局模型配置",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-27-sys",
+    "path": "/system-settings/models/gemini",
+    "name": "系统设置-Gemini",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-28-sys",
+    "path": "/system-settings/models/claude",
+    "name": "系统设置-Claude",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-29-sys",
+    "path": "/system-settings/models/grok",
+    "name": "系统设置-Grok",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-30-sys",
+    "path": "/system-settings/models/model-deployment",
+    "name": "系统设置-模型部署",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-31-sys",
+    "path": "/system-settings/models/cost-optimization",
+    "name": "系统设置-降本优化",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-32-sys",
+    "path": "/system-settings/request-policies/filtering",
+    "name": "系统设置-请求检查",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-33-sys",
+    "path": "/system-settings/request-policies/routing",
+    "name": "系统设置-会话与重试",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-35-sys",
+    "path": "/system-settings/security/rate-limit",
+    "name": "系统设置-速率限制",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-36-sys",
+    "path": "/system-settings/security/ssrf",
+    "name": "系统设置-SSRF 保护",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-37-sys",
+    "path": "/system-settings/security/token-limits",
+    "name": "系统设置-令牌限制",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-38-sys",
+    "path": "/system-settings/content/dashboard",
+    "name": "系统设置-数据仪表板",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-39-sys",
+    "path": "/system-settings/content/announcements",
+    "name": "系统设置-公告",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-40-sys",
+    "path": "/system-settings/content/api-info",
+    "name": "系统设置-API 地址",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-41-sys",
+    "path": "/system-settings/content/faq",
+    "name": "系统设置-常见问答",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-42-sys",
+    "path": "/system-settings/content/uptime-kuma",
+    "name": "系统设置-Uptime Kuma",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-43-sys",
+    "path": "/system-settings/content/chat",
+    "name": "系统设置-聊天预设",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-46-sys",
+    "path": "/system-settings/operations/behavior",
+    "name": "系统设置-系统行为",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-47-sys",
+    "path": "/system-settings/operations/alerts",
+    "name": "系统设置-模型性能指标",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-48-sys",
+    "path": "/system-settings/operations/email",
+    "name": "系统设置-邮件与通知",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-49-sys",
+    "path": "/system-settings/operations/worker",
+    "name": "系统设置-Worker 代理",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-50-sys",
+    "path": "/system-settings/operations/logs",
+    "name": "系统设置-日志维护",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-51-sys",
+    "path": "/system-settings/operations/performance",
+    "name": "系统设置-性能",
+    "group": "系统设置"
+  },
+  {
+    "id": "34-52-sys",
+    "path": "/system-settings/operations/update-checker",
+    "name": "系统设置-系统维护",
+    "group": "系统设置"
+  }
+]

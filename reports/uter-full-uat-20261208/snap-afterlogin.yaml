@@ -1,0 +1,46 @@
+- generic [ref=e2]:
+  - generic [ref=e290]:
+    - link "徽标 优特智能" [ref=e291] [cursor=pointer]:
+      - /url: /
+      - img "徽标" [ref=e293]
+      - generic "优特智能" [ref=e294]
+    - generic [ref=e297]:
+      - heading "登录" [level=1] [ref=e299]
+      - generic [ref=e300]:
+        - generic [ref=e301]:
+          - generic [ref=e302]: 或
+          - generic [ref=e307]:
+            - button "GitHub 使用 GitHub 登录" [ref=e308] [cursor=pointer]:
+              - img "GitHub"
+              - text: 使用 GitHub 登录
+            - button "Discord 使用 Discord 登录" [ref=e309] [cursor=pointer]:
+              - img "Discord"
+              - text: 使用 Discord 登录
+        - generic [ref=e310]:
+          - generic [ref=e311]: 用户名或电子邮件
+          - textbox "用户名或电子邮件" [ref=e312]:
+            - /placeholder: 输入您的用户名或电子邮件
+            - text: Uter.ai
+        - generic [ref=e313]:
+          - generic [ref=e314]: 密码
+          - generic [ref=e315]:
+            - textbox "密码" [ref=e316]:
+              - /placeholder: 输入密码
+              - text: Uter$AI@888!.
+            - button "切换密码可见性" [ref=e317] [cursor=pointer]
+          - link "忘记密码？" [ref=e318] [cursor=pointer]:
+            - /url: /forgot-password
+        - button "登录" [active] [ref=e319] [cursor=pointer]
+        - button "使用邮箱验证码登录" [ref=e320] [cursor=pointer]
+        - generic [ref=e321]:
+          - checkbox "我已阅读并同意 用户协议 和 隐私政策." [ref=e322]
+          - checkbox [aria-hidden] [ref=e323]
+          - generic [ref=e325]:
+            - text: 我已阅读并同意
+            - link "用户协议" [ref=e326] [cursor=pointer]:
+              - /url: /user-agreement
+            - text: 和
+            - link "隐私政策" [ref=e327] [cursor=pointer]:
+              - /url: /privacy-policy
+            - text: .
+  - region "Notifications alt+T"

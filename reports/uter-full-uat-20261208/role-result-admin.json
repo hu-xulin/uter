@@ -1,0 +1,203 @@
+[
+  {
+    "id": "role-admin-01-login",
+    "label": "Admin(role=10) 登录",
+    "url": "/dashboard/overview",
+    "body": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 Q 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 管理员 渠道 模型 监测 用户 订阅 兑换码 概览 const request = await client.responses.create({ model: '"
+  },
+  {
+    "id": "role-admin-nav",
+    "label": "Admin(role=10) 侧边栏可见项",
+    "links": [
+      {
+        "text": "优特智能",
+        "href": "/"
+      },
+      {
+        "text": "首页",
+        "href": "/"
+      },
+      {
+        "text": "管理",
+        "href": "/dashboard"
+      },
+      {
+        "text": "定价",
+        "href": "/pricing"
+      },
+      {
+        "text": "排行",
+        "href": "/rankings"
+      },
+      {
+        "text": "文档",
+        "href": "/docs"
+      },
+      {
+        "text": "关于",
+        "href": "/about"
+      },
+      {
+        "text": "游乐场",
+        "href": "/playground"
+      },
+      {
+        "text": "概览",
+        "href": "/dashboard/overview"
+      },
+      {
+        "text": "数据看板",
+        "href": "/dashboard/models"
+      },
+      {
+        "text": "API 密钥",
+        "href": "/keys"
+      },
+      {
+        "text": "使用日志",
+        "href": "/usage-logs/common"
+      },
+      {
+        "text": "审计日志",
+        "href": "/usage-logs/audit"
+      },
+      {
+        "text": "任务日志",
+        "href": "/usage-logs/task"
+      },
+      {
+        "text": "钱包",
+        "href": "/wallet"
+      },
+      {
+        "text": "兑换码",
+        "href": "/redeem"
+      },
+      {
+        "text": "推荐计划",
+        "href": "/referral"
+      },
+      {
+        "text": "每日签到",
+        "href": "/checkin"
+      },
+      {
+        "text": "设置",
+        "href": "/profile"
+      },
+      {
+        "text": "安全与访问",
+        "href": "/security"
+      },
+      {
+        "text": "渠道",
+        "href": "/channels"
+      },
+      {
+        "text": "模型",
+        "href": "/models/metadata"
+      },
+      {
+        "text": "监测",
+        "href": "/upstream-monitor"
+      },
+      {
+        "text": "用户",
+        "href": "/users"
+      },
+      {
+        "text": "订阅",
+        "href": "/subscriptions"
+      },
+      {
+        "text": "兑换码",
+        "href": "/redemption-codes"
+      },
+      {
+        "text": "创建 API 密钥",
+        "href": "/keys"
+      },
+      {
+        "text": "1. 创建 API 密钥 为你的应用或服务创建密钥",
+        "href": "/keys"
+      },
+      {
+        "text": "2. 添加额度 生产流量前保持充足余额",
+        "href": "/wallet"
+      },
+      {
+        "text": "3. 发送请求 使用 Playground 或你的客户端验证路由",
+        "href": "/playground"
+      },
+      {
+        "text": "创建 API 密钥",
+        "href": "/keys"
+      },
+      {
+        "text": "API 密钥 为你的应用或服务创建密钥",
+        "href": "/keys"
+      },
+      {
+        "text": "渠道 配置上游提供者和路由。",
+        "href": "/channels"
+      },
+      {
+        "text": "使用日志 查看请求、错误和计费详情",
+        "href": "/usage-logs"
+      },
+      {
+        "text": "定价 扩展流量前查看模型费率",
+        "href": "/pricing"
+      },
+      {
+        "text": "钱包",
+        "href": "/wallet"
+      }
+    ]
+  },
+  {
+    "id": "role-admin-dashboard",
+    "label": "仪表盘-应可见",
+    "http": 200,
+    "url": "/dashboard/overview",
+    "body": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 Q 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 管理员 渠道 模型 监测 用户 订阅 兑换码 概览 const request = await client.respons",
+    "buttons": 28,
+    "denied": false
+  },
+  {
+    "id": "role-admin-users",
+    "label": "用户管理-管理页应可见",
+    "http": 200,
+    "url": "/users",
+    "body": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 Q 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 管理员 渠道 模型 监测 用户 订阅 兑换码 用户 添加用户 状态 角色 用户分组 查看 ID 用户名 状态 可用余额 ($",
+    "buttons": 85,
+    "denied": false
+  },
+  {
+    "id": "role-admin-channels",
+    "label": "渠道管理-应可见",
+    "http": 200,
+    "url": "/channels",
+    "body": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 Q 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道 最大重试: 10 拖拽模式 批量操作 标签模式 优先级 创建渠道 状态 ",
+    "buttons": 88,
+    "denied": false
+  },
+  {
+    "id": "role-admin-system",
+    "label": "系统设置-应被拒",
+    "http": 200,
+    "url": "/403",
+    "body": "403 禁止访问 您没有必要的权限 查看此资源。 返回 返回主页",
+    "buttons": 2,
+    "denied": true
+  },
+  {
+    "id": "role-admin-root-option",
+    "label": "系统维护-应被拒",
+    "http": 200,
+    "url": "/403",
+    "body": "403 禁止访问 您没有必要的权限 查看此资源。 返回 返回主页",
+    "buttons": 2,
+    "denied": true
+  }
+]

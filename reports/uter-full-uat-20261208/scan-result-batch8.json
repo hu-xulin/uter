@@ -1,0 +1,242 @@
+[
+  {
+    "id": "34-44-sys",
+    "path": "/system-settings/content/drawing",
+    "name": "系统设置-绘图",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/content/drawing",
+      "h1": [],
+      "buttons": 18,
+      "links": 18,
+      "inputs": 6,
+      "bodyLen": 447,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 数据仪表板 公告 API 地址 常见问答 Uptime Kuma 聊天预设 绘图 多语言 运维管理 产品原型 绘图 保存绘图设置 启用绘制功能 需要向终端用户开放 MjProxy 风格的图像生成。 允许上游回调 启用时，接受 MjProxy 回调 (会泄露服务器 IP)。 允许 accountFilter 参数 如果需要为不同上游账户代理请求，请保持启用。 将回调 URL 重写到本地服务器 自"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-45-sys",
+    "path": "/system-settings/content/multilingual",
+    "name": "系统设置-多语言",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/content/multilingual",
+      "h1": [],
+      "buttons": 19,
+      "links": 18,
+      "inputs": 6,
+      "bodyLen": 620,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 数据仪表板 公告 API 地址 常见问答 Uptime Kuma 聊天预设 绘图 多语言 运维管理 产品原型 多语言 保存更改 同步上游渠道数据后，自动拉取中文、英文、日文的官方描述，再由站内 LLM 补齐其余六种语言（简体中文、繁体中文、法语、日语、俄语、越南语）。上游目录并未覆盖所有模型，因此中文与日文也纳入兜底。只填补缺失条目，已有描述不会被覆盖。 多语言化模型描述 每次上游同步后拉取多"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-46-sys",
+    "path": "/system-settings/operations/behavior",
+    "name": "系统设置-系统行为",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/operations/behavior",
+      "h1": [],
+      "buttons": 18,
+      "links": 17,
+      "inputs": 3,
+      "bodyLen": 249,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 系统行为 模型性能指标 邮件与通知 Worker 代理 日志维护 性能 系统维护 产品原型 系统行为 保存更改 默认折叠侧边栏 默认情况下为新用户折叠侧边栏 演示站点模式 启用功能受限的演示模式 自用模式 优化系统以适应自托管单用户使用 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-47-sys",
+    "path": "/system-settings/operations/alerts",
+    "name": "系统设置-模型性能指标",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/operations/alerts",
+      "h1": [],
+      "buttons": 19,
+      "links": 17,
+      "inputs": 4,
+      "bodyLen": 257,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 系统行为 模型性能指标 邮件与通知 Worker 代理 日志维护 性能 系统维护 产品原型 模型性能指标 保存更改 收集 Relay 延迟和成功率指标，用于定价展示。 启用模型性能指标 刷库间隔（分钟） 聚合时间桶 1 小时 保留天数 0 表示永久保留数据 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-48-sys",
+    "path": "/system-settings/operations/email",
+    "name": "系统设置-邮件与通知",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+    ],
+    "badResponses": [
+      "429 /api/notice",
+      "429 /api/option/"
+    ],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/operations/email",
+      "h1": [],
+      "buttons": 17,
+      "links": 17,
+      "inputs": 0,
+      "bodyLen": 188,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 系统行为 模型性能指标 邮件与通知 Worker 代理 日志维护 性能 系统维护 产品原型 邮件与通知 正在加载维护设置... 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-49-sys",
+    "path": "/system-settings/operations/worker",
+    "name": "系统设置-Worker 代理",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+    ],
+    "badResponses": [
+      "429 /api/i18n/zh.json",
+      "429 /api/status",
+      "429 /api/setup?t=1796694546414",
+      "429 /api/user/auth/refresh"
+    ],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/operations/worker",
+      "h1": [],
+      "buttons": 0,
+      "links": 0,
+      "inputs": 0,
+      "bodyLen": 0,
+      "bodyHead": ""
+    },
+    "fail": null
+  },
+  {
+    "id": "34-50-sys",
+    "path": "/system-settings/operations/logs",
+    "name": "系统设置-日志维护",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+    ],
+    "badResponses": [
+      "429 /api/i18n/zh.json",
+      "429 /api/status",
+      "429 /api/setup?t=1796694547693",
+      "429 /api/user/auth/refresh"
+    ],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/operations/logs",
+      "h1": [],
+      "buttons": 0,
+      "links": 0,
+      "inputs": 0,
+      "bodyLen": 0,
+      "bodyHead": ""
+    },
+    "fail": null
+  },
+  {
+    "id": "34-51-sys",
+    "path": "/system-settings/operations/performance",
+    "name": "系统设置-性能",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+    ],
+    "badResponses": [
+      "429 /api/i18n/zh.json",
+      "429 /api/status",
+      "429 /api/setup?t=1796694548982",
+      "429 /api/user/auth/refresh"
+    ],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/operations/performance",
+      "h1": [],
+      "buttons": 0,
+      "links": 0,
+      "inputs": 0,
+      "bodyLen": 0,
+      "bodyHead": ""
+    },
+    "fail": null
+  },
+  {
+    "id": "34-52-sys",
+    "path": "/system-settings/operations/update-checker",
+    "name": "系统设置-系统维护",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+      "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+    ],
+    "badResponses": [
+      "429 /api/i18n/zh.json",
+      "429 /api/status",
+      "429 /api/setup?t=1796694550267",
+      "429 /api/user/auth/refresh"
+    ],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/operations/update-checker",
+      "h1": [],
+      "buttons": 0,
+      "links": 0,
+      "inputs": 0,
+      "bodyLen": 0,
+      "bodyHead": ""
+    },
+    "fail": null
+  }
+]

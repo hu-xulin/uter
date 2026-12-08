@@ -1,0 +1,252 @@
+[
+  {
+    "id": "13-wallet",
+    "path": "/wallet",
+    "name": "钱包",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/wallet",
+      "h1": [
+        "Root User"
+      ],
+      "buttons": 18,
+      "links": 32,
+      "inputs": 1,
+      "bodyLen": 518,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 钱包 U Root User Uter超级管理员 用户 ID：U100000003 @Uter.ai • info@uter.ai • default 当前账户余额 $198.79 账号剩余金额 总用量 $5.07 总消耗额度 API 请求 1127 总请求数 添加"
+    },
+    "fail": null
+  },
+  {
+    "id": "14-redeem",
+    "path": "/redeem",
+    "name": "兑换码",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/redeem",
+      "h1": [
+        "Root User"
+      ],
+      "buttons": 9,
+      "links": 32,
+      "inputs": 1,
+      "bodyLen": 332,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 兑换码 U Root User Uter超级管理员 用户 ID：U100000003 @Uter.ai • info@uter.ai • default 当前账户余额 $198.79 账号剩余金额 总用量 $5.07 总消耗额度 API 请求 1127 总请求数 兑"
+    },
+    "fail": null
+  },
+  {
+    "id": "15-referral",
+    "path": "/referral",
+    "name": "推荐计划",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/referral",
+      "h1": [
+        "Root User"
+      ],
+      "buttons": 9,
+      "links": 32,
+      "inputs": 1,
+      "bodyLen": 379,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 推荐计划 U Root User Uter超级管理员 用户 ID：U100000003 @Uter.ai • info@uter.ai • default 当前账户余额 $198.79 账号剩余金额 总用量 $5.07 总消耗额度 API 请求 1127 总请求数 "
+    },
+    "fail": null
+  },
+  {
+    "id": "16-checkin",
+    "path": "/checkin",
+    "name": "每日签到",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/checkin",
+      "h1": [
+        "Root User"
+      ],
+      "buttons": 47,
+      "links": 32,
+      "inputs": 0,
+      "bodyLen": 549,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 每日签到 U Root User Uter超级管理员 用户 ID：U100000003 @Uter.ai • info@uter.ai • default 当前账户余额 $198.79 账号剩余金额 总用量 $5.07 总消耗额度 API 请求 1127 总请求数 "
+    },
+    "fail": null
+  },
+  {
+    "id": "17-profile",
+    "path": "/profile",
+    "name": "设置",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/profile",
+      "h1": [
+        "Root User"
+      ],
+      "buttons": 14,
+      "links": 32,
+      "inputs": 8,
+      "bodyLen": 608,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 设置 U Root User Uter超级管理员 用户 ID：U100000003 @Uter.ai • info@uter.ai • default 当前账户余额 $198.79 账号剩余金额 总用量 $5.07 总消耗额度 API 请求 1127 总请求数 设置"
+    },
+    "fail": null
+  },
+  {
+    "id": "18-security",
+    "path": "/security",
+    "name": "安全与访问",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/security",
+      "h1": [],
+      "buttons": 68,
+      "links": 32,
+      "inputs": 1,
+      "bodyLen": 3932,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 安全与访问 登录与认证 更改密码 更新您的密码以确保账户安全 更改密码 账户绑定 邮箱 已绑定 info@uter.ai 更改 GitHub 未绑定 绑定 Discord 未绑定 绑定 安全验证 两步验证 为您的账户添加额外的安全层 两步验证 已禁用 为您的账户添加"
+    },
+    "fail": null
+  },
+  {
+    "id": "19-organization",
+    "path": "/organization",
+    "name": "组织",
+    "group": "控制台",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/organization",
+      "h1": [],
+      "buttons": 9,
+      "links": 32,
+      "inputs": 4,
+      "bodyLen": 305,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 组织 新建 创建组织 创建组织以监督团队成员的 Token 消耗 组织名称 组织所有者用户名 所有者必须是已启用且尚未加入其他组织的普通用户。 预算额度（USD） 请输入以USD计的预算额度。留空或填 0 表示不限量。 成员上限 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "20-channels",
+    "path": "/channels",
+    "name": "渠道",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/channels",
+      "h1": [],
+      "buttons": 88,
+      "links": 33,
+      "inputs": 6,
+      "bodyLen": 830,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 渠道 最大重试: 10 拖拽模式 批量操作 标签模式 优先级 创建渠道 状态 类型 分组 查看 SiliconFlow 打开菜单 ID 022 内部渠道 降本专用：廉价档 / 语义缓存 / RAG 优先级 10 权重 0 已使用 / 剩余 0.0889 0 响应 4"
+    },
+    "fail": null
+  },
+  {
+    "id": "21-models-metadata",
+    "path": "/models/metadata",
+    "name": "模型",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/models/metadata",
+      "h1": [],
+      "buttons": 178,
+      "links": 32,
+      "inputs": 23,
+      "bodyLen": 1947,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 模型管理 同步资料 同步定价 添加模型 模型 厂商 部署 模型 定价 展示策略 定价展示 供应商 同步策略 查看 模型 定价 定价展示 渠道与分组 标签 同步策略 操作 qwen4-35b-a3b Alibaba 未设置定价 无法展示 渠道 0 · 分组 0 Rea"
+    },
+    "fail": null
+  },
+  {
+    "id": "22-upstream-monitor",
+    "path": "/upstream-monitor",
+    "name": "监测",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/upstream-monitor",
+      "h1": [],
+      "buttons": 30,
+      "links": 32,
+      "inputs": 6,
+      "bodyLen": 868,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 上游监测 持续探测上游端点的可用性、速度、真实性与计费诚信。 添加监测 保存 扣费对账设置 为每个渠道配置探针令牌，用于核对 Uter 实际扣减与上游 usage 是否一致。每次探测会产生一次小额真实请求。运行时只使用该渠道配置的令牌。 渠道探针令牌 Claude-"
+    },
+    "fail": null
+  },
+  {
+    "id": "23-users",
+    "path": "/users",
+    "name": "用户",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/users",
+      "h1": [],
+      "buttons": 85,
+      "links": 32,
+      "inputs": 23,
+      "bodyLen": 2570,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 用户 添加用户 状态 角色 用户分组 查看 ID 用户名 状态 可用余额 ($) 用户分组 角色 邀请信息 时间 操作 U100910010 funding_member 已启用 0.002 已用 0 default 用户 — 创建时间 2026-11-24 01:"
+    },
+    "fail": null
+  },
+  {
+    "id": "24-subscriptions",
+    "path": "/subscriptions",
+    "name": "订阅",
+    "group": "管理",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/subscriptions",
+      "h1": [],
+      "buttons": 19,
+      "links": 32,
+      "inputs": 1,
+      "bodyLen": 353,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 聊天 游乐场 常规 概览 数据看板 API 密钥 使用日志 审计日志 任务日志 个人 钱包 兑换码 推荐计划 每日签到 设置 安全与访问 组织 组织 管理员 渠道 模型 监测 用户 订阅 兑换码 渠道插件 请求处理 系统信息 系统设置 订阅管理 Stripe/Creem 需在第三方平台创建商品并填入 ID 新建套餐 ID 套餐 定价 有效期 额度重置 优先级 状态 支付渠道 套餐额度 升级分组 操作 暂无订阅套餐 点击「新建套餐」创建您的第一个订阅套餐 总计： 0 每页行数 20 前往首页 前往上"
+    },
+    "fail": null
+  }
+]

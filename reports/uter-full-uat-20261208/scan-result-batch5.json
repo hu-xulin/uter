@@ -1,0 +1,222 @@
+[
+  {
+    "id": "34-12-sys",
+    "path": "/system-settings/billing/quota",
+    "name": "系统设置-额度设置",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/quota",
+      "h1": [],
+      "buttons": 18,
+      "links": 20,
+      "inputs": 9,
+      "bodyLen": 504,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 额度设置 保存更改 新用户配额 授予新用户的初始配额（$0.1） 预消耗配额 向用户收费前消耗的配额 钱包免预扣门槛（美元） 钱包余额和有限额的 API 令牌余额都超过此金额时，跳过预扣。设为 0 则始终预扣。订阅和异步任务始终预留额度。 输入预扣倍率 按预计输入费用乘以此倍"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-13-sys",
+    "path": "/system-settings/billing/currency",
+    "name": "系统设置-货币展示",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/currency",
+      "h1": [],
+      "buttons": 21,
+      "links": 20,
+      "inputs": 4,
+      "bodyLen": 404,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 货币展示 重置 保存更改 显示模式 USD 选择如何向用户展示配额值 美元汇率 立即同步 每 10 分钟自动从市场行情获取美元兑人民币汇率，因此本字段只读。「支付网关」里的定价由它自动加上调整量推导，即汇率 + 0.20。 上次同步：2026/12/8 09:45:07 汇率"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-14-sys",
+    "path": "/system-settings/billing/payment",
+    "name": "系统设置-支付网关",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/payment",
+      "h1": [],
+      "buttons": 49,
+      "links": 20,
+      "inputs": 7,
+      "bodyLen": 1222,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 支付网关 保存所有设置 合规已确认 用户 #U100000001 于 2026/9/16 22:35:43 确认 常规 支付宝 微信支付 Epay Stripe Creem Waffo Waffo Pancake 通用设置 所有支付网关的共享配置 定价（本地货币/美元） 每 "
+    },
+    "fail": null
+  },
+  {
+    "id": "34-15-sys",
+    "path": "/system-settings/billing/checkin",
+    "name": "系统设置-签到奖励",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/checkin",
+      "h1": [],
+      "buttons": 18,
+      "links": 20,
+      "inputs": 3,
+      "bodyLen": 285,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 签到奖励 保存签到设置 启用签到功能 允许用户每日签到获取随机额度奖励 签到最小额度（额度单位） 签到奖励的最小额度（≈ $0.05） 签到最大额度（额度单位） 签到奖励的最大额度（≈ $0.15） 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-16-sys",
+    "path": "/system-settings/billing/model-pricing",
+    "name": "系统设置-模型定价",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/model-pricing",
+      "h1": [],
+      "buttons": 78,
+      "links": 20,
+      "inputs": 24,
+      "bodyLen": 2110,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 模型定价 模型定价 未设置定价模型 工具定价 上游定价同步 暴露倍率接口 允许客户端通过 `/api/ratio` 查询配置的定价。 了解更多 重置定价 切换到 JSON 模式 添加模型 查看 模型名称 模式 定价摘要 操作 @cf/aisingapore/gemma-sea"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-17-sys",
+    "path": "/system-settings/billing/group-pricing",
+    "name": "系统设置-分组定价",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/group-pricing",
+      "h1": [],
+      "buttons": 44,
+      "links": 20,
+      "inputs": 46,
+      "bodyLen": 380,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 分组定价 保存分组设置 使用教程 切换到 JSON 定价分组 特殊倍率规则 分组可见性 Auto 分组顺序 定价分组 所有分组名称都在这里管理。倍率在调用按该分组计费时生效；充值倍率对所属该分组的用户生效。 添加分组 分组名称 倍率 充值倍率 用户可选 说明信息 操作 - 命"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-18-sys",
+    "path": "/system-settings/billing/channel-pricing",
+    "name": "系统设置-渠道定价",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/channel-pricing",
+      "h1": [],
+      "buttons": 24,
+      "links": 20,
+      "inputs": 5,
+      "bodyLen": 390,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 渠道定价 重置 保存渠道定价 已启用 按实际出账渠道对请求差异化计费。 渠道 渠道统一倍率 已启用 移除 对该渠道的所有模型生效；留空则只对下方单独列出的模型生效。 按模型单独设置 批量添加模型 该渠道未配置模型，仍可手动输入模型名 新增模型规则 倍率作用于同步报价与渠道倍率"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-19-sys",
+    "path": "/system-settings/billing/user-pricing",
+    "name": "系统设置-用户定价",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/user-pricing",
+      "h1": [],
+      "buttons": 27,
+      "links": 20,
+      "inputs": 29,
+      "bodyLen": 354,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 用户定价 重置 保存用户定价 已启用 按用户本月已消耗金额给予不同倍率。 月消耗金额（≥） (USD) 月消耗金额（＜） (USD) 倍率 说明信息 新增档位 区间为左闭右开：下限 ≤ 当月消耗 < 上限。金额按本月 1 日起实际消耗的额度折算美元计，上限留空表示不限。 金额"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-20-sys",
+    "path": "/system-settings/billing/channel-model-weight",
+    "name": "系统设置-模型权重",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/channel-model-weight",
+      "h1": [],
+      "buttons": 20,
+      "links": 20,
+      "inputs": 1,
+      "bodyLen": 253,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 模型权重 重置 保存模型权重 已启用 按（渠道, 模型）分别分流，而不必对所有模型套用渠道级权重 / 优先级。 暂无渠道规则。 新增渠道规则 命令面板 搜索要运行的命令..."
+    },
+    "fail": null
+  },
+  {
+    "id": "34-21-sys",
+    "path": "/system-settings/billing/pricing-source",
+    "name": "系统设置-定价来源",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/billing/pricing-source",
+      "h1": [],
+      "buttons": 18,
+      "links": 20,
+      "inputs": 3,
+      "bodyLen": 325,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 额度设置 货币展示 支付网关 签到奖励 模型定价 分组定价 渠道定价 用户定价 模型权重 定价来源 渠道管理 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 定价来源 保存定价来源 设置定价对外展示的参考价来源。「官方价格」使用公开定价预设；「渠道价格」使用你在「渠道定价」中配置的价格。要拉取并挑选具体上游价格，请到 管理员 → 模型 → 同步价格。 官方定价预设 官方价格 models.dev 定价预设 官方价格 自定义渠道价格"
+    },
+    "fail": null
+  },
+  {
+    "id": "34-22-sys",
+    "path": "/system-settings/channels/featured",
+    "name": "系统设置-优特-Router",
+    "group": "系统设置",
+    "httpStatus": 200,
+    "errors": [],
+    "badResponses": [],
+    "info": {
+      "title": "优特智能",
+      "url": "http://127.0.0.1:3000/system-settings/channels/featured",
+      "h1": [],
+      "buttons": 22,
+      "links": 14,
+      "inputs": 9,
+      "bodyLen": 634,
+      "bodyHead": "跳到主内容 切换侧边栏 优特智能 首页 管理 定价 排行 文档 关于 搜索 ⌘ K 更改语言 U 返回管理 系统管理 站点与品牌 身份验证 计费与支付 渠道管理 优特-Router 优特-Bailian 优特-Claude 优特-GPT 模型管理 请求策略 安全与限制 管理内容 运维管理 产品原型 优特-Router 保存渠道配置 创建 优特-Router 渠道时使用；已保存的值会在服务端自动填入留空的连接字段。 登录地址 控制台登录地址仅供 WorkBuddy 登录上游后台使用，不用于获取大模型信息和价格。 API 地址 API 地址用于获取大模型信息和价格。留空则保留渠道内置地址。请勿添加"
+    },
+    "fail": null
+  }
+]

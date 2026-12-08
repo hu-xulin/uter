@@ -1,0 +1,605 @@
+[
+  {
+    "id": "34-28-sys",
+    "path": "/system-settings/models/claude",
+    "name": "系统设置-Claude",
+    "group": "系统设置",
+    "status": 200,
+    "tested": 5,
+    "results": [
+      {
+        "i": 0,
+        "label": "使用 GitHub 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 1,
+        "label": "使用 Discord 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 2,
+        "label": "切换密码可见性",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 3,
+        "label": "登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 4,
+        "label": "使用邮箱验证码登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 5,
+        "label": "",
+        "visible": true,
+        "disabled": false,
+        "result": "SKIP"
+      }
+    ]
+  },
+  {
+    "id": "34-29-sys",
+    "path": "/system-settings/models/grok",
+    "name": "系统设置-Grok",
+    "group": "系统设置",
+    "status": 200,
+    "tested": 5,
+    "results": [
+      {
+        "i": 0,
+        "label": "使用 GitHub 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 1,
+        "label": "使用 Discord 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 2,
+        "label": "切换密码可见性",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 3,
+        "label": "登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 4,
+        "label": "使用邮箱验证码登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 5,
+        "label": "",
+        "visible": true,
+        "disabled": false,
+        "result": "SKIP"
+      }
+    ]
+  },
+  {
+    "id": "34-30-sys",
+    "path": "/system-settings/models/model-deployment",
+    "name": "系统设置-模型部署",
+    "group": "系统设置",
+    "status": 200,
+    "tested": 5,
+    "results": [
+      {
+        "i": 0,
+        "label": "使用 GitHub 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 1,
+        "label": "使用 Discord 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 2,
+        "label": "切换密码可见性",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 3,
+        "label": "登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 4,
+        "label": "使用邮箱验证码登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 5,
+        "label": "",
+        "visible": true,
+        "disabled": false,
+        "result": "SKIP"
+      }
+    ]
+  },
+  {
+    "id": "34-31-sys",
+    "path": "/system-settings/models/cost-optimization",
+    "name": "系统设置-降本优化",
+    "group": "系统设置",
+    "status": 200,
+    "tested": 5,
+    "results": [
+      {
+        "i": 0,
+        "label": "使用 GitHub 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 1,
+        "label": "使用 Discord 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 2,
+        "label": "切换密码可见性",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 3,
+        "label": "登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 4,
+        "label": "使用邮箱验证码登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 5,
+        "label": "",
+        "visible": true,
+        "disabled": false,
+        "result": "SKIP"
+      }
+    ]
+  },
+  {
+    "id": "34-32-sys",
+    "path": "/system-settings/request-policies/filtering",
+    "name": "系统设置-请求检查",
+    "group": "系统设置",
+    "status": 200,
+    "tested": 5,
+    "results": [
+      {
+        "i": 0,
+        "label": "使用 GitHub 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 1,
+        "label": "使用 Discord 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 2,
+        "label": "切换密码可见性",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 3,
+        "label": "登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 4,
+        "label": "使用邮箱验证码登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 5,
+        "label": "",
+        "visible": true,
+        "disabled": false,
+        "result": "SKIP"
+      }
+    ]
+  },
+  {
+    "id": "34-33-sys",
+    "path": "/system-settings/request-policies/routing",
+    "name": "系统设置-会话与重试",
+    "group": "系统设置",
+    "status": 200,
+    "tested": 5,
+    "results": [
+      {
+        "i": 0,
+        "label": "使用 GitHub 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 1,
+        "label": "使用 Discord 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 2,
+        "label": "切换密码可见性",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 3,
+        "label": "登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 4,
+        "label": "使用邮箱验证码登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 5,
+        "label": "",
+        "visible": true,
+        "disabled": false,
+        "result": "SKIP"
+      }
+    ]
+  },
+  {
+    "id": "34-37-sys",
+    "path": "/system-settings/security/token-limits",
+    "name": "系统设置-令牌限制",
+    "group": "系统设置",
+    "status": 200,
+    "tested": 5,
+    "results": [
+      {
+        "i": 0,
+        "label": "使用 GitHub 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 1,
+        "label": "使用 Discord 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 2,
+        "label": "切换密码可见性",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 3,
+        "label": "登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 4,
+        "label": "使用邮箱验证码登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 5,
+        "label": "",
+        "visible": true,
+        "disabled": false,
+        "result": "SKIP"
+      }
+    ]
+  },
+  {
+    "id": "34-38-sys",
+    "path": "/system-settings/content/dashboard",
+    "name": "系统设置-数据仪表板",
+    "group": "系统设置",
+    "status": 200,
+    "tested": 5,
+    "results": [
+      {
+        "i": 0,
+        "label": "使用 GitHub 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 1,
+        "label": "使用 Discord 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 2,
+        "label": "切换密码可见性",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 3,
+        "label": "登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 4,
+        "label": "使用邮箱验证码登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 5,
+        "label": "",
+        "visible": true,
+        "disabled": false,
+        "result": "SKIP"
+      }
+    ]
+  },
+  {
+    "id": "34-39-sys",
+    "path": "/system-settings/content/announcements",
+    "name": "系统设置-公告",
+    "group": "系统设置",
+    "status": 200,
+    "tested": 5,
+    "results": [
+      {
+        "i": 0,
+        "label": "使用 GitHub 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 1,
+        "label": "使用 Discord 登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 2,
+        "label": "切换密码可见性",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 3,
+        "label": "登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 4,
+        "label": "使用邮箱验证码登录",
+        "visible": true,
+        "disabled": false,
+        "result": "CLICKED",
+        "detail": "{\"dialogs\":0,\"toast\":[]}",
+        "errs": [],
+        "shot": ""
+      },
+      {
+        "i": 5,
+        "label": "",
+        "visible": true,
+        "disabled": false,
+        "result": "SKIP"
+      }
+    ]
+  }
+]
