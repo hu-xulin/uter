@@ -1947,7 +1947,23 @@ func resolveBatchBasePriceWithReferences(
 			official.ExpressionStatus == "EXECUTABLE" {
 			return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
 		}
-		return batchBaseFromTier(*official.CardOriginalPrice)
+		// 任务型官方价(card_original_price 为 per_image / per_second 标量)的
+		// 真实费用在 component_prices 里按分辨率/图像尺寸分档; 标量 per_unit_usd
+		// 往往只是 input_token 价. 直接用 batchBaseFromTier 会把图像/视频主费
+		// 降级成文本 per_call 价(实测 qwen-image-3.0-pro 0.0374/0.0749 的图像费
+		// 被写成 0.0024 的 per_call). 与 ①官网官方价多档分支同构: 组件价能重建
+		// 可执行表达式时优先用它做基准, 让规则缩放每一个分辨率系数; 无法重建时
+		// fail-closed, 不静默退回文本标量.
+		card := *official.CardOriginalPrice
+		cardUnit := strings.ToLower(strings.TrimSpace(card.Unit))
+		isTaskUnit := cardUnit == "per_image" || cardUnit == "per_second"
+		if isTaskUnit && len(official.ComponentPrices) > 0 {
+			if expr, ok := officialTaskExprFromComponents(official); ok {
+				return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: expr}, ""
+			}
+			return batchBasePrice{}, "task price components cannot form an executable expression"
+		}
+		return batchBaseFromTier(card)
 	}
 	// ③渠道原价是独立字段，绝不能从官方价或④渠道售价反推；缺失时
 	// fail-closed，防止批量规则把未换算的上游系数当成真实基准。

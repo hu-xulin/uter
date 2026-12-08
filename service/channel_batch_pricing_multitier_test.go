@@ -96,3 +96,111 @@ func TestApplyBatchRuleBailianMultiTierScalesEveryTier(t *testing.T) {
 	require.Contains(t, scaled, "0.09009009")
 	require.True(t, NormalizeUpstreamExpression(scaled).Executable)
 }
+
+// bailianPerImageRow mirrors qwen-image-3.0-pro: 优特官方价(card_original_price)
+// 的标量 per_unit_usd 取的是 input_token 价, 真正的图像生成费在
+// component_prices 里按 1k/2k 分档. 批量定价必须以组件价重建表达式, 否则
+// 销售价会用文本价记 per_call, 图像主费完全丢失.
+func bailianPerImageRow(t *testing.T) model.ChannelModelPricing {
+	t.Helper()
+	inputUSD := 0.0029940119760479
+	standard1k := 0.0374251497005988
+	standard2k := 0.0748502994011976
+	card := model.ChannelPricingTier{
+		RangeName: "card_original", Unit: "per_image",
+		PerUnitUSD: model.MoneyFromFloatPtr(&inputUSD),
+	}
+	normalized := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_image", PriceKind: "OFFICIAL_LIST",
+		Source:            "bailian-channel",
+		CardOriginalPrice: &card,
+		ComponentPrices: []model.ChannelPricingComponent{
+			{Name: "1k", Type: "image_standard", Unit: "per_image", USD: model.MoneyFromFloat(standard1k)},
+			{Name: "2k", Type: "image_standard", Unit: "per_image", USD: model.MoneyFromFloat(standard2k)},
+		},
+	}
+	normalizedRaw, err := common.Marshal(normalized)
+	require.NoError(t, err)
+	return model.ChannelModelPricing{
+		ChannelId: 1508, ModelName: "qwen-image-3.0-pro", Provider: "uterbailian",
+		Currency: "USD", PricingSource: "bailian-channel",
+		NormalizedPricing: string(normalizedRaw),
+		PricingStatus:     model.ChannelPricingStatusConfigured,
+	}
+}
+
+// Regression: 优特官方价 basis 下, per-image 模型必须以组件价重建可执行
+// 表达式基准, 而不是退回 input_token 标量的 per_call. 修复前
+// resolveBatchBasePrice 走 batchBaseFromTier 得到 0.002994 的 per_image,
+// 批量 x0.8 后写成 per_call=0.0024, 图像费 0.0374/0.0749 全部丢失.
+func TestResolveBatchBasePriceBailianPerImageUsesComponents(t *testing.T) {
+	row := bailianPerImageRow(t)
+	base, reason := resolveBatchBasePrice(row, BatchPricingBasisUterOfficial)
+	require.Empty(t, reason, "per-image official price with components must not fall back to scalar tier")
+	require.Equal(t, model.ChannelPricingModeTieredExpr, base.mode)
+	require.NotEmpty(t, base.expr)
+	require.Contains(t, base.expr, "0.0374251497005988")
+	require.Contains(t, base.expr, "0.0748502994011976")
+	require.True(t, NormalizeUpstreamExpression(base.expr).Executable)
+}
+
+// 横向覆盖: per_second 视频任务同样必须以组件价重建多分辨率表达式,
+// 而不是退回标量 per_second(input_token 价).
+func TestResolveBatchBasePriceBailianPerSecondUsesComponents(t *testing.T) {
+	inputUSD := 0.0029940119760479
+	card := model.ChannelPricingTier{
+		RangeName: "card_original", Unit: "per_second",
+		PerUnitUSD: model.MoneyFromFloatPtr(&inputUSD),
+	}
+	p720 := 0.09009009
+	p1080 := 0.15015015
+	normalized := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_second", PriceKind: "OFFICIAL_LIST",
+		Source: "bailian-channel", CardOriginalPrice: &card,
+		ComponentPrices: []model.ChannelPricingComponent{
+			{Type: "video_ratio_720p", Unit: "per_second", USD: model.MoneyFromFloat(p720)},
+			{Type: "video_ratio_1080p", Unit: "per_second", USD: model.MoneyFromFloat(p1080)},
+		},
+	}
+	normalizedRaw, err := common.Marshal(normalized)
+	require.NoError(t, err)
+	row := model.ChannelModelPricing{
+		ChannelId: 1508, ModelName: "wan2.6-i2v", Provider: "uterbailian",
+		Currency: "USD", PricingSource: "bailian-channel",
+		NormalizedPricing: string(normalizedRaw),
+		PricingStatus:     model.ChannelPricingStatusConfigured,
+	}
+	base, reason := resolveBatchBasePrice(row, BatchPricingBasisUterOfficial)
+	require.Empty(t, reason)
+	require.Equal(t, model.ChannelPricingModeTieredExpr, base.mode)
+	require.Contains(t, base.expr, "0.09009009")
+	require.Contains(t, base.expr, "0.15015015")
+	require.True(t, NormalizeUpstreamExpression(base.expr).Executable)
+}
+
+// fail-closed: 任务型 card 若组件价无法重建表达式, 不得静默退回文本标量.
+func TestResolveBatchBasePriceBailianTaskRejectsUnreconstructableComponents(t *testing.T) {
+	inputUSD := 0.0029940119760479
+	card := model.ChannelPricingTier{
+		RangeName: "card_original", Unit: "per_image",
+		PerUnitUSD: model.MoneyFromFloatPtr(&inputUSD),
+	}
+	normalized := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_image", PriceKind: "OFFICIAL_LIST",
+		Source: "bailian-channel", CardOriginalPrice: &card,
+		ComponentPrices: []model.ChannelPricingComponent{
+			{Type: "unknown_variant", Unit: "per_image", USD: model.MoneyFromFloat(0.03)},
+		},
+	}
+	normalizedRaw, err := common.Marshal(normalized)
+	require.NoError(t, err)
+	row := model.ChannelModelPricing{
+		ChannelId: 1508, ModelName: "unknown-task", Provider: "uterbailian",
+		Currency: "USD", PricingSource: "bailian-channel",
+		NormalizedPricing: string(normalizedRaw),
+		PricingStatus:     model.ChannelPricingStatusConfigured,
+	}
+	base, reason := resolveBatchBasePrice(row, BatchPricingBasisUterOfficial)
+	require.Empty(t, base.expr)
+	require.NotEmpty(t, reason, "unreconstructable task components must fail closed, not fall back to text scalar")
+}
