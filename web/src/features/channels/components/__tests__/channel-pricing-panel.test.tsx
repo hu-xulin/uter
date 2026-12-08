@@ -296,7 +296,13 @@ test('renders official, channel and default-marked Uter prices separately', asyn
 
   renderPanel()
   expect(await screen.findByText(/\$6\.0000 \/ \$30\.0000/)).toBeVisible()
-  expect(await screen.findByText(/Uter sale price: Expression/)).toBeVisible()
+  // 销售价表达式按维度展开（与官方价列同构），不再折叠成 Expression。
+  // fixture 表达式 p * 10 + c * 50 解析为 completion ×50, input ×10；
+  // 标签表顺序为 completion 先于 input。
+  expect(
+    await screen.findByText(/Uter sale price: completion ×50, input ×10/)
+  ).toBeVisible()
+  expect(screen.queryByText(/Uter sale price: Expression/)).toBeNull()
 })
 
 test('create wizard hides the schedule because Update settings owns it', async () => {
