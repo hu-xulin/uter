@@ -9220,6 +9220,8 @@
     "Uter-Bailian": "Uter-Bailian",
     "Used when creating Uter-Bailian channels; saved values fill empty connection fields on the server.": "Uter-Bailian チャネルの作成時に使用されます。保存された値はサーバー側で空の接続フィールドに入力されます。",
     "Uter-Bailian gateway: pick one group per channel and paste its key": "Uter-Bailian ゲートウェイ：チャネルごとにグループを選択し、キーを貼り付けます",
-    "Connect to model services through the Uter-Bailian gateway": "Uter-Bailian ゲートウェイ経由でモデルサービスに接続"
+    "Connect to model services through the Uter-Bailian gateway": "Uter-Bailian ゲートウェイ経由でモデルサービスに接続",
+    "Cache write 1h": "キャッシュ書き込み（1時間）",
+    "Cache write 12h": "キャッシュ書き込み（12時間）"
   }
 }

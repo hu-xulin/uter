@@ -9220,6 +9220,8 @@
     "Uter-Bailian": "Uter-Bailian",
     "Used when creating Uter-Bailian channels; saved values fill empty connection fields on the server.": "Được dùng khi tạo kênh Uter-Bailian; các giá trị đã lưu sẽ điền vào các trường kết nối trống trên máy chủ.",
     "Uter-Bailian gateway: pick one group per channel and paste its key": "Cổng Uter-Bailian: chọn một nhóm cho mỗi kênh và dán khóa tương ứng",
-    "Connect to model services through the Uter-Bailian gateway": "Kết nối dịch vụ mô hình qua cổng Uter-Bailian"
+    "Connect to model services through the Uter-Bailian gateway": "Kết nối dịch vụ mô hình qua cổng Uter-Bailian",
+    "Cache write 1h": "Ghi cache 1 giờ",
+    "Cache write 12h": "Ghi cache 12 giờ"
   }
 }

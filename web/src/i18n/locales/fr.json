@@ -9220,6 +9220,8 @@
     "Uter-Bailian": "Uter-Bailian",
     "Used when creating Uter-Bailian channels; saved values fill empty connection fields on the server.": "Utilisé lors de la création de canaux Uter-Bailian ; les valeurs enregistrées remplissent les champs de connexion vides côté serveur.",
     "Uter-Bailian gateway: pick one group per channel and paste its key": "Passerelle Uter-Bailian : choisissez un groupe par canal et collez sa clé",
-    "Connect to model services through the Uter-Bailian gateway": "Connectez-vous aux services de modèles via la passerelle Uter-Bailian"
+    "Connect to model services through the Uter-Bailian gateway": "Connectez-vous aux services de modèles via la passerelle Uter-Bailian",
+    "Cache write 1h": "Écriture cache 1 h",
+    "Cache write 12h": "Écriture cache 12 h"
   }
 }

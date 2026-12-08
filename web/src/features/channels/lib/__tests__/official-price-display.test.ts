@@ -18,11 +18,15 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, test } from 'vitest'
 
-import type { ChannelOfficialPricingView } from '../../types'
+import type {
+  ChannelInternalPricingView,
+  ChannelOfficialPricingView,
+} from '../../types'
 import {
   officialUnavailableI18nKey,
   resolveBillingExpressionDisplay,
   resolveDisplayPerUnitUSD,
+  resolveInternalExpressionDisplay,
   resolveOfficialDisplayTier,
   resolveOfficialUnavailableReason,
 } from '../official-price-display'
@@ -154,6 +158,27 @@ describe('resolveBillingExpressionDisplay（独立表达式展示，不参与计
     ])
   })
 
+  test('T13 图片输出/图片缓存/音频/12h 缓存写入维度不丢失', () => {
+    const parsed = resolveBillingExpressionDisplay(
+      officialView({
+        billing_expr:
+          'tier("standard", p * 4 + img_o * 30 + img_cr * 2 + cc12h * 6 + ai * 8 + ao * 10 + c * 20)',
+        billing_mode: 'tiered_expr',
+        expression_status: 'EXECUTABLE',
+      })
+    )
+    expect(parsed.status).toBe('executable')
+    expect(parsed.dimensions).toEqual([
+      { label: 'cache write 12h', coefficient: 6 },
+      { label: 'image cache', coefficient: 2 },
+      { label: 'image output', coefficient: 30 },
+      { label: 'audio input', coefficient: 8 },
+      { label: 'audio output', coefficient: 10 },
+      { label: 'completion', coefficient: 20 },
+      { label: 'input', coefficient: 4 },
+    ])
+  })
+
   test('T06 表达式不可执行时不解析出任何维度', () => {
     const parsed = resolveBillingExpressionDisplay(
       officialView({
@@ -224,5 +249,49 @@ describe('resolveDisplayPerUnitUSD', () => {
       })
     ).toBeUndefined()
     expect(resolveDisplayPerUnitUSD(undefined)).toBeUndefined()
+  })
+})
+
+describe('resolveInternalExpressionDisplay（销售价表达式展示，不参与计费）', () => {
+  const internalView = (
+    overrides: Partial<ChannelInternalPricingView>
+  ): ChannelInternalPricingView => ({
+    mode: 'per_1m_token',
+    updated_at: 1,
+    ...overrides,
+  })
+
+  test('tiered_expr 销售价逐维展开，含图片输出与 1h 缓存写入', () => {
+    const parsed = resolveInternalExpressionDisplay(
+      internalView({
+        mode: 'tiered_expr',
+        billing_expr:
+          'tier("standard", p * 0.6 + cr * 0.12 + cc1h * 1.2 + img_o * 9 + c * 6)',
+      })
+    )
+    expect(parsed.status).toBe('executable')
+    expect(parsed.dimensions).toEqual([
+      { label: 'cache read', coefficient: 0.12 },
+      { label: 'cache write 1h', coefficient: 1.2 },
+      { label: 'image output', coefficient: 9 },
+      { label: 'completion', coefficient: 6 },
+      { label: 'input', coefficient: 0.6 },
+    ])
+  })
+
+  test('flat 定价无表达式时返回 missing，不伪造维度', () => {
+    const parsed = resolveInternalExpressionDisplay(
+      internalView({ mode: 'per_1m_token', input_per_million_usd: 0.3 })
+    )
+    expect(parsed.status).toBe('missing')
+    expect(parsed.dimensions).toEqual([])
+  })
+
+  test('表达式存在但 mode 非 tiered_expr 时不展开', () => {
+    const parsed = resolveInternalExpressionDisplay(
+      internalView({ mode: 'per_1m_token', billing_expr: 'p * 1' })
+    )
+    expect(parsed.status).toBe('unsupported')
+    expect(parsed.dimensions).toEqual([])
   })
 })

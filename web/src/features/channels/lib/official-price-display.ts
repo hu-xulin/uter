@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type {
+  ChannelInternalPricingView,
   ChannelOfficialPricingTier,
   ChannelOfficialPricingView,
 } from '../types'
@@ -153,10 +154,19 @@ export interface BillingExpressionDisplay {
   dimensions: ExpressionDimensionDisplay[]
 }
 
+// 顺序敏感：带后缀的标识符必须先于其前缀匹配，否则 `\bcc\b` 会在
+// `cc12h * 6` 上误命中，`\bimg\b` 会在 `img_o * 30` 上误命中。
+// 这些 label 全部复用 en.json 既有的首字母大写文案（t() 使用英文源串key）。
 const EXPRESSION_DIMENSION_LABELS: Array<[RegExp, string]> = [
   [/\bcr\b/, 'cache read'],
   [/\bcc1h\b/, 'cache write 1h'],
+  [/\bcc12h\b/, 'cache write 12h'],
   [/\bcc\b/, 'cache write'],
+  [/\bimg_cr\b/, 'image cache'],
+  [/\bimg_o\b/, 'image output'],
+  [/\bimg\b/, 'image input'],
+  [/\bai\b/, 'audio input'],
+  [/\bao\b/, 'audio output'],
   [/\bc\b/, 'completion'],
   [/\bp\b/, 'input'],
 ]
@@ -188,6 +198,17 @@ export function resolveBillingExpressionDisplay(
   if (status !== 'EXECUTABLE') {
     return { status: 'unsupported', expression, hash, dimensions: [] }
   }
+  return {
+    status: 'executable',
+    expression,
+    hash,
+    dimensions: parseExpressionDimensions(expression),
+  }
+}
+
+function parseExpressionDimensions(
+  expression: string
+): ExpressionDimensionDisplay[] {
   const dimensions: ExpressionDimensionDisplay[] = []
   for (const [pattern, label] of EXPRESSION_DIMENSION_LABELS) {
     const match = expression.match(
@@ -197,5 +218,33 @@ export function resolveBillingExpressionDisplay(
       dimensions.push({ label, coefficient: Number(match[1]) })
     }
   }
-  return { status: 'executable', expression, hash, dimensions }
+  return dimensions
+}
+
+/**
+ * 解析渠道销售价的计费表达式用于展示。
+ *
+ * 销售价结构没有 expression_status 字段：批量规则写入 billing_expr 前已由
+ * Uter 计费引擎校验，mode=tiered_expr 即代表可执行表达式。本函数只读展示，
+ * 不写回任何定价或扣费路径，也不改变销售价的 mode / billing_expr。
+ */
+export function resolveInternalExpressionDisplay(
+  internal: Pick<ChannelInternalPricingView, 'mode' | 'billing_expr'> | undefined | null
+): BillingExpressionDisplay {
+  const expression =
+    typeof internal?.billing_expr === 'string'
+      ? internal.billing_expr.trim()
+      : ''
+  if (!expression) {
+    return { status: 'missing', expression: '', hash: '', dimensions: [] }
+  }
+  if (internal?.mode !== 'tiered_expr') {
+    return { status: 'unsupported', expression, hash: '', dimensions: [] }
+  }
+  return {
+    status: 'executable',
+    expression,
+    hash: '',
+    dimensions: parseExpressionDimensions(expression),
+  }
 }

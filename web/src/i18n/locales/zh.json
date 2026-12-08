@@ -9220,6 +9220,8 @@
     "Uter-Bailian": "优特-Bailian",
     "Used when creating Uter-Bailian channels; saved values fill empty connection fields on the server.": "创建优特-Bailian渠道时使用；保存的值会在服务端补齐连接表单中的空字段。",
     "Uter-Bailian gateway: pick one group per channel and paste its key": "优特-Bailian网关：每个渠道选择一个分组并粘贴对应的密钥",
-    "Connect to model services through the Uter-Bailian gateway": "通过优特-Bailian网关连接模型服务"
+    "Connect to model services through the Uter-Bailian gateway": "通过优特-Bailian网关连接模型服务",
+    "Cache write 1h": "缓存写入（1小时）",
+    "Cache write 12h": "缓存写入（12小时）"
   }
 }

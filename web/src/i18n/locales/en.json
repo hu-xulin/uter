@@ -9220,6 +9220,8 @@
     "Uter-Bailian": "Uter-Bailian",
     "Used when creating Uter-Bailian channels; saved values fill empty connection fields on the server.": "Used when creating Uter-Bailian channels; saved values fill empty connection fields on the server.",
     "Uter-Bailian gateway: pick one group per channel and paste its key": "Uter-Bailian gateway: pick one group per channel and paste its key",
-    "Connect to model services through the Uter-Bailian gateway": "Connect to model services through the Uter-Bailian gateway"
+    "Connect to model services through the Uter-Bailian gateway": "Connect to model services through the Uter-Bailian gateway",
+    "Cache write 1h": "Cache write 1h",
+    "Cache write 12h": "Cache write 12h"
   }
 }

@@ -54,6 +54,7 @@ import {
   officialUnavailableI18nKey,
   resolveBillingExpressionDisplay,
   resolveDisplayPerUnitUSD,
+  resolveInternalExpressionDisplay,
   resolveOfficialDisplayTier,
 } from '../lib/official-price-display'
 import type {
@@ -368,7 +369,17 @@ export function ChannelModelPricingSection(
   const internalPriceLabel = (item: ChannelModelPricingRecord) => {
     if (!item.internal) return t('Not configured')
     if (item.internal.mode === 'tiered_expr' || item.internal.billing_expr) {
-      return t('Expression')
+      // 与官方价列 expressionDisplayLabel 同构：逐维展开系数，而不是只写
+      // Expression。销售价的 cc1h/img_o 等维度由批量规则从官方表达式缩放
+      // 而来，数据完整；折叠成 Expression 会让两列看起来维度不一致。
+      const parsed = resolveInternalExpressionDisplay(item.internal)
+      if (parsed.status === 'unsupported') return t('Expression')
+      if (parsed.status === 'executable' && parsed.dimensions.length > 0) {
+        return parsed.dimensions
+          .map((dimension) => `${dimension.label} ×${dimension.coefficient}`)
+          .join(', ')
+      }
+      return t('Executable expression')
     }
     if (item.internal.mode === 'per_second') {
       return t('{{price}} / second', {
