@@ -951,6 +951,11 @@ func upstreamExpressionTier(expr string, factor float64, rangeName string) (mode
 			createCache := units.CreateCache * factor
 			tier.CreateCachePerMillionUSD = model.MoneyFromFloatPtr(&createCache)
 		}
+		// cc1h/cc12h/img/img_o/img_cr/ai/ao are first-hand upstream catalogue
+		// dimensions exactly like p/c/cr/cc. They must travel on ②卡片原价 and
+		// ④渠道销售价 too, otherwise the plaza card renders a full Uter price
+		// next to an official price missing the 1h cache-write column.
+		uterRouteApplyUnitPriceDimensionsToTierScaled(&tier, units, factor)
 		return tier, true
 	}
 	if units, ok := uterRouteDurationUnitPrices(expr); ok {
@@ -980,10 +985,27 @@ func isBrandedUterSixPriceProvider(providerID string) bool {
 	}
 }
 
-// setBrandedCardOriginalPrice stores ②卡片原价 from the first billing_expr
-// tier at factor 1. group_ratio is applied only to ④ ChannelPrice later.
+// canWriteUterOfficialPrice marks providers that publish a first-hand
+// billing_expr whose coefficients are the model's own official unit prices.
+// It deliberately excludes the cost/FX chain: a provider may write ②优特官方价
+// without being eligible for ③渠道原始价 = ② × 充值成本率 ÷ 汇率.
+// 优特-Router publishes the expression and its discount group, so it belongs
+// here even though its channel price is derived by a separate engine.
+func canWriteUterOfficialPrice(providerID string) bool {
+	switch strings.TrimSpace(providerID) {
+	case "uterclaude", "utergpt", "uterroute":
+		return true
+	default:
+		return false
+	}
+}
+
+// setBrandedCardOriginalPrice stores ②优特官方价 from the first billing_expr
+// tier at factor 1. group_ratio / upstream discount is applied only to ④渠道销售价
+// later, so this value stays the raw first-tier coefficient on every provider
+// that publishes a first-hand expression.
 func setBrandedCardOriginalPrice(official *model.ChannelOfficialPricing, expr, providerID string) {
-	if official == nil || !isBrandedUterSixPriceProvider(providerID) {
+	if official == nil || !canWriteUterOfficialPrice(providerID) {
 		return
 	}
 	if tier, ok := upstreamExpressionTier(expr, 1, "card_original"); ok {

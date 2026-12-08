@@ -224,6 +224,89 @@ func TestUterRouteChannelPricingRecordsDeriveChannelPriceFromDiscount(t *testing
 	require.Contains(t, noGroup.NormalizedPricing, `"NO_UPSTREAM_DISCOUNT"`)
 }
 
+// ②优特官方价在优特-Router 的记录生成点写入，因此创建前预览（channelID=0）
+// 与保存/定时同步（channelID>0）走同一个函数，两个界面不会出现一个有一个空。
+func TestUterRoutePricingRecordsWriteUterOfficialPrice(t *testing.T) {
+	ratio := func(v float64) *float64 { return &v }
+	const expr = `tier("standard", p * 2 + c * 10 + cc1h * 4)`
+	snapshot := &UpstreamSnapshot{
+		ProviderID:      "uterroute",
+		PriceBasis:      UpstreamPriceBasisRatioOnly,
+		FetchedAt:       time.Unix(1700000000, 0).UTC(),
+		GroupRatio:      map[string]float64{"default": 1},
+		GroupGroupRatio: map[string]map[string]float64{"default": {"openai": 0.6}},
+		Models: []UpstreamModelRecord{
+			{
+				ModelName:       "expr-model",
+				BillingExpr:     expr,
+				PriceStatus:     "BILLING_EXPR",
+				EnableGroups:    []string{"openai"},
+				ModelRatio:      ratio(2),
+				CompletionRatio: ratio(10),
+			},
+			{
+				ModelName:       "no-group-model",
+				BillingExpr:     expr,
+				PriceStatus:     "BILLING_EXPR",
+				EnableGroups:    []string{"other"},
+				ModelRatio:      ratio(2),
+				CompletionRatio: ratio(10),
+			},
+			{
+				ModelName:   "absolute-model",
+				PriceStatus: "OFFICIAL_API",
+				ModelRatio:  ratio(2),
+				OfficialPrice: &UpstreamPriceLine{
+					Input: ratio(5), Output: ratio(25), Currency: "USD", Unit: "per_1m_token",
+				},
+			},
+		},
+	}
+
+	cases := []struct {
+		name       string
+		channelID  int
+		modelNames []string
+	}{
+		{name: "创建前预览", channelID: 0, modelNames: []string{"expr-model", "no-group-model", "absolute-model"}},
+		{name: "保存渠道", channelID: 42, modelNames: []string{"expr-model", "no-group-model", "absolute-model"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			records, err := UterRouteChannelPricingRecordsWithMapping(
+				snapshot, tc.channelID, tc.modelNames, "default", "",
+			)
+			require.NoError(t, err)
+			require.Len(t, records, len(tc.modelNames))
+			byName := make(map[string]model.ChannelOfficialPricingRecord, len(records))
+			for _, record := range records {
+				byName[record.ModelName] = record
+			}
+
+			for _, name := range []string{"expr-model", "no-group-model"} {
+				record := byName[name]
+				var official model.ChannelOfficialPricing
+				require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &official))
+				require.NotNil(t, official.CardOriginalPrice, "%s: ②优特官方价必须落库", name)
+				require.NotNil(t, official.CardOriginalPrice.InputPerMillionUSD)
+				assert.InDelta(t, 2, official.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+				require.NotNil(t, official.CardOriginalPrice.CreateCache1hPerMillionUSD)
+				assert.InDelta(t, 4, official.CardOriginalPrice.CreateCache1hPerMillionUSD.Float64(), 1e-9)
+			}
+			// 无折扣组会进 NEEDS_REVIEW，但②属官方参考，不能被审核状态隐藏。
+			var review model.ChannelOfficialPricing
+			require.NoError(t, common.UnmarshalJsonStr(byName["no-group-model"].NormalizedPricing, &review))
+			assert.True(t, review.NeedsReview)
+			require.NotNil(t, review.CardOriginalPrice)
+
+			// 绝对价行没有 billing_expr，不虚构②；沿用 fail-closed。
+			var absolute model.ChannelOfficialPricing
+			require.NoError(t, common.UnmarshalJsonStr(byName["absolute-model"].NormalizedPricing, &absolute))
+			assert.Nil(t, absolute.CardOriginalPrice)
+		})
+	}
+}
+
 func TestUterRouteDiscountForModelFallsBackToGroupRatio(t *testing.T) {
 	snapshot := &UpstreamSnapshot{
 		GroupRatio:      map[string]float64{"claude": 0.75},

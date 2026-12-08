@@ -1671,6 +1671,12 @@ func UterRouteChannelPricingRecordsWithMapping(
 			officialView, internalPricing := uterRouteChannelOfficialPricing(
 				snapshot, item, snapshot.FetchedAt.Unix(), billingGroup,
 			)
+			// ②优特官方价与优特-Claude 共用同一构造点：billing_expr 首档系数
+			// 原值，不乘上游分组折扣。优特-Router 的渠道销售价由分组折扣单独
+			// 生成，因此这里必须写未折扣的系数，否则批量定价选「优特官方价」
+			// 作基准时会拿到折后价，角标分母与真实官方价错位。
+			// NeedsReview 只阻断自动计费，不隐藏官方价，所以不受它约束。
+			setBrandedCardOriginalPrice(&officialView, item.BillingExpr, "uterroute")
 			if officialView.NeedsReview {
 				internalPricing = ""
 			}
@@ -1780,27 +1786,33 @@ func uterRouteOfficialTierFromUnits(units uterRouteUnitPrices, perSecond bool) m
 // explicit `c * 0` or `img_o * 0` is a priced-at-zero dimension that must still
 // appear, so presence is tracked separately from the value.
 func uterRouteApplyUnitPriceDimensionsToTier(tier *model.ChannelPricingTier, units uterRouteUnitPrices) {
-	if units.CacheWrite1hPresent {
-		tier.CreateCache1hPerMillionUSD = floatMoneyPtr(&units.CacheWrite1h)
+	uterRouteApplyUnitPriceDimensionsToTierScaled(tier, units, 1)
+}
+
+// uterRouteApplyUnitPriceDimensionsToTierScaled is the single implementation
+// behind every expression→tier conversion. The token dimensions (p/c/cr/cc) are
+// scaled by the caller before this runs, so the remaining dimensions must take
+// the same factor; otherwise ②卡片原价 / ④渠道销售价 keep 5m cache-write but
+// silently drop cc1h/cc12h/img/audio, and the plaza card shows a full Uter
+// price next to an incomplete official price.
+func uterRouteApplyUnitPriceDimensionsToTierScaled(tier *model.ChannelPricingTier, units uterRouteUnitPrices, factor float64) {
+	if tier == nil || factor <= 0 {
+		return
 	}
-	if units.CacheWrite12hPresent {
-		tier.CreateCache12hPerMillionUSD = floatMoneyPtr(&units.CacheWrite12h)
+	set := func(target **model.Money, present bool, value float64) {
+		if !present {
+			return
+		}
+		scaled := value * factor
+		*target = floatMoneyPtr(&scaled)
 	}
-	if units.ImagePresent {
-		tier.ImageInputPerMillionUSD = floatMoneyPtr(&units.Image)
-	}
-	if units.ImageOutputPresent {
-		tier.ImageOutputPerMillionUSD = floatMoneyPtr(&units.ImageOutput)
-	}
-	if units.ImageCachePresent {
-		tier.ImageCachePerMillionUSD = floatMoneyPtr(&units.ImageCache)
-	}
-	if units.AudioInputPresent {
-		tier.AudioInputPerMillionUSD = floatMoneyPtr(&units.AudioInput)
-	}
-	if units.AudioOutputPresent {
-		tier.AudioOutputPerMillionUSD = floatMoneyPtr(&units.AudioOutput)
-	}
+	set(&tier.CreateCache1hPerMillionUSD, units.CacheWrite1hPresent, units.CacheWrite1h)
+	set(&tier.CreateCache12hPerMillionUSD, units.CacheWrite12hPresent, units.CacheWrite12h)
+	set(&tier.ImageInputPerMillionUSD, units.ImagePresent, units.Image)
+	set(&tier.ImageOutputPerMillionUSD, units.ImageOutputPresent, units.ImageOutput)
+	set(&tier.ImageCachePerMillionUSD, units.ImageCachePresent, units.ImageCache)
+	set(&tier.AudioInputPerMillionUSD, units.AudioInputPresent, units.AudioInput)
+	set(&tier.AudioOutputPerMillionUSD, units.AudioOutputPresent, units.AudioOutput)
 }
 
 // ensureUterRouteOfficialTiers restores the official reference tier on any

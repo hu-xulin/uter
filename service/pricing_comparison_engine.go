@@ -520,6 +520,20 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 	if officialCacheWriteUSD > 0 || utterCacheWriteUSD > 0 {
 		put("cache_write", decimalString(officialCacheWriteUSD), decimalString(utterCacheWriteUSD))
 	}
+	// 1h / 12h 缓存写是独立计费维度（cc1h / cc12h），与 5m 缓存写不同价：
+	// 只比较 cache_write 会让定价卡片的「缓存写 (1h)」一列永远没有角标，
+	// 即使优特价与官方价都齐全。官方侧取②卡片原价的同档系数，优特侧必须
+	// 回到表达式按 CC1h / CC12h 单独求值，禁止拿 5m 的比值冒充 1h。
+	officialCacheWrite1hUSD := officialInputUSD * positiveOr(official["create_cache_1h_ratio"], derefFloat(view.ChannelOfficialCreateCache1hRatio))
+	utterCacheWrite1hUSD := displayFirstTierTokenDimensionUSD(view, at, "cache_write_1h")
+	if officialCacheWrite1hUSD > 0 || utterCacheWrite1hUSD > 0 {
+		put("cache_write_1h", decimalString(officialCacheWrite1hUSD), decimalString(utterCacheWrite1hUSD))
+	}
+	officialCacheWrite12hUSD := officialInputUSD * positiveOr(official["create_cache_12h_ratio"], derefFloat(view.ChannelOfficialCreateCache12hRatio))
+	utterCacheWrite12hUSD := displayFirstTierTokenDimensionUSD(view, at, "cache_write_12h")
+	if officialCacheWrite12hUSD > 0 || utterCacheWrite12hUSD > 0 {
+		put("cache_write_12h", decimalString(officialCacheWrite12hUSD), decimalString(utterCacheWrite12hUSD))
+	}
 	if view.ImageRatio != nil {
 		put("image",
 			decimalString(officialInputUSD*positiveOr(official["image_ratio"], derefFloat(view.ChannelOfficialImageRatio))),
@@ -994,6 +1008,8 @@ func comparisonTokenDimensionParams(key string) (billingexpr.TokenParams, bool) 
 		return billingexpr.TokenParams{CC: 1, Len: 1}, true
 	case "cache_write_1h":
 		return billingexpr.TokenParams{CC1h: 1, Len: 1}, true
+	case "cache_write_12h":
+		return billingexpr.TokenParams{CC12h: 1, Len: 1}, true
 	case "image":
 		return billingexpr.TokenParams{Img: 1, Len: 1}, true
 	case "image_output":

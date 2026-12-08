@@ -877,3 +877,49 @@ func TestTieredExprComparisonKeepsEveryTokenDimension(t *testing.T) {
 		assert.NotEmpty(t, dim.Official, "%s official must exist", key)
 	}
 }
+
+// TestComparisonCacheWriteLongTTLDimensions 锁定 cc1h / cc12h 两个长缓存写
+// 维度必须像 5m 缓存写一样参与逐维角标比较。历史实现只在表达式求值映射里
+// 认识 cache_write_1h，却从未在比较主流程里 put 出来，导致定价卡片明明有
+// 「缓存写 (1h)」一列且官方价齐全，该列却没有角标。
+func TestComparisonCacheWriteLongTTLDimensions(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC)
+	view := model.Pricing{
+		ModelName:                         "claude-long-cache",
+		BillingExpr:                       `tier("standard", p * 0.6 + cr * 0.06 + cc * 0.75 + cc1h * 1.2 + cc12h * 2 + c * 3)`,
+		ModelRatio:                        0,
+		CompletionRatio:                   0,
+		ChannelOfficialVerificationStatus: string(model.PriceVerificationVerified),
+		ChannelOfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+	}
+	official := map[string]float64{
+		"model_ratio":            1,
+		"completion_ratio":       5,
+		"cache_ratio":            0.1,
+		"create_cache_ratio":     1.25,
+		"create_cache_1h_ratio":  2,
+		"create_cache_12h_ratio": 3,
+	}
+	result := engine.CompareFromPricingViewWithEvidence(
+		&view, official, 1, "", at,
+		ComparisonEvidence{OfficialBasisVerified: true},
+	)
+	cases := []struct {
+		key      string
+		utter    string
+		official string
+		ratio    string
+	}{
+		{"cache_write_1h", "1.200000", "4.000000", "0.3000"},
+		{"cache_write_12h", "2.000000", "6.000000", "0.3333"},
+	}
+	for _, tc := range cases {
+		dim, ok := result.Dimensions[tc.key]
+		require.True(t, ok, "%s must be produced", tc.key)
+		assert.True(t, CompareDecimal(dim.Utter, tc.utter), "%s utter=%q want=%q", tc.key, dim.Utter, tc.utter)
+		assert.True(t, CompareDecimal(dim.Official, tc.official), "%s official=%q want=%q", tc.key, dim.Official, tc.official)
+		assert.Equal(t, string(model.PriceVerificationVerified), dim.Status, "%s status", tc.key)
+		assert.True(t, CompareDecimal(dim.Ratio, tc.ratio), "%s ratio=%q want=%q", tc.key, dim.Ratio, tc.ratio)
+	}
+}
