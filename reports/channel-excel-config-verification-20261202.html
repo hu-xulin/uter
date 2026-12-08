@@ -40,13 +40,13 @@
   <div class="card">
     <table>
       <tr><th>ID</th><th>渠道名称</th><th>类型</th><th>API Key 集合</th><th>价格基准 / 规则 / 值</th><th>自动更新 / 模型模式 / 间隔</th><th>结论</th></tr>
-      <tr><td>1391</td><td>Claude-Basic</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1393</td><td>Claude-Pro</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1397</td><td>Claude-Max</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.5</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1398</td><td>Claude-Ultra</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.6</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1399</td><td>GPT-Pro</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.2</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1400</td><td>GPT-Max</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1401</td><td>GPT-Ultra</td><td>64 Uter.api</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1391</td><td>Claude-Basic</td><td>64 Uter-API</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1393</td><td>Claude-Pro</td><td>64 Uter-API</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1397</td><td>Claude-Max</td><td>64 Uter-API</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.5</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1398</td><td>Claude-Ultra</td><td>64 Uter-API</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.6</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1399</td><td>GPT-Pro</td><td>64 Uter-API</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.2</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1400</td><td>GPT-Max</td><td>64 Uter-API</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1401</td><td>GPT-Ultra</td><td>64 Uter-API</td><td class="mono">1/1 一致</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
       <tr class="failrow"><td>1402</td><td>优特-精选</td><td>65 Uter Route</td><td class="mono"><span class="tag err">2/3 一致</span></td><td class="mono">channel / discount_plus / 0.1</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag err">差异</span></td></tr>
       <tr><td>1403</td><td>优特-百炼</td><td>17 阿里百炼</td><td class="mono">3/3 一致</td><td class="mono">official / multiply / 0.8</td><td class="mono">启用 / manual / 10·10</td><td><span class="tag ok">通过</span></td></tr>
     </table>
@@ -74,7 +74,7 @@
   <div class="card">
     <table>
       <tr><th>Excel 列</th><th>期望值写法</th><th>系统实际字段</th><th>核对结果</th></tr>
-      <tr><td>A 渠道种类</td><td>Uter.api / Uter&nbsp;&nbsp;Route / 阿里百炼</td><td><code>channels.type</code> = 64 / 65 / 17</td><td>9/9 一致</td></tr>
+      <tr><td>A 渠道种类</td><td>Uter-API / Uter&nbsp;&nbsp;Route / 阿里百炼</td><td><code>channels.type</code> = 64 / 65 / 17</td><td>9/9 一致</td></tr>
       <tr><td>C 用户组</td><td>default</td><td><code>channels.group</code></td><td>9/9 一致</td></tr>
       <tr><td>D 名称</td><td>渠道名称</td><td><code>channels.name</code></td><td>9/9 一致</td></tr>
       <tr><td>F API密钥</td><td>1～3 个 Key（多行）</td><td><code>channels.key</code>（换行分隔多 Key）</td><td>8/9 一致，1402 不符</td></tr>
@@ -95,7 +95,7 @@
     <ul>
       <li><b>规则已实际生效：</b>抽样 <code>channel_model_pricing</code> 可见规则落库痕迹——1391 <code>claude-haiku-4-5</code> 的 <code>internal_pricing.note</code> 为「batch: official multiply 0.3000（base 1.0000 → 0.3000）」；1402 同模型为「batch: channel discount_plus 0.1000 (expression)」。说明规则不只是配置保存，已被定价管道应用。</li>
       <li><b>1403 价格状态：</b><code>qwen-plus</code> 的 <code>pricing_status=needs_review</code>、<code>internal_pricing</code> 为空，原因「multiple output token prices」（官网价格表多档输出价）。这是价格解析状态，不影响本次参数一致性判定，但会影响该模型实际计费准确性，建议单独处理。</li>
-      <li><b>Base URL：</b>7 个 Uter.api 渠道均为 <code>https://xxapi.ai</code>，1402 为 <code>https://dreamrouter.ai</code>，1403 为阿里云百炼地址。Excel 未提供该列期望值，仅记录、不判定。</li>
+      <li><b>Base URL：</b>7 个 Uter-API 渠道均为 <code>https://xxapi.ai</code>，1402 为 <code>https://dreamrouter.ai</code>，1403 为阿里云百炼地址。Excel 未提供该列期望值，仅记录、不判定。</li>
       <li><b>后台同步状态：</b><code>BailianChannelSyncState</code> 显示 1403 有 6 次失败、<code>BailianSyncStatus:1403</code> 为 <code>PARTIAL_SUCCESS</code>（failure_step=pricing_refresh，reason=no enabled API key），与上述价格状态相互印证。</li>
     </ul>
   </div>

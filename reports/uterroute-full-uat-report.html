@@ -82,7 +82,7 @@
     <tr><td>折扣角标计算</td><td><span class="tag t-ok">通过</span></td><td>抽查 qwen3.8-27b：优特 $0.03 vs 官方 $3.646 → -99%；输出 $1.15 vs $21.875 → -95%，计算正确</td></tr>
     <tr><td>筛选器</td><td><span class="tag t-ok">通过</span></td><td>渠道/厂商/标签/定价类型/端点类型筛选均可用；标准/充值、/1M·/1K·折扣·时间 切换正常</td></tr>
   </table>
-  <div class="caution"><b>说明：</b>定价页当前显示 290 个模型，渠道筛选含「E2E-阿里百炼-全模型(278)」「Uter.api-Claude-kiro(12)」。本次创建的 Uter Route 渠道为草稿状态（status=0），未启用，故其模型价格暂未出现在定价页。如需在定价页验证 Uter Route 卡片，需先启用该渠道。</div>
+  <div class="caution"><b>说明：</b>定价页当前显示 290 个模型，渠道筛选含「E2E-阿里百炼-全模型(278)」「Uter-API-Claude-kiro(12)」。本次创建的 Uter Route 渠道为草稿状态（status=0），未启用，故其模型价格暂未出现在定价页。如需在定价页验证 Uter Route 卡片，需先启用该渠道。</div>
 
   <h2>5. 可用性改进点（非阻塞）</h2>
   <table>
@@ -109,7 +109,7 @@
   </ul>
 
   <h2>8. 第二轮：渠道启用 + 立即更新 + 定价页全量核对（2026-12-01 05:40–06:20）</h2>
-  <div class="caution"><b>环境背景：</b>本轮开始时数据库已被重置，旧草稿渠道全部消失，且存在并发会话持续测试百炼/Uter.api 并多次 rebuild（版本 v1.8.76→v1.8.87）。本轮使用独立浏览器 session <code>utroute</code>，全程未触碰并发会话 WIP。</div>
+  <div class="caution"><b>环境背景：</b>本轮开始时数据库已被重置，旧草稿渠道全部消失，且存在并发会话持续测试百炼/Uter-API 并多次 rebuild（版本 v1.8.76→v1.8.87）。本轮使用独立浏览器 session <code>utroute</code>，全程未触碰并发会话 WIP。</div>
   <table>
     <tr><th>检查项</th><th>结果</th><th>证据</th></tr>
     <tr><td>重建 Uter Route 渠道（85 模型全选 + 折扣加点 0.1）</td><td><span class="tag t-ok">通过</span></td><td>六步向导重走；草稿 #1346 落库 <code>batch_pricing_config: basis=official, mode=discount_plus, value=0.1</code>，85 个模型定价行全部生成</td></tr>

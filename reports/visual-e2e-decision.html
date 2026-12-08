@@ -145,7 +145,7 @@ ul{margin:8px 0 0;padding-left:20px}li{margin:4px 0}
 <h2>三、4 个 E2E 失败场景</h2>
 <table>
 <tr><th style="width:10%">ID</th><th style="width:28%">场景</th><th style="width:37%">失败信息</th><th>归因</th></tr>
-<tr><td><code>biz_23</code></td><td>浏览器真实登录（表单）后 dashboard 渲染</td><td><code>TimeoutError: page.waitForURL 超时 30000ms（lib/login.ts:118）</code></td><td>表单提交后未跳转到非 sign-in 页面</td></tr><tr><td><code>biz_24</code></td><td>R1 隔离栈管理员可读取渠道列表，三类渠道详情字段完整</td><td><code>Error: 隔离副本中的 Uter Route(65) 渠道 不应为空</code></td><td>隔离栈 DB 种子缺失该渠道数据</td></tr><tr><td><code>biz_26</code></td><td>U1 Uter.api 分组列表与价格预览返回官方价/渠道价</td><td><code>Error: 至少一个带官方价的模型 不应为空</code></td><td>隔离栈 DB 种子缺失带官方价的模型</td></tr><tr><td><code>biz_32</code></td><td>UI1 真实浏览器登录并渲染渠道管理页（管理员态）</td><td><code>UI 登录失败：page.waitForURL 超时 30000ms</code></td><td>登录页 BODY 返回「优特智能 / 登录」，跳转未发生</td></tr></table>
+<tr><td><code>biz_23</code></td><td>浏览器真实登录（表单）后 dashboard 渲染</td><td><code>TimeoutError: page.waitForURL 超时 30000ms（lib/login.ts:118）</code></td><td>表单提交后未跳转到非 sign-in 页面</td></tr><tr><td><code>biz_24</code></td><td>R1 隔离栈管理员可读取渠道列表，三类渠道详情字段完整</td><td><code>Error: 隔离副本中的 Uter Route(65) 渠道 不应为空</code></td><td>隔离栈 DB 种子缺失该渠道数据</td></tr><tr><td><code>biz_26</code></td><td>U1 Uter-API 分组列表与价格预览返回官方价/渠道价</td><td><code>Error: 至少一个带官方价的模型 不应为空</code></td><td>隔离栈 DB 种子缺失带官方价的模型</td></tr><tr><td><code>biz_32</code></td><td>UI1 真实浏览器登录并渲染渠道管理页（管理员态）</td><td><code>UI 登录失败：page.waitForURL 超时 30000ms</code></td><td>登录页 BODY 返回「优特智能 / 登录」，跳转未发生</td></tr></table>
 
 <h2>四、修复方案（请决策）</h2>
 

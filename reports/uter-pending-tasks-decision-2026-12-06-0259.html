@@ -100,7 +100,7 @@
   <b>授权执行结果（2026-12-06 03:13–04:05，用户授权"全部按推荐方案执行"）：</b><br>
   ✅ <b>T06 已完成</b>：MySQL 8.0.46 / PostgreSQL 16.15 / SQLite 三库实跑——方言兼容 <code>TestMultiDBDialectCompat</code> exit 0、跨库价格表迁移+幂等 <code>TestChannelPricingTablesAcrossDatabases</code>/<code>IdentityMigration</code> exit 0、升级稳定性 <code>TestMigrationSchemaStability</code> exit 0；ClickHouse 无 DSN 跳过。<br>
   ✅ <b>T13 已完成</b>：根因=快照绑定运行时默认模型名（「模型」→「MiniMax-H3」）。测试侧给 playground 路由加 <code>mask: ['[role="combobox"]']</code> 并重采基线；复跑第一轨 <code>test:visual</code> 29/29 PASS、第二轨 <code>test:visual:e2e</code> <b>25/25 PASS / exit 0</b>（此前 23/2）。<br>
-  ✅ <b>T07 部分完成</b>：修复 business E2E 真实夹具 bug（<code>createToken</code> 缺 <code>channel_limits</code>，与 Go E2E cb1e4f04a 同类）后，隔离栈上 <b>31 passed / 1 failed / 1 skipped</b>。剩余 U1「Uter.api 分组价格预览带官方价模型」因隔离库缺官方价数据前置（非代码回归）。隔离栈启动中曾暴露并发会话中间态二进制的路由重复声明 panic，重新构建后消失。<br>
+  ✅ <b>T07 部分完成</b>：修复 business E2E 真实夹具 bug（<code>createToken</code> 缺 <code>channel_limits</code>，与 Go E2E cb1e4f04a 同类）后，隔离栈上 <b>31 passed / 1 failed / 1 skipped</b>。剩余 U1「Uter-API 分组价格预览带官方价模型」因隔离库缺官方价数据前置（非代码回归）。隔离栈启动中曾暴露并发会话中间态二进制的路由重复声明 panic，重新构建后消失。<br>
   ⚠️ <b>T08 仅代码层验证</b>：<code>TestPricingCacheEpoch</code> / <code>TestOfficialPricesCacheInvalidate</code> exit 0；双实例 + 共享 Redis 的 1 秒失效 E2E 因需第二套隔离实例、无现成编排脚本，未现场构造。<br>
   🔒 <b>T01–T05 / T09 / T10 / T11 / T14 / T15 仍阻塞</b>：需你提供凭据/账号/资金/授权，或与并发会话的核心代码 WIP（<code>model/channel_model_pricing.go</code>、<code>service/upstream_invoice.go</code> 等 20+ 文件）冲突，未擅自施工。详见下方各卡片。
 </div>
@@ -186,12 +186,12 @@ const TASKS=[
  risk:'禁止把累计花费做成硬停（会破坏 full_chain）；超预算从渠道分组/上游 usage 侧解决。'},
 
 {g:'auth',id:'T04',t:'专用渠道真实接口测试',s:'BLOCKED · 03:02 复核未通过',c:'red',
- d:'<b>【03:02 独立核查 · 未通过】4 份监控报告全部是 task 46（渠道 1442）；任务 47–54（其他专用渠道）status 均为 unknown。百炼 / Uter.api / Uter Route 真实接口实测无证据。</b> 百炼 / Uter.api / Uter Route 三套适配器代码级隔离验证已完成；真实账号切换、接口失败、未知字段等场景在 13.6.4 中仍 BLOCKED。T01 已完成一条 Uter 网关计费腿的真实调用，但不覆盖三个专用适配器的全部失败分支。',
+ d:'<b>【03:02 独立核查 · 未通过】4 份监控报告全部是 task 46（渠道 1442）；任务 47–54（其他专用渠道）status 均为 unknown。百炼 / Uter-API / Uter Route 真实接口实测无证据。</b> 百炼 / Uter-API / Uter Route 三套适配器代码级隔离验证已完成；真实账号切换、接口失败、未知字段等场景在 13.6.4 中仍 BLOCKED。T01 已完成一条 Uter 网关计费腿的真实调用，但不覆盖三个专用适配器的全部失败分支。',
  e:'reports/pricing-governance-chapter13-acceptance-20261204.md §1/§6',
  p:'你 12-05 决策「随 T01 授权一并做真实接口实测」——部分兑现。',
  r:'复用 T01 授权，在隔离环境对三个专用渠道各跑一次真实取价与失败分支测试。',
  opts:[['并入 T01 授权批次（推荐）','一次授权覆盖账单与三渠道接口实测。',1],['暂缓，仅保留单测','维持代码级覆盖，标注真实接口未验证。',0]],
- risk:'禁代码或 AI 自生成密钥；Uter.api/Uter Route 各有独立授权门禁，不得由 newapi 通用同步覆盖。'},
+ risk:'禁代码或 AI 自生成密钥；Uter-API/Uter Route 各有独立授权门禁，不得由 newapi 通用同步覆盖。'},
 
 {g:'auth',id:'T05',t:'生产数据库迁移 + legacy 价格处理',s:'BLOCKED · 03:02 复核未通过',c:'red',
  d:'<b>【03:02 独立核查 · 未通过】schema_migrations 仅 2 条 11 月 top_ups 迁移，无定价 / 价格迁移记录；库仍 11 渠道 / 555 价格行 / 7 条 legacy。迁移实跑与受控写窗口无证据。</b> 迁移脚本与 fail-closed 门禁已就位，但生产写操作未获授权。更关键的是前提已变化：当前库为 11 渠道 / 555 条价格行，12-05 所说的「96 条 legacy 价格」数量需重新核实，不能沿用旧清单直接执行。',

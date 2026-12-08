@@ -238,7 +238,7 @@
       <div class="task-title">专用渠道真实接口测试<span class="src">第 13 章渠道采购价格获取</span></div>
       <span class="badge blocked">BLOCKED</span></div>
     <div class="task-body">
-      <div class="why"><b>现状：</b>账号指纹、分层账号验证、安全更新门禁有单测，但未对专用渠道（Uter.api / Uter Route / 百炼）真实接口取价与账单返回做实测。</div>
+      <div class="why"><b>现状：</b>账号指纹、分层账号验证、安全更新门禁有单测，但未对专用渠道（Uter-API / Uter Route / 百炼）真实接口取价与账单返回做实测。</div>
       <div class="decided"><span class="tag">你的决策</span>随 T01 授权一并做真实接口实测 —— 尚未执行。</div>
       <div class="rec"><span class="tag">推荐</span>复用 T01 授权，在隔离环境对已绑定渠道各跑一次真实取价 + 账号身份核验，凭据仅内存使用。</div>
       <div class="opts">
@@ -415,7 +415,7 @@
       <div class="task-title">确认当前数据库是否为预期工作库<span class="src">one-api.db 111M / 3 渠道 / 795 日志</span></div>
       <span class="badge env">需确认</span></div>
     <div class="task-body">
-      <div class="why"><b>现状：</b>当前 <code>one-api.db</code>（111M，WAL 4.1M）含 3 个渠道（id 22 内部渠道、23 内部渠道·Groq、1439 Uter.api）、23 用户、795 条日志，最大渠道 id=1439。与上一轮会话记录的 1440+ 渠道、59M 库、历史备份（bak-annotated-deselect-*）不一致。原因未查明，可能是并发会话切换了库。</div>
+      <div class="why"><b>现状：</b>当前 <code>one-api.db</code>（111M，WAL 4.1M）含 3 个渠道（id 22 内部渠道、23 内部渠道·Groq、1439 Uter-API）、23 用户、795 条日志，最大渠道 id=1439。与上一轮会话记录的 1440+ 渠道、59M 库、历史备份（bak-annotated-deselect-*）不一致。原因未查明，可能是并发会话切换了库。</div>
       <div class="rec"><span class="tag">推荐</span>先确认这是有意切换的测试库还是误覆盖；如为误覆盖，立即从备份恢复并核对渠道数据。在确认前，不在此库上执行任何清理/迁移写操作。</div>
       <div class="opts">
         <label class="opt"><input type="radio" name="N03" value="确认是有意切换的工作库，继续后续任务"><span><span class="ot">确认是预期库</span><span class="od">后续任务基于当前库执行。</span><span class="rec-mini">✓ 推荐（如符合预期）</span></span></label>

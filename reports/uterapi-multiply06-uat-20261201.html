@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Uter.api 7 分组渠道 · multiply 0.6 价格验证报告 · 2026-12-01</title>
+<title>Uter-API 7 分组渠道 · multiply 0.6 价格验证报告 · 2026-12-01</title>
 <style>
   :root{--bg:#f7f8fa;--card:#fff;--ink:#1a1d24;--sub:#5b6472;--line:#e4e7ec;--ok:#0a7d43;--okbg:#e8f6ee;--warn:#a15c00;--warnbg:#fff5e2;--brand:#4c35d6}
   *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
@@ -19,12 +19,12 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Uter.api 7 分组渠道 · multiply 0.6 价格验证报告</h1>
+  <h1>Uter-API 7 分组渠道 · multiply 0.6 价格验证报告</h1>
   <div class="meta">日期：2026-12-01 · 环境：本地 3000（Root 账号）· 浏览器：playwright-cli · 规则：<b>优特价（销售价）= 官方价 × 0.6</b> · 结论：<span class="tag ok">全部通过</span></div>
 
   <h2>1. 验证结论</h2>
   <div class="card lead">
-    本轮将 7 个 Uter.api 渠道的价格规则从上一轮的 <code>discount_plus 0.1</code>（渠道价+官方价×0.1，依赖分组倍率）改为
+    本轮将 7 个 Uter-API 渠道的价格规则从上一轮的 <code>discount_plus 0.1</code>（渠道价+官方价×0.1，依赖分组倍率）改为
     <code>multiply 0.6</code>（官方价×0.6，<b>固定倍率，与分组倍率无关</b>）。经 dry_run、落库、全量数值验证、UI 逐卡片验证四个层面：
     7 渠道 74 行定价 <b>74/74 通过</b>，UI 卡片 <b>7/7 渠道</b>统一显示 <b>x0.6 / -40%</b>，价格、维度、折扣角标全部正确。
   </div>
@@ -49,13 +49,13 @@
   <div class="card">
     <table>
       <tr><th>渠道 ID</th><th>名称</th><th>模型数</th><th>updated</th><th>skipped</th><th>售价表达式(haiku input)</th></tr>
-      <tr><td>1347</td><td>Uter.api-Claude-kiro</td><td>12</td><td>12</td><td>0</td><td>p*0.6</td></tr>
-      <tr><td>1348</td><td>Uter.api-Claude-max</td><td>13</td><td>13</td><td>0</td><td>p*0.6</td></tr>
-      <tr><td>1349</td><td>Uter.api-Claude-福利</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
-      <tr><td>1350</td><td>Uter.api-Claude-稳定</td><td>13</td><td>13</td><td>0</td><td>p*0.6</td></tr>
-      <tr><td>1351</td><td>Uter.api-Codex Pro</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
-      <tr><td>1352</td><td>Uter.api-Codex-高级</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
-      <tr><td>1353</td><td>Uter.api-Codex-企业</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1347</td><td>Uter-API-Claude-kiro</td><td>12</td><td>12</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1348</td><td>Uter-API-Claude-max</td><td>13</td><td>13</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1349</td><td>Uter-API-Claude-福利</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1350</td><td>Uter-API-Claude-稳定</td><td>13</td><td>13</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1351</td><td>Uter-API-Codex Pro</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1352</td><td>Uter-API-Codex-高级</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
+      <tr><td>1353</td><td>Uter-API-Codex-企业</td><td>9</td><td>9</td><td>0</td><td>p*0.6</td></tr>
     </table>
     <div class="kv">规则配置（basis=official, mode=multiply, value=0.6）已保存到各渠道 batch_config，回读一致；schedule 联动 apply_on_sync=true。</div>
   </div>

@@ -238,7 +238,7 @@
         <div class="arrow">→</div>
         <div class="node channel"><b>分组倍率</b><small>group_ratio</small></div>
         <div class="arrow">→</div>
-        <div class="node channel"><b>汇率换算</b><small>Uter.api credit / USD</small></div>
+        <div class="node channel"><b>汇率换算</b><small>Uter-API credit / USD</small></div>
         <div class="arrow">→</div>
         <div class="node channel"><b>ChannelPrice</b><small>InternalPricing 同步保存</small></div>
       </div>
@@ -309,8 +309,8 @@
       </ol>
     </div>
     <div class="card">
-      <span class="tag channel">Uter.api 专有</span>
-      <h3 style="margin-top:10px">Uter.api 预览与保存</h3>
+      <span class="tag channel">Uter-API 专有</span>
+      <h3 style="margin-top:10px">Uter-API 预览与保存</h3>
       <ol class="step-list">
         <li>按分组取密钥，调用 <code>fetchUterAPIAuthorizedCatalog</code> 拉上游目录。</li>
         <li><code>validateUterAPIGroupConsistency</code>：所有 key 的 <code>group_ratio[group]</code> 必须 &gt; 0 且一致。</li>
@@ -321,7 +321,7 @@
         <li>预览只读；保存时重新拉取、逐行比对、CAS 写入价格行与分组选项。</li>
       </ol>
       <div class="formula">
-        <span class="k">Uter.api 渠道价</span> = 上游价格 × <span class="v">group_ratio</span> × <span class="v">creditPurchaseCostRate</span> ÷ <span class="v">USDExchangeRate</span>
+        <span class="k">Uter-API 渠道价</span> = 上游价格 × <span class="v">group_ratio</span> × <span class="v">creditPurchaseCostRate</span> ÷ <span class="v">USDExchangeRate</span>
       </div>
       <p class="small">源码测试夹具 <code>gpt-a</code>：上游 <code>p*10 + c*50</code>，分组倍率 0.5，汇率 5，充值成本率 1.0304 → 输入 <code>10×0.5×1.0304/5=1.0304</code>，输出 <code>50×0.5×1.0304/5=5.152</code>。这是公式验证夹具，不代表真实线上模型。</p>
     </div>
@@ -601,7 +601,7 @@ else:
         <tr><td>定价页官方价链</td><td><code>controller/pricing.go#GetPricing</code>、<code>cachedResolveOfficialPrices</code>、<code>resolveOfficialPricesWithReferences</code>、<code>overlayChannelOfficialPrices</code></td></tr>
         <tr><td>官方表达式档位</td><td><code>service/uterroute_pricing_expr.go#uterRouteOfficialUnitPrices</code>、<code>uterRouteTimeGatedDefaultSource</code>、<code>uterRouteDurationUnitPrices</code>、<code>uterRoutePerImagePrice</code></td></tr>
         <tr><td>通用渠道取价</td><td><code>service/generic_upstream_pricing.go#GenericChannelPricingRecordsWithQuota</code>、<code>genericOfficialPricing</code>、<code>upstreamExpressionTier</code></td></tr>
-        <tr><td>Uter.api 预览与保存</td><td><code>service/uterapi_price_preview.go#PreviewUterAPIPriceCatalogWithBaseURL</code>、<code>service/uterapi_catalog.go#syncUterAPIChannelPricing</code>、<code>service/uterapi_credit_exchange_rate.go</code></td></tr>
+        <tr><td>Uter-API 预览与保存</td><td><code>service/uterapi_price_preview.go#PreviewUterAPIPriceCatalogWithBaseURL</code>、<code>service/uterapi_catalog.go#syncUterAPIChannelPricing</code>、<code>service/uterapi_credit_exchange_rate.go</code></td></tr>
         <tr><td>优特价与角标</td><td><code>web/src/features/pricing/lib/price.ts#getDiscountInfo</code>、<code>getDynamicInputPriceUSD</code>、<code>getTaskPerSecondUSD</code>、<code>getTaskFirstTierRatio</code>、<code>getTaskPerImageUSD</code>、<code>web/src/features/pricing/components/model-card.tsx</code>、<code>discount-tag.tsx</code></td></tr>
         <tr><td>创建向导折扣列</td><td><code>web/src/features/channels/components/fetched-price-preview.tsx#discountLabel</code></td></tr>
         <tr><td>三条主链路样例</td><td><code>service/vendor_modelsdev_provider_test.go</code>（官方价）、<code>service/gpt_luna_official_price_governance_test.go</code>（渠道价门控 + 分组倍率）、<code>service/uterroute_pricing_expr_test.go#TestUterRouteOfficialUnitPricesTimeGatedPromo</code>、<code>docs/audit/evidence/pricing/LIVE-SNAPSHOT-20261202.json</code></td></tr>

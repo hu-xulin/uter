@@ -38,13 +38,13 @@
   <div class="card">
     <table>
       <tr><th>ID</th><th>名称</th><th>类型</th><th>Key 数量</th><th>价格基准 / 规则 / 值</th><th>自动更新 / 模型模式 / 间隔</th><th>结论</th></tr>
-      <tr><td>1391</td><td>Claude-Basic</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1393</td><td>Claude-Pro</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1397</td><td>Claude-Max</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.5</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1398</td><td>Claude-Ultra</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.6</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1399</td><td>GPT-Pro</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.2</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1400</td><td>GPT-Max</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
-      <tr><td>1401</td><td>GPT-Ultra</td><td>64 Uter.api</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1391</td><td>Claude-Basic</td><td>64 Uter-API</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1393</td><td>Claude-Pro</td><td>64 Uter-API</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1397</td><td>Claude-Max</td><td>64 Uter-API</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.5</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1398</td><td>Claude-Ultra</td><td>64 Uter-API</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.6</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1399</td><td>GPT-Pro</td><td>64 Uter-API</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.2</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1400</td><td>GPT-Max</td><td>64 Uter-API</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.3</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>1401</td><td>GPT-Ultra</td><td>64 Uter-API</td><td>1/1 ✓</td><td class="mono">official / multiply / 0.4</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
       <tr><td>1402</td><td>优特-精选</td><td>65 Uter Route</td><td>3/3 ✓（集合一致）</td><td class="mono">channel / discount_plus / 0.1</td><td class="mono">启用 / upstream / 10·10</td><td><span class="tag ok">通过</span></td></tr>
       <tr><td>1403</td><td>优特-百炼</td><td>17 阿里百炼</td><td>3/3 ✓</td><td class="mono">official / multiply / 0.8</td><td class="mono">启用 / manual / 10·10</td><td><span class="tag ok">通过</span></td></tr>
     </table>
@@ -70,7 +70,7 @@
   <div class="card">
     <table>
       <tr><th>Excel 列</th><th>系统字段</th><th>映射说明</th></tr>
-      <tr><td>A 渠道种类</td><td><code>channels.type</code></td><td>Uter.api=64、Uter Route=65、阿里百炼=17</td></tr>
+      <tr><td>A 渠道种类</td><td><code>channels.type</code></td><td>Uter-API=64、Uter Route=65、阿里百炼=17</td></tr>
       <tr><td>C 用户组</td><td><code>channels.group</code></td><td>default</td></tr>
       <tr><td>D 名称</td><td><code>channels.name</code></td><td>逐字匹配</td></tr>
       <tr><td>F API 密钥</td><td><code>channels.key</code></td><td>换行分隔；按集合比对（顺序不影响轮询）</td></tr>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Uter.api 7 分组渠道端到端验证报告 · 2026-12-01</title>
+<title>Uter-API 7 分组渠道端到端验证报告 · 2026-12-01</title>
 <style>
   :root{--bg:#f7f8fa;--card:#fff;--ink:#1a1d24;--sub:#5b6472;--line:#e4e7ec;--ok:#0a7d43;--okbg:#e8f6ee;--warn:#a15c00;--warnbg:#fff5e2;--brand:#4c35d6}
   *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
@@ -19,12 +19,12 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Uter.api 7 分组渠道端到端验证报告</h1>
+  <h1>Uter-API 7 分组渠道端到端验证报告</h1>
   <div class="meta">日期：2026-12-01 · 环境：本地 3000（Root 账号）· 浏览器：playwright-cli · 结论：<span class="tag ok">核心链路全部通过</span></div>
 
   <h2>1. 验证范围与结论</h2>
   <div class="card lead">
-    按管理员要求完成：登录 Root → 创建 7 个 Uter.api 分组渠道（各选该分组全部大模型）→ 密码二次验证揭示密钥 → 配置价格（优特价=渠道价+官方价×0.1）→ 测试自动更新（立即更新）→ 定价页逐卡片验证价格/维度/折扣角标。<br>
+    按管理员要求完成：登录 Root → 创建 7 个 Uter-API 分组渠道（各选该分组全部大模型）→ 密码二次验证揭示密钥 → 配置价格（优特价=渠道价+官方价×0.1）→ 测试自动更新（立即更新）→ 定价页逐卡片验证价格/维度/折扣角标。<br>
     <strong>核心结论：渠道价获取正确，优特价公式正确，未出现"官方价×1.1"错误。</strong>全部 7 渠道 74 个定价行数值验证通过。
   </div>
 
@@ -50,13 +50,13 @@
   <div class="card">
     <table>
       <tr><th>ID</th><th>渠道名</th><th>分组倍率</th><th>模型数</th><th>定价行</th><th>密钥槽位</th><th>状态</th></tr>
-      <tr><td>1347</td><td>Uter.api-Claude-kiro</td><td>0.9</td><td>12</td><td>12</td><td>slot-mwxjfry8-1</td><td><span class="tag ok">启用+已配置</span></td></tr>
-      <tr><td>1348</td><td>Uter.api-Claude-max</td><td>2.5</td><td>13</td><td>13</td><td>slot-mwxnic75-2</td><td><span class="tag ok">启用+已配置</span></td></tr>
-      <tr><td>1349</td><td>Uter.api-Claude-福利</td><td>1.6</td><td>9</td><td>9</td><td>slot-mwxjjfc9-2</td><td><span class="tag ok">启用+已配置</span></td></tr>
-      <tr><td>1350</td><td>Uter.api-Claude-稳定</td><td>3.5</td><td>13</td><td>13</td><td>slot-mwxniv92-3</td><td><span class="tag ok">启用+已配置</span></td></tr>
-      <tr><td>1351</td><td>Uter.api-Codex Pro</td><td>0.4</td><td>9</td><td>9</td><td>slot-mwxnklx1-4</td><td><span class="tag ok">启用+已配置</span></td></tr>
-      <tr><td>1352</td><td>Uter.api-Codex-高级</td><td>0.6</td><td>9</td><td>9</td><td>slot-mwxnl35w-5</td><td><span class="tag ok">启用+已配置</span></td></tr>
-      <tr><td>1353</td><td>Uter.api-Codex-企业</td><td>0.9</td><td>9</td><td>9</td><td>slot-mwxnljtf-6</td><td><span class="tag ok">启用+已配置</span></td></tr>
+      <tr><td>1347</td><td>Uter-API-Claude-kiro</td><td>0.9</td><td>12</td><td>12</td><td>slot-mwxjfry8-1</td><td><span class="tag ok">启用+已配置</span></td></tr>
+      <tr><td>1348</td><td>Uter-API-Claude-max</td><td>2.5</td><td>13</td><td>13</td><td>slot-mwxnic75-2</td><td><span class="tag ok">启用+已配置</span></td></tr>
+      <tr><td>1349</td><td>Uter-API-Claude-福利</td><td>1.6</td><td>9</td><td>9</td><td>slot-mwxjjfc9-2</td><td><span class="tag ok">启用+已配置</span></td></tr>
+      <tr><td>1350</td><td>Uter-API-Claude-稳定</td><td>3.5</td><td>13</td><td>13</td><td>slot-mwxniv92-3</td><td><span class="tag ok">启用+已配置</span></td></tr>
+      <tr><td>1351</td><td>Uter-API-Codex Pro</td><td>0.4</td><td>9</td><td>9</td><td>slot-mwxnklx1-4</td><td><span class="tag ok">启用+已配置</span></td></tr>
+      <tr><td>1352</td><td>Uter-API-Codex-高级</td><td>0.6</td><td>9</td><td>9</td><td>slot-mwxnl35w-5</td><td><span class="tag ok">启用+已配置</span></td></tr>
+      <tr><td>1353</td><td>Uter-API-Codex-企业</td><td>0.9</td><td>9</td><td>9</td><td>slot-mwxnljtf-6</td><td><span class="tag ok">启用+已配置</span></td></tr>
     </table>
     <p class="kv">每渠道按"从上游获取→全部选择"选中该分组授权的全部模型。密钥通过浏览器密码二次验证（Root 密码 step-up）揭示并填入，与系统设置 subscription 槽位保存值一致。</p>
   </div>
@@ -77,7 +77,7 @@
   <h2>6. 发现的问题与处理</h2>
   <div class="card">
     <p><span class="tag warn">体验问题 P2 · 未改码</span> <strong>创建向导中 API 地址留空时，批量定价静默失败（0 个模型）。</strong></p>
-    <p class="kv">根因：Uter.api 草稿的 seed effect 先调用 createDraftChannel()（PUT 更新 models），但后端要求 Uter relay 渠道 base_url 非空（<code>controller/channel.go:776</code>）。若用户跳过"自动填入 API 地址"，PUT 被拒 → seed effect 的 catch 静默吞错 → 不调用 seed → 草稿 models 为空、定价行 0 → 批量定价 0 个模型。</p>
+    <p class="kv">根因：Uter-API 草稿的 seed effect 先调用 createDraftChannel()（PUT 更新 models），但后端要求 Uter relay 渠道 base_url 非空（<code>controller/channel.go:776</code>）。若用户跳过"自动填入 API 地址"，PUT 被拒 → seed effect 的 catch 静默吞错 → 不调用 seed → 草稿 models 为空、定价行 0 → 批量定价 0 个模型。</p>
     <p class="kv">复现：创建向导第一步不点"自动填入信息"，仅选分组+密码揭示密钥，后续全选模型并配置价格 → toast"已对 0 个模型应用批量定价"。点"自动填入信息"填 API 地址后流程完全正常。</p>
     <p class="kv">未修改原因：①触发条件为跳过明确标注的必填字段（UI 有说明+自动填入按钮），属操作前置条件；②工作区 3000+ 并发 WIP，两个候选修改文件均为并发热区，vitest 正在运行，此刻修改会干扰并发会话并违反"不覆盖并发 WIP"红线。建议在并发稳定后于 seed effect 的 catch 块增加明确错误提示（如"请先在系统设置保存 API 地址或手工填写"）。</p>
   </div>
