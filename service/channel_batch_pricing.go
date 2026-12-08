@@ -1963,6 +1963,20 @@ func resolveBatchBasePriceWithReferences(
 			}
 			return batchBasePrice{}, "task price components cannot form an executable expression"
 		}
+		// ②卡片原价 tier 可能携带平面 ChannelInternalPricing 无法承载的维度
+		// （缓存写 1h/12h、图片输出/图片缓存）。若这些维度有正数而本行又没有
+		// 可执行表达式，直接 batchBaseFromTier 会把它们静默丢弃，写出一条
+		// 维度残缺的销售价。此时从 card tier 现场组装一条等价可执行表达式，
+		// 让批量倍率逐系数缩放，维度与比例都不变；无法组装则 fail-closed，
+		// 绝不退回平面容器伪造"看起来齐全"的价格。
+		if cardNeedsExpression(card) {
+			expr := cardTierBillingExpr(card)
+			normalized := NormalizeUpstreamExpression(expr)
+			if expr == "" || !normalized.Executable {
+				return batchBasePrice{}, "uter official price has dimensions a flat price cannot carry"
+			}
+			return batchBasePrice{mode: model.ChannelPricingModeTieredExpr, expr: normalized.Raw}, ""
+		}
 		return batchBaseFromTier(card)
 	}
 	// ③渠道原价是独立字段，绝不能从官方价或④渠道售价反推；缺失时
@@ -2227,6 +2241,69 @@ func resolveBatchDiscountPlusOfficialBase(row model.ChannelModelPricing) (batchB
 
 // batchBaseFromTier converts one normalized price tier without flattening or
 // guessing: a shape it cannot express exactly is reported for review.
+// cardNeedsExpression 判断一张②卡片原价 tier 是否携带平面 ChannelInternalPricing
+// 结构无法承载的计费维度。这四项在平面结构里没有对应字段，若直接退回
+// batchBaseFromTier 会被静默丢弃，造成销售价维度残缺。
+func cardNeedsExpression(tier model.ChannelPricingTier) bool {
+	return batchMoneyPositive(tier.CreateCache1hPerMillionUSD) ||
+		batchMoneyPositive(tier.CreateCache12hPerMillionUSD) ||
+		batchMoneyPositive(tier.ImageOutputPerMillionUSD) ||
+		batchMoneyPositive(tier.ImageCachePerMillionUSD)
+}
+
+// cardTierBillingExpr 把一张②卡片原价 tier 组装成等价的可执行表达式，供
+// cardNeedsExpression 命中时做批量定价基准。只覆盖平面结构能承载的维度之外
+// 的补丁场景：input 必填，其余维度按正数写出，零价维度不写（等价缺省）。
+// thinking/multi 等条件分支维度不由本函数处理——它们本就有对应的平面字段，
+// 不会触发 cardNeedsExpression；若同时出现，这里写出的表达式不含它们，
+// 调用方的 NormalizeUpstreamExpression 仍可执行，但会丢这些维度，因此
+// 这类混合 tier 由 fail-closed 分支拒绝（见下方 thinking 检测）。
+func cardTierBillingExpr(tier model.ChannelPricingTier) string {
+	if tier.Unit != "per_1m_token" && tier.Unit != "per_1m_tokens" {
+		return ""
+	}
+	if !batchMoneyPositive(tier.InputPerMillionUSD) {
+		return ""
+	}
+	// 含条件分支维度的混合 tier 无法用无条件系数表达，交给调用方 fail-closed。
+	if tier.ThinkingInputPerMillionUSD != nil || tier.ThinkingOutputPerMillionUSD != nil ||
+		tier.ThinkingCachePerMillionUSD != nil || tier.ThinkingCreateCachePerMillionUSD != nil ||
+		tier.MultiInputOutputPerMillionUSD != nil || tier.ThinkingMultiInputOutputPerMillionUSD != nil ||
+		tier.ThinkingImageInputPerMillionUSD != nil {
+		return ""
+	}
+	terms := []string{fmt.Sprintf("p * %s", formatMoneyExpr(tier.InputPerMillionUSD))}
+	add := func(variable string, amount *model.Money) {
+		if batchMoneyPositive(amount) {
+			terms = append(terms, fmt.Sprintf("%s * %s", variable, formatMoneyExpr(amount)))
+		}
+	}
+	add("c", tier.OutputPerMillionUSD)
+	add("cr", tier.CachePerMillionUSD)
+	add("cc", tier.CreateCachePerMillionUSD)
+	add("cc1h", tier.CreateCache1hPerMillionUSD)
+	add("cc12h", tier.CreateCache12hPerMillionUSD)
+	add("img", tier.ImageInputPerMillionUSD)
+	add("img_o", tier.ImageOutputPerMillionUSD)
+	add("img_cr", tier.ImageCachePerMillionUSD)
+	add("ai", tier.AudioInputPerMillionUSD)
+	add("ao", tier.AudioOutputPerMillionUSD)
+	return fmt.Sprintf(`tier("card_original", %s)`, strings.Join(terms, " + "))
+}
+
+func batchMoneyPositive(value *model.Money) bool {
+	return value != nil && value.Decimal().IsPositive()
+}
+
+func formatMoneyExpr(value *model.Money) string {
+	d := value.Decimal()
+	places := int32(0)
+	if d.Exponent() < 0 {
+		places = -d.Exponent()
+	}
+	return d.StringFixed(places)
+}
+
 func batchBaseFromTier(tier model.ChannelPricingTier) (batchBasePrice, string) {
 	switch tier.Unit {
 	case "per_second":

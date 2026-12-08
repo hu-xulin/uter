@@ -204,3 +204,77 @@ func TestResolveBatchBasePriceBailianTaskRejectsUnreconstructableComponents(t *t
 	require.Empty(t, base.expr)
 	require.NotEmpty(t, reason, "unreconstructable task components must fail closed, not fall back to text scalar")
 }
+
+// 根因回归：②卡片原价的 cc1h/cc12h/img_o/img_cr 在平面 ChannelInternalPricing
+// 里没有字段。若本行没有可执行表达式，批量定价必须从 card tier 现场组装
+// 等价表达式逐系数缩放，不能退回 batchBaseFromTier 静默丢维度。
+func TestResolveBatchBasePriceUterOfficialKeepsUnsupportedFlatDimensions(t *testing.T) {
+	input := 2.0
+	output := 8.0
+	cache1h := 4.0
+	cache12h := 6.0
+	imageOutput := 12.0
+	imageCache := 1.0
+	card := model.ChannelPricingTier{
+		RangeName:                   "card_original",
+		Unit:                        "per_1m_token",
+		InputPerMillionUSD:          model.MoneyFromFloatPtr(&input),
+		OutputPerMillionUSD:         model.MoneyFromFloatPtr(&output),
+		CreateCache1hPerMillionUSD:  model.MoneyFromFloatPtr(&cache1h),
+		CreateCache12hPerMillionUSD: model.MoneyFromFloatPtr(&cache12h),
+		ImageOutputPerMillionUSD:    model.MoneyFromFloatPtr(&imageOutput),
+		ImageCachePerMillionUSD:     model.MoneyFromFloatPtr(&imageCache),
+	}
+	normalized := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_1m_token", PriceKind: "OFFICIAL_LIST",
+		Source: "bailian-channel", CardOriginalPrice: &card,
+	}
+	normalizedRaw, err := common.Marshal(normalized)
+	require.NoError(t, err)
+	row := model.ChannelModelPricing{
+		ChannelId: 1508, ModelName: "qwen3.8-max", Provider: "uterbailian",
+		Currency: "USD", PricingSource: "bailian-channel",
+		NormalizedPricing: string(normalizedRaw),
+		PricingStatus:     model.ChannelPricingStatusConfigured,
+	}
+
+	base, reason := resolveBatchBasePrice(row, BatchPricingBasisUterOfficial)
+	require.Empty(t, reason)
+	require.Equal(t, model.ChannelPricingModeTieredExpr, base.mode)
+	require.NotEmpty(t, base.expr)
+	for _, term := range []string{"cc1h * 4", "cc12h * 6", "img_o * 12", "img_cr * 1"} {
+		require.Contains(t, base.expr, term)
+	}
+	require.True(t, NormalizeUpstreamExpression(base.expr).Executable)
+}
+
+// 同类 fail-closed：含 thinking 条件分支的 hybrid tier 不能被无条件系数
+// 表达式偷换语义；宁可停下进人工审核，也不能写出丢维度的销售价。
+func TestResolveBatchBasePriceUterOfficialRejectsHybridFlatDimensions(t *testing.T) {
+	input := 2.0
+	cache12h := 6.0
+	thinkingInput := 3.0
+	card := model.ChannelPricingTier{
+		RangeName:                   "card_original",
+		Unit:                        "per_1m_token",
+		InputPerMillionUSD:          model.MoneyFromFloatPtr(&input),
+		CreateCache12hPerMillionUSD: model.MoneyFromFloatPtr(&cache12h),
+		ThinkingInputPerMillionUSD:  model.MoneyFromFloatPtr(&thinkingInput),
+	}
+	normalized := model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_1m_token", PriceKind: "OFFICIAL_LIST",
+		Source: "bailian-channel", CardOriginalPrice: &card,
+	}
+	normalizedRaw, err := common.Marshal(normalized)
+	require.NoError(t, err)
+	row := model.ChannelModelPricing{
+		ChannelId: 1508, ModelName: "hybrid-model", Provider: "uterbailian",
+		Currency: "USD", PricingSource: "bailian-channel",
+		NormalizedPricing: string(normalizedRaw),
+		PricingStatus:     model.ChannelPricingStatusConfigured,
+	}
+
+	base, reason := resolveBatchBasePrice(row, BatchPricingBasisUterOfficial)
+	require.Empty(t, base.expr)
+	require.NotEmpty(t, reason, "hybrid tier must fail closed instead of losing thinking dimensions")
+}

@@ -209,6 +209,7 @@ func TestBailianBrandPricesKeepAllDimensions(t *testing.T) {
 				{Type: "input_token", Price: "2", PriceUnit: "每百万tokens", TimeBand: "standard"},
 				{Type: "output_token", Price: "8", PriceUnit: "每百万tokens", TimeBand: "standard"},
 				{Type: "input_token_cache_creation_1h", Price: "4", PriceUnit: "每百万tokens", TimeBand: "standard"},
+				{Type: "input_token_cache_creation_12h", Price: "6", PriceUnit: "每百万tokens", TimeBand: "standard"},
 			},
 		}},
 	}
@@ -221,4 +222,17 @@ func TestBailianBrandPricesKeepAllDimensions(t *testing.T) {
 	assert.Equal(t, view.Tiers[0].CreateCache1hPerMillionUSD,
 		view.CardOriginalPrice.CreateCache1hPerMillionUSD,
 		"②必须保留缓存写 1h 维度")
+	require.NotNil(t, view.CardOriginalPrice.CreateCache12hPerMillionUSD,
+		"②必须保留缓存写 12h 维度")
+	require.NotNil(t, view.ChannelOriginalPrice.CreateCache12hPerMillionUSD,
+		"③必须保留缓存写 12h 维度")
+
+	// 根因回归：②若只有平面 tier，以②为基准的批量定价会走
+	// batchBaseFromTier，把 cc1h/cc12h 等维度静默丢弃。②必须同时带一条
+	// 可执行表达式，让批量倍率逐系数缩放全部维度。
+	require.NotEmpty(t, view.BillingExpr, "②优特官方价必须写入可执行 BillingExpr")
+	assert.Equal(t, "EXECUTABLE", view.ExpressionStatus)
+	assert.Contains(t, view.BillingExpr, "cc1h")
+	assert.Contains(t, view.BillingExpr, "cc12h")
+	assert.True(t, NormalizeUpstreamExpression(view.BillingExpr).Executable)
 }

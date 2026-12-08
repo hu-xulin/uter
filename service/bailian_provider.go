@@ -2537,6 +2537,24 @@ func setBailianBrandPrices(result *model.ChannelOfficialPricing, alibabaFamily b
 	card.RangeName = "card_original"
 	result.CardOriginalPrice = &card
 
+	// ②优特官方价的可执行表达式：与优特-Router/Claude 同构，写入
+	// normalized_pricing 的 BillingExpr/ExpressionStatus，使批量定价以
+	// 「优特官方价」为基准时能走 scaleBatchExpression 逐系数缩放路径，
+	// 保留 cc1h/cc12h/img_o/img_cr 等全部维度。缺失时批量定价只能退回
+	// 平面 batchBaseFromTier，这些维度会当场丢失（见方案2 兜底）。
+	// 仅对无 thinking/multi 维度的普通 token 档生成：这类档位的表达式语
+	// 义单一，不含 rt/img 条件，避免与 bailianTierExpression 的条件分支
+	// 语义漂移；含 thinking/multi 的档位维持原路径，由方案2 的平面容器
+	// 承载全维度。
+	if expr := bailianCardOriginalExpr(card); expr != "" {
+		normalized := NormalizeUpstreamExpression(expr)
+		if normalized.Executable {
+			result.BillingExpr = normalized.Raw
+			result.ExpressionHash = normalized.Hash
+			result.ExpressionStatus = normalized.Status
+		}
+	}
+
 	// ③渠道原始价 = ② × 百炼充值成本率，复用 Claude 同一缩放原语。
 	// 不含汇率项：②已经是 CNY→USD 换算后的真美元，再除汇率会二次缩放。
 	costRate := operation_setting.GetCreditPurchaseCostRateForProvider(UterBailianProviderID)
@@ -2567,6 +2585,43 @@ func bailianTierNeedsExpression(tier model.ChannelPricingTier) bool {
 		tier.MultiInputOutputPerMillionUSD != nil ||
 		tier.ThinkingMultiInputOutputPerMillionUSD != nil ||
 		tier.ThinkingImageInputPerMillionUSD != nil
+}
+
+// bailianCardOriginalExpr 把②优特官方价的平面 tier 组装成一条仅含基础 token
+// 维度（含 1h/12h 缓存写与图片输出/缓存）的可执行表达式，供批量定价以
+// 「优特官方价」为基准时逐系数缩放，避免退回平面容器丢维度。
+//
+// 只处理无 thinking / multi / 图片输入输出条件分支的普通 token 档：这类
+// 档位的每个维度都是无条件常数，可以无损地写成 `p*x + c*y + ...`。含条件
+// 分支的档位由 bailianTierExpression 生成，这里返回空让调用方走原路径，
+// 防止两套表达式语义漂移。零价维度显式写 0 以保留维度存在性。
+func bailianCardOriginalExpr(tier model.ChannelPricingTier) string {
+	if tier.Unit != "per_1m_token" && tier.Unit != "per_1m_tokens" {
+		return ""
+	}
+	if bailianTierNeedsExpression(tier) || tier.ThinkingImageInputPerMillionUSD != nil {
+		return ""
+	}
+	if !exprMoneyPositive(tier.InputPerMillionUSD) {
+		return ""
+	}
+	terms := []string{fmt.Sprintf("p * %s", formatExprNumber(*tier.InputPerMillionUSD))}
+	add := func(variable string, amount *model.Money) {
+		if exprMoneyPositive(amount) {
+			terms = append(terms, fmt.Sprintf("%s * %s", variable, formatExprNumber(*amount)))
+		}
+	}
+	add("c", tier.OutputPerMillionUSD)
+	add("cr", tier.CachePerMillionUSD)
+	add("cc", tier.CreateCachePerMillionUSD)
+	add("cc1h", tier.CreateCache1hPerMillionUSD)
+	add("cc12h", tier.CreateCache12hPerMillionUSD)
+	add("img", tier.ImageInputPerMillionUSD)
+	add("img_o", tier.ImageOutputPerMillionUSD)
+	add("img_cr", tier.ImageCachePerMillionUSD)
+	add("ai", tier.AudioInputPerMillionUSD)
+	add("ao", tier.AudioOutputPerMillionUSD)
+	return fmt.Sprintf(`tier("card_original", %s)`, strings.Join(terms, " + "))
 }
 
 var (
