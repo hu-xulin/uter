@@ -199,6 +199,7 @@ import {
   isUterCustomWizardChannel,
   usesSixPricePreview,
 } from '../../constants'
+import { buildChannelModelOptions } from '../../lib/model-options'
 import { useChannelKeyDisclosure } from '../../hooks/use-channel-key-disclosure'
 import {
   useChannelModelDiscovery,
@@ -1744,35 +1745,6 @@ export function ChannelMutateDrawer({
     return aliases
   }, [modelMappingGuardrail.entries])
 
-  // Transform models to multi-select options. Redirected models carry their
-  // upstream target as a hint so the picker shows which names are aliases.
-  const modelOptions = useMemo(() => {
-    const targetBySource = new Map(
-      modelMappingGuardrail.entries.map((entry) => [entry.source, entry.target])
-    )
-    const allModels = new Set([
-      ...allModelsList,
-      ...currentModelsArray,
-      ...pluginExtensions.flatMap((plugin) => plugin.models),
-    ])
-    return [...allModels].map((model) => {
-      const target = targetBySource.get(model)
-      return {
-        value: model,
-        label: model,
-        hint: target
-          ? t('Redirects to {{model}}', { model: target })
-          : undefined,
-      }
-    })
-  }, [
-    allModelsList,
-    currentModelsArray,
-    pluginExtensions,
-    modelMappingGuardrail.entries,
-    t,
-  ])
-
   const upstreamUpdateMeta = useMemo(() => {
     const settings = parseSettingsRecord(currentSettings)
     const detectedModels = Array.isArray(
@@ -2383,6 +2355,47 @@ export function ChannelMutateDrawer({
     if (discovery.status !== 'success') return NO_UPSTREAM_MODELS
     return discovery.models
   }, [discovery.status, discovery.models])
+
+  // Transform models to multi-select options. Redirected models carry their
+  // upstream target as a hint so the picker shows which names are aliases.
+  // Uter 六步向导渠道（64-68）必须只看到本渠道上游/已选/插件/重定向模型，
+  // 不得从全局 /api/models 跨渠道挑走别的渠道模型（见 buildChannelModelOptions）。
+  const modelOptions = useMemo(() => {
+    const targetBySource = new Map(
+      modelMappingGuardrail.entries.map((entry) => [entry.source, entry.target])
+    )
+    const models = buildChannelModelOptions({
+      channelType: currentType,
+      allModels: allModelsList,
+      upstreamModels: upstreamModelList,
+      detectedModels: upstreamUpdateMeta.detectedModels,
+      selectedModels: currentModelsArray,
+      pluginModels: pluginExtensions.flatMap((plugin) => plugin.models),
+      mappingTargets: modelMappingGuardrail.entries.map(
+        (entry) => entry.target
+      ),
+    })
+    return models.map((model) => {
+      const target = targetBySource.get(model)
+      return {
+        value: model,
+        label: model,
+        hint: target
+          ? t('Redirects to {{model}}', { model: target })
+          : undefined,
+      }
+    })
+  }, [
+    currentType,
+    allModelsList,
+    upstreamModelList,
+    upstreamUpdateMeta.detectedModels,
+    currentModelsArray,
+    pluginExtensions,
+    modelMappingGuardrail.entries,
+    t,
+  ])
+
   const upstreamPriceAnomalies = useMemo(
     () => modelPriceAnomalies(pricingRows, currentModelMapping),
     [pricingRows, currentModelMapping]
@@ -2763,15 +2776,40 @@ export function ChannelMutateDrawer({
 
   // Handle model operations
   const handleFillRelatedModels = useCallback(() => {
-    if (!basicModels.length) {
+    // Uter 六步向导渠道（64-68）：「填入相关模型」只允许本渠道上游/已选/
+    // 插件/重定向模型，绝不把全局 /api/models 的其他渠道模型灌进来。
+    const candidates = isUterCustomWizardChannel(currentType)
+      ? buildChannelModelOptions({
+          channelType: currentType,
+          allModels: [],
+          upstreamModels: upstreamModelList,
+          detectedModels: upstreamUpdateMeta.detectedModels,
+          selectedModels: currentModelsArray,
+          pluginModels: pluginExtensions.flatMap((plugin) => plugin.models),
+          mappingTargets: modelMappingGuardrail.entries.map(
+            (entry) => entry.target
+          ),
+        })
+      : basicModels
+    if (!candidates.length) {
       toast.info(t('No related models available for this channel type'))
       return
     }
-    updateModels(basicModels)
+    updateModels(candidates)
     toast.success(
-      t('Filled {{count}} related model(s)', { count: basicModels.length })
+      t('Filled {{count}} related model(s)', { count: candidates.length })
     )
-  }, [basicModels, updateModels, t])
+  }, [
+    currentType,
+    upstreamModelList,
+    upstreamUpdateMeta.detectedModels,
+    currentModelsArray,
+    pluginExtensions,
+    modelMappingGuardrail.entries,
+    basicModels,
+    updateModels,
+    t,
+  ])
 
   const handleClearModels = useCallback(() => {
     form.setValue('models', '')
