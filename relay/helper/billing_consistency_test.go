@@ -29,9 +29,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
 	relaycommon "github.com/uter-ai/uter/relay/common"
+	"github.com/uter-ai/uter/relaykit/dto"
 	"github.com/uter-ai/uter/relaykit/types"
 	"github.com/uter-ai/uter/setting/pricing_engine"
 	"github.com/uter-ai/uter/setting/ratio_setting"
@@ -231,4 +233,38 @@ func TestScopedChannelMissingModelDoesNotFallBackToGlobalPrice(t *testing.T) {
 	legacy.ChannelMeta.ChannelId = 8
 	_, err = ModelPriceHelper(ctxLegacy, legacy, 1000, &types.TokenCountMeta{})
 	require.NoError(t, err)
+}
+
+// TestPreConsumeChannelTieredExprBeforeChannelMeta reproduces the Playground
+// 400 "channel tiered expression has no channel metadata". Pre-consume runs in
+// Relay() before the distributor selects a channel, so RelayInfo.ChannelMeta is
+// nil even though the already-selected channel id is on the context and its
+// channel-scoped tiered expression is resolvable. Pricing must not fail closed
+// merely because ChannelMeta is not initialized yet.
+func TestPreConsumeChannelTieredExprBeforeChannelMeta(t *testing.T) {
+	setupBillingConsistencyDB(t)
+	const expression = `tier("base", p * 2)`
+	seedChannelModel(t, 7, "gpt-a", model.ChannelInternalPricing{
+		Mode:        model.ChannelPricingModeTieredExpr,
+		BillingExpr: expression,
+	})
+
+	for _, engine := range []string{pricing_engine.EngineUter, pricing_engine.EngineUpstream} {
+		t.Run(engine, func(t *testing.T) {
+			ctx, info := consistencyContext()
+			// Pre-consume stage: the selected channel lives on the context, but the
+			// relay attempt has not initialized ChannelMeta yet.
+			info.ChannelMeta = nil
+			ctx.Set("channel_id", 7)
+			// The distributor stores the selected channel's settings on the context
+			// before pre-consume; ChannelMeta is only built later, per attempt.
+			ctx.Set(string(constant.ContextKeyChannelSetting), dto.ChannelSettings{PricingEngine: engine})
+
+			price, err := ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+			require.NoError(t, err, "channel tiered expr must be priced during pre-consume even before ChannelMeta is set")
+			require.NotNil(t, info.TieredBillingSnapshot)
+			assert.Equal(t, expression, info.TieredBillingSnapshot.ExprString)
+			assert.Positive(t, price.QuotaToPreConsume)
+		})
+	}
 }

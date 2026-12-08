@@ -631,12 +631,40 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	return modelPriceHelperTieredExpr(c, info, billingModelName, promptTokens, groupRatioInfo, exprStr)
 }
 
+// channelTieredPricingEngine resolves the pricing stack for a channel-scoped
+// expression from the same source at pre-consume and settlement. ChannelMeta is
+// embedded as a pointer in RelayInfo, so info.ChannelSetting panics before the
+// distributor initialises it. Pre-consume runs in Relay() before a channel is
+// selected, yet the chosen channel's settings are already on the gin context
+// (distributor sets ContextKeyChannelSetting), which is the exact source
+// InitChannelMeta later copies into ChannelMeta. Reading the context when the
+// pointer is absent keeps both stages on the same stack without dereferencing
+// a nil ChannelMeta.
+func channelTieredPricingEngine(c *gin.Context, info *relaycommon.RelayInfo) string {
+	if info != nil && info.ChannelMeta != nil {
+		return info.ChannelMeta.ChannelSetting.PricingEngine
+	}
+	if c != nil {
+		if setting, ok := common.GetContextKeyType[dto.ChannelSettings](c, constant.ContextKeyChannelSetting); ok {
+			return setting.PricingEngine
+		}
+	}
+	return ""
+}
+
 // executeChannelTieredPricing is the single dispatch point for a channel-scoped
 // billing expression. The engine is resolved from the channel override and the
 // instance default — never from the presence of a channel price — so creation
 // validation, pre-consume and settlement all interpret the same expression
-// under the same stack. Unsupported engines and missing channel metadata fail
-// closed instead of falling back to the global token price.
+// under the same stack. An unsupported engine still fails closed instead of
+// falling back to the global token price.
+//
+// ChannelMeta is deliberately NOT required here: pre-consume runs before the
+// distributor selects a channel, so RelayInfo.ChannelMeta is nil even though
+// the selected channel's settings are resolvable from the gin context. The
+// engine stacks themselves need no ChannelMeta to evaluate an expression;
+// requiring it made a legitimate Playground pre-consume fail with
+// "channel tiered expression has no channel metadata" (HTTP 400).
 func executeChannelTieredPricing(
 	c *gin.Context,
 	info *relaycommon.RelayInfo,
@@ -651,13 +679,12 @@ func executeChannelTieredPricing(
 			"model %s channel tiered expression is empty", billingModelName,
 		)
 	}
-	if info == nil || info.ChannelMeta == nil {
+	if info == nil {
 		return hosttypes.PriceData{}, fmt.Errorf(
-			"model %s channel tiered expression has no channel metadata",
-			billingModelName,
+			"model %s channel tiered expression has no relay info", billingModelName,
 		)
 	}
-	engine := pricing_engine.Resolve(info.ChannelSetting.PricingEngine)
+	engine := pricing_engine.Resolve(channelTieredPricingEngine(c, info))
 	switch engine {
 	case pricing_engine.EngineUter:
 		return modelPriceHelperChannelTiered(c, info, billingModelName, promptTokens, groupRatioInfo, expression)
