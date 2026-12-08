@@ -229,7 +229,10 @@ function parseExpressionDimensions(
  * 不写回任何定价或扣费路径，也不改变销售价的 mode / billing_expr。
  */
 export function resolveInternalExpressionDisplay(
-  internal: Pick<ChannelInternalPricingView, 'mode' | 'billing_expr'> | undefined | null
+  internal:
+    | Pick<ChannelInternalPricingView, 'mode' | 'billing_expr'>
+    | undefined
+    | null
 ): BillingExpressionDisplay {
   const expression =
     typeof internal?.billing_expr === 'string'
