@@ -105,7 +105,7 @@ export function UterApiPricePreview({
       </p>
     )
   } else if (usesSixPricePreview(channelType)) {
-    body = <SixPricePreviewTable items={items} />
+    body = <SixPricePreviewTable items={items} channelType={channelType} />
   } else {
     body = <PricePreviewTable items={items} />
   }

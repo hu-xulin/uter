@@ -30,6 +30,7 @@ import {
   filterPricingRowsToSelectedModels,
   remapPricingRowsForPreview,
 } from '../lib/model-mapping-validation'
+import { priceBasisI18nKey } from '../lib/router-price-labels'
 import {
   isPerUnitTier,
   officialUnavailableI18nKey,
@@ -261,8 +262,10 @@ function discountRateLabel(
  */
 export function SixPricePreviewTable({
   items,
+  channelType,
 }: {
   items: ChannelModelPricingRecord[]
+  channelType?: number | null
 }) {
   const { t } = useTranslation()
   const columns =
@@ -273,10 +276,10 @@ export function SixPricePreviewTable({
         className={`${columns} bg-muted sticky top-0 z-10 gap-2 border-b px-3 py-2 font-medium`}
       >
         <span>{t('Model')}</span>
-        <span>{t('Vendor official price')}</span>
-        <span>{t('Uter official price')}</span>
-        <span>{t('Channel original price')}</span>
-        <span>{t('Channel sale price')}</span>
+        <span>{t(priceBasisI18nKey('official', channelType))}</span>
+        <span>{t(priceBasisI18nKey('uter_official', channelType))}</span>
+        <span>{t(priceBasisI18nKey('channel_original', channelType))}</span>
+        <span>{t(priceBasisI18nKey('channel', channelType))}</span>
         <span>{t('Discount rate')}</span>
         <span>{t('Billing expression')}</span>
       </div>
@@ -490,7 +493,9 @@ export function FetchedPricePreview(props: FetchedPricePreviewProps) {
       </p>
     )
   } else if (usesSixPricePreview(props.channelType)) {
-    body = <SixPricePreviewTable items={items} />
+    body = (
+      <SixPricePreviewTable items={items} channelType={props.channelType} />
+    )
   } else {
     body = <PricePreviewTable items={items} />
   }

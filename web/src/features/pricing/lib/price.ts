@@ -451,6 +451,34 @@ export const OFFICIAL_USD_FIELDS: Record<PriceType, string> = {
 }
 
 /**
+ * 卡片「官方」行的维度合并：②优特官方价优先，缺失维度从①官方价链补齐。
+ *
+ * 背景：Uter-Router 上游只给出部分维度（如 MiniMax-M2.5 只有 input/output，
+ * 没有 cache_read/cache_write），而全局模型定义仍按该模型的完整维度渲染卡片，
+ * 于是官方行在这些列显示 "-"，与优特行不一致。①官方价链（内置定价预设）对
+ * 同一模型带有完整维度倍率（MiniMax-M2.5 的 cache_ratio / create_cache_ratio），
+ * 且换算金额与官网一手价一致（$0.03 / $0.375）。
+ *
+ * 边界（不可放宽）：
+ *  - ②已有的任何维度（包括值为 0 的合法价）一律以②为准，绝不被①覆盖；
+ *  - 只补②真的没有的维度，且只从①官方价链取，不碰渠道价/销售价；
+ *  - 不生成、不推导新价格；角标分母走独立后端 comparison，不受此合并影响；
+ *  - model_ratio 以②为准，保证基准全局唯一、切换渠道不改变基准。
+ */
+export function mergeOfficialDisplayRatios(
+  card: Record<string, number> | undefined,
+  preset: Record<string, number> | undefined
+): Record<string, number> | undefined {
+  if (!card) return preset
+  if (!preset) return card
+  const merged: Record<string, number> = { ...preset }
+  for (const [key, value] of Object.entries(card)) {
+    merged[key] = value
+  }
+  return merged
+}
+
+/**
  * ②卡片原价适配为卡片「原价」行消费的价格字典。后端比较 API 的
  * `CardOriginalOfficialPrices` 产出同一组键；这里只读后端下发的金额，
  * 不按倍率或分组再次推导价格。
@@ -478,11 +506,17 @@ export function getCardOriginalOfficialPrices(
     model_ratio: input / 2,
     [OFFICIAL_USD_FIELDS.input]: input,
   }
+  // 上游明确给出的 0（如 gpt-image 表达式 `c * 0` 的 output）是合法价格，
+  // 不是字段缺失。旧实现用 positive() 把 0 一并丢弃，导致定价卡片官方行的
+  // 「输出」显示 "-"，而同一维度优特行显示 $0，自相矛盾。
+  // 只有字段真的不存在（undefined/null/非数字）才跳过，让卡片显示 "-"。
+  // 这里只消费后端下发的金额，不推导、不生成第二套价格。
   const add = (ratioKey: string, absoluteKey: string, value?: number) => {
-    const valid = positive(value)
-    if (valid <= 0) return
-    entry[ratioKey] = valid / input
-    entry[absoluteKey] = valid
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      return
+    }
+    entry[ratioKey] = value / input
+    entry[absoluteKey] = value
   }
   add(
     'completion_ratio',
@@ -542,7 +576,10 @@ export function getOfficialPresetTokenUSD(
 ): number {
   if (!entry) return Number.NaN
   const value = entry[OFFICIAL_USD_FIELDS[type]]
-  return typeof value === 'number' && Number.isFinite(value) && value > 0
+  // 上游明确的 0 是合法官方价（gpt-image 表达式 `c * 0` 的输出），不是字段
+  // 缺失。字段不存在时 entry[...] 为 undefined，仍然返回 NaN 让卡片显示 "-"。
+  // 这里只读后端下发的绝对价，不按倍率生成第二套价格。
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
     ? value
     : Number.NaN
 }
@@ -552,7 +589,8 @@ export function getOfficialPresetRequestUSD(
   entry: Record<string, number> | undefined
 ): number {
   const price = entry?.model_price
-  return typeof price === 'number' && Number.isFinite(price) && price > 0
+  // 同理：model_price 显式为 0 表示官方免费，不能当缺失显示 "-"。
+  return typeof price === 'number' && Number.isFinite(price) && price >= 0
     ? price
     : Number.NaN
 }

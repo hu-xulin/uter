@@ -155,6 +155,77 @@ describe('official preset missing dimension', () => {
     expect(container.textContent).toContain('Original: $2.1')
   })
 
+  it('②优特官方价缺 cache 维度时，卡片官方行从①补齐显示', () => {
+    const miniMaxWithCardOriginal: PricingModel = {
+      id: 2,
+      model_name: 'MiniMax-M2.5',
+      quota_type: 0,
+      model_ratio: 0.1575,
+      completion_ratio: 4,
+      cache_ratio: 0.1,
+      create_cache_ratio: 1.25,
+      enable_groups: ['minimax'],
+      card_original_price: {
+        unit: 'per_1m_token',
+        input_per_million_usd: 0.3,
+        output_per_million_usd: 1.2,
+      },
+    }
+    const presetWithCache = {
+      model_ratio: 0.15,
+      completion_ratio: 4,
+      cache_ratio: 0.1,
+      create_cache_ratio: 1.25,
+      official_usd_input: 0.3,
+      official_usd_output: 1.2,
+      official_usd_cache: 0.03,
+      official_usd_create_cache: 0.375,
+    }
+    renderCard(miniMaxWithCardOriginal, presetWithCache)
+
+    const pricing = screen.getByRole('group', { name: 'Pricing' })
+    const officialRow = within(pricing).getByText('Original')
+    const officialGrid = officialRow.parentElement
+    if (!officialGrid) throw new Error('Missing official row grid')
+    const values = within(officialGrid)
+      .getAllByTestId('official-price-value')
+      .map((node) => node.textContent?.trim())
+    expect(values).toContain('$0.03')
+    expect(values).toContain('$0.375')
+    expect(values).not.toContain('-')
+  })
+
+  it('②优特官方价明确为 0 的维度显示 $0，而不是 "-"', () => {
+    const gptImageWithZeroOutput: PricingModel = {
+      id: 3,
+      model_name: 'gpt-image-2',
+      quota_type: 0,
+      model_ratio: 2.5,
+      completion_ratio: 0,
+      cache_ratio: 0.25,
+      enable_groups: ['default'],
+      card_original_price: {
+        unit: 'per_1m_token',
+        input_per_million_usd: 5,
+        output_per_million_usd: 0,
+        cache_per_million_usd: 1.25,
+        image_input_per_million_usd: 8,
+        image_output_per_million_usd: 30,
+      },
+    }
+    renderCard(gptImageWithZeroOutput, {})
+
+    const pricing = screen.getByRole('group', { name: 'Pricing' })
+    const officialRow = within(pricing).getByText('Original')
+    const officialGrid = officialRow.parentElement
+    if (!officialGrid) throw new Error('Missing official row grid')
+    const values = within(officialGrid)
+      .getAllByTestId('official-price-value')
+      .map((node) => node.textContent?.trim())
+    expect(values).toContain('$0')
+    expect(values).not.toContain('-')
+  })
+
   it('table cell renders 1h/12h cache write and image output/cache from the official preset', () => {
     const official = {
       model_ratio: 1,

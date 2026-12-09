@@ -50,6 +50,7 @@ import {
   filterPricingRowsToPublishedAliases,
   filterPricingRowsToPublishedModels,
 } from '../lib/model-mapping-validation'
+import { priceBasisI18nKey } from '../lib/router-price-labels'
 import {
   officialUnavailableI18nKey,
   resolveBillingExpressionDisplay,
@@ -158,6 +159,7 @@ type ChannelModelPricingSectionProps = {
   channelId: number
   modelMapping?: string
   publishedModels?: string[]
+  channelType?: number | null
 }
 
 function pricingRuleLabel(
@@ -780,7 +782,8 @@ export function ChannelModelPricingSection(
 
                   <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
                     <span>
-                      {t('Uter sale price')}: {internalPriceLabel(item)}
+                      {t(priceBasisI18nKey('current', props.channelType))}:{' '}
+                      {internalPriceLabel(item)}
                       {item.internal?.audio_input_per_million_usd != null ? (
                         <span className='text-muted-foreground block text-sm'>
                           {t('Audio input')}:{' '}

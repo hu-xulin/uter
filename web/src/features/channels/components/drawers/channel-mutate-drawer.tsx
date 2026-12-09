@@ -329,6 +329,7 @@ import {
   type ModelMappingDraftRequest,
 } from '../model-mapping-editor'
 import { ModelRedirectPanel } from '../model-redirect-panel'
+import { priceBasisI18nKey } from '../../lib/router-price-labels'
 import { PricingReadinessSummary } from '../pricing-readiness-summary'
 import { ResponsesWebSocketSetting } from '../responses-websocket-setting'
 import { UpstreamModelSelection } from '../upstream-model-selection'
@@ -7543,7 +7544,10 @@ export function ChannelMutateDrawer({
     // 品牌渠道（65/66/67）用六价表，与优特-Claude 的获取价格页一致；
     // 其余渠道保持原四列表契约。判定走共享函数，避免多处硬编码漂移。
     return usesSixPricePreview(previewChannelType) ? (
-      <SixPricePreviewTable items={state.items} />
+      <SixPricePreviewTable
+        items={state.items}
+        channelType={previewChannelType}
+      />
     ) : (
       <PricePreviewTable items={state.items} />
     )
@@ -7676,14 +7680,20 @@ export function ChannelMutateDrawer({
     if (!pricingSnapshotForReview) {
       return effectiveChannelId ? t('Configured') : t('Not configured')
     }
-    const basisLabels: Record<string, string> = {
-      uter_official: t('Uter official price'),
-      channel: t('Channel sale price'),
-      channel_original: t('Channel original price'),
-      current: t('Uter sale price'),
-    }
-    const basisLabel =
-      basisLabels[pricingSnapshotForReview.basis] ?? t('Vendor official price')
+    const basisLabel = t(
+      priceBasisI18nKey(
+        (
+          pricingSnapshotForReview.basis === 'official' ||
+          pricingSnapshotForReview.basis === 'uter_official' ||
+          pricingSnapshotForReview.basis === 'channel_original' ||
+          pricingSnapshotForReview.basis === 'channel' ||
+          pricingSnapshotForReview.basis === 'current'
+            ? pricingSnapshotForReview.basis
+            : 'official'
+        ) as Parameters<typeof priceBasisI18nKey>[0],
+        currentType
+      )
+    )
     const mode = PRICING_MODES.find(
       (item) => item.value === pricingSnapshotForReview.mode
     )

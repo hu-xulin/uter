@@ -62,6 +62,19 @@ describe('officialTierVariablePriceUSD', () => {
     expect(officialTierVariablePriceUSD(official, 'cc12h')).toBeNull()
   })
 
+  test('treats an explicit zero ratio as a real $0 price, not a missing dimension', () => {
+    // gpt-image 的上游表达式 `c * 0` 把输出明确写为 0：②优特官方价会带
+    // completion_ratio=0。卡片必须显示 $0，而不是把它当成缺失显示 "-"。
+    const zeroOutput = { model_ratio: 2.5, completion_ratio: 0 }
+    expect(officialTierVariablePriceUSD(zeroOutput, 'c')).toBe(0)
+    // 字段真的不存在时仍返回 null（显示 "-"）。
+    expect(officialTierVariablePriceUSD({ model_ratio: 2.5 }, 'c')).toBeNull()
+    // 其他上游明确的 0 维度同理。
+    expect(
+      officialTierVariablePriceUSD({ model_ratio: 2.5, cache_ratio: 0 }, 'cr')
+    ).toBe(0)
+  })
+
   test('returns null for cc1h when the preset has no 1-hour ratio', () => {
     const without1h: Record<string, number> = {
       model_ratio: 0.5,

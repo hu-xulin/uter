@@ -77,6 +77,7 @@ import {
   getOfficialPresetTokenUSD,
   getTokenPriceUSD,
   hasOnlyNonBillableChannelPrices,
+  mergeOfficialDisplayRatios,
 } from '../lib/price'
 import { getTaskEnumFields, getTaskNumberFields } from '../lib/task-expr'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
@@ -350,13 +351,18 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   // platform's own price data may carry an admin-applied discount baked into
   // model_ratio / billing_expr, so the "official" row must derive from the
   // preset's ratio fields — never from the platform's own prices.
-  // ②卡片原价存在时，它替代官网①成为卡片「原价」行与角标分母；没有②的
-  // 存量渠道继续读官方价链。两者都只是读取后端已解析的数据，不在前端推算。
+  // ②卡片原价存在时，它优先于官网①成为卡片「原价」行与角标分母；没有②的
+  // 存量渠道继续读官方价链。但②可能只发布部分维度（Uter-Router 的
+  // MiniMax-M2.5 只有 input/output），此时不能用②整份覆盖①而让 cache 列
+  // 显示 "-"。按唯一展示契约合并：②的字段（含合法 0）永远优先，①只补②
+  // 确实没有的维度；两者都只是读取后端已解析的数据，不在前端推算价格。
   const cardOfficialRatios = getCardOriginalOfficialPrices(
     props.model.card_original_price
   )
-  const officialRatios =
-    cardOfficialRatios ?? props.officialPrices?.[props.model.model_name]
+  const officialRatios = mergeOfficialDisplayRatios(
+    cardOfficialRatios,
+    props.officialPrices?.[props.model.model_name]
+  )
   const officialFormatOptions = useMemo(
     () => ({ ...dynamicPriceOptions, groupRatioMultiplier: 1 }),
     [dynamicPriceOptions]

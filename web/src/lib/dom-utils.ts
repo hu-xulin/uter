@@ -20,13 +20,21 @@ export function applyFaviconToDom(url: string) {
   if (typeof document === 'undefined' || !url) return
   try {
     const next = new URL(url, window.location.href).href
-    const existing =
-      document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]')
-    if (existing.length === 1 && existing[0].href === next) return
+    // GitHub-style favicon stack: the SVG/PNG declarations in index.html must
+    // survive — only the legacy .ico fallback is refreshed here. Removing all
+    // icon links would downgrade modern browsers from vector back to bitmap.
+    const ico =
+      document.querySelector<HTMLLinkElement>(
+        'link[rel~="icon"][type="image/x-icon"]'
+      )
+    if (ico) {
+      if (ico.href !== next) ico.href = next
+      return
+    }
     const link = document.createElement('link')
     link.rel = 'icon'
+    link.type = 'image/x-icon'
     link.href = url
-    existing.forEach((l) => l.remove())
     document.head.appendChild(link)
   } catch {
     // Ignore malformed URLs

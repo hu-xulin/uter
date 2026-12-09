@@ -692,14 +692,62 @@ test.each([
     renderPreview({ channelType })
     expect(await screen.findByText('qwen-plus')).toBeVisible()
     // 六价表专有表头，四列表没有这些列。
+    const usesRouterNames = channelType === CHANNEL_TYPE_UTER_ROUTE
+    const officialLabel = usesRouterNames
+      ? 'Router official price'
+      : 'Uter official price'
+    const channelOriginalLabel = usesRouterNames
+      ? 'Dreamrouter catalogue price'
+      : 'Channel original price'
+    const channelSaleLabel = usesRouterNames
+      ? 'Dreamrouter sale price'
+      : 'Channel sale price'
     expect(screen.getByText('Vendor official price')).toBeVisible()
-    expect(screen.getByText('Uter official price')).toBeVisible()
-    expect(screen.getByText('Channel original price')).toBeVisible()
-    expect(screen.getByText('Channel sale price')).toBeVisible()
+    expect(screen.getByText(officialLabel)).toBeVisible()
+    expect(screen.getByText(channelOriginalLabel)).toBeVisible()
+    expect(screen.getByText(channelSaleLabel)).toBeVisible()
     expect(screen.getByText('Discount rate')).toBeVisible()
     expect(screen.queryByText('Channel discount')).toBeNull()
+
+    // 优特-Router 必须使用新名字；其他渠道保持旧名字，不能互相串用。
+    if (usesRouterNames) {
+      expect(screen.queryByText('Uter official price')).toBeNull()
+      expect(screen.queryByText('Channel original price')).toBeNull()
+      expect(screen.queryByText('Channel sale price')).toBeNull()
+    } else {
+      expect(screen.queryByText('Router official price')).toBeNull()
+      expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
+      expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
+    }
   }
 )
+
+test('SixPricePreviewTable uses Router names only for Uter-Router 65', () => {
+  const row = pricingItem()
+  const { unmount } = render(
+    <SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_ROUTE} />
+  )
+  expect(screen.getByText('Router official price')).toBeVisible()
+  expect(screen.getByText('Dreamrouter catalogue price')).toBeVisible()
+  expect(screen.getByText('Dreamrouter sale price')).toBeVisible()
+  expect(screen.queryByText('Uter official price')).toBeNull()
+  expect(screen.queryByText('Channel original price')).toBeNull()
+  expect(screen.queryByText('Channel sale price')).toBeNull()
+  unmount()
+
+  render(
+    <SixPricePreviewTable
+      items={[row]}
+      channelType={CHANNEL_TYPE_UTER_CLAUDE}
+    />
+  )
+  expect(screen.getByText('Uter official price')).toBeVisible()
+  expect(screen.getByText('Channel original price')).toBeVisible()
+  expect(screen.getByText('Channel sale price')).toBeVisible()
+  expect(screen.queryByText('Router official price')).toBeNull()
+  expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
+  expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
+})
 
 test('FetchedPricePreview keeps legacy four-column table for Uter-API 64', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({

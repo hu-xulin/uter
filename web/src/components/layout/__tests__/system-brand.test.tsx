@@ -57,8 +57,8 @@ vi.mock('@/components/ui/sidebar', () => ({
 }))
 
 describe('SystemBrand', () => {
-  // The console top bar used to render the logo in a `size-5` box while the
-  // public header and console share the same 36x36 logo box.
+  // The console top bar and the public header must share one 32px logo box so
+  // the mark stays balanced against the adjacent 20px/600 brand name.
   test('renders the inline logo at the public header size', () => {
     render(<SystemBrand variant='inline' />)
     // 默认 logo 现在渲染为主题感知的内联 SVG（role=img + aria-label），
@@ -67,8 +67,8 @@ describe('SystemBrand', () => {
     const box = logo.parentElement
     expect(box).not.toBeNull()
     expect(box?.className).toBe(BRAND_LOGO_BOX_CLASS)
-    expect(BRAND_LOGO_BOX_CLASS).toContain('size-(--ds-icon-md)')
-    expect(BRAND_LOGO_BOX_CLASS).not.toContain('size-5')
+    expect(BRAND_LOGO_BOX_CLASS).toContain('size-(--ds-icon-lg)')
+    expect(BRAND_LOGO_BOX_CLASS).not.toContain('size-(--ds-icon-md)')
     expect(screen.getByText('Uter.ai')).toBeInTheDocument()
   })
 

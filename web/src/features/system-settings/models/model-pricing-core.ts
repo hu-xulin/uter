@@ -294,9 +294,12 @@ export function officialTierVariablePriceUSD(
     return null
   }
   const base = modelRatio * 2
+  // 上游明确的 0 倍率是合法价格（如 gpt-image 的 `c * 0`：输出不计费），
+  // 必须返回 0 让卡片显示 $0；只有字段不存在（undefined/NaN）才返回 null
+  // 让卡片显示 "-"。这与 getCardOriginalOfficialPrices 对 0 值的保留一致。
   const ratioOf = (key: string): number | null => {
     const value = official[key]
-    return typeof value === 'number' && Number.isFinite(value) && value > 0
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0
       ? value
       : null
   }

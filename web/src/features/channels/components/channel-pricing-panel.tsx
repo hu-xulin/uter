@@ -66,6 +66,7 @@ import {
 } from '../api'
 import { invalidatePricingQueries } from '../lib/channel-actions'
 import { filterPricingRowsToPublishedModels } from '../lib/model-mapping-validation'
+import { priceBasisI18nKey } from '../lib/router-price-labels'
 import { selectPreviewItemsForSelectedModels } from '../lib/pricing-readiness'
 import { PRICING_MODES } from '../lib/pricing-schedule'
 import { parseTierRules } from '../lib/tier-rules'
@@ -430,11 +431,16 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     return mode ? t(mode.label) : value
   }
   const priceBasisLabel = (value: string) => {
-    if (value === 'uter_official') return t('Uter official price')
-    if (value === 'channel') return t('Channel sale price')
-    if (value === 'channel_original') return t('Channel original price')
-    if (value === 'current') return t('Uter sale price')
-    return t('Vendor official price')
+    const basis = (
+      value === 'official' ||
+      value === 'uter_official' ||
+      value === 'channel_original' ||
+      value === 'channel' ||
+      value === 'current'
+        ? value
+        : 'official'
+    ) as Parameters<typeof priceBasisI18nKey>[0]
+    return t(priceBasisI18nKey(basis, props.channelType))
   }
   const billingUnitLabel = (value: string) =>
     BILLING_UNIT_LABELS[value] ? t(BILLING_UNIT_LABELS[value]) : value
@@ -1142,14 +1148,28 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             <Label htmlFor='batch-pricing-basis'>{t('Price basis')}</Label>
             <Select
               items={[
-                { value: 'official', label: t('Vendor official price') },
-                { value: 'uter_official', label: t('Uter official price') },
-                { value: 'channel', label: t('Channel sale price') },
+                {
+                  value: 'official',
+                  label: t(priceBasisI18nKey('official', props.channelType)),
+                },
+                {
+                  value: 'uter_official',
+                  label: t(priceBasisI18nKey('uter_official', props.channelType)),
+                },
+                {
+                  value: 'channel',
+                  label: t(priceBasisI18nKey('channel', props.channelType)),
+                },
                 {
                   value: 'channel_original',
-                  label: t('Channel original price'),
+                  label: t(
+                    priceBasisI18nKey('channel_original', props.channelType)
+                  ),
                 },
-                { value: 'current', label: t('Uter sale price') },
+                {
+                  value: 'current',
+                  label: t(priceBasisI18nKey('current', props.channelType)),
+                },
               ]}
               value={basis}
               onValueChange={(next) => {
@@ -1173,18 +1193,20 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value='official'>
-                  {t('Vendor official price')}
+                  {t(priceBasisI18nKey('official', props.channelType))}
                 </SelectItem>
                 <SelectItem value='uter_official'>
-                  {t('Uter official price')}
+                  {t(priceBasisI18nKey('uter_official', props.channelType))}
                 </SelectItem>
                 <SelectItem value='channel'>
-                  {t('Channel sale price')}
+                  {t(priceBasisI18nKey('channel', props.channelType))}
                 </SelectItem>
                 <SelectItem value='channel_original'>
-                  {t('Channel original price')}
+                  {t(priceBasisI18nKey('channel_original', props.channelType))}
                 </SelectItem>
-                <SelectItem value='current'>{t('Uter sale price')}</SelectItem>
+                <SelectItem value='current'>
+                  {t(priceBasisI18nKey('current', props.channelType))}
+                </SelectItem>
               </SelectContent>
             </Select>
             <p className='text-muted-foreground text-sm'>
@@ -2052,6 +2074,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
           channelId={props.channelId}
           modelMapping={props.modelMapping}
           publishedModels={props.publishedModels}
+          channelType={props.channelType}
         />
       ) : null}
 
