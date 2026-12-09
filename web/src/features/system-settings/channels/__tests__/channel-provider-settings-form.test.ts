@@ -413,7 +413,7 @@ describe('Uter-API credit purchase cost rate', () => {
     ).toEqual([{ key: 'UterBailianCreditPurchaseCostRate', value: '1.2500' }])
   })
 
-  it('Uter Route 默认成本率为 6.886，且默认值与后端一致', () => {
+  it('Uter-Router 默认成本率为 6.886，且默认值与后端一致', () => {
     expect(defaultChannelProviderSettings.UterRouteCreditPurchaseCostRate).toBe(
       DEFAULT_UTER_ROUTE_CREDIT_PURCHASE_COST_RATE
     )

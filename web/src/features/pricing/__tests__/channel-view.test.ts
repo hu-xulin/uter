@@ -426,7 +426,7 @@ it('maps a verified per-image official basis to both card and table keys', () =>
 
 // Regression: wan3.0-video / wan3.0-video-prime (2026-12-02). The plaza card
 // mixes two different channel rows after filtering. The top-level card keeps
-// the cheapest comparable channel (优特-精选 / Uter Route, id 1402) whose
+// the cheapest comparable channel (优特-精选 / Uter-Router, id 1402) whose
 // normalized_pricing carries only a single `base` official tier, while the
 // 优特-百炼 row (id 1403) carries the authoritative three resolution tiers.
 // When the visitor filters to 优特-百炼, applyChannelPrice replaces the sale
@@ -441,7 +441,7 @@ describe('applyChannelView official tiers follow the selected channel', () => {
     model({
       model_name: 'wan3.0-video-prime',
       billing_mode: 'tiered_expr',
-      // Top-level (cheapest) row: Uter Route, single base official tier.
+      // Top-level (cheapest) row: Uter-Router, single base official tier.
       channel_official_per_second_usd: 0.1343284,
       channel_official_tiers: [{ label: 'base', usd: 0.1343284 }],
       billing_expr: 'tier("480p", u("seconds") * 0.04701494)',
@@ -516,7 +516,7 @@ describe('filtered channel discount badge uses the same-row official basis', () 
   it('shows a -20% discount (not a bogus x1.61 markup) after filtering to the Bailian row', () => {
     // End-to-end for the 2026-12-02 report. Before the fix, filtering to
     // 优特-百炼 (1403) replaced the Uter expression with its 0.8× sale prices
-    // but kept the top-level Uter Route (1402) single base official price
+    // but kept the top-level Uter-Router (1402) single base official price
     // ($0.134328). getDiscountInfo then compared the 720P-tier Uter price
     // ($0.107946) against that unrelated base and rendered an x1.61 markup.
     // After applyChannelView binds 1403's own official basis, the comparison

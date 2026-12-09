@@ -543,7 +543,7 @@ describe('MiniMax-H3-Max 按秒任务模型逐档官方价与倍率', () => {
   })
 })
 
-describe('wan3.0-video 括号三元三档官方价（Uter Route）', () => {
+describe('wan3.0-video 括号三元三档官方价（Uter-Router）', () => {
   // 真实数据（channel 1402）：官方 normalized_pricing.billing_expr 三档
   // 1080p=0.1791045 / 480p=0.0447761 / 720p=0.0895522，优特 internal 三档
   // 0.12537315 / 0.03134327 / 0.06268654，逐档均为官方 ×0.7（-30%）。

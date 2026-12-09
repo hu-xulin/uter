@@ -58,7 +58,7 @@ const CHANNEL_SECTIONS = [
     ) => (
       <ChannelProviderSettingsSection
         title='Uter Select'
-        description='Used when creating Uter Route channels; saved values fill empty connection fields on the server.'
+        description='Used when creating Uter-Router channels; saved values fill empty connection fields on the server.'
         prefix='featured'
         values={readValues(settings, 'featured')}
         disclosure={disclosure}

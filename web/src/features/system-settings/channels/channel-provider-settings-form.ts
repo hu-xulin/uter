@@ -54,7 +54,7 @@ export const CHANNEL_PROVIDER_PREFIXES = [
 export const DEFAULT_CREDIT_PURCHASE_COST_RATE = '1.0304'
 
 // 与后端 operation_setting.DefaultUterRouteCreditPurchaseCostRate 保持一致。
-// Uter Route（优特精选）：实测充值 ¥68.86 到账 $10 额度美元。
+// Uter-Router（优特精选）：实测充值 ¥68.86 到账 $10 额度美元。
 export const DEFAULT_UTER_ROUTE_CREDIT_PURCHASE_COST_RATE = '6.886'
 
 // 与后端 operation_setting.DefaultUterClaudeCreditPurchaseCostRate 保持一致。
@@ -67,7 +67,7 @@ export const DEFAULT_UTER_GPT_CREDIT_PURCHASE_COST_RATE = '1.0304'
 // 68 上游以人民币计价，充值 ¥1 得 ¥1 额度，因此折算系数为 1.0。
 export const DEFAULT_UTER_BAILIAN_CREDIT_PURCHASE_COST_RATE = '1'
 
-// 充值成本率 option key 按价格身份映射：Uter-API 用优特订阅键，Uter Route 用
+// 充值成本率 option key 按价格身份映射：Uter-API 用优特订阅键，Uter-Router 用
 // 优特精选键。两个 provider 独立持有成本率，绝不共用同一个全局值。
 const CREDIT_PURCHASE_COST_RATE_OPTION: Partial<
   Record<ChannelProviderPrefix, string>
@@ -135,7 +135,7 @@ export function parseCreditPurchaseCostRate(
 }
 
 /**
- * 优特订阅（Uter-API）与优特精选（Uter Route）各自保存充值成本率到独立
+ * 优特订阅（Uter-API）与优特精选（Uter-Router）各自保存充值成本率到独立
  * option key；百炼及表单残留字段不写。值未变化时不写，避免自动保存反复
  * 触发无意义更新。
  */

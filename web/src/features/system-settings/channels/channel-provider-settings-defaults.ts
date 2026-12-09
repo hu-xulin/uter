@@ -61,7 +61,7 @@ export const defaultChannelProviderSettings: ChannelProviderSettings = {
   // Uter-API 充值成本率：真实渠道价 = 官方价 × 分组倍率 × 该系数 ÷ 实时汇率。
   // 默认值与后端 operation_setting.DefaultUterAPICreditPurchaseCostRate 一致。
   UterAPICreditPurchaseCostRate: DEFAULT_CREDIT_PURCHASE_COST_RATE,
-  // Uter Route 充值成本率：实测充值 ¥68.86 到账 $10 额度美元。
+  // Uter-Router 充值成本率：实测充值 ¥68.86 到账 $10 额度美元。
   // 默认值与后端 operation_setting.DefaultUterRouteCreditPurchaseCostRate 一致。
   UterRouteCreditPurchaseCostRate: DEFAULT_UTER_ROUTE_CREDIT_PURCHASE_COST_RATE,
   // Uter-Claude / Uter-GPT 各自独立，默认均为 1.0304。

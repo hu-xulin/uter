@@ -302,7 +302,7 @@ function applyChannelPrice(
  * official basis in `channel_official_tiers` / `channel_official_per_second_usd`.
  * When the visitor filters to another channel, the sale price is replaced by
  * that row's billing_expr but these two official fields were left untouched,
- * so a single `base` tier from Uter Route (id 1402) was rendered next to the
+ * so a single `base` tier from Uter-Router (id 1402) was rendered next to the
  * three resolution tiers of 优特-百炼 (id 1403) — mixing two channels and
  * producing a bogus markup (wan3.0-video, 2026-12-02). The official basis is
  * part of the same row as the sale price and must switch with it. Fail-closed:

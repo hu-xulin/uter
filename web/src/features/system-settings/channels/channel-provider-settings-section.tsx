@@ -179,7 +179,7 @@ export function ChannelProviderSettingsSection(
   // change another family's wording (no shared nested ternary).
   const costRateDescriptions: Record<string, string> = {
     featured: t(
-      'Must be a positive number. Applies to the displayed channel price of all Uter Route channels; billing and purchase snapshots are unaffected.'
+      'Must be a positive number. Applies to the displayed channel price of all Uter-Router channels; billing and purchase snapshots are unaffected.'
     ),
     uterclaude: t(
       'Must be a positive number. Applies only to the displayed channel price of Uter-Claude channels; billing and purchase snapshots are unaffected.'
