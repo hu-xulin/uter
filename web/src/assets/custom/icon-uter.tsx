@@ -35,7 +35,7 @@ type IconUterProps = SVGProps<SVGSVGElement> & {
 export function IconUter({ size = 20, ...props }: IconUterProps) {
   return (
     <svg
-      viewBox='0 0 200 200'
+      viewBox='0 0 1095 1095'
       xmlns='http://www.w3.org/2000/svg'
       width={size}
       height={size}

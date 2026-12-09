@@ -25,6 +25,7 @@ import { toast } from 'sonner'
 
 import { ErrorState } from '@/components/error-state'
 import { LanguageSwitcher } from '@/components/language-switcher'
+import { UterBrandLogo } from '@/components/layout/components/uter-brand-logo'
 import { LoadingState } from '@/components/loading-state'
 import {
   Card,
@@ -310,10 +311,10 @@ export function SetupWizard() {
             {systemConfigLoading ? (
               <Skeleton className='absolute inset-0 rounded-full' />
             ) : (
-              <img
+              <UterBrandLogo
                 src={logo}
                 alt={t('System logo')}
-                className='h-12 w-12 object-contain'
+                className='h-12 w-12'
               />
             )}
           </div>

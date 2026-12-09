@@ -987,5 +987,6 @@ test('the Uter-Router gateway card renders the Uter logo, not the plugin puzzle 
     name: 'Uter-Router Type #65',
   })
   expect(route.querySelector('svg.lucide-puzzle')).toBeNull()
-  expect(route.querySelector('svg[viewBox="0 0 200 200"]')).not.toBeNull()
+  // Uter 品牌标改用新版单 path 母版，viewBox 从 0 0 200 200 改为 0 0 1095 1095。
+  expect(route.querySelector('svg[viewBox="0 0 1095 1095"]')).not.toBeNull()
 })

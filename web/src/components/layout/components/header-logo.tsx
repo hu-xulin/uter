@@ -18,6 +18,8 @@ For commercial licensing, please contact support@uter.ai
 */
 import { cn } from '@/lib/utils'
 
+import { UterBrandLogo } from './uter-brand-logo'
+
 interface HeaderLogoProps {
   src: string
   alt?: string
@@ -38,14 +40,14 @@ export function HeaderLogo({
   className,
 }: HeaderLogoProps) {
   return (
-    <img
-      src={src}
-      alt={alt}
+    <div
       className={cn(
-        'size-full object-contain transition-opacity ds-motion-base',
+        'size-full transition-opacity ds-motion-base',
         !loading && logoLoaded ? 'opacity-100' : 'opacity-0',
         className
       )}
-    />
+    >
+      <UterBrandLogo src={src} alt={alt} />
+    </div>
   )
 }

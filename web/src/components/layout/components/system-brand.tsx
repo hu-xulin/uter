@@ -28,6 +28,8 @@ import { useSystemConfig } from '@/hooks/use-system-config'
 import { BRAND_LOGO_BOX_CLASS, localizedBrandName } from '@/lib/brand'
 import { cn } from '@/lib/utils'
 
+import { UterBrandLogo } from './uter-brand-logo'
+
 type SystemBrandProps = {
   /**
    * Visual layout:
@@ -66,11 +68,7 @@ export function SystemBrand(props: SystemBrandProps) {
             so the brand renders at the same size in the console and on the
             marketing pages. */}
         <div className={BRAND_LOGO_BOX_CLASS}>
-          <img
-            src={logo}
-            alt={t('Logo')}
-            className='size-full rounded-lg object-contain'
-          />
+          <UterBrandLogo src={logo} alt={t('Logo')} imgClassName='rounded-lg' />
         </div>
         <span className='font-brand max-w-[12rem] truncate'>{name}</span>
       </Link>
@@ -86,10 +84,10 @@ export function SystemBrand(props: SystemBrandProps) {
           render={<div />}
         >
           <div className='flex size-9 items-center justify-center overflow-hidden rounded-lg'>
-            <img
+            <UterBrandLogo
               src={logo}
               alt={t('Logo')}
-              className='size-full rounded-lg object-contain'
+              imgClassName='rounded-lg'
             />
           </div>
           <div className='grid flex-1 text-start text-sm group-data-[collapsible=icon]:hidden'>

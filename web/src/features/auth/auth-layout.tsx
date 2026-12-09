@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { UterBrandLogo } from '@/components/layout/components/uter-brand-logo'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { BRAND_LOGO_BOX_CLASS, localizedBrandName } from '@/lib/brand'
@@ -42,10 +43,10 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           {loading ? (
             <Skeleton className='size-full rounded-lg' />
           ) : (
-            <img
+            <UterBrandLogo
               src={logo}
               alt={t('Logo')}
-              className='size-full rounded-lg object-contain'
+              imgClassName='rounded-lg'
             />
           )}
         </div>

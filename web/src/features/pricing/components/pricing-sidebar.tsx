@@ -20,6 +20,7 @@ import { ChevronDown, Combine, Layers, RotateCcw } from 'lucide-react'
 import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { UterBrandLogo } from '@/components/layout/components/uter-brand-logo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -369,20 +370,8 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
   // 的 14px flex 容器负责上下居中，与厂商列表完全一致。
   const channelMarks: Record<string, ReactNode> = {
     聚合渠道: <Combine className='size-4' aria-hidden='true' />,
-    优特渠道: (
-      <img
-        src='/logo.png'
-        alt=''
-        className='size-3.5 rounded-sm object-contain'
-      />
-    ),
-    内部渠道: (
-      <img
-        src='/logo.png'
-        alt=''
-        className='size-3.5 rounded-sm object-contain'
-      />
-    ),
+    优特渠道: <UterBrandLogo alt='' className='size-3.5 rounded-sm' />,
+    内部渠道: <UterBrandLogo alt='' className='size-3.5 rounded-sm' />,
   }
   const channelMarkOf = (channel: PricingChannel): ReactNode => {
     const value = channelValue(channel)

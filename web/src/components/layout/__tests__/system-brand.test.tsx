@@ -61,7 +61,9 @@ describe('SystemBrand', () => {
   // public header and console share the same 36x36 logo box.
   test('renders the inline logo at the public header size', () => {
     render(<SystemBrand variant='inline' />)
-    const logo = screen.getByAltText('Logo')
+    // 默认 logo 现在渲染为主题感知的内联 SVG（role=img + aria-label），
+    // 不再是静态 <img alt>，故用 role 查询。
+    const logo = screen.getByRole('img', { name: 'Logo' })
     const box = logo.parentElement
     expect(box).not.toBeNull()
     expect(box?.className).toBe(BRAND_LOGO_BOX_CLASS)
@@ -72,7 +74,7 @@ describe('SystemBrand', () => {
 
   test('keeps the sidebar variant on its own 36x36 box', () => {
     render(<SystemBrand variant='sidebar' />)
-    const logo = screen.getByAltText('Logo')
+    const logo = screen.getByRole('img', { name: 'Logo' })
     const box = logo.parentElement
     expect(box?.className).toContain('size-9')
     expect(box?.className).not.toBe(BRAND_LOGO_BOX_CLASS)

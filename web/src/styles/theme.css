@@ -281,6 +281,10 @@ For commercial licensing, please contact support@uter.ai
 }
 
 :root {
+  /* Uter 品牌标前景色（主题感知，UDS 8.0 §Brand「同名 Token 映射、禁止
+   * 主题特例裸色值」）：Light #181818 / Dark #F8F8F8。内联 logo 通过
+   * currentColor 取此值；静态 SVG/PNG/ICO/BIMI 无法跟随主题，保留 #181818。 */
+  --uter-logo-fg: #181818;
   /* 圆角基准：6px = md 默认档（UDS 8.0 §Shape，TOKEN-MANIFEST 真源）。 */
   --radius: 0.375rem;
   --app-header-height: 4rem;
@@ -609,6 +613,8 @@ For commercial licensing, please contact support@uter.ai
   );
 }
 .dark {
+  /* Uter 品牌标 Dark 前景（见 :root 的 --uter-logo-fg 说明）。 */
+  --uter-logo-fg: #f8f8f8;
   /* Native controls follow the theme; Dark Reader also reads this to detect
      the built-in dark theme. */
   color-scheme: dark;
