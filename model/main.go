@@ -439,6 +439,16 @@ func migrateDB() error {
 		&EmailQuotaUsage{},
 		&UpstreamMonitorTask{},
 		&UpstreamMonitorReport{},
+		// 优特-Bailian 价格镜像体系 V2 的 L1 镜像表与可选 L4/L0b 表。
+		&BailianSnapshot{},
+		&BailianPriceSpec{},
+		&BailianPriceEntry{},
+		&BailianPriceComponent{},
+		&BailianFreeQuota{},
+		&BailianRuleSet{},
+		&BailianRawCell{},
+		&BailianUterPriceOverride{},
+		&BailianBillingSource{},
 	)
 	if err != nil {
 		return err

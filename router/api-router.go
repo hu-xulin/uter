@@ -349,6 +349,9 @@ func SetApiRouter(router *gin.Engine) {
 			ratioSyncRoute.POST("/bailian/catalog/apply", controller.ApplyBailianCatalog)
 			ratioSyncRoute.GET("/bailian/status", controller.GetBailianSyncStatus)
 			ratioSyncRoute.GET("/bailian/regions", controller.GetBailianRegions)
+			// 优特-Bailian 价格镜像体系 V2（独立 L1 镜像查询与同步）
+			ratioSyncRoute.GET("/bailian/v2/matrix", controller.GetBailianV2Matrix)
+			ratioSyncRoute.POST("/bailian/v2/sync", controller.SyncBailianV2Mirror)
 		}
 		upstreamRoute := apiRouter.Group("/upstream")
 		upstreamRoute.Use(middleware.RootAuth())
