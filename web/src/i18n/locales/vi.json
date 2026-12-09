@@ -9221,6 +9221,10 @@
     "Uter-Bailian gateway: pick one group per channel and paste its key": "Cổng Uter-Bailian: chọn một nhóm cho mỗi kênh và dán khóa tương ứng",
     "Connect to model services through the Uter-Bailian gateway": "Kết nối dịch vụ mô hình qua cổng Uter-Bailian",
     "Cache write 1h": "Ghi cache 1 giờ",
-    "Cache write 12h": "Ghi cache 12 giờ"
+    "Cache write 12h": "Ghi cache 12 giờ",
+    "Bailian V2: not provided officially": "Bailian V2: không được cung cấp chính thức",
+    "Bailian V2: free": "Bailian V2: miễn phí",
+    "Bailian V2: not charged": "Bailian V2: không tính phí",
+    "Bailian V2: see referenced table": "Bailian V2: xem bảng được tham chiếu"
   }
 }

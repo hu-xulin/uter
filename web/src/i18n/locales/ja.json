@@ -9221,6 +9221,10 @@
     "Uter-Bailian gateway: pick one group per channel and paste its key": "Uter-Bailian ゲートウェイ：チャネルごとにグループを選択し、キーを貼り付けます",
     "Connect to model services through the Uter-Bailian gateway": "Uter-Bailian ゲートウェイ経由でモデルサービスに接続",
     "Cache write 1h": "キャッシュ書き込み（1時間）",
-    "Cache write 12h": "キャッシュ書き込み（12時間）"
+    "Cache write 12h": "キャッシュ書き込み（12時間）",
+    "Bailian V2: not provided officially": "Bailian V2: 公式未提供",
+    "Bailian V2: free": "Bailian V2: 無料",
+    "Bailian V2: not charged": "Bailian V2: 課金なし",
+    "Bailian V2: see referenced table": "Bailian V2: 参照先の表を参照"
   }
 }

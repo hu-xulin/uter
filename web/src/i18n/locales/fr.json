@@ -9221,6 +9221,10 @@
     "Uter-Bailian gateway: pick one group per channel and paste its key": "Passerelle Uter-Bailian : choisissez un groupe par canal et collez sa clé",
     "Connect to model services through the Uter-Bailian gateway": "Connectez-vous aux services de modèles via la passerelle Uter-Bailian",
     "Cache write 1h": "Écriture cache 1 h",
-    "Cache write 12h": "Écriture cache 12 h"
+    "Cache write 12h": "Écriture cache 12 h",
+    "Bailian V2: not provided officially": "Bailian V2 : non fourni officiellement",
+    "Bailian V2: free": "Bailian V2 : gratuit",
+    "Bailian V2: not charged": "Bailian V2 : non facturé",
+    "Bailian V2: see referenced table": "Bailian V2 : voir le tableau référencé"
   }
 }

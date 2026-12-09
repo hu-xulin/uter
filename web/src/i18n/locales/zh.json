@@ -9221,6 +9221,10 @@
     "Uter-Bailian gateway: pick one group per channel and paste its key": "优特-Bailian网关：每个渠道选择一个分组并粘贴对应的密钥",
     "Connect to model services through the Uter-Bailian gateway": "通过优特-Bailian网关连接模型服务",
     "Cache write 1h": "缓存写入（1小时）",
-    "Cache write 12h": "缓存写入（12小时）"
+    "Cache write 12h": "缓存写入（12小时）",
+    "Bailian V2: not provided officially": "百炼 V2：官方未提供",
+    "Bailian V2: free": "百炼 V2：免费",
+    "Bailian V2: not charged": "百炼 V2：不计费",
+    "Bailian V2: see referenced table": "百炼 V2：参见引用表格"
   }
 }

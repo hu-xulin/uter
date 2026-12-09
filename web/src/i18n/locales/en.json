@@ -9221,6 +9221,10 @@
     "Uter-Bailian gateway: pick one group per channel and paste its key": "Uter-Bailian gateway: pick one group per channel and paste its key",
     "Connect to model services through the Uter-Bailian gateway": "Connect to model services through the Uter-Bailian gateway",
     "Cache write 1h": "Cache write 1h",
-    "Cache write 12h": "Cache write 12h"
+    "Cache write 12h": "Cache write 12h",
+    "Bailian V2: not provided officially": "Bailian V2: not provided officially",
+    "Bailian V2: free": "Bailian V2: free",
+    "Bailian V2: not charged": "Bailian V2: not charged",
+    "Bailian V2: see referenced table": "Bailian V2: see referenced table"
   }
 }

@@ -9221,6 +9221,10 @@
     "Uter-Bailian gateway: pick one group per channel and paste its key": "Шлюз Uter-Bailian: выберите группу для каждого канала и вставьте её ключ",
     "Connect to model services through the Uter-Bailian gateway": "Подключение к моделям через шлюз Uter-Bailian",
     "Cache write 1h": "Запись кэша 1 ч",
-    "Cache write 12h": "Запись кэша 12 ч"
+    "Cache write 12h": "Запись кэша 12 ч",
+    "Bailian V2: not provided officially": "Bailian V2: не предоставлено официально",
+    "Bailian V2: free": "Bailian V2: бесплатно",
+    "Bailian V2: not charged": "Bailian V2: не тарифицируется",
+    "Bailian V2: see referenced table": "Bailian V2: см. указанную таблицу"
   }
 }
