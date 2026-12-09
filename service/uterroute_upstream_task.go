@@ -343,10 +343,22 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 	}
 	status.Models = len(snapshot.Models)
 
+	// 保真镜像门禁：在二次校验与任何写库之前执行，失败整批 fail-closed。
+	gate := ValidateUterRouteMirror(snapshot)
+	if !gate.OK {
+		gateErr := fmt.Errorf("uterroute mirror gate failed: %s", UterRouteMirrorFailureText(gate))
+		failAllRuns("VALIDATE_MIRROR", gateErr)
+		status.Errors = append(status.Errors, gateErr.Error())
+		status.FinishedAt = time.Now().UTC()
+		saveUterRouteUpstreamSyncStatus(status)
+		return status, gateErr
+	}
+
 	var changes []UpstreamPriceChange
 	previous := LoadUterRouteUpstreamSnapshot()
 	if previous != nil {
 		changes = DiffUterRouteUpstream(previous, snapshot)
+		changes = append(changes, diffUterRouteRawFields(previous, snapshot, changes)...)
 		status.Changes = len(changes)
 	}
 	// Persist the snapshot and its audited history in one transaction: a
@@ -369,7 +381,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 			// A scheduled refresh is not allowed to bootstrap the model list.
 			// Only the creation/edit step may write an initial list when the
 			// operator has not chosen models yet.
-			manualModels, modelsErr := scheduledUterRoutePricingModels(channel, allowBootstrap)
+			manualModels, modelsErr := UterRouteMirrorPricingModels(snapshot, channel, allowBootstrap)
 			if modelsErr != nil {
 				trackFailure(channel.Id, "LOAD_SCOPE", modelsErr)
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, modelsErr))
@@ -485,7 +497,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 			// the strict sale-price cross-check, so an abnormal upstream unit
 			// price needs a drift alert + human confirmation before the
 			// scheduled rule may apply it.
-			driftReviews, driftErr := RecordUterRouteDriftReviews(
+			driftReviews, driftErr := UterRouteMirrorDriftReviews(
 				previous, snapshot, channel.Id, channel.GetModels(),
 				channel.GetModelMapping(), due.schedule.ThresholdPercent,
 			)
@@ -495,7 +507,8 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 			if driftReviews > 0 {
 				status.Reviews += driftReviews
 			}
-			repriced, repriceErr := repriceChangedChannel(channel.Id, changed, due.schedule)
+			repriceSchedule, _ := UterRouteMirrorRepriceSchedule(channel.Id, due.schedule)
+			repriced, repriceErr := repriceChangedChannel(channel.Id, changed, repriceSchedule)
 			status.Repriced += repriced
 			verifyResult, verifyErr := AutoVerifyChannelPricingWithContext(ctx, channel.Id)
 			verifyFailure := ChannelPricingVerificationFailure(verifyResult, verifyErr)
@@ -654,8 +667,13 @@ func channelOfficialPriceFingerprintFull(view model.ChannelOfficialPricing) stri
 		SourceURL          string                          `json:"source_url,omitempty"`
 		Derivation         string                          `json:"derivation,omitempty"`
 		NeedsReview        bool                            `json:"needs_review,omitempty"`
+		// RawUpstreamCanonical 只纳入 xxapi 系的规范化行级原文（方案 §7.6）：
+		// 单一判定源 = 规范化行级原文；UterRoute 的原文未规范化，纳入会造成
+		// 伪变更，按 provider 门控排除；抓取元数据永不进入指纹。
+		RawUpstreamCanonical common.RawMessage `json:"raw_upstream_canonical,omitempty"`
 	}{
-		Currency: view.Currency, SourceCurrency: view.SourceCurrency,
+		RawUpstreamCanonical: xxapiFingerprintRawUpstream(view),
+		Currency:             view.Currency, SourceCurrency: view.SourceCurrency,
 		NormalizedCurrency: view.NormalizedCurrency, CurrencyInferred: view.CurrencyInferred,
 		FXRateToUSD: view.FXRateToUSD, FXSource: view.FXSource, FXTimestamp: view.FXTimestamp,
 		Unit: view.Unit, Tiers: view.Tiers, BillingMode: view.BillingMode,

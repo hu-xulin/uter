@@ -20,6 +20,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -66,6 +67,9 @@ type GenericPricingEntry struct {
 	// New API deployments.
 	QuotaPerUnit *float64 `json:"quota_per_unit,omitempty"`
 	Currency     string   `json:"currency,omitempty"`
+	// RawUpstream 是该行的规范化原文（方案 §7.5）。审计镜像，不参与价格推导：
+	// 价格身份仍由各自唯一链路生成，禁止从这里二次推导金额。
+	RawUpstream common.RawMessage `json:"raw_upstream,omitempty"`
 }
 
 // GenericModelNames returns the catalogue model ids in document order.
@@ -99,6 +103,21 @@ type GenericPricingPayload struct {
 	GroupDisplay map[string]struct {
 		Name string `json:"name"`
 	} `json:"group_display,omitempty"`
+	// 以下顶层字段让 xxapi 完全镜像覆盖上游 9 个顶层字段；typed view 与
+	// 规范化原文同源读取，任一字段语义变化都能被文档指纹检出。
+	PricingVersion    string                     `json:"pricing_version,omitempty"`
+	AutoGroups        []string                   `json:"auto_groups,omitempty"`
+	Vendors           []json.RawMessage          `json:"vendors,omitempty"`
+	SupportedEndpoint map[string]json.RawMessage `json:"supported_endpoint,omitempty"`
+	Success           *bool                      `json:"success,omitempty"`
+	// 文档级镜像由 parseGenericPricingPayload 附加，不参与 typed view 的
+	// JSON 序列化（json:"-"），只用于文档快照与变更检测（方案 §7.4/§7.6）。
+	DocumentRawCanonical common.RawMessage            `json:"-"`
+	DocumentFingerprint  string                       `json:"-"`
+	RowRawCanonical      map[string]common.RawMessage `json:"-"`
+	// DocumentKeyFingerprint 是该文档由哪一把密钥抓取的不可逆摘要，
+	// 用于文档快照按密钥隔离；明文密钥永不进入 payload 或快照。
+	DocumentKeyFingerprint string `json:"-"`
 }
 
 // genericQuotaPerUnit resolves the ratio basis: the entry wins, then the
@@ -360,12 +379,18 @@ func FetchGenericUpstreamPricing(ctx context.Context, baseURL string, keys []str
 			lastErr = readErr
 			continue
 		}
-		var payload GenericPricingPayload
-		if err := common.Unmarshal(body, &payload); err != nil {
+		// xxapi 抓取入口统一走规范化读取器（方案 §7.3），禁止裸解码旁路。
+		parsed, err := parseGenericPricingPayload(body)
+		if err != nil {
 			lastErr = errors.New("upstream pricing payload is not valid JSON")
 			continue
 		}
-		return &payload, nil
+		if err := attachGenericDocumentMirror(parsed.Payload, parsed); err != nil {
+			lastErr = err
+			continue
+		}
+		parsed.Payload.DocumentKeyFingerprint = uterAPIKeyFingerprint(key)
+		return parsed.Payload, nil
 	}
 	if lastErr == nil {
 		lastErr = errors.New("channel has no usable API key")
@@ -797,6 +822,10 @@ func GenericChannelPricingRecordsWithMapping(
 			// 「优特官方价」基准取不到、批量定价全部 RULE_BASE_PRICE_MISSING
 			// 被跳过。两条路径必须由同一个写入点产生②，否则就是两套价格来源。
 			setBrandedCardOriginalPrice(&official, entry.BillingExpr, providerID)
+			// 行级规范化原文同时写入 official_pricing（entry.RawUpstream）与
+			// normalized_pricing（official.RawUpstream），两份 JSON 都携带，
+			// 避免只在一个副本里保真（方案 §7.5）。
+			official.RawUpstream = entry.RawUpstream
 			var attested *model.OfficialReferenceProvenance
 			// 出处断言只在参考链真正落进这一行时才随记录传递：上游自带的
 			// 官方侧不能借同名的厂商页出处「还魂」成已验证官方价（缺陷 B）。
@@ -910,6 +939,8 @@ func genericChannelPricingRecords(
 		official, needsReview, reasons := genericOfficialPricing(entry, now.Unix(), quota)
 		rewriteGatewayOfficialPriceForProvider(&official, providerID)
 		setBrandedCardOriginalPrice(&official, entry.BillingExpr, providerID)
+		// 行级规范化原文双份落库（方案 §7.5）。
+		official.RawUpstream = entry.RawUpstream
 		official.Source = genericPricingRecordSource(providerID)
 		raw, err := common.Marshal(entry)
 		if err != nil {
