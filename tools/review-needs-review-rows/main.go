@@ -28,7 +28,7 @@ type output struct {
 }
 
 func main() {
-	dbPath := flag.String("db", "one-api.db", "SQLite database path")
+	dbPath := flag.String("db", "uter.db", "SQLite database path")
 	channelID := flag.Int("channel", 0, "channel id to inspect")
 	apply := flag.Bool("apply", false, "explicitly repair known false positives after backing up the database")
 	flag.Parse()

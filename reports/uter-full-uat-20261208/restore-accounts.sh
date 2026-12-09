@@ -2,7 +2,7 @@
 # 恢复 UAT 多角色测试账号的原始密码哈希（幂等，可重复执行）
 set -u
 cd /Users/lincolnhu/uter
-DB=one-api.db
+DB=uter.db
 BK=reports/uter-full-uat-20261208/account-hash-backup.txt
 
 echo "=== 恢复前 ==="
@@ -10,7 +10,7 @@ sqlite3 "$DB" "select id,username,role,substr(password,1,24) from users where id
 
 python3 - <<'PY'
 import sqlite3, os
-db='/Users/lincolnhu/uter/one-api.db'
+db='/Users/lincolnhu/uter/uter.db'
 lines=open('/Users/lincolnhu/uter/reports/uter-full-uat-20261208/account-hash-backup.txt',encoding='utf-8').read().splitlines()
 con=sqlite3.connect(db)
 cur=con.cursor()

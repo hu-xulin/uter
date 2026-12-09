@@ -6,7 +6,7 @@
 #   "HTTP 200 Password login has been disabled by administrator"。
 # 生产栈 :3000 的运营配置 PasswordLoginEnabled=false，审计红线禁止修改生产
 # 鉴权策略。正确做法是「测试专用隔离栈」：
-#   - 把 one-api.db / -wal / -shm 复制（cp，绝不 move/删除原件）到 TMPDIR 隔离目录；
+#   - 把 uter.db / -wal / -shm 复制（cp，绝不 move/删除原件）到 TMPDIR 隔离目录；
 #   - 仅在【副本】上把 PasswordLoginEnabled 置 true，RegisterEnabled 保持 false；
 #   - 独立 Redis 6380（已监听则复用，绝不杀用户 6379）；
 #   - 独立 Go 二进制 + 后端端口 3100（SQLITE_PATH 指向副本）；
@@ -14,7 +14,7 @@
 #   - 所有 PID 记录在隔离目录的 pidfile，stop 只杀这些 PID 及其后代。
 #
 # 这条测试鉴权「永远不会进入生产构建」：后端源码零改动，只是给测试进程注入
-# 环境变量 + 指向一个 DB 副本。生产 :3000 用的仍是原 one-api.db 与原配置。
+# 环境变量 + 指向一个 DB 副本。生产 :3000 用的仍是原 uter.db 与原配置。
 #
 # 用法： scripts/phase2-test-stack.sh start|stop|status
 # =============================================================================
@@ -35,8 +35,8 @@ export TEST_FRONTEND_URL
 HARNESS_PORT="${UDS7_HARNESS_PORT:-3102}"
 HARNESS_ORIGIN="http://127.0.0.1:${HARNESS_PORT}"
 
-LIVE_DB="${REPO_ROOT}/one-api.db"
-ISOLATED_DB="${ISOLATED_DIR}/one-api.db"
+LIVE_DB="${REPO_ROOT}/uter.db"
+ISOLATED_DB="${ISOLATED_DIR}/uter.db"
 BINARY="${ISOLATED_DIR}/uter-e2e-bin"
 PIDFILE="${ISOLATED_DIR}/phase2-test-stack.pids"
 ENVFILE="${ISOLATED_DIR}/env.sh"
@@ -205,23 +205,23 @@ do_start() {
 
   echo "=== [1/6] 复制生产库到隔离目录（cp，原件不动）==="
   # 先清掉上一次运行遗留的副本 WAL/SHM，避免陈旧 WAL 干扰副本恢复。
-  rm -f "${ISOLATED_DIR}/one-api.db-wal" "${ISOLATED_DIR}/one-api.db-shm"
+  rm -f "${ISOLATED_DIR}/uter.db-wal" "${ISOLATED_DIR}/uter.db-shm"
   for suffix in "" "-wal" "-shm"; do
     local src="${LIVE_DB}${suffix}"
     if [ -f "${src}" ]; then
-      cp "${src}" "${ISOLATED_DIR}/one-api.db${suffix}"
-      echo "  cp ${src} -> ${ISOLATED_DIR}/one-api.db${suffix}"
+      cp "${src}" "${ISOLATED_DIR}/uter.db${suffix}"
+      echo "  cp ${src} -> ${ISOLATED_DIR}/uter.db${suffix}"
     fi
   done
 
   echo "=== [2/6] 仅在【副本】上开启密码登录，注册保持关闭 ==="
-  # UPDATE 只作用于 ISOLATED_DB（副本）。生产库 one-api.db 全程只读，从未被写。
+  # UPDATE 只作用于 ISOLATED_DB（副本）。生产库 uter.db 全程只读，从未被写。
   sqlite3 "${ISOLATED_DB}" \
     "UPDATE options SET value='true'  WHERE key='PasswordLoginEnabled';
      UPDATE options SET value='false' WHERE key='RegisterEnabled';
      PRAGMA wal_checkpoint(TRUNCATE);" >/dev/null
   # 把副本的 WAL 合并后清掉，保证副本自洽（只删副本文件）。
-  rm -f "${ISOLATED_DIR}/one-api.db-wal" "${ISOLATED_DIR}/one-api.db-shm"
+  rm -f "${ISOLATED_DIR}/uter.db-wal" "${ISOLATED_DIR}/uter.db-shm"
 
   local pw reg
   pw="$(sqlite3 "${ISOLATED_DB}" "SELECT value FROM options WHERE key='PasswordLoginEnabled';")"
@@ -375,7 +375,7 @@ EOF
   echo "    npx playwright test --config e2e/business/playwright.config.ts"
   echo ""
   echo "  ⚠ 这是【测试专用】隔离栈："
-  echo "    · 生产库 one-api.db 全程只读复制，从未被修改；"
+  echo "    · 生产库 uter.db 全程只读复制，从未被修改；"
   echo "    · PasswordLoginEnabled=true 只存在于 /tmp 副本，后端源码零改动；"
   echo "    · 该测试鉴权永远不会进入任何生产构建（纯环境变量 + DB 副本）；"
   echo "    · 生产/用户进程 3000 / 3001 / 3003 / 3200 / 6379 未被触碰。"

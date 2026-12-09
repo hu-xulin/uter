@@ -30,7 +30,7 @@ import (
 )
 
 func TestDisposableProblemAcceptsThrowawayDSNs(t *testing.T) {
-	tempFile := filepath.Join(t.TempDir(), "one-api.db")
+	tempFile := filepath.Join(t.TempDir(), "uter.db")
 
 	for _, dsn := range []string{
 		"",
@@ -51,13 +51,13 @@ func TestDisposableProblemRefusesPersistentDatabases(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, dsn := range []string{
-		"one-api.db",
-		"one-api.db?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_txlock=immediate",
-		filepath.Join(workingDirectory, "one-api.db"),
+		"uter.db",
+		"uter.db?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_txlock=immediate",
+		filepath.Join(workingDirectory, "uter.db"),
 	} {
 		err := DisposableProblem(dsn)
 		require.Error(t, err, "dsn %q must be refused", dsn)
-		assert.Contains(t, err.Error(), "one-api.db")
+		assert.Contains(t, err.Error(), "uter.db")
 		assert.Contains(t, err.Error(), "destructive test SQL")
 	}
 }
@@ -74,10 +74,10 @@ func TestSQLiteDSNOnlyReportsSQLiteDialectors(t *testing.T) {
 func TestRequireDisposableRejectsRepositoryDatabase(t *testing.T) {
 	// Classification is pure string logic, so the real operator file is named
 	// without ever being opened.
-	err := DisposableProblem(filepath.Join(repositoryRoot(t), "one-api.db"))
+	err := DisposableProblem(filepath.Join(repositoryRoot(t), "uter.db"))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "destructive test SQL")
-	assert.Contains(t, err.Error(), "one-api.db")
+	assert.Contains(t, err.Error(), "uter.db")
 }
 
 func TestRequireDisposablePassesForInMemoryHandle(t *testing.T) {

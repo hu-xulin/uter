@@ -39,7 +39,7 @@ type result struct {
 }
 
 func main() {
-	dbPath := flag.String("db", "one-api.db", "SQLite database path")
+	dbPath := flag.String("db", "uter.db", "SQLite database path")
 	apply := flag.Bool("apply", false, "write the merged plugin billing expressions")
 	verify := flag.Bool("verify", false, "report remaining pricing issues for the two plugins without writing")
 	rateFlag := flag.Float64("rate", 0, "CNY per USD exchange rate; defaults to the database option USDExchangeRate")

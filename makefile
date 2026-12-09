@@ -6,7 +6,7 @@ DEV_POSTGRES_SERVICE = postgres
 DEV_API_SERVICE = uter
 DEV_POSTGRES_DB = uter
 DEV_POSTGRES_USER = root
-DEV_SQLITE_PATH ?= one-api.db
+DEV_SQLITE_PATH ?= uter.db
 
 .PHONY: all build-web build-all-web start-api dev dev-api dev-api-rebuild dev-web reset-setup test verify verify-quick product-workspace product-check product-test product-report
 

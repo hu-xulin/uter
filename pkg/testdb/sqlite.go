@@ -20,7 +20,7 @@ For commercial licensing, please contact support@uter.ai
 //
 // Destructive fixtures (whole-table DELETE in a cleanup) are correct only when
 // the database under test is throwaway. The repository default SQLite path is
-// relative ("one-api.db"), so a test that re-initialises the model database
+// relative ("uter.db"), so a test that re-initialises the model database
 // while the working directory happens to be the repository root silently
 // targets the live development database. Every helper here exists to turn that
 // silent case into a test failure before any rows are lost.

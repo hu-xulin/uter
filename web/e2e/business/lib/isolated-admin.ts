@@ -40,7 +40,7 @@ import { BASE_URL } from './target'
 
 const ISOLATED_DIR =
   process.env.UTER_PHASE2_DIR || path.join(os.tmpdir(), 'uter-phase2')
-const ISOLATED_DB = path.join(ISOLATED_DIR, 'one-api.db')
+const ISOLATED_DB = path.join(ISOLATED_DIR, 'uter.db')
 
 function assertIsolatedTarget(): void {
   const target = new URL(BASE_URL)
@@ -66,7 +66,7 @@ function sqlite(db: string, sql: string): string {
 function resolveProductionDb(): string {
   // web/e2e/business/lib -> web/e2e/business -> web/e2e -> web -> repo
   const here = path.dirname(fileURLToPath(import.meta.url))
-  return path.resolve(here, '../../../../one-api.db')
+  return path.resolve(here, '../../../../uter.db')
 }
 
 function assertSafeCopy(): void {

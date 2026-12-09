@@ -13,7 +13,7 @@ const SHOT_DIR = path.join(DIR, 'screenshots')
 fs.mkdirSync(SHOT_DIR, { recursive: true })
 const BASE = process.argv[2] || 'http://localhost:3000'
 const ROOT = path.resolve(DIR, '../../../..')
-const DB = path.join(ROOT, 'one-api.db')
+const DB = path.join(ROOT, 'uter.db')
 function cred(key) {
   try { return execFileSync('sqlite3', ['-readonly', DB, `SELECT value FROM options WHERE key='${key}';`], { encoding: 'utf8' }).trim() } catch { return '' }
 }

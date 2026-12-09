@@ -111,7 +111,7 @@ func validLocalConfig() Config {
 // ---------------------------------------------------------------------------
 // Real file-backed SQLite store (github.com/glebarez/sqlite) in t.TempDir().
 // This is a REAL database, not a mock. It is ISOLATED: it lives in t.TempDir()
-// and is NEVER the repo's one-api.db / uter.db / model.DB.
+// and is NEVER the repo's uter.db / uter.db / model.DB.
 // ---------------------------------------------------------------------------
 
 var _ Store = (*fileBackedStore)(nil)

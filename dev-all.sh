@@ -171,10 +171,10 @@ export CUSTOMER_SERVICE_URL="${CUSTOMER_SERVICE_URL:-http://127.0.0.1:3200}"
 # 🔑 SiliconFlow Key 从 Options 表读（与线上运行保持同一来源），不要硬编码进脚本。
 # ⚠️ 必须用 SF 的 key，不能用 costopt_setting.batch_api_key —— 那是智谱的，
 #    传给 SiliconFlow embedding 会 401「Token is invalid」并退化成词法检索。
-read_opt() { /usr/bin/sqlite3 "$ROOT/one-api.db" "select value from options where key='$1'" 2>/dev/null; }
+read_opt() { /usr/bin/sqlite3 "$ROOT/uter.db" "select value from options where key='$1'" 2>/dev/null; }
 SF_KEY="${SF_KEY:-$(read_opt costopt_setting.semantic_cache_embed_api_key)}"
 if [ -z "$SF_KEY" ]; then
-  SF_KEY="$(/usr/bin/sqlite3 "$ROOT/one-api.db" "select key from channels where id=22" 2>/dev/null)"
+  SF_KEY="$(/usr/bin/sqlite3 "$ROOT/uter.db" "select key from channels where id=22" 2>/dev/null)"
 fi
 LOCAL_CORPUS="${LOCAL_CORPUS:-$RAG_ADAPTER/corpus.json}"
 

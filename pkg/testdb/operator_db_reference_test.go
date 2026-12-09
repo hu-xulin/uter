@@ -47,7 +47,7 @@ func isLiveDBAssignment(line string) bool {
 	if strings.HasPrefix(strings.TrimSpace(line), "//") {
 		return false
 	}
-	if !strings.Contains(line, "one-api.db") && !strings.Contains(line, "SQLITE_PATH") {
+	if !strings.Contains(line, "uter.db") && !strings.Contains(line, "SQLITE_PATH") {
 		return false
 	}
 	// Only assignments bind the shared database; a read (os.Getenv) does not.

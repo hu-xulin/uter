@@ -40,7 +40,7 @@ import (
 //
 // Those functions hard-wire the package-global handles, so each subtest swaps
 // DB / LOG_DB onto its OWN file-backed SQLite database created in t.TempDir()
-// (never the production one-api.db) and restores them in t.Cleanup. Subtests
+// (never the production uter.db) and restores them in t.Cleanup. Subtests
 // are intentionally NOT parallel so the swap stays isolated. The DSN is built
 // by common.SQLiteForeignKeysEnabledDSN (WAL + busy_timeout(30000) +
 // BEGIN IMMEDIATE + foreign_keys(1)), so concurrent ExecuteRefundIntent calls

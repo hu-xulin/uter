@@ -25,7 +25,7 @@ func TestPullUterRouteUpstreamLive(t *testing.T) {
 	_ = godotenv.Load("../.env")
 	absDB, err := os.Getwd()
 	require.NoError(t, err)
-	require.NoError(t, os.Setenv("SQLITE_PATH", testdb.LiveDBForTest(t, absDB+"/../one-api.db")))
+	require.NoError(t, os.Setenv("SQLITE_PATH", testdb.LiveDBForTest(t, absDB+"/../uter.db")))
 	common.InitEnv()
 	require.NoError(t, model.InitDB())
 	model.InitOptionMap()

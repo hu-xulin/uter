@@ -401,7 +401,7 @@ type Gateway interface {
 // VerificationReport lets a caller PROVE separation of a local simulation from
 // real-world effects. All effect counters are zero for a local simulation.
 //
-// DatabaseWrites counts writes to PRODUCTION databases (model.DB, one-api.db,
+// DatabaseWrites counts writes to PRODUCTION databases (model.DB, uter.db,
 // uter.db) only. The gateway has no reference to any of them. Sandbox-local
 // persistence (the in-process store, or the isolated file-backed SQLite in
 // t.TempDir() used by fault-injection tests) is NOT a production write and is

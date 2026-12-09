@@ -28,7 +28,7 @@ func TestBailianSyncAfterCreateLive(t *testing.T) {
 	require.NoError(t, err)
 	liveDB := os.Getenv("BAILIAN_LIVE_DB")
 	if liveDB == "" {
-		liveDB = absDB + "/../one-api.db"
+		liveDB = absDB + "/../uter.db"
 	}
 	require.NoError(t, os.Setenv("SQLITE_PATH", testdb.LiveDBForTest(t, liveDB)))
 	common.InitEnv()

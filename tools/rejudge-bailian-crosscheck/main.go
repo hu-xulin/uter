@@ -18,7 +18,7 @@ import (
 )
 
 func main() {
-	dbPath := flag.String("db", "one-api.db", "SQLite database path")
+	dbPath := flag.String("db", "uter.db", "SQLite database path")
 	channelID := flag.Int("channel", 1273, "channel id to remediate")
 	apply := flag.Bool("apply", false, "write the remediation instead of previewing it")
 	flag.Parse()

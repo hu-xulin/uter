@@ -23,7 +23,7 @@ const OUT = path.join(ROOT, 'docs/audit/evidence/pricing')
 const CARDS_DIR = path.join(OUT, 'cards')
 const STATE = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : ''
 const BASE = process.argv[3] || 'http://localhost:3000'
-const DB = path.join(ROOT, 'one-api.db')
+const DB = path.join(ROOT, 'uter.db')
 
 // 凭据只从服务端 option 读取，仅内存使用，不落盘、不回显
 function serverCredential(key) {

@@ -28,7 +28,7 @@ For commercial licensing, please contact support@uter.ai
 //
 // 用法（在仓库根目录）：
 //
-//	SQLITE_PATH=$PWD/one-api.db \
+//	SQLITE_PATH=$PWD/uter.db \
 //	go test -tags uterroute_live ./controller -run TestDumpPricingPayload -v
 package controller
 
@@ -54,7 +54,7 @@ func TestDumpPricingPayload(t *testing.T) {
 	if os.Getenv("SQLITE_PATH") == "" {
 		abs, err := os.Getwd()
 		require.NoError(t, err)
-		require.NoError(t, os.Setenv("SQLITE_PATH", testdb.LiveDBForTest(t, abs+"/../one-api.db")))
+		require.NoError(t, os.Setenv("SQLITE_PATH", testdb.LiveDBForTest(t, abs+"/../uter.db")))
 	}
 	ratio_setting.InitRatioSettings()
 	require.NoError(t, model.InitDB(), "初始化数据库失败")

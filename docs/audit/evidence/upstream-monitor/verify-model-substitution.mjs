@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const DB = '/Users/lincolnhu/uter/one-api.db'
+const DB = '/Users/lincolnhu/uter/uter.db'
 const OUT = path.join(
   '/Users/lincolnhu/uter/docs/audit/evidence/upstream-monitor',
   'XXAPI-MODEL-SUBSTITUTION.json'

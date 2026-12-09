@@ -23,7 +23,7 @@ func auditInit(t *testing.T) {
 	t.Helper()
 	_ = godotenv.Load("../.env")
 	abs, _ := os.Getwd()
-	require.NoError(t, os.Setenv("SQLITE_PATH", testdb.LiveDBForTest(t, abs+"/../one-api.db")))
+	require.NoError(t, os.Setenv("SQLITE_PATH", testdb.LiveDBForTest(t, abs+"/../uter.db")))
 	common.InitEnv()
 	require.NoError(t, model.InitDB())
 	model.InitOptionMap()

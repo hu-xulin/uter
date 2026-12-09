@@ -73,7 +73,7 @@ func UsingLogDatabase(databaseType DatabaseType) bool {
 //     migration (model/schema_migrations.go) adds the real FK constraint;
 //     this DSN parameter is what makes the engine actually enforce it. See
 //     model/MIGRATION-INVENTORY.md.
-var SQLitePath = "one-api.db?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_txlock=immediate&_pragma=foreign_keys(1)"
+var SQLitePath = "uter.db?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_txlock=immediate&_pragma=foreign_keys(1)"
 
 // SQLiteForeignKeysEnabledDSN returns a DSN for an arbitrary file path that
 // mirrors the production connection-init path: WAL, busy timeout, BEGIN
