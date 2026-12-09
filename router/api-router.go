@@ -352,6 +352,13 @@ func SetApiRouter(router *gin.Engine) {
 			// 优特-Bailian 价格镜像体系 V2（独立 L1 镜像查询与同步）
 			ratioSyncRoute.GET("/bailian/v2/matrix", controller.GetBailianV2Matrix)
 			ratioSyncRoute.POST("/bailian/v2/sync", controller.SyncBailianV2Mirror)
+			// 运营手动配置入口：L0b 凭据引用与 L4 售价（绝不写凭据值）
+			ratioSyncRoute.POST("/bailian/v2/billing-source", controller.SetBailianV2BillingSource)
+			ratioSyncRoute.POST("/bailian/v2/override", controller.SetBailianV2Override)
+			ratioSyncRoute.DELETE("/bailian/v2/override/:entry_id", controller.DeleteBailianV2Override)
+			// 优特-Router 纯镜像模式运营 opt-in（禁 AI 自动开启）
+			ratioSyncRoute.GET("/uterroute/mirror-mode", controller.GetUterRouteMirrorMode)
+			ratioSyncRoute.POST("/uterroute/mirror-mode", controller.SetUterRouteMirrorMode)
 		}
 		upstreamRoute := apiRouter.Group("/upstream")
 		upstreamRoute.Use(middleware.RootAuth())
@@ -402,6 +409,8 @@ func SetApiRouter(router *gin.Engine) {
 		}
 		handlePermissionRoute(apiRouter.Group("", middleware.AdminAuth()), http.MethodGet, "/task_plugin_options", authz.TaskPluginBind, controller.GetTaskPluginOptions)
 		registerChannelRoutes(apiRouter)
+		registerChannelSettingRoutes(apiRouter)
+		registerModelSettingRoutes(apiRouter)
 		registerAuthzRoutes(apiRouter)
 		tokenRoute := apiRouter.Group("/token")
 		tokenRoute.Use(middleware.UserAuth())
@@ -532,6 +541,7 @@ func SetApiRouter(router *gin.Engine) {
 			modelsRoute.POST("/sync_upstream", controller.SyncUpstreamModels)
 			modelsRoute.POST("/delete", controller.BatchDeleteModelMeta)
 			modelsRoute.GET("/missing", controller.GetMissingModels)
+			modelsRoute.GET("/square_usage", controller.GetModelSquareUsage)
 			modelsRoute.GET("/", controller.GetAllModelsMeta)
 			modelsRoute.GET("/search", controller.SearchModelsMeta)
 			modelsRoute.GET("/:id", controller.GetModelMeta)

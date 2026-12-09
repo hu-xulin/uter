@@ -405,6 +405,22 @@ func xxapiDocumentFingerprintChanged(providerID string, payloads []*GenericPrici
 	return false
 }
 
+// xxapiDocumentDigestKey 把本次抓取所有启用密钥的文档指纹压成一个稳定键。
+// 方案 §7.6 要求变更判定源同时覆盖「规范化行级原文 + 文档指纹」：行级原文
+// 已由 recordDigest 承担，顶层 group_ratio / vendors / supported_endpoint 等
+// 只有文档指纹能反映。排序后拼接，保证多密钥顺序变化不产生伪变更。
+func xxapiDocumentDigestKey(payloads []*GenericPricingPayload) string {
+	fingerprints := make([]string, 0, len(payloads))
+	for _, payload := range payloads {
+		if payload == nil {
+			continue
+		}
+		fingerprints = append(fingerprints, strings.TrimSpace(payload.DocumentFingerprint))
+	}
+	sort.Strings(fingerprints)
+	return strings.Join(fingerprints, ",")
+}
+
 func loadXXAPIDocumentSnapshot(providerID, credentialFingerprint string) *UterAPIPricingDocumentSnapshot {
 	raw := strings.TrimSpace(common.GetOption(xxapiDocumentSnapshotOptionKey(providerID, credentialFingerprint)))
 	if raw == "" {

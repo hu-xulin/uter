@@ -164,13 +164,11 @@ func ProjectOverrides(overrides []model.BailianUterPriceOverride) []BailianV2Ove
 
 // ---- L0b billing fact source gate (design §15.2 O1, §15.4 #6) ----
 
-// BailianV2BillingSourceGate validates an operator-configured source WITHOUT
-// ever reading a secret value. It only checks the configuration reference.
-// Empty, masked or placeholder references are fail-closed.
-func BailianV2BillingSourceGate(ref string, enabled bool) (bool, string) {
-	if !enabled {
-		return false, "L0b disabled"
-	}
+// ValidateBailianV2CredentialRef is the SINGLE validation source for a billing
+// fact-source reference, shared by the status gate and the operator write path.
+// It never reads a secret value: only a UPPER_SNAKE_CASE configuration key is
+// accepted, and empty/masked/placeholder/value-shaped inputs are fail-closed.
+func ValidateBailianV2CredentialRef(ref string) (bool, string) {
 	trimmed := strings.TrimSpace(ref)
 	if trimmed == "" {
 		return false, "L0b credential reference is empty"
@@ -188,6 +186,16 @@ func BailianV2BillingSourceGate(ref string, enabled bool) (bool, string) {
 		return false, "L0b value is not a configuration reference"
 	}
 	return true, "configured"
+}
+
+// BailianV2BillingSourceGate validates an operator-configured source WITHOUT
+// ever reading a secret value. It only checks the configuration reference and
+// the enabled switch, both delegated to the shared validator above.
+func BailianV2BillingSourceGate(ref string, enabled bool) (bool, string) {
+	if !enabled {
+		return false, "L0b disabled"
+	}
+	return ValidateBailianV2CredentialRef(ref)
 }
 
 func isConfigRef(s string) bool {

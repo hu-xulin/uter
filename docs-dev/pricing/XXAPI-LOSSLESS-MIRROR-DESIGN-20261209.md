@@ -271,4 +271,18 @@ xxapi 路径会按每个启用密钥抓取 `/api/pricing`，分组倍率要求�
 
 ---
 
-**状态**：三项范围决策已确认；3 个 Go 文件已回退；方案待实施；未提交、未推送、未写库。本轮只回退指定文件并更新方案文档，未实施新代码、未跑测试。
+## 12. 实施状态（2026-12-10 核查更新）
+
+**状态：PARTIALLY_VERIFIED（代码已实施并测试；未取得 FULLY_VERIFIED 证据）**
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| §7 规范化 JSON / 文档快照 / 行级无损 / 多密钥 fail-closed | 已实现 | `service/xxapi_pricing_mirror.go`、`service/generic_upstream_pricing.go`；`TestXXAPIMirror*` 全通过 |
+| §7.6 单一判定源（顶层 group_ratio/vendors 变化触发重算） | 已修复 | `xxapiDocumentDigestKey` 混入 `recordDigests`（`service/uterapi_catalog.go`）；`TestXXAPIDocumentDigestKeyCoversTopLevelOnlyChange` 精确断言；`go test ./service/ -count=1` exit 0 |
+| §5 无人值守同步 | 已实现 | 1 分钟 tick、全契约指纹、版本 CAS、backoff 复用现有链路 |
+| §11 门禁矩阵 | 已执行 | `go test ./service/ ./model/ ./controller/` 通过（model 包另有并发会话图标用例失败，与本方案无关） |
+| 线上真实同步回放 | 未执行 | 未在隔离环境做端到端真实上游抓取→发布→对账 |
+
+判定说明：`xxapiDocumentFingerprintChanged` 保持仅测试使用，生产判同统一走 `recordDigest + documentDigest` 单一源；接入该函数会形成第二个判定源，违反 §7.6，故不接入。
+
+原状态记录（2026-12-09）：三项范围决策已确认；3 个 Go 文件已回退；方案待实施。本轮已按 §7 实施代码并跑定向测试，但未宣称完全落地。

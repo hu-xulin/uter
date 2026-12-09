@@ -607,9 +607,13 @@ func syncUterAPIChannelPricing(
 		return 0, discovered, ratio, groupName,
 			fmt.Errorf("reload channel %d for pricing commit: %w", channel.Id, commitErr)
 	}
+	// 方案 §7.6 单一判定源：规范化行级原文（recordDigest 内）+ 文档指纹。
+	// 顶层 group_ratio / vendors / supported_endpoint 等单独变化时行级 digest
+	// 不变，若不一并混入文档指纹，整批会被误判为「无变化」而跳过重算。
+	documentDigest := xxapiDocumentDigestKey(payloads)
 	recordDigests := make([]string, 0, len(verified))
 	for _, record := range verified {
-		recordDigests = append(recordDigests, recordDigest(record))
+		recordDigests = append(recordDigests, recordDigest(record)+"#doc:"+documentDigest)
 	}
 	// 文档快照、价格行、变更历史在同一次版本事务提交（方案 §7.7）。
 	// 快照按 provider + 不可逆密钥摘要隔离，任一密钥失败即整批 fail-closed。

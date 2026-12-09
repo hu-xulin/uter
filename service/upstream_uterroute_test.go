@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/uter-ai/uter/common"
@@ -273,11 +272,14 @@ func TestUterRoutePricingRecordsWriteUterOfficialPrice(t *testing.T) {
 		{name: "创建前预览", channelID: 0, modelNames: []string{"expr-model", "no-group-model", "absolute-model"}},
 		{name: "保存渠道", channelID: 42, modelNames: []string{"expr-model", "no-group-model", "absolute-model"}},
 	}
-	// ③渠道原价与②共用同一换算因子，预览和落库必须由同一个唯一写入器产出。
+	// 优特-Router 的③ Dreamrouter目录价与②同源首档，不乘充值成本率与汇率
+	// （《优特-Router 价格名字与规则重定义 2026-12-09》§2：③ 数值 = ②）。
+	// 换算因子只作用于⑤ Router采购价，因此这里必须断言 ③ 等于首档原值。
 	channelFactor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
 	require.NoError(t, err)
-	wantChannelOriginalInput, _ := channelFactor.Mul(decimal.NewFromInt(2)).Float64()
-	wantAbsoluteOriginalInput, _ := channelFactor.Mul(decimal.NewFromInt(5)).Float64()
+	require.Positive(t, channelFactor.InexactFloat64())
+	wantChannelOriginalInput := 2.0
+	wantAbsoluteOriginalInput := 5.0
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -304,6 +306,18 @@ func TestUterRoutePricingRecordsWriteUterOfficialPrice(t *testing.T) {
 				require.NotNil(t, official.ChannelOriginalPrice.InputPerMillionUSD)
 				assert.InDelta(t, wantChannelOriginalInput,
 					official.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+				// L1 保真镜像必须随行落库：模式、稀疏维度与 JSONPath 来源缺一
+				// 不可，展示层与审计都只读这份原语镜像。
+				require.NotEmpty(t, official.MirrorSpec, "%s: L1 镜像规范必须落库", name)
+				var mirrorSpec UterRouteMirrorModelSpec
+				require.NoError(t, common.UnmarshalJsonStr(string(official.MirrorSpec), &mirrorSpec))
+				require.Equal(t, name, mirrorSpec.ModelName)
+				require.NotEmpty(t, mirrorSpec.Mode)
+				require.NotEmpty(t, mirrorSpec.Dimensions)
+				for _, dimension := range mirrorSpec.Dimensions {
+					require.True(t, dimension.Present, "%s/%s", name, dimension.Key)
+					require.NotEmpty(t, dimension.Source, "%s/%s 缺 JSONPath 来源", name, dimension.Key)
+				}
 			}
 			// 无折扣组会进 NEEDS_REVIEW，但②属官方参考，不能被审核状态隐藏。
 			var review model.ChannelOfficialPricing
@@ -1332,7 +1346,9 @@ func TestUterRouteOfficialAPIPerCallRecordsKeepBrandPriceFields(t *testing.T) {
 	}
 	factor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
 	require.NoError(t, err)
-	wantOriginal, _ := factor.Mul(decimal.NewFromFloat(0.029)).Float64()
+	require.Positive(t, factor.InexactFloat64())
+	// ③ 与②同源首档，不乘成本率与汇率。
+	wantOriginal := 0.029
 
 	records, err := UterRouteChannelPricingRecords(
 		snapshot, 0, []string{"wan2.7-image-pro"}, "default",
@@ -1406,7 +1422,9 @@ func TestUterRouteRatioReferenceRecordsKeepBrandPriceFields(t *testing.T) {
 	}
 	factor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
 	require.NoError(t, err)
-	wantOriginalInput, _ := factor.Mul(decimal.NewFromFloat(0.3)).Float64()
+	require.Positive(t, factor.InexactFloat64())
+	// ③ 与②同源首档，不乘成本率与汇率。
+	wantOriginalInput := 0.3
 
 	// 创建前预览（channelID=0）与保存/定时同步（channelID>0）必须同构。
 	for _, channelID := range []int{0, 42} {

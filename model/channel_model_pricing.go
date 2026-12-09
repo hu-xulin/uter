@@ -327,6 +327,11 @@ type ChannelOfficialPricing struct {
 	// 资格判定使用写入期断言 record.OfficialReference，本字段只为审计与
 	// 展示留痕，不能被反推成已验证身份。
 	Reference *OfficialReferenceProvenance `json:"official_reference,omitempty"`
+	// MirrorSpec 是保真镜像 L1 规范（provider=uterroute 专用）：模式、稀疏维度、
+	// 档位与 JSONPath 来源。它是上游原语的结构化镜像，**不是派生价**：任何金额
+	// 仍由各自唯一链路生成，禁止从这里二次推导或覆盖计费字段。
+	// 设计依据：《优特-Router 保真镜像价格体系设计（2026-12-09）》§2 L1 规范层。
+	MirrorSpec common.RawMessage `json:"mirror_spec,omitempty"`
 }
 
 var (

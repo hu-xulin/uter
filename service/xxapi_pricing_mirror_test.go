@@ -282,3 +282,45 @@ func TestXXAPIMirrorAnyKeyDocumentChangeTriggers(t *testing.T) {
 	require.True(t, xxapiDocumentFingerprintChanged("uterclaude",
 		[]*GenericPricingPayload{first.Payload, second.Payload}))
 }
+
+// TestXXAPIDocumentDigestKeyCoversTopLevelOnlyChange 锁定方案 §7.6 的单一判定源：
+// 顶层 group_ratio 单独变化、行级价格完全不变时，文档指纹必须变，从而让
+// recordDigest 组合键变化并触发重算。
+func TestXXAPIDocumentDigestKeyCoversTopLevelOnlyChange(t *testing.T) {
+	raw, err := os.ReadFile("testdata/xxapi-pricing-snapshot-20261125.json")
+	require.NoError(t, err)
+
+	first, err := parseGenericPricingPayload(raw)
+	require.NoError(t, err)
+	again, err := parseGenericPricingPayload(raw)
+	require.NoError(t, err)
+	require.Equal(t,
+		xxapiDocumentDigestKey([]*GenericPricingPayload{first.Payload}),
+		xxapiDocumentDigestKey([]*GenericPricingPayload{again.Payload}),
+		"同一份文档两次解析必须得到同一判定键")
+
+	var document map[string]any
+	require.NoError(t, common.UnmarshalJsonStr(string(raw), &document))
+	ratios, ok := document["group_ratio"].(map[string]any)
+	require.True(t, ok)
+	require.NotEmpty(t, ratios)
+	for group := range ratios {
+		ratios[group] = 0.5
+		break
+	}
+	mutatedRaw, err := common.Marshal(document)
+	require.NoError(t, err)
+	changed, err := parseGenericPricingPayload(mutatedRaw)
+	require.NoError(t, err)
+	require.NotEqual(t,
+		xxapiDocumentDigestKey([]*GenericPricingPayload{first.Payload}),
+		xxapiDocumentDigestKey([]*GenericPricingPayload{changed.Payload}),
+		"顶层 group_ratio 变化必须改变文档判定键")
+
+	// 多密钥顺序不影响判定键：排序后拼接。
+	a := &GenericPricingPayload{DocumentFingerprint: "aaa"}
+	b := &GenericPricingPayload{DocumentFingerprint: "bbb"}
+	require.Equal(t,
+		xxapiDocumentDigestKey([]*GenericPricingPayload{a, b}),
+		xxapiDocumentDigestKey([]*GenericPricingPayload{b, a}))
+}

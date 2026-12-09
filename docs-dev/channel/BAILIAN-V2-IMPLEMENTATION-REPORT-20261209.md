@@ -8,6 +8,10 @@
 | 实现状态 | **PARTIALLY_VERIFIED**（工程实现完成；真实全量采集验收通过；L0b 凭据与 L4 运营规则待用户提供） |
 | 分支 | main（已提交 `db8a1b123`，已推送至 `origin/main`） |
 
+> 2026-12-10 补充：L0b / L4 的运营配置入口已补齐（后端写 API + 系统设置表单 + 七语言 i18n），
+> 但**具体凭据引用名与售价数值仍必须由运营手动填写**，代码不代填、不生成密钥；本地库
+> `bailian_billing_source` / `bailian_uter_price_override` 当前均为 0 行，状态仍为 PARTIALLY_VERIFIED。
+
 ---
 
 ## 1. 本轮实现范围
@@ -93,3 +97,14 @@
 本次完成了 V2 设计的**工程实现与真实采集验收**：镜像数据模型、采集归一化、往返校验原子发布、14 步计价引擎、五态展示、L4/L0b 骨架、前端挂载、自动调度与静态守卫全部落地；真实公开页面逐格比对 `RoundtripDiff=0`。
 
 整体状态仍为 **PARTIALLY_VERIFIED**，不得表述为线上完全可运营。剩余阻塞仅为运营侧 L0b 凭据与 L4 售价规则配置；这两项由用户在系统设置中手动提供，代码不代填、不生成密钥，也不自动推导售价。
+
+## 7. 配置入口（2026-12-10 补齐）
+
+运营可在「系统设置 → 模型 → Bailian V2 Mirror」区块完成两项配置：
+
+| 配置 | API | 界面字段 | fail-closed 约束 |
+|---|---|---|---|
+| L0b 账单事实源 | `POST /api/ratio_sync/bailian/v2/billing-source` | 凭据引用名（大写下划线，如 `BAILIAN_BILLING_REF`）、渠道 ID、启用开关 | 空值 / 掩码 / 占位符 / 值形态输入一律拒绝；只存引用名，绝不存密钥值；`ValidateBailianV2CredentialRef` 为前后端单一校验源 |
+| L4 优特售价 | `POST /api/ratio_sync/bailian/v2/override`、`DELETE .../override/:entry_id` | 价格条目、模式（绝对金额 / 倍率）、正数数值、币种 | 非正数 / 非数值 / Inf 拒绝；未设置条目不显示优特售价且不回退镜像价；不写回 L1 |
+
+测试：`go test ./controller/ -run 'TestSetBailianV2BillingSourceMatrix|TestSetBailianV2OverrideMatrix|TestBailianV2OverrideUpsertAndDelete' -count=1` exit 0（五维矩阵）；前端 `bailian-v2-config-validation.test.ts` 15/15、`uterroute-mirror-mode-section.test.tsx` 4/4 通过。

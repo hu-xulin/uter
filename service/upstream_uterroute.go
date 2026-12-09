@@ -1712,6 +1712,12 @@ func UterRouteChannelPricingRecordsWithMapping(
 	}
 
 	records := make([]model.ChannelOfficialPricingRecord, 0, len(snapshot.Models))
+	// 保真镜像 L1 规范只解析一次：每个价格行携带自己模型的 ModelSpec，
+	// 供展示与审计按维度回溯；文档级折扣表与择组规则另行落库。
+	mirrorL1, err := BuildUterRouteMirrorL1(snapshot)
+	if err != nil {
+		return nil, fmt.Errorf("Uter Route mirror L1: %w", err)
+	}
 	for _, item := range snapshot.Models {
 		servedNames := requestNamesByUpstream[item.ModelName]
 		if len(channelModels) > 0 && len(servedNames) == 0 {
@@ -1724,6 +1730,15 @@ func UterRouteChannelPricingRecordsWithMapping(
 			officialView, internalPricing := uterRouteChannelOfficialPricing(
 				snapshot, item, snapshot.FetchedAt.Unix(), billingGroup,
 			)
+			// L1 规范按上游模型名落库：同一上游模型被映射成多个请求名时，
+			// 每行都携带同一份原语镜像，禁止按请求名重新解析。
+			if spec, ok := mirrorL1.Spec(item.ModelName); ok {
+				if encoded, marshalErr := common.Marshal(spec); marshalErr == nil {
+					officialView.MirrorSpec = encoded
+				} else {
+					return nil, fmt.Errorf("%s: encode mirror spec: %w", item.ModelName, marshalErr)
+				}
+			}
 			// ②优特官方价与优特-Claude 共用同一构造点：billing_expr 首档系数
 			// 原值，不乘上游分组折扣。优特-Router 的渠道销售价由分组折扣单独
 			// 生成，因此这里必须写未折扣的系数，否则批量定价选「优特官方价」
