@@ -437,12 +437,14 @@ export function getTieredBillingSummary(
  * Calculate duration and return formatted result with color variant
  * @param submitTime - Submit timestamp
  * @param finishTime - Finish timestamp
- * @param unit - Unit of the timestamps ('seconds' or 'milliseconds')
+ * @param unit - Unit of the timestamps ('seconds' or 'milliseconds').
+ *   默认 'seconds'：后端 logs / tasks / midjourneys 的时间戳一律按秒入库，
+ *   默认毫秒会把 290 秒渲染成 0.3 秒（绘图日志历史缺陷）。
  */
 export function formatDuration(
   submitTime?: number,
   finishTime?: number,
-  unit: 'seconds' | 'milliseconds' = 'milliseconds'
+  unit: 'seconds' | 'milliseconds' = 'seconds'
 ): { durationSec: number; variant: StatusBadgeProps['variant'] } | null {
   if (!submitTime || !finishTime) return null
 

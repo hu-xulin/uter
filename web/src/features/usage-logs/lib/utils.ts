@@ -98,21 +98,20 @@ function timestampToSeconds(ms: number): number {
 
 /**
  * Build time range parameters with default values
- * Shared logic for all log types
+ *
+ * 日志接口（含绘图日志 `submit_time`）一律以**秒**存储并按秒比较，
+ * 因此这里统一换算成秒，不保留毫秒口径——历史上绘图日志单独传毫秒，
+ * 会让 `submit_time >= 1.7e12` 恒为假，列表永远为空。
  */
 function buildTimeRangeParams(
-  searchParams: Record<string, unknown>,
-  useMilliseconds: boolean
+  searchParams: Record<string, unknown>
 ): { start_timestamp?: number; end_timestamp?: number } {
   const hasTimeParams = searchParams.startTime ?? searchParams.endTime
   const defaultTimeRange = !hasTimeParams ? getDefaultTimeRange() : null
 
-  const convertTimestamp = (timestamp: number) =>
-    useMilliseconds ? timestamp : timestampToSeconds(timestamp)
-
   const getTimestamp = (paramTime?: unknown, defaultTime?: Date) => {
     const time = (paramTime as number) || defaultTime?.getTime()
-    return time ? convertTimestamp(time) : undefined
+    return time ? timestampToSeconds(time) : undefined
   }
 
   return {
@@ -126,13 +125,11 @@ function buildTimeRangeParams(
 
 /**
  * Build base parameters with time range (for drawing and task logs)
- * @param useMilliseconds - Whether to use millisecond timestamps (true for drawing logs, false for task logs)
  */
 export function buildBaseParams(config: {
   page: number
   pageSize: number
   searchParams: Record<string, unknown>
-  useMilliseconds?: boolean
 }): {
   p: number
   page_size: number
@@ -140,7 +137,7 @@ export function buildBaseParams(config: {
   start_timestamp?: number
   end_timestamp?: number
 } {
-  const { page, pageSize, searchParams, useMilliseconds = false } = config
+  const { page, pageSize, searchParams } = config
 
   return {
     p: page,
@@ -151,7 +148,7 @@ export function buildBaseParams(config: {
         }
       : {}),
     ...(searchParams.userId ? { user_id: Number(searchParams.userId) } : {}),
-    ...buildTimeRangeParams(searchParams, useMilliseconds),
+    ...buildTimeRangeParams(searchParams),
   }
 }
 
@@ -215,7 +212,7 @@ export function buildApiParams(config: {
     ...(searchParams.upstreamRequestId
       ? { upstream_request_id: String(searchParams.upstreamRequestId) }
       : {}),
-    ...buildTimeRangeParams(searchParams, false),
+    ...buildTimeRangeParams(searchParams),
   }
 
   // Override with column filters if present
@@ -280,11 +277,12 @@ export async function fetchLogsByCategory(
   }
 
   // For drawing and task logs
+  // 绘图日志与任务日志共用同一套时间口径（秒）：后端 mj/task 查询都直接拿
+  // submit_time 与参数比较，毫秒会让条件恒假、列表恒空。
   const baseParams = buildBaseParams({
     page,
     pageSize,
     searchParams,
-    useMilliseconds: logCategory === 'drawing',
   })
 
   const paramsWithFilter = {

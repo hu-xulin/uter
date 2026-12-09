@@ -96,7 +96,7 @@ export function useDrawingLogsColumns(
         return (
           <div className='flex min-w-0 flex-col gap-0.5'>
             <span className='text-mono truncate font-mono tabular-nums'>
-              {formatTimestampToDate(submitTime, 'milliseconds')}
+              {formatTimestampToDate(submitTime, 'seconds')}
             </span>
             <StatusBadge
               label={t(mjStatusMapper.getLabel(log.status))}
@@ -164,6 +164,9 @@ export function useDrawingLogsColumns(
     createDurationColumn<MidjourneyLog>({
       submitTimeKey: 'submit_time',
       finishTimeKey: 'finish_time',
+      // 绘图日志的 submit_time / finish_time 以秒入库（与任务日志一致），
+      // 沿用毫秒口径会把 290 秒渲染成 0.3 秒、时间列落到 1970 年。
+      unit: 'seconds',
       headerLabel: t('Duration'),
     })
   )

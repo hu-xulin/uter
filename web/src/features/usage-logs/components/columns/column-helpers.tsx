@@ -46,7 +46,8 @@ export function createDurationColumn<T>(config: {
   const {
     submitTimeKey,
     finishTimeKey,
-    unit = 'milliseconds',
+    // 默认秒：后端 logs / tasks / midjourneys 的时间戳一律按秒入库。
+    unit = 'seconds',
     headerLabel,
     warningThresholdSec = 60,
   } = config
