@@ -230,7 +230,11 @@ export async function getChannelDefaultBaseURLs(): Promise<
  */
 export async function createChannel(
   data: AddChannelRequest
-): Promise<{ success: boolean; message?: string }> {
+): Promise<{
+  success: boolean
+  message?: string
+  data?: { id?: number; ids?: number[] }
+}> {
   const res = await api.post('/api/channel', data, channelActionConfig())
   return res.data
 }
@@ -266,11 +270,26 @@ export type UterAPIKeySlot = {
   keys: string[]
 }
 
+export type ProviderCreatePricingRule = {
+  basis: ChannelBatchPricingBasis
+  base_price_kind?: SalePriceBaseKind
+  mode: string
+  value: number
+  dimensions?: string[]
+  dimension_values?: Record<string, number>
+}
+
 export async function createUterAPIChannels(payload: {
-  /** 64 = legacy Uter-API, 66 = Uter-Claude, 67 = Uter-GPT. */
+  /** 64 = legacy Uter-API, 66 = Uter-Claude, 67 = Uter-GPT, 65 = Uter-Router. */
   type?: number
   slots: UterAPIKeySlot[]
   group?: string
+  /** Operator-visible name; required for the single-channel Uter-Router flow. */
+  name?: string
+  /** Uter-Router must use the configured endpoint; other brands ignore it. */
+  base_url?: string
+  /** Uter-Router applies this rule before activation, exactly like Uter-Claude. */
+  pricing_rule?: ProviderCreatePricingRule
   /** Request names selected in the wizard, including redirect aliases. */
   models?: string
   /** Redirect mapping that turns those aliases into upstream model names. */

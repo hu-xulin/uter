@@ -140,7 +140,7 @@ test('a channel pricing-engine override round-trips and an empty one is omitted'
 test('channel create payload strips translated label prefixes from pasted keys', () => {
   const form = channelFormSchema.parse({
     ...CHANNEL_FORM_DEFAULT_VALUES,
-    name: 'Uter Route',
+    name: 'Uter-Router',
     type: 1,
     key: '密钥sk-TESTONLY-NOT-A-REAL-KEY-END',
     models: 'gpt-4o',

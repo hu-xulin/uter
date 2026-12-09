@@ -42,7 +42,7 @@ type Case = {
 
 const SCOPED_TYPES: Array<[string, number]> = [
   ['Uter-API(64)', CHANNEL_TYPE_UTER_API],
-  ['Uter Route(65)', CHANNEL_TYPE_UTER_ROUTE],
+  ['Uter-Router(65)', CHANNEL_TYPE_UTER_ROUTE],
   ['Uter-Claude(66)', CHANNEL_TYPE_UTER_CLAUDE],
   ['Uter-GPT(67)', CHANNEL_TYPE_UTER_GPT],
   ['Uter-Bailian(68)', CHANNEL_TYPE_UTER_BAILIAN],

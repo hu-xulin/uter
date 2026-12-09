@@ -32,7 +32,7 @@ export type ChannelProviderConnection = {
 
 /**
  * 托管渠道到 System Settings → Channels 分组的映射：
- *   Uter Route (65)      → featured
+ *   Uter-Router (65)      → featured
  *   Uter-API (64)        → subscription
  *   Uter-Bailian (68)    → uterbailian
  * 旧 Alibaba Bailian (17) 已回归 new-api 逻辑，不再有凭证分组。

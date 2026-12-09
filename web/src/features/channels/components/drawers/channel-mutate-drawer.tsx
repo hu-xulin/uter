@@ -142,6 +142,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import {
   applyBailianCatalog,
   batchChannelModelPricing,
+  createChannel,
   createChannelDraft,
   createUterAPIChannels,
   deleteChannel,
@@ -237,6 +238,7 @@ import {
 } from '../../lib'
 import { invalidatePricingQueries } from '../../lib/channel-actions'
 import { fetchModelsWithCurrentAddress } from '../../lib/channel-address-refresh'
+import { transformFormDataToCreatePayload } from '../../lib/channel-form'
 import {
   channelTypeForProviderTarget as providerTargetChannelType,
   getChannelConfigurationSection,
@@ -375,7 +377,7 @@ function channelTypeI18nKey(type: number): string {
   return CHANNEL_TYPES[type as keyof typeof CHANNEL_TYPES] || 'Uter-API'
 }
 
-// The form type a confirmed provider selection will write. Uter-API / Uter Route
+// The form type a confirmed provider selection will write. Uter-API / Uter-Router
 // are rejected while editing, so they keep the current type here.
 function channelTypeForProviderTarget(
   target: ChannelProviderTarget,
@@ -817,6 +819,10 @@ export function ChannelMutateDrawer({
   const loadedForm = useRef<{ channelId: number; snapshot: string } | null>(
     null
   )
+  // 创建态表单只在本会话首次打开时初始化一次。切步骤、草稿 channelId 变化、
+  // channelData 引用变化都不得 reset —— 否则运营填好的 Base URL / 名称 / 密钥
+  // 会在切换向导步骤后被清空（SOP 里"切 tab 会清空 API 地址"的根因）。
+  const createInitOpenRef = useRef(false)
 
   const { data: defaultBaseURLs } = useQuery({
     queryKey: channelsQueryKeys.defaultBaseURLs(),
@@ -1777,6 +1783,7 @@ export function ChannelMutateDrawer({
       form.reset(CHANNEL_FORM_DEFAULT_VALUES)
       autoBrandingLogoRef.current = null
       loadedForm.current = null
+      createInitOpenRef.current = false
       setProviderTarget(null)
       setChoosingProvider(true)
       setConfigurationSection('connection')
@@ -1815,7 +1822,7 @@ export function ChannelMutateDrawer({
       }
       // 编辑态与创建态共用同一映射：创建时 target 由供应商选择器给出，
       // 编辑时按落库类型还原。否则 64/65 等类型会被当成普通 builtin，
-      // 使编辑态走与创建态不同的界面分支（1256 即是 Uter Route type 65）。
+      // 使编辑态走与创建态不同的界面分支（1256 即是 Uter-Router type 65）。
       setProviderTarget(
         providerTargetFromChannelType(
           defaults.type,
@@ -1840,10 +1847,15 @@ export function ChannelMutateDrawer({
       initialStatusCodeMappingRef.current =
         channelData.data.status_code_mapping || ''
     } else if (!isEditing) {
-      form.reset(CHANNEL_FORM_DEFAULT_VALUES)
-      setInitialModels([])
-      initialModelMappingRef.current = ''
-      initialStatusCodeMappingRef.current = ''
+      // 只在本次抽屉打开后首次进入创建态时重置表单。后续 channelId（草稿）
+      // 生成、channelData 引用变化、向导步骤切换都不得清空用户已填的字段。
+      if (!createInitOpenRef.current) {
+        createInitOpenRef.current = true
+        form.reset(CHANNEL_FORM_DEFAULT_VALUES)
+        setInitialModels([])
+        initialModelMappingRef.current = ''
+        initialStatusCodeMappingRef.current = ''
+      }
     }
   }, [isEditing, channelId, channelData, form, open])
 
@@ -2138,7 +2150,7 @@ export function ChannelMutateDrawer({
         toast.success(t('Credentials filled from System Settings'))
         return
       }
-      // Uter Route / 百炼不区分上游分组：只揭示第一条并填入主 key。
+      // Uter-Router / 百炼不区分上游分组：只揭示第一条并填入主 key。
       const revealed = await handleRevealProviderCredential(
         apiKeySources[0].optionKey
       )
@@ -2428,7 +2440,7 @@ export function ChannelMutateDrawer({
       toast.error(t("You don't have necessary permission"))
       return
     }
-    // 托管渠道（Uter-API / Uter Route / 百炼）的密钥来自系统设置里已保存的
+    // 托管渠道（Uter-API / Uter-Router / 百炼）的密钥来自系统设置里已保存的
     // 凭据，创建态可以留空（提交时用兜底密钥）。过去这里无条件要求 form.key
     // 非空，导致 Uter-API 创建时在「获取模型」步骤点「同步模型信息」被跳回
     // 连接步骤，模型无法全选。与 onSubmit 的托管豁免保持一致。
@@ -2519,7 +2531,7 @@ export function ChannelMutateDrawer({
     setProbedSubstitutions,
   ])
 
-  // Editing a Uter Route channel used to keep reading the saved Base URL, so a
+  // Editing a Uter-Router channel used to keep reading the saved Base URL, so a
   // changed gateway address never refreshed the model list. Offer an explicit
   // refresh that sends the form's current address with the saved channel id
   // (the server reuses the stored credential).
@@ -3323,6 +3335,89 @@ export function ChannelMutateDrawer({
       if (isEditing && !channelData?.data) return
       if (!isEditing && (!providerTarget || !canEditSensitive)) return
 
+      // Uter-Bailian also has no draft: the generic create endpoint inserts
+      // the real channel and the backend runs the Bailian catalogue sync.
+      if (!isEditing && isBailianProvider) {
+        try {
+          const response = await createChannel(
+            transformFormDataToCreatePayload(data)
+          )
+          if (!response.success) {
+            toast.error(response.message || t('Failed to create channel'))
+            return
+          }
+          const createdId = response.data?.id ?? response.data?.ids?.[0]
+          if (!createdId) {
+            toast.error(t('Failed to create channel'))
+            return
+          }
+          await copyDraftPricingToChannels(
+            [createdId],
+            null,
+            pricingConfigSnapshotRef.current,
+            scheduleDraftRef.current
+          )
+          await handleSuccess()
+        } catch (error) {
+          handleServerError(error, t('Failed to create channel'))
+        }
+        return
+      }
+
+      // Uter-Router uses the same dedicated create endpoint as Uter-Claude:
+      // one real channel is created, priced and activated in one request.
+      // No draft row and no publish call exist for this provider.
+      if (!isEditing && isUterRouteProvider) {
+        const pricingConfig = pricingConfigSnapshotRef.current
+        const pricingValue = Number(pricingConfig?.value)
+        if (!pricingConfig || !Number.isFinite(pricingValue)) {
+          toast.error(t('Failed to create channel'))
+          setConfigurationSection('pricing_config')
+          return
+        }
+        const keys = String(data.key ?? '')
+          .split(/\r?\n/)
+          .map((key) => key.trim())
+          .filter(Boolean)
+        try {
+          const response = await createUterAPIChannels({
+            type: CHANNEL_TYPE_UTER_ROUTE,
+            name: data.name?.trim() || t('Uter-Router'),
+            slots: [{ name: data.name?.trim() || t('Uter-Router'), group: 'default', keys }],
+            group: (data.group ?? []).join(',') || 'default',
+            base_url: data.base_url,
+            pricing_rule: {
+              basis: pricingConfig.basis,
+              base_price_kind: pricingConfig.base_price_kind,
+              mode: pricingConfig.mode,
+              value: pricingValue,
+              dimensions: pricingConfig.dimensions,
+              dimension_values: pricingConfig.dimension_values,
+            },
+            models: data.models,
+            model_mapping: data.model_mapping,
+            idempotency_key: draftIdempotencyKeyRef.current ?? undefined,
+          })
+          if (response.success === false || (response.data?.created ?? 0) === 0) {
+            toast.error(response.message || t('Failed to create channel'))
+            return
+          }
+          const createdIds = (response.data?.channels ?? [])
+            .map((channel) => channel.channel_id)
+            .filter((id): id is number => typeof id === 'number' && id > 0)
+          await copyDraftPricingToChannels(
+            createdIds,
+            null,
+            pricingConfigSnapshotRef.current,
+            scheduleDraftRef.current
+          )
+          await handleSuccess()
+        } catch (error) {
+          handleServerError(error, t('Failed to create channel'))
+        }
+        return
+      }
+
       if (!isEditing && providerTarget?.kind === 'uterapi') {
         // A name the operator typed (or picked from the browser's history)
         // must survive creation. Selecting the Uter-API provider only seeds a
@@ -3450,10 +3545,10 @@ export function ChannelMutateDrawer({
       }
 
       // Validate key is required when creating.
-      // 托管渠道（Uter-API / Uter Route / 百炼）的密钥取自系统设置里已保存
+      // 托管渠道（Uter-API / Uter-Router / 百炼）的密钥取自系统设置里已保存
       // 的凭据，创建态允许留空（提交时由后端兜底）。必须与「获取模型」步骤
       // 的托管豁免（见 fetchDiscoveredModels 中的 managedKeyTarget）保持
-      // 一致；否则 Uter Route 留空 key 会在最终提交时被误判为缺少密钥。
+      // 一致；否则 Uter-Router 留空 key 会在最终提交时被误判为缺少密钥。
       const submitManagedKeyTarget =
         providerTarget?.kind === 'uterapi' ||
         isUterRouteCredentialTarget ||
@@ -3716,6 +3811,7 @@ export function ChannelMutateDrawer({
       uterapiGroupSlots,
       openAdvancedBlock,
       isUterRouteCredentialTarget,
+      isUterRouteProvider,
       isBailianProvider,
       t,
       initialModels,
@@ -5313,7 +5409,6 @@ export function ChannelMutateDrawer({
                 <BailianChannelPanel
                   channelId={effectiveChannelId}
                   baseUrl={formValues.base_url ?? ''}
-                  onCreateDraft={isEditing ? undefined : createDraftChannel}
                   onChangeBaseUrl={(value) =>
                     form.setValue('base_url', value, {
                       shouldDirty: true,
@@ -5326,7 +5421,6 @@ export function ChannelMutateDrawer({
                 <UterRouteChannelPanel
                   channelId={effectiveChannelId}
                   baseUrl={formValues.base_url ?? ''}
-                  onCreateDraft={isEditing ? undefined : createDraftChannel}
                   onChangeBaseUrl={(value) =>
                     form.setValue('base_url', value, {
                       shouldDirty: true,
@@ -7067,7 +7161,7 @@ export function ChannelMutateDrawer({
                               isUterRouteCredentialTarget &&
                               renderManagedKeyHint(
                                 t(
-                                  'Leave empty to use the Uter Route key saved in System Settings'
+                                  'Leave empty to use the Uter-Router key saved in System Settings'
                                 ),
                                 featuredKeyMask,
                                 'uterroute-saved-key-hint'
@@ -7331,7 +7425,7 @@ export function ChannelMutateDrawer({
     pricingFetchBase = (
       <div className='space-y-2 rounded-lg border p-4'>
         <p className='font-medium'>
-          {t('Prices are fetched from the Uter Route catalog')}
+          {t('Prices are fetched from the Uter-Router catalog')}
         </p>
         <p className='text-muted-foreground text-sm'>
           {isEditing
@@ -7339,7 +7433,7 @@ export function ChannelMutateDrawer({
                 'Sync the upstream catalog here; official ratios, channel discounts and derived sale prices appear below.'
               )
             : t(
-                'Generate a draft channel and sync the upstream catalog in the model step; official ratios, channel discounts and derived sale prices appear here.'
+                'Official ratios, channel discounts and derived sale prices are read from the Uter-Router catalog before the real channel is created.'
               )}
         </p>
       </div>
@@ -7352,7 +7446,7 @@ export function ChannelMutateDrawer({
         </p>
         <p className='text-muted-foreground text-sm'>
           {t(
-            'Generate a draft channel ID and sync the catalog in the model step; the fetched official and channel prices appear here.'
+            'Prices are read from the official catalog before the real channel is created.'
           )}
         </p>
       </div>
@@ -7629,7 +7723,7 @@ export function ChannelMutateDrawer({
     },
   ]
 
-  // Uter Route still asks for a Base URL in the form, so the review step must
+  // Uter-Router still asks for a Base URL in the form, so the review step must
   // not hide the very value the operator was asked to enter.
   const visibleReviewRows =
     !isEditing && isUterApiTarget

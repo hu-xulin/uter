@@ -68,13 +68,13 @@ afterEach(() => {
 async function pickUterRoute(user: ReturnType<typeof userEvent.setup>) {
   render(<WizardHarness client={mocks.client} />)
   await user.click(
-    await screen.findByRole('option', { name: /Uter Route.*#65/i })
+    await screen.findByRole('option', { name: /Uter-Router.*#65/i })
   )
 }
 
 // ── 创建态：六步与专属面板 ─────────────────────────────────────
 
-test('Uter Route 创建向导的六步中，Fetch models 显示专属面板而非通用模型同步', async () => {
+test('Uter-Router 创建向导的六步中，Fetch models 显示专属面板而非通用模型同步', async () => {
   const user = userEvent.setup()
   await pickUterRoute(user)
 
@@ -82,14 +82,14 @@ test('Uter Route 创建向导的六步中，Fetch models 显示专属面板而�
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
   // The catalogue panel owns model discovery for this provider.
   expect(
-    await screen.findByRole('button', { name: /Sync Uter Route catalog/ })
+    await screen.findByRole('button', { name: /Sync Uter-Router catalog/ })
   ).toBeVisible()
   expect(
     screen.queryByRole('button', { name: /Sync model information/ })
   ).toBeNull()
 })
 
-test('Uter Route 创建态显示凭证分组、密钥形式与逐行掩码', async () => {
+test('Uter-Router 创建态显示凭证分组、密钥形式与逐行掩码', async () => {
   const user = userEvent.setup()
   await pickUterRoute(user)
 
@@ -100,57 +100,53 @@ test('Uter Route 创建态显示凭证分组、密钥形式与逐行掩码', asy
   ).toBeVisible()
   const hint = await screen.findByTestId('uterroute-saved-key-hint')
   expect(hint.textContent).toContain(
-    'Leave empty to use the Uter Route key saved in System Settings'
+    'Leave empty to use the Uter-Router key saved in System Settings'
   )
   expect(hint.textContent).toContain('1. route-key****one')
   expect(hint.textContent).toContain('2. route-key****two')
 })
 
-test('Uter Route Fetch prices 步骤展示定价目录来源文案', async () => {
+test('Uter-Router Fetch prices 步骤展示定价目录来源文案', async () => {
   const user = userEvent.setup()
   await pickUterRoute(user)
 
   await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
   expect(
-    screen.getByText('Prices are fetched from the Uter Route catalog')
+    screen.getByText('Prices are fetched from the Uter-Router catalog')
   ).toBeVisible()
   expect(
-    screen.getByText(/Generate a draft channel and sync the upstream catalog/)
+    screen.getByText(/Official ratios, channel discounts and derived sale prices are read from the Uter-Router catalog before the real channel is created/)
   ).toBeVisible()
 })
 
-// ── 草稿：无草稿时手动准备 + 失败重试 ───────────────────────────
+// ── 草稿：channelId 只在最后一步创建，获取模型/价格阶段不建草稿 ──
 
-test('Uter Route 无草稿时提供手动 Prepare draft channel，点击触发草稿创建', async () => {
+test('Uter-Router 无草稿时不显示 Prepare draft channel，也不会提前建草稿', async () => {
   const user = userEvent.setup()
   mocks = setupWizardApiMocks({
     // No draft exists: snapshot unsynced and endpoint resolves.
     uterRouteSnapshot: { synced: false },
   })
-  mocks.postSpy.mockResolvedValue({
-    data: { success: true, data: { id: 77 } },
-  } as never)
   await pickUterRoute(user)
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
 
-  const prepare = await screen.findByRole('button', {
-    name: 'Prepare draft channel',
-  })
-  await user.click(prepare)
-
-  await waitFor(() =>
-    expect(mocks.postSpy).toHaveBeenCalledWith(
-      '/api/channel/draft',
-      expect.objectContaining({ type: CHANNEL_TYPE_UTER_ROUTE }),
-      expect.anything()
-    )
+  // 回归：Uter-Router 参考 Uter-API，创建向导在按下 Create 前不落草稿渠道。
+  // 面板只提示草稿会自动创建，不得再提供手动 Prepare draft 按钮提前建渠道。
+  await screen.findByText(/Prices are read from the Uter-Router catalog before the real channel is created/)
+  expect(
+    screen.queryByRole('button', { name: 'Prepare draft channel' })
+  ).toBeNull()
+  expect(mocks.postSpy).not.toHaveBeenCalledWith(
+    '/api/channel/draft',
+    expect.anything(),
+    expect.anything()
   )
 })
 
-test('Uter Route 创建态可选择多密钥模式并写入草稿', async () => {
+test('Uter-Router 创建态可选择多密钥模式与策略，且切换步骤不提前创建草稿', async () => {
   const user = userEvent.setup()
   mocks = setupWizardApiMocks({
-    // No draft exists so the models step creates one from the current form.
+    // No draft exists; the wizard must not create one before the final Create.
     uterRouteSnapshot: { synced: false },
   })
   mocks.postSpy.mockResolvedValue({
@@ -171,52 +167,112 @@ test('Uter Route 创建态可选择多密钥模式并写入草稿', async () => 
     { target: { value: 'route-key-a\nroute-key-b' } }
   )
 
+  // 多密钥配置是本地表单状态：切到获取模型/获取价格步骤都不得落草稿。
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
-  await user.click(
-    await screen.findByRole('button', { name: 'Prepare draft channel' })
+  await user.click(screen.getByRole('tab', { name: /Fetch prices/ }))
+  await screen.findByRole('tabpanel', { name: /Fetch prices/ })
+  expect(
+    screen.queryByRole('button', { name: 'Prepare draft channel' })
+  ).toBeNull()
+  expect(mocks.postSpy).not.toHaveBeenCalledWith(
+    '/api/channel/draft',
+    expect.anything(),
+    expect.anything()
   )
+})
 
+test('Uter-Router 创建态反复切换步骤不会重复触发草稿 API', async () => {
+  const user = userEvent.setup()
+  mocks = setupWizardApiMocks({ uterRouteSnapshot: { synced: false } })
+  await pickUterRoute(user)
+  for (const step of [/Fetch models/, /Fetch prices/, /Configure prices/, /Fetch models/]) {
+    await user.click(screen.getByRole('tab', { name: step }))
+  }
   await waitFor(() =>
-    expect(mocks.postSpy).toHaveBeenCalledWith(
+    expect(mocks.postSpy).not.toHaveBeenCalledWith(
       '/api/channel/draft',
-      expect.objectContaining({
-        type: CHANNEL_TYPE_UTER_ROUTE,
-        mode: 'multi_to_single',
-        multi_key_mode: 'polling',
-      }),
+      expect.anything(),
       expect.anything()
     )
   )
 })
 
-test('Uter Route 草稿创建失败时提示错误，重试可再次触发', async () => {
+test('Uter-Router 切换向导步骤后保留手填的 Base URL', async () => {
   const user = userEvent.setup()
-  mocks.postSpy
-    .mockRejectedValueOnce(new Error('draft unavailable'))
-    .mockResolvedValueOnce({
-      data: { success: true, data: { id: 77 } },
-    } as never)
   await pickUterRoute(user)
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
 
-  const prepare = await screen.findByRole('button', {
-    name: 'Prepare draft channel',
-  })
-  await user.click(prepare)
+  const baseUrlInput = await screen.findByLabelText('Base URL')
+  await user.clear(baseUrlInput)
+  await user.type(baseUrlInput, 'https://router-manual.example.com')
+
+  for (const step of [
+    /Fetch prices/,
+    /Configure prices/,
+    /Automatic updates/,
+    /Connect channel/,
+    /Fetch models/,
+  ]) {
+    await user.click(screen.getByRole('tab', { name: step }))
+  }
+
   await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith('draft unavailable')
+    expect(screen.getByLabelText('Base URL')).toHaveValue(
+      'https://router-manual.example.com'
+    )
   )
-  await user.click(prepare)
-  await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(2))
+})
+
+test('Uter-Router 最终提交直接创建真实渠道，不生成草稿', async () => {
+  const user = userEvent.setup()
+  mocks.postSpy.mockImplementation(async (url: string) => {
+    if (url === '/api/channel/fetch_models') {
+      return { data: { success: true, data: ['router-model'] } } as never
+    }
+    if (url === '/api/channel/uterapi') {
+      return {
+        data: {
+          success: true,
+          data: {
+            created: 1,
+            channels: [{ channel_id: 77, name: 'Uter-Router', type: 65 }],
+          },
+        },
+      } as never
+    }
+    return { data: { success: true, data: {} } } as never
+  })
+
+  await pickUterRoute(user)
+  await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
+  await user.click(screen.getByRole('button', { name: /Fetch from Upstream/ }))
+  await user.click(await screen.findByRole('checkbox', { name: 'router-model' }))
+  await user.click(screen.getByRole('tab', { name: /Configure prices/ }))
+  await screen.findByRole('tabpanel', { name: /Configure prices/ })
+  await user.click(screen.getByRole('tab', { name: /Other settings/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  await waitFor(() =>
+    expect(mocks.postSpy).toHaveBeenCalledWith(
+      '/api/channel/uterapi',
+      expect.objectContaining({ type: CHANNEL_TYPE_UTER_ROUTE }),
+      expect.anything()
+    )
+  )
+  expect(
+    mocks.postSpy.mock.calls.filter(
+      (call: unknown[]) => call[0] === '/api/channel/draft'
+    )
+  ).toHaveLength(0)
 })
 
 // ── 同步：目录同步失败与成功 ────────────────────────────────────
 
-test('Uter Route 编辑态目录同步失败时展示错误 toast', async () => {
+test('Uter-Router 编辑态目录同步失败时展示错误 toast', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
     type: CHANNEL_TYPE_UTER_ROUTE,
-    name: 'Uter Route existing',
+    name: 'Uter-Router existing',
     base_url: 'https://route.example.com',
     key: 'sk-existing',
   })
@@ -241,20 +297,20 @@ test('Uter Route 编辑态目录同步失败时展示错误 toast', async () => 
   await user.click(
     await screen.findByRole('button', { name: 'Back to configuration' })
   )
-  await screen.findByDisplayValue('Uter Route existing')
+  await screen.findByDisplayValue('Uter-Router existing')
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
 
   await user.click(
-    await screen.findByRole('button', { name: /Sync Uter Route catalog/ })
+    await screen.findByRole('button', { name: /Sync Uter-Router catalog/ })
   )
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('catalog down'))
 })
 
-test('Uter Route 编辑态切换折扣组按新组重新同步', async () => {
+test('Uter-Router 编辑态切换折扣组按新组重新同步', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
     type: CHANNEL_TYPE_UTER_ROUTE,
-    name: 'Uter Route existing',
+    name: 'Uter-Router existing',
     base_url: 'https://route.example.com',
     key: 'sk-existing',
   })
@@ -293,7 +349,7 @@ test('Uter Route 编辑态切换折扣组按新组重新同步', async () => {
   await user.click(
     await screen.findByRole('button', { name: 'Back to configuration' })
   )
-  await screen.findByDisplayValue('Uter Route existing')
+  await screen.findByDisplayValue('Uter-Router existing')
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
 
   await user.click(
@@ -311,7 +367,7 @@ test('Uter Route 编辑态切换折扣组按新组重新同步', async () => {
 
 // ── 端点异常：仍可进入向导 ─────────────────────────────────────
 
-test('Uter Route endpoint 查询失败时仍可进入向导', async () => {
+test('Uter-Router endpoint 查询失败时仍可进入向导', async () => {
   const user = userEvent.setup()
   mocks = setupWizardApiMocks({ uterRouteEndpoint: null })
   await pickUterRoute(user)
@@ -325,11 +381,11 @@ test('Uter Route endpoint 查询失败时仍可进入向导', async () => {
 
 // ── 编辑态：type 65 不自动建草稿，面板无 Prepare ────────────────
 
-test('Uter Route 编辑态显示专属面板但没有 Prepare draft，且不自动建草稿', async () => {
+test('Uter-Router 编辑态显示专属面板但没有 Prepare draft，且不自动建草稿', async () => {
   const user = userEvent.setup()
   const row = makeEditingChannel({
     type: CHANNEL_TYPE_UTER_ROUTE,
-    name: 'Uter Route existing',
+    name: 'Uter-Router existing',
     base_url: 'https://route.example.com',
     key: 'sk-existing',
   })
@@ -338,11 +394,11 @@ test('Uter Route 编辑态显示专属面板但没有 Prepare draft，且不自�
   await user.click(
     await screen.findByRole('button', { name: 'Back to configuration' })
   )
-  await screen.findByDisplayValue('Uter Route existing')
+  await screen.findByDisplayValue('Uter-Router existing')
   await user.click(screen.getByRole('tab', { name: /Fetch models/ }))
 
   expect(
-    await screen.findByRole('button', { name: /Sync Uter Route catalog/ })
+    await screen.findByRole('button', { name: /Sync Uter-Router catalog/ })
   ).toBeVisible()
   expect(
     screen.queryByRole('button', { name: 'Prepare draft channel' })

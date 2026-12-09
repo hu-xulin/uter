@@ -69,7 +69,7 @@ afterEach(() => {
 async function openUterRoute(user: ReturnType<typeof userEvent.setup>) {
   render(<WizardHarness client={mocks.client} />)
   await user.click(
-    await screen.findByRole('option', { name: /Uter Route.*#65/i })
+    await screen.findByRole('option', { name: /Uter-Router.*#65/i })
   )
   await screen.findByRole('tab', { name: /Fetch models/ })
 }
@@ -130,7 +130,7 @@ const nameCases: NameCase[] = [
 ]
 
 test.each(nameCases)(
-  'Uter Route 名称矩阵：$label',
+  'Uter-Router 名称矩阵：$label',
   async ({ apply, expected }) => {
     const user = userEvent.setup()
     await openUterRoute(user)
@@ -183,7 +183,7 @@ const keyCases: KeyCase[] = [
 ]
 
 test.each(keyCases)(
-  'Uter Route 密钥矩阵：$label',
+  'Uter-Router 密钥矩阵：$label',
   async ({ value, expected }) => {
     const user = userEvent.setup()
     await openUterRoute(user)

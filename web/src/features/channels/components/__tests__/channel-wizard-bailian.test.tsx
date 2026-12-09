@@ -188,7 +188,7 @@ test('百炼创建态支持三种密钥添加模式', async () => {
 test('百炼多密钥向导尚无价格行时，从上游获取仍展示已发现模型', async () => {
   const user = userEvent.setup()
   mocks.postSpy.mockImplementation(async (url: string) => {
-    if (url === '/api/channel/draft') {
+    if (url === '/api/channel') {
       return { data: { success: true, data: { id: 77 } } } as never
     }
     if (url === '/api/channel/fetch_models') {
@@ -231,21 +231,28 @@ test('百炼多密钥向导尚无价格行时，从上游获取仍展示已发�
   ).toBeVisible()
   expect(screen.queryByText('No models returned by the upstream')).toBeNull()
 
-  // The multi-key configuration still reaches the draft created at submit.
+  // 百炼与 Uter-Claude 一样：最终提交直接创建真实渠道，不生成草稿。
   await user.click(screen.getByRole('checkbox', { name: 'upstream-model' }))
   await user.click(screen.getByRole('tab', { name: /Other settings/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
   await waitFor(() =>
     expect(mocks.postSpy).toHaveBeenCalledWith(
-      '/api/channel/draft',
+      '/api/channel',
       expect.objectContaining({
         mode: 'multi_to_single',
         multi_key_mode: 'polling',
-        key: 'sk-ws-a\nsk-ws-b\nsk-ws-c',
+        channel: expect.objectContaining({
+          key: 'sk-ws-a\nsk-ws-b\nsk-ws-c',
+        }),
       }),
       expect.anything()
     )
   )
+  expect(
+    mocks.postSpy.mock.calls.filter(
+      (call: unknown[]) => call[0] === '/api/channel/draft'
+    )
+  ).toHaveLength(0)
 })
 
 test('百炼编辑态价格目录为空时，从上游获取仍展示已发现模型', async () => {
@@ -466,7 +473,7 @@ test('百炼编辑态可切换 Region 与 Workspace ID', async () => {
 
   expect(await screen.findByDisplayValue('myws')).toBeVisible()
   expect(screen.getByRole('combobox', { name: 'Region' })).toBeVisible()
-  // BaseUrlChanged refresh is a Uter Route-only behaviour; Bailian must not
+  // BaseUrlChanged refresh is a Uter-Router-only behaviour; Bailian must not
   // surface it.
   expect(screen.queryByText('Gateway address changed')).toBeNull()
 })

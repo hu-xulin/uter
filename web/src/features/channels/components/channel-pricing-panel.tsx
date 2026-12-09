@@ -1105,7 +1105,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               <Label>{t('Upstream catalog')}</Label>
               <p className='text-muted-foreground text-sm'>
                 {t(
-                  'Official prices are reconstructed from Uter Route ratios; channel prices stay independent.'
+                  'Official prices are reconstructed from Uter-Router ratios; channel prices stay independent.'
                 )}
               </p>
             </div>

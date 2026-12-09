@@ -210,7 +210,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         // Keep legacy Zhipu available when editing existing channels.
         if (props.isCreating && option.value === 16) continue
         if (props.isCreating && option.value === 7) continue
-        // Uter-API / Uter Route / Uter-Claude / Uter-GPT have dedicated cards.
+        // Uter-API / Uter-Router / Uter-Claude / Uter-GPT have dedicated cards.
         // Keep the plain built-in entries hidden in both create and edit so the
         // provider list is identical on both paths; otherwise editing would
         // expose a duplicate built-in card that can overwrite the managed
@@ -255,7 +255,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         })
       }
     }
-    // Uter-API / Uter Route / Uter-Claude / Uter-GPT cards are shown on both
+    // Uter-API / Uter-Router / Uter-Claude / Uter-GPT cards are shown on both
     // create and edit so the provider step is identical. On edit, selecting
     // the already-current card just advances the wizard; switching to a
     // different provider is blocked by selectProvider. They are custom
@@ -301,12 +301,12 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
       })
       entries.push({
         id: 'uterroute',
-        label: t('Uter Route'),
+        label: t('Uter-Router'),
         target: { kind: 'uterroute' },
         description: t(
-          'Uter Route gateway: connect with one key and the configured endpoint'
+          'Uter-Router gateway: connect with one key and the configured endpoint'
         ),
-        searchText: `${CHANNEL_TYPE_UTER_ROUTE} ${CHANNEL_TYPE_NEW_API} uterroute route ${t('Uter Route')} ${t('Uter Route gateway: connect with one key and the configured endpoint')}`,
+        searchText: `${CHANNEL_TYPE_UTER_ROUTE} ${CHANNEL_TYPE_NEW_API} uterroute route ${t('Uter-Router')} ${t('Uter-Router gateway: connect with one key and the configured endpoint')}`,
       })
     }
     return entries.filter((entry) =>

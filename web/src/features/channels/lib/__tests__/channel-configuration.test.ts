@@ -69,9 +69,9 @@ test('every channel type maps to the same provider target used at creation', () 
   })
 })
 
-// 1256 是 Uter Route type 65，历史上编辑时被还原成 builtin，导致编辑与创建
+// 1256 是 Uter-Router type 65，历史上编辑时被还原成 builtin，导致编辑与创建
 // 走不同界面分支。这里锁定该类型必须还原为 uterroute。
-test('channel 1256 Uter Route type restores to the managed route target', () => {
+test('channel 1256 Uter-Router type restores to the managed route target', () => {
   const target = providerTargetFromChannelType(65)
   expect(target).toEqual({ kind: 'uterroute' })
   expect(target.kind === 'uterroute').toBe(true)

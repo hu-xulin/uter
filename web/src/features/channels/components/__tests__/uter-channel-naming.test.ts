@@ -111,11 +111,11 @@ describe('Uter 渠道类型命名契约', () => {
 })
 
 describe('渠道卡片与凭据分组命名契约', () => {
-  // 「创建渠道」卡片使用 'Uter Route'，系统设置与凭据提示使用 'Uter Select'。
-  it('Uter Route / Uter Select 中文显示为 优特-Router', () => {
-    expect(PACKS.zh.translation['Uter Route']).toBe('优特-Router')
+  // 「创建渠道」卡片使用 'Uter-Router'，系统设置与凭据提示使用 'Uter Select'。
+  it('Uter-Router / Uter Select 中文显示为 优特-Router', () => {
+    expect(PACKS.zh.translation['Uter-Router']).toBe('优特-Router')
     expect(PACKS.zh.translation['Uter Select']).toBe('优特-Router')
-    expect(PACKS['zh-TW'].translation['Uter Route']).toBe('優特-Router')
+    expect(PACKS['zh-TW'].translation['Uter-Router']).toBe('優特-Router')
     expect(PACKS['zh-TW'].translation['Uter Select']).toBe('優特-Router')
   })
 
@@ -127,9 +127,9 @@ describe('渠道卡片与凭据分组命名契约', () => {
     }
   })
 
-  it('Uter Route / Uter Select 在非中文语言统一为 Uter-Router', () => {
+  it('Uter-Router / Uter Select 在非中文语言统一为 Uter-Router', () => {
     for (const locale of ['en', 'fr', 'ru', 'ja', 'vi']) {
-      expect(PACKS[locale].translation['Uter Route']).toBe('Uter-Router')
+      expect(PACKS[locale].translation['Uter-Router']).toBe('Uter-Router')
       expect(PACKS[locale].translation['Uter Select']).toBe('Uter-Router')
     }
   })
@@ -141,6 +141,16 @@ describe('旧渠道名不得回流', () => {
     const offenders = Object.entries(PACKS[locale].translation).filter(
       ([, value]) =>
         typeof value === 'string' && legacy.some((name) => value.includes(name))
+    )
+    expect(offenders).toEqual([])
+  })
+
+  // 回归：英文源 key 曾残留旧名 "Uter Route"（翻译值却已改为 Uter-Router），
+  // 导致 key 与英文原文不一致。中文用"优特-Router"、英文用"Uter-Router"，
+  // 任何语言包都不得再出现含 "Uter Route" 的 key。
+  it.each(Object.keys(PACKS))('%s 语言包不含旧英文源 key Uter Route', (locale) => {
+    const offenders = Object.keys(PACKS[locale].translation).filter((key) =>
+      key.includes('Uter Route')
     )
     expect(offenders).toEqual([])
   })

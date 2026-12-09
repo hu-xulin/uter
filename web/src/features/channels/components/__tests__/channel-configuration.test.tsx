@@ -436,7 +436,7 @@ test.each([
 test.each([
   { name: 'OpenAI', type: 1 },
   { name: 'AWS', type: 33 },
-  { name: 'Uter Route', type: 64 },
+  { name: 'Uter-Router', type: 64 },
   { name: 'Alibaba Bailian', type: 17 },
   { name: 'Uter-API', type: 65 },
 ])(
@@ -484,7 +484,7 @@ test.each([
 
 test.each([
   { name: 'Uter-API', type: 64 },
-  { name: 'Uter Route', type: 65 },
+  { name: 'Uter-Router', type: 65 },
   { name: 'Uter Claude', type: 66 },
   { name: 'Uter GPT', type: 67 },
   { name: 'Uter-Bailian', type: 68 },
@@ -2051,15 +2051,15 @@ test('Uter-API mirrors its pasted key into the form so fetching models never rep
   )
 })
 
-test('Uter Route appears in custom providers with its own channel number', async () => {
+test('Uter-Router appears in custom providers with its own channel number', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness />)
 
-  // Wait for the async plugin query before clicking: otherwise the Uter Route
+  // Wait for the async plugin query before clicking: otherwise the Uter-Router
   // option can be replaced while the click is still being processed.
   await screen.findByRole('option', { name: /Video A/ })
   await user.click(
-    await screen.findByRole('option', { name: /Uter Route.*#65/i })
+    await screen.findByRole('option', { name: /Uter-Router.*#65/i })
   )
 
   expect(
@@ -3577,7 +3577,7 @@ describe('provider header display-only by default', () => {
 })
 
 describe('provider picker numeric type search', () => {
-  // The placeholder promises "or type numbers". Uter-API (64) and Uter Route
+  // The placeholder promises "or type numbers". Uter-API (64) and Uter-Router
   // (65) are Uter-managed cards whose plain built-in entries are intentionally
   // hidden, so their search text must carry the type number explicitly.
   // Regression: input 64/65 used to return "No matching provider".
@@ -3594,9 +3594,9 @@ describe('provider picker numeric type search', () => {
       expectedOption: /Uter-API Type #64/,
     },
     {
-      label: 'Uter Route 类型编号 65',
+      label: 'Uter-Router 类型编号 65',
       query: '65',
-      expectedOption: /Uter Route Type #65/,
+      expectedOption: /Uter-Router Type #65/,
     },
     {
       label: '未知类型编号走自定义创建',

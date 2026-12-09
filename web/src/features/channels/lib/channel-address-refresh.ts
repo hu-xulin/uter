@@ -45,7 +45,7 @@ type FetchModelsApiPayload = {
 /**
  * Re-discover upstream models using the form's current Base URL while letting
  * the server reuse the saved channel credential (channel_id with no key).
- * Editing a Uter Route gateway address otherwise keeps reading the old saved
+ * Editing a Uter-Router gateway address otherwise keeps reading the old saved
  * address, so operators need an explicit refresh bound to the new value.
  */
 export async function fetchModelsWithCurrentAddress(

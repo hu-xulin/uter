@@ -53,7 +53,6 @@ function renderPanel(
       <BailianChannelPanel
         channelId={opts.channelId === undefined ? 88 : opts.channelId}
         baseUrl={opts.baseUrl ?? ''}
-        onCreateDraft={undefined}
         onChangeBaseUrl={() => undefined}
       />
     </QueryClientProvider>
@@ -131,7 +130,6 @@ test('外部 base_url 改变后 workspace 输入框同步刷新', async () => {
       <BailianChannelPanel
         channelId={88}
         baseUrl='https://ws-b.ap-southeast-1.maas.aliyuncs.com/api/v1'
-        onCreateDraft={undefined}
         onChangeBaseUrl={() => undefined}
       />
     </QueryClientProvider>

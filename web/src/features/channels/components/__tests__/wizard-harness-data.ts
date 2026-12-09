@@ -35,9 +35,9 @@ export type WizardMockOverrides = {
   editingRow?: Channel | null
   /** Rows returned by the channel-model-pricing detail query. */
   pricingRows?: unknown[]
-  /** Uter Route endpoint lookup; return null to simulate lookup failure. */
+  /** Uter-Router endpoint lookup; return null to simulate lookup failure. */
   uterRouteEndpoint?: { base_url: string; host: string } | null
-  /** Uter Route upstream snapshot; defaults to unsynced. */
+  /** Uter-Router upstream snapshot; defaults to unsynced. */
   uterRouteSnapshot?: unknown
   /** Bailian sync status; defaults to unsynced. */
   bailianStatus?: unknown

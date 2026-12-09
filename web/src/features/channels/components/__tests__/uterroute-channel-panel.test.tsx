@@ -25,10 +25,7 @@ import { api } from '@/lib/api'
 
 import { UterRouteChannelPanel } from '../uterroute-channel-panel'
 
-function renderPanel(
-  channelId: number | null = 7,
-  onCreateDraft?: () => Promise<number | null>
-) {
+function renderPanel(channelId: number | null = 7) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -37,7 +34,6 @@ function renderPanel(
       <UterRouteChannelPanel
         channelId={channelId}
         baseUrl='https://route.example.com'
-        onCreateDraft={onCreateDraft}
         onChangeBaseUrl={() => undefined}
       />
     </QueryClientProvider>
@@ -63,16 +59,15 @@ beforeEach(() => {
   })
 })
 
-test('before a draft exists the panel offers a manual prepare action', async () => {
-  const user = userEvent.setup()
-  const onCreateDraft = vi.fn().mockResolvedValue(11)
-  renderPanel(null, onCreateDraft)
+test('before a channel exists the panel never offers a manual prepare action', async () => {
+  renderPanel(null)
 
-  await user.click(
-    screen.getByRole('button', { name: 'Prepare draft channel' })
-  )
-
-  expect(onCreateDraft).toHaveBeenCalledOnce()
+  expect(
+    screen.queryByRole('button', { name: 'Prepare draft channel' })
+  ).toBeNull()
+  expect(
+    await screen.findByText('Prices are read from the Uter-Router catalog before the real channel is created.')
+  ).toBeVisible()
 })
 
 test('changing the discount group re-syncs with the newly selected group', async () => {
@@ -148,7 +143,7 @@ test('a failed snapshot response is treated as unsynced', async () => {
   renderPanel()
 
   expect(
-    await screen.findByText('No Uter Route catalog synced yet.')
+    await screen.findByText('No Uter-Router catalog synced yet.')
   ).toBeInTheDocument()
 })
 
@@ -238,7 +233,7 @@ test('rolls back the discount group selection when re-sync fails', async () => {
   })
 })
 
-test('syncing the Uter Route catalog invalidates the pricing query', async () => {
+test('syncing the Uter-Router catalog invalidates the pricing query', async () => {
   const user = userEvent.setup()
   const postSpy = vi.spyOn(api, 'post').mockResolvedValue({
     data: { success: true, data: { channel_pricing_written: 2 } },
@@ -248,7 +243,7 @@ test('syncing the Uter Route catalog invalidates the pricing query', async () =>
   expect(client.getQueryState(['pricing'])?.isInvalidated).toBe(false)
 
   await user.click(
-    screen.getByRole('button', { name: 'Sync Uter Route catalog' })
+    screen.getByRole('button', { name: 'Sync Uter-Router catalog' })
   )
 
   await waitFor(() => {

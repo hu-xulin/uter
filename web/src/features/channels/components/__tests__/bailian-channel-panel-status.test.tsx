@@ -47,7 +47,6 @@ function renderPanel(channelId = 88) {
       <BailianChannelPanel
         channelId={channelId}
         baseUrl='https://ws.us-east-1.maas.aliyuncs.com/compatible-mode/v1'
-        onCreateDraft={undefined}
         onChangeBaseUrl={() => undefined}
       />
     </QueryClientProvider>

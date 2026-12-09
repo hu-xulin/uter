@@ -366,7 +366,7 @@ test.each([
     savedMode: 'upstream',
   },
   {
-    name: 'Uter Route mirrors upstream models',
+    name: 'Uter-Router mirrors upstream models',
     type: CHANNEL_TYPE_UTER_ROUTE,
     expected: 'Keep in sync with upstream',
     savedMode: 'upstream',

@@ -180,7 +180,6 @@ function StatItem(props: StatItemProps) {
 type BailianChannelPanelProps = {
   channelId: number | null
   baseUrl: string
-  onCreateDraft?: () => Promise<number | null>
   onChangeBaseUrl: (value: string) => void
 }
 
@@ -495,7 +494,7 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
           ) : null}
           {props.channelId == null ? (
             <p className='text-muted-foreground text-sm'>
-              {t('A draft channel is created automatically to fetch prices.')}
+              {t('Prices are read from the official catalog before the real channel is created.')}
             </p>
           ) : null}
           <div className='text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3'>

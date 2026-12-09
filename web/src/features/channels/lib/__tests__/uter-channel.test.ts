@@ -46,7 +46,7 @@ function uterForm(baseUrl: string) {
 describe('Uter channel', () => {
   test.each([
     ['Uter-API', CHANNEL_TYPE_UTER_API],
-    ['Uter Route', CHANNEL_TYPE_UTER_ROUTE],
+    ['Uter-Router', CHANNEL_TYPE_UTER_ROUTE],
     ['Uter-Claude', CHANNEL_TYPE_UTER_CLAUDE],
     ['Uter-GPT', CHANNEL_TYPE_UTER_GPT],
     ['Uter-Bailian', CHANNEL_TYPE_UTER_BAILIAN],

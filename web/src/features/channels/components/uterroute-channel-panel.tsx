@@ -47,14 +47,13 @@ import { invalidatePricingQueries } from '../lib/channel-actions'
 type UterRouteChannelPanelProps = {
   channelId: number | null
   baseUrl: string
-  onCreateDraft?: () => Promise<number | null>
   onChangeBaseUrl: (value: string) => void
 }
 
 /**
- * Uter Route upstream catalog for an advanced-custom channel.
+ * Uter-Router upstream catalog for an advanced-custom channel.
  *
- * Uter Route publishes billing ratios, not an absolute official/discounted
+ * Uter-Router publishes billing ratios, not an absolute official/discounted
  * price, so this panel never invents USD prices. It syncs the official ratios
  * into this channel's isolated pricing rows; the operator sets the internal
  * sale price in the pricing tab before the channel can bill.
@@ -75,14 +74,6 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
     queryFn: () => getUterRouteUpstreamSnapshot(props.channelId ?? undefined),
     retry: false,
     meta: { errorToast: false },
-  })
-  const prepareDraft = useMutation({
-    mutationFn: async () => {
-      if (!props.onCreateDraft) return null
-      return props.onCreateDraft()
-    },
-    onError: (error) =>
-      handleServerError(error, t('Failed to prepare the draft channel')),
   })
   const snapshot = snapshotQuery.data
   const summary = snapshot?.synced ? snapshot.summary : null
@@ -126,7 +117,7 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
             )
           : 0
       toast.success(
-        t('Uter Route catalog synced: {{count}} channel prices written', {
+        t('Uter-Router catalog synced: {{count}} channel prices written', {
           count: written,
         })
       )
@@ -139,7 +130,7 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
       invalidatePricingQueries(queryClient)
     },
     onError: (error) =>
-      handleServerError(error, t('Failed to sync Uter Route catalog')),
+      handleServerError(error, t('Failed to sync Uter-Router catalog')),
   })
 
   let syncStatusLabel = t('Not synced yet')
@@ -155,7 +146,7 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
   return (
     <div className='space-y-3 rounded-lg border p-3'>
       <div className='space-y-1'>
-        <Label>{t('Uter Route upstream')}</Label>
+        <Label>{t('Uter-Router upstream')}</Label>
         <p className='text-muted-foreground text-sm'>
           {t(
             'Sync the official model catalog and billing ratios into this channel only. Other channels are not affected.'
@@ -213,7 +204,7 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
         </Select>
         <p className='text-muted-foreground text-sm'>
           {t(
-            'The channel price is the official price multiplied by the discount of this Uter Route group. Manual prices are never overwritten.'
+            'The channel price is the official price multiplied by the discount of this Uter-Router group. Manual prices are never overwritten.'
           )}
         </p>
       </div>
@@ -241,7 +232,7 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
             <RefreshCw
               className={cn('size-4', sync.isPending && 'animate-spin')}
             />
-            {t('Sync Uter Route catalog')}
+            {t('Sync Uter-Router catalog')}
           </Button>
           <Badge variant={syncStatusVariant} role='status'>
             {syncStatusLabel}
@@ -272,31 +263,18 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
           </div>
         ) : (
           <p className='text-muted-foreground text-sm'>
-            {t('No Uter Route catalog synced yet.')}
+            {t('No Uter-Router catalog synced yet.')}
           </p>
         )}
 
         {props.channelId == null ? (
-          <div className='space-y-2'>
-            <p className='text-muted-foreground text-sm'>
-              {t('A draft channel is created automatically to fetch prices.')}
-            </p>
-            {props.onCreateDraft ? (
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                onClick={() => prepareDraft.mutate()}
-                disabled={prepareDraft.isPending}
-              >
-                {t('Prepare draft channel')}
-              </Button>
-            ) : null}
-          </div>
+          <p className='text-muted-foreground text-sm'>
+            {t('Prices are read from the Uter-Router catalog before the real channel is created.')}
+          </p>
         ) : null}
         <p className='text-muted-foreground text-sm'>
           {t(
-            'Official prices are reconstructed from Uter Route ratios; the channel sale price remains separately editable in Pricing.'
+            'Official prices are reconstructed from Uter-Router ratios; the channel sale price remains separately editable in Pricing.'
           )}
         </p>
       </div>

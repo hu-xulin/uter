@@ -607,7 +607,7 @@ test('custom providers have their own tab and keep the search when switching cat
     within(panel).getByRole('option', { name: 'Uter-API Type #64' })
   ).toBeVisible()
   expect(
-    within(panel).getByRole('option', { name: 'Uter Route Type #65' })
+    within(panel).getByRole('option', { name: 'Uter-Router Type #65' })
   ).toBeVisible()
   expect(
     within(panel).getByRole('option', { name: 'Uter-Claude Type #66' })
@@ -629,7 +629,7 @@ test('custom providers have their own tab and keep the search when switching cat
     screen.queryByRole('option', { name: 'Uter-API Type #64' })
   ).not.toBeInTheDocument()
   expect(
-    screen.queryByRole('option', { name: 'Uter Route Type #65' })
+    screen.queryByRole('option', { name: 'Uter-Router Type #65' })
   ).not.toBeInTheDocument()
   await user.type(screen.getByRole('combobox'), '58')
   expect(
@@ -932,7 +932,7 @@ test('custom category cards are badged as Custom, not Built-in', async () => {
   for (const name of [
     'Uter-Bailian Type #68',
     'Uter-API Type #64',
-    'Uter Route Type #65',
+    'Uter-Router Type #65',
   ]) {
     const card = screen.getByRole('option', { name })
     expect(within(card).getByText('Custom')).toBeVisible()
@@ -967,7 +967,7 @@ test('an empty plugin filter reports that no plugins can be bound', async () => 
   expect(screen.queryByRole('option')).not.toBeInTheDocument()
 })
 
-test('the Uter Route gateway card renders the Uter logo, not the plugin puzzle fallback', async () => {
+test('the Uter-Router gateway card renders the Uter logo, not the plugin puzzle fallback', async () => {
   const user = userEvent.setup()
   render(
     <ChannelProviderPicker
@@ -982,9 +982,9 @@ test('the Uter Route gateway card renders the Uter logo, not the plugin puzzle f
     />
   )
 
-  await user.type(screen.getByRole('combobox'), 'Uter Route')
+  await user.type(screen.getByRole('combobox'), 'Uter-Router')
   const route = await screen.findByRole('option', {
-    name: 'Uter Route Type #65',
+    name: 'Uter-Router Type #65',
   })
   expect(route.querySelector('svg.lucide-puzzle')).toBeNull()
   expect(route.querySelector('svg[viewBox="0 0 200 200"]')).not.toBeNull()

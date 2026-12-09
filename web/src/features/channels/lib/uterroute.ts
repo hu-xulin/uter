@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 /**
- * Uter Route detection never hardcodes a supplier host: the admin console asks
+ * Uter-Router detection never hardcodes a supplier host: the admin console asks
  * the backend for the configured endpoint and compares hostnames here.
  */
 export function isUterRouteBaseUrl(
@@ -42,7 +42,7 @@ export function isUterRouteBaseUrl(
  * Compares the full origin (scheme + host + port) instead of only the hostname.
  * The console's endpoint query returns the configured Base URL, so using this
  * helper keeps provider detection aligned with the backend's SSRF guard and
- * prevents a different local port from being treated as Uter Route.
+ * prevents a different local port from being treated as Uter-Router.
  */
 export function isUterRouteConfiguredBaseUrl(
   baseUrl: string | null | undefined,

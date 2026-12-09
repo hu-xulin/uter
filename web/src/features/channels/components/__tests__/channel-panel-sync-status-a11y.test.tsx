@@ -57,7 +57,7 @@ beforeEach(() => {
   })
 })
 
-describe('Uter Route sync status accessible feedback (Phase 3)', () => {
+describe('Uter-Router sync status accessible feedback (Phase 3)', () => {
   // A live status region lets assistive technology announce sync progress
   // without relying on the Badge colour alone.
   test('sync status is exposed as a live status region', async () => {

@@ -59,11 +59,33 @@ export function isDerivedChannelQuote(
  * into a CHANNEL_CATALOG basis tagged with this source.
  *
  * The tag is what distinguishes a real Bailian catalog quote from the
- * OFFICIAL_REFERENCE fallback used for unrelated providers (e.g. Uter Route's
+ * OFFICIAL_REFERENCE fallback used for unrelated providers (e.g. Uter-Router's
  * claude-fable-5), which must keep showing "Not available" when needs_review.
  */
 export const BAILIAN_CATALOG_QUOTE_SOURCE = 'aliyun-help-center-catalog'
 const HELPDOC_CATALOG_HOST = 'help.aliyun.com'
+
+/**
+ * Uter-Router 的 ChannelPrice 是上游目录按分组倍率算出的真实渠道报价，
+ * source 跟随该价格行自身的官方状态。needs_review 只表示参考价未被授权
+ * 自动计费，不代表渠道折扣报价不存在，因此这些 source 必须可展示。
+ * "uterroute-official" 是倍率推导回落，不是权威 ChannelPrice，不能放行。
+ */
+const UTERROUTE_CHANNEL_QUOTE_SOURCES = new Set([
+  'uterroute-expression',
+  'uterroute-ratio-reference',
+  'uterroute-historical-snapshot',
+  'uterroute-official-api',
+])
+
+export function isUterRouteChannelQuote(
+  quote: ChannelUpstreamQuoteView | undefined | null
+): boolean {
+  if (!quote || quote.price_basis !== 'CHANNEL_DISCOUNT') return false
+  return UTERROUTE_CHANNEL_QUOTE_SOURCES.has(
+    (quote.source ?? '').trim().toLowerCase()
+  )
+}
 
 /** 该报价是否来自上游真实渠道报价（而非推算或官方标价回落）。 */
 export function isAuthoritativeChannelQuote(
@@ -100,9 +122,10 @@ export function isBailianCatalogQuote(
  *
  * needs_review 行通常没有可信的渠道采购价；即便后端用 OFFICIAL_REFERENCE
  * 填了 upstream_quote，也必须在界面上显示待审，绝不把官方标价渲染成渠道价。
- * 唯一例外是百炼帮助页目录价：阿里百炼既是官方又是渠道，help.aliyun.com 的
- * 价格就是真实渠道价，needs_review 仅表示多价格档/时段组合需人工复核，
- * 不代表没有渠道价。后端会以专用 source 重建该报价，据此精确放行。
+ * 两类例外：百炼帮助页目录价（阿里百炼既是官方又是渠道）与 Uter-Router
+ * 按分组倍率生成的真实 ChannelPrice。它们的 needs_review 仅表示计费授权或
+ * 多价格档待人工复核，不代表渠道报价不存在。后端用专用 source 标记这两类
+ * 报价，据此精确放行；OFFICIAL_REFERENCE 与倍率推导回落仍不放行。
  *
  * official_only 不在此列：绝对供应商可能只有官方目录价而无 Uter 销售价，
  * 此时 CHANNEL_CATALOG 就是它的真实上游报价，仍然可展示。
@@ -119,7 +142,10 @@ export function canDisplayChannelPrice(
   const derived = isDerivedChannelQuote(quote)
   if (!authoritative && !derived) return false
   if (item.pricing_status === 'needs_review') {
-    return authoritative && isBailianCatalogQuote(quote)
+    return (
+      authoritative &&
+      (isBailianCatalogQuote(quote) || isUterRouteChannelQuote(quote))
+    )
   }
   return true
 }

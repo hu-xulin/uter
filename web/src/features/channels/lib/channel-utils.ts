@@ -59,7 +59,7 @@ export function getChannelTypeIcon(type: number): string {
     59: 'Sub2API', // Sub2API
     60: 'Uter', // Uter.ai relay
     64: 'Uter', // Uter-API gateway
-    65: 'Uter', // Uter Route white-labelled gateway
+    65: 'Uter', // Uter-Router white-labelled gateway
     66: 'UterClaude', // Uter-Claude (Anthropic catalogue family)
     67: 'UterGPT', // Uter-GPT (OpenAI catalogue family)
     3: 'Azure', // Azure

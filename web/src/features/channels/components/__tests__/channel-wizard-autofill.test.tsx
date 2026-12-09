@@ -160,7 +160,7 @@ function setupAutofillMocks() {
 async function openUterRoute(user: ReturnType<typeof userEvent.setup>) {
   render(<WizardHarness client={mocks.client} />)
   await user.click(
-    await screen.findByRole('option', { name: /Uter Route.*#65/i })
+    await screen.findByRole('option', { name: /Uter-Router.*#65/i })
   )
 }
 
@@ -283,7 +283,7 @@ test('系统设置无保存凭证时点击自动获取给出明确提示，不�
   )
 })
 
-test('Uter Route 身份验证自动获取：输密码后填入独立 API 地址与 API Key', async () => {
+test('Uter-Router 身份验证自动获取：输密码后填入独立 API 地址与 API Key', async () => {
   const user = userEvent.setup()
   setupAutofillMocks()
   await openUterRoute(user)
@@ -313,7 +313,7 @@ test('编辑态托管渠道自动获取：系统设置在编辑态也会加载�
   const user = userEvent.setup()
   const row = makeEditingChannel({
     type: CHANNEL_TYPE_UTER_ROUTE,
-    name: 'Uter Route existing',
+    name: 'Uter-Router existing',
     base_url: 'https://route.example.com',
     key: 'sk-existing',
   })
@@ -346,7 +346,7 @@ test('编辑态托管渠道自动获取：系统设置在编辑态也会加载�
   await user.click(
     await screen.findByRole('button', { name: 'Back to configuration' })
   )
-  await screen.findByDisplayValue('Uter Route existing')
+  await screen.findByDisplayValue('Uter-Router existing')
 
   // 回归核心：编辑态也必须拉取系统设置，否则自动填入只会报「仍在加载中」。
   await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/option/'))
@@ -369,7 +369,7 @@ test('统一契约：自动填入控制台信息先暂存，点更新渠道后�
   const user = userEvent.setup()
   const row = makeEditingChannel({
     type: CHANNEL_TYPE_UTER_ROUTE,
-    name: 'Uter Route existing',
+    name: 'Uter-Router existing',
     base_url: 'https://route.example.com',
     key: 'sk-existing',
   })
@@ -398,7 +398,7 @@ test('统一契约：自动填入控制台信息先暂存，点更新渠道后�
   await user.click(
     await screen.findByRole('button', { name: 'Back to configuration' })
   )
-  await screen.findByDisplayValue('Uter Route existing')
+  await screen.findByDisplayValue('Uter-Router existing')
 
   await expandConsoleLogin(user)
   await user.click(await screen.findByTestId('console-autofill-button'))
@@ -424,7 +424,7 @@ test('统一契约：自动填入控制台信息先暂存，点更新渠道后�
   )
 })
 
-test('Uter Route 控制台自动获取：输密码后填入地址、用户名与密码', async () => {
+test('Uter-Router 控制台自动获取：输密码后填入地址、用户名与密码', async () => {
   const user = userEvent.setup()
   setupAutofillMocks()
   await openUterRoute(user)
@@ -463,9 +463,9 @@ test('Uter Route 控制台自动获取：输密码后填入地址、用户名与
 
 // ── 回归：品牌 68 走 step-up 自动填入后，渠道类型必须保持 Uter-Bailian ────
 // 真实浏览器复现：创建百炼渠道 → 点「自动填入信息」→ 密码验证 →
-// 向导头部的 provider 变成「Uter Route」(type 65)，
+// 向导头部的 provider 变成「Uter-Router」(type 65)，
 // 导致用百炼凭据创建出错误类型的渠道。此测试锁定该回归。
-test('品牌 68 自动填入凭据并验证后，渠道类型保持 Uter-Bailian 不被改成 Uter Route', async () => {
+test('品牌 68 自动填入凭据并验证后，渠道类型保持 Uter-Bailian 不被改成 Uter-Router', async () => {
   const user = userEvent.setup()
   mocks = setupWizardApiMocks({
     extraGet: (url) => {
@@ -535,7 +535,7 @@ test('品牌 68 自动填入凭据并验证后，渠道类型保持 Uter-Bailian
   await waitFor(() =>
     expect(screen.getByDisplayValue('sk-bailian-real-key')).toBeVisible()
   )
-  // 核心断言：品牌 68 自动填入 + 验证不能把渠道类型改成 Uter Route (65)。
-  expect(screen.queryByDisplayValue('Uter Route')).toBeNull()
+  // 核心断言：品牌 68 自动填入 + 验证不能把渠道类型改成 Uter-Router (65)。
+  expect(screen.queryByDisplayValue('Uter-Router')).toBeNull()
   expect(screen.getByDisplayValue('Uter-Bailian')).toBeVisible()
 })

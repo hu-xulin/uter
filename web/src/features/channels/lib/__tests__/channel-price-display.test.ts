@@ -29,6 +29,7 @@ import {
   isAuthoritativeChannelQuote,
   isBailianCatalogQuote,
   isDerivedChannelQuote,
+  isUterRouteChannelQuote,
 } from '../channel-price-display'
 
 function quote(
@@ -107,7 +108,7 @@ describe('isBailianCatalogQuote', () => {
         )
       )
     ).toBe(true)
-    // 同样是 CHANNEL_CATALOG，但来自 Uter Route 的报价不算百炼目录价。
+    // 同样是 CHANNEL_CATALOG，但来自 Uter-Router 的报价不算百炼目录价。
     expect(
       isBailianCatalogQuote(quote('CHANNEL_CATALOG', 'uterroute-official'))
     ).toBe(false)
@@ -117,6 +118,24 @@ describe('isBailianCatalogQuote', () => {
       )
     ).toBe(false)
     expect(isBailianCatalogQuote(undefined)).toBe(false)
+  })
+})
+
+describe('isUterRouteChannelQuote', () => {
+  test('只识别 Uter-Router 真实 ChannelPrice 的 source', () => {
+    for (const source of [
+      'uterroute-expression',
+      'uterroute-ratio-reference',
+      'uterroute-historical-snapshot',
+      'uterroute-official-api',
+    ]) {
+      expect(isUterRouteChannelQuote(quote('CHANNEL_DISCOUNT', source))).toBe(true)
+    }
+    // 倍率推导回落与官方参考价不是权威渠道报价。
+    expect(isUterRouteChannelQuote(quote('CHANNEL_DISCOUNT', 'uterroute-official'))).toBe(false)
+    expect(isUterRouteChannelQuote(quote('OFFICIAL_REFERENCE', 'uterroute-ratio-reference'))).toBe(false)
+    expect(isUterRouteChannelQuote(quote('DERIVED_FROM_RATIOS', 'uterroute-ratio-reference'))).toBe(false)
+    expect(isUterRouteChannelQuote(undefined)).toBe(false)
   })
 })
 
@@ -170,6 +189,30 @@ describe('canDisplayChannelPrice', () => {
         upstream_quote: quote('CHANNEL_CATALOG', BAILIAN_CATALOG_QUOTE_SOURCE),
       })
     ).toBe(true)
+  })
+
+  test('Uter-Router 分组折扣报价：needs_review 行也展示渠道价', () => {
+    // MiniMax-M2.5 等倍率推导模型有真实 group_ratio 折扣价，needs_review
+    // 只表示未授权自动计费，不能让④渠道销售价显示"不可用"。
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'needs_review',
+        upstream_quote: quote('CHANNEL_DISCOUNT', 'uterroute-ratio-reference'),
+      })
+    ).toBe(true)
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'needs_review',
+        upstream_quote: quote('CHANNEL_DISCOUNT', 'uterroute-expression'),
+      })
+    ).toBe(true)
+    // 无 source 标记的普通 CHANNEL_DISCOUNT 仍然需要人工复核。
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'needs_review',
+        upstream_quote: quote('CHANNEL_DISCOUNT'),
+      })
+    ).toBe(false)
   })
 
   test('OFFICIAL_REFERENCE 回落行一律不展示（核心回归）', () => {
