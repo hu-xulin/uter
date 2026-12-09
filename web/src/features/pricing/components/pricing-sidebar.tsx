@@ -31,7 +31,6 @@ import {
 import { useTheme } from '@/context/theme-provider'
 import { Heading } from '@/design-system'
 import { ChannelTypeLogo } from '@/features/channels/components/channel-type-badge'
-import { CHANNEL_TYPE_UTER_ROUTE } from '@/features/channels/constants'
 import { comparePinnedChannelOrder } from '@/lib/channel-order'
 import { getLobeIcon, monoIconName } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
@@ -397,22 +396,7 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
     const channelType =
       props.channelTypes?.[value] ?? props.channelTypes?.[channel.name]
     if (channelType !== undefined) {
-      // 优特-Router（渠道类型 65）的 Uter 品牌图标是宽扁几何：viewBox
-      // 1095×1095 中图形垂直只占约 58%，同样 size=14 下视觉高度仅约 8px，
-      // 比占满 viewBox 的厂商图标（如 Google G，约 13px）小一圈。按
-      // 14/0.58≈22 单独补偿这一种渠道，使其与厂商图标视觉尺寸一致；
-      // 其余渠道类型的图标映射占满 viewBox，保持 14px 不变。
-      const isUterRouter = channelType === CHANNEL_TYPE_UTER_ROUTE
-      return (
-        <ChannelTypeLogo
-          type={channelType}
-          size={isUterRouter ? 22 : 14}
-          // Button 的 [&_svg:not([class*='size-'])]:size-4.5 兜底会把 svg
-          // 强制成 18px，覆盖 size prop。给优特-Router 的 svg 加 size-*
-          // class 使其脱离兜底选择器，22px 才真正生效，与厂商图标视觉一致。
-          iconClassName={isUterRouter ? 'size-5.5' : undefined}
-        />
-      )
+      return <ChannelTypeLogo type={channelType} size={14} />
     }
     const fixed = channelMarks[channel.name]
     if (fixed) return fixed

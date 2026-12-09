@@ -45,8 +45,6 @@ export function ChannelTypeLogo(props: {
   plugin?: PluginIconInput
   size?: number
   className?: string
-  /** Extra class for the inner logo <svg> (e.g. size-* to opt out of a parent CSS size fallback). */
-  iconClassName?: string
 }) {
   const size = props.size ?? 16
   if (props.type === 17) {
@@ -70,11 +68,7 @@ export function ChannelTypeLogo(props: {
   }
   return (
     <span className={cn('inline-flex shrink-0', props.className)}>
-      {getLobeIcon(
-        `${getChannelTypeIcon(props.type)}.Color`,
-        size,
-        props.iconClassName
-      )}
+      {getLobeIcon(`${getChannelTypeIcon(props.type)}.Color`, size)}
     </span>
   )
 }

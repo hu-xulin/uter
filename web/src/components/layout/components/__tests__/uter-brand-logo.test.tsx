@@ -28,7 +28,7 @@ describe('UterBrandLogo', () => {
     render(<UterBrandLogo src={DEFAULT_LOGO} alt='Uter' />)
     const mark = screen.getByRole('img', { name: 'Uter' })
     expect(mark.tagName.toLowerCase()).toBe('svg')
-    expect(mark.getAttribute('viewBox')).toBe('0 0 1095 1095')
+    expect(mark.getAttribute('viewBox')).toBe('0 0 770 770')
     expect((mark as HTMLElement).style.color).toBe('var(--uter-logo-fg)')
     // 内联 path 走 currentColor，不得写死 #181818（深色主题下会不可见）。
     const path = mark.querySelector('path')

@@ -57,7 +57,6 @@ import {
   CHANNEL_TYPE_ADVANCED_CUSTOM,
   isAdvancedCustomLikeChannelType,
 } from '../../lib/advanced-custom'
-import { getChannelTypeIcon } from '../../lib/channel-utils'
 import {
   channelTypeForProviderTarget,
   type ChannelProviderTarget,
@@ -95,20 +94,6 @@ function providerLogoChannelType(target: ChannelProviderTarget): number {
 
 function providerChannelType(target: ChannelProviderTarget): number | null {
   return channelTypeForProviderTarget(target)
-}
-
-// Uter 自有品牌图标（Uter/UterClaude/UterGPT/UterBailian）是宽扁几何，viewBox
-// 垂直只占约 58%，同样 size 下视觉明显小于占满 viewBox 的厂商图标。渠道选择
-// 卡片里统一按 22px 渲染，并给 svg 加 size-* class 以避开 CommandItem 的
-// `[&_svg:not([class*='size-'])]:size-4` 兜底（否则尺寸会被强制成 16px）。
-function isUterBrandLogo(type: number): boolean {
-  const key = getChannelTypeIcon(type)
-  return (
-    key === 'Uter' ||
-    key === 'UterClaude' ||
-    key === 'UterGPT' ||
-    key === 'UterBailian'
-  )
 }
 
 // Types shown under the Custom tab. Only Uter-Bailian (68) is a Uter-owned
@@ -437,13 +422,10 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   if (option.plugin) {
                     return <PluginIcon plugin={option.plugin} size={20} />
                   }
-                  const logoType = providerLogoChannelType(option.target)
-                  const isUter = isUterBrandLogo(logoType)
                   return (
                     <ChannelTypeLogo
-                      type={logoType}
-                      size={isUter ? 22 : 20}
-                      iconClassName={isUter ? 'size-5.5' : undefined}
+                      type={providerLogoChannelType(option.target)}
+                      size={20}
                     />
                   )
                 })()
@@ -591,13 +573,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   className='data-selected:border-primary/50 data-selected:bg-primary-subtle min-h-24 gap-2.5 rounded-lg border p-3 md:min-h-32 [&>svg]:hidden'
                 >
                   <span className='shrink-0'>
-                    <ChannelTypeLogo
-                      type={customType}
-                      size={isUterBrandLogo(customType) ? 22 : 20}
-                      iconClassName={
-                        isUterBrandLogo(customType) ? 'size-5.5' : undefined
-                      }
-                    />
+                    <ChannelTypeLogo type={customType} size={20} />
                   </span>
                   <span className='min-w-0 break-words'>
                     {t('Use channel type {{type}}', { type: customType })}

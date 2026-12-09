@@ -36,7 +36,7 @@ export const DEFAULT_SYSTEM_NAME = 'Uter'
  * Keep this in sync with the `link rel="icon"` href in `web/index.html`,
  * which is a static template and cannot import this constant.
  */
-export const LOGO_ASSET_VERSION = '17'
+export const LOGO_ASSET_VERSION = '18'
 export const DEFAULT_LOGO = `/logo.png?v=${LOGO_ASSET_VERSION}`
 
 /**
@@ -55,7 +55,13 @@ export const DEFAULT_LOGO = `/logo.png?v=${LOGO_ASSET_VERSION}`
  * `link rel="icon"` href in `web/index.html`, which is a static template and
  * cannot import this constant.
  */
-export const FAVICON_ICO_VERSION = '11'
+export const FAVICON_ICO_VERSION = '13'
 export const FAVICON_URL = `/favicon-legacy.ico?v=${FAVICON_ICO_VERSION}`
+/** GitHub-style vector favicon; modern browsers prefer this over the .ico. */
+export const FAVICON_SVG_VERSION = '13'
+export const FAVICON_SVG_URL = `/favicon.svg?v=${FAVICON_SVG_VERSION}`
+/** PNG fallback for browsers that support SVG but want a raster icon. */
+export const FAVICON_PNG_VERSION = '13'
+export const FAVICON_PNG_URL = `/favicon.png?v=${FAVICON_PNG_VERSION}`
 
 // LocalStorage Keys

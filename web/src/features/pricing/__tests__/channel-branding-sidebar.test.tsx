@@ -147,29 +147,22 @@ describe('PricingSidebar channel branding', () => {
   })
 })
 
-describe('PricingSidebar Uter-Router logo size', () => {
-  // 优特-Router（类型 65）的 Uter 品牌图标宽扁，viewBox 垂直只占约 58%；
-  // 同样 size=14 时视觉高度仅约 8px，比厂商图标小一圈。仅这一种渠道按
-  // size=22 补偿，使视觉高度≈12.8px 与 Google G 的≈13px 对齐；其他渠道
-  // （含同样用 Uter logo 的 Uter-API 64）保持 14px 不变。
+describe('PricingSidebar channel logo size', () => {
+  // Uter 品牌 logo 与其他渠道图标统一使用 14px，不再对单一渠道做视觉补偿。
   it.each([
-    { type: 65, name: '优特-Router', expectedSize: '22' },
-    { type: 64, name: 'Uter-API', expectedSize: '14' },
-    { type: 60, name: 'Uter.ai relay', expectedSize: '14' },
-  ])('type=$type ($name) renders Uter logo at width $expectedSize', ({
+    { type: 65, name: '优特-Router' },
+    { type: 64, name: 'Uter-API' },
+    { type: 60, name: 'Uter.ai relay' },
+  ])('type=$type ($name) renders Uter logo at the shared 14px size', ({
     type,
     name,
-    expectedSize,
   }) => {
     renderSidebar({}, 'light', { channelName: name, channelType: type })
     const button = screen.getByRole('button', { name: new RegExp(name) })
-    const svg = button.querySelector('svg[viewBox="0 0 1095 1095"]')
+    const svg = button.querySelector('svg[viewBox="0 0 770 770"]')
     expect(svg).not.toBeNull()
-    expect(svg?.getAttribute('width')).toBe(expectedSize)
-    expect(svg?.getAttribute('height')).toBe(expectedSize)
-    // 22px 必须带 size-* class 才能避开 Button 的 svg 尺寸兜底（18px）。
-    if (expectedSize === '22') {
-      expect(svg?.classList.contains('size-5.5')).toBe(true)
-    }
+    expect(svg?.getAttribute('width')).toBe('14')
+    expect(svg?.getAttribute('height')).toBe('14')
+    expect(svg?.classList.contains('size-5.5')).toBe(false)
   })
 })

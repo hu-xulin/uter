@@ -987,16 +987,15 @@ test('the Uter-Router gateway card renders the Uter logo, not the plugin puzzle 
     name: 'Uter-Router Type #65',
   })
   expect(route.querySelector('svg.lucide-puzzle')).toBeNull()
-  // Uter 品牌标改用新版单 path 母版，viewBox 从 0 0 200 200 改为 0 0 1095 1095。
-  const logoSvg = route.querySelector('svg[viewBox="0 0 1095 1095"]')
+  // Uter 品牌标使用最新版单 path 母版，viewBox 为 0 0 770 770。
+  const logoSvg = route.querySelector('svg[viewBox="0 0 770 770"]')
   expect(logoSvg).not.toBeNull()
-  // 宽扁的 Uter logo 与厂商图标视觉对齐：22px，且带 size-* class 以避开
-  // CommandItem 的 svg 尺寸兜底规则（否则会被强制成 16px）。
-  expect(logoSvg?.getAttribute('width')).toBe('22')
-  expect(logoSvg?.classList.contains('size-5.5')).toBe(true)
+  // 不再对 Uter 品牌做尺寸补偿，与其他渠道卡片一致使用 20px。
+  expect(logoSvg?.getAttribute('width')).toBe('20')
+  expect(logoSvg?.classList.contains('size-5.5')).toBe(false)
 })
 
-test('Uter-API gateway card also renders the 22px Uter logo', async () => {
+test('Uter-API gateway card also renders the shared 20px Uter logo', async () => {
   const user = userEvent.setup()
   render(
     <ChannelProviderPicker
@@ -1013,8 +1012,8 @@ test('Uter-API gateway card also renders the 22px Uter logo', async () => {
 
   await user.type(screen.getByRole('combobox'), 'Uter-API')
   const api = await screen.findByRole('option', { name: /Uter-API Type #64/ })
-  const logoSvg = api.querySelector('svg[viewBox="0 0 1095 1095"]')
+  const logoSvg = api.querySelector('svg[viewBox="0 0 770 770"]')
   expect(logoSvg).not.toBeNull()
-  expect(logoSvg?.getAttribute('width')).toBe('22')
-  expect(logoSvg?.classList.contains('size-5.5')).toBe(true)
+  expect(logoSvg?.getAttribute('width')).toBe('20')
+  expect(logoSvg?.classList.contains('size-5.5')).toBe(false)
 })

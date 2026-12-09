@@ -40,8 +40,13 @@
          At runtime `applyFaviconToDom(FAVICON_URL)` re-applies this same .ico
          (see `src/main.tsx` and `src/hooks/use-system-config.ts`), so the tab icon
          stays the brand .ico even after the dynamic system config loads. -->
-    <link rel="icon" type="image/x-icon" href="/favicon-legacy.ico?v=11" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/logo.png?v=17" />
+    <!-- GitHub-style favicon stack: vector first (crisp at any size), then a
+         32px PNG and the legacy multi-size .ico as fallbacks. applyFaviconToDom
+         only refreshes the .ico href at runtime so these declarations survive. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=13" />
+    <link rel="alternate icon" type="image/png" href="/favicon.png?v=13" />
+    <link rel="alternate icon" type="image/x-icon" href="/favicon-legacy.ico?v=13" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/logo.png?v=18" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google" content="notranslate" />
     <!-- Reset links carry email+token in the query string. strict-origin-when-cross-origin
