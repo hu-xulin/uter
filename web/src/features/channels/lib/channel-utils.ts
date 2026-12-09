@@ -132,6 +132,32 @@ export function getChannelTypeIcon(type: number): string {
   return TYPE_TO_ICON[type] || 'OpenAI'
 }
 
+/**
+ * 是否使用 Uter 品牌母版图标（58/60/64/65 → `Uter`）。
+ *
+ * 判断基于 `getChannelTypeIcon` 的映射结果而非硬编码类型号，映射调整时不会
+ * 漂移。`UterClaude`/`UterGPT`/`UterBailian`（66/67/68）是各自占满 viewBox
+ * 的独立图标，不属于此列。
+ */
+export function isUterBrandIconType(type: number): boolean {
+  return getChannelTypeIcon(type) === 'Uter'
+}
+
+/**
+ * 渠道筛选栏里 Uter 品牌 logo 的渲染盒子尺寸。
+ *
+ * 定价页筛选栏中「渠道」与「厂商」两组图标并排展示，必须视觉等高。厂商图标
+ * 走 LobeHub Mono（viewBox 24×24、图形高 22，占 91.7%）；由于按钮的
+ * `[&_svg:not([class*='size-'])]:size-4.5` 兜底，它实际以 18px 盒子渲染，
+ * 可视墨迹高约 18 × 22/24 = 16.5px，几乎顶满 22px 的文字行高。
+ *
+ * Uter 母版是横向扁环（viewBox 800×800、图形高 566，占 70.7%），要达到同样
+ * 的 16.5px 可视墨迹高，盒子需 16.5 ÷ 0.707 ≈ 23.3 → 取 23px。母版几何保持
+ * 不变形，仅放大渲染盒子；尺寸通过 inline style 生效（见 IconUter），避免被
+ * 按钮兜底吞掉。此补偿只作用于筛选栏图标，不影响 header/sidebar 品牌 logo。
+ */
+export const UTER_FILTER_ICON_SIZE = 23
+
 // ============================================================================
 // Status Utilities
 // ============================================================================

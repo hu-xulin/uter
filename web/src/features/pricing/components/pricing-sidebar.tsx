@@ -31,6 +31,10 @@ import {
 import { useTheme } from '@/context/theme-provider'
 import { Heading } from '@/design-system'
 import { ChannelTypeLogo } from '@/features/channels/components/channel-type-badge'
+import {
+  UTER_FILTER_ICON_SIZE,
+  isUterBrandIconType,
+} from '@/features/channels/lib/channel-utils'
 import { comparePinnedChannelOrder } from '@/lib/channel-order'
 import { getLobeIcon, monoIconName } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
@@ -396,7 +400,14 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
     const channelType =
       props.channelTypes?.[value] ?? props.channelTypes?.[channel.name]
     if (channelType !== undefined) {
-      return <ChannelTypeLogo type={channelType} size={14} />
+      // Uter 母版是扁环（图形高度只占 viewBox 的 70.7%），厂商 Mono 图标占
+      // 91.7% 且被按钮兜底撑到 18px 盒子（可视墨迹约 16.5px）。按可视墨迹高
+      // 反推把 Uter 放大到 23px，使两组图标看起来一样大；母版几何不变形，
+      // 其它渠道仍为 14px。
+      const markSize = isUterBrandIconType(channelType)
+        ? UTER_FILTER_ICON_SIZE
+        : 14
+      return <ChannelTypeLogo type={channelType} size={markSize} />
     }
     const fixed = channelMarks[channel.name]
     if (fixed) return fixed

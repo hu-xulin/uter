@@ -32,13 +32,17 @@ type IconUterProps = SVGProps<SVGSVGElement> & {
  * table cells and filter chips. Both render the exact same paths from
  * `UterLogoPaths`, so the two can never drift apart.
  */
-export function IconUter({ size = 20, ...props }: IconUterProps) {
+export function IconUter({ size = 20, style, ...props }: IconUterProps) {
   return (
     <svg
-      viewBox='0 0 770 770'
+      viewBox='0 0 800 800'
       xmlns='http://www.w3.org/2000/svg'
       width={size}
       height={size}
+      // 容器（Button/CommandItem）的 `[&_svg:not([class*='size-'])]:size-*`
+      // 兜底会覆盖 SVG 的 width/height 属性，让显式 size 失效（实测传入 14
+      // 却被算成 18px）。inline style 优先级高于该兜底，保证 size 名副其实。
+      style={{ width: size, height: size, ...style }}
       aria-hidden='true'
       {...props}
     >

@@ -148,21 +148,38 @@ describe('PricingSidebar channel branding', () => {
 })
 
 describe('PricingSidebar channel logo size', () => {
-  // Uter 品牌 logo 与其他渠道图标统一使用 14px，不再对单一渠道做视觉补偿。
+  // Uter 母版是扁环（viewBox 内图形高度只占 70.7%），厂商 Mono 图标占 91.7%
+  // 且被按钮兜底撑到 18px 盒子（可视墨迹约 16.5px）。按可视墨迹高反推，
+  // 渠道筛选栏的 Uter 品牌 logo 用 23px 盒子（23 × 0.707 ≈ 16.3px）与
+  // Google 图标视觉等高；尺寸走 inline style 以免被按钮兜底吞掉，母版不变形。
   it.each([
     { type: 65, name: '优特-Router' },
     { type: 64, name: 'Uter-API' },
     { type: 60, name: 'Uter.ai relay' },
-  ])('type=$type ($name) renders Uter logo at the shared 14px size', ({
+    { type: 58, name: 'Advanced Custom' },
+  ])('type=$type ($name) renders Uter logo at the visual-height-matched 23px size', ({
     type,
     name,
   }) => {
     renderSidebar({}, 'light', { channelName: name, channelType: type })
     const button = screen.getByRole('button', { name: new RegExp(name) })
-    const svg = button.querySelector('svg[viewBox="0 0 770 770"]')
+    const svg = button.querySelector('svg[viewBox="0 0 800 800"]') as SVGSVGElement | null
     expect(svg).not.toBeNull()
-    expect(svg?.getAttribute('width')).toBe('14')
-    expect(svg?.getAttribute('height')).toBe('14')
+    expect(svg?.getAttribute('width')).toBe('23')
+    expect(svg?.getAttribute('height')).toBe('23')
+    expect(svg?.style.width).toBe('23px')
+    expect(svg?.style.height).toBe('23px')
     expect(svg?.classList.contains('size-5.5')).toBe(false)
+  })
+
+  // 非 Uter 品牌渠道不得套用 Uter 母版图标（该图标才会拿到 18px 补偿）。
+  // LobeHub 图标在测试环境为懒加载，这里只断言未误用 Uter 母版 svg。
+  it('does not apply the Uter master icon to non-Uter channels', () => {
+    renderSidebar({}, 'light', {
+      channelName: 'OpenAI Basic',
+      channelType: 1,
+    })
+    const button = screen.getByRole('button', { name: /OpenAI Basic/ })
+    expect(button.querySelector('svg[viewBox="0 0 800 800"]')).toBeNull()
   })
 })

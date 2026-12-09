@@ -63,7 +63,7 @@ export function UterBrandLogo({
 
   return (
     <svg
-      viewBox='0 0 770 770'
+      viewBox='0 0 800 800'
       xmlns='http://www.w3.org/2000/svg'
       role='img'
       aria-label={alt}
