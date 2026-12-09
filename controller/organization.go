@@ -819,8 +819,8 @@ func GetOrganizationLogs(c *gin.Context) {
 	}
 	pageInfo := common.GetPageQuery(c)
 	logType, _ := strconv.Atoi(c.Query("type"))
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	username := c.Query("username")
 	tokenName := c.Query("token_name")
 	modelName := c.Query("model_name")
@@ -873,8 +873,8 @@ func GetOrganizationLogsStat(c *gin.Context) {
 		return
 	}
 	logType, _ := strconv.Atoi(c.Query("type"))
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	tokenName := c.Query("token_name")
 	username := c.Query("username")
 	modelName := c.Query("model_name")
@@ -908,8 +908,8 @@ func GetOrganizationQuotaDates(c *gin.Context) {
 	if !ok {
 		return
 	}
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	username := c.Query("username")
 	userIds, ok := QueryUserIds(c)
 	if !ok {
@@ -939,8 +939,8 @@ func GetOrganizationQuotaDatesByUser(c *gin.Context) {
 	if !ok {
 		return
 	}
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	userIds, ok := QueryUserIds(c)
 	if !ok {
 		return
@@ -1142,8 +1142,8 @@ func GetOrganizationTasks(c *gin.Context) {
 		return
 	}
 	pageInfo := common.GetPageQuery(c)
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	queryParams := model.SyncTaskQueryParams{
 		Platform:       constant.TaskPlatform(c.Query("platform")),
 		TaskID:         c.Query("task_id"),
@@ -1196,8 +1196,8 @@ func GetOrganizationMidjourney(c *gin.Context) {
 	queryParams := model.TaskQueryParams{
 		ChannelID:      c.Query("channel_id"),
 		MjID:           c.Query("mj_id"),
-		StartTimestamp: c.Query("start_timestamp"),
-		EndTimestamp:   c.Query("end_timestamp"),
+		StartTimestamp: normalizeLogQueryTimestamp(c.Query("start_timestamp")),
+		EndTimestamp:   normalizeLogQueryTimestamp(c.Query("end_timestamp")),
 		UserIDs:        intersectUserIds(memberIds, filterUserIds),
 	}
 	items := model.GetAllTasks(pageInfo.GetStartIdx(), pageInfo.GetPageSize(), queryParams)

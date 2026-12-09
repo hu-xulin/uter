@@ -2,7 +2,6 @@ package controller
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/middleware"
@@ -12,13 +11,13 @@ import (
 )
 
 func parseFlowQuotaTimeRange(c *gin.Context) (int64, int64, bool) {
-	startTimestamp, err := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	if err != nil || startTimestamp <= 0 {
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	if startTimestamp <= 0 {
 		common.ApiErrorT(c, "invalid start_timestamp")
 		return 0, 0, false
 	}
-	endTimestamp, err := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
-	if err != nil || endTimestamp <= 0 {
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
+	if endTimestamp <= 0 {
 		common.ApiErrorT(c, "invalid end_timestamp")
 		return 0, 0, false
 	}
@@ -30,8 +29,8 @@ func parseFlowQuotaTimeRange(c *gin.Context) (int64, int64, bool) {
 }
 
 func GetAllQuotaDates(c *gin.Context) {
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	username := c.Query("username")
 	dates, err := model.GetAllQuotaDates(startTimestamp, endTimestamp, username, nil)
 	if err != nil {
@@ -47,8 +46,8 @@ func GetAllQuotaDates(c *gin.Context) {
 }
 
 func GetQuotaDatesByUser(c *gin.Context) {
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	dates, err := model.GetQuotaDataGroupByUser(startTimestamp, endTimestamp, nil)
 	if err != nil {
 		common.ApiError(c, err)
@@ -63,8 +62,8 @@ func GetQuotaDatesByUser(c *gin.Context) {
 
 func GetUserQuotaDates(c *gin.Context) {
 	userId := c.GetInt("id")
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	startTimestamp, err := limitLogTimeRange(startTimestamp, endTimestamp)
 	if err != nil {
 		common.ApiError(c, err)

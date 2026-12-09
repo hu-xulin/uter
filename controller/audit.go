@@ -287,7 +287,9 @@ func GetOrganizationAuditLogs(c *gin.Context) {
 	}
 	for name, target := range map[string]*int64{"start_timestamp": &filter.StartTimestamp, "end_timestamp": &filter.EndTimestamp} {
 		if raw := c.Query(name); raw != "" {
-			parsed, err := strconv.ParseInt(raw, 10, 64)
+			// 审计日志的 created_at 以秒入库，毫秒入参会静默筛掉全部记录，
+			// 与其他日志接口共用同一归一化入口。
+			parsed, err := strconv.ParseInt(normalizeLogQueryTimestamp(raw), 10, 64)
 			if err != nil || parsed < 0 {
 				common.ApiErrorT(c, "Invalid audit time range")
 				return

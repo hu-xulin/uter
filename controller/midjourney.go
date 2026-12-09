@@ -323,8 +323,8 @@ func GetAllMidjourney(c *gin.Context) {
 	queryParams := model.TaskQueryParams{
 		ChannelID:      c.Query("channel_id"),
 		MjID:           c.Query("mj_id"),
-		StartTimestamp: c.Query("start_timestamp"),
-		EndTimestamp:   c.Query("end_timestamp"),
+		StartTimestamp: normalizeLogQueryTimestamp(c.Query("start_timestamp")),
+		EndTimestamp:   normalizeLogQueryTimestamp(c.Query("end_timestamp")),
 	}
 
 	items := model.GetAllTasks(pageInfo.GetStartIdx(), pageInfo.GetPageSize(), queryParams)
@@ -348,8 +348,8 @@ func GetUserMidjourney(c *gin.Context) {
 
 	queryParams := model.TaskQueryParams{
 		MjID:           c.Query("mj_id"),
-		StartTimestamp: c.Query("start_timestamp"),
-		EndTimestamp:   c.Query("end_timestamp"),
+		StartTimestamp: normalizeLogQueryTimestamp(c.Query("start_timestamp")),
+		EndTimestamp:   normalizeLogQueryTimestamp(c.Query("end_timestamp")),
 	}
 
 	items := model.GetAllUserTask(userId, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), queryParams)

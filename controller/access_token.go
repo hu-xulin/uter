@@ -361,7 +361,8 @@ func GetAuditLogs(c *gin.Context) {
 	}
 	for name, target := range map[string]*int64{"start_timestamp": &filter.StartTimestamp, "end_timestamp": &filter.EndTimestamp} {
 		if raw := c.Query(name); raw != "" {
-			parsed, err := strconv.ParseInt(raw, 10, 64)
+			// 与审计日志共用秒级归一化，避免毫秒入参静默筛空列表。
+			parsed, err := strconv.ParseInt(normalizeLogQueryTimestamp(raw), 10, 64)
 			if err != nil || parsed < 0 {
 				common.ApiErrorT(c, "Invalid audit time range")
 				return

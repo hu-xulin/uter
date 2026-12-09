@@ -25,8 +25,8 @@ import (
 // 哨兵（NoOrgMemberUsername / NoOrgMemberId），不会退化成「不施加过滤」。
 func logFilterFromQuery(c *gin.Context, admin bool) (model.LogFilter, error) {
 	logType, _ := strconv.Atoi(c.Query("type"))
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	filter := model.LogFilter{
 		Type:              logType,
 		StartTimestamp:    startTimestamp,
@@ -290,8 +290,8 @@ func resolveOrgLogStatScope(scope orgLogScope) ([]string, []int, error) {
 
 func GetLogsStat(c *gin.Context) {
 	logType, _ := strconv.Atoi(c.Query("type"))
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	tokenName := c.Query("token_name")
 	username := c.Query("username")
 	modelName := c.Query("model_name")
@@ -326,8 +326,8 @@ func GetLogsStat(c *gin.Context) {
 func GetLogsSelfStat(c *gin.Context) {
 	username := c.GetString("username")
 	logType, _ := strconv.Atoi(c.Query("type"))
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	if c.GetInt("role") < common.RoleAdminUser {
 		var err error
 		if startTimestamp, err = limitLogTimeRange(startTimestamp, endTimestamp); err != nil {

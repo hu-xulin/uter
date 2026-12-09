@@ -31,7 +31,13 @@ import (
 )
 
 const (
-	defaultTimeoutSeconds       = 10
+	defaultTimeoutSeconds = 10
+	// presetFetchTimeoutSeconds 只用于内置定价预设（official -100 / models.dev -101）
+	// 的整包拉取。models.dev/api.json 约 6.9MB，实测下载 5.6–9.2s；通用的
+	// defaultTimeoutSeconds=10s 是整请求（含 body 读取）硬超时，波动时必然
+	// context deadline exceeded，导致官网/官方价预设长期为空、STALE。
+	// 与厂商官网抓取（vendor_official_pricing.go 的 30s）保持一致。
+	presetFetchTimeoutSeconds   = 30
 	defaultEndpoint             = "/api/pricing"
 	maxConcurrentFetches        = 8
 	maxRatioConfigBytes         = 10 << 20 // 10MB
@@ -1864,7 +1870,7 @@ func fetchPresetRaw(presetID int) (map[string]any, error) {
 		endpoint = officialRatioPresetBaseURL + officialRatioPresetEndpoint
 	}
 
-	client := &http.Client{Timeout: defaultTimeoutSeconds * time.Second}
+	client := &http.Client{Timeout: presetFetchTimeoutSeconds * time.Second}
 	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err
@@ -1880,7 +1886,7 @@ func fetchPresetRaw(presetID int) (map[string]any, error) {
 			resp.Body.Close()
 		}
 		direct := &http.Client{
-			Timeout:   defaultTimeoutSeconds * time.Second,
+			Timeout:   presetFetchTimeoutSeconds * time.Second,
 			Transport: &http.Transport{Proxy: nil},
 		}
 		resp, err = direct.Do(req)

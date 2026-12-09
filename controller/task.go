@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -443,8 +442,8 @@ func intersectUserIds(scopeIds []int, filterIds []int) []int {
 
 func GetAllTask(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	queryParams := model.SyncTaskQueryParams{Platform: constant.TaskPlatform(c.Query("platform")), TaskID: c.Query("task_id"), Status: c.Query("status"), Action: c.Query("action"), StartTimestamp: startTimestamp, EndTimestamp: endTimestamp, ChannelID: c.Query("channel_id"), Username: c.Query("username")}
 	userIds, ok := QueryUserIds(c)
 	if !ok {
@@ -472,8 +471,8 @@ func GetAllTask(c *gin.Context) {
 func GetUserTask(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
 	userID := c.GetInt("id")
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	startTimestamp := parseLogQueryTimestamp(c.Query("start_timestamp"))
+	endTimestamp := parseLogQueryTimestamp(c.Query("end_timestamp"))
 	queryParams := model.SyncTaskQueryParams{Platform: constant.TaskPlatform(c.Query("platform")), TaskID: c.Query("task_id"), Status: c.Query("status"), Action: c.Query("action"), StartTimestamp: startTimestamp, EndTimestamp: endTimestamp}
 	items := model.TaskGetAllUserTask(userID, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), queryParams)
 	pageInfo.SetTotal(int(model.TaskCountAllUserTask(userID, queryParams)))
