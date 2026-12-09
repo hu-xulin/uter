@@ -48,12 +48,23 @@ export type BailianV2DisplayRow = {
   cells: BailianV2DisplayCell[]
 }
 
+/** L4 override: a separate Uter price line, never a fallback to mirror price. */
+export type BailianV2OverrideView = {
+  entryId: string
+  displayText: string
+  mode: string
+}
+
 export type BailianV2MatrixResponse = {
   success: boolean
   message?: string
   snapshot_id?: string
   fetched_at?: number
   rows?: BailianV2DisplayRow[]
+  overrides?: BailianV2OverrideView[]
+  /** L0b status metadata only; no credential reference or value is exposed. */
+  l0b_enabled?: boolean
+  l0b_reason?: string
 }
 
 /** Fetch the published V2 mirror matrix. No client-side price derivation. */

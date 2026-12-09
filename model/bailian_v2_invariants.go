@@ -97,22 +97,43 @@ func ValidateBailianSnapshot(
 		specByID[s.SpecID] = s
 	}
 
-	// Invariant 7: alias_of must point to an existing spec and must not form a cycle.
+	// Invariant 7: alias_of must resolve and must not form a cycle.
+	// AliasOf may be either a spec ID or a model ID: the collector records the
+	// model name declared by "当前能力等同于 X", while the engine resolves
+	// aliases by ModelID. Both forms are accepted so producer and consumer
+	// agree; a dangling alias still fails the batch (fail-closed).
+	specByModel := make(map[string][]BailianPriceSpec, len(specs))
+	for _, s := range specs {
+		specByModel[s.ModelID] = append(specByModel[s.ModelID], s)
+	}
+	resolveAlias := func(ref string) (BailianPriceSpec, bool) {
+		if s, ok := specByID[ref]; ok {
+			return s, true
+		}
+		if byModel := specByModel[ref]; len(byModel) > 0 {
+			return byModel[0], true
+		}
+		return BailianPriceSpec{}, false
+	}
 	for _, s := range specs {
 		if s.AliasOf == "" {
 			continue
 		}
-		if _, ok := specByID[s.AliasOf]; !ok {
+		if _, ok := resolveAlias(s.AliasOf); !ok {
 			return fmt.Errorf("bailian spec %s alias %s does not exist", s.SpecID, s.AliasOf)
 		}
 		seen := map[string]bool{s.SpecID: true}
 		cur := s
 		for cur.AliasOf != "" {
-			if seen[cur.AliasOf] {
+			next, ok := resolveAlias(cur.AliasOf)
+			if !ok {
+				return fmt.Errorf("bailian spec %s alias %s does not exist", s.SpecID, cur.AliasOf)
+			}
+			if seen[next.SpecID] {
 				return fmt.Errorf("bailian alias cycle at spec %s", s.SpecID)
 			}
-			seen[cur.AliasOf] = true
-			cur = specByID[cur.AliasOf]
+			seen[next.SpecID] = true
+			cur = next
 		}
 	}
 

@@ -25,6 +25,7 @@ import (
 	"github.com/uter-ai/uter/bailianv2"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"gorm.io/gorm"
 )
 
 // GetBailianV2Matrix returns the published V2 mirror projection as a card
@@ -63,12 +64,54 @@ func GetBailianV2Matrix(c *gin.Context) {
 		return
 	}
 	matrix := bailianv2.ProjectDisplayMatrix(specs, entries, components)
+
+	// L4 overrides are ADD-ONLY and rendered on their own line. Unset entries
+	// are filtered by ProjectOverrides and never fall back to the mirror price.
+	// Restrict to the specs in this response so one model's override never
+	// leaks into another model's card.
+	var overrides []model.BailianUterPriceOverride
+	if len(entryIDs) > 0 {
+		if err := model.DB.Where("entry_id IN (?)", entryIDs).Find(&overrides).Error; err != nil {
+			c.JSON(http.StatusOK, gin.H{"success": false, "message": err.Error()})
+			return
+		}
+	}
+	overrideViews := bailianv2.ProjectOverrides(overrides)
+
+	// L0b status is metadata only: no credential reference or value is ever
+	// returned. The gate stays fail-closed until the operator configures it.
+	l0bEnabled, l0bReason := bailianV2BillingSourceStatus(model.DB)
+
 	c.JSON(http.StatusOK, gin.H{
 		"success":     true,
 		"snapshot_id": snapshot.SnapshotID,
 		"fetched_at":  snapshot.FetchedAt,
 		"rows":        matrix.Rows,
+		"overrides":   overrideViews,
+		"l0b_enabled": l0bEnabled,
+		"l0b_reason":  l0bReason,
 	})
+}
+
+// bailianV2BillingSourceStatus reports whether at least one operator-configured
+// billing source passes the fail-closed gate. It returns ONLY a boolean and a
+// generic reason; no credential reference, key or value is read into the
+// response. Absence of a configured source is a normal "not enabled" state.
+func bailianV2BillingSourceStatus(db *gorm.DB) (bool, string) {
+	var sources []model.BailianBillingSource
+	if err := db.Where("enabled = ?", true).Find(&sources).Error; err != nil {
+		return false, "status unavailable"
+	}
+	for _, source := range sources {
+		// Only the operator-managed reference is validated; SecretInspection
+		// semantics apply and the value never leaves this function.
+		ok, reason := bailianv2.BailianV2BillingSourceGate(source.CredentialRef, source.Enabled)
+		if ok {
+			return true, reason
+		}
+		_ = reason
+	}
+	return false, "billing source not configured"
 }
 
 func specIDs(specs []model.BailianPriceSpec) []string {

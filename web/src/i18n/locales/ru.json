@@ -9230,6 +9230,16 @@
     "Bailian V2: not provided officially": "Bailian V2: не предоставлено официально",
     "Bailian V2: free": "Bailian V2: бесплатно",
     "Bailian V2: not charged": "Bailian V2: не тарифицируется",
-    "Bailian V2: see referenced table": "Bailian V2: см. указанную таблицу"
+    "Bailian V2: see referenced table": "Bailian V2: см. указанную таблицу",
+    "Bailian V2 Mirror": "Зеркало Bailian V2",
+    "Bailian V2: sync now": "Синхронизировать",
+    "Bailian V2: sync complete": "Синхронизация завершена",
+    "Bailian V2: sync failed": "Ошибка синхронизации",
+    "Bailian V2: billing source on": "Источник выставления настроен",
+    "Bailian V2: billing source off": "Источник выставления не настроен",
+    "Bailian V2: mirror snapshot hint": "Показывает только последний опубликованный официальный снимок; цены здесь не вычисляются.",
+    "Bailian V2: matrix unavailable": "Матрица зеркала недоступна",
+    "Bailian V2: no published snapshot": "Опубликованного снимка нет. Сначала выполните синхронизацию.",
+    "Bailian V2: uter price line": "Цена Uter"
   }
 }

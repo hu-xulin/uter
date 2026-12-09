@@ -9230,6 +9230,16 @@
     "Bailian V2: not provided officially": "百炼 V2：官方未提供",
     "Bailian V2: free": "百炼 V2：免费",
     "Bailian V2: not charged": "百炼 V2：不计费",
-    "Bailian V2: see referenced table": "百炼 V2：参见引用表格"
+    "Bailian V2: see referenced table": "百炼 V2：参见引用表格",
+    "Bailian V2 Mirror": "百炼 V2 价格镜像",
+    "Bailian V2: sync now": "立即同步",
+    "Bailian V2: sync complete": "镜像同步完成",
+    "Bailian V2: sync failed": "镜像同步失败",
+    "Bailian V2: billing source on": "账单数据源已配置",
+    "Bailian V2: billing source off": "账单数据源未配置",
+    "Bailian V2: mirror snapshot hint": "仅展示最新已发布的官方镜像，此处不推导任何价格。",
+    "Bailian V2: matrix unavailable": "镜像矩阵不可用",
+    "Bailian V2: no published snapshot": "尚无已发布的镜像快照，请先执行一次同步。",
+    "Bailian V2: uter price line": "优特售价"
   }
 }

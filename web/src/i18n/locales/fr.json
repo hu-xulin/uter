@@ -9230,6 +9230,16 @@
     "Bailian V2: not provided officially": "Bailian V2 : non fourni officiellement",
     "Bailian V2: free": "Bailian V2 : gratuit",
     "Bailian V2: not charged": "Bailian V2 : non facturé",
-    "Bailian V2: see referenced table": "Bailian V2 : voir le tableau référencé"
+    "Bailian V2: see referenced table": "Bailian V2 : voir le tableau référencé",
+    "Bailian V2 Mirror": "Miroir Bailian V2",
+    "Bailian V2: sync now": "Synchroniser",
+    "Bailian V2: sync complete": "Synchronisation terminée",
+    "Bailian V2: sync failed": "Échec de la synchronisation",
+    "Bailian V2: billing source on": "Source de facturation configurée",
+    "Bailian V2: billing source off": "Source de facturation non configurée",
+    "Bailian V2: mirror snapshot hint": "Affiche uniquement le dernier miroir officiel publié ; aucun prix n'est calculé ici.",
+    "Bailian V2: matrix unavailable": "Matrice du miroir indisponible",
+    "Bailian V2: no published snapshot": "Aucun instantané publié. Lancez d'abord une synchronisation.",
+    "Bailian V2: uter price line": "Prix Uter"
   }
 }

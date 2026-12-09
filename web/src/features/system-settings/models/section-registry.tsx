@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { IoNetDeploymentSettingsSection } from '../integrations/ionet-deployment-settings-section'
 import type { ModelSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
+import { BailianV2MirrorSection } from './bailian-v2-mirror-section'
 import { ClaudeSettingsCard } from './claude-settings-card'
 import { COST_OPTIMIZATION_KEYS } from './cost-optimization-fields'
 import { CostOptimizationSection } from './cost-optimization-section'
@@ -146,6 +147,13 @@ const MODELS_SECTIONS = [
         )}
       />
     ),
+  },
+  {
+    // 优特-Bailian V2 价格镜像查看器（设计 §8/§9/§15.2）。RootAuth 保护，
+    // 独立于公开定价页与渠道抽屉，只读最新已发布矩阵与 L4/L0b 状态。
+    id: 'bailian-v2-mirror',
+    titleKey: 'Bailian V2 Mirror',
+    build: () => <BailianV2MirrorSection />,
   },
 ] as const
 

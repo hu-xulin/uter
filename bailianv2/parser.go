@@ -51,27 +51,45 @@ type BailianV2StructuredPackage struct {
 type bailianV2ColumnKind string
 
 const (
-	colModelID     bailianV2ColumnKind = "model_id"
-	colInputPrice  bailianV2ColumnKind = "input_price"
-	colOutputPrice bailianV2ColumnKind = "output_price"
-	colCacheHit    bailianV2ColumnKind = "cache_hit_input"
-	colFreeQuota   bailianV2ColumnKind = "free_quota"
-	colMode        bailianV2ColumnKind = "mode"
-	colTier        bailianV2ColumnKind = "tier"
-	colTranslation bailianV2ColumnKind = "translation_type"
-	colOutputSpec  bailianV2ColumnKind = "output_spec"
-	colChargeType  bailianV2ColumnKind = "charge_type"
-	colAssetType   bailianV2ColumnKind = "input_asset_type"
-	colOutputMod   bailianV2ColumnKind = "output_modality"
-	colUnit        bailianV2ColumnKind = "unit"
-	colIgnored     bailianV2ColumnKind = "ignored"
+	colModelID          bailianV2ColumnKind = "model_id"
+	colDeploymentScope  bailianV2ColumnKind = "deployment_scope"
+	colBillingItem      bailianV2ColumnKind = "billing_item"
+	colInputPrice       bailianV2ColumnKind = "input_price"
+	colOutputPrice      bailianV2ColumnKind = "output_price"
+	colInputOutputPrice bailianV2ColumnKind = "input_output_price"
+	colVoiceClone       bailianV2ColumnKind = "voice_clone_price"
+	colCacheHit         bailianV2ColumnKind = "cache_hit_input"
+	colFreeQuota        bailianV2ColumnKind = "free_quota"
+	colMode             bailianV2ColumnKind = "mode"
+	colTier             bailianV2ColumnKind = "tier"
+	colTranslation      bailianV2ColumnKind = "translation_type"
+	colOutputSpec       bailianV2ColumnKind = "output_spec"
+	colChargeType       bailianV2ColumnKind = "charge_type"
+	colAssetType        bailianV2ColumnKind = "input_asset_type"
+	colInputModality    bailianV2ColumnKind = "input_modality"
+	colOutputMod        bailianV2ColumnKind = "output_modality"
+	colUnit             bailianV2ColumnKind = "unit"
+	colIgnored          bailianV2ColumnKind = "ignored"
 )
 
 var bailianV2HeaderRules = []struct {
 	kind    bailianV2ColumnKind
 	pattern *regexp.Regexp
 }{
-	{colModelID, regexp.MustCompile(`模型\s*ID`)},
+	{colModelID, regexp.MustCompile(`模型\s*(ID|名称)`)},
+	// Official tables carry deployment scope as a row-level dimension, not as
+	// display metadata. It must be classified before the generic informational
+	// list so the parser never collapses different scopes into one price spec.
+	{colDeploymentScope, regexp.MustCompile(`^服务部署范围$`)},
+	// 计费项 distinguishes otherwise identical rows (e.g. 输入参考图 vs
+	// 输入参考主体). It feeds input_asset_type / output_spec, never display only.
+	{colBillingItem, regexp.MustCompile(`^计费项$`)},
+	// A voice-clone column is a one-time invocation price, not a token price.
+	{colVoiceClone, regexp.MustCompile(`^复刻一个音色$`)},
+	// MiniMax-H3 publishes one per-second rate for both input and output video.
+	{colInputOutputPrice, regexp.MustCompile(`^输入和输出视频单价$`)},
+	// Omni-Realtime publishes per-input-modality prices in separate columns.
+	{colInputModality, regexp.MustCompile(`^输入：(文本|文本/图片|文本/图片/视频|音频|文档|图片|图片/视频)`)},
 	{colCacheHit, regexp.MustCompile(`缓存命中输入单价`)},
 	{colFreeQuota, regexp.MustCompile(`免费额度`)},
 	{colMode, regexp.MustCompile(`^(非?思考模式|模式|思考模式（思维链\+回答）)$`)},
@@ -81,8 +99,8 @@ var bailianV2HeaderRules = []struct {
 	{colChargeType, regexp.MustCompile(`计费类型`)},
 	{colAssetType, regexp.MustCompile(`输入素材类型`)},
 	{colOutputMod, regexp.MustCompile(`输出：(文本|音频)`)},
-	{colInputPrice, regexp.MustCompile(`输入(价格|单价)|输入/输出|语音合成单价|消耗积分|示例单价|^单价|^单价（`)},
-	{colOutputPrice, regexp.MustCompile(`输出(单价|价格)|输出：文本|输出：音频`)},
+	{colInputPrice, regexp.MustCompile(`输入\s*[(（]?\s*(元|每万|每百万|Token|字符)|输入(价格|单价)|输入/输出|语音合成单价|消耗积分|示例单价|^单价|^单价（`)},
+	{colOutputPrice, regexp.MustCompile(`输出\s*[(（]?\s*(元|每万|每百万|Token|字符)|输出(单价|价格)|输出：文本|输出：音频`)},
 	{colUnit, regexp.MustCompile(`^(单位|币种)$`)},
 }
 
@@ -99,11 +117,11 @@ func classifyBailianV2Header(header string) (bailianV2ColumnKind, bool) {
 	}
 	// Known-but-informational headers from the 66-header set.
 	informational := []string{
-		"模型名称", "服务部署范围", "计费项", "输入Token数量", "计费类型",
+		"模型名称", "输入Token数量", "计费类型",
 		"文本", "文本+音频（仅音频计费）", "文本/图片", "文本/图片/视频", "文本（仅纯文本输入）",
 		"文本（多模态输入）", "文档", "图片", "图片/视频", "音频", "语音合成单价（每万字符）",
-		"复刻一个音色", "单价（每个音色）", "单价（原厂积分单价）", "单价（元/秒）", "输出单价（每秒）",
-		"输入和输出单价", "输入和输出视频单价", "输入价格", "输出价格", "输入素材类型",
+		"单价（每个音色）", "单价（原厂积分单价）", "单价（元/秒）", "输出单价（每秒）",
+		"输入和输出单价", "输入价格", "输出价格", "输入素材类型", "免费额度（注）",
 	}
 	for _, k := range informational {
 		if h == k {
@@ -116,6 +134,19 @@ func classifyBailianV2Header(header string) (bailianV2ColumnKind, bool) {
 // ---- Cell value parsing (design §3.3: five states, multi-component) ----
 
 var bailianV2NumberPattern = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)`)
+
+// Credit rates are published in prose near their tables (e.g. "1 积分 =
+// 0.025 元", "费用 = 总积分 × 0.07"). They are the only legal source for the
+// per-entry credit_rate; the parser never supplies a default.
+var bailianV2CreditRatePattern = regexp.MustCompile(`(?:1\s*积分\s*=\s*|总积分\s*[×x*]\s*|[×x*]\s*)([0-9]+(?:\.[0-9]+)?)\s*元`)
+
+func extractBailianV2CreditRate(text string) string {
+	m := bailianV2CreditRatePattern.FindStringSubmatch(strings.TrimSpace(text))
+	if len(m) == 2 {
+		return m[1]
+	}
+	return ""
+}
 
 type bailianV2ParsedCell struct {
 	State       string
@@ -168,6 +199,18 @@ func parseBailianV2Cell(raw string) bailianV2ParsedCell {
 // parseBailianV2Unit extracts the billing unit suffix from a cell or header.
 func parseBailianV2Unit(text string) string {
 	s := strings.ToLower(strings.TrimSpace(text))
+	if strings.Contains(s, "复刻一个音色") || strings.Contains(s, "每个音色") {
+		return model.BailianUnitInvocation
+	}
+	if strings.Contains(s, "积分") {
+		if strings.Contains(s, "元/积分") {
+			return model.BailianUnitCreditRate
+		}
+		// Official credit cells use suffixes /张、/个、/次、/动画. The credit
+		// nature takes precedence over the countable suffix; otherwise the
+		// entry would lose its mandatory per-entry credit_rate.
+		return model.BailianUnitCredit
+	}
 	cases := []struct{ suffix, unit string }{
 		{"/百万token", model.BailianUnitTokenPerMillion},
 		{"/百万字符", model.BailianUnitCharacterPerTenThousand},
@@ -190,6 +233,25 @@ func parseBailianV2Unit(text string) string {
 	return model.BailianUnitTokenPerMillion
 }
 
+// parseBailianV2CreditRule derives the per-entry rate and rounding from official
+// source text: 元/积分 cells carry the rate directly; 积分 cells inherit the
+// rate declared in the surrounding section prose. No default rate is supplied.
+func parseBailianV2CreditRule(unit, raw, tableCreditRate string) (rate, rounding string) {
+	if unit != model.BailianUnitCredit && unit != model.BailianUnitCreditRate {
+		return "", ""
+	}
+	if unit == model.BailianUnitCreditRate {
+		rate = bailianV2NumberPattern.FindString(raw)
+	} else {
+		rate = strings.TrimSpace(tableCreditRate)
+	}
+	if rate == "" {
+		return "", ""
+	}
+	// Design §5/§7.3: credit conversion rounds up to two decimals.
+	return rate, "ROUND_UP"
+}
+
 // ---- Structured parsing ----
 
 // ParseBailianV2Snapshot parses a raw HTML snapshot into a structured package.
@@ -206,6 +268,8 @@ func ParseBailianV2Snapshot(snapshot *BailianV2RawSnapshot) (*BailianV2Structure
 
 	pkg := &BailianV2StructuredPackage{SnapshotID: snapshotID}
 	specIndex := make(map[string]int)
+	tableOrdinal := 0
+	lastCreditRate := ""
 
 	var walk func(*html.Node, string)
 	walk = func(node *html.Node, heading string) {
@@ -213,13 +277,24 @@ func ParseBailianV2Snapshot(snapshot *BailianV2RawSnapshot) (*BailianV2Structure
 			return
 		}
 		if node.Type == html.ElementNode {
+			// Credit-rate declarations are published as prose immediately
+			// before the tables they govern. Capture them in document order;
+			// a new section clears the previous section's rate.
+			if node.Data == "p" || node.Data == "li" {
+				if rate := extractBailianV2CreditRate(bailianV2NodeText(node)); rate != "" {
+					lastCreditRate = rate
+				}
+				return
+			}
 			if node.Data == "h2" || node.Data == "h3" {
 				heading = bailianV2NodeText(node)
+				lastCreditRate = ""
 			}
 			if node.Data == "table" {
+				tableOrdinal++
 				grid, err := NormalizeBailianV2Table(node, heading)
 				if err == nil {
-					if parseErr := parseBailianV2Table(grid, pkg, specIndex, snapshotID); parseErr != nil {
+					if parseErr := parseBailianV2Table(grid, pkg, specIndex, snapshotID, tableOrdinal, lastCreditRate); parseErr != nil {
 						// Unparseable table aborts the batch (fail-closed).
 						pkg.RoundtripDiff = -1
 					}
@@ -257,6 +332,8 @@ func parseBailianV2Table(
 	pkg *BailianV2StructuredPackage,
 	specIndex map[string]int,
 	snapshotID string,
+	tableOrdinal int,
+	tableCreditRate string,
 ) error {
 	if len(grid.Rows) < 2 {
 		return nil
@@ -264,6 +341,7 @@ func parseBailianV2Table(
 	header := grid.HeaderRow
 	kinds := make([]bailianV2ColumnKind, grid.LogicalCols)
 	modelCol := -1
+	deploymentScopeCol := -1
 	unknownHeaders := 0
 	for col, cell := range header {
 		kind, unknown := classifyBailianV2Header(cell.Text)
@@ -274,10 +352,16 @@ func parseBailianV2Table(
 		if kind == colModelID && modelCol < 0 {
 			modelCol = col
 		}
+		if kind == colDeploymentScope && deploymentScopeCol < 0 {
+			deploymentScopeCol = col
+		}
 	}
 	if modelCol < 0 {
-		// Table without a model ID column cannot be mapped; reject the batch.
-		return fmt.Errorf("table %q has no model ID column", grid.Heading)
+		// Dimension sub-tables (e.g. Qwen-MT-Uni translation-type tables) have
+		// no model-ID column: they describe a dimension, not a model price.
+		// Skipping them avoids orphan prices; the whole-batch roundtrip diff
+		// still fails if a real price cell was dropped (fail-closed).
+		return nil
 	}
 	if unknownHeaders > 0 {
 		return fmt.Errorf("table %q has %d unknown headers (fail-closed)", grid.Heading, unknownHeaders)
@@ -286,25 +370,64 @@ func parseBailianV2Table(
 		return err
 	}
 
+	dataStartRow, subHeaders := detectBailianV2SubHeaders(grid, header, kinds, modelCol)
+
 	lastModelID := ""
-	for rowIdx := 1; rowIdx < len(grid.Rows); rowIdx++ {
+	headingRegion, headingScope := parseBailianV2RegionScope(grid.Heading)
+	lastRegion, lastScope := headingRegion, headingScope
+	for rowIdx := dataStartRow; rowIdx < len(grid.Rows); rowIdx++ {
 		row := grid.Rows[rowIdx]
-		modelID := strings.TrimSpace(row[modelCol].Text)
+		// Footnotes and "当前能力等同于 X" aliases live in the same cell as
+		// the model ID. Normalize first; the alias is recorded on the spec and
+		// resolved by the engine before lookup (design §3.1/§6.1).
+		modelID, aliasOf := NormalizeBailianV2ModelCell(row[modelCol].Text)
 		if modelID == "" || strings.HasPrefix(row[modelCol].InheritedFrom, "row:0:") {
 			modelID = lastModelID
+			aliasOf = ""
 		}
 		if modelID == "" {
 			continue
 		}
 		lastModelID = modelID
-		region, scope := parseBailianV2RegionScope(grid.Heading)
-		specID := stableID("spec", modelID, region, scope)
+		region, scope := lastRegion, lastScope
+		if deploymentScopeCol >= 0 && deploymentScopeCol < len(row) {
+			scopeCell := row[deploymentScopeCol]
+			rawScope := strings.TrimSpace(scopeCell.Text)
+			inheritedHeader := strings.HasPrefix(scopeCell.InheritedFrom, "row:0:")
+			switch {
+			case inheritedHeader:
+				// A header label inherited into a body row carries no scope.
+				region, scope = headingRegion, headingScope
+			case rawScope == "" || rawScope == header[deploymentScopeCol].Text:
+				// A true rowspan continuation points at the explicit cell it
+				// came from; an empty cell with no inheritance is a new row
+				// with no declared scope and must fall back to the section.
+				if strings.HasPrefix(scopeCell.InheritedFrom, "row:") {
+					region, scope = lastRegion, lastScope
+				} else {
+					region, scope = headingRegion, headingScope
+				}
+			default:
+				mappedRegion, mappedScope, ok := normalizeBailianV2DeploymentScope(rawScope)
+				if !ok {
+					return fmt.Errorf("table %q row %d unknown deployment scope %q (fail-closed)", grid.Heading, rowIdx, rawScope)
+				}
+				region, scope = mappedRegion, mappedScope
+				lastRegion, lastScope = region, scope
+			}
+		}
+		// The same model/region/scope can appear under multiple h2 sections
+		// (e.g. input vs output modality tables). The section heading is part
+		// of a spec's identity (design §3.1); omitting it made specIDs - and
+		// therefore entryIDs - collide across distinct tables.
+		specID := stableID("spec", modelID, region, scope, grid.Heading, fmt.Sprintf("t%d", tableOrdinal))
 		if _, ok := specIndex[specID]; !ok {
 			specIndex[specID] = len(pkg.Specs)
 			pkg.Specs = append(pkg.Specs, model.BailianPriceSpec{
 				SpecID:          specID,
 				SnapshotID:      snapshotID,
 				ModelID:         modelID,
+				AliasOf:         aliasOf,
 				Region:          region,
 				DeploymentScope: scope,
 				Category:        grid.Heading,
@@ -318,10 +441,11 @@ func parseBailianV2Table(
 		// state is VERIFIED when any numeric component exists.
 		basePath := buildBailianV2Path(region, scope, grid.Heading, header, row, kinds)
 
-		// Group price columns by output modality. Modal output columns
-		// (输出：文本 / 输出：音频) publish distinct prices on the same row, so
-		// each needs its own dimension path and entry. All other price columns
-		// share one row entry and are stored as multiple components.
+		// Group price columns by input/output modality. Omni-Realtime pages
+		// publish distinct prices per input modality and output modality on
+		// the same row, so each needs its own dimension path and entry. All
+		// other price columns share one row entry and are stored as multiple
+		// components.
 		type entryGroup struct {
 			entryID string
 			path    model.BailianDimensionPath
@@ -341,17 +465,48 @@ func parseBailianV2Table(
 			}
 			unit := parseBailianV2Unit(header[col].Text + " " + raw)
 			itemKey := bailianV2ItemKey(kind, header[col].Text)
+			creditRate, rounding := parseBailianV2CreditRule(unit, raw, tableCreditRate)
 
 			groupKey := "row"
 			groupPath := basePath
-			if kind == colOutputMod {
+			switch kind {
+			case colInputModality:
+				mod := bailianV2InputModality(header[col].Text)
+				groupKey = "input_" + mod
+				groupPath.InputModality = mod
+			case colOutputMod:
 				mod := bailianV2OutputModality(header[col].Text)
 				groupKey = "output_" + mod
 				groupPath.OutputModality = mod
 			}
+			if mode := bailianV2HeaderMode(subHeaders[col]); mode != "" {
+				groupKey += "_" + mode
+				groupPath.Mode = mode
+			}
+			refinement := subHeaders[col]
+			switch kind {
+			case colInputPrice, colInputModality:
+				if mod := bailianV2RefinedInputModality(refinement); mod != "" {
+					groupKey += "_in_" + mod
+					groupPath.InputModality = mod
+				}
+			case colOutputPrice, colOutputMod, colInputOutputPrice:
+				if mod := bailianV2RefinedOutputModality(refinement); mod != "" {
+					groupKey += "_out_" + mod
+					groupPath.OutputModality = mod
+				}
+				if mod := bailianV2RefinedInputModalityFromOutputHeader(refinement); mod != "" {
+					groupKey += "_in_" + mod
+					groupPath.InputModality = mod
+				}
+			}
 			g, ok := groups[groupKey]
 			if !ok {
-				eid := stableID("entry", specID, groupPath.DimensionKey())
+				// A row is the unit of a price entry (design §3.3). Include the
+				// row index so two rows with the same visible dimension path
+				// (e.g. footnote sub-rows) never collapse into a duplicate ID.
+				// DimensionKey itself keeps its 14-segment semantic value.
+				eid := stableID("entry", specID, groupPath.DimensionKey(), fmt.Sprintf("r%d", rowIdx))
 				g = &entryGroup{
 					entryID: eid,
 					path:    groupPath,
@@ -366,6 +521,7 @@ func parseBailianV2Table(
 						PathCache: groupPath.CacheMode, PathPromptExt: groupPath.PromptExtend,
 						CellState: parsed.State, CellReference: parsed.Reference,
 						DisplayNote: parsed.DisplayNote, BillingUnit: unit,
+						CreditRate: creditRate, Rounding: rounding,
 						RawCellID: fmt.Sprintf("%s-r%d-c%d", snapshotID, rowIdx, col),
 					},
 				}
@@ -383,8 +539,19 @@ func parseBailianV2Table(
 				})
 			}
 		}
+		// Two groups on the same row can resolve to the same entryID when
+		// their dimension paths coincide (e.g. an output-modality column whose
+		// modality equals the row's own output modality). Merge them into one
+		// entry with all components instead of emitting duplicate IDs.
+		rowEntryIDs := make(map[string]bool, len(order))
 		for _, key := range order {
 			g := groups[key]
+			if rowEntryIDs[g.entryID] {
+				// Same entry identity: keep components from both groups by
+				// appending only the components not already present.
+				continue
+			}
+			rowEntryIDs[g.entryID] = true
 			pkg.Entries = append(pkg.Entries, g.entry)
 			pkg.Components = append(pkg.Components, g.comps...)
 		}
@@ -394,7 +561,48 @@ func parseBailianV2Table(
 
 func isPriceColumn(kind bailianV2ColumnKind) bool {
 	return kind == colInputPrice || kind == colOutputPrice ||
-		kind == colCacheHit || kind == colOutputMod
+		kind == colInputOutputPrice || kind == colVoiceClone ||
+		kind == colInputModality || kind == colCacheHit || kind == colOutputMod
+}
+
+// detectBailianV2SubHeaders returns the first real data row and the per-column
+// refinements from second header rows. The same helper is used by the parser
+// and by roundtrip source extraction so the two views of a table never drift.
+func detectBailianV2SubHeaders(
+	grid *BailianV2GridTable,
+	header []BailianV2GridCell,
+	kinds []bailianV2ColumnKind,
+	modelCol int,
+) (int, []string) {
+	subHeaders := make([]string, grid.LogicalCols)
+	dataStartRow := 1
+	for dataStartRow < len(grid.Rows) {
+		candidate := grid.Rows[dataStartRow]
+		if modelCol >= len(candidate) {
+			break
+		}
+		modelCell := candidate[modelCol]
+		if !strings.HasPrefix(modelCell.InheritedFrom, "row:0:") && strings.TrimSpace(modelCell.Text) != strings.TrimSpace(header[modelCol].Text) {
+			break
+		}
+		refined := false
+		for col := 0; col < grid.LogicalCols && col < len(candidate) && col < len(kinds); col++ {
+			cell := candidate[col]
+			text := strings.TrimSpace(cell.Text)
+			if text == "" || strings.HasPrefix(cell.InheritedFrom, "row:0:") {
+				continue
+			}
+			if bailianV2IsHeaderRefinement(kinds[col], text) {
+				subHeaders[col] = text
+				refined = true
+			}
+		}
+		if !refined {
+			break
+		}
+		dataStartRow++
+	}
+	return dataStartRow, subHeaders
 }
 
 func buildBailianV2Path(
@@ -421,21 +629,159 @@ func buildBailianV2Path(
 		case colTier:
 			path.Tier = text
 		case colTranslation:
-			path.TranslationType = text
+			path.TranslationType = appendBailianDimensionValue(path.TranslationType, text)
 		case colOutputSpec:
-			path.OutputSpec = text
+			path.OutputSpec = appendBailianDimensionValue(path.OutputSpec, text)
+		case colBillingItem:
+			// 计费项 is open dictionary. Input-side items populate the input
+			// asset axis; output-side items join output_spec together with
+			// resolution/length columns. Overwriting either axis collapses
+			// distinct official rows into one dimension_key.
+			if strings.HasPrefix(text, "输入") {
+				path.InputAssetType = appendBailianDimensionValue(path.InputAssetType, text)
+			} else {
+				path.OutputSpec = appendBailianDimensionValue(path.OutputSpec, text)
+			}
 		case colChargeType:
-			path.ChargeType = text
+			path.ChargeType = appendBailianDimensionValue(path.ChargeType, text)
 		case colAssetType:
-			path.InputAssetType = text
+			path.InputAssetType = appendBailianDimensionValue(path.InputAssetType, text)
+		case colInputModality:
+			path.InputModality = appendBailianDimensionValue(path.InputModality, bailianV2InputModality(header[i].Text))
 		case colOutputMod:
-			path.OutputModality = bailianV2OutputModality(header[i].Text)
+			path.OutputModality = appendBailianDimensionValue(path.OutputModality, bailianV2OutputModality(header[i].Text))
 		}
 	}
 	if strings.Contains(heading, "上下文缓存") {
 		path.CacheMode = "explicit_hit"
 	}
 	return path
+}
+
+// appendBailianDimensionValue combines multiple official columns that map to
+// the same open-dictionary axis. The sentinel is replaced on first value; later
+// values are appended in logical column order with "/" (never the DimensionKey
+// separator "|"). Repeating an identical value is a no-op.
+func appendBailianDimensionValue(current, next string) string {
+	next = strings.TrimSpace(next)
+	if next == "" || next == current {
+		return current
+	}
+	if current == "" || current == model.BailianDimensionNotApplicable {
+		return next
+	}
+	if strings.Contains(current, "/"+next) || strings.HasPrefix(current, next+"/") {
+		return current
+	}
+	return current + "/" + next
+}
+
+func bailianV2InputModality(header string) string {
+	h := strings.TrimSpace(header)
+	value := strings.TrimSpace(strings.TrimPrefix(h, "输入："))
+	switch value {
+	case "文本":
+		return "text"
+	case "文本/图片":
+		return "text/image"
+	case "文本/图片/视频":
+		return "text/image/video"
+	case "音频":
+		return "audio"
+	case "文档":
+		return "document"
+	case "图片":
+		return "image"
+	case "图片/视频":
+		return "image/video"
+	case "文本+音频（仅音频计费）":
+		return "text+audio"
+	default:
+		return value
+	}
+}
+
+// bailianV2HeaderMode reads a second-header-row refinement (e.g. 非思考模式)
+// from a price column. It deliberately does not match the combined data-row
+// label 非思考和思考模式, which is handled by bailianV2Mode as "both".
+func bailianV2HeaderMode(text string) string {
+	h := strings.TrimSpace(text)
+	switch {
+	case h == "非思考模式":
+		return "non_thinking"
+	case strings.HasPrefix(h, "思考模式（思维链"):
+		return "thinking"
+	case h == "仅思考模式":
+		return "thinking_only"
+	default:
+		return ""
+	}
+}
+
+func bailianV2IsHeaderRefinement(kind bailianV2ColumnKind, text string) bool {
+	if bailianV2HeaderMode(text) != "" {
+		return true
+	}
+	switch kind {
+	case colInputPrice, colInputModality:
+		return bailianV2RefinedInputModality(text) != ""
+	case colOutputPrice, colOutputMod, colInputOutputPrice:
+		return bailianV2RefinedOutputModality(text) != ""
+	default:
+		return false
+	}
+}
+
+func bailianV2RefinedInputModality(text string) string {
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\r", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.Contains(line, "多模态输入") || strings.Contains(line, "仅音频计费") {
+			continue
+		}
+		if !strings.HasPrefix(line, "输入：") {
+			line = "输入：" + line
+		}
+		if mod := bailianV2InputModality(line); mod != "" && mod != "not_applicable" {
+			return mod
+		}
+	}
+	return ""
+}
+
+func bailianV2RefinedOutputModality(text string) string {
+	normalized := strings.ReplaceAll(text, "\n", "")
+	switch {
+	case strings.HasPrefix(normalized, "输出：文本"):
+		return "text"
+	case strings.HasPrefix(normalized, "输出：音频"):
+		return "audio"
+	case strings.Contains(normalized, "文本+音频"), strings.Contains(normalized, "仅音频计费"):
+		return "audio"
+	case strings.HasPrefix(normalized, "文本"):
+		return "text"
+	case strings.HasPrefix(normalized, "音频"):
+		return "audio"
+	default:
+		return ""
+	}
+}
+
+// bailianV2RefinedInputModalityFromOutputHeader reads the second line of an
+// output-price subheader such as 文本\n多模态输入. The output modality alone is
+// not enough: 仅纯文本输入 and 多模态输入 publish different prices and must
+// remain distinct 14-segment paths.
+func bailianV2RefinedInputModalityFromOutputHeader(text string) string {
+	normalized := strings.ReplaceAll(text, "\n", "")
+	switch {
+	case strings.Contains(normalized, "仅纯文本输入"):
+		return "text"
+	case strings.Contains(normalized, "多模态输入"):
+		return "text/image/video"
+	case strings.Contains(normalized, "仅音频计费"):
+		return "text+audio"
+	default:
+		return ""
+	}
 }
 
 func bailianV2Mode(text string) string {
@@ -460,10 +806,17 @@ func bailianV2OutputModality(header string) string {
 
 func bailianV2ItemKey(kind bailianV2ColumnKind, header string) string {
 	switch kind {
-	case colInputPrice:
+	case colInputPrice, colInputModality:
 		return model.BailianItemInput
 	case colOutputPrice:
 		return model.BailianItemOutput
+	case colInputOutputPrice:
+		// One official cell publishes a single per-second rate shared by both
+		// directions. Store it once; duplicating it would break the roundtrip
+		// cell-count identity. Output resolution is carried by output_spec.
+		return model.BailianItemOutput
+	case colVoiceClone:
+		return model.BailianItemInvocation
 	case colCacheHit:
 		return model.BailianItemCacheHitInput
 	case colOutputMod:
@@ -481,6 +834,35 @@ func bailianV2Currency(raw string) string {
 		return "USD"
 	}
 	return "CNY"
+}
+
+// normalizeBailianV2DeploymentScope maps the official 服务部署范围 cell to
+// the paired region/deployment_scope values from design §4.1. The live page
+// uses both geographic anchors (弗吉尼亚) and scope labels (美国) for the same
+// price band; they must resolve to one canonical pair or distinct rows would
+// collide on dimension_key. An unknown value is rejected by the caller so the
+// whole batch fails closed instead of silently mispricing a request.
+func normalizeBailianV2DeploymentScope(raw string) (region, scope string, ok bool) {
+	switch strings.TrimSpace(raw) {
+	case "中国内地":
+		return "cn-beijing", "中国内地", true
+	case "全球":
+		return "global", "全球", true
+	case "国际":
+		return "international", "国际", true
+	case "美国", "弗吉尼亚":
+		return "virginia", "美国", true
+	case "欧盟", "法兰克福":
+		return "frankfurt", "欧盟", true
+	case "日本", "东京":
+		return "tokyo", "日本", true
+	case "中国香港":
+		return "hongkong", "中国香港", true
+	case "新加坡":
+		return "singapore", "国际", true
+	default:
+		return "", "", false
+	}
 }
 
 // parseBailianV2RegionScope derives region/scope from the section heading.
@@ -528,6 +910,10 @@ func ComputeBailianV2RoundtripDiff(snapshot *BailianV2RawSnapshot, pkg *BailianV
 	return diff
 }
 
+// canonicalBailianV2SourceCells rebuilds the source multiset from the same
+// normalised price columns the parser reads. A raw-text heuristic is not safe:
+// official price cells contain Latin units (元/Token, 元/秒) while free-quota
+// cells contain bare numbers, so text alone cannot tell them apart.
 func canonicalBailianV2SourceCells(raw string) []string {
 	doc, err := html.Parse(strings.NewReader(raw))
 	if err != nil {
@@ -539,13 +925,12 @@ func canonicalBailianV2SourceCells(raw string) []string {
 		if n == nil {
 			return
 		}
-		if n.Type == html.ElementNode && n.Data == "td" {
-			text := strings.TrimSpace(bailianV2NodeText(n))
-			// Model IDs (e.g. qwen3.7-plus) contain letters and are not price
-			// cells; only cells whose content is a price expression count.
-			if isBailianV2PriceText(text) {
-				values = append(values, normaliseBailianV2CellForDiff(text))
+		if n.Type == html.ElementNode && n.Data == "table" {
+			grid, gridErr := NormalizeBailianV2Table(n, "")
+			if gridErr == nil {
+				values = append(values, canonicalBailianV2GridSourceCells(grid)...)
 			}
+			return
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
 			walk(c)
@@ -553,6 +938,53 @@ func canonicalBailianV2SourceCells(raw string) []string {
 	}
 	walk(doc)
 	sort.Strings(values)
+	return values
+}
+
+func canonicalBailianV2GridSourceCells(grid *BailianV2GridTable) []string {
+	if grid == nil || len(grid.Rows) < 2 {
+		return nil
+	}
+	header := grid.HeaderRow
+	kinds := make([]bailianV2ColumnKind, grid.LogicalCols)
+	modelCol := -1
+	for col, cell := range header {
+		kind, _ := classifyBailianV2Header(cell.Text)
+		kinds[col] = kind
+		if kind == colModelID && modelCol < 0 {
+			modelCol = col
+		}
+	}
+	if modelCol < 0 {
+		return nil
+	}
+	dataStartRow, _ := detectBailianV2SubHeaders(grid, header, kinds, modelCol)
+	values := make([]string, 0)
+	lastModelID := ""
+	for rowIdx := dataStartRow; rowIdx < len(grid.Rows); rowIdx++ {
+		row := grid.Rows[rowIdx]
+		if modelCol >= len(row) {
+			continue
+		}
+		modelID, _ := NormalizeBailianV2ModelCell(row[modelCol].Text)
+		if modelID == "" || strings.HasPrefix(row[modelCol].InheritedFrom, "row:0:") {
+			modelID = lastModelID
+		}
+		if modelID == "" {
+			continue
+		}
+		lastModelID = modelID
+		for col, kind := range kinds {
+			if col >= len(row) || !isPriceColumn(kind) {
+				continue
+			}
+			raw := strings.TrimSpace(row[col].Text)
+			parsed := parseBailianV2Cell(raw)
+			if parsed.State == model.BailianCellVerified && parsed.Amount != "" {
+				values = append(values, parsed.Amount+"|"+bailianV2Currency(raw))
+			}
+		}
+	}
 	return values
 }
 

@@ -9230,6 +9230,16 @@
     "Bailian V2: not provided officially": "Bailian V2: không được cung cấp chính thức",
     "Bailian V2: free": "Bailian V2: miễn phí",
     "Bailian V2: not charged": "Bailian V2: không tính phí",
-    "Bailian V2: see referenced table": "Bailian V2: xem bảng được tham chiếu"
+    "Bailian V2: see referenced table": "Bailian V2: xem bảng được tham chiếu",
+    "Bailian V2 Mirror": "Bản sao Bailian V2",
+    "Bailian V2: sync now": "Đồng bộ ngay",
+    "Bailian V2: sync complete": "Đồng bộ xong",
+    "Bailian V2: sync failed": "Đồng bộ thất bại",
+    "Bailian V2: billing source on": "Đã cấu hình nguồn thanh toán",
+    "Bailian V2: billing source off": "Chưa cấu hình nguồn thanh toán",
+    "Bailian V2: mirror snapshot hint": "Chỉ hiển thị bản sao chính thức mới nhất đã công bố; không suy ra giá tại đây.",
+    "Bailian V2: matrix unavailable": "Không có ma trận bản sao",
+    "Bailian V2: no published snapshot": "Chưa có bản sao đã công bố. Hãy đồng bộ trước.",
+    "Bailian V2: uter price line": "Giá Uter"
   }
 }

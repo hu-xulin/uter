@@ -79,6 +79,280 @@ func TestParseBailianV2SnapshotBuildsSpecAndComponents(t *testing.T) {
 	}
 }
 
+// The live page publishes different prices for the same model/tier under
+// different 服务部署范围 values. The scope is a row-level dimension; dropping
+// it makes two distinct prices collide on dimension_key (fail-closed gate).
+const deploymentScopePricingHTML = `<html><body>
+<h2>模型调用价格</h2>
+<h3>华北2（北京）</h3>
+<table>
+  <tr><th>模型 ID（Model ID）</th><th>服务部署范围</th><th>模式</th><th>单次请求的输入Token数</th><th>输入单价（每百万Token）</th><th>输出单价（每百万Token）</th></tr>
+  <tr><td>qwen4-max</td><td>全球</td><td>非思考和思考模式</td><td>0&lt;Token≤1M</td><td>10元</td><td>30元</td></tr>
+  <tr><td>qwen4-max</td><td>弗吉尼亚</td><td>非思考和思考模式</td><td>0&lt;Token≤1M</td><td>10.938元</td><td>32.813元</td></tr>
+</table>
+</body></html>`
+
+func TestParseBailianV2SnapshotKeepsDeploymentScopeDimension(t *testing.T) {
+	pkg, err := ParseBailianV2Snapshot(testSnapshot(deploymentScopePricingHTML))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(pkg.Specs) != 2 {
+		t.Fatalf("expected 2 specs for distinct deployment scopes, got %d", len(pkg.Specs))
+	}
+	if len(pkg.Entries) != 2 {
+		t.Fatalf("expected 2 entries, got %d", len(pkg.Entries))
+	}
+	if pkg.RoundtripDiff != 0 {
+		t.Fatalf("roundtrip diff must be 0, got %d", pkg.RoundtripDiff)
+	}
+
+	type scopePrice struct {
+		region string
+		scope  string
+		prices map[string]string
+	}
+	prices := make(map[string]scopePrice)
+	for _, spec := range pkg.Specs {
+		prices[spec.SpecID] = scopePrice{region: spec.Region, scope: spec.DeploymentScope, prices: map[string]string{}}
+	}
+	for _, entry := range pkg.Entries {
+		sp := prices[entry.SpecID]
+		if sp.scope == "" {
+			t.Fatalf("entry %s references unknown spec %s", entry.EntryID, entry.SpecID)
+		}
+		if entry.PathScope != sp.scope || entry.PathRegion != sp.region {
+			t.Fatalf("entry scope/region [%s/%s] differs from spec [%s/%s]", entry.PathRegion, entry.PathScope, sp.region, sp.scope)
+		}
+		prices[entry.SpecID] = sp
+	}
+	for _, comp := range pkg.Components {
+		sp := prices[entrySpecID(pkg, comp.EntryID)]
+		sp.prices[comp.ItemKey] = comp.Amount
+		prices[entrySpecID(pkg, comp.EntryID)] = sp
+	}
+
+	var global, virginia scopePrice
+	for _, sp := range prices {
+		switch sp.scope {
+		case "全球":
+			global = sp
+		case "美国":
+			virginia = sp
+		default:
+			t.Fatalf("unexpected deployment scope %q", sp.scope)
+		}
+	}
+	if global.region != "global" || virginia.region != "virginia" {
+		t.Fatalf("region/scope pair wrong: global=%+v virginia=%+v", global, virginia)
+	}
+	if global.prices[model.BailianItemInput] != "10" || global.prices[model.BailianItemOutput] != "30" {
+		t.Fatalf("global prices wrong: %+v", global.prices)
+	}
+	if virginia.prices[model.BailianItemInput] != "10.938" || virginia.prices[model.BailianItemOutput] != "32.813" {
+		t.Fatalf("virginia prices wrong: %+v", virginia.prices)
+	}
+}
+
+// Official tables repeat 输出单价 columns under a second header row that
+// refines each column by mode. The refinement must become part of the entry
+// path; otherwise two different prices collide on component condition combo.
+const twoLevelModeHeaderHTML = `<html><body>
+<h2>模型调用价格</h2><h3>华北2（北京）</h3>
+<table>
+  <tr><th rowspan="2">模型 ID（Model ID）</th><th rowspan="2">单次请求的输入Token数</th><th rowspan="2">输入单价（每百万Token）</th><th>输出单价（每百万Token）</th><th>输出单价（每百万Token）</th></tr>
+  <tr><th>非思考模式</th><th>思考模式（思维链+回答）</th></tr>
+  <tr><td>qwen3.7-plus</td><td>0&lt;Token≤256K</td><td>2元</td><td>8元</td><td>9元</td></tr>
+</table>
+</body></html>`
+
+func TestParseBailianV2SnapshotKeepsTwoLevelModeHeader(t *testing.T) {
+	pkg, err := ParseBailianV2Snapshot(testSnapshot(twoLevelModeHeaderHTML))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(pkg.Entries) != 3 {
+		t.Fatalf("expected 3 entries (input + two output modes), got %d", len(pkg.Entries))
+	}
+	if pkg.RoundtripDiff != 0 {
+		t.Fatalf("roundtrip diff must be 0, got %d", pkg.RoundtripDiff)
+	}
+	amountsByMode := make(map[string]string)
+	for _, entry := range pkg.Entries {
+		for _, comp := range pkg.Components {
+			if comp.EntryID != entry.EntryID || comp.ItemKey != model.BailianItemOutput {
+				continue
+			}
+			amountsByMode[entry.PathMode] = comp.Amount
+		}
+	}
+	if amountsByMode["non_thinking"] != "8" || amountsByMode["thinking"] != "9" {
+		t.Fatalf("mode-specific output prices wrong: %+v", amountsByMode)
+	}
+}
+
+// Omni tables refine repeated input/output price columns with a second header
+// row. Each refinement is a real dimension; merging them creates duplicate
+// component condition combos and loses the official price shape.
+const twoLevelModalityHeaderHTML = `<html><body>
+<h2>模型调用价格</h2><h3>华北2（北京）</h3>
+<table>
+  <tr><th rowspan="2">模型 ID（Model ID）</th><th>输入单价（每百万Token）</th><th>输入单价（每百万Token）</th><th>输出单价（每百万Token）</th><th>输出单价（每百万Token）</th><th>输出单价（每百万Token）</th></tr>
+  <tr><th>文本/图片/视频</th><th>音频</th><th>文本
+仅纯文本输入</th><th>文本
+多模态输入</th><th>文本+音频（仅音频计费）</th></tr>
+  <tr><td>qwen3.5-omni-plus</td><td>7元</td><td>53元</td><td>40元</td><td>12.7元</td><td>213元</td></tr>
+</table>
+</body></html>`
+
+func TestParseBailianV2SnapshotKeepsTwoLevelModalityHeader(t *testing.T) {
+	pkg, err := ParseBailianV2Snapshot(testSnapshot(twoLevelModalityHeaderHTML))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(pkg.Entries) != 5 {
+		t.Fatalf("expected 5 modality entries, got %d", len(pkg.Entries))
+	}
+	if pkg.RoundtripDiff != 0 {
+		t.Fatalf("roundtrip diff must be 0, got %d", pkg.RoundtripDiff)
+	}
+	type amountKey struct {
+		item      string
+		inputMod  string
+		outputMod string
+	}
+	amounts := make(map[amountKey]string)
+	for _, entry := range pkg.Entries {
+		for _, comp := range pkg.Components {
+			if comp.EntryID != entry.EntryID {
+				continue
+			}
+			amounts[amountKey{comp.ItemKey, entry.PathModality, entry.PathOutputMod}] = comp.Amount
+		}
+	}
+	if amounts[amountKey{model.BailianItemInput, "text/image/video", model.BailianDimensionNotApplicable}] != "7" {
+		t.Fatalf("text/image/video input price wrong: %+v", amounts)
+	}
+	if amounts[amountKey{model.BailianItemInput, "audio", model.BailianDimensionNotApplicable}] != "53" {
+		t.Fatalf("audio input price wrong: %+v", amounts)
+	}
+	if amounts[amountKey{model.BailianItemOutput, "text", "text"}] != "40" {
+		t.Fatalf("pure-text output price wrong: %+v", amounts)
+	}
+	if amounts[amountKey{model.BailianItemOutput, "text/image/video", "text"}] != "12.7" {
+		t.Fatalf("multimodal-input output price wrong: %+v", amounts)
+	}
+	if amounts[amountKey{model.BailianItemOutput, "text+audio", "audio"}] != "213" {
+		t.Fatalf("audio output price wrong: %+v", amounts)
+	}
+}
+
+const twoLevelExplicitModalityHeaderHTML = `<html><body>
+<h2>模型调用价格</h2><h3>华北2（北京）</h3>
+<table>
+  <tr><th rowspan="2">模型 ID（Model ID）</th><th>输入单价（每百万Token）</th><th>输入单价（每百万Token）</th><th>输出单价（每百万Token）</th><th>输出单价（每百万Token）</th></tr>
+  <tr><th>输入：音频</th><th>输入：图片</th><th>输出：文本</th><th>输出：音频</th></tr>
+  <tr><td>qwen3.8-livetranslate-flash-realtime</td><td>40元</td><td>3.3元</td><td>100元</td><td>160元</td></tr>
+</table>
+</body></html>`
+
+func TestParseBailianV2SnapshotKeepsTwoLevelExplicitModalityHeader(t *testing.T) {
+	pkg, err := ParseBailianV2Snapshot(testSnapshot(twoLevelExplicitModalityHeaderHTML))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(pkg.Entries) != 4 {
+		t.Fatalf("expected 4 modality entries, got %d", len(pkg.Entries))
+	}
+	if pkg.RoundtripDiff != 0 {
+		t.Fatalf("roundtrip diff must be 0, got %d", pkg.RoundtripDiff)
+	}
+	type amountKey struct {
+		item      string
+		inputMod  string
+		outputMod string
+	}
+	amounts := make(map[amountKey]string)
+	for _, entry := range pkg.Entries {
+		for _, comp := range pkg.Components {
+			if comp.EntryID != entry.EntryID {
+				continue
+			}
+			amounts[amountKey{comp.ItemKey, entry.PathModality, entry.PathOutputMod}] = comp.Amount
+		}
+	}
+	if amounts[amountKey{model.BailianItemInput, "audio", model.BailianDimensionNotApplicable}] != "40" {
+		t.Fatalf("audio input price wrong: %+v", amounts)
+	}
+	if amounts[amountKey{model.BailianItemInput, "image", model.BailianDimensionNotApplicable}] != "3.3" {
+		t.Fatalf("image input price wrong: %+v", amounts)
+	}
+	if amounts[amountKey{model.BailianItemOutput, model.BailianDimensionNotApplicable, "text"}] != "100" {
+		t.Fatalf("text output price wrong: %+v", amounts)
+	}
+	if amounts[amountKey{model.BailianItemOutput, model.BailianDimensionNotApplicable, "audio"}] != "160" {
+		t.Fatalf("audio output price wrong: %+v", amounts)
+	}
+}
+
+func TestParseBailianV2SnapshotDerivesCreditRateFromOfficialText(t *testing.T) {
+	cases := []struct {
+		name     string
+		htmlBody string
+		wantRate string
+	}{
+		{
+			name: "prose rate before credit table",
+			htmlBody: `<html><body><h2>模型调用价格</h2><h3>华北2（北京）</h3>
+				<p>计费公式：1 积分 = 0.025 元人民币，费用（元）= 总积分 × 0.025。</p>
+				<table><tr><th>模型 ID</th><th>消耗积分</th></tr><tr><td>tripo-test</td><td>10积分/次</td></tr></table>
+			</body></html>`,
+			wantRate: "0.025",
+		},
+		{
+			name: "direct credit rate cell",
+			htmlBody: `<html><body><h2>模型调用价格</h2><h3>华北2（北京）</h3>
+				<table><tr><th>模型 ID</th><th>单价（原厂积分单价）</th></tr><tr><td>vidu-test</td><td>0.03125元/积分</td></tr></table>
+			</body></html>`,
+			wantRate: "0.03125",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pkg, err := ParseBailianV2Snapshot(testSnapshot(tc.htmlBody))
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			if len(pkg.Entries) != 1 {
+				t.Fatalf("expected 1 entry, got %d", len(pkg.Entries))
+			}
+			entry := pkg.Entries[0]
+			if entry.CreditRate != tc.wantRate {
+				t.Fatalf("credit rate: want %s got %s", tc.wantRate, entry.CreditRate)
+			}
+			if entry.Rounding != "ROUND_UP" {
+				t.Fatalf("rounding: want ROUND_UP got %s", entry.Rounding)
+			}
+		})
+	}
+}
+
+func entrySpecID(pkg *BailianV2StructuredPackage, entryID string) string {
+	for _, entry := range pkg.Entries {
+		if entry.EntryID == entryID {
+			return entry.SpecID
+		}
+	}
+	return ""
+}
+
+func TestParseBailianV2SnapshotRejectsUnknownDeploymentScope(t *testing.T) {
+	htmlBody := strings.Replace(deploymentScopePricingHTML, "<td>弗吉尼亚</td>", "<td>某个新地域</td>", 1)
+	if _, err := ParseBailianV2Snapshot(testSnapshot(htmlBody)); err == nil {
+		t.Fatal("unknown deployment scope must fail-closed")
+	}
+}
+
 func TestParseBailianV2SnapshotRejectsUnknownHeader(t *testing.T) {
 	htmlBody := `<html><body><table>
 		<tr><th>模型ID</th><th>神秘新列</th></tr>

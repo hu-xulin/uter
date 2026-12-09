@@ -9230,6 +9230,16 @@
     "Bailian V2: not provided officially": "Bailian V2: 公式未提供",
     "Bailian V2: free": "Bailian V2: 無料",
     "Bailian V2: not charged": "Bailian V2: 課金なし",
-    "Bailian V2: see referenced table": "Bailian V2: 参照先の表を参照"
+    "Bailian V2: see referenced table": "Bailian V2: 参照先の表を参照",
+    "Bailian V2 Mirror": "Bailian V2 ミラー",
+    "Bailian V2: sync now": "今すぐ同期",
+    "Bailian V2: sync complete": "ミラー同期完了",
+    "Bailian V2: sync failed": "ミラー同期失敗",
+    "Bailian V2: billing source on": "課金ソース設定済み",
+    "Bailian V2: billing source off": "課金ソース未設定",
+    "Bailian V2: mirror snapshot hint": "最新の公開済み公式ミラーのみ表示します。価格の算出は行いません。",
+    "Bailian V2: matrix unavailable": "ミラーマトリクスを使用できません",
+    "Bailian V2: no published snapshot": "公開済みスナップショットがありません。先に同期してください。",
+    "Bailian V2: uter price line": "Uter 価格"
   }
 }

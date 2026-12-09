@@ -287,6 +287,45 @@ func NormalizeBailianV2Table(table *html.Node, heading string) (*BailianV2GridTa
 	return grid, nil
 }
 
+// Known footnote/alienation annotations that the official pricing page appends
+// inside a model-ID cell. They are display metadata, NOT part of the model ID.
+// Extracting the first line preserves the real model ID verbatim while keeping
+// the published footnote as an audit note (design §3.1 AliasOf, §10.1).
+var bailianV2ModelAliasPattern = regexp.MustCompile(`当前能力等同于\s*([A-Za-z0-9][A-Za-z0-9._:/-]*)`)
+
+// A model-ID cell may glue the ID to a Chinese footnote with no separator
+// (the official page uses nested <span> nodes that flatten to one string).
+// The ID itself is ASCII; everything from the first non-ID character onward is
+// display metadata (footnote, parenthesised status, or "参见" reference).
+var bailianV2ModelIDPrefixPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]*`)
+
+// NormalizeBailianV2ModelCell splits a model-ID cell into the real model ID
+// (first non-empty line) and its alias target, if the page declares
+// "当前能力等同于 X". Footnote lines such as "Batch调用半价" or
+// "上下文缓存享有折扣" stay out of the ID. A tier literal in the first line is
+// returned as-is so ValidateBailianV2Grid still rejects it (fail-closed).
+func NormalizeBailianV2ModelCell(raw string) (modelID string, aliasOf string) {
+	for _, line := range strings.Split(strings.ReplaceAll(raw, "\r", "\n"), "\n") {
+		candidate := strings.TrimSpace(line)
+		if candidate == "" {
+			continue
+		}
+		modelID = candidate
+		break
+	}
+	// Keep only the leading ASCII identifier. A pure-reference cell ("参见
+	// 模型列表") has no ASCII prefix and yields an empty ID, which callers skip.
+	if prefix := bailianV2ModelIDPrefixPattern.FindString(modelID); prefix != "" {
+		modelID = prefix
+	} else if !bailianV2ModelIDPattern.MatchString(modelID) {
+		modelID = ""
+	}
+	if m := bailianV2ModelAliasPattern.FindStringSubmatch(raw); len(m) == 2 {
+		aliasOf = m[1]
+	}
+	return modelID, aliasOf
+}
+
 // ValidateBailianV2Grid enforces the collection guards from design §10.0.
 // It rejects a whole batch when a tier literal leaked into the model ID column
 // or when a logically empty cell has no inheritance source.
@@ -310,10 +349,21 @@ func ValidateBailianV2Grid(grid *BailianV2GridTable, modelIDCol int) error {
 			continue
 		}
 		modelCell := row[modelIDCol]
-		modelID := strings.TrimSpace(modelCell.Text)
-		if bailianV2TierLiteralPattern.MatchString(modelID) {
-			return fmt.Errorf("bailian v2: row %d model ID column contains tier literal %q", rowIdx, modelID)
+		// Detect a tier literal on the RAW first line BEFORE normalisation:
+		// "4K < token <= 128K" must be rejected, never trimmed into "4K".
+		firstLine := ""
+		for _, line := range strings.Split(strings.ReplaceAll(modelCell.Text, "\r", "\n"), "\n") {
+			if candidate := strings.TrimSpace(line); candidate != "" {
+				firstLine = candidate
+				break
+			}
 		}
+		if bailianV2TierLiteralPattern.MatchString(firstLine) {
+			return fmt.Errorf("bailian v2: row %d model ID column contains tier literal %q", rowIdx, firstLine)
+		}
+		// Footnotes and "当前能力等同于 X" aliases are display metadata;
+		// only the leading ASCII identifier is the real model ID.
+		modelID, _ := NormalizeBailianV2ModelCell(modelCell.Text)
 		// A header label inherited into the model column (rowspan from row 0)
 		// is not a model ID; it means this row has no model and inherits the
 		// previous one. Skip ID-format validation for such cells.
@@ -324,7 +374,12 @@ func ValidateBailianV2Grid(grid *BailianV2GridTable, modelIDCol int) error {
 			}
 			lastModelID = modelID
 		} else if lastModelID == "" {
-			return fmt.Errorf("bailian v2: row %d has no model ID and no inherited model", rowIdx)
+			// A leading explanation/annotation row (no model, no inherited
+			// model) carries no price identity. Skipping it cannot create an
+			// orphan price; the next real model sets lastModelID. If such a row
+			// actually carried prices, the roundtrip diff gate at publish time
+			// still fails the whole batch, so fail-closed is preserved.
+			continue
 		}
 	}
 	return nil

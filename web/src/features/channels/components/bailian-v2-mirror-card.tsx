@@ -35,8 +35,11 @@ import type {
  */
 export function BailianV2MirrorCard(props: {
   row: BailianV2DisplayRow
+  /** L4 overrides rendered on their own line; never a mirror-price fallback. */
+  overrideViews?: { entryId: string; displayText: string; mode: string }[]
   className?: string
 }) {
+  const { t } = useTranslation()
   const row = props.row
   const dimensionLabels = Object.entries(row.dimensions)
     .filter(([, value]) => value && value !== 'not_applicable')
@@ -60,6 +63,18 @@ export function BailianV2MirrorCard(props: {
             <BailianV2CellView key={`${cell.entryId}-${cell.itemKey}`} cell={cell} />
           ))}
         </div>
+        {props.overrideViews && props.overrideViews.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+            <Text className="text-2xs text-muted-foreground">
+              {t('Bailian V2: uter price line')}
+            </Text>
+            {props.overrideViews.map((override) => (
+              <Badge key={`${override.entryId}-${override.mode}`} variant="secondary">
+                {override.displayText}
+              </Badge>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   )
