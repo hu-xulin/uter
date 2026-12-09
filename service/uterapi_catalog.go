@@ -191,14 +191,19 @@ func fetchUterAPIPricingPayload(ctx context.Context, baseURL, apiKey string) (*G
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return nil, fmt.Errorf("Uter-API pricing returned status %d", res.StatusCode)
 	}
-	var payload GenericPricingPayload
-	if err := common.Unmarshal(body, &payload); err != nil {
-		return nil, errors.New("Uter-API pricing payload is not valid JSON")
+	// 所有 xxapi 抓取入口统一走规范化读取器（方案 §7.3）：typed view、
+	// 行级原文、文档级原文与文档指纹一次读取同时产出，禁止旁路裸解码。
+	parsed, err := parseGenericPricingPayload(body)
+	if err != nil {
+		return nil, fmt.Errorf("Uter-API pricing payload is not usable: %w", err)
 	}
-	if len(payload.Data) == 0 {
-		return nil, errors.New("Uter-API pricing returned no models")
+	if err := attachGenericDocumentMirror(parsed.Payload, parsed); err != nil {
+		return nil, err
 	}
-	return &payload, nil
+	// 每份文档按实际抓取密钥的不可逆摘要隔离（方案 §4.3）。放在抓取入口
+	// 而非批量循环，确保健康子集降级、二次校验等旁路同样带指纹。
+	parsed.Payload.DocumentKeyFingerprint = uterAPIKeyFingerprint(apiKey)
+	return parsed.Payload, nil
 }
 
 // uterapiPricingEndpointFor resolves /api/pricing at the site root, stripping a
@@ -606,6 +611,14 @@ func syncUterAPIChannelPricing(
 	for _, record := range verified {
 		recordDigests = append(recordDigests, recordDigest(record))
 	}
+	// 文档快照、价格行、变更历史在同一次版本事务提交（方案 §7.7）。
+	// 快照按 provider + 不可逆密钥摘要隔离，任一密钥失败即整批 fail-closed。
+	documentSnapshotOptions, snapshotErr := xxapiBuildDocumentSnapshotOptions(
+		resolvedProvider, payloads, now.Unix(),
+	)
+	if snapshotErr != nil {
+		return 0, discovered, ratio, groupName, snapshotErr
+	}
 	catalogModels := append([]string(nil), authorizedServed...)
 	// P0-1: Uter-API now commits through the SAME versioned release path as the
 	// other auto-sync sources. The authorization CAS and the billing-group
@@ -622,10 +635,14 @@ func syncUterAPIChannelPricing(
 		if err != nil {
 			return nil, err
 		}
-		return map[string]string{
-			channelPricingIdentityKey(channel.Id): string(mustMarshalIdentity(identity)),
-			GenericUpstreamBillingGroupKey:        groupOptionValue,
-		}, nil
+		// 文档快照与身份 CAS、价格行、发布账本共用同一写事务。
+		merged := make(map[string]string, len(documentSnapshotOptions)+2)
+		for key, value := range documentSnapshotOptions {
+			merged[key] = value
+		}
+		merged[channelPricingIdentityKey(channel.Id)] = string(mustMarshalIdentity(identity))
+		merged[GenericUpstreamBillingGroupKey] = groupOptionValue
+		return merged, nil
 	}
 	committed, commitErr := CommitAutomaticPricingVersionWithOptions(
 		channel.Id,

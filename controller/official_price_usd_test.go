@@ -80,7 +80,7 @@ func TestResolveOfficialUSDTokenDimensionsOnlyAcceptFirstHandUSD(t *testing.T) {
 }
 
 func TestResolveOfficialUSDFailClosedOnInvalidFields(t *testing.T) {
-	for _, invalid := range []float64{0, -1, math.NaN(), math.Inf(1), math.Inf(-1)} {
+	for _, invalid := range []float64{-1, math.NaN(), math.Inf(1), math.Inf(-1)} {
 		entry := map[string]float64{"official_price_input_per_1m": invalid, "model_ratio": 1}
 		_, ok := resolveOfficialUSD(entry, officialDimInput)
 		require.False(t, ok, "invalid absolute price %v must fail closed", invalid)
@@ -89,6 +89,38 @@ func TestResolveOfficialUSDFailClosedOnInvalidFields(t *testing.T) {
 	require.False(t, ok)
 	_, ok = resolveOfficialUSD(map[string]float64{}, officialDimension("unknown"))
 	require.False(t, ok)
+}
+
+// 上游把某些维度明确写成 0（gpt-image 表达式 `c * 0`）时，0 是合法官方价，
+// 必须原样发布给卡片显示 "$0"；这与「字段不存在」返回 false 是两回事。
+// 同时锁定 ratio 分支仍然拒绝 0 基准，避免未配置模型被伪装成免费。
+func TestResolveOfficialUSDAcceptsExplicitZeroAbsolutePrice(t *testing.T) {
+	entry := map[string]float64{
+		"model_ratio":                      2.5,
+		"official_price_input_per_1m":      5,
+		"official_price_output_per_1m":     0,
+		"official_price_cache_read_per_1m": 0,
+	}
+	for _, tc := range []struct {
+		dim      officialDimension
+		expected float64
+	}{
+		{officialDimOutput, 0},
+		{officialDimCache, 0},
+	} {
+		value, ok := resolveOfficialUSD(entry, tc.dim)
+		require.True(t, ok, "explicit zero dimension %s", tc.dim)
+		require.Zero(t, value)
+	}
+
+	expanded := expandOfficialPricesUSD(map[string]map[string]float64{
+		"gpt-image-zero": entry,
+	})
+	require.Contains(t, expanded["gpt-image-zero"], officialUSDFieldOutput)
+	require.Zero(t, expanded["gpt-image-zero"][officialUSDFieldOutput])
+
+	_, ok := resolveOfficialUSD(map[string]float64{"model_ratio": 0}, officialDimInput)
+	require.False(t, ok, "zero model_ratio must fail closed")
 }
 
 // Media official sources publish only ratios; those dimensions have no

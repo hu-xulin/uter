@@ -39,7 +39,9 @@ import "math"
 //
 // A dimension with no usable value returns 0 and the second result false;
 // callers must render "-" rather than substituting a channel price or the
-// platform's own ratio. Nothing here writes back into the reference map.
+// platform's own ratio. An explicit first-hand 0 (e.g. an upstream `c * 0`
+// expression) is a real price and is published as 0, never treated as missing.
+// Nothing here writes back into the reference map.
 type officialDimension string
 
 const (
@@ -63,7 +65,7 @@ func officialUSDPer1M(entry map[string]float64, absKey string, ratioParts ...str
 		return 0, false
 	}
 	if absKey != "" {
-		if value, ok := entry[absKey]; ok && positiveFinite(value) {
+		if value, ok := entry[absKey]; ok && nonNegativeFinite(value) {
 			return value, true
 		}
 		return 0, false
@@ -114,6 +116,13 @@ func resolveOfficialUSD(entry map[string]float64, dim officialDimension) (float6
 
 func positiveFinite(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && v > 0
+}
+
+// nonNegativeFinite accepts an explicit zero first-hand price while still
+// rejecting negative/NaN/Inf values. Ratio-derived dimensions keep using
+// positiveFinite so an unconfigured model_ratio never becomes a fake $0 price.
+func nonNegativeFinite(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0
 }
 
 // officialUSD fields appended to every `official_prices` entry served to the
