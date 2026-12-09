@@ -53,18 +53,36 @@ type uterapiCreateRequest struct {
 	ModelMapping   string               `json:"model_mapping"`
 	IdempotencyKey string               `json:"idempotency_key"`
 	Branding       *dto.ChannelBranding `json:"branding,omitempty"`
-	// Type selects the branded Uter-API-family channel. Empty keeps the legacy
-	// type 64 so every existing wizard client is unchanged.
+	// Type selects the branded channel. Empty keeps the legacy type 64 so every
+	// existing wizard client is unchanged. Type 65 uses this same dedicated
+	// create endpoint as Uter-Claude: one real channel, no draft/publish pair.
 	Type int `json:"type,omitempty"`
+	// Name is the operator-visible channel name. Uter-Router has no upstream
+	// group slots to derive it from.
+	Name    string `json:"name,omitempty"`
+	BaseURL string `json:"base_url,omitempty"`
+	// PricingRule is the wizard's already-validated Configure-prices rule. It
+	// is applied before activation so a ratio-only Uter-Router catalogue can
+	// produce a billable sale price without ever creating a draft row.
+	PricingRule *uterapiCreatePricingRule `json:"pricing_rule,omitempty"`
 }
 
-// resolveUterAPICreateChannelType accepts only the original Uter-API channel and
-// the two independent brands. Unknown types fail closed: creating a type 64
-// channel when the operator selected 66/67 would silently share the wrong
+type uterapiCreatePricingRule struct {
+	Basis           string             `json:"basis"`
+	BasePriceKind   string             `json:"base_price_kind"`
+	Mode            string             `json:"mode"`
+	Value           float64            `json:"value"`
+	Dimensions      []string           `json:"dimensions,omitempty"`
+	DimensionValues map[string]float64 `json:"dimension_values,omitempty"`
+}
+
+// resolveUterAPICreateChannelType accepts the original Uter-API channel, the two
+// independent brands and Uter-Router. Unknown types fail closed: creating a type
+// 64 channel when the operator selected 66/67/65 would silently share the wrong
 // provider identity and recharge cost rate.
 func resolveUterAPICreateChannelType(channelType int) (int, bool) {
 	switch channelType {
-	case 0, constant.ChannelTypeUterAPI, constant.ChannelTypeUterClaude, constant.ChannelTypeUterGPT:
+	case 0, constant.ChannelTypeUterAPI, constant.ChannelTypeUterClaude, constant.ChannelTypeUterGPT, constant.ChannelTypeUterRoute:
 		if channelType == 0 {
 			return constant.ChannelTypeUterAPI, true
 		}
@@ -334,6 +352,14 @@ func CreateUterAPIChannels(c *gin.Context) {
 	// billable channel-scoped price.
 	_ = req.Status
 
+	// Uter-Router follows the exact Uter-Claude create contract: one real
+	// channel is inserted by this endpoint, its prices are synced and the row
+	// is activated after verification. No draft channel or publish call exists.
+	if channelType == constant.ChannelTypeUterRoute {
+		createUterRouteChannelFromWizard(c, req, group)
+		return
+	}
+
 	base := uterapiBaseURLForChannelType(channelType)
 	if base == "" {
 		common.ApiErrorMsg(c, "Uter-API upstream endpoint is not configured")
@@ -561,6 +587,171 @@ func CreateUterAPIChannels(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, gin.H{"channels": results, "created": created})
+}
+
+// createUterRouteChannelFromWizard is the type-65 branch of the dedicated
+// create endpoint. It deliberately mirrors Uter-Claude: insert one real
+// channel, sync its catalogue prices, apply the operator's configured sale
+// price rule, verify billability and activate. There is no draft row and no
+// separate publish step, so a failed create never leaves a half-built channel
+// behind for the next submit to clean up.
+func createUterRouteChannelFromWizard(c *gin.Context, req uterapiCreateRequest, group string) {
+	fail := func(err error) {
+		common.ApiError(c, err)
+	}
+
+	base := strings.TrimSpace(req.BaseURL)
+	if base == "" {
+		base = service.UterRouteUpstreamBaseURL()
+	}
+	if !service.IsUterRouteEndpoint(base) {
+		fail(errors.New("The selected Base URL is not the configured Uter-Router endpoint"))
+		return
+	}
+	if err := service.ValidateUterRouteFetchEndpoint(base); err != nil {
+		fail(err)
+		return
+	}
+	snapshot, err := service.FetchUterRouteUpstream(c.Request.Context(), base)
+	if err != nil {
+		fail(err)
+		return
+	}
+
+	// The same slot resolver as Uter-Claude supplies the saved feed key when
+	// the operator left the managed field empty. Uter-Router owns exactly one
+	// channel with all keys attached, so only the first slot is authoritative.
+	resolved, _ := resolveUterAPICreateSlotsWithSkipped(
+		req.Slots, service.FeaturedChannelProviderCredentials(),
+	)
+	if len(resolved) == 0 || len(resolved[0].Keys) == 0 {
+		fail(errors.New("no Uter-Router API key is available for this channel"))
+		return
+	}
+	slot := resolved[0]
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = strings.TrimSpace(slot.Name)
+	}
+	if name == "" {
+		fail(errors.New("channel name is required"))
+		return
+	}
+
+	// The catalogue is the only authorised model source. Models from another
+	// provider can never be smuggled in through the wizard's model list.
+	models, err := requestedUterAPIModels(
+		req.Models, req.ModelMapping, service.UterRouteCatalogModelNames(snapshot),
+	)
+	if err != nil {
+		fail(err)
+		return
+	}
+	if len(models) == 0 {
+		fail(errors.New("no Uter-Router model was selected"))
+		return
+	}
+
+	discountGroup := service.UterRouteDiscountGroupDefault
+	if !service.IsUterRouteDiscountGroup(snapshot, discountGroup) {
+		fail(fmt.Errorf("unknown Uter-Router discount group %q", discountGroup))
+		return
+	}
+	mappingJSON := strings.TrimSpace(req.ModelMapping)
+	channel := model.Channel{
+		Type: constant.ChannelTypeUterRoute, Name: name, BaseURL: &base,
+		Key: strings.Join(slot.Keys, "\n"), Models: strings.Join(models, ","),
+		Group: group, Status: 0, CreatedTime: common.GetTimestamp(),
+	}
+	if mappingJSON != "" {
+		mappingValue := mappingJSON
+		channel.ModelMapping = &mappingValue
+	}
+	if len(slot.Keys) > 1 {
+		channel.ChannelInfo.IsMultiKey = true
+		channel.ChannelInfo.MultiKeySize = len(slot.Keys)
+		channel.ChannelInfo.MultiKeyMode = slot.Strategy
+	}
+	channel.SetOtherSettings(dto.ChannelOtherSettings{
+		CreateIdempotencyKey:               strings.TrimSpace(req.IdempotencyKey),
+		PricingMode:                        dto.ChannelPricingModeScopedPending,
+		UpstreamModelUpdateCheckEnabled:    false,
+		UpstreamModelUpdateAutoSyncEnabled: false,
+	})
+	if err := validateChannel(&channel, true); err != nil {
+		fail(err)
+		return
+	}
+	batch := []model.Channel{channel}
+	if err := model.BatchInsertChannelsAsDisabled(batch); err != nil {
+		fail(err)
+		return
+	}
+	created := batch[0]
+
+	if err := service.SetUterRouteDiscountGroup(created.Id, discountGroup); err != nil {
+		fail(err)
+		return
+	}
+	// 渠道刚以禁用状态插入，必须走创建态 bootstrap 同步入口；普通单渠道
+	// 同步只接受已启用渠道，会把刚插入的 65 类型渠道误判为不存在。
+	if _, err := service.RunUterRouteBootstrapSyncForChannelWithGroup(
+		c.Request.Context(), created.Id, discountGroup,
+	); err != nil {
+		fail(err)
+		return
+	}
+	if req.PricingRule == nil {
+		fail(errors.New("the configured sale price rule is required before an Uter-Router channel can be created"))
+		return
+	}
+	applied, err := service.ApplyChannelBatchPricingWithOptions(
+		created.Id,
+		service.BatchPricingOptions{
+			Models: models, Basis: req.PricingRule.Basis,
+			BasePriceKind: req.PricingRule.BasePriceKind,
+			Mode:          req.PricingRule.Mode, Value: req.PricingRule.Value,
+			Dimensions:      req.PricingRule.Dimensions,
+			DimensionValues: req.PricingRule.DimensionValues,
+		},
+	)
+	if err != nil {
+		fail(err)
+		return
+	}
+	if applied == nil || applied.Updated == 0 {
+		fail(errors.New("the configured sale price rule did not update any Uter-Router model"))
+		return
+	}
+	if missing := unbillableChannelModels(created.Id, models); len(missing) > 0 {
+		fail(fmt.Errorf("billable prices are missing for models: %s", strings.Join(missing, ",")))
+		return
+	}
+	settings := created.GetOtherSettings()
+	settings.PricingMode = dto.ChannelPricingModeScopedActive
+	raw, err := common.Marshal(settings)
+	if err != nil {
+		fail(err)
+		return
+	}
+	if err := model.ActivateVerifiedUterAPIChannel(created.Id, string(raw)); err != nil {
+		fail(err)
+		return
+	}
+	model.InitChannelCache()
+	syncUpstreamMonitorForChannels([]int{created.Id})
+	recordManageAudit(c, "channel.create.uterroute", map[string]any{
+		"id": created.Id, "models": len(models), "keys": len(slot.Keys),
+	})
+	common.ApiSuccess(c, gin.H{
+		"channels": []gin.H{{
+			"channel_id": created.Id, "name": name, "type": created.Type,
+			"base_url": base, "models": channel.Models, "pricing_written": applied.Updated,
+			"keys": len(slot.Keys), "status": common.ChannelStatusEnabled,
+			"pricing_verified": true,
+		}},
+		"created": 1,
+	})
 }
 
 // resolveGenericUterAPIUpstreamGroup refuses to reinterpret the downstream

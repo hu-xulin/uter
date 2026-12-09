@@ -204,6 +204,16 @@ func (c OfficialCatalog) LookupProvenance(modelName string) *model.OfficialRefer
 
 var officialCatalogDateSuffixRE = regexp.MustCompile(`-(?:20\d{2}-\d{2}-\d{2}|\d{4,})$`)
 
+// officialVersionDashRE matches a dotted version inside a model name, e.g. the
+// `v4.1` in `deepseek-v4.1-flash`. Vendor pages and upstream gateways spell the
+// same model two ways (`deepseek-v4.1-flash` on api-docs.deepseek.com vs
+// `deepseek-v4-1-flash-260910` upstream). Both spellings must reach the one
+// authoritative vendor row, otherwise a real official price is reported as
+// "expression only, no verified official source". The conversion is limited to
+// a `v<digits>.<digits>` token so unrelated hyphens are never rewritten.
+var officialVersionDashRE = regexp.MustCompile(`(v\d+)\.(\d+)`)
+var officialVersionDotRE = regexp.MustCompile(`(v\d+)-(\d+)`)
+
 // OfficialCatalogReferenceCandidates 返回官方价模型名候选，顺序即优先级。
 func OfficialCatalogReferenceCandidates(raw string) []string {
 	lower := strings.ToLower(strings.TrimSpace(raw))
@@ -235,6 +245,14 @@ func OfficialCatalogReferenceCandidates(raw string) []string {
 	}
 	for _, candidate := range append([]string(nil), candidates...) {
 		add(officialCatalogDateSuffixRE.ReplaceAllString(candidate, ""))
+	}
+	// Version spellings: vendor pages use `v4.1` while upstream gateways use
+	// `v4-1`. Emit both variants for every candidate so a single authoritative
+	// row is reachable regardless of which spelling the source published. This
+	// only widens name lookup; it never creates or derives a price.
+	for _, candidate := range append([]string(nil), candidates...) {
+		add(officialVersionDashRE.ReplaceAllString(candidate, "${1}-${2}"))
+		add(officialVersionDotRE.ReplaceAllString(candidate, "${1}.${2}"))
 	}
 	return candidates
 }

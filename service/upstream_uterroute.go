@@ -873,6 +873,7 @@ type UpstreamModelRecord struct {
 	ModelName          string   `json:"model_name"`
 	VendorID           int      `json:"vendor_id,omitempty"`
 	VendorName         string   `json:"vendor_name,omitempty"`
+	OwnerBy            string   `json:"owner_by,omitempty"`
 	QuotaType          int      `json:"quota_type"`
 	EnableGroups       []string `json:"enable_groups,omitempty"`
 	SupportedEndpoints []string `json:"supported_endpoints,omitempty"`
@@ -893,6 +894,10 @@ type UpstreamModelRecord struct {
 	ImageRatio           *float64 `json:"image_ratio,omitempty"`
 	AudioRatio           *float64 `json:"audio_ratio,omitempty"`
 	Icon                 string   `json:"icon,omitempty"`
+	// RawUpstream is the verbatim model row from the provider pricing API.
+	// It is an audit mirror only: the pricing identities are still produced by
+	// their own authoritative builders and must never be derived from here.
+	RawUpstream common.RawMessage `json:"raw_upstream,omitempty"`
 
 	PriceBasis      string             `json:"price_basis"`
 	OfficialPrice   *UpstreamPriceLine `json:"official_price"`
@@ -904,18 +909,30 @@ type UpstreamModelRecord struct {
 	VerifiedAt      time.Time          `json:"verified_at"`
 }
 
+// UpstreamSupportedEndpoint mirrors one endpoint declaration published by the
+// provider pricing API. It is display/audit metadata, never a price source.
+type UpstreamSupportedEndpoint struct {
+	Path   string `json:"path"`
+	Method string `json:"method"`
+}
+
 // UpstreamSnapshot is the isolated, versioned view of one provider.
 type UpstreamSnapshot struct {
-	ProviderID      string                        `json:"provider_id"`
-	FetchedAt       time.Time                     `json:"fetched_at"`
-	PricingVersion  string                        `json:"pricing_version,omitempty"`
-	SourceEndpoint  string                        `json:"source_endpoint"`
-	PriceBasis      string                        `json:"price_basis"`
-	GroupRatio      map[string]float64            `json:"group_ratio,omitempty"`
-	GroupGroupRatio map[string]map[string]float64 `json:"group_group_ratio,omitempty"`
-	AutoGroups      []string                      `json:"auto_groups,omitempty"`
-	UsableGroups    map[string]string             `json:"usable_group,omitempty"`
-	Models          []UpstreamModelRecord         `json:"models"`
+	ProviderID         string                               `json:"provider_id"`
+	FetchedAt          time.Time                            `json:"fetched_at"`
+	PricingVersion     string                               `json:"pricing_version,omitempty"`
+	SourceEndpoint     string                               `json:"source_endpoint"`
+	PriceBasis         string                               `json:"price_basis"`
+	GroupRatio         map[string]float64                   `json:"group_ratio,omitempty"`
+	GroupGroupRatio    map[string]map[string]float64        `json:"group_group_ratio,omitempty"`
+	AutoGroups         []string                             `json:"auto_groups,omitempty"`
+	UsableGroups       map[string]string                    `json:"usable_group,omitempty"`
+	SupportedEndpoints map[string]UpstreamSupportedEndpoint `json:"supported_endpoints,omitempty"`
+	Models             []UpstreamModelRecord                `json:"models"`
+	// RawPayload is the verbatim provider response. It preserves future
+	// top-level fields that the typed mirror does not know yet; it is audit
+	// data only and never participates in price construction.
+	RawPayload common.RawMessage `json:"raw_payload,omitempty"`
 	// ExcludedModels lists upstream entries hidden from its own pricing page
 	// (no vendor). They are pruned from channels so both counts agree.
 	ExcludedModels []string `json:"excluded_models,omitempty"`
@@ -930,6 +947,7 @@ type uterRoutePublicModel struct {
 	// upstream uses to mark models hidden from its own pricing page.
 	VendorID               *int     `json:"vendor_id"`
 	QuotaType              int      `json:"quota_type"`
+	OwnerBy                string   `json:"owner_by"`
 	ModelRatio             *float64 `json:"model_ratio"`
 	ModelPrice             *float64 `json:"model_price"`
 	BillingMode            string   `json:"billing_mode"`
@@ -946,11 +964,17 @@ type uterRoutePublicModel struct {
 	PricingVersion         string   `json:"pricing_version"`
 }
 
+type uterRoutePublicEndpoint struct {
+	Path   string `json:"path"`
+	Method string `json:"method"`
+}
+
 type uterRoutePublicPricing struct {
-	Success        bool                   `json:"success"`
-	PricingVersion string                 `json:"pricing_version"`
-	Data           []uterRoutePublicModel `json:"data"`
-	Vendors        []struct {
+	Success           bool                               `json:"success"`
+	PricingVersion    string                             `json:"pricing_version"`
+	Data              []uterRoutePublicModel             `json:"data"`
+	SupportedEndpoint map[string]uterRoutePublicEndpoint `json:"supported_endpoint"`
+	Vendors           []struct {
 		ID   int    `json:"id"`
 		Name string `json:"name"`
 	} `json:"vendors"`
@@ -958,6 +982,13 @@ type uterRoutePublicPricing struct {
 	GroupGroupRatio map[string]map[string]float64 `json:"group_group_ratio"`
 	AutoGroups      []string                      `json:"auto_groups"`
 	UsableGroup     map[string]string             `json:"usable_group"`
+}
+
+// uterRouteRawPricing keeps the untouched provider rows next to the typed
+// parse. Unknown provider fields are exactly what a complete mirror must
+// preserve; decoding only into the typed struct would silently drop them.
+type uterRouteRawPricing struct {
+	Data []common.RawMessage `json:"data"`
 }
 
 // PruneHiddenUterRouteModels marks models the upstream hides from its pricing
@@ -1117,6 +1148,13 @@ func FetchUterRouteUpstream(ctx context.Context, baseURL string) (*UpstreamSnaps
 	if err := common.Unmarshal(body, &payload); err != nil {
 		return nil, fmt.Errorf("decode uterroute pricing: %w", err)
 	}
+	var rawPayload uterRouteRawPricing
+	if err := common.Unmarshal(body, &rawPayload); err != nil {
+		return nil, fmt.Errorf("decode raw uterroute pricing: %w", err)
+	}
+	if len(rawPayload.Data) != len(payload.Data) {
+		return nil, errors.New("uterroute pricing raw row count mismatch")
+	}
 	if !payload.Success {
 		return nil, errors.New("uterroute pricing returned success=false")
 	}
@@ -1128,22 +1166,35 @@ func FetchUterRouteUpstream(ctx context.Context, baseURL string) (*UpstreamSnaps
 	for _, vendor := range payload.Vendors {
 		vendorNames[vendor.ID] = vendor.Name
 	}
+	supportedEndpoints := make(map[string]UpstreamSupportedEndpoint, len(payload.SupportedEndpoint))
+	for name, endpoint := range payload.SupportedEndpoint {
+		supportedEndpoints[name] = UpstreamSupportedEndpoint{
+			Path:   endpoint.Path,
+			Method: endpoint.Method,
+		}
+	}
 
 	now := time.Now().UTC()
 	legacy := uterRouteLegacyReference()
 	snapshot := &UpstreamSnapshot{
-		ProviderID:      "uterroute",
-		FetchedAt:       now,
-		PricingVersion:  payload.PricingVersion,
-		SourceEndpoint:  endpoint,
-		PriceBasis:      UpstreamPriceBasisRatioOnly,
-		GroupRatio:      payload.GroupRatio,
-		GroupGroupRatio: payload.GroupGroupRatio,
-		AutoGroups:      payload.AutoGroups,
-		UsableGroups:    payload.UsableGroup,
-		Models:          make([]UpstreamModelRecord, 0, len(payload.Data)),
+		ProviderID:         "uterroute",
+		FetchedAt:          now,
+		PricingVersion:     payload.PricingVersion,
+		SourceEndpoint:     endpoint,
+		PriceBasis:         UpstreamPriceBasisRatioOnly,
+		GroupRatio:         payload.GroupRatio,
+		GroupGroupRatio:    payload.GroupGroupRatio,
+		AutoGroups:         payload.AutoGroups,
+		UsableGroups:       payload.UsableGroup,
+		SupportedEndpoints: supportedEndpoints,
+		RawPayload:         append(common.RawMessage(nil), body...),
+		Models:             make([]UpstreamModelRecord, 0, len(payload.Data)),
 	}
-	for _, item := range payload.Data {
+	for i, item := range payload.Data {
+		rawUpstream := append(common.RawMessage(nil), rawPayload.Data[i]...)
+		if len(strings.TrimSpace(string(rawUpstream))) == 0 {
+			return nil, fmt.Errorf("uterroute pricing row %d has no raw payload", i)
+		}
 		name := strings.TrimSpace(item.ModelName)
 		if name == "" {
 			continue
@@ -1167,6 +1218,7 @@ func FetchUterRouteUpstream(ctx context.Context, baseURL string) (*UpstreamSnaps
 			ModelName:            name,
 			VendorID:             vendorID,
 			VendorName:           vendorNames[vendorID],
+			OwnerBy:              item.OwnerBy,
 			QuotaType:            item.QuotaType,
 			EnableGroups:         item.EnableGroups,
 			SupportedEndpoints:   item.SupportedEndpointTypes,
@@ -1181,6 +1233,7 @@ func FetchUterRouteUpstream(ctx context.Context, baseURL string) (*UpstreamSnaps
 			ImageRatio:           item.ImageRatio,
 			AudioRatio:           item.AudioRatio,
 			Icon:                 item.Icon,
+			RawUpstream:          rawUpstream,
 			PriceBasis:           UpstreamPriceBasisRatioOnly,
 			Source:               "official_api",
 			SourceEndpoint:       endpoint,
@@ -1677,6 +1730,22 @@ func UterRouteChannelPricingRecordsWithMapping(
 			// 作基准时会拿到折后价，角标分母与真实官方价错位。
 			// NeedsReview 只阻断自动计费，不隐藏官方价，所以不受它约束。
 			setBrandedCardOriginalPrice(&officialView, item.BillingExpr, "uterroute")
+			// 上游没有 billing_expr 的模型（MiniMax-M2.5 的倍率参考价、
+			// 图片/视频模型的 model_price 绝对价）仍会在同一行给出合法的
+			// official_price 首档。②优特官方价与③渠道原价必须从这一同源档位
+			// 建立，否则同一模型会出现②缺失、③连锁缺失的字段不一致。
+			// 这里只补品牌展示身份，不能写回 Tiers：Tiers 是①官网官方价，
+			// 必须由全局权威参考链独占；needs_review 仍由 internalPricing 门控。
+			if officialView.CardOriginalPrice == nil &&
+				strings.TrimSpace(item.BillingExpr) == "" &&
+				item.OfficialPrice != nil && item.OfficialPrice.Input != nil {
+				tier := uterRoutePricingTier(item.OfficialPrice)
+				tier.RangeName = "card_original"
+				officialView.CardOriginalPrice = &tier
+			}
+			// 完全镜像上游：原始整行随 normalized_pricing 一起落库，供审计与
+			// 未来新增上游字段时消费；它不参与任何金额生成或覆盖。
+			officialView.RawUpstream = item.RawUpstream
 			if officialView.NeedsReview {
 				internalPricing = ""
 			}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -547,4 +548,22 @@ func TestCreateUterAPIChannelsOperatorBrandingWins(t *testing.T) {
 	require.NotNil(t, branding)
 	assert.Equal(t, customLight, branding.Logo)
 	assert.Equal(t, customDark, branding.LogoDark)
+}
+
+// 回归：Uter-Router 直创先以禁用状态插入真实渠道，初始价格写入必须走
+// 创建态 bootstrap 同步入口。普通单渠道同步只筛 status=1，会把刚插入的
+// 类型 65 渠道误判为“不是 Uter-Router 渠道”，导致创建返回成功码但
+// success=false，并留下无价格的禁用渠道。
+func TestCreateUterRouteWizardUsesBootstrapSyncAfterInsert(t *testing.T) {
+	source, err := os.ReadFile("channel_uterapi.go")
+	require.NoError(t, err)
+	content := string(source)
+	start := strings.Index(content, "func createUterRouteChannelFromWizard(")
+	require.GreaterOrEqual(t, start, 0)
+	rest := content[start:]
+	if end := strings.Index(rest, "\nfunc "); end > 0 {
+		rest = rest[:end]
+	}
+	require.Contains(t, rest, "RunUterRouteBootstrapSyncForChannelWithGroup(")
+	require.NotContains(t, rest, "RunUterRouteUpstreamSyncForChannelWithGroup(")
 }

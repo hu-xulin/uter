@@ -254,6 +254,10 @@ type ChannelOfficialPricing struct {
 	// 只由新品牌 provider 写入，存量渠道保持原样。
 	CardOriginalPrice    *ChannelPricingTier `json:"card_original_price,omitempty"`
 	ChannelOriginalPrice *ChannelPricingTier `json:"channel_original_price,omitempty"`
+	// RawUpstream 保存 Dreamrouter /api/pricing 返回的该模型原始整行 JSON。
+	// 它是审计镜像，不是价格来源：任何价格身份仍然只能由各自的唯一链路生成，
+	// 禁止从这里二次推导金额。保留整行是为了上游新增字段时 Uter 不丢字段。
+	RawUpstream common.RawMessage `json:"raw_upstream,omitempty"`
 	// ComponentPrices lists additional billable services the catalog publishes
 	// for the same model (for example voice cloning per call next to
 	// per-character synthesis). The token tier stays the billable primary price.

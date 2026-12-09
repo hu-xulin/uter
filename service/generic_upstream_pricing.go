@@ -449,10 +449,11 @@ type officialReferenceSnapshot struct {
 }
 
 // provenance 返回该模型的出处断言；缺失返回 nil（fail-closed，不猜测来源）。
-// 键按规范化名与原始名各查一次，与 authoritativeOfficialReference 一致。
+// 必须与 authoritativeOfficialReference 走同一套 OfficialCatalogReferenceCandidates：
+// 出处断言与价格是同一行的两个面，用两套键匹配会让日期/版本别名命中价格却
+// 丢掉出处，静默把厂商一手价降级成未验证的倍率派生价。
 func (s officialReferenceSnapshot) provenance(modelName string) *model.OfficialReferenceProvenance {
-	canonical := normalizeOfficialModelName(modelName)
-	for _, key := range []string{canonical, strings.ToLower(strings.TrimSpace(modelName))} {
+	for _, key := range OfficialCatalogReferenceCandidates(modelName) {
 		if ref, ok := s.refs[key]; ok {
 			copied := ref
 			return &copied
@@ -481,11 +482,12 @@ func authoritativeFreshOfficialReferences(sources []officialPricingSource, cache
 }
 
 func authoritativeOfficialReference(modelName string, refs map[string]map[string]float64) (map[string]float64, bool) {
-	canonical := normalizeOfficialModelName(modelName)
-	for _, key := range []string{canonical, strings.ToLower(strings.TrimSpace(modelName))} {
-		if key == "" {
-			continue
-		}
+	// 与展示层 OfficialCatalog.Lookup 共用同一套候选规则（日期后缀、版本
+	// 点/连字符、路径前缀）。写入期若只查规范化名与原始名两个键，上游的
+	// deepseek-v4-1-flash-260910 就匹配不到厂商页的 deepseek-v4.1-flash，
+	// 已存在的官网官方价被误判为「仅有上游表达式」，且批量定价基准同样
+	// 取不到该行。名称匹配只有这一个实现。
+	for _, key := range OfficialCatalogReferenceCandidates(modelName) {
 		if entry, ok := refs[key]; ok && len(entry) > 0 {
 			return entry, true
 		}

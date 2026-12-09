@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -276,6 +277,7 @@ func TestUterRoutePricingRecordsWriteUterOfficialPrice(t *testing.T) {
 	channelFactor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
 	require.NoError(t, err)
 	wantChannelOriginalInput, _ := channelFactor.Mul(decimal.NewFromInt(2)).Float64()
+	wantAbsoluteOriginalInput, _ := channelFactor.Mul(decimal.NewFromInt(5)).Float64()
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -309,10 +311,18 @@ func TestUterRoutePricingRecordsWriteUterOfficialPrice(t *testing.T) {
 			assert.True(t, review.NeedsReview)
 			require.NotNil(t, review.CardOriginalPrice)
 
-			// 绝对价行没有 billing_expr，不虚构②；沿用 fail-closed。
+			// 绝对价行没有 billing_expr，但同一行有合法 official_price：
+			// ②必须取该同源首档，③也必须一起生成；①官网官方价仍留空。
 			var absolute model.ChannelOfficialPricing
 			require.NoError(t, common.UnmarshalJsonStr(byName["absolute-model"].NormalizedPricing, &absolute))
-			assert.Nil(t, absolute.CardOriginalPrice)
+			require.NotNil(t, absolute.CardOriginalPrice)
+			require.NotNil(t, absolute.CardOriginalPrice.InputPerMillionUSD)
+			assert.InDelta(t, 5, absolute.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+			require.NotNil(t, absolute.ChannelOriginalPrice)
+			require.NotNil(t, absolute.ChannelOriginalPrice.InputPerMillionUSD)
+			assert.InDelta(t, wantAbsoluteOriginalInput,
+				absolute.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+			assert.Empty(t, absolute.Tiers)
 		})
 	}
 }
@@ -1299,6 +1309,50 @@ func TestUterRouteCatalogModelNames(t *testing.T) {
 		"separator variants collapse to one canonical spelling and excluded models stay out")
 }
 
+// 图片/视频模型由 model_price 生成按次绝对价，同样没有 billing_expr。
+// ②/③必须与按 token 模型一样从同一行 official_price 首档生成，避免
+// 六价表只剩渠道售价而优特官方价/渠道原价显示不可用。
+func TestUterRouteOfficialAPIPerCallRecordsKeepBrandPriceFields(t *testing.T) {
+	ratio := func(v float64) *float64 { return &v }
+	snapshot := &UpstreamSnapshot{
+		ProviderID:      "uterroute",
+		PriceBasis:      UpstreamPriceBasisRatioOnly,
+		FetchedAt:       time.Unix(1700000000, 0).UTC(),
+		GroupRatio:      map[string]float64{"default": 1, "minimax": 0.95},
+		GroupGroupRatio: map[string]map[string]float64{"default": {}},
+		Models: []UpstreamModelRecord{{
+			ModelName:    "wan2.7-image-pro",
+			QuotaType:    1,
+			PriceStatus:  "OFFICIAL_API",
+			EnableGroups: []string{"minimax"},
+			OfficialPrice: &UpstreamPriceLine{
+				Input: ratio(0.029), Currency: "USD", Unit: "per_call", PerCall: true,
+			},
+		}},
+	}
+	factor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
+	require.NoError(t, err)
+	wantOriginal, _ := factor.Mul(decimal.NewFromFloat(0.029)).Float64()
+
+	records, err := UterRouteChannelPricingRecords(
+		snapshot, 0, []string{"wan2.7-image-pro"}, "default",
+	)
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	var official model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
+	assert.Empty(t, official.Tiers, "①官网官方价不能由渠道绝对价占用")
+	require.NotNil(t, official.CardOriginalPrice)
+	require.NotNil(t, official.CardOriginalPrice.PerUnitUSD)
+	assert.InDelta(t, 0.029, official.CardOriginalPrice.PerUnitUSD.Float64(), 1e-9)
+	require.NotNil(t, official.ChannelOriginalPrice)
+	require.NotNil(t, official.ChannelOriginalPrice.PerUnitUSD)
+	assert.InDelta(t, wantOriginal, official.ChannelOriginalPrice.PerUnitUSD.Float64(), 1e-9)
+	require.NotNil(t, official.ChannelPrice)
+	require.NotNil(t, official.ChannelPrice.PerUnitUSD)
+	assert.InDelta(t, 0.02755, official.ChannelPrice.PerUnitUSD.Float64(), 1e-9)
+}
+
 func TestUterRouteCatalogModelNamesNilSnapshot(t *testing.T) {
 	require.Empty(t, UterRouteCatalogModelNames(nil))
 }
@@ -1326,4 +1380,192 @@ func TestUterRouteBootstrapModelScopeBoundary(t *testing.T) {
 
 	_, err = scheduledUterRoutePricingModels(nil, true)
 	require.ErrorContains(t, err, "channel is required")
+}
+
+// 上游只发布倍率的模型（MiniMax-M2.5 等）没有 billing_expr，但同一行确实带
+// official_price 首档参考价。②优特官方价与③渠道原价必须从这一同源档位建立，
+// 否则六价表会同时缺两块；①官网官方价仍必须留给全局权威参考链。
+func TestUterRouteRatioReferenceRecordsKeepBrandPriceFields(t *testing.T) {
+	withReferenceBillingAuthorization(t, "false")
+	ratio := func(v float64) *float64 { return &v }
+	snapshot := &UpstreamSnapshot{
+		ProviderID:      "uterroute",
+		PriceBasis:      UpstreamPriceBasisRatioOnly,
+		FetchedAt:       time.Unix(1700000000, 0).UTC(),
+		GroupRatio:      map[string]float64{"default": 1, "minimax": 0.95},
+		GroupGroupRatio: map[string]map[string]float64{"default": {}},
+		Models: []UpstreamModelRecord{{
+			ModelName:    "MiniMax-M2.5",
+			PriceStatus:  "DERIVED_FROM_RATIOS",
+			EnableGroups: []string{"minimax"},
+			ModelRatio:   ratio(1),
+			OfficialPrice: &UpstreamPriceLine{
+				Input: ratio(0.3), Output: ratio(1.2), Currency: "USD", Unit: "per_1m_token",
+			},
+		}},
+	}
+	factor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
+	require.NoError(t, err)
+	wantOriginalInput, _ := factor.Mul(decimal.NewFromFloat(0.3)).Float64()
+
+	// 创建前预览（channelID=0）与保存/定时同步（channelID>0）必须同构。
+	for _, channelID := range []int{0, 42} {
+		records, err := UterRouteChannelPricingRecords(
+			snapshot, channelID, []string{"MiniMax-M2.5"}, "default",
+		)
+		require.NoError(t, err)
+		require.Len(t, records, 1)
+		require.Empty(t, records[0].InternalPricing, "参考价未授权时不得自动计费")
+
+		var official model.ChannelOfficialPricing
+		require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
+		assert.Empty(t, official.Tiers, "①官网官方价不能由上游目录倍率参考价占用")
+		require.NotNil(t, official.CardOriginalPrice, "②优特官方价必须来自同一行 official_price 首档")
+		require.NotNil(t, official.CardOriginalPrice.InputPerMillionUSD)
+		require.NotNil(t, official.CardOriginalPrice.OutputPerMillionUSD)
+		assert.InDelta(t, 0.3, official.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+		assert.InDelta(t, 1.2, official.CardOriginalPrice.OutputPerMillionUSD.Float64(), 1e-9)
+		require.NotNil(t, official.ChannelOriginalPrice, "③渠道原价必须随②一起生成")
+		require.NotNil(t, official.ChannelOriginalPrice.InputPerMillionUSD)
+		assert.InDelta(t, wantOriginalInput,
+			official.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+		require.NotNil(t, official.ChannelPrice, "④渠道销售价必须使用分组折扣")
+		require.NotNil(t, official.ChannelPrice.InputPerMillionUSD)
+		assert.InDelta(t, 0.285, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+		assert.InDelta(t, 1.14, official.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+	}
+}
+
+func TestFetchUterRouteUpstreamPreservesRawUpstreamRows(t *testing.T) {
+	const payload = `{
+  "success": true,
+  "pricing_version": "raw-v1",
+  "data": [
+    {
+      "model_name": "gpt-a",
+      "vendor_id": 1,
+      "owner_by": "OpenAI",
+      "quota_type": 0,
+      "model_ratio": 2.5,
+      "model_price": 0,
+      "completion_ratio": 5,
+      "enable_groups": ["default"],
+      "supported_endpoint_types": ["openai"],
+      "upstream_only_dimension": {"audio_usd_per_minute": 0.07}
+    },
+    {
+      "model_name": "image-a",
+      "vendor_id": 2,
+      "quota_type": 1,
+      "model_price": 0.04,
+      "enable_groups": ["default"],
+      "supported_endpoint_types": ["openai-image"]
+    }
+  ],
+  "group_ratio": {"default": 1},
+  "group_group_ratio": {"default": {}},
+  "auto_groups": ["default"],
+  "supported_endpoint": {"openai": {"path": "/v1/chat/completions", "method": "POST"}},
+  "usable_group": {"default": ""}
+}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer server.Close()
+
+	snapshot, err := FetchUterRouteUpstream(context.Background(), server.URL)
+	require.NoError(t, err)
+	require.Len(t, snapshot.Models, 2)
+	require.Equal(t, "/v1/chat/completions", snapshot.SupportedEndpoints["openai"].Path, "顶层端点元数据必须镜像")
+	require.NotEmpty(t, snapshot.RawPayload, "顶层原始响应必须保留")
+	var rawTop map[string]any
+	require.NoError(t, common.Unmarshal(snapshot.RawPayload, &rawTop))
+	require.Contains(t, rawTop, "supported_endpoint")
+
+	byName := make(map[string]UpstreamModelRecord, len(snapshot.Models))
+	for _, item := range snapshot.Models {
+		byName[item.ModelName] = item
+	}
+
+	gpt := byName["gpt-a"]
+	require.Equal(t, "OpenAI", gpt.OwnerBy, "owner_by 必须进入结构化镜像")
+	require.NotEmpty(t, gpt.RawUpstream, "每一行上游目录都必须保留原始 JSON")
+	var rawRow map[string]any
+	require.NoError(t, common.Unmarshal(gpt.RawUpstream, &rawRow))
+	require.Equal(t, "gpt-a", rawRow["model_name"])
+	require.Contains(t, rawRow, "upstream_only_dimension", "上游新增字段不能被类型解析吞掉")
+
+	image := byName["image-a"]
+	require.NotEmpty(t, image.RawUpstream)
+	require.NoError(t, common.Unmarshal(image.RawUpstream, &rawRow))
+	require.Equal(t, "image-a", rawRow["model_name"])
+}
+
+func TestUterRouteChannelPricingRecordsPreserveRawUpstream(t *testing.T) {
+	ratio := func(v float64) *float64 { return &v }
+	snapshot := &UpstreamSnapshot{
+		ProviderID:      "uterroute",
+		PriceBasis:      UpstreamPriceBasisRatioOnly,
+		FetchedAt:       time.Unix(1700000000, 0).UTC(),
+		GroupRatio:      map[string]float64{"default": 1},
+		GroupGroupRatio: map[string]map[string]float64{"default": {}},
+		Models: []UpstreamModelRecord{{
+			ModelName:   "raw-model",
+			PriceStatus: "OFFICIAL_API",
+			OfficialPrice: &UpstreamPriceLine{
+				Input: ratio(5), Currency: "USD", Unit: "per_1m_token",
+			},
+			RawUpstream: common.RawMessage(`{"model_name":"raw-model","upstream_only_dimension":{"nested":true}}`),
+		}},
+	}
+
+	records, err := UterRouteChannelPricingRecords(snapshot, 0, []string{"raw-model"}, "default")
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	require.Contains(t, records[0].OfficialPricing, "upstream_only_dimension")
+
+	var official model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
+	require.NotEmpty(t, official.RawUpstream, "normalized_pricing 必须保存原始行")
+	var rawRow map[string]any
+	require.NoError(t, common.Unmarshal(official.RawUpstream, &rawRow))
+	require.Equal(t, "raw-model", rawRow["model_name"])
+	require.Contains(t, rawRow, "upstream_only_dimension")
+}
+
+func TestFetchUterRouteUpstreamMirrorsAllLiveFixtureRows(t *testing.T) {
+	payload, err := os.ReadFile("testdata/uterroute-pricing-live.json")
+	require.NoError(t, err)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(payload)
+	}))
+	defer server.Close()
+
+	snapshot, err := FetchUterRouteUpstream(context.Background(), server.URL)
+	require.NoError(t, err)
+	require.Len(t, snapshot.Models, 85, "现有真实目录 fixture 的 85 行必须全部保留")
+	require.NotEmpty(t, snapshot.RawPayload, "顶层原始响应必须保留")
+	require.NotEmpty(t, snapshot.SupportedEndpoints, "supported_endpoint 顶层元数据必须镜像")
+	var rawTop map[string]any
+	require.NoError(t, common.Unmarshal(snapshot.RawPayload, &rawTop))
+	require.Contains(t, rawTop, "supported_endpoint")
+	for _, item := range snapshot.Models {
+		require.NotEmpty(t, item.RawUpstream, "%s: 上游原始行不能丢失", item.ModelName)
+		var rawRow map[string]any
+		require.NoError(t, common.Unmarshal(item.RawUpstream, &rawRow))
+		require.Equal(t, item.ModelName, rawRow["model_name"], "%s: 原始行必须属于同一模型", item.ModelName)
+		require.Contains(t, rawRow, "owner_by", "%s: owner_by 是上游每行的固定字段", item.ModelName)
+	}
+
+	records, err := UterRouteChannelPricingRecords(snapshot, 0, nil, "default")
+	require.NoError(t, err)
+	require.Len(t, records, 85)
+	for _, record := range records {
+		var official model.ChannelOfficialPricing
+		require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &official))
+		require.NotEmpty(t, official.RawUpstream, "%s: normalized_pricing 必须携带原始行", record.ModelName)
+	}
 }
