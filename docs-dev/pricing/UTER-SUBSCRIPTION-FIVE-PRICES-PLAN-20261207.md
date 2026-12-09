@@ -3,7 +3,7 @@
 - 日期：2026-12-07
 - 性质：**方案已按用户决策收敛，供确认后实施**。本轮不改任何业务代码、不提交、不推送、不写库、不创建渠道。
 - 需求来源：用户 2026-12-07 13:30 给出五价决策，13:58 新增「卡片原价」并重命名价格体系，14:05 确认 Q6/Q8 并调研卡片原价获取，14:08 明确**最高原则：上游有哪些价格信息，我们就需要有哪些；上游怎么算，我们就怎么算**；14:15 进一步用截图纠正②卡片原价为 `billing_expr` 首档系数原值、不含 `group_ratio`。本方案据此升级为 v5（镜像上游最终口径版）。
-- 蓝本：`docs-dev/pricing/UTERROUTE-FOUR-PRICES-PLAN-20261207.md`。
+- 蓝本：2026-12-07 Uter-Router 六价方案（该独立文档已删除，其权威结论已并入本文 §0–§2 与文末证据表；Uter-Router 现行口径见 `UTER-ROUTER-PRICE-DEFINITION-20261209.md`）。
 - 权威依据：`AGENTS.md`、`.agents/context/PROJECT-CONTEXT.md`、源码实测与线上 API 实测（见文末证据表）。
 
 ---
@@ -308,4 +308,4 @@ Claude-kiro 分组倍率 0.9，充值成本率 1.0304，USD 汇率 6.68。
 | UterRoute 折扣原价反算（禁照搬） | `service/channel_batch_pricing.go:2030-2074` |
 | 五价实证 | `service/uterapi_xxapi_pricing_test.go:136-166,281-311` |
 | 渠道创建 SOP | `docs-dev/channel/CREATE-CHANNEL-SOP.md` |
-| UterRoute 五价蓝本 | `docs-dev/pricing/UTERROUTE-FOUR-PRICES-PLAN-20261207.md` |
+| UterRoute 五价蓝本 | 2026-12-07 Uter-Router 六价方案（独立文档已删除；隔离契约由 `UTER-ROUTER-PRICE-DEFINITION-20261209.md` 与 `FOUR-CHANNEL-CODE-SPLIT-PLAN-20261207.md` 覆盖） |
