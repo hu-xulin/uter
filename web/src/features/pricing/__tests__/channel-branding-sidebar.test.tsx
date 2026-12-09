@@ -42,10 +42,13 @@ function model(name: string, channels: string[]): PricingModel {
 
 function renderSidebar(
   channelBrandings: Record<string, PricingChannel>,
-  theme: 'light' | 'dark' = 'light'
+  theme: 'light' | 'dark' = 'light',
+  options: { channelName?: string; channelType?: number } = {}
 ) {
   mockUseTheme.mockReturnValue({ resolvedTheme: theme })
-  const models = [model('claude-3', ['Claude-Basic'])]
+  const channelName = options.channelName ?? 'Claude-Basic'
+  const channelType = options.channelType ?? 64
+  const models = [model('claude-3', [channelName])]
   const facetModels: PricingFacetModels = {
     channel: models,
     vendor: [],
@@ -66,8 +69,8 @@ function renderSidebar(
       onChannelChange={vi.fn()}
       onTagChange={vi.fn()}
       vendors={[]}
-      channels={[{ id: 1, name: 'Claude-Basic', type: 64 }]}
-      channelTypes={{ '1': 64 }}
+      channels={[{ id: 1, name: channelName, type: channelType }]}
+      channelTypes={{ '1': channelType }}
       channelBrandings={channelBrandings}
       models={models}
       facetModels={facetModels}
@@ -141,5 +144,28 @@ describe('PricingSidebar channel branding', () => {
       'light'
     )
     expect(chipImage('Claude-Basic')).toBeNull()
+  })
+})
+
+describe('PricingSidebar Uter-Router logo size', () => {
+  // 优特-Router（类型 65）的 Uter 品牌图标宽扁，viewBox 垂直只占约 58%；
+  // 同样 size=14 时视觉高度仅约 8px，比厂商图标小一圈。仅这一种渠道按
+  // size=22 补偿，使视觉高度≈12.8px 与 Google G 的≈13px 对齐；其他渠道
+  // （含同样用 Uter logo 的 Uter-API 64）保持 14px 不变。
+  it.each([
+    { type: 65, name: '优特-Router', expectedSize: '22' },
+    { type: 64, name: 'Uter-API', expectedSize: '14' },
+    { type: 60, name: 'Uter.ai relay', expectedSize: '14' },
+  ])('type=$type ($name) renders Uter logo at width $expectedSize', ({
+    type,
+    name,
+    expectedSize,
+  }) => {
+    renderSidebar({}, 'light', { channelName: name, channelType: type })
+    const button = screen.getByRole('button', { name: new RegExp(name) })
+    const svg = button.querySelector('svg[viewBox="0 0 1095 1095"]')
+    expect(svg).not.toBeNull()
+    expect(svg?.getAttribute('width')).toBe(expectedSize)
+    expect(svg?.getAttribute('height')).toBe(expectedSize)
   })
 })
