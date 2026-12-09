@@ -167,5 +167,9 @@ describe('PricingSidebar Uter-Router logo size', () => {
     expect(svg).not.toBeNull()
     expect(svg?.getAttribute('width')).toBe(expectedSize)
     expect(svg?.getAttribute('height')).toBe(expectedSize)
+    // 22px 必须带 size-* class 才能避开 Button 的 svg 尺寸兜底（18px）。
+    if (expectedSize === '22') {
+      expect(svg?.classList.contains('size-5.5')).toBe(true)
+    }
   })
 })

@@ -61,7 +61,10 @@ type IconParam = {
 
 type TocEntry = { id: string; param: IconParam }
 
-const CUSTOM_ICONS: Record<string, ComponentType<{ size?: number }>> = {
+const CUSTOM_ICONS: Record<
+  string,
+  ComponentType<{ size?: number; className?: string }>
+> = {
   SGLang: (props) => (
     <img
       src={sglangLogo}
@@ -331,7 +334,8 @@ export function resolveModelIconKey(
  */
 export function getLobeIcon(
   iconName: string | undefined | null,
-  size: number = 20
+  size: number = 20,
+  iconClassName?: string
 ): ReactNode {
   const trimmedName = typeof iconName === 'string' ? iconName.trim() : ''
   const fallback = renderLobeIconFallback(trimmedName, size)
@@ -340,7 +344,12 @@ export function getLobeIcon(
   const segments = trimmedName.split('.')
   const baseKey = segments[0]
   const CustomIcon = CUSTOM_ICONS[baseKey]
-  if (CustomIcon) return <CustomIcon size={size} />
+  // Pass through a size-* class when the caller needs to opt out of a parent
+  // `[&_svg:not([class*='size-'])]:size-N` fallback (e.g. Button/CommandItem),
+  // which otherwise overrides the `size` prop with CSS.
+  if (CustomIcon) {
+    return <CustomIcon size={size} className={iconClassName} />
+  }
 
   const metadata = ICON_METADATA.get(baseKey)
   if (!metadata) return fallback
@@ -409,6 +418,9 @@ export function getLobeIcon(
   // Set size if not explicitly specified in the string
   if (props.size == null && size != null) {
     props.size = size
+  }
+  if (iconClassName) {
+    props.className = iconClassName
   }
 
   return (
