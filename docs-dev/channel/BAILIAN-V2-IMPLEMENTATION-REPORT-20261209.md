@@ -6,7 +6,7 @@
 | 依据设计 | `docs-dev/channel/BAILIAN-PRICING-MATRIX-SYSTEM.md` v2.4 |
 | 授权 | 用户 2026-12-09 确认：完整落地 V2 全部模块；启用 L4、配置 L0b |
 | 实现状态 | **PARTIALLY_VERIFIED**（工程实现完成；真实全量采集验收通过；L0b 凭据与 L4 运营规则待用户提供） |
-| 分支 | main（未建分支、未提交） |
+| 分支 | main（已提交 `db8a1b123`，已推送至 `origin/main`） |
 
 ---
 
