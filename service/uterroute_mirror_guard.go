@@ -122,8 +122,35 @@ func ValidateUterRouteMirror(snapshot *UpstreamSnapshot) UterRouteMirrorReport {
 	sort.SliceStable(report.MultiUnitTiers, func(i, j int) bool {
 		return report.MultiUnitTiers[i] < report.MultiUnitTiers[j]
 	})
+	validateUterRouteMirrorLayers(snapshot, &report)
 	report.OK = len(report.Failures) == 0
 	return report
+}
+
+// validateUterRouteMirrorLayers 把 L1/L2 的完整性纳入同一道运行时门禁：
+// L1 必须可构建且逐字可回溯，每个模型 × 每个用户等级都必须能派生出价格。
+// 任一不满足即整批 fail-closed，保留上一版可用价格。
+func validateUterRouteMirrorLayers(snapshot *UpstreamSnapshot, report *UterRouteMirrorReport) {
+	l1, err := BuildUterRouteMirrorL1(snapshot)
+	if err != nil {
+		report.OK = false
+		report.fail("L1_BUILD_FAILED", "", "l1", err.Error())
+		return
+	}
+	for _, failure := range l1.VerifyVerbatim(snapshot) {
+		report.OK = false
+		report.fail(failure.Code, failure.Model, failure.Field, failure.Reason)
+	}
+	for _, spec := range l1.Models {
+		for _, level := range uterRouteMirrorLevels {
+			price := DeriveUterRouteMirrorPrice(snapshot, spec, level)
+			if price.Status == UterRouteMirrorPriceOK {
+				continue
+			}
+			report.OK = false
+			report.fail("L2_DERIVE_FAILED", spec.ModelName, "level."+level, price.Status)
+		}
+	}
 }
 
 func validateUterRouteGlobalTables(snapshot *UpstreamSnapshot, report *UterRouteMirrorReport) {
