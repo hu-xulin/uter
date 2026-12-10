@@ -34,6 +34,7 @@ import {
 } from '@/features/channels/lib/bailian-v2-mirror'
 
 import { SettingsSection } from '../components/settings-section'
+import { BailianV2ConfigForms } from './bailian-v2-config-forms'
 
 /**
  * Uter-Bailian V2 mirror viewer (design §8, §9, §15.2).
@@ -120,6 +121,13 @@ export function BailianV2MirrorSection() {
           )
         })}
       </div>
+
+      <BailianV2ConfigForms
+        entryIds={rows.flatMap((row) =>
+          row.cells.map((cell) => cell.entryId).filter(Boolean)
+        )}
+        onSaved={() => void queryClient.invalidateQueries({ queryKey })}
+      />
     </SettingsSection>
   )
 }
