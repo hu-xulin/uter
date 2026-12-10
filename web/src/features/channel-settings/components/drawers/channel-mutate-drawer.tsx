@@ -1111,9 +1111,11 @@ export function ChannelMutateDrawer({
       ),
     [allUterapiGroupSlots, activeUterAPIType]
   )
-  // 存量渠道可能绑定了已不在本品牌家族内的历史分组。把凭证槽位当前选中的
-  // 分组补回选项，保证编辑态回显可读名称而不是裸 value；不修改基准列表。
+  // 仅编辑态：存量渠道可能绑定了已不在本品牌家族内的历史分组。把凭证槽位
+  // 当前选中的分组补回选项，保证回显可读名称而不是裸 value。创建态切换品牌
+  // 时必须严格只显示本品牌家族，绝不能把上一品牌残留的分组补回下拉。
   const uterapiGroupSlots = useMemo(() => {
+    if (!isEditing) return brandFilteredGroupSlots
     const selectedNames = new Set(
       credentialSlots.map((slot) => slot.groupName).filter(Boolean)
     )
@@ -1125,7 +1127,12 @@ export function ChannelMutateDrawer({
     return missing.length
       ? [...brandFilteredGroupSlots, ...missing]
       : brandFilteredGroupSlots
-  }, [allUterapiGroupSlots, brandFilteredGroupSlots, credentialSlots])
+  }, [
+    allUterapiGroupSlots,
+    brandFilteredGroupSlots,
+    credentialSlots,
+    isEditing,
+  ])
   const selectedUterapiGroup = uterapiGroupSlots.find(
     (slot) => slot.name === uterapiGroupName
   )
@@ -1609,6 +1616,10 @@ export function ChannelMutateDrawer({
         // so clear its transient error now that managed mode is active.
         form.clearErrors(['key', 'base_url'])
         setUterapiGroupName('')
+        // 切换品牌时重置凭证槽位：上一品牌自动回显写入的分组（如 GPT 的
+        // Codex·标准）不能残留到新品牌（Claude），否则下拉已按家族过滤，
+        // 槽位却仍指向不可见的旧分组，Select 会显示裸 value 且默认值错位。
+        setCredentialSlots([createCredentialSlot()])
         setProviderTarget(target)
         setChoosingProvider(false)
         setShowDraftPricing(false)
