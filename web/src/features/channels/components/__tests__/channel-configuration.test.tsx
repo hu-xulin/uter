@@ -2357,14 +2357,17 @@ test.each(['append', 'replace'])(
     const user = userEvent.setup()
     render(<ConfigurationHarness currentRow={editingChannel} />)
     await screen.findByDisplayValue('Existing channel')
-    if (mode === 'replace') {
-      await user.click(
-        screen.getByRole('combobox', { name: 'Key Update Mode' })
-      )
-      await user.click(
-        screen.getByRole('option', { name: 'Replace all existing keys' })
-      )
-    }
+    // Select both modes explicitly: relying on the form default would make
+    // this contract test break whenever the product default changes.
+    await user.click(screen.getByRole('combobox', { name: 'Key Update Mode' }))
+    await user.click(
+      screen.getByRole('option', {
+        name:
+          mode === 'replace'
+            ? 'Replace all existing keys'
+            : 'Append to existing keys',
+      })
+    )
     fireEvent.change(screen.getByLabelText('API Key *'), {
       target: { value: 'next-key' },
     })

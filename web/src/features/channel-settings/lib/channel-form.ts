@@ -486,7 +486,7 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   multi_key_mode: 'single',
   multi_key_type: 'random',
   batch_add_set_key_prefix_2_name: false,
-  key_mode: 'append',
+  key_mode: 'replace',
   // Channel extra settings
   force_format: false,
   thinking_to_content: false,
@@ -712,7 +712,7 @@ export function transformChannelToFormDefaults(
     multi_key_mode: 'single',
     multi_key_type: channel.channel_info.multi_key_mode || 'random',
     batch_add_set_key_prefix_2_name: false,
-    key_mode: 'append', // Default to append mode for editing multi-key channels
+    key_mode: 'replace', // Default to replace mode for editing multi-key channels
     // Channel extra settings
     ...extraSettings,
     // Type-specific settings

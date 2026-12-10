@@ -234,14 +234,6 @@ export function ChannelConsoleCredentialsSection(props: Props) {
                 return (
                   <FormItem>
                     <FormLabel>{t('Console password')}</FormLabel>
-                    {props.hasStoredPassword && !field.value && (
-                      <div className='flex items-center gap-2'>
-                        <Badge variant='secondary'>{t('Password saved')}</Badge>
-                        <span className='text-muted-foreground text-sm'>
-                          {t('Leave empty to keep the stored password')}
-                        </span>
-                      </div>
-                    )}
                     <div className='relative'>
                       <FormControl>
                         <Input
@@ -305,6 +297,14 @@ export function ChannelConsoleCredentialsSection(props: Props) {
                         <Eye className='h-4.5 w-4.5' aria-hidden='true' />
                       </Button>
                     </div>
+                    {props.hasStoredPassword && !field.value && (
+                      <div className='flex items-center gap-2'>
+                        <Badge variant='secondary'>{t('Password saved')}</Badge>
+                        <span className='text-muted-foreground text-sm'>
+                          {t('Leave empty to keep the stored password')}
+                        </span>
+                      </div>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )
