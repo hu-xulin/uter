@@ -2423,18 +2423,26 @@ export function ChannelMutateDrawer({
 
     if (isUterApiTarget && firstDefault.groupName) {
       const initialSlot = credentialSlots[0] ?? createCredentialSlot()
+      // 品牌家族是分组选择的硬约束：槽位里残留的上一品牌分组（或关闭抽屉
+      // 重开时未清理的旧值）必须归位到本品牌过滤列表的第一项，否则 Select
+      // 的 value 指向下拉里不可见的分组，显示裸 value 且默认值错位。
+      const allowedGroupNames = new Set(uterapiGroupSlots.map((s) => s.name))
       // oxlint-disable-next-line react/set-state-in-effect -- provider defaults are applied once per open/provider key
       setCredentialSlots((current) => {
         if (current.length === 0) {
           return [{ ...initialSlot, groupName: firstDefault.groupName }]
         }
         return current.map((row, index) =>
-          index === 0 && !row.groupName.trim()
+          index === 0 &&
+          (!row.groupName.trim() || !allowedGroupNames.has(row.groupName))
             ? { ...row, groupName: firstDefault.groupName }
             : row
         )
       })
-      if (!values.group?.length) {
+      if (
+        !values.group?.length ||
+        (uterapiGroupName && !allowedGroupNames.has(uterapiGroupName))
+      ) {
         // oxlint-disable-next-line react/set-state-in-effect -- provider defaults are applied once per open/provider key
         setUterapiGroupName(firstDefault.groupName)
       }
@@ -2461,6 +2469,7 @@ export function ChannelMutateDrawer({
     uterapiGroupSlots,
     form,
     credentialSlots,
+    uterapiGroupName,
     editingBillingGroup,
     applyUterapiGroupBranding,
   ])
