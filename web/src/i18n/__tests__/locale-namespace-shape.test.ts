@@ -44,6 +44,30 @@ describe('locale bundle namespace shape', () => {
     }
   })
 
+  it('billing-source and mirror copy lives only inside translation', () => {
+    // 2026-12-10：Bailian V2 / Uter-Router mirror 的 39 条文案曾被同时写到
+    // 6 个非英语包的根层与 translation。i18next 只注册 translation，根层是
+    // 旧译文死数据；sync-i18n 的键形状并集又会让根层副本在任意包中复活。
+    // 这里同时锁死「7 种语言根层无副本」与「translation 内 7 种语言齐全」。
+    const scopedKeys = Object.keys(en.translation).filter(
+      (key) =>
+        key.startsWith('Bailian V2:') || key.startsWith('Uter-Router mirror')
+    )
+    expect(scopedKeys.length).toBeGreaterThan(0)
+    for (const [code, bundle] of Object.entries(bundles)) {
+      for (const key of scopedKeys) {
+        expect(
+          Object.hasOwn(bundle, key),
+          `${code} must not keep ${JSON.stringify(key)} at the bundle root`
+        ).toBe(false)
+        expect(
+          Object.hasOwn(bundle.translation, key),
+          `${code} must translate ${JSON.stringify(key)} inside translation`
+        ).toBe(true)
+      }
+    }
+  })
+
   it('the previously misplaced pricing copy lives inside translation', () => {
     const keys = [
       'Executable expression',
