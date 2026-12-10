@@ -91,7 +91,7 @@ function typeKeys(value: string) {
 
 // ── 创建态：对齐 newapi 的四步结构（每一步可达） ────────────────
 
-test('Uter-API 创建向导展示四步且每一步都可切换，价格步骤已迁移', async () => {
+test('Uter-API 创建向导展示四步且每一步都可切换，价格控件在 Other Settings', async () => {
   const user = userEvent.setup()
   await pickUterApi(user)
 
@@ -110,12 +110,13 @@ test('Uter-API 创建向导展示四步且每一步都可切换，价格步骤�
   expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
   expect(screen.queryByRole('tab', { name: /Configure prices/ })).toBeNull()
   expect(screen.queryByRole('tab', { name: /Automatic updates/ })).toBeNull()
-  // A pricing pointer replaces the removed wizard step.
+  // Channel pricing is composed into the last wizard step, not another tab.
+  expect(screen.getByRole('group', { name: 'Channel pricing' })).toBeVisible()
   expect(
-    screen.getByText(
+    screen.queryByText(
       'Fetch prices, configure pricing rules and automatic updates in Model Settings → Sync pricing, after the channel is created.'
     )
-  ).toBeTruthy()
+  ).toBeNull()
 })
 
 test('Uter-API 单个分组卡片只显示分组字段，不重复显示分组标题', async () => {
@@ -620,7 +621,7 @@ test('Uter-API 创建成功：提示成功并关闭抽屉', async () => {
   )
 })
 
-test('Uter-API 创建成功不在向导里写定价规则（已迁移到模型设置）', async () => {
+test('Uter-API 创建成功只走专用创建端点，不额外调用批量定价接口', async () => {
   const user = userEvent.setup()
   mocks.postSpy.mockResolvedValue({
     data: {
@@ -644,8 +645,8 @@ test('Uter-API 创建成功不在向导里写定价规则（已迁移到模型�
   await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
-  // Pricing is configured in Model Settings → Sync pricing. Creating a
-  // channel must not issue any batch-pricing write from the wizard.
+  // Uter-API prices are applied by the dedicated create endpoint. Creating a
+  // channel must not issue an extra batch-pricing write from the wizard.
   await waitFor(() =>
     expect(
       screen.queryByRole('tab', { name: /Connection & Models/ })
@@ -763,7 +764,7 @@ test('Uter-API 分组查询失败：显示上游未配置提示与重试，而�
   expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
 })
 
-test('Uter-API 向导不再展示价格预览步骤，只保留模型设置引导', async () => {
+test('Uter-API 向导不再展示 Fetch prices 独立步骤，价格控件在 Other Settings', async () => {
   const user = userEvent.setup()
   await pickUterApi(user)
   await pickGroup(user, 'Claude Standard')
@@ -771,11 +772,12 @@ test('Uter-API 向导不再展示价格预览步骤，只保留模型设置引�
   expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
   expect(screen.queryByText('No published prices for this group.')).toBeNull()
   await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  expect(screen.getByRole('group', { name: 'Channel pricing' })).toBeVisible()
   expect(
-    screen.getByText(
+    screen.queryByText(
       'Fetch prices, configure pricing rules and automatic updates in Model Settings → Sync pricing, after the channel is created.'
     )
-  ).toBeVisible()
+  ).toBeNull()
 })
 
 // ── 编辑态：type 1001 走普通编辑路径 ──────────────────────────────

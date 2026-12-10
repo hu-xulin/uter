@@ -115,17 +115,18 @@ test('百炼创建态显示凭证分组、密钥形式与逐行掩码', async ()
   )
 })
 
-test('百炼向导不再展示 Fetch prices 步骤，价格引导到模型设置', async () => {
+test('百炼向导不再展示 Fetch prices 独立步骤，价格控件在 Other Settings', async () => {
   const user = userEvent.setup()
   await pickBailian(user)
 
   expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
   await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  expect(screen.getByRole('group', { name: 'Channel pricing' })).toBeVisible()
   expect(
-    screen.getByText(
+    screen.queryByText(
       'Fetch prices, configure pricing rules and automatic updates in Model Settings → Sync pricing, after the channel is created.'
     )
-  ).toBeVisible()
+  ).toBeNull()
 })
 
 // ── 草稿门禁：无 key / 无 base_url 不自动建草稿 ──────────────────

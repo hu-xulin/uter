@@ -186,17 +186,18 @@ test('Uter-Router 创建态默认添加模式保持单密钥时不被系统设�
   )
 })
 
-test('Uter-Router 向导不再展示 Fetch prices 步骤，价格引导到模型设置', async () => {
+test('Uter-Router 向导不再展示 Fetch prices 独立步骤，价格控件在 Other Settings', async () => {
   const user = userEvent.setup()
   await pickUterRoute(user)
 
   expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
   await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  expect(screen.getByRole('group', { name: 'Channel pricing' })).toBeVisible()
   expect(
-    screen.getByText(
+    screen.queryByText(
       'Fetch prices, configure pricing rules and automatic updates in Model Settings → Sync pricing, after the channel is created.'
     )
-  ).toBeVisible()
+  ).toBeNull()
 })
 
 // ── 草稿：channelId 只在最后一步创建，获取模型/价格阶段不建草稿 ──
