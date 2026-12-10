@@ -1107,7 +1107,7 @@ export function ChannelMutateDrawer({
     () =>
       filterUterapiGroupSlotsForChannelType(
         allUterapiGroupSlots,
-        activeUterAPIType
+        activeUterAPIType ?? undefined
       ),
     [allUterapiGroupSlots, activeUterAPIType]
   )
